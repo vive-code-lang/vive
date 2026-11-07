@@ -1,0 +1,104 @@
+{
+  "schema": "pattern-scope-refresh-build-approval/1",
+  "status": "Root-approved-completed-actual-build",
+  "build": {
+    "revision": "5d8dd9d14ad0ee5f5df065f4926bcf4e2762dce5",
+    "core_tree": "f98cf8aa54e78a6624b172588fe17af15c31c8b1",
+    "command": [
+      "/home/shahzad/~~/vive/.local/spec-tools/lean-4.19.0-linux/bin/lake",
+      "build",
+      "Vive",
+      "vive",
+      "declarations",
+      "nativeC"
+    ],
+    "cwd": "/home/shahzad/~~/vive/core",
+    "environment": {
+      "HOME": "/home/shahzad",
+      "LANG": "en_US.UTF-8",
+      "PATH": "/home/shahzad/~~/vive/.local/spec-tools/lean-4.19.0-linux/bin:/usr/sbin:/usr/bin:/bin",
+      "LC_ALL": "C.UTF-8",
+      "TZ": "UTC",
+      "LEAN_NUM_THREADS": "1",
+      "PYTHONDONTWRITEBYTECODE": "1"
+    },
+    "targets": [
+      "Vive",
+      "vive",
+      "declarations",
+      "nativeC"
+    ],
+    "report_blob": "b50d8a414d9ff55be31f25db4754e66d7d32108c",
+    "tool_artifacts": [
+      {
+        "path": "/home/shahzad/~~/vive/core/.lake/build/bin/vive",
+        "bytes": 174091544,
+        "blob": "977a31fa131b5fbb006ed62fe63b2572b9176858",
+        "identity": [
+          2096,
+          2402449,
+          174091544,
+          1793999619018559203,
+          1793999619022559202,
+          33261
+        ]
+      },
+      {
+        "path": "/home/shahzad/~~/vive/core/.lake/build/bin/declarations",
+        "bytes": 37524232,
+        "blob": "60d9a2c3ef9fa8294dd6c590038053eedba011cd",
+        "identity": [
+          2096,
+          2714356,
+          37524232,
+          1793999614938559881,
+          1793999614938559881,
+          33261
+        ]
+      },
+      {
+        "path": "/home/shahzad/~~/vive/core/.lake/build/bin/nativeC",
+        "bytes": 171914696,
+        "blob": "91197af87b2cdf5d80c917617294439378d7d10f",
+        "identity": [
+          2096,
+          2402778,
+          171914696,
+          1793999615186559838,
+          1793999615194559837,
+          33261
+        ]
+      }
+    ],
+    "incremental_output_observation": {
+      "unchanged_artifact_bytes_and_identity6": true,
+      "meaning": "A new actual incremental build completed at the named revision. All three pre/post executable byte objects and identity6 values remain unchanged; no newly relinked, clean rebuild or reproducibility claim."
+    }
+  },
+  "historical": {
+    "actual_build": "ab2abe19561b66705c342876053edaedc9932f82",
+    "approval": "e4d45d7ebb4b3acfb9e98a5c4489e60598555f0e",
+    "intake": "b7a3354aebef603656f089b7cb5e6a0e9583885e",
+    "old_artifact_backups": "Copies preserve old bytes/modes, not historical inode identities; never current tool authority"
+  },
+  "trust": "Root-selected fixed Git authority after an observed build. Not reproducible-build proof, native correctness theorem, a captured-query replacement or caller-offered status authority.",
+  "verification": {
+    "command_streams": "complete actual stdout/stderr byte objects and identity6 verified",
+    "source": "clean fixed HEAD/Core tree and complete tracked Core path inventory",
+    "artifacts": "All three actual installed ELF byte objects/Git blobs/identity6 verified; incremental build reused their unchanged pre-build identities. Old backup copies remain separate."
+  },
+  "theorem_audit": {
+    "revision": "5d8dd9d14ad0ee5f5df065f4926bcf4e2762dce5",
+    "command": [
+      "/home/shahzad/~~/vive/.local/spec-tools/lean-4.19.0-linux/bin/lake",
+      "env",
+      "lean",
+      "Audit.lean"
+    ],
+    "cwd": "/home/shahzad/~~/vive/core",
+    "result": "9906 public theorem declarations checked; axioms: [propext, Quot.sound, Classical.choice]",
+    "stdout_blob": "66bdf2c7ddbd80e7557e8fbed3926142b0740058",
+    "stderr_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+    "boundary": "Theorem dependency audit, not an end-to-end compiler/native correctness proof."
+  }
+}

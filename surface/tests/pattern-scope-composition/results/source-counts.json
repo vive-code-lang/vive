@@ -1,0 +1,84 @@
+{
+  "schema": "pattern-scope-source-form-counts/1",
+  "fixture_revision": "bae5e3e6db2268b8f00e66564a53c9bc45af5815",
+  "tiktoken": "0.12.0",
+  "encodings": [
+    "cl100k_base",
+    "o200k_base"
+  ],
+  "files": [
+    {
+      "path": "surface/tests/pattern-scope-composition/providers/reader.vive",
+      "bytes": 1091,
+      "blob": "aa3cdb92e5f1d93ce57dcd991b9fdff7f07fb614"
+    },
+    {
+      "path": "surface/tests/pattern-scope-composition/sources/reader/keep.vive",
+      "bytes": 1082,
+      "blob": "ae9b2f1a8f79e97c579fae1b265bee216ff919e8"
+    },
+    {
+      "path": "surface/tests/pattern-scope-composition/sources/reader-match/keep.vive",
+      "bytes": 1163,
+      "blob": "1c43ea8547784471f7f56cb5b9297a191f40ed0c"
+    },
+    {
+      "path": "surface/tests/pattern-scope-composition/sources/reader/replace.vive",
+      "bytes": 1088,
+      "blob": "f11fbf0be35b725ae152e5c9560cca4536d81b84"
+    },
+    {
+      "path": "surface/tests/pattern-scope-composition/sources/reader-match/replace.vive",
+      "bytes": 1169,
+      "blob": "7e5c4ce8c3ee6ec7f009a5a7843178efe793fbb0"
+    }
+  ],
+  "rows": [
+    {
+      "policy": "keep",
+      "counts": {
+        "cl100k_base": {
+          "pattern_root": 321,
+          "explicit_match_root": 348,
+          "provider_alone": 255,
+          "pattern_with_provider": 576,
+          "explicit_match_with_provider": 603
+        },
+        "o200k_base": {
+          "pattern_root": 324,
+          "explicit_match_root": 351,
+          "provider_alone": 255,
+          "pattern_with_provider": 579,
+          "explicit_match_with_provider": 606
+        }
+      }
+    },
+    {
+      "policy": "replace",
+      "counts": {
+        "cl100k_base": {
+          "pattern_root": 321,
+          "explicit_match_root": 348,
+          "provider_alone": 255,
+          "pattern_with_provider": 576,
+          "explicit_match_with_provider": 603
+        },
+        "o200k_base": {
+          "pattern_root": 324,
+          "explicit_match_root": 351,
+          "provider_alone": 255,
+          "pattern_with_provider": 579,
+          "explicit_match_with_provider": 606
+        }
+      }
+    }
+  ],
+  "accounting": "Exact complete Source text followed immediately by exact Core Reader provider text; tokenize each joined stream, not a sum of independently tokenized fragments.",
+  "classification": "Informed Surface-to-Surface source-form comparison; two policy spellings, not independent tasks.",
+  "limits": [
+    "All Source declarations, called helpers and unused helper are counted.",
+    "Core provider is shared and counted once in each joined treatment; this is not direct-Core authoring.",
+    "Host implementation, adapter, observer, transport, SDK, teaching, context, replies and repairs are uncounted.",
+    "No model usage, whole-agent, minimum2x, compile-time, execution-speed or deployment-size result."
+  ]
+}

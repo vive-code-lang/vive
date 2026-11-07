@@ -1,0 +1,1141 @@
+{
+  "schema": "pattern-scope-Core-source-correspondence/2",
+  "status": "Root-approved-exact-fresh-build",
+  "profile": "pattern-scope-four-unchanged-provider-closures-with-actual-fresh-tools",
+  "actual_build_revision": "5d8dd9d14ad0ee5f5df065f4926bcf4e2762dce5",
+  "actual_build_approval_git": "5266bb8dd8a96a1c3121dc137229376d2226d1d1",
+  "actual_build_core_tree": "f98cf8aa54e78a6624b172588fe17af15c31c8b1",
+  "build_report_blob": "b50d8a414d9ff55be31f25db4754e66d7d32108c",
+  "tool_artifacts": [
+    {
+      "path": "core/.lake/build/bin/vive",
+      "bytes": 174091544,
+      "blob": "977a31fa131b5fbb006ed62fe63b2572b9176858"
+    },
+    {
+      "path": "core/.lake/build/bin/declarations",
+      "bytes": 37524232,
+      "blob": "60d9a2c3ef9fa8294dd6c590038053eedba011cd"
+    },
+    {
+      "path": "core/.lake/build/bin/nativeC",
+      "bytes": 171914696,
+      "blob": "91197af87b2cdf5d80c917617294439378d7d10f"
+    }
+  ],
+  "reviewed_upstream_revision": "2ff3c8dfa6a5ae1d29a64e56cb193958acbbfb0a",
+  "reviewed_current_revision": "5d8dd9d14ad0ee5f5df065f4926bcf4e2762dce5",
+  "reviewed_core_tree": "f98cf8aa54e78a6624b172588fe17af15c31c8b1",
+  "changed_paths": [],
+  "unchanged_compiler_runtime_tool_build_and_embedded_inputs": [
+    {
+      "path": "core/Vive",
+      "before": "5692decdf886f878d597b626431d7b15cdb93ee5",
+      "after": "5692decdf886f878d597b626431d7b15cdb93ee5",
+      "mode": "040000",
+      "kind": "tree",
+      "unchanged": true
+    },
+    {
+      "path": "core/runtime",
+      "before": "a6de444e2561d364499e2f67d464c37d50a83aac",
+      "after": "a6de444e2561d364499e2f67d464c37d50a83aac",
+      "mode": "040000",
+      "kind": "tree",
+      "unchanged": true
+    },
+    {
+      "path": "core/tools",
+      "before": "5f5a03ee3cb51ca5f1c57860b887fca8586178bb",
+      "after": "5f5a03ee3cb51ca5f1c57860b887fca8586178bb",
+      "mode": "040000",
+      "kind": "tree",
+      "unchanged": true
+    },
+    {
+      "path": "core/FrontendMain.lean",
+      "before": "a091972eccacafc761674e0ce5e6f46326a631ab",
+      "after": "a091972eccacafc761674e0ce5e6f46326a631ab",
+      "mode": "100644",
+      "kind": "blob",
+      "unchanged": true
+    },
+    {
+      "path": "core/NativeMain.lean",
+      "before": "3ff36757d5ba9dd616a9b7ea0f0d54e6d8519d80",
+      "after": "3ff36757d5ba9dd616a9b7ea0f0d54e6d8519d80",
+      "mode": "100644",
+      "kind": "blob",
+      "unchanged": true
+    },
+    {
+      "path": "core/HostOwnMain.lean",
+      "before": "753699746c95b772e26aab2985c283569b7e106b",
+      "after": "753699746c95b772e26aab2985c283569b7e106b",
+      "mode": "100644",
+      "kind": "blob",
+      "unchanged": true
+    },
+    {
+      "path": "core/PackageMain.lean",
+      "before": "ad94eafa296886bc7d98804d25dfa26c4b15a9ac",
+      "after": "ad94eafa296886bc7d98804d25dfa26c4b15a9ac",
+      "mode": "100644",
+      "kind": "blob",
+      "unchanged": true
+    },
+    {
+      "path": "core/Vive.lean",
+      "before": "c4af03a34725a276d56c2afa03752226fd955255",
+      "after": "c4af03a34725a276d56c2afa03752226fd955255",
+      "mode": "100644",
+      "kind": "blob",
+      "unchanged": true
+    },
+    {
+      "path": "core/lakefile.toml",
+      "before": "95680e9f57642463bf6c5f4bbabea317af0f4294",
+      "after": "95680e9f57642463bf6c5f4bbabea317af0f4294",
+      "mode": "100644",
+      "kind": "blob",
+      "unchanged": true
+    },
+    {
+      "path": "core/lake-manifest.json",
+      "before": "b5a6de525ad898ad75b413b98118ba225568c707",
+      "after": "b5a6de525ad898ad75b413b98118ba225568c707",
+      "mode": "100644",
+      "kind": "blob",
+      "unchanged": true
+    },
+    {
+      "path": "core/lean-toolchain",
+      "before": "7aca1d8a939cc24c413eddd793671cdce7070b74",
+      "after": "7aca1d8a939cc24c413eddd793671cdce7070b74",
+      "mode": "100644",
+      "kind": "blob",
+      "unchanged": true
+    },
+    {
+      "path": "core/std/structural_keys.vive",
+      "before": "7346d69dd2429ad9c096eb0091d864da325531be",
+      "after": "7346d69dd2429ad9c096eb0091d864da325531be",
+      "mode": "100644",
+      "kind": "blob",
+      "unchanged": true
+    },
+    {
+      "path": "core/std/byte_scans.vive",
+      "before": "33ea1254d2832de4a34fcacf83e88518fad9be4a",
+      "after": "33ea1254d2832de4a34fcacf83e88518fad9be4a",
+      "mode": "100644",
+      "kind": "blob",
+      "unchanged": true
+    },
+    {
+      "path": "core/std/byte_search.vive",
+      "before": "29b93bbbc9692555833871b73e9e7cb72ea62122",
+      "after": "29b93bbbc9692555833871b73e9e7cb72ea62122",
+      "mode": "100644",
+      "kind": "blob",
+      "unchanged": true
+    },
+    {
+      "path": "core/std/word_byte_lanes.vive",
+      "before": "6db4b08d9d3681dc0733aaca4dab07f8105de7c8",
+      "after": "6db4b08d9d3681dc0733aaca4dab07f8105de7c8",
+      "mode": "100644",
+      "kind": "blob",
+      "unchanged": true
+    },
+    {
+      "path": "core/std/ieee_bits.vive",
+      "before": "9ff8b9435621119b0c5e2229e4e80965ff92837c",
+      "after": "9ff8b9435621119b0c5e2229e4e80965ff92837c",
+      "mode": "100644",
+      "kind": "blob",
+      "unchanged": true
+    }
+  ],
+  "contract": {
+    "revision": "bae5e3e6db2268b8f00e66564a53c9bc45af5815",
+    "path": "surface/tests/pattern-scope-composition/cases.json",
+    "blob": "50c765d1fb677a849deb19c9a25e8a0ab92d9494"
+  },
+  "provider_profiles": {
+    "reader": {
+      "source_count": 1,
+      "closure_order": "Exact ordered complete Core --snapshot sources tuple, with only explicit root relocation substitutions permitted.",
+      "closure": [
+        {
+          "kind": "contract-copy",
+          "path": "surface/tests/pattern-scope-composition/providers/reader.vive",
+          "source_git": "bae5e3e6db2268b8f00e66564a53c9bc45af5815",
+          "bytes": 1091,
+          "blob": "aa3cdb92e5f1d93ce57dcd991b9fdff7f07fb614",
+          "mode": "100644"
+        }
+      ],
+      "interface": {
+        "canonicalization": "UTF8 json.dumps(value,sort_keys=True,ensure_ascii=False,separators=(',',':'),allow_nan=False) + LF; all identity/count fields include LF and preserve every field/scalar type",
+        "bytes": 1023,
+        "blob": "37f421d304ace92c1013538341e192870d170969",
+        "sha256": "dc38e323102937a2082ca1c65828380605f6219e6f3917855074016b82fb600d"
+      },
+      "experimental_word_outcomes_required": false,
+      "root": {
+        "kind": "contract-copy",
+        "source_git": "bae5e3e6db2268b8f00e66564a53c9bc45af5815",
+        "path": "surface/tests/pattern-scope-composition/providers/reader.vive"
+      },
+      "expected_interface_basis": {
+        "git": "b7a3354aebef603656f089b7cb5e6a0e9583885e",
+        "qualification": "Historical complete interface identity as expected value; fresh new-tool complete snapshot equality mandatory, not yet observed"
+      }
+    },
+    "word_group": {
+      "source_count": 3,
+      "closure_order": "Exact ordered complete Core --snapshot sources tuple, with only explicit root relocation substitutions permitted.",
+      "closure": [
+        {
+          "kind": "contract-copy",
+          "path": "surface/tests/pattern-scope-composition/providers/reader-word.vive",
+          "source_git": "bae5e3e6db2268b8f00e66564a53c9bc45af5815",
+          "bytes": 42,
+          "blob": "f1a18d0dd3171e2de1f1e663ced69b78ec6373e6",
+          "mode": "100644"
+        },
+        {
+          "kind": "contract-copy",
+          "path": "surface/tests/pattern-scope-composition/providers/reader.vive",
+          "source_git": "bae5e3e6db2268b8f00e66564a53c9bc45af5815",
+          "bytes": 1091,
+          "blob": "aa3cdb92e5f1d93ce57dcd991b9fdff7f07fb614",
+          "mode": "100644"
+        },
+        {
+          "kind": "contract-copy",
+          "path": "surface/tests/pattern-scope-composition/providers/word-group.vive",
+          "source_git": "bae5e3e6db2268b8f00e66564a53c9bc45af5815",
+          "bytes": 366,
+          "blob": "ddc2a99e0de5573c84d4ebf8e29b2562a69dcf6b",
+          "mode": "100644"
+        }
+      ],
+      "interface": {
+        "canonicalization": "UTF8 json.dumps(value,sort_keys=True,ensure_ascii=False,separators=(',',':'),allow_nan=False) + LF; all identity/count fields include LF and preserve every field/scalar type",
+        "bytes": 1526,
+        "blob": "8a71a399ee871f151e264edce186bd1976fac069",
+        "sha256": "7749a42fa1b21ac08a5c99a8fb2d007db0fbd19f7bc83532df992ea914d14d43"
+      },
+      "experimental_word_outcomes_required": true,
+      "root": {
+        "kind": "contract-copy",
+        "source_git": "bae5e3e6db2268b8f00e66564a53c9bc45af5815",
+        "path": "surface/tests/pattern-scope-composition/providers/reader-word.vive",
+        "adjacent_frozen_members": [
+          "reader.vive",
+          "word-group.vive"
+        ]
+      },
+      "expected_interface_basis": {
+        "git": "b7a3354aebef603656f089b7cb5e6a0e9583885e",
+        "qualification": "Historical complete interface identity as expected value; fresh new-tool complete snapshot equality mandatory, not yet observed"
+      }
+    },
+    "migration": {
+      "source_count": 3,
+      "closure_order": "Exact ordered complete Core --snapshot sources tuple, with only explicit root relocation substitutions permitted.",
+      "closure": [
+        {
+          "kind": "repository",
+          "path": "surface/tests/resources/stored-choice/lossless/provider.vive",
+          "source_git": "bae5e3e6db2268b8f00e66564a53c9bc45af5815",
+          "reviewed_current_source_git": "5d8dd9d14ad0ee5f5df065f4926bcf4e2762dce5",
+          "bytes": 2239,
+          "blob": "b0a54cefe6a496defbad4895ba51f78b8ac4ea10",
+          "mode": "100644"
+        },
+        {
+          "kind": "repository",
+          "path": "core/bench/resource/escaping-choice/choice.vive",
+          "source_git": "bae5e3e6db2268b8f00e66564a53c9bc45af5815",
+          "reviewed_current_source_git": "5d8dd9d14ad0ee5f5df065f4926bcf4e2762dce5",
+          "bytes": 1530,
+          "blob": "ba1618a9042d40b6310ed505d21b608b72290704",
+          "mode": "100644",
+          "actual_build_blob": "ba1618a9042d40b6310ed505d21b608b72290704",
+          "changed_from_actual_build": false,
+          "historical_ab2_blob": "ba1618a9042d40b6310ed505d21b608b72290704"
+        },
+        {
+          "kind": "repository",
+          "path": "core/bench/resource/escaping-choice/handles.vive",
+          "source_git": "bae5e3e6db2268b8f00e66564a53c9bc45af5815",
+          "reviewed_current_source_git": "5d8dd9d14ad0ee5f5df065f4926bcf4e2762dce5",
+          "bytes": 1093,
+          "blob": "03b18647e2d564766678ac62d2111ec3d32e6f43",
+          "mode": "100644",
+          "actual_build_blob": "03b18647e2d564766678ac62d2111ec3d32e6f43",
+          "changed_from_actual_build": false,
+          "historical_ab2_blob": "03b18647e2d564766678ac62d2111ec3d32e6f43"
+        }
+      ],
+      "interface": {
+        "canonicalization": "UTF8 json.dumps(value,sort_keys=True,ensure_ascii=False,separators=(',',':'),allow_nan=False) + LF; all identity/count fields include LF and preserve every field/scalar type",
+        "bytes": 4480,
+        "blob": "038d371f0769bee424744f972c477991a7d177b0",
+        "sha256": "6e1263437aa9ab62eaa4f21150d089a7bf701c659d9813dd15f9d373ee9aadfb"
+      },
+      "experimental_word_outcomes_required": false,
+      "root": {
+        "kind": "repository",
+        "source_git": "bae5e3e6db2268b8f00e66564a53c9bc45af5815",
+        "path": "surface/tests/resources/stored-choice/lossless/provider.vive"
+      },
+      "expected_interface_basis": {
+        "git": "b7a3354aebef603656f089b7cb5e6a0e9583885e",
+        "qualification": "Historical complete interface identity as expected value; fresh new-tool complete snapshot equality mandatory, not yet observed"
+      }
+    },
+    "variant": {
+      "source_count": 7,
+      "closure_order": "Exact ordered complete Core --snapshot sources tuple, with only explicit root relocation substitutions permitted.",
+      "closure": [
+        {
+          "kind": "import-only-materialization",
+          "path": "providers/reader-variant.vive",
+          "source_git": "bae5e3e6db2268b8f00e66564a53c9bc45af5815",
+          "template_path": "surface/tests/pattern-scope-composition/providers/reader-variant.vive.in",
+          "template_blob": "3d11a9e274ec6c16592a2a34c30e09240e841de9",
+          "bytes": 95,
+          "blob": "1ae4e77c60d36935c95bdda926b5550d7bb17e81",
+          "qualified_text": "import reader.vive\nimport ../../../../../surface/tests/libraries/variant-results/provider.vive\n",
+          "qualified_relative_import": "../../../../../surface/tests/libraries/variant-results/provider.vive",
+          "target_repository_path": "surface/tests/libraries/variant-results/provider.vive",
+          "relocation_rule": "Only the single template token may be replaced with a relative .vive import resolving to the exact reviewed target repository provider; every other template byte unchanged. Freeze resulting root bytes before the fresh query."
+        },
+        {
+          "kind": "contract-copy",
+          "path": "surface/tests/pattern-scope-composition/providers/reader.vive",
+          "source_git": "bae5e3e6db2268b8f00e66564a53c9bc45af5815",
+          "bytes": 1091,
+          "blob": "aa3cdb92e5f1d93ce57dcd991b9fdff7f07fb614",
+          "mode": "100644"
+        },
+        {
+          "kind": "repository",
+          "path": "surface/tests/libraries/variant-results/provider.vive",
+          "source_git": "bae5e3e6db2268b8f00e66564a53c9bc45af5815",
+          "reviewed_current_source_git": "5d8dd9d14ad0ee5f5df065f4926bcf4e2762dce5",
+          "bytes": 1202,
+          "blob": "6dc8597f3465a4ec4ee2058cc32290952542d681",
+          "mode": "100644"
+        },
+        {
+          "kind": "repository",
+          "path": "core/std/btree_set.vive",
+          "source_git": "bae5e3e6db2268b8f00e66564a53c9bc45af5815",
+          "reviewed_current_source_git": "5d8dd9d14ad0ee5f5df065f4926bcf4e2762dce5",
+          "bytes": 32365,
+          "blob": "2a0f164e44de109142a5b7cc50b2bca74d9c53f4",
+          "mode": "100644",
+          "actual_build_blob": "2a0f164e44de109142a5b7cc50b2bca74d9c53f4",
+          "changed_from_actual_build": false,
+          "historical_ab2_blob": "2a0f164e44de109142a5b7cc50b2bca74d9c53f4"
+        },
+        {
+          "kind": "repository",
+          "path": "core/std/btree.vive",
+          "source_git": "bae5e3e6db2268b8f00e66564a53c9bc45af5815",
+          "reviewed_current_source_git": "5d8dd9d14ad0ee5f5df065f4926bcf4e2762dce5",
+          "bytes": 99317,
+          "blob": "0a0512070e78c990ff6776da4041848666c41a74",
+          "mode": "100644",
+          "actual_build_blob": "0a0512070e78c990ff6776da4041848666c41a74",
+          "changed_from_actual_build": false,
+          "historical_ab2_blob": "b9c50dfa4178cf39f7a667c02ff3478eae627ff9"
+        },
+        {
+          "kind": "repository",
+          "path": "core/std/key_value.vive",
+          "source_git": "bae5e3e6db2268b8f00e66564a53c9bc45af5815",
+          "reviewed_current_source_git": "5d8dd9d14ad0ee5f5df065f4926bcf4e2762dce5",
+          "bytes": 54,
+          "blob": "0a941474f098dc1b77645e279fe6d6782a3f2529",
+          "mode": "100644",
+          "actual_build_blob": "0a941474f098dc1b77645e279fe6d6782a3f2529",
+          "changed_from_actual_build": false,
+          "historical_ab2_blob": "0a941474f098dc1b77645e279fe6d6782a3f2529"
+        },
+        {
+          "kind": "repository",
+          "path": "core/std/word_ranges.vive",
+          "source_git": "bae5e3e6db2268b8f00e66564a53c9bc45af5815",
+          "reviewed_current_source_git": "5d8dd9d14ad0ee5f5df065f4926bcf4e2762dce5",
+          "bytes": 940,
+          "blob": "0d0973f00d105e52cc1046116d78d839035fc891",
+          "mode": "100644",
+          "actual_build_blob": "0d0973f00d105e52cc1046116d78d839035fc891",
+          "changed_from_actual_build": false,
+          "historical_ab2_blob": "0d0973f00d105e52cc1046116d78d839035fc891"
+        }
+      ],
+      "interface": {
+        "canonicalization": "UTF8 json.dumps(value,sort_keys=True,ensure_ascii=False,separators=(',',':'),allow_nan=False) + LF; all identity/count fields include LF and preserve every field/scalar type",
+        "bytes": 102058,
+        "blob": "df93300f5ca81da35486c801cd9002a8165b7a31",
+        "sha256": "0f1a6c43ae49d011f27652016679ffa7c34f9128c0af05d2fe91889bcdf3fdb6"
+      },
+      "experimental_word_outcomes_required": false,
+      "required_binding": "Actual CoreLibrary.variant_call replace_key must be a genuine VariantCall with concrete BTreeSetReplace<word> success-only choice and Inserted/Displaced/Refused payloads before counting Source S_UNSUPPORTED.",
+      "root": {
+        "kind": "import-only-template",
+        "source_git": "bae5e3e6db2268b8f00e66564a53c9bc45af5815",
+        "path": "surface/tests/pattern-scope-composition/providers/reader-variant.vive.in",
+        "target_repository_path": "surface/tests/libraries/variant-results/provider.vive",
+        "reader_member": "surface/tests/pattern-scope-composition/providers/reader.vive"
+      },
+      "expected_interface_basis": {
+        "git": "b7a3354aebef603656f089b7cb5e6a0e9583885e",
+        "qualification": "Historical complete interface identity as expected value; fresh new-tool complete snapshot equality mandatory, not yet observed"
+      }
+    }
+  },
+  "historical": {
+    "prior_intake_git": "b7a3354aebef603656f089b7cb5e6a0e9583885e",
+    "actual_ab2_build": "ab2abe19561b66705c342876053edaedc9932f82",
+    "actual_ab2_approval_git": "e4d45d7ebb4b3acfb9e98a5c4489e60598555f0e",
+    "delta_from_actual_ab2": [
+      {
+        "path": "core/bench/borrowed-hash/check_collections.py",
+        "status": "M",
+        "before_mode": "100644",
+        "after_mode": "100644",
+        "before": "fadf34329df0abf2b6e795f3bead71577df2c968",
+        "after": "abf5b08d9d629b8d8302a1f00091e418435fe11e"
+      },
+      {
+        "path": "core/bench/btree-into/check.py",
+        "status": "M",
+        "before_mode": "100644",
+        "after_mode": "100644",
+        "before": "a22b3c10e0cd622db066e649521771d5d336a826",
+        "after": "3a7855549fc35726da02bd13555f03a666e378c7"
+      },
+      {
+        "path": "core/bench/btree-order/check.py",
+        "status": "M",
+        "before_mode": "100644",
+        "after_mode": "100644",
+        "before": "6832b654409d84ad74a054edb0281304f79001e3",
+        "after": "c14bb5799bd3ca25ddb2ed7885e7d0d5c2e256ad"
+      },
+      {
+        "path": "core/bench/btree-order/keys.vive",
+        "status": "M",
+        "before_mode": "100644",
+        "after_mode": "100644",
+        "before": "bb51592b349c6cc6581979337c8af2986e54e6fe",
+        "after": "bbe88ea34758f161d7443581eec1fb01adbabbb5"
+      },
+      {
+        "path": "core/bench/deque-search/ByReference.lean",
+        "status": "M",
+        "before_mode": "100644",
+        "after_mode": "100644",
+        "before": "f8cc34a0add98e079f7397363baad96c8de57468",
+        "after": "503ef9ac09387dc9a0ed2d0c5f6d044ea255a5a6"
+      },
+      {
+        "path": "core/bench/deque-search/README.md",
+        "status": "M",
+        "before_mode": "100644",
+        "after_mode": "100644",
+        "before": "b4869df5c9a369af132d11e64422dc44b0edcee1",
+        "after": "24761320ff9c85d0a5e9a526d4990a8a1e0a74d3"
+      },
+      {
+        "path": "core/bench/deque-search/by.vive",
+        "status": "M",
+        "before_mode": "100644",
+        "after_mode": "100644",
+        "before": "a9d6470be51bc3f960e9b6f588c1334d477d28c5",
+        "after": "86d37b37a63085f46c350897d38b1848e4727dcf"
+      },
+      {
+        "path": "core/bench/deque-search/results/.gitignore",
+        "status": "A",
+        "before_mode": "000000",
+        "after_mode": "100644",
+        "before": "0000000000000000000000000000000000000000",
+        "after": "469726beac8ffb462285b7a00fa132f9e63c86b4"
+      },
+      {
+        "path": "core/bench/deque-transfer/results/rust-vecdeque-1.88.tsv",
+        "status": "M",
+        "before_mode": "100644",
+        "after_mode": "100644",
+        "before": "bdccc09a4f3181593355e5fe08d3490ab893d2bb",
+        "after": "6e931f0cd1da977763343e4a292e14e020c81ba3"
+      },
+      {
+        "path": "core/bench/packed-lookup/check.py",
+        "status": "M",
+        "before_mode": "100644",
+        "after_mode": "100644",
+        "before": "ec145b544bc6857d41b8a17222820d16eb89fee6",
+        "after": "9feb6ada47bb3003b492ce6e4d33ae6bfe8488ce"
+      },
+      {
+        "path": "core/bench/packed-lookup/probe.vive",
+        "status": "M",
+        "before_mode": "100644",
+        "after_mode": "100644",
+        "before": "71af52f5f6b3e78838f5e06ed6bf66d2f705830a",
+        "after": "b610ba5e0ef027f33514a553b464607b20e8459e"
+      },
+      {
+        "path": "core/bench/shared-iteration/check.py",
+        "status": "M",
+        "before_mode": "100644",
+        "after_mode": "100644",
+        "before": "9af0d849e955162cf79795d9aa15f3944255a2ca",
+        "after": "30109d08f0f2d2fd4d1d724d7bc9011be9ad8f0c"
+      },
+      {
+        "path": "core/bench/shared-iteration/map.vive",
+        "status": "M",
+        "before_mode": "100644",
+        "after_mode": "100644",
+        "before": "2d5ecc436179d3412c790be415a3e3d8b2d10d92",
+        "after": "42fd0c5961abeca4fca96dbe4469190fa75b64b8"
+      },
+      {
+        "path": "core/bench/slice-bound-sort/README.md",
+        "status": "M",
+        "before_mode": "100644",
+        "after_mode": "100644",
+        "before": "805986f4f6eadeff85021f6f7d27e55ceefdbcfb",
+        "after": "2e9822cf994f627a367349cf572113bdcc6caa55"
+      },
+      {
+        "path": "core/bench/slice-disjoint/check.py",
+        "status": "M",
+        "before_mode": "100644",
+        "after_mode": "100644",
+        "before": "6d4519927b2a51c5356a9ebbd281d8f2506fbade",
+        "after": "7cf8fdb517cbe1996cd466bf2a0d4478fd9df124"
+      },
+      {
+        "path": "core/bench/slice-disjoint/owners.vive",
+        "status": "M",
+        "before_mode": "100644",
+        "after_mode": "100644",
+        "before": "ec0f5ebcafefc3387d527fb8d3069df3d391a3c4",
+        "after": "616857c2039537c2456447d99b36dbc557fdac71"
+      },
+      {
+        "path": "core/bench/slice-disjoint/stock.rs",
+        "status": "M",
+        "before_mode": "100644",
+        "after_mode": "100644",
+        "before": "ac37739c4c6178952937cecce6900ebd2c9aba0f",
+        "after": "ae8cb1155c6f47828f46e97735f84232bf634b86"
+      },
+      {
+        "path": "core/bench/slice-match/check.py",
+        "status": "M",
+        "before_mode": "100644",
+        "after_mode": "100644",
+        "before": "d0f3d092688cd9c97fc0c9c608797dc8ad324bc3",
+        "after": "3ffc8ad1cc8723ad1937075665d861104452a81a"
+      },
+      {
+        "path": "core/bench/slice-match/probe.vive",
+        "status": "M",
+        "before_mode": "100644",
+        "after_mode": "100644",
+        "before": "ff3ff3f512cfa460f993e3062e38f8746e5e4602",
+        "after": "443f0ae5cae69d01a5f6882334c50251b181eadc"
+      },
+      {
+        "path": "core/bench/slice-match/stock.rs",
+        "status": "M",
+        "before_mode": "100644",
+        "after_mode": "100644",
+        "before": "46809f2891cd632bfc25b4eddaf478e9c5f49926",
+        "after": "053ef1ad02e3de3e2235f0517ca568005f23c868"
+      },
+      {
+        "path": "core/bench/slice-search-by/check.py",
+        "status": "M",
+        "before_mode": "100644",
+        "after_mode": "100644",
+        "before": "96c28629fbe3249c50cdb542e3edf73c58a6ec0a",
+        "after": "7dbd7840af2c9711b46121a20537ecaf6ec536aa"
+      },
+      {
+        "path": "core/bench/slice-search-by/workload.vive",
+        "status": "M",
+        "before_mode": "100644",
+        "after_mode": "100644",
+        "before": "8ed4b06eecfb19b11acf4f2b2da91e09654a17b4",
+        "after": "b886dfd6be2df40e068e121bd3d11f5b81bddbb4"
+      },
+      {
+        "path": "core/lakefile.toml",
+        "status": "M",
+        "before_mode": "100644",
+        "after_mode": "100644",
+        "before": "a36faec2fe3a9f69dd838b77ef01ab2151b688a2",
+        "after": "95680e9f57642463bf6c5f4bbabea317af0f4294"
+      },
+      {
+        "path": "core/spec/SPEC.html",
+        "status": "M",
+        "before_mode": "100644",
+        "after_mode": "100644",
+        "before": "ece5c29f3d98a3bc5ef7d2c707ca67302823d2bc",
+        "after": "c7f9fb3e6961bc5208191f58f580ae71e60a1400"
+      },
+      {
+        "path": "core/spec/SPEC.md",
+        "status": "M",
+        "before_mode": "100644",
+        "after_mode": "100644",
+        "before": "4ee55ff083ee78221fac0a158af86bac85ae969f",
+        "after": "4b975941e1d462b695a0be0ebdc59440c9b4ed9e"
+      },
+      {
+        "path": "core/std/borrowed-iteration.md",
+        "status": "M",
+        "before_mode": "100644",
+        "after_mode": "100644",
+        "before": "fcf5489bb4f79b1f51d748ce09828b7bb9033814",
+        "after": "27f8e617898acd39fbd337f18894075feded82e7"
+      },
+      {
+        "path": "core/std/btree.md",
+        "status": "M",
+        "before_mode": "100644",
+        "after_mode": "100644",
+        "before": "282e9e739138675ad7ddc06828cee2b4ad307f0f",
+        "after": "acbcce246a71a4a357ca629c8805f241915e69eb"
+      },
+      {
+        "path": "core/std/btree.vive",
+        "status": "M",
+        "before_mode": "100644",
+        "after_mode": "100644",
+        "before": "b9c50dfa4178cf39f7a667c02ff3478eae627ff9",
+        "after": "0a0512070e78c990ff6776da4041848666c41a74"
+      },
+      {
+        "path": "core/std/coverage/README.md",
+        "status": "M",
+        "before_mode": "100644",
+        "after_mode": "100644",
+        "before": "da328fc8dd9e40f6b82f2f826423bbe49c3b3f55",
+        "after": "3116c9dcbf115a2d036207742aee27d13880b8a2"
+      },
+      {
+        "path": "core/std/coverage/SLICE.md",
+        "status": "M",
+        "before_mode": "100644",
+        "after_mode": "100644",
+        "before": "d11f5f407870c3f4c60d5404d1f17f8f812f7c54",
+        "after": "e1baef858d99fc037c5b1bd24697c6250b96eb50"
+      },
+      {
+        "path": "core/std/coverage/rust-collections-1.88.tsv",
+        "status": "M",
+        "before_mode": "100644",
+        "after_mode": "100644",
+        "before": "2a90c7be63deb80e5286460a10d3f8e2d9f3b908",
+        "after": "80fc3d46a2a7b349111a5dc4d8fc0e18f7f99273"
+      },
+      {
+        "path": "core/std/coverage/rust-slice-1.88.tsv",
+        "status": "M",
+        "before_mode": "100644",
+        "after_mode": "100644",
+        "before": "bcb5584f97dfbf1fbb2a1a11e126625796b707f3",
+        "after": "021c9c07bf0dfceec2a02bd6cdb3edc390a98268"
+      },
+      {
+        "path": "core/std/deque_search.vive",
+        "status": "M",
+        "before_mode": "100644",
+        "after_mode": "100644",
+        "before": "0d5cde2cd1fc80258ee32d7e1cd888830c6bb01c",
+        "after": "d3f726f7d62874b11219e2a0e8fd6b8e05b68396"
+      },
+      {
+        "path": "core/std/owned-collections.md",
+        "status": "M",
+        "before_mode": "100644",
+        "after_mode": "100644",
+        "before": "b8e83ae5869527c6b0c87bc33db88cbbef75b46c",
+        "after": "a842571bbba54b8b5e97968f83c3719d137b3929"
+      },
+      {
+        "path": "core/std/owned_deque.vive",
+        "status": "M",
+        "before_mode": "100644",
+        "after_mode": "100644",
+        "before": "7b2958802505de932baca8985878ead570707161",
+        "after": "0548e828e6594725da697a01bd9965087310a3f8"
+      },
+      {
+        "path": "core/std/owned_hash_map.vive",
+        "status": "M",
+        "before_mode": "100644",
+        "after_mode": "100644",
+        "before": "43f9763ad325d65f180ce73238caf216a0bbadb5",
+        "after": "50644fb2e03bca199272c020e2e881251b700ff6"
+      },
+      {
+        "path": "core/std/owned_hash_set.vive",
+        "status": "M",
+        "before_mode": "100644",
+        "after_mode": "100644",
+        "before": "859c22b696b734ddcbc51e4a4e3a1e618f27b9fa",
+        "after": "4fd622c6afad508656b591894bbd7beff67177db"
+      },
+      {
+        "path": "core/std/slice.vive",
+        "status": "M",
+        "before_mode": "100644",
+        "after_mode": "100644",
+        "before": "848c2fb27e7603ac51538927d28227be5d3344a3",
+        "after": "1c54011585f4a4b7f6cd8b42634c9b2a4ab458a4"
+      },
+      {
+        "path": "core/std/slice_disjoint_mut.vive",
+        "status": "M",
+        "before_mode": "100644",
+        "after_mode": "100644",
+        "before": "51c25dcd1d9313321545712f689eb22c69117d5c",
+        "after": "0a1af5f4d91a4a2199d8dd5eefbb7b35b434d2e9"
+      },
+      {
+        "path": "core/std/slice_search_by.vive",
+        "status": "M",
+        "before_mode": "100644",
+        "after_mode": "100644",
+        "before": "e9bc2a2b97f04c0297f01525f8fe75f7aeff81fd",
+        "after": "85bb1530759b5fb9b145a87a54ffeff09eeece30"
+      },
+      {
+        "path": "core/std/slice_unstable_by.vive",
+        "status": "M",
+        "before_mode": "100644",
+        "after_mode": "100644",
+        "before": "379fe0df67d891f3915ce68ef4314e61c393faee",
+        "after": "a68bc74edd47c3788b546179f91f1fed8edd613c"
+      },
+      {
+        "path": "core/tests/integration/embedded_sources.py",
+        "status": "A",
+        "before_mode": "000000",
+        "after_mode": "100644",
+        "before": "0000000000000000000000000000000000000000",
+        "after": "a2a844d1cc038005207335bb980d6f96a9ec43f3"
+      }
+    ],
+    "delta_from_old_b7": [
+      {
+        "path": "core/bench/deque-search/ByReference.lean",
+        "status": "M",
+        "before_mode": "100644",
+        "after_mode": "100644",
+        "before": "f8cc34a0add98e079f7397363baad96c8de57468",
+        "after": "503ef9ac09387dc9a0ed2d0c5f6d044ea255a5a6"
+      },
+      {
+        "path": "core/bench/deque-search/README.md",
+        "status": "M",
+        "before_mode": "100644",
+        "after_mode": "100644",
+        "before": "b4869df5c9a369af132d11e64422dc44b0edcee1",
+        "after": "24761320ff9c85d0a5e9a526d4990a8a1e0a74d3"
+      },
+      {
+        "path": "core/bench/deque-search/by.vive",
+        "status": "M",
+        "before_mode": "100644",
+        "after_mode": "100644",
+        "before": "a9d6470be51bc3f960e9b6f588c1334d477d28c5",
+        "after": "86d37b37a63085f46c350897d38b1848e4727dcf"
+      },
+      {
+        "path": "core/bench/deque-search/results/.gitignore",
+        "status": "A",
+        "before_mode": "000000",
+        "after_mode": "100644",
+        "before": "0000000000000000000000000000000000000000",
+        "after": "469726beac8ffb462285b7a00fa132f9e63c86b4"
+      },
+      {
+        "path": "core/bench/deque-transfer/results/rust-vecdeque-1.88.tsv",
+        "status": "M",
+        "before_mode": "100644",
+        "after_mode": "100644",
+        "before": "bdccc09a4f3181593355e5fe08d3490ab893d2bb",
+        "after": "6e931f0cd1da977763343e4a292e14e020c81ba3"
+      },
+      {
+        "path": "core/lakefile.toml",
+        "status": "M",
+        "before_mode": "100644",
+        "after_mode": "100644",
+        "before": "a36faec2fe3a9f69dd838b77ef01ab2151b688a2",
+        "after": "95680e9f57642463bf6c5f4bbabea317af0f4294"
+      },
+      {
+        "path": "core/spec/SPEC.html",
+        "status": "M",
+        "before_mode": "100644",
+        "after_mode": "100644",
+        "before": "4da339bf5a14aeb418ab793981acc88af2fbd998",
+        "after": "c7f9fb3e6961bc5208191f58f580ae71e60a1400"
+      },
+      {
+        "path": "core/spec/SPEC.md",
+        "status": "M",
+        "before_mode": "100644",
+        "after_mode": "100644",
+        "before": "16d2be952b14608222afa943b639f4519f0ed69d",
+        "after": "4b975941e1d462b695a0be0ebdc59440c9b4ed9e"
+      },
+      {
+        "path": "core/std/deque_search.vive",
+        "status": "M",
+        "before_mode": "100644",
+        "after_mode": "100644",
+        "before": "0d5cde2cd1fc80258ee32d7e1cd888830c6bb01c",
+        "after": "d3f726f7d62874b11219e2a0e8fd6b8e05b68396"
+      },
+      {
+        "path": "core/std/owned_deque.vive",
+        "status": "M",
+        "before_mode": "100644",
+        "after_mode": "100644",
+        "before": "7b2958802505de932baca8985878ead570707161",
+        "after": "0548e828e6594725da697a01bd9965087310a3f8"
+      },
+      {
+        "path": "core/tests/integration/embedded_sources.py",
+        "status": "A",
+        "before_mode": "000000",
+        "after_mode": "100644",
+        "before": "0000000000000000000000000000000000000000",
+        "after": "a2a844d1cc038005207335bb980d6f96a9ec43f3"
+      }
+    ],
+    "critical_ab2_comparison": [
+      {
+        "path": "core/Vive",
+        "before": {
+          "mode": "040000",
+          "kind": "tree",
+          "object": "5692decdf886f878d597b626431d7b15cdb93ee5"
+        },
+        "after": {
+          "mode": "040000",
+          "kind": "tree",
+          "object": "5692decdf886f878d597b626431d7b15cdb93ee5"
+        },
+        "unchanged": true
+      },
+      {
+        "path": "core/runtime",
+        "before": {
+          "mode": "040000",
+          "kind": "tree",
+          "object": "a6de444e2561d364499e2f67d464c37d50a83aac"
+        },
+        "after": {
+          "mode": "040000",
+          "kind": "tree",
+          "object": "a6de444e2561d364499e2f67d464c37d50a83aac"
+        },
+        "unchanged": true
+      },
+      {
+        "path": "core/tools",
+        "before": {
+          "mode": "040000",
+          "kind": "tree",
+          "object": "5f5a03ee3cb51ca5f1c57860b887fca8586178bb"
+        },
+        "after": {
+          "mode": "040000",
+          "kind": "tree",
+          "object": "5f5a03ee3cb51ca5f1c57860b887fca8586178bb"
+        },
+        "unchanged": true
+      },
+      {
+        "path": "core/FrontendMain.lean",
+        "before": {
+          "mode": "100644",
+          "kind": "blob",
+          "object": "a091972eccacafc761674e0ce5e6f46326a631ab"
+        },
+        "after": {
+          "mode": "100644",
+          "kind": "blob",
+          "object": "a091972eccacafc761674e0ce5e6f46326a631ab"
+        },
+        "unchanged": true
+      },
+      {
+        "path": "core/NativeMain.lean",
+        "before": {
+          "mode": "100644",
+          "kind": "blob",
+          "object": "3ff36757d5ba9dd616a9b7ea0f0d54e6d8519d80"
+        },
+        "after": {
+          "mode": "100644",
+          "kind": "blob",
+          "object": "3ff36757d5ba9dd616a9b7ea0f0d54e6d8519d80"
+        },
+        "unchanged": true
+      },
+      {
+        "path": "core/HostOwnMain.lean",
+        "before": {
+          "mode": "100644",
+          "kind": "blob",
+          "object": "753699746c95b772e26aab2985c283569b7e106b"
+        },
+        "after": {
+          "mode": "100644",
+          "kind": "blob",
+          "object": "753699746c95b772e26aab2985c283569b7e106b"
+        },
+        "unchanged": true
+      },
+      {
+        "path": "core/PackageMain.lean",
+        "before": {
+          "mode": "100644",
+          "kind": "blob",
+          "object": "ad94eafa296886bc7d98804d25dfa26c4b15a9ac"
+        },
+        "after": {
+          "mode": "100644",
+          "kind": "blob",
+          "object": "ad94eafa296886bc7d98804d25dfa26c4b15a9ac"
+        },
+        "unchanged": true
+      },
+      {
+        "path": "core/Vive.lean",
+        "before": {
+          "mode": "100644",
+          "kind": "blob",
+          "object": "c4af03a34725a276d56c2afa03752226fd955255"
+        },
+        "after": {
+          "mode": "100644",
+          "kind": "blob",
+          "object": "c4af03a34725a276d56c2afa03752226fd955255"
+        },
+        "unchanged": true
+      },
+      {
+        "path": "core/lakefile.toml",
+        "before": {
+          "mode": "100644",
+          "kind": "blob",
+          "object": "a36faec2fe3a9f69dd838b77ef01ab2151b688a2"
+        },
+        "after": {
+          "mode": "100644",
+          "kind": "blob",
+          "object": "95680e9f57642463bf6c5f4bbabea317af0f4294"
+        },
+        "unchanged": false
+      },
+      {
+        "path": "core/lake-manifest.json",
+        "before": {
+          "mode": "100644",
+          "kind": "blob",
+          "object": "b5a6de525ad898ad75b413b98118ba225568c707"
+        },
+        "after": {
+          "mode": "100644",
+          "kind": "blob",
+          "object": "b5a6de525ad898ad75b413b98118ba225568c707"
+        },
+        "unchanged": true
+      },
+      {
+        "path": "core/lean-toolchain",
+        "before": {
+          "mode": "100644",
+          "kind": "blob",
+          "object": "7aca1d8a939cc24c413eddd793671cdce7070b74"
+        },
+        "after": {
+          "mode": "100644",
+          "kind": "blob",
+          "object": "7aca1d8a939cc24c413eddd793671cdce7070b74"
+        },
+        "unchanged": true
+      },
+      {
+        "path": "core/std/structural_keys.vive",
+        "before": {
+          "mode": "100644",
+          "kind": "blob",
+          "object": "7346d69dd2429ad9c096eb0091d864da325531be"
+        },
+        "after": {
+          "mode": "100644",
+          "kind": "blob",
+          "object": "7346d69dd2429ad9c096eb0091d864da325531be"
+        },
+        "unchanged": true
+      },
+      {
+        "path": "core/std/byte_scans.vive",
+        "before": {
+          "mode": "100644",
+          "kind": "blob",
+          "object": "33ea1254d2832de4a34fcacf83e88518fad9be4a"
+        },
+        "after": {
+          "mode": "100644",
+          "kind": "blob",
+          "object": "33ea1254d2832de4a34fcacf83e88518fad9be4a"
+        },
+        "unchanged": true
+      },
+      {
+        "path": "core/std/byte_search.vive",
+        "before": {
+          "mode": "100644",
+          "kind": "blob",
+          "object": "29b93bbbc9692555833871b73e9e7cb72ea62122"
+        },
+        "after": {
+          "mode": "100644",
+          "kind": "blob",
+          "object": "29b93bbbc9692555833871b73e9e7cb72ea62122"
+        },
+        "unchanged": true
+      },
+      {
+        "path": "core/std/word_byte_lanes.vive",
+        "before": {
+          "mode": "100644",
+          "kind": "blob",
+          "object": "6db4b08d9d3681dc0733aaca4dab07f8105de7c8"
+        },
+        "after": {
+          "mode": "100644",
+          "kind": "blob",
+          "object": "6db4b08d9d3681dc0733aaca4dab07f8105de7c8"
+        },
+        "unchanged": true
+      },
+      {
+        "path": "core/std/ieee_bits.vive",
+        "before": {
+          "mode": "100644",
+          "kind": "blob",
+          "object": "9ff8b9435621119b0c5e2229e4e80965ff92837c"
+        },
+        "after": {
+          "mode": "100644",
+          "kind": "blob",
+          "object": "9ff8b9435621119b0c5e2229e4e80965ff92837c"
+        },
+        "unchanged": true
+      }
+    ],
+    "original_qualification": {
+      "source_revision": "bae5e3e6db2268b8f00e66564a53c9bc45af5815",
+      "core_tree": "f168951166db44235400b46ecc0c6372ec14b911",
+      "actual_build_revision": "ab2abe19561b66705c342876053edaedc9932f82",
+      "successful_checks": 4,
+      "successful_complete_snapshots": 4,
+      "failed_import_materializations": 1,
+      "actual_tool_objects_unchanged_before_after": true,
+      "delta_to_current": [
+        {
+          "path": "core/spec/SPEC.html",
+          "before": "447a3a9108fbbc5ed3bccb9f99db356a5bd788ff",
+          "after": "4da339bf5a14aeb418ab793981acc88af2fbd998",
+          "before_mode": "100644",
+          "after_mode": "100644",
+          "status": "M"
+        },
+        {
+          "path": "core/spec/SPEC.md",
+          "before": "8aa2915063939d3de9687e9987265be70ccaabcb",
+          "after": "16d2be952b14608222afa943b639f4519f0ed69d",
+          "before_mode": "100644",
+          "after_mode": "100644",
+          "status": "M"
+        }
+      ],
+      "interface_reuse_basis": "All actual loaded provider/library bytes and sixteen Core compiler/runtime/build/embedded inputs match; current tree differs from original qualification only by the two exact paired spec files. Original producing pins remain historical."
+    },
+    "first_failed_materialization": {
+      "phase": "actual Core check",
+      "returncode": 1,
+      "stderr": {
+        "bytes": 260,
+        "blob": "7a64c5a9719bccf1fcb5620f43ada5f7b3c276f1",
+        "logical_path": "initial/streams/variant-check.stderr"
+      },
+      "reason": "Absolute path import rejected; corrected only the single import token to a relative spelling resolving to the same canonical real provider.",
+      "classification": "Unready materialization, preserved; never a successful Source refusal or fabricated missing-provider denial."
+    },
+    "changed_loaded_stdlib_at_ab2": [
+      {
+        "path": "core/std/btree.vive",
+        "actual_build_blob": "b9c50dfa4178cf39f7a667c02ff3478eae627ff9",
+        "checked_current_blob": "0a0512070e78c990ff6776da4041848666c41a74",
+        "changes": "Adds btree_remove_entry with retained ref<K> query and btree_remove returning value while dropping resident key; btree_take delegates through a local query ref. Adds BTreeIntoProjection owning pair-iterator wrappers for keys/values, next/back, len, pair recovery, empty release and drop. Earlier failure/success ownership headers and partner-drop duties are checked by ordinary Core.",
+        "qualification": "Actual unchanged ab2 vive check and declarations --snapshot admitted the entire current seven-file variant closure, including this loaded changed btree source. This is not rebuilt-current tools or native execution.",
+        "variant_replacement_path_unchanged": "The actual replace_key provider and btree_set replacement declarations/bodies are unchanged; the reviewed btree delta changes removal and consuming projections, not the replacement path. The complete current imported btree source was nevertheless actually admitted and snapshotted."
+      }
+    ]
+  },
+  "tool_artifacts_projection": "Ordered exact {path,bytes,blob} projection of approval5266 actual completed incremental build. Full approval/build and actual ELF checks retain all observed file identities. Unchanged original executable bytes/inodes were reused, not newly relinked; this relative-path projection grants no new machine authority.",
+  "trust": "Fixed actual new-build/source approval only after Root verification. Historical ab2/e4/b7 observations are not relabeled. Provider byte/recipe identity is source evidence; all four fresh complete interfaces remain an actual gate. Unknown tree/input/profile refuses.",
+  "limits": [
+    "Fresh means a newly observed successful incremental build invocation at5d8, not freshly relinked executables: all three installed byte objects and identity6 values are unchanged. Fresh provider-interface and downstream product gates remain pending.",
+    "Old actual compiled-query ELF720751 and its historical build remain untouched",
+    "No generic allow-delta, semantic/native theorem, default language change or new public facts/edit authority"
+  ],
+  "normal_tools_contract_supplement": {
+    "contract_git": "e149619ea37cfc6aa6833f9e36c02904714ff57c",
+    "contract_path": "surface/tests/pattern-scope-composition/normal-tools/cases.json",
+    "frozen_trust": {
+      "actual_build": "ab2abe19561b66705c342876053edaedc9932f82",
+      "build_approval": "e4d45d7ebb4b3acfb9e98a5c4489e60598555f0e",
+      "core_review_git": "b7a3354aebef603656f089b7cb5e6a0e9583885e",
+      "core_review_path": "surface/tests/pattern-scope-composition/core-intake.json",
+      "core_review_blob": "7cb5e487b4299cde9963ac7f06bd3a6d0d7db4ad",
+      "current_core_tree": "d9858203e53558d22fbf10917f3c95acb0e00a07"
+    },
+    "classification": "Root-reviewed-installation-only-replacement",
+    "replacement_actual_build": "5d8dd9d14ad0ee5f5df065f4926bcf4e2762dce5",
+    "replacement_build_approval_git": "5266bb8dd8a96a1c3121dc137229376d2226d1d1",
+    "replacement_core_tree": "f98cf8aa54e78a6624b172588fe17af15c31c8b1",
+    "unchanged": "All frozen Source/body/API/context/editor/rejection/behavior literals and historical qualification labels"
+  },
+  "build_execution_observation": {
+    "unchanged_artifact_bytes_and_identity6": true,
+    "meaning": "A new actual incremental build completed at the named revision. All three pre/post executable byte objects and identity6 values remain unchanged; no newly relinked, clean rebuild or reproducibility claim."
+  }
+}

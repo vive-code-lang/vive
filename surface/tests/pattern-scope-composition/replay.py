@@ -7,16 +7,18 @@ WordGroup opt-in is never inferred from the presence of a scope marker.
 After Root reviews/commits this receiver, from the repository root:
   python3 -B surface/tests/pattern-scope-composition/replay.py \
     --source-revision PRODUCER --lake /absolute/path/to/lake \
-    --build-report /absolute/path/to/actual-ab2-build.json \
+    --build-report /absolute/path/to/core-refresh-post-deque-01/build.json \
     --reader-report /absolute/path/to/count-resource-adapter-runtime-02/report.json \
     --transport-report /absolute/path/to/r2-transport-01/report.json \
-    --core-review-git b7a3354aebef603656f089b7cb5e6a0e9583885e \
-    --core-review-blob 7cb5e487b4299cde9963ac7f06bd3a6d0d7db4ad \
+    --core-review-git ROOT_SELECTED_REFRESH_INTAKE_COMMIT \
+    --core-review-blob 498e9b1dabf106160c66681662f30f1be030364e \
     --artifacts "$PWD/.local/object-model-research/pattern-scope-replay-normal-01"
 Repeat with python3 -O -B and a different fresh artifacts directory. This receiver
 is unrun when authored. It checks Source through an internal ordinary Graph
 process against fresh actual interfaces; it does not qualify public CLI/editor
 revision semantics. Admission-only budget rows do not instrument clone allocation.
+The selected incremental build completed at 5d8 with unchanged installed ELF
+bytes and identities. Historical normal02 uses its original 7c/ab2/e4 profile.
 """
 import argparse
 from copy import deepcopy
@@ -34,10 +36,12 @@ sys.dont_write_bytecode = True
 ROOT = next(p for p in Path(__file__).resolve().parents if (p/'surface/AGENTS.md').is_file())
 HERE = 'surface/tests/pattern-scope-composition/'
 FIXTURE = 'bae5e3e6db2268b8f00e66564a53c9bc45af5815'
-BUILD = 'ab2abe19561b66705c342876053edaedc9932f82'
-BUILD_TREE = 'aadd25d10ead975422d681ae5c2f12dcfaaf6209'
-BUILD_APPROVAL = 'e4d45d7ebb4b3acfb9e98a5c4489e60598555f0e'
-BUILD_APPROVAL_PATH = 'surface/tests/context/focused-edits/facts/ordinary-build-approval.json'
+BUILD = '5d8dd9d14ad0ee5f5df065f4926bcf4e2762dce5'
+BUILD_TREE = 'f98cf8aa54e78a6624b172588fe17af15c31c8b1'
+BUILD_APPROVAL = '5266bb8dd8a96a1c3121dc137229376d2226d1d1'
+BUILD_APPROVAL_PATH = HERE+'refresh-build-approval.json'
+CORE_REVIEW_PATH = HERE+'core-intake-refresh.json'
+CORE_REVIEW_BLOB = '498e9b1dabf106160c66681662f30f1be030364e'
 ADAPTER = '5d082c9142a4f1dfafbf8233c9741bfcb844e050'
 TRANSPORT = 'd9cefe1b98b08d908433bfe20e99a087be62404a'
 ADIR = 'surface/authoring/count-resource/'
@@ -63,6 +67,12 @@ def same(a, b, message):
          json.dumps(b, sort_keys=True, allow_nan=False), message)
 
 
+def python_flags():
+    """Interpreter flags are per process; execv does not inherit -O."""
+    need(sys.flags.optimize in (0, 1, 2), 'unsupported Python optimization level')
+    return ([] if sys.flags.optimize == 0 else ['-O' if sys.flags.optimize == 1 else '-OO']) + ['-B']
+
+
 def source_actor(argv):
     """Fresh ordinary graph + actual complete interface, with no target execution."""
     p = argparse.ArgumentParser(); p.add_argument('action', choices=('check','api','emit'))
@@ -70,7 +80,19 @@ def source_actor(argv):
     p.add_argument('snapshot', type=Path); p.add_argument('--word', action='store_true')
     p.add_argument('--variant', action='store_true'); p.add_argument('--entry')
     p.add_argument('--style', choices=('inline','shared')); p.add_argument('--output', type=Path)
-    a = p.parse_args(argv); sys.path.insert(0, str(ROOT))
+    p.add_argument('--expect-optimize', type=int, choices=(0,1,2), required=True)
+    p.add_argument('--mode-evidence', type=Path, required=True)
+    a = p.parse_args(argv)
+    mode = dict(optimization=sys.flags.optimize, expected=a.expect_optimize,
+                interpreter=sys.executable, dont_write_bytecode=sys.dont_write_bytecode,
+                compiler_modules_loaded=sorted(n for n in sys.modules if n.startswith('surface.compiler')))
+    a.mode_evidence.parent.mkdir(parents=True, exist_ok=True)
+    with a.mode_evidence.open('x') as stream:
+        stream.write(json.dumps(mode, sort_keys=True) + '\n')
+    a.mode_evidence.chmod(0o644)
+    need(mode['optimization'] == mode['expected'], 'Source interpreter optimization differs from request')
+    need(mode['compiler_modules_loaded'] == [], 'Source compiler imported before mode admission')
+    sys.path.insert(0, str(ROOT))
     from surface.compiler.core_calls import CoreLibrary, VariantCall, OutcomeCall
     from surface.compiler.failure_scopes import _Parser
     from surface.compiler.model import Diagnostic
@@ -209,6 +231,7 @@ def receiver(args):
         runtime_trust='Ordinary Python/Lake/Lean/Clang installation, compiled Lean modules, OS and shared libraries remain '
             'trusted; this receiver is not a captured/sealed checker or an atomic filesystem certificate.',
         profile=dict(styles=['inline','shared'],native=list(MODES),WordGroup='explicit internal opt-in only',
+                     Source_Python_optimization=sys.flags.optimize,
                      untracked_discovery='full at every source/tool boundary and final; tracked-only at registered native ELF calls'),
         provider_profiles={},units=[],admissions=[],observations=[],planned=None)
     for path in tools.values():
@@ -230,7 +253,7 @@ class Replay:
         self.stage = 'preflight'; self.validated = []
         self.env = {k:os.environ[k] for k in ('PATH','HOME','LANG','LD_LIBRARY_PATH','TMPDIR') if k in os.environ}
         self.env.update(PATH=str(Path(self.r.tools['lake']).parent)+':/usr/sbin:/usr/bin:/bin',
-                        LC_ALL='C.UTF-8',TZ='UTC',PYTHONDONTWRITEBYTECODE='1')
+                        LC_ALL='C.UTF-8',TZ='UTC',PYTHONDONTWRITEBYTECODE='1',LEAN_NUM_THREADS='1')
         self.r.data['selected_environment'] = self.env
 
     def keep(self, path, text, role):
@@ -248,7 +271,7 @@ class Replay:
             need(not binary.exists() and not binary.is_symlink(), 'preexisting native output');r.owned.append(binary)
         row = dict(label=label,argv=list(map(str,argv)),cwd=str(ROOT/'core'),environment=self.env,
                    timeout=timeout,outcome='attempted',validated=False)
-        row['launcher_argv'] = [r.tools['python'],'-B',str(ROOT/HERE/'replay.py'),'--_exec',*row['argv']]
+        row['launcher_argv'] = [r.tools['python'],*python_flags(),str(ROOT/HERE/'replay.py'),'--_exec',*row['argv']]
         r.data['commands'].append(row);r.save()
         def streams(error):
             for key in ('stdout','stderr'):
@@ -291,28 +314,40 @@ class Replay:
 
     def source(self, action, source, profile, label, *, entry=None, style=None, output=None, word=None, variant=False):
         p = self.providers[profile]
-        argv = [self.r.tools['python'],'-B',ROOT/HERE/'replay.py','--_source',action,source,p['root'],p['snapshot']]
+        evidence = self.r.out/'python-modes'/(label+'.json')
+        argv = [self.r.tools['python'],*python_flags(),ROOT/HERE/'replay.py','--_source',
+                action,source,p['root'],p['snapshot'],'--expect-optimize',str(sys.flags.optimize),
+                '--mode-evidence',evidence]
         selected_word = word if word is not None else profile == 'word_group'
         if selected_word: argv.append('--word')
         if variant: argv.append('--variant')
         for flag,value in [('--entry',entry),('--style',style),('--output',output)]:
             if value is not None: argv.extend([flag,value])
-        return self.run(label,argv)
+        done = self.run(label,argv)
+        actual = self.rt.decode(evidence.read_text())
+        same(actual,dict(optimization=sys.flags.optimize,expected=sys.flags.optimize,
+                        interpreter=self.r.tools['python'],dont_write_bytecode=True,
+                        compiler_modules_loaded=[]),'Source child did not prove requested Python mode')
+        self.r.retain(evidence,role='actual-preimport-Source-Python-mode')
+        return done
 
     def preflight(self):
         a=self.args;r=self.r
         need(sys.platform.startswith('linux'), 'native FILE/retirement receiver requires Linux')
         for pin in (a.source_revision,a.core_review_git,a.core_review_blob):self.rt.immutable(pin)
+        same(a.core_review_path,CORE_REVIEW_PATH,'wrong fixed current intake path')
+        same(a.core_review_blob,CORE_REVIEW_BLOB,'wrong fixed current intake object')
         review_text = self.frozen(a.core_review_git,a.core_review_path)
         need(blob(review_text.encode()) == a.core_review_blob, 'wrong independently selected Core intake blob')
         review = self.rt.decode(review_text)
-        same(review['schema'],'pattern-scope-Core-source-correspondence/1','wrong Core intake schema')
-        same(review['status'],'Root-approved-exact-intake-not-fresh-build','Core intake not independently approved')
+        same(review['schema'],'pattern-scope-Core-source-correspondence/2','wrong Core intake schema')
+        same(review['status'],'Root-approved-exact-fresh-build','Core intake not independently approved')
         same([review[k] for k in ('actual_build_revision','actual_build_approval_git','actual_build_core_tree')],
              [BUILD,BUILD_APPROVAL,BUILD_TREE],'actual build correspondence changed')
         same(r.git('rev-parse',a.source_revision+':core').strip(),review['reviewed_core_tree'],'current Core tree not approved')
         same(r.git('rev-parse',BUILD+':core').strip(),BUILD_TREE,'actual build tree pin differs')
         changed=review['changed_paths']
+        same(changed,[],'current fixed fresh-build profile permits no Core postimage delta')
         same(r.git('diff','--name-only','--no-renames',BUILD,a.source_revision,'--','core').splitlines(),
              [x['path'] for x in changed],'Core delta exceeds fixed review')
         for row in changed:
@@ -325,12 +360,37 @@ class Replay:
             for pin in (BUILD,a.source_revision):
                 same(r.git('rev-parse',pin+':'+row['path']).strip(),row['before'],'critical Core input differs')
             same(row['before'],row['after'],'critical Core input changed')
-        approval=self.rt.decode(self.frozen(BUILD_APPROVAL,BUILD_APPROVAL_PATH))['build']
+        authority=self.rt.decode(self.frozen(BUILD_APPROVAL,BUILD_APPROVAL_PATH))
+        same([authority['schema'],authority['status']],
+             ['pattern-scope-refresh-build-approval/1','Root-approved-completed-actual-build'],
+             'wrong fixed fresh-build authority')
+        approval=authority['build']
         raw=a.build_report.read_bytes()
         need(blob(raw)==approval['report_blob']==review['build_report_blob'],'wrong actual build receipt')
         # Fixed approved build metadata alone may contain finite elapsed floats.
         build=json.loads(raw)
+        same(build['schema'],'Vive-actual-Core-build/1','wrong actual fresh-build receipt schema')
         same([build[k] for k in ('revision','core_tree','status','exit_code')],[BUILD,BUILD_TREE,'passed',0],'actual build failed/mislabeled')
+        same(build['first_failure'],None,'actual build retained a failure')
+        same(build['command'],approval['command'],'actual build command differs')
+        same(build['environment'],approval['environment'],'actual build environment differs')
+        same(build['command'],[r.tools['lake'],'build','Vive','vive','declarations','nativeC'],
+             'wrong actual refresh target set/order')
+        same(build['target_directory'],str(ROOT/'core/.lake/build'),'wrong actual refresh target directory')
+        same(build['source_paths'],r.git('ls-tree','-r','--name-only',BUILD,'--','core').splitlines(),
+             'actual build source path inventory differs')
+        need(len(build['commands'])==1,'actual refresh command inventory differs')
+        command=build['commands'][0]
+        same({k:command[k] for k in ('label','argv','cwd','outcome','returncode')},
+             dict(label='actual-Core-refresh',argv=build['command'],cwd=approval['cwd'],
+                  outcome='completed',returncode=0),'actual refresh command incomplete')
+        same(approval['cwd'],str(ROOT/'core'),'actual build cwd differs')
+        for key in ('stdout','stderr'):
+            stream=command[key]
+            need(type(stream['bytes']) is int and stream['bytes']>=0 and
+                 type(stream['identity']) is list and len(stream['identity'])==6,
+                 'actual build stream record incomplete')
+            self.rt.immutable(stream['blob'])
         same(build['tool_artifacts'],approval['tool_artifacts'],'wrong actual build artifacts')
         same(review['tool_artifacts'],[dict(path='core/.lake/build/bin/'+n,bytes=x['bytes'],blob=x['blob'])
              for n,x in zip(('vive','declarations','nativeC'),approval['tool_artifacts'])],
@@ -416,7 +476,7 @@ class Replay:
                 closure.append((path,text))
             same(len(closure),offered['source_count'],'incomplete materialized provider closure')
             root=(tree/HERE/'providers/reader-variant.vive' if name=='variant' else tree/root_recipe['path'])
-            same(closure[0][0],root,'provider entry is not first closure member')
+            need(closure[0][0]==root,'provider entry is not first closure member')
             self.check(root,'provider-'+name+'-check')
             snapshot=self.snapshot(root,'provider-'+name+'-snapshot',closure)
             canonical=(json.dumps(snapshot['interface'],sort_keys=True,ensure_ascii=False,separators=(',',':'),allow_nan=False)+'\n').encode()
@@ -594,7 +654,7 @@ def main():
     p.add_argument('--cc',default='/usr/sbin/clang');p.add_argument('--build-report',required=True,type=Path)
     p.add_argument('--reader-report',required=True,type=Path);p.add_argument('--transport-report',required=True,type=Path)
     p.add_argument('--core-review-git',required=True);p.add_argument('--core-review-blob',required=True)
-    p.add_argument('--core-review-path',default=HERE+'core-intake.json')
+    p.add_argument('--core-review-path',default=CORE_REVIEW_PATH)
     p.add_argument('--artifacts',required=True,type=Path);args=p.parse_args()
     need(Path(__file__).resolve()==ROOT/HERE/'replay.py','promote/freeze this receiver before use')
     replay=None;failure=None

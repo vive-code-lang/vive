@@ -21,8 +21,12 @@ both cumulative snapshot/normalized expansion budgets remain bounded. The old
 unrelated-function rejection packet stays historical; the new contract explicitly
 adopts that source. Paired draft.97/contract108 records the admission change.
 
-Next qualify real provider binding and the independent Source→Core→Reference/native
-histories, then normal tools and a fair complete-source screen. This is no new
+The normal composition replay at `7c1d1be3e` now passes 809 actors, 102 Reference
+and 204 native observations with all 52 outputs retired. Runtime retention and
+independent original/restored saved auditing now pass, including nine corruption
+groups per reader mode and all 2287 restored runtime members. Next qualify explicit optimized Source
+subprocesses/product preservation, the frozen normal CLI/body-edit flow and
+unmasked module values, then a fair complete-source screen. This is no new
 grammar, cleanup policy, Core implementation/ABI or promised token gain. Keep the
 negative E05 result and stronger full-source/Core controls before further model
 trials.
@@ -1013,6 +1017,17 @@ Bound inference, generic expansion, compile-time evaluation, diagnostics and opt
 
 Use closed interfaces and dependency-tracked queries for incremental checking. Public range, effect, layout or ownership changes invalidate callers. Compare worker counts and cache modes for identical diagnostics and checked results. Give small projects a sequential path when parallel scheduling costs more than it saves. Runtime parallelism is a separate requirement from parallel compiler checking.
 
+Investigate [command-specific qualification footprints](../docs/research/qualification-footprints.md)
+as an S4 tooling candidate. Bind actual compiler/install inputs, embedded DSL,
+loaded provider closure, options, native headers and Reference products; the
+current sixteen checks alone are insufficient. First freeze a bounded inventory
+and independent invalidation controls, then compare it with the conservative
+whole-Core-tree policy. Preserve original tool/build identity and complete
+snapshots; required semantic checks remain required. The separate reproduced
+[embedded-input gap](../docs/research/embedded-build-inputs/README.md) has a focused
+Core-owner fix and establishes no compiler-speed or cache-policy win.
+
+
 ## Milestones and gates
 
 These are deliverable gates, not calendar promises. Preserve the existing G0-G6 and B001-B017 identifiers in the research roadmap.
@@ -1697,3 +1712,38 @@ still uses 458 tokens with the provider versus774/776 Core, missing the floor;
 cosmetic naming is not the next mechanism.
 Preserve the original controls and measure useful task costs before adding
 syntax solely to improve this one source row.
+
+### Pattern composition checkpoint and next body-level step
+
+The separate-function [pattern/scope qualification](tests/pattern-scope-composition/results/followups-summary.json)
+now passes its normal runtime, optimized product correspondence, ordinary
+CLI/edit in both Python modes, and the distinct module/actual-edited-file
+runtime. Preserve the original 20-case packet and all producing revisions.
+The [complete source-form screen](tests/pattern-scope-composition/SOURCE-COST.md)
+removes 27 tokens, about 8% of Source or 4.5% with its provider. Both forms are
+Surface; this does not pass direct-Core or whole-agent minimum 2× acceptance.
+The completed E05 study remains negative. Do not repeat its passing tiny task.
+
+After restored evidence inspection/publication, the next S2 candidate is a
+scalar Result pattern directly inside a resource-scope function. This would
+remove an artificial helper boundary, using existing syntax and Core operations.
+It is **not implemented**: the current same-function S_SCOPE rule remains.
+
+Freeze independent behavior, ordinary-match controls, exact public contracts,
+refusals and budget boundaries before implementation. Preserve one RHS evaluation,
+one selected lexical continuation, error zero, explicit keep/replace, produced
+payload guards, cleanup after consumed close and final ordinary custody checking.
+Capture any raw-node identity inside the actual parser/checking pipeline, after
+Graph reparsing. Moving the actual immediate-list tail must not copy it, change
+duplicate-name rules, retain private Binding/Type objects or bypass global costs.
+
+The first bounded contract must explicitly settle placement, prefix propagation,
+selected Err/discard/Bool/local Result forms and differing error domains. One
+marker alone does not bound owner creation: ordinary helpers/acquisitions can
+introduce additional owners. Define and test that boundary without weakening
+earlier unmarked profiles. Keep owning/VariantCall, loop/import/host mixtures and
+broader compositions at their independently declared limits. Native behavior,
+normal edit flow and useful complete costs remain separate follow-on gates.
+Coordinate an actual checked Core failure with Jeff; do not speculate changes
+to his shared-fault or build-dependency work. No new runtime, ABI, production
+syntax freeze or performance claim is selected here.

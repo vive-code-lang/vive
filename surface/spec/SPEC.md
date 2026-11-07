@@ -759,9 +759,21 @@ The separate [composition contract](../tests/pattern-scope-composition/CONTRACT.
 was frozen at `bae5e3e6d` before implementation. Its explicit migration adopts the
 old unrelated-function example; the original rejection packet and receipts stay
 unchanged. Source-only regressions pass, including ordinary custody, imported
-constructor identity and both shared budget boundaries. Actual provider binding
-and Source-to-Core-to-native composition qualification remain separate gates;
-the earlier scalar replay does not qualify the new combination.
+constructor identity and both shared budget boundaries. The separate normal
+[composition replay](../tests/pattern-scope-composition/results/summary.json) at
+`7c1d1be3e` passes 809 actors, 102 Reference and 204 native observations; all 52
+binaries are retired. Its independent saved reader passes both Python modes and
+nine corruption groups per mode. All 2287 runtime evidence members standard-restore
+with exact bytes/modes. These are informed finite checks, including actual Reader
+and explicitly selected WordGroup providers. The separate
+[followup gates](../tests/pattern-scope-composition/results/followups-summary.json)
+at `28c6c4f13` pass 157 optimized-product commands and 58 normal CLI/edit commands
+per Python mode. Complete Core/maps, snapshots and C permit historical runtime
+reuse; those comparisons add no new native observations. A separate run at
+`ce8f67934` adds ten Reference/14 native module/actual-edited-file observations
+and retires six outputs. Normal Source execution, saved-reader optimization,
+optimized products and these new finite runtime observations remain distinct.
+The earlier scalar replay is not relabeled as evidence for this combination.
 
 Core accepts a final standalone `?` on a fallible instruction. It returns the declared `err` slot context without synthesizing cleanup; that context must already meet the procedure's return obligations. This Core shorthand does not implement Surface's `Result` operation or its scope cleanup. Surface postfix `?` is separately implemented by S-RESULT-005; resource cleanup and the broader outcome connector remain pending.
 

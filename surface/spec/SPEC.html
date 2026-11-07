@@ -636,9 +636,21 @@ No production syntax freeze, runtime-overhead or token-efficiency win follows.</
 was frozen at <code>bae5e3e6d</code> before implementation. Its explicit migration adopts the
 old unrelated-function example; the original rejection packet and receipts stay
 unchanged. Source-only regressions pass, including ordinary custody, imported
-constructor identity and both shared budget boundaries. Actual provider binding
-and Source-to-Core-to-native composition qualification remain separate gates;
-the earlier scalar replay does not qualify the new combination.</p>
+constructor identity and both shared budget boundaries. The separate normal
+<a href="../tests/pattern-scope-composition/results/summary.json">composition replay</a> at
+<code>7c1d1be3e</code> passes 809 actors, 102 Reference and 204 native observations; all 52
+binaries are retired. Its independent saved reader passes both Python modes and
+nine corruption groups per mode. All 2287 runtime evidence members standard-restore
+with exact bytes/modes. These are informed finite checks, including actual Reader
+and explicitly selected WordGroup providers. The separate
+<a href="../tests/pattern-scope-composition/results/followups-summary.json">followup gates</a>
+at <code>28c6c4f13</code> pass 157 optimized-product commands and 58 normal CLI/edit commands
+per Python mode. Complete Core/maps, snapshots and C permit historical runtime
+reuse; those comparisons add no new native observations. A separate run at
+<code>ce8f67934</code> adds ten Reference/14 native module/actual-edited-file observations
+and retires six outputs. Normal Source execution, saved-reader optimization,
+optimized products and these new finite runtime observations remain distinct.
+The earlier scalar replay is not relabeled as evidence for this combination.</p>
 <p>Core accepts a final standalone <code>?</code> on a fallible instruction. It returns the declared <code>err</code> slot context without synthesizing cleanup; that context must already meet the procedure's return obligations. This Core shorthand does not implement Surface's <code>Result</code> operation or its scope cleanup. Surface postfix <code>?</code> is separately implemented by S-RESULT-005; resource cleanup and the broader outcome connector remain pending.</p>
 <p>A frontend that emits a direct Core call can rely on Core omitting an unreachable ordinary refusal edge when the resolved nonempty local body contains no <code>return err</code>. Byte-window preflight can still refuse before entry, and a modeled fault still unwinds. Surface Result tags and declared outcome contexts keep their existing meaning. <a href="../../core/spec/SPEC.html#vc-003">Core outcome rule</a></p>
 </section><section class="chapter"><h2 id="ownership-and-finalization">Ownership and finalization</h2>

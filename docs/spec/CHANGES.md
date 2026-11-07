@@ -13,9 +13,19 @@ its existing shared 8192 limit. Ordinary custody and pattern budgets remain.
 The independent twenty-case packet was frozen at `bae5e3e6d`. Its C01 explicitly
 adopts the historical unrelated-function example without editing the old refusal
 or receipts. Forty-eight affected Source tests pass normally and under optimized
-Python; all 1,861 Python regressions pass. Provider binding and actual composed
-Reference/native qualification remain separate gates. Both references were
-reviewed: Core already supplies the required operations, slots, guards, custody
+Python; all 1,861 Python regressions pass. The normal composition replay at
+`7c1d1be3e` now passes 809 actors, 102 Reference/204 native observations and all
+52 output retirements. Independent saved reading, nine corruptions per reader
+mode and all 2287 restored runtime members pass. The first preflight receiver
+failure is preserved. The separate followup at `28c6c4f13` passes 157 optimized
+product commands and 58 CLI/edit commands per Python mode. At `ce8f67934`, the
+module/actual-edited-file run adds ten Reference/14 native observations and six
+retirements. Complete product correspondence reuses historical runtime; it is
+not fresh optimized native execution. These evidence updates retain draft.97 /
+contract108 and change no language admission. Both references were reviewed;
+Core's existing companion rule
+and composition link remain compatible without an editorial Core-source change:
+Core already supplies the required operations, slots, guards, custody
 and word ABI. No Core implementation or source-lock refresh is needed. No cost,
 performance, broader resource capability or native theorem follows.
 

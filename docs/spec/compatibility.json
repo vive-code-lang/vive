@@ -58,9 +58,11 @@
           "contract": "surface/tests/pattern-scope-composition/CONTRACT.md",
           "cases": "surface/tests/pattern-scope-composition/cases.json",
           "freeze": "bae5e3e6db2268b8f00e66564a53c9bc45af5815",
-          "status": "implemented-source-regressions-pass-provider-and-runtime-qualification-separate",
+          "status": "finite-normal-runtime-saved-audit-and-verified-retention-pass",
           "migration": "Original using-in-unrelated-function refusal and receipts remain historical; C01 explicitly adopts separate-function composition.",
-          "core_compatibility": "Existing Core operations and ABI unchanged; no reviewed-source lock refresh."
+          "core_compatibility": "Existing Core operations and ABI unchanged; no reviewed-source lock refresh.",
+          "runtime_evidence": "surface/tests/pattern-scope-composition/results/summary.json",
+          "runtime": "Normal Source7c1:809actors,102Reference/204native,52retired. Nine offline corruptions per reader mode. Optimized products and normal tools remain separate unrun gates."
         }
       },
       "count_iteration_scope": "Normal scalar and read-only-host serial zero-based half-open count loops; captured guarded endpoint, deferred exact nominal zero-domain, immutable binding identity, dedicated continue latch; zero-trip bodies fully checked and conservative returns. Existing checked Core slots, branches, comparisons, word addition and domain guards suffice; no Core code, ABI or reviewed-source change.",
@@ -206,9 +208,11 @@
           "contract": "surface/tests/pattern-scope-composition/CONTRACT.md",
           "cases": "surface/tests/pattern-scope-composition/cases.json",
           "freeze": "bae5e3e6db2268b8f00e66564a53c9bc45af5815",
-          "status": "implemented-source-regressions-pass-provider-and-runtime-qualification-separate",
+          "status": "finite-normal-runtime-saved-audit-and-verified-retention-pass",
           "migration": "Original using-in-unrelated-function refusal and receipts remain historical; C01 explicitly adopts separate-function composition.",
-          "core_compatibility": "Existing Core operations and ABI unchanged; no reviewed-source lock refresh."
+          "core_compatibility": "Existing Core operations and ABI unchanged; no reviewed-source lock refresh.",
+          "runtime_evidence": "surface/tests/pattern-scope-composition/results/summary.json",
+          "runtime": "Normal Source7c1:809actors,102Reference/204native,52retired. Nine offline corruptions per reader mode. Optimized products and normal tools remain separate unrun gates."
         }
       },
       "resource_count_composition": {
@@ -4661,9 +4665,11 @@
         "contract": "surface/tests/pattern-scope-composition/CONTRACT.md",
         "cases": "surface/tests/pattern-scope-composition/cases.json",
         "freeze": "bae5e3e6db2268b8f00e66564a53c9bc45af5815",
-        "status": "implemented-source-regressions-pass-provider-and-runtime-qualification-separate",
+        "status": "finite-normal-runtime-saved-audit-and-verified-retention-pass",
         "migration": "Original using-in-unrelated-function refusal and receipts remain historical; C01 explicitly adopts separate-function composition.",
-        "core_compatibility": "Existing Core operations and ABI unchanged; no reviewed-source lock refresh."
+        "core_compatibility": "Existing Core operations and ABI unchanged; no reviewed-source lock refresh.",
+        "runtime_evidence": "surface/tests/pattern-scope-composition/results/summary.json",
+        "runtime": "Normal Source7c1:809actors,102Reference/204native,52retired. Nine offline corruptions per reader mode. Optimized products and normal tools remain separate unrun gates."
       }
     },
     "count_iteration": {
