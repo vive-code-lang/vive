@@ -25,6 +25,7 @@ CASES = {
         ((1, 9, 2, 3), 0), ((1, 9, 1, 9), 1), ((1, 9, 1, 3), 2)],
     ("ordering", "constant_order"): [((0,), 0), ((1,), 1), ((2,), 2)],
     ("effects", "worker_sum"): [((0, 35), 42), ((1, MAX_WORD), 6)],
+    ("effects", "held_value"): [((0, 41), 48), ((1, 64), 71)],
     ("default_client", "word_score_entry"): [((0, 9), None), ((7, 9), 14), ((MAX_WORD, 0), MAX_WORD)],
     ("default_client", "stamp_score_entry"): [((0, 9), 9), ((7, 9), 9), ((0, MAX_WORD), MAX_WORD)],
     ("nested-disposal", "boxed"): [((0,), 0), ((37,), 37), ((MAX_WORD,), MAX_WORD)],
@@ -70,6 +71,10 @@ def main():
     assert finish["methodReceiverBindings"] == [
         {"receiver": {"kind": "nominal", "name": "Policy", "arguments": []}, "keyParams": [], "orderParams": []}]
     assert finish["methodBindings"][0][1]["name"] == "Ticket"
+    effects_api = json.loads(run(tools / "declarations", HERE / "effects.vive"))
+    holders = {p["name"]: p for p in effects_api["procedures"]}
+    for name, duties in json.loads((HERE / "conditional-duties.json").read_text()).items():
+        assert sorted(holders[name]["requirements"], key=lambda r: r["kind"]) == duties
     resident = json.loads(run(tools / "declarations", HERE / "resident.vive"))
     choose = next(p for p in resident["procedures"] if p["name"] == "choose")
     assert "methodBindings" not in choose and choose["formals"][0]["ty"]["kind"] == "mutslice"
@@ -110,20 +115,47 @@ def main():
             run(binary)
 
         effects = (HERE / "effects.vive").read_text()
-        fallback = effects.replace("method digest", "proc digest").replace(
+        callbacks = (HERE / "callbacks.vive").read_text()
+        fallback = callbacks.replace("method digest", "proc digest").replace(
             "\n\nprivate proc fast", "\n  set out 7\n  return ok\nend\n\nprivate proc fast", 1
         ).replace("bind digest<Fast> fast\n", "")
-        safe = temp / "safe.vive"
-        safe.write_text(fallback)
-        run(tools / "vive", "check", safe)
-        for before, after, diagnostic in [
-            ("ticket:Ticket policy:ref<Fast>", "ticket:Ticket policy:ref<Risk>", "has no implicit disposer"),
-            ("p:Fast borrow:ref<Fast>", "p:Risk borrow:ref<Risk>", "parallel worker 'worker' can fault"),
-        ]:
-            for program in (effects, fallback):
-                source = temp / "refusal.vive"
-                source.write_text(program.replace(before, after))
+        source = temp / "refusal.vive"
+        for policies in (callbacks, fallback):
+            (temp / "callbacks.vive").write_text(policies)
+            source.write_text(effects)
+            run(tools / "vive", "check", source)
+            for before, after, diagnostic in [
+                ("ticket:Ticket policy:ref<Fast>", "ticket:Ticket policy:ref<Risk>", "has no implicit disposer"),
+                ("selected:Fast loan:ref<Fast>", "selected:Risk loan:ref<Risk>", "has no implicit disposer"),
+                ("p:Fast borrow:ref<Fast>", "p:Risk borrow:ref<Risk>", "parallel worker 'worker' can fault"),
+            ]:
+                source.write_text(effects.replace(before, after))
                 refused(tools, source, diagnostic)
+
+        # A non-faulting selection only discharges cleanup at that call site.
+        explicit_drop = effects + """
+proc dispose_after<P,T> in item:T policy:ref<P> out?:word ok policy out err policy
+  call forwarded policy out else refused
+  drop item
+  return ok
+refused:
+  drop item
+  return err
+end
+"""
+        source.write_text(explicit_drop)
+        drop = next(p for p in json.loads(run(tools / "declarations", source))["procedures"]
+                    if p["name"] == "dispose_after")
+        assert [r for r in drop["requirements"] if r["kind"] == "dispose"] == [
+            {"kind": "dispose", "type": {"kind": "parameter", "name": "T"}}]
+        source.write_text(explicit_drop + """
+proc consume_ticket in item:Ticket policy:ref<Fast> out?:word ok policy out err policy
+  call dispose_after item policy out ?
+  return ok
+end
+""")
+        refused(tools, source, "has no implicit disposer")
+
         receiver = (HERE / "receiver.vive").read_text()
         source.write_text(receiver.replace("bind finish<Policy,Ticket> settle", ""))
         refused(tools, source, "has no implicit disposer")

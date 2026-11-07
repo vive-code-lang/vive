@@ -1,26 +1,43 @@
+import callbacks.vive
+
 resource Ticket id:word
-record Fast state:word
-record Risk state:word
-method digest<P> in policy:ref<P> out?:word ok = out err =
-
-private proc fast in policy:ref<Fast> word?:word ok = word err =
-  set word 7
-  return ok
-end
-private proc risk in policy:ref<Risk> word?:word ok = word err =
-  fault
-end
-bind digest<Fast> fast
-bind digest<Risk> risk
-
-proc forwarded<P> in input:ref<P> out?:word ok = out err =
-  call digest input out ?
-  return ok
-end
 
 proc safe_use in ticket:Ticket policy:ref<Fast> value?:word ok = value err =
   call forwarded policy value ?
   return ok
+end
+
+proc hold_ticket<P> in ticket:Ticket policy:ref<P> value?:word ok = value err =
+  call forwarded policy value ?
+  return ok
+end
+
+proc held_value in val mode:word val id:word out?:word ok = out err =
+  locals n:word ticket:Ticket start:word selected:Fast loan:ref<Fast> value:word
+  set n id
+  pack ticket n
+  set start 0
+  pack selected start
+  ref.local loan selected
+  eq mode 0 -> generic fixed
+generic:
+  call hold ticket loan value -> finish refused
+fixed:
+  call hold_ticket ticket loan value -> finish refused
+finish:
+  drop loan
+  drop selected
+  unpack ticket n
+  add out n value
+  drop n
+  drop value
+  return ok
+refused:
+  drop loan
+  drop selected
+  unpack ticket n
+  drop n
+  return err
 end
 
 private proc worker in x:word out?:word ok = out err =
@@ -56,5 +73,13 @@ proc worker_sum in x:word y:word sum?:word ok = sum err =
   locals a:word b:word
   call workers x y a b ?
   add sum a b
+  return ok
+end
+
+proc main in result?:word ok result err -
+  locals generic:word fixed:word
+  call held_value 0 41 generic ?
+  call held_value 1 41 fixed ?
+  add result generic fixed
   return ok
 end

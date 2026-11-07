@@ -1,0 +1,23 @@
+record Fast state:word
+record Risk state:word
+method digest<P> in policy:ref<P> out?:word ok = out err =
+
+private proc fast in policy:ref<Fast> word?:word ok = word err =
+  set word 7
+  return ok
+end
+private proc risk in policy:ref<Risk> word?:word ok = word err =
+  fault
+end
+bind digest<Fast> fast
+bind digest<Risk> risk
+
+proc forwarded<P> in input:ref<P> out?:word ok = out err =
+  call digest input out ?
+  return ok
+end
+
+proc hold<P,T> in resident:T policy:ref<P> value?:word ok = value err =
+  call forwarded policy value ?
+  return ok
+end

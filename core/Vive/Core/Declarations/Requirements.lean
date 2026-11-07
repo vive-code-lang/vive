@@ -28,20 +28,22 @@ private def RequirementView.visible (v : RequirementView) (app : Application) : 
 
 private def forward (site duty : Use) (bindings : List (String × Ty)) : Use :=
   {site with goal := duty.goal.subst bindings
-             selectedBody := duty.selectedBody.map fun a => {a with types := a.types.map (·.subst bindings)}}
+             selectedBody := duty.selectedBody.map (·.subst bindings)}
 
 /-- Visit each receiver application once per public declaration. Seeing the same
     implementation again with different arguments can require further concrete
     specialization. Its public caller is the name the client can actually check. -/
-private partial def RequirementView.expose (v : RequirementView) (root : Application)
+private partial def RequirementView.expand (v : RequirementView) (root : Application)
     (path : List String) (u : Use) : StateM (Std.HashSet ProcInstance) (List Use) := do
-  let deferred := fun app => [{u with selectedBody := some (if v.visible app then app else root)}]
-  if let some app := u.selectedBody then return deferred app
+  let deferred := fun app => [{u with selectedBody := some app}]
+  if u.selectedBody.isSome then return [u]
   match u.goal with
   | .property kind ty =>
     if let some params := kind.parameters v.records ty then
       return params.map fun n => {u with goal := .property kind (.var n)}
-    return if v.visibleType ty then [u] else deferred root
+    return [u]
+  | .disposeOnFault app ty =>
+    return (Requirements.guardedResidents v.records ty).map fun t => {u with goal := .disposeOnFault app t}
   | .binding name types =>
     let app := Application.mk name types
     if let some choices := v.methods.lookup name then
@@ -54,16 +56,30 @@ private partial def RequirementView.expose (v : RequirementView) (root : Applica
         modify (·.insert inst)
         let bindings := impl.params.zip inst.types
         let duties := (v.rows[target]?.getD []).reverse
-        return (← duties.mapM fun duty => v.expose root (target :: path) (forward u duty bindings)).flatten
+        return (← duties.mapM fun duty => v.expand root (target :: path) (forward u duty bindings)).flatten
       if (choices.receiverTarget? types).isSome then return deferred app
-    return if v.visible app then [u] else deferred root
+    return [u]
+
+private def RequirementView.publish (v : RequirementView) (root : Application) (u : Use) : Use :=
+  let accessible := match u.selectedBody with
+    | some app => v.visible app
+    | none => match u.goal with
+      | .property _ ty => v.visibleType ty
+      | .binding name ts => v.visible ⟨name, ts⟩
+      | .disposeOnFault app ty => v.visible app && v.visibleType ty
+  if accessible then u else {u with selectedBody := some root}
 
 def RequirementView.forProcedure (v : RequirementView) (name : String) (d : Proc) : List Use := Id.run do
   let uses := (v.rows[d.name]?.getD []).reverse
   -- The inference graph has already reduced ordinary type properties.
-  if v.methods.isEmpty || !uses.any (fun u => u.selectedBody.isSome || u.goal matches .binding ..) then return uses
+  if v.methods.isEmpty || uses.all (fun u => u.selectedBody.isNone && u.goal matches .property ..) then return uses
   let root := Application.mk name (d.params.map Ty.var)
-  let projected := (uses.mapM (v.expose root [])).run' {}
-  return (projected.flatten.foldl Use.insertReported []).reverse
+  let expanded := ((uses.mapM (v.expand root [])).run' {}).flatten
+  let drops := expanded.filterMap fun u => match u.selectedBody, u.goal with
+    | none, .property .dispose t => some t | _, _ => none
+  let rows := expanded.filterMap fun u => match u.selectedBody, u.goal with
+    | none, .disposeOnFault _ t => if drops.contains t then none else some (v.publish root u)
+    | _, _ => some (v.publish root u)
+  return (rows.foldl Use.insertReported []).reverse
 
 end Vive.Core.Declarations

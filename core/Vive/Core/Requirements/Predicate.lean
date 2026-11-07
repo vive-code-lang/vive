@@ -88,19 +88,29 @@ def checkArguments (rs : List Record) (d : Proc) (bindings : List (String × Ty)
 
 private instance : DecidableEq Ty := fun a b => decidable_of_iff (a == b) (by simp)
 
-/-- At an open call to an overridable procedure, the chosen body determines its duties. -/
+/-- A named application with its remaining type arguments in the caller's scope. -/
 structure Application where
   name : String
   types : List Ty
   deriving DecidableEq, Inhabited, Repr
 
+def Application.subst (a : Application) (bindings : List (String × Ty)) : Application :=
+  {a with types := a.types.map (·.subst bindings)}
+
 inductive Predicate where
   | property (kind : Property) (type : Ty)
   | binding (method : String) (types : List Ty)
+  | disposeOnFault (call : Application) (type : Ty)
   deriving DecidableEq, Inhabited, Repr
+
+/-- A mandatory resident keeps the fault condition itself. A structurally
+    disposable resident needs the condition only on its disposable parameters. -/
+def guardedResidents (records : List Record) (t : Ty) : List Ty :=
+  (Property.dispose.parameters records t).elim [t] (·.map Ty.var)
 
 def Predicate.subst (bindings : List (String × Ty)) : Predicate → Predicate
   | .property kind type => .property kind (type.subst bindings)
   | .binding name types => .binding name (types.map (·.subst bindings))
+  | .disposeOnFault call ty => .disposeOnFault (call.subst bindings) (ty.subst bindings)
 
 end Vive.Core.Requirements

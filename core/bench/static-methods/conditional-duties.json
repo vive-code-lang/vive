@@ -1,0 +1,32 @@
+{
+  "hold": [
+    {
+      "kind": "binding",
+      "method": "digest",
+      "types": [{"kind": "parameter", "name": "P"}]
+    },
+    {
+      "kind": "dispose",
+      "type": {"kind": "parameter", "name": "T"},
+      "ifFault": {
+        "procedure": "forwarded",
+        "types": [{"kind": "parameter", "name": "P"}]
+      }
+    }
+  ],
+  "hold_ticket": [
+    {
+      "kind": "binding",
+      "method": "digest",
+      "types": [{"kind": "parameter", "name": "P"}]
+    },
+    {
+      "kind": "dispose",
+      "type": {"kind": "nominal", "name": "Ticket", "arguments": []},
+      "ifFault": {
+        "procedure": "forwarded",
+        "types": [{"kind": "parameter", "name": "P"}]
+      }
+    }
+  ]
+}

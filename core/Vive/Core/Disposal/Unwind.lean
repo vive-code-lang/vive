@@ -18,6 +18,8 @@ abbrev transferred := Requirements.Site.transferred
 abbrev bindings := Requirements.Site.bindings
 abbrev select (p : Checked) := Requirements.select p.proceduresByName
 abbrev localTypes := Requirements.Site.disposals
+abbrev context (p : Checked) (faulty : CallRestrictions) : Requirements.Context :=
+  ⟨p, faulty, p.proceduresByName⟩
 
 private noncomputable def row (facts : List Requirements.Fact) (name : String) : List String :=
   facts.filterMap fun f => match f.use.goal with
@@ -52,8 +54,8 @@ private theorem lookup_has (h : n ∈ ((project facts procs).lookup name).getD [
       simpa [project,List.lookup,show (name == q.decl.name) = false from beq_eq_false_iff_ne.mpr eq] using h
 
 def Solution (p : Checked) (faulty : CallRestrictions) (known : Rows) : Prop :=
-  ∃ workers bodies facts, p.procs.mapM (Requirements.prepare p (select p faulty) workers) = .ok bodies ∧
-    Requirements.Closed p bodies facts ∧ known = project facts p.procs
+  ∃ workers bodies facts, p.procs.mapM (Requirements.prepare (context p faulty) (select p faulty) workers) = .ok bodies ∧
+    Requirements.Closed (context p faulty) bodies facts ∧ known = project facts p.procs
 
 theorem Solution.names (h : Solution p faulty known) : known.map Prod.fst = p.procs.map (·.decl.name) := by
   obtain ⟨_,_,_,_,_,rfl⟩ := h
@@ -142,6 +144,23 @@ theorem retained_in_local_types {proc : CheckedProc} {chosen : Analysis.Site} {s
     (unwind : slot ∈ proc.unwind[Analysis.pc chosen]!) (retained : slot ∉ passed) :
     proc.decl.slots[slot]!.ty ∈ Analysis.localTypes proc chosen :=
   local_types (.inr ⟨passed,slot,transfer,unwind,retained,rfl⟩)
+
+/-- A closed caller that cannot discharge a conditional fault still needs a
+    disposer for each resident it retained at that checked instruction. -/
+theorem checked_closed_conditional_slot {p : Checked} {proc : CheckedProc} {s : Analysis.Site}
+    (inferred : Analysis.Solution p faulty known) (declared : proc ∈ p.procs)
+    (body : proc.filterMapReachable (Analysis.select p faulty) = .ok sites) (selected : s ∈ sites)
+    (guarded : s.conditional = some (app, passed)) (onUnwind : i ∈ proc.unwind[s.pc]!)
+    (kept : i ∉ passed) (pending : faulty.callEffect app.name app.types = .conditional)
+    (concrete : (Analysis.context p faulty).isConcrete proc.decl.name = true) :
+    ∃ deps, proc.decl.slots[i]!.ty.dropParams p.records = some deps := by
+  obtain ⟨_, bs, fs, prepared, closed, _⟩ := inferred
+  obtain ⟨b, hb, ready⟩ := Requirements.mapM_member prepared declared
+  have held : proc.decl.slots[i]!.ty ∈ s.held proc passed :=
+    List.mem_map_of_mem (List.mem_filter.mpr ⟨onUnwind, by simpa [List.contains_iff_mem] using kept⟩)
+  obtain ⟨_, reduced, included⟩ := Requirements.closed_guard_site closed ready hb body selected guarded held
+  obtain ⟨deps, valid, _⟩ := Requirements.guarded_property rfl (Or.inr ⟨pending, concrete⟩) reduced included
+  exact ⟨deps, valid⟩
 
 private theorem checked_obligation {p : Checked} {instances : List ProcInstance} {proc : CheckedProc}
     {faulty : CallRestrictions} {sites : List Analysis.Site} {chosen : Analysis.Site} {t : Ty}

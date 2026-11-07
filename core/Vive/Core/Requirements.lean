@@ -17,14 +17,15 @@ def checkInstances (p : Checked) (instances : List ProcInstance) : Result Unit :
     (checkArguments p.records d (d.params.zip inst.types)).mapError fun e =>
       s!"{d.location}: declared bound for '{inst.name}': {e}"
 
-def prepare (p : Checked) (choose : Instr → Nat → Option Site)
+def prepare (ctx : Context) (choose : Instr → Nat → Option Site)
     (workers : Option CallRestrictions) (q : CheckedProc) : Result Body := do
+  let p := ctx.program
   let sites ← q.filterMapReachable choose
   let parallel ← workers.elim (pure []) fun r => Parallel.requirements p r q
   let forgets := q.implicitForgets.map fun (pc,ty) =>
     ⟨.property .forget ty, q.decl.body[pc]!.location, .direct "discarded value", none⟩
   let uses := declared q.decl ++ (forgets ++ parallel) ++ sites.flatMap (Site.uses q p)
-  let facts ← uses.mapM (reduce p q.decl.name)
+  let facts ← uses.mapM (reduce ctx q.decl.name)
   return ⟨facts.flatten, sites.filterMap (Site.call q)⟩
 
 private def hasWorkers (p : Checked) := p.procs.any fun q => Parallel.hasGate q || q.decl.foreignMode == .transport
@@ -35,11 +36,12 @@ private def workerRestrictions (p : Checked) (instances : List ProcInstance) : R
 def infer (p : Checked) (instances : List ProcInstance) (seeds : List Fact := []) : Result Table :=
   if p.records.any (fun r => r.isResource || r.isHostOwned) ||
       p.procs.any (fun q => !q.decl.params.isEmpty) || hasWorkers p then do
-    let faulty ← p.callRestrictions instances false
+    let faults ← p.callRestrictions instances false
+    let ctx : Context := ⟨p, faults, p.proceduresByName⟩
     let workers ← workerRestrictions p instances
-    let nodes ← p.procs.mapM (prepare p (select p.proceduresByName faulty) workers)
+    let nodes ← p.procs.mapM (prepare ctx (select ctx.procs faults) workers)
     let graph := Graph.ofBodies nodes
-    {graph with roots := seeds ++ graph.roots}.solve p
+    {graph with roots := seeds ++ graph.roots}.solve ctx
   else pure {}
 
 end Vive.Core.Requirements

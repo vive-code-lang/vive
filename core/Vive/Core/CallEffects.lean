@@ -1,4 +1,5 @@
 import Vive.Core.Instantiation.Callees
+import Vive.Core.TypeBindings
 
 /-! Propagate unwinding and worker exclusions over ordinary calls. An unresolved
     library call considers every binding. A concrete caller follows only its own
@@ -15,9 +16,17 @@ def Instr.faultArgsWith (blocked : String → List Ty → Bool) : Instr → Opti
 def Instr.faultArgs (faulty : List String) : Instr → Option (List Nat) :=
   Instr.faultArgsWith fun name _ => faulty.contains name
 
+/-- Which open calls can change their effect when their types select another body. -/
+structure OpenCallEffects where
+  methods : Std.HashMap String ProcedureBindings
+  intrinsic : Std.HashSet String
+  dependent : Std.HashSet String
+
 structure CallRestrictions where
   names : List String
   instances : List (ProcInstance × Bool) := []
+  /-- Fault analysis retains the distinction between intrinsic and dispatch-dependent unwinds. -/
+  openEffects : Option OpenCallEffects := none
 
 def CallRestrictions.contains (r : CallRestrictions) (name : String) (types : List Ty) : Bool :=
   (r.instances.lookup ⟨name, types⟩).getD (r.names.contains name)
@@ -35,8 +44,12 @@ private inductive Site where
   | direct
   | call (name : String)
 
-def Checked.callRestrictions (p : Checked) (instances : List ProcInstance) (workers : Bool) :
-    Result CallRestrictions := do
+private structure RestrictionGraph where
+  direct : List String
+  openMethods : List String
+  edges : List (String × String)
+
+private def Checked.restrictionGraph (p : Checked) (workers : Bool) : Result RestrictionGraph := do
   let mut direct := []
   let mut openMethods := []
   let mut edges := []
@@ -60,15 +73,57 @@ def Checked.callRestrictions (p : Checked) (instances : List ProcInstance) (work
     if workers then
       for ins in proc.code do
         if let .step (.call name ..) .. := ins then edges := (d.name, name) :: edges
-  let names := propagate p.procs.length edges (openMethods ++ direct)
-  if instances.isEmpty then return ⟨names, []⟩
+  return ⟨direct, openMethods, edges⟩
+
+private def RestrictionGraph.resolve (g : RestrictionGraph) (p : Checked)
+    (instances : List ProcInstance) : Result CallRestrictions := do
+  let names := propagate p.procs.length g.edges (g.openMethods ++ g.direct)
+  if instances.isEmpty then return {names}
   let mut concreteEdges := []
   for inst in instances do
     let d ← p.procedure inst.name
     let calls ← p.selectCallees (← d.calleesAt inst.types)
     for callee in calls do concreteEdges := (inst, callee) :: concreteEdges
-  let blocked := propagate instances.length concreteEdges (instances.filter fun i => direct.contains i.name)
-  return ⟨names, instances.map fun i => (i, blocked.contains i)⟩
+  let blocked := propagate instances.length concreteEdges (instances.filter fun i => g.direct.contains i.name)
+  return {names, instances := instances.map fun i => (i, blocked.contains i)}
+
+/-- A frame needs implicit disposal if its callee can fault. An open callee may
+    acquire or lose that effect when its type arguments select an implementation. -/
+inductive FaultEffect where
+  | safe | canFault | conditional
+  deriving BEq, Inhabited
+
+private def CallRestrictions.bodyEffect (r : CallRestrictions) (f : OpenCallEffects) (name : String) (types : List Ty) : FaultEffect :=
+  match r.instances.lookup ⟨name, types⟩ with
+  | some result => if result then .canFault else .safe
+  | none =>
+    if f.intrinsic.contains name then .canFault
+    else if f.dependent.contains name then .conditional
+    else if r.names.contains name then .canFault else .safe
+
+def CallRestrictions.callEffect (r : CallRestrictions) (name : String) (types : List Ty) : FaultEffect := Id.run do
+  let some f := r.openEffects | return if r.contains name types then .canFault else .safe
+  if let some b := f.methods[name]? then
+    if let some target := b.targets.lookup types then return r.bodyEffect f target []
+    if let some target := b.fixedReceiver? types then return r.bodyEffect f target types.tail
+    if !b.hasDefault || b.mayOverride types then return .conditional
+  return r.bodyEffect f name types
+
+def Checked.callRestrictions (p : Checked) (instances : List ProcInstance) (workers : Bool) :
+    Result CallRestrictions := do
+  let graph ← p.restrictionGraph workers
+  let known ← graph.resolve p instances
+  if workers || p.methods.isEmpty then return known
+  let choices := p.methods.filterMap fun (name, b) =>
+    if !b.hasDefault || !b.targets.isEmpty then some name else none
+  if choices.isEmpty then return known
+  -- An ordinary call path to a fault is enough for every specialization.
+  -- A path crossing an open choice must be checked with the concrete types.
+  let dynamic := Std.HashSet.ofList choices
+  let fixedEdges := graph.edges.filter fun (caller, _) => !dynamic.contains caller
+  let intrinsic := propagate p.procs.length fixedEdges (graph.direct.filter (!dynamic.contains ·))
+  let dependent := propagate p.procs.length graph.edges choices
+  return {known with openEffects := some ⟨.ofList p.methods, .ofList intrinsic, .ofList dependent⟩}
 
 def Checked.faultingProcs (p : Checked) : Result (List String) := do
   return (← p.callRestrictions [] false).names

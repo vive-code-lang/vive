@@ -33,7 +33,7 @@ private theorem indexed {edges : List (String × Call)} (present : (name,edge) �
         simpa [indexCalls] using List.mem_cons_of_mem c (ih later)
       · simpa [indexCalls,Std.HashMap.getElem?_insert,equal] using ih later
 
-structure Closed (p : Checked) (bodies : List Body) (facts : List Fact) : Prop where
+structure Closed (p : Context) (bodies : List Body) (facts : List Fact) : Prop where
   root : ∀ b ∈ bodies, ∀ f ∈ b.roots, f ∈ facts
   call : ∀ b ∈ bodies, ∀ f ∈ facts, ∀ c, (f.procedure,c) ∈ b.calls →
     ∃ next, c.forward p f = .ok next ∧ ∀ item ∈ next, item ∈ facts
@@ -67,10 +67,10 @@ def Has (facts : List Fact) (name : String) (goal : Predicate) : Prop :=
 
 theorem property_reduced {use : Use} (goal : use.goal = .property kind ty)
     (ok : reduce p name use = .ok localFacts) (included : ∀ f ∈ localFacts, f ∈ facts) :
-    ∃ deps, kind.parameters p.records ty = some deps ∧ ∀ n ∈ deps, Has facts name (.property kind (.var n)) := by
+    ∃ deps, kind.parameters p.program.records ty = some deps ∧ ∀ n ∈ deps, Has facts name (.property kind (.var n)) := by
   obtain ⟨g,loc,why,body⟩ := use
   cases goal
-  cases valid : kind.parameters p.records ty with
+  cases valid : kind.parameters p.program.records ty with
   | none => simp [reduce,valid] at ok
   | some deps =>
     refine ⟨deps,rfl,?_⟩
@@ -79,10 +79,61 @@ theorem property_reduced {use : Use} (goal : use.goal = .property kind ty)
     intro n needed
     exact ⟨_,included _ (List.mem_map_of_mem needed),rfl,rfl⟩
 
+/-- A selected non-faulting call imposes no disposal obligation on a retained slot. -/
+theorem safe_guard {ctx : Context} {app : Application} (safe : ctx.faults.callEffect app.name app.types = .safe) :
+    reduce ctx name ⟨.disposeOnFault app ty, loc, why, selected⟩ = .ok [] := by
+  simp [reduce, safe, pure, Except.pure]
+
+/-- A faulting selection, or a closed caller lacking a proof of safety, must
+    discharge precisely the same type duty as an ordinary unwind. -/
+theorem guarded_property {ctx : Context} {u : Use} (goal : u.goal = .disposeOnFault app ty)
+    (active : ctx.faults.callEffect app.name app.types = .canFault ∨
+      ctx.faults.callEffect app.name app.types = .conditional ∧ ctx.isConcrete name = true)
+    (ok : reduce ctx name u = .ok localFacts) (included : ∀ f ∈ localFacts, f ∈ facts) :
+    ∃ deps, Property.dispose.parameters ctx.program.records ty = some deps ∧
+      ∀ n ∈ deps, Has facts name (.property .dispose (.var n)) := by
+  have same : reduce ctx name u = reduce ctx name {u with goal := .property .dispose ty} := by
+    obtain ⟨g, loc, why, body⟩ := u
+    cases goal
+    rcases active with yes | ⟨pending, closed⟩
+    · simp [reduce, yes]
+    · simp [reduce, pending, closed]
+  exact property_reduced (use := {u with goal := .property .dispose ty}) rfl (same ▸ ok) included
+
+theorem local_guard {s : Site} (guarded : s.conditional = some (app, passed)) (held : t ∈ s.held q passed) :
+    s.guarded q app t ∈ s.uses q p := by
+  unfold Site.uses
+  apply List.mem_append_left
+  apply List.mem_append_right
+  exact List.mem_flatMap.mpr ⟨(app, passed), by simp [guarded], List.mem_map_of_mem held⟩
+
+/-- An open condition survives on each parameter whose value would need
+    disposal. An already mandatory concrete type preserves the condition itself. -/
+theorem pending_guard {ctx : Context} {u : Use} (goal : u.goal = .disposeOnFault app ty)
+    (pending : ctx.faults.callEffect app.name app.types = .conditional)
+    (generic : ctx.isConcrete name = false)
+    (ok : reduce ctx name u = .ok localFacts) (included : ∀ f ∈ localFacts, f ∈ facts) :
+    match Property.dispose.parameters ctx.program.records ty with
+    | none => Has facts name (.disposeOnFault app ty)
+    | some ps => ∀ n ∈ ps, Has facts name (.disposeOnFault app (.var n)) := by
+  obtain ⟨g,loc,why,body⟩ := u
+  cases goal
+  cases valid : Property.dispose.parameters ctx.program.records ty with
+  | none =>
+    simp [reduce, guardedResidents, pending, generic, valid, pure, Except.pure] at ok
+    subst localFacts
+    exact ⟨⟨name, ⟨.disposeOnFault app ty, loc, why, body⟩⟩,
+      included _ (List.mem_singleton_self _), rfl, rfl⟩
+  | some params =>
+    simp [reduce, guardedResidents, pending, generic, valid, pure, Except.pure] at ok
+    subst localFacts
+    intro n hn
+    exact ⟨_, included _ (List.mem_map_of_mem hn), rfl, rfl⟩
+
 theorem prepared_inputs (ok : prepare p choose workers q = .ok b)
     (scanned : q.filterMapReachable choose = .ok sites) :
-    ∃ extra, workers.elim (pure []) (fun r => Parallel.requirements p r q) = .ok extra ∧
-      (∀ use ∈ declared q.decl ++ extra ++ sites.flatMap (Site.uses q p),
+    ∃ extra, workers.elim (pure []) (fun r => Parallel.requirements p.program r q) = .ok extra ∧
+      (∀ use ∈ declared q.decl ++ extra ++ sites.flatMap (Site.uses q p.program),
         ∃ fs, reduce p q.decl.name use = .ok fs ∧ ∀ f ∈ fs, f ∈ b.roots) ∧
       (∀ s ∈ sites, ∀ edge, s.call q = some edge → edge ∈ b.calls) := by
   unfold prepare at ok
@@ -105,11 +156,22 @@ theorem prepared_inputs (ok : prepare p choose workers q = .ok b)
 
 theorem prepared_uses (ok : prepare p choose workers q = .ok b)
     (scanned : q.filterMapReachable choose = .ok sites) :
-    (∀ s ∈ sites, ∀ use ∈ s.uses q p,
+    (∀ s ∈ sites, ∀ use ∈ s.uses q p.program,
       ∃ fs, reduce p q.decl.name use = .ok fs ∧ ∀ f ∈ fs, f ∈ b.roots) ∧
     (∀ s ∈ sites, ∀ edge, s.call q = some edge → edge ∈ b.calls) := by
   obtain ⟨_,_,seeds,edges⟩ := prepared_inputs ok scanned
   exact ⟨fun s hs u hu => seeds u (List.mem_append_right _ (List.mem_flatMap.mpr ⟨s,hs,hu⟩)),edges⟩
+
+/-- A retained slot at a recorded conditional call contributes the reduced
+    guarded facts to the actual closed solution. -/
+theorem closed_guard_site {ctx : Context} {s : Site} (closed : Closed ctx bodies facts)
+    (ready : prepare ctx choose workers q = .ok b) (member : b ∈ bodies)
+    (scanned : q.filterMapReachable choose = .ok sites) (atSite : s ∈ sites)
+    (guarded : s.conditional = some (app, passed)) (held : t ∈ s.held q passed) :
+    ∃ fs, reduce ctx q.decl.name (s.guarded q app t) = .ok fs ∧ ∀ f ∈ fs, f ∈ facts := by
+  obtain ⟨fs, reduced, atRoot⟩ :=
+    (prepared_uses ready scanned).1 s atSite (s.guarded q app t) (local_guard guarded held)
+  exact ⟨fs, reduced, fun f hf => closed.root b member f (atRoot f hf)⟩
 
 /-- Only a word or IEEE scalar discharges the joined shared-element predicate. -/
 theorem concrete_shared_element (ok : sharedElementParams t = some []) :
@@ -118,7 +180,7 @@ theorem concrete_shared_element (ok : sharedElementParams t = some []) :
 
 theorem forwarded_property {c : Call} {f : Fact} (required : f.use.goal = .property k (.var n))
     (bound : (n,t) ∈ c.bindings) (ok : c.forward p f = .ok next) (included : ∀ x ∈ next, x ∈ facts) :
-    ∃ deps, k.parameters p.records t = some deps ∧ ∀ d ∈ deps, Has facts c.caller (.property k (.var d)) := by
+    ∃ deps, k.parameters p.program.records t = some deps ∧ ∀ d ∈ deps, Has facts c.caller (.property k (.var d)) := by
   obtain ⟨rows,normalized,returned⟩ := Result.bind_ok ok
   obtain rfl := Except.ok.inj returned
   have actual : Predicate.property k t ∈ c.actuals f.use.goal := by
@@ -126,5 +188,18 @@ theorem forwarded_property {c : Call} {f : Fact} (required : f.use.goal = .prope
     exact List.mem_filterMap.mpr ⟨(n,t),bound,by simp⟩
   obtain ⟨fs,part,reduced⟩ := mapM_member normalized actual
   exact property_reduced rfl reduced (fun x hx => included x (List.mem_flatten.mpr ⟨fs,part,hx⟩))
+
+/-- Substitution can turn an open condition into a definite caller unwind. -/
+theorem forwarded_guard {c : Call} {f : Fact} {p : Context} (required : f.use.goal = .disposeOnFault app ty)
+    (faults : p.faults.callEffect app.name (app.subst c.bindings).types = .canFault)
+    (ok : c.forward p f = .ok next) (included : ∀ x ∈ next, x ∈ facts) :
+    ∃ deps, Property.dispose.parameters p.program.records (ty.subst c.bindings) = some deps ∧
+      ∀ n ∈ deps, Has facts c.caller (.property .dispose (.var n)) := by
+  obtain ⟨rows,normalized,returned⟩ := Result.bind_ok ok
+  obtain rfl := Except.ok.inj returned
+  have actual : Predicate.disposeOnFault (app.subst c.bindings) (ty.subst c.bindings) ∈ c.actuals f.use.goal := by
+    simp [required, Call.actuals, Predicate.subst]
+  obtain ⟨fs,part,reduced⟩ := mapM_member normalized actual
+  exact guarded_property rfl (Or.inl faults) reduced (fun x hx => included x (List.mem_flatten.mpr ⟨fs,part,hx⟩))
 
 end Vive.Core.Requirements

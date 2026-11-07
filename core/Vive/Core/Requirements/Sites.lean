@@ -10,28 +10,37 @@ structure Site where
   instruction : Instr
   transferred : Option (List Nat)
   bindings : Option (List (String × Ty)) := none
+  conditional : Option (Application × List Nat) := none
 
 private def keyInstruction : Op → Bool
   | .hash .. | .equal .. | .compareKeys .. | .hashRef .. | .relateRefs .. => true
   | _ => false
 
-def select (procs : Std.HashMap String CheckedProc) (faulty : CallRestrictions) : Instr → Nat → Option Site :=
+def select (procs : Std.HashMap String CheckedProc) (faults : CallRestrictions) : Instr → Nat → Option Site :=
   fun ins pc =>
-    let transferred := ins.faultArgsWith faulty.contains
     match ins with
-    | .step (.call name args ..) .. =>
-      let bindings := if args.isEmpty then some [] else procs[name]?.map (fun q => q.decl.params.zip args)
-      some ⟨pc, ins, transferred, bindings⟩
-    | .step op .. => if transferred.isSome || (op matches .drop _ | .clear _ | .scalar _ (.copy _) | .scalar _ (.project ..)) || keyInstruction op || (bulkUses op).isSome then
-        some ⟨pc,ins,transferred,none⟩ else none
-    | _ => if transferred.isSome then some ⟨pc,ins,transferred,none⟩ else none
+    | .step (.call name types args _) .. =>
+      let bindings := if types.isEmpty then some [] else procs[name]?.map (fun q => q.decl.params.zip types)
+      let effect := faults.callEffect name types
+      some ⟨pc, ins, if effect == .canFault then some args else none, bindings,
+        if effect == .conditional then some (⟨name, types⟩, args) else none⟩
+    | _ =>
+      let transferred := ins.faultArgs []
+      let relevant := match ins with
+        | .step op .. => (op matches .drop _ | .clear _ | .scalar _ (.copy _) | .scalar _ (.project ..)) ||
+                           keyInstruction op || (bulkUses op).isSome
+        | _ => false
+      if relevant || transferred.isSome then some ⟨pc, ins, transferred, none, none⟩ else none
+
+def Site.held (q : CheckedProc) (s : Site) (passed : List Nat) : List Ty :=
+  ((q.unwind[s.pc]!).filter (!passed.contains ·)).map (fun i => q.decl.slots[i]!.ty)
 
 def Site.disposals (q : CheckedProc) (s : Site) : List Ty :=
   let ty := fun i => q.decl.slots[i]!.ty
   let direct := match s.instruction with | .step (.drop i) .. => [ty i] | _ => []
   match s.transferred with
   | none => direct
-  | some passed => direct ++ ((q.unwind[s.pc]!).filter (!passed.contains ·)).map ty
+  | some passed => direct ++ s.held q passed
 
 def Site.call (q : CheckedProc) (s : Site) : Option (String × Call) := do
   let .step (.call name _ ..) .. := s.instruction | none
@@ -63,12 +72,17 @@ def Site.dispose (q : CheckedProc) (s : Site) (t : Ty) : Use :=
   ⟨.property .dispose t, q.decl.body[s.pc]!.location,
    if s.instruction matches .step (.drop _) .. then .direct "drop" else .direct "fault unwind", none⟩
 
+def Site.guarded (q : CheckedProc) (s : Site) (app : Application) (t : Ty) : Use :=
+  ⟨.disposeOnFault app t, q.decl.body[s.pc]!.location, .direct "fault unwind", none⟩
+
 def Site.uses (q : CheckedProc) (p : Checked) (s : Site) : List Use :=
   let bulk : Option (List Use) := (do
     let .step op .. := s.instruction | none
     let (dst,uses) ← bulkUses op
     let .buf elem := q.decl.slots[dst]!.ty | none
     return uses.map fun k => ⟨.property k elem, q.decl.body[s.pc]!.location, .direct "buffer element copy", none⟩)
-  (s.operation? q p).toList ++ bulk.getD [] ++ (s.disposals q).map (s.dispose q)
+  let guarded := s.conditional.toList.flatMap fun (app, passed) =>
+    (s.held q passed).map (s.guarded q app)
+  (s.operation? q p).toList ++ bulk.getD [] ++ guarded ++ (s.disposals q).map (s.dispose q)
 
 end Vive.Core.Requirements

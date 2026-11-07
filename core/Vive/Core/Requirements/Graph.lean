@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Analysis.Reachable
 import Vive.Core.Requirements.Predicate
-import Vive.Core.Instantiation.Callees
+import Vive.Core.CallEffects
 
 /-! Propagate each residual requirement to its callers under the call's type substitution.
     An explanation names the direct operation or forwarding call in that procedure. -/
@@ -30,7 +30,10 @@ def Use.insertReported (row : List Use) (u : Use) : List Use :=
   if row.any (·.reported == u.reported) then row else u :: row
 
 def Use.rename (u : Use) (name : String → String) : Use := {u with
-  goal := match u.goal with | .binding n ts => .binding (name n) ts | other => other
+  goal := match u.goal with
+    | .binding n ts => .binding (name n) ts
+    | .disposeOnFault a t => .disposeOnFault {a with name := name a.name} t
+    | other => other
   origin := match u.origin with | .call n => .call (name n) | other => other
   selectedBody := u.selectedBody.map fun app => {app with name := name app.name}}
 
@@ -52,17 +55,36 @@ structure Graph where
   roots : List Fact := []
   callers : Std.HashMap String (List Call) := {}
 
-def reduce (program : Checked) (procedure : String) (use : Use) : Result (List Fact) := do
+structure Context where
+  program : Checked
+  faults : CallRestrictions
+  procs : Std.HashMap String CheckedProc
+
+def Context.isConcrete (ctx : Context) (name : String) : Bool :=
+  ctx.procs[name]?.any (·.decl.params.isEmpty)
+
+def reduce (ctx : Context) (procedure : String) (use : Use) : Result (List Fact) := do
+  let program := ctx.program
   let fact := fun g => Fact.mk procedure { use with goal := g }
-  match use.goal with
-  | .property kind ty =>
+  let properties := fun (kind : Property) (ty : Ty) => do
     let some ps := kind.parameters program.records ty
       | throw s!"{use.location}: {use.origin.describe}: {kind.refusal ty}"
     return ps.map fun n => fact (.property kind (.var n))
+  match use.goal with
+  | .property kind ty => properties kind ty
+  | .disposeOnFault app ty =>
+    match ctx.faults.callEffect app.name app.types with
+    | .safe => return []
+    | .canFault => properties .dispose ty
+    | .conditional =>
+      -- Closed callers must settle every live owner even if an imported
+      -- summary cannot establish the concrete callee's effect.
+      if ctx.isConcrete procedure then properties .dispose ty
+      else return (guardedResidents program.records ty).map fun t => fact (.disposeOnFault app t)
   | .binding name args =>
     if program.methods.target? name args |>.isSome then return []
     -- A generic library can be linked to a policy supplied by its concrete client.
-    if (program.findProc? procedure).any (·.decl.params.isEmpty) then
+    if ctx.isConcrete procedure then
       discard <| (program.selectMethod ⟨name,args⟩).mapError fun e => s!"{use.location}: {e}"
       return []
     return [fact use.goal]
@@ -89,14 +111,14 @@ private def selection (p : Checked) (c : Call) (f : Fact) : Option Application :
       | .property k (.var n) => (p.findProc? f.procedure).any (fun q => (bounds q.decl).contains (k,n))
       | _ => false
     if declared then none else some ⟨f.procedure,c.bindings.map Prod.snd⟩
-  else f.use.selectedBody.map fun app => {app with types := app.types.map (·.subst c.bindings)}
+  else f.use.selectedBody.map (·.subst c.bindings)
 
-def Call.forward (c : Call) (p : Checked) (fact : Fact) : Result (List Fact) := do
-  let body := selection p c fact
+def Call.forward (c : Call) (p : Context) (fact : Fact) : Result (List Fact) := do
+  let body := selection p.program c fact
   return (← (c.actuals fact.use.goal).mapM fun goal =>
     reduce p c.caller ⟨goal, c.location, .call fact.procedure, body⟩).flatten
 
-def Graph.consequences (g : Graph) (p : Checked) (fact : Fact) : Result (List Fact) := do
+def Graph.consequences (g : Graph) (p : Context) (fact : Fact) : Result (List Fact) := do
   return (← (g.callers[fact.procedure]?.getD []).mapM (·.forward p fact)).flatten
 
 def Table.ofFacts (facts : List Fact) : Table :=
@@ -105,7 +127,7 @@ def Table.ofFacts (facts : List Fact) : Table :=
       let row := prior.getD []
       some (Use.insertReported row f.use)
 
-def Graph.solve (g : Graph) (p : Checked) : Result Table := do
+def Graph.solve (g : Graph) (p : Context) : Result Table := do
   return Table.ofFacts (← Analysis.Reachable.reachableFromRoots g.roots (g.consequences p))
 
 end Vive.Core.Requirements

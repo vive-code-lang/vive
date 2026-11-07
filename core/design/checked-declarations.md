@@ -62,7 +62,11 @@ no construction, lifetime, execution or field-access authority. Existing
 a borrowed host value. Core currently rejects `private host` declarations;
 ordinary private/resource field visibility remains unchanged.
 
-`resource` records how the nominal type was declared. An ordinary record with `resource: false` can contain a live cursor and still require explicit cleanup. A generic disposal requirement is reported when a checked drop or fault unwind can dispose of its argument. Fault propagation and the settlement of a particular live value remain properties of the checked body. Submit the complete lowered client to Core for admission. Executing a foreign leaf still requires its declaring module's host grant.
+`resource` records how the nominal type was declared. An ordinary record with `resource: false` can contain a live cursor and still require explicit cleanup. A checked drop requires an implicit disposer. An ordinary `err` follows its declared exit. A fault unwinds the live slots retained by the caller.
+
+A `dispose` duty with an `ifFault` application applies only when that callee can fault. A generic that holds `T` across `forwarded<P>` can therefore accept a mandatory ticket with a non-faulting policy. Selecting the faulting policy requires a disposer for that same ticket. Core substitutes the application and the held type together at each call. A hidden condition is reported as a public `selectedCall` so the client can submit the enclosing application for concrete admission. [Expected public declarations](../bench/static-methods/conditional-duties.json)
+
+Submit the complete lowered client to Core for admission. Executing a foreign leaf requires its declaring module’s host grant.
 
 The Lean proof checks that the shared permissions preserve the checker's previous pack, unpack and field-read decisions for every module origin. The focused replay exercises the two cursor exits, combined-error payload occupancy, a generic returned loan, shadowed private procedures, readable fields and an invalid private body in an import.
 
