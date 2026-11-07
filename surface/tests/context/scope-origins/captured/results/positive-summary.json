@@ -1,0 +1,74 @@
+{
+  "schema": "scoped-origin-captured-positive-summary/1",
+  "status": "passed-sixteen-real-positive-workers-only",
+  "producer": "03912cf88eb880ec52f62c5d52cc8f1214446d4c",
+  "manual_packet": "ae2c10212e54e4776c8a595ba3ccc82ef36dd20d",
+  "source_approval": "29ceb84e8f7352fdcfb1dfd5069b660d1dec589c",
+  "runtime_selection": "91018afd83d47c70610454e6e961c6d5bd267aed",
+  "compiler_tree": "2952ec757b32dd4400be848c45574ddafba72345",
+  "actual_process_exit": 0,
+  "workers": 16,
+  "Python_modes": [
+    0,
+    1
+  ],
+  "original_manual_facts": 8,
+  "whole_frames": {
+    "limit_including_LF": 16384,
+    "min_bytes": 8447,
+    "max_bytes": 9281,
+    "exact_complete_facts_dependencies_runtime_and_loaded_members": true
+  },
+  "installation": {
+    "identity": "622f67a3d9ad2bbf0f78f991c9ff9ee428f93f75",
+    "members": 43,
+    "compiler_members": 39,
+    "query_helpers": 2,
+    "worker_policy": 2,
+    "source_bytes": 493257,
+    "bootstrap_bytes": 9766,
+    "profile_blob": "bbccfdbcb335f9e673a036ca8d3a8841230d4fcd",
+    "bundle_blob": "576c1ece7151e1662e5836572f9591ae8c71752e",
+    "manifest_blob": "e9dd5e1ac948ebedbb1ff402c5875d59a3a04946",
+    "loaded_members": 37
+  },
+  "queries": {
+    "worker_reported": 32,
+    "per_worker": 2,
+    "artifact_blob": "720751b17e2af30bb204c480952f007eec9962aa",
+    "historical_build": "540c6c0c66f4e9baa93104aa3425f636ea90939b",
+    "boundary": "Historical owner/build assertion and selected sealed helper; no independent inner-process counter or source-equivalence proof."
+  },
+  "old_edition_association": {
+    "refusals": 2,
+    "same_sent_request_and_equal_facts": true,
+    "precise_reason": "dependencies",
+    "before_source_blob": "37b0feab81b919c1cc545c903c25c3dfe1d0cb08",
+    "after_source_blob": "8a75c0f9c17270ab690a26f54faa8486896d659d"
+  },
+  "report": {
+    "bytes": 61426,
+    "blob": "6a86521b690d18edd88537544a814cd5b25c5120",
+    "first_failure": null
+  },
+  "saved_checks": {
+    "independent_manual_comparison": 16,
+    "restored_maintained_reader": 16,
+    "new_workers_or_queries": 0
+  },
+  "retention": {
+    "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05",
+    "group": "scoped-origin-capture",
+    "asset": "surface-scoped-origin-positives-20261107.tar.gz",
+    "members": 77,
+    "bytes": 1232804,
+    "sha256": "e1a2453614d05fdb5da3d636162aaeba3c702feead62335e8373afc29143daf1",
+    "download_and_standard_restore_every_byte_mode_sha256": true
+  },
+  "remaining": [
+    "Thirteen complete causal fault groups; only the old-edition saved-wire association controls and separate pure corruptions are qualified here.",
+    "Actual mixed-body edit transactions, public context/basis/CLI exposure and complete failure-inclusive agent costs."
+  ],
+  "compatibility": "Existing source grammar/Core interfaces and default-off tracing are unchanged; old 38-member installation remains intact. No paired normative specification or lock change.",
+  "limits": "Finite internal metadata observation only; no Core client/native execution, native refinement, static resource guarantee parity, universal resource coverage, performance/size or minimum2x result."
+}

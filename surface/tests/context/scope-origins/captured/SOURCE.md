@@ -1,51 +1,77 @@
-# Scoped-origin worker source
+# Captured scoped-origin observation
 
-The worker and policy are source drafts following the independent ae2c10212
-contract. Static checks inspect Python syntax and literal source data only;
-no language imports, worker, bundle, query or behavior has run. Existing public
-context/editor/defaults and the old installation remain unchanged.
+The bounded positive connector passes at `03912cf88`: eight original manual
+observations in each Python mode, sixteen real one-shot workers in total. Every
+complete reply matches the literal facts, dependencies, runtime and loaded-module
+closure. The process exited successfully. See the
+[qualification summary](results/positive-summary.json) for producing pins, restored
+evidence and limits.
 
-The fixed worker uses full normal Graph checking, trace=True, the separate
-scoped index and the exact canonical checking-parse basename. Complete Source,
-provider, model/index/ledger, policy and loaded-module guards precede a result.
-The conservative closure includes 39 compiler modules and two historical query
-helpers; known worker and policy objects bring the full map to 43.
+This remains an internal observation tool. Public context/editor behavior and
+default-off tracing are unchanged; the older 38-member installation is preserved.
+The thirteen causal fault groups, mixed-body edits and full agent-task costs remain
+separate gates. Positive observations do not establish native refinement or a new
+static resource guarantee.
 
-These files do not approve their own source hashes. The externally addressed
-Root [source approval](approval.json) at `29ceb84e8` binds all 43 known members,
-493,257 source bytes and the separate bootstrap. The installation recipe fixes
-that Git address; neither a request nor an offered bundle selects its authority.
-Complete runtime, receiver and causal-variant approvals remain separate gates.
+## Fixed source and runtime
 
-The historical sealed helper differs from the current source only by a Linux
-import guard; this Linux-only route explicitly retains its original `09197236`
-object, snapshot helper `369cd54e`, bootstrap `ba1ca5fe` and the historical `540c`
-query/owner records. Their exact source objects and artifact bytes were verified;
-the captured worker has not executed them. They are distinct from the current
-fbc tools and establish no source-equivalence proof. Keep the complete 16 KiB
-frame with no compact rescue, omitted dependencies, alternate basis or raised cap.
+| Selection | Bound object |
+| --- | --- |
+| Manual packet | `ae2c10212`, eight original facts with unchanged basename labels |
+| Compiler | `5408a710b`, tree `2952ec757`, 39 modules |
+| Query helpers | Explicit historical `09197236` / `369cd54e` objects |
+| Worker and policy | `f14911508`; total closure 43 members / 493,257 source bytes |
+| External source approval | `29ceb84e8`; requests and offered bundles cannot select their own approval |
+| Bootstrap | Historical `ba1ca5fe`, 9,766 bytes, outside the member map |
+| Installation recipe | `cac427124`; complete external profile comparison before source encoding |
+| Runtime selection | `91018afd8`; complete isolated Python fingerprints for modes 0 and 1 |
+| Query artifact | Historical `540c` ELF, blob `720751b1`, with owner record `94f750fb` |
 
-`installation.py` compares the complete offered profile against fresh fixed
-external approval data before encoding. It checks all member bytes and the
-bootstrap before the first source encoding. `check_recipe.py` exercises that
-metadata boundary with fixed mock Git observations: an exact positive and five
-refusals for type, package, old-member, unknown-worker and swapped-source errors.
-Process, encoding, capture and language-execution guards must remain at zero.
-These pure checks do not qualify actual capture, installation or worker behavior.
+The query uses its explicit historical owner/build assertion, rather than current
+fbc tools or a source-equivalence proof. The outer worker environment is exactly
+`PATH=/usr/sbin:/usr/bin:/bin`, `LC_ALL=C.UTF-8`, `TZ=UTC`; the sealed helper retains
+its own separately frozen child environment. Neither may silently replace the
+other. The actual replies match all selected runtime fields, including
+`utf8_mode=0`, and load exactly 37 of the 43 configured members.
 
-The separate [runtime selection](runtime-selection.json) binds complete observed
-isolated interpreter fingerprints for both Python modes, the exact outer
-environment and the original historical query/owner bytes. Its probes execute
-only ordinary Python runtime inspection. The `C.UTF-8` outer environment differs
-from the sealed query helper's own frozen child environment; neither may silently
-replace the other. Actual captured execution and full-frame qualification remain
-open.
+The worker completes ordinary whole-graph checking and custody before collecting
+the separate scoped index. Canonical checking-parse basenames remain bound to
+whole Source objects. Before/after editions at the same path deliberately have
+equal facts and requests; their distinct Source objects make old replies stale.
+Both actual saved-wire controls refuse with the precise dependency reason.
 
-`receiver.py` validates the exact request and complete reply before returning a
-focused facts copy. Its saved-data controls use independently assembled equations
-from the frozen packet, never worker output or the receiver's expectation method.
-Keep generated manual replies in scratch storage; the maintained assembler and
-fixed output blob avoid duplicating sixteen complete envelopes in Git:
+## Complete replies and evidence
+
+All sixteen delivered frames are 8,447–9,281 bytes, including their final LF,
+within the unchanged 16 KiB cap. The receiver validates the entire frame before
+releasing a focused full-fact copy. No member omission, compact rescue, alternate
+basis or raised cap was used. The worker reports two checked provider queries per
+success (32 total); this is not an independent inner-process query counter.
+
+The private release contains 77 selected files, including the actual installation,
+requests and raw streams, manual equations, plain runtime probes, saved inspection
+and applicable project licenses. Download and standard restore match every file's
+bytes, mode and SHA256. The maintained restored reader accepts all sixteen full
+replies without executing a new worker or query.
+
+```sh
+python3 scripts/artifacts.py restore scoped-origin-capture --from release
+```
+
+The archive and exact inventory are linked from the summary. Saved inspection is
+not execution authentication or another native/compiler proof.
+
+## Maintained checks
+
+`check_static.py` inspects syntax, source maps and inherited request/query ASTs.
+`check_recipe.py` uses fixed mock Git observations to reject substituted profiles
+before encoding. These source/data checks run no language worker or query.
+
+`assemble_manual.py` builds independent saved replies from the frozen equations;
+it never imports the receiver or calls its expectation method. The fixed output
+blob permits a small maintained generator instead of sixteen duplicated envelopes
+in Git. Only four expected query/owner path fields bind the checkout root; incoming
+replies, fact labels and Source identities are never normalized.
 
 ```sh
 python3 -B surface/tests/context/scope-origins/captured/assemble_manual.py \
@@ -53,39 +79,18 @@ python3 -B surface/tests/context/scope-origins/captured/assemble_manual.py \
 python3 -B surface/tests/context/scope-origins/captured/check_receiver.py \
   --root "$PWD" --fixtures /tmp/vive-scoped-origin-manual.json \
   --output /tmp/vive-scoped-origin-receiver.json
-```
-
-Repeat the saved-data check with `-O` and a fresh report. Its sixteen manual
-replies, second metadata-root portability checks, full 16 KiB boundary and saved
-corruptions do not execute a producer or qualify the thirteen causal fault groups.
-
-`check.py` is the separately reviewed positive-only process controller. At a clean
-fixed producing revision it captures the approved installation, stages exact
-Source/provider objects under the selected fresh case root, and runs eight
-one-shot workers in each mode. Every reply must pass the complete receiver before
-success is recorded. It also requires a precise dependency refusal when an old
-before-edition reply is offered for the after edition. The report preserves raw
-process streams, first failures and the distinction between reported query counts
-and an independent inner process observer. No causal fault-group qualification
-follows from these positive runs.
-
-Its pure checks exercise real-file ownership, collisions, object types and final
-interpreter-link retargeting without processes or language imports:
-
-```sh
 python3 -B surface/tests/context/scope-origins/captured/test_controller.py
-python3 -O -B surface/tests/context/scope-origins/captured/test_controller.py
 ```
 
-Only after source review and a clean fixed revision, run the selected controller:
+Repeat the saved-data and controller checks under `-O` with a fresh output report.
+Per mode they pass sixteen manual replies, sixteen alternate-root portability
+checks, 180 saved-data corruptions, the exact full-frame boundary and three
+real-file controller tests. These are distinct from the thirteen causal groups.
+The initial deep-array synthetic-test expectation failure is retained separately;
+the actual sixteen-worker producer passed on its first attempt.
 
-```sh
-python3 -B surface/tests/context/scope-origins/captured/check.py \
-  --root "$PWD" --source-revision FULL_REVIEWED_GIT_REVISION \
-  --artifacts "$PWD/.local/object-model-research/scoped-origin-positive-01"
-```
-
-Run the source-data check with Python and --root/--output paths. It validates
-syntax, literal approval maps, unchanged inherited request/query helper ASTs and
-the conservative import graph. This is not executable approval or qualification.
-Full behavior, framing, freshness, fault controls and evidence gates remain open.
+`check.py` owns the positive-only process run. It requires a reviewed clean Git
+revision, exact external selections and fresh owned paths, preserves raw streams
+and stops on any failure. Replaying requires deliberate input staging: the selected
+case root must be fresh, and interpreter/query bytes must match the external
+record. The completed producer tree is retained unchanged for downstream checks.
