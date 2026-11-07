@@ -23,6 +23,9 @@ def raw_clone(value):
         item, parent, key = pending.pop()
         if isinstance(item, Node):
             copy = Node(item.kind, item.token, constructor=item.constructor)
+            lineage = getattr(item, '_scope_origin', None)
+            if lineage is not None:
+                lineage.copy_to(copy)
             pending.extend(((item.value, copy, 'value'), (item.children, copy, 'children')))
         elif isinstance(item, list):
             copy = [None] * len(item)
@@ -89,6 +92,9 @@ def check(checked, node, scopes, loop_depth):
         bindings.append(binding)
     charge(checked, node.token)
     selected = Node('arm', node.token, value=node.value)
+    lineage = getattr(node, '_scope_origin', None)
+    if lineage is not None:
+        lineage.synthetic('pattern-selected', declarations=lineage.declarations).copy_to(selected)
     selected.binding = bindings
     arms = []
     for tag, payloads in variants:
@@ -103,6 +109,8 @@ def check(checked, node, scopes, loop_depth):
             fail('S_CONTROL', 'pattern binding else must return, break or continue on every path', node.token)
         arm = Node('arm', replace(node.token, text=tag),
                    value=[replace(node.token, text='_') for _ in payloads], children=body)
+        if lineage is not None:
+            lineage.synthetic('pattern-discard').copy_to(arm)
         arm.binding = [None for _ in payloads]
         arms.append(arm)
     # Only the selected predecessor reaches later statements. Publish its names
@@ -110,3 +118,5 @@ def check(checked, node, scopes, loop_depth):
     scopes[-1].update(local)
     checked.current.bindings.extend(local.values())
     node.kind, node.value, node.children = 'match', arms, [value]
+    if lineage is not None:
+        replace(lineage, declarations=()).copy_to(node)

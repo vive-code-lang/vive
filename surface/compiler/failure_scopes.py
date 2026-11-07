@@ -21,6 +21,11 @@ def walk(value):
 
 
 class _Parser(Parser):
+    def __init__(self, source, **options):
+        super().__init__(source, **options)
+        # The actual parse descriptor, never inferred from a convenient Token.
+        self._scope_parse_identity = (source, options.get('source_name'))
+
     def statement(self):
         if self.token.text != 'using':
             return super().statement()
@@ -116,7 +121,7 @@ class _MixedPatterns:
 
 
 class _Expand:
-    def __init__(self, tokens, patterns):
+    def __init__(self, tokens, patterns, origins=None):
         self.names = {token.text for token in tokens}
         self.next_name = 0
         self.count = 0
@@ -124,6 +129,8 @@ class _Expand:
         self.failures = {}
         self.renamed = {}
         self.patterns = patterns
+        self.origins = origins
+        self.origin = None
 
     def fresh(self, token):
         while True:
@@ -138,28 +145,39 @@ class _Expand:
         if self.count > 8192:
             fail('S_LIMIT', 'failure-scope expansion exceeds 8192 syntax nodes', token)
 
-    def node(self, kind, token, value=None, children=None):
+    def node(self, kind, token, value=None, children=None, *, lineage=None, role=None):
         self.charge(token)
-        return Node(kind, token, value=value, children=[] if children is None else children)
+        node = Node(kind, token, value=value, children=[] if children is None else children)
+        if self.origins is not None and self.origins.available:
+            if lineage is None:
+                if role is not None and self.origin is not None:
+                    lineage = self.origin.synthetic(role)
+            if lineage is not None:
+                lineage.copy_to(node)
+        return node
 
-    def name(self, token):
-        return self.node('name', token, value=token.text)
+    def name(self, token, role):
+        return self.node('name', token, value=token.text, role=role)
 
-    def returned_error(self, token, value):
-        error = self.node('call', replace(token, text='Err'), value='Err', children=[value])
-        return self.node('return', token, children=[error])
+    def returned_error(self, token, value, role):
+        error = self.node('call', replace(token, text='Err'), value='Err', children=[value], role=role)
+        return self.node('return', token, children=[error], role=role)
 
     def markers(self, nodes):
         """An acquisition's remaining lexical block becomes its Ok arm."""
         output = []
         for node in reversed(nodes):
+            self.origin = getattr(node, '_scope_origin', None)
             if node.kind == 'failure_scope':
                 policy, name = node.value
                 error = self.fresh(node.token)
-                good = self.node('arm', replace(node.token, text='Ok'), value=[name], children=output)
+                good = self.node('arm', replace(node.token, text='Ok'), value=[name], children=output, role='acquire-ok')
                 bad = self.node('arm', replace(node.token, text='Err'), value=[error],
-                                children=[self.returned_error(node.token, self.name(error))])
-                match = self.node('match', node.token, value=[bad, good], children=node.children)
+                                children=[self.returned_error(node.token, self.name(error, 'acquire-refusal'), 'acquire-refusal')], role='acquire-err')
+                match = self.node('match', node.token, value=[bad, good], children=node.children,
+                                  lineage=replace(self.origin, declarations=()) if self.origin is not None else None)
+                if self.origin is not None:
+                    self.origin.synthetic('acquire-ok', declarations=self.origin.declarations).copy_to(good)
                 match.failure_policy = policy.text
                 output = [match]
             else:
@@ -208,6 +226,7 @@ class _Expand:
         return True
 
     def clean(self, node):
+        lineage = getattr(node, '_scope_origin', None)
         kind = {'owner_match': 'match', 'transition_match': 'match',
                 'convert': 'call', 'result': 'call'}.get(node.kind, node.kind)
         token, value = node.token, node.value
@@ -226,7 +245,8 @@ class _Expand:
                         for child in node.children]
         if kind == 'match':
             value = [self.clean(arm) for arm in node.value]
-        cleaned = self.node(kind, token, value=value, children=children)
+        self.origin = lineage
+        cleaned = self.node(kind, token, value=value, children=children, lineage=lineage)
         cleaned.constructor = node.constructor
         return cleaned
 
@@ -236,13 +256,13 @@ class _Expand:
             policy, terminal = self.marked[owner]
             caught = self.fresh(token)
             call = self.node('call', replace(token, text=terminal.text), value=terminal.text,
-                             children=[self.name(replace(token, text=self.renamed[owner].text))])
-            good = self.node('arm', replace(token, text='Ok'), value=[replace(token, text='_')])
-            replacement = ([self.node('assign', replace(token, text=carry.text), children=[self.name(caught)])]
+                             children=[self.name(replace(token, text=self.renamed[owner].text), 'cleanup')], role='cleanup')
+            good = self.node('arm', replace(token, text='Ok'), value=[replace(token, text='_')], role='cleanup')
+            replacement = ([self.node('assign', replace(token, text=carry.text), children=[self.name(caught, 'cleanup')], role='cleanup')]
                            if policy == 'replace' else [])
-            bad = self.node('arm', replace(token, text='Err'), value=[caught], children=replacement)
-            output.append(self.node('match', token, value=[good, bad], children=[call]))
-        output.append(self.returned_error(token, self.name(carry)))
+            bad = self.node('arm', replace(token, text='Err'), value=[caught], children=replacement, role='cleanup')
+            output.append(self.node('match', token, value=[good, bad], children=[call], role='cleanup'))
+        output.append(self.returned_error(token, self.name(carry, 'cleanup'), 'cleanup'))
         return output
 
     def statements(self, nodes):
@@ -250,6 +270,7 @@ class _Expand:
         while True:
             while index < len(nodes):
                 node = nodes[index]
+                self.origin = getattr(node, '_scope_origin', None)
                 if id(node) in self.patterns.records:
                     if id(node) in self.patterns.used:
                         fail('S_SCOPE', 'mixed pattern continuation was rebuilt twice', node.token)
@@ -271,8 +292,11 @@ class _Expand:
                         # Normal mixed validation guarantees a selected arm. Keep
                         # the old no-selected-arm behavior for internal callers.
                         cleaned = self.node('match', node.token, value=arms,
-                                            children=[self.clean(node.children[0])])
+                                            children=[self.clean(node.children[0])],
+                                            lineage=getattr(node, '_scope_origin', None))
                         cleaned.constructor = node.constructor
+                        if hasattr(node, '_scope_origin'):
+                            node._scope_origin.copy_to(cleaned)
                         output.append(cleaned)
                         index = len(nodes)
                     continue
@@ -289,8 +313,13 @@ class _Expand:
                 if node.kind == 'return' and id(node) in self.failures:
                     live, error_type = self.failures[id(node)]
                     carry = self.fresh(node.token)
+                    lineage = getattr(node, '_scope_origin', None)
+                    expression = self.clean(value.children[0])
+                    self.origin = lineage
+                    carry_lineage = (replace(lineage.synthetic('primary-error'), entry=lineage.entry)
+                                     if lineage is not None else None)
                     output.append(self.node('bind', carry, value=error_type,
-                                            children=[self.clean(value.children[0])]))
+                                            children=[expression], lineage=carry_lineage))
                     output.extend(self.cleanup(live, carry, node.token))
                 else:
                     output.append(self.clean(node))
@@ -298,17 +327,23 @@ class _Expand:
             if not pending:
                 return output
             kind, prefix, node, first, second, third = pending.pop()
+            self.origin = getattr(node, '_scope_origin', None)
             if kind == 'propagate':
                 live, caught, result = first, second, third
                 continuation = output
                 if node.kind == 'assign':
                     continuation.insert(0, self.node('assign', node.token,
-                                                    children=[self.name(result)]))
-                good = self.node('arm', replace(node.token, text='Ok'), value=[result], children=continuation)
+                                                    children=[self.name(result, 'propagation')], role='propagation'))
+                lineage = getattr(node, '_scope_origin', None)
+                good_lineage = (lineage.synthetic('propagation', declarations=lineage.declarations)
+                                if lineage is not None and node.kind == 'bind' else None)
+                good = self.node('arm', replace(node.token, text='Ok'), value=[result],
+                                 children=continuation, role='propagation', lineage=good_lineage)
                 bad = self.node('arm', replace(node.token, text='Err'), value=[caught],
-                                children=self.cleanup(live, caught, node.token))
+                                children=self.cleanup(live, caught, node.token), role='propagation')
                 cleaned = self.node('match', node.token, value=[bad, good],
-                                    children=[self.clean(node.children[0].children[0])])
+                                    children=[self.clean(node.children[0].children[0])],
+                                    lineage=replace(lineage, declarations=()) if lineage is not None else None)
             else:
                 arms, arm_index, selected = first, second, third
                 selected.children = output
@@ -316,7 +351,8 @@ class _Expand:
                 for remaining in range(arm_index, len(node.value)):
                     arms.append(self.clean(node.value[remaining]))
                 cleaned = self.node('match', node.token, value=arms,
-                                    children=[self.clean(node.children[0])])
+                                    children=[self.clean(node.children[0])],
+                                            lineage=getattr(node, '_scope_origin', None))
                 cleaned.constructor = node.constructor
             prefix.append(cleaned)
             output = prefix
@@ -326,8 +362,10 @@ class _Expand:
 
 
 def probe(source, library=None, *, source_name=None, experimental_loops=False, terminal_sharing=False,
-          source_profile=SourceProfile.CONTROL):
+          source_profile=SourceProfile.CONTROL, trace_authored_origins=False):
     """Return a fully rechecked ordinary program; the caller enforces module admission."""
+    if type(trace_authored_origins) is not bool:
+        raise ValueError('trace_authored_origins requires an actual bool')
     parser = _Parser(source, source_name=source_name,
         experimental_byte_views=source_profile is SourceProfile.READONLY_BYTES)
     if terminal_sharing and not experimental_loops:
@@ -338,12 +376,15 @@ def probe(source, library=None, *, source_name=None, experimental_loops=False, t
         fail('S_SCOPE', 'loop failure scopes require private resources', parser.declaration_tokens[name])
     return check_parsed(source, library, _Parsed(parser, module, domains, functions),
                         tokens=parser.tokens, experimental_loops=experimental_loops,
-                        terminal_sharing=terminal_sharing, source_profile=source_profile)
+                        terminal_sharing=terminal_sharing, source_profile=source_profile,
+                        trace_authored_origins=trace_authored_origins)
 
 
 def check_parsed(source, library, parsed, *, tokens, experimental_loops=False, terminal_sharing=False,
-                 source_profile=SourceProfile.CONTROL, root_functions=None):
+                 source_profile=SourceProfile.CONTROL, root_functions=None, trace_authored_origins=False):
     """Expand already linked declarations, then repeat ordinary typing/custody."""
+    if type(trace_authored_origins) is not bool:
+        raise ValueError('trace_authored_origins requires an actual bool')
     if terminal_sharing and not experimental_loops:
         fail('S_SCOPE', 'terminal sharing requires the standalone internal loop probe', tokens[0])
     module, domains, functions = parsed.parse()
@@ -352,9 +393,16 @@ def check_parsed(source, library, parsed, *, tokens, experimental_loops=False, t
         # boundary as Graph.check before markers become ordinary matches.
         from .count_iteration import parsed_group, preflight
         preflight([parsed_group(functions, domains, parsed)], source_profile)
+    origins = None
+    if trace_authored_origins:
+        from .scope_origins import Builder
+        origins = Builder(source, parsed, functions)
     from .pattern_bindings import raw_clone
     if not any(n.kind == 'failure_scope' for f in functions.values() for n in walk(f.body)):
-        return Checked(source, library, parsed=parsed, source_profile=source_profile)
+        result = Checked(source, library, parsed=parsed, source_profile=source_profile)
+        if origins is not None:
+            result._scope_origin_ledger = origins.finish(result)
+        return result
 
     # Private preparation turns a pattern into ordinary matches, but its
     # selected payload belongs to the enclosing block. Cleaning that match and
@@ -374,7 +422,7 @@ def check_parsed(source, library, parsed, *, tokens, experimental_loops=False, t
     raw_patterns = {name: raw_clone(functions[name].body) for name in pattern_helpers
                     if name not in mixed.functions}
 
-    expanded = _Expand(tokens, mixed)
+    expanded = _Expand(tokens, mixed, origins)
     skeletons = {}
     for name, fn in functions.items():
         markers = [n for n in walk(fn.body) if n.kind == 'failure_scope']
@@ -397,6 +445,9 @@ def check_parsed(source, library, parsed, *, tokens, experimental_loops=False, t
                 if node.kind == 'propagate' and id(node) not in roots:
                     fail('S_SCOPE', 'failure-scope propagation requires a complete statement operand', node.token)
         skeletons[name] = replace(fn, body=None, bindings=[], parameter_types=[])
+        if hasattr(fn, '_scope_function'):
+            skeletons[name]._scope_function = fn._scope_function
+            skeletons[name]._scope_parameters = fn._scope_parameters
         if fn.body is not None:
             fn.body = expanded.markers(fn.body)
             remaining = next((n for n in walk(fn.body) if n.kind == 'failure_scope'), None)
@@ -425,12 +476,17 @@ def check_parsed(source, library, parsed, *, tokens, experimental_loops=False, t
         else:
             body = expanded.statements(fn.body) if fn.body is not None else None
         rewritten[name] = replace(skeletons[name], body=body)
+        if hasattr(skeletons[name], '_scope_function'):
+            rewritten[name]._scope_function = skeletons[name]._scope_function
+            rewritten[name]._scope_parameters = skeletons[name]._scope_parameters
     mixed.finish()
     result = Checked(source, library, parsed=_Parsed(parsed, module, domains, rewritten),
                      source_profile=source_profile, single_owner_functions=mixed.functions)
     result.failure_scope_report = dict(experimental=True, public_admission=False,
         marked_owners=len(expanded.marked), failure_sites=len(expanded.failures),
         expanded_syntax_nodes=expanded.count, ordinary_custody_rechecked=True)
+    if origins is not None:
+        result._scope_origin_ledger = origins.finish(result)
     if experimental_loops:
         result.failure_scope_report['loop_scope'] = True
     if terminal_sharing:

@@ -99,7 +99,10 @@ class Linked:
 class Graph:
     def __init__(self, entry, source=None, *, experimental_nested=False, experimental_lexical=False,
                  experimental_failure_scopes=False, experimental_module_failure_scopes=False,
-                 source_profile=DEFAULT_SOURCE_PROFILE):
+                 source_profile=DEFAULT_SOURCE_PROFILE, trace_authored_origins=False):
+        if type(trace_authored_origins) is not bool:
+            raise ValueError('trace_authored_origins requires an actual bool')
+        self.trace_authored_origins = trace_authored_origins
         self.entry = Path(entry).resolve()
         self.root = self.entry.parent
         self.override = source
@@ -172,6 +175,13 @@ class Graph:
         return True
 
     def check(self, entry, library=None):
+        checked = self._check(entry, library)
+        if self.trace_authored_origins and not hasattr(checked, '_scope_origin_ledger'):
+            from .scope_origins import Unavailable
+            checked._scope_origin_ledger = Unavailable('profile')
+        return checked
+
+    def _check(self, entry, library=None):
         from .count_iteration import parsed_group, preflight as preflight_counts
         count_resources = preflight_counts((parsed_group(module.functions, module.domains, module.parser)
                           for module in self.modules.values()), self.source_profile)
@@ -215,7 +225,8 @@ class Graph:
                 normal_loops = bool(marked_loops) and not (self.experimental_failure_scopes or self.experimental_module_failure_scopes)
                 checked = probe(entry.text, library, source_name=entry.path.name,
                     experimental_loops=normal_loops, terminal_sharing=normal_loops,
-                    source_profile=self.source_profile if count_resources else SourceProfile.CONTROL)
+                    source_profile=self.source_profile if count_resources else SourceProfile.CONTROL,
+                    trace_authored_origins=self.trace_authored_origins)
                 checked.failure_scope_report.update(experimental=self.experimental_failure_scopes,
                     public_admission=not self.experimental_failure_scopes)
                 if normal_loops:
@@ -528,10 +539,10 @@ class Graph:
 
 def load(path, library=None, *, source=None, experimental_nested=False, experimental_lexical=False,
          experimental_failure_scopes=False, experimental_module_failure_scopes=False,
-         source_profile=DEFAULT_SOURCE_PROFILE):
+         source_profile=DEFAULT_SOURCE_PROFILE, trace_authored_origins=False):
     graph = Graph(path, source, experimental_nested=experimental_nested, experimental_lexical=experimental_lexical,
                   experimental_failure_scopes=experimental_failure_scopes,
                   experimental_module_failure_scopes=experimental_module_failure_scopes,
-                  source_profile=source_profile)
+                  source_profile=source_profile, trace_authored_origins=trace_authored_origins)
     entry = graph.read(graph.entry, Token('', 1, 1, graph.entry.name))
     return graph.check(entry, library)

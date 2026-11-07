@@ -274,10 +274,12 @@ class Checked:
         for fn in self.functions.values():
             self.current = fn
             scope = {}
-            for (token, _), kind in zip(fn.params, fn.parameter_types):
+            for parameter_index, ((token, _), kind) in enumerate(zip(fn.params, fn.parameter_types)):
                 if token.text in scope:
                     fail('S_DUPLICATE', 'duplicate parameter', token)
                 binding = Binding(token.text, token, kind)
+                if hasattr(fn, '_scope_parameters'):
+                    binding._scope_parameter = fn._scope_parameters[parameter_index]
                 scope[token.text] = binding; fn.bindings.append(binding)
             from .operation_units import bind_parameters
             bind_parameters(self, fn)
