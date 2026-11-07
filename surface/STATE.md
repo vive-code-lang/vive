@@ -86,12 +86,29 @@ borrowed-anchor controls now refuse correspondence in normal/optimized Python;
 all first failures are retained. This closes the reproduced cause of #319,
 without public context, captured installation or editor exposure.
 
-Next freeze a useful conditional-recovery task and a fair factored Core control
-before implementation/model feedback. Then select the smallest separately
-approved captured-origin observation gate, preserving complete 16 KiB reply
-admission, actual provider/dependency freshness and exact logical source labels.
-Actual mixed-body edits, runtime and failure-inclusive costs remain separate
-later gates. Preserve negative E05 and the open minimum 2× target.
+The [conditional-recovery task](tests/context/scoped-recovery/README.md) is now
+frozen at `f9191c883`: ten main histories, three informed neighbors and three
+separately reviewed additions. Candidate bodies at `5408a710b` preserve surrounding
+source. Both Python modes pass twelve Source checks, six current internal indexes,
+forty fresh Core/map products and twenty trace comparisons per mode. Two maintained
+component methods pass in each mode; the earlier full 1,926-test run keeps its
+own revision. No recovery behavior or actual edit is inferred from admission.
+
+The informed handwritten [Core controls](tests/context/scoped-recovery/core-controls/README.md)
+at `2ec39bc78` pass fourteen actual compiled check/snapshot commands with the
+unchanged fbc/df857 tools. Complete manual public interfaces and source tuples
+match, with actual ELF/input guards before and after. Both receipt packs are
+uploaded, downloaded and standard-restored (211 total members). The
+[summary](tests/context/scoped-recovery/results/prerequisites-summary.json) keeps
+Source, Core and unrun behavior boundaries distinct.
+
+Next freeze/run the bounded reference/native receiver with physical same-owner,
+cleanup, result/sentinel, ABI/grant and wrong-behavior controls. A separate private
+captured-observation packet selects a conservative 39 compiler/43 total member
+candidate; unknown worker/policy/approvals remain launch-blocking. Preserve full
+16 KiB reply admission, exact logical source identity and actual freshness.
+Mixed-body tool transactions and failure-inclusive model costs remain later gates;
+negative E05 and the minimum 2× target stay open.
 
 Source admission remains one scalar Result pattern after one private `using`
 marker in a root-defined immediate block, with one simultaneous live owner.

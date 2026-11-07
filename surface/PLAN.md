@@ -63,13 +63,22 @@ original failures and producing pins. No new Core/native execution or runtime
 reuse claim follows. The trace remains default-off and public context/editor/
 captured behavior stays unchanged.
 
-Next freeze the useful conditional-recovery behavior and strongest fair factored
-Core control before spending on captured plumbing or model requests. A separately
-approved observation worker must bind the canonical logical parse label to the
-complete Source revision, preserve whole ordinary checking and provider freshness,
-and admit the complete 16 KiB reply before any focused presentation. Actual
-mixed-body editing and its runtime/cost gates remain separate. No new public fact
-basis, resource guarantee, production syntax or minimum 2× result is implied.
+The useful [conditional-recovery task](tests/context/scoped-recovery/README.md)
+is frozen before feedback: ten main histories, three neighbors and three review
+additions, plus informed Source candidates and a legitimately factored Core arm.
+Both Python modes pass Source admission/current-index/complete-product gates;
+fourteen actual Core checks/full public snapshots also pass. Its
+[prerequisite summary](tests/context/scoped-recovery/results/prerequisites-summary.json)
+retains exact producing pins, static/authorship limits and verified receipt assets.
+
+Next review/freeze a bounded reference/native receiver, with physical resource
+identity, cleanup, sentinels, ABI/grants and deliberately wrong behavior checked
+against the manual histories. The separate captured-observation packet prefers
+the complete conservative 39 compiler/43 total member closure over an unproven
+emission-edge cut. Unknown worker/policy/helper/runtime approvals still block its
+launch. Preserve exact logical source labels and complete 16 KiB reply admission.
+Actual mixed-body tool edits and full failure-inclusive agent costs stay separate;
+no production syntax, resource guarantee or minimum 2× win is implied.
 
 The [source screen](tests/pattern-in-scope/SOURCE-COST.md) counts190/194 pattern
 tokens versus260/266 for the helper, or445/449 versus515/521 with the provider.

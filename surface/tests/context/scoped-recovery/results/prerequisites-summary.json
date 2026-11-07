@@ -1,0 +1,80 @@
+{
+  "format": "scoped-recovery-prerequisites/1",
+  "status": "Source-and-handwritten-Core-prerequisites-pass; behavior-runtime-unrun",
+  "manual_freeze": "f9191c883cba180d2aa6c04e60aab22973d75768",
+  "cohorts": {
+    "original_main": 10,
+    "informed_neighbors": 3,
+    "review_additions": 3
+  },
+  "candidate_freeze": "5408a710bedab77964115d64e59d782ee22d65cc",
+  "Source": {
+    "producer": "5408a710bedab77964115d64e59d782ee22d65cc",
+    "compiler_tree": "2952ec757b32dd4400be848c45574ddafba72345",
+    "python_modes": [
+      0,
+      1
+    ],
+    "per_mode": {
+      "ordinary_checks": 12,
+      "current_internal_indexes": 6,
+      "fresh_Core_map_products": 40,
+      "off_on_comparisons": 20,
+      "process_attempts": 0,
+      "projection_attempts": 0,
+      "process_audit_events": 0
+    },
+    "complete_API_equal_to_seed": true,
+    "facts_collected": 0,
+    "maintained_components": {
+      "commit": "2083c1474",
+      "methods_per_mode": 2,
+      "tested": "Exact uncommitted test postimage later committed at2083; compiler/candidates remained unchanged. No new full1928-suite claim."
+    }
+  },
+  "Core": {
+    "producer": "2ec39bc78249189b812f11c2ea391a284bb619b7",
+    "actual_tool_build": "fbc5e80fc795024f12d9307a948958c1de44eb11",
+    "Core_tree": "df85702d674e12560e51cd8d0bc0000deaf414a5",
+    "commands": 14,
+    "checks": 7,
+    "full_public_snapshots": 7,
+    "whole_manual_interfaces_and_ordered_sources_match": true,
+    "actual_ELF_bytes_and_identities_preserved": true,
+    "first_failure": null,
+    "controller_exit": 0,
+    "authorship": "Informed independently handwritten factored control; historical generated #316 exposure disclosed, no current recovery output used. Not a blind/held-out cohort."
+  },
+  "retention": {
+    "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05",
+    "group": "scoped-recovery",
+    "restore": "python3 scripts/artifacts.py restore scoped-recovery --from release",
+    "assets": [
+      {
+        "name": "surface-scoped-recovery-source-prerequisites-20261107.tar.gz",
+        "members": 175,
+        "bytes": 968795,
+        "compressed_bytes": 53171,
+        "sha256": "f31bc5d4a7740fdc167d80dcdbd4c8647a74a6f41879e7b4bc868ae4c7f7db99"
+      },
+      {
+        "name": "surface-scoped-recovery-core-admission-20261107.tar.gz",
+        "members": 36,
+        "bytes": 58929,
+        "compressed_bytes": 10722,
+        "sha256": "d771dc335b28698b9324418779bd9b89c141de923bc09d00ae8023e41ab11677"
+      }
+    ],
+    "download_and_standard_restore_exact_bytes_modes": true,
+    "bounded_saved_inspection": "Saved bytes/counts only, not execution authentication or another semantic audit."
+  },
+  "compatibility": "Test/control fixtures using existing syntax and interfaces only; no language, admission, ABI, edition or source-lock change. Both references remain compatible.",
+  "remaining": [
+    "Execute independent16-history before/intended outcomes through Source/Core/reference/native with actual physical ownership and sentinels.",
+    "Qualify C ABI/grants and deliberate wrong-behavior/owner-misuse controls; retire only owned inactive outputs.",
+    "Separately approve captured-origin worker/policy/helper/artifact/closure and full16KiB result/dependency association.",
+    "Qualify actual mixed-worker edit transactions; these candidate copies are not editor results.",
+    "Freeze any model/settings/packets before requests and count full failure-inclusive task costs; preserve negativeE05/minimum2x."
+  ],
+  "limits": "No C export, Reference/native, recovery behavior, actual edit/captured worker, cost, size/performance or new proof result."
+}

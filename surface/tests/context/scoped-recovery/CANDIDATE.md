@@ -1,10 +1,10 @@
-# Intended Source bodies — informed, admission-unrun
+# Intended Source bodies — informed authoring record
 
 The manual contract and 13 literal histories were sealed first; the manual subset
 is now frozen at f9191c883, with three separately reviewed additions before execution.
 TASK.md, CORE-CONTROL.md and these candidates were authored afterward, with no
 compiler/parser/index/lowering/query/Core/native feedback. The candidates are
-positive intentions only; normal whole-source admission is unrun and may expose
+positive intentions only; at authoring, normal whole-source admission was unrun and could expose
 a current profile limit. No failed prerequisite may be counted as an origin or
 runtime control, and no expected history may be changed to follow a candidate.
 

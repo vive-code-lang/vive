@@ -1,11 +1,14 @@
-# Informed handwritten recovery control — unrun
+# Informed handwritten recovery control
 
 Shahzad/CoreControl. These complete Core units are INFORMED, independently
 handwritten development comparisons. Read BOUNDARY.md: historical generated
 #316 Surface Core was accidentally exposed during metadata inspection before
 authoring, and Root explicitly selected this classification. This is not a
 strict-blind/unexposed author arm, held-out task or minimum2x acceptance cohort.
-No current recovery Surface candidate/emission/runtime output was read. The
+The [prerequisite summary](../results/prerequisites-summary.json) records later
+Core admission and complete public snapshots; Reference/native behavior is still
+unrun. No current recovery Surface candidate/emission/runtime output supplied
+authoring. The
 independently frozen16 behavior answers are inputs; none comes from this code.
 
 Frozen manual inputs are at f9191c883 under
@@ -99,6 +102,7 @@ verification. No source-count/efficiency/model/performance result is claimed.
 
 Only literal byte materialization and stdlib hashing/JSON construction were
 used. No parser/compiler/checker, query, Lake/build, Reference/native, Source
-compiler or model executed. Actual syntax/admission/snapshots/ABI/runtime remain
-UNRUN and Root-owned. Preserve a first failure rather than alter any manual
+compiler or model executed. At that freeze, syntax/admission/snapshots/ABI/runtime were unrun. The linked
+prerequisite summary records later admission/snapshots; ABI/runtime stay unrun
+and Root-owned. Preserve a first failure rather than alter any manual
 behavior answer. Future authored promotion requires Conventional Commits.

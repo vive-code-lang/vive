@@ -1,7 +1,10 @@
 # Settle once, then recover
 
-This is an independently specified, informed development task. It has no compiler,
-query, Reference/native, editor or agent-cost result yet. The earlier
+This independently specified, informed development task now passes its
+[Source and Core prerequisites](results/prerequisites-summary.json). Both Python
+modes admit all seed/candidate editions with unchanged APIs and trace products;
+Core admits all six handwritten controls and their complete public interfaces.
+Reference/native histories, editor transactions and agent costs remain unrun. The earlier
 [internal origin pilot](../scope-origins/README.md) remains separately qualified.
 
 Change only the private worker body in the original scope-origins before source:
@@ -45,9 +48,10 @@ verification count toward any later cost result. Minimum 2× remains open.
 with complete [main](candidate-main.vive), [wrapper](candidate-wrapper9.vive) and
 [shadow](candidate-shadow.vive) source files. Their
 [mechanical inventory](candidate-inventory.json) checks literal splicing only;
-no ordinary admission or tool transaction has run. Original seeds remain in
+ordinary admission now passes, while actual tool transactions remain unrun. Original seeds remain in
 `../scope-origins/`.
 
-The [Core factoring outline](CORE-CONTROL.md) is not an admitted comparison
-program. [Accounting](ACCOUNTING.md) defines what a later task must charge;
+The [Core factoring outline](CORE-CONTROL.md) is accompanied by
+[complete admitted controls](core-controls/README.md), with their informed authorship
+and static-parity limits preserved. [Accounting](ACCOUNTING.md) defines what a later task must charge;
 no paid requests or efficiency measurement has run.

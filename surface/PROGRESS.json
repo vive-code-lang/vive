@@ -655,16 +655,15 @@
         "remaining_outputs": []
       }
     },
-    "status": "internal-scoped-origins-Source-qualified-recovery-task-planning",
-    "published_checkpoint": "53254684d3a709e1921daa60da936fd4e6feb3c3",
-    "summary": "Internal scoped origins at 421180d8b preserve 29 manual facts. All 126 affected methods pass normally and under -O, with 1,926 full normal Python tests and 816 guarded Source operations. All 320 complete Core/map pairs and 64 refusals match. Original R01 acceptance and independent fix controls are retained in 767 verified release members. No new Core/native execution, runtime reuse, public context/captured/editor or minimum 2x claim.",
+    "status": "scoped-recovery-prerequisites-qualified-runtime-plan-active",
+    "published_checkpoint": "d0c023253454e63a2536968dc9e5742777d3bbf7",
+    "summary": "Internal origins remain qualified at 421180d8b. The independently frozen conditional-recovery task now passes Source prerequisites in both Python modes and fourteen actual Core admission/interface commands. No recovery history, native output, actual mixed-body edit, captured worker or cost gate has run; 211 new evidence members restore exactly.",
     "next_design": "surface/PLAN.md",
     "next": [
-      "Publish focused Conventional commits and verify the mandatory broadcast; preserve original immutable runtime/tool evidence.",
-      "Freeze useful conditional-recovery behavior and a fair factored Core control before candidate execution or model exposure.",
-      "Select a separately approved captured-origin observation gate with exact logical source labels, whole-source/dependency/provider freshness and complete 16 KiB frame admission.",
-      "Keep actual mixed-body edits/runtime and full failure-inclusive task costs as later gates; preserve negative E05 and minimum 2x.",
-      "Retain earlier build/audit raw captures separately; actual fbc build JSON remains archived."
+      "Publish focused recovery checkpoint and verify its mandatory broadcast.",
+      "Review/freeze the bounded Source/Core reference/native receiver and complete physical ownership/ABI/grant/mutation expectations before execution.",
+      "Review the independent43-member captured-origin packet; worker/policy/runtime and external approvals remain unknown, with full16KiB admission unchanged.",
+      "Keep actual mixed-body edits and full failure-inclusive model costs as separate later gates; negative E05/minimum2x remain open."
     ],
     "pattern_scope_composition": {
       "issue": 313,
@@ -790,6 +789,32 @@
         "verified_members": 767,
         "bytes_modes_sha256": true
       }
+    },
+    "scoped_recovery": {
+      "manual_freeze": "f9191c883cba180d2aa6c04e60aab22973d75768",
+      "cohorts": [
+        10,
+        3,
+        3
+      ],
+      "candidate_freeze": "5408a710bedab77964115d64e59d782ee22d65cc",
+      "Source_per_mode": {
+        "checks": 12,
+        "indexes": 6,
+        "products": 40,
+        "trace_comparisons": 20
+      },
+      "Core_producer": "2ec39bc78249189b812f11c2ea391a284bb619b7",
+      "Core_admission_commands": 14,
+      "summary": "surface/tests/context/scoped-recovery/results/prerequisites-summary.json",
+      "retained_members": 211,
+      "behavior_runtime": "unrun",
+      "captured_observation": "private independently frozen packet; no worker/approval/runtime selected",
+      "current_member_candidate": {
+        "compiler": 39,
+        "total": 43
+      },
+      "costs": "unrun"
     }
   },
   "history": {
