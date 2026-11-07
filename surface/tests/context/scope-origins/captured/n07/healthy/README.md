@@ -18,6 +18,6 @@ The four anchors select A/B in normal and optimized Python. Each unchanged captu
 - [Inputs and commands](INPUTS.json), [counts](COUNTS.json) and [exact changes](CHANGES.json): frozen path/mode/closure associations.
 - [Original fact](SOURCE-FACTS.json) and [source pins](SOURCE-PINS.json): retained semantic and source provenance.
 
-Root independently reconstructed all four complete replies from the original manual envelope, facts, external member map and runtime. No fixture has been staged, installation encoded or worker launched. The reader, controller, producing revision and live input identities require separate selection. Preparation-time pending labels in the frozen plan are retained intentionally.
+Root independently reconstructed all four complete replies from the original manual envelope, facts, external member map and runtime. No fixture has been staged, installation encoded or worker launched. The [saved-data reader](RECEIVER.md) passes its finite pure controls. The controller, producing revision and live input identities still require separate selection. Preparation-time pending labels in the frozen plan are retained intentionally.
 
 This cohort uses the explicitly selected historical declarations artifact. The current Core115 tools and their separate scalar/native checks do not replace it. A later timed A-to-B retarget needs its own frozen source and exact pre/post guards; removing A would exercise an earlier byte check and would not isolate closure comparison. Keep every original corpus, approval and completed qualification intact.
