@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "88a159914ece478a09eb473f6bd6564b6542001d",
+  "reviewed_commit": "68f42995960ba7739fc9e9ab1f947d41acfbc03b",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -2386,5 +2386,5 @@
       "path": "core/runtime/host_text.h"
     }
   ],
-  "review_reason": "Reviewed borrowed hash removal, shared HashMap cursor projections and consuming map projections. Existing loan origins, resident transfer, disposal and empty-only release apply. Surface grammar and admission are unaffected."
+  "review_reason": "Reviewed borrowed deque membership, stateful key projection and explicit key settlement. Existing custody and ordinary refusal rules apply. Surface grammar and lowering are compatible."
 }

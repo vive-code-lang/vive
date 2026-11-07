@@ -351,6 +351,13 @@ proc deque_len_ref<T> in deq:ref<Deque<T>> len?:word ok deq len err deq
   return ok
 end
 
+proc deque_is_empty<T> in deq:ref<Deque<T>> empty?:word ok = empty err =
+  locals n:word
+  call deque_len_ref<T> deq n ?
+  select.eq empty n 0 1 0
+  return ok
+end
+
 proc deque_capacity_ref<T> in deq:ref<Deque<T>> cap?:word ok deq cap err deq
   locals cells:ref<slots<T>>
   ref.field cells deq cells
@@ -736,6 +743,51 @@ end
 proc deque_iter_next_back<T> in deq:ref<Deque<T>> iter:DequeIter<T>@deq item?:ref<T>@deq ok = item err =
   call deque_iter_step<T> deq iter 1 item ?
   return ok
+end
+
+# Search the two physically contiguous runs in logical order.
+private proc deque_contains_run<T> in cells:ref<slots<T>> needle:ref<T> val first:word val width:word found?:word ok = found err =
+  locals i:word end:word item:ref<T>
+  set i first
+  add end first width
+next:
+  lt i end else absent
+  slots.borrow item cells i ?
+  ref.eq found item needle
+  drop item
+  eq found 1 -> present advance
+advance:
+  drop found
+  add i i 1
+  jump next
+absent:
+  set found 0
+present:
+  return ok
+end
+
+proc deque_contains<T> in deq:ref<Deque<T>> needle:ref<T> found?:word ok = found err =
+  locals front:DequeRun<T>@deq back:DequeRun<T>@deq cells:ref<slots<T>> first:word width:word seen:word
+  call deque_runs<T> deq front back ?
+  ref.field cells deq cells
+  unpack front first width
+  call deque_contains_run<T> cells needle first width seen else refused
+  eq seen 1 -> present remaining
+present:
+  drop back
+  set found 1
+  jump done
+remaining:
+  unpack back first width
+  call deque_contains_run<T> cells needle first width found else closed
+done:
+  drop cells
+  return ok
+refused:
+  drop back
+closed:
+  drop cells
+  return err
 end
 
 # Drop the suffix in logical order without moving the retained prefix.

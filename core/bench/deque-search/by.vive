@@ -132,3 +132,47 @@ release:
 refused:
   return err
 end
+
+private record CountedQuery visited:word
+private proc project_word in policy:CountedQuery item:ref<SearchItem> key?:word ok = key err =
+  locals visited:word field:ref<word>
+  ref.field field item key
+  ref.word key field
+  drop field
+  shr key key 1
+  unpack policy visited
+  add visited visited 1
+  pack policy visited
+  return ok
+end
+bind project_deque_key<CountedQuery,SearchItem,word> project_word
+
+proc simple_queries in val n:word val pivot:word val needle:word result?:word ok = result err =
+  locals ring:Deque<SearchItem> data:ref<Deque<SearchItem>> query:ref<word> policy:CountedQuery visited:word pos:word found:word mode:word
+  le pivot n else refused
+  call deque_init<SearchItem> ring n ?
+  set mode 0
+  call fill_by ring n pivot mode else close
+  ref.local data ring
+  ref.local query needle
+  set visited 0
+  pack policy visited
+  call deque_binary_search_by_key<CountedQuery,SearchItem,word> data policy query pos found else held
+  unpack policy visited
+  shl result pos 1
+  or result result found
+  shl result result 16
+  or result result visited
+  drop query
+  drop data
+  drop ring
+  return ok
+held:
+  drop policy
+  drop query
+  drop data
+close:
+  drop ring
+refused:
+  return err
+end

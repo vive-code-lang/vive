@@ -1,0 +1,33 @@
+# evidence-2026-11-05/stdlib-deque-projected-replay-20261106.tar.gz
+/projected-replay/LICENSE
+/projected-replay/NOTICE
+/projected-replay/REPLAY.txt
+/projected-replay/deque-qual/membership/cases.tsv
+/projected-replay/deque-qual/membership/fatal.tsv
+/projected-replay/deque-qual/membership/release.tsv
+/projected-replay/deque-qual/membership/stock.tsv
+/projected-replay/deque-qual/projected/cases.tsv
+/projected-replay/deque-qual/projected/fatal.tsv
+/projected-replay/deque-qual/projected/release.tsv
+/projected-replay/deque-qual/projected/stock.tsv
+/projected-replay/deque-qual/qualification.json
+/projected-replay/deque-qual/reference.tsv
+/projected-replay/settle-canonical/fatal.tsv
+/projected-replay/settle-canonical/ordinary-mandatory-check.stderr
+/projected-replay/settle-canonical/ordinary-mandatory-export.stderr
+/projected-replay/settle-canonical/ordinary-mandatory-reference.stderr
+/projected-replay/settle-canonical/qualification.json
+/projected-replay/settle-canonical/release.tsv
+/projected-replay/settle-canonical/stock.tsv
+/projected-replay/settle-canonical/unsettled-check.stderr
+/projected-replay/settle-canonical/unsettled-export.stderr
+/projected-replay/settle-canonical/unsettled-reference.stderr
+/projected-replay/source/ProjectedReference.lean
+/projected-replay/source/by.rs
+/projected-replay/source/by.vive
+/projected-replay/source/check_projected.py
+/projected-replay/source/check_projected_settlement.py
+/projected-replay/source/projected.c
+/projected-replay/source/projected.rs
+/projected-replay/source/std-queries.vive
+# end

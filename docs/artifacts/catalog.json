@@ -773,5 +773,14 @@
       "bytes": 284073,
       "provenance": "Original isolated producer was outside Git; retained literal sources, source states and raw observations identify the run. No producing project commit is invented."
     }
+  ],
+  "stdlib-deque-projected-replay": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "stdlib-deque-projected-replay-20261106.tar.gz",
+      "directory": "core/bench/deque-search/results",
+      "bytes": 164515,
+      "source_revision": "68f42995960ba7739fc9e9ab1f947d41acfbc03b"
+    }
   ]
 }
