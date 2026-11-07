@@ -641,5 +641,14 @@
       "bytes": 125208,
       "source_revision": "2ad862ae07b330b8c987023b53236281480673d6"
     }
+  ],
+  "core-regolith-call-boundary": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "core-regolith-call-boundary-20261106.tar.gz",
+      "directory": "benchmarks/results/2026-11-06-core-followups",
+      "bytes": 15388,
+      "source_revision": "2ad862ae07b330b8c987023b53236281480673d6"
+    }
   ]
 }

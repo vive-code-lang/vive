@@ -284,3 +284,27 @@
 /native-rows/xeon-b/samples/defradb-docid-late.json
 /native-rows/xeon-b/samples/png-paeth.json
 # end
+# evidence-2026-11-05/core-regolith-call-boundary-20261106.tar.gz
+/regolith-short-keys/abi-clock.py
+/regolith-short-keys/abi-clocks.json
+/regolith-short-keys/abi-control.rs
+/regolith-short-keys/abi.log
+/regolith-short-keys/after.rs
+/regolith-short-keys/before.rs
+/regolith-short-keys/clock.c
+/regolith-short-keys/clocks.json
+/regolith-short-keys/constituent-clock.py
+/regolith-short-keys/direct.log
+/regolith-short-keys/full-clock.py
+/regolith-short-keys/full-clocks.json
+/regolith-short-keys/full.log
+/regolith-short-keys/metadata.json
+/regolith-short-keys/raw-abi.rs
+/regolith-short-keys/raw-binding.rs
+/regolith-short-keys/rust-private.rs
+/regolith-short-keys/scalar-clock.py
+/regolith-short-keys/scalar-clocks.json
+/regolith-short-keys/scalar.log
+/regolith-short-keys/vive_order.c
+/regolith-short-keys/vive_order.rs
+# end
