@@ -1,0 +1,93 @@
+{
+  "format": "scoped-origins-source-qualification/1",
+  "status": "passed-internal-Source-only-pilot",
+  "producer": "421180d8b4478c02c5a1e65771a1838743664636",
+  "compiler_tree": "2952ec757b32dd4400be848c45574ddafba72345",
+  "Core_tree_unchanged": "df85702d674e12560e51cd8d0bc0000deaf414a5",
+  "contract": "5b051a1dd0f4b2449f3d8d96a524a2aabed07001",
+  "implementation": [
+    "9b446eba6",
+    "07a8c56b5",
+    "421180d8b"
+  ],
+  "manual_facts": 29,
+  "frozen_fault_groups": 17,
+  "affected_components": {
+    "normal": 126,
+    "optimized": 126,
+    "skipped": 0,
+    "process_or_projection_attempts": 0
+  },
+  "full_Python": {
+    "mode": "normal",
+    "tests": 1926,
+    "unittest_seconds": "494.116",
+    "controller_seconds": 497.78721261024475,
+    "exit": 0,
+    "revision_unchanged": true,
+    "tracked_edits": false
+  },
+  "independent_R01": {
+    "initial_candidate": "d0e29f5a694679c258243b9403c3741d333ee2b5",
+    "initial_result": "Authored fallback RHS relabelled cleanup was accepted; minimal fact remained correct. This violated correspondence, not ordinary Source/native behavior.",
+    "fixed_candidate": "66c86572eedf41a644d7a5355d6cadd8d9fc122d",
+    "Root_fixed_commit": "421180d8b4478c02c5a1e65771a1838743664636",
+    "controls": [
+      "original relabel",
+      "borrowed genuine return anchor and acquired owner part"
+    ],
+    "python_modes": [
+      "normal",
+      "optimized"
+    ],
+    "processes": 4,
+    "ordinary_Source_checks": 8,
+    "result": "All unchanged full manual positives pass; all faulted consumers refuse correspondence without partial facts.",
+    "review": "Bounded independent code/reproducer review, not all29-fact or native requalification."
+  },
+  "products": {
+    "baseline": "ab9ed05a68a6c6b9c60c03f4dfb2c993f104c407",
+    "baseline_report_blob": "f57060e25aaef1f1ba32262c083e86be3e3bdbbe",
+    "python_modes": [
+      0,
+      1
+    ],
+    "trace_values": [
+      false,
+      true
+    ],
+    "logical_Source_operations": 816,
+    "complete_Core_map_pairs": 320,
+    "precise_refusals": 64,
+    "default_or_public_API_reply_changes": false,
+    "normal_report_blob": "9c9de552355370445969543ec2ea0b6a69d0666b",
+    "optimized_report_blob": "98ff3bf1874fa3059ea57beef8935c2368e70a7f",
+    "baseline_inventory_members_checked": 1529,
+    "process_or_projection_attempts": 0,
+    "policy": "Fresh Checked per operation/configuration; exact Core/map bytes, complete API/rejection replies and frozen6e5/e7a literal checks. Saved actual Reader1/Variant7 complete declarations/ordered source closures. In-memory imports use corresponding restored baseline directories; prior files never written.",
+    "trust": "Listed baseline bytes/modes checked at preflight; not absence of extra files or atomic freshness. Root fixed-source hold and ordinary Python/filesystem installation remain trusted."
+  },
+  "spec_compatibility": "Both references reviewed: internal metadata/selection only. No Source syntax, admission, custody, visibility, Core instruction, ABI or default tool behavior changes; no edition/contract/source-lock refresh.",
+  "retention": {
+    "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05",
+    "asset": "surface-scoped-origins-source-20261107.tar.gz",
+    "compressed_bytes": 272046,
+    "sha256": "553833b7cc20ba3f6ee3af3834c2b92f3c76c8287523807466ceca188820a16e",
+    "members": 767,
+    "raw_bytes": 4482244,
+    "group": "scoped-origins",
+    "restore": "python3 scripts/artifacts.py restore scoped-origins --from release",
+    "directory": ".research-cache/evidence/pattern-in-scope/scoped-origins-source-20261107",
+    "downloaded_exact": true,
+    "standard_restore_all_bytes_modes_sha256": true,
+    "saved_inspection": "Bounded restored record/count/byte inspection; not execution authentication or a new semantic/native audit.",
+    "exact_isolated_source_preimages": "Curated four-commit source-only Git bundle, prerequisite published5b051a1dd; verified before/after restore. No checkout configuration or credentials."
+  },
+  "first_failures": "Original independent R01 acceptance, coder harness/positive-shape fixes, snapshot recursion/stale failures and Root module-name typo remain retained. The actual Root126/full1926/816-product checks pass first try; no oracle was refreshed.",
+  "limits": [
+    "Internal Python API only; tracing defaults false and ordinary marked index_authored remains ambiguous-origin.",
+    "No public context, captured installation, editor flag, facts basis or edit authority added.",
+    "Zero fresh Core checks, declaration queries, C exports, Reference/native observations, builds or retirements in the product gate; no new runtime-reuse claim.",
+    "No new language/resource guarantee, native theorem, performance/size or minimum2x whole-agent result. SSH and other24 resource profiles remain unchanged."
+  ]
+}

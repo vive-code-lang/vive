@@ -1,9 +1,32 @@
-# Origin contract packet — independent/source-only, prospective
+# Internal scoped authored origins
 
-Read CONTRACT.md and oracle.json. No index/compiler implementation or public
-rule is selected. Existing marked units, including the ordinary wrapper, keep
-their current ambiguous-origin refusal. No compiler/parser/index/collector,
-provider query, captured worker, model or target was run to author expectations.
+The default-off internal pilot is qualified at `421180d8b`. Its
+[Source summary](results/source-summary.json) records 126 affected tests in each
+Python mode, 1,926 full Python regressions and 816 guarded Source operations.
+All 320 complete Core/map pairs match the retained baseline; 64 refusals keep
+their original diagnostics. This adds no Core/native execution or runtime reuse
+claim. The producer and consumer remain internal Python APIs; public context,
+captured installations, editor flags and ordinary marked-unit refusals are
+unchanged.
+
+Independent review caught an initial correspondence defect: an authored name
+could be relabelled as generated cleanup. The fact stayed correct, but the
+index had to refuse. Raw parent/slot coverage, exact wrapper elisions and
+concrete generated-part placement now reject both that fault and a borrowed
+genuine return anchor in normal and optimized Python. Original failures remain
+in the verified private release evidence.
+
+Use `python3 scripts/artifacts.py restore scoped-origins --from release` to
+restore the 767-member evidence pack. It includes exact isolated source
+preimages, guarded receipts, first failures and the bounded independent reviews.
+Restored copies provide saved evidence, not old filesystem identity or fresh
+execution authority.
+
+## Frozen manual packet
+
+Read CONTRACT.md and oracle.json. The following records describe the packet as
+authored before implementation. No compiler/parser/index/collector, provider
+query, captured worker, model or target was run to author its expectations.
 
 The packet has29 complete12-field fact expectations:12 before +12 after,
 2 separate replace-control entries and3 nested scalar-shadow entries. Exact
@@ -25,17 +48,15 @@ no language-admission/normalized-object or machine evidence. Full fact records
 are literal expectations built from manual inventory and current collector
 meaning; none comes from executing compiler output.
 
-Implementation selection is recorded in [PLAN.md](PLAN.md). Remaining gates:
+Implementation selection is recorded in [PLAN.md](PLAN.md). The internal
+producer, closed partition, fresh final Binding resolution, metadata snapshots
+and additive Source prerequisites now pass their bounded gates. Remaining work:
 
-1. Implement the selected default-off producer and separate internal index;
-   no default/context/public basis change follows.
-2. Freeze a bounded complete authored/synthetic ledger transfer/partition,
-   including expression/name-use and private prepared→final object exclusions.
-3. Freeze ledger/index metadata plus all custody-recheck profile fields,
-   including single_owner_functions; current snapshots alone are insufficient.
-4. Qualify additive Source preconditions with real matched Reader metadata,
-   then prove APIs/Core/maps/C remain unchanged independently of origin facts.
-5. Treat captured installation/reply freshness, actual mixed-body editing,
+1. Freeze the useful recovery task's behavior and fair factored Core control
+   before model exposure; the current packet does not specify recovery policy.
+2. Qualify a separately approved captured installation, complete reply framing
+   and actual provider/dependency freshness before serving traced observations.
+3. Treat actual mixed-body editing,
    runtime and any useful-task cost experiment as separate later gates.
 
 The concrete future early-success fallback repair in CONTRACT.md tests real
@@ -50,5 +71,5 @@ lookup scope, transformation origin and final Binding distinct. They do not
 establish Vive custody or native correctness. This packet remains independently
 manual; it adds no upstream-derived semantic rule.
 
-Suggested later subject: `test(surface): freeze authored scope origin controls`.
-Root owns any freeze/promotion/implementation; this private work is uncommitted.
+Root owns subsequent freezes and integration. Preserve the original manual
+packet and producing revisions rather than deriving new expectations from code.
