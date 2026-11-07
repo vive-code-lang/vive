@@ -225,3 +225,10 @@
 /postgres-replay/hot/selected-entry.asm
 /postgres-replay/hot/selected-worker.asm
 # end
+# evidence-2026-11-05/core-worker-emission-rebuild-20261106.tar.gz
+/worker-emission/churn.py
+/worker-emission/clients.json
+/worker-emission/clocks.json
+/worker-emission/edits.json
+/worker-emission/trial.patch
+# end
