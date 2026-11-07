@@ -40,11 +40,11 @@ def rejected(tmp):
             "  call map_get<word,word> map q v else miss\n  return ok\nmiss:\n  return err\nend",
             "must derive from"),
         "mutate_held": (
-            "proc bad in map:HashMap<word,word> q:word v:word ok = err =\n"
+            "proc bad in map:HashMap<word,word> q:word v:word observed?:word ok = observed err =\n"
             "  locals view:ref<HashMap<word,word>> needle:ref<word> data:ref<word>\n"
             "  ref.local view map\n  ref.local needle q\n  call map_get<word,word> view needle data else miss\n"
-            "  drop needle\n  drop view\n  call map_put<word,word> map q v -> bad bad\n"
-            "bad:\n  fault\nmiss:\n  fault\nend", "live read span or reference"),
+            "  drop needle\n  drop view\n  call map_put<word,word> map q v -> observe observe\n"
+            "observe:\n  ref.word observed data\n  return ok\nmiss:\n  return err\nend", "live read span or reference"),
     }
     for tag, (body, reason) in cases.items():
         source = tmp / f"{tag}.vive"
