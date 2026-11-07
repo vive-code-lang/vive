@@ -749,9 +749,16 @@
       "plan": "surface/tests/context/scope-origins/PLAN.md",
       "manual_facts": 29,
       "fault_groups": 17,
-      "status": "isolated-implementation-in-progress-not-qualified",
+      "status": "isolated-origin-candidate-blocked-on-independent-R01",
       "default_trace": false,
-      "public_context_editor_or_captured_change": false
+      "public_context_editor_or_captured_change": false,
+      "issue": 319,
+      "shared_snapshot_fix": "7b95766addebe998c145c1c930546a9f7dafc7c1",
+      "shared_snapshot_Root_tests": {
+        "normal": 21,
+        "optimized": 21
+      },
+      "blocker": "Authored expression can be classified synthetic cleanup; exact parent/slot and retained-expression validation being fixed. Minimal fact remains correct; no native failure."
     }
   },
   "history": {

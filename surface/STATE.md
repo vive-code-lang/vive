@@ -61,6 +61,20 @@ context, captured installations, editor authority and default marked-unit
 unavailability remain unchanged. No origin test pass or new guarantee is
 claimed before the implementation and its separate qualification.
 
+The separate shared snapshot repair at `7b95766ad` uses a flat event stream,
+records primitive types and includes the single-owner selection. Root reproduces
+the original deep-tree recursion and stale-selection failures; 21 snapshot,
+authored-site and custody tests pass normally and under `-O`. This internal
+metadata repair changes no Source rule, Core operation or ABI. Both language
+references remain compatible without a normative change.
+
+Independent review blocks the broader origin candidate on R01: relabelling an
+authored expression as synthetic cleanup escaped the initial partition check.
+The returned fact stayed correct in the reproducer, but correspondence must
+refuse. The candidate remains isolated while concrete parent/slot validation
+and retained-expression accounting are fixed. Track #319; do not treat its
+component positives as a landed or native-qualified origin feature.
+
 Source admission remains one scalar Result pattern after one private `using`
 marker in a root-defined immediate block, with one simultaneous live owner.
 Owning/VariantCall, loop/imported mixed and broader profile limits remain.
