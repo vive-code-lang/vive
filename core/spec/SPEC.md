@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.100 / contract 111.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `6739a3408775923a13abf491cdadc122b3de94f5`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.101 / contract 112.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `7b3843240dfb482e4915e6b2b1a1e1022db39541`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -932,6 +932,8 @@ A `compact<T>` cursor owns the kept prefix and unread suffix of its original buf
 `Compaction.startAt` supplies separate abstract prefix, content, survivor-order and extent results; `Reference.compactOpen_at` states the exact successful/refused slots and unchanged allocator memory under its live-buffer and readable-start premises. The existing zero-based cursor-bounds certificate applies only to exact literal-zero opening. Other starts retain their checks unless a separate certificate establishes them. The [positioned fixture](../bench/positioned-compaction/README.md) covers owning elements, both ends, invalid positions and retained backing; these model/source facts do not prove the C renderer or allocator.
 
 A borrowed slice of a compaction cursor uses coordinates relative to the unread suffix under [VC-005](#vc-005). The native implementation takes constant time and allocates nothing. A nonempty result points into the retained backing. The current native empty descriptor has a null data pointer. The Reference evaluator materializes the unread sequence before projecting the requested interval. [Slice model and bounds proofs](../bench/vector-cursor-slice/View.lean)
+
+A shared vector reference can query emptiness or lend a slice of its entire initialized prefix. The slice sees the original residents and keeps its loan from the vector. A mutable vector can deduplicate consecutive residents using either their projected keys or a predicate on the residents themselves. The callback receives the later resident first and the last kept resident second. Mutations made before a refusal remain visible. A successful comparison consumes each duplicate through its settlement policy and preserves the order of survivors. If a callback refuses, the vector receives the still-owned residents in order. Duplicates already consumed stay consumed, and the policy settles any projected keys it still owns. [Vector operations and refusal histories](../bench/vector-dedup-by/README.md#direct-callbacks)
 
 `compact.close vec cur` requires a live cursor and a vacant buffer output. It moves the original buffer to `vec` when the prefix meets the suffix or the suffix is empty. Element order and capacity are preserved. If a hole separates the prefix from an unread element, close refuses and leaves `cur` live and `vec` vacant.
 
@@ -1969,6 +1971,8 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/Vive/Core/CursorClose.lean](../Vive/Core/CursorClose.lean) |
 | [core/design/protocol-obligations/fork/JoinPlan.lean](../design/protocol-obligations/fork/JoinPlan.lean) |
 | [core/std/owned_vector.vive](../std/owned_vector.vive) |
+| [core/std/slice.vive](../std/slice.vive) |
+| [core/std/vector_dedup_by.vive](../std/vector_dedup_by.vive) |
 | [core/Vive/OwnedSlots.lean](../Vive/OwnedSlots.lean) |
 | [core/std/owned_deque.vive](../std/owned_deque.vive) |
 | [core/std/linked_list.vive](../std/linked_list.vive) |

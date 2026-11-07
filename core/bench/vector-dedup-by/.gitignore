@@ -1,0 +1,29 @@
+# evidence-2026-11-05/core-vector-dedup-policies-20261107.tar.gz
+/results/policies/adjacent/cases.tsv
+/results/policies/adjacent/fatal.tsv
+/results/policies/adjacent/native.inputs
+/results/policies/adjacent/qualification.json
+/results/policies/adjacent/reference.json
+/results/policies/adjacent/release.tsv
+/results/policies/adjacent/stock.tsv
+/results/policies/custody.json
+/results/policies/historical-rows.json
+/results/policies/histories/cases.tsv
+/results/policies/histories/cursor-observed.tsv
+/results/policies/histories/cursor-pristine.tsv
+/results/policies/histories/observed.tsv
+/results/policies/histories/pristine.tsv
+/results/policies/histories/qualification.json
+/results/policies/histories/reference.json
+/results/policies/histories/stock.tsv
+/results/policies/packages.json
+/results/policies/projected/cases.tsv
+/results/policies/projected/fatal.tsv
+/results/policies/projected/native.inputs
+/results/policies/projected/qualification.json
+/results/policies/projected/reference.json
+/results/policies/projected/release.tsv
+/results/policies/projected/stock.tsv
+/results/policies/public-policies.json
+/results/policies/run.json
+# end

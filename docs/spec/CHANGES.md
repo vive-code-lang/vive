@@ -1,5 +1,9 @@
 # Specification changes
 
+## Draft 101, contract 112
+
+Core shared vector queries can lend the entire initialized prefix. The standard library also admits direct mutable adjacent predicates and projected keys, including keys and residents with mandatory settlement. The two independent conformance fixtures exercise the real callback order, mutations, and survivor custody. Surface provider declarations keep their existing scalar interface. [Vector qualification](../../core/bench/vector-dedup-by/README.md#direct-callbacks)
+
 ## Internal authored-origin tooling — no edition change
 
 Both references were reviewed for the default-off scoped-origin pilot at
@@ -2488,3 +2492,5 @@ Interface review at `68f42995960ba7739fc9e9ab1f947d41acfbc03b`: Reviewed borrowe
 Interface review at `d613bf86e98e7a44a9f9ddd4df96eb2e7d706096`: Reviewed nominal receiver calls and package admission dependencies, original resource duties and caller-visible projections under VC-004, VC-007 and VC-012. Surface providers keep their supported syntax and scalar ABI.
 
 Interface review at `6739a3408775923a13abf491cdadc122b3de94f5`: Reviewed declared-order mutable slice sorting and rank selection, original resident custody and the scalar provider boundary. Contract 110 Surface admission and its pending runtime work remain separately recorded.
+
+Interface review at `7b3843240dfb482e4915e6b2b1a1e1022db39541`: Reviewed whole-vector borrows, checked mutable predicates and projected-key settlement in the standard library against the two independent conformance fixtures. Surface providers retain their scalar interface.

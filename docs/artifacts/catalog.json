@@ -928,5 +928,14 @@
       "bytes": 1232804,
       "source_revision": "03912cf88eb880ec52f62c5d52cc8f1214446d4c"
     }
+  ],
+  "core-vector-dedup-policies": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "core-vector-dedup-policies-20261107.tar.gz",
+      "directory": "core/bench/vector-dedup-by",
+      "bytes": 123594,
+      "source_revision": "b1fc2ff6541288b762421ebf52bf901a11e43843"
+    }
   ]
 }

@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.100",
-  "contract_revision": 111,
+  "edition": "0.1-draft.101",
+  "contract_revision": 112,
   "passed": true,
-  "git_base": "6739a3408775923a13abf491cdadc122b3de94f5",
-  "reviewed_core_revision": "6739a3408775923a13abf491cdadc122b3de94f5",
+  "git_base": "7b3843240dfb482e4915e6b2b1a1e1022db39541",
+  "reviewed_core_revision": "7b3843240dfb482e4915e6b2b1a1e1022db39541",
   "fixture_paths": [
     "core/spec/examples/packed-word-window.vive",
     "core/bench/utf8-mutate/window-wrong-view.vive",
@@ -240,7 +240,9 @@
     "core/bench/static-methods/receiver.vive",
     "core/bench/static-methods/finite-receiver.vive",
     "core/bench/static-methods/unbounded-receiver.vive",
-    "core/bench/slice-bound-sort/natural-order.vive"
+    "core/bench/slice-bound-sort/natural-order.vive",
+    "core/bench/vector-dedup-by/projected-owners.vive",
+    "core/bench/vector-dedup-by/trace.vive"
   ],
   "fixtures": [
     {
@@ -1652,6 +1654,18 @@
       "profile": "storage",
       "outcome": "passed",
       "expected": "positive"
+    },
+    {
+      "id": "mutable-vector-mandatory-dedup-keys",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "positive"
+    },
+    {
+      "id": "direct-vector-adjacent-predicate",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "positive"
     }
   ],
   "bounded_sum_oracle_inputs": [
@@ -1729,7 +1743,9 @@
     "worker-shared-bytes",
     "receiver",
     "finite-receiver",
-    "natural-order"
+    "natural-order",
+    "projected-owners",
+    "trace"
   ],
   "native_rust_host_inputs": [
     "0",

@@ -16,6 +16,15 @@ For mandatory resources, `vector_dedup_by_with_settlement` lets a policy consume
 
 Import `std/slice.vive` to borrow the whole initialized vector with `vector_as_slice`. The empty vector produces an empty slice with the same borrow lifetime. `vector_is_empty` reads the vector length through a shared reference.
 
+On Apple M5 Max, the direct operations and the explicit cursor produced identical results on all 2,412 native allocation schedules. Both matched 2,096 Rust cases, including 920 interruptions and 15,384 visits to the original mutable residents. Reference replayed 59 selected schedules per route. The 2,016 Rust rows and 2,332 native rows retained from the keyed-vector checkpoint also matched.
+
+| Mandatory policy | Rust cases | Native schedules | Reference probes | Observed releases |
+| --- | ---: | ---: | ---: | --- |
+| Projected keys and residents | 522 | 732 | 67 | 5,004 keys and 4,983 residents |
+| Mutable adjacent residents | 279 | 369 | 34 | 2,193 residents |
+
+The adjacent cases include 120 comparator and 21 disposer refusals. Six invalid clients were rejected through each of Core checking, Reference execution and C export. Separate native package clients matched the Reference answers for 48 projected-key and 26 adjacent inputs, first with the library source present and again after replacing it with a prebuilt package and removing that source. The raw tables, inputs and qualifications are available through `python3 scripts/artifacts.py restore core-vector-dedup-policies --from release`. [Producing revision](https://github.com/vive-code-lang/vive/commit/b1fc2ff6541288b762421ebf52bf901a11e43843) · [Private evidence archive](https://github.com/vive-code-lang/vive/releases/download/evidence-2026-11-05/core-vector-dedup-policies-20261107.tar.gz)
+
 ## Read-only deduplication cost
 
 Clang 18.1.3 compiled the checked Vive code and the C++20 `std::unique` plus `vector::erase` counterpart using `-O3 -march=x86-64-v3`. The C++ standard library was libstdc++ 14. Each operation was measured around the actual library call, including duplicate destruction. Word elements were 8 bytes and both owning descriptors were 16 bytes. The five input shapes cover distinct values, one equal run, runs of four, alternating values, and distinct values with the same low-byte projection. Both programs produced the same 140 digests per payload. A separate C++ control verified the surviving original owner addresses and unchanged vector backing. The 160 Callgrind profiles include 80 independently matched caller-to-region edges.

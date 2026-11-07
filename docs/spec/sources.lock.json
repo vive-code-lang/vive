@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "6739a3408775923a13abf491cdadc122b3de94f5",
+  "reviewed_commit": "7b3843240dfb482e4915e6b2b1a1e1022db39541",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -305,6 +305,12 @@
     },
     {
       "path": "core/std/owned_vector.vive"
+    },
+    {
+      "path": "core/std/slice.vive"
+    },
+    {
+      "path": "core/std/vector_dedup_by.vive"
     },
     {
       "path": "core/Vive/OwnedSlots.lean"
@@ -2401,5 +2407,5 @@
       "path": "core/runtime/host_text.h"
     }
   ],
-  "review_reason": "Reviewed declared-order mutable slice sorting and rank selection, original resident custody and the scalar provider boundary. Contract 110 Surface admission and its pending runtime work remain separately recorded."
+  "review_reason": "Reviewed whole-vector borrows, checked mutable predicates and projected-key settlement in the standard library against the two independent conformance fixtures. Surface providers retain their scalar interface."
 }
