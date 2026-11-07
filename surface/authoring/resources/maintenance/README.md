@@ -37,7 +37,12 @@ E05-only boundary to Core tree `56e53441`: 31 exact changed paths and the same
 sixteen unchanged critical inputs. Both collection approvals remain explicit
 and historical; neither selects a generic library-change exemption.
 
-`check_core_review.py` exercises four positive branches and fifteen causal refusals
+The fixed [scoped-sort intake](core-intake-e497.json) additionally recognizes
+`f1689511`: 33 exact changed paths, the same sixteen critical inputs and the
+unchanged no-import Reader. The new sort body is outside this E05 closure;
+its owner measurements do not become new native observations here.
+
+`check_core_review.py` exercises five positive branches and 23 causal refusals
 using read-only Git and controlled metadata faults. Run it normally and with
 `python -O`; it loads only the selected correspondence function and executes no
 compiler, grader or model target. The separately labelled fresh eight-case

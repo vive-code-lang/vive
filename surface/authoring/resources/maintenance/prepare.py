@@ -31,6 +31,9 @@ INTAKE_TREE='4b109a5c2881b77bc8ac58e97ef00dac31bf89aa'
 HASH_INTAKE_GIT='4ad48dd2cdc76c966db713b08e0e46e1418a125e'
 HASH_INTAKE_PATH=PUBLIC+'core-intake-8ed.json'
 HASH_INTAKE_TREE='56e53441d3b3ba51bb06c560f17160ddf6eeb3c1'
+SORT_INTAKE_GIT='3309656da96dcd77b4dcd504924212d0de5d3091'
+SORT_INTAKE_PATH=PUBLIC+'core-intake-e497.json'
+SORT_INTAKE_TREE='f168951166db44235400b46ecc0c6372ec14b911'
 
 
 def need(v,m):
@@ -56,9 +59,11 @@ def collection_correspondence(r,grader,revision,profile):
     current=git('rev-parse',revision+':core').decode().strip()
     if current==INTAKE_TREE:
         selected_git,selected_path,count=INTAKE_GIT,INTAKE_PATH,22
-    else:
-        need(current==HASH_INTAKE_TREE,'unreviewed collection Core tree')
+    elif current==HASH_INTAKE_TREE:
         selected_git,selected_path,count=HASH_INTAKE_GIT,HASH_INTAKE_PATH,31
+    else:
+        need(current==SORT_INTAKE_TREE,'unreviewed collection Core tree')
+        selected_git,selected_path,count=SORT_INTAKE_GIT,SORT_INTAKE_PATH,33
     raw=git('show',selected_git+':'+selected_path)
     review=json.loads(raw)
     need(review['schema']=='E05-Core-source-correspondence/1' and
@@ -98,7 +103,7 @@ def collection_correspondence(r,grader,revision,profile):
 
 def core_correspondence(r,grader,revision,profile='e05'):
     current=git('rev-parse',revision+':core').decode().strip()
-    if current in (INTAKE_TREE,HASH_INTAKE_TREE):
+    if current in (INTAKE_TREE,HASH_INTAKE_TREE,SORT_INTAKE_TREE):
         return collection_correspondence(r,grader,revision,profile)
     record=dict(actual_build_revision=grader.BUILD,actual_build_core_tree=grader.TREE,
                 current_core_tree=current)
