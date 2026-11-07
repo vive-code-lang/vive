@@ -52,15 +52,24 @@ both owned outputs are retired. Source-fix and follow-up evidence is downloaded,
 standard-restored and byte/mode verified. Original producers and first helper
 failures stay distinct; remaining build/audit raw retention is separate.
 
-Next implement the frozen [internal scoped-origin plan](tests/context/scope-origins/PLAN.md)
-at `5b051a1dd`. Its 29 manual fact expectations and seventeen refusal/fault groups
-precede implementation. A default-off producer and separate internal index must
-preserve ordinary Source behavior and the existing default ambiguous-origin
-refusal. Final checked Binding identities, authored spelling, explicit lineage,
-closed synthetic accounting and stale index/ledger/profile detection are required.
-This selects an internal development experiment, with public context/captured/edit
-exposure and useful-task costs still separately gated. No new public fact basis,
-resource guarantee, production syntax or minimum 2× result follows.
+The frozen [internal scoped-origin plan](tests/context/scope-origins/PLAN.md)
+now passes its bounded Source gates at `421180d8b`: 29 manual facts, 126 affected
+tests per Python mode, 1,926 full normal Python tests and 816 guarded product
+operations. All 320 complete Core/map pairs and 64 refusals match their retained
+baselines. Independent R01 review exposed and closed a missing retained-expression
+partition; exact raw parents/slots and generated placement are now checked.
+The [summary](tests/context/scope-origins/results/source-summary.json) retains
+original failures and producing pins. No new Core/native execution or runtime
+reuse claim follows. The trace remains default-off and public context/editor/
+captured behavior stays unchanged.
+
+Next freeze the useful conditional-recovery behavior and strongest fair factored
+Core control before spending on captured plumbing or model requests. A separately
+approved observation worker must bind the canonical logical parse label to the
+complete Source revision, preserve whole ordinary checking and provider freshness,
+and admit the complete 16 KiB reply before any focused presentation. Actual
+mixed-body editing and its runtime/cost gates remain separate. No new public fact
+basis, resource guarantee, production syntax or minimum 2× result is implied.
 
 The [source screen](tests/pattern-in-scope/SOURCE-COST.md) counts190/194 pattern
 tokens versus260/266 for the helper, or445/449 versus515/521 with the provider.

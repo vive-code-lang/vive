@@ -53,13 +53,23 @@ streams and twelve complete manual observations. Its first container-format
 mistakes are retained; the actual 47-actor producer passed first try. This reader
 is not a full independent CLI/interface/C-metadata auditor or execution proof.
 
-The next internal experiment is frozen at `5b051a1dd`: [scoped authored
-origins](tests/context/scope-origins/PLAN.md), with 29 manual facts and seventeen
-fault/refusal groups. Implementation proceeds in an isolated checkout. The
-selected producer is default-off and the consumer stays internal; public
-context, captured installations, editor authority and default marked-unit
-unavailability remain unchanged. No origin test pass or new guarantee is
-claimed before the implementation and its separate qualification.
+The internal [scoped-origin pilot](tests/context/scope-origins/README.md) is
+qualified at `421180d8b`, against the manual packet frozen at `5b051a1dd`.
+Tracing defaults off; the separate index requires completed ordinary custody,
+exact authored/final correspondence and a current model. All 29 manual facts
+remain unchanged. The 126 affected tests pass normally/`-O`, and the full normal
+Python suite passes 1,926 tests. The paired references remain compatible: this
+internal metadata work changes no syntax, admission, custody, visibility, Core
+instruction, ABI or default tool behavior.
+
+The [qualification summary](tests/context/scope-origins/results/source-summary.json)
+records 816 guarded logical Source operations across both Python modes and trace
+settings: 320 byte-identical complete Core/map pairs and 64 precise refusals.
+Complete APIs and rejection replies match the frozen literals/retained baseline,
+using saved actual Reader/Variant declarations. No Core/C/native execution or
+runtime reuse claim is added. All 767 archived members pass download, standard
+restore and exact bytes/modes/SHA256; bounded saved inspection remains distinct
+from execution authentication or a semantic/native audit.
 
 The separate shared snapshot repair at `7b95766ad` uses a flat event stream,
 records primitive types and includes the single-owner selection. Root reproduces
@@ -68,12 +78,20 @@ authored-site and custody tests pass normally and under `-O`. This internal
 metadata repair changes no Source rule, Core operation or ABI. Both language
 references remain compatible without a normative change.
 
-Independent review blocks the broader origin candidate on R01: relabelling an
-authored expression as synthetic cleanup escaped the initial partition check.
-The returned fact stayed correct in the reproducer, but correspondence must
-refuse. The candidate remains isolated while concrete parent/slot validation
-and retained-expression accounting are fixed. Track #319; do not treat its
-component positives as a landed or native-qualified origin feature.
+Independent review caught R01 in the initial isolated candidate: relabelling an
+authored expression as synthetic cleanup was wrongly accepted, although the
+minimal fact stayed correct. The fix accounts for raw parents/slots, exact
+wrapper elisions and concrete generated parts. Independent original and
+borrowed-anchor controls now refuse correspondence in normal/optimized Python;
+all first failures are retained. This closes the reproduced cause of #319,
+without public context, captured installation or editor exposure.
+
+Next freeze a useful conditional-recovery task and a fair factored Core control
+before implementation/model feedback. Then select the smallest separately
+approved captured-origin observation gate, preserving complete 16 KiB reply
+admission, actual provider/dependency freshness and exact logical source labels.
+Actual mixed-body edits, runtime and failure-inclusive costs remain separate
+later gates. Preserve negative E05 and the open minimum 2× target.
 
 Source admission remains one scalar Result pattern after one private `using`
 marker in a root-defined immediate block, with one simultaneous live owner.

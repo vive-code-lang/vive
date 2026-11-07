@@ -1,5 +1,16 @@
 # Specification changes
 
+## Internal authored-origin tooling — no edition change
+
+Both references were reviewed for the default-off scoped-origin pilot at
+`421180d8b`. It adds internal parse-to-final metadata and a separate custody
+index after ordinary checking; it changes no Source grammar, admission,
+custody, public visibility, Core operation or ABI. Existing marked-unit public
+tool refusals remain. Draft.100/contract111 and the reviewed Core source lock
+therefore stay unchanged. The [Source qualification](../../surface/tests/context/scope-origins/results/source-summary.json)
+records exact product comparisons and independent fault refusals; it supplies
+no new native theorem, public facts basis or captured/edit authority.
+
 ## 0.1-draft.100 / contract 111 — slice ordering by element type
 
 Core’s standard library uses a checked nominal receiver to sort either mutable
