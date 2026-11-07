@@ -15,6 +15,9 @@ class Backing(NamedTuple):
             capacity *= 2
         return capacity
 
+    def initial_allocations(self, entries):
+        return self.allocations if entries else 0
+
     def grow(self, capacity):
         return capacity * self.insertion_growth if capacity else self.minimum
 

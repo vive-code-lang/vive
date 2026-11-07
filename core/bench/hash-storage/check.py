@@ -15,7 +15,7 @@ M = (1<<64)-1
 
 def allocation_count(kind,r,n,refill):
     room=BACKING[kind].reserve(r)
-    allocations=BACKING[kind].allocations if room else 0
+    allocations=BACKING[kind].initial_allocations(room)
     for needed in (n,refill):
         while room<needed:
             room=BACKING[kind].grow(room)
@@ -68,7 +68,7 @@ def check(tmp, sanitize):
         reserves=(*counts,17,33)
         cap_rows=rows(tmp/"capacity",[(r,0,0,0,-1) for r in reserves])
         for r,line in zip(reserves,cap_rows,strict=True):
-            assert tuple(map(int,line.split()))==(1,BACKING[kind].reserve(r),(1+family) if BACKING[kind].reserve(r) else 0),(kind,r,line)
+            assert tuple(map(int,line.split()))==(1,BACKING[kind].reserve(r),BACKING[kind].initial_allocations(r)),(kind,r,line)
         cases=set()
         for r in reserves:
             limit=BACKING[kind].reserve(r)
