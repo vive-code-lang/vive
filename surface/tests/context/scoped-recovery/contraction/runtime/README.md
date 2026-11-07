@@ -21,3 +21,15 @@ No A runtime actor has run. The completed Source gate permits exact product
 reuse with only the specified provider-import relocation. Historical runtime
 receipts remain prerequisite data, never observations of this candidate.
 No native-size, performance or minimum-2× whole-agent result follows.
+
+The reviewed [controller](check.py) and [receiver](receiver.py) refuse an unset
+external execution selector. Root and the author each passed 40 guarded pure
+controls in normal and optimized Python. The actual retained helper path also
+passes seven data-only controls per mode: full raw-close and typed-output
+receipts, complete historical file inventory, and targeted corruptions. This
+checks prerequisite correspondence; it creates no new runtime observation.
+
+The original historical runtime directory has exactly its report and 1,864
+reported files. Its broader restored archive also retains two driver streams,
+so it correctly refuses the driver's exact-inventory check. A later execution
+selection must choose the original directory or a separately verified projection.
