@@ -57,6 +57,20 @@ def main():
         x.save=original
         need(journal['outcome']=='interrupted' and journal['exception']['message']=='injected launched journal failure',
              'postlaunch journal failure misclassified')
+        def fail_settlement(path,value):
+            if value.get('status')=='settled': raise OSError('injected final journal failure')
+            return original(path,value)
+        x.save=fail_settlement
+        try:
+            x.ask([sys.executable,'-c','import sys;sys.stdout.buffer.write('+repr(raw)+')'],
+                  b'input',out/'settled-journal-failure',dict(PATH='/usr/bin:/bin'))
+        except OSError as error:
+            collected=error.e05_exchange;gone(collected['pid'])
+            need(collected['provider']['usage']['output_tokens']==19 and error.stdout==raw and
+                 (out/'settled-journal-failure/stdout.bin').read_bytes()==raw,'known reply lost on final journal failure')
+            report['cases'].append(dict(id='settled-journal-failure',collected=collected))
+        else: raise ValueError('final journal failure disappeared')
+        x.save=original
         def fail_intent(path,value):
             if value.get('status')=='intent': raise OSError('injected intent failure')
             return original(path,value)
@@ -76,7 +90,7 @@ def main():
         long=x.feedback('long',{'message':'\u00e9'*5000},Path('/no-private-root'))
         need(len(long)<=4096 and long.decode().endswith('[feedback truncated at 4096 UTF-8 bytes]'),'UTF8 feedback bound failed')
         report['cases'].append(dict(id='feedback-bound',bytes=len(long),valid_utf8=True))
-        need(len(report['cases'])==8,'missing process controls')
+        need(len(report['cases'])==9,'missing process controls')
         report['status']='passed-E05-exchange-controls'
     except BaseException as error:
         report.update(status='failed-E05-exchange-controls',first_failure=dict(type=type(error).__name__,message=str(error)))

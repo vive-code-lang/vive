@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import resource
 import signal
 import subprocess
 import time
@@ -39,6 +40,18 @@ def read_json(raw):
     return json.loads(raw,object_pairs_hook=pairs,parse_constant=invalid)
 
 
+def host_snapshot():
+    value=resource.getrusage(resource.RUSAGE_CHILDREN)
+    return {k:getattr(value,k) for k in ('ru_utime','ru_stime','ru_maxrss','ru_inblock','ru_oublock',
+                                        'ru_minflt','ru_majflt','ru_nvcsw','ru_nivcsw')}
+
+
+def host_delta(before, after):
+    return dict(waited_children_deltas={k:after[k]-before[k] for k in before if k!='ru_maxrss'},
+        cumulative_children_maxrss_kib=after['ru_maxrss'],attempt_peak_rss_kib=None,
+        limits='Serial waited-child accounting; cumulative maxrss is not an isolated attempt peak. Unreaped or independently running descendants remain outside these counters.')
+
+
 def ask(argv, prompt, out, environment, *, timeout=900):
     """Intent is synced BEFORE Popen. An orphan is never automatically retried.
 
@@ -56,7 +69,7 @@ def ask(argv, prompt, out, environment, *, timeout=900):
         prompt=dict(bytes=len(prompt),sha256=hashlib.sha256(prompt).hexdigest()),
         environment=dict(environment),pid=None,outcome='orphan',exit_code=None,
         stdout_bytes=0,stderr_bytes=0,provider=None,provider_parse_error=None)
-    save(out/'request.json',request);start=time.monotonic();process=None
+    save(out/'request.json',request);start=time.monotonic();process=None;host_before=host_snapshot()
     stdout=stderr=b''
     try:
         process=subprocess.Popen(argv,cwd=isolated,env=environment,stdin=subprocess.PIPE,
@@ -81,16 +94,23 @@ def ask(argv, prompt, out, environment, *, timeout=900):
     except BaseException as error:
         request['exception']=dict(type=type(error).__name__,message=str(error))
     finally:
-        durable(out/'stdout.bin',stdout);durable(out/'stderr.bin',stderr)
         request.update(status='settled',seconds=time.monotonic()-start,
-                       stdout_bytes=len(stdout),stderr_bytes=len(stderr))
+                       stdout_bytes=len(stdout),stderr_bytes=len(stderr),
+                       host=host_delta(host_before,host_snapshot()))
         try:
             value=read_json(stdout)
             need(type(value) is dict,'provider response is not one object')
             request['provider']=value
         except (ValueError,UnicodeError) as error:
             request['provider_parse_error']=dict(type=type(error).__name__,message=str(error))
-        save(out/'request.json',request)
+        try:
+            durable(out/'stdout.bin',stdout);durable(out/'stderr.bin',stderr)
+            save(out/'request.json',request)
+        except BaseException as error:
+            # The caller can still retain known usage when a final journal write
+            # fails after the provider has returned. This remains a failed run.
+            error.e05_exchange=request;error.stdout=stdout;error.stderr=stderr
+            raise
     # The caller settles its ledger even on operational failure, then stops.
     # Signals are represented explicitly rather than dropping their usage bytes.
     return request
