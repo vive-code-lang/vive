@@ -4,6 +4,27 @@ This is the active Surface plan consolidated from the original brief, later owne
 
 ## Current checkpoint and immediate priority
 
+The [registered E05 maintenance diagnostic](authoring/resources/maintenance/results/STUDY-01.md)
+now passes all four first submissions with complete comparable meters. Full
+Source/Core costs 3,010/3,118 provider tokens; focused Source/Core costs
+3,575/3,157. Both source and request-cost screens miss the minimum 2× target.
+The larger focused Source packet did not improve first-attempt success here.
+Keep this negative result and the earlier controls; another paid repetition of
+the same tiny successful edit is not the next development step.
+
+Next freeze a narrow composition contract for scalar-pattern helpers in a
+different function from resource scopes. Current graph-wide rejection prevents
+independent features from working together. A feasibility review identifies
+raw unmarked-helper preservation, complete ordinary rechecking, metadata hygiene
+and shared expansion budgets as prerequisites; removing the guard alone is
+incorrect. Keep same-function mixing and owning/VariantCall patterns refused.
+This is a candidate admission improvement, not a new grammar, cleanup policy,
+Core ABI or promised token gain. Follow with independent Source→Core→native
+histories and a fair complete-source screen before further model trials.
+
+Earlier qualified checkpoints below retain their original producing revisions
+and evidence limits; they are not unfinished prerequisites to rerun.
+
 The bounded [counted closed-instance extension](tests/collections/counted/RUNTIME.md)
 now passes its finite gates and verified retention. It reuses S-LIBRARY-002 rather
 than restoring an adapter: one private family, exact continuing custody, scalar
@@ -39,9 +60,11 @@ standard-restored datasets. The thirteen frozen corruption controls now pass bot
 unchanged-copy positive before each fault and exact preselected refusal causes.
 The [atomic editor gate](../docs/research/results/surface-custody-context/focused-editor-summary.json)
 now passes both modes: six accepted bodies, three invalid and three stale
-refusals, with exact physical preservation. Next qualify twelve fresh captures
-around six real edits against the complete manual records frozen at b10c8283c
-and the separately frozen facts/edit transaction contract. The E05 syntax repair remains informed; preserve original
+refusals, with exact physical preservation. The separate
+[facts/edit integration](../docs/research/results/surface-custody-context/focused-facts-edit-summary.json)
+passes twelve fresh captures around six real edits against the complete manual
+records frozen at b10c8283c and the frozen transaction contract.
+The E05 syntax repair remains informed; preserve original
 failures, frozen nineteen answers and equally factored Core controls. Runtime
 behavior does not erase Core nominal/refinement/exact-owner static gaps.
 Receipt lookup grants no freshness or edit authority. No complete-task cost
