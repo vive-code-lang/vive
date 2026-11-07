@@ -1,5 +1,12 @@
 # A behavior gate
 
+The actual gate passes at `039b41e5f`: all 176 actors validated, with 28 Reference
+and 56 native observations across four artifacts. All eight owned executables
+were retired, recovering 212,992 allocated bytes. No first failure or remaining
+output was reported. Independent [saved inspection](SAVED.md) passes normal and
+optimized Python, including every retained file and complete command/observation.
+Raw release retention is being prepared; it is not yet a restored result.
+
 This packet preserves the fourteen independent histories selected before the
 runtime driver: thirteen main cases and one wrapper neighbor, through inline
 and shared lowering. Read [PLAN.md](PLAN.md), [OBSERVATIONS.json](OBSERVATIONS.json),
@@ -17,15 +24,15 @@ review record. Its pending fields describe that earlier checkpoint; they grant
 no execution authority. Core114's later build/intake approval is separate, as
 are the real process-transport gate and final driver/execution selection.
 
-No A runtime actor has run. The completed Source gate permits exact product
+The completed Source gate permits exact product
 reuse with only the specified provider-import relocation. Historical runtime
 receipts remain prerequisite data, never observations of this candidate.
 No native-size, performance or minimum-2× whole-agent result follows.
 
 The reviewed [controller](check.py) and [receiver](receiver.py) refuse an unset
 external execution selector. Root subsequently bound the exact
-[input selection](execution-selection.json) at `e79f9526a`; actual observations
-remain unrun. Root and the author each passed the initial 40
+[input selection](execution-selection.json) at `e79f9526a` before the completed
+run. Root and the author each passed the initial 40
 guarded pure controls in normal and optimized Python. Independent review then
 found that the actor guard compared a mutable plan row with itself. The repaired
 driver compares complete actor bytes against a separately frozen tuple and

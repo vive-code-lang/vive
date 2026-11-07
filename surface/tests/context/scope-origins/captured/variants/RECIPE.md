@@ -12,8 +12,10 @@ unchanged. A self-consistent offered map does not provide its own authority.
 
 The prospective capture branch validates every source object and the bootstrap
 before encoding or writing its five installation files. Its manifest records
-the selected variant. This branch has been reviewed but has **not run**; no
-runtime observations follow from these source checks. Root subsequently derived
+the selected variant. Root's separate [encoding selection](encoding-selection.json)
+now passes three complete data encodings at `379b3e88d`, with every decoded member
+checked against its external object. No captured member, worker or query ran.
+Root previously derived
 the three distinct [profile identities](identities.json) from the committed
 recipe and exact Git objects at `556fd7e1f`. That read-only metadata selection
 did not encode sources, write installations or run workers. The identities are
@@ -36,6 +38,7 @@ All process, encoding, capture, language-import, member-execution, write and
 network guards remained zero; Git reads inside the checks are closed mocks.
 Capture ordering is checked from syntax, without invoking capture.
 
-Receiver/controller review, explicit runtime and input selection, installation
-encoding, and the twelve paired worker observations remain separate work.
+The [receiver](RECEIVER.md) and [controller](CONTROLLER.md) have passed their
+bounded source/pure checks. Explicit runtime/input selection and twelve paired
+worker observations remain separate work.
 The original manual packet and its future null slots stay unchanged.

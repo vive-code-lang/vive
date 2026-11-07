@@ -5,8 +5,11 @@ ordinary `?` propagation. It introduces no syntax, domain, provider or Core chan
 The original candidate and its independent histories remain unchanged. The
 [bounded Source gate](results/source-summary.json) passes ordinary admission,
 complete interfaces and fresh emission in normal and optimized Python. New A
-Core admission, Reference/native behavior and runtime guard preservation remain
-unrun; they need matching refreshed Linux tools and their separate behavior gate.
+Core admission, Reference/native behavior and runtime guard preservation now pass
+the separate [176-actor behavior gate](runtime/README.md) at `039b41e5f`, using
+the approved refreshed Linux tools. Independent saved inspection passes; raw
+release retention remains in progress. These are finite behavior observations,
+not a native-size comparison.
 
 ```vive
 if work_code != 0 { return Err(work_code); }
