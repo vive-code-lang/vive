@@ -1,0 +1,54 @@
+{
+  "status": "informed-source-only-unrun-candidate",
+  "original_source": "5408a710bedab77964115d64e59d782ee22d65cc",
+  "Core_controls": "2ec39bc78249189b812f11c2ea391a284bb619b7",
+  "manual_histories": "f9191c883cba180d2aa6c04e60aab22973d75768",
+  "inputs": {
+    "original-body": {
+      "path": "surface/tests/context/scoped-recovery/worker.body",
+      "bytes": 285,
+      "blob": "46ebb9f3114920038199c53019c887b21d447cd7"
+    },
+    "A-body": {
+      "path": "surface/tests/context/scoped-recovery/contraction/A.body",
+      "bytes": 215,
+      "blob": "15ae8bc828a90b70950fe9e805287ebf3b133b0d"
+    },
+    "original-main": {
+      "path": "surface/tests/context/scoped-recovery/candidate-main.vive",
+      "bytes": 919,
+      "blob": "815b16f1fdcc6d3183fa723fcdd406d63baed175"
+    },
+    "original-wrapper9": {
+      "path": "surface/tests/context/scoped-recovery/candidate-wrapper9.vive",
+      "bytes": 915,
+      "blob": "e4d9391d2b736dd2231c01e27a03b9d3a31e7332"
+    },
+    "A-main": {
+      "path": "surface/tests/context/scoped-recovery/contraction/A-main.vive",
+      "bytes": 849,
+      "blob": "af0fe4828d7b56f4342ef0991d6a34fec05351dc"
+    },
+    "A-wrapper9": {
+      "path": "surface/tests/context/scoped-recovery/contraction/A-wrapper9.vive",
+      "bytes": 845,
+      "blob": "5cbccefb5c1a0642f4a1d2c03e8d5097ce2c5e5e"
+    },
+    "Core-main": {
+      "path": "surface/tests/context/scoped-recovery/core-controls/after.vive",
+      "bytes": 2083,
+      "blob": "cd0fc17ecfbcef547d35810a21f6fefa6e551bab"
+    },
+    "Core-wrapper9": {
+      "path": "surface/tests/context/scoped-recovery/core-controls/wrapper9-after.vive",
+      "bytes": 2134,
+      "blob": "16f66c3190550fbb5b1f339bba7e0b2b380b1e3f"
+    },
+    "provider": {
+      "path": "surface/tests/context/scoped-recovery/core-controls/provider.vive",
+      "bytes": 1091,
+      "blob": "aa3cdb92e5f1d93ce57dcd991b9fdff7f07fb614"
+    }
+  },
+  "admission_and_runtime": "unrun; reuse original behavior literals unchanged"
+}

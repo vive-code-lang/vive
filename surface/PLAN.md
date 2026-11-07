@@ -1824,3 +1824,10 @@ is frozen at `b7450811c` and passes guarded saved-data checks in both Python
 modes. Actual calibrations/workers remain unrun. Finish that controller gate
 before public context, actual mixed-body edits or complete task-cost claims;
 preserve the remaining causal groups as separate work.
+
+The small [existing-propagation candidate](tests/context/scoped-recovery/contraction/README.md)
+is a later, informed syntax cleanup: its offline worker-body proxy is 82→62
+tokens in two encodings, while complete source plus provider still misses the
+minimum 2× gate. Qualify its ordinary admission and original error-zero,
+consumed-owner and payload-guard histories before using it in an edit study.
+It adds no grammar and does not replace the current fault/tool priority.
