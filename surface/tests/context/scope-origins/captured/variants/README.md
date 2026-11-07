@@ -14,7 +14,8 @@ the actual guard order. [FREEZE.json](FREEZE.json) binds this source/data packet
 Root reviewed the original worker, ordinary checking, index and sealed-session
 paths, verified all 23 historical Git inputs, compared both full fact anchors to
 the original literals and recomputed all four healthy wire-length equations.
-The three bounded source interventions can now be authored privately for review.
+The three bounded source interventions are now [known source](SOURCE.md), reviewed
+independently before encoding or execution.
 This does not select their future executable bytes, profile identities or launch
 authority: every null approval slot remains an unmet gate. No request can choose
 a hook, worker, trace setting or expectation.
