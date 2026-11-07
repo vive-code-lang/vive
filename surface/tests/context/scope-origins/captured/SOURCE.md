@@ -33,6 +33,14 @@ refusals for type, package, old-member, unknown-worker and swapped-source errors
 Process, encoding, capture and language-execution guards must remain at zero.
 These pure checks do not qualify actual capture, installation or worker behavior.
 
+The separate [runtime selection](runtime-selection.json) binds complete observed
+isolated interpreter fingerprints for both Python modes, the exact outer
+environment and the original historical query/owner bytes. Its probes execute
+only ordinary Python runtime inspection. The `C.UTF-8` outer environment differs
+from the sealed query helper's own frozen child environment; neither may silently
+replace the other. Actual captured execution and full-frame qualification remain
+open.
+
 Run the source-data check with Python and --root/--output paths. It validates
 syntax, literal approval maps, unchanged inherited request/query helper ASTs and
 the conservative import graph. This is not executable approval or qualification.

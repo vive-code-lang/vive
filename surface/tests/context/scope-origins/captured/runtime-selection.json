@@ -1,0 +1,143 @@
+{
+  "schema": "vive-scoped-origin-runtime-selection/1",
+  "purpose": "Root-selected external runtime and original query inputs for a separately reviewed captured receiver; no launch approval is implied.",
+  "source_approval": {
+    "git": "29ceb84e8f7352fdcfb1dfd5069b660d1dec589c",
+    "path": "surface/tests/context/scope-origins/captured/approval.json",
+    "bytes": 15970,
+    "blob": "86beba47be8d0527f4b827c1cded92b6558d9323"
+  },
+  "installation_recipe": {
+    "git": "cac427124d108c63186d4c3981f0f89092243b56",
+    "path": "surface/tests/context/scope-origins/captured/installation.py",
+    "bytes": 7224,
+    "blob": "0ff601574828a3aaf14887a51ef868c205c5826f"
+  },
+  "bootstrap": {
+    "git": "eff28c08313aff05e133bcaa17e673047f3c84f8",
+    "path": "surface/tools/captured_loader.py",
+    "bytes": 9766,
+    "blob": "ba1ca5fe1d561ee85f720184e3cc8fb20169b805"
+  },
+  "case_root": "/tmp/vive-origins-20261107-01",
+  "interpreter": {
+    "invocation": "/usr/sbin/python3",
+    "canonical": "/usr/bin/python3.12",
+    "bytes": 14384,
+    "blob": "528d52e205e04d36c5e1bda8feab96665636be10"
+  },
+  "environment": {
+    "PATH": "/usr/sbin:/usr/bin:/bin",
+    "LC_ALL": "C.UTF-8",
+    "TZ": "UTC"
+  },
+  "runtimes": {
+    "0": {
+      "dont_write_bytecode": 1,
+      "filesystem_encoding": "utf-8",
+      "flags": {
+        "bytes_warning": 0,
+        "debug": 0,
+        "dev_mode": false,
+        "dont_write_bytecode": 1,
+        "hash_randomization": 1,
+        "ignore_environment": 1,
+        "inspect": 0,
+        "int_max_str_digits": 4300,
+        "interactive": 0,
+        "isolated": 1,
+        "n_fields": 18,
+        "n_sequence_fields": 18,
+        "n_unnamed_fields": 0,
+        "no_site": 1,
+        "no_user_site": 1,
+        "optimize": 0,
+        "quiet": 0,
+        "safe_path": true,
+        "utf8_mode": 0,
+        "verbose": 0,
+        "warn_default_encoding": 0
+      },
+      "implementation": "cpython",
+      "import_paths": [
+        "/usr/lib/python312.zip",
+        "/usr/lib/python3.12",
+        "/usr/lib/python3.12/lib-dynload"
+      ],
+      "isolated": 1,
+      "no_site": 1,
+      "optimize": 0,
+      "version": [
+        3,
+        12,
+        7
+      ],
+      "warnoptions": [],
+      "xoptions": {}
+    },
+    "1": {
+      "dont_write_bytecode": 1,
+      "filesystem_encoding": "utf-8",
+      "flags": {
+        "bytes_warning": 0,
+        "debug": 0,
+        "dev_mode": false,
+        "dont_write_bytecode": 1,
+        "hash_randomization": 1,
+        "ignore_environment": 1,
+        "inspect": 0,
+        "int_max_str_digits": 4300,
+        "interactive": 0,
+        "isolated": 1,
+        "n_fields": 18,
+        "n_sequence_fields": 18,
+        "n_unnamed_fields": 0,
+        "no_site": 1,
+        "no_user_site": 1,
+        "optimize": 1,
+        "quiet": 0,
+        "safe_path": true,
+        "utf8_mode": 0,
+        "verbose": 0,
+        "warn_default_encoding": 0
+      },
+      "implementation": "cpython",
+      "import_paths": [
+        "/usr/lib/python312.zip",
+        "/usr/lib/python3.12",
+        "/usr/lib/python3.12/lib-dynload"
+      ],
+      "isolated": 1,
+      "no_site": 1,
+      "optimize": 1,
+      "version": [
+        3,
+        12,
+        7
+      ],
+      "warnoptions": [],
+      "xoptions": {}
+    }
+  },
+  "query": {
+    "artifact": {
+      "path": "docs/research/results/surface-custody-context/sealed-query/normal/inputs/declarations.elf",
+      "bytes": 37839408,
+      "blob": "720751b17e2af30bb204c480952f007eec9962aa"
+    },
+    "build_record": {
+      "path": "docs/research/results/surface-custody-context/integration/core-integration-private-groups/query-build-record.json",
+      "bytes": 106884,
+      "blob": "94f750fb6cdd88930206e962e282fb6b2fd83474"
+    },
+    "historical_build": "540c6c0c66f4e9baa93104aa3425f636ea90939b",
+    "historical_Core_tree": "babafb062254710ec3592f853e8a8a4b1271777b",
+    "trust": "Explicit historical owner/build assertion only; no source equivalence or fresh current-Core build."
+  },
+  "observation": "Two plain isolated interpreter probes per Python mode (first inherited environment, then exact selected environment) agree on complete runtime fingerprints. No loader, bundle, language import, query or target executed.",
+  "limits": [
+    "The controller must use the exact selected outer environment and argv, and compare every runtime field without normalization. The sealed query helper retains its own separately frozen subprocess environment.",
+    "Recheck actual interpreter/query/owner/source inputs and canonical fresh owned paths before/after launch. Ordinary Python/stdlib, dynamic libraries, kernel and source filesystem remain trusted.",
+    "No captured installation/profile/bundle identity is invented here. Source recipe, receiver, per-stage module closure and reply admission remain separately reviewed gates."
+  ]
+}
