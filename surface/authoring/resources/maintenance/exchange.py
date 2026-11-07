@@ -7,6 +7,7 @@ from pathlib import Path
 import resource
 import signal
 import subprocess
+import tempfile
 import time
 
 
@@ -62,7 +63,10 @@ def ask(argv, prompt, out, environment, *, timeout=900):
     out=Path(out)
     need(out.resolve()==out and not out.exists(),'fresh canonical exchange directory')
     need(type(prompt) is bytes and type(timeout) is int and 0<timeout<=900,'request form/timeout')
-    out.mkdir(mode=0o700,parents=True);isolated=out/'cwd';isolated.mkdir(mode=0o700)
+    out.mkdir(mode=0o700,parents=True)
+    # Keep the provider outside repository ancestors as well as disabling its
+    # customizations. The task's evidence directory is not an isolated cwd.
+    isolated=Path(tempfile.mkdtemp(prefix='vive-e05-supplied-',dir='/tmp'))
     durable(out/'prompt.utf8',prompt)
     request=dict(schema='E05-provider-request/1',status='intent',argv=list(argv),cwd=str(isolated),
         timeout_seconds=timeout,started_utc=datetime.now(timezone.utc).isoformat(),
@@ -97,6 +101,9 @@ def ask(argv, prompt, out, environment, *, timeout=900):
         request.update(status='settled',seconds=time.monotonic()-start,
                        stdout_bytes=len(stdout),stderr_bytes=len(stderr),
                        host=host_delta(host_before,host_snapshot()))
+        if not request.get('unreaped_pid'):
+            try: isolated.rmdir();request['cwd_cleanup']='removed-empty'
+            except OSError: request['cwd_cleanup']='retained-nonempty'
         try:
             value=read_json(stdout)
             need(type(value) is dict,'provider response is not one object')

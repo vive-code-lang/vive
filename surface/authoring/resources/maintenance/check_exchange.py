@@ -33,6 +33,8 @@ def main():
                      dict(PATH='/usr/bin:/bin',LC_ALL='C.UTF-8'),**kwargs)
         need((out/name/'prompt.utf8').read_bytes()==b'input\r\n\xc3\xa9\n','physical request bytes changed')
         need(result['pid'] is not None,'test process never launched');gone(result['pid'])
+        need(Path(result['cwd']).parent==Path('/tmp') and Path(result['cwd']).name.startswith('vive-e05-supplied-')
+             and not Path(result['cwd']).is_relative_to(out),'provider inherited repository ancestors')
         report['cases'].append(dict(id=name,result=result));return result
     try:
         # This handwritten JSON has usage11+13+17+19=60. It is a local stub,
