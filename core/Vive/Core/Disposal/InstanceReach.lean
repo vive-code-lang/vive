@@ -151,7 +151,7 @@ theorem reached_receiver_disposal {program : Program} {raw : Checked}
         .step (.call symbol [] args windows) yes no ∧
       ∀ {proc : CheckedProc} {original : Proc},
         (raw.procs.zip sources).find? (fun pair => pair.1.decl.name == target) = some (proc,original) →
-        let copy := instantiate raw.methods (nameInstances raw instances) proc impl symbol
+        let copy := instantiate (dispatchFor raw (nameInstances raw instances)) proc impl symbol
         safe.findProc? symbol = some copy ∧
         ∀ {i : Nat} {slot : Slot}, proc.decl.slots[i]? = some slot →
           ∀ {faulty : CallRestrictions} {sites : List Analysis.Site} {chosen : Analysis.Site},
@@ -192,9 +192,9 @@ theorem reached_receiver_disposal {program : Program} {raw : Checked}
   refine ⟨prepared_alias_lookup prepared covered source,?_⟩
   intro i slot whereSlot faulty sites chosen restrictions scan selected obligation
   have excluded := image.local_no_owned_resource restrictions declared scan selected obligation
-  have fields := instantiate_slot (methods := raw.methods) (named := nameInstances raw instances)
+  have fields := instantiate_slot (dispatch := dispatchFor raw (nameInstances raw instances))
     (inst := (⟨target,(actualTypes bindings types).tail⟩ : ProcInstance)) (symbol := symbol) whereSlot
-  cases located : (instantiate raw.methods (nameInstances raw instances) proc
+  cases located : (instantiate (dispatchFor raw (nameInstances raw instances)) proc
       ⟨target,(actualTypes bindings types).tail⟩ symbol).decl.slots[i]? with
   | none => simp [located] at fields
   | some actual =>

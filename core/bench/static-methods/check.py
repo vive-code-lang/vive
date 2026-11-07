@@ -124,6 +124,12 @@ def main():
         receiver = (HERE / "receiver.vive").read_text()
         source.write_text(receiver.replace("bind finish<Policy,Ticket> settle", ""))
         refused(tools, source, "has no implicit disposer")
+
+        implicit = receiver.replace("  drop item", "  locals pending:U\n  move item pending")
+        source.write_text(implicit)
+        run(tools / "vive", "check-exe", source)
+        source.write_text(implicit.replace("bind finish<Policy,Ticket> settle", ""))
+        refused(tools, source, "'Ticket' requires explicit transfer or disposal")
         duties = (HERE / "duties.vive").read_text()
         for binding, diagnostic in [("bind finish<Ticket> settle", "has no implicit disposer"),
                                     ("bind visit<Ticket> local_visit", "is not mobile")]:

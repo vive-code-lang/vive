@@ -151,29 +151,29 @@ theorem nameInstances_symbols (p : Checked) (instances : List ProcInstance) :
         refine ⟨_,rfl,valid.issue ?_⟩
         exact freshName_unused used _
 
-private theorem view_symbol (built : view methods named bodies (inst,symbol) = .ok pair) :
+private theorem view_symbol (built : view dispatch bodies (inst,symbol) = .ok pair) :
     pair.1.decl.name = symbol := by
   cases found : bodies.find? (fun row => row.1.decl.name == inst.name) with
   | none => simp [view,found] at built
   | some body =>
     obtain ⟨proc,original⟩ := body
-    have eq : (instantiate methods named proc inst symbol,original) = pair := by
+    have eq : (instantiate dispatch proc inst symbol,original) = pair := by
       simpa [view,found,pure,Except.pure] using built
     cases eq
     rfl
 
 private theorem view_names {entries : List (ProcInstance × String)}
-    (built : entries.mapM (view methods named bodies) = .ok rows) :
+    (built : entries.mapM (view dispatch bodies) = .ok rows) :
     rows.map (fun pair => pair.1.decl.name) = entries.map Prod.snd := by
   induction entries generalizing rows with
   | nil =>
     have eq : [] = rows := Except.ok.inj built
     simp [← eq]
   | cons entry entries ih =>
-    cases first : view methods named bodies entry with
+    cases first : view dispatch bodies entry with
     | error message => simp [List.mapM_cons,first,Bind.bind,Except.bind] at built
     | ok pair =>
-      cases rest : entries.mapM (view methods named bodies) with
+      cases rest : entries.mapM (view dispatch bodies) with
       | error message => simp [List.mapM_cons,first,rest,Bind.bind,Except.bind] at built
       | ok tail =>
         have eq : pair::tail = rows := by
@@ -204,14 +204,14 @@ theorem prepared_alias_lookup {p safe : Checked} {sources origins : List Proc}
     (prepared : prepare p instances sources = .ok (safe,visits,origins))
     (requested : (inst,symbol) ∈ nameInstances p instances)
     (source : (p.procs.zip sources).find? (fun pair => pair.1.decl.name == inst.name) = some (proc,original)) :
-    safe.findProc? symbol = some (instantiate p.methods (nameInstances p instances) proc inst symbol) := by
+    safe.findProc? symbol = some (instantiate (dispatchFor p (nameInstances p instances)) proc inst symbol) := by
   obtain ⟨unique,separated⟩ := nameInstances_symbols p instances
   have outside := separated symbol (List.mem_map.mpr ⟨_,requested,rfl⟩)
   have inhabited : (nameInstances p instances).isEmpty = false := by
     cases list : nameInstances p instances with
     | nil => simp [list] at requested
     | cons _ _ => rfl
-  cases built : (nameInstances p instances).mapM (view p.methods (nameInstances p instances) (p.procs.zip sources)) with
+  cases built : (nameInstances p instances).mapM (view (dispatchFor p (nameInstances p instances)) (p.procs.zip sources)) with
   | error msg => simp [prepare,inhabited,built,Bind.bind,Except.bind,pure,Except.pure] at prepared
   | ok rows =>
     simp only [prepare,inhabited,Bool.false_eq_true,if_false,built,Bind.bind,Except.bind,pure,Except.pure,
@@ -219,10 +219,10 @@ theorem prepared_alias_lookup {p safe : Checked} {sources origins : List Proc}
     obtain ⟨same,_,_⟩ := prepared
     subst safe
     obtain ⟨pair,member,ok⟩ := Requirements.mapM_member built requested
-    have equals : (instantiate p.methods (nameInstances p instances) proc inst symbol,original) = pair := by
+    have equals : (instantiate (dispatchFor p (nameInstances p instances)) proc inst symbol,original) = pair := by
       simpa [view,source,pure,Except.pure] using ok
     subst pair
-    let copy := instantiate p.methods (nameInstances p instances) proc inst symbol
+    let copy := instantiate (dispatchFor p (nameInstances p instances)) proc inst symbol
     have present : copy ∈ rows.unzip.1 := by
       rw [List.unzip_fst]
       exact List.mem_map.mpr ⟨_,member,rfl⟩

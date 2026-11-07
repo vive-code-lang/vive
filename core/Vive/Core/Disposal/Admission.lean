@@ -31,19 +31,19 @@ private theorem alias_member {names : List (ProcInstance × String)} (found : na
 /-- Instantiation preserves every slot position and substitutes its concrete type. -/
 theorem instantiate_slot {proc : CheckedProc} {inst : ProcInstance} {slot : Slot} {i : Nat}
     (atSlot : proc.decl.slots[i]? = some slot) :
-    ((instantiate methods named proc inst symbol).decl.slots[i]?).map (·.ty) =
+    ((instantiate dispatch proc inst symbol).decl.slots[i]?).map (·.ty) =
       some (slot.ty.subst (proc.decl.params.zip inst.types)) := by
-  have slots : (instantiate methods named proc inst symbol).decl.slots =
+  have slots : (instantiate dispatch proc inst symbol).decl.slots =
       proc.decl.slots.map (fun s => {s with ty := s.ty.subst (proc.decl.params.zip inst.types)}) := by
     simp [instantiate,bindCalls,CheckedProc.ofCode,Proc.slots]
   simp [slots,List.getElem?_map,atSlot]
 
 private theorem instantiate_slot_type {proc : CheckedProc} {inst : ProcInstance} {slot : Slot} {i : Nat}
     (atSlot : proc.decl.slots[i]? = some slot) :
-    (instantiate methods named proc inst symbol).decl.slots[i]!.ty =
+    (instantiate dispatch proc inst symbol).decl.slots[i]!.ty =
       slot.ty.subst (proc.decl.params.zip inst.types) := by
-  have typed := instantiate_slot (methods := methods) (named := named) (inst := inst) (symbol := symbol) atSlot
-  cases member : (instantiate methods named proc inst symbol).decl.slots[i]? with
+  have typed := instantiate_slot (dispatch := dispatch) (inst := inst) (symbol := symbol) atSlot
+  cases member : (instantiate dispatch proc inst symbol).decl.slots[i]? with
   | none => simp [member] at typed
   | some value =>
     rw [List.getElem!_of_getElem? member]
@@ -55,12 +55,12 @@ theorem prepared_instance {p safe : Checked} {sources origins : List Proc}
     (prepared : prepare p instances sources = .ok (safe,visits,origins))
     (requested : (inst,symbol) ∈ nameInstances p instances)
     (source : (p.procs.zip sources).find? (fun pair => pair.1.decl.name == inst.name) = some (proc,original)) :
-    instantiate p.methods (nameInstances p instances) proc inst symbol ∈ safe.procs ∧ safe.records = p.records := by
+    instantiate (dispatchFor p (nameInstances p instances)) proc inst symbol ∈ safe.procs ∧ safe.records = p.records := by
   have inhabited : (nameInstances p instances).isEmpty = false := by
     cases named : nameInstances p instances with
     | nil => simp [named] at requested
     | cons _ _ => rfl
-  cases built : (nameInstances p instances).mapM (view p.methods (nameInstances p instances) (p.procs.zip sources)) with
+  cases built : (nameInstances p instances).mapM (view (dispatchFor p (nameInstances p instances)) (p.procs.zip sources)) with
   | error msg =>
     simp [prepare,inhabited,built,Bind.bind,Except.bind,Pure.pure,Except.pure] at prepared
   | ok rows =>
@@ -70,7 +70,7 @@ theorem prepared_instance {p safe : Checked} {sources origins : List Proc}
     obtain ⟨same,_,_⟩ := result
     subst safe
     obtain ⟨pair,member,checked⟩ := Requirements.mapM_member built requested
-    have eq : pair = (instantiate p.methods (nameInstances p instances) proc inst symbol,original) := by
+    have eq : pair = (instantiate (dispatchFor p (nameInstances p instances)) proc inst symbol,original) := by
       simpa [view,source,pure,Except.pure] using checked.symm
     subst pair
     refine ⟨List.mem_append.mpr (.inr ?_),rfl⟩
@@ -92,7 +92,7 @@ theorem prepared_original {p safe : Checked} {sources origins : List Proc}
     subst safe
     exact ⟨proc,found,rfl,rfl,rfl⟩
   | false =>
-    cases built : (nameInstances p instances).mapM (view p.methods (nameInstances p instances) (p.procs.zip sources)) with
+    cases built : (nameInstances p instances).mapM (view (dispatchFor p (nameInstances p instances)) (p.procs.zip sources)) with
     | error msg => simp [prepare,empty,built,Bind.bind,Except.bind,Pure.pure,Except.pure] at prepared
     | ok rows =>
       have result := prepared
@@ -100,7 +100,7 @@ theorem prepared_original {p safe : Checked} {sources origins : List Proc}
         Except.ok.injEq,Prod.mk.injEq] at result
       obtain ⟨same,_,_⟩ := result
       subst safe
-      let changed := bindCalls p.methods (nameInstances p instances) []
+      let changed := bindCalls (dispatchFor p (nameInstances p instances)) []
       refine ⟨changed proc,?_,rfl,rfl,rfl⟩
       rw [Checked.findProc?_eq] at found ⊢
       change ((p.procs.map changed ++ rows.unzip.1).find? (fun x => x.decl.name == name)) = _
@@ -174,7 +174,7 @@ theorem prepared_local_no_owned_resource {p safe : Checked} {sources origins : L
     (enabled : safe.records.any (fun r => r.isResource || r.isHostOwned) = true)
     (accepted : Disposal.Admitted safe visits)
     (restrictions : safe.callRestrictions visits false = .ok faulty)
-    (copy : CheckedProc) (isCopy : copy = instantiate p.methods (nameInstances p instances) proc inst symbol)
+    (copy : CheckedProc) (isCopy : copy = instantiate (dispatchFor p (nameInstances p instances)) proc inst symbol)
     (body : copy.filterMapReachable (Analysis.select safe faulty) = .ok sites) (selected : chosen ∈ sites)
     (obligation : copy.decl.slots[i]!.ty ∈ Analysis.localTypes copy chosen) :
     ¬ OwnsResource p.records (slot.ty.subst (proc.decl.params.zip inst.types)) := by
@@ -197,7 +197,7 @@ theorem prepared_default_local_no_owned_resource {p safe : Checked} {sources ori
     (enabled : safe.records.any (fun r => r.isResource || r.isHostOwned) = true)
     (accepted : Disposal.Admitted safe visits)
     (restrictions : safe.callRestrictions visits false = .ok faulty)
-    (copy : CheckedProc) (isCopy : copy = instantiate p.methods (nameInstances p instances) proc
+    (copy : CheckedProc) (isCopy : copy = instantiate (dispatchFor p (nameInstances p instances)) proc
       (ProcInstance.ofCall callee types bindings) symbol)
     (body : copy.filterMapReachable (Analysis.select safe faulty) = .ok sites) (selected : chosen ∈ sites)
     (obligation : copy.decl.slots[i]!.ty ∈ Analysis.localTypes copy chosen) :

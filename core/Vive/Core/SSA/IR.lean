@@ -110,12 +110,13 @@ structure Formal where
 
 abbrev Signatures := Std.HashMap String (Array Formal)
 
-def signatures (procs : List Proc) : Signatures := Id.run do
-  let mut calls := {}
-  for d in procs do
-    calls := calls.insert d.name (d.args.toArray.map fun s =>
-      ⟨s.live, d.liveOnExit true s, d.liveOnExit false s, s.sharedReferenceInput⟩)
-  return calls
+def signature (d : Proc) (typeAt : Ty → Ty := id) : Array Formal :=
+  d.args.toArray.map fun arg =>
+    let s := {arg with ty := typeAt arg.ty}
+    ⟨s.live, d.liveOnExit true s, d.liveOnExit false s, s.sharedReferenceInput⟩
+
+def signatures (procs : List Proc) : Signatures :=
+  procs.foldl (fun calls d => calls.insert d.name (signature d)) {}
 
 /-- Only demanded scalar homes have entries at an instruction. -/
 abbrev Values := Array (Std.TreeMap Nat Value)
