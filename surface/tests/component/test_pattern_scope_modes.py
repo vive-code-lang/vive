@@ -8,7 +8,7 @@ import tempfile
 import unittest
 
 ROOT=Path(__file__).resolve().parents[3]
-REPLAY=Path(__file__).with_name('replay.py')
+REPLAY=ROOT/'surface/tests/pattern-scope-composition/replay.py'
 
 
 class InterpreterModes(unittest.TestCase):
