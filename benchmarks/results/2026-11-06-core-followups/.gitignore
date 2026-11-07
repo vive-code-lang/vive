@@ -308,3 +308,39 @@
 /regolith-short-keys/vive_order.c
 /regolith-short-keys/vive_order.rs
 # end
+# evidence-2026-11-05/core-sobel-current-replay-20261106.tar.gz
+/sobel/fp/fp-counts.json
+/sobel/fp/panels.py
+/sobel/fp/policy.json
+/sobel/fp/products/clang-18/current/roots32.asm
+/sobel/fp/products/clang-18/current/roots64.asm
+/sobel/fp/products/clang-18/frozen/roots32.asm
+/sobel/fp/products/clang-18/frozen/roots64.asm
+/sobel/fp/products/clang-18/typed/roots32.asm
+/sobel/fp/products/clang-18/typed/roots64.asm
+/sobel/fp/products/gcc/current/roots32.asm
+/sobel/fp/products/gcc/current/roots64.asm
+/sobel/fp/products/gcc/frozen/roots32.asm
+/sobel/fp/products/gcc/frozen/roots64.asm
+/sobel/fp/products/gcc/typed/roots32.asm
+/sobel/fp/products/gcc/typed/roots64.asm
+/sobel/fp/typed.vive
+/sobel/full.json
+/sobel/full.py
+/sobel/issue-fp.py
+/sobel/issue-rows.py
+/sobel/m5-a/results.json
+/sobel/m5-a/samples/ffmpeg-sobel-fused-row.json
+/sobel/m5-b/results.json
+/sobel/m5-b/samples/ffmpeg-sobel-fused-row.json
+/sobel/m5.asm
+/sobel/masks.json
+/sobel/metadata.json
+/sobel/profiles.json
+/sobel/profiles.py
+/sobel/xeon-a/results.json
+/sobel/xeon-a/samples/ffmpeg-sobel-fused-row.json
+/sobel/xeon-b/results.json
+/sobel/xeon-b/samples/ffmpeg-sobel-fused-row.json
+/sobel/xeon.asm
+# end

@@ -689,5 +689,14 @@
       "bytes": 177939,
       "source_revision": "d2131311c72e8bf040b0629a8b11b5957d6e589a"
     }
+  ],
+  "core-sobel-current-replay": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "core-sobel-current-replay-20261106.tar.gz",
+      "directory": "benchmarks/results/2026-11-06-core-followups",
+      "bytes": 58121,
+      "source_revision": "5a2bdc685357b39e6330552427e6b60b4834c417"
+    }
   ]
 }
