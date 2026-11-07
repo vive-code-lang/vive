@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.95 / contract 106.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `5f9fe9f3f78412a08fb10f92cf1cb1fa4e65b97e`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.96 / contract 107.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `5f9fe9f3f78412a08fb10f92cf1cb1fa4e65b97e`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This document defines **Surface S0**, a complete candidate for discussion and conformance work. The **scalar-0** development compiler implements the bounded subset below through checked Core; the broader grammar remains a candidate, not a production syntax freeze. The root numeric frontend remains a separate executable research control. Core's implemented profiles are specified in the [companion Core specification](../../core/spec/SPEC.md).
@@ -316,8 +316,16 @@ statement; S-ITER-002 separately composes it with bounded synchronous custody.
 The complete source graph, including unused imports/functions, is checked before
 special-profile dispatch or projection expansion. Failure scopes require the
 bounded standalone resource composition in S-ITER-002 and S-OWNER-012; a graph
-without a declared resource family rejects with `S_SCOPE`. Builtin Bytes/Words
-remain excluded with `S_VIEW`. Nominal
+without a declared resource family rejects with `S_SCOPE`. Builtin Words
+remain excluded with `S_VIEW`. Builtin Bytes MAY compose with this statement
+only in one standalone, completely parsed, owner-free Source module under
+S-LIBRARY-003. Its complete public/import/projection authority MUST be present;
+Source imports, resources, host roots and projection groups reject. Every
+function, sum and typed local is checked, including unused declarations. Bytes
+MUST occur only as a bare incoming parameter annotation, with the ordinary
+one-root/view restrictions; returned, nested or stored carriers reject. This
+intersection does not select the owner/count resource profile. Legacy groups
+with missing parsed authority MUST NOT grant it. Nominal
 declarations named Bytes or Words retain their lexical identity. Raw CONTROL
 admission rejects with `S_UNSUPPORTED`. No element view, parallelism or iterator
 protocol is added. In particular, `i < bound` establishes no host-storage bound,
@@ -2171,6 +2179,16 @@ checked Core procedures for reachable helper-window callers in both requested
 emission routes, including `--calls inline`; that option does not promise body
 substitution. Unrelated entries retain their existing lowering. This adds no
 stored, returned, mutable or additional-root capability.
+A standalone owner-free module MAY combine these incoming byte signatures with
+S-ITER-001 count loops. The count still snapshots its guarded endpoint and uses
+an immutable index and dedicated latch. Neither the count nor index proves a
+window exists: all endpoint arithmetic, parent-extent, provider and selected
+payload checks MUST remain. Normal byte access/root checks also cover unused
+helpers. The [independent composition packet](../tests/count-iteration/bytes/CONTRACT.md)
+and [explicit adoption](../tests/count-iteration/bytes/adoption.json) retain the
+original unused-Bytes-helper refusal separately. Imported Bytes, Words,
+resource/host/projection mixtures and escaping views remain outside this slice.
+This source admission has no new Core operation, call-window rule or ABI.
 In normal Source, a syntactic integer literal at either endpoint denotes an
 exact byte position in `0..18446744073709551615`; parentheses preserve this
 classification. A larger literal MUST reject with `S_CONSTANT` before emission.

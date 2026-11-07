@@ -1,5 +1,22 @@
 # Specification changes
 
+## 0.1-draft.96 / contract 107 — standalone count and byte roots
+
+S-ITER-001/S-LIBRARY-003 now admit one complete standalone owner-free parsed
+module combining count loops and existing incoming read-only Bytes. Captured
+bounds, immutable Binding indices, dedicated latches and all window/payload
+checks remain. Complete-graph scans preserve unused invalid declarations;
+Words, imports, resource/host/projection mixtures and escaping views stay refused.
+The original unused-Bytes-helper refusal is retained with an explicit adoption;
+all other historical packets keep their bytes and pins.
+
+This is a Source admission change, with source-only tests before the pending
+real-tool/runtime gate. Core VC-005 already supplies the required word/call/window
+semantics and host ABI. Its implementation and reviewed source lock remain
+unchanged; companion HTML/appendices regenerate from this shared edition.
+Neither document parity nor synthetic provider tests establish native correctness,
+new resource/lifetime capability or the minimum token-efficiency gate.
+
 ## 0.1-draft.95 - counted closed-instance composition
 
 Contract 106 extends development S-ITER-002 with the existing S-LIBRARY-002

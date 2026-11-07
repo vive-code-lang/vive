@@ -207,8 +207,8 @@
     "new_evidence_scope": "Finite standalone and callable scalar reference/native conformance; no new theorem, agent-token or deployment-win claim"
   },
   "specifications": {
-    "edition": "0.1-draft.95",
-    "contract_revision": 106,
+    "edition": "0.1-draft.96",
+    "contract_revision": 107,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
@@ -595,12 +595,12 @@
       "retained": "Original raw runs and restored evidence for imminent consumers; shared approximately2GiB Core Lake cache; historical captured-query ELF/build receipt. No Cargo/Rust outputs created.",
       "last_staging_retirement_allocated_bytes": 82698240
     },
-    "status": "byte-record-runtime-qualified-and-restored; source-Core-simplifications-next",
-    "published_checkpoint": "7faebd77cf6c0bee2bb25ec147443a44bb59d9f7",
+    "status": "standalone-count-Bytes-source-tests-pass; actual-integration-pending",
+    "published_checkpoint": "1a0c598f415562bb6f82100d0ca3b5431d5a2205",
     "summary": "Byte-record while client and separate handwritten Core pass618 commands/49Reference/294native/120Source-host;57binaries retired. All1610primarymembers restore byte/mode exactly; saved reader and4precise receipt-corruption controls pass. Complete-source minimum remains missed.",
     "next_design": "surface/authoring/bytes/record-filter/CONTRACT.md",
     "next": [
-      "Freeze/admit/qualify existing scalar-pattern Source and independently simplified Core with four additive entry/payload guard cases, preserving original16 and the qualified while control. Compare stronger complete controls; coalesce Source routes only after exact emitted-byte equality.",
+      "Run real provider/Core declaration/Reference/native integration for the frozen Count\u00d7Bytes intersection and existing record policies. Preserve seven tiny histories separately, exact three-word outputs, causal provider calibration and Source-only host scope.",
       "Inspect owner-free for\u00d7Bytes composition as one bounded optional S2 admission gap, not a prerequisite for the client or a new ABI. Review both specs/compatibility before changing its current refusal.",
       "Prepare fair actual model/context trials only after packets, settings/meters and candidate/infrastructure policy are frozen. No provider-metered trial has run; preserve negative complete-source findings and broaderS1-S7 gates."
     ],
@@ -640,6 +640,18 @@
         "cleanup": "new maps scanner denied unrelated process; saved qualified scanner retired4 files,2154496 allocated bytes; fresh identities, not reconstructed historical inodes"
       },
       "saved_inspection": "staged and downloaded consistency pass;4precise corruption controls; not execution authentication or native proof"
+    },
+    "count_bytes": {
+      "contract_revision": "4364cd0fa",
+      "scope": "one complete standalone parsed owner-free normal module; incoming readonly Bytes only",
+      "focused_tests": 28,
+      "focused_python_modes": [
+        "normal",
+        "optimized"
+      ],
+      "full_python_tests": 1849,
+      "status": "source-and-synthetic-provider-tests-pass; real provider/Core/native pending",
+      "limits": "Imports/resources/HostType/projections/Words, stored/returned/multiple/mutable roots remain refused; no new Core ABI or operation."
     }
   },
   "history": {

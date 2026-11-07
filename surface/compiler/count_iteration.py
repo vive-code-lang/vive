@@ -6,11 +6,11 @@ from .pattern_bindings import nodes
 from .profiles import SourceProfile
 
 
-def _carrier(kind, declared):
+def _carrier(kind, declared, names=('Bytes', 'Words')):
     if isinstance(kind, str):
-        return kind in ('Bytes', 'Words') and kind not in declared
+        return kind in names and kind not in declared
     if isinstance(kind, OutcomeType):
-        return any(_carrier(field, declared) for _, fields in kind.variants() for field in fields)
+        return any(_carrier(field, declared, names) for _, fields in kind.variants() for field in fields)
     return False
 
 
@@ -37,6 +37,16 @@ def parsed_group(functions, domains, parser):
 
 def _annotations(group):
     kinds = [kind for fn in group.functions.values() for kind in (*fn.annotations.values(), fn.result)]
+    kinds.extend(group.sums.values())
+    kinds.extend(node.value for fn in group.functions.values() for node in nodes(fn.body) if node.kind == 'bind')
+    return kinds
+
+
+def _byte_non_inputs(group):
+    """Only a bare incoming Bytes annotation may enter normal view checking."""
+    kinds = [fn.result for fn in group.functions.values()]
+    kinds.extend(kind for fn in group.functions.values() for kind in fn.annotations.values()
+                 if kind != 'Bytes')
     kinds.extend(group.sums.values())
     kinds.extend(node.value for fn in group.functions.values() for node in nodes(fn.body) if node.kind == 'bind')
     return kinds
@@ -69,7 +79,7 @@ def preflight(groups, profile):
 
     Return whether the bounded owner/count profile was selected. Legacy
     four-tuples suffice only for scalar callers; they cannot establish authority
-    for resource composition. No count means all older profiles stay unchanged.
+    for resource or byte composition. No count means older profiles are unchanged.
     """
     groups = tuple(group if isinstance(group, Group) else Group(*group) for group in groups)
     syntax = list(nodes([fn.body for group in groups for fn in group.functions.values()]))
@@ -86,8 +96,18 @@ def preflight(groups, profile):
         fail('S_OPERATION', 'count iteration excludes pending duties and private operation units', loop.token)
     for group in groups:
         annotations = _annotations(group)
-        if any(_carrier(kind, group.declared) for kind in annotations):
-            fail('S_VIEW', 'count iteration excludes builtin Bytes and Words across the Source graph', loop.token)
+        if any(_carrier(kind, group.declared, ('Words',)) for kind in annotations):
+            fail('S_VIEW', 'count iteration excludes builtin Words across the Source graph', loop.token)
+        if any(_carrier(kind, group.declared, ('Bytes',)) for kind in annotations):
+            if (len(groups) != 1 or resource_groups or group.public is None or
+                    group.imports is None or group.imports or group.projections is None or
+                    group.projections or any(_has(kind, lambda ty: isinstance(ty, HostType))
+                                             for kind in annotations)):
+                fail('S_VIEW', 'count/Bytes composition requires one standalone parsed owner-free module without host or projection groups', loop.token)
+            if any(_carrier(kind, group.declared, ('Bytes',)) for kind in _byte_non_inputs(group)):
+                fail('S_VIEW', 'count/Bytes composition permits builtin Bytes only as an incoming parameter', loop.token)
+            # Normal byte checking still enforces view access, one incoming
+            # root per function, exact call roots and nonescaping expressions.
         if resource_groups and (group.projections or any(
                 _has(kind, lambda ty: isinstance(ty, HostType)) for kind in annotations)):
             fail('S_VIEW', 'owner/count composition excludes host and projection-group mixtures', loop.token)

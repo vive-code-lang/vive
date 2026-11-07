@@ -185,7 +185,18 @@ class CountIteration(unittest.TestCase):
             profile = SourceProfile.CONTROL if row.get('actor') else NORMAL
             with self.subTest(case=row['id']):
                 code = row['expected']['code']
-                if row['id'] == 'resource-composition':
+                if row['id'] == 'builtin-Bytes-unused-helper':
+                    adoption = json.loads((PACKET / 'bytes/adoption.json').read_text())
+                    self.assertEqual(len(adoption['cases']), 1)
+                    selected = adoption['cases'][0]
+                    self.assertEqual(selected['id'], row['id'])
+                    self.assertEqual(selected['historical'], row['expected'])
+                    self.assertEqual(selected['normal'], {'status': 'checked'})
+                    checked = source_group(row['files'], library, profile)
+                    self.assertFalse(checked.count_resource_profile)
+                    self.assertEqual(checked.api('run')['profile'], 'scalar-0')
+                    continue
+                elif row['id'] == 'resource-composition':
                     # The original packet remains immutable. R1 intentionally
                     # admits this shape with a real provider (see its separate
                     # preregistered M1 contract); omitting that provider is still

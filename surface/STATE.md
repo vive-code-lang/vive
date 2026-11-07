@@ -74,10 +74,12 @@ Jeff's measured workloads, not Root remeasurements or a universal performance wi
    the minimum source floor. Next qualify the existing-pattern Source and smaller
    independently reasoned Core against original16 plus4 additive guard histories.
 
-3. Investigate owner-free for×Bytes as one optional bounded composition. Existing
-   preflight refuses builtin carriers; a narrower admission requires source,
-   emitter, independent misuse and paired-spec review. It must not delay the
-   useful while client or imply a new ABI/resource/view family.
+3. The [standalone Count×Bytes packet](tests/count-iteration/bytes/CONTRACT.md)
+   is frozen at `4364cd0fa`. The narrow preflight implementation passes 28 focused
+   tests normally/-O and all 1,849 Surface Python tests. Paired draft.96/contract107
+   checks pass. Actual provider/declaration/Reference/native integration is pending;
+   synthetic metadata is source-only evidence. No Core implementation/ABI changes.
+
 4. The [E05 grader](authoring/resources/maintenance/results/summary.json) remains
    qualified across its original prefix/corrected suffix. Actual model/context
    cost trials await frozen packets/settings/meters; none has run. Preserve all
