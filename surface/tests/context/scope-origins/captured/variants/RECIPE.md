@@ -12,8 +12,12 @@ unchanged. A self-consistent offered map does not provide its own authority.
 
 The prospective capture branch validates every source object and the bootstrap
 before encoding or writing its five installation files. Its manifest records
-the selected variant. This branch has been reviewed but has **not run**; neither
-profile identities nor runtime observations follow from these source checks.
+the selected variant. This branch has been reviewed but has **not run**; no
+runtime observations follow from these source checks. Root subsequently derived
+the three distinct [profile identities](identities.json) from the committed
+recipe and exact Git objects at `556fd7e1f`. That read-only metadata selection
+did not encode sources, write installations or run workers. The identities are
+external receiver inputs, never request-selectable options.
 
 Run the isolated, guarded metadata checks from the repository root:
 
