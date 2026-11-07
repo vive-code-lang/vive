@@ -1,0 +1,173 @@
+{
+  "schema": "E05-current-study-compact-findings/1",
+  "study_source": "1d63a712d748744b04cb3ba3732c5b0ba9bd0a35",
+  "status": "completed-bounded-study-independent-audit-and-restoration-pass",
+  "conditions": [
+    {
+      "condition": "surface-full",
+      "accepted": true,
+      "attempts": 1,
+      "provider_usage": {
+        "input": 2,
+        "cache_create": 2361,
+        "cache_read": 0,
+        "output": 647
+      },
+      "provider_tokens": 3010,
+      "accepted_source_counts": {
+        "cl100k_base": {
+          "root": 375,
+          "provider": 255,
+          "closure_file_sum": 630
+        },
+        "o200k_base": {
+          "root": 376,
+          "provider": 255,
+          "closure_file_sum": 631
+        }
+      },
+      "host_provider_seconds": 8.87563660100568,
+      "host_grader_seconds": 65.60619828500785,
+      "target_commands": 25,
+      "Reference": 3,
+      "native_O2": 3,
+      "retired": 1,
+      "allocated_bytes_reclaimed": 24576
+    },
+    {
+      "condition": "core-full",
+      "accepted": true,
+      "attempts": 1,
+      "provider_usage": {
+        "input": 2,
+        "cache_create": 2497,
+        "cache_read": 0,
+        "output": 619
+      },
+      "provider_tokens": 3118,
+      "accepted_source_counts": {
+        "cl100k_base": {
+          "root": 484,
+          "provider": 255,
+          "closure_file_sum": 739
+        },
+        "o200k_base": {
+          "root": 484,
+          "provider": 255,
+          "closure_file_sum": 739
+        }
+      },
+      "host_provider_seconds": 7.072281182045117,
+      "host_grader_seconds": 58.917628491995856,
+      "target_commands": 21,
+      "Reference": 3,
+      "native_O2": 3,
+      "retired": 1,
+      "allocated_bytes_reclaimed": 24576
+    },
+    {
+      "condition": "core-focused",
+      "accepted": true,
+      "attempts": 1,
+      "provider_usage": {
+        "input": 2,
+        "cache_create": 2511,
+        "cache_read": 0,
+        "output": 644
+      },
+      "provider_tokens": 3157,
+      "accepted_source_counts": {
+        "cl100k_base": {
+          "root": 484,
+          "provider": 255,
+          "closure_file_sum": 739
+        },
+        "o200k_base": {
+          "root": 484,
+          "provider": 255,
+          "closure_file_sum": 739
+        }
+      },
+      "host_provider_seconds": 8.767402565979864,
+      "host_grader_seconds": 61.0410666189855,
+      "target_commands": 21,
+      "Reference": 3,
+      "native_O2": 3,
+      "retired": 1,
+      "allocated_bytes_reclaimed": 24576
+    },
+    {
+      "condition": "surface-focused",
+      "accepted": true,
+      "attempts": 1,
+      "provider_usage": {
+        "input": 2,
+        "cache_create": 3009,
+        "cache_read": 0,
+        "output": 564
+      },
+      "provider_tokens": 3575,
+      "accepted_source_counts": {
+        "cl100k_base": {
+          "root": 375,
+          "provider": 255,
+          "closure_file_sum": 630
+        },
+        "o200k_base": {
+          "root": 376,
+          "provider": 255,
+          "closure_file_sum": 631
+        }
+      },
+      "host_provider_seconds": 6.9869990139850415,
+      "host_grader_seconds": 66.81536724296166,
+      "target_commands": 25,
+      "Reference": 3,
+      "native_O2": 3,
+      "retired": 1,
+      "allocated_bytes_reclaimed": 24576
+    }
+  ],
+  "ratios": {
+    "full_Surface_over_Core": {
+      "numerator": 3010,
+      "denominator": 3118
+    },
+    "focused_Surface_over_Core": {
+      "numerator": 3575,
+      "denominator": 3157
+    },
+    "Surface_focused_over_full": {
+      "numerator": 3575,
+      "denominator": 3010
+    },
+    "Core_focused_over_full": {
+      "numerator": 3157,
+      "denominator": 3118
+    }
+  },
+  "model_requests": 4,
+  "repairs": 0,
+  "limits": "One informed task, one request per condition, no repair discrimination or statistical/held-out/static-parity/minimum2x claim. Visible source counts use a separate tokenizer; do not add them to provider usage. No cache-read tokens observed; this does not certify provider cache state.",
+  "retention": {
+    "group": "e05-supplied-study",
+    "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05",
+    "primary": {
+      "sha256": "f36c2cdcaa02069be7b4383b20765a49d02636ffc1b49facf2eec641c24bc2da",
+      "members": 380,
+      "raw_bytes": 5434865,
+      "manifest_sha256": "1df0605f017f461f410937ba6502487beec19af192e2608c19bee350df7449cc",
+      "asset": "surface-e05-supplied-study-20261107.tar.gz",
+      "compressed_bytes": 1167188
+    },
+    "verification": {
+      "asset": "surface-e05-supplied-study-restored-20261107.tar.gz",
+      "compressed_bytes": 31641,
+      "sha256": "ce7b02c9a3e3c67e0522698bdc4c506dcb160cf2da956001d8f23802bc9a5e04",
+      "members": 12,
+      "raw_bytes": 197299
+    },
+    "restored_members": 392,
+    "verification_scope": "Exact bytes/modes; independent saved audit, not another native/model run."
+  }
+}

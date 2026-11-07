@@ -2,7 +2,7 @@
   "schema_version": 2,
   "layer": "Surface",
   "owner": "Shahzad team",
-  "phase": "informed-maintenance-cost-readiness",
+  "phase": "separate-pattern-helper-resource-scope-contract",
   "implementation_status": "scalar-0-development-subset",
   "implemented_surface_features": [
     "bounded nonnegative nominal domains and Bool",
@@ -588,7 +588,8 @@
       "byte_record": "surface/authoring/bytes/record-filter/results/summary.json",
       "count_bytes": "surface/tests/count-iteration/bytes/results/summary.json",
       "count_bytes_normal_tools": "surface/tests/count-iteration/bytes/normal-tools/results/summary.json",
-      "maintenance_preparation": "surface/authoring/resources/maintenance/results/preparation.json"
+      "maintenance_preparation": "surface/authoring/resources/maintenance/results/preparation.json",
+      "maintenance_cost_study": "surface/authoring/resources/maintenance/results/study-01.json"
     },
     "constraints": [
       "No language/default/Core ABI change in these qualifications. Both paired specs and compatibility contracts remain unchanged.",
@@ -598,18 +599,22 @@
     ],
     "cleanup": {
       "verified_staging_allocated_bytes_reclaimed": 176037888,
-      "native_allocated_bytes_reclaimed": 198832128,
+      "native_allocated_bytes_reclaimed": 198930432,
       "retained": "Shared approximately 2 GiB Core Lake and historical query ELF/build receipts needed for imminent model-submission grading. Retained original/restored raw evidence and verified staging remain until their last consumers; no Cargo/Rust outputs created.",
-      "last_staging_retirement_allocated_bytes": 82698240
+      "last_staging_retirement_allocated_bytes": 82698240,
+      "maintenance_cost_study": {
+        "native_outputs_retired": 4,
+        "allocated_bytes_reclaimed": 98304
+      }
     },
-    "status": "E05-preparation-qualified-exact-context-frozen-registered-trial-next",
-    "published_checkpoint": "78afcaf90484489b5d6a305f734a7e0b9ae52f66",
-    "summary": "Count × Bytes full integration and the ordinary tool transaction pass at their separate pins. E05 fresh calibration, body publication in normal/optimized Python, 32 pure accounting controls, nine local transport controls per mode and both actual submission CLI paths pass. All 2,854 base evidence members and 35 later sort-intake members standard-restored exactly. No provider request in this new supplied-context study yet.",
-    "next_design": "surface/authoring/resources/maintenance/REGISTRATION.md",
+    "status": "E05-cost-diagnostic-complete-minimum-missed-next-composition-contract",
+    "published_checkpoint": "1d63a712d748744b04cb3ba3732c5b0ba9bd0a35",
+    "summary": "All four registered E05 first attempts pass with complete comparable usage. Full Source/Core costs 3010/3118 provider tokens; focused costs 3575/3157. Both minimum screens are missed. Independent accounting and all392 restored study members agree; no held-out, static-parity or general efficiency claim. Next qualify useful feature composition rather than repeat the successful tiny edit.",
+    "next_design": "surface/authoring/resources/maintenance/results/STUDY-01.md",
     "next": [
-      "Publish the portable E05 registration/checkpoint, verify current actual tools and run the four fixed supplied-context conditions under a source/HEAD hold. Persist intent before every request; unknown or failed operational accounting stops the cohort.",
-      "Inspect actual provider/repair costs and complete accepted source closures separately. Focused Surface context is already larger than full source for this tiny task; preserve negative results and use the dominant observed cost to select the next justified change.",
-      "Continue beyond local2x wins while preserving independent behavior/integration tests and broader S1-S7 gates. Core nominal/refinement/exact-original-owner gaps, general resources including SSH, concurrency and native/deployment proofs remain open."
+      "Freeze independent literal admission/behavior/metadata/budget cases for separate scalar-pattern helpers beside resource-scope functions. Keep the same-function, owning-pattern and VariantCall frontiers; preserve historical refusal packets with an explicit migration.",
+      "Implement bounded raw unmarked-helper preservation through the private scope phase, followed by full ordinary typing/custody. Removing the graph-wide guard alone is incorrect. Preserve original function metadata and cumulative expansion budgets.",
+      "Qualify focused tests in normal/optimized Python and a small actual Source→Core→Reference/native cohort before source-cost comparisons. Keep full source as the control; do not rerun paid E05 or claim the minimum2x gate is closed."
     ],
     "facts_edit_integration": {
       "source": "b204a11ff2adc376070204861ae0463a942cfa23",

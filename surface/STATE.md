@@ -130,9 +130,15 @@ Jeff's measured workloads, not Root remeasurements or a universal performance wi
    and [registration](authoring/resources/maintenance/REGISTRATION.md) preserve
    equal body-only output scope, actual caller/helper context and the historical
    facts boundary. Focused Surface uses more supplied tokens than full source
-   in this small task; retain that negative finding. Next run the registered
-   four-condition supplied-context diagnostic, preserving every attempted
-   request and failure cost. No model request has run in this new study.
+   in this small task; retain that negative finding. The registered
+   [study now completes](authoring/resources/maintenance/results/STUDY-01.md):
+   all four first attempts pass, with full Source/Core usage 3,010/3,118 and
+   focused Source/Core 3,575/3,157. Both minimum screens are missed. Independent
+   accounting and all 392 restored study members agree; four more native outputs
+   are retired (98,304 allocated bytes). Do not repeat paid E05 for a tiny edit
+   already passing in every condition. Next freeze the separate-function
+   pattern-helper/resource-scope composition contract, preserving normal full
+   rechecking, metadata and shared budgets. Same-function mixing stays refused.
    Keep the original [prefix/suffix calibration](authoring/resources/maintenance/results/summary.json)
    distinct. Minimum2x and the broader capability/acceptance gates remain open.
 

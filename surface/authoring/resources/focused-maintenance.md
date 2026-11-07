@@ -6,6 +6,14 @@ tooling layer. This is an **informed development study**, not the held-out
 [S3 registration](../acceptance/REGISTRATION.md). The minimum source, complete-task
 and failure-inclusive ratios in [TOKENS.md](../../TOKENS.md) remain open.
 
+The first [registered four-condition run](maintenance/results/STUDY-01.md) is
+complete: all four first submissions pass, but provider totals are 3,010/3,118
+for full Source/Core and 3,575/3,157 for focused Source/Core. Both the source
+and request-cost screens miss the minimum. Preserve this result; do not repeat
+paid E05 for an already successful tiny edit. Use its cheap presentation screens
+to bound likely gains, then qualify useful body composition and freeze a more
+discriminating task. The preparation protocol below remains its historical recipe.
+
 ## Prepare cheaply, then meter the real task
 
 The [complete-source screen](../../tests/context/focused-edits/SOURCE-COUNTS.md)
