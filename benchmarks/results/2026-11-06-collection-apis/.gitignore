@@ -11,3 +11,21 @@
 /raw/v0.log
 /raw/v1.log
 # end
+# evidence-2026-11-05/stdlib-hash-and-projections-20261106.tar.gz
+/projections/borrowed-final.log
+/projections/btree.log
+/projections/grade.py
+/projections/hash-keys-reference.tsv
+/projections/hash-values-reference.tsv
+/projections/identity.log
+/projections/identity.py
+/projections/packed-combined.log
+/projections/ref.log
+/projections/ref.py
+/projections/replace.log
+/projections/report.json
+/projections/series.log
+/projections/series.py
+/projections/tree-keys-reference.tsv
+/projections/tree-values-reference.tsv
+# end
