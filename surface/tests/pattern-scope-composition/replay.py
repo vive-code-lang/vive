@@ -63,6 +63,12 @@ def same(a, b, message):
          json.dumps(b, sort_keys=True, allow_nan=False), message)
 
 
+def python_flags():
+    """Interpreter flags are per process; execv does not inherit -O."""
+    need(sys.flags.optimize in (0, 1, 2), 'unsupported Python optimization level')
+    return ([] if sys.flags.optimize == 0 else ['-O' if sys.flags.optimize == 1 else '-OO']) + ['-B']
+
+
 def source_actor(argv):
     """Fresh ordinary graph + actual complete interface, with no target execution."""
     p = argparse.ArgumentParser(); p.add_argument('action', choices=('check','api','emit'))
@@ -70,7 +76,19 @@ def source_actor(argv):
     p.add_argument('snapshot', type=Path); p.add_argument('--word', action='store_true')
     p.add_argument('--variant', action='store_true'); p.add_argument('--entry')
     p.add_argument('--style', choices=('inline','shared')); p.add_argument('--output', type=Path)
-    a = p.parse_args(argv); sys.path.insert(0, str(ROOT))
+    p.add_argument('--expect-optimize', type=int, choices=(0,1,2), required=True)
+    p.add_argument('--mode-evidence', type=Path, required=True)
+    a = p.parse_args(argv)
+    mode = dict(optimization=sys.flags.optimize, expected=a.expect_optimize,
+                interpreter=sys.executable, dont_write_bytecode=sys.dont_write_bytecode,
+                compiler_modules_loaded=sorted(n for n in sys.modules if n.startswith('surface.compiler')))
+    a.mode_evidence.parent.mkdir(parents=True, exist_ok=True)
+    with a.mode_evidence.open('x') as stream:
+        stream.write(json.dumps(mode, sort_keys=True) + '\n')
+    a.mode_evidence.chmod(0o644)
+    need(mode['optimization'] == mode['expected'], 'Source interpreter optimization differs from request')
+    need(mode['compiler_modules_loaded'] == [], 'Source compiler imported before mode admission')
+    sys.path.insert(0, str(ROOT))
     from surface.compiler.core_calls import CoreLibrary, VariantCall, OutcomeCall
     from surface.compiler.failure_scopes import _Parser
     from surface.compiler.model import Diagnostic
@@ -209,6 +227,7 @@ def receiver(args):
         runtime_trust='Ordinary Python/Lake/Lean/Clang installation, compiled Lean modules, OS and shared libraries remain '
             'trusted; this receiver is not a captured/sealed checker or an atomic filesystem certificate.',
         profile=dict(styles=['inline','shared'],native=list(MODES),WordGroup='explicit internal opt-in only',
+                     Source_Python_optimization=sys.flags.optimize,
                      untracked_discovery='full at every source/tool boundary and final; tracked-only at registered native ELF calls'),
         provider_profiles={},units=[],admissions=[],observations=[],planned=None)
     for path in tools.values():
@@ -248,7 +267,7 @@ class Replay:
             need(not binary.exists() and not binary.is_symlink(), 'preexisting native output');r.owned.append(binary)
         row = dict(label=label,argv=list(map(str,argv)),cwd=str(ROOT/'core'),environment=self.env,
                    timeout=timeout,outcome='attempted',validated=False)
-        row['launcher_argv'] = [r.tools['python'],'-B',str(ROOT/HERE/'replay.py'),'--_exec',*row['argv']]
+        row['launcher_argv'] = [r.tools['python'],*python_flags(),str(ROOT/HERE/'replay.py'),'--_exec',*row['argv']]
         r.data['commands'].append(row);r.save()
         def streams(error):
             for key in ('stdout','stderr'):
@@ -291,13 +310,22 @@ class Replay:
 
     def source(self, action, source, profile, label, *, entry=None, style=None, output=None, word=None, variant=False):
         p = self.providers[profile]
-        argv = [self.r.tools['python'],'-B',ROOT/HERE/'replay.py','--_source',action,source,p['root'],p['snapshot']]
+        evidence = self.r.out/'python-modes'/(label+'.json')
+        argv = [self.r.tools['python'],*python_flags(),ROOT/HERE/'replay.py','--_source',
+                action,source,p['root'],p['snapshot'],'--expect-optimize',str(sys.flags.optimize),
+                '--mode-evidence',evidence]
         selected_word = word if word is not None else profile == 'word_group'
         if selected_word: argv.append('--word')
         if variant: argv.append('--variant')
         for flag,value in [('--entry',entry),('--style',style),('--output',output)]:
             if value is not None: argv.extend([flag,value])
-        return self.run(label,argv)
+        done = self.run(label,argv)
+        actual = self.rt.decode(evidence.read_text())
+        same(actual,dict(optimization=sys.flags.optimize,expected=sys.flags.optimize,
+                        interpreter=self.r.tools['python'],dont_write_bytecode=True,
+                        compiler_modules_loaded=[]),'Source child did not prove requested Python mode')
+        self.r.retain(evidence,role='actual-preimport-Source-Python-mode')
+        return done
 
     def preflight(self):
         a=self.args;r=self.r
