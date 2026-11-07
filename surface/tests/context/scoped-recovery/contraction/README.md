@@ -2,9 +2,11 @@
 
 This informed candidate replaces the recovery branch's explicit close match with
 ordinary `?` propagation. It introduces no syntax, domain, provider or Core change.
-The original candidate and its independent histories remain unchanged. These new
-source objects are **unrun**: ordinary admission, complete interfaces and runtime
-guard preservation still need qualification after the current origin-fault gate.
+The original candidate and its independent histories remain unchanged. The
+[bounded Source gate](results/source-summary.json) passes ordinary admission,
+complete interfaces and fresh emission in normal and optimized Python. New A
+Core admission, Reference/native behavior and runtime guard preservation remain
+unrun; they need matching refreshed Linux tools and their separate behavior gate.
 
 ```vive
 if work_code != 0 { return Err(work_code); }
@@ -43,3 +45,17 @@ runtime or a minimum-2× result. Teaching, tool schemas, retrieval, refusals and
 repairs remain unmeasured here. A second private candidate saved only four more
 tokens by converting a propagated singleton; its extra guard obligations do not
 justify making it the next default.
+
+The Source gate covers sixteen fresh loads, 32 exact full/run API comparisons
+and sixteen emissions across both whole A units and their original controls,
+using both inline/shared routes. All sixteen corresponding complete Core/map
+files match between Python modes. Only `run` was emitted; `fallback_trap` was
+checked and retained in the full API. Historical manual provider declarations
+were supplied directly, with no Core query or compiler-process fallback.
+
+The shorter Source produces slightly larger Core text: main inline 3,307→3,363
+bytes and shared 3,448→3,506. This is an observation to investigate through real
+lowering, rather than evidence of a smaller native binary. The 63-member private
+release passes exact download, standard restore and bounded saved inspection.
+The summary preserves source pins, commands, the uncaptured whole-checkout HEAD
+limit and the first catalog-consumer error. No syntax or default changed.

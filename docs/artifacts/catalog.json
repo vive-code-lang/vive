@@ -916,6 +916,14 @@
       "inventory": "docs/artifacts/inventories/scoped-recovery-owner-admission-20261107.json",
       "bytes": 44168,
       "source_revision": "340fc3fc079106b8b79f5c4ac51260816c4d2895"
+    },
+    {
+      "asset": "surface-scoped-recovery-contraction-source-20261107.tar.gz",
+      "bytes": 294919,
+      "directory": ".research-cache/evidence/pattern-in-scope/scoped-recovery-contraction-source-20261107",
+      "inventory": "docs/artifacts/inventories/scoped-recovery-contraction-source-20261107.json",
+      "restore_format": "evidence-cache-v1",
+      "tag": "evidence-2026-11-05"
     }
   ],
   "scoped-origin-capture": [

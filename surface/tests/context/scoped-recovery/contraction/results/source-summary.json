@@ -1,0 +1,92 @@
+{
+  "claims": "Both full/selected APIs and complete ordinary custody validated for each load. Only public run was emitted. fallback_trap is ordinarily checked and retained in the full literal API, not separately emitted. Trace remains off. No current provider query or compiled Core admission. No claim that A emissions equal original emissions.",
+  "compiler": {
+    "bytes": 479760,
+    "files": 45,
+    "git": "5408a710bedab77964115d64e59d782ee22d65cc",
+    "tree": "2952ec757b32dd4400be848c45574ddafba72345"
+  },
+  "counts": {
+    "Core_queries": 0,
+    "Reference": 0,
+    "Source_loads": 16,
+    "exact_API_comparisons": 32,
+    "fresh_emissions": 16,
+    "native": 0,
+    "new_A_whole_units": 2,
+    "normal_optimized_complete_product_comparisons": 16,
+    "original_informed_controls": 2,
+    "process_attempts": 0
+  },
+  "declaring_provider_blob": "aa3cdb92e5f1d93ce57dcd991b9fdff7f07fb614",
+  "fixture_git": "0bdfec7d1388c63853bbf9a2abac22ca1eb8138d",
+  "historical_manual_provider_blob": "58cd334ea3f396f7c7cdb41bc7c680a9536f9071",
+  "limits": [
+    "New A runtime remains UNRUN; original662 evidence is historical and unchanged.",
+    "Emission is not proof of Done/Code/Err0 guards, physical owner identity or cleanup behavior.",
+    "No minimum2x/whole-agent/native-proof/edit-authority result."
+  ],
+  "manual_API_blob": "0ce4c9c4a1b741e1e745f3ce9b4aefcde5fe7b13",
+  "original_runtime": "03912 historical662 unchanged; new A Reference/native unrun",
+  "producing_checkout_revision": "Not captured: unrelated HEAD could advance; selected compiler/fixture/receiver byte guards were used.",
+  "receiver_blob": "a0e812bbe4f5d10d2ac59cb7a6b79a73aed6a389",
+  "retention": {
+    "group": "scoped-recovery",
+    "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05",
+    "asset": "surface-scoped-recovery-contraction-source-20261107.tar.gz",
+    "compressed_bytes": 36623,
+    "sha256": "96ca9a0fe57d40ddf6895954a173f2e2226cb423898883d9fa18d4f188b00b22",
+    "members": 63,
+    "raw_bytes": 294919,
+    "inventory": "docs/artifacts/inventories/scoped-recovery-contraction-source-20261107.json",
+    "original_source_files": 57,
+    "upload_download_standard_restore": "passed",
+    "bounded_restored_saved_inspection": {
+      "files": 63,
+      "complete_APIs": 32,
+      "product_files": 32,
+      "complete_mode_product_pairs": 16,
+      "scope": "Saved bytes and reported associations only; no new execution authentication or semantic/native proof."
+    }
+  },
+  "schema": "scoped-recovery-contraction-source-summary/1",
+  "selection_blob": "7a2d6acde2e7c2cc35ca6f9ceae0e344b3d4a6bd",
+  "status": "passed-bounded-Source-only-and-exact-release-restore",
+  "processes": {
+    "normal": {
+      "exit": 0,
+      "stderr_bytes": 0
+    },
+    "optimized": {
+      "exit": 0,
+      "stderr_bytes": 0
+    },
+    "scope": "Two host Python qualification processes; process_attempts=0 counts forbidden nested target/process launches only."
+  },
+  "Core_text_bytes": {
+    "original_main": {
+      "inline": 3307,
+      "shared": 3448
+    },
+    "A_main": {
+      "inline": 3363,
+      "shared": 3506
+    },
+    "original_wrapper9": {
+      "inline": 3305,
+      "shared": 3446
+    },
+    "A_wrapper9": {
+      "inline": 3361,
+      "shared": 3504
+    },
+    "meaning": "A Core text is slightly larger despite a smaller Source body. No native-size or performance preference follows."
+  },
+  "first_retention_consumer_failure": {
+    "exit": 1,
+    "message": "unknown/missing cache catalog fields; release-only format",
+    "cause": "Root added an unsupported provenance field to the cache-format catalog entry. Removed only that field; validation unchanged.",
+    "scope": "Metadata consumer failure, separate from both successful Source processes."
+  },
+  "replay": "Archived receiver needs the exact selected Git compiler and a fresh reviewed root/output adaptation; never run over retained outputs. No portable replay service is claimed."
+}
