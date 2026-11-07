@@ -1,0 +1,248 @@
+{
+  "schema": "manual-N07-four-healthy-counts/1",
+  "status": "Predictions only; no target observed",
+  "actor_order": [
+    "healthy-A/mode-0",
+    "healthy-A/mode-1",
+    "healthy-B/mode-0",
+    "healthy-B/mode-1"
+  ],
+  "workers": 4,
+  "modes": {
+    "0": 2,
+    "1": 2
+  },
+  "states": {
+    "A": 2,
+    "B": 2
+  },
+  "ordinary_whole_Source_checks": 4,
+  "custody_completions": 4,
+  "indexes": 4,
+  "fact_collections": 4,
+  "source_predicted_snapshot_invocations": 8,
+  "source_predicted_query_child_execution_attempts": 8,
+  "expected_worker_reported_checked_queries": 8,
+  "independently_observed_inner_process_count": null,
+  "observed_worker_count": 0,
+  "observed_query_count": null,
+  "observed_worker_reported_checked_queries": null,
+  "direct_calibrations": 0,
+  "Reference": 0,
+  "native": 0,
+  "builds": 0,
+  "Source_bundle_encodings": 0,
+  "expected_successful_provider_rows_per_observation": 2,
+  "expected_provider_text_bytes_per_observation": 1112,
+  "limits": {
+    "max_bindings": 32,
+    "max_walk_entries": 8192,
+    "provider_files": 128,
+    "provider_bytes": 4194304,
+    "query_stdout": 33554432,
+    "query_stderr": 65536,
+    "query_seconds": 120
+  },
+  "whole_W_max_bytes_including_LF": 16384,
+  "wire_predictions": [
+    {
+      "actor": "healthy-A/mode-0",
+      "bytes": 8695,
+      "blob": "453d5ded4d946f43df97def0692ba1d3f462b26f"
+    },
+    {
+      "actor": "healthy-A/mode-1",
+      "bytes": 8695,
+      "blob": "c7528253f91b3c22b264f0b67c14e4fe72f027bf"
+    },
+    {
+      "actor": "healthy-B/mode-0",
+      "bytes": 8695,
+      "blob": "651228566e58154c442502de2c2178403613e284"
+    },
+    {
+      "actor": "healthy-B/mode-1",
+      "bytes": 8695,
+      "blob": "9f16298321382811eee33ba172947fb19d6bf5ce"
+    }
+  ],
+  "failure_rule": "Preserve the first failure/raw streams; no retry/timeout/earlier-stage diagnostic is a passed healthy prerequisite or N07 fault result. Metadata Git/helper preflight reads are not Core query counts; controller process accounting is pending separate source review.",
+  "observations": [
+    {
+      "actor": "healthy-A/mode-0",
+      "snapshot_number": 1,
+      "same_request_scoped_sealed_FD": true,
+      "expected_snapshot_id": "healthy-A",
+      "snapshot_file": "SNAPSHOTS.json",
+      "requested": "/tmp/vive-origin-n07-healthy-20261107-01/A/providers/reader.vive",
+      "cwd": "/tmp/vive-origin-n07-healthy-20261107-01/A/pair",
+      "logical_ELF_argv": [
+        "declarations",
+        "--snapshot",
+        "/tmp/vive-origin-n07-healthy-20261107-01/A/providers/reader.vive"
+      ],
+      "helper_environment": {
+        "LC_ALL": "C",
+        "TZ": "UTC"
+      },
+      "expected_exit": 0,
+      "expected_stderr_utf8": "",
+      "expected_stdout": "Complete state snapshot JSON plus one LF; compare exact typed object and ordered lists, not unspecified JSON key rendering",
+      "observed": null
+    },
+    {
+      "actor": "healthy-A/mode-0",
+      "snapshot_number": 2,
+      "same_request_scoped_sealed_FD": true,
+      "expected_snapshot_id": "healthy-A",
+      "snapshot_file": "SNAPSHOTS.json",
+      "requested": "/tmp/vive-origin-n07-healthy-20261107-01/A/providers/reader.vive",
+      "cwd": "/tmp/vive-origin-n07-healthy-20261107-01/A/pair",
+      "logical_ELF_argv": [
+        "declarations",
+        "--snapshot",
+        "/tmp/vive-origin-n07-healthy-20261107-01/A/providers/reader.vive"
+      ],
+      "helper_environment": {
+        "LC_ALL": "C",
+        "TZ": "UTC"
+      },
+      "expected_exit": 0,
+      "expected_stderr_utf8": "",
+      "expected_stdout": "Complete state snapshot JSON plus one LF; compare exact typed object and ordered lists, not unspecified JSON key rendering",
+      "observed": null
+    },
+    {
+      "actor": "healthy-A/mode-1",
+      "snapshot_number": 1,
+      "same_request_scoped_sealed_FD": true,
+      "expected_snapshot_id": "healthy-A",
+      "snapshot_file": "SNAPSHOTS.json",
+      "requested": "/tmp/vive-origin-n07-healthy-20261107-01/A/providers/reader.vive",
+      "cwd": "/tmp/vive-origin-n07-healthy-20261107-01/A/pair",
+      "logical_ELF_argv": [
+        "declarations",
+        "--snapshot",
+        "/tmp/vive-origin-n07-healthy-20261107-01/A/providers/reader.vive"
+      ],
+      "helper_environment": {
+        "LC_ALL": "C",
+        "TZ": "UTC"
+      },
+      "expected_exit": 0,
+      "expected_stderr_utf8": "",
+      "expected_stdout": "Complete state snapshot JSON plus one LF; compare exact typed object and ordered lists, not unspecified JSON key rendering",
+      "observed": null
+    },
+    {
+      "actor": "healthy-A/mode-1",
+      "snapshot_number": 2,
+      "same_request_scoped_sealed_FD": true,
+      "expected_snapshot_id": "healthy-A",
+      "snapshot_file": "SNAPSHOTS.json",
+      "requested": "/tmp/vive-origin-n07-healthy-20261107-01/A/providers/reader.vive",
+      "cwd": "/tmp/vive-origin-n07-healthy-20261107-01/A/pair",
+      "logical_ELF_argv": [
+        "declarations",
+        "--snapshot",
+        "/tmp/vive-origin-n07-healthy-20261107-01/A/providers/reader.vive"
+      ],
+      "helper_environment": {
+        "LC_ALL": "C",
+        "TZ": "UTC"
+      },
+      "expected_exit": 0,
+      "expected_stderr_utf8": "",
+      "expected_stdout": "Complete state snapshot JSON plus one LF; compare exact typed object and ordered lists, not unspecified JSON key rendering",
+      "observed": null
+    },
+    {
+      "actor": "healthy-B/mode-0",
+      "snapshot_number": 1,
+      "same_request_scoped_sealed_FD": true,
+      "expected_snapshot_id": "healthy-B",
+      "snapshot_file": "SNAPSHOTS.json",
+      "requested": "/tmp/vive-origin-n07-healthy-20261107-01/B/providers/reader.vive",
+      "cwd": "/tmp/vive-origin-n07-healthy-20261107-01/B/pair",
+      "logical_ELF_argv": [
+        "declarations",
+        "--snapshot",
+        "/tmp/vive-origin-n07-healthy-20261107-01/B/providers/reader.vive"
+      ],
+      "helper_environment": {
+        "LC_ALL": "C",
+        "TZ": "UTC"
+      },
+      "expected_exit": 0,
+      "expected_stderr_utf8": "",
+      "expected_stdout": "Complete state snapshot JSON plus one LF; compare exact typed object and ordered lists, not unspecified JSON key rendering",
+      "observed": null
+    },
+    {
+      "actor": "healthy-B/mode-0",
+      "snapshot_number": 2,
+      "same_request_scoped_sealed_FD": true,
+      "expected_snapshot_id": "healthy-B",
+      "snapshot_file": "SNAPSHOTS.json",
+      "requested": "/tmp/vive-origin-n07-healthy-20261107-01/B/providers/reader.vive",
+      "cwd": "/tmp/vive-origin-n07-healthy-20261107-01/B/pair",
+      "logical_ELF_argv": [
+        "declarations",
+        "--snapshot",
+        "/tmp/vive-origin-n07-healthy-20261107-01/B/providers/reader.vive"
+      ],
+      "helper_environment": {
+        "LC_ALL": "C",
+        "TZ": "UTC"
+      },
+      "expected_exit": 0,
+      "expected_stderr_utf8": "",
+      "expected_stdout": "Complete state snapshot JSON plus one LF; compare exact typed object and ordered lists, not unspecified JSON key rendering",
+      "observed": null
+    },
+    {
+      "actor": "healthy-B/mode-1",
+      "snapshot_number": 1,
+      "same_request_scoped_sealed_FD": true,
+      "expected_snapshot_id": "healthy-B",
+      "snapshot_file": "SNAPSHOTS.json",
+      "requested": "/tmp/vive-origin-n07-healthy-20261107-01/B/providers/reader.vive",
+      "cwd": "/tmp/vive-origin-n07-healthy-20261107-01/B/pair",
+      "logical_ELF_argv": [
+        "declarations",
+        "--snapshot",
+        "/tmp/vive-origin-n07-healthy-20261107-01/B/providers/reader.vive"
+      ],
+      "helper_environment": {
+        "LC_ALL": "C",
+        "TZ": "UTC"
+      },
+      "expected_exit": 0,
+      "expected_stderr_utf8": "",
+      "expected_stdout": "Complete state snapshot JSON plus one LF; compare exact typed object and ordered lists, not unspecified JSON key rendering",
+      "observed": null
+    },
+    {
+      "actor": "healthy-B/mode-1",
+      "snapshot_number": 2,
+      "same_request_scoped_sealed_FD": true,
+      "expected_snapshot_id": "healthy-B",
+      "snapshot_file": "SNAPSHOTS.json",
+      "requested": "/tmp/vive-origin-n07-healthy-20261107-01/B/providers/reader.vive",
+      "cwd": "/tmp/vive-origin-n07-healthy-20261107-01/B/pair",
+      "logical_ELF_argv": [
+        "declarations",
+        "--snapshot",
+        "/tmp/vive-origin-n07-healthy-20261107-01/B/providers/reader.vive"
+      ],
+      "helper_environment": {
+        "LC_ALL": "C",
+        "TZ": "UTC"
+      },
+      "expected_exit": 0,
+      "expected_stderr_utf8": "",
+      "expected_stdout": "Complete state snapshot JSON plus one LF; compare exact typed object and ordered lists, not unspecified JSON key rendering",
+      "observed": null
+    }
+  ]
+}
