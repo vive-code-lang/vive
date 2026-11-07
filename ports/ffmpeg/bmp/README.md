@@ -10,3 +10,5 @@ python3 ports/ffmpeg/bmp/build.py vive --archive "$ARCHIVE" --out "$BUILD" \
 ```
 
 The build enables all three roles through `--enable-libvive-bmp`. The default provider links a separate archive. `--local-exports` exposes the same checked functions to Clang inside the three registered callers. The upstream media builder discovers all three callers through the BMP package registration.
+
+The [public encoder qualification](../../../benchmarks/results/2026-11-06-bmp-encoder/README.md) records palette refusal behavior, all twelve registered pixel formats and full-encode timings on both FFmpeg distributions.

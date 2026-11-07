@@ -680,5 +680,14 @@
       "bytes": 49319,
       "source_revision": "5623ee243f41c9d4328dba9d3d2a02db05de4381"
     }
+  ],
+  "ffmpeg-bmp-public-encoder": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "ffmpeg-bmp-public-encoder-20261106.tar.gz",
+      "directory": "benchmarks/results/2026-11-06-bmp-encoder",
+      "bytes": 177939,
+      "source_revision": "d2131311c72e8bf040b0629a8b11b5957d6e589a"
+    }
   ]
 }
