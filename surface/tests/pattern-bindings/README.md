@@ -7,8 +7,10 @@ return Ok(count);
 
 The selected scalar names enter the enclosing block. The RHS and fallback see
 its earlier scope; every fallback path must return or leave an enclosing loop.
-The first trial excludes owning/VariantCall outcomes and composition with
-failure-scope statements. Read [S-OUTCOME-007](../../spec/SPEC.md#s-outcome-007)
+Owning/VariantCall outcomes and same-function mixing with failure-scope
+statements remain excluded. Separate unmarked pattern helpers now compose with
+resource-scope functions under a [new frozen contract](../pattern-scope-composition/CONTRACT.md);
+its provider and runtime qualification is separate from the earlier trial. Read [S-OUTCOME-007](../../spec/SPEC.md#s-outcome-007)
 for the complete rule and [the small example](../../spec/examples/pattern-bindings.vive)
 for a checked program.
 
@@ -29,7 +31,11 @@ custody outcomes and the original failures. Provider-produced invalid payloads,
 observable call counts, full tool/edit controls and the
 [same-accessor ablations](../host-ordering/algorithm/ablation/PLAN.md) remain open.
 
-Replay after committing the receiver and building the exact Core tools:
+The old receiver expects its original graph-wide rejection. Replay that historical
+packet from its recorded Source revision with the exact Core tools; current
+separate-function admission is tested by the new composition packet.
+
+Historical replay command:
 
 ```sh
 .venv/bin/python surface/tests/pattern-bindings/replay.py \

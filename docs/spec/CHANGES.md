@@ -1,5 +1,24 @@
 # Specification changes
 
+## 0.1-draft.97 / contract 108 — separate pattern helpers and scopes
+
+S-OUTCOME-007 admits unmarked scalar-pattern helpers alongside other functions
+using resource scopes. Same-function mixing, including unused or nested syntax,
+still rejects S_SCOPE. Owning and VariantCall patterns retain their exclusions.
+Preserve qualified raw helpers before private preparation, then recheck the whole
+program normally. A cumulative 8192-node raw snapshot preflight precedes any
+clone; final scope expansion charges privately normalized helper nodes against
+its existing shared 8192 limit. Ordinary custody and pattern budgets remain.
+
+The independent twenty-case packet was frozen at `bae5e3e6d`. Its C01 explicitly
+adopts the historical unrelated-function example without editing the old refusal
+or receipts. Forty-eight affected Source tests pass normally and under optimized
+Python; all 1,861 Python regressions pass. Provider binding and actual composed
+Reference/native qualification remain separate gates. Both references were
+reviewed: Core already supplies the required operations, slots, guards, custody
+and word ABI. No Core implementation or source-lock refresh is needed. No cost,
+performance, broader resource capability or native theorem follows.
+
 ## 0.1-draft.96 / contract 107 — standalone count and byte roots
 
 S-ITER-001/S-LIBRARY-003 now admit one complete standalone owner-free parsed

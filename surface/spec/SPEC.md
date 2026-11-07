@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.96 / contract 107.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `88a159914ece478a09eb473f6bd6564b6542001d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.97 / contract 108.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `88a159914ece478a09eb473f6bd6564b6542001d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This document defines **Surface S0**, a complete candidate for discussion and conformance work. The **scalar-0** development compiler implements the bounded subset below through checked Core; the broader grammar remains a candidate, not a production syntax freeze. The root numeric frontend remains a separate executable research control. Core's implemented profiles are specified in the [companion Core specification](../../core/spec/SPEC.md).
@@ -727,12 +727,22 @@ fallback clones use a cumulative 8192 syntax-node budget before allocation.
 Nested expansion does not reset that budget. Oversize/deep expressions reject
 with S_LIMIT rather than escaping as an implementation recursion error.
 
-The first trial excludes any owner payload (S_RESOURCE), VariantCall-backed
-outcomes (S_UNSUPPORTED), and one-alternative sums (S_MATCH). A pattern binding
-plus any `using` failure-scope statement anywhere in the loaded Source graph
-rejects with S_SCOPE at the pattern; a resource's finalizer declaration is not
-such a statement. Ordinary ambient custody checks remain mandatory. No resource
-cleanup, carrier, allocation or Core instruction is added.
+Owner payloads (S_RESOURCE), VariantCall-backed outcomes (S_UNSUPPORTED),
+and one-alternative sums (S_MATCH) remain excluded. A function containing both a
+pattern binding and any `using` failure-scope statement rejects with S_SCOPE at
+the pattern, including unused functions and nested or unreachable syntax. A
+resource's finalizer declaration alone is not such a statement.
+
+Separate unmarked scalar-pattern helpers MAY coexist with resource-scope
+functions. Preserve their qualified raw syntax before private scope preparation;
+then check the whole resulting program again with fresh ordinary binding and
+type state. Ordinary retained-owner and ambient custody duties still apply.
+Count all preserved helper syntax cumulatively before allocating any snapshot:
+more than 8192 nodes rejects with S_LIMIT. The final shared 8192-node scope
+expansion budget also charges each helper's privately normalized node count,
+plus other rewritten syntax; restoring smaller raw syntax MUST NOT bypass it.
+The independent pattern-normalization budget above remains in force. This adds
+no resource cleanup policy, carrier, allocation or Core instruction.
 
 The [frozen trial](../tests/pattern-bindings/CONTRACT.md) and its separate setup
 correction retain original failures and exact expectations. The [finite replay](../../docs/research/results/surface-pattern-bindings/summary.json)
@@ -744,6 +754,14 @@ pass 1459 tests. Produced-provider, observable call-count, complete tool/edit an
 fair-cost gates remain open. The [small example](examples/pattern-bindings.vive)
 is source-checked; it is not an additional runtime cohort.
 No production syntax freeze, runtime-overhead or token-efficiency win follows.
+
+The separate [composition contract](../tests/pattern-scope-composition/CONTRACT.md)
+was frozen at `bae5e3e6d` before implementation. Its explicit migration adopts the
+old unrelated-function example; the original rejection packet and receipts stay
+unchanged. Source-only regressions pass, including ordinary custody, imported
+constructor identity and both shared budget boundaries. Actual provider binding
+and Source-to-Core-to-native composition qualification remain separate gates;
+the earlier scalar replay does not qualify the new combination.
 
 Core accepts a final standalone `?` on a fallible instruction. It returns the declared `err` slot context without synthesizing cleanup; that context must already meet the procedure's return obligations. This Core shorthand does not implement Surface's `Result` operation or its scope cleanup. Surface postfix `?` is separately implemented by S-RESULT-005; resource cleanup and the broader outcome connector remain pending.
 

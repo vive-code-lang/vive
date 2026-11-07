@@ -7,6 +7,19 @@ periodic coordination. Preserve other teams' work and active qualification holds
 
 ## Current checkpoint
 
+The active [pattern-helper/scope contract](tests/pattern-scope-composition/CONTRACT.md)
+is frozen at `bae5e3e6d`. Separate scalar-pattern functions now compose with
+marked resource functions, preserving qualified raw helpers before private
+preparation and performing full ordinary rechecking afterward. Same-function
+mixing and owning/VariantCall pattern payloads remain refused. Cumulative raw
+snapshot and privately normalized shared scope budgets remain 8192 nodes.
+Forty-eight affected tests pass normally/-O; all 1,861 Python regressions pass.
+Paired draft.97/contract108 changes Source admission only, with no Core
+implementation, ABI or source-lock refresh. Actual provider binding and composed
+Reference/native qualification are the next gates; do not treat the older scalar
+replay as evidence for this combination. Preserve the original refusal packets.
+
+
 The [facts/edit integration](../docs/research/results/surface-custody-context/focused-facts-edit-summary.json)
 passes both Python modes at `b204a11ff`. Each mode completes 26 actors: twelve
 fresh unchanged-a578 captures around six actual CLI body edits, twelve editor

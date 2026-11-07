@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.96 / contract 107.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `88a159914ece478a09eb473f6bd6564b6542001d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.97 / contract 108.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `88a159914ece478a09eb473f6bd6564b6542001d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -386,8 +386,15 @@ scalar local bindings and normalizes them to the existing match/call/tag/guard
 operations. Only the selected predecessor continues; existing word slots carry
 its scalar snapshots. Explicit terminal fallback paths retain ordinary custody
 checks. This adds no Core instruction, ABI, carrier, source-review pin or native
-proof. The first Surface trial excludes owning/VariantCall outcomes and rejects
-composition with failure-scope statements across the loaded graph. Its [finite scalar replay](../../docs/research/results/surface-pattern-bindings/summary.json)
+proof. Surface excludes owning/VariantCall outcomes and rejects patterns mixed
+with failure-scope statements in the same function, including unused functions.
+Separate scalar-pattern helpers can coexist with marked resource functions;
+qualified raw preservation, fresh whole-program checking and cumulative raw
+and normalized expansion budgets are Surface admission obligations. Existing
+Core calls, matches, guards, occupancy and finalizer operations suffice; no Core
+implementation, ABI or reviewed-source change is required. The new
+[composition packet](../../surface/tests/pattern-scope-composition/CONTRACT.md)
+keeps its separate provider and runtime gates. The earlier [finite scalar replay](../../docs/research/results/surface-pattern-bindings/summary.json)
 passes 172 Reference/344 native observations over 43 literals in four treatments;
 a focused four-provider Source replay retains complete fixture guards. These are
 finite checks, with malformed-provider, call-count, tool and fair-cost gates

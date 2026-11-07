@@ -38,12 +38,13 @@ def raw_clone(value):
 
 
 def refuse_failure_scope_mix(functions):
-    """Expansion rechecks every function, including unmarked helpers."""
-    bodies = [fn.body for fn in functions]
-    if any(node.kind == 'failure_scope' for node in nodes(bodies)):
-        candidate = next((node for node in nodes(bodies) if node.kind == 'pattern_bind'), None)
+    """Reject both forms in one function, including unused and nested syntax."""
+    for fn in functions:
+        if not any(node.kind == 'failure_scope' for node in nodes(fn.body)):
+            continue
+        candidate = next((node for node in nodes(fn.body) if node.kind == 'pattern_bind'), None)
         if candidate is not None:
-            fail('S_SCOPE', 'scalar pattern bindings cannot yet mix with failure scopes in the source graph',
+            fail('S_SCOPE', 'scalar pattern bindings cannot mix with failure scopes in the same function',
                  candidate.token)
 
 

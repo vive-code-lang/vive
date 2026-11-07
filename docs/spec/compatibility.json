@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.96",
+  "edition": "0.1-draft.97",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 107,
+  "contract_revision": 108,
   "core_reviewed_commit": "88a159914ece478a09eb473f6bd6564b6542001d",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -50,10 +50,18 @@
         "freeze": "a320a980c74ef7dec5b3786f52967e47b9b23d36",
         "status": "finite-scalar-runtime-and-focused-provider-source-checks-pass",
         "core_compatibility": "Existing match/call/tag/guard operations and word ABI; no Core implementation or review-pin change.",
-        "limits": "Flat scalar outcomes only; no owning or VariantCall payload path; graph-wide failure-scope composition refused; cumulative8192 normalization-node budget.",
+        "limits": "Flat scalar outcomes only; no owning or VariantCall payload path; same-function failure-scope mixing refused; separate unmarked helpers rechecked normally. Cumulative8192 pattern normalization, preallocation raw snapshots and final privately normalized shared scope budgets remain.",
         "runtime_evidence": "docs/research/results/surface-pattern-bindings/summary.json",
         "runtime": "43 literals;172 Reference/344 native observations; original28Source refusals/fouradmissions and separatefourprovider protection replay. Finite evidence only.",
-        "next": "Malformed-provider and observable evaluation counts, full tool/edit gates, fair-cost ablations and whole-agent study."
+        "next": "Malformed-provider and observable evaluation counts, full tool/edit gates, fair-cost ablations and whole-agent study.",
+        "scope_composition": {
+          "contract": "surface/tests/pattern-scope-composition/CONTRACT.md",
+          "cases": "surface/tests/pattern-scope-composition/cases.json",
+          "freeze": "bae5e3e6db2268b8f00e66564a53c9bc45af5815",
+          "status": "implemented-source-regressions-pass-provider-and-runtime-qualification-separate",
+          "migration": "Original using-in-unrelated-function refusal and receipts remain historical; C01 explicitly adopts separate-function composition.",
+          "core_compatibility": "Existing Core operations and ABI unchanged; no reviewed-source lock refresh."
+        }
       },
       "count_iteration_scope": "Normal scalar and read-only-host serial zero-based half-open count loops; captured guarded endpoint, deferred exact nominal zero-domain, immutable binding identity, dedicated continue latch; zero-trip bodies fully checked and conservative returns. Existing checked Core slots, branches, comparisons, word addition and domain guards suffice; no Core code, ABI or reviewed-source change.",
       "resource_count_composition": {
@@ -190,10 +198,18 @@
         "freeze": "a320a980c74ef7dec5b3786f52967e47b9b23d36",
         "status": "finite-scalar-runtime-and-focused-provider-source-checks-pass",
         "core_compatibility": "Existing match/call/tag/guard operations and word ABI; no Core implementation or review-pin change.",
-        "limits": "Flat scalar outcomes only; no owning or VariantCall payload path; graph-wide failure-scope composition refused; cumulative8192 normalization-node budget.",
+        "limits": "Flat scalar outcomes only; no owning or VariantCall payload path; same-function failure-scope mixing refused; separate unmarked helpers rechecked normally. Cumulative8192 pattern normalization, preallocation raw snapshots and final privately normalized shared scope budgets remain.",
         "runtime_evidence": "docs/research/results/surface-pattern-bindings/summary.json",
         "runtime": "43 literals;172 Reference/344 native observations; original28Source refusals/fouradmissions and separatefourprovider protection replay. Finite evidence only.",
-        "next": "Malformed-provider and observable evaluation counts, full tool/edit gates, fair-cost ablations and whole-agent study."
+        "next": "Malformed-provider and observable evaluation counts, full tool/edit gates, fair-cost ablations and whole-agent study.",
+        "scope_composition": {
+          "contract": "surface/tests/pattern-scope-composition/CONTRACT.md",
+          "cases": "surface/tests/pattern-scope-composition/cases.json",
+          "freeze": "bae5e3e6db2268b8f00e66564a53c9bc45af5815",
+          "status": "implemented-source-regressions-pass-provider-and-runtime-qualification-separate",
+          "migration": "Original using-in-unrelated-function refusal and receipts remain historical; C01 explicitly adopts separate-function composition.",
+          "core_compatibility": "Existing Core operations and ABI unchanged; no reviewed-source lock refresh."
+        }
       },
       "resource_count_composition": {
         "rule": "S-ITER-002",
@@ -4637,10 +4653,18 @@
       "freeze": "a320a980c74ef7dec5b3786f52967e47b9b23d36",
       "status": "finite-scalar-runtime-and-focused-provider-source-checks-pass",
       "core_compatibility": "Existing match/call/tag/guard operations and word ABI; no Core implementation or review-pin change.",
-      "limits": "Flat scalar outcomes only; no owning or VariantCall payload path; graph-wide failure-scope composition refused; cumulative8192 normalization-node budget.",
+      "limits": "Flat scalar outcomes only; no owning or VariantCall payload path; same-function failure-scope mixing refused; separate unmarked helpers rechecked normally. Cumulative8192 pattern normalization, preallocation raw snapshots and final privately normalized shared scope budgets remain.",
       "runtime_evidence": "docs/research/results/surface-pattern-bindings/summary.json",
       "runtime": "43 literals;172 Reference/344 native observations; original28Source refusals/fouradmissions and separatefourprovider protection replay. Finite evidence only.",
-      "next": "Malformed-provider and observable evaluation counts, full tool/edit gates, fair-cost ablations and whole-agent study."
+      "next": "Malformed-provider and observable evaluation counts, full tool/edit gates, fair-cost ablations and whole-agent study.",
+      "scope_composition": {
+        "contract": "surface/tests/pattern-scope-composition/CONTRACT.md",
+        "cases": "surface/tests/pattern-scope-composition/cases.json",
+        "freeze": "bae5e3e6db2268b8f00e66564a53c9bc45af5815",
+        "status": "implemented-source-regressions-pass-provider-and-runtime-qualification-separate",
+        "migration": "Original using-in-unrelated-function refusal and receipts remain historical; C01 explicitly adopts separate-function composition.",
+        "core_compatibility": "Existing Core operations and ABI unchanged; no reviewed-source lock refresh."
+      }
     },
     "count_iteration": {
       "rule": "S-ITER-001",

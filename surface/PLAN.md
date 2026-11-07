@@ -12,15 +12,20 @@ The larger focused Source packet did not improve first-attempt success here.
 Keep this negative result and the earlier controls; another paid repetition of
 the same tiny successful edit is not the next development step.
 
-Next freeze a narrow composition contract for scalar-pattern helpers in a
-different function from resource scopes. Current graph-wide rejection prevents
-independent features from working together. A feasibility review identifies
-raw unmarked-helper preservation, complete ordinary rechecking, metadata hygiene
-and shared expansion budgets as prerequisites; removing the guard alone is
-incorrect. Keep same-function mixing and owning/VariantCall patterns refused.
-This is a candidate admission improvement, not a new grammar, cleanup policy,
-Core ABI or promised token gain. Follow with independent Source→Core→native
-histories and a fair complete-source screen before further model trials.
+The [twenty-case composition contract](tests/pattern-scope-composition/CONTRACT.md)
+is frozen at `bae5e3e6d`. Separate unmarked scalar-pattern helpers now survive
+resource-scope preparation and undergo full ordinary rechecking. All 48 affected
+checks pass normally and under optimized Python; all 1,861 Python regressions
+pass. Same-function mixing and owning/VariantCall patterns remain refused, and
+both cumulative snapshot/normalized expansion budgets remain bounded. The old
+unrelated-function rejection packet stays historical; the new contract explicitly
+adopts that source. Paired draft.97/contract108 records the admission change.
+
+Next qualify real provider binding and the independent Source→Core→Reference/native
+histories, then normal tools and a fair complete-source screen. This is no new
+grammar, cleanup policy, Core implementation/ABI or promised token gain. Keep the
+negative E05 result and stronger full-source/Core controls before further model
+trials.
 
 Earlier qualified checkpoints below retain their original producing revisions
 and evidence limits; they are not unfinished prerequisites to rerun.

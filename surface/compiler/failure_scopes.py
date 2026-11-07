@@ -63,10 +63,13 @@ class _Expand:
                 self.names.add(name)
                 return replace(token, text=name)
 
-    def node(self, kind, token, value=None, children=None):
+    def charge(self, token):
         self.count += 1
         if self.count > 8192:
             fail('S_LIMIT', 'failure-scope expansion exceeds 8192 syntax nodes', token)
+
+    def node(self, kind, token, value=None, children=None):
+        self.charge(token)
         return Node(kind, token, value=value, children=[] if children is None else children)
 
     def name(self, token):
@@ -228,10 +231,27 @@ def check_parsed(source, library, parsed, *, tokens, experimental_loops=False, t
         # boundary as Graph.check before markers become ordinary matches.
         from .count_iteration import parsed_group, preflight
         preflight([parsed_group(functions, domains, parsed)], source_profile)
-    from .pattern_bindings import refuse_failure_scope_mix
+    from .pattern_bindings import raw_clone, refuse_failure_scope_mix
     refuse_failure_scope_mix(functions.values())
     if not any(n.kind == 'failure_scope' for f in functions.values() for n in walk(f.body)):
         return Checked(source, library, parsed=parsed, source_profile=source_profile)
+
+    # Private preparation turns a pattern into ordinary matches, but its
+    # selected payload belongs to the enclosing block. Cleaning that match and
+    # rechecking it would lose the payload's continuing-predecessor scope.
+    # Keep raw syntax only for these unmarked helpers, after module linking has
+    # already qualified their calls and contextual constructors.
+    pattern_helpers = [name for name, fn in functions.items()
+                       if any(n.kind == 'pattern_bind' for n in walk(fn.body))]
+    snapshot_nodes = 0
+    for name in pattern_helpers:
+        for node in walk(functions[name].body):
+            snapshot_nodes += 1
+            if snapshot_nodes > 8192:
+                fail('S_LIMIT', 'failure-scope pattern snapshots exceed 8192 syntax nodes', node.token)
+    # The cumulative preflight completes before allocating any syntax clone.
+    raw_patterns = {name: raw_clone(functions[name].body) for name in pattern_helpers}
+
     expanded = _Expand(tokens)
     skeletons = {}
     for name, fn in functions.items():
@@ -269,8 +289,18 @@ def check_parsed(source, library, parsed, *, tokens, experimental_loops=False, t
         from .terminal_tails import share
         terminal_report=share(prepared,expanded.marked,tokens)
     expanded.count = 0
-    rewritten = {name: replace(skeletons[name], body=expanded.statements(fn.body) if fn.body is not None else None)
-                 for name, fn in prepared.functions.items()}
+    rewritten = {}
+    for name, fn in prepared.functions.items():
+        if name in raw_patterns:
+            # Charge exactly the privately normalized Nodes that clean would
+            # rebuild; the raw snapshot's smaller size must not evade the
+            # shared final expansion budget. Typed Bindings/Types stay private.
+            for node in walk(fn.body):
+                expanded.charge(node.token)
+            body = raw_patterns[name]
+        else:
+            body = expanded.statements(fn.body) if fn.body is not None else None
+        rewritten[name] = replace(skeletons[name], body=body)
     result = Checked(source, library, parsed=_Parsed(parsed, module, domains, rewritten),
                      source_profile=source_profile)
     result.failure_scope_report = dict(experimental=True, public_admission=False,
