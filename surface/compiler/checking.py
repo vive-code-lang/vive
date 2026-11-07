@@ -42,8 +42,11 @@ class Checked:
             self.resource_core_types[nominal] = ty
             self.resource_core_names[nominal] = spelling
 
-    def __init__(self, source, library=None, *, parsed=None, source_profile=SourceProfile.CONTROL):
+    def __init__(self, source, library=None, *, parsed=None, source_profile=SourceProfile.CONTROL,
+                 single_owner_functions=()):
         self._prepare(source, library, parsed=parsed, source_profile=source_profile)
+        from .ownership import _single_owner_selection
+        self.single_owner_functions = _single_owner_selection(self, single_owner_functions)
         self._validate_ownership()
 
     def _initialize_module(self, source, library, module, domains, functions, sums, resources,
@@ -54,6 +57,7 @@ class Checked:
         self.sums, self.resources = sums, resources
         self.source_profile = source_profile
         self.count_resource_profile = False
+        self.single_owner_functions = ()
         self.externals, self.api_resource_names = {}, set()
         self.host_schemas = []
         self.resource_core_names = dict(library.resources) if library is not None else {}

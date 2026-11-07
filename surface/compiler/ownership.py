@@ -1,9 +1,31 @@
 """Bounded source custody checks; complete generated programs still need Core admission."""
 from .core_calls import OwnerCall, TransitionCall, VariantCall
-from .model import ResultType, fail
+from .model import OutcomeType, ResultType, fail
 
 
-def check_ownership(checked, *, failure_site=None, entry_observer=None):
+def _single_owner_selection(checked, functions):
+    """Closed internal profile data, never a callback or an admission grant."""
+    if type(functions) not in (tuple, set, frozenset) or any(type(n) is not str for n in functions):
+        raise ValueError('single_owner_functions requires a closed collection of function names')
+    names = frozenset(functions)
+    if not names <= checked.functions.keys():
+        raise ValueError('single_owner_functions names an unknown checked function')
+    return names
+
+
+def _typed_owner_producers(checked, acquiring):
+    producing = set(acquiring)
+    producing |= {name for name, callee in checked.functions.items() if checked.owns(callee.result)}
+    producing |= {name for name, plan in checked.externals.items()
+                  if isinstance(plan, TransitionCall) or
+                  (isinstance(plan, VariantCall) and
+                   any(kind in checked.resources for _, fields in plan.alternatives for kind in fields))}
+    for _ in checked.functions:
+        producing |= {name for name, callees in checked.calls.items() if callees & producing}
+    return producing
+
+
+def check_ownership(checked, *, failure_site=None, entry_observer=None, single_owner_functions=()):
     """Check ordinary custody, optionally recording eligible experimental exits.
 
     The private planner may acknowledge a failure exit for later expansion. It
@@ -14,12 +36,18 @@ def check_ownership(checked, *, failure_site=None, entry_observer=None):
     check. It cannot observe the planner's prospective failure acknowledgements.
     Observers are read-only consumers; their collected data must be discarded
     unless the entire ordinary walk returns successfully.
+
+    Selected internal profiles only restrict admission. Their violations are
+    deferred until every ordinary custody check succeeds, preserving its causes.
     """
     if entry_observer is not None:
         if failure_site is not None:
             raise ValueError('custody observation cannot use prospective failure exits')
         if getattr(checked, '_ownership_validated', False) is not True:
             raise ValueError('custody observation requires complete normal admission')
+    single_owner = (_single_owner_selection(checked, single_owner_functions) |
+                    _single_owner_selection(checked, getattr(checked, 'single_owner_functions', ())))
+    profile_violations = []
     # Live obligations are ordered by acquisition. Consuming only the last
     # entry preserves the existing nested trap-cleanup continuations.
     acquiring = {name for name, plan in checked.externals.items()
@@ -27,10 +55,28 @@ def check_ownership(checked, *, failure_site=None, entry_observer=None):
     owning = set(acquiring)
     for _ in checked.functions:
         owning |= {name for name, callees in checked.calls.items() if callees & owning}
+    # Preserve the original acquire-only closure above: its existing S_RESOURCE
+    # causes win. This broader typed closure applies only to the new profile.
+    producing = _typed_owner_producers(checked, acquiring) if single_owner else set()
     count_resources = getattr(checked, 'count_resource_profile', False)
 
     def error(message, node):
         fail('S_RESOURCE', message, node.token)
+
+    def owner_duties(kind):
+        if kind in checked.resources:
+            return 1
+        if isinstance(kind, OutcomeType):
+            # One alternative is selected, but it may carry several owners.
+            # Physical vacancy/width and optimizer summaries confer no relief.
+            return max((sum(t in checked.resources for t in fields)
+                        for _, fields in kind.variants()), default=0)
+        return 0
+
+    def profile(live, node, produced=0, helper=False):
+        if (fn.name in single_owner and not profile_violations and
+                (sum(owner_duties(b.type.root().name) for b in live) + produced > 1 or helper)):
+            profile_violations.append(node)
 
     def expression(node, live, loop_entry=None):
         if node.kind == 'binary' and node.value in ('&&', '||'):
@@ -58,6 +104,7 @@ def check_ownership(checked, *, failure_site=None, entry_observer=None):
             if pending and node.value not in checked.operation_sinks:
                 error('only the checked terminal may be called while this duty is pending', node)
             if mode == 'acquire':
+                profile(live, node, produced=1)
                 limit = 1 if count_resources else 2
                 if len(live) >= limit:
                     error(f'at most {limit} simultaneous Source owners are admitted', node)
@@ -69,9 +116,13 @@ def check_ownership(checked, *, failure_site=None, entry_observer=None):
                     if arg.binding != live[-1]:
                         error('consume the innermost live owner first', arg)
                     live = live[:-1]
+                if isinstance(plan, TransitionCall):
+                    profile(live, node, produced=owner_duties(node.type.root().name))
             elif live and node.value in owning:
                 error('a helper acquiring another owner requires a nested-owner profile', node)
             else:
+                if node.value in producing:
+                    profile(live, node, produced=owner_duties(node.type.root().name), helper=bool(live))
                 callee = checked.functions.get(node.value)
                 if callee is not None and callee.body is not None:
                     for arg, kind in zip(node.children, callee.parameter_types):
@@ -103,6 +154,7 @@ def check_ownership(checked, *, failure_site=None, entry_observer=None):
                             error('the stored alternative is unavailable or still has an inner duty', value)
                         live = live[:-1]
                     live += (node.binding,)
+                    profile(live, value)
                 if node.kind == 'return':
                     if live != expected_exit:
                         if failure_site is None or not failure_site(fn, node, live, expected_exit):
@@ -137,6 +189,7 @@ def check_ownership(checked, *, failure_site=None, entry_observer=None):
                     owners = tuple(b for b in arm.binding if b is not None and b.type.root().name in checked.resources)
                     if acquire or transition or variant:
                         arm_live += owners
+                        profile(arm_live, value)
                     state = statements(arm.children, arm_live, loop_entry, loop_node)
                     if state is not None and any(b in state for b in owners):
                         error('owner must be consumed before leaving its acquisition arm', arm)
@@ -173,4 +226,8 @@ def check_ownership(checked, *, failure_site=None, entry_observer=None):
                 bindings = {b.name: b for b in entry}
                 entry = tuple(bindings[n] for n in checked.operation_parameters[fn.name])
             expected_exit = tuple(b for b in entry if b.type.root().name in checked.operation_roots) if operation_body else entry
+            profile(entry, fn)
             statements(fn.body, entry)
+    if profile_violations:
+        fail('S_SCOPE', 'this function admits at most one simultaneous Source owner and no live-owner producer helper',
+             profile_violations[0].token)
