@@ -32,7 +32,12 @@ embedded-input records. Library and benchmark changes are not described as
 documentation-only. Future trees and other profiles still refuse; the actual
 ab2/e4 tools are not relabelled as a fresh build.
 
-`check_core_review.py` exercises three positive branches and fifteen causal refusals
+The separately fixed [hash/iterator intake](core-intake-8ed.json) applies the same
+E05-only boundary to Core tree `56e53441`: 31 exact changed paths and the same
+sixteen unchanged critical inputs. Both collection approvals remain explicit
+and historical; neither selects a generic library-change exemption.
+
+`check_core_review.py` exercises four positive branches and fifteen causal refusals
 using read-only Git and controlled metadata faults. Run it normally and with
 `python -O`; it loads only the selected correspondence function and executes no
 compiler, grader or model target. Fresh full grader calibration remains required

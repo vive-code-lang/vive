@@ -28,6 +28,9 @@ CORE_DOCS=[
 INTAKE_GIT='660dbef240da19755b0a22e01c3963dcea253f47'
 INTAKE_PATH=PUBLIC+'core-intake.json'
 INTAKE_TREE='4b109a5c2881b77bc8ac58e97ef00dac31bf89aa'
+HASH_INTAKE_GIT='4ad48dd2cdc76c966db713b08e0e46e1418a125e'
+HASH_INTAKE_PATH=PUBLIC+'core-intake-8ed.json'
+HASH_INTAKE_TREE='56e53441d3b3ba51bb06c560f17160ddf6eeb3c1'
 
 
 def need(v,m):
@@ -50,7 +53,13 @@ def load(path,name,revision):
 
 def collection_correspondence(r,grader,revision,profile):
     need(profile=='e05','collection correspondence is E05-only')
-    raw=git('show',INTAKE_GIT+':'+INTAKE_PATH)
+    current=git('rev-parse',revision+':core').decode().strip()
+    if current==INTAKE_TREE:
+        selected_git,selected_path,count=INTAKE_GIT,INTAKE_PATH,22
+    else:
+        need(current==HASH_INTAKE_TREE,'unreviewed collection Core tree')
+        selected_git,selected_path,count=HASH_INTAKE_GIT,HASH_INTAKE_PATH,31
+    raw=git('show',selected_git+':'+selected_path)
     review=json.loads(raw)
     need(review['schema']=='E05-Core-source-correspondence/1' and
          review['status']=='Root-approved-exact-intake-not-fresh-build' and
@@ -58,13 +67,13 @@ def collection_correspondence(r,grader,revision,profile):
          'fixed collection intake envelope differs')
     need((review['actual_build_revision'],review['actual_build_core_tree'],
           review['actual_build_approval_git'],review['reviewed_core_tree'])==
-         (grader.BUILD,grader.TREE,BUILD_APPROVAL,INTAKE_TREE),
+         (grader.BUILD,grader.TREE,BUILD_APPROVAL,current),
          'collection intake build correspondence differs')
     need(review['provider_closures'][0]['blob']==grader.PROVIDER and
          review['provider_closures'][0]['imports']==[],
          'collection intake Reader closure differs')
     rows=review['changed_paths']
-    need(len(rows)==22 and git('diff','--name-only','--no-renames',grader.BUILD,
+    need(len(rows)==count and git('diff','--name-only','--no-renames',grader.BUILD,
          revision,'--','core').decode().splitlines()==[row['path'] for row in rows],
          'collection intake changed paths differ')
     for row in rows:
@@ -82,14 +91,14 @@ def collection_correspondence(r,grader,revision,profile):
     r.retain(r.out/'Core-collection-review.json',raw.decode('utf-8'),
              role='fixed-Root-collection-source-correspondence')
     return dict(basis='fixed-collection-source-review',actual_build_revision=grader.BUILD,
-        actual_build_core_tree=grader.TREE,current_core_tree=INTAKE_TREE,
-        review_git=INTAKE_GIT,review_path=INTAKE_PATH,
+        actual_build_core_tree=grader.TREE,current_core_tree=current,
+        review_git=selected_git,review_path=selected_path,
         profile=profile,changed_paths=rows,unchanged_inputs=inputs,fresh_build=False)
 
 
 def core_correspondence(r,grader,revision,profile='e05'):
     current=git('rev-parse',revision+':core').decode().strip()
-    if current==INTAKE_TREE:
+    if current in (INTAKE_TREE,HASH_INTAKE_TREE):
         return collection_correspondence(r,grader,revision,profile)
     record=dict(actual_build_revision=grader.BUILD,actual_build_core_tree=grader.TREE,
                 current_core_tree=current)

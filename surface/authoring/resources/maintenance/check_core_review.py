@@ -25,7 +25,8 @@ def actual_git(*args):
     return result.stdout
 
 constants = {'PUBLIC', 'BUILD_APPROVAL', 'CORE_REVIEW_GIT', 'CORE_REVIEW_PATH',
-             'REVIEWED_CORE_TREE', 'CORE_DOCS', 'INTAKE_GIT', 'INTAKE_PATH', 'INTAKE_TREE'}
+             'REVIEWED_CORE_TREE', 'CORE_DOCS', 'INTAKE_GIT', 'INTAKE_PATH', 'INTAKE_TREE',
+             'HASH_INTAKE_GIT', 'HASH_INTAKE_PATH', 'HASH_INTAKE_TREE'}
 functions = {'core_correspondence', 'collection_correspondence'}
 module = ast.parse(SOURCE.read_bytes())
 nodes = [node for node in module.body if
@@ -110,8 +111,16 @@ with tempfile.TemporaryDirectory(prefix='vive-core-review-controls-') as tempora
             raise ValueError('accepted controlled bad correspondence: '+name)
         results.append(dict(case=name, status='rejected', reason=reason))
 
-    intake_revision = namespace['INTAKE_GIT']
-    intake_query = ('show', intake_revision+':'+namespace['INTAKE_PATH'])
+    namespace['git'] = actual_git
+    recorder = Recorder(root/'earlier-collection')
+    earlier = namespace['core_correspondence'](recorder, GRADER, namespace['INTAKE_GIT'])
+    need(earlier['current_core_tree'] == namespace['INTAKE_TREE'] and
+         earlier['fresh_build'] is False and len(recorder.files) == 1,
+         'earlier collection correspondence changed')
+    results.append(dict(case='earlier-collection', status='passed'))
+
+    intake_revision = namespace['HASH_INTAKE_GIT']
+    intake_query = ('show', intake_revision+':'+namespace['HASH_INTAKE_PATH'])
     namespace['git'] = actual_git
     recorder = Recorder(root/'collection')
     value = namespace['core_correspondence'](recorder, GRADER, intake_revision)
