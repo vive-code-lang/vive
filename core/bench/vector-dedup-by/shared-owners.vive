@@ -1,0 +1,168 @@
+import ../../std/vector_dedup_by.vive
+
+resource SharedTicket id:word rank:word payload:owner
+record Trace journal:Vector<word> compared:word disposed:word stop_compare:word stop_dispose:word
+
+private proc compare_tickets in trace:Trace later:ref<SharedTicket> earlier:ref<SharedTicket> same?:word ok = same err =
+  locals journal:Vector<word> compared:word disposed:word stop_compare:word stop_dispose:word field:ref<word> a:word b:word event:word
+  unpack trace journal compared disposed stop_compare stop_dispose
+  ref.field field later id
+  ref.word a field
+  drop field
+  ref.field field earlier id
+  ref.word b field
+  drop field
+  shl event a 32
+  or event event b
+  buffer.put journal event else refused
+  add compared compared 1
+  eq compared stop_compare -> refused compare_ranks
+compare_ranks:
+  ref.field field later rank
+  ref.word a field
+  drop field
+  ref.field field earlier rank
+  ref.word b field
+  drop field
+  select.eq same a b 1 0
+  pack trace journal compared disposed stop_compare stop_dispose
+  return ok
+refused:
+  pack trace journal compared disposed stop_compare stop_dispose
+  return err
+end
+bind same_vector_neighbors<Trace,SharedTicket> compare_tickets
+
+private proc dispose_ticket in trace:Trace item:SharedTicket ok trace err trace
+  locals journal:Vector<word> compared:word disposed:word stop_compare:word stop_dispose:word id:word rank:word payload:owner event:word
+  unpack item id rank payload
+  drop payload
+  unpack trace journal compared disposed stop_compare stop_dispose
+  or event id 0x8000000000000000
+  buffer.put journal event else refused
+  add disposed disposed 1
+  eq disposed stop_dispose -> refused finished
+finished:
+  pack trace journal compared disposed stop_compare stop_dispose
+  return ok
+refused:
+  pack trace journal compared disposed stop_compare stop_dispose
+  return err
+end
+bind settle_vector_dedup_value<Trace,SharedTicket> dispose_ticket
+
+private proc drain_tickets in vec:Vector<SharedTicket> ok - err -
+  locals item:SharedTicket id:word rank:word payload:owner
+next:
+  buffer.take vec item else close
+  unpack item id rank payload
+  drop payload
+  jump next
+close:
+  buffer.release_empty vec else next
+  return ok
+end
+
+# Query 0 packs success, resident count, comparisons and disposals in four
+# 16-bit fields. Query 1 returns one surviving ID. Query 2 returns one event.
+proc shared_history in n:word shape:word stop_compare:word stop_dispose:word query:word index:word result?:word ok = result err =
+  locals vec:Vector<SharedTicket> journal:Vector<word> trace:Trace item:SharedTicket id:word rank:word other:word payload:owner check:word i:word size:word compared:word disposed:word failed_compare:word failed_dispose:word accepted:word ticket:ref<SharedTicket> field:ref<word>
+  buffer.init vec n else empty
+  mul size n 2
+  buffer.init journal size else reject_vec
+  set i 0
+fill:
+  lt i n else run
+  add id i 1
+  shr rank i 1
+  and rank rank 3
+  and other i 1
+  select.eq rank shape 1 0 rank
+  select.eq rank shape 2 other rank
+  add other i 4
+  shr other other 1
+  lt i 4 -> head choose_late
+head:
+  set other i
+choose_late:
+  select.eq rank shape 3 other rank
+  add other i 1
+  shr other other 1
+  select.eq rank shape 4 other rank
+  xor check id 90
+  owner.from payload id check else reject
+  pack item id rank payload
+  buffer.put vec item else loose
+  add i i 1
+  jump fill
+run:
+  set compared 0
+  set disposed 0
+  set failed_compare stop_compare
+  set failed_dispose stop_dispose
+  pack trace journal compared disposed failed_compare failed_dispose
+  call vector_dedup_by_ref<Trace,SharedTicket> vec trace -> pass interrupted
+pass:
+  set accepted 1
+  jump observe
+interrupted:
+  set accepted 0
+observe:
+  unpack trace journal compared disposed failed_compare failed_dispose
+  eq query 0 -> stats data
+stats:
+  buffer.len size vec
+  shl accepted accepted 16
+  or accepted accepted size
+  shl accepted accepted 16
+  or accepted accepted compared
+  shl result accepted 16
+  or result result disposed
+  jump finish
+data:
+  eq query 1 -> survivor event
+survivor:
+  buffer.borrow ticket vec index else absent
+  ref.field field ticket id
+  ref.word result field
+  drop field
+  drop ticket
+  jump finish
+event:
+  buffer.borrow field journal index else absent
+  ref.word result field
+  drop field
+  jump finish
+absent:
+  set result 0
+finish:
+  drop journal
+  call drain_tickets vec -> done failed_result
+done:
+  return ok
+failed_result:
+  drop result
+  return err
+loose:
+  unpack item id rank payload
+  drop payload
+reject:
+  drop journal
+reject_vec:
+  call drain_tickets vec -> empty empty
+empty:
+  return err
+end
+
+# Refusing the first duplicate's disposal consumes ID 2 and retains ID 3.
+proc main in result?:word ok result err -
+  locals n:word shape:word compare:word dispose:word query:word index:word
+  set n 7
+  set shape 0
+  set compare 0
+  set dispose 1
+  set query 1
+  set index 1
+  call shared_history n shape compare dispose query index result ?
+  return ok
+end

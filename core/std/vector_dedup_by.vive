@@ -102,6 +102,9 @@ end
 # refusal returns both residents with any edits the policy has already made.
 method same_vector_dedup_items<P,T> in policy:P later:T earlier:T same?:word ok = same err =
 
+# Shared comparisons borrow both residents and use the same policy for settlement.
+method same_vector_neighbors<P,T> in policy:P later:ref<T> earlier:ref<T> same?:word ok = same err =
+
 private record MutableDedupComparison
 private record ProjectedDedupComparison
 private method decide_vector_dedup_pair<D,P,S,T,K> in policy:P settlement:S later:T earlier:T same?:word ok = same err =
@@ -182,5 +185,122 @@ proc vector_dedup_by_key<P,T,K:key> in vec:Vector<T> policy:P ok = err =
   return ok
 refused:
   drop settlement
+  return err
+end
+
+# Return the index of the first retained element followed by a duplicate, or
+# the length if the vector is unique. Alternate loan slots so each comparison
+# keeps the previous resident and borrows only one new element.
+private proc first_shared_duplicate<P,T> in data:ref<Vector<T>> policy:P start?:word ok = start err =
+  locals left:ref<T> right:ref<T> pos:word same:word
+  buffer.borrow left data 0 else unique
+  set pos 1
+read_right:
+  buffer.borrow right data pos else end_left
+  call same_vector_neighbors<P,T> policy right left same else refused
+  drop left
+  eq same 0 -> advance_right found_right
+advance_right:
+  drop same
+  add pos pos 1
+  buffer.borrow left data pos else end_right
+  call same_vector_neighbors<P,T> policy left right same else refused
+  drop right
+  eq same 0 -> advance_left found_left
+advance_left:
+  drop same
+  add pos pos 1
+  jump read_right
+found_right:
+  drop right
+  jump found
+found_left:
+  drop left
+found:
+  sub start pos 1
+  return ok
+end_right:
+  drop right
+  jump unique
+end_left:
+  drop left
+unique:
+  buffer.len start data
+  return ok
+refused:
+  drop left
+  drop right
+  return err
+end
+
+private proc match_shared_resident<P,T> in policy:P later:T earlier:ref<T> same?:word ok = same err =
+  locals view:ref<T>
+  ref.local view later
+  call same_vector_neighbors policy view earlier same ?
+  return ok
+end
+
+# Hold the survivor outside the cursor while comparing a run. Both read sites
+# borrow that same survivor. A distinct resident starts the next run.
+proc vector_dedup_by_ref<P,T> in vec:Vector<T> policy:P ok = err =
+  locals whole:ref<Vector<T>> start:word n:word cursor:compact<T> earlier:T later:T earlier_view:ref<T> same:word
+  ref.local whole vec
+  call first_shared_duplicate<P,T> whole policy start else failed_read
+  buffer.len n whole
+  drop whole
+  lt start n else done
+  compact.open cursor vec start else refused
+  compact.next cursor earlier else close
+  ref.local earlier_view earlier
+  compact.next cursor later else last
+  jump first_discard
+run:
+  ref.local earlier_view earlier
+read_first:
+  compact.next cursor later else last
+  call match_shared_resident policy later earlier_view same else failed_comparison
+  eq same 0 -> changed discard_first
+discard_first:
+  drop same
+  call settle_vector_dedup_value<P,T> policy later -> read_second failed_disposal
+read_second:
+  compact.next cursor later else last
+  call match_shared_resident policy later earlier_view same else failed_comparison
+  eq same 0 -> changed discard_second
+discard_second:
+  drop same
+first_discard:
+  call settle_vector_dedup_value<P,T> policy later -> read_first failed_disposal
+changed:
+  drop same
+  drop earlier_view
+keep:
+  compact.keep cursor earlier -> advance keep
+advance:
+  move later earlier
+  jump run
+last:
+  drop earlier_view
+keep_last:
+  compact.keep cursor earlier -> close keep_last
+close:
+  call compact_finish<T> cursor vec ?
+done:
+  return ok
+failed_comparison:
+  drop earlier_view
+restore_earlier:
+  compact.keep cursor earlier -> restore_later restore_earlier
+restore_later:
+  compact.keep cursor later -> close_refused restore_later
+failed_disposal:
+  drop earlier_view
+keep_previous:
+  compact.keep cursor earlier -> close_refused keep_previous
+close_refused:
+  call compact_finish<T> cursor vec -> refused refused
+failed_read:
+  drop whole
+refused:
   return err
 end
