@@ -1,0 +1,20 @@
+# evidence-2026-11-05/core-receiver-dispatch-20261107.tar.gz
+/results/receiver-dispatch/admission-inputs.json
+/results/receiver-dispatch/admission-results.json
+/results/receiver-dispatch/mixed-observed.json
+/results/receiver-dispatch/mixed-oracle.json
+/results/receiver-dispatch/mixed-receiver.vive
+/results/receiver-dispatch/old-exact-read.json
+/results/receiver-dispatch/old-exact.vpkg
+/results/receiver-dispatch/package-public-worker.json
+/results/receiver-dispatch/run.json
+/results/receiver-dispatch/surface-provider-edits.json
+/results/receiver-dispatch/surface-scalar.json
+/results/receiver-dispatch/vector-cases.tsv
+/results/receiver-dispatch/vector-inputs.tsv
+/results/receiver-dispatch/vector-reference.json
+/results/receiver-dispatch/vector-release.tsv
+/results/receiver-dispatch/vector-sanitized.tsv
+/results/receiver-dispatch/vector-stock.tsv
+/results/receiver-dispatch/vector-summary.json
+# end

@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.97",
+  "edition": "0.1-draft.98",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 108,
-  "core_reviewed_commit": "68f42995960ba7739fc9e9ab1f947d41acfbc03b",
+  "contract_revision": 109,
+  "core_reviewed_commit": "d613bf86e98e7a44a9f9ddd4df96eb2e7d706096",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
   "contracts": [
@@ -4466,6 +4466,45 @@
         "VC-013"
       ],
       "note": "Actual typed C export admission; no native execution or new Surface owning-host connector."
+    },
+    {
+      "id": "nominal-receiver-method-settlement",
+      "path": "core/bench/static-methods/receiver.vive",
+      "profile": "storage",
+      "kind": "positive",
+      "check": "check-exe",
+      "run": true,
+      "expected_result": 42,
+      "contracts": [
+        "VC-004",
+        "VC-007",
+        "VC-012"
+      ]
+    },
+    {
+      "id": "finite-concrete-receiver-growth",
+      "path": "core/bench/static-methods/finite-receiver.vive",
+      "profile": "storage",
+      "kind": "positive",
+      "check": "check-exe",
+      "run": true,
+      "expected_result": 42,
+      "contracts": [
+        "VC-004",
+        "VC-007"
+      ]
+    },
+    {
+      "id": "unbounded-free-receiver-argument",
+      "path": "core/bench/static-methods/unbounded-receiver.vive",
+      "profile": "storage",
+      "kind": "negative",
+      "check": "check",
+      "diagnostic": "step.V grows through step.V",
+      "contracts": [
+        "VC-004",
+        "VC-007"
+      ]
     }
   ],
   "surface_development_profile": {

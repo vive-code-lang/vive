@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.97 / contract 108.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `68f42995960ba7739fc9e9ab1f947d41acfbc03b`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.98 / contract 109.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `d613bf86e98e7a44a9f9ddd4df96eb2e7d706096`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This document defines **Surface S0**, a complete candidate for discussion and conformance work. The **scalar-0** development compiler implements the bounded subset below through checked Core; the broader grammar remains a candidate, not a production syntax freeze. The root numeric frontend remains a separate executable research control. Core's implemented profiles are specified in the [companion Core specification](../../core/spec/SPEC.md).
@@ -1525,7 +1525,7 @@ A named alternative received from Core carries the duties of its active payload.
 The Core declaration interface supplies inferred key, ordering, disposal, worker and static-call requirements on generic procedures. The scalar-0 connector continues to submit concrete calls to Core. Existing annotations and concrete calling conventions remain compatible. Surface generic requirement syntax is a separate language decision. [Core value duties](../../core/spec/SPEC.md#vc-007)
 
 
-A checked Core provider can use a nominal policy to select a procedure at compile time. Its generic helpers call that procedure with ordinary argument inference. A provider may use the library’s checked Ordering internally and expose an ordinary scalar result through its existing provider interface. Surface has no syntax for declaring or binding these Core methods. [Core static procedure bindings](../../core/spec/SPEC.md#static-procedure-bindings)
+A checked Core provider can use a nominal policy to select a procedure at compile time. Its generic helpers call that procedure with ordinary argument inference. A provider can bind a generic implementation for a concrete nominal receiver and override individual type tuples. Core checks the selected implementation’s requirements and resource settlement, including across prebuilt packages. A provider may use the library’s checked Ordering internally and expose an ordinary scalar result through its existing provider interface. Surface has no syntax for declaring or binding these Core methods. [Core static procedure bindings](../../core/spec/SPEC.md#static-procedure-bindings)
 
 A Core provider can use ordinary cached-key slice helpers with either disposable keys or explicit key settlement. It completes key disposal or settlement before moving residents and retains the original child order on projection, scratch-allocation or settlement refusal. These helpers add no Surface syntax or collection lowering. [Core cached-key calls](../../core/spec/SPEC.md#static-procedure-bindings)
 
