@@ -168,7 +168,10 @@ def main():
 
     def snapshot(label, program, provider, words=None, scalars=0, helpers=0):
         raw = run(label+'-snapshot', [CORE/'.lake/build/bin/declarations', '--snapshot', program])
-        stage(program.parent/(label+'-snapshot.json'), raw)
+        # The edited provider belongs to the caller's guarded workspace.
+        # Keep qualification diagnostics in our owned results directory.
+        directory = out/'provider-snapshots' if edited and program == provider else program.parent
+        stage(directory/(label+'-snapshot.json'), raw)
         actual = rt.decode(raw)
         if words is None:
             h.check_snapshot(actual, program, provider, 'provider', 'run')
