@@ -113,7 +113,8 @@ def main():
             module=importlib.util.module_from_spec(spec);sys.modules[spec.name]=module;spec.loader.exec_module(module)
             need(module.blob(raw)=='7be2a6df33581d7c2fd7f9133f7df1064dbf75b4','fixed manual fixture changed')
             actual_schema_controls(module,args.root,positives,checks,refuse)
-            refuse('absent-selection-before-initialization',lambda:module.Controller(SimpleNamespace()),'selection pending')
+            with patch.object(module,'ROOT_SELECTION',None):
+                refuse('absent-selection-before-initialization',lambda:module.Controller(SimpleNamespace()),'selection pending')
             controller=module.Controller.__new__(module.Controller)
             controller.root=Path('/pure-root');controller.out=Path('/pure-output')
             controller.installations={name:dict(directory=Path('/pure-installation')/name) for name in ('healthy','N04-absolute-label','N04-omitted-trace','N08-closed-session')}

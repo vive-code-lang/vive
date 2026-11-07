@@ -20,5 +20,6 @@ it calls no encoder or capture factory. Each retains exactly five files, all
 Root's separate [encoding selection](encoding-selection.json) has now produced
 the three complete variant encodings at `379b3e88d`. Every decoded member matches
 its approved object. That data-only step ran no captured member, worker or query.
-The healthy original remains unchanged. Runtime/input selection and all twelve
-paired worker observations remain unrun.
+The healthy original remains unchanged. Root has bound the exact
+[runtime/input selection](execution-selection.json) at `7a005a7f1` before launch.
+All twelve paired worker observations remain unrun.

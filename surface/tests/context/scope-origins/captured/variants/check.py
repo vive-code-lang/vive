@@ -17,7 +17,11 @@ import sys
 sys.dont_write_bytecode = True
 PUBLIC = 'surface/tests/context/scope-origins/captured/'
 HERE = PUBLIC + 'variants/'
-ROOT_SELECTION = None
+ROOT_SELECTION = dict(
+    git='7a005a7f1376e374d783f8aef1b402b68662d52c',
+    path='surface/tests/context/scope-origins/captured/variants/execution-selection.json',
+    bytes=4990, blob='711c5f65b89abef868565d486dee4ff3cec5cc68',
+)
 PACKET = '46cc118a007ea80d7441b9b8a3370b8d8bc7ea2f'
 CASE_ROOT = '/tmp/vive-origin-trusted-variants-20261107-01'
 VARIANTS = ('N04-absolute-label', 'N04-omitted-trace', 'N08-closed-session')
