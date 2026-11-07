@@ -40,3 +40,5 @@ The [Regolith storage-key replay](regolith-storage-keys.md) compares the maintai
 The [Sobel and square-root replay](sobel.md) isolates multiview bounds savings, checks shortened outputs and compares the native target profiles against the original floating-point and CPU-mask observations.
 
 [Native text timings across link placements](text-placement.md) regrades the original bounds-check controls and measures a complete mixed UTF-8 request at sixteen known addresses.
+
+[Embedded-source rebuilds](embedded-build.md) compares the invalidated Lean modules, warm build times and exported C after editing a single scanner input.

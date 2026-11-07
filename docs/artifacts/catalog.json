@@ -798,5 +798,14 @@
       "bytes": 164515,
       "source_revision": "68f42995960ba7739fc9e9ab1f947d41acfbc03b"
     }
+  ],
+  "core-embedded-source-build": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "core-embedded-source-build-20261106.tar.gz",
+      "directory": "benchmarks/results/2026-11-06-core-followups",
+      "bytes": 6443,
+      "source_revision": "ffc0bc60395be53b2419e6a73d7f1decc828e37b"
+    }
   ]
 }

@@ -1,3 +1,4 @@
+import ViveKeySource
 import Vive.Core.Keys.Kind
 import Vive.Frontend
 
@@ -112,6 +113,6 @@ private def generateFrom (library : Thunk (Result Program)) (records : List Reco
 /-- Generate the concrete key closure in its supplied dependency order. -/
 def generate (records : List Record) (requests : List (Kind × Ty)) (name : Kind → Ty → String)
     (helperName : String → String) : Result (List Proc) :=
-  generateFrom (library (include_str "../../std/structural_keys.vive")) records requests name helperName
+  generateFrom (library structuralKeySource) records requests name helperName
 
 end Vive.Core.Keys
