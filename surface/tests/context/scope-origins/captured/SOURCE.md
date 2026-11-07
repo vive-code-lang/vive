@@ -59,6 +59,32 @@ Repeat the saved-data check with `-O` and a fresh report. Its sixteen manual
 replies, second metadata-root portability checks, full 16 KiB boundary and saved
 corruptions do not execute a producer or qualify the thirteen causal fault groups.
 
+`check.py` is the separately reviewed positive-only process controller. At a clean
+fixed producing revision it captures the approved installation, stages exact
+Source/provider objects under the selected fresh case root, and runs eight
+one-shot workers in each mode. Every reply must pass the complete receiver before
+success is recorded. It also requires a precise dependency refusal when an old
+before-edition reply is offered for the after edition. The report preserves raw
+process streams, first failures and the distinction between reported query counts
+and an independent inner process observer. No causal fault-group qualification
+follows from these positive runs.
+
+Its pure checks exercise real-file ownership, collisions, object types and final
+interpreter-link retargeting without processes or language imports:
+
+```sh
+python3 -B surface/tests/context/scope-origins/captured/test_controller.py
+python3 -O -B surface/tests/context/scope-origins/captured/test_controller.py
+```
+
+Only after source review and a clean fixed revision, run the selected controller:
+
+```sh
+python3 -B surface/tests/context/scope-origins/captured/check.py \
+  --root "$PWD" --source-revision FULL_REVIEWED_GIT_REVISION \
+  --artifacts "$PWD/.local/object-model-research/scoped-origin-positive-01"
+```
+
 Run the source-data check with Python and --root/--output paths. It validates
 syntax, literal approval maps, unchanged inherited request/query helper ASTs and
 the conservative import graph. This is not executable approval or qualification.
