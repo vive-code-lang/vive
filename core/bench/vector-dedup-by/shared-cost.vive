@@ -1,0 +1,75 @@
+import ../../std/vector_dedup_by.vive
+
+record CostProjection calls:word
+
+private proc same_low_byte in state:CostProjection later:ref<word> earlier:ref<word> same?:word ok = same err =
+  locals a:word b:word calls:word
+  ref.word a later
+  ref.word b earlier
+  and a a 255
+  and b b 255
+  select.eq same a b 1 0
+  unpack state calls
+  add calls calls 2
+  pack state calls
+  return ok
+end
+bind same_vector_neighbors<CostProjection,word> same_low_byte
+
+private proc discard_word in state:CostProjection item:word ok state err state
+  drop item
+  return ok
+end
+bind settle_vector_dedup_value<CostProjection,word> discard_word
+
+private proc apply_dedup in vec:Vector<word> method:word result?:word ok = result err =
+  locals calls:word state:CostProjection
+  set calls 0
+  pack state calls
+  call vector_dedup_by_ref<CostProjection,word> vec state else refused
+  unpack state result
+  return ok
+refused:
+  drop state
+  return err
+end
+
+proc dedup_cost in n:word shape:word method:word spare:word result?:word ok = result err =
+  locals vec:Vector<word> item:word i:word tag:word alt:word tail:word cap:word h:word calls:word
+  add cap n spare
+  buffer.init vec cap else refused
+  set i 0
+fill:
+  lt i n else apply
+  and alt i 1
+  shr tag i 2
+  select.eq tag shape 3 alt tag
+  select.eq tag shape 1 0 tag
+  select.eq tag shape 0 i tag
+  mul alt i 256
+  select.eq tag shape 4 alt tag
+  set item tag
+  buffer.put vec item else bad_item
+  add i i 1
+  jump fill
+apply:
+  call apply_dedup vec method calls else failed
+  add h calls 231
+drain:
+  buffer.take vec item else finish
+  set tag item
+  mul h h 33
+  add h h tag
+  drop item
+  jump drain
+finish:
+  buffer.release_empty vec else failed
+  set result h
+  return ok
+bad_item:
+  drop item
+failed:
+  drop vec
+refused:
+  return err
+end

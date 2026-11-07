@@ -48,3 +48,17 @@ unit = "lifecycle"
 units_per_call = 1
 probe_calls = 2
 max_calls = 32
+
+[[cases]]
+name = "hash-set-owned-empty"
+shape = "empty"
+unit = "lifecycle"
+units_per_call = 1
+probe_calls = 8
+
+[[cases]]
+name = "hash-set-owned-singleton"
+shape = "singleton"
+unit = "lifecycle"
+units_per_call = 1
+probe_calls = 8

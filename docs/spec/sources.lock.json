@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "4388b2d6c1550d231bc3f4bbb15ed12282051cab",
+  "reviewed_commit": "48ee9ea173ce7321427f14081b182f074b37d02d",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1423,6 +1423,15 @@
       "path": "core/std/utf8.vive"
     },
     {
+      "path": "core/std/utf16.vive"
+    },
+    {
+      "path": "core/std/utf16_unit.vive"
+    },
+    {
+      "path": "core/std/utf8_ascii.vive"
+    },
+    {
       "path": "core/std/utf8_view.vive"
     },
     {
@@ -2416,5 +2425,5 @@
       "path": "core/runtime/host_text.h"
     }
   ],
-  "review_reason": "Reviewed callback fault classification, guarded disposal inference, public and lexical declarations, the site and forwarding proofs, the expected public JSON, and native source and package controls. Surface preserves the metadata within its existing provider profile."
+  "review_reason": "Reviewed the combined #7 source at 48ee9ea173 with Shahzad: zero-reserve hash custody and refusal, checked UTF-8 edits and UTF-16 conversion, and shared vector comparison and settlement. The compaction selector and reference proof preserve vacancies across disjoint instructions on both call exits for every element type. The Surface provider boundary requires separate binding qualification."
 }

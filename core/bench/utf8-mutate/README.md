@@ -163,3 +163,25 @@ The forward iterator retains the remaining matches from one eight-byte window of
 At source `2686332dc` the 60,133 Rust/native split histories agreed, including 7,513 allocation denials and 391 complete Reference frames. All 75 marked Rust outputs matched the original source. The 8 KiB dense case used 830,674 guest instructions versus 852,165 with deferred lengths alone and 884,953 before either change. Rust used 893,178. On overlapping delimiters the three Vive counts were 348,530, 346,491 and 354,701, versus Rust’s 338,296.
 
 A Xeon Platinum 8573C ran two link layouts with eight accepted pairs per comparison. The buffered implementation took 99.25 and 99.20 µs against 108.21 and 106.75 µs with deferred lengths alone. In separate direct pairs, the deferred-length version took 108.16 and 106.77 µs against the published implementation’s 112.40 and 112.35 µs. Rust took 49.54 and 49.60 µs against 108.04 and 106.73 µs for deferred lengths. On overlap the two Vive variants were within 0.3%. The region includes split traversal and its scalar result. Construction, independent byte replay and destruction are outside the region.
+
+## Indexed edits and storage
+
+Insertion takes a scalar or a borrowed string at a byte boundary. Removal returns
+the original scalar. Range replacement checks both boundaries before it edits
+the destination. A live view prevents an edit to its source.
+
+The Rust corpus and observed native runner compare complete returned byte frames
+and confirm that refusal or a mutation without allocation keeps the original
+backing. The indexed replay checks every Unicode scalar and the three entry
+controls. Add `--full-reference` to replay every saved insert, remove and
+range-deletion case in Reference.
+
+```sh
+python3 core/bench/utf8-mutate/check.py "$PWD/core" /tmp/vive-text-histories
+python3 core/bench/utf8-mutate/check_indexed_roundtrip.py "$PWD/core" /tmp/vive-text-histories /tmp/vive-text-indexed
+python3 core/bench/utf8-mutate/check_capacity.py "$PWD/core" /tmp/vive-text-capacity
+python3 core/bench/utf8-mutate/check_replace.py "$PWD/core" /tmp/vive-text-replace
+python3 core/bench/utf8-mutate/check_replace_loan.py "$PWD/core" /tmp/vive-text-loans
+```
+
+Use fresh output directories, a built Core issuer, Clang, Rust 1.88 and Lake.

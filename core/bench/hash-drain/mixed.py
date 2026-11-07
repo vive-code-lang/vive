@@ -9,6 +9,7 @@ import subprocess as sp
 import tempfile
 
 from histories import BIN, CORE, HERE, digest, rows, trace
+from hash_backing import BACKING
 
 resize_model = runpy.run_path(str(HERE.parent / "hash-resize/check.py"))["model"]
 
@@ -16,15 +17,21 @@ resize_model = runpy.run_path(str(HERE.parent / "hash-resize/check.py"))["model"
 def expected(family, owned, case, denied):
     cap, n, holes, take, refill = case
     resize = (cap, n, holes, 0 if holes == 0 else 2, 40 if holes == 0 else 0)
-    (ok, _, attempts), releases, changed = resize_model(family, resize, owned, denied)
+    (ok, _, attempts), releases, changed, capacity = resize_model(family, resize, owned, denied)
     if not ok:
         return (0, 0, attempts), releases, None
-    if owned:
-        for tag in range(refill):
+    for tag in range(refill):
+        if owned:
             attempts += 1
             if attempts - 1 == denied:
                 return (0, 0, attempts), releases, changed
             releases.append((attempts - 1, 16, tag))
+        if tag == capacity:
+            for _ in range(BACKING[family].allocations):
+                attempts += 1
+                if attempts - 1 == denied:
+                    return (0, 0, attempts), releases, changed
+            capacity = BACKING[family].grow(capacity)
     return (1, 33 * digest(n, holes, take, refill) + 2 + int(changed), attempts), releases, changed
 
 
@@ -46,7 +53,7 @@ def check(tmp, sanitize):
             trials = [(c, -1) for c in cases]
             for case in cases:
                 cap, n, holes, take, refill = case
-                if cap == 20 and n == 9 and take == 2 and refill == 3:
+                if (cap, n, take, refill) in ((20, 9, 2, 3), (0, 0, 0, 3)):
                     count = expected(family, owned, case, -1)[0][2]
                     trials.extend((case, i) for i in range(count + 1))
             outputs = rows(exe, [(*case, deny) for case, deny in trials])

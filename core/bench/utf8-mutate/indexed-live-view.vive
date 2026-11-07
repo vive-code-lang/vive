@@ -1,0 +1,13 @@
+import ../../std/utf8_view.vive
+
+proc bad in text:Utf8String ok = err =
+  locals view:ref<Utf8String> scalar:Utf8Scalar
+  ref.local view text
+  call utf8_string_remove text 0 scalar else refused
+  drop scalar
+  drop view
+  return ok
+refused:
+  drop view
+  return err
+end

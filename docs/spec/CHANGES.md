@@ -1,5 +1,9 @@
 # Specification changes
 
+## Draft 104, contract 115
+
+Core’s standard library admits zero-capacity hash construction, checked indexed UTF-8 edits, UTF-16 conversion and shared adjacent vector predicates. Shared comparisons retain both residents on refusal. Settling a duplicate consumes it on either exit. The cursor proof now carries a known vacancy across disjoint calls and primitives for every element type. Surface clients use the existing provider boundary for each separately qualified binding.
+
 ## Draft 103, contract 114
 
 A disposal duty arising from an open callback keeps that callback’s fault condition through generic forwarding. A mandatory resident can stay live across a non-faulting implementation. Core refuses the same live resident for a faulting implementation. Both Surface inspection modes preserve the public `ifFault` metadata. [Public JSON](../../core/bench/static-methods/conditional-duties.json) · [Checked declaration interface](../../core/design/checked-declarations.md)
@@ -2506,3 +2510,5 @@ Interface review at `7b3843240dfb482e4915e6b2b1a1e1022db39541`: Reviewed whole-v
 Interface review at `86300788be069e6f296f1233f171f83c0b130e08`: Reviewed partial receiver selection, generic requirement projection, lexical visibility and exact-override controls. The existing Surface provider profile continues to submit concrete applications to Core.
 
 Interface review at `4388b2d6c1550d231bc3f4bbb15ed12282051cab`: Reviewed callback fault classification, guarded disposal inference, public and lexical declarations, the site and forwarding proofs, the expected public JSON, and native source and package controls. Surface preserves the metadata within its existing provider profile.
+
+Interface review at `48ee9ea173ce7321427f14081b182f074b37d02d`: Reviewed the combined #7 source at 48ee9ea173 with Shahzad: zero-reserve hash custody and refusal, checked UTF-8 edits and UTF-16 conversion, and shared vector comparison and settlement. The compaction selector and reference proof preserve vacancies across disjoint instructions on both call exits for every element type. The Surface provider boundary requires separate binding qualification.

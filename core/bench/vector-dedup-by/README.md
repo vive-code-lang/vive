@@ -12,6 +12,18 @@ The Rust 1.88 replay invokes both standard methods, mutates payloads, interrupts
 
 For mandatory resources, `vector_dedup_by_with_settlement` lets a policy consume each duplicate. `vector_dedup_by_key_with_policy` also lets it compare borrowed keys and settle temporary keys. Both forms use one compaction loop. A comparison refusal restores the edited residents ahead of the unread suffix. When a duplicate’s settlement refuses, that duplicate has already been consumed.
 
+For a read-only predicate, call `vector_dedup_by_ref` and bind
+`same_vector_neighbors` and `settle_vector_dedup_value` on the same policy.
+It compares the later resident with the last survivor in source order. A
+distinct prefix stays in place. After the first duplicate, the policy borrows
+each pair and consumes each discarded owner. A refused comparison preserves
+both residents. A refused settlement has already consumed its duplicate.
+
+`check_shared_owners.py CORE OUTPUT` compares each surviving owner, callback
+event and disposal against Rust. It also checks allocation refusal and rejects
+a caller that retains a loan into the vector across compaction. Use Rust 1.88.0
+and a fresh output directory.
+
 `check.py OUTPUT CORE` compares the direct operations and the public cursor on the same Rust cases, recording every mutable visit and allocation release. `check_settlement.py --out OUTPUT` runs the mandatory resident and projected-key histories, then checks invalid policy and disposal combinations through Core admission, Reference and C export. Use a new output directory and point `RUSTC` at Rust 1.88.0 for both suites. The five-column `stock.inputs` file drives the Rust binary. The six-column `cases.tsv` and `cursor.inputs` files drive the native binary. Pipe a single saved row into `OUTPUT/observed/native` to replay it.
 
 Import `std/slice.vive` to borrow the whole initialized vector with `vector_as_slice`. The empty vector produces an empty slice with the same borrow lifetime. `vector_is_empty` reads the vector length through a shared reference.

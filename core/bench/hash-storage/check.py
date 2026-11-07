@@ -8,23 +8,18 @@ import subprocess as sp
 import tempfile
 
 from client import BIN,CORE,HERE,prepare
+from hash_backing import BACKING
 
 M = (1<<64)-1
 
 
-def cap(kind, reserve):
-    n=6 if kind=="map" else 4
-    while n<reserve:n*=2
-    return n
-
-
 def allocation_count(kind,r,n,refill):
-    room=cap(kind,r)
-    allocations=1 if kind=="map" else 2
+    room=BACKING[kind].reserve(r)
+    allocations=BACKING[kind].initial_allocations(room)
     for needed in (n,refill):
         while room<needed:
-            room*=2 if kind=="map" else 4
-            allocations+=1 if kind=="map" else 2
+            room=BACKING[kind].grow(room)
+            allocations+=BACKING[kind].allocations
     return allocations
 
 
@@ -44,7 +39,7 @@ def rows(exe,data):
 def negative(tmp, kind):
     typ = "HashMap<word,Duty>" if kind=="map" else "HashSet<Duty>"
     params = "<word,Duty>" if kind=="map" else "<Duty>"
-    lib=os.path.relpath(CORE/("std/owned_hash_"+kind+".vive"),tmp)
+    lib=os.path.relpath(CORE/("std/owned_hash_"+kind+".vive"),tmp.resolve())
     for label,decl,body,message in [
         ("mandatory",typ,"", "no implicit disposer"),
         ("loan",typ.replace("Duty","word"),"  locals root:ref<"+typ.replace("Duty","word")+">\n  ref.local root table\n","live read span or reference"),
@@ -73,19 +68,19 @@ def check(tmp, sanitize):
         reserves=(*counts,17,33)
         cap_rows=rows(tmp/"capacity",[(r,0,0,0,-1) for r in reserves])
         for r,line in zip(reserves,cap_rows,strict=True):
-            assert tuple(map(int,line.split()))==(1,cap(kind,r),1+family),(kind,r,line)
+            assert tuple(map(int,line.split()))==(1,BACKING[kind].reserve(r),BACKING[kind].initial_allocations(r)),(kind,r,line)
         cases=set()
         for r in reserves:
-            limit=cap(kind,r)
+            limit=BACKING[kind].reserve(r)
             cases.update((r,n,holes,refill) for n,holes,refill in product(
-                {0,1,limit//2,limit,limit+1},range(3),{0,1,limit-1,limit,limit+1}))
+                {0,1,limit//2,limit,limit+1},range(3),{0,1,max(0,limit-1),limit,limit+1}))
         cases=sorted(cases)
         valid=rows(stock,[(family,*case) for case in cases])
         trials=[(case,-1) for case in cases]
         for case,line in zip(cases,valid,strict=True):
             r,n,holes,refill=case
             assert int(line)==digest(n,holes,refill),(kind,case,line)
-            if holes==2 and n in (0,cap(kind,r)) and refill in (cap(kind,r),cap(kind,r)+1):
+            if holes==2 and n in (0,BACKING[kind].reserve(r)) and refill in (BACKING[kind].reserve(r),BACKING[kind].reserve(r)+1):
                 trials.extend((case,j) for j in range(allocation_count(kind,r,n,refill)+1))
         native=rows(tmp/"words",[(*case,deny) for case,deny in trials])
         refs=denials=0

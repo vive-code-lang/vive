@@ -26,7 +26,7 @@ end
 
 # The first byte occupies the high end of wire, as in a byte-vector window.
 proc utf8_scalar_encode in scalar:Utf8Scalar wire?:word width?:word ok = wire width err =
-  locals code:word prefix:word tails:word shift:word byte:word
+  locals code:word lead:word last:word middle:word second:word
   call utf8_scalar_value scalar code ?
   lt code 128 -> ascii longer
 ascii:
@@ -34,38 +34,41 @@ ascii:
   set width 1
   return ok
 longer:
+  and last code 63
+  shr lead code 6
   lt code 2048 -> two wider
 two:
+  shl wire lead 56
+  shl last last 48
+  or wire wire last
+  or wire wire 0xc080000000000000
   set width 2
-  set prefix 192
-  jump encode
+  return ok
 wider:
+  and middle lead 63
+  shr lead lead 6
   lt code 65536 -> three four
 three:
+  shl wire lead 56
+  shl middle middle 48
+  shl last last 40
+  or wire wire middle
+  or wire wire last
+  or wire wire 0xe080800000000000
   set width 3
-  set prefix 224
-  jump encode
+  return ok
 four:
+  and second lead 63
+  shr lead lead 6
+  shl wire lead 56
+  shl second second 48
+  shl middle middle 40
+  shl last last 32
+  or wire wire second
+  or wire wire middle
+  or wire wire last
+  or wire wire 0xf080808000000000
   set width 4
-  set prefix 240
-encode:
-  sub tails width 1
-  sub shift 8 width
-  shl shift shift 3
-  set wire 0
-next:
-  and byte code 63
-  or byte byte 128
-  shl byte byte shift
-  or wire wire byte
-  shr code code 6
-  add shift shift 8
-  sub tails tails 1
-  eq tails 0 -> lead next
-lead:
-  or byte code prefix
-  shl byte byte 56
-  or wire wire byte
   return ok
 end
 

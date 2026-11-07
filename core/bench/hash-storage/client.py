@@ -22,7 +22,7 @@ def prepare(tmp, kind):
     for key,val in tokens.items():
         source=source.replace("@"+key+"@",val)
     path=tmp/(kind+".vive")
-    source=source.replace("../../std/",os.path.relpath(CORE/"std",tmp)+"/")
+    source=source.replace("../../std/",os.path.relpath(CORE/"std",tmp.resolve())+"/")
     path.write_text(source)
     return path
 
@@ -41,5 +41,5 @@ def prepare_owners(tmp, kind):
     source=(HERE/"owners.vive.in").read_text()
     for k,v in tokens.items():source=source.replace("@"+k+"@",v)
     path=tmp/(kind+"_owners.vive")
-    path.write_text(source.replace("../../std/",os.path.relpath(CORE/"std",tmp)+"/"))
+    path.write_text(source.replace("../../std/",os.path.relpath(CORE/"std",tmp.resolve())+"/"))
     return path

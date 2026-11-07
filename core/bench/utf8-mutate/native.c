@@ -26,18 +26,21 @@ int main(int argc,char **argv) {
 
 #ifdef OBSERVE_APPEND
 static struct block before;
-static unsigned before_count, phases;
+static unsigned before_count, before_attempts, phases;
 static uint64_t held_refusals, same_backing, grown_backing;
 bool mutation_checkpoint(uint64_t phase,uint64_t tag) {
     assert(phase==++phases && count<=1 && n_events==0);
     if (phase==1) {
+        before_attempts=attempts;
         before_count=count;
         if (count) before=live[0];
     } else {
         assert(phase==2);
         bool same=count==before_count &&
             (!count || (live[0].ptr==before.ptr && live[0].bytes==before.bytes && live[0].attempt==before.attempt));
-        if (tag) {assert(same);++held_refusals;}
+        /* These mutations retain storage on refusal and when growth is unnecessary. */
+        if (tag || attempts == before_attempts) assert(same);
+        if (tag) ++held_refusals;
         if (same) ++same_backing; else ++grown_backing;
     }
     return true;

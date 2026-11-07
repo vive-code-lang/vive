@@ -1,0 +1,27 @@
+import ../../std/owned_hash_map.vive
+import ../../std/owned_hash_set.vive
+
+proc main in total?:word ok total err -
+  locals map:HashMap<word,word> keys:HashSet<word> map_view:ref<HashMap<word,word>> keys_view:ref<HashSet<word>> reserve:word pairs:word members:word
+  set reserve 0
+  call map_init map reserve ?
+  ref.local map_view map
+  call map_capacity_ref map_view pairs else release_map
+  drop map_view
+  call map_drop map ?
+  call set_init keys reserve ?
+  ref.local keys_view keys
+  call set_capacity_ref keys_view members else release_set
+  drop keys_view
+  call set_drop keys ?
+  add total pairs members
+  return ok
+release_map:
+  drop map_view
+  call map_drop map -> refused refused
+release_set:
+  drop keys_view
+  call set_drop keys -> refused refused
+refused:
+  return err
+end

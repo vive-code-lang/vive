@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.103",
-  "contract_revision": 114,
+  "edition": "0.1-draft.104",
+  "contract_revision": 115,
   "passed": true,
-  "git_base": "4388b2d6c1550d231bc3f4bbb15ed12282051cab",
-  "reviewed_core_revision": "4388b2d6c1550d231bc3f4bbb15ed12282051cab",
+  "git_base": "48ee9ea173ce7321427f14081b182f074b37d02d",
+  "reviewed_core_revision": "48ee9ea173ce7321427f14081b182f074b37d02d",
   "fixture_paths": [
     "core/spec/examples/packed-word-window.vive",
     "core/bench/utf8-mutate/window-wrong-view.vive",
@@ -245,7 +245,12 @@
     "core/bench/vector-dedup-by/trace.vive",
     "core/tests/integration/requirements/receiver.vive",
     "core/bench/static-methods/effects.vive",
-    "core/bench/static-methods/held-risk.vive"
+    "core/bench/static-methods/held-risk.vive",
+    "core/spec/examples/empty-hash-capacity.vive",
+    "core/bench/utf8-mutate/indexed-scalar.vive",
+    "core/bench/utf16/samples.vive",
+    "core/bench/vector-dedup-by/shared-owners.vive",
+    "core/bench/vector-dedup-by/rejected-shared-resident.vive"
   ],
   "fixtures": [
     {
@@ -1687,6 +1692,36 @@
       "profile": "storage",
       "outcome": "passed",
       "expected": "negative"
+    },
+    {
+      "id": "zero-reserve-owned-hash-capacity",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "positive"
+    },
+    {
+      "id": "indexed-utf8-scalar-roundtrip",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "positive"
+    },
+    {
+      "id": "utf16-lossy-surrogate-sequence",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "positive"
+    },
+    {
+      "id": "shared-vector-refused-disposal",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "positive"
+    },
+    {
+      "id": "shared-vector-live-resident-loan",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "negative"
     }
   ],
   "bounded_sum_oracle_inputs": [
@@ -1768,7 +1803,11 @@
     "projected-owners",
     "trace",
     "receiver",
-    "effects"
+    "effects",
+    "empty-hash-capacity",
+    "indexed-scalar",
+    "samples",
+    "shared-owners"
   ],
   "native_rust_host_inputs": [
     "0",

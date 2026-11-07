@@ -7,15 +7,15 @@ The table maps 134 stable inherent methods in Rust 1.88 to the Vive library. The
 | LinkedList | 11 | 7 | 0 | 0 | 0 | 18 |
 | BinaryHeap | 14 | 9 | 0 | 0 | 0 | 23 |
 | BTreeMap | 7 | 22 | 1 | 0 | 0 | 30 |
-| HashMap | 8 | 23 | 1 | 0 | 1 | 33 |
-| HashSet | 7 | 23 | 0 | 0 | 0 | 30 |
-| Total | 47 | 84 | 2 | 0 | 1 | 134 |
+| HashMap | 10 | 21 | 1 | 0 | 1 | 33 |
+| HashSet | 9 | 21 | 0 | 0 | 0 | 30 |
+| Total | 51 | 80 | 2 | 0 | 1 | 134 |
 
 Lists, hash maps and hash sets expose emptiness through a shared reference. Clearing a list releases disposable elements from front to back, retains both arenas, and leaves the list ready for new pushes. [List ownership histories](../../bench/linked-list/README.md)
 
 Ordered maps expose separate key and value projections. Their yielded references retain the original map independently of the iterator and its clones. Opening or cloning may refuse path storage. [Rust and ownership comparisons](../../bench/btree-iteration/README.md)
 
-A direct operation exposes the behavior through Vive's checked calling convention. A limited operation differs in a property such as the supported key types, the return value, who owns an input while a cursor lives, or allocation behavior. BTreeMap range and shared iteration can refuse while constructing nonempty path stacks. The default hash collections allocate initial storage even for a zero-capacity request. The opt-in policy constructors can start with no buckets. Composable means a client can express the indicated behavior with the listed public operations. Missing means the library lacks the operation with the stated semantics. The unsafe Rust row records the unchecked disjoint mutable-lookup API separately from checked multi-key lookup. These counts describe API coverage. Performance measurements and ownership evidence belong to the implementation reports.
+A direct operation exposes the behavior through Vive's checked calling convention. A limited operation differs in a property such as the supported key types, the return value, who owns an input while a cursor lives, or allocation behavior. BTreeMap range and shared iteration can refuse while constructing nonempty path stacks. The default hash collections start with zero capacity and allocate backing when a reservation or insertion needs it. The opt-in policy constructors can start with no buckets. Composable means a client can express the indicated behavior with the listed public operations. Missing means the library lacks the operation with the stated semantics. The unsafe Rust row records the unchecked disjoint mutable-lookup API separately from checked multi-key lookup. These counts describe API coverage. Performance measurements and ownership evidence belong to the implementation reports.
 
 The heap exposes shared capacity and a shared slice of its live cells. Clearing releases its elements while retaining that storage. Both reserve variants preserve the original heap on failure and return an ordinary refusal. A client can visit the shared elements in heap order using an index. A double-ended drain transfers original elements and returns the empty heap with its storage on closure. Shrinking keeps the original priority and backing order without another comparison. The retain cursor lends each original resident to the caller and can transfer a rejected value before restoring heap order. [Predicate retention](../../bench/heap-retain/README.md) [Sequence shrink](../../bench/sequence-shrink/README.md) · [Heap implementation](../binary_heap.vive) · [Ownership and allocation checks](../../bench/heap-storage/README.md) · [Drain and recovery](../../bench/heap-drain/README.md)
 

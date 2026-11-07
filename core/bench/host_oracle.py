@@ -1,0 +1,38 @@
+"""Run an independent Rust oracle against generated C and replay saved inputs in Core."""
+import os
+import subprocess
+
+
+def rust_profiles(output, oracle, sources, includes, cc, rustc):
+    sanitize = "-fsanitize=address,undefined"
+    include_flags = [arg for path in includes for arg in ("-I", path)]
+    profiles = {}
+    for name, flags, link in (
+        ("release", ["-O3"], []),
+        ("fatal", ["-O2", sanitize, "-fno-sanitize-recover=all"],
+         ["-C", "default-linker-libraries=yes", "-C", "link-arg=" + sanitize]),
+    ):
+        directory = output / name
+        directory.mkdir()
+        objects = []
+        for source in sources:
+            obj = directory / (source.stem + ".o")
+            subprocess.run([cc, "-std=c11", *flags, *include_flags,
+                            "-c", source, "-o", obj], check=True)
+            objects.extend(("-C", "link-arg=" + str(obj)))
+        exe = directory / "oracle"
+        subprocess.run([rustc, "--edition=2021", "-O", "-C", "linker=" + cc,
+                        *objects, *link, oracle, "-o", exe], check=True)
+        raw = subprocess.check_output([exe], text=True)
+        (directory / "stdout.txt").write_text(raw)
+        fields = raw.split()
+        profiles[name] = dict(zip(fields[::2], map(int, fields[1::2]), strict=True))
+    if profiles["release"] != profiles["fatal"]:
+        raise AssertionError(profiles)
+    return profiles
+
+
+def run_lean(issuer, driver, *inputs):
+    """Run the driver with the selected Core build on Lean's module path."""
+    command = [os.environ.get("LAKE", "lake"), "-d", issuer, "env", "lean", "--run", driver, *inputs]
+    return subprocess.check_output(command, text=True).strip()

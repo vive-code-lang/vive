@@ -1,0 +1,70 @@
+import ../../std/utf8.vive
+
+proc text_storage in src:bytes output:mutbytes extra:word action:word first:word stop:word floor:word accepted?:word size?:word capacity?:word ok = accepted size capacity err =
+  locals text:Utf8String view:ref<Utf8String> offset:word
+  call utf8_string_from_bytes src text ?
+  call utf8_string_reserve_exact text extra else no_setup
+  eq action 0 -> extend shrinking
+extend:
+  call utf8_string_extend_from_within text first stop -> changed unchanged
+shrinking:
+  eq action 1 -> shrink fit
+shrink:
+  call utf8_string_shrink_to text floor -> changed unchanged
+fit:
+  call utf8_string_shrink_to_fit text -> changed unchanged
+changed:
+  set accepted 1
+  jump observe
+unchanged:
+  set accepted 0
+observe:
+  ref.local view text
+  call utf8_string_len view size else lost_length
+  call utf8_string_capacity view capacity else lost_capacity
+  set offset 0
+  call utf8_string_write view output offset else short_output
+  drop view
+  drop text
+  return ok
+no_setup:
+  drop text
+  return err
+lost_length:
+  fault
+lost_capacity:
+  fault
+short_output:
+  fault
+end
+
+proc main in result?:word ok result err -
+  locals text:Utf8String source:ref<Utf8String> size:word capacity:word last:word final:word
+  call utf8_string_from_bytes "a😀é" text else no_text
+  call utf8_string_reserve_exact text 41 else refused
+  call utf8_string_extend_from_within text 1 7 else refused
+  call utf8_string_extend_from_within text 2 5 -> wrong_range boundary
+boundary:
+  call utf8_string_shrink_to text 19 else refused
+  call utf8_string_shrink_to_fit text else refused
+  ref.local source text
+  call utf8_string_len source size else lost_result
+  call utf8_string_capacity source capacity else lost_result
+  set last 12
+  call utf8_string_byte source last final else lost_result
+  mul result size 131
+  add result result capacity
+  mul result result 131
+  add result result final
+  drop source
+  drop text
+  return ok
+refused:
+  drop text
+no_text:
+  return err
+wrong_range:
+  fault
+lost_result:
+  fault
+end

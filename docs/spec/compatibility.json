@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.103",
+  "edition": "0.1-draft.104",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 114,
-  "core_reviewed_commit": "4388b2d6c1550d231bc3f4bbb15ed12282051cab",
+  "contract_revision": 115,
+  "core_reviewed_commit": "48ee9ea173ce7321427f14081b182f074b37d02d",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
   "contracts": [
@@ -4616,6 +4616,75 @@
         "VC-004",
         "VC-007",
         "VC-012"
+      ]
+    },
+    {
+      "id": "zero-reserve-owned-hash-capacity",
+      "path": "core/spec/examples/empty-hash-capacity.vive",
+      "profile": "storage",
+      "kind": "positive",
+      "check": "check-exe",
+      "run": true,
+      "expected_result": 0,
+      "contracts": [
+        "VC-003",
+        "VC-004",
+        "VC-005"
+      ]
+    },
+    {
+      "id": "indexed-utf8-scalar-roundtrip",
+      "path": "core/bench/utf8-mutate/indexed-scalar.vive",
+      "profile": "storage",
+      "kind": "positive",
+      "check": "check-exe",
+      "run": true,
+      "expected_result": 1114176,
+      "contracts": [
+        "VC-003",
+        "VC-004",
+        "VC-005"
+      ]
+    },
+    {
+      "id": "utf16-lossy-surrogate-sequence",
+      "path": "core/bench/utf16/samples.vive",
+      "profile": "storage",
+      "kind": "positive",
+      "check": "check-exe",
+      "run": true,
+      "expected_result": 8211529331146136474,
+      "contracts": [
+        "VC-003",
+        "VC-005",
+        "VC-007"
+      ]
+    },
+    {
+      "id": "shared-vector-refused-disposal",
+      "path": "core/bench/vector-dedup-by/shared-owners.vive",
+      "profile": "storage",
+      "kind": "positive",
+      "check": "check-exe",
+      "run": true,
+      "expected_result": 3,
+      "contracts": [
+        "VC-003",
+        "VC-004",
+        "VC-005",
+        "VC-007"
+      ]
+    },
+    {
+      "id": "shared-vector-live-resident-loan",
+      "path": "core/bench/vector-dedup-by/rejected-shared-resident.vive",
+      "profile": "storage",
+      "kind": "negative",
+      "check": "check",
+      "diagnostic": "has a live read span or reference",
+      "contracts": [
+        "VC-004",
+        "VC-005"
       ]
     }
   ],

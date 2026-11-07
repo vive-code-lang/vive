@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.103 / contract 114.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `4388b2d6c1550d231bc3f4bbb15ed12282051cab`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.104 / contract 115.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This document defines **Surface S0**, a complete candidate for discussion and conformance work. The **scalar-0** development compiler implements the bounded subset below through checked Core; the broader grammar remains a candidate, not a production syntax freeze. The root numeric frontend remains a separate executable research control. Core's implemented profiles are specified in the [companion Core specification](../../core/spec/SPEC.md).
@@ -1573,6 +1573,8 @@ A checked Core provider can use a nominal policy to select a procedure at compil
 A Core provider can sort a borrowed mutable child by its declared element order or select a rank within that child. An owning payload moves with its resident. The provider can return an ordinary scalar through its supported Surface interface. [Core slice ordering](../../core/std/slice_natural_order.vive)
 
 A Core provider can also inspect a vector through a shared reference or deduplicate consecutive elements by a mutable predicate or projected key. Surface clients can observe a supported scalar result through an existing provider declaration. Core checks custody and the callback’s refusal exits inside that provider. [Core vector operations](../../core/bench/vector-dedup-by/README.md#direct-callbacks)
+
+For shared adjacent deduplication, a Core provider lends both current residents to its comparison policy and explicitly settles discarded owners. Core also supplies UTF-16 conversion and checked UTF-8 edits. Zero-reserve map/set construction leaves the backing empty. Reservation or insertion can later allocate or refuse, so concrete providers must requalify observable capacity, allocation and refusal histories. Each exposed Surface operation still needs a separately qualified provider binding. These Core additions do not admit new scalar-0 text, borrowed-result or callback connectors or change its host ABI. [Core text operations](../../core/std/coverage/TEXT.md) · [Core collection operations](../../core/std/coverage/README.md)
 
 Core declaration queries expose the client methods required by a fixed nominal receiver. When an exact override can change those duties, the public query identifies a callable application for concrete Core admission. Private forwarding helpers can change without changing the client’s obligation. Surface’s provider profile determines which declarations it admits. [Checked declaration interface](../../core/design/checked-declarations.md)
 

@@ -93,8 +93,56 @@ source_failed:
   return ok
 end
 
+# These cases retain both the typed scalar result and the complete edited owner.
+private proc indexed_edit in text:Utf8String val action:word val arg:word val lo:word val hi:word tag?:word returned?:word ok = tag returned err =
+  locals scalar:Utf8Scalar
+  eq action 5 -> insert other
+insert:
+  call utf8_scalar_from_word arg scalar else bad_scalar
+  call utf8_string_insert text lo scalar -> inserted insert_failed
+inserted:
+  set tag 0
+  jump value
+insert_failed:
+  set tag 3
+  jump value
+other:
+  eq action 6 -> remove erase
+remove:
+  call utf8_string_remove text lo scalar else bad_index
+  set tag 0
+value:
+  call utf8_scalar_value scalar returned else release
+  drop scalar
+  return ok
+erase:
+  call utf8_string_delete_range text lo hi else bad_index
+  set tag 0
+  jump vacant
+bad_index:
+  set tag 6
+  jump vacant
+bad_scalar:
+  set tag 2
+vacant:
+  set returned 0
+  return ok
+release:
+  drop scalar
+  drop tag
+  return err
+end
+
 proc mutate in raw:bytes out:mutbytes capacity:word fill:word action:word arg:word lo:word hi:word result?:word ok = result err =
   locals text:Utf8String scalar:Utf8Scalar bytes:ByteVector held:ref<ByteVector> tag:word returned:word size:word cap:word
+  le action 4 -> original indexed
+indexed:
+  call utf8_string_from_bytes raw text ?
+  call utf8_string_reserve_exact text capacity else text_failed
+  call utf8_string_truncate text fill else text_failed
+  call checkpoint 1 0 else text_failed
+  call indexed_edit text action arg lo hi tag returned -> observe text_failed
+original:
   call utf8_string_with_capacity capacity text ?
   set returned 0
   call fill_prefix text fill else fill_failed

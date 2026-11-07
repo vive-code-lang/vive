@@ -10,7 +10,7 @@ private record HashSet<K> cells:slots<K> meta:owner mask:word top:word free:word
 
 proc set_init<K> in set?:HashSet<K> reserve:word ok set reserve err reserve
   locals cells:slots<K> meta:owner cap:word mask:word top:word free:word
-  set cap 4
+  set cap 0
   call chained_capacity_for cap reserve else refused
   call chained_storage<K> cells meta cap mask else refused
   set top 0
@@ -88,13 +88,16 @@ end
 # The incoming link is the directory head or the preceding slot's link. A miss
 # returns the zero link at the end, which insertion can fill directly.
 private proc set_chain_key<K> in cells:ref<slots<K>> meta:ref<owner> at:word slot?:word key?:ref<K>@cells ok = slot key err =
-  locals link:word
-  ref.load link meta at else broken
+  locals link:word cap:word
+  ref.load link meta at else no_directory
   eq link 0 -> missing resident
 resident:
   sub slot link 1
   slots.borrow key cells slot else broken
   return ok
+no_directory:
+  slots.capacity cap cells
+  eq cap 0 -> missing broken
 missing:
   return err
 broken:
@@ -197,7 +200,7 @@ proc set_shrink_to<K> in set:HashSet<K> minimum:word ok = err =
 size:
   slots.len live cells
   select.lt need live minimum minimum live
-  set cap 4
+  set cap 0
   call chained_capacity_for cap need else refused
   call set_rehash<K> cells meta mask top free cap else refused
 done:

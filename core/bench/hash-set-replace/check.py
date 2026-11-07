@@ -5,10 +5,13 @@ import json
 import os
 from pathlib import Path
 import subprocess as sp
+import sys
 import tempfile
 
 HERE=Path(__file__).resolve().parent
 CORE=HERE.parents[1]
+sys.path.insert(0, str(HERE.parent / "hash-storage"))
+from hash_backing import BACKING
 BIN=CORE/".lake/build/bin"
 MASK=2**64-1
 
@@ -28,9 +31,8 @@ def model(case,deny):
     transitions=[]
     slots=[]                      # occupied slots contain (head, allocation ordinal)
     free=[]
-    cap=4
-    while cap<reserve:
-        cap*=2
+    backing = BACKING["set"]
+    cap = backing.reserve(reserve)
 
     def allocate():
         nonlocal attempts
@@ -63,15 +65,16 @@ def model(case,deny):
                 for i,live in enumerate(slots):
                     change("-",i,live)
                     change("+",i,live)
-                cap*=4
+                cap = backing.grow(cap)
             i=len(slots)
             slots.append(item)
         change("+",i,item)
 
     counters={"replaced":0,"refused":0,"inserted":0,"reused":0}
     try:
-        allocate()
-        allocate()
+        if cap:
+            allocate()
+            allocate()
         for i in range(n):
             insert(make(i*2))
         if hole<n:
@@ -113,7 +116,7 @@ def model(case,deny):
 
 
 def refusals(tmp):
-    imp="import "+os.path.relpath(CORE/"std/owned_hash_set.vive",tmp)+"\n"
+    imp="import "+os.path.relpath(CORE / "std/owned_hash_set.vive", tmp.resolve())+"\n"
     examples=[
         ("proc bad in set:HashSet<owner> key:owner ok set err set\n"
          "  locals returned:HashSetReturned<owner>\n"

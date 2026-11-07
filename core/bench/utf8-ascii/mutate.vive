@@ -1,0 +1,162 @@
+import ../../std/utf8_ascii.vive
+
+# Return the final original and the operation result independently. A refused
+# range or copy leaves the result span untouched and retains the original.
+proc ascii_case_history in src:bytes original:mutbytes output:mutbytes lo:word hi:word mode:word whole:word accepted?:word size?:word capacity?:word ok = accepted size capacity err =
+  locals text:Utf8String copy:Utf8String edit:Utf8StrMut root:ref<Utf8String> result_ref:ref<Utf8String> view:Utf8Str@root part:Utf8Str@root first:word stop:word offset:word
+  call utf8_string_from_bytes src text ?
+  set offset 0
+  lt mode 2 -> mutate copying
+mutate:
+  eq whole 0 -> subrange all
+subrange:
+  call utf8_string_get_mut text lo hi edit -> direction unchanged
+all:
+  call utf8_string_as_mut_str text edit -> direction unchanged
+direction:
+  eq mode 0 -> lower upper
+lower:
+  call utf8_mut_str_make_ascii_lowercase edit -> edited edit_refused
+upper:
+  call utf8_mut_str_make_ascii_uppercase edit -> edited edit_refused
+edited:
+  call utf8_mut_str_finish edit text else lost_edit
+  ref.local root text
+  call utf8_string_write root output offset else short_output
+  call utf8_string_len root size else lost_length
+  set accepted 1
+  jump report
+edit_refused:
+  call utf8_mut_str_finish edit text else lost_refused_edit
+unchanged:
+  ref.local root text
+  jump no_result
+copying:
+  ref.local root text
+  call utf8_as_str root view else lost_view
+  eq whole 0 -> endpoints all_endpoints
+endpoints:
+  set first lo
+  set stop hi
+  jump select_part
+all_endpoints:
+  set first 0
+  call utf8_string_len root stop else lost_stop
+select_part:
+  call utf8_str_get root view first stop part -> selected no_part
+selected:
+  drop view
+  eq mode 2 -> copied_lower copied_upper
+copied_lower:
+  call utf8_str_to_ascii_lowercase root part copy -> ready no_copy
+copied_upper:
+  call utf8_str_to_ascii_uppercase root part copy -> ready no_copy
+ready:
+  drop part
+  ref.local result_ref copy
+  call utf8_string_write result_ref output offset else short_copy
+  call utf8_string_len result_ref size else lost_copy_length
+  drop result_ref
+  drop copy
+  set accepted 1
+  jump report
+no_copy:
+  drop part
+  jump no_result
+no_part:
+  drop view
+no_result:
+  set accepted 0
+  set size 0
+report:
+  call utf8_string_write root original offset else short_original
+  call utf8_string_capacity root capacity else lost_capacity
+  drop root
+  drop text
+  return ok
+lost_edit:
+  fault
+lost_refused_edit:
+  fault
+short_output:
+  fault
+lost_length:
+  fault
+lost_view:
+  fault
+lost_stop:
+  fault
+short_copy:
+  fault
+lost_copy_length:
+  fault
+short_original:
+  fault
+lost_capacity:
+  fault
+end
+
+private proc fold_text in root:ref<Utf8String> h:word ok = err =
+  locals n:word i:word value:word
+  call utf8_string_len root n ?
+  set i 0
+next:
+  lt i n else done
+  call utf8_string_byte root i value ?
+  mul h h 33
+  add h h value
+  drop value
+  add i i 1
+  jump next
+done:
+  return ok
+end
+
+proc main in result?:word ok result err -
+  locals text:Utf8String copy:Utf8String edit:Utf8StrMut root:ref<Utf8String> out:ref<Utf8String> view:Utf8Str@root part:Utf8Str@root first:word stop:word h:word
+  call utf8_string_from_bytes "aÉbZ" text else no_text
+  call utf8_string_get_mut text 1 4 edit else no_edit
+  call utf8_mut_str_make_ascii_uppercase edit else unexpected_edit
+  call utf8_mut_str_finish edit text else lost_owner
+  call utf8_string_get_mut text 2 3 edit -> unexpected_edit restored
+restored:
+  ref.local root text
+  call utf8_as_str root view else no_loan
+  set first 1
+  set stop 5
+  call utf8_str_get root view first stop part else no_part
+  drop view
+  call utf8_str_to_ascii_lowercase root part copy else no_copy
+  drop part
+  set h 53
+  call fold_text root h else no_original
+  drop root
+  drop text
+  mul h h 33
+  add h h 255
+  ref.local out copy
+  call fold_text out h else no_output
+  drop out
+  drop copy
+  set result h
+  return ok
+no_text:
+  fault
+no_edit:
+  fault
+unexpected_edit:
+  call utf8_mut_str_finish edit text else lost_owner
+  fault
+lost_owner:
+  fault
+no_loan:
+  fault
+no_part:
+  fault
+no_copy:
+  fault
+no_original:
+  fault
+no_output:
+  fault
+end

@@ -274,18 +274,38 @@ proc byte_vector_find_byte in vec:ref<ByteVector> val first:word val count:word 
   return ok
 end
 
-proc byte_vector_ascii_end in vec:ref<ByteVector> start:word next?:word ok = next err =
-  locals size:word count:word i:word remaining:word value:word high:word lane:word part:slice<u8>
-  call byte_vector_len vec size ?
-  le start size else refused
-  sub count size start
-  call byte_vector_slice vec start count part ?
+proc byte_slice_ascii_prefix in part:slice<u8> prefix?:word ok = prefix err =
+  locals count:word i:word remaining:word value:word high:word lane:word j:word a:word b:word c:word d:word
+  slice.len count part
   set i 0
+  lt count 8 -> scan full
 scan:
   sub remaining count i
+  lt remaining 32 -> short block
+block:
+  slice.read a part i u64le else refused
+  add j i 8
+  slice.read b part j u64le else refused
+  add j i 16
+  slice.read c part j u64le else refused
+  add j i 24
+  slice.read d part j u64le else refused
+  or high a b
+  or high high c
+  or high high d
+  and high high 0x8080808080808080
+  drop a
+  drop b
+  drop c
+  drop d
+  eq high 0 -> next_block full
+next_block:
+  add i i 32
+  jump scan
+short:
   lt remaining 8 -> tail full
 full:
-  slice.read value part i u64be else held
+  slice.read value part i u64be else refused
   and high value 0x8080808080808080
   drop value
   eq high 0 -> advance boundary
@@ -300,14 +320,27 @@ boundary:
 tail:
   eq remaining 0 -> found scalar
 scalar:
-  slice.read value part i u8 else held
+  slice.read value part i u8 else refused
   lt value 128 else found
   drop value
   add i i 1
   jump scan
 found:
+  set prefix i
+  return ok
+refused:
+  return err
+end
+
+proc byte_vector_ascii_end in vec:ref<ByteVector> start:word next?:word ok = next err =
+  locals size:word count:word prefix:word part:slice<u8>
+  call byte_vector_len vec size ?
+  le start size else refused
+  sub count size start
+  call byte_vector_slice vec start count part ?
+  call byte_slice_ascii_prefix part prefix else held
   drop part
-  add next start i
+  add next start prefix
   return ok
 held:
   drop part
@@ -367,11 +400,12 @@ private proc reserve_bytes in vec:ByteVector val additional:word val exact:word 
   locals data:buffer<u8> size:word cap:word room:word needed:word next:word rounded:word
   unpack vec data cap
   buffer.len size data
+  sub room cap size
+  le additional room -> done choose
+choose:
   sub room 9223372036854775807 size
   le additional room else restore
   add needed size additional
-  le needed cap -> done choose
-choose:
   eq exact 1 -> exact_size geometric
 exact_size:
   set next needed
@@ -402,6 +436,41 @@ proc byte_vector_reserve_exact in vec:ByteVector val additional:word ok = err =
   return ok
 end
 
+proc byte_vector_shrink_to in vec:ByteVector val minimum:word ok = err =
+  locals data:buffer<u8> cap:word size:word target:word physical:word
+  unpack vec data cap
+  buffer.len size data
+  select.lt target size minimum minimum size
+  lt target cap else done
+  call rounded_capacity target physical else restore
+  buffer.shrink_to data physical else restore
+  set cap target
+done:
+  pack vec data cap
+  return ok
+restore:
+  pack vec data cap
+  return err
+end
+
+proc byte_vector_extend_within in vec:ByteVector val first:word val stop:word ok = err =
+  locals data:buffer<u8> cap:word size:word count:word
+  unpack vec data cap
+  buffer.len size data
+  le first stop else restore
+  le stop size else restore
+  pack vec data cap
+  sub count stop first
+  call byte_vector_reserve vec count ?
+  unpack vec data cap
+  buffer.extend_within data first stop else restore
+  pack vec data cap
+  return ok
+restore:
+  pack vec data cap
+  return err
+end
+
 proc byte_vector_append_word in vec:ByteVector val wire:word val count:word ok = err =
   locals data:buffer<u8> cap:word remaining:word value:word raw:word byte:u8
   le count 8 else refused
@@ -424,6 +493,133 @@ unchanged:
   return ok
 restore:
   pack vec data cap
+refused:
+  return err
+end
+
+# Insert up to one left-aligned wire word. Reserve and publish the new length
+# before moving the original suffix; all remaining writes are in that extent.
+proc byte_vector_insert_word in vec:ByteVector val at:word val wire:word val count:word ok = err =
+  locals view:ref<ByteVector> n:word data:buffer<u8> cap:word dest:word pos:word value:word raw:word byte:u8
+  ref.local view vec
+  call byte_vector_len view n else held
+  drop view
+  le at n else refused
+  call byte_vector_append_word vec wire count ?
+  eq at n -> done interior
+interior:
+  eq count 0 -> done shift
+shift:
+  unpack vec data cap
+  add dest at count
+  buffer.copy_within data at n dest else restore
+  set pos at
+  set value wire
+write:
+  shr raw value 56
+  u8.from_word byte raw else restore
+  buffer.exchange data pos byte else restore
+  drop byte
+  shl value value 8
+  add pos pos 1
+  lt pos dest -> write ready
+ready:
+  pack vec data cap
+done:
+  return ok
+restore:
+  pack vec data cap
+  return err
+held:
+  drop view
+refused:
+  return err
+end
+
+# Delete a checked half-open byte interval without shrinking the allocation.
+proc byte_vector_delete_range in vec:ByteVector val first:word val stop:word ok = err =
+  locals data:buffer<u8> cap:word n:word removed:word final:word
+  unpack vec data cap
+  buffer.len n data
+  le first stop else restore
+  buffer.copy_within data stop n first else restore
+  sub removed stop first
+  sub final n removed
+  call vector_truncate<u8> data final else restore
+  pack vec data cap
+  return ok
+restore:
+  pack vec data cap
+  return err
+end
+
+# The final length fits the reserved backing. Append the replacement bytes that
+# land beyond the old end, then append the original tail bytes that move there.
+# The remaining tail shifts once and the remaining replacement fits in the gap.
+private proc grow_byte_replacement in data:buffer<u8> source:slice<u8> val first:word val stop:word val n:word val width:word val added:word ok = err =
+  locals tail:word copied:word extra:word prefix:word start:word dest:word limit:word part:slice<u8>
+  sub tail n stop
+  select.le copied added tail added tail
+  sub extra added copied
+  sub prefix width extra
+  eq extra 0 -> suffix append
+append:
+  slice.open part source prefix extra ?
+  buffer.extend_from_slice data part else held
+  drop part
+suffix:
+  sub start n copied
+  buffer.extend_within data start n ?
+  add dest stop added
+  buffer.copy_within data stop start dest ?
+  slice.open part source 0 prefix ?
+  add limit first prefix
+  buffer.copy_from_slice data first limit part else held
+  drop part
+  return ok
+held:
+  drop part
+  return err
+end
+
+proc byte_vector_replace_range in vec:ByteVector val first:word val stop:word source:slice<u8> ok = err =
+  locals view:ref<ByteVector> data:buffer<u8> cap:word n:word width:word removed:word extent:word dest:word
+  ref.local view vec
+  call byte_vector_len view n else viewed
+  drop view
+  le first stop else refused
+  le stop n else refused
+  slice.len width source
+  eq width 0 -> erase nonempty
+erase:
+  call byte_vector_delete_range vec first stop ?
+  return ok
+nonempty:
+  sub removed stop first
+  lt removed width -> grow fit
+grow:
+  sub extent width removed
+  call byte_vector_reserve vec extent ?
+  unpack vec data cap
+  call grow_byte_replacement data source first stop n width extent -> ready restore
+fit:
+  unpack vec data cap
+  add dest first width
+  buffer.copy_from_slice data first dest source else restore
+  eq dest stop -> ready shrink
+shrink:
+  buffer.copy_within data stop n dest else restore
+  sub extent stop dest
+  sub extent n extent
+  call vector_truncate<u8> data extent else restore
+ready:
+  pack vec data cap
+  return ok
+restore:
+  pack vec data cap
+  return err
+viewed:
+  drop view
 refused:
   return err
 end
@@ -494,5 +690,41 @@ held:
   drop b
 held_left:
   drop a
+  return err
+end
+
+# Change ASCII letters in the original allocation. Other octets keep their bit pattern.
+proc byte_vector_make_ascii_case_range in vec:ByteVector val first:word val stop:word val upper:word ok = err =
+  locals data:buffer<u8> cap:word n:word i:word low:word distance:word toggle:word cell:ref<u8> byte:u8 raw:word
+  unpack vec data cap
+  buffer.len n data
+  le first stop else refused
+  le stop n else refused
+  select.eq low upper 0 65 97
+  set i first
+next:
+  lt i stop else done
+  buffer.borrow cell data i else refused
+  ref.u8 byte cell
+  drop cell
+  u8.to_word raw byte
+  drop byte
+  sub distance raw low
+  and distance distance 255
+  select.lt toggle distance 26 32 0
+  xor raw raw toggle
+  u8.from_word byte raw else refused
+  buffer.exchange data i byte else unplaced
+  drop byte
+  drop raw
+  add i i 1
+  jump next
+done:
+  pack vec data cap
+  return ok
+unplaced:
+  drop byte
+refused:
+  pack vec data cap
   return err
 end

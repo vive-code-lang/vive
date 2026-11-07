@@ -7,6 +7,9 @@ import os
 import subprocess
 import sys
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from host_oracle import run_lean
+
 HERE=Path(__file__).resolve().parent
 MAX=2**64-1
 
@@ -14,6 +17,28 @@ def run(argv, inputs=None):
     result=subprocess.run(argv,text=True,input=inputs,capture_output=True)
     if result.returncode:
         raise RuntimeError((list(map(str,argv)),result.returncode,result.stdout[-400:],result.stderr[-1800:]))
+    return result
+
+def indexed_cases():
+    result = set()
+    for text in ("", "a", "01234567", "¢", "中", "🙂", "a¢中🙂b", "🙂¢a中" * 3,
+                 "a" * 31 + "🙂" + "z" * 18, "中" * 33):
+        raw = text.encode()
+        n = len(raw)
+        boundaries = [i for i in range(n + 1) if i == n or raw[i] & 0xc0 != 0x80]
+        for extra in (0, 3, 17):
+            for keep in {n, boundaries[len(boundaries)//2]}:
+                positions = set(range(keep + 2)) if n < 12 else {0,1,2,3,7,8,15,keep//2,keep-1,keep,keep+1}
+                positions.discard(-1)
+                positions.add(MAX)
+                for lo in positions:
+                    for arg in (0,0x7f,0x80,0x7ff,0x800,0xd7ff,0xd800,0xe000,0x10000,0x10ffff,MAX):
+                        result.add((extra,keep,5,arg,lo,0,MAX,raw))
+                    result.add((extra,keep,6,0,lo,0,MAX,raw))
+                    for hi in {0,lo,min(MAX,lo+1),keep,keep+1}:
+                        result.add((extra,keep,7,0,lo,hi,MAX,raw))
+    for raw in (b"\xff", b"\xed\xa0\x80", b"\xf0\x9f"):
+        result.add((0,len(raw),5,0x41,0,0,MAX,raw))
     return result
 
 def cases():
@@ -39,6 +64,7 @@ def cases():
                     result.add((cap,fill,4,keep,lo,lo+width,MAX,ascii_source))
                     if width in (1,8,17,33):
                         result.add((cap,fill,4,keep,lo,lo+width,MAX,mixed_source))
+    result.update(indexed_cases())
     return sorted(result)
 
 def wire(rows):
@@ -103,7 +129,7 @@ def qualify(issuer,out):
             else:setup+=1
             if i%139==0 or (i>=len(normal) and i%53==0):
                 print(*row[:7],ok,attempts,len(row[7]),*row[7],*frame,file=f);refs+=1
-    reference=run(['lean','--run',HERE/'Reference.lean',source,out/'reference.tsv']).stdout.strip()
+    reference=run_lean(issuer, HERE/'Reference.lean', source, out/'reference.tsv')
     assert reference==f'{refs} complete mutation frames'
     controls={}
     for file,entry,reason in [('self-append','self_append','live read span or reference'),('forge','forged','private')]:

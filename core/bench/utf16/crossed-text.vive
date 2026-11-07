@@ -1,0 +1,14 @@
+import ../../std/utf16.vive
+proc bad in a:ref<Utf8String> b:ref<Utf8String> view:Utf8Str@a result?:word ok = result err =
+  locals iter:Utf16Encoding@a unit:Utf16Unit
+  call utf8_str_encode_utf16 a view iter else refused
+  call utf16_encode_next b iter unit else empty
+  drop unit
+  drop iter
+  set result 1
+  return ok
+empty:
+  drop iter
+refused:
+  return err
+end

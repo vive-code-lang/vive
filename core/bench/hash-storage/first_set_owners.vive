@@ -1,0 +1,75 @@
+import ../../std/owned_hash_set.vive
+
+record SetTicket id:word payload:owner
+
+private proc first_set_put in set:HashSet<SetTicket> item:SetTicket via:word ok set via err =
+  locals inserted:word returned:HashSetReturned<SetTicket>
+  eq via 0 -> insert replace
+insert:
+  call set_insert<SetTicket> set item inserted else refused
+  drop inserted
+  return ok
+replace:
+  call set_replace<SetTicket> set item returned -> done outcome
+outcome:
+  call set_replace_result<SetTicket> returned item else refused
+  drop item
+done:
+  return ok
+refused:
+  return err
+end
+
+proc first_owned_set in key_tag:word value_tag:word via:word retry:word result?:word ok = result err =
+  locals set:HashSet<SetTicket> item:SetTicket payload:owner id:word check:word value:word view:ref<HashSet<SetTicket>> cap:word length:word h:word
+  call set_init<SetTicket> set 0 else refused
+  set id key_tag
+  xor check value_tag 90
+  owner.from payload value_tag check else no_item
+  pack item id payload
+  call first_set_put set item via -> stored inspect
+stored:
+  set result 1
+  drop set
+  return ok
+inspect:
+  ref.local view set
+  call set_capacity_ref<SetTicket> view cap else release_view
+  drop view
+  call set_len<SetTicket> set length else failed_item
+  unpack item id payload
+  owner.load value payload 0 else failed_payload
+  set h 13
+  mul h h 33
+  add h h id
+  mul h h 33
+  add h h value
+  mul h h 33
+  add h h cap
+  mul h h 33
+  add h h length
+  mul h h 33
+  eq retry 0 -> return_payload retry_put
+retry_put:
+  pack item id payload
+  call first_set_put set item via else failed_item
+  add h h 1
+  jump finish
+return_payload:
+  drop payload
+finish:
+  drop set
+  set result h
+  return ok
+release_view:
+  drop view
+failed_item:
+  drop item
+  jump no_item
+failed_payload:
+  drop payload
+no_item:
+  drop set
+refused:
+  return err
+end

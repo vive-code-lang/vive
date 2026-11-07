@@ -5,13 +5,17 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 
 from check import BIN, CORE, HERE, MASK, build, digest
 
+sys.path.insert(0, str(HERE.parent / "hash-storage"))
+from hash_backing import BACKING
+
 
 def expected(is_map, n, target, deny):
-    backing = 1 if is_map else 2
+    backing = BACKING["map" if is_map else "set"].initial_allocations(n)
     payloads = [(8, 17)] * n
     if is_map:
         payloads = [x for i in range(n) for x in ((8, 17), (16, i))]
@@ -33,7 +37,7 @@ def expected(is_map, n, target, deny):
 
 
 def rejected(tmp):
-    std = os.path.relpath(CORE / "std/owned_hash_map.vive", tmp)
+    std = os.path.relpath(CORE / "std/owned_hash_map.vive", tmp.resolve())
     cases = {
         "query_origin": (
             "proc bad in map:ref<HashMap<word,word>> q:ref<word> v?:ref<word>@q ok map q v err map q\n"

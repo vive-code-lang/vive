@@ -1,0 +1,30 @@
+import ../../std/utf8_view.vive
+
+proc main in result?:word ok result err -
+  locals text:Utf8String scalar:Utf8Scalar view:ref<Utf8String> value:word byte:word index:word
+  call utf8_string_new text ?
+  call utf8_scalar_from_word 65 scalar else closed
+  call utf8_string_push text scalar else held
+  drop scalar
+  call utf8_scalar_from_word 1114111 scalar else closed
+  call utf8_string_insert text 0 scalar else held
+  drop scalar
+  call utf8_string_remove text 0 scalar else closed
+  call utf8_scalar_value scalar value else held
+  drop scalar
+  ref.local view text
+  set index 0
+  call utf8_string_byte view index byte else borrowed
+  drop view
+  drop text
+  add result value byte
+  return ok
+borrowed:
+  drop view
+  jump closed
+held:
+  drop scalar
+closed:
+  drop text
+  return err
+end
