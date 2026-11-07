@@ -33,6 +33,36 @@ remain distinct facts. A library can hide their repetitive plumbing without
 hiding failure policy. The compiler must reject unsupported transitions, not
 invent completion because an agent wrote less code.
 
+### Process identity: another concrete contract boundary
+
+The Surface qualification tooling exposed a source-level counterexample in its
+historical subprocess helper: a background `communicate` can reap the leader
+while the caller enters group cleanup. A later signal using that released numeric
+identity is not justified by the original ownership. No actual PID-reuse incident
+was observed. The separate [Linux helper](../../surface/tests/cross_layer/LINUX-PROCESSES.md)
+at `fb8bf7aeb` keeps IO workers from reaping and passes twelve deterministic fake
+tests; its real OS qualification remains separate.
+
+For the prospective S1 process profile, keep these facts distinct:
+
+| Fact | Remaining obligation |
+| --- | --- |
+| Leader exit observed without reaping | Settle any remaining group action while identity authority is retained |
+| Output pipe closed or drained | Establish process/group status separately |
+| Cancellation or group signal requested | Obtain the adapter's actual settlement evidence |
+| Leader reaped | Do not signal a saved numeric identity as though ownership remained |
+
+Linux permits exit observation without reaping. Its non-recycled-child guarantee
+also depends on signal flags and exclusive reaping, not just a local handle's
+type. A future checked adapter must account for those ambient capabilities or
+state the trusted boundary; a foreign global reaper cannot be made safe by
+shortening source syntax. [waitid semantics](https://man7.org/linux/man-pages/man2/waitpid.2.html),
+[identity conditions](https://man7.org/linux/man-pages/man2/pidfd_open.2.html).
+
+Use the descendant-held-pipe, interruption and already-exited-leader cases as
+S5 adapter holdouts. This adds a research case to the existing S1/S5 sequence;
+it selects no portable runtime, new Core operation or Surface process syntax.
+
 ## Findings from the implementation
 
 **Submission and cancellation.** `ShardRing` retains an operation and its backing

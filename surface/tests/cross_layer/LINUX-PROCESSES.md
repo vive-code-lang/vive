@@ -34,3 +34,16 @@ The standalone qualification rejects skipped/incomplete methods. Fake transport
 tests establish the modeled ordering; real owned-process smoke tests and an exact
 new helper selection are still required before A's runtime gate. This changes no
 language syntax, admission rule, Core ABI or paired specification contract.
+
+The closed environment also requires `SA_NOCLDWAIT` to be clear. Python's
+`getsignal` check observes the handler, not every `sigaction` flag; this helper
+does not independently enforce that ambient precondition. Linux documents
+nonignored `SIGCHLD`, no `SA_NOCLDWAIT` and no other reaper as the conditions
+preserving a terminated child's unrecycled PID. [Linux process identity](https://man7.org/linux/man-pages/man2/pidfd_open.2.html)
+and [non-reaping wait](https://man7.org/linux/man-pages/man2/waitpid.2.html).
+
+Python documents that `communicate` waits for termination as well as draining
+pipes, which is why moving it to a reader thread also moves reaping there.
+Its `os.waitid` interface is unavailable on macOS; the new helper's Linux
+capability gate preserves that explicit host boundary. [Subprocess API](https://docs.python.org/3.12/library/subprocess.html#subprocess.Popen.communicate),
+[waitid availability](https://docs.python.org/3.12/library/os.html#os.waitid).
