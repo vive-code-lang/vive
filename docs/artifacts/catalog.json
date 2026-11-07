@@ -591,5 +591,19 @@
       "directory": "surface/tests/count-iteration/bytes/results",
       "bytes": 251732
     }
+  ],
+  "count-bytes-tools": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "surface-count-bytes-normal-tools-20261107.tar.gz",
+      "directory": "surface/tests/count-iteration/bytes/normal-tools/results",
+      "bytes": 2788737
+    },
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "surface-count-bytes-normal-tools-restored-20261107.tar.gz",
+      "directory": "surface/tests/count-iteration/bytes/normal-tools/results",
+      "bytes": 147100
+    }
   ]
 }

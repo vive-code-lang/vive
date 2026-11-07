@@ -4655,7 +4655,7 @@
       "runtime_evidence": "docs/research/results/surface-count-iteration/summary.json",
       "runtime": "60 histories; 240 Reference/480 native observations;80 Rust builds;37 refusals;Source9c49a7393/actualCore0e10d74fa; explicit RUST_MIN_STACK=16777216. Earlier receipts/failures retain their own pins.",
       "byte_composition": {
-        "status": "bounded-runtime-pass-normal-tools-pending",
+        "status": "bounded-runtime-and-normal-tools-pass",
         "contract": "surface/tests/count-iteration/bytes/CONTRACT.md",
         "cases": "surface/tests/count-iteration/bytes/cases.json",
         "adoption": "surface/tests/count-iteration/bytes/adoption.json",
@@ -4670,7 +4670,17 @@
           "retired": 39,
           "host_misuse": 0
         },
-        "runtime_evidence": "surface/tests/count-iteration/bytes/results/summary.json"
+        "runtime_evidence": "surface/tests/count-iteration/bytes/results/summary.json",
+        "normal_tools": {
+          "revision": "078fe6627faef14c4cc9497b8ad95dbf93c6be44",
+          "ordinary_calls": 54,
+          "precise_refusals": 10,
+          "edited_Reference": 1,
+          "edited_native": 6,
+          "edited_retired": 3,
+          "scope": "Reused U02 history, actual edited path; separate from full runtime and its first diagnostic-placement failure.",
+          "evidence": "surface/tests/count-iteration/bytes/normal-tools/results/summary.json"
+        }
       }
     },
     "resource_count_composition": {

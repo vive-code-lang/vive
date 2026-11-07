@@ -650,7 +650,7 @@
         "optimized"
       ],
       "full_python_tests": 1849,
-      "status": "bounded runtime and restored saved inspection pass; normal context/edit pending",
+      "status": "bounded runtime, normal context/edit and both restored evidence gates pass",
       "limits": "Imports/resources/HostType/projections/Words, stored/returned/multiple/mutable roots remain refused; no new Core ABI or operation.",
       "runtime_revision": "4b67137d0de787cd0da14a52b8a7730a87bc94ec",
       "runtime": {
@@ -663,7 +663,19 @@
       "saved_inspection": "normal/optimized pass; four exact-cause corruption refusals per mode; no target replay",
       "summary": "surface/tests/count-iteration/bytes/results/summary.json",
       "retention": "count-bytes release group; 885+14 members verified after standard restore",
-      "normal_tool_contract": "198f5645b"
+      "normal_tool_contract": "198f5645b",
+      "normal_tools": {
+        "revision": "078fe6627faef14c4cc9497b8ad95dbf93c6be44",
+        "ordinary_calls": 54,
+        "precise_refusals": 10,
+        "edited_runtime_commands": 22,
+        "Reference": 1,
+        "native": 6,
+        "retired": 3,
+        "first_attempt": "b7 parent workspace guard caught provider snapshot diagnostic after successful tool/child observations; retained separately",
+        "summary": "surface/tests/count-iteration/bytes/normal-tools/results/summary.json",
+        "retention": "425+9 members; downloaded bounded recount checks 304 streams"
+      }
     },
     "byte_record_alternatives": {
       "source_revision": "1a0c598f415562bb6f82100d0ca3b5431d5a2205",

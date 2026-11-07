@@ -88,9 +88,17 @@ Jeff's measured workloads, not Root remeasurements or a universal performance wi
    specific causes. Both release assets standard-restore all 885+14 members with
    exact bytes/modes; the downloaded reader and primary member checker pass.
    The [summary](tests/count-iteration/bytes/results/summary.json) preserves the
-   boundaries. Normal context/edit integration is next, with its independent
+   boundaries. Normal context/edit integration now passes at `078fe6627`: 54
+   ordinary calls, ten precise refusals and a separately named actual edited
+   U02 path with one Reference/six native observations and three retired outputs.
+   Preserve the first receiver workspace failure. Corrected normal-tool release
+   retention and downloaded recount now pass all 425+9 members and 304 streams;
+   the [summary](tests/count-iteration/bytes/normal-tools/results/summary.json)
+   preserves the two attempts. Its independent
    [transaction packet](tests/count-iteration/bytes/normal-tools/CONTRACT.md)
-   frozen at `198f5645b`. No Core implementation/ABI changes.
+   was frozen at `198f5645b`. No Core implementation/ABI changes. Then return to
+   the four-condition supplied-context E05 cost study after its own readiness
+   and accounting controls, with no model request before registration.
 
 4. The [E05 grader](authoring/resources/maintenance/results/summary.json) remains
    qualified across its original prefix/corrected suffix. Actual model/context

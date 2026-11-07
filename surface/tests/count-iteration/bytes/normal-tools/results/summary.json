@@ -1,0 +1,101 @@
+{
+  "schema": "surface-count-bytes-normal-tools-summary/1",
+  "status": "passed-corrected-tool-transaction-and-restored-saved-recount",
+  "source_revision": "078fe6627faef14c4cc9497b8ad95dbf93c6be44",
+  "case_revision": "198f5645b2392ea7c30226c45f5c8a8ed412d6af",
+  "full_runtime_prerequisite": "4b67137d0de787cd0da14a52b8a7730a87bc94ec",
+  "actual_Core_build": "ab2abe19561b66705c342876053edaedc9932f82",
+  "Core_docs_review": "4b67137d0:surface/tests/count-iteration/bytes/core-review.json",
+  "normal_tools": {
+    "calls": 54,
+    "query_engines": [
+      "interpreted",
+      "compiled"
+    ],
+    "refusals": 10,
+    "refusals_per_engine": [
+      "old edit token: E_STALE",
+      "index assignment: S_CONTROL",
+      "incoming-root copy: S_VIEW",
+      "Source-only LF edit: E_STALE",
+      "provider-only LF edit: E_STALE"
+    ],
+    "coverage": [
+      "Complete/selected API",
+      "Dependency context: structured/source/auto",
+      "Actual atomic run-body publication with preserved mode",
+      "Source-only context revision versus provider-bound edit revision",
+      "Exact workspace bytes/identities and product inventory"
+    ]
+  },
+  "edited_path": {
+    "classification": "Reused independent U02 history, not a new holdout or full-runtime replay",
+    "input_hex": "102030",
+    "count": 3,
+    "before_words": [
+      1,
+      96
+    ],
+    "after_words": [
+      1,
+      80
+    ],
+    "commands": 22,
+    "Reference": 1,
+    "native": 6,
+    "retired": 3,
+    "modes": [
+      "O0",
+      "O2",
+      "fatal-ASan-UBSan"
+    ],
+    "placements": [
+      "left",
+      "right"
+    ],
+    "coalescing": "Both emissions admitted/snapshotted; equal product bytes execute once.",
+    "allocated_bytes_reclaimed": 2125824
+  },
+  "first_attempt": {
+    "source_revision": "b7b1de1ff9e0f378974209d8b71973823fc2d2fa",
+    "parent_status": "failed-count-bytes-normal-tools",
+    "failure": "Parent workspace guard caught provider-values-snapshot.json written into caller-owned edit workspace.",
+    "ordinary_calls": 54,
+    "child_commands": 22,
+    "Reference": 1,
+    "native": 6,
+    "retired": 3,
+    "allocated_bytes_reclaimed": 2125824,
+    "correction": "Move only edited-provider diagnostic snapshot to receiver-owned results; answers, compiler and workspace checks unchanged.",
+    "limits": "No invented first-parent final-tools record; successful child observations do not relabel failed parent."
+  },
+  "retention": {
+    "group": "count-bytes-tools",
+    "tag": "evidence-2026-11-05",
+    "primary": {
+      "asset": "surface-count-bytes-normal-tools-20261107.tar.gz",
+      "compressed_bytes": 202165,
+      "members": 425,
+      "raw_bytes": 2788737,
+      "sha256": "a3a8126986a37549c2e0664070327ec26ab98fbc631c2aaeba8027a4642d7bb3"
+    },
+    "verification": {
+      "asset": "surface-count-bytes-normal-tools-restored-20261107.tar.gz",
+      "compressed_bytes": 21426,
+      "members": 9,
+      "raw_bytes": 147100,
+      "sha256": "897a4a0c081529bf90ea659a9b9c475d321b8f1e6bff64dacfeca297f01ecd9b"
+    },
+    "downloaded": "All 425+9 members match bytes/modes/SHA256; bounded saved recount passes all 304 streams and both distinct attempts.",
+    "restore": "python3 scripts/artifacts.py restore count-bytes-tools --from release",
+    "source_capture": "First eleven sources captured before correction; corrected eleven match recorded Git blobs. Corrected capture has fresh post-run stat tuples, not reconstructed historical inodes."
+  },
+  "model_requests": 0,
+  "Rust_Cargo_outputs_created": false,
+  "limits": [
+    "Standalone context revision covers Source bytes, not provider/compiler; edit tokens separately bind canonical provider closure.",
+    "No facts/custody_basis/captured-worker authority follows.",
+    "Saved recount is not execution authentication, full context/editor/ABI reconstruction, physical-array replay or native correctness proof.",
+    "No source/whole-agent token, compile-speed, execution-speed, binary-size or broader lifecycle acceptance result."
+  ]
+}
