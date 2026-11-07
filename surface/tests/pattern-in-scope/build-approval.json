@@ -1,0 +1,117 @@
+{
+  "schema": "pattern-in-scope-build-approval/1",
+  "status": "Root-approved-completed-actual-build",
+  "build": {
+    "revision": "fbc5e80fc795024f12d9307a948958c1de44eb11",
+    "core_tree": "df85702d674e12560e51cd8d0bc0000deaf414a5",
+    "command": [
+      "/home/shahzad/~~/vive/.local/spec-tools/lean-4.19.0-linux/bin/lake",
+      "build",
+      "Vive",
+      "vive",
+      "declarations",
+      "nativeC"
+    ],
+    "environment": {
+      "HOME": "/home/shahzad",
+      "LANG": "en_US.UTF-8",
+      "PATH": "/home/shahzad/~~/vive/.local/spec-tools/lean-4.19.0-linux/bin:/usr/sbin:/usr/bin:/bin",
+      "LC_ALL": "C.UTF-8",
+      "TZ": "UTC",
+      "LEAN_NUM_THREADS": "1",
+      "PYTHONDONTWRITEBYTECODE": "1"
+    },
+    "tool_artifacts": [
+      {
+        "path": "/home/shahzad/~~/vive/core/.lake/build/bin/vive",
+        "bytes": 174225968,
+        "blob": "a897951aab7610d398d4252ef28fdcc7565387b7",
+        "identity": [
+          2096,
+          2402447,
+          174225968,
+          1794041113485706006,
+          1794041113493706005,
+          33261
+        ]
+      },
+      {
+        "path": "/home/shahzad/~~/vive/core/.lake/build/bin/declarations",
+        "bytes": 37678128,
+        "blob": "80451abd142a378cc345abf1aa2212abc3db9608",
+        "identity": [
+          2096,
+          2378177,
+          37678128,
+          1794041018989722806,
+          1794041018989722806,
+          33261
+        ]
+      },
+      {
+        "path": "/home/shahzad/~~/vive/core/.lake/build/bin/nativeC",
+        "bytes": 172049112,
+        "blob": "50bf1ecc6544538bb4f004de59b7cf1039a35d3d",
+        "identity": [
+          2096,
+          2402441,
+          172049112,
+          1794041110573706558,
+          1794041110585706556,
+          33261
+        ]
+      }
+    ],
+    "cwd": "/home/shahzad/~~/vive/core",
+    "targets": [
+      "Vive",
+      "vive",
+      "declarations",
+      "nativeC"
+    ],
+    "report_blob": "6250c050bfb369760a60719a9aa565a9b01b157d",
+    "critical_input_count": 18,
+    "full_tracked_Core_inventory": "Exact object/mode/path inventory retained in the fixed report; critical list is not a complete semantic footprint theorem.",
+    "incremental_observation": {
+      "controller_elapsed_seconds": "19.047456439002417",
+      "all_three_bytes_and_identity6_unchanged": true,
+      "meaning": "Observed successful new incremental invocation at fbc111. Existing installed9f tools were reused; no new relink or cold-build claim."
+    }
+  },
+  "preceding_actual_build": {
+    "revision": "9f17e4142067202f8ecbd813e88da33c60f72d40",
+    "core_tree": "84eeca00015c02223d90a3b13df8e344a64d3771",
+    "report_blob": "24dbad0f396573f5112f1d11a9e5300280e82f7f",
+    "controller_elapsed_seconds": "1648.3318378829863",
+    "observation": "All three installed ELF byte objects and identity6 changed from5d8. The complete guarded command exited0; no independent source-to-artifact or link-event theorem follows."
+  },
+  "theorem_audit": {
+    "revision": "fbc5e80fc795024f12d9307a948958c1de44eb11",
+    "core_tree": "df85702d674e12560e51cd8d0bc0000deaf414a5",
+    "command": [
+      "/home/shahzad/~~/vive/.local/spec-tools/lean-4.19.0-linux/bin/lake",
+      "env",
+      "lean",
+      "Audit.lean"
+    ],
+    "cwd": "/home/shahzad/~~/vive/core",
+    "report_blob": "23945c755dba4e5628fc3949f404212ece58c58d",
+    "stdout_blob": "cc53b43996b9e788a39b34374aff2547f2d13d7b",
+    "stderr_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+    "theorem_count": 9930,
+    "allowed_axioms": [
+      "propext",
+      "Quot.sound",
+      "Classical.choice"
+    ],
+    "boundary": "Transitive theorem-dependency audit only; not Source/native compiler refinement or host/adapter correctness."
+  },
+  "verification": {
+    "source": "Observed clean fixedHEAD/fullCore tree at actual invocation and guarded source/tool identities;18critical inputs and all recursive Core objects retained.",
+    "streams": "Complete actual waited command/exit/bytes preserved in the fixed raw build report.",
+    "artifacts": "Ordered3 actual ELF fullbytes and identity6 checked before/after, including subsequent actual provider/audit runs.",
+    "history": "Historical5d8 report and separate ab2 backups remain intact; no9f byte backup was needed before the followup because no9f runtime consumer existed."
+  },
+  "trust": "Explicit Root-selected fixed Git authority following actual observations. Installed toolchain/cache/OS trust remains; no atomic snapshot, reproducible-build proof, captured-query replacement or caller-offered self-status authority.",
+  "remaining": "Separate complete provider intake and independent Source/Core/Reference/native and normal edit qualification are still required."
+}
