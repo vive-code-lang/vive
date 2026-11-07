@@ -236,6 +236,13 @@ def driver_class(old):
             r.h['prerequisites'].reader(values['reader'],r.h['positive'],self.adapter,ROOT)
             r.h['prerequisites'].transport(values['transport'],r.h['transport_gate'],ROOT)
             r.data['prerequisites']=dict(reader='pure-recount-historical5d',Result2='pure-recount-historicald9',historical_tools='record-only')
+            if a.authority_only:
+                r.guard('authority-only-final')
+                need(r.data['commands']==[] and r.owned==[], 'authority-only preflight launched a target')
+                r.data.update(status='passed-pattern-in-scope-authority-preflight',counts_executed=False,
+                    completed_actors=0,validated_actors=0,remaining_outputs=[])
+                r.save()
+                return
             self.prepare_current_providers();r.data['status']='running';r.save()
 
         def prepare_current_providers(self):
@@ -373,6 +380,7 @@ def main():
     for name in ('build-report','reader-report','transport-report','artifacts'):
         parser.add_argument('--'+name,required=True,type=Path)
     parser.add_argument('--cc',default='/usr/sbin/clang');parser.add_argument('--variant-refusal',action='store_true')
+    parser.add_argument('--authority-only',action='store_true')
     args=parser.parse_args()
     need(Path(__file__).resolve()==ROOT/HERE/'replay.py','promote/freeze this receiver before use')
     import subprocess
@@ -384,7 +392,9 @@ def main():
     old=load(ROOT/LEGACY,'_inside_scope_stable_replay',raw)
     driver=None;failure=None
     try:
-        driver=driver_class(old)(args);driver.preflight();driver.admissions();driver.runtime();driver.finish()
+        driver=driver_class(old)(args);driver.preflight()
+        if not args.authority_only:
+            driver.admissions();driver.runtime();driver.finish()
     except BaseException as error:
         failure=error
         if driver is not None:driver.r.fail(error,driver.stage)
@@ -401,7 +411,7 @@ def main():
                 r.fail(error,'owned-output-cleanup');failure=failure or error
             r.save()
     if failure is not None:raise failure
-    print('passed-pattern-in-scope-replay');return 0
+    print('passed-pattern-in-scope-authority-preflight' if args.authority_only else 'passed-pattern-in-scope-replay');return 0
 
 
 if __name__=='__main__':

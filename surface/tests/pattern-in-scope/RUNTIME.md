@@ -28,7 +28,12 @@ and their immediate positives without compiler imports/processes inside the
 pure guard. Run check_reuse.py with --receiver-blob selected from Git and fresh
 --out directories: six positives/five file/input faults per mode exercise the
 actual receiver method and published retain/regular utilities without a factory.
-These are pure controls; full approval/preflight refusals remain separate.
+These are pure controls. Before client targets, --authority-only validates
+actual selected build/tool records, packets and prerequisites without launching
+a Core or native actor. Its status and counts_executed=false cannot stand in
+for runtime. Wrong approval/report controls must refuse at zero actors, followed
+by an immediate correct authority-only positive. This option creates a fresh
+receipt, not a new admission authority.
 
 Root selects the exact current producer revision externally after committing
 this receiver. A qualification command uses these fixed approval objects:
