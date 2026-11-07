@@ -1,0 +1,117 @@
+{
+  "schema": "scoped-recovery-additive-owner-misuse/1",
+  "status": "independent-source-derived-expectations-unrun; not part of runtime662",
+  "frozen_positive_revision": "2ec39bc78249189b812f11c2ea391a284bb619b7",
+  "positive_anchors": [
+    {
+      "local": "positive-source.vive",
+      "git_path": "surface/tests/context/scoped-recovery/candidate-main.vive",
+      "bytes": 919,
+      "blob": "815b16f1fdcc6d3183fa723fcdd406d63baed175",
+      "sha256": "cf0016ae6d8f00981e33b0e9bd1a03e4ee8356a35484bfcbecf1f18c59a0117f"
+    },
+    {
+      "local": "positive-core.vive",
+      "git_path": "surface/tests/context/scoped-recovery/core-controls/after.vive",
+      "bytes": 2083,
+      "blob": "cd0fc17ecfbcef547d35810a21f6fefa6e551bab",
+      "sha256": "c9ef041c63e661ee8364b22fe86f09b4506c6bc2dc257bfaf686889b17794c3e"
+    }
+  ],
+  "provider": {
+    "local": "provider.vive",
+    "git_path": "surface/tests/context/scoped-recovery/core-controls/provider.vive",
+    "bytes": 1091,
+    "blob": "aa3cdb92e5f1d93ce57dcd991b9fdff7f07fb614",
+    "sha256": "55ed190a946e374c49430617779e64af197e9759cc7b527e6d551e0f69a1d5fa",
+    "closure": [],
+    "nominal": "Reader",
+    "kind": "opaque Core resource; no raw-word substitution",
+    "close_reader": {
+      "owner_formal": {
+        "name": "resource",
+        "entry": true,
+        "ok": false,
+        "err": false
+      },
+      "data_formal": {
+        "name": "data",
+        "entry": false,
+        "ok": true,
+        "err": true
+      }
+    }
+  },
+  "controls": [
+    {
+      "id": "OM01-Source-take-twice",
+      "source": "source-take-twice.vive",
+      "bytes": 948,
+      "blob": "3cf4c0eea59ef22581f2687fc885435a312c2231",
+      "sha256": "d16cdd830c47f5c52f2d29796783d46eef497a141ad9b2c5b4527fff11e7f1c7",
+      "positive": "positive-source.vive",
+      "function": "worker",
+      "expected": {
+        "admission": "refused",
+        "stage": "ordinary complete Source ownership validation (including the mandatory private planning walk)",
+        "code": "S_RESOURCE",
+        "anchor": {
+          "line": 23,
+          "column": 25,
+          "token": "h",
+          "line_text": "  again := close_reader(h)?;"
+        },
+        "message": "owner is unavailable or already consumed",
+        "success_stream_absent": true
+      },
+      "reason": "The first close_reader(h) is the typed OwnerCall take. Its success and refusal both remove the exact acquired Reader Binding. Propagation on refusal leaves the function; on success the second call names that same unavailable Binding. A fresh scalar Done binding avoids duplicate-name and type errors. The fallback_trap sibling/public run and all declarations are unchanged."
+    },
+    {
+      "id": "OM02-Core-take-twice",
+      "source": "core-take-twice.vive",
+      "bytes": 2134,
+      "blob": "876e31d745a8fac2c1873888084905af49ad1561",
+      "sha256": "138e5325890f9a2a1661001db3f03f839a6d67ef06277c36cb216530e287547c",
+      "positive": "positive-core.vive",
+      "function": "settle",
+      "expected": {
+        "admission": "refused",
+        "stage": "Core checked graph call slot-state admission",
+        "message_contains": "'h' is not definitely live (possibly moved, dropped, or uninitialized)",
+        "source_anchor": {
+          "line": 6,
+          "column": 21,
+          "token": "h",
+          "line_text": "  call close_reader h again else failed"
+        },
+        "Core_diagnostic_code": "not invented; Core public check emits textual checked-graph failure",
+        "success_stream_absent": true
+      },
+      "reason": "The first close_reader has Reader entry live but no Reader on either exit. Its successful continuation therefore makes settle local/formal h vacant. A second typed close requires the same h live. Fresh local again:word is initially vacant, so the output argument introduces no occupied-output confound. No public signature/private visibility/grant/host ABI change is needed."
+    }
+  ],
+  "preservation": {
+    "manual_histories": "original16/32 edition records unchanged",
+    "runtime_plan": "original652+10 unchanged; these controls not executed or counted there",
+    "public_API": "No public Source/Core header change, no owner crosses host ABI",
+    "Core_private_settle_header": "unchanged",
+    "trap_cleanup": "unchanged source; neither invalid program is eligible for emission/runtime"
+  },
+  "proposed_gate": "Root selects exact current source/build/library authority outside request. Check provider with actual Core and capture complete interface/one-source closure, then fresh positive and negative Source checks and fresh positive/negative Core checks. Raw CoreLibrary may use that matched actual snapshot; ordinary compiled CLI query path, if selected, must record real subordinate query/Lake work. No missing-library or syntax failure counts as owner rejection.",
+  "unrun": {
+    "compiler_imports": 0,
+    "Source_checks": 0,
+    "Core_checks": 0,
+    "queries": 0,
+    "builds": 0,
+    "Reference": 0,
+    "native": 0,
+    "models": 0
+  },
+  "limits": [
+    "Prospective diagnostics/anchors are source-derived before target feedback; no actual refusal observed.",
+    "Core printed path/pc context is not predicted; require the exact unavailable-owner message and independently frozen source location.",
+    "Source and Core guards establish their own bounded ownership contracts, not a full static-parity or native correctness theorem.",
+    "This packet does not mutate behavior oracles, replace positive controls with status-only evidence or claim issue320 owner-misuse acceptance."
+  ]
+}

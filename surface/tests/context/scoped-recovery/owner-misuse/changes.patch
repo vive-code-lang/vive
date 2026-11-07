@@ -1,0 +1,23 @@
+--- positive-source.vive
++++ source-take-twice.vive
+@@ -20,6 +20,7 @@
+     return Err(work_code);
+   }
+   done := close_reader(h)?;
++  again := close_reader(h)?;
+   return Ok(v);
+ }
+ 
+--- positive-core.vive
++++ core-take-twice.vive
+@@ -1,8 +1,9 @@
+ import provider.vive
+ 
+ private proc settle in h:Reader val kind:word val value:word tag?:word payload?:word ok tag payload err -
+-  locals code:word
++  locals code:word again:word
+   call close_reader h code else close_error
++  call close_reader h again else failed
+   eq code 0 else failed
+   jump publish
+ close_error:

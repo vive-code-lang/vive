@@ -1,0 +1,62 @@
+{
+  "schema": "scoped-recovery-owner-misuse-source-freeze/1",
+  "status": "source-only-unrun",
+  "files": [
+    {
+      "path": "README.md",
+      "bytes": 2901,
+      "mode": "0o644",
+      "blob": "00f03db2ee8c36b3f0f983d43cc9bac47e35f9ae",
+      "sha256": "6303d72300bac2b87f4bb452566bded6916990bdf8a3777e9a4eeec7edcb6b5e"
+    },
+    {
+      "path": "cases.json",
+      "bytes": 5580,
+      "mode": "0o644",
+      "blob": "bbd647815bbe86ebc40f8a910f186eb145fe3be9",
+      "sha256": "f33026d97257b963808cbcbe1b1b0817ce7a88e836dd913f20d4b391d22bf9e2"
+    },
+    {
+      "path": "changes.patch",
+      "bytes": 571,
+      "mode": "0o644",
+      "blob": "687111156f48828ad03271b658ad86b7e6ffaec3",
+      "sha256": "5d4f5cd51df7cd56afc3edefa392c2d2833d9480b00011392a811c62c308f7b5"
+    },
+    {
+      "path": "core-take-twice.vive",
+      "bytes": 2134,
+      "mode": "0o644",
+      "blob": "876e31d745a8fac2c1873888084905af49ad1561",
+      "sha256": "138e5325890f9a2a1661001db3f03f839a6d67ef06277c36cb216530e287547c"
+    },
+    {
+      "path": "positive-core.vive",
+      "bytes": 2083,
+      "mode": "0o644",
+      "blob": "cd0fc17ecfbcef547d35810a21f6fefa6e551bab",
+      "sha256": "c9ef041c63e661ee8364b22fe86f09b4506c6bc2dc257bfaf686889b17794c3e"
+    },
+    {
+      "path": "positive-source.vive",
+      "bytes": 919,
+      "mode": "0o644",
+      "blob": "815b16f1fdcc6d3183fa723fcdd406d63baed175",
+      "sha256": "cf0016ae6d8f00981e33b0e9bd1a03e4ee8356a35484bfcbecf1f18c59a0117f"
+    },
+    {
+      "path": "provider.vive",
+      "bytes": 1091,
+      "mode": "0o644",
+      "blob": "aa3cdb92e5f1d93ce57dcd991b9fdff7f07fb614",
+      "sha256": "55ed190a946e374c49430617779e64af197e9759cc7b527e6d551e0f69a1d5fa"
+    },
+    {
+      "path": "source-take-twice.vive",
+      "bytes": 948,
+      "mode": "0o644",
+      "blob": "3cf4c0eea59ef22581f2687fc885435a312c2231",
+      "sha256": "d16cdd830c47f5c52f2d29796783d46eef497a141ad9b2c5b4527fff11e7f1c7"
+    }
+  ]
+}
