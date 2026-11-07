@@ -1,0 +1,141 @@
+Task ID: E05-retained-helper-error-zero
+Condition: core-full
+Language: core; context: full
+
+Task
+Change relay so that it returns ordinary Err(0), rather than ordinary Ok(0), while retaining the exact incoming Reader on both ordinary exits. Do not read, close, acquire, replace, store or return a Reader from relay. The owning caller must remain unchanged and perform the sole close. Its existing cleanup-error precedence, including cleanup Err9 over helper Err0, must remain intact. The selected read payload guard must still trap before relay on malformed input; pending-trap cleanup must discard malformed cleanup payloads. Preserve acquisition refusal, zero trips, the real continue, input/output ABI, all declared bounds and all other functions. Err0 is a real ordinary error, not missing output or a modeled trap. Alternative valid in-scope bodies are accepted; no canonical source text is required.
+
+Response contract
+Supply only relay's procedure body: optional locals line, instructions and local labels; omit its proc header and terminal end. The fixed header declares Reader h live on both ok and err exits, with tag/payload initially vacant and published on ok. word is unsigned64. set copies a literal/operand; return ok publishes the declared ok slots; return err is the modeled-trap exit retaining h. Ordinary Result is represented inside Core ok: tag0=Ok, tag1=Err, payload carries the value/code, including0. It is not Core err. Keep h untouched and live; the supplied real run and settle bodies own cleanup. Preserve output occupancy: a modeled trap leaves tag/payload absent. The exact typed Reader provider is supplied, not a synthetic word handle. These finite direct-Core controls do not recreate all Source nominal/refinement/original-owner static guarantees.
+
+Fixed target header
+```text
+private proc relay in h:Reader tag?:word payload?:word ok h tag payload err h
+```
+Exact before body
+```text
+  set tag 0
+  set payload 0
+  return ok
+```
+Complete handwritten before client
+```text
+import provider.vive
+
+private proc settle in h:Reader val kind:word val work:word tag?:word payload?:word ok tag payload err -
+  locals code:word
+  call close_reader h code else close_error
+  eq code 0 else failed
+  set tag kind
+  set payload work
+  return ok
+close_error:
+  le code 63 else failed
+  set tag 1
+  set payload code
+  return ok
+failed:
+  return err
+end
+
+private proc relay in h:Reader tag?:word payload?:word ok h tag payload err h
+  set tag 0
+  set payload 0
+  return ok
+end
+
+proc idle in val limit:word tag?:word payload?:word ok = tag payload err =
+  le limit 3 else failed
+  set tag 0
+  set payload 0
+  return ok
+failed:
+  return err
+end
+
+proc run in val limit:word tag?:word payload?:word ok = tag payload err =
+  locals h:Reader data:word i:word total:word result_tag:word result_value:word
+  le limit 3 else failed
+  call open_reader h data else open_error
+  set i 0
+  set total 0
+loop:
+  lt i limit -> body finish
+body:
+  eq i 0 -> latch read
+read:
+  drop data
+  call read_reader h data -> read_ok read_error
+read_ok:
+  le data 63 else unwind
+  call relay h result_tag result_value else unwind
+  eq result_tag 0 -> relay_ok relay_error
+relay_ok:
+  drop result_tag
+  drop result_value
+  jump latch
+relay_error:
+  call settle h 1 result_value tag payload else failed
+  return ok
+latch:
+  add i i 1
+  jump loop
+read_error:
+  le data 63 else unwind
+  call settle h 1 data tag payload else failed
+  return ok
+finish:
+  call settle h 0 total tag payload else failed
+  return ok
+unwind:
+  drop data
+  call close_reader h data -> failed failed
+open_error:
+  le data 63 else failed
+  set tag 1
+  set payload data
+  return ok
+failed:
+  return err
+end
+```
+Complete unchanged Core provider
+```text
+# The representation is module-private because this is a resource.
+resource Reader handle:word
+private foreign trusted nounwind proc raw_open c vloop_open in handle?:word data?:word ok handle data err data
+private foreign trusted nounwind proc raw_read c vloop_read in handle:word data?:word ok handle data err handle data
+private foreign trusted nounwind proc raw_close c vloop_close in handle:word data?:word ok data err data
+
+proc open_reader in resource?:Reader data?:word ok resource data err data
+  locals handle:word
+  call raw_open handle data else refused
+  pack resource handle
+  return ok
+refused:
+  return err
+end
+
+proc read_reader in resource:Reader data?:word ok resource data err resource data
+  locals handle:word
+  unpack resource handle
+  call raw_read handle data -> read_ok read_error
+read_ok:
+  pack resource handle
+  return ok
+read_error:
+  pack resource handle
+  return err
+end
+
+proc close_reader in resource:Reader data?:word ok data err data
+  locals handle:word
+  unpack resource handle
+  call raw_close handle data else failed
+  return ok
+failed:
+  return err
+end
+```
+
+Return only the replacement relay body in the specified language-specific form. Do not change any other source or the provider.

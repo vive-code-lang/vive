@@ -1,0 +1,78 @@
+import provider.vive
+
+private proc settle in h:Reader val kind:word val work:word tag?:word payload?:word ok tag payload err -
+  locals code:word
+  call close_reader h code else close_error
+  eq code 0 else failed
+  set tag kind
+  set payload work
+  return ok
+close_error:
+  le code 63 else failed
+  set tag 1
+  set payload code
+  return ok
+failed:
+  return err
+end
+
+private proc relay in h:Reader tag?:word payload?:word ok h tag payload err h
+  set tag 0
+  set payload 0
+  return ok
+end
+
+proc idle in val limit:word tag?:word payload?:word ok = tag payload err =
+  le limit 3 else failed
+  set tag 0
+  set payload 0
+  return ok
+failed:
+  return err
+end
+
+proc run in val limit:word tag?:word payload?:word ok = tag payload err =
+  locals h:Reader data:word i:word total:word result_tag:word result_value:word
+  le limit 3 else failed
+  call open_reader h data else open_error
+  set i 0
+  set total 0
+loop:
+  lt i limit -> body finish
+body:
+  eq i 0 -> latch read
+read:
+  drop data
+  call read_reader h data -> read_ok read_error
+read_ok:
+  le data 63 else unwind
+  call relay h result_tag result_value else unwind
+  eq result_tag 0 -> relay_ok relay_error
+relay_ok:
+  drop result_tag
+  drop result_value
+  jump latch
+relay_error:
+  call settle h 1 result_value tag payload else failed
+  return ok
+latch:
+  add i i 1
+  jump loop
+read_error:
+  le data 63 else unwind
+  call settle h 1 data tag payload else failed
+  return ok
+finish:
+  call settle h 0 total tag payload else failed
+  return ok
+unwind:
+  drop data
+  call close_reader h data -> failed failed
+open_error:
+  le data 63 else failed
+  set tag 1
+  set payload data
+  return ok
+failed:
+  return err
+end
