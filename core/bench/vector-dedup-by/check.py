@@ -9,6 +9,8 @@ import sys
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+sys.path.insert(0, str(HERE.parent))
+from host_oracle import run_lean
 from vector_replay import replay, schedule
 
 CORE = HERE.parents[1]
@@ -111,7 +113,7 @@ def run(out,issuer):
     source=HERE/'trace.vive'
     (out/'checked.stdout').write_bytes(sp.check_output([bins/'vive','check',source]))
     code=sp.check_output([bins/'nativeC','export',source,'dedup_trace','vive_dedup'],text=True)
-    worker=sp.check_output(['lean','--run',HERE.parent/'slice-match/query-only/Worker.lean',source,'dedup_trace','touch'],text=True).strip()
+    worker=run_lean(issuer, HERE.parent / 'slice-match/query-only/Worker.lean', source, 'dedup_trace', 'touch')
     observed,count=re.subn(rf'(static inline (?:bool|int) {worker}\(vv_owner \*restrict a0,[^\n]+\) \{{)',
                            r'\1\n  record_touch(a0);',code)
     assert count==1,worker

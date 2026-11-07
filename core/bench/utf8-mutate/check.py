@@ -8,7 +8,7 @@ import subprocess
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from host_oracle import reference as replay_reference
+from host_oracle import run_lean
 
 HERE=Path(__file__).resolve().parent
 MAX=2**64-1
@@ -129,7 +129,7 @@ def qualify(issuer,out):
             else:setup+=1
             if i%139==0 or (i>=len(normal) and i%53==0):
                 print(*row[:7],ok,attempts,len(row[7]),*row[7],*frame,file=f);refs+=1
-    reference=replay_reference(issuer, HERE/'Reference.lean', source, out/'reference.tsv')
+    reference=run_lean(issuer, HERE/'Reference.lean', source, out/'reference.tsv')
     assert reference==f'{refs} complete mutation frames'
     controls={}
     for file,entry,reason in [('self-append','self_append','live read span or reference'),('forge','forged','private')]:

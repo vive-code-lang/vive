@@ -6,7 +6,7 @@ import subprocess
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from host_oracle import reference as replay_reference, rust_profiles
+from host_oracle import run_lean, rust_profiles
 
 
 
@@ -33,7 +33,7 @@ def main():
     oracle = output / "release/oracle"
     tape = output / "rust-reference.tsv"
     tape.write_text(run(oracle, "reference"))
-    replay = replay_reference(issuer, here / "CapacityReference.lean", source, tape)
+    replay = run_lean(issuer, here / "CapacityReference.lean", source, tape)
     reference = json.loads(run(binaries / "nativeC", "reference", source, "main"))
     fixture = int(run(oracle, "fixture"))
     assert reference == {"status": "ok", "result": fixture}

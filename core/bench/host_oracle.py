@@ -32,6 +32,7 @@ def rust_profiles(output, oracle, sources, includes, cc, rustc):
     return profiles
 
 
-def reference(issuer, driver, *inputs):
+def run_lean(issuer, driver, *inputs):
+    """Run the driver with the selected Core build on Lean's module path."""
     command = [os.environ.get("LAKE", "lake"), "-d", issuer, "env", "lean", "--run", driver, *inputs]
     return subprocess.check_output(command, text=True).strip()

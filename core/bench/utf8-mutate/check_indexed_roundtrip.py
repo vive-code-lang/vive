@@ -10,7 +10,7 @@ import sys
 from check import HERE, run
 
 sys.path.insert(0, str(HERE.parent))
-from host_oracle import reference
+from host_oracle import run_lean
 
 
 def replay_histories(issuer, histories, output):
@@ -28,7 +28,7 @@ def replay_histories(issuer, histories, output):
             frame = bytes.fromhex(result[0]) if result else b""
             print(*args, ok, attempts, len(raw), *raw, *frame, file=saved)
             counts[operations[op]] += 1
-    observed = reference(issuer, HERE / "Reference.lean", HERE / "workload.vive", tape)
+    observed = run_lean(issuer, HERE / "Reference.lean", HERE / "workload.vive", tape)
     if observed != f"{sum(counts.values())} complete mutation frames":
         raise AssertionError(observed)
     return dict(counts)

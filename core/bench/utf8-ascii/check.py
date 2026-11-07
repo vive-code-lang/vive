@@ -8,7 +8,7 @@ import sys
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
-from host_oracle import reference, rust_profiles
+from host_oracle import run_lean, rust_profiles
 
 
 CASES = {
@@ -28,7 +28,7 @@ def check(name, issuer, output, cc, rustc):
                              [output, issuer / "runtime", HERE.parent / "owned-vector"], cc, rustc)
     tape = output / "rust-reference.tsv"
     tape.write_bytes(subprocess.check_output([output / "release/oracle", "reference"]))
-    replay = reference(issuer, HERE / reader, source, tape)
+    replay = run_lean(issuer, HERE / reader, source, tape)
     (output / "reference.txt").write_text(replay + "\n")
     return dict(profiles=profiles, reference=replay)
 

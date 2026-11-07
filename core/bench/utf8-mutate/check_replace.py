@@ -9,7 +9,7 @@ import sys
 from check import MAX, run
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from host_oracle import reference as replay_reference
+from host_oracle import run_lean
 
 HERE = Path(__file__).resolve().parent
 
@@ -124,7 +124,7 @@ def qualify(issuer, out):
             if selected:
                 print(*row[:7],ok,attempts,len(dest),len(donor),*dest,*donor,*frame,file=f)
                 ref_count += 1
-    ref = replay_reference(issuer, HERE/"ReplaceReference.lean", HERE/"replace.vive", out/"reference.tsv")
+    ref = run_lean(issuer, HERE/"ReplaceReference.lean", HERE/"replace.vive", out/"reference.tsv")
     assert ref == f"{ref_count} complete two-string frames"
     assert len(geometry)==5 and len(dispositions)==7
     q = dict(source=run(["git","-C",HERE,"rev-parse","HEAD"]).stdout.strip(),issuer=run(["git","-C",issuer,"rev-parse","HEAD"]).stdout.strip(),
