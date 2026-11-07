@@ -109,3 +109,11 @@ manual values, commands, native mode flags, source/interface association and
 persisted retirement identities from saved files through explicit relocation maps.
 It executes no compiler/client and offers no execution authentication or new proof.
 Release retention and downloaded inspection are recorded separately from the run.
+
+The [qualified summary](results/summary.json) records producing pins, separate
+first failures and restore instructions. All 1,610 primary members standard-restore
+with exact bytes/modes; the downloaded saved reader passes. Four controlled
+corruptions reject wrong results, Boolean/numeric confusion, a wrong Fault site
+and falsified sanitizer flags. These are saved-record checks, not client replays.
+The complete source screen still misses the minimum: 429 versus 812/814 tokens,
+or 487 versus 870/872 with the same provider. No model usage has been measured.

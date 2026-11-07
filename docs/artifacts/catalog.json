@@ -549,5 +549,19 @@
       "source_revision": "c599152abcd7ddc2e961096a36c7d902c715c39f",
       "source_revision_scope": "First-try208-command Source/Core policy qualification, independent7histories perpolicy, wrongpolicy refusals/E05 regressions; separate14-command admission and rawsourcecount. No model or whole-agent2x result."
     }
+  ],
+  "byte-record": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "surface-byte-record-qualification-20261107.tar.gz",
+      "directory": "surface/authoring/bytes/record-filter/results",
+      "bytes": 2793788
+    },
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "surface-byte-record-restored-inspection-20261107.tar.gz",
+      "directory": "surface/authoring/bytes/record-filter/results",
+      "bytes": 461929
+    }
   ]
 }

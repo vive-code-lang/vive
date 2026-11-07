@@ -63,16 +63,17 @@ Jeff's measured workloads, not Root remeasurements or a universal performance wi
    Source/Core observations, exact wrong-policy refusals and default-grader
    regressions. Each new Source program uses 245/246 tokens, 87 fewer than its
    explicit form. With provider500/501 the minimum source floor remains missed.
-2. The [byte-record client](authoring/bytes/record-filter/README.md) now has a
-   frozen sixteen-history independent contract, an existing-while Surface client
-   and a separately authored factored Core control. Source normal tools and four
-   generated Core admissions/snapshots pass fourteen commands; the handwritten
-   Core passes its own check/snapshot. Two original fixture-spelling failures
-   remain retained. Runtime is next: 49 Reference/294 guarded native observations,
-   plus 120 separately classified host controls. The first 47-command attempt
-   exposed an incorrect test assumption about caller-provided alignment, with a
-   separate scanner cleanup failure; both remain retained. The explicit host
-   correction preserves all sixteen application outcomes. No full pass yet.
+2. The [byte-record client](authoring/bytes/record-filter/results/summary.json)
+   passes 618 commands at `7faebd77c`: 49 Reference observations, 294 guarded
+   native observations and 120 Source-inline host checks. All 57 binaries are
+   retired. Original sixteen manual histories remain independent of both clients;
+   the original alignment-test/scanner failures and explicit correction remain
+   separate. Saved inspection passes on staged and downloaded data; four precise
+   corrupted copies reject. All 1,610 primary members restore byte/mode exactly.
+   Source429 versus Core812/814, or with provider487 versus870/872, still misses
+   the minimum source floor. Next qualify the existing-pattern Source and smaller
+   independently reasoned Core against original16 plus4 additive guard histories.
+
 3. Investigate owner-free for×Bytes as one optional bounded composition. Existing
    preflight refuses builtin carriers; a narrower admission requires source,
    emitter, independent misuse and paired-spec review. It must not delay the
@@ -105,7 +106,8 @@ limit and the inspector's first set-serialization failure/correction.
 
 The earlier 216 completed native outputs reclaimed 155,385,856 allocated file
 bytes; four initial grader outputs reclaimed another 98,304 and five counted-
-policy outputs another 122,880.
+policy outputs another 122,880. The byte run retires 57 more outputs
+(40,726,528 allocated bytes), plus 2,154,496 from its original failed attempt.
 Verified staging retirement reclaimed another 176,037,888, including 82,698,240
 from the completed editor/facts/intake/source-screen copies after byte/mode and
 active-consumer checks. Keep shared Core Lake outputs and the separately retained historical query ELF/build record

@@ -1,0 +1,166 @@
+{
+  "schema": "surface-byte-record-development-summary/1",
+  "status": "passed-bounded-Source-Core-Reference-native",
+  "source_revision": "7faebd77cf6c0bee2bb25ec147443a44bb59d9f7",
+  "contract_revision": "369ba76b76d914b21b18ddc15e53258346c1d1fb",
+  "Source_admission": "b911855af",
+  "Core_admission": "8c5e39726",
+  "actual_Core_build": "ab2abe19561b66705c342876053edaedc9932f82",
+  "Core_tree": "aadd25d10ead975422d681ae5c2f12dcfaaf6209",
+  "build_approval": "e4d45d7ebb4b3acfb9e98a5c4489e60598555f0e",
+  "qualification": {
+    "commands": 618,
+    "manual_client_histories": 16,
+    "classification": "informed development; original literals precede both implementations",
+    "Source_routes": [
+      "inline",
+      "shared"
+    ],
+    "route_limit": "Both requests use checked helper frames; not independent lowering algorithms.",
+    "Reference": 49,
+    "normal_native": 294,
+    "Source_inline_values_host": 120,
+    "calibration": {
+      "Reference": 1,
+      "native": 6,
+      "scope": "Direct fault-on255 leaf; separate from16 client histories"
+    },
+    "modes": [
+      "O0",
+      "O2",
+      "fatal-ASan-UBSan"
+    ],
+    "placements": [
+      "left",
+      "right"
+    ],
+    "retired_binaries": 57
+  },
+  "behaviors": [
+    "Exact length before field access; valid zero trip and zero payload remain ordinary successes.",
+    "Skip avoids the value read, calibrated by a provider that Faults on255; unknown tags return Err1 before later reads.",
+    "Nested windows preserve origins; ordinary empty-read Err2 differs from failed preflight and provider Fault.",
+    "Total overflow and selected word256 trap without publishing any output; B16 retains exact Reference provider Fault anchor.",
+    "Ordinary Err0 publishes [0,0,0]; successful count/total and inactive padding match manual literals."
+  ],
+  "observation_limits": [
+    "Leaf-call lists are manual semantic obligations, not directly observed traces.",
+    "Native Boolean ABI attests publication and preservation, not Fault cause or source location.",
+    "Reference zero allocation/owner counters are checked by the pinned Lean observer. Native backing/sentinels are observer assertions; physical before/after arrays are not separately serialized."
+  ],
+  "admission": {
+    "Source_commands": 14,
+    "Core_commands": 2,
+    "source_failures": [
+      {
+        "revision": "45a9393d5",
+        "commands": 6,
+        "cause": "reserved helper name record"
+      },
+      {
+        "revision": "122ae5375",
+        "commands": 6,
+        "cause": "nullary constructor Skip requires parentheses"
+      }
+    ],
+    "limits": "Only fixture spellings changed; final14-command suffix reuses exact prior admitted provider literals."
+  },
+  "first_runtime": {
+    "revision": "e75416cadd90ef06e47158fb29a6eaca5ae8f820",
+    "commands": 47,
+    "Reference_prefix": 11,
+    "native_prefix": 26,
+    "host_prefix": 4,
+    "cause": "Test assumed defensive misalignment refusal outside existing caller alignment precondition; observer failure4.",
+    "correction": "Original13-host packet retained; explicit host-adoption.json removes only3 misalignment calls. All16 application oracles and Core implementation unchanged.",
+    "cleanup_failure": "Map inspection denied an unrelated same-UID nondumpable process; four outputs retained.",
+    "followup": "Qualified executable/cmdline scanner checked fresh identities/consumers twice and retired4 outputs. Original producer had not serialized completed ELF identities; no historical inode reconstruction."
+  },
+  "saved_inspection": {
+    "reader_revision": "b301c3d7f",
+    "primary": "passed first try",
+    "downloaded": "passed first try",
+    "corruption_controls": [
+      "wrong numeric result",
+      "Boolean in numeric word",
+      "wrong provider Fault anchor",
+      "missing actual sanitizer flags"
+    ],
+    "controls_status": "all4 rejected exact causes; zero language targets; disposable copies retired",
+    "limits": "Saved consistency, not execution authentication/current-tool replay or native proof."
+  },
+  "source_cost": {
+    "kind": "offline tiktoken0.12.0 complete authored units; not model usage",
+    "rows": [
+      {
+        "frame": "program",
+        "encoding": "cl100k_base",
+        "Surface": 429,
+        "Core": 812,
+        "ratio": 0.5283251231527094,
+        "C_minus_2S": -46
+      },
+      {
+        "frame": "program",
+        "encoding": "o200k_base",
+        "Surface": 429,
+        "Core": 814,
+        "ratio": 0.527027027027027,
+        "C_minus_2S": -44
+      },
+      {
+        "frame": "with-provider",
+        "encoding": "cl100k_base",
+        "Surface": 487,
+        "Core": 870,
+        "ratio": 0.5597701149425287,
+        "C_minus_2S": -104
+      },
+      {
+        "frame": "with-provider",
+        "encoding": "o200k_base",
+        "Surface": 487,
+        "Core": 872,
+        "ratio": 0.5584862385321101,
+        "C_minus_2S": -102
+      }
+    ],
+    "minimum_source_floor": "missed in all4 comparisons",
+    "whole_agent_minimum": "unmet/unmeasured",
+    "engineering": "Agent-facing teaching, SDK/schema/tool/retrieval output and failures must be charged in later complete-task trials."
+  },
+  "cleanup": {
+    "successful_native_allocated_bytes": 40726528,
+    "failed_native_allocated_bytes": 2154496,
+    "Cargo_Rust_outputs_created": false,
+    "retained": "Shared approximately2GiB Core Lake tools and historical query artifact for imminent validation; raw/restored receipts for remaining consumers."
+  },
+  "retention": {
+    "group": "byte-record",
+    "tag": "evidence-2026-11-05",
+    "asset": "surface-byte-record-qualification-20261107.tar.gz",
+    "url": "https://github.com/vive-code-lang/vive/releases/download/evidence-2026-11-05/surface-byte-record-qualification-20261107.tar.gz",
+    "archive_bytes": 364273,
+    "archive_sha256": "58f74f2791a88a873a52ac42a0f5b5a5375cf6d1cd5e79aba6dd06d0805ec802",
+    "members": 1610,
+    "raw_bytes": 2793788,
+    "downloaded_members": "All1610 regular files match exact bytes/SHA256/modes; standard restore and downloaded reader pass.",
+    "restore": "python3 scripts/artifacts.py restore byte-record --from release",
+    "restored_verification": {
+      "asset": "surface-byte-record-restored-inspection-20261107.tar.gz",
+      "archive_bytes": 31012,
+      "archive_sha256": "ed483f44acf895220c6fcc7f4963b96177492bd8f28a7402dbd1d1f7ecc8f6aa",
+      "members": 12,
+      "raw_bytes": 461929,
+      "scope": "Downloaded reader transcripts and independently runnable exact primary-member manifest check; zero compiler/client replay."
+    }
+  },
+  "compatibility": "Existing S-LIBRARY-003/S-OUTCOME-004 and Core VC-005 suffice. No grammar/default/Core ABI or compiler implementation changed; paired specs remain compatible.",
+  "next": "Freeze/admit existing refutable-binding Source and independently simplified Core with4 additive manual guard histories. Compare strongest equally factored controls; optional Count\u00d7Bytes needs its own admission/spec review.",
+  "remaining": [
+    "Static nominal/refinement/exact-owner parity",
+    "Broader resource profiles including SSH and checked concurrency",
+    "Public facts/edit authority",
+    "Native/compiler refinement and complete deployment/database parity"
+  ]
+}
