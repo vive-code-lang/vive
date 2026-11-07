@@ -37,6 +37,9 @@ fn run([n,k,offset,shape,mode,op]: [u64;6]) -> Option<u64> {
         3 => data.strip_prefix(pat).map_or(47, digest),
         4 => data.strip_suffix(pat).map_or(47, digest),
         5 => 13 + data.is_sorted() as u64,
+        6 => pat.first().map_or(u64::MAX, |item| item[0]),
+        7 => pat.last().map_or(u64::MAX, |item| item[0]),
+        8 => pat.is_empty() as u64,
         _ => unreachable!(),
     })
 }

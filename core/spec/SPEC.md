@@ -658,6 +658,8 @@ An ordinary call substitutes its actual types into the callee's requirements. Re
 
 A checked storage procedure can export live words and shared byte views to Rust. Its locals and named results must be words. The host keeps ownership of the bytes for the call. [Borrowed field example](examples/borrowed-fields.vive)
 
+A shared slice exposes its emptiness and borrows its original first or last resident. Both endpoint queries refuse on an empty slice. A projected-key binary search compares borrowed keys and advances the pending probe for the same slice. [Slice endpoints](../std/slice.vive) · [Search protocol](../std/slice_search_by.vive)
+
 The [shared slice library](../std/slice_match.vive) supplies membership, prefix and suffix tests, prefix and suffix stripping, and a nondecreasing-order check. The first five use the element’s checked key equality. The order check uses borrowed comparison. A successful strip returns a shared remainder anchored to the data slice, including an empty remainder. A mismatch refuses before opening the result. [Loan rules](#vc-005)
 
 Core storage declarations support nominal records, opaque resources, transparent type aliases, generics, initialized-prefix `buffer<T>`, sparse `slots<T>`, the scoped views in VC-005 and joined workers with whole mobile captures. Protocol instructions require their file-local library imports and declared grants. General escaping references and user-defined implicit destructors remain outside this profile.

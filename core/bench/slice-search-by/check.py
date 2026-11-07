@@ -56,6 +56,9 @@ def negatives(tmp):
         "crossed": ("different view", """proc bad in a:slice<word> b:slice<word> p:SearchProbe<word>@a order:word ok = err =
   locals s:SliceSearch<word>@b
   call slice_search_answer<word> b p order s -> invalid invalid"""),
+        "crossed-key": ("different view", """proc bad in a:slice<word> b:slice<word> p:SearchProbe<word>@a k:ref<word> t:ref<word> ok = err =
+  locals s:SliceSearch<word>@b
+  call slice_search_key_answer<word,word> b p k t s -> invalid invalid"""),
         "forged": ("private to its module", """proc bad in a:slice<word> base:word mid:word size:word p?:SearchProbe<word>@a ok a p err =
   pack p base mid size
   return ok"""),
