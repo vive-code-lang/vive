@@ -46,14 +46,84 @@ class _Parsed:
         return self.result
 
 
+class _MixedPatterns:
+    """Expansion-local syntax identities; never authority for final custody."""
+    def __init__(self, functions, root_functions):
+        self.records, self.violations, self.used = {}, [], set()
+        self.functions = set()
+        for name, fn in functions.items():
+            patterns = [n for n in walk(fn.body) if n.kind == 'pattern_bind']
+            markers = [n for n in walk(fn.body) if n.kind == 'failure_scope']
+            if not patterns or not markers:
+                continue
+            self.functions.add(name)
+            if root_functions is not None and name not in root_functions:
+                self.violations.append((patterns[0].token, 'imported mixed functions require a separate profile'))
+            if len(patterns) > 1:
+                self.violations.append((patterns[1].token, 'mixed functions admit one scalar pattern'))
+            if len(markers) != 1:
+                self.violations.append((markers[1].token, 'mixed functions admit one using marker'))
+            direct = {id(n): i for i, n in enumerate(fn.body)}
+            for pattern in patterns:
+                prefix = []
+                if id(pattern) not in direct or id(markers[0]) not in direct:
+                    self.violations.append((pattern.token, 'mixed patterns require the immediate function block'))
+                elif direct[id(pattern)] < direct[id(markers[0])]:
+                    self.violations.append((pattern.token, 'mixed patterns must follow their using marker'))
+                else:
+                    prefix = fn.body[direct[id(markers[0])]+1:direct[id(pattern)]]
+                self.records[id(pattern)] = (name, pattern, pattern.token.text, prefix)
+            if any(n.kind in ('while', 'for') for n in walk(fn.body)):
+                self.violations.append((patterns[0].token, 'mixed patterns do not yet admit loops'))
+
+    def validate(self, checked):
+        # Ordinary pattern/type/custody checks run first. These restrictions
+        # describe this admission slice, not a replacement ownership checker.
+        if self.violations:
+            token, message = self.violations[0]
+            fail('S_SCOPE', message, token)
+        targeted = {name for name, fn in checked.functions.items() if fn.core_target is not None}
+        for _ in checked.functions:
+            targeted |= {name for name, callees in checked.calls.items() if callees & targeted}
+        for name, pattern, tag, prefix in self.records.values():
+            reached = [n for n in walk(checked.functions[name].body) if n is pattern]
+            if (len(reached) != 1 or pattern.kind != 'match' or len(pattern.children) != 1
+                    or len(pattern.value) != 2):
+                fail('S_SCOPE', 'mixed pattern continuation lost its checked syntax identity', pattern.token)
+            selected = [arm for arm in pattern.value if arm.token.text == tag]
+            if len(selected) != 1 or selected[0].children:
+                fail('S_SCOPE', 'mixed pattern continuation lost its checked syntax identity', pattern.token)
+            if not isinstance(pattern.children[0].type.root().name, ResultType):
+                fail('S_SCOPE', 'mixed patterns currently require scalar Result outcomes', pattern.token)
+            for node in walk(checked.functions[name].body):
+                if node.kind == 'call' and node.value in targeted:
+                    fail('S_SCOPE', 'mixed patterns do not yet admit explicit Core targets or instances', node.token)
+            for node in walk(prefix):
+                if node.kind == 'call':
+                    plan = checked.externals.get(node.value)
+                    if isinstance(plan, OwnerCall) and plan.mode in ('take', 'transition'):
+                        fail('S_SCOPE', 'mixed pattern prefix cannot explicitly consume an owner', node.token)
+            for node in walk(pattern.children[0]):
+                if node.kind == 'call':
+                    plan = checked.externals.get(node.value)
+                    if isinstance(plan, OwnerCall) and plan.mode in ('take', 'transition'):
+                        fail('S_SCOPE', 'mixed pattern RHS requires a retained owner call', node.token)
+
+    def finish(self):
+        if self.used != self.records.keys():
+            record = next(record for key, record in self.records.items() if key not in self.used)
+            fail('S_SCOPE', 'mixed pattern continuation was not rebuilt exactly once', record[1].token)
+
+
 class _Expand:
-    def __init__(self, tokens):
+    def __init__(self, tokens, patterns):
         self.names = {token.text for token in tokens}
         self.next_name = 0
         self.count = 0
         self.marked = {}
         self.failures = {}
         self.renamed = {}
+        self.patterns = patterns
 
     def fresh(self, token):
         while True:
@@ -178,6 +248,26 @@ class _Expand:
     def statements(self, nodes):
         output = []
         for index, node in enumerate(nodes):
+            if id(node) in self.patterns.records:
+                if id(node) in self.patterns.used:
+                    fail('S_SCOPE', 'mixed pattern continuation was rebuilt twice', node.token)
+                self.patterns.used.add(id(node))
+                _, original, tag, _ = self.patterns.records[id(node)]
+                if node is not original or node.kind != 'match':
+                    fail('S_SCOPE', 'mixed pattern continuation changed identity', node.token)
+                arms = []
+                for arm in node.value:
+                    cleaned = self.clean(arm)
+                    if arm.token.text == tag:
+                        # The original arm is empty. Charge it once, then move
+                        # this actual list's one lexical tail into that arm.
+                        cleaned.children = self.statements(nodes[index+1:])
+                    arms.append(cleaned)
+                cleaned = self.node('match', node.token, value=arms,
+                                    children=[self.clean(node.children[0])])
+                cleaned.constructor = node.constructor
+                output.append(cleaned)
+                return output
             value = node.children[0] if node.kind in ('bind', 'assign', 'return') else None
             if value is not None and value.kind == 'propagate' and id(value) in self.failures:
                 live, _ = self.failures[id(value)]
@@ -221,7 +311,7 @@ def probe(source, library=None, *, source_name=None, experimental_loops=False, t
 
 
 def check_parsed(source, library, parsed, *, tokens, experimental_loops=False, terminal_sharing=False,
-                 source_profile=SourceProfile.CONTROL):
+                 source_profile=SourceProfile.CONTROL, root_functions=None):
     """Expand already linked declarations, then repeat ordinary typing/custody."""
     if terminal_sharing and not experimental_loops:
         fail('S_SCOPE', 'terminal sharing requires the standalone internal loop probe', tokens[0])
@@ -231,8 +321,7 @@ def check_parsed(source, library, parsed, *, tokens, experimental_loops=False, t
         # boundary as Graph.check before markers become ordinary matches.
         from .count_iteration import parsed_group, preflight
         preflight([parsed_group(functions, domains, parsed)], source_profile)
-    from .pattern_bindings import raw_clone, refuse_failure_scope_mix
-    refuse_failure_scope_mix(functions.values())
+    from .pattern_bindings import raw_clone
     if not any(n.kind == 'failure_scope' for f in functions.values() for n in walk(f.body)):
         return Checked(source, library, parsed=parsed, source_profile=source_profile)
 
@@ -243,6 +332,7 @@ def check_parsed(source, library, parsed, *, tokens, experimental_loops=False, t
     # already qualified their calls and contextual constructors.
     pattern_helpers = [name for name, fn in functions.items()
                        if any(n.kind == 'pattern_bind' for n in walk(fn.body))]
+    mixed = _MixedPatterns(functions, root_functions)
     snapshot_nodes = 0
     for name in pattern_helpers:
         for node in walk(functions[name].body):
@@ -250,9 +340,10 @@ def check_parsed(source, library, parsed, *, tokens, experimental_loops=False, t
             if snapshot_nodes > 8192:
                 fail('S_LIMIT', 'failure-scope pattern snapshots exceed 8192 syntax nodes', node.token)
     # The cumulative preflight completes before allocating any syntax clone.
-    raw_patterns = {name: raw_clone(functions[name].body) for name in pattern_helpers}
+    raw_patterns = {name: raw_clone(functions[name].body) for name in pattern_helpers
+                    if name not in mixed.functions}
 
-    expanded = _Expand(tokens)
+    expanded = _Expand(tokens, mixed)
     skeletons = {}
     for name, fn in functions.items():
         markers = [n for n in walk(fn.body) if n.kind == 'failure_scope']
@@ -266,7 +357,7 @@ def check_parsed(source, library, parsed, *, tokens, experimental_loops=False, t
                      if n.kind in ('bind', 'assign') and n.children[0].kind == 'propagate'}
             for node in walk(fn.body):
                 if node.kind in ('while', 'for'):
-                    if not experimental_loops:
+                    if not experimental_loops and name not in mixed.functions:
                         fail('S_SCOPE', 'loops are outside the failure-scope experiment', node.token)
                     inner = next((n for n in walk(node.children[1]) if n.kind == 'failure_scope'), None)
                     if inner is not None:
@@ -284,7 +375,9 @@ def check_parsed(source, library, parsed, *, tokens, experimental_loops=False, t
     prepared = object.__new__(Checked)
     prepared._prepare(source, library, parsed=parsed, source_profile=source_profile)
     expanded.collect(prepared)
-    check_ownership(prepared, failure_site=expanded.failure_site)
+    check_ownership(prepared, failure_site=expanded.failure_site,
+                    single_owner_functions=mixed.functions)
+    mixed.validate(prepared)
     if terminal_sharing:
         from .terminal_tails import share
         terminal_report=share(prepared,expanded.marked,tokens)
@@ -301,8 +394,9 @@ def check_parsed(source, library, parsed, *, tokens, experimental_loops=False, t
         else:
             body = expanded.statements(fn.body) if fn.body is not None else None
         rewritten[name] = replace(skeletons[name], body=body)
+    mixed.finish()
     result = Checked(source, library, parsed=_Parsed(parsed, module, domains, rewritten),
-                     source_profile=source_profile)
+                     source_profile=source_profile, single_owner_functions=mixed.functions)
     result.failure_scope_report = dict(experimental=True, public_admission=False,
         marked_owners=len(expanded.marked), failure_sites=len(expanded.failures),
         expanded_syntax_nodes=expanded.count, ordinary_custody_rechecked=True)

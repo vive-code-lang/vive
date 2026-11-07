@@ -37,17 +37,6 @@ def raw_clone(value):
     return result[0]
 
 
-def refuse_failure_scope_mix(functions):
-    """Reject both forms in one function, including unused and nested syntax."""
-    for fn in functions:
-        if not any(node.kind == 'failure_scope' for node in nodes(fn.body)):
-            continue
-        candidate = next((node for node in nodes(fn.body) if node.kind == 'pattern_bind'), None)
-        if candidate is not None:
-            fail('S_SCOPE', 'scalar pattern bindings cannot mix with failure scopes in the same function',
-                 candidate.token)
-
-
 def charge(checked, token, value=None):
     # Count before allocating a clone. Raw nested fallbacks can otherwise grow
     # exponentially even when source tokens and parser depth remain bounded.

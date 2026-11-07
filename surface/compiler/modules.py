@@ -178,8 +178,6 @@ class Graph:
         from .projection_catalog import expand as expand_projections
         for module in self.modules.values():
             expand_projections(module.parser, module.functions, library)
-        from .pattern_bindings import refuse_failure_scope_mix
-        refuse_failure_scope_mix(fn for module in self.modules.values() for fn in module.functions.values())
         from .host_views import preflight
         preflight(((module.functions, module.parser.sums, module.parser.resources,
                     set(module.domains) | set(module.parser.sums) | set(module.parser.resources))
@@ -494,7 +492,8 @@ class Graph:
         from .failure_scopes import check_parsed, walk
         if any(n.kind == 'failure_scope' for f in functions.values() for n in walk(f.body)):
             checked = check_parsed(entry.text, provider, parsed,
-                tokens=(token for module in self.modules.values() for token in module.parser.tokens))
+                tokens=(token for module in self.modules.values() for token in module.parser.tokens),
+                root_functions={name for name, source in origins.items() if source == entry.path.name})
             checked.failure_scope_report.update(module_scope=True,
                 experimental=self.experimental_module_failure_scopes,
                 public_admission=not self.experimental_module_failure_scopes)

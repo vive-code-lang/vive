@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.98 / contract 109.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `d613bf86e98e7a44a9f9ddd4df96eb2e7d706096`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.99 / contract 110.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `d613bf86e98e7a44a9f9ddd4df96eb2e7d706096`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This document defines **Surface S0**, a complete candidate for discussion and conformance work. The **scalar-0** development compiler implements the bounded subset below through checked Core; the broader grammar remains a candidate, not a production syntax freeze. The root numeric frontend remains a separate executable research control. Core's implemented profiles are specified in the [companion Core specification](../../core/spec/SPEC.md).
@@ -728,21 +728,63 @@ Nested expansion does not reset that budget. Oversize/deep expressions reject
 with S_LIMIT rather than escaping as an implementation recursion error.
 
 Owner payloads (S_RESOURCE), VariantCall-backed outcomes (S_UNSUPPORTED),
-and one-alternative sums (S_MATCH) remain excluded. A function containing both a
-pattern binding and any `using` failure-scope statement rejects with S_SCOPE at
-the pattern, including unused functions and nested or unreachable syntax. A
-resource's finalizer declaration alone is not such a statement.
+and one-alternative sums (S_MATCH) remain excluded. Separate unmarked scalar
+pattern helpers MAY coexist with resource-scope functions. Preserve their
+qualified raw syntax before private scope preparation; then recheck the entire
+program with fresh ordinary binding/type state. Retained-owner and ambient
+custody duties still apply.
 
-Separate unmarked scalar-pattern helpers MAY coexist with resource-scope
-functions. Preserve their qualified raw syntax before private scope preparation;
-then check the whole resulting program again with fresh ordinary binding and
-type state. Ordinary retained-owner and ambient custody duties still apply.
-Count all preserved helper syntax cumulatively before allocating any snapshot:
-more than 8192 nodes rejects with S_LIMIT. The final shared 8192-node scope
-expansion budget also charges each helper's privately normalized node count,
-plus other rewritten syntax; restoring smaller raw syntax MUST NOT bypass it.
-The independent pattern-normalization budget above remains in force. This adds
-no resource cleanup policy, carrier, allocation or Core instruction.
+A root-defined function MAY combine one scalar Result pattern with one private
+`using` acquisition:
+
+```vive
+using keep h := open_reader();
+Ok(v) := read_reader(h) else { return Err(0); }
+done := close_reader(h)?;
+return Ok(v);
+```
+
+The calls retain their declared acquisition, read and consuming-finalizer
+contracts. The fallback explicitly maps the read error to0; keep/replace still
+controls a subsequent cleanup refusal. Both statements MUST occur directly in the function's
+authored block, with the pattern after the marker. Scalar and fallible prefixes,
+retained Result locals, either Result tag, discarded payloads and successful
+fallback recovery after explicitly consuming the owner are admitted. A typed
+explicit consuming operation in the prefix rejects with S_SCOPE at that call,
+including a conditional consume followed by return. A typed taking/transition
+pattern RHS also remains outside the retained-call slice. Newly mixed functions admit
+at most one simultaneously live Source owner; this is not a total-acquisition
+limit or a restriction on existing nonmixed functions. Calls to typed
+owner-producing helpers while an owner is live are outside this slice. Ordinary
+type and custody failures retain precedence over new profile restrictions.
+
+Newly mixed functions exclude named sums, loops, imported mixed bodies and
+explicit Core targets/instances. Existing view/host/pending-resource exclusions
+remain. Before-marker and nested-block patterns reject at their pattern tags;
+a second pattern rejects at its tag. These are initial admission limits, not
+permanent S0 restrictions. No ordinary error may be converted into successful
+admission by the private planning phase.
+
+Capture pattern identity within the actual parsed program. After ordinary
+private checking, rebuild the actual immediate list's remaining continuation
+exactly once inside the selected ordinary match arm. Preserve original name,
+duplicate and constructor rules before moving that tail. Final admission MUST
+reconstruct fresh ordinary syntax and re-run full custody without the planner's
+prospective failure callback. Do not retain private Binding/Type state.
+
+Count raw syntax of every pattern-bearing function cumulatively before any
+helper snapshot allocation: more than 8192 nodes rejects with S_LIMIT. Snapshot
+only unmarked helpers. The final shared 8192-node scope budget charges their
+privately normalized nodes and all reconstructed mixed continuations/cleanup;
+restoring smaller raw syntax MUST NOT bypass it. The independent pattern budget
+above remains. Exact admitted8192/refused8193 controls and preserved older
+cumulative controls are in the [same-function packet](../tests/pattern-in-scope/README.md).
+This adds no Core instruction, carrier, cleanup policy, ABI or native theorem.
+
+Source-only component coverage uses retained controlled provider declarations.
+Real provider admission, Reference/native histories, normal CLI/editor behavior
+and complete-agent efficiency remain separate gates. Owning-variant/transition
+closure tests are explicitly typed-metadata controls, not matched native proof.
 
 The [frozen trial](../tests/pattern-bindings/CONTRACT.md) and its separate setup
 correction retain original failures and exact expectations. The [finite replay](../../docs/research/results/surface-pattern-bindings/summary.json)
@@ -1395,7 +1437,8 @@ lexical block; its refusal propagates the error after settling previously live
 marked owners. `keep` and `replace` remain ordinary identifiers elsewhere.
 
 A marked function MUST return a scalar `Result` and select one policy for all
-its markers. At most two owners may be live, under S-OWNER-006. It MUST have no
+its markers. At most two owners may be live, under S-OWNER-006. The newly mixed pattern profile
+under S-OUTCOME-007 narrows this to one simultaneous owner. It MUST have no
 incoming owner. Marked loops use the standalone exception below. Every resource declaration in a graph with a marked
 body MUST be private. The loader resolves each type, call and finalizer in its
 defining module before expansion. A public wrapper exposes a closed copyable

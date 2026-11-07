@@ -86,8 +86,15 @@ class PatternScopeComposition(unittest.TestCase):
                 {m['source'] for m in mapping}))
             self.assertIn('helpers.vive', {m['source'] for m in mapping})
 
-    def test_same_function_and_existing_custody_frontiers_still_refuse(self):
-        for label in ('C12-same-function-mix', 'C13-owning-pattern',
+    def test_historical_same_function_packet_and_current_custody_frontiers(self):
+        # C12's old oracle remains frozen. #316 adopts that exact Source via a
+        # separate migration contract instead of rewriting historical evidence.
+        case = next(c for c in self.packet['cases'] if c['id'] == 'C12-same-function-mix')
+        self.assertEqual(case['expected']['code'], 'S_SCOPE')
+        checked = self.source(case['source'])
+        self.assertEqual(len(checked.functions), 11)
+        self.assertTrue(checked.failure_scope_report['ordinary_custody_rechecked'])
+        for label in ('C13-owning-pattern',
                       'C15-ambient-edit-owner-loss', 'C16-nonterminal-else', 'C19-unused-helper-name'):
             case = next(c for c in self.packet['cases'] if c['id'] == label)
             with self.subTest(case=label), self.assertRaises(Diagnostic) as caught:
@@ -109,7 +116,7 @@ class PatternScopeComposition(unittest.TestCase):
         self.assertEqual(caught.exception.code, 'S_LIMIT')
         self.assertIn('failure-scope expansion', caught.exception.message)
 
-    def test_unused_same_function_mix_refuses_before_scope_elaboration(self):
+    def test_unused_mixed_functions_outside_the_initial_placement_still_refuse(self):
         base = (HERE / 'sources/reader/keep.vive').read_text()
         pattern = 'Ok(v) := choose(flag) else { return Err(0); }'
         scope = 'using keep owner := open_reader(); done := close_reader(owner)?;'
@@ -126,7 +133,6 @@ class PatternScopeComposition(unittest.TestCase):
                 with self.assertRaises(Diagnostic) as caught:
                     load(path, self.library())
                 self.assertEqual(caught.exception.code, 'S_SCOPE')
-                self.assertIn('same function', caught.exception.message)
 
     def test_pattern_only_fast_path_keeps_normal_api_and_emission(self):
         from surface.compiler.frontend import Checked

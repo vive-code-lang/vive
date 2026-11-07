@@ -7,13 +7,22 @@ periodic coordination. Preserve other teams' work and active qualification holds
 
 ## Current checkpoint
 
-Separate unmarked scalar-pattern helpers now compose with resource-scope
-functions. The [20-case contract](tests/pattern-scope-composition/CONTRACT.md)
-was frozen at `bae5e3e6d`, implementation at `66c291690`. Same-function mixing,
-owning patterns and VariantCall patterns remain refused in the current compiler.
-Both cumulative 8192-node scope budgets and ordinary final custody remain.
-Forty-eight affected tests pass normally/-O; the earlier full Python run passed
-1,861 tests before the three added interpreter-mode tests.
+One scalar Result pattern now composes with one private resource-scope marker
+in a root-defined function. The independent [contract](tests/pattern-in-scope/README.md)
+was frozen at `6e5e919bb`, with separate budget `e2a2587f9` and additive
+`e7a1f0930` packets. Seventy affected Source-only tests pass normally and under
+optimized Python; the final broader Python run passes 1,893 tests. Five informed
+review controls retain Result-only, explicit-target, taking-RHS and import bounds.
+Original historical refusals are adopted explicitly, never rewritten.
+
+The transform preserves one RHS/continuation, ordinary error precedence, fresh
+final ordinary custody and both global8192-node budgets. This is Source-only
+qualification using retained provider declarations. Fresh provider/Core,
+Reference/native and normal CLI/editor gates remain pending under paired
+**draft.99 / contract110**. Typed variant/transition producer controls remain
+metadata-only; no broader resource or native guarantee follows.
+
+Earlier separate-helper #313 evidence remains at its original revisions:
 
 | Gate | Producing revision | Observations |
 | --- | --- | --- |
@@ -41,44 +50,36 @@ is not a new independent full semantic auditor of all CLI replies.
 
 ## Current Core intake
 
-Both teams' history through upstream `690b5b0fc` is preserved. The actual Core
-incremental build at `5d8dd9d14` / tree `f98cf8aa` and 9,906-theorem dependency
-audit pass. All three executable byte objects **and file identities** remain
-unchanged from ab2: Lake reused them. This is a successful new incremental
-invocation, not newly linked binaries, a cold build or a reproducibility proof.
-Approval `5266bb8dd` and exact intake/Replay `d5801e3a7` bind that installation.
-Historical captured-query tools and primary ab2/e4/b7 observations stay separate.
+Jeff's #315 build-dependency fix and #64 nominal receiver/package fixes are
+integrated at `1bbf36e90`, preserving upstream `29098b870` and all prior history.
+The paired interface review is `d613bf86e`. His qualification retains the warm
+package bound/disposal counterexamples; owner measurements are not Root runs.
+Jeff is preparing #56 with the following contract111; Source reserves110.
 
-Jeff's build-dependency fix at `ffc0bc603` / `ad51c3282` is integrated without
-conflicts at `0fea9ab73`. The current Core tree is `caccfbfd`, and its two new
-root Lean files bring the reviewed critical build inventory to 18 inputs. All
-five embedded DSL files retain their bytes. Static input ownership passes;
-the old fixed f98 profile correctly refuses the new tree before any targets.
-There has been **no local build/intake after this merge**. Establish that before
-the next Core/Reference/native gate; the completed observations above retain
-their original tools. The eight-versus-387 module result is Jeff's M5 measurement.
-
-Jeff retains #64's receiver/proof scope. No Core-facing failure came from the
-157/58/70 gates. Core's public interface-spec review remains `68f429959`.
+No local actual build/intake has run after #315/#64. The last actual incremental
+build remains `5d8dd9d14` / tree `f98cf8aa`: 9,906-theorem audit passed and all
+three executable bytes/identities were reused. That historical approval/refusal
+profile does not authorize the current Core tree. Establish a new exact build
+and intake, including the18 critical inputs and two root Lean modules, before
+new Core/Reference/native observations. Historical captured-query tools remain
+separate. Keep the approximately2GiB cache for this imminent build.
 
 ## Continue in this order
 
-1. Publish the final saved-inspection checkpoint with verified message-board
-   delivery. Retain first failures and original evidence until their last
-   consumers finish; do not repeat completed runtime/tool campaigns.
-2. Review and freeze the next proposed same-function scalar-pattern/resource
-   contract before implementation. Private drafts include manual policy histories,
-   exact at/over-budget programs and an independent elaboration critique. Resolve
-   placement, prefix propagation, actual owner bounds and promised Result forms;
-   lifting the current guard alone is incorrect. No new admission is implemented.
-3. Preserve final ordinary checking, one evaluation/continuation, exact cleanup,
-   fresh bindings and cumulative budgets. Review paired specifications before
-   any admission change. Coordinate a concrete Core failure rather than changing
-   Core speculatively.
-4. Continue the minimum token-efficiency work after meaningful capability gains.
-   [This source-form screen](tests/pattern-scope-composition/SOURCE-COST.md) removes
-   27 tokens, about 8% of complete Surface files or 4.5% with their common provider.
-   It is Surface-to-Surface, not direct-Core or whole-agent acceptance.
+1. Commit/publish the Source-only implementation, paired110 and precise recovery
+   state in cohesive changes, then verify the mandatory message-board delivery.
+2. Run one guarded actual Core build at the clean frozen revision. Review the
+   resulting tools and full actual provider interfaces before issuing the new
+   fixed approval/intake; old tools are not a fallback.
+3. Freeze/review the real replay and pure/zero-target refusal controls. Planned
+   matrix:80 inline/shared units,352 Reference/704 native O0/O2 observations,
+   160 owned binaries. Compare all outputs to the independent manual literals,
+   preserve first failures, and retire only completed inactive owned outputs.
+4. Complete normal CLI/editor preservation and saved evidence auditing/retention.
+   Reassess costs against strong direct-Core and whole-agent controls afterward.
+   The [new source screen](tests/pattern-in-scope/SOURCE-COST.md) removes about27%
+   versus its Surface helper form, but only14% with the provider counted. It is
+   not the minimum2x Core/agent gate, runtime equivalence or a performance result.
 
 The completed E05 study remains negative: provider totals 3010/3118 for full
 Surface/Core and 3575/3157 for focused Surface/Core. Do not repeat its already

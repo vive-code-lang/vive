@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.98",
+  "edition": "0.1-draft.99",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 109,
+  "contract_revision": 110,
   "core_reviewed_commit": "d613bf86e98e7a44a9f9ddd4df96eb2e7d706096",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -50,7 +50,7 @@
         "freeze": "a320a980c74ef7dec5b3786f52967e47b9b23d36",
         "status": "finite-scalar-runtime-and-focused-provider-source-checks-pass",
         "core_compatibility": "Existing match/call/tag/guard operations and word ABI; no Core implementation or review-pin change.",
-        "limits": "Flat scalar outcomes only; no owning or VariantCall payload path; same-function failure-scope mixing refused; separate unmarked helpers rechecked normally. Cumulative8192 pattern normalization, preallocation raw snapshots and final privately normalized shared scope budgets remain.",
+        "limits": "Flat scalar outcomes only; owning/VariantCall patterns excluded. One root-defined mixed Result pattern after one using marker in the immediate block, one simultaneous owner; imported mixed bodies, named-sum mixed RHS, loops, explicit targets/instances and consuming prefix/RHS calls outside this slice. Ordinary errors win. Cumulative8192 pattern, raw-before-clone and normalized final scope bounds remain.",
         "runtime_evidence": "docs/research/results/surface-pattern-bindings/summary.json",
         "runtime": "43 literals;172 Reference/344 native observations; original28Source refusals/fouradmissions and separatefourprovider protection replay. Finite evidence only.",
         "next": "Malformed-provider and observable evaluation counts, full tool/edit gates, fair-cost ablations and whole-agent study.",
@@ -63,6 +63,21 @@
           "core_compatibility": "Existing Core operations and ABI unchanged; no reviewed-source lock refresh.",
           "runtime_evidence": "surface/tests/pattern-scope-composition/results/summary.json",
           "runtime": "Normal Source7c1:809actors,102Reference/204native,52retired. Nine offline corruptions per reader mode. Optimized products and normal tools remain separate unrun gates."
+        },
+        "same_function_scope_composition": {
+          "contract": "surface/tests/pattern-in-scope/CONTRACT.md",
+          "decisions": "surface/tests/pattern-in-scope/DECISIONS.md",
+          "cases": "surface/tests/pattern-in-scope/cases.json",
+          "additive_cases": "surface/tests/pattern-in-scope/additions/cases.json",
+          "base_freeze": "6e5e919bb606f3e077a5bf39064daff8a24f441d",
+          "budget_freeze": "e2a2587f9c3725aa349f75c33df6aa939ab1094b",
+          "additive_freeze": "e7a1f0930b4b80114d247baf059f9fe0b2097466",
+          "status": "source-only-components-pass-runtime-unrun",
+          "component_tests": "surface/tests/component/test_pattern_in_scope.py",
+          "owner_profile_tests": "surface/tests/component/test_single_owner_profile.py",
+          "migration": "Original C12 S_SCOPE source and oracle remain frozen; new explicit adoption in refusals.json.",
+          "core_compatibility": "Existing Core matches/calls/guards/finalizers and ABI unchanged by this Source slice; separate contract109 Core changes retained.",
+          "limits": "Retained declaration metadata only at this checkpoint. Fresh provider/Core/Reference/native, normal tools/edit and complete-agent costs remain separate gates. Transition/owning-variant producer closure controls are metadata-only."
         }
       },
       "count_iteration_scope": "Normal scalar and read-only-host serial zero-based half-open count loops; captured guarded endpoint, deferred exact nominal zero-domain, immutable binding identity, dedicated continue latch; zero-trip bodies fully checked and conservative returns. Existing checked Core slots, branches, comparisons, word addition and domain guards suffice; no Core code, ABI or reviewed-source change.",
@@ -200,7 +215,7 @@
         "freeze": "a320a980c74ef7dec5b3786f52967e47b9b23d36",
         "status": "finite-scalar-runtime-and-focused-provider-source-checks-pass",
         "core_compatibility": "Existing match/call/tag/guard operations and word ABI; no Core implementation or review-pin change.",
-        "limits": "Flat scalar outcomes only; no owning or VariantCall payload path; same-function failure-scope mixing refused; separate unmarked helpers rechecked normally. Cumulative8192 pattern normalization, preallocation raw snapshots and final privately normalized shared scope budgets remain.",
+        "limits": "Flat scalar outcomes only; owning/VariantCall patterns excluded. One root-defined mixed Result pattern after one using marker in the immediate block, one simultaneous owner; imported mixed bodies, named-sum mixed RHS, loops, explicit targets/instances and consuming prefix/RHS calls outside this slice. Ordinary errors win. Cumulative8192 pattern, raw-before-clone and normalized final scope bounds remain.",
         "runtime_evidence": "docs/research/results/surface-pattern-bindings/summary.json",
         "runtime": "43 literals;172 Reference/344 native observations; original28Source refusals/fouradmissions and separatefourprovider protection replay. Finite evidence only.",
         "next": "Malformed-provider and observable evaluation counts, full tool/edit gates, fair-cost ablations and whole-agent study.",
@@ -213,6 +228,21 @@
           "core_compatibility": "Existing Core operations and ABI unchanged; no reviewed-source lock refresh.",
           "runtime_evidence": "surface/tests/pattern-scope-composition/results/summary.json",
           "runtime": "Normal Source7c1:809actors,102Reference/204native,52retired. Nine offline corruptions per reader mode. Optimized products and normal tools remain separate unrun gates."
+        },
+        "same_function_scope_composition": {
+          "contract": "surface/tests/pattern-in-scope/CONTRACT.md",
+          "decisions": "surface/tests/pattern-in-scope/DECISIONS.md",
+          "cases": "surface/tests/pattern-in-scope/cases.json",
+          "additive_cases": "surface/tests/pattern-in-scope/additions/cases.json",
+          "base_freeze": "6e5e919bb606f3e077a5bf39064daff8a24f441d",
+          "budget_freeze": "e2a2587f9c3725aa349f75c33df6aa939ab1094b",
+          "additive_freeze": "e7a1f0930b4b80114d247baf059f9fe0b2097466",
+          "status": "source-only-components-pass-runtime-unrun",
+          "component_tests": "surface/tests/component/test_pattern_in_scope.py",
+          "owner_profile_tests": "surface/tests/component/test_single_owner_profile.py",
+          "migration": "Original C12 S_SCOPE source and oracle remain frozen; new explicit adoption in refusals.json.",
+          "core_compatibility": "Existing Core matches/calls/guards/finalizers and ABI unchanged by this Source slice; separate contract109 Core changes retained.",
+          "limits": "Retained declaration metadata only at this checkpoint. Fresh provider/Core/Reference/native, normal tools/edit and complete-agent costs remain separate gates. Transition/owning-variant producer closure controls are metadata-only."
         }
       },
       "resource_count_composition": {
@@ -4696,7 +4726,7 @@
       "freeze": "a320a980c74ef7dec5b3786f52967e47b9b23d36",
       "status": "finite-scalar-runtime-and-focused-provider-source-checks-pass",
       "core_compatibility": "Existing match/call/tag/guard operations and word ABI; no Core implementation or review-pin change.",
-      "limits": "Flat scalar outcomes only; no owning or VariantCall payload path; same-function failure-scope mixing refused; separate unmarked helpers rechecked normally. Cumulative8192 pattern normalization, preallocation raw snapshots and final privately normalized shared scope budgets remain.",
+      "limits": "Flat scalar outcomes only; owning/VariantCall patterns excluded. One root-defined mixed Result pattern after one using marker in the immediate block, one simultaneous owner; imported mixed bodies, named-sum mixed RHS, loops, explicit targets/instances and consuming prefix/RHS calls outside this slice. Ordinary errors win. Cumulative8192 pattern, raw-before-clone and normalized final scope bounds remain.",
       "runtime_evidence": "docs/research/results/surface-pattern-bindings/summary.json",
       "runtime": "43 literals;172 Reference/344 native observations; original28Source refusals/fouradmissions and separatefourprovider protection replay. Finite evidence only.",
       "next": "Malformed-provider and observable evaluation counts, full tool/edit gates, fair-cost ablations and whole-agent study.",
@@ -4709,6 +4739,21 @@
         "core_compatibility": "Existing Core operations and ABI unchanged; no reviewed-source lock refresh.",
         "runtime_evidence": "surface/tests/pattern-scope-composition/results/summary.json",
         "runtime": "Normal Source7c1:809actors,102Reference/204native,52retired. Nine offline corruptions per reader mode. Optimized products and normal tools remain separate unrun gates."
+      },
+      "same_function_scope_composition": {
+        "contract": "surface/tests/pattern-in-scope/CONTRACT.md",
+        "decisions": "surface/tests/pattern-in-scope/DECISIONS.md",
+        "cases": "surface/tests/pattern-in-scope/cases.json",
+        "additive_cases": "surface/tests/pattern-in-scope/additions/cases.json",
+        "base_freeze": "6e5e919bb606f3e077a5bf39064daff8a24f441d",
+        "budget_freeze": "e2a2587f9c3725aa349f75c33df6aa939ab1094b",
+        "additive_freeze": "e7a1f0930b4b80114d247baf059f9fe0b2097466",
+        "status": "source-only-components-pass-runtime-unrun",
+        "component_tests": "surface/tests/component/test_pattern_in_scope.py",
+        "owner_profile_tests": "surface/tests/component/test_single_owner_profile.py",
+        "migration": "Original C12 S_SCOPE source and oracle remain frozen; new explicit adoption in refusals.json.",
+        "core_compatibility": "Existing Core matches/calls/guards/finalizers and ABI unchanged by this Source slice; separate contract109 Core changes retained.",
+        "limits": "Retained declaration metadata only at this checkpoint. Fresh provider/Core/Reference/native, normal tools/edit and complete-agent costs remain separate gates. Transition/owning-variant producer closure controls are metadata-only."
       }
     },
     "count_iteration": {
