@@ -550,6 +550,7 @@ class Controller:
                         timeout=300 if kind in ('Reference', 'build') else 180, environment=deepcopy(self.env))
         d.same(len(self.owned), len(set(self.owned)), 'distinct eight owned outputs')
         d.need(all(not path.exists() and not path.is_symlink() and path.is_relative_to(self.out) for path in self.owned), 'preexisting/foreign native output')
+        self.registered_plan = tuple(canonical(spec) for spec in plan)
         return plan
 
     def prepare_projection(self, group, row):
@@ -578,9 +579,20 @@ class Controller:
             self.report['built_outputs'].append(deepcopy(item))
             self.save()
 
+    def validate_actor(self, spec):
+        position = len(self.report['commands'])
+        d.need(position < len(self.registered_plan), 'unregistered extra actor')
+        d.same(canonical(spec), self.registered_plan[position], 'registered actor order/arguments changed')
+        if spec['kind'] in ('native', 'build'):
+            d.need(Path(spec['binary']) in self.owned, 'unregistered native output association')
+            if spec['kind'] == 'native':
+                d.same(spec['argv'][0], spec['binary'], 'native executable/output association changed')
+            else:
+                d.same(spec['argv'][-2:], ['-o', spec['binary']], 'build output association changed')
+
     def run_actor(self, spec):
         self.stage = spec['label']
-        d.same(spec, self.plans[len(self.report['commands'])], 'registered actor order/arguments changed')
+        self.validate_actor(spec)
         self.guard('before:' + self.stage)
         if spec['kind'] == 'native':
             path = Path(spec['binary'])

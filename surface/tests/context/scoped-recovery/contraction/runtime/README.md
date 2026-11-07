@@ -23,8 +23,13 @@ receipts remain prerequisite data, never observations of this candidate.
 No native-size, performance or minimum-2× whole-agent result follows.
 
 The reviewed [controller](check.py) and [receiver](receiver.py) refuse an unset
-external execution selector. Root and the author each passed 40 guarded pure
-controls in normal and optimized Python. The actual retained helper path also
+external execution selector. Root and the author each passed the initial 40
+guarded pure controls in normal and optimized Python. Independent review then
+found that the actor guard compared a mutable plan row with itself. The repaired
+driver compares complete actor bytes against a separately frozen tuple and
+checks executable/build-output association; Root's 44 controls pass in both modes,
+including an in-place argument mutation. No A actor ran before this repair.
+The actual retained helper path also
 passes seven data-only controls per mode: full raw-close and typed-output
 receipts, complete historical file inventory, and targeted corruptions. This
 checks prerequisite correspondence; it creates no new runtime observation.

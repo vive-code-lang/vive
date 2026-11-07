@@ -209,6 +209,22 @@ def main():
             need(all(p['argv'][-1] == str(controller.reader) for p in grants), 'positive grant does not name declaring provider')
             checked.append('176argv-records-8paths-no-targets')
             controller.report = dict(commands=[], files=[], guards=[], failures=[], first_failure=None, built_outputs=[], cleanup=[])
+            controller.plans = actual_plan
+            controller.validate_actor(actual_plan[0])
+            original_argv = actual_plan[0]['argv'][0]
+            actual_plan[0]['argv'][0] = '/manual/substituted-program'
+            refuse('in-place-plan-argv-mutation', lambda: controller.validate_actor(actual_plan[0]), 'registered actor')
+            actual_plan[0]['argv'][0] = original_argv
+            controller.validate_actor(actual_plan[0])
+            checked.append('restored-registered-plan-positive')
+            for kind in ('native', 'build'):
+                candidate = deepcopy(next(row for row in actual_plan if row['kind'] == kind))
+                if kind == 'native':
+                    candidate['argv'][0] = '/manual/different-native'
+                else:
+                    candidate['argv'][-1] = '/manual/different-output'
+                controller.registered_plan = (module.canonical(candidate),)
+                refuse(kind + '-explicit-output-association', lambda: controller.validate_actor(candidate), 'association changed')
             controller.built = {}; controller.stage = 'manual'
             class TimeoutInput:
                 def run_process(self, *unused, **unused_kw):
@@ -216,6 +232,7 @@ def main():
             controller.process = TimeoutInput()
             spec = dict(label='manual-data-only', kind='check', argv=['/manual/no-exec'], cwd=str(root), environment={}, timeout=1)
             controller.plans = [spec]
+            controller.registered_plan = (module.canonical(spec),)
             def guarded(label, **unused):
                 if label.startswith('after-error:'):
                     raise ValueError('manual secondary guard failure')
