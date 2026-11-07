@@ -1,0 +1,115 @@
+{
+  "schema": "prospective-scoped-recovery-behavior/1",
+  "status": "private-independent-manual-informed-unrun",
+  "basis": "Exact scope-origins before/after/shadow sources and their manual contract; not compiler or lowering output",
+  "custody_fields": ["acquisitions", "read_attempts", "close_attempts", "finalizations", "live_at_exit"],
+  "result_words": {"Ok": 0, "Err": 1, "native_padding": 0, "outputs_before": [91,92,93]},
+  "owner_trace_fields": ["entry", "after_open", "at_read", "before_close", "after_close", "exit"],
+  "owner_O": "This invocation's exact acquired Reader; no scalar shadow or replacement resource",
+  "histories": [
+    {
+      "id": "R01-valid-upper-byte",
+      "edition": "main", "entry": "run", "input": 0,
+      "provider": {"bytes":[63],"open_refused":false,"open_code":0,"read_error_at":0,"read_code":0,"close_refused":false,"close_code":0},
+      "before": {"result":{"kind":"Ok","payload":63},"reference":{"ok":true,"words":[0,63],"fault":null},"native":{"ok":true,"words":[0,63,0],"outputs_after":[0,63,0]},"events":["open:ok","read:ok:63","close:ok"],"custody":[1,1,1,1,0],"owner_trace":[[],["O"],["O"],["O"],[],[]]},
+      "intended": {"result":{"kind":"Ok","payload":63},"reference":{"ok":true,"words":[0,63],"fault":null},"native":{"ok":true,"words":[0,63,0],"outputs_after":[0,63,0]},"events":["open:ok","read:ok:63","close:ok"],"custody":[1,1,1,1,0],"owner_trace":[[],["O"],["O"],["O"],[],[]]},
+      "purpose": "Read success is not normalized to0; valid Byte63 survives, close happens once."
+    },
+    {
+      "id": "R02-recover-zero-after-successful-close",
+      "edition": "main", "entry": "run", "input": 0,
+      "provider": {"bytes":[7],"open_refused":false,"open_code":0,"read_error_at":1,"read_code":7,"close_refused":false,"close_code":0},
+      "before": {"result":{"kind":"Err","payload":0},"reference":{"ok":true,"words":[1,0],"fault":null},"native":{"ok":true,"words":[1,0,0],"outputs_after":[1,0,0]},"events":["open:ok","read:err:7","close:ok"],"custody":[1,1,1,1,0],"owner_trace":[[],["O"],["O"],["O"],[],[]]},
+      "intended": {"result":{"kind":"Ok","payload":0},"reference":{"ok":true,"words":[0,0],"fault":null},"native":{"ok":true,"words":[0,0,0],"outputs_after":[0,0,0]},"events":["open:ok","read:err:7","close:ok"],"custody":[1,1,1,1,0],"owner_trace":[[],["O"],["O"],["O"],[],[]]},
+      "purpose": "Ignore read_code7 as before; settle O before changing selected primary0 into success."
+    },
+    {
+      "id": "R03-recovery-close-refusal-overrides-zero",
+      "edition": "main", "entry": "run", "input": 0,
+      "provider": {"bytes":[7],"open_refused":false,"open_code":0,"read_error_at":1,"read_code":7,"close_refused":true,"close_code":9},
+      "before": {"result":{"kind":"Err","payload":0},"reference":{"ok":true,"words":[1,0],"fault":null},"native":{"ok":true,"words":[1,0,0],"outputs_after":[1,0,0]},"events":["open:ok","read:err:7","close:err:9"],"custody":[1,1,1,1,0],"owner_trace":[[],["O"],["O"],["O"],[],[]]},
+      "intended": {"result":{"kind":"Err","payload":9},"reference":{"ok":true,"words":[1,9],"fault":null},"native":{"ok":true,"words":[1,9,0],"outputs_after":[1,9,0]},"events":["open:ok","read:err:7","close:err:9"],"custody":[1,1,1,1,0],"owner_trace":[[],["O"],["O"],["O"],[],[]]},
+      "purpose": "Recovery is conditional on successful close; no global replace change to using policy."
+    },
+    {
+      "id": "R04-refused-close-zero-remains-error",
+      "edition": "main", "entry": "run", "input": 0,
+      "provider": {"bytes":[7],"open_refused":false,"open_code":0,"read_error_at":1,"read_code":7,"close_refused":true,"close_code":0},
+      "before": {"result":{"kind":"Err","payload":0},"reference":{"ok":true,"words":[1,0],"fault":null},"native":{"ok":true,"words":[1,0,0],"outputs_after":[1,0,0]},"events":["open:ok","read:err:7","close:err:0"],"custody":[1,1,1,1,0],"owner_trace":[[],["O"],["O"],["O"],[],[]]},
+      "intended": {"result":{"kind":"Err","payload":0},"reference":{"ok":true,"words":[1,0],"fault":null},"native":{"ok":true,"words":[1,0,0],"outputs_after":[1,0,0]},"events":["open:ok","read:err:7","close:err:0"],"custody":[1,1,1,1,0],"owner_trace":[[],["O"],["O"],["O"],[],[]]},
+      "purpose": "Ordinary Err0 is distinct from Ok0, trap or missing outcome."
+    },
+    {
+      "id": "R05-nonzero-primary-upper-bound-keeps-over-close",
+      "edition": "main", "entry": "run", "input": 63,
+      "provider": {"bytes":[7],"open_refused":false,"open_code":0,"read_error_at":1,"read_code":0,"close_refused":true,"close_code":9},
+      "before": {"result":{"kind":"Err","payload":63},"reference":{"ok":true,"words":[1,63],"fault":null},"native":{"ok":true,"words":[1,63,0],"outputs_after":[1,63,0]},"events":["open:ok","read:err:0","close:err:9"],"custody":[1,1,1,1,0],"owner_trace":[[],["O"],["O"],["O"],[],[]]},
+      "intended": {"result":{"kind":"Err","payload":63},"reference":{"ok":true,"words":[1,63],"fault":null},"native":{"ok":true,"words":[1,63,0],"outputs_after":[1,63,0]},"events":["open:ok","read:err:0","close:err:9"],"custody":[1,1,1,1,0],"owner_trace":[[],["O"],["O"],["O"],[],[]]},
+      "purpose": "Code63 is valid; keep selected work_code over read0 and cleanup9."
+    },
+    {
+      "id": "R06-acquisition-refusal-is-not-recovery",
+      "edition": "main", "entry": "run", "input": 0,
+      "provider": {"bytes":[7],"open_refused":true,"open_code":7,"read_error_at":0,"read_code":0,"close_refused":false,"close_code":0},
+      "before": {"result":{"kind":"Err","payload":7},"reference":{"ok":true,"words":[1,7],"fault":null},"native":{"ok":true,"words":[1,7,0],"outputs_after":[1,7,0]},"events":["open:err:7"],"custody":[0,0,0,0,0],"owner_trace":[[],[],null,null,null,[]]},
+      "intended": {"result":{"kind":"Err","payload":7},"reference":{"ok":true,"words":[1,7],"fault":null},"native":{"ok":true,"words":[1,7,0],"outputs_after":[1,7,0]},"events":["open:err:7"],"custody":[0,0,0,0,0],"owner_trace":[[],[],null,null,null,[]]},
+      "purpose": "No owner/read/close on open refusal, despite requested work_code0."
+    },
+    {
+      "id": "R07-read-byte-trap-discards-malformed-cleanup-code",
+      "edition": "main", "entry": "run", "input": 0,
+      "provider": {"bytes":[64],"open_refused":false,"open_code":0,"read_error_at":0,"read_code":0,"close_refused":true,"close_code":64},
+      "before": {"result":{"kind":"SourceTrap","payload":null},"reference":{"ok":false,"words":[],"fault":null},"native":{"ok":false,"words":[],"outputs_after":[91,92,93]},"events":["open:ok","read:ok:64","close:err:64"],"custody":[1,1,1,1,0],"owner_trace":[[],["O"],["O"],["O"],[],[]]},
+      "intended": {"result":{"kind":"SourceTrap","payload":null},"reference":{"ok":false,"words":[],"fault":null},"native":{"ok":false,"words":[],"outputs_after":[91,92,93]},"events":["open:ok","read:ok:64","close:err:64"],"custody":[1,1,1,1,0],"owner_trace":[[],["O"],["O"],["O"],[],[]]},
+      "purpose": "Guard traps before success/fallback; pending-trap cleanup consumes once and ignores its ordinary Code64."
+    },
+    {
+      "id": "R08-recovery-close-done-guard-after-consumption",
+      "edition": "main", "entry": "run", "input": 0,
+      "provider": {"bytes":[7],"open_refused":false,"open_code":0,"read_error_at":1,"read_code":7,"close_refused":false,"close_code":1},
+      "before": {"result":{"kind":"SourceTrap","payload":null},"reference":{"ok":false,"words":[],"fault":null},"native":{"ok":false,"words":[],"outputs_after":[91,92,93]},"events":["open:ok","read:err:7","close:ok"],"custody":[1,1,1,1,0],"owner_trace":[[],["O"],["O"],["O"],[],[]]},
+      "intended": {"result":{"kind":"SourceTrap","payload":null},"reference":{"ok":false,"words":[],"fault":null},"native":{"ok":false,"words":[],"outputs_after":[91,92,93]},"events":["open:ok","read:err:7","close:ok"],"custody":[1,1,1,1,0],"owner_trace":[[],["O"],["O"],["O"],[],[]]},
+      "purpose": "Even discarded Done validates0; after close consumes O the trap cannot retry close."
+    },
+    {
+      "id": "R09-recovery-close-error-guard-after-consumption",
+      "edition": "main", "entry": "run", "input": 0,
+      "provider": {"bytes":[7],"open_refused":false,"open_code":0,"read_error_at":1,"read_code":7,"close_refused":true,"close_code":64},
+      "before": {"result":{"kind":"SourceTrap","payload":null},"reference":{"ok":false,"words":[],"fault":null},"native":{"ok":false,"words":[],"outputs_after":[91,92,93]},"events":["open:ok","read:err:7","close:err:64"],"custody":[1,1,1,1,0],"owner_trace":[[],["O"],["O"],["O"],[],[]]},
+      "intended": {"result":{"kind":"SourceTrap","payload":null},"reference":{"ok":false,"words":[],"fault":null},"native":{"ok":false,"words":[],"outputs_after":[91,92,93]},"events":["open:ok","read:err:7","close:err:64"],"custody":[1,1,1,1,0],"owner_trace":[[],["O"],["O"],["O"],[],[]]},
+      "purpose": "Malformed selected ordinary close Code is a consumed-owner trap, not Err64 or another cleanup."
+    },
+    {
+      "id": "R10-invalid-public-code-before-acquisition",
+      "edition": "main", "entry": "run", "input": 64,
+      "provider": {"bytes":[7],"open_refused":false,"open_code":0,"read_error_at":0,"read_code":0,"close_refused":false,"close_code":0},
+      "before": {"result":{"kind":"SourceTrap","payload":null},"reference":{"ok":false,"words":[],"fault":null},"native":{"ok":false,"words":[],"outputs_after":[91,92,93]},"events":[],"custody":[0,0,0,0,0],"owner_trace":[[],null,null,null,null,[]]},
+      "intended": {"result":{"kind":"SourceTrap","payload":null},"reference":{"ok":false,"words":[],"fault":null},"native":{"ok":false,"words":[],"outputs_after":[91,92,93]},"events":[],"custody":[0,0,0,0,0],"owner_trace":[[],null,null,null,null,[]]},
+      "purpose": "Code64 guard precedes open; provider controls are unused."
+    },
+    {
+      "id": "N01-wrapper9-preserved-on-recovery",
+      "edition": "wrapper9-neighbor", "entry": "run", "input": 0,
+      "provider": {"bytes":[7],"open_refused":false,"open_code":0,"read_error_at":1,"read_code":7,"close_refused":false,"close_code":0},
+      "before": {"result":{"kind":"Err","payload":0},"reference":{"ok":true,"words":[1,0],"fault":null},"native":{"ok":true,"words":[1,0,0],"outputs_after":[1,0,0]},"events":["open:ok","read:err:7","close:ok"],"custody":[1,1,1,1,0],"owner_trace":[[],["O"],["O"],["O"],[],[]]},
+      "intended": {"result":{"kind":"Ok","payload":9},"reference":{"ok":true,"words":[0,9],"fault":null},"native":{"ok":true,"words":[0,9,0],"outputs_after":[0,9,0]},"events":["open:ok","read:err:7","close:ok"],"custody":[1,1,1,1,0],"owner_trace":[[],["O"],["O"],["O"],[],[]]},
+      "purpose": "Same R02 cause in the distinct historical wrapper9 edition; private Ok0 is still mapped to public Ok9."
+    },
+    {
+      "id": "N02-scalar-shadow-success-keeps-actual-owner",
+      "edition": "shadow-neighbor", "entry": "run", "input": 0,
+      "provider": {"bytes":[7],"open_refused":false,"open_code":0,"read_error_at":0,"read_code":0,"close_refused":false,"close_code":0},
+      "before": {"result":{"kind":"Ok","payload":7},"reference":{"ok":true,"words":[0,7],"fault":null},"native":{"ok":true,"words":[0,7,0],"outputs_after":[0,7,0]},"events":["open:ok","read:ok:7","close:ok"],"custody":[1,1,1,1,0],"owner_trace":[[],["O"],["O"],["O"],[],[]]},
+      "intended": {"result":{"kind":"Ok","payload":7},"reference":{"ok":true,"words":[0,7],"fault":null},"native":{"ok":true,"words":[0,7,0],"outputs_after":[0,7,0]},"events":["open:ok","read:ok:7","close:ok"],"custody":[1,1,1,1,0],"owner_trace":[[],["O"],["O"],["O"],[],[]]},
+      "purpose": "At seen, visible h is Code0 while O stays live; after that block only the actual outer Reader is closed."
+    },
+    {
+      "id": "N03-scalar-shadow-neighbor-recovery",
+      "edition": "shadow-neighbor", "entry": "run", "input": 0,
+      "provider": {"bytes":[7],"open_refused":false,"open_code":0,"read_error_at":1,"read_code":7,"close_refused":false,"close_code":0},
+      "before": {"result":{"kind":"Err","payload":0},"reference":{"ok":true,"words":[1,0],"fault":null},"native":{"ok":true,"words":[1,0,0],"outputs_after":[1,0,0]},"events":["open:ok","read:err:7","close:ok"],"custody":[1,1,1,1,0],"owner_trace":[[],["O"],["O"],["O"],[],[]]},
+      "intended": {"result":{"kind":"Ok","payload":0},"reference":{"ok":true,"words":[0,0],"fault":null},"native":{"ok":true,"words":[0,0,0],"outputs_after":[0,0,0]},"events":["open:ok","read:err:7","close:ok"],"custody":[1,1,1,1,0],"owner_trace":[[],["O"],["O"],["O"],[],[]]},
+      "purpose": "R02 stimulus in the distinct scalar-shadow source; refusal returns before the later success-path shadow block."
+    }
+  ]
+}

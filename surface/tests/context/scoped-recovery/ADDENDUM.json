@@ -1,0 +1,36 @@
+{
+  "schema": "prospective-scoped-recovery-addendum/1",
+  "status": "private-manual-informed-addendum-unrun",
+  "basis": {"contract_blob":"91cd4b33639e6f32b65a16259dee72b9234c8386","histories_blob":"ae3b2068b201c73a22fdb5b095372c9247f61765","decision":"Root selected exactly three additions after independent OriginAudit manual-contract review; original answers remain byte-identical; no compiler/candidate execution supplied an answer"},
+  "classification": "Three additions, distinct from the original ten main rows and three labeled neighbor rows; not blind holdouts or new observed coverage",
+  "custody_fields": ["acquisitions","read_attempts","close_attempts","finalizations","live_at_exit"],
+  "owner_trace_fields": ["entry","after_open","at_read","before_close","after_close","exit"],
+  "result_words": {"Ok":0,"Err":1,"native_padding":0,"outputs_before":[91,92,93]},
+  "histories": [
+    {
+      "id": "A01-success-read-close-error-is-not-recovered",
+      "edition": "main", "entry": "run", "input": 0,
+      "provider": {"bytes":[7],"open_refused":false,"open_code":0,"read_error_at":0,"read_code":0,"close_refused":true,"close_code":9},
+      "before": {"result":{"kind":"Err","payload":9},"reference":{"ok":true,"words":[1,9],"fault":null},"native":{"ok":true,"words":[1,9,0],"outputs_after":[1,9,0]},"events":["open:ok","read:ok:7","close:err:9"],"custody":[1,1,1,1,0],"owner_trace":[[],["O"],["O"],["O"],[],[]]},
+      "intended": {"result":{"kind":"Err","payload":9},"reference":{"ok":true,"words":[1,9],"fault":null},"native":{"ok":true,"words":[1,9,0],"outputs_after":[1,9,0]},"events":["open:ok","read:ok:7","close:err:9"],"custody":[1,1,1,1,0],"owner_trace":[[],["O"],["O"],["O"],[],[]]},
+      "purpose": "work_code0 does not recover an ordinary close error on a successful read; the unchanged success tail forwards close9."
+    },
+    {
+      "id": "A02-acquisition-error-zero-is-still-error",
+      "edition": "main", "entry": "run", "input": 0,
+      "provider": {"bytes":[7],"open_refused":true,"open_code":0,"read_error_at":0,"read_code":0,"close_refused":false,"close_code":0},
+      "before": {"result":{"kind":"Err","payload":0},"reference":{"ok":true,"words":[1,0],"fault":null},"native":{"ok":true,"words":[1,0,0],"outputs_after":[1,0,0]},"events":["open:err:0"],"custody":[0,0,0,0,0],"owner_trace":[[],[],null,null,null,[]]},
+      "intended": {"result":{"kind":"Err","payload":0},"reference":{"ok":true,"words":[1,0],"fault":null},"native":{"ok":true,"words":[1,0,0],"outputs_after":[1,0,0]},"events":["open:err:0"],"custody":[0,0,0,0,0],"owner_trace":[[],[],null,null,null,[]]},
+      "purpose": "Zero acquisition error is not successful recovery, a missing owner or trap; no read/close/finalization occurs."
+    },
+    {
+      "id": "A03-keep-nonzero-validates-ignored-close-code",
+      "edition": "main", "entry": "run", "input": 63,
+      "provider": {"bytes":[7],"open_refused":false,"open_code":0,"read_error_at":1,"read_code":0,"close_refused":true,"close_code":64},
+      "before": {"result":{"kind":"SourceTrap","payload":null},"reference":{"ok":false,"words":[],"fault":null},"native":{"ok":false,"words":[],"outputs_after":[91,92,93]},"events":["open:ok","read:err:0","close:err:64"],"custody":[1,1,1,1,0],"owner_trace":[[],["O"],["O"],["O"],[],[]]},
+      "intended": {"result":{"kind":"SourceTrap","payload":null},"reference":{"ok":false,"words":[],"fault":null},"native":{"ok":false,"words":[],"outputs_after":[91,92,93]},"events":["open:ok","read:err:0","close:err:64"],"custody":[1,1,1,1,0],"owner_trace":[[],["O"],["O"],["O"],[],[]]},
+      "purpose": "R05 with malformed close Code64: keep does not skip selected payload validation, and consumed O is not closed again."
+    }
+  ],
+  "optional_gap": {"name":"malformed selected read Err64 before fallback","historical_cause":"S12-produced-read-Code64 in the original pattern-in-scope packet","status":"not added to this finite cohort; not newly qualified or silently counted; optional later separately named control"}
+}
