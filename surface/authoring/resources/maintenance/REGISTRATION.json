@@ -72,6 +72,22 @@
     {
       "path": "docs/research/results/surface-custody-context/e05-maintenance-preparation/e05-submission-cli-smoke-01/report.json",
       "blob": "e1365d86f484d96b9572a708e06482191b9e6c0f"
+    },
+    {
+      "path": "docs/research/results/surface-custody-context/e05-maintenance-preparation/post-qualification-sort-intake/metadata-normal.json",
+      "blob": "d3ff86f5dc4680777860fcaaaadcbfef06c1a1fb"
+    },
+    {
+      "path": "docs/research/results/surface-custody-context/e05-maintenance-preparation/post-qualification-sort-intake/metadata-optimized.json",
+      "blob": "d3ff86f5dc4680777860fcaaaadcbfef06c1a1fb"
+    },
+    {
+      "path": "docs/research/results/surface-custody-context/e05-maintenance-preparation/post-qualification-sort-intake/preflight/H-fence/result.json",
+      "blob": "58bd2aa745e426b366eeead2a6122c9f2407b863"
+    },
+    {
+      "path": "docs/research/results/surface-custody-context/e05-maintenance-preparation/post-qualification-sort-intake/preflight/H-fence/grade/report.json",
+      "blob": "af999b1a503a683738025e847a0ecb5eae90a1c4"
     }
   ],
   "evidence_group": "e05-maintenance-preparation",
@@ -86,12 +102,21 @@
   },
   "actual_core_build": "ab2abe19561b66705c342876053edaedc9932f82",
   "actual_core_tree": "aadd25d10ead975422d681ae5c2f12dcfaaf6209",
-  "reviewed_current_core_tree": "56e53441d3b3ba51bb06c560f17160ddf6eeb3c1",
+  "reviewed_current_core_tree": "f168951166db44235400b46ecc0c6372ec14b911",
   "limits": [
     "One informed supplied-context E05 task, not autonomous retrieval or held-out acceptance.",
     "Static Core nominal/refinement/original-owner gaps remain; minimum2x and whole-agent guarantees open.",
     "Request model availability remains unestablished until a metered response.",
     "No automatic resume, fallback, free unknown usage or discarded failed attempts.",
     "Isolated attempt peak RSS and historical engineering effort remain unmeasured."
-  ]
+  ],
+  "post_qualification_source_review": {
+    "approval_git": "3309656da96dcd77b4dcd504924212d0de5d3091",
+    "implementation_git": "f95559215f7f352802877eeb3d95ef65b8ae921e",
+    "changed_paths": 33,
+    "unchanged_critical_inputs": 16,
+    "profile": "Fixed typed Reader without imports",
+    "native_reruns": 0,
+    "reason": "Only unimported stdlib source and its benchmark documentation changed; actual compiler/runtime/build inputs and approved tool objects remain unchanged."
+  }
 }

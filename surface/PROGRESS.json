@@ -562,14 +562,14 @@
       "surface/authoring/resources/maintenance/"
     ],
     "current_Core": {
-      "integrated_upstream": "a598953a474450470c436d41746361847b4423fe",
-      "Core_source_checkpoint": "8edfe370182ddc358509542eb1683a424a62f19c",
-      "merge": "a93bd2521ab248c0e86f29fc1a65e051ee907a7d",
+      "integrated_upstream": "e4972c3a718abf1eda27aa127202872813b01452",
+      "Core_source_checkpoint": "5623ee243f41c9d4328dba9d3d2a02db05de4381",
+      "merge": "5aac18ddd8412c94f27d0e2505166c58db2e1a2a",
       "actual_build": "ab2abe19561b66705c342876053edaedc9932f82",
       "actual_build_Core_tree": "aadd25d10ead975422d681ae5c2f12dcfaaf6209",
-      "current_Core_tree": "56e53441d3b3ba51bb06c560f17160ddf6eeb3c1",
-      "source_tool_review": "4ad48dd2cdc76c966db713b08e0e46e1418a125e",
-      "scope": "The E05-only review checks exactly 31 changed paths and 16 unchanged critical inputs; the declaring Reader has no imports. Current source correspondence is reviewed, not a fresh build. Owner benchmark reports and Core branches remain separate evidence."
+      "current_Core_tree": "f168951166db44235400b46ecc0c6372ec14b911",
+      "source_tool_review": "3309656da96dcd77b4dcd504924212d0de5d3091",
+      "scope": "The E05-only review checks exactly 33 changed paths and 16 unchanged critical inputs; the declaring Reader has no imports. Current source correspondence is reviewed, not a fresh build. Owner benchmark reports and Core branches remain separate evidence."
     },
     "qualifications": {
       "edited_Source_admission": "docs/research/results/surface-custody-context/focused-edit-admission-summary.json",
@@ -604,7 +604,7 @@
     },
     "status": "E05-preparation-qualified-exact-context-frozen-registered-trial-next",
     "published_checkpoint": "78afcaf90484489b5d6a305f734a7e0b9ae52f66",
-    "summary": "Count × Bytes full integration and the ordinary tool transaction pass at their separate pins. E05 fresh calibration, body publication in normal/optimized Python, 32 pure accounting controls, nine local transport controls per mode and both actual submission CLI paths pass. All 2,854 evidence members standard-restored exactly. No provider request in this new supplied-context study yet.",
+    "summary": "Count × Bytes full integration and the ordinary tool transaction pass at their separate pins. E05 fresh calibration, body publication in normal/optimized Python, 32 pure accounting controls, nine local transport controls per mode and both actual submission CLI paths pass. All 2,854 base evidence members and 35 later sort-intake members standard-restored exactly. No provider request in this new supplied-context study yet.",
     "next_design": "surface/authoring/resources/maintenance/REGISTRATION.md",
     "next": [
       "Publish the portable E05 registration/checkpoint, verify current actual tools and run the four fixed supplied-context conditions under a source/HEAD hold. Persist intent before every request; unknown or failed operational accounting stops the cohort.",

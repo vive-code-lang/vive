@@ -106,5 +106,28 @@
     "Actual model availability/usage remains unrun; earlier negative complete-source and repair findings preserved.",
     "Ordinary compiler/rendering/OS and transitive imports remain trusted; no end-to-end native proof.",
     "Historical and current tools/receipts remain distinct; actual ab2 objects are not a fresh build."
-  ]
+  ],
+  "post_qualification_sort_intake": {
+    "approval": "3309656da96dcd77b4dcd504924212d0de5d3091",
+    "implementation": "f95559215f7f352802877eeb3d95ef65b8ae921e",
+    "reviewed_Core_tree": "f168951166db44235400b46ecc0c6372ec14b911",
+    "changed_paths": 33,
+    "unchanged_critical_inputs": 16,
+    "metadata_controls_per_mode": {
+      "positive": 5,
+      "refused": 23
+    },
+    "passive_preflight_commands": 0,
+    "actual_ELFs_rechecked": 3,
+    "new_native_observations": 0,
+    "new_model_requests": 0,
+    "asset": {
+      "asset": "surface-e05-sort-intake-20261107.tar.gz",
+      "members": 35,
+      "raw_bytes": 1166458,
+      "compressed_bytes": 268231,
+      "sha256": "929b3cf9bacda48c68096b13ec3cad5d7daa383fc007fcf62da77474cdbdc7e4"
+    },
+    "restore": "All35 additional members downloaded with exact bytes/modes; old preparation cohorts and producing pins remain unchanged."
+  }
 }

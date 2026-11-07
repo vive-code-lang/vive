@@ -2857,3 +2857,41 @@
 /verification/notices/licensing.md
 /verification/restored-check.json
 # end
+
+# evidence-2026-11-05/surface-e05-sort-intake-20261107.tar.gz
+/post-qualification-sort-intake/metadata-normal.json
+/post-qualification-sort-intake/metadata-optimized.json
+/post-qualification-sort-intake/notices/LICENSE
+/post-qualification-sort-intake/notices/NOTICE
+/post-qualification-sort-intake/notices/licensing.md
+/post-qualification-sort-intake/preflight/H-fence/before-snapshot.json
+/post-qualification-sort-intake/preflight/H-fence/grade/Core-collection-review.json
+/post-qualification-sort-intake/preflight/H-fence/grade/adapter-tree/surface/authoring/count-resource/adapters.py
+/post-qualification-sort-intake/preflight/H-fence/grade/adapter-tree/surface/tests/resources/count-iteration/reference.py
+/post-qualification-sort-intake/preflight/H-fence/grade/build-approval.json
+/post-qualification-sort-intake/preflight/H-fence/grade/inputs/5802fd4c3cc054ea6265c3473a2c4b8ae74d0192/surface/tests/context/custody/native-smoke.json
+/post-qualification-sort-intake/preflight/H-fence/grade/inputs/5d082c9142a4f1dfafbf8233c9741bfcb844e050/surface/authoring/count-resource/adapters.py
+/post-qualification-sort-intake/preflight/H-fence/grade/inputs/5d082c9142a4f1dfafbf8233c9741bfcb844e050/surface/authoring/count-resource/observer.c
+/post-qualification-sort-intake/preflight/H-fence/grade/inputs/5d082c9142a4f1dfafbf8233c9741bfcb844e050/surface/tests/resources/count-iteration/observer.c
+/post-qualification-sort-intake/preflight/H-fence/grade/inputs/5d082c9142a4f1dfafbf8233c9741bfcb844e050/surface/tests/resources/count-iteration/reference.py
+/post-qualification-sort-intake/preflight/H-fence/grade/inputs/6a7f3830568132c2a3f2b62048d32d1a43cfe4a6/surface/tests/context/focused-edits/cases.json
+/post-qualification-sort-intake/preflight/H-fence/grade/inputs/7a9aa1b858579e54110695b1252e3bf868365551/surface/tests/resources/count-iteration/preserved/provider.vive
+/post-qualification-sort-intake/preflight/H-fence/grade/inputs/d9cefe1b98b08d908433bfe20e99a087be62404a/surface/tests/resources/count-iteration/scopes/transport/result.c
+/post-qualification-sort-intake/preflight/H-fence/grade/observer-tree/surface/authoring/count-resource/observer.c
+/post-qualification-sort-intake/preflight/H-fence/grade/observer-tree/surface/tests/resources/count-iteration/observer.c
+/post-qualification-sort-intake/preflight/H-fence/grade/prerequisites/Reader-qualified.json
+/post-qualification-sort-intake/preflight/H-fence/grade/prerequisites/Result2-qualified.json
+/post-qualification-sort-intake/preflight/H-fence/grade/prerequisites/actual-ab2-build.json
+/post-qualification-sort-intake/preflight/H-fence/grade/report.json
+/post-qualification-sort-intake/preflight/H-fence/grade/transport/result.c
+/post-qualification-sort-intake/preflight/H-fence/negative-reply.bin
+/post-qualification-sort-intake/preflight/H-fence/positive-reply.bin
+/post-qualification-sort-intake/preflight/H-fence/result.json
+/post-qualification-sort-intake/preflight/H-fence/work/client.vive
+/post-qualification-sort-intake/preflight/H-fence/work/provider.vive
+/post-qualification-sort-intake/preflight/H-fence/work/sibling.keep
+/post-qualification-sort-intake/preflight.log
+/post-qualification-sort-intake/source/check_core_review.py
+/post-qualification-sort-intake/source/core-intake-e497.json
+/post-qualification-sort-intake/source/prepare.py
+# end

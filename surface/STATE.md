@@ -47,13 +47,13 @@ membership, borrowed hash removal and borrowed/consuming map projections;
 those Apple M5 observations are Jeff's, not Root remeasurements.
 Root's paired-spec, atlas and Chromium reader checks pass after the merge.
 Compiler/runtime/build sources are unchanged, while Core library inputs and
-paired review metadata changed. E05 now admits the exact current `56e53441`
-tree through the fixed `4ad48dd2` source/tool review: 31 exact changed paths,
+paired review metadata changed. E05 now admits the exact current `f1689511`
+tree through the fixed `3309656d` source/tool review: 33 exact changed paths,
 sixteen unchanged critical inputs and the same no-import Reader provider.
 Actual tools remain the approved ab2 build. Unknown trees and other profiles
-still refuse. Jeff's report-only `2204c3b26` and `a598953a4` are preserved;
+still refuse. Jeff's report-only `2204c3b26`, `a598953a4` and the scoped-sort `e4972c3a7` are preserved;
 the measured renderer split was declined. Preserve his active generic slice
-scan and complete-key call-boundary work.
+follow-ups and complete-key call-boundary work.
 
 Jeff's `8563c838c` and `d0ef52a80` are integrated without history rewriting.
 The [projection intake](../docs/research/results/surface-custody-context/core-projection-intake-summary.json)
@@ -122,7 +122,9 @@ Jeff's measured workloads, not Root remeasurements or a universal performance wi
    invocation remain separate. Pure accounting passes 16 audits, 14 original
    state histories and two additive repair histories per mode; nine local
    request-process controls per mode and both real submission CLI paths pass.
-   All 2,854 primary/verification release members restore exactly.
+   All 2,854 base primary/verification release members restore exactly. The
+   later sort intake adds 35 exact restored files, 28 metadata controls per mode
+   and a passive three-tool check with no language/model/native commands.
 
    The [four exact packets](authoring/resources/maintenance/packets/manifest.json)
    and [registration](authoring/resources/maintenance/REGISTRATION.md) preserve
