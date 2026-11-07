@@ -23,7 +23,11 @@ from types import ModuleType, SimpleNamespace
 sys.dont_write_bytecode = True
 HERE = Path(__file__).resolve().parent
 PUBLIC = 'surface/tests/context/scoped-recovery/contraction/runtime/'
-ROOT_EXECUTION_SELECTION = None  # Root must later pin known Git/path/blob/bytes externally.
+ROOT_EXECUTION_SELECTION = dict(
+    git='e79f9526aebacd93ef650c47a6b6e913bde757f8',
+    path='surface/tests/context/scoped-recovery/contraction/runtime/execution-selection.json',
+    bytes=5783, blob='7f79f1b5b3c196bb7fa266998ad29ffcb199612b',
+)  # Exact Root-selected tools, approved transport, saved inputs and fresh output.
 BUILD_APPROVAL = dict(git='372c80cc98b3d6942a811e54fc7541cf126c1f88',
     path='surface/tests/context/scoped-recovery/contraction/build-approval.json', bytes=10000,
     blob='387a274cb27e36d5a228f597b445522559055700')

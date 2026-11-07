@@ -23,7 +23,9 @@ receipts remain prerequisite data, never observations of this candidate.
 No native-size, performance or minimum-2× whole-agent result follows.
 
 The reviewed [controller](check.py) and [receiver](receiver.py) refuse an unset
-external execution selector. Root and the author each passed the initial 40
+external execution selector. Root subsequently bound the exact
+[input selection](execution-selection.json) at `e79f9526a`; actual observations
+remain unrun. Root and the author each passed the initial 40
 guarded pure controls in normal and optimized Python. Independent review then
 found that the actor guard compared a mutable plan row with itself. The repaired
 driver compares complete actor bytes against a separately frozen tuple and

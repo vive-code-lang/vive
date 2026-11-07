@@ -80,8 +80,9 @@ def main():
         refuse('artifact-order', lambda: d.actor_plan(damaged), 'artifact order')
         damaged = deepcopy(groups); damaged[0]['rows'].pop()
         refuse('missing-history', lambda: d.actor_plan(damaged), 'complete176')
-        refuse('pending-Root-execution-selector', module.selected_execution, 'selection pending')
-        refuse('pending-before-constructor-files', lambda: module.Controller(SimpleNamespace()), 'selection pending')
+        with patch.object(module, 'ROOT_EXECUTION_SELECTION', None):
+            refuse('pending-Root-execution-selector', module.selected_execution, 'selection pending')
+            refuse('pending-before-constructor-files', lambda: module.Controller(SimpleNamespace()), 'selection pending')
 
         approval_raw, build_raw = args.approval.read_bytes(), args.build_report.read_bytes()
         module.exact_object(approval_raw, dict(bytes=10000, blob='387a274cb27e36d5a228f597b445522559055700'), 'fixed372c approval fixture')
