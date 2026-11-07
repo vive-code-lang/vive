@@ -1,0 +1,159 @@
+{
+  "schema": "Vive-Surface-pattern-in-scope-followups-summary/1",
+  "status": "all-execution-gates-and-verified-retention-pass",
+  "issue": 316,
+  "normal_products": {
+    "producer": "ab9ed05a68a6c6b9c60c03f4dfb2c993f104c407",
+    "Source_optimization": 0,
+    "commands": 452,
+    "validated": 452,
+    "Source_actors": 204,
+    "Source_checks": 34,
+    "full_APIs": 34,
+    "selected_APIs": 40,
+    "Source_refusals": 16,
+    "Core_checks": 84,
+    "full_snapshots": 84,
+    "complete_Core_map_pairs": 80,
+    "complete_C_pairs": 80,
+    "preimport_mode_receipts": 204,
+    "report_blob": "f57060e25aaef1f1ba32262c083e86be3e3bdbbe",
+    "report_bytes": 6817701,
+    "actual_exit_code": 0,
+    "historical_reuse": {
+      "producer": "fbdfa48b58332ddb9609f63fa8a54d77f275aa64",
+      "Reference": 352,
+      "native": 704,
+      "rule": "Complete product correspondence only; these remain historical observations."
+    },
+    "fresh_Reference_native_builds_or_retirements": 0
+  },
+  "ordinary_tools": [
+    {
+      "producer": "ab9ed05a68a6c6b9c60c03f4dfb2c993f104c407",
+      "Python_optimization": 0,
+      "commands": 58,
+      "validated": 58,
+      "query_engines": [
+        "interpreted",
+        "compiled"
+      ],
+      "atomic_publications": 2,
+      "durability": "fsync-completed",
+      "retained_Source_provider_mode": "0640",
+      "precise_refusals": 10,
+      "refusal_causes": {
+        "E_STALE": 6,
+        "S_CONTROL": 2,
+        "S_SYNTAX": 2
+      },
+      "report_blob": "3439c61309798e195104bae8b51e23e322ee1681",
+      "report_bytes": 718998,
+      "actual_exit_code": 0,
+      "runtime_executed": false,
+      "first_failure": null
+    },
+    {
+      "producer": "ab9ed05a68a6c6b9c60c03f4dfb2c993f104c407",
+      "Python_optimization": 1,
+      "commands": 58,
+      "validated": 58,
+      "query_engines": [
+        "interpreted",
+        "compiled"
+      ],
+      "atomic_publications": 2,
+      "durability": "fsync-completed",
+      "retained_Source_provider_mode": "0640",
+      "precise_refusals": 10,
+      "refusal_causes": {
+        "E_STALE": 6,
+        "S_CONTROL": 2,
+        "S_SYNTAX": 2
+      },
+      "report_blob": "df34081282dbd7257a2b53f5f18f40e13028a9ca",
+      "report_bytes": 723299,
+      "actual_exit_code": 0,
+      "runtime_executed": false,
+      "first_failure": null
+    }
+  ],
+  "actual_edited_runtime": {
+    "producer": "f38e43c6ae6907fa108307cf937dd86c182bde55",
+    "Source_optimization": 0,
+    "commands": 47,
+    "validated": 47,
+    "Source_actors": 5,
+    "Core_checks": 16,
+    "full_snapshots": 4,
+    "Reference": 6,
+    "native": 6,
+    "native_mode": "O2",
+    "C_exports": 2,
+    "grant_denials": 6,
+    "C_builds": 2,
+    "owned_ELFs_retired": 2,
+    "allocated_bytes_removed": 49152,
+    "remaining_outputs": [],
+    "report_blob": "4ee139e32bace1097477603863ca841cab03aa22",
+    "report_bytes": 3656650,
+    "actual_exit_code": 0,
+    "tool_approval_git": "f38e43c6ae6907fa108307cf937dd86c182bde55",
+    "tool_approval_blob": "93005f079e19d85720f29ebe2991a2630d885799",
+    "source": "Original normal-mode compiled-engine transaction pair; no template/restored inode substitution.",
+    "histories": [
+      "Successful read 7 becomes edited Ok(9)",
+      "Read Err(0) is preserved over cleanup Err(9)",
+      "Produced Byte(64) traps with exactly one cleanup"
+    ],
+    "first_failure": null
+  },
+  "saved_inspection": {
+    "scope": "Bounded raw-byte/manual-history check only; not a full independent CLI/interface/C-metadata auditor or execution authentication.",
+    "reader_blob": "3cc88e0f67351b66609a2f55e85b75f096cbd3e0",
+    "reader_archive_path": "root-receipts/pattern-in-scope-edited-runtime-bounded-inspect.py",
+    "raw_streams_checked": 94,
+    "complete_manual_observations_checked": 12,
+    "Source_preimport_modes": 5,
+    "retirement_records": 2,
+    "original": "passed-after-Root-container-correction",
+    "standard_restored": "passed-bounded-raw-stream-and-manual-observation-check",
+    "Root_first_helper_failures": "Initial recount confused Reference report lists and raw JSON-line records. Original source/streams and correction are retained; actual 47-actor producer passed first try and manual expectations never changed.",
+    "historical_inodes_asserted": false
+  },
+  "retention": {
+    "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05",
+    "asset": "surface-pattern-in-scope-followups-20261107.tar.gz",
+    "archive_bytes": 3307570,
+    "sha256": "c19eca5719cfd9b04d59e688d6db275173b517e610b544aaa97c801c0a4a0dee",
+    "members": 2170,
+    "member_bytes": 23461138,
+    "inventory": "docs/artifacts/inventories/pattern-in-scope-followups-20261107.json",
+    "restore_group": "pattern-in-scope",
+    "restore_directory": ".research-cache/evidence/pattern-in-scope/followups-20261107",
+    "upload_download_exact": true,
+    "standard_restore": {
+      "status": "passed",
+      "members": 2170,
+      "member_bytes": 23461138,
+      "all_bytes_modes_SHA256_equal": true,
+      "bounded_saved_reader": "passed",
+      "new_producer_execution": false
+    }
+  },
+  "compatibility": {
+    "compiler_review_git": "8bb6368d709e6fd105ee9a0f94bb45c848e78d5f",
+    "compiler_tree": "b45e74da4c5e3a9efa9644350e78401b07ee496a",
+    "actual_Core_build": "fbc5e80fc795024f12d9307a948958c1de44eb11",
+    "Core_tree": "df85702d674e12560e51cd8d0bc0000deaf414a5",
+    "build_approval": "82309b561a213af02744c0fa1cb379186d00dbb1",
+    "provider_intake": "7b33caca835a4dd42c58e4c384dbdfc2f7f81222",
+    "Core_or_ABI_change": false
+  },
+  "limits": [
+    "Finite informed cohorts only; original 72 policy histories and historical C12 remain unchanged.",
+    "Ordinary CLI invokes real serialized Lake/provider dependencies; inner queries/builds are not counted outer actors.",
+    "No public/captured facts, new edit/execution permission, owning/VariantCall/transition runtime or general resource guarantee.",
+    "No native refinement theorem, sanitizer, deployment-size/performance, full-language, held-out or minimum 2x whole-agent claim."
+  ]
+}

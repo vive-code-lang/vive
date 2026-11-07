@@ -859,6 +859,14 @@
       "inventory": "docs/artifacts/inventories/pattern-in-scope-source-fix-20261107.json",
       "restore_format": "evidence-cache-v1",
       "tag": "evidence-2026-11-05"
+    },
+    {
+      "asset": "surface-pattern-in-scope-followups-20261107.tar.gz",
+      "bytes": 23461138,
+      "directory": ".research-cache/evidence/pattern-in-scope/followups-20261107",
+      "inventory": "docs/artifacts/inventories/pattern-in-scope-followups-20261107.json",
+      "restore_format": "evidence-cache-v1",
+      "tag": "evidence-2026-11-05"
     }
   ]
 }
