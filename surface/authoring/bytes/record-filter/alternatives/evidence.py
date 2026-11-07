@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""UNRUN saved alternative consistency reader. No targets, Git, producer or compiler imports."""
+"""Saved alternative consistency reader. No targets, Git, producer or compiler imports."""
 import argparse, ast, hashlib, json, os, re, stat
 from pathlib import Path, PurePosixPath
 
@@ -94,7 +94,7 @@ def main():
     same(d['final_tools'],d['tools'],'final historical tool ledger');same(len(d['tools']),7,'three Core/four host tools');same(d['build_approval']['revision'],h['APPROVAL'],'e4 external build approval');same(d['build_approval']['build_revision'],h['BUILD'],'actual ab2 build')
     for name,t in h['TOOLS'].items():
         found=[r for r in d['tools'] if r['path'].endswith('/core/.lake/build/bin/'+name)];same(len(found),1,'required Core tool');same((found[0]['bytes'],found[0]['blob']),t,'actual approved ELF object')
-    build_rows=[r for r in d['inputs'] if r['blob']==BUILD_REPORT_BLOB];same(len(build_rows),1,'exact approved build report');build=decode(record(build_rows[0]));same([build[k] for k in ('status','revision','core_tree')],['passed',h['BUILD'],CORE_TREE],'coherent actual build')
+    build_rows=[r for r in d['inputs'] if r['blob']==BUILD_REPORT_BLOB];same(len(build_rows),1,'exact approved build report');build=json.loads(record(build_rows[0]));same([build[k] for k in ('status','revision','core_tree')],['passed',h['BUILD'],CORE_TREE],'coherent actual build')
     same([(r['path'],r['bytes'],r['blob'],r['identity']) for r in build['tool_artifacts']],[(r['path'],r['bytes'],r['blob'],r['identity'][:6]) for r in d['tools'][:3]],'historical build/tool correspondence')
     core=d['tools'][0]['path'].rsplit('/.lake/build/bin/vive',1)[0];root=core.rsplit('/core',1)[0];here=root+'/surface/authoring/bytes/record-filter';alt=here+'/alternatives';lake=build['command'][0]
     same(d['child_environment'],dict(PATH=str(PurePosixPath(lake).parent)+':/usr/sbin:/usr/bin:/bin',PYTHONDONTWRITEBYTECODE='1',ASAN_OPTIONS='detect_leaks=1',UBSAN_OPTIONS='halt_on_error=1',LC_ALL='C.UTF-8',TZ='UTC',HOME=d['child_environment']['HOME']),'recorded explicit child environment');need(type(d['child_environment']['HOME']) is str and d['child_environment']['HOME'].startswith('/'),'recorded HOME path')

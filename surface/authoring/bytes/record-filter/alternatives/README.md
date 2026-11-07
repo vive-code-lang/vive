@@ -68,3 +68,9 @@ The initial source screen is negative against the stronger Core: pattern400
 versus lean716/718; with the same provider458 versus774/776. Whole-agent cost
 has not been measured. A program-only ratio against the larger old control is
 not the minimum-gate result.
+
+The initial saved inspection at `e6292e37b` refused the fixed approved build
+report's fractional elapsed-time metadata. The correction uses ordinary JSON
+only for that exact Git-blob-bound build report; case/word/observation decoders
+retain strict integer semantics. No producer, client, oracle or runtime result
+changed. The original reader failure remains retained.
