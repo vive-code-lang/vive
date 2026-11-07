@@ -994,5 +994,16 @@
       "source_revision": "b69645b1f8b7d5a3ac2365ecddbfcc3d18cdb32a",
       "tag": "evidence-2026-11-05"
     }
+  ],
+  "linux-process-smoke": [
+    {
+      "asset": "linux-process-smoke-20261107.tar.gz",
+      "bytes": 213653,
+      "directory": ".research-cache/evidence/pattern-in-scope/linux-process-smoke-20261107",
+      "inventory": "docs/artifacts/inventories/linux-process-smoke-20261107.json",
+      "restore_format": "evidence-cache-v1",
+      "source_revision": "2c479b430c8ed13dde00eca709065f58cc261a9b",
+      "tag": "evidence-2026-11-05"
+    }
   ]
 }

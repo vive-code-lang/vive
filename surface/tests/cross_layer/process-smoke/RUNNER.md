@@ -1,4 +1,16 @@
-# Six Linux process smokes — private implementation, actual gate UNRUN
+# Six Linux process smokes
+
+The actual gate passed at `2c479b430`: six cases and outer supervision exited
+zero, with no first failure. Root independently checked the complete raw streams,
+six leader reaps, two adopted descendants, three owned group kills and the
+joined own-runner signaller. The [approval](approval.json) records the exact
+source, receipt objects and host assumptions. All 59 members in the
+[private evidence release](https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05)
+pass download, standard restore and saved-byte inspection. Restore with
+`python3 scripts/artifacts.py restore linux-process-smoke --from release`.
+
+The authoring notes below describe the earlier source-only boundary. Pure and
+saved checks under `-O` do not imply another optimized OS run. A176 remains unrun.
 
 Root reviewed packet91bde93998fc8b5bbcb17e723060c0e15524bd03 before this code.
 Known helperfb8bf7aebac174bc1d93c6fa748238e9a820ce58/ac4 remains unchanged.
@@ -14,12 +26,12 @@ factory, old runtime setup or generic profile registry is imported. Project code
 is compiled directly from checked source bytes, bypassing stale project pyc;
 ordinary installed Python/stdlib/libc/OS remain trusted, not sealed.
 
-## Execution is intentionally blocked
+## Fixed execution selection
 
 The initial source refused an unset ROOT_EXECUTION_SELECTION before initialization,
 staging or process launch. Root subsequently selected the exact interpreter in
 [execution-selection.json](execution-selection.json) at `b381ba708` and bound
-its exact Git/blob tuple in `support.py`. Actual OS observations remain unrun.
+its exact Git/blob tuple in `support.py` before the completed run.
 No offered CLI record,
 status, current/default discovery, interpreter fallback or automatic build grants
 approval. Actual full producing --revision is mandatory and clean HEAD is checked.

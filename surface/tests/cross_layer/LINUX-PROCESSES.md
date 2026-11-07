@@ -31,9 +31,14 @@ process, signal or thread:
 
 Unittest discovery installs neither an audit hook nor a global bytecode setting.
 The standalone qualification rejects skipped/incomplete methods. Fake transport
-tests establish the modeled ordering; the [six real smoke controls](process-smoke/README.md)
-are frozen before their driver, with observations and final source selection
-still required before A's runtime gate. This changes no
+tests establish the modeled ordering. The separately frozen
+[six real smoke controls](process-smoke/README.md) now pass at producing
+`2c479b430`, including the outer supervisor and Root's saved inspection.
+The [approval](process-smoke/approval.json) records six direct leaders, two adopted
+descendants, three group kills, the own-runner interrupt and complete streams.
+All 59 release members restore exactly and pass saved inspection; this is one
+normal-Python OS run, separate from optimized pure checks. A's runtime gate
+remains unrun. This changes no
 language syntax, admission rule, Core ABI or paired specification contract.
 
 The closed environment also requires `SA_NOCLDWAIT` to be clear. Python's

@@ -1,0 +1,48 @@
+{
+  "schema": "Root-Linux-process-OS-approval/1",
+  "owner": "Shahzad/Codex",
+  "helper": {
+    "git": "fb8bf7aebac174bc1d93c6fa748238e9a820ce58",
+    "path": "surface/tests/cross_layer/linux_processes.py",
+    "bytes": 4686,
+    "blob": "ac4b2db41d7bb290bc9c78144357560458f64e59"
+  },
+  "actual_OS_smoke": {
+    "completed_actors": 6,
+    "actual_exit": 0,
+    "producing_revision": "2c479b430c8ed13dde00eca709065f58cc261a9b",
+    "supervisor": {
+      "bytes": 13041,
+      "blob": "1a603b9d578add0d61a0aeb6aad2c9584b3f1d8a"
+    },
+    "runner": {
+      "bytes": 39575,
+      "blob": "1c8b077935cecce0c98c856d4c82a1e581c0866a"
+    },
+    "Root_saved_inspection": {
+      "bytes": 1161,
+      "blob": "ec4acba4730227b9cdeef6ada327a5dc209e57d1"
+    },
+    "direct_child_leaders": 6,
+    "adopted_descendants": 2,
+    "owned_group_SIGKILL": 3,
+    "own_runner_SIGINT": 1,
+    "first_failure": null,
+    "python_mode": "normal",
+    "host": "Linux x86_64; reviewed CPython 3.12.7",
+    "counts_scope": "Six helper calls and eight controlled child identities. One supervisor and one runner plus recorded read-only Git provenance processes are separate."
+  },
+  "conditions": [
+    "Owned groups; no external child reaper or concurrent signal-disposition mutation",
+    "Supervisor and runner explicitly reset their own SIGCHLD before threads or children; reviewed CPython/libc/Linux behavior remains trusted",
+    "No detached pipe holder; ordinary kill/read/wait behavior; no unkillable-I/O guarantee"
+  ],
+  "retention": {
+    "group": "linux-process-smoke",
+    "asset": "linux-process-smoke-20261107.tar.gz",
+    "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05",
+    "members": 59,
+    "archive_sha256": "b085bc78e30b97b862d431ce36f34d2b1a48f6cc077225e3067eeab6afa1f683"
+  },
+  "limits": "Finite transport approval only. No arbitrary PID-reuse demonstration, portable helper adoption, native/Core correctness theorem, A runtime observation, token-cost or performance claim. Optimized pure/saved checks do not imply an optimized OS run."
+}
