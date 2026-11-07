@@ -1,0 +1,71 @@
+{
+  "schema": "vive-scoped-origin-ordinary-fault-selection/1",
+  "purpose": "Root-selected test path and original saved-corpus association; source/data selection only, no driver or target approval.",
+  "packet": {
+    "git": "245e7c635ac024ddeac9c83f07a0d24c09735050",
+    "path": "surface/tests/context/scope-origins/captured/ordinary/FREEZE.json",
+    "bytes": 5158,
+    "blob": "2be01e2f14008b2eb5128746f4d9a06bf4c10721"
+  },
+  "original_runtime": {
+    "git": "91018afd83d47c70610454e6e961c6d5bd267aed",
+    "path": "surface/tests/context/scope-origins/captured/runtime-selection.json",
+    "bytes": 4857,
+    "blob": "e075bb250e9d4d690d1dba2461a3d4c7704c2039"
+  },
+  "source_approval": {
+    "git": "29ceb84e8f7352fdcfb1dfd5069b660d1dec589c",
+    "path": "surface/tests/context/scope-origins/captured/approval.json",
+    "bytes": 15970,
+    "blob": "86beba47be8d0527f4b827c1cded92b6558d9323"
+  },
+  "installation_recipe": {
+    "git": "cac427124d108c63186d4c3981f0f89092243b56",
+    "path": "surface/tests/context/scope-origins/captured/installation.py",
+    "bytes": 7224,
+    "blob": "0ff601574828a3aaf14887a51ef868c205c5826f"
+  },
+  "original_receiver": {
+    "git": "c4dac579da31a89c296c5c837301d8c488a2da61",
+    "path": "surface/tests/context/scope-origins/captured/receiver.py",
+    "bytes": 13198,
+    "blob": "ca5c698d1faa53d4b18c6da1042201a0eb9e4ad1"
+  },
+  "case_root": "/tmp/vive-origin-faults-20261107-01",
+  "worker_environment": "Exact original_runtime environment; no override/inherited additions.",
+  "runtimes": "Complete original_runtime.runtimes[0/1], unchanged.",
+  "direct_calibration_environment": {
+    "LC_ALL": "C",
+    "TZ": "UTC"
+  },
+  "installation": {
+    "identity": "622f67a3d9ad2bbf0f78f991c9ff9ee428f93f75",
+    "member_count": 43,
+    "source_bytes": 493257,
+    "profile_blob": "bbccfdbcb335f9e673a036ca8d3a8841230d4fcd",
+    "bundle_blob": "576c1ece7151e1662e5836572f9591ae8c71752e",
+    "manifest_blob": "e9dd5e1ac948ebedbb1ff402c5875d59a3a04946"
+  },
+  "original_corpus": {
+    "producer": "03912cf88eb880ec52f62c5d52cc8f1214446d4c",
+    "restore_group": "scoped-origin-capture",
+    "directory": ".research-cache/evidence/pattern-in-scope/scoped-origin-positives-20261107/positive-01",
+    "report_blob": "6a86521b690d18edd88537544a814cd5b25c5120",
+    "old_case_root": "/tmp/vive-origins-20261107-01",
+    "rule": "N05/N13 use these unchanged old request/runtime/source associations and exact original receiver. Never normalize their W or reinterpret under the new case root."
+  },
+  "planned": {
+    "direct_calibrations": 2,
+    "workers": 40,
+    "outer_process_actors": 42,
+    "source_predicted_worker_query_attempts": 36,
+    "worker_reported_queries_from_expected_success_W": 16,
+    "observed_inner_worker_query_count": null
+  },
+  "required_next": [
+    "Freeze the trusted ordinary-case reader adapter and its independent complete expectations before any fault-driver implementation.",
+    "Review/freeze the controller source before target approval; forward intended malformed requests without parent-side type normalization.",
+    "Preserve exact artifact/owner/source objects, whole W admission, staged loaded sets and first failures; no executable-member variant is authorized."
+  ],
+  "limits": "An ordinary subset of thirteen groups; no complete fault qualification, worker-child PID proof, native theorem, public basis/editor/cost or minimum2x result."
+}
