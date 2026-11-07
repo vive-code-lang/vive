@@ -67,13 +67,16 @@ def ask(argv, prompt, out, environment, *, timeout=900):
     # Keep the provider outside repository ancestors as well as disabling its
     # customizations. The task's evidence directory is not an isolated cwd.
     isolated=Path(tempfile.mkdtemp(prefix='vive-e05-supplied-',dir='/tmp'))
-    durable(out/'prompt.utf8',prompt)
     request=dict(schema='E05-provider-request/1',status='intent',argv=list(argv),cwd=str(isolated),
         timeout_seconds=timeout,started_utc=datetime.now(timezone.utc).isoformat(),
         prompt=dict(bytes=len(prompt),sha256=hashlib.sha256(prompt).hexdigest()),
         environment=dict(environment),pid=None,outcome='orphan',exit_code=None,
         stdout_bytes=0,stderr_bytes=0,provider=None,provider_parse_error=None)
-    save(out/'request.json',request);start=time.monotonic();process=None;host_before=host_snapshot()
+    try:
+        durable(out/'prompt.utf8',prompt);save(out/'request.json',request)
+    except BaseException:
+        isolated.rmdir();raise
+    start=time.monotonic();process=None;host_before=host_snapshot()
     stdout=stderr=b''
     try:
         process=subprocess.Popen(argv,cwd=isolated,env=environment,stdin=subprocess.PIPE,
