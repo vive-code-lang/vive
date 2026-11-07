@@ -41,6 +41,24 @@ from the sealed query helper's own frozen child environment; neither may silentl
 replace the other. Actual captured execution and full-frame qualification remain
 open.
 
+`receiver.py` validates the exact request and complete reply before returning a
+focused facts copy. Its saved-data controls use independently assembled equations
+from the frozen packet, never worker output or the receiver's expectation method.
+Keep generated manual replies in scratch storage; the maintained assembler and
+fixed output blob avoid duplicating sixteen complete envelopes in Git:
+
+```sh
+python3 -B surface/tests/context/scope-origins/captured/assemble_manual.py \
+  --root "$PWD" --output /tmp/vive-scoped-origin-manual.json
+python3 -B surface/tests/context/scope-origins/captured/check_receiver.py \
+  --root "$PWD" --fixtures /tmp/vive-scoped-origin-manual.json \
+  --output /tmp/vive-scoped-origin-receiver.json
+```
+
+Repeat the saved-data check with `-O` and a fresh report. Its sixteen manual
+replies, second metadata-root portability checks, full 16 KiB boundary and saved
+corruptions do not execute a producer or qualify the thirteen causal fault groups.
+
 Run the source-data check with Python and --root/--output paths. It validates
 syntax, literal approval maps, unchanged inherited request/query helper ASTs and
 the conservative import graph. This is not executable approval or qualification.
