@@ -1,0 +1,44 @@
+{
+  "schema": "linux-process-smoke-initialization-source-review/1",
+  "status": "Primary-source review only; no initialization or actual smoke executed",
+  "CPython_tag": "v3.12.7",
+  "CPython_commit_SHA": "Not resolved or claimed; exact requested tag/file URLs reviewed. GitHub API optional ref lookup was unavailable.",
+  "sources": [
+    {
+      "repository": "https://github.com/python/cpython",
+      "tag": "v3.12.7",
+      "path": "Modules/signalmodule.c",
+      "symbols": [
+        "signal_signal_impl",
+        "signal_getsignal_impl"
+      ],
+      "url": "https://github.com/python/cpython/blob/v3.12.7/Modules/signalmodule.c#L478-L500",
+      "raw_url": "https://raw.githubusercontent.com/python/cpython/v3.12.7/Modules/signalmodule.c",
+      "additional_url": "https://github.com/python/cpython/blob/v3.12.7/Modules/signalmodule.c#L525-L536",
+      "review": "Default handler selects SIG_DFL; after pending-signal validation PyOS_setsig is called even if the cached old handler was default. getsignal returns cached handler, not action flags."
+    },
+    {
+      "repository": "https://github.com/python/cpython",
+      "tag": "v3.12.7",
+      "path": "Python/pylifecycle.c",
+      "symbol": "PyOS_setsig",
+      "url": "https://github.com/python/cpython/blob/v3.12.7/Python/pylifecycle.c#L2940-L2956",
+      "raw_url": "https://raw.githubusercontent.com/python/cpython/v3.12.7/Python/pylifecycle.c",
+      "review": "HAVE_SIGACTION path constructs handler/empty mask/SA_ONSTACK and invokes sigaction; no SA_NOCLDWAIT is requested."
+    },
+    {
+      "publisher": "Linux man-pages",
+      "document": "pidfd_open(2)",
+      "section": "NOTES",
+      "url": "https://man7.org/linux/man-pages/man2/pidfd_open.2.html#NOTES",
+      "review": "Exited-child PID retention requires not SIG_IGN, no SA_NOCLDWAIT even with SIG_DFL, and no other reaper. This smoke uses the preconditions, not pidfd_open."
+    }
+  ],
+  "trust_boundary": "Selected installed CPython3.12/Linux/libc correspondence is trusted. Source/tag review and version/fingerprint do not inspect installed sigaction flags or prove source-to-build correspondence. No struct-layout ABI probe.",
+  "Root_reviewed_separate_choices": [
+    "Owned Linux subreaper36/37 source constants/init",
+    "Read-through non-reaping observation witness",
+    "Owned runner SIGINT readiness/cancellation"
+  ],
+  "helper_or_child_or_oracle_changes": false
+}
