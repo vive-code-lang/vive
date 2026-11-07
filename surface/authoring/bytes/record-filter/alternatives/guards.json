@@ -1,0 +1,203 @@
+{
+  "format": "byte-record-additive-guards-v1",
+  "status": "manual-source-only-unrun",
+  "classification": "informed-postbaseline-additive-controls-not-unseen-holdouts",
+  "oracle_basis": "Independent reasoning from frozen domains/policy and exact pure provider literals; no observed output or executed model used.",
+  "original_packet": {
+    "revision": "369ba76b7",
+    "path": "surface/authoring/bytes/record-filter/cases.json",
+    "preserve_original_16": true
+  },
+  "reviewed_candidate_argument": "surface/authoring/bytes/record-filter/alternatives/CORE-REVIEW.md",
+  "domain_basis": {
+    "Count": [
+      0,
+      4
+    ],
+    "Pos": [
+      0,
+      16
+    ],
+    "Byte": [
+      0,
+      255
+    ],
+    "Total": [
+      0,
+      511
+    ]
+  },
+  "scope": "Original while Source, proposed scalar-pattern Source, original Core and reviewed optimized Core may use these same additive literals after separate admission. No Count\u00d7Bytes change.",
+  "providers": {
+    "values": {
+      "basis": "Exact original values-provider literal; no transformation.",
+      "path": "surface/tests/libraries/borrowed-bytes/helpers/provider.vive",
+      "source": "proc read_first in input:bytes value?:word ok input value err input\n  bytes.load value input 0 ?\n  return ok\nend\n\nproc read_size in input:bytes value?:word ok input value err input\n  bytes.len value input\n  return ok\nend\n"
+    },
+    "size17": {
+      "classification": "pure-test-provider-selected-size-control-unrun",
+      "basis": "Original values literal; replace only the one bytes.len value input line in read_size with set value 17. read_first and both procedure headers remain unchanged.",
+      "source": "proc read_first in input:bytes value?:word ok input value err input\n  bytes.load value input 0 ?\n  return ok\nend\n\nproc read_size in input:bytes value?:word ok input value err input\n  set value 17\n  return ok\nend\n"
+    },
+    "value7-to256": {
+      "classification": "pure-test-provider-second-read-payload-control-unrun",
+      "basis": "Original values literal; replace only the read_first body with a real byte load and a selected-word remapping when loaded byte equals7. read_size and both procedure headers remain unchanged. No tag/filter/aggregation policy is implemented by this provider.",
+      "source": "proc read_first in input:bytes value?:word ok input value err input\n  bytes.load value input 0 ?\n  eq value 7 -> malformed selected\nmalformed:\n  set value 256\nselected:\n  return ok\nend\n\nproc read_size in input:bytes value?:word ok input value err input\n  bytes.len value input\n  return ok\nend\n"
+    }
+  },
+  "observation_contract": {
+    "output_words": 3,
+    "all_rows": {
+      "ok": false,
+      "words": [],
+      "fault": null,
+      "unchanged_memory": true,
+      "allocations": 0,
+      "owners_created": 0,
+      "owners_released": [],
+      "elements_held": 0,
+      "native_trace": []
+    },
+    "output_sentinels": [
+      18446744073709551615,
+      18446744073709551614,
+      18446744073709551613
+    ],
+    "native": "Require false/no-publication and all three output sentinels unchanged, valid guard-page backing unchanged, and successful observer exit. No Fault diagnosis or trap-location certificate follows from the Boolean ABI.",
+    "calls": "Independent required leaf-call obligations only. They are not traces currently exposed by the pure Reference/native codecs.",
+    "host": "Backing is physically valid/read-only with truthful extent, outputs are valid aligned disjoint writable words. Raw scalar transport words5/17 are valid host ABI inputs outside Source domains, not malformed host pointers. Do not execute the superseded misaligned-output assumption."
+  },
+  "cases": [
+    {
+      "id": "AG01",
+      "name": "Count5-valid-ten-byte-all-skip-frame",
+      "entry": "run",
+      "provider": "values",
+      "hex": "00000000000000000000",
+      "inputs": [
+        5
+      ],
+      "physical_extent": 10,
+      "expected": {
+        "category": "SourceTrap-entry-Count",
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "calls": [],
+      "manual_reason": "The raw records word5 exceeds Count maximum4, so entry validation precedes read_size and the loop. Physical bytes form five complete tag0/value0 records; truthful size would be10 and is within Pos16.",
+      "causal_counterexample": "If the optimized Core Count entry guard is removed, its eliminated induction-derived index/accepted guards do not provide a later backstop: size10 equals2*5, five skips reach finish, and the wrong result is publishing Ok(0,0), words[1,0,0].",
+      "limit": "On a different source/control retaining per-index Count guards, deleting only the entry guard may still trap later. False alone does not certify zero provider calls or isolate that mutation."
+    },
+    {
+      "id": "AG02",
+      "name": "probe17-17-valid-eighteen-byte-root",
+      "entry": "probe",
+      "provider": "values",
+      "hex": "000000000000000000000000000000000000",
+      "inputs": [
+        17,
+        17
+      ],
+      "physical_extent": 18,
+      "expected": {
+        "category": "SourceTrap-entry-Pos",
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "calls": [],
+      "manual_reason": "Each raw endpoint17 is outside Pos0..16. Despite valid physical root extent18, entry checking must fail before a call-local window is formed.",
+      "causal_counterexample": "If both endpoint-domain guards are removed, [17..17] is an ordered in-bounds empty window. The unchanged provider then returns ordinary Err and the wrong result is publishing Err(2), words[0,2,0].",
+      "limit": "Either surviving endpoint guard can still reject this request; this is not an isolated counterexample to deletion of only one of the pair."
+    },
+    {
+      "id": "AG03",
+      "name": "selected-size17-before-length-policy",
+      "entry": "run",
+      "provider": "size17",
+      "hex": "0107",
+      "inputs": [
+        1
+      ],
+      "physical_extent": 2,
+      "expected": {
+        "category": "SourceTrap-selected-Pos-payload",
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "calls": [
+        {
+          "op": "read_size",
+          "view": [
+            0,
+            2
+          ],
+          "outcome": "Ok",
+          "value": 17
+        }
+      ],
+      "manual_reason": "Entry Count1 is valid. read_size publishes selected word17, outside Pos. Its guard must trap before comparing with needed2; no tag/value call is reached.",
+      "causal_counterexample": "Removing or moving the selected-size guard after the length refusal turns17!=2 into publishing Err(0), words[0,0,0]. Equality with a small needed value does not justify that change in error role.",
+      "limit": "This pure test provider deliberately returns a size different from backing length while respecting its checked word/view occupancy contract; do not relabel it as the truthful values provider."
+    },
+    {
+      "id": "AG04",
+      "name": "valid-tag-then-value-selected256",
+      "entry": "run",
+      "provider": "value7-to256",
+      "hex": "0107",
+      "inputs": [
+        1
+      ],
+      "physical_extent": 2,
+      "expected": {
+        "category": "SourceTrap-second-field-selected-Byte-payload",
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "calls": [
+        {
+          "op": "read_size",
+          "view": [
+            0,
+            2
+          ],
+          "outcome": "Ok",
+          "value": 2
+        },
+        {
+          "op": "read_first",
+          "view": [
+            0,
+            1
+          ],
+          "outcome": "Ok",
+          "value": 1,
+          "loaded_byte": 1
+        },
+        {
+          "op": "read_first",
+          "view": [
+            1,
+            1
+          ],
+          "outcome": "Ok",
+          "value": 256,
+          "loaded_byte": 7
+        }
+      ],
+      "manual_reason": "The tag's loaded1 stays valid and selects the value read. Loaded value7 becomes provider word256, so the selected Byte guard traps before Take, aggregation or a pattern-binding mismatch fallback. This is different from original B15, which corrupts the tag read.",
+      "causal_counterexample": "The optimized Core closed-record proof relies on field guarding both calls. Removing its effective Byte guard permits Take256; a total of256 still fits Total511 and the wrong result is publishing Ok(1,256), words[1,1,256].",
+      "limit": "Other source/control representations may retain additional produced/constructor guards. Do not claim one particular guard deletion is independently isolated if another guard still rejects256."
+    }
+  ],
+  "qualification_limits": [
+    "Freeze additive packet and exact provider bytes independently before adoption; keep original16 and historical receipts unchanged.",
+    "All provider variants, client/Core materializations and metadata require fresh admission and actual coherent build/tool binding before runtime claims.",
+    "Expected counterexample outputs are manual hypothetical consequences, not measured mutation outcomes.",
+    "No new leaf tracing, allocation/resource behavior, native proof, static nominal/refinement parity, unseen holdout, token ratio or full-agent/deployment result follows."
+  ]
+}
