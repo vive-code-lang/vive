@@ -1,0 +1,189 @@
+{
+  "schema": "pattern-in-scope-Core-source-correspondence/1",
+  "status": "Root-approved-exact-fresh-build",
+  "profile": "one-Reader-and-seven-member-genuine-VariantCall-providers",
+  "actual_build_revision": "fbc5e80fc795024f12d9307a948958c1de44eb11",
+  "actual_build_approval_git": "82309b561a213af02744c0fa1cb379186d00dbb1",
+  "actual_build_core_tree": "df85702d674e12560e51cd8d0bc0000deaf414a5",
+  "build_report_blob": "6250c050bfb369760a60719a9aa565a9b01b157d",
+  "tool_artifacts": [
+    {
+      "path": "core/.lake/build/bin/vive",
+      "bytes": 174225968,
+      "blob": "a897951aab7610d398d4252ef28fdcc7565387b7"
+    },
+    {
+      "path": "core/.lake/build/bin/declarations",
+      "bytes": 37678128,
+      "blob": "80451abd142a378cc345abf1aa2212abc3db9608"
+    },
+    {
+      "path": "core/.lake/build/bin/nativeC",
+      "bytes": 172049112,
+      "blob": "50bf1ecc6544538bb4f004de59b7cf1039a35d3d"
+    }
+  ],
+  "reviewed_current_revision": "82309b561a213af02744c0fa1cb379186d00dbb1",
+  "reviewed_core_tree": "df85702d674e12560e51cd8d0bc0000deaf414a5",
+  "changed_paths": [],
+  "critical_input_count": 18,
+  "critical_input_rule": "The fixed observed build report carries the exact ordered18 Git/file inputs and full recursive Core object/mode inventory. New replay rechecks those records; this is no semantic footprint or post-build delta waiver.",
+  "provider_profiles": {
+    "reader": {
+      "source_count": 1,
+      "closure_order": "Exact ordered complete Core --snapshot sources tuple, with only explicit root relocation substitutions permitted.",
+      "closure": [
+        {
+          "kind": "contract-copy",
+          "path": "surface/tests/pattern-scope-composition/providers/reader.vive",
+          "source_git": "bae5e3e6db2268b8f00e66564a53c9bc45af5815",
+          "bytes": 1091,
+          "blob": "aa3cdb92e5f1d93ce57dcd991b9fdff7f07fb614",
+          "mode": "100644",
+          "reviewed_current_source_git": "fbc5e80fc795024f12d9307a948958c1de44eb11"
+        }
+      ],
+      "interface": {
+        "canonicalization": "UTF8 json.dumps(value,sort_keys=True,ensure_ascii=False,separators=(',',':'),allow_nan=False) + LF; all identity/count fields include LF and preserve every field/scalar type",
+        "bytes": 1023,
+        "blob": "37f421d304ace92c1013538341e192870d170969",
+        "sha256": "dc38e323102937a2082ca1c65828380605f6219e6f3917855074016b82fb600d"
+      },
+      "experimental_word_outcomes_required": false,
+      "root": {
+        "kind": "contract-copy",
+        "source_git": "bae5e3e6db2268b8f00e66564a53c9bc45af5815",
+        "path": "surface/tests/pattern-scope-composition/providers/reader.vive"
+      },
+      "expected_interface_basis": {
+        "git": "b7a3354aebef603656f089b7cb5e6a0e9583885e",
+        "qualification": "Historical complete interface retained as expected value; fresh fbc111 public check/full ordered snapshot matches every field and scalar type. This is not old tools or client-runtime reuse."
+      },
+      "actual_check_revision": "fbc5e80fc795024f12d9307a948958c1de44eb11",
+      "fresh_snapshot_boundary": "Actual public Core admission and complete ordered declaration closure only; no foreign leaf executed or Source/native client admitted."
+    },
+    "variant": {
+      "source_count": 7,
+      "closure_order": "Exact ordered complete Core --snapshot sources tuple, with only explicit root relocation substitutions permitted.",
+      "closure": [
+        {
+          "kind": "import-only-materialization",
+          "path": "surface/tests/pattern-scope-composition/providers/reader-variant.vive",
+          "source_git": "bae5e3e6db2268b8f00e66564a53c9bc45af5815",
+          "template_path": "surface/tests/pattern-scope-composition/providers/reader-variant.vive.in",
+          "template_blob": "3d11a9e274ec6c16592a2a34c30e09240e841de9",
+          "bytes": 95,
+          "blob": "1ae4e77c60d36935c95bdda926b5550d7bb17e81",
+          "qualified_text": "import reader.vive\nimport ../../../../../surface/tests/libraries/variant-results/provider.vive\n",
+          "qualified_relative_import": "../../../../../surface/tests/libraries/variant-results/provider.vive",
+          "target_repository_path": "surface/tests/libraries/variant-results/provider.vive",
+          "relocation_rule": "Only the single template token may be replaced with a relative .vive import resolving to the exact reviewed target repository provider; every other template byte unchanged. Freeze resulting root bytes before the fresh query."
+        },
+        {
+          "kind": "contract-copy",
+          "path": "surface/tests/pattern-scope-composition/providers/reader.vive",
+          "source_git": "bae5e3e6db2268b8f00e66564a53c9bc45af5815",
+          "bytes": 1091,
+          "blob": "aa3cdb92e5f1d93ce57dcd991b9fdff7f07fb614",
+          "mode": "100644",
+          "reviewed_current_source_git": "fbc5e80fc795024f12d9307a948958c1de44eb11"
+        },
+        {
+          "kind": "repository",
+          "path": "surface/tests/libraries/variant-results/provider.vive",
+          "source_git": "bae5e3e6db2268b8f00e66564a53c9bc45af5815",
+          "reviewed_current_source_git": "fbc5e80fc795024f12d9307a948958c1de44eb11",
+          "bytes": 1202,
+          "blob": "6dc8597f3465a4ec4ee2058cc32290952542d681",
+          "mode": "100644"
+        },
+        {
+          "kind": "repository",
+          "path": "core/std/btree_set.vive",
+          "source_git": "bae5e3e6db2268b8f00e66564a53c9bc45af5815",
+          "reviewed_current_source_git": "fbc5e80fc795024f12d9307a948958c1de44eb11",
+          "bytes": 32365,
+          "blob": "2a0f164e44de109142a5b7cc50b2bca74d9c53f4",
+          "mode": "100644",
+          "actual_build_blob": "2a0f164e44de109142a5b7cc50b2bca74d9c53f4",
+          "changed_from_actual_build": false,
+          "historical_ab2_blob": "2a0f164e44de109142a5b7cc50b2bca74d9c53f4"
+        },
+        {
+          "kind": "repository",
+          "path": "core/std/btree.vive",
+          "source_git": "bae5e3e6db2268b8f00e66564a53c9bc45af5815",
+          "reviewed_current_source_git": "fbc5e80fc795024f12d9307a948958c1de44eb11",
+          "bytes": 99317,
+          "blob": "0a0512070e78c990ff6776da4041848666c41a74",
+          "mode": "100644",
+          "actual_build_blob": "0a0512070e78c990ff6776da4041848666c41a74",
+          "changed_from_actual_build": false,
+          "historical_ab2_blob": "b9c50dfa4178cf39f7a667c02ff3478eae627ff9"
+        },
+        {
+          "kind": "repository",
+          "path": "core/std/key_value.vive",
+          "source_git": "bae5e3e6db2268b8f00e66564a53c9bc45af5815",
+          "reviewed_current_source_git": "fbc5e80fc795024f12d9307a948958c1de44eb11",
+          "bytes": 54,
+          "blob": "0a941474f098dc1b77645e279fe6d6782a3f2529",
+          "mode": "100644",
+          "actual_build_blob": "0a941474f098dc1b77645e279fe6d6782a3f2529",
+          "changed_from_actual_build": false,
+          "historical_ab2_blob": "0a941474f098dc1b77645e279fe6d6782a3f2529"
+        },
+        {
+          "kind": "repository",
+          "path": "core/std/word_ranges.vive",
+          "source_git": "bae5e3e6db2268b8f00e66564a53c9bc45af5815",
+          "reviewed_current_source_git": "fbc5e80fc795024f12d9307a948958c1de44eb11",
+          "bytes": 940,
+          "blob": "0d0973f00d105e52cc1046116d78d839035fc891",
+          "mode": "100644",
+          "actual_build_blob": "0d0973f00d105e52cc1046116d78d839035fc891",
+          "changed_from_actual_build": false,
+          "historical_ab2_blob": "0d0973f00d105e52cc1046116d78d839035fc891"
+        }
+      ],
+      "interface": {
+        "canonicalization": "UTF8 json.dumps(value,sort_keys=True,ensure_ascii=False,separators=(',',':'),allow_nan=False) + LF; all identity/count fields include LF and preserve every field/scalar type",
+        "bytes": 102058,
+        "blob": "df93300f5ca81da35486c801cd9002a8165b7a31",
+        "sha256": "0f1a6c43ae49d011f27652016679ffa7c34f9128c0af05d2fe91889bcdf3fdb6"
+      },
+      "experimental_word_outcomes_required": false,
+      "required_binding": "Actual CoreLibrary.variant_call replace_key must be a genuine VariantCall with concrete BTreeSetReplace<word> success-only choice and Inserted/Displaced/Refused payloads before counting Source S_UNSUPPORTED.",
+      "root": {
+        "kind": "import-only-template",
+        "source_git": "bae5e3e6db2268b8f00e66564a53c9bc45af5815",
+        "path": "surface/tests/pattern-scope-composition/providers/reader-variant.vive",
+        "target_repository_path": "surface/tests/libraries/variant-results/provider.vive",
+        "reader_member": "surface/tests/pattern-scope-composition/providers/reader.vive"
+      },
+      "expected_interface_basis": {
+        "git": "b7a3354aebef603656f089b7cb5e6a0e9583885e",
+        "qualification": "Historical complete interface retained as expected value; fresh fbc111 public check/full ordered snapshot matches every field and scalar type. This is not old tools or client-runtime reuse."
+      },
+      "actual_check_revision": "fbc5e80fc795024f12d9307a948958c1de44eb11",
+      "fresh_snapshot_boundary": "Actual public Core admission and complete ordered declaration closure only; no foreign leaf executed or Source/native client admitted."
+    }
+  },
+  "actual_provider_intake": {
+    "revision": "fbc5e80fc795024f12d9307a948958c1de44eb11",
+    "report_blob": "582c0fc7c4b71d4b448a1dde41a4b26908f19fa9",
+    "commands": 4,
+    "source_counts": {
+      "reader": 1,
+      "variant": 7
+    },
+    "result": "Both actual checks and complete ordered snapshots pass; canonical interfaces equal historical full expected values.",
+    "materialization": "Variant root resides beside its exact Reader sibling; only the one declared template import token resolves to the exact copied target tree. Every copied byte and complete ordered snapshot source is checked."
+  },
+  "required_runtime_binding": "R07 must construct an actual matching CoreLibrary VariantCall before Source S_UNSUPPORTED may count. Fresh metadata alone is not that actor.",
+  "limits": [
+    "Exact current Core tree must equal actual observed build tree. No generic Core delta or fallback historical installation.",
+    "Original4-provider #313/intake records remain immutable; this new receiver needs only explicit Reader and Variant profiles.",
+    "No new Source default/facts/edit authority, host adapter proof, native refinement, whole-agent/minimum2x, performance or deployment result."
+  ]
+}
