@@ -1,0 +1,319 @@
+{
+  "schema": "manual-N07-W-delta-from-original-onefile/1",
+  "same_fields": [
+    "Every fact leaf/type/list including source.vive labels",
+    "Entire ordered public interface (1022 bytes/9873411f6c41adafcd74cb4395338108270662a5)",
+    "Original six request key names and selection",
+    "Entire same-mode runtime910 fingerprint",
+    "Installation identity 622f67a3d9ad2bbf0f78f991c9ff9ee428f93f75; configured43; complete sorted43 map/source493257/compiler5408",
+    "Exact loaded37 set",
+    "Query artifact/owner/historical build/Core tree; checked_queries2; authority",
+    "Source blob37b0feab81b919c1cc545c903c25c3dfe1d0cb08/773 bytes",
+    "Source/default profile, all graph/query/collector budgets and origins",
+    "Full six-key success outer/result schemas and authority fields"
+  ],
+  "cases": [
+    {
+      "actor": "healthy-A/mode-0",
+      "reference": "Original manual ENVELOPE bound to before/worker/0, same Python mode, original runtime910 case_root; not observed W",
+      "changes": [
+        {
+          "path": "/result/dependencies/source/requested",
+          "operation": "replace",
+          "old": "/tmp/vive-origins-20261107-01/pair/source.vive",
+          "new": "/tmp/vive-origin-n07-healthy-20261107-01/A/pair/source.vive"
+        },
+        {
+          "path": "/result/dependencies/source/canonical_entry",
+          "operation": "replace",
+          "old": "/tmp/vive-origins-20261107-01/pair/source.vive",
+          "new": "/tmp/vive-origin-n07-healthy-20261107-01/A/pair/source.vive"
+        },
+        {
+          "path": "/result/dependencies/source/files/0/logical",
+          "operation": "replace",
+          "old": "/tmp/vive-origins-20261107-01/pair/source.vive",
+          "new": "/tmp/vive-origin-n07-healthy-20261107-01/A/pair/source.vive"
+        },
+        {
+          "path": "/result/dependencies/source/files/0/canonical",
+          "operation": "replace",
+          "old": "/tmp/vive-origins-20261107-01/pair/source.vive",
+          "new": "/tmp/vive-origin-n07-healthy-20261107-01/A/pair/source.vive"
+        },
+        {
+          "path": "/result/dependencies/provider/requested",
+          "operation": "replace",
+          "old": "/tmp/vive-origins-20261107-01/providers/reader.vive",
+          "new": "/tmp/vive-origin-n07-healthy-20261107-01/A/providers/reader.vive"
+        },
+        {
+          "path": "/result/dependencies/provider/canonical_entry",
+          "operation": "replace",
+          "old": "/tmp/vive-origins-20261107-01/providers/reader.vive",
+          "new": "/tmp/vive-origin-n07-healthy-20261107-01/A/providers/reader.vive"
+        },
+        {
+          "path": "/result/dependencies/provider/files/0/canonical",
+          "operation": "replace",
+          "old": "/tmp/vive-origins-20261107-01/providers/reader.vive",
+          "new": "/tmp/vive-origin-n07-healthy-20261107-01/A/providers/reader.vive"
+        },
+        {
+          "path": "/result/dependencies/provider/files/0/bytes",
+          "operation": "replace",
+          "old": 1091,
+          "new": 21
+        },
+        {
+          "path": "/result/dependencies/provider/files/0/blob",
+          "operation": "replace",
+          "old": "aa3cdb92e5f1d93ce57dcd991b9fdff7f07fb614",
+          "new": "05bed08ecf077bedfd62f9c61e7acb10049138f7"
+        },
+        {
+          "path": "/result/dependencies/provider/files/1",
+          "operation": "append",
+          "new": {
+            "canonical": "/tmp/vive-origin-n07-healthy-20261107-01/A/providers/A.vive",
+            "bytes": 1091,
+            "blob": "aa3cdb92e5f1d93ce57dcd991b9fdff7f07fb614"
+          }
+        },
+        {
+          "path": "/result/dependencies/anchor",
+          "operation": "replace",
+          "old": "/tmp/vive-origins-20261107-01/pair",
+          "new": "/tmp/vive-origin-n07-healthy-20261107-01/A/pair"
+        }
+      ]
+    },
+    {
+      "actor": "healthy-A/mode-1",
+      "reference": "Original manual ENVELOPE bound to before/worker/0, same Python mode, original runtime910 case_root; not observed W",
+      "changes": [
+        {
+          "path": "/result/dependencies/source/requested",
+          "operation": "replace",
+          "old": "/tmp/vive-origins-20261107-01/pair/source.vive",
+          "new": "/tmp/vive-origin-n07-healthy-20261107-01/A/pair/source.vive"
+        },
+        {
+          "path": "/result/dependencies/source/canonical_entry",
+          "operation": "replace",
+          "old": "/tmp/vive-origins-20261107-01/pair/source.vive",
+          "new": "/tmp/vive-origin-n07-healthy-20261107-01/A/pair/source.vive"
+        },
+        {
+          "path": "/result/dependencies/source/files/0/logical",
+          "operation": "replace",
+          "old": "/tmp/vive-origins-20261107-01/pair/source.vive",
+          "new": "/tmp/vive-origin-n07-healthy-20261107-01/A/pair/source.vive"
+        },
+        {
+          "path": "/result/dependencies/source/files/0/canonical",
+          "operation": "replace",
+          "old": "/tmp/vive-origins-20261107-01/pair/source.vive",
+          "new": "/tmp/vive-origin-n07-healthy-20261107-01/A/pair/source.vive"
+        },
+        {
+          "path": "/result/dependencies/provider/requested",
+          "operation": "replace",
+          "old": "/tmp/vive-origins-20261107-01/providers/reader.vive",
+          "new": "/tmp/vive-origin-n07-healthy-20261107-01/A/providers/reader.vive"
+        },
+        {
+          "path": "/result/dependencies/provider/canonical_entry",
+          "operation": "replace",
+          "old": "/tmp/vive-origins-20261107-01/providers/reader.vive",
+          "new": "/tmp/vive-origin-n07-healthy-20261107-01/A/providers/reader.vive"
+        },
+        {
+          "path": "/result/dependencies/provider/files/0/canonical",
+          "operation": "replace",
+          "old": "/tmp/vive-origins-20261107-01/providers/reader.vive",
+          "new": "/tmp/vive-origin-n07-healthy-20261107-01/A/providers/reader.vive"
+        },
+        {
+          "path": "/result/dependencies/provider/files/0/bytes",
+          "operation": "replace",
+          "old": 1091,
+          "new": 21
+        },
+        {
+          "path": "/result/dependencies/provider/files/0/blob",
+          "operation": "replace",
+          "old": "aa3cdb92e5f1d93ce57dcd991b9fdff7f07fb614",
+          "new": "05bed08ecf077bedfd62f9c61e7acb10049138f7"
+        },
+        {
+          "path": "/result/dependencies/provider/files/1",
+          "operation": "append",
+          "new": {
+            "canonical": "/tmp/vive-origin-n07-healthy-20261107-01/A/providers/A.vive",
+            "bytes": 1091,
+            "blob": "aa3cdb92e5f1d93ce57dcd991b9fdff7f07fb614"
+          }
+        },
+        {
+          "path": "/result/dependencies/anchor",
+          "operation": "replace",
+          "old": "/tmp/vive-origins-20261107-01/pair",
+          "new": "/tmp/vive-origin-n07-healthy-20261107-01/A/pair"
+        }
+      ]
+    },
+    {
+      "actor": "healthy-B/mode-0",
+      "reference": "Original manual ENVELOPE bound to before/worker/0, same Python mode, original runtime910 case_root; not observed W",
+      "changes": [
+        {
+          "path": "/result/dependencies/source/requested",
+          "operation": "replace",
+          "old": "/tmp/vive-origins-20261107-01/pair/source.vive",
+          "new": "/tmp/vive-origin-n07-healthy-20261107-01/B/pair/source.vive"
+        },
+        {
+          "path": "/result/dependencies/source/canonical_entry",
+          "operation": "replace",
+          "old": "/tmp/vive-origins-20261107-01/pair/source.vive",
+          "new": "/tmp/vive-origin-n07-healthy-20261107-01/B/pair/source.vive"
+        },
+        {
+          "path": "/result/dependencies/source/files/0/logical",
+          "operation": "replace",
+          "old": "/tmp/vive-origins-20261107-01/pair/source.vive",
+          "new": "/tmp/vive-origin-n07-healthy-20261107-01/B/pair/source.vive"
+        },
+        {
+          "path": "/result/dependencies/source/files/0/canonical",
+          "operation": "replace",
+          "old": "/tmp/vive-origins-20261107-01/pair/source.vive",
+          "new": "/tmp/vive-origin-n07-healthy-20261107-01/B/pair/source.vive"
+        },
+        {
+          "path": "/result/dependencies/provider/requested",
+          "operation": "replace",
+          "old": "/tmp/vive-origins-20261107-01/providers/reader.vive",
+          "new": "/tmp/vive-origin-n07-healthy-20261107-01/B/providers/reader.vive"
+        },
+        {
+          "path": "/result/dependencies/provider/canonical_entry",
+          "operation": "replace",
+          "old": "/tmp/vive-origins-20261107-01/providers/reader.vive",
+          "new": "/tmp/vive-origin-n07-healthy-20261107-01/B/providers/reader.vive"
+        },
+        {
+          "path": "/result/dependencies/provider/files/0/canonical",
+          "operation": "replace",
+          "old": "/tmp/vive-origins-20261107-01/providers/reader.vive",
+          "new": "/tmp/vive-origin-n07-healthy-20261107-01/B/providers/reader.vive"
+        },
+        {
+          "path": "/result/dependencies/provider/files/0/bytes",
+          "operation": "replace",
+          "old": 1091,
+          "new": 21
+        },
+        {
+          "path": "/result/dependencies/provider/files/0/blob",
+          "operation": "replace",
+          "old": "aa3cdb92e5f1d93ce57dcd991b9fdff7f07fb614",
+          "new": "05bed08ecf077bedfd62f9c61e7acb10049138f7"
+        },
+        {
+          "path": "/result/dependencies/provider/files/1",
+          "operation": "append",
+          "new": {
+            "canonical": "/tmp/vive-origin-n07-healthy-20261107-01/B/providers/B.vive",
+            "bytes": 1091,
+            "blob": "aa3cdb92e5f1d93ce57dcd991b9fdff7f07fb614"
+          }
+        },
+        {
+          "path": "/result/dependencies/anchor",
+          "operation": "replace",
+          "old": "/tmp/vive-origins-20261107-01/pair",
+          "new": "/tmp/vive-origin-n07-healthy-20261107-01/B/pair"
+        }
+      ]
+    },
+    {
+      "actor": "healthy-B/mode-1",
+      "reference": "Original manual ENVELOPE bound to before/worker/0, same Python mode, original runtime910 case_root; not observed W",
+      "changes": [
+        {
+          "path": "/result/dependencies/source/requested",
+          "operation": "replace",
+          "old": "/tmp/vive-origins-20261107-01/pair/source.vive",
+          "new": "/tmp/vive-origin-n07-healthy-20261107-01/B/pair/source.vive"
+        },
+        {
+          "path": "/result/dependencies/source/canonical_entry",
+          "operation": "replace",
+          "old": "/tmp/vive-origins-20261107-01/pair/source.vive",
+          "new": "/tmp/vive-origin-n07-healthy-20261107-01/B/pair/source.vive"
+        },
+        {
+          "path": "/result/dependencies/source/files/0/logical",
+          "operation": "replace",
+          "old": "/tmp/vive-origins-20261107-01/pair/source.vive",
+          "new": "/tmp/vive-origin-n07-healthy-20261107-01/B/pair/source.vive"
+        },
+        {
+          "path": "/result/dependencies/source/files/0/canonical",
+          "operation": "replace",
+          "old": "/tmp/vive-origins-20261107-01/pair/source.vive",
+          "new": "/tmp/vive-origin-n07-healthy-20261107-01/B/pair/source.vive"
+        },
+        {
+          "path": "/result/dependencies/provider/requested",
+          "operation": "replace",
+          "old": "/tmp/vive-origins-20261107-01/providers/reader.vive",
+          "new": "/tmp/vive-origin-n07-healthy-20261107-01/B/providers/reader.vive"
+        },
+        {
+          "path": "/result/dependencies/provider/canonical_entry",
+          "operation": "replace",
+          "old": "/tmp/vive-origins-20261107-01/providers/reader.vive",
+          "new": "/tmp/vive-origin-n07-healthy-20261107-01/B/providers/reader.vive"
+        },
+        {
+          "path": "/result/dependencies/provider/files/0/canonical",
+          "operation": "replace",
+          "old": "/tmp/vive-origins-20261107-01/providers/reader.vive",
+          "new": "/tmp/vive-origin-n07-healthy-20261107-01/B/providers/reader.vive"
+        },
+        {
+          "path": "/result/dependencies/provider/files/0/bytes",
+          "operation": "replace",
+          "old": 1091,
+          "new": 21
+        },
+        {
+          "path": "/result/dependencies/provider/files/0/blob",
+          "operation": "replace",
+          "old": "aa3cdb92e5f1d93ce57dcd991b9fdff7f07fb614",
+          "new": "05bed08ecf077bedfd62f9c61e7acb10049138f7"
+        },
+        {
+          "path": "/result/dependencies/provider/files/1",
+          "operation": "append",
+          "new": {
+            "canonical": "/tmp/vive-origin-n07-healthy-20261107-01/B/providers/B.vive",
+            "bytes": 1091,
+            "blob": "aa3cdb92e5f1d93ce57dcd991b9fdff7f07fb614"
+          }
+        },
+        {
+          "path": "/result/dependencies/anchor",
+          "operation": "replace",
+          "old": "/tmp/vive-origins-20261107-01/pair",
+          "new": "/tmp/vive-origin-n07-healthy-20261107-01/B/pair"
+        }
+      ]
+    }
+  ],
+  "request_path_changes": "source/provider absolute paths change; artifact/build_record and selection do not. request JSON has no optional limits key.",
+  "non_W_state": "Alias target/mode, both canonical provider identity/mode, wrapper mode, request paths/argv and parent producing HEAD are independently guarded inputs, not invented dependency fields."
+}
