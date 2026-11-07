@@ -7,8 +7,12 @@ import os
 from pathlib import Path
 import re
 import subprocess as sp
+import sys
 
-here=Path(__file__).resolve().parent;core=here.parents[1];source=here/'workload.vive'
+here = Path(__file__).resolve().parent
+core = here.parents[1]
+sys.path.insert(0, str(here.parent))
+from host_oracle import run_lean;source=here/'workload.vive'
 parser=argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--issuer',type=Path,required=True);parser.add_argument('--out',type=Path,required=True)
 args=parser.parse_args();issuer=args.issuer.resolve();out=args.out.resolve();out.mkdir()
@@ -26,7 +30,7 @@ unit=run(bins/'nativeC','export',source,'filter_owner','vive_hash_filter')
 (out/'pristine.c').write_text(unit)
 worker=here.parent/'slice-match/query-only/Worker.lean';symbols={}
 for name in ('set_filter','set_filter_item','set_filter_keep','set_filter_take','set_filter_close','set_unlink_at'):
-    symbols[name]=run('lean','--run',worker,source,'filter_owner',name).strip()
+    symbols[name]=run_lean(issuer, worker, source, 'filter_owner', name)
 def body(sym):return re.search(r'^static inline (?:bool|int) '+sym+r'\([^\n]+\) \{\n.*?^\}',unit,re.M|re.S)[0]
 signature=body(symbols['set_unlink_at']).splitlines()[0]
 pred,link_cell=[('*' if pointer else '')+name for pointer,name in

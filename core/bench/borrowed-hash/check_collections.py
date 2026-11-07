@@ -37,7 +37,7 @@ def expected(is_map, n, target, deny):
 
 
 def rejected(tmp):
-    std = os.path.relpath(CORE / "std/owned_hash_map.vive", tmp)
+    std = os.path.relpath(CORE / "std/owned_hash_map.vive", tmp.resolve())
     cases = {
         "query_origin": (
             "proc bad in map:ref<HashMap<word,word>> q:ref<word> v?:ref<word>@q ok map q v err map q\n"

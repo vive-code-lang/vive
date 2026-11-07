@@ -113,7 +113,7 @@ def run_rows(exe, rows):
 def custody(tmp, kind):
     stem = "HashMap<word,Duty>" if kind == "map" else "HashSet<Resident>"
     args = "<word,Duty>" if kind == "map" else "<Resident>"
-    path = os.path.relpath(CORE / f"std/owned_hash_{kind}.vive",tmp)
+    path = os.path.relpath(CORE / f"std/owned_hash_{kind}.vive", tmp.resolve())
     for name in ("reserve","shrink_to","shrink_to_fit"):
         extra = "" if name == "shrink_to_fit" else " n"
         base = f"import {path}\nresource Duty payload:owner\nrecord Resident tag:word payload:owner\nproc resize in t:{stem} n:word ok = err =\n"
