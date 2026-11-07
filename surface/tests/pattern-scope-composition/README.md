@@ -39,8 +39,10 @@ genuine VariantCall refusal and the unchanged WordGroup opt-in boundary. Those
 receipts are retained in the [preparation summary](../../../docs/research/results/surface-pattern-scope/preparation-summary.json).
 
 The normal primary replay at `7c1d1be3e` passes all 809 actors, 102 Reference and
-204 native observations. All 52 outputs are retired; raw runtime retention and
-independent saved auditing are in progress. Its first preflight-only receiver
+204 native observations. All 52 outputs are retired. Independent saved reading
+and nine corruption groups per reader mode pass; all 2287 runtime members
+standard-restore byte/mode exactly. The [runtime summary](results/summary.json)
+keeps original execution and later saved inspection separate. Its first preflight-only receiver
 failure remains separate. [Normal tool edits](normal-tools/CONTRACT.md) and
 [unmasked module values](module-values/CONTRACT.md) have their own frozen packets.
 

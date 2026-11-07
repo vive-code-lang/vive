@@ -594,7 +594,8 @@
       "count_bytes": "surface/tests/count-iteration/bytes/results/summary.json",
       "count_bytes_normal_tools": "surface/tests/count-iteration/bytes/normal-tools/results/summary.json",
       "maintenance_preparation": "surface/authoring/resources/maintenance/results/preparation.json",
-      "maintenance_cost_study": "surface/authoring/resources/maintenance/results/study-01.json"
+      "maintenance_cost_study": "surface/authoring/resources/maintenance/results/study-01.json",
+      "pattern_scope_runtime": "surface/tests/pattern-scope-composition/results/summary.json"
     },
     "constraints": [
       "Separate-function pattern/scope composition changes Source admission under draft97/contract108. Same-function/owning/VariantCall restrictions remain; Core operations, ABI and reviewed source lock are unchanged.",
@@ -616,14 +617,14 @@
         "allocated_bytes_reclaimed": 1298432
       }
     },
-    "status": "pattern-scope-normal-runtime-passed-retention-tools-pending",
+    "status": "pattern-scope-normal-runtime-and-restored-audit-complete-next-tools-products",
     "published_checkpoint": "e2ed256bd04ff0383ce4082dfc09af39b034aecb",
-    "summary": "The bounded normal composition replay passes at7c1d1be3e:809validated actors,102Reference/204native observations,52 safely retired ELFs and no leftovers. Historical normal01 preflight Path-comparison failure remains separate. Preparation148members already standard-restored; primary runtime retention and independent saved audit are in progress. Next correct child Python optimization propagation and qualify actual normal tools/body edits, unmasked module values and complete-source costs. Minimum2x remains open.",
+    "summary": "Normal primary composition at7c passes809actors/102Reference/204native/52retirements. Independent original/restored saved audits pass normal/-O,9corruptions per reader mode;2287runtime members restore exactly. Explicit child-mode fix/control tests are separate;157product and58normal-tool receivers remain unrun. Incoming Core build/deque changes require deliberate reconciliation/tool correspondence; minimum2x remains open.",
     "next_design": "surface/tests/pattern-scope-composition/CONTRACT.md",
     "next": [
-      "Finish raw runtime retention and independent saved-reader/corruption qualification; retain normal01 failure with its own pins.",
-      "Propagate explicit Python optimization flags to subprocesses and prove actual child mode; qualify optimized Source/API/Core/C product preservation before reusing normal native evidence.",
-      "Execute the frozen two-engine normal body-edit transaction and small actual edited/module-value follow-through. Preserve original twenty-case packet and keep Source cost, whole-agent minimum2x and native-proof gates open."
+      "Reconcile incoming Core build-input/deque/spec changes and deliberately review source/tool correspondence before new target approval; retain historical7c/e4 runtime pins.",
+      "Execute the frozen157optimized product and58normal CLI/body-edit gates with explicit actual Source modes and complete artifact/metadata checks.",
+      "Complete the separately frozen unmasked module/edited-path follow-through and fair source/task-cost comparisons; minimum2x/native-proof/general-resource gates remain open."
     ],
     "facts_edit_integration": {
       "source": "b204a11ff2adc376070204861ae0463a942cfa23",
@@ -734,7 +735,7 @@
         ],
         "full_normal": 1861
       },
-      "provider_runtime_status": "passed-finite-normal-primary-runtime-awaiting-retention-and-saved-audit",
+      "provider_runtime_status": "finite-normal-runtime-saved-audit-and-retention-pass",
       "limits": "Separate functions only; unchanged owner/VariantCall/profile limits; fresh whole-program recheck and both cumulative8192 scope budgets.",
       "runtime": {
         "source_revision": "7c1d1be3e7996fb9ebea55b6db1873443bb6e89f",
@@ -752,7 +753,9 @@
       },
       "first_attempt": "e2ed normal01 preflight0targetactors/0outputs: strict JSON comparison of Path objects; one-line receiver fix only.",
       "normal_tool_contract": "e149619ea",
-      "module_value_additions": "5c6b893e8"
+      "module_value_additions": "5c6b893e8",
+      "runtime_summary": "surface/tests/pattern-scope-composition/results/summary.json",
+      "retention": "2287runtime members exact standard restore;9corruptions/reader-mode, original and restored saved audits pass"
     }
   },
   "history": {

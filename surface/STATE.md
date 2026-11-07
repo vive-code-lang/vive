@@ -18,7 +18,9 @@ Paired draft.97/contract108 changes Source admission only, with no Core
 implementation, ABI or source-lock refresh. The normal replay at `7c1d1be3e`
 now passes all 809 actors, 102 Reference and 204 native observations. All 52 ELFs
 are safely retired, reclaiming 1,298,432 allocated bytes; no outputs remain.
-Runtime retention and independent saved audit are in progress. Normal01's
+Runtime retention and independent original/restored saved audit now pass: all
+2287 runtime members restore exactly, with nine corruption groups per reader
+mode. Read the [runtime summary](tests/pattern-scope-composition/results/summary.json). Normal01's
 preflight-only Path comparison failure remains separate. Next are optimized
 Source subprocess/product checks and the frozen normal CLI/body-edit contract;
 only the normal primary runtime is qualified so far. Preserve the original

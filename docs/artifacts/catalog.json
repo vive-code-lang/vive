@@ -748,6 +748,21 @@
       "directory": "docs/research/results/surface-pattern-scope",
       "bytes": 53026,
       "source_revision": "3aaa8ac16106597b11e4495a2cfa6021a7a3bfc1"
+    },
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "surface-pattern-scope-runtime-20261107.tar.gz",
+      "directory": "docs/research/results/surface-pattern-scope",
+      "bytes": 10761621,
+      "source_revision": "7c1d1be3e7996fb9ebea55b6db1873443bb6e89f"
+    },
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "surface-pattern-scope-runtime-verification-20261107.tar.gz",
+      "directory": "docs/research/results/surface-pattern-scope",
+      "bytes": 21721020,
+      "source_revision": "e2ad2989f829a49718b87ee622823510de941477",
+      "provenance": "Saved-reader/corruption and separately labeled post-primary mode controls; not a fresh native run at the catalog revision."
     }
   ],
   "embedded-build-inputs": [

@@ -23,7 +23,8 @@ adopts that source. Paired draft.97/contract108 records the admission change.
 
 The normal composition replay at `7c1d1be3e` now passes 809 actors, 102 Reference
 and 204 native observations with all 52 outputs retired. Runtime retention and
-independent saved audit are in progress. Next qualify explicit optimized Source
+independent original/restored saved auditing now pass, including nine corruption
+groups per reader mode and all 2287 restored runtime members. Next qualify explicit optimized Source
 subprocesses/product preservation, the frozen normal CLI/body-edit flow and
 unmasked module values, then a fair complete-source screen. This is no new
 grammar, cleanup policy, Core implementation/ABI or promised token gain. Keep the
