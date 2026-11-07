@@ -44,3 +44,11 @@ The pre-followup checkpoint is retained at
 byte-record, Count/Bytes and earlier Core-intake records retired from active
 context. The current summaries separately identify the completed optimized
 products, normal CLI edits and module/edited runtime observations.
+
+The pre-Core114-refresh checkpoint is retained at
+`79b25f4edbeae3f8d0c5ec054111080b4f2653eb`. Its `surface/STATE.md` preserves the
+full chronological Source, runtime, capture and ordinary-fault narrative replaced
+by current compact summary links. Its `surface/PROGRESS.json` retains every
+contemporary field and historical tool fact. The newer A Source-only summary
+keeps its exact compiler/fixture/receiver pins and explicitly uncaptured whole
+checkout revision; no single producing HEAD is invented for that gate.

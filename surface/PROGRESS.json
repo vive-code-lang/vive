@@ -564,23 +564,25 @@
       "surface/tests/pattern-in-scope/"
     ],
     "current_Core": {
-      "integrated_upstream": "fbc5e80fc795024f12d9307a948958c1de44eb11",
-      "Core_source_checkpoint": "6739a3408775923a13abf491cdadc122b3de94f5",
+      "integrated_upstream": "6931e5d90bdb01aae936c0c19f94cbeb8b620cca",
+      "Core_source_checkpoint": "6931e5d90bdb01aae936c0c19f94cbeb8b620cca",
       "merge": "fbc5e80fc795024f12d9307a948958c1de44eb11",
       "actual_incremental_build": "fbc5e80fc795024f12d9307a948958c1de44eb11",
       "build_approval": "82309b561a213af02744c0fa1cb379186d00dbb1",
       "source_tool_review": "7b33caca835a4dd42c58e4c384dbdfc2f7f81222",
       "executable_observation": "All3changed at9f actualbuild; actualfbc refresh reused all3 bytes/identity6. No relink/reproducibility theorem.",
       "theorem_audit": "9930publictheoremdeclarations; permittedpropext,Quot.sound,Classical.choice",
-      "peer_scope": "Jeff published56/contract111;57/58 remain his independent scopes.",
+      "peer_scope": "Jeff published contract114/#323. His 18 dual-host outcomes and 240-fixture paired gate remain peer evidence.",
       "tool_installation_Core_tree": "df85702d674e12560e51cd8d0bc0000deaf414a5",
-      "source_tool_review_scope": "Exact actualfbc build/currentCoretree, Root-selected new actual tools and Reader1/Variant7 interfaces; no post-build Core delta or historical fallback.",
+      "source_tool_review_scope": "Historical fixed fbc/df857 build and actual three tools/Reader1/Variant7 interfaces only; does not approve the new Core114 source or future tool bytes.",
       "critical_input_count": 18,
       "new_root_inputs": [
         "core/ViveKeySource.lean",
         "core/ViveScanSources.lean"
       ],
-      "current_Core_tree": "df85702d674e12560e51cd8d0bc0000deaf414a5"
+      "current_Core_tree": "a4fe3933b83376b24e061ef6fb1be48155581293",
+      "current_source_intake": "Reviewed conditional disposal/fault dispatch and full ifFault metadata. Source tree differs from actual fbc tools; four-executable Linux refresh is prepared, not yet run.",
+      "paired_reviewed_sources": 804
     },
     "qualifications": {
       "edited_Source_admission": "docs/research/results/surface-custody-context/focused-edit-admission-summary.json",
@@ -609,7 +611,8 @@
       "pattern_in_scope_prerequisites": "surface/tests/pattern-in-scope/results/prerequisites.json",
       "pattern_in_scope_runtime": "surface/tests/pattern-in-scope/results/runtime-summary.json",
       "pattern_in_scope_followups": "surface/tests/pattern-in-scope/results/followups-summary.json",
-      "pattern_in_scope_source_fix": "surface/tests/pattern-in-scope/results/source-fix-summary.json"
+      "pattern_in_scope_source_fix": "surface/tests/pattern-in-scope/results/source-fix-summary.json",
+      "recovery_contraction_source": "surface/tests/context/scoped-recovery/contraction/results/source-summary.json"
     },
     "constraints": [
       "Paired draft99/contract110 adds one root-defined scalar Result pattern after one using marker, one simultaneous owner. Ordinary errors, nonmixed profiles, owning/VariantCall restrictions and raw/final budgets remain. Named sums, imported mixed functions, loops, explicit targets/instances and taking prefix/RHS calls remain temporary exclusions.",
@@ -658,17 +661,23 @@
         "retired_outputs": 37,
         "allocated_bytes_reclaimed": 925696,
         "remaining_outputs": []
+      },
+      "ordinary_duplicate_transfers": {
+        "files_retired": 4,
+        "allocated_bytes_reclaimed": 73289728,
+        "logical_bytes_removed": 73279862,
+        "producers_inputs_cache_and_release": "preserved"
       }
     },
-    "status": "ordinary-capture-subset-qualified-remaining-variants-and-edits-next",
-    "published_checkpoint": "e1bc3c1c9060d59756647eb4494f187a8a4e1236",
-    "summary": "Ordinary selected capture subset passes e1bc:2calibrations+40workers+630saved calls, exit0. First2-call diagnostic failure and consumer byte-comparator failure are retained. Raw630 plusverification15 assets pass exact download/standardrestore; original and503-file projected-restored saved inspections pass bothPythonmodes. Remaining trusted variants/full13, actualmixed-body edits andwhole-agent costs remainopen.",
+    "status": "core114-intake-and-trusted-origin-source-review",
+    "published_checkpoint": "5a6bb69d43518c80d893a04bb3290dff19bd3b4e",
+    "summary": "Ordinary selected origin faults are qualified and retained. Three additional trusted worker interventions have frozen manual controls at46cc; executable approvals and launches are pending. Existing-propagation A passes Source-only16loads/32APIs/16emissions with63 exact restored members at79b; runtime remains unrun. Core114 source intake is complete; actual matching tool refresh is next. Minimum2x and complete whole-agent costs remain open.",
     "next_design": "surface/PLAN.md",
     "next": [
-      "Publish and verify this qualified checkpoint; preserve44 totalactualtargetcalls acrossbothattempts andseparate savedcomparisons.",
-      "Freeze/qualify remaining trusted executable variants without wideningrequestauthority; ordinarysubset isnotallthirteen groups.",
-      "Complete Source-only existing-propagation candidate checks separately; no newnativeor2xclaim fromitsbodyproxy.",
-      "Qualify actual mixed-body edits andfull failure-inclusive costs; preserve negativeE05 andpursue beyondminimum2x."
+      "Publish this focused checkpoint, then run the prepared actual Linux Vive/vive/declarations/nativeC/packageCore refresh from the externally selected clean HEAD with Core source6931/treea4fe; preserve exact fbc tool bytes and source/tool boundaries.",
+      "Review and freeze three known trusted-origin workers and their separate full43 approvals before receiver/controller/encoding or twelve paired worker launches; N06/N07/N09/N10 remain separate.",
+      "With refreshed approved tools, qualify A using14 unchanged independent histories,28 Reference/56 native observations and physical/ABI/grant checks; no size or performance preference follows from its smaller body.",
+      "Qualify actual mixed-body tools/edits and complete failure-inclusive costs against strong factored Core; preserve negative E05 and pursue beyond minimum2x."
     ],
     "pattern_scope_composition": {
       "issue": 313,
@@ -932,6 +941,32 @@
         "summary": "surface/tests/context/scope-origins/captured/ordinary/results/summary.json",
         "retained_members": 645,
         "successful_report_blob": "8753afc920b8103ba2e2c8bbb59e7917636f4a70"
+      },
+      "contraction_source": {
+        "fixture": "0bdfec7d1388c63853bbf9a2abac22ca1eb8138d",
+        "compiler_tree": "2952ec757b32dd4400be848c45574ddafba72345",
+        "summary": "surface/tests/context/scoped-recovery/contraction/results/source-summary.json",
+        "Source_loads": 16,
+        "API_comparisons": 32,
+        "emissions": 16,
+        "complete_mode_product_pairs": 16,
+        "retained_members": 63,
+        "new_Core_Reference_native": 0,
+        "runtime_next": "176-actor plan;14 intended histories,28Ref/56native; fresh actual tools/approval still needed",
+        "token_screen": "82to62 body;whole minimum2x missed;no modelcost claim"
+      },
+      "trusted_variants": {
+        "issue": 324,
+        "parent": 307,
+        "manual_freeze": "46cc118a007ea80d7441b9b8a3370b8d8bc7ea2f",
+        "packet": "surface/tests/context/scope-origins/captured/variants/",
+        "variants": 3,
+        "planned_workers": 12,
+        "status": "manual packet frozen; private worker sources drafted, not approved/encoded/launched",
+        "snapshot_invocations_predicted": 20,
+        "child_attempts_predicted": 18,
+        "checked_queries_if_healthy_pass": 12,
+        "independent_child_count": null
       }
     }
   },
