@@ -38,3 +38,9 @@ The editor/facts-preparation checkpoint is retained at `b204a11ff2adc37607020486
 It preserves detailed runtime, REAL, corruption and editor fields replaced by
 current compact result links. The subsequent facts result has its own summary
 and release inventory; these historical snapshots are never relabeled as fresh runs.
+
+The pre-followup checkpoint is retained at
+`ce8f679340fcfc4578ff39afe102248c9376bd9c`. It preserves the detailed facts/edit,
+byte-record, Count/Bytes and earlier Core-intake records retired from active
+context. The current summaries separately identify the completed optimized
+products, normal CLI edits and module/edited runtime observations.

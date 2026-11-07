@@ -1712,3 +1712,38 @@ still uses 458 tokens with the provider versus774/776 Core, missing the floor;
 cosmetic naming is not the next mechanism.
 Preserve the original controls and measure useful task costs before adding
 syntax solely to improve this one source row.
+
+### Pattern composition checkpoint and next body-level step
+
+The separate-function [pattern/scope qualification](tests/pattern-scope-composition/results/followups-summary.json)
+now passes its normal runtime, optimized product correspondence, ordinary
+CLI/edit in both Python modes, and the distinct module/actual-edited-file
+runtime. Preserve the original 20-case packet and all producing revisions.
+The [complete source-form screen](tests/pattern-scope-composition/SOURCE-COST.md)
+removes 27 tokens, about 8% of Source or 4.5% with its provider. Both forms are
+Surface; this does not pass direct-Core or whole-agent minimum 2× acceptance.
+The completed E05 study remains negative. Do not repeat its passing tiny task.
+
+After restored evidence inspection/publication, the next S2 candidate is a
+scalar Result pattern directly inside a resource-scope function. This would
+remove an artificial helper boundary, using existing syntax and Core operations.
+It is **not implemented**: the current same-function S_SCOPE rule remains.
+
+Freeze independent behavior, ordinary-match controls, exact public contracts,
+refusals and budget boundaries before implementation. Preserve one RHS evaluation,
+one selected lexical continuation, error zero, explicit keep/replace, produced
+payload guards, cleanup after consumed close and final ordinary custody checking.
+Capture any raw-node identity inside the actual parser/checking pipeline, after
+Graph reparsing. Moving the actual immediate-list tail must not copy it, change
+duplicate-name rules, retain private Binding/Type objects or bypass global costs.
+
+The first bounded contract must explicitly settle placement, prefix propagation,
+selected Err/discard/Bool/local Result forms and differing error domains. One
+marker alone does not bound owner creation: ordinary helpers/acquisitions can
+introduce additional owners. Define and test that boundary without weakening
+earlier unmarked profiles. Keep owning/VariantCall, loop/import/host mixtures and
+broader compositions at their independently declared limits. Native behavior,
+normal edit flow and useful complete costs remain separate follow-on gates.
+Coordinate an actual checked Core failure with Jeff; do not speculate changes
+to his shared-fault or build-dependency work. No new runtime, ABI, production
+syntax freeze or performance claim is selected here.

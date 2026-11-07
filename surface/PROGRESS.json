@@ -2,7 +2,7 @@
   "schema_version": 2,
   "layer": "Surface",
   "owner": "Shahzad team",
-  "phase": "separate-pattern-helper-resource-scope-runtime-qualification",
+  "phase": "pattern-scope-followups-qualified-next-same-function-contract",
   "implementation_status": "scalar-0-development-subset",
   "implemented_surface_features": [
     "bounded nonnegative nominal domains and Bool",
@@ -50,7 +50,7 @@
   "research_map": "surface/RESEARCH.md",
   "reviewed_core_revision": "68f42995960ba7739fc9e9ab1f947d41acfbc03b",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Qualify separate scalar-pattern helpers with resource scopes through actual providers, Reference/native execution and normal tools, then measure complete-source cost; minimum2x and held-out acceptance remain open.",
+  "next_milestone": "Finish restored followup inspection/publication, then freeze and implement the next bounded same-function pattern/resource contract; minimum2x and held-out acceptance remain open.",
   "milestones": [
     {
       "id": "S0",
@@ -553,28 +553,25 @@
     "paths": [
       "surface/compiler/",
       "surface/tools/",
-      "surface/tests/context/",
-      "surface/tests/collections/counted/",
-      "docs/research/checked-context-provenance.md",
+      "surface/tests/pattern-scope-composition/",
+      "surface/PLAN.md",
       "surface/STATE.md",
       "surface/PROGRESS.json",
-      "surface/authoring/bytes/record-filter/",
-      "surface/authoring/resources/maintenance/",
-      "surface/tests/pattern-scope-composition/",
-      "surface/tests/component/test_pattern_scope_composition.py",
       "surface/spec/",
-      "core/spec/",
-      "docs/spec/"
+      "docs/spec/",
+      "docs/artifacts/"
     ],
     "current_Core": {
-      "integrated_upstream": "e4972c3a718abf1eda27aa127202872813b01452",
-      "Core_source_checkpoint": "5623ee243f41c9d4328dba9d3d2a02db05de4381",
-      "merge": "5aac18ddd8412c94f27d0e2505166c58db2e1a2a",
-      "actual_build": "ab2abe19561b66705c342876053edaedc9932f82",
-      "actual_build_Core_tree": "aadd25d10ead975422d681ae5c2f12dcfaaf6209",
-      "current_Core_tree": "f168951166db44235400b46ecc0c6372ec14b911",
-      "source_tool_review": "3309656da96dcd77b4dcd504924212d0de5d3091",
-      "scope": "The E05-only review checks exactly 33 changed paths and 16 unchanged critical inputs; the declaring Reader has no imports. Current source correspondence is reviewed, not a fresh build. Owner benchmark reports and Core branches remain separate evidence."
+      "integrated_upstream": "690b5b0fc",
+      "Core_source_checkpoint": "68f42995960ba7739fc9e9ab1f947d41acfbc03b",
+      "merge": "5d8dd9d14ad0ee5f5df065f4926bcf4e2762dce5",
+      "actual_incremental_build": "5d8dd9d14ad0ee5f5df065f4926bcf4e2762dce5",
+      "current_Core_tree": "f98cf8aa54e78a6624b172588fe17af15c31c8b1",
+      "build_approval": "5266bb8dd8a96a1c3121dc137229376d2226d1d1",
+      "source_tool_review": "d5801e3a7feaca95b6f39e216d476ce6f16170ea",
+      "executable_observation": "All three installed byte objects and identity6 unchanged from ab2; actual new incremental invocation, not new relinking.",
+      "theorem_audit": "9906 public theorem declarations; allowed propext, Quot.sound, Classical.choice",
+      "peer_scope": "Jeff owns #315 build dependencies and #64 receiver work; no Core failures from157/58/70."
     },
     "qualifications": {
       "edited_Source_admission": "docs/research/results/surface-custody-context/focused-edit-admission-summary.json",
@@ -595,7 +592,9 @@
       "count_bytes_normal_tools": "surface/tests/count-iteration/bytes/normal-tools/results/summary.json",
       "maintenance_preparation": "surface/authoring/resources/maintenance/results/preparation.json",
       "maintenance_cost_study": "surface/authoring/resources/maintenance/results/study-01.json",
-      "pattern_scope_runtime": "surface/tests/pattern-scope-composition/results/summary.json"
+      "pattern_scope_runtime": "surface/tests/pattern-scope-composition/results/summary.json",
+      "pattern_scope_followups": "surface/tests/pattern-scope-composition/results/followups-summary.json",
+      "pattern_scope_source_cost": "surface/tests/pattern-scope-composition/results/source-counts.json"
     },
     "constraints": [
       "Separate-function pattern/scope composition changes Source admission under draft97/contract108. Same-function/owning/VariantCall restrictions remain; Core operations, ABI and reviewed source lock are unchanged.",
@@ -606,7 +605,7 @@
     "cleanup": {
       "verified_staging_allocated_bytes_reclaimed": 176037888,
       "native_allocated_bytes_reclaimed": 198930432,
-      "retained": "Shared approximately 2 GiB Core Lake and historical query ELF/build receipts needed for imminent model-submission grading. Retained original/restored raw evidence and verified staging remain until their last consumers; no Cargo/Rust outputs created.",
+      "retained": "Current approximately2GiB Core Lake cache and historical captured-query ELF remain needed for imminent Source/Core checks. No Cargo/Rust outputs created. Original/restored evidence retained until saved inspection finishes.",
       "last_staging_retirement_allocated_bytes": 82698240,
       "maintenance_cost_study": {
         "native_outputs_retired": 4,
@@ -615,113 +614,22 @@
       "pattern_scope_runtime": {
         "native_outputs_retired": 52,
         "allocated_bytes_reclaimed": 1298432
+      },
+      "pattern_scope_followthrough": {
+        "native_outputs_retired": 6,
+        "allocated_bytes_reclaimed": 147456,
+        "remaining_outputs": []
       }
     },
-    "status": "pattern-scope-normal-runtime-and-restored-audit-complete-next-tools-products",
+    "status": "pattern-scope-157-58x2-70-pass-exact-restore-complete-inspection-pending",
     "published_checkpoint": "e2ed256bd04ff0383ce4082dfc09af39b034aecb",
-    "summary": "Normal primary composition at7c passes809actors/102Reference/204native/52retirements. Independent original/restored saved audits pass normal/-O,9corruptions per reader mode;2287runtime members restore exactly. Explicit child-mode fix/control tests are separate;157product and58normal-tool receivers remain unrun. Incoming Core build/deque changes require deliberate reconciliation/tool correspondence; minimum2x remains open.",
-    "next_design": "surface/tests/pattern-scope-composition/CONTRACT.md",
+    "summary": "Primary7c runtime809/102Reference/204native remains historical. C28c6 passes157 optimized-product actors plus58 CLI/edit actors per Python mode; Dce8f passes70 actors/10newReference/14newnative/6retirements. All1215 followup members standard-restore byte/mode exactly; saved inspection pending. Source form removes27tokens, not a minimum2x result.",
+    "next_design": "surface/PLAN.md",
     "next": [
-      "Reconcile incoming Core build-input/deque/spec changes and deliberately review source/tool correspondence before new target approval; retain historical7c/e4 runtime pins.",
-      "Execute the frozen157optimized product and58normal CLI/body-edit gates with explicit actual Source modes and complete artifact/metadata checks.",
-      "Complete the separately frozen unmasked module/edited-path follow-through and fair source/task-cost comparisons; minimum2x/native-proof/general-resource gates remain open."
+      "Finish saved inspection of restored followup receipts, commit compact evidence/checkpoint and push with verified broadcast.",
+      "Review/freeze the proposed same-function scalar-pattern/resource contract, including independent continuation/budget/one-owner boundaries, before implementation.",
+      "Preserve same-function/owning/VariantCall current exclusions until deliberate admission change; no repeated paid tinyE05 study and no minimum2x/whole-agent claim."
     ],
-    "facts_edit_integration": {
-      "source": "b204a11ff2adc376070204861ae0463a942cfa23",
-      "per_mode": {
-        "actors": 26,
-        "captures": 12,
-        "actual_body_edits": 6,
-        "association_refusals": 2
-      },
-      "status": "passed;444 primary/verification members standard-restored with exact bytes/modes; saved inspection bounded as documented",
-      "public_basis": false,
-      "fresh_native_replays": 0
-    },
-    "byte_record": {
-      "contract": "369ba76b7",
-      "Source_admission": "b911855af",
-      "Core_admission": "8c5e39726",
-      "Source_commands": 14,
-      "Core_commands": 2,
-      "runtime": "passed at7fa;618commands/49Reference/294native/120Source-inlinehost/57retired",
-      "plan": {
-        "Reference": 49,
-        "native": 294,
-        "host": 120,
-        "binaries": 57
-      },
-      "limits": "Informed development cohort; manual calls are obligations, native false has no Fault diagnosis, Source routes share frame lowering; no new grammar/default/ABI or minimum2x result.",
-      "first_attempt": {
-        "source": "e75416cadd90ef06e47158fb29a6eaca5ae8f820",
-        "commands": 47,
-        "Reference": 11,
-        "native": 26,
-        "host": 4,
-        "failure": "misaligned-out-0 is outside caller alignment precondition; observer4",
-        "cleanup": "new maps scanner denied unrelated process; saved qualified scanner retired4 files,2154496 allocated bytes; fresh identities, not reconstructed historical inodes"
-      },
-      "saved_inspection": "staged and downloaded consistency pass;4precise corruption controls; not execution authentication or native proof"
-    },
-    "count_bytes": {
-      "contract_revision": "4364cd0fa",
-      "scope": "one complete standalone parsed owner-free normal module; incoming readonly Bytes only",
-      "focused_tests": 28,
-      "focused_python_modes": [
-        "normal",
-        "optimized"
-      ],
-      "full_python_tests": 1849,
-      "status": "bounded runtime, normal context/edit and both restored evidence gates pass",
-      "limits": "Imports/resources/HostType/projections/Words, stored/returned/multiple/mutable roots remain refused; no new Core ABI or operation.",
-      "runtime_revision": "4b67137d0de787cd0da14a52b8a7730a87bc94ec",
-      "runtime": {
-        "commands": 345,
-        "Reference": 28,
-        "native": 168,
-        "retired": 39,
-        "allocated_bytes_reclaimed": 27795456
-      },
-      "saved_inspection": "normal/optimized pass; four exact-cause corruption refusals per mode; no target replay",
-      "summary": "surface/tests/count-iteration/bytes/results/summary.json",
-      "retention": "count-bytes release group; 885+14 members verified after standard restore",
-      "normal_tool_contract": "198f5645b",
-      "normal_tools": {
-        "revision": "078fe6627faef14c4cc9497b8ad95dbf93c6be44",
-        "ordinary_calls": 54,
-        "precise_refusals": 10,
-        "edited_runtime_commands": 22,
-        "Reference": 1,
-        "native": 6,
-        "retired": 3,
-        "first_attempt": "b7 parent workspace guard caught provider snapshot diagnostic after successful tool/child observations; retained separately",
-        "summary": "surface/tests/count-iteration/bytes/normal-tools/results/summary.json",
-        "retention": "425+9 members; downloaded bounded recount checks 304 streams"
-      }
-    },
-    "byte_record_alternatives": {
-      "source_revision": "1a0c598f415562bb6f82100d0ca3b5431d5a2205",
-      "summary": "surface/authoring/bytes/record-filter/alternatives/results/summary.json",
-      "commands": 444,
-      "Reference": 41,
-      "native": 246,
-      "binaries_retired": 51,
-      "status": "passed bounded runtime and restored saved inspection; minimum token gate unmet",
-      "source_tokens": 400,
-      "stronger_Core_tokens": [
-        716,
-        718
-      ],
-      "same_provider_tokens": {
-        "Source": 458,
-        "Core": [
-          774,
-          776
-        ]
-      },
-      "fresh_host_observations": 0,
-      "limits": "Twenty informed manual histories; byte-identical Source routes coalesced. No whole-agent cost, native refinement or new language semantics."
-    },
     "pattern_scope_composition": {
       "issue": 313,
       "contract": "surface/tests/pattern-scope-composition/CONTRACT.md",
@@ -755,7 +663,20 @@
       "normal_tool_contract": "e149619ea",
       "module_value_additions": "5c6b893e8",
       "runtime_summary": "surface/tests/pattern-scope-composition/results/summary.json",
-      "retention": "2287runtime members exact standard restore;9corruptions/reader-mode, original and restored saved audits pass"
+      "retention": "2287runtime members exact standard restore;9corruptions/reader-mode, original and restored saved audits pass",
+      "followups_summary": "surface/tests/pattern-scope-composition/results/followups-summary.json",
+      "followups": {
+        "producer": "28c6c4f1394a7176e288dd015c5ac591af87f71c",
+        "optimized_products": 157,
+        "normal_tools_per_mode": 58,
+        "precise_refusals_per_mode": 10,
+        "runtime_producer": "ce8f679340fcfc4578ff39afe102248c9376bd9c",
+        "runtime_actors": 70,
+        "new_Reference": 10,
+        "new_native": 14,
+        "retired_ELFs": 6,
+        "retention": "1215 members exact standard restore; saved-data inspection pending"
+      }
     }
   },
   "history": {
@@ -1001,6 +922,20 @@
           "editor_transactions"
         ],
         "scope": "Completed runtime, REAL, corruption and editor detailed checkpoints; compact summaries retain exact pins and evidence. Fresh facts result follows in current summary."
+      },
+      {
+        "revision": "ce8f679340fcfc4578ff39afe102248c9376bd9c",
+        "paths": [
+          "surface/STATE.md",
+          "surface/PROGRESS.json"
+        ],
+        "retired_active_work_fields": [
+          "facts_edit_integration",
+          "byte_record",
+          "count_bytes",
+          "byte_record_alternatives"
+        ],
+        "scope": "Completed facts/edit, byte-record and Count/Bytes details; exact pins, failures and previous Core intake remain in this immutable snapshot. Current compact summaries retain links."
       }
     ]
   },
