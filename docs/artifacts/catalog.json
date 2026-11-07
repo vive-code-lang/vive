@@ -889,6 +889,15 @@
       "inventory": "docs/artifacts/inventories/scoped-recovery-source-20261107.json",
       "bytes": 968795,
       "source_revision": "5408a710bedab77964115d64e59d782ee22d65cc"
+    },
+    {
+      "restore_format": "evidence-cache-v1",
+      "tag": "evidence-2026-11-05",
+      "asset": "surface-scoped-recovery-core-admission-20261107.tar.gz",
+      "directory": ".research-cache/evidence/pattern-in-scope/scoped-recovery-core-admission-20261107",
+      "inventory": "docs/artifacts/inventories/scoped-recovery-core-admission-20261107.json",
+      "bytes": 58929,
+      "source_revision": "2ec39bc78249189b812f11c2ea391a284bb619b7"
     }
   ]
 }
