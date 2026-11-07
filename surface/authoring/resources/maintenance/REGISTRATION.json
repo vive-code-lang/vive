@@ -1,0 +1,97 @@
+{
+  "schema": "E05-supplied-context-registration/1",
+  "model": "claude-opus-5-5",
+  "effort": "max",
+  "repetitions": 1,
+  "max_requests_per_condition": 3,
+  "max_requests_total": 12,
+  "seconds_per_request": 900,
+  "cli_usd_setting_per_request": 2,
+  "feedback_utf8_bytes": 4096,
+  "packet_manifest_blob": "076ad775d3c02b3c34ee3d049e92a27ce30fed11",
+  "cli": {
+    "version": "2.1.318 (Claude Code)",
+    "sha256": "708c77b204db30086ff6f1ed34577bda03e1be74ced80557cbf7b54249ebf0bd",
+    "bytes": 337814032
+  },
+  "argv_template": [
+    "ROOT_SELECTED_CANONICAL_CLAUDE",
+    "-p",
+    "--model",
+    "claude-opus-5-5",
+    "--effort",
+    "max",
+    "--tools",
+    "",
+    "--strict-mcp-config",
+    "--mcp-config",
+    "{\"mcpServers\":{}}",
+    "--setting-sources",
+    "",
+    "--settings",
+    "{\"switchModelsOnFlag\":false,\"availableModels\":[\"claude-opus-5-5\"]}",
+    "--safe-mode",
+    "--no-session-persistence",
+    "--output-format",
+    "json",
+    "--system-prompt",
+    "EXACT_SYSTEM_FIELD",
+    "--max-budget-usd",
+    "2",
+    "--no-chrome"
+  ],
+  "qualified_inputs": [
+    {
+      "path": "docs/research/results/surface-custody-context/e05-maintenance-preparation/e05-grader-current-core-calibration-01/report.json",
+      "blob": "1b753e7e5dea969d007731321de7e3ec69f29696"
+    },
+    {
+      "path": "docs/research/results/surface-custody-context/e05-maintenance-preparation/e05-body-controls-normal-03/report.json",
+      "blob": "f5afa06d420f3f96fd0f735d1b372b744032dae9"
+    },
+    {
+      "path": "docs/research/results/surface-custody-context/e05-maintenance-preparation/e05-body-controls-optimized-01/report.json",
+      "blob": "52a8cec234ab5437d4c3c8335350ebc374994585"
+    },
+    {
+      "path": "docs/research/results/surface-custody-context/e05-maintenance-preparation/e05-metering-normal-01.json",
+      "blob": "5f6ba1e7beeb265dbb65a2b5700c95856febe10c"
+    },
+    {
+      "path": "docs/research/results/surface-custody-context/e05-maintenance-preparation/e05-metering-optimized-01.json",
+      "blob": "77d0bbf05dc03b657ac93645669cde047f5df4fc"
+    },
+    {
+      "path": "docs/research/results/surface-custody-context/e05-maintenance-preparation/e05-exchange-normal-04/controls.json",
+      "blob": "e3da2d861cff2ee7f80a8f863293fdd71f1474b1"
+    },
+    {
+      "path": "docs/research/results/surface-custody-context/e05-maintenance-preparation/e05-exchange-optimized-04/controls.json",
+      "blob": "13c4563d58edcef331b03685284db9b2b90ab805"
+    },
+    {
+      "path": "docs/research/results/surface-custody-context/e05-maintenance-preparation/e05-submission-cli-smoke-01/report.json",
+      "blob": "e1365d86f484d96b9572a708e06482191b9e6c0f"
+    }
+  ],
+  "evidence_group": "e05-maintenance-preparation",
+  "qualified_source_pins": {
+    "grader": "7f8598da22e8cacfeac2f1a0fadd0dfa564d0f37",
+    "body_normal": "8ecab171a968b1400147f3cc37ac5687cd97954f",
+    "body_optimized": "2699b8cc600f5ffa72d2a330dac6ac3e5d1470f1",
+    "meter": "36f83beffcc9da242de9aaee8b0c6be5b8b8a1f7",
+    "transport": "05d511e91ab549e4dadb84ddef177f0ca3daed10",
+    "submission_cli": "5f2e5d0951ce3ad7218a333f1fd9857af33396d5",
+    "packets": "4ebdcf5a95f5337b63ecd6642f86a7fb881717dc"
+  },
+  "actual_core_build": "ab2abe19561b66705c342876053edaedc9932f82",
+  "actual_core_tree": "aadd25d10ead975422d681ae5c2f12dcfaaf6209",
+  "reviewed_current_core_tree": "56e53441d3b3ba51bb06c560f17160ddf6eeb3c1",
+  "limits": [
+    "One informed supplied-context E05 task, not autonomous retrieval or held-out acceptance.",
+    "Static Core nominal/refinement/original-owner gaps remain; minimum2x and whole-agent guarantees open.",
+    "Request model availability remains unestablished until a metered response.",
+    "No automatic resume, fallback, free unknown usage or discarded failed attempts.",
+    "Isolated attempt peak RSS and historical engineering effort remain unmeasured."
+  ]
+}

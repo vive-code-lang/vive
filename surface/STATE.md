@@ -40,15 +40,20 @@ completed campaigns for task-cost preparation.
 
 ## Current Core intake
 
-Jeff's collection API checkpoint `8facd3b02` is integrated with both teams' small
+Jeff's collection API checkpoints through `8edfe3701` are integrated with both teams' small
 commits retained. The [owner's report](../benchmarks/results/2026-11-06-collection-apis/README.md)
 records slice endpoints, projected search, borrowed B-tree removal and HashMap
-membership; those Apple M5 observations are Jeff's, not Root remeasurements.
+membership, borrowed hash removal and borrowed/consuming map projections;
+those Apple M5 observations are Jeff's, not Root remeasurements.
 Root's paired-spec, atlas and Chromium reader checks pass after the merge.
 Compiler/runtime/build sources are unchanged, while Core library inputs and
-paired review metadata changed. E05 preparation's old closed `9d` review cannot
-admit this new tree; freeze an explicit source/tool correspondence before its
-next qualification. Preserve Jeff's continuing hash-removal and fault-join work.
+paired review metadata changed. E05 now admits the exact current `56e53441`
+tree through the fixed `4ad48dd2` source/tool review: 31 exact changed paths,
+sixteen unchanged critical inputs and the same no-import Reader provider.
+Actual tools remain the approved ab2 build. Unknown trees and other profiles
+still refuse. Jeff's report-only `2204c3b26` and `a598953a4` are preserved;
+the measured renderer split was declined. Preserve his active generic slice
+scan and complete-key call-boundary work.
 
 Jeff's `8563c838c` and `d0ef52a80` are integrated without history rewriting.
 The [projection intake](../docs/research/results/surface-custody-context/core-projection-intake-summary.json)
@@ -110,10 +115,24 @@ Jeff's measured workloads, not Root remeasurements or a universal performance wi
    the four-condition supplied-context E05 cost study after its own readiness
    and accounting controls, with no model request before registration.
 
-4. The [E05 grader](authoring/resources/maintenance/results/summary.json) remains
-   qualified across its original prefix/corrected suffix. Actual model/context
-   cost trials await frozen packets/settings/meters; none has run. Preserve all
-   negative source findings, minimum2x and broader capability/acceptance gates.
+4. The [E05 preparation](authoring/resources/maintenance/results/preparation.json)
+   now passes a fresh eight-case general grader calibration and 22 body controls
+   per Python mode. Each body mode records 134 commands, 24 accepted observations
+   and four retirements. The original staging-mode failure and mistyped-revision
+   invocation remain separate. Pure accounting passes 16 audits, 14 original
+   state histories and two additive repair histories per mode; nine local
+   request-process controls per mode and both real submission CLI paths pass.
+   All 2,854 primary/verification release members restore exactly.
+
+   The [four exact packets](authoring/resources/maintenance/packets/manifest.json)
+   and [registration](authoring/resources/maintenance/REGISTRATION.md) preserve
+   equal body-only output scope, actual caller/helper context and the historical
+   facts boundary. Focused Surface uses more supplied tokens than full source
+   in this small task; retain that negative finding. Next run the registered
+   four-condition supplied-context diagnostic, preserving every attempted
+   request and failure cost. No model request has run in this new study.
+   Keep the original [prefix/suffix calibration](authoring/resources/maintenance/results/summary.json)
+   distinct. Minimum2x and the broader capability/acceptance gates remain open.
 
 Core nominal/refinement/exact-owner static gaps prevent a matched-guarantee
 acceptance claim from these finite guarded-word clients. Explicit instances and
@@ -126,6 +145,7 @@ No grammar/default/Core ABI change was made in these qualifications.
 
 ```sh
 python3 scripts/artifacts.py restore using-count e05-maintenance-grader focused-facts-edit focused-editor focused-edited-runtime focused-real-full --from release
+python3 scripts/artifacts.py restore e05-maintenance-preparation --from release
 ```
 
 Facts/edit restores 437 primary and seven verification members with exact bytes
@@ -142,7 +162,8 @@ policy outputs another 122,880. The byte run retires 57 more outputs
 (40,726,528 allocated bytes), plus 2,154,496 from its original failed attempt.
 Verified staging retirement reclaimed another 176,037,888, including 82,698,240
 from the completed editor/facts/intake/source-screen copies after byte/mode and
-active-consumer checks. Keep shared Core Lake outputs and the separately retained historical query ELF/build record
+active-consumer checks. The new E05 preparation retires fourteen more outputs (344,064 allocated bytes).
+Keep shared Core Lake outputs and the separately retained historical query ELF/build record
 for imminent grading. No Cargo/Rust outputs were created by these facts/grader runs.
 Retire verified staging after its last consumer; never clean another agent's
 active cache. Earlier detailed checkpoints remain in [history](history/README.md).
