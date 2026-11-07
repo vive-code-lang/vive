@@ -907,6 +907,15 @@
       "inventory": "docs/artifacts/inventories/scoped-recovery-runtime-20261107.json",
       "bytes": 10640088,
       "source_revision": "03912cf88eb880ec52f62c5d52cc8f1214446d4c"
+    },
+    {
+      "restore_format": "evidence-cache-v1",
+      "tag": "evidence-2026-11-05",
+      "asset": "surface-scoped-recovery-owner-admission-20261107.tar.gz",
+      "directory": ".research-cache/evidence/pattern-in-scope/scoped-recovery-owner-admission-20261107",
+      "inventory": "docs/artifacts/inventories/scoped-recovery-owner-admission-20261107.json",
+      "bytes": 44168,
+      "source_revision": "340fc3fc079106b8b79f5c4ac51260816c4d2895"
     }
   ],
   "scoped-origin-capture": [
