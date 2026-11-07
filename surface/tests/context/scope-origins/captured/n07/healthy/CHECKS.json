@@ -1,0 +1,21 @@
+{
+  "schema": "manual-N07-data-consistency-receipt/1",
+  "status": "passed-data-only",
+  "complete_manual_Ws": 4,
+  "wire_bytes_each": 8695,
+  "frame_cap": 16384,
+  "exact_changed_paths_each": 11,
+  "original_fact_bytes_equal": true,
+  "complete_two_source_snapshot_closure_comparisons": 4,
+  "independent_full_request_argv_checks": 4,
+  "observations_defined": 8,
+  "previous_N07_seal_unchanged": true,
+  "previous_remaining_plan_four_pins_unchanged": true,
+  "targets_run": 0,
+  "language_imports": 0,
+  "query_calls": 0,
+  "source_bundle_encodings": 0,
+  "fixture_staging": 0,
+  "producing_HEAD": null,
+  "limits": "No receiver/controller or runtime qualification; expected JSON was serialized only as manual data. Read-only Git source retrieval supplied pinned texts, never target outcomes."
+}

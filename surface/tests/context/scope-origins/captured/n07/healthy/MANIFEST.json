@@ -1,0 +1,60 @@
+{
+  "schema": "private-N07-healthy-admission-manual-seal/1",
+  "status": "sealed manual/data packet only; producingHEAD/live selection/controller pending",
+  "files": [
+    {
+      "name": "CHANGES.json",
+      "bytes": 13378,
+      "blob": "74f4b0930a62150d66481db2c31897c073e7ff5c",
+      "sha256": "bf6fd3a2c838b531178d8a8badeb9b3e358225929e041b5a7441885cf11fa737"
+    },
+    {
+      "name": "CHECKS.json",
+      "bytes": 798,
+      "blob": "d3cf29bb474445d0bc4847432dcd7be36f9dbf49",
+      "sha256": "079df518b92879b0ae299f5896d43fe3eac5f8af02a503067dbf18614bc49a30"
+    },
+    {
+      "name": "COUNTS.json",
+      "bytes": 8705,
+      "blob": "ff354073b45df4a67f053b545fe1b24ab8a22c1d",
+      "sha256": "c79133ec4b136d68d621f6e7fe86f6e8975e092cc05d83d303afd3e9ae727213"
+    },
+    {
+      "name": "EXPECTED-W.json",
+      "bytes": 62360,
+      "blob": "21129f0146d0227d30789946f2b4b9e893933789",
+      "sha256": "270aaa5171a58ab23990276dd1f9705eb6ce0c5227f42dab01711a14cda26320"
+    },
+    {
+      "name": "INPUTS.json",
+      "bytes": 21074,
+      "blob": "8812705ce28e42c9e0891b2ca8052a2567933196",
+      "sha256": "847d577d427488a5712d93d40b1116d66348f24517ec9fc4935f53cf1b4f56dc"
+    },
+    {
+      "name": "PLAN.md",
+      "bytes": 7763,
+      "blob": "37d3b9efb1d549d084708e7b2cb72a16433511f1",
+      "sha256": "30c95d638bb1eb73b121ac7cfb104f226374dcc6e92015b7642c77ecc4efefcd"
+    },
+    {
+      "name": "SNAPSHOTS.json",
+      "bytes": 10473,
+      "blob": "e37300b3b1ecbc62b53589952621ad80a7f1364b",
+      "sha256": "9c6f27cf8b5f5f55feb124b43e395bbbef614e8b0aaa55506d88d3488bc543a0"
+    },
+    {
+      "name": "SOURCE-FACTS.json",
+      "bytes": 2183,
+      "blob": "4f03a44d13605b085719ae17b9174103be7d12ce",
+      "sha256": "1ed453fed85888dfedf5366ac59b471b406f820f2c6b0bffd15b4d01462f8744"
+    },
+    {
+      "name": "SOURCE-PINS.json",
+      "bytes": 9722,
+      "blob": "6a92c95dc3fa91dde1b7e34f6dbc895b45b0251d",
+      "sha256": "fb92b98fcb4d1a85aceb0c547ed812828f2a508dd82fe378a8f04e0bc23340a5"
+    }
+  ]
+}
