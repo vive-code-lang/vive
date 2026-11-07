@@ -46,6 +46,9 @@ def collect_entry(checked, index, site, *, max_bindings=MAX_BINDINGS,
             raise ValueError('internal custody budget must be an integer within its ceiling')
     if not any(site.function is fn for fn in checked.functions.values()):
         raise CustodyUnavailable('unavailable-selection')
+    # A generated Node can reuse an authored token while having no authored
+    # before-entry event. Validate object correspondence before observing it.
+    index.statement_ref(site.function, site.node)
     observations = []
     walked = 0
 
@@ -74,11 +77,12 @@ def collect_entry(checked, index, site, *, max_bindings=MAX_BINDINGS,
             bindings.append(binding)
     shadows = {}
     for binding in live:
-        resolved = visible.get(binding.name)
+        name = index.binding_name(binding)
+        resolved = visible.get(name)
         if resolved is None:
             raise CustodyUnavailable('unavailable-binding-correspondence')
         if resolved is not binding:
-            shadows[binding.name] = resolved
+            shadows[name] = resolved
             if resolved not in bindings:
                 bindings.append(resolved)
     if len(bindings) > max_bindings:

@@ -4,9 +4,10 @@ Lineage is syntax metadata, never typed/prepared authority. The completed ledger
 contains only final object references and immutable source inventories. It grants
 no admission, provider freshness, public facts basis or edit authority.
 """
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, fields, replace
 
-from .authored_sites import AuthoredIndexError, _fail, _span
+from .authored_sites import (AuthoredIndex, AuthoredIndexError, BindingSite,
+                             FunctionSite, StatementSite, _ObjectRef, _fail, _span)
 
 
 @dataclass(frozen=True)
@@ -96,7 +97,8 @@ class Builder:
     def __init__(self, source, parsed, functions):
         self.source = source
         identity = getattr(parsed, '_scope_parse_identity', None)
-        self.source_name = identity[1] if identity is not None and identity[0] == source else None
+        self.source_name = (identity[1] if type(identity) is tuple and len(identity) == 3
+                            and identity[0] == source and identity[2] is functions else None)
         self.functions, self.declarations, self.entries = [], [], []
         self.raw = 0
         self.raw_inventory = []
@@ -244,6 +246,57 @@ class Builder:
         except AuthoredIndexError as error:
             return Unavailable(error.reason)
 
+    def _validate_lexical(self, functions, resolutions):
+        """Check every final name, including generated routing, by lexical identity.
+
+        Scope links share their parents; deep generated continuations neither
+        recurse on the host stack nor copy all preceding scalar locals per arm.
+        This verifies final bindings, without deriving any authored association.
+        """
+        def lookup(environment, name):
+            while environment is not None:
+                local, environment = environment
+                if name in local:
+                    return local[name]
+            return None
+
+        for fi, function in functions:
+            parameters = self.functions[fi].parameters
+            environment = ({token.text: resolutions[key] for (token, _), key in
+                            zip(function.params, parameters)}, None)
+            pending = [('block', iter(function.body or ()), environment)]
+            while pending:
+                operation, value, environment = pending.pop()
+                if operation == 'declare':
+                    environment[0][value.token.text] = value.binding
+                elif operation == 'expression':
+                    if value.kind == 'name' and value.binding is not lookup(environment, value.value):
+                        _fail('correspondence', 'final name lost its exact lexical Binding')
+                    pending.extend(('expression', child, environment) for child in reversed(value.children))
+                else:
+                    node = next(value, None)
+                    if node is None:
+                        continue
+                    pending.append(('block', value, environment))
+                    if node.kind in ('bind', 'assign', 'return'):
+                        if node.kind == 'bind':
+                            pending.append(('declare', node, environment))
+                        elif node.kind == 'assign' and node.binding is not lookup(environment, node.token.text):
+                            _fail('correspondence', 'final assignment lost its exact lexical Binding')
+                        pending.append(('expression', node.children[0], environment))
+                    elif node.kind == 'if':
+                        for branch in reversed(node.children[1:]):
+                            pending.append(('block', iter(branch), ({}, environment)))
+                        pending.append(('expression', node.children[0], environment))
+                    elif node.kind in ('match', 'owner_match', 'transition_match'):
+                        for arm in reversed(node.value):
+                            local = {token.text: binding for token, binding in zip(arm.value, arm.binding)
+                                     if binding is not None}
+                            pending.append(('block', iter(arm.children), (local, environment)))
+                        pending.append(('expression', node.children[0], environment))
+                    else:
+                        _fail('correspondence', 'unrecognized final lexical statement')
+
     def _resolve(self, checked):
         from .failure_scopes import walk
         functions, nodes, bindings = [], [], []
@@ -283,8 +336,12 @@ class Builder:
                     declaration(parameter, binding, fi)
             for node in walk(function.body):
                 lineage = _node_lineage(node)
-                if (not isinstance(lineage, Lineage) or lineage.function != fi
-                        or id(node) in seen_nodes):
+                if (not isinstance(lineage, Lineage) or type(lineage.function) is not int
+                        or lineage.function != fi or id(node) in seen_nodes
+                        or type(lineage.declarations) is not tuple
+                        or any(key is not None and type(key) is not int for key in lineage.declarations)
+                        or lineage.expected is not None and (type(lineage.expected) is not tuple
+                            or any(type(key) is not int for key in lineage.expected))):
                     _fail('correspondence', 'final syntax lacks a unique compiler lineage')
                 seen_nodes.add(id(node))
                 anchor = lineage.raw if lineage.raw is not None else lineage.anchor
@@ -354,7 +411,131 @@ class Builder:
             if lineage.expected is not None:
                 if len(lineage.expected) != 1 or node.binding is not resolutions.get(lineage.expected[0]):
                     _fail('correspondence', 'authored name does not resolve to its exact final Binding')
+        self._validate_lexical(functions, resolutions)
         return Ledger(self.source, self.source_name, tuple(self.functions), tuple(self.declarations),
                       tuple(self.entries), tuple(nodes), tuple(bindings),
                       tuple(sorted(resolutions.items())), tuple(sorted(entries.items())),
                       tuple(sorted(functions)), tuple(self.raw_inventory), tuple(self.scopes))
+
+
+def _metadata_snapshot(value):
+    """Copy primitive metadata; keep final objects as shallow alias references."""
+    from .model import Binding, Function as CheckedFunction, Node
+    output, active, pending = [], set(), [('visit', value)]
+    while pending:
+        operation, item = pending.pop()
+        if operation == 'leave':
+            active.remove(item)
+            output.append(('leave',))
+        elif operation == 'field':
+            output.append(('field', item))
+        elif item is None or type(item) in (str, int, bool):
+            output.append(('scalar', type(item), item))
+        elif isinstance(item, (Binding, CheckedFunction, Node)):
+            output.append(('object', type(item), _ObjectRef(item)))
+        else:
+            identity = id(item)
+            if identity in active:
+                _fail('correspondence', 'cyclic origin metadata')
+            active.add(identity)
+            pending.append(('leave', identity))
+            if isinstance(item, (tuple, list)):
+                output.append(('container', type(item), len(item)))
+                pending.extend(('visit', child) for child in reversed(item))
+            elif type(item) in (Ledger, Lineage, Function, Declaration, Entry,
+                                FunctionSite, BindingSite, StatementSite):
+                output.append(('row', type(item)))
+                for field in reversed(fields(item)):
+                    pending.extend((('visit', getattr(item, field.name)), ('field', field.name)))
+            else:
+                _fail('correspondence', 'unrecognized origin metadata')
+    return tuple(output)
+
+
+def _ledger_snapshot(ledger):
+    return _metadata_snapshot(ledger)
+
+
+class ScopeIndex(AuthoredIndex):
+    def __init__(self, ledger, checked):
+        self._ledger = ledger
+        functions = dict(ledger.function_resolutions)
+        declarations = dict(ledger.resolutions)
+        entries = dict(ledger.entry_resolutions)
+        function_sites = [FunctionSite(functions[row.ordinal], row.ordinal, row.span) for row in ledger.functions]
+        binding_sites = [BindingSite(functions[row.function], declarations[key], row.ordinal,
+                                     row.span, row.mode, row.name)
+                         for key, row in enumerate(ledger.declarations)]
+        statement_sites = [StatementSite(functions[row.function], entries[key], row.ordinal,
+                                         row.span, row.kind, ())
+                           for key, row in enumerate(ledger.entries)]
+        super().__init__(ledger.source_name, function_sites, binding_sites, statement_sites, checked)
+        self._origin_snapshot = _ledger_snapshot(ledger)
+        self._index_snapshot = self._metadata_snapshot()
+
+    def visible_bindings(self, function, node):
+        self._statement_site(function, node)
+        entries = [key for key, final in self._ledger.entry_resolutions if final is node]
+        if len(entries) != 1:
+            _fail('correspondence', 'entry lacks a unique authored lexical environment')
+        visibility = self._ledger.entries[entries[0]].visible
+        declarations, result = dict(self._ledger.resolutions), {}
+        while visibility is not None:
+            parent, name, declaration = self._ledger.scopes[visibility]
+            if name not in result:
+                result[name] = declarations[declaration]
+            visibility = parent
+        return result
+
+    def _metadata_snapshot(self):
+        return _metadata_snapshot((self.source_name, self.functions, self.bindings, self.statements))
+
+    def require_current(self, checked):
+        super().require_current(checked)
+        try:
+            unchanged = (getattr(checked, '_scope_origin_ledger', None) is self._ledger
+                         and _ledger_snapshot(self._ledger) == self._origin_snapshot
+                         and self._metadata_snapshot() == self._index_snapshot)
+        except AuthoredIndexError:
+            unchanged = False
+        if not unchanged:
+            _fail('stale-model', 'origin ledger or index changed after indexing')
+
+
+def index_scope_origins(source, checked, *, source_name):
+    """Consume only completed compiler tracing; never reconstruct lost authority."""
+    if getattr(checked, '_ownership_validated', None) is not True:
+        _fail('not-normal-checked', 'complete ordinary custody is required')
+    if not isinstance(source, str) or checked.source != source:
+        _fail('source-mismatch', 'authored and checked source bytes must match')
+    ledger = getattr(checked, '_scope_origin_ledger', None)
+    if ledger is None:
+        _fail('ambiguous-origin', 'the checking parse did not trace authored origins')
+    if isinstance(ledger, Unavailable):
+        _fail(ledger.reason, 'origin tracing is unavailable for this completed source')
+    if not isinstance(ledger, Ledger):
+        _fail('correspondence', 'invalid compiler origin ledger')
+    if ledger.source != source or ledger.source_name != source_name:
+        _fail('source-mismatch', 'source content and exact parse label must match')
+    # Revalidate all alias correspondences against the final model and inventories.
+    builder = object.__new__(Builder)
+    builder.source, builder.source_name = ledger.source, ledger.source_name
+    builder.functions, builder.declarations, builder.entries = ledger.functions, ledger.declarations, ledger.entries
+    builder.raw_inventory = ledger.raw_inventory
+    builder.raw = len(ledger.raw_inventory)
+    builder.scopes = ledger.scopes
+    # A second parse validates only primitive source inventories. It supplies no
+    # association with checked objects: those must survive explicit transfers.
+    from .failure_scopes import _Parser, _Parsed
+    parser = _Parser(source, source_name=source_name)
+    module, domains, functions = parser.parse()
+    verification = Builder(source, _Parsed(parser, module, domains, functions), functions)
+    verified_inventory = (tuple(verification.functions), tuple(verification.declarations),
+                          tuple(verification.entries), tuple(verification.raw_inventory), tuple(verification.scopes))
+    ledger_inventory = (ledger.functions, ledger.declarations, ledger.entries, ledger.raw_inventory, ledger.scopes)
+    if not verification.available or _metadata_snapshot(verified_inventory) != _metadata_snapshot(ledger_inventory):
+        _fail('correspondence', 'origin inventory differs from the exact authored source')
+    fresh = builder._resolve(checked)
+    if _ledger_snapshot(fresh) != _ledger_snapshot(ledger):
+        _fail('correspondence', 'final objects differ from the completed compiler correspondence')
+    return ScopeIndex(ledger, checked)

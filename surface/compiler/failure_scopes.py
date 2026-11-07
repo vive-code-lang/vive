@@ -24,7 +24,13 @@ class _Parser(Parser):
     def __init__(self, source, **options):
         super().__init__(source, **options)
         # The actual parse descriptor, never inferred from a convenient Token.
-        self._scope_parse_identity = (source, options.get('source_name'))
+        self._scope_parse_source = source
+        self._scope_parse_name = options.get('source_name')
+
+    def parse(self):
+        result = super().parse()
+        self._scope_parse_identity = (self._scope_parse_source, self._scope_parse_name, result[2])
+        return result
 
     def statement(self):
         if self.token.text != 'using':

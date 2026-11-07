@@ -125,6 +125,7 @@ class BindingSite:
     ordinal: int
     name_span: tuple
     mode: str | None
+    authored_name: str | None = None
 
 
 @dataclass(frozen=True)
@@ -177,8 +178,14 @@ class AuthoredIndex:
             _fail('correspondence', 'Binding is not uniquely authored in the indexed profile')
         site = matches[0]
         return dict(function=self.function_ref(site.function), ordinal=site.ordinal,
-                    name_span=list(site.name_span), name=binding.name,
+                    name_span=list(site.name_span), name=self.binding_name(binding),
                     type=str(binding.type.root().name), mode=site.mode)
+
+    def binding_name(self, binding):
+        matches = [site for site in self.bindings if site.binding is binding]
+        if len(matches) != 1:
+            _fail('correspondence', 'Binding has no unique authored spelling')
+        return matches[0].authored_name if matches[0].authored_name is not None else binding.name
 
     def statement_ref(self, function, node):
         site = self._statement_site(function, node)
@@ -401,3 +408,9 @@ def index_authored(source, checked, *, source_name):
         binding_sites.extend(local_bindings)
         statement_sites.extend(local_statements)
     return AuthoredIndex(source_name, function_sites, binding_sites, statement_sites, checked)
+
+
+def index_scope_origins(source, checked, *, source_name):
+    """Separate internal opt-in consumer; ordinary index_authored stays unchanged."""
+    from .scope_origins import index_scope_origins as consume
+    return consume(source, checked, source_name=source_name)
