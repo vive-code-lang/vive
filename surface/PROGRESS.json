@@ -660,9 +660,9 @@
         "remaining_outputs": []
       }
     },
-    "status": "ordinary-captured-controller-source-qualified-execution-next",
-    "published_checkpoint": "b71050df3f7d5e36ecadc78d999814f9514c5eea",
-    "summary": "The recovery runtime, captured positives and additive owner gate remain completed. Ordinary readerf8de and controllerb710 pass independent source review and Root normal/optimized pure checks; source-reviewR01 selected an explicit owned mode0700 image while preserving the archive. No actual ordinary fault target has run;42 actors and630 saved-reader calls remain prospective. General editor and complete task costs stay open.",
+    "status": "ordinary-first-calibration-attempt-retained-source-corrected-retry-next",
+    "published_checkpoint": "1042c47d8c1857ad08fb032c5a4d10f46512feef",
+    "summary": "Completed recovery/captured/owner evidence remains unchanged. Ordinary firstattempt86f212 exited1 after2calibrations/1validated,0workers/0savedcalls: Core65 was correct but the manual used the wrong diagnostic layer. Explicit historical-source correction1042 and readerc0cfd pass191 pure refusals; pin-only controller update retains33 checks and42/630 plan. Fresh retry and complete editor/cost gates remain open.",
     "next_design": "surface/PLAN.md",
     "next": [
       "Execute the reviewed controller: two direct calibrations then forty workers; preserve exact refusal stages and all first failures.",
@@ -889,26 +889,40 @@
         "workers": 40,
         "outer_actors": 42,
         "source_predicted_inner_queries": 36,
-        "actual_targets": 0,
+        "actual_targets": 2,
         "thirteen_groups": "subset only",
-        "reader": "transport-repaired, source-reviewed and pure-data qualified; targets unrun",
-        "reader_commit": "f8de3e9096fa7b9d6f888174205d70c7ce1916bb",
+        "reader": "source-corrected exact diagnostic; source-reviewed and pure-data checked",
+        "reader_commit": "c0cfd19998398ba0b535ae3b0b065fc9826fd6a2",
         "reader_guide": "surface/tests/context/scope-origins/captured/ordinary/READER.md",
         "reader_per_mode": {
           "manual_worker_envelopes": 40,
           "calibration_fixtures": 2,
           "alternate_root_envelopes": 40,
-          "precise_corruptions": 189,
+          "precise_corruptions": 191,
           "forbidden_attempts": 0,
           "alternate_root_calibrations": 2
         },
-        "controller": "source-reviewed and pure-data checked; targets unrun",
+        "controller": "pin-only source-corrected reader; source-reviewed and33 pure checks per mode",
         "reader_original_commit": "b7450811cbcf5942ea9bfa247ab0ba725bd2e0e8",
-        "controller_commit": "b71050df3f7d5e36ecadc78d999814f9514c5eea",
         "controller_pure_checks_per_mode": 33,
         "transport_addendum": "46cff39dce4bcf35f00d370b64d4aa16aa59b1d2",
         "source_review_R01": "Unexecuted v1 could not directly execute archived0644 image; owned exact-byte0700 transport selected before targets",
-        "saved_reader_calls_planned": 630
+        "saved_reader_calls_planned": 630,
+        "controller_blob": "e8f7e9e0782683c8011ccb43c725dcffe0ef2e51",
+        "diagnostic_addendum": "1042c47d8c1857ad08fb032c5a4d10f46512feef",
+        "first_attempt": {
+          "producer": "86f212cb0de611355621791698d338adf2c8db2e",
+          "report_blob": "1e22700d58d29d6a861a1a5c33ab518fcf85549b",
+          "calibrations_completed": 2,
+          "calibrations_validated": 1,
+          "workers": 0,
+          "saved_calls": 0,
+          "actual_exit": 1,
+          "failure": "ReaderError calibration-stderr; exact historical Frontend formatter corrects loader-style manual prefix",
+          "preserved": true
+        },
+        "controller_base_commit": "b71050df3f7d5e36ecadc78d999814f9514c5eea",
+        "controller_reader_commit": "c0cfd19998398ba0b535ae3b0b065fc9826fd6a2"
       }
     }
   },

@@ -1,9 +1,10 @@
 # Selected ordinary origin faults
 
 The controller implements the manually frozen [ordinary subset](PLAN.md), using
-the [complete saved-data reader](READER.md) at `f8de3e909`. Its source must be
-reviewed and committed before selecting a producing revision. Actual targets
-remain unrun until the separate run records their exits and raw streams.
+the [complete saved-data reader](READER.md) at `c0cfd1999`. Its source must be
+reviewed and committed before selecting a producing revision. The first partial
+calibration attempt is recorded below; forty workers and630 saved calls remain
+unrun until the separate retry records their exits and raw streams.
 
 The boundary is two direct historical-artifact calibrations followed by forty
 unchanged Python workers: four positive anchors and sixteen negative inputs in
@@ -80,3 +81,12 @@ separate counters. Read-only Git/observer work is not a target observation.
 This subset does not complete all thirteen causal groups, public/editor
 integration, client native behavior or the minimum-2× complete agent-cost gate.
 No grammar, resource rule, Core operation, ABI or tracing default changes here.
+
+The first `86f212cb0` attempt exited1 after two calibration calls and zero workers.
+The good snapshot matched; the bad provider returned65/empty stdout, but a manual
+loader-style prefix failed exact diagnostic comparison. The
+[source-traced correction](calibration-diagnostic.json) at `1042c47d8` preserves
+that report and changes only the bad-calibration literal. Its input files were
+copied byte-for-byte with modes preserved before only their verified task-owned
+staging paths and empty directories were retired. A fresh retry retains the
+original42/630 plan; the failed two calls remain separately counted.

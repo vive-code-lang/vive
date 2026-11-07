@@ -130,12 +130,17 @@ The next [ordinary captured-fault packet](tests/context/scope-origins/captured/o
 is frozen at `245e7c635`, with separate path selection `b6b5c860d`. It selects
 two direct artifact calibrations plus forty workers. The complete saved-data
 [reader](tests/context/scope-origins/captured/ordinary/READER.md) is frozen at
-`f8de3e909`: normal and optimized checks each pass forty manual envelopes,
+`c0cfd1999`: normal and optimized checks each pass forty manual envelopes,
 two calibration fixtures, forty alternate-root envelopes, two alternate-root
-calibrations and 189 precise corruptions, with all process/import/encoding guards
+calibrations and 191 precise corruptions, with all process/import/encoding guards
 zero. The [controller](tests/context/scope-origins/captured/ordinary/CONTROLLER.md)
-is frozen at `b71050df3`; two independent reviews and Root's 33 helper checks per
-mode pass. No ordinary fault target has run. Source review caught the archived
+retains the algorithm frozen at `b71050df3`; two independent reviews and Root's 33 helper checks per
+mode pass. The first actual `86f212cb0` attempt completed two calibrations and
+no workers: the good snapshot matched; the bad provider returned65/empty stdout,
+but a loader-style prefix failed exact comparison. Cold historical Frontend
+review supplies the explicit `1042c47d8` diagnostic correction; preserve the
+failed report and its separately retained inputs. The controller now pins that
+reader without changing its42/630 algorithm. Source review caught the archived
 image's mode0644 before execution; the separate `46cff39dc` transport addendum
 selects an exact-byte owned mode0700 copy while preserving the archive. Preserve the original
 runtime910 case root/corpus for reused controls. Thirteen full causal groups, actual mixed-body tool
