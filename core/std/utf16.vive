@@ -1,0 +1,78 @@
+import utf8_view.vive
+
+private proc read_utf16_unit in data:slice<Utf16Unit> val index:word value?:word ok = value err =
+  locals unit:ref<Utf16Unit>
+  slice.get unit data index else absent
+  call utf16_unit_read unit value else refused
+  drop unit
+  return ok
+refused:
+  drop unit
+absent:
+  return err
+end
+
+private proc decode_utf16 in data:slice<Utf16Unit> val lossy:word text?:Utf8String ok = text err =
+  locals n:word i:word first:word second:word value:word scalar:Utf8Scalar
+  slice.len n data
+  call utf8_string_with_capacity n text ?
+  set i 0
+next:
+  lt i n else done
+  call read_utf16_unit data i first else failed
+  add i i 1
+  lt first 55296 -> basic surrogate
+surrogate:
+  lt 57343 first -> basic in_range
+in_range:
+  lt first 56320 else malformed
+  call read_utf16_unit data i second else malformed
+  lt second 56320 -> unpaired check_low
+check_low:
+  lt 57343 second -> unpaired pair
+pair:
+  add i i 1
+  sub value first 55296
+  shl value value 10
+  sub second second 56320
+  add value value second
+  add value value 65536
+  drop second
+  jump emit
+unpaired:
+  drop second
+malformed:
+  eq lossy 0 -> failed replacement
+replacement:
+  set value 65533
+  jump emit
+basic:
+  set value first
+emit:
+  drop first
+  call utf8_scalar_from_word value scalar else failed
+  call utf8_string_push text scalar else drop_scalar
+  drop scalar
+  jump next
+done:
+  return ok
+drop_scalar:
+  drop scalar
+failed:
+  drop text
+  return err
+end
+
+proc utf8_string_from_utf16 in data:slice<Utf16Unit> text?:Utf8String ok = text err =
+  locals lossy:word
+  set lossy 0
+  call decode_utf16 data lossy text ?
+  return ok
+end
+
+proc utf8_string_from_utf16_lossy in data:slice<Utf16Unit> text?:Utf8String ok = text err =
+  locals lossy:word
+  set lossy 1
+  call decode_utf16 data lossy text ?
+  return ok
+end
