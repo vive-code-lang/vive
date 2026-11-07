@@ -361,3 +361,8 @@
 /text-placement/sweep.py
 /text-placement/unit.c
 # end
+# evidence-2026-11-05/core-embedded-source-build-20261106.tar.gz
+/embedded-build/baseline.py
+/embedded-build/candidate.py
+/embedded-build/measurements.json
+# end
