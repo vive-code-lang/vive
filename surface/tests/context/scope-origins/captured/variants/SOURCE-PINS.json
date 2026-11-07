@@ -1,0 +1,147 @@
+{
+  "schema": "trusted-origin-variant-reviewed-inputs/1",
+  "status": "Read-only Git source objects; no imports/queries/builds. Pins identify inputs, not approval of future workers.",
+  "files": [
+    {
+      "git": "ae2c10212e54e4776c8a595ba3ccc82ef36dd20d",
+      "path": "surface/tests/context/scope-origins/captured/CONTRACT.md",
+      "bytes": 10027,
+      "blob": "143383b1928c28e3ffb6cf289c26ac23098bd877"
+    },
+    {
+      "git": "ae2c10212e54e4776c8a595ba3ccc82ef36dd20d",
+      "path": "surface/tests/context/scope-origins/captured/PACKET.json",
+      "bytes": 10997,
+      "blob": "e3e21e9aa125cc2eec64dc02a2ac95ec57894382"
+    },
+    {
+      "git": "ae2c10212e54e4776c8a595ba3ccc82ef36dd20d",
+      "path": "surface/tests/context/scope-origins/captured/FACTS.json",
+      "bytes": 26352,
+      "blob": "ec3c19bb763735478d87ea6439c626f4cb8547bb"
+    },
+    {
+      "git": "ae2c10212e54e4776c8a595ba3ccc82ef36dd20d",
+      "path": "surface/tests/context/scope-origins/captured/PROVIDER.json",
+      "bytes": 3099,
+      "blob": "58cd334ea3f396f7c7cdb41bc7c680a9536f9071"
+    },
+    {
+      "git": "ae2c10212e54e4776c8a595ba3ccc82ef36dd20d",
+      "path": "surface/tests/context/scope-origins/captured/ENVELOPE.json",
+      "bytes": 8874,
+      "blob": "548f60fe0c84cd5818c506db495e1eb6c93f090f"
+    },
+    {
+      "git": "ae2c10212e54e4776c8a595ba3ccc82ef36dd20d",
+      "path": "surface/tests/context/scope-origins/captured/QUERY.json",
+      "bytes": 1264,
+      "blob": "3dc95fa0f8700f021173e97d300e007364de6e3a"
+    },
+    {
+      "git": "ae2c10212e54e4776c8a595ba3ccc82ef36dd20d",
+      "path": "surface/tests/context/scope-origins/captured/CLOSURE.json",
+      "bytes": 43127,
+      "blob": "4fcc04c3f5c0d284664f1a8667f656bc2ebae9d3"
+    },
+    {
+      "git": "5b051a1dd0f4b2449f3d8d96a524a2aabed07001",
+      "path": "surface/tests/context/scope-origins/CONTRACT.md",
+      "bytes": 10365,
+      "blob": "dc33141dc284ab30e522575308abd0704ed3fbde"
+    },
+    {
+      "git": "f1491150857d281e6fac8273ee58ff7100331635",
+      "path": "surface/tests/context/scope-origins/captured/worker.py",
+      "bytes": 14443,
+      "blob": "f96296d864d66c7a50ed77a59451a8fdb1533a64"
+    },
+    {
+      "git": "f1491150857d281e6fac8273ee58ff7100331635",
+      "path": "surface/tests/context/scope-origins/captured/profile_data.py",
+      "bytes": 4889,
+      "blob": "2209228827127beed386f5f3639a7f333c2b0544"
+    },
+    {
+      "git": "5408a710bedab77964115d64e59d782ee22d65cc",
+      "path": "surface/compiler/scope_origins.py",
+      "bytes": 43014,
+      "blob": "e9685ab45fe44b5d32b0df6405ef9bdf8f45abac"
+    },
+    {
+      "git": "5408a710bedab77964115d64e59d782ee22d65cc",
+      "path": "surface/compiler/modules.py",
+      "bytes": 30619,
+      "blob": "6b0506558ed3a3ca9215f39f8d5b046b8690507d"
+    },
+    {
+      "git": "5408a710bedab77964115d64e59d782ee22d65cc",
+      "path": "surface/compiler/failure_scopes.py",
+      "bytes": 29051,
+      "blob": "1608a04cef11023ca34c7cb312829f04f9bdbd5e"
+    },
+    {
+      "git": "5408a710bedab77964115d64e59d782ee22d65cc",
+      "path": "surface/compiler/authored_sites.py",
+      "bytes": 21379,
+      "blob": "cd6418605ec5b89e80e1065b6f3390bdb14a02f9"
+    },
+    {
+      "git": "5408a710bedab77964115d64e59d782ee22d65cc",
+      "path": "surface/compiler/checking.py",
+      "bytes": 46288,
+      "blob": "beadf9df5a3d95f52b5ab2c59d9382935d8c6bf8"
+    },
+    {
+      "git": "5408a710bedab77964115d64e59d782ee22d65cc",
+      "path": "surface/compiler/custody_facts.py",
+      "bytes": 6092,
+      "blob": "580149d16a16476504acf0b3b2a331e00aa7e26d"
+    },
+    {
+      "git": "eff28c08313aff05e133bcaa17e673047f3c84f8",
+      "path": "surface/tools/sealed_query.py",
+      "bytes": 11606,
+      "blob": "091972361b7212cff22eff0493656db08f156a5f"
+    },
+    {
+      "git": "eff28c08313aff05e133bcaa17e673047f3c84f8",
+      "path": "surface/tools/checked_snapshot.py",
+      "bytes": 6740,
+      "blob": "369cd54e2a03c70c76e0c042903d10fd2382ac05"
+    },
+    {
+      "git": "eff28c08313aff05e133bcaa17e673047f3c84f8",
+      "path": "surface/tools/captured_loader.py",
+      "bytes": 9766,
+      "blob": "ba1ca5fe1d561ee85f720184e3cc8fb20169b805"
+    },
+    {
+      "git": "91018afd83d47c70610454e6e961c6d5bd267aed",
+      "path": "surface/tests/context/scope-origins/captured/runtime-selection.json",
+      "bytes": 4857,
+      "blob": "e075bb250e9d4d690d1dba2461a3d4c7704c2039"
+    },
+    {
+      "git": "29ceb84e8f7352fdcfb1dfd5069b660d1dec589c",
+      "path": "surface/tests/context/scope-origins/captured/approval.json",
+      "bytes": 15970,
+      "blob": "86beba47be8d0527f4b827c1cded92b6558d9323"
+    },
+    {
+      "git": "5a6bb69d43518c80d893a04bb3290dff19bd3b4e",
+      "path": "surface/tests/context/scope-origins/captured/ordinary/results/summary.json",
+      "bytes": 7829,
+      "blob": "4c27c7509f6f58ddadc2591077512904d7419123"
+    },
+    {
+      "git": "245e7c635ac024ddeac9c83f07a0d24c09735050",
+      "path": "surface/tests/context/scope-origins/captured/ordinary/STAGES.json",
+      "bytes": 3310,
+      "blob": "bae5316ecc790b99c843406346ca031cb33c6d2d"
+    }
+  ],
+  "read_only_git_show_calls": 23,
+  "actual_language_imports_queries_capture_encodings_staging_targets": 0,
+  "data_derivations": "Standard-library JSON data and complete-W length equations only; no captured bundle/profile/worker encoding"
+}

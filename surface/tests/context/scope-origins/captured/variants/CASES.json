@@ -1,0 +1,906 @@
+{
+  "schema": "manual-initial-trusted-origin-variants/1",
+  "status": "manual source/data plan only; all new executable approvals, code and launches absent",
+  "scope": [
+    "N04/absolute-label",
+    "N04/omitted-trace",
+    "N08/closed-session"
+  ],
+  "variants": [
+    {
+      "id": "N04-absolute-label",
+      "original_group": "N04-label-and-missing-trace",
+      "positive_anchor": "before/worker/2",
+      "intervention": "worker224 index source_name only: use absolute str(entry.path), keep checking-parse basename unchanged",
+      "first_trustworthy_stage": "index after normal custody; before selection",
+      "reason": "source-mismatch",
+      "expected_by_mode": {
+        "0": {
+          "expected_outer_template": {
+            "status": "ok",
+            "installation": "$ROOT_APPROVED_N04_ABSOLUTE_LABEL_INSTALLATION",
+            "runtime": {
+              "dont_write_bytecode": 1,
+              "filesystem_encoding": "utf-8",
+              "flags": {
+                "bytes_warning": 0,
+                "debug": 0,
+                "dev_mode": false,
+                "dont_write_bytecode": 1,
+                "hash_randomization": 1,
+                "ignore_environment": 1,
+                "inspect": 0,
+                "int_max_str_digits": 4300,
+                "interactive": 0,
+                "isolated": 1,
+                "n_fields": 18,
+                "n_sequence_fields": 18,
+                "n_unnamed_fields": 0,
+                "no_site": 1,
+                "no_user_site": 1,
+                "optimize": 0,
+                "quiet": 0,
+                "safe_path": true,
+                "utf8_mode": 0,
+                "verbose": 0,
+                "warn_default_encoding": 0
+              },
+              "implementation": "cpython",
+              "import_paths": [
+                "/usr/lib/python312.zip",
+                "/usr/lib/python3.12",
+                "/usr/lib/python3.12/lib-dynload"
+              ],
+              "isolated": 1,
+              "no_site": 1,
+              "optimize": 0,
+              "version": [
+                3,
+                12,
+                7
+              ],
+              "warnoptions": [],
+              "xoptions": {}
+            },
+            "configured_members": 43,
+            "loaded_members": [
+              "surface.compiler",
+              "surface.compiler.authored_sites",
+              "surface.compiler.byte_calls",
+              "surface.compiler.checking",
+              "surface.compiler.core_calls",
+              "surface.compiler.core_instances",
+              "surface.compiler.count_iteration",
+              "surface.compiler.custody_facts",
+              "surface.compiler.declarations",
+              "surface.compiler.failure_scopes",
+              "surface.compiler.host_schemas",
+              "surface.compiler.host_views",
+              "surface.compiler.inference",
+              "surface.compiler.model",
+              "surface.compiler.modules",
+              "surface.compiler.operation_bodies",
+              "surface.compiler.operation_body_units",
+              "surface.compiler.operation_branches",
+              "surface.compiler.operation_calls",
+              "surface.compiler.operation_emission",
+              "surface.compiler.operation_forwarding",
+              "surface.compiler.operation_lexical_source",
+              "surface.compiler.operation_lexical_units",
+              "surface.compiler.operation_literals",
+              "surface.compiler.operation_trees",
+              "surface.compiler.operation_units",
+              "surface.compiler.ownership",
+              "surface.compiler.parser",
+              "surface.compiler.pattern_bindings",
+              "surface.compiler.profiles",
+              "surface.compiler.projection_catalog",
+              "surface.compiler.readonly_views",
+              "surface.compiler.scope_origins",
+              "surface.tools.checked_snapshot",
+              "surface.tools.profile_data",
+              "surface.tools.sealed_query",
+              "surface.tools.worker"
+            ],
+            "result": {
+              "status": "unavailable",
+              "reason": "source-mismatch",
+              "core_admission": "not-run"
+            }
+          },
+          "unfulfilled_slots": [
+            "$ROOT_APPROVED_N04_ABSOLUTE_LABEL_INSTALLATION"
+          ],
+          "length_screen_utf8_bytes_including_LF_for_any40_ascii_blob": 2067,
+          "length_screen_is_not_an_approved_profile": true,
+          "exit": 0,
+          "stderr": "",
+          "LF_count": 1
+        },
+        "1": {
+          "expected_outer_template": {
+            "status": "ok",
+            "installation": "$ROOT_APPROVED_N04_ABSOLUTE_LABEL_INSTALLATION",
+            "runtime": {
+              "dont_write_bytecode": 1,
+              "filesystem_encoding": "utf-8",
+              "flags": {
+                "bytes_warning": 0,
+                "debug": 0,
+                "dev_mode": false,
+                "dont_write_bytecode": 1,
+                "hash_randomization": 1,
+                "ignore_environment": 1,
+                "inspect": 0,
+                "int_max_str_digits": 4300,
+                "interactive": 0,
+                "isolated": 1,
+                "n_fields": 18,
+                "n_sequence_fields": 18,
+                "n_unnamed_fields": 0,
+                "no_site": 1,
+                "no_user_site": 1,
+                "optimize": 1,
+                "quiet": 0,
+                "safe_path": true,
+                "utf8_mode": 0,
+                "verbose": 0,
+                "warn_default_encoding": 0
+              },
+              "implementation": "cpython",
+              "import_paths": [
+                "/usr/lib/python312.zip",
+                "/usr/lib/python3.12",
+                "/usr/lib/python3.12/lib-dynload"
+              ],
+              "isolated": 1,
+              "no_site": 1,
+              "optimize": 1,
+              "version": [
+                3,
+                12,
+                7
+              ],
+              "warnoptions": [],
+              "xoptions": {}
+            },
+            "configured_members": 43,
+            "loaded_members": [
+              "surface.compiler",
+              "surface.compiler.authored_sites",
+              "surface.compiler.byte_calls",
+              "surface.compiler.checking",
+              "surface.compiler.core_calls",
+              "surface.compiler.core_instances",
+              "surface.compiler.count_iteration",
+              "surface.compiler.custody_facts",
+              "surface.compiler.declarations",
+              "surface.compiler.failure_scopes",
+              "surface.compiler.host_schemas",
+              "surface.compiler.host_views",
+              "surface.compiler.inference",
+              "surface.compiler.model",
+              "surface.compiler.modules",
+              "surface.compiler.operation_bodies",
+              "surface.compiler.operation_body_units",
+              "surface.compiler.operation_branches",
+              "surface.compiler.operation_calls",
+              "surface.compiler.operation_emission",
+              "surface.compiler.operation_forwarding",
+              "surface.compiler.operation_lexical_source",
+              "surface.compiler.operation_lexical_units",
+              "surface.compiler.operation_literals",
+              "surface.compiler.operation_trees",
+              "surface.compiler.operation_units",
+              "surface.compiler.ownership",
+              "surface.compiler.parser",
+              "surface.compiler.pattern_bindings",
+              "surface.compiler.profiles",
+              "surface.compiler.projection_catalog",
+              "surface.compiler.readonly_views",
+              "surface.compiler.scope_origins",
+              "surface.tools.checked_snapshot",
+              "surface.tools.profile_data",
+              "surface.tools.sealed_query",
+              "surface.tools.worker"
+            ],
+            "result": {
+              "status": "unavailable",
+              "reason": "source-mismatch",
+              "core_admission": "not-run"
+            }
+          },
+          "unfulfilled_slots": [
+            "$ROOT_APPROVED_N04_ABSOLUTE_LABEL_INSTALLATION"
+          ],
+          "length_screen_utf8_bytes_including_LF_for_any40_ascii_blob": 2067,
+          "length_screen_is_not_an_approved_profile": true,
+          "exit": 0,
+          "stderr": "",
+          "LF_count": 1
+        }
+      },
+      "ordinary_whole_source_and_custody_completed": true,
+      "first_real_provider_decode_completed": true,
+      "predicted_snapshot_method_invocations": 1,
+      "predicted_query_child_attempts": 1,
+      "predicted_complete_provider_observations": 1,
+      "second_real_provider_observation_reached": false,
+      "checked_queries_field_in_reply": "absent",
+      "independently_observed_inner_child_count": null,
+      "no_partial": [
+        "facts",
+        "dependencies",
+        "query_admission",
+        "public_basis",
+        "successful_delivery"
+      ],
+      "future_approval_gates": {
+        "worker": null,
+        "policy": "unchanged2209228827127beed386f5f3639a7f333c2b0544 proposed; must be externally selected",
+        "external_full43_map": null,
+        "recipe": null,
+        "profile": null,
+        "installation": null,
+        "source_bytes": null,
+        "receiver": null,
+        "controller": null
+      },
+      "not_a_pass": [
+        "early source/profile/provider/approval/selection failure",
+        "bridge-state-changed",
+        "provider-rejected",
+        "reply-budget",
+        "worker-failed",
+        "timeout/generic filesystem failure",
+        "forced exception or stale/unknown installation"
+      ]
+    },
+    {
+      "id": "N04-omitted-trace",
+      "original_group": "N04-label-and-missing-trace",
+      "positive_anchor": "shadow/run/5",
+      "intervention": "worker217-218 omit only trace_authored_origins=True; Graph actual boolFalse default; do not delete a built ledger",
+      "first_trustworthy_stage": "index after normal custody; before selection",
+      "reason": "ambiguous-origin",
+      "expected_by_mode": {
+        "0": {
+          "expected_outer_template": {
+            "status": "ok",
+            "installation": "$ROOT_APPROVED_N04_OMITTED_TRACE_INSTALLATION",
+            "runtime": {
+              "dont_write_bytecode": 1,
+              "filesystem_encoding": "utf-8",
+              "flags": {
+                "bytes_warning": 0,
+                "debug": 0,
+                "dev_mode": false,
+                "dont_write_bytecode": 1,
+                "hash_randomization": 1,
+                "ignore_environment": 1,
+                "inspect": 0,
+                "int_max_str_digits": 4300,
+                "interactive": 0,
+                "isolated": 1,
+                "n_fields": 18,
+                "n_sequence_fields": 18,
+                "n_unnamed_fields": 0,
+                "no_site": 1,
+                "no_user_site": 1,
+                "optimize": 0,
+                "quiet": 0,
+                "safe_path": true,
+                "utf8_mode": 0,
+                "verbose": 0,
+                "warn_default_encoding": 0
+              },
+              "implementation": "cpython",
+              "import_paths": [
+                "/usr/lib/python312.zip",
+                "/usr/lib/python3.12",
+                "/usr/lib/python3.12/lib-dynload"
+              ],
+              "isolated": 1,
+              "no_site": 1,
+              "optimize": 0,
+              "version": [
+                3,
+                12,
+                7
+              ],
+              "warnoptions": [],
+              "xoptions": {}
+            },
+            "configured_members": 43,
+            "loaded_members": [
+              "surface.compiler",
+              "surface.compiler.authored_sites",
+              "surface.compiler.byte_calls",
+              "surface.compiler.checking",
+              "surface.compiler.core_calls",
+              "surface.compiler.core_instances",
+              "surface.compiler.count_iteration",
+              "surface.compiler.custody_facts",
+              "surface.compiler.declarations",
+              "surface.compiler.failure_scopes",
+              "surface.compiler.host_schemas",
+              "surface.compiler.host_views",
+              "surface.compiler.inference",
+              "surface.compiler.model",
+              "surface.compiler.modules",
+              "surface.compiler.operation_bodies",
+              "surface.compiler.operation_body_units",
+              "surface.compiler.operation_branches",
+              "surface.compiler.operation_calls",
+              "surface.compiler.operation_emission",
+              "surface.compiler.operation_forwarding",
+              "surface.compiler.operation_lexical_source",
+              "surface.compiler.operation_lexical_units",
+              "surface.compiler.operation_literals",
+              "surface.compiler.operation_trees",
+              "surface.compiler.operation_units",
+              "surface.compiler.ownership",
+              "surface.compiler.parser",
+              "surface.compiler.pattern_bindings",
+              "surface.compiler.profiles",
+              "surface.compiler.projection_catalog",
+              "surface.compiler.readonly_views",
+              "surface.compiler.scope_origins",
+              "surface.tools.checked_snapshot",
+              "surface.tools.profile_data",
+              "surface.tools.sealed_query",
+              "surface.tools.worker"
+            ],
+            "result": {
+              "status": "unavailable",
+              "reason": "ambiguous-origin",
+              "core_admission": "not-run"
+            }
+          },
+          "unfulfilled_slots": [
+            "$ROOT_APPROVED_N04_OMITTED_TRACE_INSTALLATION"
+          ],
+          "length_screen_utf8_bytes_including_LF_for_any40_ascii_blob": 2068,
+          "length_screen_is_not_an_approved_profile": true,
+          "exit": 0,
+          "stderr": "",
+          "LF_count": 1
+        },
+        "1": {
+          "expected_outer_template": {
+            "status": "ok",
+            "installation": "$ROOT_APPROVED_N04_OMITTED_TRACE_INSTALLATION",
+            "runtime": {
+              "dont_write_bytecode": 1,
+              "filesystem_encoding": "utf-8",
+              "flags": {
+                "bytes_warning": 0,
+                "debug": 0,
+                "dev_mode": false,
+                "dont_write_bytecode": 1,
+                "hash_randomization": 1,
+                "ignore_environment": 1,
+                "inspect": 0,
+                "int_max_str_digits": 4300,
+                "interactive": 0,
+                "isolated": 1,
+                "n_fields": 18,
+                "n_sequence_fields": 18,
+                "n_unnamed_fields": 0,
+                "no_site": 1,
+                "no_user_site": 1,
+                "optimize": 1,
+                "quiet": 0,
+                "safe_path": true,
+                "utf8_mode": 0,
+                "verbose": 0,
+                "warn_default_encoding": 0
+              },
+              "implementation": "cpython",
+              "import_paths": [
+                "/usr/lib/python312.zip",
+                "/usr/lib/python3.12",
+                "/usr/lib/python3.12/lib-dynload"
+              ],
+              "isolated": 1,
+              "no_site": 1,
+              "optimize": 1,
+              "version": [
+                3,
+                12,
+                7
+              ],
+              "warnoptions": [],
+              "xoptions": {}
+            },
+            "configured_members": 43,
+            "loaded_members": [
+              "surface.compiler",
+              "surface.compiler.authored_sites",
+              "surface.compiler.byte_calls",
+              "surface.compiler.checking",
+              "surface.compiler.core_calls",
+              "surface.compiler.core_instances",
+              "surface.compiler.count_iteration",
+              "surface.compiler.custody_facts",
+              "surface.compiler.declarations",
+              "surface.compiler.failure_scopes",
+              "surface.compiler.host_schemas",
+              "surface.compiler.host_views",
+              "surface.compiler.inference",
+              "surface.compiler.model",
+              "surface.compiler.modules",
+              "surface.compiler.operation_bodies",
+              "surface.compiler.operation_body_units",
+              "surface.compiler.operation_branches",
+              "surface.compiler.operation_calls",
+              "surface.compiler.operation_emission",
+              "surface.compiler.operation_forwarding",
+              "surface.compiler.operation_lexical_source",
+              "surface.compiler.operation_lexical_units",
+              "surface.compiler.operation_literals",
+              "surface.compiler.operation_trees",
+              "surface.compiler.operation_units",
+              "surface.compiler.ownership",
+              "surface.compiler.parser",
+              "surface.compiler.pattern_bindings",
+              "surface.compiler.profiles",
+              "surface.compiler.projection_catalog",
+              "surface.compiler.readonly_views",
+              "surface.compiler.scope_origins",
+              "surface.tools.checked_snapshot",
+              "surface.tools.profile_data",
+              "surface.tools.sealed_query",
+              "surface.tools.worker"
+            ],
+            "result": {
+              "status": "unavailable",
+              "reason": "ambiguous-origin",
+              "core_admission": "not-run"
+            }
+          },
+          "unfulfilled_slots": [
+            "$ROOT_APPROVED_N04_OMITTED_TRACE_INSTALLATION"
+          ],
+          "length_screen_utf8_bytes_including_LF_for_any40_ascii_blob": 2068,
+          "length_screen_is_not_an_approved_profile": true,
+          "exit": 0,
+          "stderr": "",
+          "LF_count": 1
+        }
+      },
+      "ordinary_whole_source_and_custody_completed": true,
+      "first_real_provider_decode_completed": true,
+      "predicted_snapshot_method_invocations": 1,
+      "predicted_query_child_attempts": 1,
+      "predicted_complete_provider_observations": 1,
+      "second_real_provider_observation_reached": false,
+      "checked_queries_field_in_reply": "absent",
+      "independently_observed_inner_child_count": null,
+      "no_partial": [
+        "facts",
+        "dependencies",
+        "query_admission",
+        "public_basis",
+        "successful_delivery"
+      ],
+      "future_approval_gates": {
+        "worker": null,
+        "policy": "unchanged2209228827127beed386f5f3639a7f333c2b0544 proposed; must be externally selected",
+        "external_full43_map": null,
+        "recipe": null,
+        "profile": null,
+        "installation": null,
+        "source_bytes": null,
+        "receiver": null,
+        "controller": null
+      },
+      "not_a_pass": [
+        "early source/profile/provider/approval/selection failure",
+        "bridge-state-changed",
+        "provider-rejected",
+        "reply-budget",
+        "worker-failed",
+        "timeout/generic filesystem failure",
+        "forced exception or stale/unknown installation"
+      ]
+    },
+    {
+      "id": "N08-closed-session",
+      "original_group": "N08-query-source-and-session-authority",
+      "positive_anchor": "before/worker/2",
+      "intervention": "worker235-236 insert close of the already captured query immediately before final _decode; no new helper/session/forced exception",
+      "first_trustworthy_stage": "after complete result construction/loaded sampling; final snapshot guard before child2",
+      "reason": "query-session",
+      "expected_by_mode": {
+        "0": {
+          "expected_outer_template": {
+            "status": "ok",
+            "installation": "$ROOT_APPROVED_N08_CLOSED_SESSION_INSTALLATION",
+            "runtime": {
+              "dont_write_bytecode": 1,
+              "filesystem_encoding": "utf-8",
+              "flags": {
+                "bytes_warning": 0,
+                "debug": 0,
+                "dev_mode": false,
+                "dont_write_bytecode": 1,
+                "hash_randomization": 1,
+                "ignore_environment": 1,
+                "inspect": 0,
+                "int_max_str_digits": 4300,
+                "interactive": 0,
+                "isolated": 1,
+                "n_fields": 18,
+                "n_sequence_fields": 18,
+                "n_unnamed_fields": 0,
+                "no_site": 1,
+                "no_user_site": 1,
+                "optimize": 0,
+                "quiet": 0,
+                "safe_path": true,
+                "utf8_mode": 0,
+                "verbose": 0,
+                "warn_default_encoding": 0
+              },
+              "implementation": "cpython",
+              "import_paths": [
+                "/usr/lib/python312.zip",
+                "/usr/lib/python3.12",
+                "/usr/lib/python3.12/lib-dynload"
+              ],
+              "isolated": 1,
+              "no_site": 1,
+              "optimize": 0,
+              "version": [
+                3,
+                12,
+                7
+              ],
+              "warnoptions": [],
+              "xoptions": {}
+            },
+            "configured_members": 43,
+            "loaded_members": [
+              "surface.compiler",
+              "surface.compiler.authored_sites",
+              "surface.compiler.byte_calls",
+              "surface.compiler.checking",
+              "surface.compiler.core_calls",
+              "surface.compiler.core_instances",
+              "surface.compiler.count_iteration",
+              "surface.compiler.custody_facts",
+              "surface.compiler.declarations",
+              "surface.compiler.failure_scopes",
+              "surface.compiler.host_schemas",
+              "surface.compiler.host_views",
+              "surface.compiler.inference",
+              "surface.compiler.model",
+              "surface.compiler.modules",
+              "surface.compiler.operation_bodies",
+              "surface.compiler.operation_body_units",
+              "surface.compiler.operation_branches",
+              "surface.compiler.operation_calls",
+              "surface.compiler.operation_emission",
+              "surface.compiler.operation_forwarding",
+              "surface.compiler.operation_lexical_source",
+              "surface.compiler.operation_lexical_units",
+              "surface.compiler.operation_literals",
+              "surface.compiler.operation_trees",
+              "surface.compiler.operation_units",
+              "surface.compiler.ownership",
+              "surface.compiler.parser",
+              "surface.compiler.pattern_bindings",
+              "surface.compiler.profiles",
+              "surface.compiler.projection_catalog",
+              "surface.compiler.readonly_views",
+              "surface.compiler.scope_origins",
+              "surface.tools.checked_snapshot",
+              "surface.tools.profile_data",
+              "surface.tools.sealed_query",
+              "surface.tools.worker"
+            ],
+            "result": {
+              "status": "unavailable",
+              "reason": "query-session",
+              "core_admission": "not-run"
+            }
+          },
+          "unfulfilled_slots": [
+            "$ROOT_APPROVED_N08_CLOSED_SESSION_INSTALLATION"
+          ],
+          "length_screen_utf8_bytes_including_LF_for_any40_ascii_blob": 2065,
+          "length_screen_is_not_an_approved_profile": true,
+          "exit": 0,
+          "stderr": "",
+          "LF_count": 1
+        },
+        "1": {
+          "expected_outer_template": {
+            "status": "ok",
+            "installation": "$ROOT_APPROVED_N08_CLOSED_SESSION_INSTALLATION",
+            "runtime": {
+              "dont_write_bytecode": 1,
+              "filesystem_encoding": "utf-8",
+              "flags": {
+                "bytes_warning": 0,
+                "debug": 0,
+                "dev_mode": false,
+                "dont_write_bytecode": 1,
+                "hash_randomization": 1,
+                "ignore_environment": 1,
+                "inspect": 0,
+                "int_max_str_digits": 4300,
+                "interactive": 0,
+                "isolated": 1,
+                "n_fields": 18,
+                "n_sequence_fields": 18,
+                "n_unnamed_fields": 0,
+                "no_site": 1,
+                "no_user_site": 1,
+                "optimize": 1,
+                "quiet": 0,
+                "safe_path": true,
+                "utf8_mode": 0,
+                "verbose": 0,
+                "warn_default_encoding": 0
+              },
+              "implementation": "cpython",
+              "import_paths": [
+                "/usr/lib/python312.zip",
+                "/usr/lib/python3.12",
+                "/usr/lib/python3.12/lib-dynload"
+              ],
+              "isolated": 1,
+              "no_site": 1,
+              "optimize": 1,
+              "version": [
+                3,
+                12,
+                7
+              ],
+              "warnoptions": [],
+              "xoptions": {}
+            },
+            "configured_members": 43,
+            "loaded_members": [
+              "surface.compiler",
+              "surface.compiler.authored_sites",
+              "surface.compiler.byte_calls",
+              "surface.compiler.checking",
+              "surface.compiler.core_calls",
+              "surface.compiler.core_instances",
+              "surface.compiler.count_iteration",
+              "surface.compiler.custody_facts",
+              "surface.compiler.declarations",
+              "surface.compiler.failure_scopes",
+              "surface.compiler.host_schemas",
+              "surface.compiler.host_views",
+              "surface.compiler.inference",
+              "surface.compiler.model",
+              "surface.compiler.modules",
+              "surface.compiler.operation_bodies",
+              "surface.compiler.operation_body_units",
+              "surface.compiler.operation_branches",
+              "surface.compiler.operation_calls",
+              "surface.compiler.operation_emission",
+              "surface.compiler.operation_forwarding",
+              "surface.compiler.operation_lexical_source",
+              "surface.compiler.operation_lexical_units",
+              "surface.compiler.operation_literals",
+              "surface.compiler.operation_trees",
+              "surface.compiler.operation_units",
+              "surface.compiler.ownership",
+              "surface.compiler.parser",
+              "surface.compiler.pattern_bindings",
+              "surface.compiler.profiles",
+              "surface.compiler.projection_catalog",
+              "surface.compiler.readonly_views",
+              "surface.compiler.scope_origins",
+              "surface.tools.checked_snapshot",
+              "surface.tools.profile_data",
+              "surface.tools.sealed_query",
+              "surface.tools.worker"
+            ],
+            "result": {
+              "status": "unavailable",
+              "reason": "query-session",
+              "core_admission": "not-run"
+            }
+          },
+          "unfulfilled_slots": [
+            "$ROOT_APPROVED_N08_CLOSED_SESSION_INSTALLATION"
+          ],
+          "length_screen_utf8_bytes_including_LF_for_any40_ascii_blob": 2065,
+          "length_screen_is_not_an_approved_profile": true,
+          "exit": 0,
+          "stderr": "",
+          "LF_count": 1
+        }
+      },
+      "ordinary_whole_source_and_custody_completed": true,
+      "first_real_provider_decode_completed": true,
+      "predicted_snapshot_method_invocations": 2,
+      "predicted_query_child_attempts": 1,
+      "predicted_complete_provider_observations": 1,
+      "second_real_provider_observation_reached": false,
+      "checked_queries_field_in_reply": "absent",
+      "independently_observed_inner_child_count": null,
+      "no_partial": [
+        "facts",
+        "dependencies",
+        "query_admission",
+        "public_basis",
+        "successful_delivery"
+      ],
+      "future_approval_gates": {
+        "worker": null,
+        "policy": "unchanged2209228827127beed386f5f3639a7f333c2b0544 proposed; must be externally selected",
+        "external_full43_map": null,
+        "recipe": null,
+        "profile": null,
+        "installation": null,
+        "source_bytes": null,
+        "receiver": null,
+        "controller": null
+      },
+      "not_a_pass": [
+        "early source/profile/provider/approval/selection failure",
+        "bridge-state-changed",
+        "provider-rejected",
+        "reply-budget",
+        "worker-failed",
+        "timeout/generic filesystem failure",
+        "forced exception or stale/unknown installation"
+      ]
+    }
+  ],
+  "actor_order": [
+    {
+      "kind": "healthy",
+      "mode": 0,
+      "pair": "N04-absolute-label",
+      "anchor": "before/worker/2",
+      "installation": "622f67a3d9ad2bbf0f78f991c9ff9ee428f93f75"
+    },
+    {
+      "kind": "fault",
+      "mode": 0,
+      "pair": "N04-absolute-label",
+      "anchor": "before/worker/2",
+      "variant": "N04-absolute-label",
+      "installation": null
+    },
+    {
+      "kind": "healthy",
+      "mode": 0,
+      "pair": "N04-omitted-trace",
+      "anchor": "shadow/run/5",
+      "installation": "622f67a3d9ad2bbf0f78f991c9ff9ee428f93f75"
+    },
+    {
+      "kind": "fault",
+      "mode": 0,
+      "pair": "N04-omitted-trace",
+      "anchor": "shadow/run/5",
+      "variant": "N04-omitted-trace",
+      "installation": null
+    },
+    {
+      "kind": "healthy",
+      "mode": 0,
+      "pair": "N08-closed-session",
+      "anchor": "before/worker/2",
+      "installation": "622f67a3d9ad2bbf0f78f991c9ff9ee428f93f75"
+    },
+    {
+      "kind": "fault",
+      "mode": 0,
+      "pair": "N08-closed-session",
+      "anchor": "before/worker/2",
+      "variant": "N08-closed-session",
+      "installation": null
+    },
+    {
+      "kind": "healthy",
+      "mode": 1,
+      "pair": "N04-absolute-label",
+      "anchor": "before/worker/2",
+      "installation": "622f67a3d9ad2bbf0f78f991c9ff9ee428f93f75"
+    },
+    {
+      "kind": "fault",
+      "mode": 1,
+      "pair": "N04-absolute-label",
+      "anchor": "before/worker/2",
+      "variant": "N04-absolute-label",
+      "installation": null
+    },
+    {
+      "kind": "healthy",
+      "mode": 1,
+      "pair": "N04-omitted-trace",
+      "anchor": "shadow/run/5",
+      "installation": "622f67a3d9ad2bbf0f78f991c9ff9ee428f93f75"
+    },
+    {
+      "kind": "fault",
+      "mode": 1,
+      "pair": "N04-omitted-trace",
+      "anchor": "shadow/run/5",
+      "variant": "N04-omitted-trace",
+      "installation": null
+    },
+    {
+      "kind": "healthy",
+      "mode": 1,
+      "pair": "N08-closed-session",
+      "anchor": "before/worker/2",
+      "installation": "622f67a3d9ad2bbf0f78f991c9ff9ee428f93f75"
+    },
+    {
+      "kind": "fault",
+      "mode": 1,
+      "pair": "N08-closed-session",
+      "anchor": "before/worker/2",
+      "variant": "N08-closed-session",
+      "installation": null
+    }
+  ],
+  "counts": {
+    "workers": 12,
+    "healthy": 6,
+    "fault": 6,
+    "direct_calibrations": 0,
+    "source_predicted_snapshot_invocations": 20,
+    "source_predicted_query_child_attempts": 18,
+    "checked_queries_reported_by_healthy_replies_if_passed": 12,
+    "independently_observed_inner_child_count": null,
+    "per_mode": {
+      "workers": 6,
+      "healthy": 3,
+      "fault": 3,
+      "snapshot_invocations_predicted": 10,
+      "child_attempts_predicted": 9,
+      "healthy_reported_queries": 6
+    }
+  },
+  "wire": {
+    "max_bytes_complete_W_plus_LF": 16384,
+    "one_LF": true,
+    "strict_integer_response_JSON": true,
+    "all_outer_keys_exact": [
+      "status",
+      "installation",
+      "runtime",
+      "configured_members",
+      "loaded_members",
+      "result"
+    ],
+    "fault_result_keys_exact": [
+      "status",
+      "reason",
+      "core_admission"
+    ],
+    "no_compact_or_partial_rescue": true,
+    "full_runtime_and_37_loaded_members": true
+  },
+  "queued_only": [
+    "N06 source final freshness",
+    "N07 provider final freshness",
+    "N09 member/policy/loader approval",
+    "N10 origin/model integrity"
+  ],
+  "causal_evidence_limit": "Known externally approved source intervention plus immediate healthy anchor and exact cause/stage/W; no independent hook receipt or inner-PID observer exists. Root must review this sufficiency before implementation; new telemetry needs separate pre-code approval.",
+  "original_ordinary_result_unchanged": {
+    "commit": "5a6bb69d43518c80d893a04bb3290dff19bd3b4e",
+    "report": {
+      "blob": "8753afc920b8103ba2e2c8bbb59e7917636f4a70",
+      "bytes": 495618,
+      "archive_path": "attempt-02/report.json",
+      "actual_process_exit": 0
+    },
+    "targets": 42,
+    "saved_calls": 630
+  }
+}
