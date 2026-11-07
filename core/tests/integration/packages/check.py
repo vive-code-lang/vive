@@ -261,6 +261,45 @@ def helper_objects(work):
     assert symbol["bump"] in observe(consumer, "mixed-objects", (13, 10), work/"consumer-cache")
 
 
+def receiver_methods(work):
+    provider, client = work/"policies", work/"receiver-client"
+    provider.mkdir()
+    client.mkdir()
+    shutil.copyfile(ROOT/"core/bench/static-methods/receiver.vive", provider/"lib.vive")
+    (provider/"vive.toml").write_text('[package]\nname="policies"\nversion="1"\n')
+    shutil.copyfile(HERE/"receiver-client.vive", client/"lib.vive")
+    manifest = client/"vive.toml"
+    manifest.write_text('[package]\nname="client"\nversion="1"\n[dependencies]\npolicies={path="../policies"}\n'
+                        '[exports]\nuse_receiver="vive_use_receiver"\n')
+
+    def observe(output):
+        invoke(client, work/"receiver-cache", "build", "-o", output)
+        run = ctypes.CDLL(str(output)).vive_use_receiver
+        word = ctypes.c_uint64
+        run.argtypes = [word, word, ctypes.POINTER(word)]
+        run.restype = ctypes.c_bool
+        for exact, expected in ((0, 0), (1, 37)):
+            result = word(99)
+            assert run(37, exact, ctypes.byref(result)) and result.value == expected
+
+    observe(work/"source-receiver.so")
+    invoke(provider, work/"receiver-cache", "pack", "-o", work/"policies.vpkg")
+    manifest.write_text(manifest.read_text().replace('path="../policies"', 'artifact="../policies.vpkg"'))
+    shutil.rmtree(provider)
+    observe(work/"binary-receiver.so")
+
+    with (client/"lib.vive").open("a") as source:
+        source.write("""
+resource Pending id:word
+proc unsettle in p:ref<Policy> item:Pending out?:word ok p out err p
+  call finish<Policy,Pending> p item out ?
+  return ok
+end
+""")
+    error = invoke(client, work/"receiver-cache", "check", success=False)
+    assert "has no implicit disposer" in error, error
+
+
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="vive-packages-") as directory:
         suite(Path(directory))
@@ -270,4 +309,5 @@ if __name__ == "__main__":
         host_grants(Path(directory))
         propagated_effect(Path(directory))
         helper_objects(Path(directory))
+        receiver_methods(Path(directory))
     print("Package admission, selective imports, shared specialization, incremental builds and opaque native linkage passed.")

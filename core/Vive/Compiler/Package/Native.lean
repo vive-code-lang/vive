@@ -28,7 +28,8 @@ structure Recipe where
   deriving ToJson, FromJson
 
 private def opaqueBody (q : CheckedProc) (w : LinkedWorker) : CheckedProc :=
-  let decl := {Admission.header q.decl with nativeLeaf := some (.linked w)}
+  let call := NativeLeaf.linked ⟨w, q.decl.withoutRefusal q.code⟩
+  let decl := {Admission.header q.decl with nativeLeaf := some call}
   CheckedProc.ofCode decl #[] #[] #[] q.graph.calls
 
 /-- Rebase concrete names on the defining symbol and concrete type arguments.

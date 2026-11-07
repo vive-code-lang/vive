@@ -29,6 +29,15 @@ structure Unit where
   records : List Record
   deriving ToJson, FromJson
 
+private def mergeTargets [BEq α] (name : String) (old incoming : List (α × String)) :
+    Result (List (α × String)) := do
+  let mut targets := old
+  for (key, target) in incoming do
+    if let some existing := targets.lookup key then
+      unless existing == target do throw s!"conflicting providers for '{name}'"
+    else targets := (key, target) :: targets
+  return targets
+
 /-- Only a binding contributed by this unit is published. Repeated method
     declarations in a diamond keep one row for each selected receiver. -/
 def mergeMethods (units : List Unit) : Result MethodTable := do
@@ -36,12 +45,9 @@ def mergeMethods (units : List Unit) : Result MethodTable := do
   for u in units do
     for (n, row) in u.methods do
       let old := (result.lookup n).getD {hasDefault := row.hasDefault}
-      let mut targets := old.targets
-      for (ts,t) in row.targets do
-        if let some existing := targets.lookup ts then
-          unless existing == t do throw s!"conflicting providers for '{n}'"
-        else targets := (ts,t)::targets
-      result := (n,{old with targets}) :: result.filter (·.1 != n)
+      let targets ← mergeTargets n old.targets row.targets
+      let receivers ← mergeTargets n old.receivers row.receivers
+      result := (n,{old with targets, receivers}) :: result.filter (·.1 != n)
   return result
 
 /-- Prebuilt libraries may carry the same dependency. Merge equal declarations
@@ -89,7 +95,8 @@ def imported (units : List Unit) : Result Admission.Imports := do
   let calls := SSA.signatures (entries.map (·.signature))
   return {
     members := entries.map fun m =>
-      let q := m.body.elim (CheckedProc.ofCode {m.signature with nativeLeaf := some (.linked m.abi)} #[] #[] #[] calls) (·.open calls)
+      let leaf := NativeLeaf.linked ⟨m.abi, m.withoutRefusal⟩
+      let q := m.body.elim (CheckedProc.ofCode {m.signature with nativeLeaf := some leaf} #[] #[] #[] calls) (·.open calls)
       ⟨m.signature,q,m.withoutRefusal⟩
     requirements := entries.flatMap fun m =>
       if m.body.isNone then m.requirements.map (Requirements.Fact.mk m.signature.name) else []
@@ -160,7 +167,9 @@ def admit (identity : String) (modules : List Source.Module) (dependencies : Lis
     let methods := p.methods.filterMap fun (name, row) => Id.run do
       let old := deps.methods.lookup name
       let selected := row.targets.filter fun (ts,_) => (old.bind (·.targets.lookup ts)).isNone
-      return if old.isNone || !selected.isEmpty then some (name,{row with targets := selected}) else none
+      let receivers := row.receivers.filter fun (ty,_) => (old.bind (·.receivers.lookup ty)).isNone
+      return if old.isNone || !selected.isEmpty || !receivers.isEmpty then
+        some (name,{row with targets := selected, receivers}) else none
     let residents := p.residentEdits.filter fun (n,_) => (deps.residents.lookup n).isNone
     let image := {headers, slices, members, methods, residents, records := p.records.filter (own.contains ·.origin)}
     let cache := rows.map fun row =>

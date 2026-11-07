@@ -20,7 +20,9 @@ class CallIndex:
                 if decl["params"]:
                     self.templates.add(n)
             for n, row in header["methods"]:
-                self.methods.setdefault(n, []).extend(target for _, target in row["targets"])
+                targets = self.methods.setdefault(n, [])
+                targets.extend(target for _, target in row["targets"])
+                targets.extend(target for _, target in row.get("receivers", []))
             for n, edit in header["residents"]:
                 self.calls[n] = [*self.calls.get(n, []), edit["target"]]
 

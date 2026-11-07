@@ -422,8 +422,14 @@ structure LinkedWorker where
   grants : List String
   deriving Repr, Inhabited
 
+/-- A package call carries the producer's checked outcome even when its body
+    is supplied by an object file. -/
+structure LinkedCall extends LinkedWorker where
+  withoutRefusal : Bool
+  deriving Repr, Inhabited
+
 inductive NativeLeaf where
-  | linked (worker : LinkedWorker)
+  | linked (worker : LinkedCall)
   | external (symbol : String)
   | assembly (variants : List Assembly.Variant)
   | ambient (op : AmbientF32)
