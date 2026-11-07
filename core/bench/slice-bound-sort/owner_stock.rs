@@ -1,5 +1,15 @@
 use std::{cell::RefCell,cmp::Ordering,io::{self,BufRead},panic::{catch_unwind,AssertUnwindSafe}};
 struct Resident{rank:u64,id:u64,owner:Box<[u64;2]>}
+impl PartialEq for Resident {
+    fn eq(&self, other: &Self) -> bool { self.rank == other.rank }
+}
+impl Eq for Resident {}
+impl Ord for Resident {
+    fn cmp(&self, other: &Self) -> Ordering { self.rank.cmp(&other.rank) }
+}
+impl PartialOrd for Resident {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> { Some(self.cmp(other)) }
+}
 struct Cached<'a>{rank:u64,id:u64,ticket:Box<[u64;2]>,dropped:&'a RefCell<Vec<u64>>}
 impl PartialEq for Cached<'_>{fn eq(&self,other:&Self)->bool{self.rank==other.rank}}
 impl Eq for Cached<'_>{}
@@ -12,6 +22,7 @@ impl Drop for Cached<'_>{fn drop(&mut self){
 fn main(){
     std::panic::set_hook(Box::new(|_|{}));
     let mode=std::env::args().nth(1);
+    let natural = mode.as_deref() == Some("natural");
     let stable=mode.as_deref()==Some("stable");
     let cached=mode.as_deref()==Some("cached");
     for line in io::stdin().lock().lines(){
@@ -32,7 +43,16 @@ fn main(){
                 let order=a.rank.cmp(&b.rank);if rev==0{order}else{order.reverse()}
             };
             catch_unwind(AssertUnwindSafe(|| {
-                if cached {
+                if natural {
+                    match xs[4] {
+                        5 => child.sort(),
+                        6 => child.sort_unstable(),
+                        7 => {
+                            child.select_nth_unstable(xs[5] as usize);
+                        }
+                        _ => unreachable!(),
+                    }
+                } else if cached {
                     child.sort_by_cached_key(|item| {
                         projected.push(item.id);
                         if item.id==block {panic!("refused")}

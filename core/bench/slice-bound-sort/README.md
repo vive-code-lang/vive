@@ -18,6 +18,12 @@ The following medians cover sorting only on one Intel Xeon Platinum 8573C core. 
 
 Run `check_words.py`, `check_owners.py` or `check_host.py` with `--issuer <built-core> --out <new-directory>`. Set `CC` to a sanitizer-capable Clang and `RUSTC` to Rust 1.88. Use the issuer's Lean library for the Reference checks.
 
+## Declared element order
+
+Import [slice_natural_order.vive](../../std/slice_natural_order.vive) for `slice_sort`, `slice_sort_unstable` and `slice_select_nth_unstable`. All three use the element type’s declared order. Stable sorting preserves ties. Selection places the requested rank inside its existing child and refuses an out-of-range rank before touching the child. A projected order can omit an owning payload. The complete resident moves with its payload.
+
+[check_natural.py](check_natural.py) compares each operation with Rust 1.88, then checks original allocations, sibling order, invalid ranks and denied scratch allocations in ordinary and sanitized native runs. [natural-order.vive](natural-order.vive) is a small executable example.
+
 ## Adaptive sorting and selecting a rank
 
 The later sorter at `5f78bd93` spends eight initial swaps and earns one per sixteen positions during an insertion pass. This repairs sparse inversions across an otherwise ordered range and limits the work spent on random input. A descending sample lets the sorter reverse a nearly reversed range before attempting that repair. The ordinary fallback uses a median-of-three pivot, one partition per equal band, and a heap when its depth budget runs out.

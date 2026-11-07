@@ -1,0 +1,44 @@
+import ../../std/slice_natural_order.vive
+
+record SortItem order rank:word identity:word
+
+private proc order_items in child:mutslice<SortItem> spare:mutslice<SortItem> ok = err =
+  call slice_sort child ?
+  return ok
+end
+
+proc main in result?:word ok result err -
+  locals buf:buffer<SortItem> item:SortItem rank:word identity:word h:word
+  buffer.init buf 3 ?
+  set rank 2
+  set identity 9
+  pack item rank identity
+  buffer.put buf item else held
+  set rank 1
+  set identity 7
+  pack item rank identity
+  buffer.put buf item else held
+  set rank 2
+  set identity 8
+  pack item rank identity
+  buffer.put buf item else held
+  split.call order_items buf 3 else failed
+  set h 0
+read:
+  buffer.take buf item else done
+  unpack item rank identity
+  mul h h 10
+  add h h identity
+  drop rank
+  drop identity
+  jump read
+done:
+  set result h
+  drop buf
+  return ok
+held:
+  drop item
+failed:
+  drop buf
+  return err
+end

@@ -11,6 +11,8 @@ The table covers 109 stable inherent methods on generic Rust 1.88 `[T]` in the c
 | Safe Rust method returning raw pointers | 4 |
 | Unsafe Rust method | 9 |
 
+A lexical mutable child can sort stably, sort unstably or select an interior or endpoint rank by the caller’s declared element order. Projected order may exclude a mandatory payload field. The payload moves with its resident. Rank selection leaves the partition in the child and returns through an ordinary exit. [Natural ordering](../slice_natural_order.vive) · [Rust and ownership comparisons](../../bench/slice-bound-sort/README.md)
+
 An equal-length shared slice can replace a vector interval or fill a checked mutable child in separate storage. Both interfaces preserve the completed prefix when the provider stops. The vector cursor transfers each old item for settlement. The mutable-child provider updates the original slot and can reuse its allocation. The compiler rejects source and destination loans from the same child. On this compiler it also rejects copying from one split child into its disjoint sibling. [Vector cursor](../slice_clone.vive) · [Checked provider](../slice_clone_by.vive) · [Rust ownership comparison](../../bench/clone-from-slice/README.md)
 
 Chunk-row views support indexed access without traversing earlier rows. The shared view is anchored to its source slice. The mutable visitor borrows the full-row region and remainder together and may edit the same row more than once. The reverse partition preserves row order after the short prefix. Rust exposes statically sized arrays and panics on zero width. [Implementation](../slice_chunk_rows.vive) · [Rust comparisons](../../bench/slice-chunks/rows/README.md)

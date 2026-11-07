@@ -1,8 +1,7 @@
-import ../../std/slice_unstable_by.vive
-import ../../std/slice_stable_by.vive
+import ../../std/slice_natural_order.vive
 import ../../std/owned_vector.vive
 
-resource SortResident rank:word id:word payload:owner
+resource SortResident order rank:word id:word payload:owner
 private record ResidentOrder reverse:word forbidden:word
 private foreign trusted nounwind proc phase c sort_owner_phase in point:word ok = err =
 
@@ -117,7 +116,22 @@ choose:
 stable_or_cached:
   eq operation 2 -> stable choose_cache
 choose_cache:
-  eq operation 3 -> cached mandatory
+  eq operation 3 -> cached choose_mandatory
+choose_mandatory:
+  eq operation 4 -> mandatory natural
+natural:
+  eq operation 5 -> natural_stable choose_nth
+choose_nth:
+  eq operation 6 -> natural_unstable natural_nth
+natural_stable:
+  call slice_sort child ?
+  return ok
+natural_unstable:
+  call slice_sort_unstable child ?
+  return ok
+natural_nth:
+  call slice_select_nth_unstable child rank ?
+  return ok
 mandatory:
   call slice_sort_by_cached_key_with_settlement<ResidentOrder,SortResident,MandatoryKey> child policy ?
   return ok
@@ -260,5 +274,10 @@ end
 
 proc settled_cached_residents in n:word cut:word which:word shape:word reverse:word forbidden:word result?:word ok = result err =
   call resident_history n cut which shape reverse forbidden 4 0 result ?
+  return ok
+end
+
+proc natural_residents in n:word cut:word which:word shape:word operation:word rank:word result?:word ok = result err =
+  call resident_history n cut which shape 0 0 operation rank result ?
   return ok
 end
