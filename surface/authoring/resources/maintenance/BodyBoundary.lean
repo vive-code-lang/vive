@@ -43,7 +43,7 @@ private def inspect (before proposed body : String) : Except String Value := do
 
 def main (args : List String) : IO UInt32 := do
   let [before, proposed, body] := args
-    | do IO.eprintln "E_INSPECTOR_ARGUMENT: expected BEFORE PROPOSED BODY"; return 64
+    | do IO.eprintln "E_INSPECTOR_ARGUMENT: expected BEFORE PROPOSED BODY"; return (64 : UInt32)
   try
     let before ← IO.FS.readFile before
     let proposed ← IO.FS.readFile proposed
@@ -51,10 +51,10 @@ def main (args : List String) : IO UInt32 := do
     match inspect before proposed body with
     | .ok value => do
       IO.println value.compress
-      return 0
+      return (0 : UInt32)
     | .error message => do
       IO.eprintln ("E_BODY_SCOPE: " ++ message)
-      return 2
+      return (2 : UInt32)
   catch error =>
     IO.eprintln ("E_INSPECTOR_IO: " ++ toString error)
-    return 70
+    return (70 : UInt32)
