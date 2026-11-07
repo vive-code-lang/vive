@@ -749,5 +749,14 @@
       "bytes": 53026,
       "source_revision": "3aaa8ac16106597b11e4495a2cfa6021a7a3bfc1"
     }
+  ],
+  "stdlib-deque-projected-replay": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "stdlib-deque-projected-replay-20261106.tar.gz",
+      "directory": "core/bench/deque-search/results",
+      "bytes": 164515,
+      "source_revision": "68f42995960ba7739fc9e9ab1f947d41acfbc03b"
+    }
   ]
 }
