@@ -34,14 +34,15 @@ provider literals. No runtime result is claimed by this admission checkpoint. Th
 and host packet assumed defensive misalignment refusal; the explicit correction
 below supersedes only that outside-ABI assumption.
 
-## Remaining qualification
+## Runtime and retained inspection
 
-The independent Core check/complete snapshot passes at `8c5e39726`. Bind
-coherent actual tools, then run
+The independent Core check/complete snapshot passes at `8c5e39726`. The corrected
+producer at `7faebd77c` passes 618 commands: 49 Reference observations, 294 native
+observations, 120 separate Source-inline host checks and 57 retirements. It runs
 both Source request routes and handwritten Core through the sixteen histories
 using Reference and O0/O2/fatal ASan+UBSan with left/right guarded inputs. Calibrate
 the fault-on-255 leaf before counting the successful skipped-value witness.
-Qualify the separate typed host observer and pointer-refusal controls. Retain
+The original host assumption and corrected scope are documented below. Retain
 failed attempts, exact inputs and tool/build receipts. No grammar, default,
 Core ABI, token-efficiency or deployment result follows yet.
 
@@ -102,3 +103,9 @@ and cleanup failure separately. Expected cohort: 49 Reference observations,
 This machine-bound producer requires the retained approved build/tool identities;
 a different machine/build needs deliberate review and a separately frozen approval.
 It does not rebuild tools or substitute current binaries for historical receipts.
+
+[evidence.py](evidence.py) independently reconstructs the exact finite matrices,
+manual values, commands, native mode flags, source/interface association and
+persisted retirement identities from saved files through explicit relocation maps.
+It executes no compiler/client and offers no execution authentication or new proof.
+Release retention and downloaded inspection are recorded separately from the run.
