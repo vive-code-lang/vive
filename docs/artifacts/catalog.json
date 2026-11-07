@@ -946,5 +946,16 @@
       "bytes": 4658,
       "source_revision": "a7e100579dfa0df24275c22d5d492b2377591368"
     }
+  ],
+  "scoped-origin-ordinary": [
+    {
+      "restore_format": "evidence-cache-v1",
+      "tag": "evidence-2026-11-05",
+      "asset": "surface-scoped-origin-ordinary-faults-20261107.tar.gz",
+      "directory": ".research-cache/evidence/pattern-in-scope/scoped-origin-ordinary-faults-20261107",
+      "inventory": "docs/artifacts/inventories/scoped-origin-ordinary-faults-20261107.json",
+      "bytes": 119861730,
+      "source_revision": "e1bc3c1c9060d59756647eb4494f187a8a4e1236"
+    }
   ]
 }
