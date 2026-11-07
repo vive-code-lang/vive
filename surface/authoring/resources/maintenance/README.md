@@ -18,6 +18,19 @@ main and does not relabel the earlier 63560 runtime. Preparation and final-tool
 failures preserve failed status. Top-level helpers compile reviewed source;
 ordinary transitive imports, compiler/toolchain and OS remain trusted.
 
+Preparation also recognizes the fixed `4b67137d0` editorial review: Core tree
+`9d64609c` differs from the actual ab2 build only in the two paired SPEC editions.
+It checks their exact before/after Git blobs and the complete changed-path list.
+The original exact-build-tree branch remains valid; other trees require a new
+review. Actual ab2/e4 provenance and `c.core_tree` stay unchanged, with current
+tree correspondence recorded separately. This does not refresh old measurements.
+
+`check_core_review.py` exercises both positive branches and seven causal refusals
+using read-only Git and controlled metadata faults. Run it normally and with
+`python -O`; it loads only the selected correspondence function and executes no
+compiler, grader or model target. Fresh full grader calibration remains required
+before the new supplied-context study.
+
 Every target retains argv, environment, binary output streams and first failure.
 Three frozen E05 after histories check ordinary Err0, caller-selected close9 and
 the malformed-read trap. Reference uses scripted raw leaves; native O2 uses the
