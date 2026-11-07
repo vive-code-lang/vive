@@ -1,5 +1,6 @@
 import Vive.Core.Optimize.Compaction.Vacancy
 import Vive.Core.RangeReference
+import Vive.Core.SlotUseReference
 import Vive.Core.ReferenceHistory
 
 namespace Vive.Core.CursorVacancy
@@ -52,20 +53,26 @@ private theorem seen_in_frame (seen : liveAt slots cursor = .ok value) : cursor 
   · exact inside
   · simp [liveAt,Array.getElem?_eq_none (Nat.le_of_not_gt inside)] at seen
 
-private theorem preserve_known (valid : Valid cursor lower before)
-    (same : ∀ i, i ∉ changed → after[i]? = before[i]?) :
-    Valid cursor (preserve cursor (some changed) lower) after := by
-  by_cases touched : cursor ∈ changed
-  · simpa [preserve,touched] using (zero_valid : Valid cursor 0 after)
-  · simpa [preserve,touched] using same_slot valid (same _ touched)
+private theorem preserve_writes {writes : List Nat} (valid : Valid cursor lower before)
+    (same : ∀ i, i ∉ writes → after[i]? = before[i]?) :
+    Valid cursor (preserve cursor writes lower) after := by
+  unfold preserve
+  split
+  · exact zero_valid
+  · exact same_slot valid (same _ ‹_›)
 
 private theorem ordinary (valid : Valid cursor lower slots)
     (raw : runOp policy slots mem op = .ok out) :
-    Valid cursor (preserve cursor (Range.writtenSlots out.ok op) lower) out.slots := by
+    Valid cursor (carry cursor out.ok op lower) out.slots := by
   cases known : Range.writtenSlots out.ok op with
-  | none => simpa [known,preserve] using (zero_valid : Valid cursor 0 out.slots)
-  | some changed =>
-    simpa only [known] using preserve_known valid (Range.reference_writes raw known)
+  | some writes => simpa only [carry,known] using preserve_writes valid (Range.reference_writes raw known)
+  | none =>
+    simp only [carry,known]
+    split
+    · have unknown : Range.writtenSlots true op = none := by
+        cases op <;> simp_all [Range.writtenSlots]
+      exact same_slot valid (SlotUse.unlisted_frame unknown ‹_› raw)
+    · exact zero_valid
 
 private theorem next_valid (different : cursor ≠ dst) (valid : Valid cursor lower slots)
     (raw : runOp policy slots mem (.compactNext cursor dst) = .ok out) :
@@ -128,7 +135,7 @@ private theorem keep_effect (valid : Valid cursor lower slots)
 
 private theorem last_valid (valid : Valid cursor lower slots)
     (raw : runOp policy slots mem (.compactLast dst source) = .ok out) :
-    Valid cursor (preserve cursor (some (if out.ok then [dst] else [])) lower) out.slots := by
+    Valid cursor (preserve cursor (if out.ok then [dst] else []) lower) out.slots := by
   obtain ⟨⟨capacity,c⟩,_,done⟩ := Result.bind_ok raw
   cases last : c.kept.back? with
   | none =>
@@ -138,27 +145,26 @@ private theorem last_valid (valid : Valid cursor lower slots)
   | some item =>
     simp [last,pure,Except.pure] at done
     cases done
-    exact preserve_known valid (Range.set_other dst _)
+    exact preserve_writes valid (Range.set_other dst _)
 
 private theorem run_effect (valid : Valid cursor lower slots)
     (raw : runOp policy slots mem op = .ok out) :
     ∃ after, effect cap cursor out.ok op lower = some after ∧ Valid cursor after out.slots := by
   cases op <;> try exact ⟨_,rfl,ordinary valid raw⟩
-  case call name types args windows => exact ⟨0,rfl,zero_valid⟩
   case compactLast dst source => exact ⟨_,rfl,last_valid valid raw⟩
   case compactKeep c src =>
     by_cases same : c = cursor
     · subst c
       exact keep_effect valid raw
-    · exact ⟨0,by simp [effect,same],zero_valid⟩
+    · exact ⟨_,by simp [effect,same],ordinary valid raw⟩
   case compactNext c dst =>
     by_cases same : c = cursor
     · subst c
       by_cases different : dst ≠ cursor
       · exact ⟨if out.ok then min cap (lower+1) else lower,
           by simp [effect,different],next_valid (cap := cap) (Ne.symm different) valid raw⟩
-      · exact ⟨0,by simp [effect,different],zero_valid⟩
-    · exact ⟨0,by simp [effect,same],zero_valid⟩
+      · exact ⟨_,by simp [effect,different],ordinary valid raw⟩
+    · exact ⟨_,by simp [effect,same],ordinary valid raw⟩
 
 /-- This impossibility is proved from the actual keep operation; the solver
     does not assume its failed self-edge or any other failed edge unreachable. -/
@@ -183,8 +189,12 @@ private theorem edge_valid (valid : Valid cursor lower before)
   | op atPC raw =>
     obtain ⟨fact,transferred,good⟩ := run_effect valid raw
     exact ⟨fact,step_member atPC transferred,good⟩
-  | windowRefused atPC => exact ⟨0,step_member (ok := false) (cursor := cursor) (lower := lower) atPC rfl,zero_valid⟩
-  | call atPC ok returned => exact ⟨0,step_member (ok := ok) (cursor := cursor) (lower := lower) atPC rfl,zero_valid⟩
+  | windowRefused atPC =>
+    exact ⟨_,step_member (ok := false) (cursor := cursor) (lower := lower) atPC rfl,
+      preserve_writes valid (fun _ _ => rfl)⟩
+  | call atPC ok returned =>
+    exact ⟨_,step_member (ok := ok) (cursor := cursor) (lower := lower) atPC rfl,
+      preserve_writes valid (Range.call_other _ _ _)⟩
 
 private theorem Certificate.positive (cert : Certificate proc) {cursor : Nat}
     (trace : Analysis.Visit (Reference.RawStep proc policy) start pc slots)

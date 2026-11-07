@@ -7,6 +7,12 @@ These 40 small histories check results and ownership independently of optimizer 
 - Reading a second cursor cannot provide space in the first cursor.
 - A call fills the passed cursor's last hole. Its caller must then retain an independent resource when its keep refuses.
 
+A call that receives only the residents preserves the cursor's known vacancies on
+both returns. For operations without a write summary, the analysis can also
+preserve the count when every operand is disjoint from the cursor. The
+[shared vector callback checks](../vector-dedup-by/README.md) exercise these
+calls with a comparator or a disposer that can refuse.
+
 Modes 0, 2, and 3 use nondisposable `Pending` resources wrapping two-word owners. Mode 1 uses owning tokens so discarding the second read leaves equal slot liveness at the join. Seeds include both ends of the unsigned word range. The Python oracle uses ordinary lists and predicts the digest, allocation-attempt count, and complete ordered owner-drop trace. The native allocator tracer checks exact token identity, payload, double release, and zero live allocations. Every case also runs in the actual Reference interpreter, whose CLI exposes the status and digest rather than its internal drop trace.
 
 From `core/`:
