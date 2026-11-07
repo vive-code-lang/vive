@@ -1,0 +1,119 @@
+{
+  "schema": "pattern-scope-normal-tools-contract/1",
+  "status": "source-only-pre-tool-feedback-unrun",
+  "classification": "informed-development-composition-and-new-edited-Ok9; explicitly-reused-C02-C03-C04",
+  "source": {
+    "git": "bae5e3e6db2268b8f00e66564a53c9bc45af5815",
+    "path": "surface/tests/pattern-scope-composition/sources/reader/keep.vive",
+    "after_file": "after.vive",
+    "selected_edit_entry": "plain",
+    "header": "plain(flag:Bool) -> Result[Total,Code] ",
+    "before_body": "{\n  Ok(v) := choose(flag) else { return Err(0); }\n  return Ok(Total(v));\n}",
+    "after_body": "{\n  Ok(v) := choose(flag) else { return Err(0); }\n  return Ok(9);\n}",
+    "exact_transformation": "Unique header + before_body becomes same header + after_body; every other byte, including final LF, unchanged. Independently compare the resulting complete bytes to after_file before targets. No canonical result equality substitutes for a tool transaction.",
+    "choose_body": "{\n  if flag { return Ok(7); }\n  return Err(0);\n}"
+  },
+  "provider": {
+    "git": "7a9aa1b858579e54110695b1252e3bf868365551",
+    "path": "surface/tests/resources/count-iteration/preserved/provider.vive",
+    "blob": "aa3cdb92e5f1d93ce57dcd991b9fdff7f07fb614",
+    "equal_contract_copy": "surface/tests/pattern-scope-composition/providers/reader.vive",
+    "closure": "Exactly one copied declaring provider.vive, no imports.",
+    "controls": {"bytes":[7],"open_refused":false,"open_code":0,"read_error_at":0,"read_code":0,"close_refused":false,"close_code":0},
+    "raw_profile": "cost-close-payload-v1",
+    "raw_adapter_git": "5d082c9142a4f1dfafbf8233c9741bfcb844e050",
+    "transport_git": "d9cefe1b98b08d908433bfe20e99a087be62404a"
+  },
+  "engines": ["interpreted","compiled"],
+  "workspace": {"source":"source.vive","provider":"provider.vive","source_mode":416,"provider_mode":416,"copies_not_hardlinks":true,"fresh_workspace_per_engine":true,"separate_stale_pairs":true},
+  "flow": {
+    "before_and_after": ["check","full-api","selected-via_plain-api","plain-dependency-context-structured","plain-dependency-context-source","plain-dependency-context-auto","provider-bound-plain-edit-inspect"],
+    "publication": "edit apply --entry plain --expect saved combined before edit revision --body-file after.body; then repeat the same checks/contexts/inspection.",
+    "api_private_selection": "Do not select plain in api: public API selected entry is via_plain. Context and edit select root private plain.",
+    "check_literal": {"status":"checked","profile":"scalar-0","functions":10,"core_admission":"not-run"},
+    "whole_validation": "All functions and ordinary custody are rechecked, including unused_guard/read_pattern/via_read. A selected context is not an owner liveness certificate."
+  },
+  "api": {
+    "full_without_fingerprint": {
+      "profile":"scalar-0","module":"pattern_scope_reader",
+      "domains":{"Byte":[0,63],"Code":[0,63],"Done":[0,0],"Total":[0,255]},
+      "functions": {
+        "via_plain":{"parameters":[["flag","Bool"]],"result":{"Result":["Total","Code"]}},
+        "via_read":{"parameters":[["flag","Bool"]],"result":{"Result":["Total","Code"]}}
+      }
+    },
+    "selected_without_fingerprint": {
+      "profile":"scalar-0","module":"pattern_scope_reader",
+      "domains":{"Code":[0,63],"Total":[0,255]},
+      "functions":{"via_plain":{"parameters":[["flag","Bool"]],"result":{"Result":["Total","Code"]}}}
+    },
+    "fingerprint": "SHA256 of sort_keys compact JSON without fingerprint; before/after and both engines equal for each API selection.",
+    "absent": ["resources","sums","hosts","experimental","public_admission"]
+  },
+  "context": {
+    "entry":"plain","dependencies":true,"formats":["structured","source","auto"],
+    "structured": {
+      "profile":"scalar-0","validation":"surface-check-passed","module":"pattern_scope_reader","entry":"plain",
+      "experimental":false,"public_admission":true,
+      "domains":{"Byte":[0,63],"Code":[0,63],"Total":[0,255]},
+      "sums":{},"resources":{},"callers":["via_plain"],"omitted_functions":8,
+      "functions": {
+        "choose":{"parameters":[["flag","Bool"]],"result":"Result[Byte,Code]","public":false,"body":"source.choose_body","calls":[]},
+        "plain":{"parameters":[["flag","Bool"]],"result":"Result[Total,Code]","public":false,"body":"literal source.before_body or source.after_body","calls":["choose"]}
+      },
+      "boundaries":{"signatures":"not behavior summaries","custody":"no flow-sensitive obligation map","core_admission":"not-run","revision":"source bytes only; compiler and libraries unbound"}
+    },
+    "structured_literal_substitution": "Resolve only the three named body references above; add exactly revision=Git blob of complete selected Source UTF8 bytes. No compiler-generated expected fields.",
+    "source_format": "Same profile/revision/validation/module/entry/boundaries/experimental/public_admission; add format=source and files exactly {source.vive: entire exact selected Source}. No provider text included.",
+    "auto": "First require both complete replies; choose shorter context.serialized UTF8 bytes (sort_keys=true,ensure_ascii=false,separators=comma/colon), tie structured. No tokenizer.",
+    "absent": ["hosts","facts","custody_basis","provider_revision","revision_scope","source/member-origin function fields","module_public"]
+  },
+  "editor": {
+    "entry":"plain","profile":"scalar-0","experiment":"provider-bound-edit-v1","validation":"surface-check-passed","core_admission":"not-run",
+    "revision_scope":"surface-source-graph-and-core-provider-closure",
+    "inspect_body":"Exact selected body; no appended file LF and no included context by default.",
+    "source_revision":"Ordinary Git blob over exact complete Source UTF8 bytes.",
+    "provider_revision":"Git blob of vive-core-provider-source-v1 + NUL + UTF8 compact ensure_ascii=false sort_keys JSON {entry:canonical provider path,sources:[[same canonical path,exact provider text]]}.",
+    "combined_revision":"Git blob of vive-provider-bound-edit-v1 + NUL + UTF8 compact JSON [source revision,provider revision].",
+    "applied":{"status":"applied","validation":"surface-check-passed","durability":"fsync-completed","core_admission":"not-run"},
+    "boundaries":{"public_editor":"unchanged","source":"one root body only","provider":"checked source declarations; no provider operation executed","unbound":"compiler, foreign implementations, tests and intent","publication":"single-file replace; noncooperating writers may race final checks"},
+    "preservation":"After full bytes equal after.vive. Prefix/header/suffix/provider unchanged; source/provider0640. API and fingerprints unchanged. Source/combined edit revisions change; provider revision unchanged within one successful pair. Paths make provider/edit revisions engine-specific."
+  },
+  "refusals": [
+    {"id":"old-before-token","pair":"successful-after","entry":"plain","body":"source.after_body","expect":"saved before edit.inspect combined revision","exit":2,"stderr":{"status":"rejected","code":"E_STALE"}},
+    {"id":"same-function-using-pattern","pair":"successful-after","entry":"plain","body":"{\n  using keep extra := open_reader();\n  Ok(v) := choose(flag) else { return Err(0); }\n  done := close_reader(extra)?;\n  return Ok(9);\n}","expect":"fresh current after edit.inspect combined revision for plain","exit":2,"stderr":{"status":"rejected","diagnostic.code":"S_SCOPE"},"causal":"Pattern and marker coexist in this same edited function; no missing-provider or stale token may mask that gate."},
+    {"id":"unused-helper-name","pair":"successful-after","entry":"unused_guard","body":"{\n  Ok(n) := echo(x) else { return 0; }\n  return missing;\n}","expect":"fresh current after edit.inspect combined revision explicitly selecting unused_guard","exit":2,"stderr":{"status":"rejected","diagnostic.code":"S_NAME"},"causal":"Unused existing helper is still ordinarily checked; do not edit a new declaration or change the successful plain body."},
+    {"id":"source-byte-stale","pair":"separate exact after pair","entry":"plain","external_mutation":"After inspect prepend exactly one LF to Source, then record preservation snapshot.","body":"source.after_body","expect":"pre-LF combined edit revision","exit":2,"stderr":{"status":"rejected","code":"E_STALE"}},
+    {"id":"provider-byte-stale","pair":"another separate exact after pair","entry":"plain","external_mutation":"After inspect and structured context prepend exactly one LF to provider only, then record preservation snapshot.","body":"source.after_body","expect":"pre-LF combined edit revision","exit":2,"stderr":{"status":"rejected","code":"E_STALE"},"followup":"Check/API still checked/equal; structured context completely identical and Source-only revision unchanged. Fresh inspect changes provider and combined revisions; exact after Source remains unchanged."}
+  ],
+  "refusal_preservation": {
+    "stdout":"empty","source_provider":"Exact bytes and all8 lstat fields dev/ino/size/mtime_ns/ctime_ns/mode/uid/nlink unchanged relative to state after any prescribed external mutation.",
+    "workspace":"Exact inventory unchanged; no Core/map/C/binary or leftover .source.vive.edit-* temporary. Body/control files are precreated and immutable. Ordinary global lock sidecar outside workspace excluded.",
+    "failures":"Retain every attempted argv/cwd/selected environment/timeout/raw stdout/raw stderr/return code and first failure. Only structured expected exit2 counts; tool errors/signals/timeouts never count."
+  },
+  "custody_order":["acquisitions","read_attempts","close_attempts","finalizations","live"],
+  "physical_literal":{"live_before_open":0,"live_after_open":1,"live_at_each_read":[],"live_before_close":1,"live_after_close":0,"read_and_close_use_exact_opened_file":true,"logical_native_token":1},
+  "behavior_literals": [
+    {"id":"edited-Ok9","entry":"via_plain","inputs":[1],"control_changes":{},"before":["Ok",7],"after":["Ok",9],"events":["open:ok","close:ok"],"custody":[1,0,1,1,0],"before_Report_words":[0,7,0],"after_Report_words":[0,9,0],"outputs_before":[91,92,93],"after_outputs_after":[0,9,0],"fault":null,"classification":"Before C02 reused; after informed new edited literal, not old runtime or heldout evidence."},
+    {"id":"helper-Err0","entry":"via_plain","inputs":[0],"control_changes":{},"before":["Err",0],"after":["Err",0],"events":["open:ok","close:ok"],"custody":[1,0,1,1,0],"before_Report_words":[1,0,0],"after_Report_words":[1,0,0],"outputs_before":[91,92,93],"after_outputs_after":[1,0,0],"fault":null,"classification":"Reused exact C03 literal under unchanged terminal Err0 path."},
+    {"id":"keep-primary-zero-over-nine","entry":"via_plain","inputs":[0],"control_changes":{"close_refused":true,"close_code":9},"before":["Err",0],"after":["Err",0],"events":["open:ok","close:err:9"],"custody":[1,0,1,1,0],"before_Report_words":[1,0,0],"after_Report_words":[1,0,0],"outputs_before":[91,92,93],"after_outputs_after":[1,0,0],"fault":null,"classification":"Reused exact C04 keep literal;9 is valid Code and cannot mask Err0 with a malformed-payload trap."}
+  ],
+  "behavior_codec":"Every listed ordinary answer has ok=true; Reference inputs+words=[0,payload] for Ok or [1,code] for Err and fault=null. Native raw REPORT adds padding third word0, exact events/custody/physical_literal. Both old and after output places equal their explicitly listed words. No helper counter or new CoreFault claimed.",
+  "edited_runtime_handoff": {
+    "subject":"Actual compiled-engine successful edited source/provider, not stale neighbors; require exact whole-after bytes and source/provider modes before any emission.",
+    "prerequisite":"Root must select/recount the completed current original runtime receipt/cleanup and source/Core approval outside requests; no pass follows from offered self-consistency or this still-running campaign.",
+    "plan":"Both inline/shared fresh emit/admit/full snapshot/typed Result2 export;3 after literals per style. Reference3+3 and native O2 three+three,2 safely retired ELF outputs. Existing FILE observer/result2 wrapper only. No new public CLI flag is assumed.",
+    "ABI":"One scalar Bool input via word; two ordinary Result output words. Native cost observer uses typed Result2 bridge to REPORT3 padded0. Exact grant is actual declaring provider.vive.",
+    "limits":"Separate informed edited program. Not a repeat of the original809 actors, no sanitizer/host-misuse/new budget or malformed-payload qualification claim."
+  },
+  "trust": {
+    "actual_build":"ab2abe19561b66705c342876053edaedc9932f82",
+    "build_approval":"e4d45d7ebb4b3acfb9e98a5c4489e60598555f0e",
+    "core_review_git":"b7a3354aebef603656f089b7cb5e6a0e9583885e",
+    "core_review_path":"surface/tests/pattern-scope-composition/core-intake.json",
+    "core_review_blob":"7cb5e487b4299cde9963ac7f06bd3a6d0d7db4ad",
+    "current_core_tree":"d9858203e53558d22fbf10917f3c95acb0e00a07",
+    "boundary":"Guard actual producing source/helper/tool identities and exact approved Core correspondence; no auto-build or generic allow-delta. Ordinary tool installation/OS remains trusted."
+  },
+  "limits":["Proposal-only; no tool/import/target/model/network execution during authoring.","Context is Source-only even with checked provider metadata; edit is combined provider-bound. No public flow facts/basis/authority change.","No whole-agent/minimum2x, static Core parity, native theorem, compiler speed or deployment claim.","Root owns promotion/execution; eventual Conventional Commit test(surface): qualify pattern helper body edits."]
+}
