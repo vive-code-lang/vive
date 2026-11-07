@@ -16,6 +16,7 @@ PINS = {
     ORDINARY + 'FREEZE.json': '2be01e2f14008b2eb5128746f4d9a06bf4c10721',
     ORDINARY + 'selection.json': 'e5f9333da27262261736e4968d9074dc1c09b7f4',
     ORDINARY + 'calibration-transport.json': '9ebfa535715f4a11695e1fa30e600beaa2ed59a6',
+    ORDINARY + 'calibration-diagnostic.json': '959c4525ccdd4ff5ffbddd54a2ca0f6a306d3acd',
 }
 
 
@@ -46,6 +47,7 @@ def main():
     approval, runtime = data[HERE + 'approval.json'], data[HERE + 'runtime-selection.json']
     selected = data[ORDINARY + 'selection.json']
     transport = data[ORDINARY + 'calibration-transport.json']
+    diagnostic = data[ORDINARY + 'calibration-diagnostic.json']
     workers = []
     for row in cases['positives'] + cases['negative_workers']:
         for mode in (0, 1):
@@ -107,8 +109,12 @@ def main():
     for row in spec['actors']:
         item = copy.deepcopy(row)
         item['argv'][0] = transport['owned_image']['path']
+        if row['id'] == diagnostic['calibration_id']:
+            if row['expected_stderr'] != diagnostic['old_expected_stderr']:
+                raise ValueError('manual diagnostic preimage changed')
+            item['expected_stderr'] = diagnostic['expected_stderr']
         item.update(cwd=spec['cwd'], environment=spec['environment'], rc=row['expected_exit'],
-                    stderr=row['expected_stderr'])
+                    stderr=item['expected_stderr'])
         if 'expected_snapshot' in row:
             item['stdout_json'] = row['expected_snapshot']
         else:
