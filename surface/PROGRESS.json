@@ -660,13 +660,13 @@
         "remaining_outputs": []
       }
     },
-    "status": "scoped-recovery-qualified-ordinary-capture-faults-next",
-    "published_checkpoint": "340fc3fc079106b8b79f5c4ac51260816c4d2895",
-    "summary": "The finite recovery runtime and sixteen captured positives pass with exact restored evidence. Eight additive static actors also pass Source normal/optimized and Core owner-after-consumption rejection at340fc. Next ordinary captured-fault packet selects two direct calibrations plus forty workers; reader/controller implementation remains unqualified. Real editor transactions and full task costs remain open.",
+    "status": "ordinary-captured-reader-qualified-controller-next",
+    "published_checkpoint": "b7450811cbcf5942ea9bfa247ab0ba725bd2e0e8",
+    "summary": "The recovery runtime, sixteen captured positives and eight owner-admission actors pass with exact restored evidence. The ordinary-fault reader is frozen at b745; normal/optimized saved-data checks each pass 40 envelopes, two calibrations, 40 portable envelopes and 187 corruptions with zero target/import/encoding attempts. The bounded42 controller is in private development; actual ordinary faults, mixed-body editor transactions and full task costs remain open.",
     "next_design": "surface/PLAN.md",
     "next": [
-      "Implement and independently test the fixed ordinary-fault reader before controller code; preserve malformed request floats and strict response types.",
-      "Qualify the selected forty workers/two direct calibrations and separately reused original-corpus controls; do not claim all thirteen causal groups.",
+      "Review and freeze the private ordinary-fault controller against reader b745; no target has run for this subset.",
+      "Qualify forty workers/two direct calibrations and separately reused original-corpus controls; preserve malformed request types and do not claim all thirteen causal groups.",
       "Qualify actual mixed-body edits, remaining trusted variants and complete task costs; preserve negative E05 and pursue gains beyond minimum 2x."
     ],
     "pattern_scope_composition": {
@@ -891,7 +891,17 @@
         "source_predicted_inner_queries": 36,
         "actual_targets": 0,
         "thirteen_groups": "subset only",
-        "reader": "private implementation in progress"
+        "reader": "frozen and pure-data qualified; actual targets unrun",
+        "reader_commit": "b7450811cbcf5942ea9bfa247ab0ba725bd2e0e8",
+        "reader_guide": "surface/tests/context/scope-origins/captured/ordinary/READER.md",
+        "reader_per_mode": {
+          "manual_worker_envelopes": 40,
+          "calibration_fixtures": 2,
+          "alternate_root_envelopes": 40,
+          "precise_corruptions": 187,
+          "forbidden_attempts": 0
+        },
+        "controller": "private development"
       }
     }
   },

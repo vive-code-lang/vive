@@ -128,8 +128,12 @@ also restores exactly; these are separate from the original 662 runtime actors.
 
 The next [ordinary captured-fault packet](tests/context/scope-origins/captured/ordinary/PLAN.md)
 is frozen at `245e7c635`, with separate path selection `b6b5c860d`. It selects
-two direct artifact calibrations plus forty workers; the new trusted reader is
-in private development and no fault target has run. Preserve the original
+two direct artifact calibrations plus forty workers. The complete saved-data
+[reader](tests/context/scope-origins/captured/ordinary/READER.md) is frozen at
+`b7450811c`: normal and optimized checks each pass forty manual envelopes,
+two calibration fixtures, forty alternate-root envelopes and 187 precise
+corruptions, with all process/import/encoding guards zero. The controller is in
+private development; no ordinary fault target has run. Preserve the original
 runtime910 case root/corpus for reused controls. Thirteen full causal groups, actual mixed-body tool
 transactions and failure-inclusive model costs remain open. Preserve negative
 E05, the optional selected-readErr64 gap and the minimum 2× target.
@@ -177,14 +181,16 @@ No new Core source or installation change accompanies #318.
 
 ## Continue in this order
 
-1. Publish the qualified checkpoint and confirm message-board delivery. Preserve
-   the four immutable follow-up runs, original transaction pair and release assets.
-2. Implement the frozen default-off origin producer and separate internal index.
-   Require exact manual facts, final Binding correspondence, synthetic-edge
-   exclusion, stale-model checks and unchanged ordinary Source behavior.
-3. Review both specs where affected and qualify complete default-off/on products
-   before reusing runtime evidence. Public captured context and mixed-body editing
-   require their own later source/provider/compiler freshness and actual-edit gates.
+1. Review and freeze the ordinary-fault controller against the committed reader,
+   then qualify its two direct calibrations and forty workers. Keep exact refusal
+   stages, malformed request types, complete replies and first failures. Reused
+   N05/N13 saved comparisons retain their original reader and path association.
+2. Keep the remaining causal groups and trusted executable variants separate;
+   the selected ordinary subset does not complete all thirteen groups. Do not
+   rerun the completed positive or runtime campaigns as unfinished prerequisites.
+3. Qualify public captured context and actual mixed-body edit transactions with
+   fresh source/provider/compiler association and bounded edited-runtime checks.
+   Preserve the already completed default-off/on and scoped-origin products.
 4. Keep compositional immediate patterns as a distinct later candidate under
    existing budgets; do not replace the current limit with an arbitrary fixed two.
 5. Reassess strong direct-Core and whole-agent costs on a useful repair task.

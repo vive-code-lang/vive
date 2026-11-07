@@ -1815,3 +1815,12 @@ captured-compiler, full16KiB delivery, provider freshness and actual edited-runt
 gates remain prerequisites. Neither direction is selected production syntax or
 a public fact/edit permission. Choose it from a useful client task and fair
 complete costs; do not infer the minimum2× result from either proposal.
+
+The internal origin producer, recovery behavior and sixteen captured positives
+are now separately qualified; see [STATE.md](STATE.md) for their producing pins.
+The next bounded step is the [ordinary fault subset](tests/context/scope-origins/captured/ordinary/PLAN.md).
+Its [complete-reply reader](tests/context/scope-origins/captured/ordinary/READER.md)
+is frozen at `b7450811c` and passes guarded saved-data checks in both Python
+modes. Actual calibrations/workers remain unrun. Finish that controller gate
+before public context, actual mixed-body edits or complete task-cost claims;
+preserve the remaining causal groups as separate work.
