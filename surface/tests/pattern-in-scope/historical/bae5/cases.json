@@ -1,0 +1,779 @@
+{
+  "schema": "independent-pattern-scope-composition/1",
+  "status": "complete-private-preimplementation-draft-unrun",
+  "classification": "informed preimplementation composition controls; no blind holdout or cost claim",
+  "default_provider_profile": "reader",
+  "provider": {
+    "git": "7a9aa1b858579e54110695b1252e3bf868365551",
+    "path": "surface/tests/resources/count-iteration/preserved/provider.vive",
+    "blob": "aa3cdb92e5f1d93ce57dcd991b9fdff7f07fb614",
+    "raw_profile": "cost-close-payload-v1",
+    "adapter_git": "5d082c9142a4f1dfafbf8233c9741bfcb844e050",
+    "default_controls": {
+      "bytes": [
+        7
+      ],
+      "open_refused": false,
+      "open_code": 0,
+      "read_error_at": 0,
+      "read_code": 0,
+      "close_refused": false,
+      "close_code": 0
+    }
+  },
+  "sources": {
+    "keep": "sources/reader/keep.vive",
+    "replace": "sources/reader/replace.vive",
+    "match_controls": {
+      "keep": "sources/reader-match/keep.vive",
+      "replace": "sources/reader-match/replace.vive"
+    }
+  },
+  "cases": [
+    {
+      "id": "C01-historical-unrelated-helper-migration",
+      "source": "sources/migration/using-in-unrelated-function.vive",
+      "provider_profile": "migration",
+      "expected": {
+        "admission": "checked",
+        "both_emitters": true,
+        "all_unused_functions_checked": true
+      },
+      "migration": {
+        "historical_packet": "surface/tests/pattern-bindings/rejections.json",
+        "git": "a320a980c74ef7dec5b3786f52967e47b9b23d36",
+        "id": "using-in-unrelated-function",
+        "historical_expected": {
+          "status": "rejected",
+          "code": "S_SCOPE"
+        },
+        "preserve": "Original source, expected denial, location and provider receipts remain untouched; only this new composition contract changes intended current admission."
+      }
+    },
+    {
+      "id": "C02-pure-Ok7",
+      "entry": "via_plain",
+      "inputs": [
+        1
+      ],
+      "control_changes": {},
+      "expected": {
+        "keep": [
+          "Ok",
+          7
+        ],
+        "replace": [
+          "Ok",
+          7
+        ],
+        "events": [
+          "open:ok",
+          "close:ok"
+        ],
+        "custody": [
+          1,
+          0,
+          1,
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "id": "C03-pure-Err0",
+      "entry": "via_plain",
+      "inputs": [
+        0
+      ],
+      "control_changes": {},
+      "expected": {
+        "keep": [
+          "Err",
+          0
+        ],
+        "replace": [
+          "Err",
+          0
+        ],
+        "events": [
+          "open:ok",
+          "close:ok"
+        ],
+        "custody": [
+          1,
+          0,
+          1,
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "id": "C04-primary-zero-cleanup-nine",
+      "entry": "via_plain",
+      "inputs": [
+        0
+      ],
+      "control_changes": {
+        "close_refused": true,
+        "close_code": 9
+      },
+      "expected": {
+        "keep": [
+          "Err",
+          0
+        ],
+        "replace": [
+          "Err",
+          9
+        ],
+        "events": [
+          "open:ok",
+          "close:err:9"
+        ],
+        "custody": [
+          1,
+          0,
+          1,
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "id": "C05-acquisition-Err0",
+      "entry": "via_plain",
+      "inputs": [
+        1
+      ],
+      "control_changes": {
+        "open_refused": true,
+        "open_code": 0
+      },
+      "expected": {
+        "keep": [
+          "Err",
+          0
+        ],
+        "replace": [
+          "Err",
+          0
+        ],
+        "events": [
+          "open:err:0"
+        ],
+        "custody": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "semantic_obligation_not_trace": "No helper entered and no read/close; existing observer exposes no helper counter."
+    },
+    {
+      "id": "C06-retained-read-Ok7",
+      "entry": "via_read",
+      "inputs": [
+        1
+      ],
+      "control_changes": {},
+      "expected": {
+        "keep": [
+          "Ok",
+          7
+        ],
+        "replace": [
+          "Ok",
+          7
+        ],
+        "events": [
+          "open:ok",
+          "read:ok:7",
+          "close:ok"
+        ],
+        "custody": [
+          1,
+          1,
+          1,
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "id": "C07-retained-read-Err0-cleanup-nine",
+      "entry": "via_read",
+      "inputs": [
+        1
+      ],
+      "control_changes": {
+        "read_error_at": 1,
+        "read_code": 0,
+        "close_refused": true,
+        "close_code": 9
+      },
+      "expected": {
+        "keep": [
+          "Err",
+          0
+        ],
+        "replace": [
+          "Err",
+          9
+        ],
+        "events": [
+          "open:ok",
+          "read:err:0",
+          "close:err:9"
+        ],
+        "custody": [
+          1,
+          1,
+          1,
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "id": "C08-produced-invalid-before-fallback",
+      "entry": "via_read",
+      "histories": [
+        {
+          "inputs": [
+            1
+          ],
+          "control_changes": {
+            "bytes": [
+              64
+            ],
+            "close_refused": true,
+            "close_code": 9
+          },
+          "expected": {
+            "keep": [
+              "Trap"
+            ],
+            "replace": [
+              "Trap"
+            ],
+            "events": [
+              "open:ok",
+              "read:ok:64",
+              "close:err:9"
+            ],
+            "custody": [
+              1,
+              1,
+              1,
+              1,
+              0
+            ]
+          },
+          "reason": "Invalid produced Byte before selected arm; valid cleanup9 prevents the cleanup guard from masking a skipped read guard."
+        },
+        {
+          "inputs": [
+            1
+          ],
+          "control_changes": {
+            "read_error_at": 1,
+            "read_code": 64,
+            "close_refused": true,
+            "close_code": 9
+          },
+          "expected": {
+            "keep": [
+              "Trap"
+            ],
+            "replace": [
+              "Trap"
+            ],
+            "events": [
+              "open:ok",
+              "read:err:64",
+              "close:err:9"
+            ],
+            "custody": [
+              1,
+              1,
+              1,
+              1,
+              0
+            ]
+          },
+          "reason": "Invalid produced error Code before mismatch else; valid cleanup9 prevents a masking close trap."
+        },
+        {
+          "inputs": [
+            1
+          ],
+          "control_changes": {
+            "bytes": [
+              64
+            ],
+            "close_refused": true,
+            "close_code": 64
+          },
+          "expected": {
+            "keep": [
+              "Trap"
+            ],
+            "replace": [
+              "Trap"
+            ],
+            "events": [
+              "open:ok",
+              "read:ok:64",
+              "close:err:64"
+            ],
+            "custody": [
+              1,
+              1,
+              1,
+              1,
+              0
+            ]
+          },
+          "reason": "Exact known M04 raw control reuse: already pending trap cleanup discards malformed64; do not call this alone a discriminator for skipping the read guard."
+        }
+      ],
+      "semantic_obligation_not_trace": "Produced Byte/Code guard traps before the authored selected/fallback body; caller pending cleanup discards malformed close payload."
+    },
+    {
+      "id": "C09-module-constructor-fallback",
+      "source": "sources/modules/entry.vive",
+      "provider_profile": "reader",
+      "entry": "run",
+      "inputs": [
+        0
+      ],
+      "control_changes": {
+        "close_refused": true,
+        "close_code": 9
+      },
+      "expected": {
+        "admission": "checked",
+        "replace": [
+          "Err",
+          9
+        ],
+        "events": [
+          "open:ok",
+          "close:err:9"
+        ],
+        "custody": [
+          1,
+          0,
+          1,
+          1,
+          0
+        ]
+      },
+      "semantic_obligation_not_trace": "Imported helpers.guard must preserve Yes/Ok contextual constructors and choices.fallback qualification; entry.fallback is a deliberately wrong scalar decoy. Unused imported scalar-pattern helper must also check."
+    },
+    {
+      "id": "C10-real-WordGroup-selected",
+      "sources": {
+        "keep": "sources/word/keep.vive",
+        "replace": "sources/word/replace.vive"
+      },
+      "provider_profile": "word_group",
+      "entry": "via_word",
+      "histories": [
+        {
+          "inputs": [
+            8,
+            1
+          ],
+          "control_changes": {},
+          "expected": {
+            "keep": [
+              "Ok",
+              8
+            ],
+            "replace": [
+              "Ok",
+              8
+            ],
+            "events": [
+              "open:ok",
+              "close:ok"
+            ],
+            "custody": [
+              1,
+              0,
+              1,
+              1,
+              0
+            ]
+          },
+          "manual_word_obligation_not_trace": "Actual triple publishes8,9,10; selected a8 returned, discarded b/c still checked."
+        },
+        {
+          "inputs": [
+            9,
+            1
+          ],
+          "control_changes": {
+            "close_refused": true,
+            "close_code": 9
+          },
+          "expected": {
+            "keep": [
+              "Trap"
+            ],
+            "replace": [
+              "Trap"
+            ],
+            "events": [
+              "open:ok",
+              "close:err:9"
+            ],
+            "custody": [
+              1,
+              0,
+              1,
+              1,
+              0
+            ]
+          },
+          "manual_word_obligation_not_trace": "Actual triple publishes9,10,11: discarded third field11 fails C0..10 before selected body; pending cleanup returns valid9 so a skipped produced-field guard cannot hide behind a second malformed-close trap."
+        }
+      ]
+    },
+    {
+      "id": "C11-real-WordGroup-mismatch-before-else",
+      "sources": {
+        "keep": "sources/word/keep.vive",
+        "replace": "sources/word/replace.vive"
+      },
+      "provider_profile": "word_group",
+      "entry": "via_mismatch",
+      "inputs": [
+        9,
+        1
+      ],
+      "control_changes": {
+        "close_refused": true,
+        "close_code": 9
+      },
+      "expected": {
+        "keep": [
+          "Trap"
+        ],
+        "replace": [
+          "Trap"
+        ],
+        "events": [
+          "open:ok",
+          "close:err:9"
+        ],
+        "custody": [
+          1,
+          0,
+          1,
+          1,
+          0
+        ]
+      },
+      "manual_word_obligation_not_trace": "Pattern selects nullary Err but provider produces Ok(9,10,11). Validate produced third field before mismatch else; cleanup9 is valid, so incorrectly executing fallback would produce ordinary keepErr0/replaceErr9 instead of Trap."
+    },
+    {
+      "id": "C12-same-function-mix",
+      "source": "sources/refusals/same-function.vive",
+      "expected": {
+        "admission": "refused",
+        "code": "S_SCOPE",
+        "site": "Ok(v) pattern in unused bad_same"
+      }
+    },
+    {
+      "id": "C13-owning-pattern",
+      "source": "sources/refusals/owning-pattern.vive",
+      "expected": {
+        "admission": "refused",
+        "code": "S_RESOURCE",
+        "site": "Ok(h) := open_reader"
+      }
+    },
+    {
+      "id": "C14-genuine-VariantCall-pattern",
+      "source": "sources/refusals/variant-pattern.vive",
+      "provider_profile": "variant",
+      "expected": {
+        "admission": "refused",
+        "code": "S_UNSUPPORTED",
+        "site": "Displaced(key) pattern in bad_variant"
+      },
+      "runtime": "none; real matching provider admission is prerequisite, not a fake missing-provider denial."
+    },
+    {
+      "id": "C15-ambient-edit-owner-loss",
+      "source": "sources/refusals/ambient-owner-loss.vive",
+      "expected": {
+        "admission": "refused",
+        "code": "S_RESOURCE",
+        "site": "bad_retained ordinary return after consuming h"
+      }
+    },
+    {
+      "id": "C16-nonterminal-else",
+      "source": "sources/refusals/nonterminal-else.vive",
+      "expected": {
+        "admission": "refused",
+        "code": "S_CONTROL",
+        "site": "unused_bad_else pattern"
+      }
+    },
+    {
+      "id": "C17-raw-snapshot-budget-before-clone",
+      "source": "sources/budgets/raw-over/entry.vive",
+      "provider_profile": "reader",
+      "expected": {
+        "admission": "refused",
+        "code": "S_LIMIT",
+        "phase": "cumulative raw snapshot before allocating any over-budget clone"
+      },
+      "manual_counts": {
+        "helpers": 4,
+        "padding_binds": [
+          1021,
+          1020,
+          1021,
+          1021
+        ],
+        "raw_per_helper_formula": "7+2*K",
+        "raw_total": 8194,
+        "raw_limit": 8192,
+        "per_file_tokens": "6*K+68, maximum6194<8192 (manual token count, excludes appended EOF)",
+        "per_file_bytes": "under64KiB; graph5modules under256KiB"
+      },
+      "runtime": "admission only",
+      "mutation": "An allocation sentinel should show over-limit snapshot is refused before raw_clone allocation, not only by later normalized cap."
+    },
+    {
+      "id": "C18-private-normalized-shared-scope-budget",
+      "source": "sources/budgets/normalized-over/entry.vive",
+      "provider_profile": "reader",
+      "expected": {
+        "admission": "refused",
+        "code": "S_LIMIT",
+        "phase": "final shared scope budget includes privately normalized preserved helpers"
+      },
+      "manual_counts": {
+        "helpers": 4,
+        "padding_binds": [
+          1020,
+          1020,
+          1021,
+          1021
+        ],
+        "raw_per_helper_formula": "7+2*K",
+        "raw_total": 8192,
+        "private_normalized_per_helper_formula": "9+2*K",
+        "preserved_helpers_private_normalized_total": 8200,
+        "plus": "other rewritten root/private pick nodes (positive count)",
+        "shared_scope_limit": 8192,
+        "per_file_tokens": "6*K+68, maximum6194<8192 (manual token count, excludes appended EOF)",
+        "per_file_bytes": "under64KiB; graph5modules under256KiB"
+      },
+      "runtime": "admission only",
+      "mutation": "Reset per helper or omit preserved helper charges would miss this shared-limit refusal."
+    },
+    {
+      "id": "C19-unused-helper-name",
+      "source": "sources/refusals/unused-name.vive",
+      "expected": {
+        "admission": "refused",
+        "code": "S_NAME",
+        "site": "missing in unused_bad_name"
+      }
+    },
+    {
+      "id": "C20-ordinary-selected-cleanup-payload",
+      "entry": "via_plain",
+      "histories": [
+        {
+          "inputs": [
+            0
+          ],
+          "control_changes": {
+            "close_refused": true,
+            "close_code": 64
+          },
+          "expected": {
+            "keep": [
+              "Trap"
+            ],
+            "replace": [
+              "Trap"
+            ],
+            "events": [
+              "open:ok",
+              "close:err:64"
+            ],
+            "custody": [
+              1,
+              0,
+              1,
+              1,
+              0
+            ]
+          }
+        },
+        {
+          "inputs": [
+            0
+          ],
+          "control_changes": {
+            "close_refused": false,
+            "close_code": 1
+          },
+          "expected": {
+            "keep": [
+              "Trap"
+            ],
+            "replace": [
+              "Trap"
+            ],
+            "events": [
+              "open:ok",
+              "close:ok"
+            ],
+            "custody": [
+              1,
+              0,
+              1,
+              1,
+              0
+            ]
+          }
+        }
+      ],
+      "semantic_obligation_not_trace": "Ordinary cleanup validates Code64/Done1 even when keep ignores it. Close consumed before trap; no second close. close:ok carries no success-payload trace; code1 is the qualified raw control."
+    }
+  ],
+  "pending_cases": [],
+  "custody_order": [
+    "acquisitions",
+    "read_attempts",
+    "close_attempts",
+    "finalizations",
+    "live"
+  ],
+  "transport": {
+    "source_result": "Result[Total,Code] (WordGroup uses Result[A,Code]); ordinary Ok->[0,value], Err->[1,code], SourceTrap->no words and Reference fault:null",
+    "observer": "Existing REPORT observer with typed Result2 transport, padded third ordinary word0; sentinels91/92/93 remain unchanged on SourceTrap. No Core Fault result claimed.",
+    "qualification": "Actual API/Core/C arity and ABI must be checked after Root freezes sources; this packet does not qualify transport.",
+    "physical": "When acquired, all read/close calls use the exact opened FILE/token, close consumes once even on refusal, final live0. Open refusal creates no token and no close."
+  },
+  "provider_profiles": {
+    "reader": {
+      "root": "providers/reader.vive",
+      "unchanged_from": "surface/tests/resources/count-iteration/preserved/provider.vive",
+      "git": "7a9aa1b858579e54110695b1252e3bf868365551",
+      "blob": "aa3cdb92e5f1d93ce57dcd991b9fdff7f07fb614",
+      "raw_profile": "cost-close-payload-v1",
+      "raw_declaring_module": "providers/reader.vive"
+    },
+    "word_group": {
+      "root": "providers/reader-word.vive",
+      "imports": [
+        "providers/reader.vive",
+        "providers/word-group.vive"
+      ],
+      "word_provider_unchanged_from": "surface/tests/libraries/multi-output/provider.vive",
+      "source_contract": "surface/tests/libraries/multi-output/program.vive",
+      "literal_reuse": "surface/tests/libraries/multi-output/cases.json: ignore[8,1], ignore[9,1], direct[9,1]",
+      "required_existing_opt_in": {
+        "experimental_word_outcomes": true
+      },
+      "normal_flag_off": "S_LIBRARY remains the existing structured-call gate; do not enable automatically for markers.",
+      "metadata": "Use ACTUAL checked combined root: triple has n,mode retained word inputs and a,b,c success-only word outputs. Source prototype triple(mode,n) binds those exact formal names. No fabricated interface."
+    },
+    "variant": {
+      "root_template": "providers/reader-variant.vive.in",
+      "root_materialization": "Replace the single @QUALIFIED_VARIANT_PROVIDER@ import token with the canonical real provider path, or a correctly rooted frozen complete closure. No operation/declaration edits.",
+      "actual_provider": "surface/tests/libraries/variant-results/provider.vive",
+      "qualified_trial_git": "a320a980c74ef7dec5b3786f52967e47b9b23d36",
+      "actual_signature": "replace_key resident:word candidate:word choice?:BTreeSetReplace<word> ok = choice err =",
+      "precondition": "Actual provider+complete imported Core std closure must check and yield a real VariantCall before Source rejection can count. Reader-only Core intake approval does NOT approve changed imported stdlib. Missing/bad provider S_LIBRARY is infrastructure/unready, never this case's success."
+    },
+    "migration": {
+      "actual_provider": "surface/tests/resources/stored-choice/lossless/provider.vive",
+      "qualified_trial_git": "a320a980c74ef7dec5b3786f52967e47b9b23d36",
+      "raw_observer": "No Reader FILE/counter claims. Admission-only exact source migration."
+    }
+  },
+  "mutation_controls": [
+    {
+      "mutation": "remove graph guard only",
+      "witness": [
+        "C01",
+        "C06"
+      ],
+      "expected": "Must not admit by losing selected binding scope: final return n/v must resolve with fresh enclosing binding."
+    },
+    {
+      "mutation": "snapshot after private prepare",
+      "witness": [
+        "C01",
+        "C02",
+        "C06"
+      ],
+      "expected": "Retaining a lowered match loses enclosing pattern scope on the final check."
+    },
+    {
+      "mutation": "drop Node.constructor or restore pre-link names",
+      "witness": [
+        "C09"
+      ],
+      "expected": "Qualified calls and contextual constructors are mandatory in raw snapshots."
+    },
+    {
+      "mutation": "reuse prepared bindings/parameter_types",
+      "witness": [
+        "C06",
+        "C07",
+        "C09"
+      ],
+      "expected": "Fresh parameter/local identity and retained-owner duties; no duplicate or stale slots."
+    },
+    {
+      "mutation": "skip unused helpers",
+      "witness": [
+        "C01",
+        "C16",
+        "C19"
+      ],
+      "expected": "Unused valid helpers fully check; unused invalid helpers must refuse."
+    },
+    {
+      "mutation": "skip produced-payload guards or check only selected fields",
+      "witness": [
+        "C08",
+        "C10",
+        "C11"
+      ],
+      "expected": "Malformed produced payload traps before selected/fallback work."
+    },
+    {
+      "mutation": "inherit marked cleanup into unmarked edit helper",
+      "witness": [
+        "C15"
+      ],
+      "expected": "Ambient retained h cannot be consumed by fallback."
+    },
+    {
+      "mutation": "per-function snapshot/reset or skip normalized helper charge",
+      "witness": [
+        "C17",
+        "C18"
+      ],
+      "expected": "Both graph-shared caps remain explicit and preallocation bound enforced."
+    }
+  ]
+}

@@ -1,0 +1,149 @@
+{
+  "schema": "same-function-pattern-scope-source-API/1",
+  "status": "hand-authored-from-declarations-unrun",
+  "common_to": "All three treatments and both policies",
+  "full": {
+    "profile": "scalar-0",
+    "module": "pattern_scope_local",
+    "domains": {
+      "Byte": [
+        0,
+        63
+      ],
+      "Code": [
+        0,
+        63
+      ],
+      "Done": [
+        0,
+        0
+      ],
+      "Wide": [
+        0,
+        255
+      ]
+    },
+    "functions": {
+      "fallback_trap": {
+        "parameters": [
+          [
+            "wide",
+            "Wide"
+          ]
+        ],
+        "result": {
+          "Result": [
+            "Byte",
+            "Code"
+          ]
+        }
+      },
+      "run": {
+        "parameters": [
+          [
+            "work_code",
+            "Code"
+          ]
+        ],
+        "result": {
+          "Result": [
+            "Byte",
+            "Code"
+          ]
+        }
+      }
+    },
+    "fingerprint": "88ba6504b3da72eb75f8a52394585864de4afe02cc25df9ac3e44863f82da66f"
+  },
+  "selected": {
+    "run": {
+      "profile": "scalar-0",
+      "module": "pattern_scope_local",
+      "domains": {
+        "Byte": [
+          0,
+          63
+        ],
+        "Code": [
+          0,
+          63
+        ]
+      },
+      "functions": {
+        "run": {
+          "parameters": [
+            [
+              "work_code",
+              "Code"
+            ]
+          ],
+          "result": {
+            "Result": [
+              "Byte",
+              "Code"
+            ]
+          }
+        }
+      },
+      "fingerprint": "0e2e1b4cdade13171ffa3fd2ab62ec1ca4f7217a5e71344ccab172f3a7d31d93"
+    },
+    "fallback_trap": {
+      "profile": "scalar-0",
+      "module": "pattern_scope_local",
+      "domains": {
+        "Byte": [
+          0,
+          63
+        ],
+        "Code": [
+          0,
+          63
+        ],
+        "Wide": [
+          0,
+          255
+        ]
+      },
+      "functions": {
+        "fallback_trap": {
+          "parameters": [
+            [
+              "wide",
+              "Wide"
+            ]
+          ],
+          "result": {
+            "Result": [
+              "Byte",
+              "Code"
+            ]
+          }
+        }
+      },
+      "fingerprint": "d97ef0201d9ffdd581da4f13aaccff32a46ff58b0ca839a635aebb7b32c27a0d"
+    }
+  },
+  "check_literals": {
+    "pattern": {
+      "status": "checked",
+      "profile": "scalar-0",
+      "functions": 5,
+      "core_admission": "not-run"
+    },
+    "match": {
+      "status": "checked",
+      "profile": "scalar-0",
+      "functions": 5,
+      "core_admission": "not-run"
+    },
+    "helper": {
+      "status": "checked",
+      "profile": "scalar-0",
+      "functions": 7,
+      "core_admission": "not-run"
+    }
+  },
+  "fingerprint_recipe": "sha256 of compact recursively sort_keys JSON without fingerprint, no LF; companion canonical files have exactly one final LF which mechanical hashing excludes",
+  "scope": "Exact Source API only. Full standalone api includes declared private Done domain; selected APIs close public parameter/result domains. No resources/sums/hosts/facts/experimental/public_admission keys.",
+  "runtime_ABI": "One word scalar public input; two live-on-Core-ok output words (ordinary Source Ok/Err tag and payload). Inline val true, shared valueInput absent/false per existing style-aware contract. Physical observer remains3-report-word typed Result2 bridge, no new Source ABI."
+}
