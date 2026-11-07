@@ -1,0 +1,173 @@
+{
+  "schema": "vive-scoped-origin-ordinary-qualification/1",
+  "status": "passed-selected-ordinary-subset-with-retained-first-failure",
+  "producer": "e1bc3c1c9060d59756647eb4494f187a8a4e1236",
+  "report": {
+    "blob": "8753afc920b8103ba2e2c8bbb59e7917636f4a70",
+    "bytes": 495618,
+    "archive_path": "attempt-02/report.json",
+    "actual_process_exit": 0
+  },
+  "authority": {
+    "manual_packet": "245e7c635ac024ddeac9c83f07a0d24c09735050",
+    "path_and_corpus_selection": "b6b5c860df77c72e9ce0717cc9049b54f45ad6d5",
+    "transport_addendum": "46cff39dce4bcf35f00d370b64d4aa16aa59b1d2",
+    "diagnostic_addendum": "1042c47d8c1857ad08fb032c5a4d10f46512feef",
+    "reader": "c0cfd19998398ba0b535ae3b0b065fc9826fd6a2",
+    "reader_blob": "418ea17a97b60eb91fbbffea9aa2780e47b6a65a",
+    "controller_blob": "e8f7e9e0782683c8011ccb43c725dcffe0ef2e51",
+    "independent_manual_blob": "b5a4d41f4ce17f28466e250a03b608b57c50afc2",
+    "compiler_tree": "2952ec757b32dd4400be848c45574ddafba72345",
+    "source_approval": "29ceb84e8f7352fdcfb1dfd5069b660d1dec589c",
+    "runtime_selection": "91018afd83d47c70610454e6e961c6d5bd267aed",
+    "installation": "622f67a3d9ad2bbf0f78f991c9ff9ee428f93f75",
+    "configured_members": 43,
+    "historical_query_build": "540c6c0c66f4e9baa93104aa3425f636ea90939b",
+    "historical_query_blob": "720751b17e2af30bb204c480952f007eec9962aa"
+  },
+  "actual_targets": {
+    "direct_calibrations": 2,
+    "workers": 40,
+    "total": 42,
+    "all_validated": true,
+    "raw_target_streams": 84,
+    "modes": [
+      0,
+      1
+    ],
+    "positive_worker_replies": 8,
+    "inner_refusals": 30,
+    "outer_budget_refusals": 2,
+    "positive_W_bytes": [
+      8501,
+      9328
+    ],
+    "outer_budget_frame_bytes": 52,
+    "unchanged_complete_W_cap": 16384,
+    "worker_reported_checked_queries": 16,
+    "source_predicted_worker_child_attempts": 36,
+    "independently_observed_worker_child_count": null,
+    "new_client_Reference_or_native_runs": 0
+  },
+  "selected_faults": [
+    "N01 schema and semantic selector",
+    "N02 unused-body ordinary name error",
+    "N03 successful Bool and two-file admission then profile refusal",
+    "N08 wrong artifact, wrong owner and genuine Core65",
+    "N11 collector binding and walk ceilings",
+    "N12 complete long-path frame refusal"
+  ],
+  "saved_controls": {
+    "calls": 630,
+    "new_workers": 0,
+    "N05": {
+      "calls": 6,
+      "editions": "unchanged original before/after corpus; equal requests/facts but different Source blobs",
+      "precise_refusal": "dependencies"
+    },
+    "N13": {
+      "calls": 624,
+      "mutations_per_mode": 156,
+      "immediate_unchanged_anchor_per_mutation": true,
+      "mutations": "one owner/shadow swap, thirteen descriptor removals and142 leaf alterations"
+    },
+    "limits": "Reused original data through exact original reader/runtime association; no new independent semantic histories."
+  },
+  "first_attempt": {
+    "producer": "86f212cb0de611355621791698d338adf2c8db2e",
+    "report_blob": "1e22700d58d29d6a861a1a5c33ab518fcf85549b",
+    "report_bytes": 42875,
+    "archive_path": "attempt-01/report.json",
+    "actual_process_exit": 1,
+    "calibrations_completed": 2,
+    "calibrations_validated": 1,
+    "workers": 0,
+    "saved_calls": 0,
+    "failure": "ReaderError calibration-stderr: manual loader-style PATH: line N prefix instead of Frontend PATH:number",
+    "correction": "Independent historical source trace; explicit diagnostic-only addendum; original report/streams/inputs retained",
+    "actual_target_calls_across_both_attempts": 44
+  },
+  "pre_target_R01": {
+    "status": "source/file review before targets",
+    "finding": "Archived query image mode0644 cannot be a direct executable pathname",
+    "fix": "Fresh owned exact-byte mode0700 copy for only the direct calibrations; archive untouched; sealed v1 and24 pure checks retained"
+  },
+  "saved_inspection": {
+    "source_commit": "6a0968658114187e15eb2879cd7025abd8d823a6",
+    "checker_blob": "ba632ba976631c48b17c3c8035281246622eb3c5",
+    "original_normal_and_optimized": true,
+    "public_maintained_path": true,
+    "restored_normal_and_optimized": true,
+    "raw_streams_checked": 84,
+    "saved_calls_reconstructed": 630,
+    "partial_producer_rejected_with_full_first_failure": true,
+    "first_consumer_failure_retained": "JSON-only comparator rejected rawbytes; six sites now use strict same_bytes",
+    "byte_regression": {
+      "positive": 3,
+      "unequal_or_type_confused": 7
+    },
+    "restored_projection": {
+      "files": 503,
+      "bytes": 3638197,
+      "excluded_only": [
+        "attempt-02/driver.stdout",
+        "attempt-02/driver.stderr"
+      ],
+      "rule": "Both sidecars stay in unchanged full630-member cache. Explicit byte/mode/SHA-verified producer view; no historical inode or live-file authority."
+    },
+    "limits": "Saved consistency only, not authentication of execution, producer freshness, artifact-source equivalence or new fault execution.",
+    "forbidden_attempts": []
+  },
+  "evidence": {
+    "group": "scoped-origin-ordinary",
+    "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05",
+    "asset": "surface-scoped-origin-ordinary-faults-20261107.tar.gz",
+    "url": "https://github.com/vive-code-lang/vive/releases/download/evidence-2026-11-05/surface-scoped-origin-ordinary-faults-20261107.tar.gz",
+    "directory": ".research-cache/evidence/pattern-in-scope/scoped-origin-ordinary-faults-20261107",
+    "inventory": "docs/artifacts/inventories/scoped-origin-ordinary-faults-20261107.json",
+    "members": 630,
+    "raw_bytes": 119861730,
+    "compressed_bytes": 36589132,
+    "sha256": "9b78bc774abea1eb9e3f08e125bcb90a57b54e151b0b7e6145dbbce9326c49fb",
+    "uploaded_downloaded_all_members_verified": true,
+    "standard_restore_verified": true,
+    "restored_saved_reader_verified": true,
+    "includes": "Both attempts, exact first/final inputs, reader/controller editions and pure receipts, independent source review, first consumer error and corrected data-reader receipts, LICENSE/NOTICE",
+    "verification": {
+      "asset": "surface-scoped-origin-ordinary-verification-20261107.tar.gz",
+      "url": "https://github.com/vive-code-lang/vive/releases/download/evidence-2026-11-05/surface-scoped-origin-ordinary-verification-20261107.tar.gz",
+      "directory": ".research-cache/evidence/pattern-in-scope/scoped-origin-ordinary-verification-20261107",
+      "inventory": "docs/artifacts/inventories/scoped-origin-ordinary-verification-20261107.json",
+      "members": 15,
+      "raw_bytes": 190598,
+      "compressed_bytes": 50799,
+      "sha256": "e09328c19c4a1ae727aaf38a1b21a3e7e4ec42453636d15a402b77d763ef7696",
+      "uploaded_downloaded_all_members_verified": true,
+      "standard_restore_verified": true
+    }
+  },
+  "remaining": [
+    "N04,N06,N07,N09,N10 and N08 closed-session executable variants; not all thirteen causal groups",
+    "Public context/editor and real mixed-body edited-file gate",
+    "Complete failure-inclusive agent task costs; preserve negative E05 and exceed minimum2x",
+    "General resource/generic/concurrency connectors and native refinement; no new language/default/ABI rule from this cohort"
+  ],
+  "compatibility": "Existing Core operations, signed-word transport and Source admission remain unchanged. Core113 source intake is separate from these historical540c/fbc tool observations; future live use requires matching refreshed tools.",
+  "pure_controls": {
+    "modes": [
+      0,
+      1
+    ],
+    "reader": {
+      "manual_worker_envelopes": 40,
+      "calibration_fixtures": 2,
+      "alternate_root_worker_envelopes": 40,
+      "alternate_root_calibrations": 2,
+      "precise_refusals": 191
+    },
+    "controller": {
+      "focused_helpers": 33,
+      "forbidden_attempts": 0
+    }
+  }
+}

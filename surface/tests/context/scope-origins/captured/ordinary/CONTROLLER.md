@@ -1,10 +1,11 @@
 # Selected ordinary origin faults
 
-The controller implements the manually frozen [ordinary subset](PLAN.md), using
-the [complete saved-data reader](READER.md) at `c0cfd1999`. Its source must be
-reviewed and committed before selecting a producing revision. The first partial
-calibration attempt is recorded below; forty workers and630 saved calls remain
-unrun until the separate retry records their exits and raw streams.
+The [qualification](results/summary.json) passes at `e1bc3c1c9`: two calibrations,
+forty workers and630 saved-reader calls, with actual exit0. The manually frozen
+[ordinary subset](PLAN.md) uses the [complete saved-data reader](READER.md) at
+`c0cfd1999`. Preserve its first partial attempt below and select reviewed committed
+source before any new run. Complete thirteen-group, editor and cost gates remain
+separate.
 
 The boundary is two direct historical-artifact calibrations followed by forty
 unchanged Python workers: four positive anchors and sixteen negative inputs in

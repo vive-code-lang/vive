@@ -13,6 +13,11 @@ The thirteen causal fault groups, mixed-body edits and full agent-task costs rem
 separate gates. Positive observations do not establish native refinement or a new
 static resource guarantee.
 
+The later [ordinary fault subset](ordinary/results/summary.json) passes42 target
+actors and630 separate saved-data comparisons at `e1bc3c1c9`, with its first
+partial failure and verified restoration retained. It does not complete all
+thirteen causal groups or expose a public context/editor basis.
+
 ## Fixed source and runtime
 
 | Selection | Bound object |

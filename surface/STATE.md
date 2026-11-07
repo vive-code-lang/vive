@@ -126,26 +126,28 @@ passes eight actors at `340fc3fc0`: immediate positive admission and precise
 after-consumption rejection in Source normal/-O and Core. Its 26-file release
 also restores exactly; these are separate from the original 662 runtime actors.
 
-The next [ordinary captured-fault packet](tests/context/scope-origins/captured/ordinary/PLAN.md)
-is frozen at `245e7c635`, with separate path selection `b6b5c860d`. It selects
-two direct artifact calibrations plus forty workers. The complete saved-data
-[reader](tests/context/scope-origins/captured/ordinary/READER.md) is frozen at
-`c0cfd1999`: normal and optimized checks each pass forty manual envelopes,
-two calibration fixtures, forty alternate-root envelopes, two alternate-root
-calibrations and 191 precise corruptions, with all process/import/encoding guards
-zero. The [controller](tests/context/scope-origins/captured/ordinary/CONTROLLER.md)
-retains the algorithm frozen at `b71050df3`; two independent reviews and Root's 33 helper checks per
-mode pass. The first actual `86f212cb0` attempt completed two calibrations and
-no workers: the good snapshot matched; the bad provider returned65/empty stdout,
-but a loader-style prefix failed exact comparison. Cold historical Frontend
-review supplies the explicit `1042c47d8` diagnostic correction; preserve the
-failed report and its separately retained inputs. The controller now pins that
-reader without changing its42/630 algorithm. Source review caught the archived
-image's mode0644 before execution; the separate `46cff39dc` transport addendum
-selects an exact-byte owned mode0700 copy while preserving the archive. Preserve the original
-runtime910 case root/corpus for reused controls. Thirteen full causal groups, actual mixed-body tool
-transactions and failure-inclusive model costs remain open. Preserve negative
-E05, the optional selected-readErr64 gap and the minimum 2× target.
+The [selected ordinary-fault qualification](tests/context/scope-origins/captured/ordinary/results/summary.json)
+passes at `e1bc3c1c9`: two direct calibrations, forty workers across both Python
+modes and 630 separately counted original-corpus reader calls. All 42 target actors
+validate and the process exits 0. Complete positive replies are 8,501–9,328 bytes;
+both long-path controls return the exact 52-byte outer refusal under the unchanged
+16 KiB cap. The 16 successful-worker queries are reported; 36 child attempts are
+source predictions, not independent PID observations.
+
+The first `86f212cb0` attempt remains retained: two calibrations, zero workers and
+an exact diagnostic-prefix mismatch. Historical Frontend review corrects only
+that literal. Source-only R01 also preserves the unexecuted0644 transport finding
+and exact-byte owned 0700 repair; archived input stays unchanged. There are 44
+actual target calls across both attempts. Preserve all original behavior oracles.
+
+The 630-file raw release and 15-file verification supplement pass download,
+standard restore and saved inspection. The strict reader accepts original and
+explicitly projected 503-file restored producer views normally and under `-O`;
+all 84 streams and 630 calls match. Both driver sidecars remain in the full cache.
+The first byte-comparator consumer error is retained separately. These checks do
+not authenticate execution or add native observations. Remaining causal groups,
+actual mixed-body tools and complete costs stay open; preserve negative E05,
+the optional selected-readErr64 gap and the minimum 2× target.
 
 Source admission remains one scalar Result pattern after one private `using`
 marker in a root-defined immediate block, with one simultaneous live owner.
@@ -194,6 +196,14 @@ providers, with existing scalar Surface boundaries. The local paired-reference
 check passes801 reviewed sources. Jeff's M5/native/prebuilt-package observations
 retain their own producing evidence; no local tool rebuild or runtime replay is
 claimed. General generic callback exposure remains outside this Surface gate.
+
+Contract 113 is integrated through `df86de9ee`, with 802 reviewed sources. Generic
+checked-call selection and caller-visible requirement values can change through
+receiver forwarding even though JSON field shapes stay fixed. Current Surface
+readers preserve that metadata; general generic admission remains separate.
+Future live queries/native work need matching refreshed tools. The historical
+540c/fbc observations retain their original builds. Contract 114's conditional
+disposal work remains with Jeff and needs its own review when published.
 
 ## Continue in this order
 
