@@ -34,7 +34,10 @@ index label, omitted tracing and a closed captured query, each immediately paire
 with its original healthy anchor in both Python modes: twelve workers proposed.
 Three [known workers](tests/context/scope-origins/captured/variants/SOURCE.md)
 pass Root and independent source/full43-proposal review and are committed at
-`33c123088`. External approvals, installation identities, receiver/controller and
+`33c123088`. Complete external approvals are committed at `ce2dcb39b`; the
+[fixed recipes](tests/context/scope-origins/captured/variants/RECIPE.md) at
+`b9080f6f5` pass 68 guarded metadata controls in both Python modes. No source
+bundle has been encoded. Installation identities, receiver/controller and
 launches remain unrun. The packet separates 20 predicted snapshot invocations, 18 predicted
 child attempts and twelve queries that healthy replies would report; there is
 no independent inner-process counter. N06/N07/N09/N10 remain queued separately.
@@ -52,8 +55,9 @@ A short body is not a binary-size result: A saves 20 body tokens in both screene
 encodings, while its emitted Core text is slightly larger. Minimum 2× whole-frame
 and complete task-cost gates remain open. The proposed A runtime gate uses 14
 unchanged independent histories, 28 Reference and 56 native observations across
-four artifacts, with eight owned executable retirements. It is unrun pending
-fresh tools, provider/owner-model intake and a reviewed driver. Jeff independently
+four artifacts, with eight owned executable retirements. Fresh tools and the
+provider/owner-model intake now pass. The runtime remains unrun pending the real
+process-transport gate and final driver review. Jeff independently
 reviewed the selected guard/consumption/sentinel expectations; that is source
 review, not the new runtime result.
 
@@ -61,7 +65,8 @@ The [Linux process helper](tests/cross_layer/LINUX-PROCESSES.md) at `fb8bf7aeb`
 keeps pipe IO separate from reaping and retains the leader through group cleanup.
 All twelve deterministic fake methods pass normally and under `-O`; discovery
 also passes and leaves subsequent ordinary Surface imports allowed. The six-case
-real owned-process smoke plan is being frozen separately. Keep the generic helper
+real owned-process smoke packet is frozen at `91bde9399`; its runner and
+supervisor are under source review, without actual OS observations. Keep the generic helper
 unchanged and track its portable race fix in #325. No A execution is selected
 until the real transport gate and complete driver review finish.
 
@@ -95,7 +100,7 @@ producers, inode identities or observations after a source update.
 1. Publish the focused checkpoint, then qualify the Linux process helper against
    the frozen real owned-process smoke controls. Core114 build/intake is complete;
    preserve its exact tools, source closure, independent literals and raw evidence.
-2. Finish the three trusted worker source approvals and bounded qualification.
+2. Finish the three trusted worker installation/receiver controls and bounded qualification.
    Keep the remaining causal groups distinct; do not widen ordinary requests or
    shorten complete frames to rescue overflow.
 3. Execute the separately reviewed A behavior gate with fresh approved tools,

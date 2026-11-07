@@ -674,11 +674,11 @@
     },
     "status": "fresh-Core114-tools-and-process-transport-qualification",
     "published_checkpoint": "b69645b1f8b7d5a3ac2365ecddbfcc3d18cdb32a",
-    "summary": "Actual Core114 Linux four-tool build and5actor intake pass;9959Coretheorems, exactReader snapshot andconditionaldisposal controls retained/restored45files. Three known trusted-origin worker sources are committed33c; full43 external approvals/recipes/12workers remainunrun. Linuxprocess transportfb8 passes12fake methods bothmodes/discovery; realOSsmoke andA176runtime remainopen. Minimum2x andwhole-agent costs remainopen.",
+    "summary": "Core114 Linux tools and five-actor intake pass with45 restored members. Three complete external origin maps and fixed recipes are committed;68 pure controls per Python mode pass, no encoding or12worker observations. Linux helper12fake methods pass; six-case realOS packet frozen, runner under review. A176 runtime and minimum2x whole-agent costs remain open.",
     "next_design": "surface/PLAN.md",
     "next": [
       "Publish current focused commits/checkpoint, then qualify the selectedLinuxprocess helper with independently frozen real owned-process smoke before binding A runtime transport. Preserve oldgenerichelper andtrackportablefix#325.",
-      "Approve three exactknown trusted-origin sources with full43 externallyaddressed maps, recipe/profile/receiver/controller before12pairedworkers. Keepremainingcausalgroups andoriginalfacts separate.",
+      "Freeze three installation identities from reviewed fixed recipes, then review receiver/controller before12pairedworkers; preserve remaining causal groups and original facts.",
       "Execute the reviewedA176behavior gate with exactfreshCore114tools/buildapproval, fixedprovider/owner model and14 unchangedhistories; no native-size orwhole-agent claim frombodytokenproxy.",
       "Qualify actualmixed-body context/tools/edittransactions andfailure-inclusivecosts againststrongfactoredCore, preservingnegativeE05 andminimum2x target."
     ],
@@ -955,7 +955,7 @@
         "complete_mode_product_pairs": 16,
         "retained_members": 63,
         "new_Core_Reference_native": 0,
-        "runtime_next": "176-actor plan;14 intended histories,28Ref/56native; fresh actual tools/approval still needed",
+        "runtime_next": "Actual Core114 tools and owner/provider intake pass;176-actor runtime remains unrun pending real transport gate and final driver review",
         "token_screen": "82to62 body;whole minimum2x missed;no modelcost claim"
       },
       "trusted_variants": {
@@ -965,12 +965,16 @@
         "packet": "surface/tests/context/scope-origins/captured/variants/",
         "variants": 3,
         "planned_workers": 12,
-        "status": "knownsources independentlyreviewed/committed; externalapproval/encoding/workerlaunchpending",
+        "status": "complete external maps and fixed recipes committed; encoded identities/receiver/controller/12workers pending",
         "snapshot_invocations_predicted": 20,
         "child_attempts_predicted": 18,
         "checked_queries_if_healthy_pass": 12,
         "independent_child_count": null,
-        "source_commit": "33c123088d290a895d00a15b629c1370eeebd871"
+        "source_commit": "33c123088d290a895d00a15b629c1370eeebd871",
+        "external_maps": "ce2dcb39b0e3e3c4d673e12b971c1076ceb06590",
+        "recipe_commit": "b9080f6f5",
+        "recipe_pure_controls_per_mode": 68,
+        "source_bundles_encoded": false
       },
       "process_safety": {
         "issue": 325,
@@ -983,9 +987,10 @@
           1
         ],
         "Root_discovery_methods": 12,
-        "actual_OS": "unrun; source/data6casepacketnext",
+        "actual_OS": "unrun; six-case manual packet frozen; runner/supervisor under source review",
         "generic_helper": "unchanged; portablebackgroundreapfix remainsopen",
-        "limits": "LinuxWNOWAIT/defaultSIGCHLD,noexternalreaper/noescapedpipeassumptions;fakeorderingdoesnotproveOSbehavior"
+        "limits": "LinuxWNOWAIT/defaultSIGCHLD,noexternalreaper/noescapedpipeassumptions;fakeorderingdoesnotproveOSbehavior",
+        "manual_packet_commit": "91bde93998fc8b5bbcb17e723060c0e15524bd03"
       }
     }
   },
