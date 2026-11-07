@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveScanSources
 import Vive.Compiler.Load
 import Vive.Core.Native.Prepare
 import Vive.Core.Native.WorkerBody
@@ -9,13 +10,12 @@ namespace Vive.Core.Native.Scan
 private def compileKernel (k : Kernel) : Result String := do
   let files : Source.Files := match k with
     | .find | .rfind => {
-        texts := [("byte_search.vive", include_str "../../../std/byte_search.vive"),
-          ("word_byte_lanes.vive", include_str "../../../std/word_byte_lanes.vive")]
+        texts := [("byte_search.vive", Sources.byteSearch), ("word_byte_lanes.vive", Sources.wordByteLanes)]
         dependencies := ({} : Std.HashMap String (List String)).insert
           "byte_search.vive" ["word_byte_lanes.vive"]
       }
-    | .finite => {texts := [("ieee_bits.vive", include_str "../../../std/ieee_bits.vive")]}
-    | _ => {texts := [("byte_scans.vive", include_str "../../../std/byte_scans.vive")]}
+    | .finite => {texts := [("ieee_bits.vive", Sources.ieeeBits)]}
+    | _ => {texts := [("byte_scans.vive", Sources.byteScans)]}
   let graph ← Compiler.fromFiles files
   let root := k.root
   let some proc := graph.procs.find? (·.decl.name == root) | throw s!"missing scan kernel '{root}'"

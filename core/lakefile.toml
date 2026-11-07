@@ -31,7 +31,14 @@ text = true
 name = "Vive"
 # Build every compiler module and its proof dependencies in the library.
 globs = ["Vive.*"]
-needs = ["structuralKeys", "byteScans", "byteSearch", "wordByteLanes", "ieeeBits"]
+
+[[lean_lib]]
+name = "ViveKeySource"
+needs = ["structuralKeys"]
+
+[[lean_lib]]
+name = "ViveScanSources"
+needs = ["byteScans", "byteSearch", "wordByteLanes", "ieeeBits"]
 
 [[lean_lib]]
 name = "ScannerControl"
