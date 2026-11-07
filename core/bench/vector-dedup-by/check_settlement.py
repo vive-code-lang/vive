@@ -4,9 +4,13 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 from typing import NamedTuple
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+from vector_replay import replay, schedule
+
 CORE = HERE.parents[1]
 SOURCE = HERE / "projected-owners.vive"
 KEY_TAG = 1 << 31
@@ -28,14 +32,8 @@ class Stock(NamedTuple):
     releases: list[int]
 
 
-def output(args, data=None):
-    return subprocess.run(args, input=data, text=True, stdout=subprocess.PIPE, check=True).stdout
-
-
-def tape(path, rows):
-    data = "".join(" ".join(map(str, row)) + "\n" for row in rows)
-    path.write_text(data)
-    return data
+def output(args):
+    return subprocess.check_output(args, text=True)
 
 
 def stock_cases(adjacent):
@@ -65,9 +63,8 @@ def check_mode(issuer, work, stock_exe, rust, adjacent):
     native = issuer / ".lake/build/bin/nativeC"
     (work / "unit.c").write_text(output([native, "export", SOURCE, entry, "vive_owners"]))
     cases = stock_cases(adjacent)
-    inputs = tape(work / "cases.tsv", cases)
-    observed = output([stock_exe, *(["--adjacent"] if adjacent else [])], inputs)
-    (work / "stock.tsv").write_text(observed)
+    inputs = schedule(work / "cases.tsv", cases)
+    observed = replay([stock_exe, *(["--adjacent"] if adjacent else [])], inputs, work / "stock.tsv").read_text()
     stock = {}
     for case, line in zip(cases, observed.splitlines(), strict=True):
         digest, calls, comparisons, settlements, *releases = map(int, line.split())
@@ -78,13 +75,13 @@ def check_mode(issuer, work, stock_exe, rust, adjacent):
         if case == Case(case.length, case.shape) and case.length:
             allocations = 1 + case.length + (0 if adjacent else stock[case].calls)
             trials.extend((case, denied) for denied in range(allocations))
-    inputs = tape(work / "native.inputs", ((*case, denied) for case, denied in trials))
+    inputs = schedule(work / "native.inputs", ((*case, denied) for case, denied in trials))
     profiles = {"release": ["-O3"], "fatal": ["-O2", "-fsanitize=address,undefined", "-fno-sanitize-recover=all"]}
     for name, flags in profiles.items():
         exe = work / name
         output([os.environ.get("CC", "clang"), "-std=c11", *flags, *(["-DADJACENT"] if adjacent else []),
                 "-I", work, "-I", issuer / "runtime", HERE / "settlement_host.c", "-o", exe])
-        (work / (name + ".tsv")).write_text(output([exe], inputs))
+        replay([exe], inputs, work / (name + ".tsv"))
     native_rows = (work / "release.tsv").read_text()
     assert native_rows == (work / "fatal.tsv").read_text()
 

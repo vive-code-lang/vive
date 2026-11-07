@@ -8,6 +8,9 @@ import subprocess as sp
 import sys
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+from vector_replay import replay, schedule
+
 CORE = HERE.parents[1]
 MASK = 2**64-1
 
@@ -56,10 +59,6 @@ def model(case, denied):
     for _,tag in reversed(kept):
         h = fold(h,tag)
     return 1,h,n+1,visits,[k for k,_ in kept],drops+kept[::-1]
-
-
-def tape(rows):
-    return ''.join(' '.join(map(str,row))+'\n' for row in rows)
 
 
 def pairs(s):
@@ -124,8 +123,7 @@ def run(out,issuer):
     sp.run([os.environ['RUSTC'],'--edition=2021','-O',HERE/'stock.rs','-o',out/'stock'],check=True)
     cases=list(product((0,1,2,5,9,17,31),range(4),range(2),range(4),(0,1,2,3,4,7,14,31,61)))
     cases.extend(product((2,5,9,17),range(4),(0,),(4,),(0,1,2,3,7)))
-    stock=sp.check_output([out/'stock'],input=tape(cases),text=True)
-    (out/'stock.tsv').write_text(stock)
+    stock = replay([out/'stock'], schedule(out/'stock.inputs', cases), out/'stock.tsv').read_text()
     for case,row in zip(cases,stock.splitlines(),strict=True):
         h,reads,ids,drops=row.split('|')
         _,value,_,visits,kept,events=model(case,-1)
@@ -133,16 +131,16 @@ def run(out,issuer):
     trials=[(*c,-1) for c in cases]
     # Every setup allocation can refuse, before any comparator sees an owner.
     trials += [(*c,d) for c in cases if c[2:]==(0,2,0) for d in range(c[0]+2)]
-    (out/'cases.tsv').write_text(tape(trials))
+    direct_inputs = schedule(out/'cases.tsv', trials)
     # Modes 2 and 3 drive the public cursor instead of the direct callbacks.
     cursor_trials = [(n, shape, method + 2, rule, stop, denied)
                      for n, shape, method, rule, stop, denied in trials]
+    cursor_inputs = schedule(out/'cursor.inputs', cursor_trials)
     streams=[]
     for role in ('pristine','observed'):
-        rows=sp.check_output([out/role/'native'],input=tape(trials),text=True)
-        (out/(role+'.tsv')).write_text(rows);streams.append(rows.splitlines())
-        cursor = sp.check_output([out/role/'native'], input=tape(cursor_trials), text=True)
-        (out/('cursor-'+role+'.tsv')).write_text(cursor)
+        rows = replay([out/role/'native'], direct_inputs, out/(role+'.tsv')).read_text()
+        streams.append(rows.splitlines())
+        cursor = replay([out/role/'native'], cursor_inputs, out/('cursor-'+role+'.tsv')).read_text()
         assert cursor == rows, role
     visits_total=refusals=interruptions=0;refs=[]
     for index,((*case,d),plain,seen) in enumerate(zip(trials,*streams,strict=True)):
