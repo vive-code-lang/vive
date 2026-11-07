@@ -34,9 +34,17 @@ private proc select_pair in child:mutslice<Ticket> guard:mutslice<Ticket> a:word
 ranges:
   call slice_get_disjoint_mut child a b c d state -> accepted refused
 select:
-  eq kind 1 -> inclusive indices
+  eq kind 1 -> inclusive others
 inclusive:
   call slice_get_disjoint_inclusive_mut child a b c d state -> accepted refused
+others:
+  eq kind 2 -> indices ends
+ends:
+  eq kind 4 -> first last
+first:
+  call slice_split_first_mut child state -> accepted refused
+last:
+  call slice_split_last_mut child state -> accepted refused
 indices:
   call slice_get_disjoint_indices_mut child a c state -> accepted refused
 accepted:
