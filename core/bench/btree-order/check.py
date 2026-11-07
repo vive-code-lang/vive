@@ -98,6 +98,8 @@ def refusals(tmp):
              'hit:\n  return ok\nmiss:\n  return err\nend\n')
     for name,body,reason in [
         ('dispose','proc bad in value:Scheduled ok - err -\n  drop value\n  return ok\nend\n','no implicit disposer'),
+        ('remove-value', 'proc bad in tree:BTreeMap<Scheduled,word> q:ref<Scheduled> v?:word ok = v err =\n'
+                         '  call btree_remove<Scheduled,word> tree q v ?\n  return ok\nend\n', 'implicit disposer'),
         ('occupied-entry',entry,'implicit disposer'),
         ('hash','proc bad in value:ref<Scheduled> h?:word ok = h err =\n  ref.hash h value\n  return ok\nend\n','key bound'),
     ]:

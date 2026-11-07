@@ -131,9 +131,9 @@ lookup:
   call observe resident h else bad_hit
   drop resident
   drop item
-  drop q
   drop view
-  call btree_take<Scheduled,word> map key pair else bad_key
+  call btree_remove_entry<Scheduled,word> map q pair else bad_query
+  drop q
   call finish_pair pair h else bad_key
   jump found
 missing:
@@ -146,8 +146,9 @@ found:
 bad_hit:
   drop resident
   drop item
-  drop q
   drop view
+bad_query:
+  drop q
 bad_key:
   call finish key h -> cleanup cleanup
 cleanup:
