@@ -1027,5 +1027,14 @@
       "restore_format": "evidence-cache-v1",
       "inventory": "docs/artifacts/inventories/scoped-origin-trusted-variants-20261107.json"
     }
+  ],
+  "core-stdlib-composition": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "core-stdlib-composition-20261107.tar.gz",
+      "directory": "benchmarks/results/2026-11-07-stdlib-composition",
+      "bytes": 8344802,
+      "source_revision": "554c1981ea53826ae975e4eb928174c3d97d9b25"
+    }
   ]
 }

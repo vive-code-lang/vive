@@ -19,6 +19,8 @@ The default run measures 36 native cases across 27 workloads. Each case checks i
 
 The [32-case unification comparison](results/2026-11-02-curated/README.md) took 3.07–3.11 s on an M5 Max and 2.62–2.64 s on a Xeon Platinum 8573C with prepared products. Four cases added for loop optimization cover checked partial writes, hash collision chains and two-dimensional scheduling.
 
+The [standard-library qualification](results/2026-11-07-stdlib-composition/README.md) compares empty, singleton and growing hash collections and shared vector deduplication on M5 and Xeon.
+
 The [checked SSA study](results/2026-11-03-checked-ssa/README.md) measures procedure construction and complete C export. It includes a stage profile for PNG and a comparison of every observed bounds decision. The [Core compile-time comparison](results/2026-11-03-core-compile-time/README.md) measures faster SSA construction on linked modules and wide frames, with byte-for-byte C and Rust output comparisons.
 
 The [typed loop and container comparison](results/2026-11-03-typed-loop-bodies/README.md) separates runtime, Core optimization, C export and Clang compilation across 44 native cases on M5 Max and Xeon 8573C.
