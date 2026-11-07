@@ -1,0 +1,23 @@
+module pattern_scope_shape_prefix;
+pub domain Byte = 0..63;
+pub domain Code = 0..63;
+domain Done = 0..0;
+resource Reader using close_reader;
+open_reader() -> Result[Reader,Code];
+read_reader(edit h:Reader) -> Result[Byte,Code];
+close_reader(take h:Reader) -> Result[Done,Code];
+
+ready_work(ready:Bool) -> Result[Byte,Code] {
+  if ready { return Ok(0); }
+  return Err(7);
+}
+
+pub run(ready:Bool) -> Result[Byte,Code] {
+  using replace h := open_reader();
+  prepared := ready_work(ready)?;
+  Ok(v) := read_reader(h) else {
+    return Err(0);
+  }
+  done := close_reader(h)?;
+  return Ok(v);
+}

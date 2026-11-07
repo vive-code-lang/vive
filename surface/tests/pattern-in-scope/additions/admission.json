@@ -1,0 +1,83 @@
+{
+  "schema": "same-function-pattern-scope-additive-admission/1",
+  "status": "private-source-only-before-implementation",
+  "provider": {
+    "git": "7a9aa1b858579e54110695b1252e3bf868365551",
+    "path": "surface/tests/resources/count-iteration/preserved/provider.vive",
+    "blob": "aa3cdb92e5f1d93ce57dcd991b9fdff7f07fb614",
+    "imports": []
+  },
+  "cases": [
+    {
+      "id": "A01-extra-direct-acquire",
+      "sources": {
+        "keep": "additions/admission/A01-extra-direct-acquire-keep.vive",
+        "replace": "additions/admission/A01-extra-direct-acquire-replace.vive"
+      },
+      "policies": [
+        "keep",
+        "replace"
+      ],
+      "expected": {
+        "admission": "refused",
+        "code": "S_SCOPE",
+        "token_text": "open_reader",
+        "line": 13,
+        "column": 9
+      },
+      "cause": "A second typed OwnerCall.acquire occurs while marked h is live. The acquisition is after the pattern, so a consuming prefix cannot mask this cause. Its selected owner is explicitly settled; ordinary two-owner custody has no independent loss.",
+      "normal_precedence": "Source reasoning only: other is consumed on its continuing arm; close(other)? consumes other before propagation, leaving only marked h for the existing failure-site planner; both continuing arms rejoin with h. The new one-live-owner violation is selected only after complete ordinary validation.",
+      "classification": "Root-selected-new-bounded-profile-decision-before-implementation",
+      "runtime": "admission-only; no native replay with the one-open observer",
+      "diagnostic_message": "Exact wording is not selected from implementation output; category and authored token anchor are independent contract literals."
+    },
+    {
+      "id": "A02-acquiring-scalar-helper",
+      "sources": {
+        "keep": "additions/admission/A02-acquiring-scalar-helper-keep.vive",
+        "replace": "additions/admission/A02-acquiring-scalar-helper-replace.vive"
+      },
+      "policies": [
+        "keep",
+        "replace"
+      ],
+      "expected": {
+        "admission": "refused",
+        "code": "S_RESOURCE",
+        "token_text": "acquire_scalar",
+        "line": 23,
+        "column": 11
+      },
+      "cause": "The scalar-returning Source helper acquires and settles its own Reader while caller h is live. The existing typed acquiring-helper closure already refuses this call as S_RESOURCE; new profile checks must not replace that cause with S_SCOPE.",
+      "normal_precedence": "Source reasoning only: the helper itself acquires with no incoming duty, closes its exact acquired owner before ordinary return/propagation, and returns only a scalar Result. Existing ownership.expression nevertheless refuses its call from a live-owner caller; a scalar return type is not evidence that the helper cannot acquire.",
+      "classification": "preserve-existing-custody-cause",
+      "runtime": "admission-only; no native replay with the one-open observer",
+      "diagnostic_message": "Exact wording is not selected from implementation output; category and authored token anchor are independent contract literals."
+    },
+    {
+      "id": "A03-conditional-consuming-prefix",
+      "sources": {
+        "keep": "additions/admission/A03-conditional-consuming-prefix-keep.vive",
+        "replace": "additions/admission/A03-conditional-consuming-prefix-replace.vive"
+      },
+      "policies": [
+        "keep",
+        "replace"
+      ],
+      "expected": {
+        "admission": "refused",
+        "code": "S_SCOPE",
+        "token_text": "close_reader",
+        "line": 13,
+        "column": 13
+      },
+      "cause": "A typed explicit taking call occurs in the prefix before the root-list pattern, even though its branch then returns. This is a deliberate initial-profile exclusion; a continuing branch with no consumption does not make the consumed branch supported.",
+      "normal_precedence": "Source reasoning only: taking close consumes h before either propagation or the successful return. The false branch retains h and alone reaches the pattern. Complete ordinary custody therefore has no conflicting continuing live states; the new temporary prefix rule selects S_SCOPE at the taking call.",
+      "classification": "Root-selected-new-bounded-profile-decision-before-implementation",
+      "runtime": "admission-only; no native replay with the one-open observer",
+      "diagnostic_message": "Exact wording is not selected from implementation output; category and authored token anchor are independent contract literals."
+    }
+  ],
+  "ordinary_precedence": "Complete original pattern/type/custody checking precedes selection of collected new-profile violations. A02 is deliberately an existing S_RESOURCE, not a new S_SCOPE.",
+  "limits": "No compiler/parser/helper import, query, test, build, Reference/native/model execution. Not target observations or proof of provider/native correctness. Owning-variant/transition producer closure requirements are separately metadata-only until a fully valid matched Source control is frozen."
+}

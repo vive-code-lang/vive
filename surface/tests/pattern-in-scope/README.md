@@ -6,11 +6,12 @@ The feature is unimplemented at this freeze; current same-function S_SCOPE remai
 - [Contract](CONTRACT.md) and [selected boundaries](DECISIONS.md).
 - [Manual policy histories](cases.json), [API literals](api.json) and [refusals](refusals.json).
 - [Exact budget derivation](BUDGETS.md) and [boundary sources](budgets.json).
+- [Additive scalar forms](additions/README.md), [owner/prefix causes](additions/admission.json)
+  and [typed owner-bound review](additions/OWNER-GUARD.md).
 - [Continuation proposal](ROOT-ELABORATION.md) and [independent critique](ELABORATION-REVIEW.md).
 
 Preserve the original main32 policy answers, six programs and budget inputs.
-Exact budget files and additive scalar-form/owner controls are frozen in
-separate follow-on commits before implementation. Historical #313
+Additive40 policy answers remain a separate informed cohort. Historical #313
 packets and their original S_SCOPE answers are copied exactly or referenced by
 immutable Git revision; new admission must use an explicit migration record.
 Do not adjust these expected answers from implementation feedback. Source-only

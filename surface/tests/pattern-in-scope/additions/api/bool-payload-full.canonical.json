@@ -1,0 +1,1 @@
+{"domains":{"Byte":[0,63],"Code":[0,63],"Done":[0,0]},"functions":{"run":{"parameters":[["work_code","Code"]],"result":{"Result":["Bool","Code"]}}},"module":"pattern_scope_shape_bool_payload","profile":"scalar-0"}

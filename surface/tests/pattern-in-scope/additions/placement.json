@@ -1,0 +1,57 @@
+{
+  "schema": "same-function-pattern-scope-initial-placement/1",
+  "status": "Root-selected-initial-profile-before-implementation",
+  "eligible": "The pattern is in the root-defined mixed function's immediate authored statement list after its single using marker. After is not adjacent: pure/fallible scalar prefixes and retained Result binds are allowed. Any typed explicit consuming-owner operation in that prefix is S_SCOPE at the taking call, including a branch that consumes then returns.",
+  "limits": "Only newly mixed functions. Existing unmarked/nested pattern, ordinary match, loop and linked profiles remain unchanged. No compiler executed.",
+  "exclusions": [
+    {
+      "id": "before-acquisition",
+      "source": "additions/placement/before-acquisition.vive",
+      "status": "Root-selected-initial-profile-exclusion-before-implementation",
+      "expected": {
+        "admission": "refused",
+        "token_text": "Ok",
+        "line": 13,
+        "column": 3,
+        "code": "S_SCOPE"
+      },
+      "cause": "Pattern precedes the marker; it is not in the initial acquired-region profile.",
+      "qualification": "Root-selected new first-profile decision; not old diagnostic evidence or an executed control. Ordinary pattern/type/custody errors retain precedence."
+    },
+    {
+      "id": "after-close",
+      "source": "additions/placement/after-close.vive",
+      "status": "Root-selected-initial-profile-exclusion-before-implementation",
+      "expected": {
+        "admission": "refused",
+        "token_text": "close_reader",
+        "line": 14,
+        "column": 11,
+        "code": "S_SCOPE"
+      },
+      "cause": "A typed explicit consuming-owner operation occurs in the prefix. Its taking call selects S_SCOPE; scalar pattern RHS avoids a masking use-after-consume.",
+      "qualification": "Root-selected new first-profile decision; not old diagnostic evidence or an executed control. Ordinary pattern/type/custody errors retain precedence.",
+      "prior_proposal": {
+        "token_text": "Ok",
+        "line": 15,
+        "column": 3,
+        "status": "superseded-before-freeze-by-Root-taking-call-decision"
+      }
+    },
+    {
+      "id": "nested-pattern",
+      "source": "additions/placement/nested-pattern.vive",
+      "status": "Root-selected-initial-profile-exclusion-before-implementation",
+      "expected": {
+        "admission": "refused",
+        "token_text": "Ok",
+        "line": 15,
+        "column": 5,
+        "code": "S_SCOPE"
+      },
+      "cause": "Pattern is inside a nested statement list; moving the enclosing tail would require an additional placement contract.",
+      "qualification": "Root-selected new first-profile decision; not old diagnostic evidence or an executed control. Ordinary pattern/type/custody errors retain precedence."
+    }
+  ],
+  "decision_record": "DECISIONS.md"
+}
