@@ -192,6 +192,7 @@ test-ffmpeg-unit:
 
 test-ffmpeg-bindings: core-native-c
 	$(PYTHON) ports/ffmpeg/tests/bindings/qoi_codec.py
+	$(PYTHON) ports/ffmpeg/tests/bindings/bmp_encode.py
 
 test-ffmpeg-upstream:
 	$(PYTHON) ports/ffmpeg/tests/upstream/qoi_callbacks.py $(FFMPEG_TEST_ARGS)
