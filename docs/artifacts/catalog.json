@@ -680,5 +680,21 @@
       "bytes": 49319,
       "source_revision": "5623ee243f41c9d4328dba9d3d2a02db05de4381"
     }
+  ],
+  "e05-supplied-study": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "surface-e05-supplied-study-20261107.tar.gz",
+      "directory": "docs/research/results/surface-custody-context/e05-supplied-study",
+      "bytes": 5434865,
+      "source_revision": "1d63a712d748744b04cb3ba3732c5b0ba9bd0a35"
+    },
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "surface-e05-supplied-study-restored-20261107.tar.gz",
+      "directory": "docs/research/results/surface-custody-context/e05-supplied-study",
+      "bytes": 197299,
+      "source_revision": "1d63a712d748744b04cb3ba3732c5b0ba9bd0a35"
+    }
   ]
 }
