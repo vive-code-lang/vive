@@ -246,52 +246,83 @@ class _Expand:
         return output
 
     def statements(self, nodes):
-        output = []
-        for index, node in enumerate(nodes):
-            if id(node) in self.patterns.records:
-                if id(node) in self.patterns.used:
-                    fail('S_SCOPE', 'mixed pattern continuation was rebuilt twice', node.token)
-                self.patterns.used.add(id(node))
-                _, original, tag, _ = self.patterns.records[id(node)]
-                if node is not original or node.kind != 'match':
-                    fail('S_SCOPE', 'mixed pattern continuation changed identity', node.token)
-                arms = []
-                for arm in node.value:
-                    cleaned = self.clean(arm)
-                    if arm.token.text == tag:
-                        # The original arm is empty. Charge it once, then move
-                        # this actual list's one lexical tail into that arm.
-                        cleaned.children = self.statements(nodes[index+1:])
-                    arms.append(cleaned)
-                cleaned = self.node('match', node.token, value=arms,
-                                    children=[self.clean(node.children[0])])
-                cleaned.constructor = node.constructor
-                output.append(cleaned)
+        output, pending, index = [], [], 0
+        while True:
+            while index < len(nodes):
+                node = nodes[index]
+                if id(node) in self.patterns.records:
+                    if id(node) in self.patterns.used:
+                        fail('S_SCOPE', 'mixed pattern continuation was rebuilt twice', node.token)
+                    self.patterns.used.add(id(node))
+                    _, original, tag, _ = self.patterns.records[id(node)]
+                    if node is not original or node.kind != 'match':
+                        fail('S_SCOPE', 'mixed pattern continuation changed identity', node.token)
+                    arms = []
+                    for arm_index, arm in enumerate(node.value):
+                        cleaned = self.clean(arm)
+                        if arm.token.text == tag:
+                            # As before, clean/charge this empty arm before its
+                            # lexical suffix, and remaining arms after that suffix.
+                            pending.append(('pattern', output, node, arms, arm_index + 1, cleaned))
+                            output, index = [], index + 1
+                            break
+                        arms.append(cleaned)
+                    else:
+                        # Normal mixed validation guarantees a selected arm. Keep
+                        # the old no-selected-arm behavior for internal callers.
+                        cleaned = self.node('match', node.token, value=arms,
+                                            children=[self.clean(node.children[0])])
+                        cleaned.constructor = node.constructor
+                        output.append(cleaned)
+                        index = len(nodes)
+                    continue
+                value = node.children[0] if node.kind in ('bind', 'assign', 'return') else None
+                if value is not None and value.kind == 'propagate' and id(value) in self.failures:
+                    live, _ = self.failures[id(value)]
+                    caught = self.fresh(node.token)
+                    result = node.token if node.kind == 'bind' else self.fresh(node.token)
+                    pending.append(('propagate', output, node, live, caught, result))
+                    # Work on this same list from the next index. Each suffix has
+                    # one consumer; do not copy nodes[index + 1:] at every prefix.
+                    output, index = [], index + 1
+                    continue
+                if node.kind == 'return' and id(node) in self.failures:
+                    live, error_type = self.failures[id(node)]
+                    carry = self.fresh(node.token)
+                    output.append(self.node('bind', carry, value=error_type,
+                                            children=[self.clean(value.children[0])]))
+                    output.extend(self.cleanup(live, carry, node.token))
+                else:
+                    output.append(self.clean(node))
+                index += 1
+            if not pending:
                 return output
-            value = node.children[0] if node.kind in ('bind', 'assign', 'return') else None
-            if value is not None and value.kind == 'propagate' and id(value) in self.failures:
-                live, _ = self.failures[id(value)]
-                caught = self.fresh(node.token)
-                result = node.token if node.kind == 'bind' else self.fresh(node.token)
-                continuation = self.statements(nodes[index+1:])
+            kind, prefix, node, first, second, third = pending.pop()
+            if kind == 'propagate':
+                live, caught, result = first, second, third
+                continuation = output
                 if node.kind == 'assign':
                     continuation.insert(0, self.node('assign', node.token,
                                                     children=[self.name(result)]))
                 good = self.node('arm', replace(node.token, text='Ok'), value=[result], children=continuation)
                 bad = self.node('arm', replace(node.token, text='Err'), value=[caught],
                                 children=self.cleanup(live, caught, node.token))
-                output.append(self.node('match', node.token, value=[bad, good],
-                                        children=[self.clean(value.children[0])]))
-                return output
-            if node.kind == 'return' and id(node) in self.failures:
-                live, error_type = self.failures[id(node)]
-                carry = self.fresh(node.token)
-                output.append(self.node('bind', carry, value=error_type,
-                                        children=[self.clean(value.children[0])]))
-                output.extend(self.cleanup(live, carry, node.token))
+                cleaned = self.node('match', node.token, value=[bad, good],
+                                    children=[self.clean(node.children[0].children[0])])
             else:
-                output.append(self.clean(node))
-        return output
+                arms, arm_index, selected = first, second, third
+                selected.children = output
+                arms.append(selected)
+                for remaining in range(arm_index, len(node.value)):
+                    arms.append(self.clean(node.value[remaining]))
+                cleaned = self.node('match', node.token, value=arms,
+                                    children=[self.clean(node.children[0])])
+                cleaned.constructor = node.constructor
+            prefix.append(cleaned)
+            output = prefix
+            # The suspended invocation returned immediately after rebuilding its
+            # suffix. Resume its parent, rather than traversing the tail again.
+            nodes, index = (), 0
 
 
 def probe(source, library=None, *, source_name=None, experimental_loops=False, terminal_sharing=False,

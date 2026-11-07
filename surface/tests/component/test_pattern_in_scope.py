@@ -15,7 +15,7 @@ import unittest
 from unittest.mock import patch
 
 from surface.compiler.core_calls import CoreLibrary
-from surface.compiler.failure_scopes import probe, walk
+from surface.compiler.failure_scopes import _Parser, probe, walk
 from surface.compiler.frontend import Checked, Diagnostic, Emitter
 from surface.compiler.modules import load
 from surface.compiler.ownership import check_ownership
@@ -411,6 +411,68 @@ pub run() -> Result[Byte,Code] {
         with patch('surface.compiler.failure_scopes._Expand.charge', return_value=None):
             checked = load(path, self.library())
         self.assert_ordinary(checked)
+
+
+    def flat_scope(self, count, policy='keep'):
+        source = (HERE / ('sources/pattern/' + policy + '.vive')).read_text()
+        marker = '  using ' + policy + ' h := open_reader();\n'
+        self.assertEqual(source.count(marker), 2)
+        prefix = ''.join('  p%d := read_reader(h)?;\n' % n for n in range(count))
+        return source.replace(marker, marker + prefix, 1)
+
+    def test_flat_scope_refuses_generated_overflow_without_host_recursion(self):
+        # Both raw forms remain inside the independently recorded input caps.
+        for policy in ('keep', 'replace'):
+            for count, tokens, raw_nodes in ((984, 8067, 3967), (999, 8187, 4027)):
+                source = self.flat_scope(count, policy)
+                parser = _Parser(source, source_name='candidate.vive')
+                _, _, functions = parser.parse()
+                self.assertEqual(len(parser.tokens) - 1, tokens)
+                self.assertEqual(sum(1 for fn in functions.values() for _ in walk(fn.body)), raw_nodes)
+                for engine in ENGINES:
+                    with self.subTest(policy=policy, count=count, engine=engine):
+                        with self.assertRaises(Diagnostic) as caught:
+                            self.checked_text(source, engine)
+                        self.assertEqual(caught.exception.code, 'S_LIMIT')
+                        self.assertEqual(caught.exception.message,
+                                         'failure-scope expansion exceeds 8192 syntax nodes')
+
+    def test_flat_scope_keeps_near_limit_admission_and_slot_refusal(self):
+        source = self.flat_scope(625)
+        for engine in ENGINES:
+            with self.subTest(engine=engine):
+                checked = self.checked_text(source, engine)
+                self.assertEqual(checked.failure_scope_report['expanded_syntax_nodes'], 8184)
+                self.assertIs(checked._ownership_validated, True)
+                self.assertIs(checked.failure_scope_report['ordinary_custody_rechecked'], True)
+                check_ownership(checked)
+                self.assert_json(checked.api(), self.api['full'])
+                for emit in (lambda: Emitter(checked).program_export('run'),
+                             lambda: emit_shared(checked, 'run')):
+                    with self.assertRaises(Diagnostic) as caught:
+                        emit()
+                    self.assertEqual(caught.exception.record(), dict(code='S_LIMIT',
+                        message='generated slot budget exceeded', line=1, column=1))
+
+    def test_flat_scope_preserves_existing_first_overflow_span(self):
+        for count, line, column in ((626, 646, 24), (900, 284, 3)):
+            for engine in ENGINES:
+                with self.subTest(count=count, engine=engine):
+                    with self.assertRaises(Diagnostic) as caught:
+                        self.checked_text(self.flat_scope(count), engine)
+                    self.assert_cause(caught.exception, dict(code='S_LIMIT', line=line, column=column))
+                    self.assertEqual(caught.exception.message,
+                                     'failure-scope expansion exceeds 8192 syntax nodes')
+
+    def test_flat_scope_reports_ordinary_name_error_before_expansion(self):
+        source = self.flat_scope(984)
+        self.assertEqual(source.count('return Ok(v);'), 2)
+        source = source.replace('return Ok(v);', 'return Ok(missing_payload);', 1)
+        for engine in ENGINES:
+            with self.subTest(engine=engine):
+                with self.assertRaises(Diagnostic) as caught:
+                    self.checked_text(source, engine)
+                self.assert_cause(caught.exception, dict(code='S_NAME', token_text='missing_payload'))
 
 
 if __name__ == '__main__':
