@@ -18,6 +18,11 @@ path = "std/byte_search.vive"
 text = true
 
 [[input_file]]
+name = "wordByteLanes"
+path = "std/word_byte_lanes.vive"
+text = true
+
+[[input_file]]
 name = "ieeeBits"
 path = "std/ieee_bits.vive"
 text = true
@@ -26,7 +31,7 @@ text = true
 name = "Vive"
 # Build every compiler module and its proof dependencies in the library.
 globs = ["Vive.*"]
-needs = ["structuralKeys", "byteScans", "byteSearch", "ieeeBits"]
+needs = ["structuralKeys", "byteScans", "byteSearch", "wordByteLanes", "ieeeBits"]
 
 [[lean_lib]]
 name = "ScannerControl"

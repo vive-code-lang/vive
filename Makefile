@@ -129,6 +129,10 @@ test-core-host-integration:
 	$(PYTHON) core/tests/integration/scan_views.py
 	$(PYTHON) core/tests/integration/initialization/check.py
 
+.PHONY: test-core-build-inputs
+test-core-build-inputs:
+	$(PYTHON) core/tests/integration/embedded_sources.py
+
 .PHONY: test-core-packages
 test-core-packages:
 	cd core && lake build packageCore
