@@ -177,3 +177,13 @@ why full interface freshness matters, and how a small explicit installation may
 avoid rereading unrelated mutable checkout inputs. Loader/query seals, actual
 edit behavior and complete costs remain unqualified; no public basis or new
 compiler distribution default is selected.
+
+
+### Authored origins through elaboration
+
+[Source-location and identity review](../docs/research/authored-origin-correspondence.md)
+compares pinned Rust MIR, MLIR and Clang mechanisms. It informs the independent
+[scoped-origin controls](tests/context/scope-origins/PLAN.md), preserving authored
+visibility, explicit transformation lineage and final Binding identity. The
+internal experiment is default-off; public facts/edit authority, native mapping
+and whole-agent savings remain separately unqualified.
