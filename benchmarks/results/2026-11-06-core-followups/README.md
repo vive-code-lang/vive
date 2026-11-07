@@ -36,3 +36,7 @@ The [worker-emission file split](worker-emission.md) compares incremental compil
 The [DocID and PNG Paeth replay](native-rows.md) compares the frozen and current native rows on two CPUs and measures Paeth separately in the registered decoder.
 
 The [Regolith storage-key replay](regolith-storage-keys.md) compares the maintained Rust binding with both retired issuers and measures the call boundary on the original short keys.
+
+The [Sobel and square-root replay](sobel.md) isolates multiview bounds savings, checks shortened outputs and compares the native target profiles against the original floating-point and CPU-mask observations.
+
+[Native text timings across link placements](text-placement.md) regrades the original bounds-check controls and measures a complete mixed UTF-8 request at sixteen known addresses.
