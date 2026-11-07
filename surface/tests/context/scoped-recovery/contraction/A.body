@@ -1,0 +1,10 @@
+{
+  using keep h := open_reader();
+  Ok(v) := read_reader(h) else {
+    if work_code != 0 { return Err(work_code); }
+    done := close_reader(h)?;
+    return Ok(0);
+  }
+  done := close_reader(h)?;
+  return Ok(v);
+}
