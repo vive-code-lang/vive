@@ -52,6 +52,13 @@ invalid:
   return err
 end
 
+proc slice_search_key_answer<T,K> in data:slice<T> pending:SearchProbe<T>@data projected:ref<K> target:ref<K> scan?:SliceSearch<T>@data ok data projected target scan err =
+  locals order:word
+  ref.cmp order projected target
+  call slice_search_answer<T> data pending order scan ?
+  return ok
+end
+
 proc slice_partition_answer<T> in data:slice<T> pending:SearchProbe<T>@data before:word scan?:SliceSearch<T>@data ok data before scan err =
   locals order:word
   select.eq order before 0 2 0

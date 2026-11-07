@@ -25,6 +25,8 @@ def histories():
             windows.add((1,n-1))
         for first,end in windows:
             size = end-first if first <= end <= n else n
+            for kind, halt in product((4, 5), (1, 2, MAX)):
+                cases.add((n, first, end, 0, 0, 0, 0, kind, halt, MAX))
             cuts = sorted({0,1,size//2,size,size+1,MAX})
             spans = {(x,y) for x,y in product(cuts,repeat=2) if x == y or x == 0 or y == size}
             for (a,b),(c,d) in product(sorted(spans),repeat=2):
@@ -35,7 +37,7 @@ def histories():
         for a,b,c,d in [(0,1,2,3),(2,3,0,1),(0,2,2,2),(1,1,0,3),(0,0,0,0),(n,n,n,n)]:
             for kind,halt in product(range(4),(1,2,MAX)):
                 cases.add((n,0,n,a,b,c,d,kind,halt,MAX))
-        for kind,denial in product(range(4),range(n+3)):
+        for kind,denial in product(range(6),range(n+3)):
             cases.add((n,0,n,0,1,2,3,kind,MAX,denial))
     return sorted(cases)
 

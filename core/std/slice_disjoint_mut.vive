@@ -24,3 +24,17 @@ proc slice_get_disjoint_indices_mut<P,T> in child:mutslice<T> val a:word val b:w
   call slice_get_disjoint_inclusive_mut<P,T> child a a b b state ?
   return ok
 end
+
+# Both visitors receive the singleton first and its disjoint remainder second.
+proc slice_split_first_mut<P,T> in child:mutslice<T> state:P ok = err =
+  split.call visit_disjoint_mut<P,T> child 1 state ?
+  return ok
+end
+
+proc slice_split_last_mut<P,T> in child:mutslice<T> state:P ok = err =
+  locals n:word last:word
+  slice.len n child
+  sub last n 1
+  call slice_get_disjoint_mut<P,T> child last n 0 last state ?
+  return ok
+end

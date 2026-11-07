@@ -26,7 +26,7 @@ end
 # Report the result and the requested ordinal of the comparison trace. Asking
 # for every ordinal lets the receiver compare each original index and decision.
 proc search_trace in n:word needle:word mode:word wanted:word out?:word ok = out err =
-  locals cells:buffer<owner> data:slice<owner> scan:SliceSearch<owner>@data pending:SearchProbe<owner>@data item:ref<owner> box:owner i:word raw:word alt:word id:word order:word before:word step:word token:word packed:word bad:word pos:word found:word
+  locals cells:buffer<owner> data:slice<owner> scan:SliceSearch<owner>@data pending:SearchProbe<owner>@data item:ref<owner> key_ref:ref<word> target_ref:ref<word> box:owner i:word raw:word alt:word id:word order:word before:word step:word token:word packed:word bad:word pos:word found:word
   buffer.init cells n else refused
   set i 0
 fill:
@@ -61,6 +61,13 @@ retry:
   set bad 3
   call slice_search_answer<owner> data pending bad scan -> failed_scan choose
 choose:
+  eq mode 2 -> answer_key by_order
+answer_key:
+  shr raw raw 1
+  ref.local key_ref raw
+  ref.local target_ref needle
+  call slice_search_key_answer<owner,word> data pending key_ref target_ref scan -> advanced failed_pending
+by_order:
   eq mode 3 -> answer_partition answer_order
 answer_partition:
   select.eq before order 0 1 0

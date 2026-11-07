@@ -111,11 +111,32 @@ ends:
   call slice_ends_with<owner> data pat flag else bad
   jump boolean
 ordered:
-  eq op 5 -> sorted strip
+  eq op 5 -> sorted extra
 sorted:
   call slice_is_sorted<owner> data flag else bad
 boolean:
   add h flag 13
+  return ok
+extra:
+  eq op 6 -> first after_first
+first:
+  call slice_first<owner> pat needle else absent
+  jump read
+after_first:
+  eq op 7 -> last after_last
+last:
+  call slice_last<owner> pat needle else absent
+read:
+  ref.load h needle 0 else bad_key
+  drop needle
+  return ok
+absent:
+  set h 18446744073709551615
+  return ok
+after_last:
+  eq op 8 -> empty strip
+empty:
+  call slice_is_empty<owner> pat h ?
   return ok
 strip:
   call strip data pat op rest else missing

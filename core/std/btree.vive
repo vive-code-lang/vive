@@ -651,19 +651,17 @@ invalid:
   return err
 end
 
-proc btree_take<K,V> in tree:BTreeMap<K,V> query:K item?:KeyValue<K,V> ok tree query item err tree query
-  locals nodes:owner entries:slots<KeyValue<K,V>> links:owner root:word top_node:word free_node:word top:word free:word needle:ref<K> slot:word found:word
+proc btree_remove_entry<K,V> in tree:BTreeMap<K,V> query:ref<K> item?:KeyValue<K,V> ok tree query item err tree query
+  locals nodes:owner entries:slots<KeyValue<K,V>> links:owner root:word top_node:word free_node:word top:word free:word slot:word found:word
   unpack tree nodes entries links root top_node free_node top free
   set slot 0
-  ref.local needle query
-  call tree_delete<K,V> nodes entries needle root free_node slot -> hit miss
+  call tree_delete<K,V> nodes entries query root free_node slot -> hit miss
 hit:
   set found 1
   jump close
 miss:
   set found 0
 close:
-  drop needle
   call tree_shrink_root nodes root free_node else absent
   eq found 0 -> absent take
 take:
@@ -675,6 +673,21 @@ take:
 absent:
   pack tree nodes entries links root top_node free_node top free
   return err
+end
+
+proc btree_remove<K,V> in tree:BTreeMap<K,V> query:ref<K> value?:V ok = value err =
+  locals pair:KeyValue<K,V> key:K
+  call btree_remove_entry<K,V> tree query pair ?
+  unpack pair key value
+  drop key
+  return ok
+end
+
+proc btree_take<K,V> in tree:BTreeMap<K,V> query:K item?:KeyValue<K,V> ok = item err =
+  locals needle:ref<K>
+  ref.local needle query
+  call btree_remove_entry<K,V> tree needle item ?
+  return ok
 end
 
 proc btree_release_empty<K,V> in tree:BTreeMap<K,V> ok - err tree

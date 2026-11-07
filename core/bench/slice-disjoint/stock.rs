@@ -33,6 +33,8 @@ fn run([n, first, end, a, b, c, d, kind, halt, deny]: [usize; 10]) -> (Option<us
             0 | 3 => part.get_disjoint_mut([a..b, c..d]).is_ok_and(|[x,y]| flip(x) && flip(y)),
             1 => part.get_disjoint_mut([a..=b, c..=d]).is_ok_and(|[x,y]| flip(x) && flip(y)),
             2 => part.get_disjoint_mut([a,c]).is_ok_and(|[x,y]| flip(std::slice::from_mut(x)) && flip(std::slice::from_mut(y))),
+            4 => part.split_first_mut().is_some_and(|(x, rest)| flip(std::slice::from_mut(x)) && flip(rest)),
+            5 => part.split_last_mut().is_some_and(|(x, rest)| flip(std::slice::from_mut(x)) && flip(rest)),
             _ => unreachable!(),
         });
         drop(spare);

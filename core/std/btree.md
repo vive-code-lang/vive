@@ -9,6 +9,7 @@ Import `btree.vive` for `BTreeMap<K,V>` and `btree_set.vive` for `BTreeSet<K>`. 
 | `btree_entry` | Consume a candidate key and open an occupied or vacant entry without allocating. |
 | `btree_get_key_value`, `btree_get` | Borrow the resident key/value pair or its value from a shared map. A miss leaves the output vacant. |
 | `btree_contains`, `btree_get_word` | Read membership or a word-valued binding. The caller keeps the search key on either exit. |
+| `btree_remove_entry`, `btree_remove` | Borrow a query of the key type. The first returns the original resident pair. The second returns the value and disposes of the resident key, which requires an implicit disposer. Both preserve the query and leave the output vacant on a miss. |
 | `btree_take`, `btree_pop_first`, `btree_pop_last` | Transfer the resident `KeyValue<K,V>` matching the query, the least key, or the greatest key. Failure returns the map. |
 | `btree_clear`, `btree_clear_reuse` | Remove all entries in ascending key order. `clear` releases the backing storage. `clear_reuse` retains it for a subsequent fill. |
 | `btree_drop`, `btree_release_empty` | Drop a map of disposable contents, or release the now-empty storage after draining values that require explicit settlement. |

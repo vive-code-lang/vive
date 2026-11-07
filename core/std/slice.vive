@@ -29,6 +29,26 @@ absent:
   return err
 end
 
+proc slice_is_empty<T> in data:slice<T> result?:word ok = result err =
+  locals n:word
+  slice.len n data
+  select.eq result n 0 1 0
+  return ok
+end
+
+proc slice_first<T> in data:slice<T> item?:ref<T>@data ok = item err =
+  slice.get item data 0 ?
+  return ok
+end
+
+proc slice_last<T> in data:slice<T> item?:ref<T>@data ok = item err =
+  locals last:word
+  slice.len last data
+  # For an empty slice the wrapped index takes the ordinary missing exit.
+  sub last last 1
+  slice.get item data last ?
+  return ok
+end
 
 proc slice_split_at<T> in data:slice<T> mid:word left?:slice<T>@data right?:slice<T>@data ok data mid left right err data mid
   locals n:word count:word

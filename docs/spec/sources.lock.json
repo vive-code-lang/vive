@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "5f9fe9f3f78412a08fb10f92cf1cb1fa4e65b97e",
+  "reviewed_commit": "7b2775ce60963cd905cb02a9e24a865fc50a60d0",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -2386,5 +2386,5 @@
       "path": "core/runtime/host_text.h"
     }
   ],
-  "review_reason": "Review the slot-effect proof split, word-sized occupancy masks and earlier release of exhausted B-tree iterators. Core admission, the Surface interface and append outcomes retain their existing semantics."
+  "review_reason": "Reviewed borrowed BTreeMap removal and shared and mutable slice endpoints through 7b2775ce6. The projected-key answer preserves the original slice anchor. Existing custody, disjointness and disposal rules apply. Surface grammar, lowering and admission are unaffected."
 }
