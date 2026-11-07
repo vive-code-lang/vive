@@ -1,0 +1,376 @@
+{
+  "format": "surface-count-bytes-proposal-v1",
+  "status": "source-only-independent-manual-expectations-unrun-unadopted",
+  "scope": "standalone-normal-owner-free-count-with-existing-readonly-Bytes",
+  "historical_basis": "Current count carrier preflight refuses these new Bytes/count witnesses with S_VIEW; proposed expectations below are not measured outcomes.",
+  "provider": {
+    "path": "surface/tests/libraries/borrowed-bytes/helpers/provider.vive",
+    "selection": "existing unchanged pure read_first/read_size provider; actual Git object must be bound by Root before qualification"
+  },
+  "prefix": "module count_bytes;\npub domain Count=0..4;\npub domain Pos=0..4;\npub domain Byte=0..255;\npub domain Total=0..1020;\npub sum Field { Err, Ok(Byte) }\npub sum Reply { Err, Ok(Total) }\nread_first(view input:Bytes)->Field;\nfield(view input:Bytes)->Field{return read_first(input);}\nchild(view input:Bytes)->Field{return field(input[0..1]);}\n",
+  "materialization": "Each use program is prefix followed by its literal body. Mutations below apply to the identified complete use program with exactly one replacement, or append a literal declaration. No compiler output supplies expected answers.",
+  "transport": "Reply/Field use declaration-order tag0 Err, tag1 Ok and one payload word; inactive Err payload zero. False publishes no words and retains output sentinels. These are small source/semantic witnesses, not a replacement Summary3 runtime cohort.",
+  "use_programs": [
+    {
+      "id": "U01",
+      "purpose": "nested call-local byte windows inside captured count",
+      "body": "pub run(view input:Bytes,n:Count)->Reply {\n  total:Total:=0;\n  for i in 0..n {\n    match child(input[Pos(i)..Pos(i)+1]) {\n      Err=>{return Err();}\n      Ok(value)=>{total=total+Total(value);}\n    }\n  }\n  return Ok(total);\n}\n",
+      "proposed": {
+        "status": "checked",
+        "selected_api_profile": "scalar-0-readonly-bytes"
+      },
+      "observations": [
+        {
+          "id": "zero",
+          "hex": "",
+          "inputs": [
+            0
+          ],
+          "ok": true,
+          "words": [
+            1,
+            0
+          ],
+          "fault": null,
+          "manual": "No child or provider call; root may be empty."
+        },
+        {
+          "id": "three-origins",
+          "hex": "102030",
+          "inputs": [
+            3
+          ],
+          "ok": true,
+          "words": [
+            1,
+            96
+          ],
+          "fault": null,
+          "manual": "16+32+48=96; root-relative provider windows are [0,1],[1,1],[2,1]."
+        },
+        {
+          "id": "extent-not-proved-by-count",
+          "hex": "102030",
+          "inputs": [
+            4
+          ],
+          "ok": false,
+          "words": [],
+          "fault": null,
+          "manual": "Fourth outer window [3..4] exceeds root extent3; first three calls occurred, no fourth child entry or output publication."
+        }
+      ]
+    },
+    {
+      "id": "U02",
+      "purpose": "endpoint-source mutation cannot shorten count; continue advances once",
+      "body": "pub run(view input:Bytes,n:Count)->Reply {\n  total:Total:=0;\n  for i in 0..n {\n    n=0;\n    if i == 0 {continue;}\n    match child(input[Pos(i)..Pos(i)+1]) {\n      Err=>{return Err();}\n      Ok(value)=>{total=total+Total(value);}\n    }\n  }\n  return Ok(total);\n}\n",
+      "proposed": {
+        "status": "checked",
+        "selected_api_profile": "scalar-0-readonly-bytes"
+      },
+      "observations": [
+        {
+          "id": "captured-three-skip-zero",
+          "hex": "102030",
+          "inputs": [
+            3
+          ],
+          "ok": true,
+          "words": [
+            1,
+            80
+          ],
+          "fault": null,
+          "manual": "Captured bound stays3. Continue skips first byte, then32+48=80. Provider windows [1,1],[2,1]. A looping/stalled latch is failure, not an accepted timeout."
+        }
+      ]
+    },
+    {
+      "id": "U03",
+      "purpose": "nested same-name scalar is distinct from immutable outer index",
+      "body": "pub run(view input:Bytes,n:Count)->Reply {\n  total:Total:=0;\n  for i in 0..n {\n    if true {i:Count:=0;i=i+1;}\n    match child(input[Pos(i)..Pos(i)+1]) {\n      Err=>{return Err();}\n      Ok(value)=>{total=total+Total(value);}\n    }\n  }\n  return Ok(total);\n}\n",
+      "proposed": {
+        "status": "checked",
+        "selected_api_profile": "scalar-0-readonly-bytes"
+      },
+      "observations": [
+        {
+          "id": "shadow-does-not-replace-index",
+          "hex": "1020",
+          "inputs": [
+            2
+          ],
+          "ok": true,
+          "words": [
+            1,
+            48
+          ],
+          "fault": null,
+          "manual": "Outer index visits0,1; inner mutable i dies at its block end. 16+32=48, not repeated byte32."
+        }
+      ]
+    },
+    {
+      "id": "U04",
+      "purpose": "break/zero-trip restore whole root for a later ordinary call",
+      "body": "pub run(view input:Bytes,n:Count)->Field {\n  for i in 0..n {\n    ignored:=child(input[Pos(i)..Pos(i)+1]);\n    break;\n  }\n  return field(input);\n}\n",
+      "proposed": {
+        "status": "checked",
+        "selected_api_profile": "scalar-0-readonly-bytes"
+      },
+      "observations": [
+        {
+          "id": "break-restores-root",
+          "hex": "102030",
+          "inputs": [
+            3
+          ],
+          "ok": true,
+          "words": [
+            1,
+            16
+          ],
+          "fault": null,
+          "manual": "One child read at [0,1], break bypasses latch; later field sees whole root [0,3]. Ignoring child result must not remove its selected guard."
+        },
+        {
+          "id": "zero-trip-ordinary-empty-error",
+          "hex": "",
+          "inputs": [
+            0
+          ],
+          "ok": true,
+          "words": [
+            0,
+            0
+          ],
+          "fault": null,
+          "manual": "No child call; final whole-root empty read returns ordinary Err."
+        }
+      ]
+    }
+  ],
+  "refusals": [
+    {
+      "id": "R01",
+      "base": "U01",
+      "replace": {
+        "old": "for i in 0..n {",
+        "new": "for i in 0..Count(0) { i=0;"
+      },
+      "proposed": {
+        "status": "rejected",
+        "code": "S_CONTROL"
+      },
+      "reason": "Exact index assignment is refused even in a zero-trip body."
+    },
+    {
+      "id": "R02",
+      "base": "U01",
+      "replace": {
+        "old": "total:Total:=0;",
+        "new": "saved:=input; total:Total:=0;"
+      },
+      "proposed": {
+        "status": "rejected",
+        "code": "S_VIEW"
+      },
+      "reason": "No incoming-root copy/local, including before any iteration."
+    },
+    {
+      "id": "R03",
+      "base": "U01",
+      "append": "unused(view left:Bytes,view right:Bytes)->Bool{return true;}\n",
+      "proposed": {
+        "status": "rejected",
+        "code": "S_VIEW"
+      },
+      "reason": "Existing normal one-root check covers unused helpers."
+    },
+    {
+      "id": "R04",
+      "base": "U01",
+      "append": "unused(edit root:Bytes)->Bool{return true;}\n",
+      "proposed": {
+        "status": "rejected",
+        "code": "S_VIEW"
+      },
+      "reason": "Builtin byte roots still require view access."
+    },
+    {
+      "id": "R05",
+      "base": "U01",
+      "append": "unused(view root:Bytes)->Bytes{return root;}\n",
+      "proposed": {
+        "status": "rejected",
+        "code": "S_VIEW"
+      },
+      "reason": "Keep the historical count carrier refusal for result positions."
+    },
+    {
+      "id": "R06",
+      "base": "U01",
+      "append": "sum Box { Saved(Bytes) }\n",
+      "proposed": {
+        "status": "rejected",
+        "code": "S_VIEW"
+      },
+      "reason": "Keep the historical refusal for stored/nested byte carriers, even unused."
+    },
+    {
+      "id": "R07",
+      "base": "U01",
+      "append": "unused(view root:Bytes)->Bool{saved:Bytes:=root;return true;}\n",
+      "proposed": {
+        "status": "rejected",
+        "code": "S_VIEW"
+      },
+      "reason": "Keep the historical refusal for typed byte locals before ordinary named-type resolution."
+    },
+    {
+      "id": "R08",
+      "base": "U01",
+      "replace": {
+        "old": "total:Total:=0;",
+        "new": "input=input; total:Total:=0;"
+      },
+      "proposed": {
+        "status": "rejected",
+        "code": "S_VIEW"
+      },
+      "reason": "The incoming byte descriptor cannot be rebound."
+    },
+    {
+      "id": "R09",
+      "base": "U01",
+      "append": "unused(view root:Words)->Bool{return true;}\n",
+      "proposed": {
+        "status": "rejected",
+        "code": "S_VIEW"
+      },
+      "reason": "Words remain excluded even in an unused function."
+    },
+    {
+      "id": "R10",
+      "base": "U01",
+      "replace": {
+        "old": "for i in 0..n {",
+        "new": "for i in 0..input {"
+      },
+      "proposed": {
+        "status": "rejected",
+        "code": "S_VIEW"
+      },
+      "reason": "A byte root is not a scalar endpoint; ordinary byte expression rules still apply."
+    }
+  ],
+  "preflight_authority_controls": {
+    "basis": "A single completely parsed Group for U01; test normal preflight directly. These are authority-unit inputs, not actual compiler/provider query results.",
+    "expected_owner_profile_return": false,
+    "refuse_S_VIEW": [
+      "public=None",
+      "imports=None",
+      "projections=None",
+      "legacy four-tuple instead of parsed Group",
+      "nonempty imports (even if unused)",
+      "two Groups, second otherwise unused",
+      "nonempty raw projection groups before expansion",
+      "ordinary resource declaration, even unused",
+      "HostType annotation/result/nested type in any function, even unused"
+    ],
+    "earlier_diagnostic_priority": [
+      {
+        "change": "select raw CONTROL",
+        "code": "S_UNSUPPORTED"
+      },
+      {
+        "change": "add owner-free failure_scope marker in any unused body",
+        "code": "S_SCOPE"
+      },
+      {
+        "change": "add pending resource declaration (terminal=None)",
+        "code": "S_OPERATION"
+      },
+      {
+        "change": "add existing private lexical/operation unit",
+        "code": "S_OPERATION"
+      }
+    ],
+    "preservation": "With no builtin Bytes, do not apply the new standalone restriction to existing scalar/host count graphs or nominal Bytes/Words domains. No-count inputs retain the existing early return."
+  },
+  "historical_adoption": {
+    "packet": "surface/tests/count-iteration/rejections.json",
+    "migrate": [
+      {
+        "id": "builtin-Bytes-unused-helper",
+        "historical": {
+          "status": "rejected",
+          "code": "S_VIEW"
+        },
+        "proposed_normal": {
+          "status": "checked"
+        },
+        "raw_CONTROL": {
+          "status": "rejected",
+          "code": "S_UNSUPPORTED"
+        },
+        "reason": "Exactly one parsed standalone owner-free module; the unused incoming view is normally valid. Both functions must still be checked."
+      }
+    ],
+    "preserve_S_VIEW": [
+      "builtin-Bytes-unused-import",
+      "builtin-Words-unused-helper",
+      "builtin-Words-unused-import",
+      "lexical-shadow-does-not-hide-imported-builtin"
+    ],
+    "preserve_checked": "surface/tests/count-iteration/cases.json:nominal-Bytes-Words",
+    "instruction": "Add a separate explicit adoption map; do not edit the historical packet or receipts. Existing source-unit return/typed-bind carrier refusals remain refused."
+  },
+  "record_client_reuse": {
+    "classification": "reused-informed-development-histories-not-new-holdouts",
+    "oracle_revision": "369ba76b7",
+    "oracle": "surface/authoring/bytes/record-filter/cases.json",
+    "ids": [
+      "B01",
+      "B02",
+      "B03",
+      "B04",
+      "B05",
+      "B06",
+      "B07",
+      "B08",
+      "B09",
+      "B10",
+      "B11",
+      "B12",
+      "B13",
+      "B14",
+      "B15",
+      "B16"
+    ],
+    "source_base": "surface/authoring/bytes/record-filter/program.vive",
+    "source_pin_requirement": "The exact original while program is pinned separately at source_revision; original369ba froze only the sixteen policies.",
+    "edits_each_exactly_once": [
+      {
+        "old": "  index:Count:=0;\n",
+        "new": ""
+      },
+      {
+        "old": "  while index < limit {\n",
+        "new": "  for index in 0..limit {\n"
+      },
+      {
+        "old": "      Skip=>{index=index+1;continue;}\n",
+        "new": "      Skip=>{continue;}\n"
+      },
+      {
+        "old": "    index=index+1;\n",
+        "new": ""
+      }
+    ],
+    "preserve": "All prefix/provider/probe/read_record/field bytes, limit capture, policy, total/accepted updates, length guards, named Summary3 API and original16 literal expectations unchanged. While source and independently authored Core remain separate controls.",
+    "limits": "Fresh Count\u00d7Bytes Core/Reference/native admission is required. Existing while receipts, old captured workers and source-only APIs do not qualify the changed source or grant new public facts/edit authority.",
+    "source_revision": "1a0c598f415562bb6f82100d0ca3b5431d5a2205"
+  }
+}

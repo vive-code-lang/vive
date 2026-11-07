@@ -1,0 +1,13 @@
+{
+  "format":"count-bytes-explicit-adoption-v1",
+  "status":"independent-source-only-proposal-unrun",
+  "cases":[{
+    "packet":"surface/tests/count-iteration/rejections.json",
+    "id":"builtin-Bytes-unused-helper",
+    "historical":{"status":"rejected","code":"S_VIEW"},
+    "normal":{"status":"checked"},
+    "raw_CONTROL":{"status":"rejected","code":"S_UNSUPPORTED"},
+    "reason":"One complete standalone parsed owner-free group may contain an ordinary unused incoming read-only Bytes helper and a scalar count loop; every function remains checked."
+  }],
+  "preservation":"Keep the original35 packet and receipts unchanged. Imported Bytes, builtin Words and cross-module lexical-shadow refusals retain their original S_VIEW."
+}
