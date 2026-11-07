@@ -274,18 +274,38 @@ proc byte_vector_find_byte in vec:ref<ByteVector> val first:word val count:word 
   return ok
 end
 
-proc byte_vector_ascii_end in vec:ref<ByteVector> start:word next?:word ok = next err =
-  locals size:word count:word i:word remaining:word value:word high:word lane:word part:slice<u8>
-  call byte_vector_len vec size ?
-  le start size else refused
-  sub count size start
-  call byte_vector_slice vec start count part ?
+proc byte_slice_ascii_prefix in part:slice<u8> prefix?:word ok = prefix err =
+  locals count:word i:word remaining:word value:word high:word lane:word j:word a:word b:word c:word d:word
+  slice.len count part
   set i 0
+  lt count 8 -> scan full
 scan:
   sub remaining count i
+  lt remaining 32 -> short block
+block:
+  slice.read a part i u64le else refused
+  add j i 8
+  slice.read b part j u64le else refused
+  add j i 16
+  slice.read c part j u64le else refused
+  add j i 24
+  slice.read d part j u64le else refused
+  or high a b
+  or high high c
+  or high high d
+  and high high 0x8080808080808080
+  drop a
+  drop b
+  drop c
+  drop d
+  eq high 0 -> next_block full
+next_block:
+  add i i 32
+  jump scan
+short:
   lt remaining 8 -> tail full
 full:
-  slice.read value part i u64be else held
+  slice.read value part i u64be else refused
   and high value 0x8080808080808080
   drop value
   eq high 0 -> advance boundary
@@ -300,14 +320,27 @@ boundary:
 tail:
   eq remaining 0 -> found scalar
 scalar:
-  slice.read value part i u8 else held
+  slice.read value part i u8 else refused
   lt value 128 else found
   drop value
   add i i 1
   jump scan
 found:
+  set prefix i
+  return ok
+refused:
+  return err
+end
+
+proc byte_vector_ascii_end in vec:ref<ByteVector> start:word next?:word ok = next err =
+  locals size:word count:word prefix:word part:slice<u8>
+  call byte_vector_len vec size ?
+  le start size else refused
+  sub count size start
+  call byte_vector_slice vec start count part ?
+  call byte_slice_ascii_prefix part prefix else held
   drop part
-  add next start i
+  add next start prefix
   return ok
 held:
   drop part
@@ -657,5 +690,41 @@ held:
   drop b
 held_left:
   drop a
+  return err
+end
+
+# Change ASCII letters in the original allocation. Other octets keep their bit pattern.
+proc byte_vector_make_ascii_case_range in vec:ByteVector val first:word val stop:word val upper:word ok = err =
+  locals data:buffer<u8> cap:word n:word i:word low:word distance:word toggle:word cell:ref<u8> byte:u8 raw:word
+  unpack vec data cap
+  buffer.len n data
+  le first stop else refused
+  le stop n else refused
+  select.eq low upper 0 65 97
+  set i first
+next:
+  lt i stop else done
+  buffer.borrow cell data i else refused
+  ref.u8 byte cell
+  drop cell
+  u8.to_word raw byte
+  drop byte
+  sub distance raw low
+  and distance distance 255
+  select.lt toggle distance 26 32 0
+  xor raw raw toggle
+  u8.from_word byte raw else refused
+  buffer.exchange data i byte else unplaced
+  drop byte
+  drop raw
+  add i i 1
+  jump next
+done:
+  pack vec data cap
+  return ok
+unplaced:
+  drop byte
+refused:
+  pack vec data cap
   return err
 end

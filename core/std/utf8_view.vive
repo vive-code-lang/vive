@@ -1291,3 +1291,38 @@ proc utf8_whitespace_next_back in text:ref<Utf8String> iter:Utf8Whitespace@text 
   call unicode_word text iter 1 item ?
   return ok
 end
+
+private proc ascii_copy in text:ref<Utf8String> view:Utf8Str@text val upper:word copy?:Utf8String ok = copy err =
+  locals first:word stop:word lo:word hi:word count:word editable:Utf8StrMut
+  unpack view first stop
+  set lo first
+  set hi stop
+  pack view first stop
+  sub count hi lo
+  call utf8_string_with_capacity count copy ?
+  call utf8_string_append_range copy text lo hi else clear
+  call utf8_string_as_mut_str copy editable else clear
+  eq upper 0 -> lower raise
+lower:
+  call utf8_mut_str_make_ascii_lowercase editable -> finish recover
+raise:
+  call utf8_mut_str_make_ascii_uppercase editable -> finish recover
+finish:
+  call utf8_mut_str_finish editable copy ?
+  return ok
+recover:
+  call utf8_mut_str_finish editable copy ?
+clear:
+  drop copy
+  return err
+end
+
+proc utf8_str_to_ascii_lowercase in text:ref<Utf8String> view:Utf8Str@text copy?:Utf8String ok = copy err =
+  call ascii_copy text view 0 copy ?
+  return ok
+end
+
+proc utf8_str_to_ascii_uppercase in text:ref<Utf8String> view:Utf8Str@text copy?:Utf8String ok = copy err =
+  call ascii_copy text view 1 copy ?
+  return ok
+end

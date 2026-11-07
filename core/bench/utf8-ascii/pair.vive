@@ -1,0 +1,109 @@
+import ../../std/utf8_ascii.vive
+
+private proc compare_views in left:ref<Utf8String> right:ref<Utf8String> a0:word a1:word b0:word b1:word result?:word ok = result err =
+  locals left_all:Utf8Str@left right_all:Utf8Str@right a:Utf8Str@left b:Utf8Str@right first:word second:word equal:word
+  call utf8_as_str left left_all ?
+  call utf8_str_get left left_all a0 a1 a -> right_view left_failed
+right_view:
+  drop left_all
+  call utf8_as_str right right_all else held_left
+  call utf8_str_get right right_all b0 b1 b -> compare right_failed
+compare:
+  drop right_all
+  call utf8_str_is_ascii left a first else failed
+  call utf8_str_is_ascii right b second else failed
+  call utf8_str_eq_ignore_ascii_case left a right b equal else failed
+  mul result first 4
+  mul second second 2
+  add result result second
+  add result result equal
+  drop b
+  drop a
+  return ok
+failed:
+  drop b
+  jump held_left
+right_failed:
+  drop right_all
+held_left:
+  drop a
+  return err
+left_failed:
+  drop left_all
+  return err
+end
+
+proc ascii_pair in left:bytes right:bytes a0:word a1:word b0:word b1:word alias:word result?:word ok = result err =
+  locals a:Utf8String b:Utf8String x:ref<Utf8String> y:ref<Utf8String> z:ref<Utf8String>
+  call utf8_string_from_bytes left a ?
+  call utf8_string_from_bytes right b else held
+  ref.local x a
+  ref.local y b
+  eq alias 0 -> apart same_owner
+apart:
+  call compare_views x y a0 a1 b0 b1 result -> done refused
+same_owner:
+  ref.local z a
+  call compare_views x z a0 a1 b0 b1 result -> shared_done shared_refused
+shared_done:
+  drop z
+  jump done
+shared_refused:
+  drop z
+  jump refused
+done:
+  drop y
+  drop x
+  drop b
+  drop a
+  return ok
+refused:
+  drop y
+  drop x
+  drop b
+held:
+  drop a
+  return err
+end
+
+# Compare two views of the same owner, then a non-ASCII range.
+private proc push_example_scalar in text:Utf8String val value:word ok = err =
+  locals scalar:Utf8Scalar
+  call utf8_scalar_from_word value scalar ?
+  call utf8_string_push text scalar -> done refused
+done:
+  drop scalar
+  return ok
+refused:
+  drop scalar
+  return err
+end
+
+proc main in result?:word ok result err -
+  locals text:Utf8String a:ref<Utf8String> b:ref<Utf8String> lo:word one:word right_start:word two:word end:word first:word second:word
+  call utf8_string_new text else failed
+  call push_example_scalar text 65 else owned
+  call push_example_scalar text 97 else owned
+  call push_example_scalar text 201 else owned
+  ref.local a text
+  ref.local b text
+  set lo 0
+  set one 1
+  set right_start 1
+  set two 2
+  set end 4
+  call compare_views a b lo one right_start two first else shared
+  call compare_views a b two end lo one second else shared
+  mul result first 8
+  add result result second
+  drop b
+  drop a
+  drop text
+  return ok
+shared:
+  fault
+owned:
+  fault
+failed:
+  fault
+end
