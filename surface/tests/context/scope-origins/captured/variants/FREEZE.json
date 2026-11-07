@@ -1,0 +1,54 @@
+{
+  "schema": "private-trusted-origin-initial-variant-freeze/1",
+  "status": "manual source/data only, sealed before executable variants",
+  "proposed_workers": 12,
+  "selected_fault_variants": 3,
+  "original_fact_ids": [
+    "before/worker/2",
+    "shadow/run/5"
+  ],
+  "expected_reasons": [
+    "source-mismatch",
+    "ambiguous-origin",
+    "query-session"
+  ],
+  "all_new_launches_unrun": true,
+  "files": [
+    {
+      "path": "CASES.json",
+      "bytes": 32805,
+      "blob": "4897e77db04fb7a5d2892bc23023df2e2b189317",
+      "sha256": "ac347f6fe16cac20b751db8e8f28a35bf016e2906304dfb4b6888c4860bc8310"
+    },
+    {
+      "path": "PLAN.md",
+      "bytes": 6969,
+      "blob": "fe36541399f37317a67103969833341dcb9bcbc1",
+      "sha256": "af9267dcb7fdcb452be829411d61ae26120c40c64a2c5612dee60437d2de3b62"
+    },
+    {
+      "path": "POSITIVES.json",
+      "bytes": 92969,
+      "blob": "7be2a6df33581d7c2fd7f9133f7df1064dbf75b4",
+      "sha256": "410bb2b5f2ee86b4905f1fe4e970e76cd80acffddfe7f6da2e476866286bf3b4"
+    },
+    {
+      "path": "SOURCE-PINS.json",
+      "bytes": 5377,
+      "blob": "7dd1e55ed2e1bcb88cc6e5ebd55ec7542e022c9f",
+      "sha256": "92246d99d34af9be7ead5ac5ee5ff5c5e0297474b6f3485d670a91f786267614"
+    },
+    {
+      "path": "SOURCE-REVIEW.md",
+      "bytes": 5506,
+      "blob": "01ed0f9e9c0e329b0aefe35980c13fddf987e9bf",
+      "sha256": "f2185c80fe8ba933d6c3e3c618bb6f7d4fc53175287c726b53fbd5816ef9c4f5"
+    },
+    {
+      "path": "VALIDATION.json",
+      "bytes": 1029,
+      "blob": "4b560cd160c4720d96e8edd16a6902043e725b82",
+      "sha256": "f658c8e7d8c662b5ce2b01c51dbac41396eafaebad37bd96123638377826312c"
+    }
+  ]
+}

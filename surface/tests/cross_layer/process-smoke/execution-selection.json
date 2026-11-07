@@ -1,0 +1,38 @@
+{
+  "schema": "linux-process-smoke-external-execution/1",
+  "helper_git": "fb8bf7aebac174bc1d93c6fa748238e9a820ce58",
+  "helper_blob": "ac4b2db41d7bb290bc9c78144357560458f64e59",
+  "packet_git": "91bde93998fc8b5bbcb17e723060c0e15524bd03",
+  "environment": {
+    "PATH": "/usr/sbin:/usr/bin:/bin",
+    "LC_ALL": "C.UTF-8",
+    "LANG": "C.UTF-8",
+    "TZ": "UTC",
+    "PYTHONDONTWRITEBYTECODE": "1"
+  },
+  "interpreter": {
+    "logical": "/home/shahzad/~~/vive/.venv/bin/python",
+    "canonical": "/usr/bin/python3.12",
+    "file": {
+      "path": "/usr/bin/python3.12",
+      "bytes": 14384,
+      "blob": "528d52e205e04d36c5e1bda8feab96665636be10",
+      "identity": [
+        2096,
+        231380,
+        14384,
+        1727781350000000000,
+        1777376190380155796,
+        33261
+      ]
+    },
+    "logical_identity": [
+      2096,
+      604129,
+      7,
+      1792841357350575737,
+      1792841357350575737,
+      41471
+    ]
+  }
+}

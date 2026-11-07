@@ -564,23 +564,28 @@
       "surface/tests/pattern-in-scope/"
     ],
     "current_Core": {
-      "integrated_upstream": "fbc5e80fc795024f12d9307a948958c1de44eb11",
-      "Core_source_checkpoint": "6739a3408775923a13abf491cdadc122b3de94f5",
+      "integrated_upstream": "6931e5d90bdb01aae936c0c19f94cbeb8b620cca",
+      "Core_source_checkpoint": "6931e5d90bdb01aae936c0c19f94cbeb8b620cca",
       "merge": "fbc5e80fc795024f12d9307a948958c1de44eb11",
-      "actual_incremental_build": "fbc5e80fc795024f12d9307a948958c1de44eb11",
-      "build_approval": "82309b561a213af02744c0fa1cb379186d00dbb1",
-      "source_tool_review": "7b33caca835a4dd42c58e4c384dbdfc2f7f81222",
-      "executable_observation": "All3changed at9f actualbuild; actualfbc refresh reused all3 bytes/identity6. No relink/reproducibility theorem.",
-      "theorem_audit": "9930publictheoremdeclarations; permittedpropext,Quot.sound,Classical.choice",
-      "peer_scope": "Jeff published56/contract111;57/58 remain his independent scopes.",
-      "tool_installation_Core_tree": "df85702d674e12560e51cd8d0bc0000deaf414a5",
-      "source_tool_review_scope": "Exact actualfbc build/currentCoretree, Root-selected new actual tools and Reader1/Variant7 interfaces; no post-build Core delta or historical fallback.",
+      "actual_incremental_build": "b69645b1f8b7d5a3ac2365ecddbfcc3d18cdb32a",
+      "build_approval": "372c80cc98b3d6942a811e54fc7541cf126c1f88",
+      "source_tool_review": "372c80cc98b3d6942a811e54fc7541cf126c1f88",
+      "executable_observation": "All4actual ELF byte objects and identities changed in completed Core114 warm build;259.480s invocation, no cold/link/reproducibility theorem.",
+      "theorem_audit": "9959publictheoremdeclarations; permittedpropext,Quot.sound,Classical.choice; actualLean4.19postbuildintake",
+      "peer_scope": "Jeff published contract114/#323. His 18 dual-host outcomes and 240-fixture paired gate remain peer evidence.",
+      "tool_installation_Core_tree": "a4fe3933b83376b24e061ef6fb1be48155581293",
+      "source_tool_review_scope": "Exact actualb696/Core6931a4fe build/fourtools, full independent Reader snapshot and conditional-duties/held-Risk checks; no A/runtime/native-proof result.",
       "critical_input_count": 18,
       "new_root_inputs": [
         "core/ViveKeySource.lean",
         "core/ViveScanSources.lean"
       ],
-      "current_Core_tree": "df85702d674e12560e51cd8d0bc0000deaf414a5"
+      "current_Core_tree": "a4fe3933b83376b24e061ef6fb1be48155581293",
+      "current_source_intake": "Actual four-executable Linux refresh and separate five-actor proof/Reader/metadata intake pass;45 exact release members restored and saved-audited.",
+      "paired_reviewed_sources": 804,
+      "build_approval_path": "surface/tests/context/scoped-recovery/contraction/build-approval.json",
+      "build_report_blob": "87a04069ddcc987b42b90748373d8cea45667faa",
+      "intake_report_blob": "6f59760a7c202aca507d7ff99aea1b78a957f2d4"
     },
     "qualifications": {
       "edited_Source_admission": "docs/research/results/surface-custody-context/focused-edit-admission-summary.json",
@@ -609,7 +614,8 @@
       "pattern_in_scope_prerequisites": "surface/tests/pattern-in-scope/results/prerequisites.json",
       "pattern_in_scope_runtime": "surface/tests/pattern-in-scope/results/runtime-summary.json",
       "pattern_in_scope_followups": "surface/tests/pattern-in-scope/results/followups-summary.json",
-      "pattern_in_scope_source_fix": "surface/tests/pattern-in-scope/results/source-fix-summary.json"
+      "pattern_in_scope_source_fix": "surface/tests/pattern-in-scope/results/source-fix-summary.json",
+      "recovery_contraction_source": "surface/tests/context/scoped-recovery/contraction/results/source-summary.json"
     },
     "constraints": [
       "Paired draft99/contract110 adds one root-defined scalar Result pattern after one using marker, one simultaneous owner. Ordinary errors, nonmixed profiles, owning/VariantCall restrictions and raw/final budgets remain. Named sums, imported mixed functions, loops, explicit targets/instances and taking prefix/RHS calls remain temporary exclusions.",
@@ -620,7 +626,7 @@
     "cleanup": {
       "verified_staging_allocated_bytes_reclaimed": 176037888,
       "native_allocated_bytes_reclaimed": 198930432,
-      "retained": "Approximately 2 GiB Core Lake cache and actual tools remain needed for subsequent integration. Original follow-up runs/pair remain immutable. No Cargo/Rust outputs created.",
+      "retained": "Current Core Lake cache2109116416allocatedB retained for forthcoming integration; exactfbc3 compressed137788582B preserved for historical byte replay. NoCargo/Rustoutputs. Completed ordinary12caseinputs retained because completeprocesscustody review is unavailable; no unsafe cleanup.",
       "last_staging_retirement_allocated_bytes": 82698240,
       "maintenance_cost_study": {
         "native_outputs_retired": 4,
@@ -658,17 +664,23 @@
         "retired_outputs": 37,
         "allocated_bytes_reclaimed": 925696,
         "remaining_outputs": []
+      },
+      "ordinary_duplicate_transfers": {
+        "files_retired": 4,
+        "allocated_bytes_reclaimed": 73289728,
+        "logical_bytes_removed": 73279862,
+        "producers_inputs_cache_and_release": "preserved"
       }
     },
-    "status": "ordinary-capture-subset-qualified-remaining-variants-and-edits-next",
-    "published_checkpoint": "e1bc3c1c9060d59756647eb4494f187a8a4e1236",
-    "summary": "Ordinary selected capture subset passes e1bc:2calibrations+40workers+630saved calls, exit0. First2-call diagnostic failure and consumer byte-comparator failure are retained. Raw630 plusverification15 assets pass exact download/standardrestore; original and503-file projected-restored saved inspections pass bothPythonmodes. Remaining trusted variants/full13, actualmixed-body edits andwhole-agent costs remainopen.",
+    "status": "A-runtime-execution-selection-next",
+    "published_checkpoint": "b69645b1f8b7d5a3ac2365ecddbfcc3d18cdb32a",
+    "summary": "Core114 tools/intake and Linux six-case real process smoke pass;59smoke release members restore exactly. A-driver independent review closes mutable-plan and actual-interpreter associations;47pure and7retained-helper controls per mode pass. Three profile identities and full-W receiver qualified;12workers/encoding remainpending. A176 runtime and whole-agent minimum2x remainopen.",
     "next_design": "surface/PLAN.md",
     "next": [
-      "Publish and verify this qualified checkpoint; preserve44 totalactualtargetcalls acrossbothattempts andseparate savedcomparisons.",
-      "Freeze/qualify remaining trusted executable variants without wideningrequestauthority; ordinarysubset isnotallthirteen groups.",
-      "Complete Source-only existing-propagation candidate checks separately; no newnativeor2xclaim fromitsbodyproxy.",
-      "Qualify actual mixed-body edits andfull failure-inclusive costs; preserve negativeE05 andpursue beyondminimum2x."
+      "Select and execute A176 behavior with exact current tools/qualifiedLinuxtransport and independently frozen histories; preserve first failures and output cleanup.",
+      "Review three-variant controller, then separately select encoding/input/runtime before12pairedworkers; no widened requests or altered complete frames.",
+      "Execute the reviewedA176behavior gate with exactfreshCore114tools/buildapproval, fixedprovider/owner model and14 unchangedhistories; no native-size orwhole-agent claim frombodytokenproxy.",
+      "Qualify actualmixed-body context/tools/edittransactions andfailure-inclusivecosts againststrongfactoredCore, preservingnegativeE05 andminimum2x target."
     ],
     "pattern_scope_composition": {
       "issue": 313,
@@ -932,6 +944,66 @@
         "summary": "surface/tests/context/scope-origins/captured/ordinary/results/summary.json",
         "retained_members": 645,
         "successful_report_blob": "8753afc920b8103ba2e2c8bbb59e7917636f4a70"
+      },
+      "contraction_source": {
+        "fixture": "0bdfec7d1388c63853bbf9a2abac22ca1eb8138d",
+        "compiler_tree": "2952ec757b32dd4400be848c45574ddafba72345",
+        "summary": "surface/tests/context/scoped-recovery/contraction/results/source-summary.json",
+        "Source_loads": 16,
+        "API_comparisons": 32,
+        "emissions": 16,
+        "complete_mode_product_pairs": 16,
+        "retained_members": 63,
+        "new_Core_Reference_native": 0,
+        "runtime_next": "176-actor behavior run awaits explicit Root execution selection; tools/provider/owner intake, transport realOS and independent driver review pass",
+        "token_screen": "82to62 body;whole minimum2x missed;no modelcost claim",
+        "runtime_driver": "2e9e0e83b687630ffb5ca3aac47a7c549a81181b",
+        "Root_pure_controls_per_mode": 47,
+        "retained_helper_controls_per_mode": 7
+      },
+      "trusted_variants": {
+        "issue": 324,
+        "parent": 307,
+        "manual_freeze": "46cc118a007ea80d7441b9b8a3370b8d8bc7ea2f",
+        "packet": "surface/tests/context/scope-origins/captured/variants/",
+        "variants": 3,
+        "planned_workers": 12,
+        "status": "source/maps/recipes/profiles/receiver qualified; encoding/controller/12workers pending",
+        "snapshot_invocations_predicted": 20,
+        "child_attempts_predicted": 18,
+        "checked_queries_if_healthy_pass": 12,
+        "independent_child_count": null,
+        "source_commit": "33c123088d290a895d00a15b629c1370eeebd871",
+        "external_maps": "ce2dcb39b0e3e3c4d673e12b971c1076ceb06590",
+        "recipe_commit": "b9080f6f5",
+        "recipe_pure_controls_per_mode": 68,
+        "source_bundles_encoded": false,
+        "profile_identity_commit": "f35ea7bc7abde3e5be81272e723cff0832e41cf5",
+        "receiver_commit": "3a8386c176ca3f2175848edc32a115514e90bf8b",
+        "receiver_refusals_per_mode": 180
+      },
+      "process_safety": {
+        "issue": 325,
+        "helper_commit": "fb8bf7aebac174bc1d93c6fa748238e9a820ce58",
+        "helper_path": "surface/tests/cross_layer/linux_processes.py",
+        "helper_blob": "ac4b2db41d7bb290bc9c78144357560458f64e59",
+        "fake_methods_per_mode": 12,
+        "modes": [
+          0,
+          1
+        ],
+        "Root_discovery_methods": 12,
+        "actual_OS": "passed-six-finite-Linux-smokes-and-supervision",
+        "generic_helper": "unchanged; portablebackgroundreapfix remainsopen",
+        "limits": "LinuxWNOWAIT/defaultSIGCHLD,noexternalreaper/noescapedpipeassumptions;fakeorderingdoesnotproveOSbehavior",
+        "manual_packet_commit": "91bde93998fc8b5bbcb17e723060c0e15524bd03",
+        "producing_revision": "2c479b430c8ed13dde00eca709065f58cc261a9b",
+        "actual_exit": 0,
+        "Root_saved_inspection": true,
+        "approval": "9f0965290b976fcf078c164bea7a1db35812a1ff",
+        "retained_members": 59,
+        "archive_sha256": "b085bc78e30b97b862d431ce36f34d2b1a48f6cc077225e3067eeab6afa1f683",
+        "standard_restore_pass": true
       }
     }
   },

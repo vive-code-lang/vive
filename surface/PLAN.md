@@ -85,13 +85,39 @@ association match the independent packet. Preserve all source labels, the old
 38-member installation and the complete 16 KiB cap. The separate
 [static owner gate](tests/context/scoped-recovery/owner-misuse/results/summary.json)
 passes eight actors at `340fc3fc0`, with exact Source/Core refusals and admitted
-positives. Next qualify the frozen
-[ordinary fault subset](tests/context/scope-origins/captured/ordinary/PLAN.md),
-two direct calibrations plus forty workers, before broader trusted
-variants, public/editor exposure or agent-task costs. The thirteen complete causal
-groups remain open despite the successful positive and saved-data checks.
+positives. The selected
+[ordinary fault subset](tests/context/scope-origins/captured/ordinary/results/summary.json)
+now passes two direct calibrations, forty workers and 630 saved-reader calls,
+with original/restored inspection and exact retention complete. The initial
+diagnostic-prefix failure and consumer byte-comparator error remain retained.
+The next [trusted-variant packet](tests/context/scope-origins/captured/variants/README.md)
+freezes three interventions and twelve paired workers before executable source.
+Known sources, full43 external maps, fixed recipes, profile identities and the
+complete-reply receiver now pass their bounded source/data gates. Actual worker
+qualification remains pending. The thirteen complete
+causal groups remain open despite the successful ordinary and saved-data checks.
 Actual mixed-body tool edits and full failure-inclusive agent costs stay separate;
 no production syntax, resource guarantee or minimum 2× win is implied.
+
+The [existing-propagation A candidate](tests/context/scoped-recovery/contraction/results/source-summary.json)
+passes the separate bounded ordinary Source gate: sixteen loads, 32 complete
+API comparisons, sixteen emissions and exact normal/optimized products. Its
+63-member evidence asset passes standard restore and bounded saved inspection.
+The body saves twenty tokens while Core text grows slightly; fresh native size,
+performance and complete task cost remain unmeasured. Preserve both findings.
+Core114 source is integrated at `6931e5d90`. Its actual Linux
+[build and five-actor intake](tests/context/scoped-recovery/contraction/TOOLS.md)
+now pass at producing HEAD `b69645b1f`, including the exact complete Reader
+snapshot, 9,959 theorem-dependency audit and independent conditional-duty checks.
+The four tool objects and approval are fixed at `372c80cc9`; all 45 raw evidence
+members restore exactly. The separate Linux helper now passes six real
+owned-process cases and outer supervision at `2c479b430`; all59 release members
+restore exactly. Independent A-driver review closed the mutable actor-alias and
+actual-interpreter binding gaps before any target. Next select and execute A's
+four-artifact behavior gate with the unchanged fourteen histories. Existing
+fbc/540c observations retain historical authority; no earlier runtime claim is
+relabelled for these new tools. The generic process-helper race and portable fix
+remain tracked separately in #325.
 
 The [source screen](tests/pattern-in-scope/SOURCE-COST.md) counts190/194 pattern
 tokens versus260/266 for the helper, or445/449 versus515/521 with the provider.

@@ -1,0 +1,47 @@
+{
+  "schema": "unexecuted-linux-smoke-child-source/1",
+  "files": [
+    {
+      "path": "children/binary.py",
+      "bytes": 324,
+      "blob": "315af4883ebcc0109c750e6aafc9afb52869600d",
+      "sha256": "1627e7f3cecbd21146475484de23513fff0dfb14d5bac558a0fb6b932a038212",
+      "AST_only": "unexecuted",
+      "fallback_seconds": 8
+    },
+    {
+      "path": "children/fork_group.py",
+      "bytes": 1207,
+      "blob": "ae62516c1769a805a8942d44ae42cda2b405af91",
+      "sha256": "13afddcccd52bd158a2f316095fd97b0a61dc7dde27b1a558719c6f7f40d51e2",
+      "AST_only": "unexecuted",
+      "fallback_seconds": 8
+    },
+    {
+      "path": "children/interrupt.py",
+      "bytes": 880,
+      "blob": "6d74e4e657fdc4c685f32bdd74aaedb18fcc8034",
+      "sha256": "c91403505d59e8f1f0450374a98a6ef0872cd9d988fe5a64be3970123897cc4e",
+      "AST_only": "unexecuted",
+      "fallback_seconds": 8
+    },
+    {
+      "path": "children/status65.py",
+      "bytes": 294,
+      "blob": "1907329f8d3dbc97b900193cea4f744a9b0109fa",
+      "sha256": "5cde926a7203b4f696fd46deeacd11f93002480ac5f3b9e06bc53d0cf5c11fd6",
+      "AST_only": "unexecuted",
+      "fallback_seconds": 8
+    },
+    {
+      "path": "children/text_eof.py",
+      "bytes": 367,
+      "blob": "7e3795861971b82e8008f310a783848003b8dbd2",
+      "sha256": "2f8487123feadbf0192bdfd7419e15077dba2599743d2b45cca81e96104b8700",
+      "AST_only": "unexecuted",
+      "fallback_seconds": 8
+    }
+  ],
+  "syntax_only": true,
+  "actual_child_executions": 0
+}

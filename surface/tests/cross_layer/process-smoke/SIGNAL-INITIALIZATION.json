@@ -1,0 +1,25 @@
+{
+  "schema": "linux-owned-process-smoke-signal-initialization-addendum/1",
+  "status": "source/data-only amendment before driver freeze",
+  "base_plan_blob": "cb52bba8731dbfdb8a7336fdd30769d48e581a62",
+  "unchanged_cases_blob": "82762357f7997af91545904e68ea5677a09c32c1",
+  "unchanged_children_inventory_blob": "16c44716c593b1cd2ff34d9932633857712178e0",
+  "unchanged_helper_blob": "ac4b2db41d7bb290bc9c78144357560458f64e59",
+  "required_preconditions": [
+    "SIGCHLD not explicitly ignored",
+    "SA_NOCLDWAIT clear",
+    "No external/background reaper or later SIGCHLD action mutation"
+  ],
+  "required_owned_runner_initialization": {
+    "when": "Owned standalone main thread before any smoke threads or Popen",
+    "operation": "signal.signal(signal.SIGCHLD, signal.SIG_DFL)",
+    "repeat_even_when_getsignal_default": true,
+    "on_exception": "Abort before launch; not a successful reset",
+    "new_runtime_state_observation": false
+  },
+  "reason": "Reviewed CPythonv3.12.7 signal_signal_impl calls PyOS_setsig for default resets; reviewed HAVE_SIGACTION builds replacement flags SA_ONSTACK without SA_NOCLDWAIT. getsignal alone does not check flags.",
+  "installed_CPython_libc_OS_correspondence": "Explicit ordinary trusted boundary; no ABI-guess flag inspection or proof from version/fingerprint alone.",
+  "subreaper_and_WNOWAIT_ownership": "No SIGCHLD handler/global reaper; helper alone reaps leader; exact adopted descendant waits only after helper completion.",
+  "child_stream_count_deadline_oracle_changes": false,
+  "actual_initializations_queries_processes_signals_threads": 0
+}

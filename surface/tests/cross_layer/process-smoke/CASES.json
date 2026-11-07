@@ -1,0 +1,225 @@
+{
+  "schema": "proposed-linux-owned-process-smokes/1",
+  "status": "SOURCE/DATA ONLY; no driver/actualsmoke",
+  "helper_blob": "ac4b2db41d7bb290bc9c78144357560458f64e59",
+  "maintained_fake_test_blob": "0edde332352b6684b49ec42e7824dbaf65f0e817",
+  "common": {
+    "entry": "run_process",
+    "cwd": "$RUN/cases/<id>",
+    "env": "Root-selected explicit UTF8 parent/child environment; no inherited credentials/config capture",
+    "argv_prefix": [
+      "$ROOT_SELECTED_PYTHON",
+      "-I",
+      "-B",
+      "-S"
+    ],
+    "child_fallback_seconds": 8
+  },
+  "cases": [
+    {
+      "id": "B01-binary-stdin-wire",
+      "program": "children/binary.py",
+      "args": [],
+      "binary": true,
+      "stdin": {
+        "type": "bytes",
+        "hex": "696e3a00800d0a",
+        "bytes": 7
+      },
+      "timeout_seconds": 3,
+      "expected": {
+        "kind": "CompletedProcess",
+        "returncode": 0,
+        "stdout": {
+          "type": "bytes",
+          "hex": "776972653a00ff0d0a696e3a00800d0a",
+          "bytes": 16
+        },
+        "stderr": {
+          "type": "bytes",
+          "hex": "6572723afe000d0a",
+          "bytes": 8
+        }
+      },
+      "fork_descendants": 0
+    },
+    {
+      "id": "T02-unicode-newlines-empty-EOF",
+      "program": "children/text_eof.py",
+      "args": [],
+      "binary": false,
+      "stdin": null,
+      "timeout_seconds": 3,
+      "expected": {
+        "kind": "CompletedProcess",
+        "returncode": 0,
+        "stdout": {
+          "type": "str",
+          "value": "α\nβ\nγ\n",
+          "utf8_bytes": 9
+        },
+        "stderr": {
+          "type": "str",
+          "value": "é\n",
+          "utf8_bytes": 3
+        }
+      },
+      "source_literal_child_wire": {
+        "stdout": {
+          "type": "bytes",
+          "hex": "ceb10d0aceb20dceb30a",
+          "bytes": 10
+        },
+        "stderr": {
+          "type": "bytes",
+          "hex": "c3a90d0a",
+          "bytes": 4
+        },
+        "not_measured_raw_wire_in_text_API": true
+      },
+      "fork_descendants": 0
+    },
+    {
+      "id": "E03-ordinary-exit65",
+      "program": "children/status65.py",
+      "args": [],
+      "binary": true,
+      "stdin": null,
+      "timeout_seconds": 3,
+      "expected": {
+        "kind": "CompletedProcess",
+        "returncode": 65,
+        "stdout": {
+          "type": "bytes",
+          "hex": "73746174757336350d0a",
+          "bytes": 10
+        },
+        "stderr": {
+          "type": "bytes",
+          "hex": "6f7264696e6172792d73746174757336350a",
+          "bytes": 18
+        }
+      },
+      "classification": "ordinary child status; no Core65/admission/fault claim",
+      "fork_descendants": 0
+    },
+    {
+      "id": "F04-live-owned-group-timeout",
+      "program": "children/fork_group.py",
+      "args": [
+        "$CASE_ROOT",
+        "live"
+      ],
+      "binary": true,
+      "stdin": null,
+      "timeout_seconds": 1,
+      "expected": {
+        "kind": "TimeoutExpired",
+        "timeout": 1,
+        "stdout": {
+          "type": "bytes",
+          "hex": "6c65616465722d6c6976650a",
+          "bytes": 12
+        },
+        "stderr": {
+          "type": "bytes",
+          "hex": "64657363656e64616e742d72656164790a",
+          "bytes": 17
+        }
+      },
+      "owned_leader_returncode": -9,
+      "adopted_descendant_returncode": -9,
+      "required_reached_state": "Both metadata records/descendant-ready and live leader before timeout; startup failure is not a pass",
+      "fork_descendants": 1
+    },
+    {
+      "id": "F05-exited-leader-held-pipes-timeout",
+      "program": "children/fork_group.py",
+      "args": [
+        "$CASE_ROOT",
+        "exited"
+      ],
+      "binary": true,
+      "stdin": null,
+      "timeout_seconds": 1,
+      "expected": {
+        "kind": "TimeoutExpired",
+        "timeout": 1,
+        "stdout": {
+          "type": "bytes",
+          "hex": "6c65616465722d657869740a",
+          "bytes": 12
+        },
+        "stderr": {
+          "type": "bytes",
+          "hex": "64657363656e64616e742d72656164790a",
+          "bytes": 17
+        }
+      },
+      "owned_leader_returncode": 0,
+      "adopted_descendant_returncode": -9,
+      "required_reached_state": "Read-through real waitid WNOWAIT returns exact leader before timeout; open descendant pipes prevent complete IO",
+      "fork_descendants": 1
+    },
+    {
+      "id": "I06-SIGINT-only-own-runner",
+      "program": "children/interrupt.py",
+      "args": [
+        "$CASE_ROOT"
+      ],
+      "binary": true,
+      "stdin": null,
+      "timeout_seconds": 4,
+      "signaller_readiness_deadline_seconds": 1,
+      "signal": {
+        "target": "actual captured os.getpid() of this owned smoke runner ONLY",
+        "kind": "SIGINT",
+        "count": 1,
+        "not_group_or_child_or_parent": true
+      },
+      "expected": {
+        "kind": "KeyboardInterrupt",
+        "stdout": {
+          "type": "bytes",
+          "hex": "696e746572727570742d72656164790a",
+          "bytes": 16
+        },
+        "stderr": {
+          "type": "bytes",
+          "hex": "696e746572727570742d7374646572720d0a",
+          "bytes": 18
+        }
+      },
+      "owned_leader_returncode": -9,
+      "fork_descendants": 0
+    }
+  ],
+  "counts": {
+    "ordered_helper_calls": 6,
+    "Popen_leaders": 6,
+    "fork_descendants": 2,
+    "controlled_child_identities": 8,
+    "owned_standalone_runner": 1,
+    "group_SIGKILL_calls": 3,
+    "SIGINT_to_own_runner_only": 1,
+    "direct_child_reaps": 6,
+    "adopted_descendant_reaps": 2,
+    "Source_Core_native_targets": 0,
+    "actual_optimized_Python_smokes": 0,
+    "IO_threads": "up to3percall, variable reuse; max18 plus1signaller, not exact observed count"
+  },
+  "outer_deadline_seconds": 75,
+  "identity": {
+    "literal_PID_values": null,
+    "meaning": "Unknown until run; never learned expectation. Compare direct leader to actual Popen.pid, pgrp=leaderpid, ppid=runnerpid; descendant metadata before leaderexit has ppid=leaderpid and pgrp=leaderpid; adopted child becomes runner-owned before exact waitpid after helper finishes.",
+    "metadata_files": "Exactly pid/ppid/pgrp integer keys, exclusive0600 regular files; marker exact ready LF; no file value alone grants signal/reap authority."
+  },
+  "required_external_Root_gates": [
+    "Published helper/test/plan/source objects and actual interpreter+runner selection",
+    "Owned subreaper set/get+no external SIGCHLD reaper reviewed",
+    "Read-through witness/Popen actual ownership+WNOWAIT capture without steering/reaping reviewed",
+    "Self-SIGINT readiness/cancellation/threadjoin and outer cleanup source reviewed"
+  ],
+  "first_failure_rule": "Stop, preserve full output/error/ownership; no retry/skipped condition or modified expected answer",
+  "limits": "Finite Linux OS smoke only. Fake tests own deterministic lifecycle regressions; no actual PID-reuse/portable-helper repair/performance/native/language theorem claim."
+}
