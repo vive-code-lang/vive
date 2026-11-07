@@ -1,0 +1,17 @@
+# evidence-2026-11-05/core-natural-slice-order-20261107.tar.gz
+/results/natural-order/cases.tsv
+/results/natural-order/fallback-0-fatal.tsv
+/results/natural-order/fallback-0-release.tsv
+/results/natural-order/fallback-0.inputs
+/results/natural-order/fallback-1-fatal.tsv
+/results/natural-order/fallback-1-release.tsv
+/results/natural-order/fallback-1.inputs
+/results/natural-order/fallback-reference.tsv
+/results/natural-order/fatal.tsv
+/results/natural-order/neighbor-nth.json
+/results/natural-order/qualification.json
+/results/natural-order/reference.tsv
+/results/natural-order/release.tsv
+/results/natural-order/replay.json
+/results/natural-order/stock.tsv
+# end

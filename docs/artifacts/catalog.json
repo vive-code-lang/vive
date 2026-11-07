@@ -816,5 +816,14 @@
       "bytes": 63732,
       "source_revision": "d613bf86e98e7a44a9f9ddd4df96eb2e7d706096"
     }
+  ],
+  "core-natural-slice-order": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "core-natural-slice-order-20261107.tar.gz",
+      "directory": "core/bench/slice-bound-sort",
+      "bytes": 32713,
+      "source_revision": "9f85b1886fbfb5eaeafc2221e5bdd822f1d0690b"
+    }
   ]
 }
