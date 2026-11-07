@@ -1,0 +1,4 @@
+{
+  value := worker(work_code)?;
+  return Ok(9);
+}
