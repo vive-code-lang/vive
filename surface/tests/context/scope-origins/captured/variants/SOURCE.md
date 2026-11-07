@@ -17,7 +17,7 @@ intervention; the other 42 members remain the original approved objects. The
 source-byte totals would be 493,257, 493,187 and 493,283 respectively. Equal length
 does not make the absolute-label worker the original installation.
 
-These files are known source for separate external approval. The original
+These files have separate [external source maps](APPROVALS.md). The original
 `29ceb84e8` approval and `cac427124` recipe cannot approve them. Each needs a full
 externally addressed map, fixed recipe/profile identity and reviewed receiver and
 controller before launch. Requests cannot choose any intervention. Direct import
