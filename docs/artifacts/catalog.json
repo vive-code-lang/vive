@@ -591,5 +591,14 @@
       "directory": "surface/tests/count-iteration/bytes/results",
       "bytes": 251732
     }
+  ],
+  "stdlib-collection-api-checks": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "stdlib-collection-api-checks-20261106.tar.gz",
+      "directory": "benchmarks/results/2026-11-06-collection-apis",
+      "bytes": 23188,
+      "source_revision": "7b2775ce60963cd905cb02a9e24a865fc50a60d0"
+    }
   ]
 }
