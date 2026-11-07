@@ -1650,3 +1650,15 @@ S2 composition candidate: preserve one root, all bounds/return guards and full
 graph preflight; retain Words/resources/host/import mixtures outside the slice.
 Review both specs/compatibility before changing its current S_VIEW refusal.
 S1–S7 order and whole-task/compile/deployment gates remain unchanged.
+
+The standalone Count×Bytes intersection is now implemented at `f2d8dde47` and
+passes its separate real-provider/Reference/native gate at `4b67137d0`: 345
+commands, 28 Reference and 168 native observations, all 39 outputs retired.
+The [bounded guide](tests/count-iteration/bytes/README.md) preserves the frozen
+packet, explicit old-refusal adoption and exact Core docs-only build review.
+Finish downloaded evidence checks and the normal context/body-edit transaction;
+then return to complete maintenance costs. The qualified pattern byte client
+still uses 458 tokens with the provider versus774/776 Core, missing the floor;
+cosmetic naming is not the next mechanism.
+Preserve the original controls and measure useful task costs before adding
+syntax solely to improve this one source row.

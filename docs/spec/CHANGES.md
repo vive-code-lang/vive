@@ -10,8 +10,12 @@ Words, imports, resource/host/projection mixtures and escaping views stay refuse
 The original unused-Bytes-helper refusal is retained with an explicit adoption;
 all other historical packets keep their bytes and pins.
 
-This is a Source admission change, with source-only tests before the pending
-real-tool/runtime gate. Core VC-005 already supplies the required word/call/window
+This is a Source admission change. Source-only tests precede the separate
+real-tool/runtime gate at `4b67137d0`: 345 commands, 28 Reference and 168 native
+observations, with all 39 binaries retired. Seven small manual histories, twenty
+reused/informed record histories and a calibrated raw leaf remain distinct;
+identical emitted products execute once. Normal context/edit and source-cost
+gates remain open. Core VC-005 already supplies the required word/call/window
 semantics and host ABI. Its implementation and reviewed source lock remain
 unchanged; companion HTML/appendices regenerate from this shared edition.
 Neither document parity nor synthetic provider tests establish native correctness,

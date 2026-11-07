@@ -4655,13 +4655,21 @@
       "runtime_evidence": "docs/research/results/surface-count-iteration/summary.json",
       "runtime": "60 histories; 240 Reference/480 native observations;80 Rust builds;37 refusals;Source9c49a7393/actualCore0e10d74fa; explicit RUST_MIN_STACK=16777216. Earlier receipts/failures retain their own pins.",
       "byte_composition": {
-        "status": "source-tests-pass-runtime-pending",
+        "status": "bounded-runtime-pass-normal-tools-pending",
         "contract": "surface/tests/count-iteration/bytes/CONTRACT.md",
         "cases": "surface/tests/count-iteration/bytes/cases.json",
         "adoption": "surface/tests/count-iteration/bytes/adoption.json",
         "scope": "One completely parsed standalone owner-free normal Source module; existing incoming readonly Bytes only, all functions checked, captured count/immutable index/window guards unchanged.",
         "limits": "No Source imports, resources, HostType, projections, Words, stored/returned/nested/mutable/multiple roots; no ABI or native theorem.",
-        "companion_review": "Existing VC-005 byte windows plus checked word slots/calls/branches suffice. Core semantics/implementation/source lock unchanged; both HTML editions regenerate from the paired manifest."
+        "companion_review": "Existing VC-005 byte windows plus checked word slots/calls/branches suffice. Core semantics/implementation/source lock unchanged; both HTML editions regenerate from the paired manifest.",
+        "runtime_revision": "4b67137d0de787cd0da14a52b8a7730a87bc94ec",
+        "runtime_scope": {
+          "commands": 345,
+          "Reference": 28,
+          "native": 168,
+          "retired": 39,
+          "host_misuse": 0
+        }
       }
     },
     "resource_count_composition": {

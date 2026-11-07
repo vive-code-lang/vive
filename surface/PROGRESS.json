@@ -650,8 +650,17 @@
         "optimized"
       ],
       "full_python_tests": 1849,
-      "status": "source-and-synthetic-provider-tests-pass; real provider/Core/native pending",
-      "limits": "Imports/resources/HostType/projections/Words, stored/returned/multiple/mutable roots remain refused; no new Core ABI or operation."
+      "status": "bounded real-provider/Core/Reference/native pass; normal tools and retention pending",
+      "limits": "Imports/resources/HostType/projections/Words, stored/returned/multiple/mutable roots remain refused; no new Core ABI or operation.",
+      "runtime_revision": "4b67137d0de787cd0da14a52b8a7730a87bc94ec",
+      "runtime": {
+        "commands": 345,
+        "Reference": 28,
+        "native": 168,
+        "retired": 39,
+        "allocated_bytes_reclaimed": 27795456
+      },
+      "saved_inspection": "normal/optimized pass; four exact-cause corruption refusals per mode; no target replay"
     },
     "byte_record_alternatives": {
       "source_revision": "1a0c598f415562bb6f82100d0ca3b5431d5a2205",

@@ -18,10 +18,11 @@ byte checker. Resources, Source imports, HostType/projections, Words and
 mutable/multiple/stored/returned byte roots remain outside this intersection.
 The owner-free route returns false for the resource-composition selector.
 
-Focused28 tests pass normally and with optimized Python; all1,849 Surface tests
-pass. The interface fixtures are explicitly synthetic. Paired draft.96/contract107
-checks pass; real provider metadata, emitted Core, Reference/native modes,
-normal context/edit tools and source-cost gates remain pending. This is not a
+The 28 focused tests pass normally and with optimized Python; all 1,849 Surface
+tests pass. Their interface fixtures are explicitly synthetic. The separate
+real-tool run at `4b67137d0` now passes 345 commands, 28 Reference and 168 native
+observations. All 39 binaries are retired, reclaiming 27,795,456 allocated bytes.
+Normal context/edit tools and source-cost gates remain pending. This is not a
 new Core operation, runtime, ABI, static-refinement/native theorem or efficiency
 result. Core compatibility is recorded in the paired change log.
 
@@ -29,8 +30,8 @@ result. Core compatibility is recorded in the paired change log.
 record histories through real providers, both requested Core emissions, complete
 typed declarations, Reference execution and native O0/O2/fatal-sanitizer modes
 at both guarded placements. Byte-identical products execute once. Its fully
-coalesced plan is 28 Reference and 168 native observations with 39 owned outputs;
-these are planned counts until a successful receipt is retained. A separately
+coalesced run has 28 Reference and 168 native observations with 39 owned outputs.
+A separately
 calibrated raw leaf runs first. No malformed-host observations are included.
 
 The [explicit Core review](core-review.json) binds the actual historical ab2/e4
@@ -39,3 +40,13 @@ The receiver requires that review at a caller-selected immutable Git revision
 and verifies the exact diff, blobs, build receipt and tool objects before targets.
 It does not relabel those tools as a fresh build. See the receiver's `--help`
 for its required producing revision, review revision and private output directory.
+
+[evidence.py](evidence.py) inspects completed saved receipts without importing or
+running the producer, compiler or targets. It passes normally and under optimized
+Python. Four corrupted copies per mode reject a Boolean word, double-counted
+route, false guard classification and changed C arity for their specific causes.
+Both emissions are admitted and snapshotted, but their identical bytes count as
+one executed treatment. The seven small histories, twenty reused/informed record
+histories and raw-leaf calibration stay distinct. Immutable release retention
+and downloaded inspection are the next checkpoint; saved consistency is not
+execution authentication, a native theorem or a token-efficiency result.
