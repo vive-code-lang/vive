@@ -937,5 +937,14 @@
       "bytes": 123594,
       "source_revision": "b1fc2ff6541288b762421ebf52bf901a11e43843"
     }
+  ],
+  "core-caller-requirements": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "core-caller-requirements-20261107-portable.tar.gz",
+      "directory": "core/bench/static-methods",
+      "bytes": 4658,
+      "source_revision": "a7e100579dfa0df24275c22d5d492b2377591368"
+    }
   ]
 }

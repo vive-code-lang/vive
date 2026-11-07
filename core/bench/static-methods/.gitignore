@@ -18,3 +18,23 @@
 /results/receiver-dispatch/vector-stock.tsv
 /results/receiver-dispatch/vector-summary.json
 # end
+# evidence-2026-11-05/core-caller-requirements-20261107-portable.tar.gz
+/results/caller-requirements/candidate-lexical.json
+/results/caller-requirements/candidate-public.json
+/results/caller-requirements/choices-compiled.json
+/results/caller-requirements/choices-interpreted.json
+/results/caller-requirements/codegen.json
+/results/caller-requirements/declaration-clock.json
+/results/caller-requirements/packages.json
+/results/caller-requirements/parent-lexical.json
+/results/caller-requirements/parent-public.json
+/results/caller-requirements/probes/direct-exact-unbound.vive
+/results/caller-requirements/probes/direct.vive
+/results/caller-requirements/probes/relay-exact-unbound.vive
+/results/caller-requirements/probes/relay.vive
+/results/caller-requirements/reference.json
+/results/caller-requirements/run.json
+/results/caller-requirements/vectors-compiled.json
+/results/caller-requirements/vectors-interpreted.json
+/results/caller-requirements/vectors-parent.json
+# end

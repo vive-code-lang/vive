@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.101 / contract 112.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `7b3843240dfb482e4915e6b2b1a1e1022db39541`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.102 / contract 113.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `86300788be069e6f296f1233f171f83c0b130e08`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -659,7 +659,7 @@ A record or variant can declare `derive copy forget`, or either use separately. 
 
 Core infers generic requirements from reachable operations and author-declared bounds. `ref.hash` on `ref<T>` requires `key(T)`. A comparison through shared references requires `ord(T)`. For a record with a declared ordering projection, only the selected fields contribute ordering requirements. A drop or fault unwind contributes the type parameters whose values can be implicitly disposed. Worker transfer and incoming joined reads contribute mobility and shared-element requirements respectively. Calling an abstract method requires a binding for its concrete type tuple.
 
-An ordinary call substitutes its actual types into the callee's requirements. Recursion propagates requirements seeded by a use, so a cycle that only forwards an argument leaves that argument unconstrained. Explicit `:key` and `:ord` bounds also apply when the body leaves the parameter unused. A declaration query exposes the residual requirements. At an overridable call it can report the selected procedure and its type tuple. Core checks the concrete body selected for that tuple and enforces the author's declared bounds. All binding selection happens before native emission. [Checked declaration interface](../design/checked-declarations.md)
+An ordinary call substitutes its actual types into the callee's requirements. Recursion propagates requirements seeded by a use, so a cycle that only forwards an argument leaves that argument unconstrained. Explicit `:key` and `:ord` bounds also apply when the body leaves the parameter unused. A declaration query exposes the residual requirements. A fixed nominal receiver contributes its implementation’s duties through ordinary forwarding calls. If an exact override could still win, the query names an application to check once its types are concrete. An external query names the public caller when the choice is private. A query inside the defining module can name the private method. Core checks the concrete body selected for that tuple and enforces the author's declared bounds. All binding selection happens before native emission. [Checked declaration interface](../design/checked-declarations.md)
 
 
 A checked storage procedure can export live words and shared byte views to Rust. Its locals and named results must be words. The host keeps ownership of the bytes for the call. [Borrowed field example](examples/borrowed-fields.vive)
@@ -2005,6 +2005,7 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/Vive/Core/OutputPlacement.lean](../Vive/Core/OutputPlacement.lean) |
 | [core/Vive/Core/Difference/Reference.lean](../Vive/Core/Difference/Reference.lean) |
 | [core/Vive/Core/Declarations.lean](../Vive/Core/Declarations.lean) |
+| [core/Vive/Core/Declarations/Requirements.lean](../Vive/Core/Declarations/Requirements.lean) |
 | [core/Vive/Core/Declarations/Projection.lean](../Vive/Core/Declarations/Projection.lean) |
 | [core/tools/declarations.lean](../tools/declarations.lean) |
 | [core/Vive/Compiler/LocalExports.lean](../Vive/Compiler/LocalExports.lean) |

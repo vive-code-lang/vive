@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "7b3843240dfb482e4915e6b2b1a1e1022db39541",
+  "reviewed_commit": "86300788be069e6f296f1233f171f83c0b130e08",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -407,6 +407,9 @@
     },
     {
       "path": "core/Vive/Core/Declarations.lean"
+    },
+    {
+      "path": "core/Vive/Core/Declarations/Requirements.lean"
     },
     {
       "path": "core/Vive/Core/Declarations/Projection.lean"
@@ -2407,5 +2410,5 @@
       "path": "core/runtime/host_text.h"
     }
   ],
-  "review_reason": "Reviewed whole-vector borrows, checked mutable predicates and projected-key settlement in the standard library against the two independent conformance fixtures. Surface providers retain their scalar interface."
+  "review_reason": "Reviewed partial receiver selection, generic requirement projection, lexical visibility and exact-override controls. The existing Surface provider profile continues to submit concrete applications to Core."
 }

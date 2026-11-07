@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.101",
-  "contract_revision": 112,
+  "edition": "0.1-draft.102",
+  "contract_revision": 113,
   "passed": true,
-  "git_base": "7b3843240dfb482e4915e6b2b1a1e1022db39541",
-  "reviewed_core_revision": "7b3843240dfb482e4915e6b2b1a1e1022db39541",
+  "git_base": "86300788be069e6f296f1233f171f83c0b130e08",
+  "reviewed_core_revision": "86300788be069e6f296f1233f171f83c0b130e08",
   "fixture_paths": [
     "core/spec/examples/packed-word-window.vive",
     "core/bench/utf8-mutate/window-wrong-view.vive",
@@ -242,7 +242,8 @@
     "core/bench/static-methods/unbounded-receiver.vive",
     "core/bench/slice-bound-sort/natural-order.vive",
     "core/bench/vector-dedup-by/projected-owners.vive",
-    "core/bench/vector-dedup-by/trace.vive"
+    "core/bench/vector-dedup-by/trace.vive",
+    "core/tests/integration/requirements/receiver.vive"
   ],
   "fixtures": [
     {
@@ -1666,6 +1667,12 @@
       "profile": "storage",
       "outcome": "passed",
       "expected": "positive"
+    },
+    {
+      "id": "caller-visible-receiver-requirements",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "positive"
     }
   ],
   "bounded_sum_oracle_inputs": [
@@ -1745,7 +1752,8 @@
     "finite-receiver",
     "natural-order",
     "projected-owners",
-    "trace"
+    "trace",
+    "receiver"
   ],
   "native_rust_host_inputs": [
     "0",
