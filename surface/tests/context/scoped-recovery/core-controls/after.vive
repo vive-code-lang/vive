@@ -1,0 +1,91 @@
+import provider.vive
+
+private proc settle in h:Reader val kind:word val value:word tag?:word payload?:word ok tag payload err -
+  locals code:word
+  call close_reader h code else close_error
+  eq code 0 else failed
+  jump publish
+close_error:
+  le code 63 else failed
+  eq kind 1 -> publish refused
+refused:
+  set tag 1
+  set payload code
+  return ok
+publish:
+  set tag kind
+  set payload value
+  return ok
+failed:
+  return err
+end
+
+private proc unwind in h:Reader ok - err -
+  locals discard:word
+  call close_reader h discard -> failed failed
+failed:
+  return err
+end
+
+private proc worker in val work_code:word tag?:word payload?:word ok = tag payload err =
+  locals h:Reader data:word
+  call open_reader h data else open_error
+  drop data
+  call read_reader h data -> read_ok read_error
+read_ok:
+  le data 63 else unwind_live
+  call settle h 0 data tag payload else failed
+  return ok
+read_error:
+  le data 63 else unwind_live
+  eq work_code 0 -> recover keep_error
+recover:
+  call settle h 0 work_code tag payload else failed
+  return ok
+keep_error:
+  call settle h 1 work_code tag payload else failed
+  return ok
+unwind_live:
+  call unwind h -> failed failed
+open_error:
+  le data 63 else failed
+  set tag 1
+  set payload data
+  return ok
+failed:
+  return err
+end
+
+proc fallback_trap in val wide:word tag?:word payload?:word ok = tag payload err =
+  locals h:Reader data:word
+  le wide 255 else failed
+  call open_reader h data else open_error
+  drop data
+  call read_reader h data -> read_ok read_error
+read_ok:
+  le data 63 else unwind_live
+  call settle h 0 data tag payload else failed
+  return ok
+read_error:
+  le data 63 else unwind_live
+  le wide 63 else unwind_live
+  call settle h 1 wide tag payload else failed
+  return ok
+unwind_live:
+  call unwind h -> failed failed
+open_error:
+  le data 63 else failed
+  set tag 1
+  set payload data
+  return ok
+failed:
+  return err
+end
+
+proc run in val work_code:word tag?:word payload?:word ok = tag payload err =
+  le work_code 63 else failed
+  call worker work_code tag payload else failed
+  return ok
+failed:
+  return err
+end

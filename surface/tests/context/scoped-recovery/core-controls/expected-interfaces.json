@@ -1,0 +1,479 @@
+{
+  "schema": "scoped-recovery-manual-Core-interfaces/1",
+  "status": "informed-handwritten-expectations-unrun; not a query result",
+  "schema_basis": "Existing public Core interface field contract; complete literals constructed manually before any query/checker feedback",
+  "interfaces": {
+    "main": {
+      "nominals": [
+        {
+          "anchor": null,
+          "constructible": false,
+          "fields": [],
+          "hostOwned": false,
+          "name": "Reader",
+          "params": [],
+          "resource": true
+        }
+      ],
+      "procedures": [
+        {
+          "formals": [
+            {
+              "entry": true,
+              "err": true,
+              "loanFrom": null,
+              "name": "wide",
+              "ok": true,
+              "ty": {
+                "kind": "word"
+              },
+              "valueInput": true
+            },
+            {
+              "entry": false,
+              "err": false,
+              "loanFrom": null,
+              "name": "tag",
+              "ok": true,
+              "ty": {
+                "kind": "word"
+              }
+            },
+            {
+              "entry": false,
+              "err": false,
+              "loanFrom": null,
+              "name": "payload",
+              "ok": true,
+              "ty": {
+                "kind": "word"
+              }
+            }
+          ],
+          "keyParams": [],
+          "name": "fallback_trap",
+          "orderParams": [],
+          "params": []
+        },
+        {
+          "formals": [
+            {
+              "entry": true,
+              "err": true,
+              "loanFrom": null,
+              "name": "work_code",
+              "ok": true,
+              "ty": {
+                "kind": "word"
+              },
+              "valueInput": true
+            },
+            {
+              "entry": false,
+              "err": false,
+              "loanFrom": null,
+              "name": "tag",
+              "ok": true,
+              "ty": {
+                "kind": "word"
+              }
+            },
+            {
+              "entry": false,
+              "err": false,
+              "loanFrom": null,
+              "name": "payload",
+              "ok": true,
+              "ty": {
+                "kind": "word"
+              }
+            }
+          ],
+          "keyParams": [],
+          "name": "run",
+          "orderParams": [],
+          "params": []
+        },
+        {
+          "formals": [
+            {
+              "entry": false,
+              "err": false,
+              "loanFrom": null,
+              "name": "resource",
+              "ok": true,
+              "ty": {
+                "arguments": [],
+                "kind": "nominal",
+                "name": "Reader"
+              }
+            },
+            {
+              "entry": false,
+              "err": true,
+              "loanFrom": null,
+              "name": "data",
+              "ok": true,
+              "ty": {
+                "kind": "word"
+              }
+            }
+          ],
+          "keyParams": [],
+          "name": "open_reader",
+          "orderParams": [],
+          "params": []
+        },
+        {
+          "formals": [
+            {
+              "entry": true,
+              "err": true,
+              "loanFrom": null,
+              "name": "resource",
+              "ok": true,
+              "ty": {
+                "arguments": [],
+                "kind": "nominal",
+                "name": "Reader"
+              }
+            },
+            {
+              "entry": false,
+              "err": true,
+              "loanFrom": null,
+              "name": "data",
+              "ok": true,
+              "ty": {
+                "kind": "word"
+              }
+            }
+          ],
+          "keyParams": [],
+          "name": "read_reader",
+          "orderParams": [],
+          "params": []
+        },
+        {
+          "formals": [
+            {
+              "entry": true,
+              "err": false,
+              "loanFrom": null,
+              "name": "resource",
+              "ok": false,
+              "ty": {
+                "arguments": [],
+                "kind": "nominal",
+                "name": "Reader"
+              }
+            },
+            {
+              "entry": false,
+              "err": true,
+              "loanFrom": null,
+              "name": "data",
+              "ok": true,
+              "ty": {
+                "kind": "word"
+              }
+            }
+          ],
+          "keyParams": [],
+          "name": "close_reader",
+          "orderParams": [],
+          "params": []
+        }
+      ]
+    },
+    "shadow": {
+      "nominals": [
+        {
+          "anchor": null,
+          "constructible": false,
+          "fields": [],
+          "hostOwned": false,
+          "name": "Reader",
+          "params": [],
+          "resource": true
+        }
+      ],
+      "procedures": [
+        {
+          "formals": [
+            {
+              "entry": true,
+              "err": true,
+              "loanFrom": null,
+              "name": "code",
+              "ok": true,
+              "ty": {
+                "kind": "word"
+              },
+              "valueInput": true
+            },
+            {
+              "entry": false,
+              "err": false,
+              "loanFrom": null,
+              "name": "tag",
+              "ok": true,
+              "ty": {
+                "kind": "word"
+              }
+            },
+            {
+              "entry": false,
+              "err": false,
+              "loanFrom": null,
+              "name": "payload",
+              "ok": true,
+              "ty": {
+                "kind": "word"
+              }
+            }
+          ],
+          "keyParams": [],
+          "name": "run",
+          "orderParams": [],
+          "params": []
+        },
+        {
+          "formals": [
+            {
+              "entry": false,
+              "err": false,
+              "loanFrom": null,
+              "name": "resource",
+              "ok": true,
+              "ty": {
+                "arguments": [],
+                "kind": "nominal",
+                "name": "Reader"
+              }
+            },
+            {
+              "entry": false,
+              "err": true,
+              "loanFrom": null,
+              "name": "data",
+              "ok": true,
+              "ty": {
+                "kind": "word"
+              }
+            }
+          ],
+          "keyParams": [],
+          "name": "open_reader",
+          "orderParams": [],
+          "params": []
+        },
+        {
+          "formals": [
+            {
+              "entry": true,
+              "err": true,
+              "loanFrom": null,
+              "name": "resource",
+              "ok": true,
+              "ty": {
+                "arguments": [],
+                "kind": "nominal",
+                "name": "Reader"
+              }
+            },
+            {
+              "entry": false,
+              "err": true,
+              "loanFrom": null,
+              "name": "data",
+              "ok": true,
+              "ty": {
+                "kind": "word"
+              }
+            }
+          ],
+          "keyParams": [],
+          "name": "read_reader",
+          "orderParams": [],
+          "params": []
+        },
+        {
+          "formals": [
+            {
+              "entry": true,
+              "err": false,
+              "loanFrom": null,
+              "name": "resource",
+              "ok": false,
+              "ty": {
+                "arguments": [],
+                "kind": "nominal",
+                "name": "Reader"
+              }
+            },
+            {
+              "entry": false,
+              "err": true,
+              "loanFrom": null,
+              "name": "data",
+              "ok": true,
+              "ty": {
+                "kind": "word"
+              }
+            }
+          ],
+          "keyParams": [],
+          "name": "close_reader",
+          "orderParams": [],
+          "params": []
+        }
+      ]
+    }
+  },
+  "units": {
+    "before.vive": "main",
+    "after.vive": "main",
+    "wrapper9-before.vive": "main",
+    "wrapper9-after.vive": "main",
+    "shadow-before.vive": "shadow",
+    "shadow-after.vive": "shadow"
+  },
+  "private_contracts": {
+    "settle": {
+      "formals": [
+        {
+          "entry": true,
+          "err": false,
+          "loanFrom": null,
+          "name": "h",
+          "ok": false,
+          "ty": {
+            "arguments": [],
+            "kind": "nominal",
+            "name": "Reader"
+          }
+        },
+        {
+          "entry": true,
+          "err": true,
+          "loanFrom": null,
+          "name": "kind",
+          "ok": true,
+          "ty": {
+            "kind": "word"
+          },
+          "valueInput": true
+        },
+        {
+          "entry": true,
+          "err": true,
+          "loanFrom": null,
+          "name": "value",
+          "ok": true,
+          "ty": {
+            "kind": "word"
+          },
+          "valueInput": true
+        },
+        {
+          "entry": false,
+          "err": false,
+          "loanFrom": null,
+          "name": "tag",
+          "ok": true,
+          "ty": {
+            "kind": "word"
+          }
+        },
+        {
+          "entry": false,
+          "err": false,
+          "loanFrom": null,
+          "name": "payload",
+          "ok": true,
+          "ty": {
+            "kind": "word"
+          }
+        }
+      ],
+      "keyParams": [],
+      "name": "settle",
+      "orderParams": [],
+      "params": []
+    },
+    "unwind": {
+      "formals": [
+        {
+          "entry": true,
+          "err": false,
+          "loanFrom": null,
+          "name": "h",
+          "ok": false,
+          "ty": {
+            "arguments": [],
+            "kind": "nominal",
+            "name": "Reader"
+          }
+        }
+      ],
+      "keyParams": [],
+      "name": "unwind",
+      "orderParams": [],
+      "params": []
+    },
+    "worker": {
+      "formals": [
+        {
+          "entry": true,
+          "err": true,
+          "loanFrom": null,
+          "name": "work_code",
+          "ok": true,
+          "ty": {
+            "kind": "word"
+          },
+          "valueInput": true
+        },
+        {
+          "entry": false,
+          "err": false,
+          "loanFrom": null,
+          "name": "tag",
+          "ok": true,
+          "ty": {
+            "kind": "word"
+          }
+        },
+        {
+          "entry": false,
+          "err": false,
+          "loanFrom": null,
+          "name": "payload",
+          "ok": true,
+          "ty": {
+            "kind": "word"
+          }
+        }
+      ],
+      "keyParams": [],
+      "name": "worker",
+      "orderParams": [],
+      "params": []
+    }
+  },
+  "private_contract_boundary": "Private contracts are explicit manual obligations, not extra default-public interface rows; shadow has no worker. Query envelope paths/sources/version must be checked separately against the exact whole unit+provider closure. No private authority is inferred from these literals.",
+  "C_ABI": {
+    "inputs": [
+      "word"
+    ],
+    "outputs": [
+      "word",
+      "word"
+    ],
+    "outcome": "bool true publishes tag+payload, false publishes neither; third REPORT word is observer-only padding0",
+    "value_input": true,
+    "resource_across_public_ABI": false,
+    "foreign_grant": "Only the exact actual declaring adjacent provider.vive path for vloop_open/read/close; missing/Source/importing-module grants do not authorize it."
+  }
+}

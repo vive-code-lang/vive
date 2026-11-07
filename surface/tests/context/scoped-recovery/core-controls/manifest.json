@@ -1,0 +1,158 @@
+{
+  "schema": "informed-scoped-recovery-handwritten-Core/1",
+  "status": "whole-sources-and-manual-interfaces-frozen-before-checker-feedback; all-language-tools-unrun",
+  "owner": "Shahzad/CoreControl; Root integrates/qualifies/publishes",
+  "authorship": "INFORMED independently handwritten; historical generated #316 snapshot exposure before authoring, disclosed and Root-approved; no strict-blind/unexposed claim, no current recovery emission/output read",
+  "boundary": {
+    "path": "BOUNDARY.md",
+    "bytes": 954,
+    "blob": "e26e34a53a51dcc5f8f08ebc2437856b9071685a",
+    "sha256": "29b4ead8fd7fb42a9396e477577246f1ac407e2419c4433bd65f3ea0875c76f5",
+    "mode": "0644"
+  },
+  "manual_oracle": {
+    "revision": "f9191c883cba180d2aa6c04e60aab22973d75768",
+    "contract_blob": "91cd4b33639e6f32b65a16259dee72b9234c8386",
+    "histories_blob": "ae3b2068b201c73a22fdb5b095372c9247f61765",
+    "addendum_blob": "2768818e7b118d601722a779fdd9e1756114b071"
+  },
+  "programs": [
+    {
+      "path": "before.vive",
+      "bytes": 1959,
+      "blob": "81aa4519d62808c910173a989fd4054001d1b272",
+      "sha256": "db3ae319ba2b7396486e4f80d4c812cfa186877d45c722c5160dbe86e3069ad4",
+      "mode": "0644",
+      "interface": "main"
+    },
+    {
+      "path": "after.vive",
+      "bytes": 2083,
+      "blob": "cd0fc17ecfbcef547d35810a21f6fefa6e551bab",
+      "sha256": "c9ef041c63e661ee8364b22fe86f09b4506c6bc2dc257bfaf686889b17794c3e",
+      "mode": "0644",
+      "interface": "main"
+    },
+    {
+      "path": "wrapper9-before.vive",
+      "bytes": 2010,
+      "blob": "04a5924dbaaa01b608387496f3d30c92a9187f9a",
+      "sha256": "8fbec456b52371524b18ad6a498f272be2ad33e43124d3c1c06acc612d4fdd2d",
+      "mode": "0644",
+      "interface": "main"
+    },
+    {
+      "path": "wrapper9-after.vive",
+      "bytes": 2134,
+      "blob": "16f66c3190550fbb5b1f339bba7e0b2b380b1e3f",
+      "sha256": "fe16a7d5f463ef479edd5aacdd50f72768cbb96715084c75f3e6c19478a92bc4",
+      "mode": "0644",
+      "interface": "main"
+    },
+    {
+      "path": "shadow-before.vive",
+      "bytes": 1149,
+      "blob": "44ab3c852afdc9213c69ff2754ddf8cb6c9d6cfc",
+      "sha256": "ccace424f0e9466f83ce756672ef7d6e55038e9fab0ad81de0e5f9a2c2517e83",
+      "mode": "0644",
+      "interface": "shadow"
+    },
+    {
+      "path": "shadow-after.vive",
+      "bytes": 1263,
+      "blob": "636d7623ab79aa2294dad2bec23354b4078edd29",
+      "sha256": "88ab23ea44dd463f14e8fc4e647fcd722e24d71332f9942753b25aae02bc9bd1",
+      "mode": "0644",
+      "interface": "shadow"
+    }
+  ],
+  "provider": {
+    "path": "provider.vive",
+    "bytes": 1091,
+    "blob": "aa3cdb92e5f1d93ce57dcd991b9fdff7f07fb614",
+    "sha256": "55ed190a946e374c49430617779e64af197e9759cc7b527e6d551e0f69a1d5fa",
+    "mode": "0644",
+    "source_git": "7a9aa1b858579e54110695b1252e3bf868365551",
+    "source_path": "surface/tests/resources/count-iteration/preserved/provider.vive"
+  },
+  "expected_interfaces": {
+    "path": "expected-interfaces.json",
+    "bytes": 11534,
+    "blob": "5014cfbd8478cce159be5706623968991df1ae6a",
+    "sha256": "f00dc84d0e433b49fc6814c6539a5e0737e1d3c192ab3cf865aa2ab180465a35",
+    "mode": "0644"
+  },
+  "mechanical_checks": {
+    "helpers_identical_main_before_after": true,
+    "fallback_and_public_run_identical_main_before_after": true,
+    "main_after_exact_once_block_splice": true,
+    "texts_LF_with_final_LF": true,
+    "meaning": "Pure byte/substring checks only, not parsing/typechecking/admission/runtime evidence"
+  },
+  "main_edit": {
+    "old": "read_error:\n  le data 63 else unwind_live\n  call settle h 1 work_code tag payload else failed\n  return ok\n",
+    "new": "read_error:\n  le data 63 else unwind_live\n  eq work_code 0 -> recover keep_error\nrecover:\n  call settle h 0 work_code tag payload else failed\n  return ok\nkeep_error:\n  call settle h 1 work_code tag payload else failed\n  return ok\n"
+  },
+  "manual_history_association": [
+    {
+      "edition": "main",
+      "before": "before.vive",
+      "intended": "after.vive",
+      "ids": [
+        "R01",
+        "R02",
+        "R03",
+        "R04",
+        "R05",
+        "R06",
+        "R07",
+        "R08",
+        "R09",
+        "R10",
+        "A01",
+        "A02",
+        "A03"
+      ]
+    },
+    {
+      "edition": "wrapper9-neighbor",
+      "before": "wrapper9-before.vive",
+      "intended": "wrapper9-after.vive",
+      "ids": [
+        "N01"
+      ]
+    },
+    {
+      "edition": "shadow-neighbor",
+      "before": "shadow-before.vive",
+      "intended": "shadow-after.vive",
+      "ids": [
+        "N02",
+        "N03"
+      ]
+    }
+  ],
+  "closure": "Each standalone program imports exactly adjacent provider.vive; do not concatenate six alternative roots. Public query sources expected [selected_program,provider], private helpers are local. No standard-library import.",
+  "idiomatic_source_reads": [
+    {
+      "git": "f9191c883cba180d2aa6c04e60aab22973d75768",
+      "path": "surface/authoring/resources/maintenance/packets/baselines/core-before.vive",
+      "blob": "3584770d0755749ec1e9fc6cb5b2ab3c286901a3"
+    },
+    {
+      "git": "f9191c883cba180d2aa6c04e60aab22973d75768",
+      "path": "surface/tests/context/focused-edits/core-controls/baseline.vive",
+      "blob": "734fd5ec0083b2f939363657aef392b2f2fbf8d7"
+    }
+  ],
+  "author_execution": {
+    "Core_parser_checker": false,
+    "declaration_query": false,
+    "Lake_build": false,
+    "Reference_native": false,
+    "Surface_compiler": false,
+    "model": false,
+    "shared_edits_commits": false
+  },
+  "remaining": "Root source review and actual coherent approved Core admission/full snapshots/Result2ABI/grants/Reference/native/retirement; preserve first failures without changing independently frozen behavior answers. Static parity and fair complete-task cost remain separate; no new benefit/proof claim."
+}
