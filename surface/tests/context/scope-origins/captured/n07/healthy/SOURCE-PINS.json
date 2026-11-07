@@ -1,0 +1,227 @@
+{
+  "schema": "manual-N07-admission-source-pins/1",
+  "source_only": true,
+  "files": [
+    {
+      "git": "540c6c0c66f4e9baa93104aa3425f636ea90939b",
+      "path": "core/Vive/Source/Module.lean",
+      "bytes": 7104,
+      "blob": "5a0a4459a59ff5265e1e392bb9aec150e0bdfd7e",
+      "sha256": "fe7d9308d29d5329d3c352faf8a54a05176bbb4d62228b6ffe92746e9b711941"
+    },
+    {
+      "git": "540c6c0c66f4e9baa93104aa3425f636ea90939b",
+      "path": "core/Vive/Frontend.lean",
+      "bytes": 24170,
+      "blob": "033bd9a9c55df554c7734abe30a870273a356f7b",
+      "sha256": "9c26011936b445d32099a3be761be5420778bdc3fa5985c783f6dad193c76ba4"
+    },
+    {
+      "git": "540c6c0c66f4e9baa93104aa3425f636ea90939b",
+      "path": "core/Vive/Core/SourceScope.lean",
+      "bytes": 4023,
+      "blob": "062f73f9be74572f56c7fdb720532761819cf9b4",
+      "sha256": "e589749bce1496b36880edbb78d4388b74c9aa024d1942999eb91fd1597301ad"
+    },
+    {
+      "git": "540c6c0c66f4e9baa93104aa3425f636ea90939b",
+      "path": "core/Vive/Core/IR/Declarations.lean",
+      "bytes": 21429,
+      "blob": "123576f0687682f0a83c2229ebe3a2c74bd83b26",
+      "sha256": "5389f5b72a805fa95b78fa2931b2b5c42f41c6092ce58e9b01075032ac4ee1a7"
+    },
+    {
+      "git": "540c6c0c66f4e9baa93104aa3425f636ea90939b",
+      "path": "core/Vive/Core/Check.lean",
+      "bytes": 11242,
+      "blob": "f18325d7f6f1f6e6e6892e7427176e8f56288099",
+      "sha256": "be6870f561c9b3c059d3b8d1ecfdbcb88ca958bea12ac7a5e71b0a9ba677cd67"
+    },
+    {
+      "git": "540c6c0c66f4e9baa93104aa3425f636ea90939b",
+      "path": "core/Vive/Core/Declarations/Projection.lean",
+      "bytes": 12515,
+      "blob": "36889991dbc5f0487487b115ecff96f24a36f7c1",
+      "sha256": "f1e25b78fcca7dc71ec912a3d617c3da4aaf181611b742b021d4c98e3fe36cbb"
+    },
+    {
+      "git": "540c6c0c66f4e9baa93104aa3425f636ea90939b",
+      "path": "core/Vive/Core/Declarations.lean",
+      "bytes": 837,
+      "blob": "aa39cec2deffdd78906cc4cbdc6d0ca02e44e8e3",
+      "sha256": "3e8267c3a3c5f1d4bab906602eb89861f11c2d6dc0c7320e5dee3358dd7cc91b"
+    },
+    {
+      "git": "540c6c0c66f4e9baa93104aa3425f636ea90939b",
+      "path": "core/tools/declarations.lean",
+      "bytes": 108,
+      "blob": "1b1f22e1f0dabe752532ebf46c71ebe587f7501f",
+      "sha256": "bc27c9779847af69124e3252f4710ce592a3efcf2417a3a9c78222d7682fef64"
+    },
+    {
+      "git": "eff28c08313aff05e133bcaa17e673047f3c84f8",
+      "path": "surface/tools/sealed_query.py",
+      "bytes": 11606,
+      "blob": "091972361b7212cff22eff0493656db08f156a5f",
+      "sha256": "285398ba6ac0cda5d68e37df5c00935fdf17d56d412e63b847e70ed4c25852a3"
+    },
+    {
+      "git": "eff28c08313aff05e133bcaa17e673047f3c84f8",
+      "path": "surface/tools/checked_snapshot.py",
+      "bytes": 6740,
+      "blob": "369cd54e2a03c70c76e0c042903d10fd2382ac05",
+      "sha256": "5eb656b64331e0f212ee4a4de0c93e967f38427f7438b822c7541aa284b99d5c"
+    },
+    {
+      "git": "5408a710bedab77964115d64e59d782ee22d65cc",
+      "path": "surface/compiler/core_calls.py",
+      "bytes": 21589,
+      "blob": "df857845462ee2a17d02ea52fa13259712f53d44",
+      "sha256": "7280131905d762732854e972796db8f64ce95aa33b228a49e173f64eb16685e5"
+    },
+    {
+      "git": "5408a710bedab77964115d64e59d782ee22d65cc",
+      "path": "surface/compiler/cli.py",
+      "bytes": 6777,
+      "blob": "872372848deadb73252e7fdc5b5a48d4115f08be",
+      "sha256": "a86af9c5f1aa411be8ad6b6907a451b1d2c40200d2328fcd7e30973114407024"
+    },
+    {
+      "git": "5408a710bedab77964115d64e59d782ee22d65cc",
+      "path": "surface/compiler/core_interface.py",
+      "bytes": 4986,
+      "blob": "e84d57017a4bade51da1bbad74f7d0106ae0d724",
+      "sha256": "af23375b0f9ba001086f68670ef1364e16e502960a33a3cc7864bcdabe656cdb"
+    },
+    {
+      "git": "f1491150857d281e6fac8273ee58ff7100331635",
+      "path": "surface/tests/context/scope-origins/captured/worker.py",
+      "bytes": 14443,
+      "blob": "f96296d864d66c7a50ed77a59451a8fdb1533a64",
+      "sha256": "d48a6af09c218a79fcba8b2ff4034c5dfda18c6d1b1be96e6dc70947e3d23de7"
+    },
+    {
+      "git": "ae2c10212e54e4776c8a595ba3ccc82ef36dd20d",
+      "path": "surface/tests/context/scope-origins/captured/PROVIDER.json",
+      "bytes": 3099,
+      "blob": "58cd334ea3f396f7c7cdb41bc7c680a9536f9071",
+      "sha256": "d18f9b43c6cdeedd6245a5753355184511a693aff7f3a629c1d61581c2491fc6"
+    },
+    {
+      "git": "ae2c10212e54e4776c8a595ba3ccc82ef36dd20d",
+      "path": "surface/tests/context/scope-origins/captured/FACTS.json",
+      "bytes": 26352,
+      "blob": "ec3c19bb763735478d87ea6439c626f4cb8547bb",
+      "sha256": "05216ba7294d320df3e4fd835df442b6e7a9a5316b2045b032caafa8d2c4ab34"
+    },
+    {
+      "git": "ae2c10212e54e4776c8a595ba3ccc82ef36dd20d",
+      "path": "surface/tests/context/scope-origins/captured/ENVELOPE.json",
+      "bytes": 8874,
+      "blob": "548f60fe0c84cd5818c506db495e1eb6c93f090f",
+      "sha256": "4aafe7ce9464241569c33ee35bd0de605dfbdf6fdd1effa9587a40622287212b"
+    },
+    {
+      "git": "91018afd83d47c70610454e6e961c6d5bd267aed",
+      "path": "surface/tests/context/scope-origins/captured/runtime-selection.json",
+      "bytes": 4857,
+      "blob": "e075bb250e9d4d690d1dba2461a3d4c7704c2039",
+      "sha256": "b4f9dde0578902dc858f1123c46f1095e5222ca0a6ad3fc6f22d73e49fe6f3b4"
+    },
+    {
+      "git": "29ceb84e8f7352fdcfb1dfd5069b660d1dec589c",
+      "path": "surface/tests/context/scope-origins/captured/approval.json",
+      "bytes": 15970,
+      "blob": "86beba47be8d0527f4b827c1cded92b6558d9323",
+      "sha256": "908ff2d397654e96b6dfa3a6edff8cb02b9373dcbb03a86312e1f71592268c25"
+    },
+    {
+      "git": "cac427124d108c63186d4c3981f0f89092243b56",
+      "path": "surface/tests/context/scope-origins/captured/installation.py",
+      "bytes": 7224,
+      "blob": "0ff601574828a3aaf14887a51ef868c205c5826f",
+      "sha256": "873e0fa06417cb0637170efa3553be8312eaef7e76eb6ec3c0722d2e07449711"
+    },
+    {
+      "git": "7a005a7f1376e374d783f8aef1b402b68662d52c",
+      "path": "surface/tests/context/scope-origins/captured/variants/execution-selection.json",
+      "bytes": 4990,
+      "blob": "711c5f65b89abef868565d486dee4ff3cec5cc68",
+      "sha256": "e566c4b4c0c7f95469bcfb0ac73f272078910aad696218913e5f0cf9a2ffc22f"
+    },
+    {
+      "git": "f1491150857d281e6fac8273ee58ff7100331635",
+      "path": "surface/tests/context/scope-origins/captured/profile_data.py",
+      "bytes": 4889,
+      "blob": "2209228827127beed386f5f3639a7f333c2b0544",
+      "sha256": "326c25f0a520fbb3d9c56de8180ba4a582b42eed7c5e5f193123a84ad1b67483"
+    },
+    {
+      "git": "eff28c08313aff05e133bcaa17e673047f3c84f8",
+      "path": "surface/tools/captured_loader.py",
+      "bytes": 9766,
+      "blob": "ba1ca5fe1d561ee85f720184e3cc8fb20169b805",
+      "sha256": "d1ad2828f2dcb7844f4203f729777c1ed239071c1b9031a86c77ece0d441e00b"
+    },
+    {
+      "git": "fb8bf7aebac174bc1d93c6fa748238e9a820ce58",
+      "path": "surface/tests/cross_layer/linux_processes.py",
+      "bytes": 4686,
+      "blob": "ac4b2db41d7bb290bc9c78144357560458f64e59",
+      "sha256": "8525298bea704c03acedb705b68ce564731089f61eddacaf31d350f70ef32841"
+    },
+    {
+      "git": "9f0965290b976fcf078c164bea7a1db35812a1ff",
+      "path": "surface/tests/cross_layer/process-smoke/approval.json",
+      "bytes": 2076,
+      "blob": "f3b1d26cf8ffc257fed68ca4a40b4d8d8edf37c7",
+      "sha256": "b524101b20f9a28958970cef490bf76e9df413c0e9bf0dcec113d6cc026699dc"
+    },
+    {
+      "git": "5408a710bedab77964115d64e59d782ee22d65cc",
+      "path": "surface/compiler/modules.py",
+      "bytes": 30619,
+      "blob": "6b0506558ed3a3ca9215f39f8d5b046b8690507d",
+      "sha256": "af5046dbd6e0b9ed8f5297b0531507dd0af739c86e66d87b3f532f0e90e84d12"
+    },
+    {
+      "git": "5408a710bedab77964115d64e59d782ee22d65cc",
+      "path": "surface/compiler/authored_sites.py",
+      "bytes": 21379,
+      "blob": "cd6418605ec5b89e80e1065b6f3390bdb14a02f9",
+      "sha256": "70011005cb7818f46e8032e85ef29121f288fddc6f6faabe4549c6ca23b08492"
+    },
+    {
+      "git": "5408a710bedab77964115d64e59d782ee22d65cc",
+      "path": "surface/compiler/scope_origins.py",
+      "bytes": 43014,
+      "blob": "e9685ab45fe44b5d32b0df6405ef9bdf8f45abac",
+      "sha256": "b5dcd9f0b266f6fad3d97687330a0cc342bc36d013757a5dba81fafe5832a2ce"
+    },
+    {
+      "git": "5408a710bedab77964115d64e59d782ee22d65cc",
+      "path": "surface/compiler/custody_facts.py",
+      "bytes": 6092,
+      "blob": "580149d16a16476504acf0b3b2a331e00aa7e26d",
+      "sha256": "015aaee0ed1a5479c1fd380d140336e562b27a35ed63c9f43231c330cbf96b3e"
+    }
+  ],
+  "external_tool": {
+    "git": "540c6c0c66f4e9baa93104aa3425f636ea90939b",
+    "Core_tree": "babafb062254710ec3592f853e8a8a4b1271777b",
+    "artifact_path": "docs/research/results/surface-custody-context/sealed-query/normal/inputs/declarations.elf",
+    "artifact_bytes": 37839408,
+    "artifact_blob": "720751b17e2af30bb204c480952f007eec9962aa",
+    "archived_mode": "0644",
+    "owner_path": "docs/research/results/surface-custody-context/integration/core-integration-private-groups/query-build-record.json",
+    "owner_bytes": 106884,
+    "owner_blob": "94f750fb6cdd88930206e962e282fb6b2fd83474",
+    "authority": "Previously externally selected historical artifact/owner only; not current Core or source-equivalence proof; no copy/chmod/run authorization"
+  },
+  "prior_packet_manifest": {
+    "path": ".local/object-model-research/scoped-origin-n07-healthy-plan/MANIFEST.json",
+    "bytes": 1481,
+    "blob": "71c0fd1fb30475d3dfc815bbe60b91014cca35ff"
+  },
+  "source_review_limits": "No module was imported or executed. Process helper/OS approval are fixed prospective transport selections only; new producingHEAD/live identities/controller approval are pending."
+}

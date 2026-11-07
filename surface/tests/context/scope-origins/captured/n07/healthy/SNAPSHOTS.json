@@ -1,0 +1,269 @@
+{
+  "schema": "manual-N07-two-file-healthy-snapshots/1",
+  "provenance": "Derived from pinned 540c Source.load/Frontend/Projection, using original independent 58cd public interface literal; no query output",
+  "expected": [
+    {
+      "id": "healthy-A",
+      "requested": "/tmp/vive-origin-n07-healthy-20261107-01/A/providers/reader.vive",
+      "snapshot": {
+        "version": 1,
+        "entry": "/tmp/vive-origin-n07-healthy-20261107-01/A/providers/reader.vive",
+        "sources": [
+          [
+            "/tmp/vive-origin-n07-healthy-20261107-01/A/providers/reader.vive",
+            "import selected.vive\n"
+          ],
+          [
+            "/tmp/vive-origin-n07-healthy-20261107-01/A/providers/A.vive",
+            "# The representation is module-private because this is a resource.\nresource Reader handle:word\nprivate foreign trusted nounwind proc raw_open c vloop_open in handle?:word data?:word ok handle data err data\nprivate foreign trusted nounwind proc raw_read c vloop_read in handle:word data?:word ok handle data err handle data\nprivate foreign trusted nounwind proc raw_close c vloop_close in handle:word data?:word ok data err data\n\nproc open_reader in resource?:Reader data?:word ok resource data err data\n  locals handle:word\n  call raw_open handle data else refused\n  pack resource handle\n  return ok\nrefused:\n  return err\nend\n\nproc read_reader in resource:Reader data?:word ok resource data err resource data\n  locals handle:word\n  unpack resource handle\n  call raw_read handle data -> read_ok read_error\nread_ok:\n  pack resource handle\n  return ok\nread_error:\n  pack resource handle\n  return err\nend\n\nproc close_reader in resource:Reader data?:word ok data err data\n  locals handle:word\n  unpack resource handle\n  call raw_close handle data else failed\n  return ok\nfailed:\n  return err\nend\n"
+          ]
+        ],
+        "interface": {
+          "procedures": [
+            {
+              "name": "open_reader",
+              "params": [],
+              "keyParams": [],
+              "orderParams": [],
+              "formals": [
+                {
+                  "name": "resource",
+                  "ty": {
+                    "kind": "nominal",
+                    "name": "Reader",
+                    "arguments": []
+                  },
+                  "entry": false,
+                  "ok": true,
+                  "err": false,
+                  "loanFrom": null
+                },
+                {
+                  "name": "data",
+                  "ty": {
+                    "kind": "word"
+                  },
+                  "entry": false,
+                  "ok": true,
+                  "err": true,
+                  "loanFrom": null
+                }
+              ]
+            },
+            {
+              "name": "read_reader",
+              "params": [],
+              "keyParams": [],
+              "orderParams": [],
+              "formals": [
+                {
+                  "name": "resource",
+                  "ty": {
+                    "kind": "nominal",
+                    "name": "Reader",
+                    "arguments": []
+                  },
+                  "entry": true,
+                  "ok": true,
+                  "err": true,
+                  "loanFrom": null
+                },
+                {
+                  "name": "data",
+                  "ty": {
+                    "kind": "word"
+                  },
+                  "entry": false,
+                  "ok": true,
+                  "err": true,
+                  "loanFrom": null
+                }
+              ]
+            },
+            {
+              "name": "close_reader",
+              "params": [],
+              "keyParams": [],
+              "orderParams": [],
+              "formals": [
+                {
+                  "name": "resource",
+                  "ty": {
+                    "kind": "nominal",
+                    "name": "Reader",
+                    "arguments": []
+                  },
+                  "entry": true,
+                  "ok": false,
+                  "err": false,
+                  "loanFrom": null
+                },
+                {
+                  "name": "data",
+                  "ty": {
+                    "kind": "word"
+                  },
+                  "entry": false,
+                  "ok": true,
+                  "err": true,
+                  "loanFrom": null
+                }
+              ]
+            }
+          ],
+          "nominals": [
+            {
+              "name": "Reader",
+              "params": [],
+              "resource": true,
+              "hostOwned": false,
+              "constructible": false,
+              "anchor": null,
+              "fields": []
+            }
+          ]
+        }
+      },
+      "process": {
+        "expected_rc": 0,
+        "expected_stderr_utf8": "",
+        "stdout": "One complete JSON snapshot, followed by one LF; exact object/list/value/type equality, no key-order or whitespace-byte oracle"
+      },
+      "closure_source_bytes": 1112,
+      "semantic_public_interface_canonical_blob": "9873411f6c41adafcd74cb4395338108270662a5",
+      "semantic_public_interface_canonical_bytes": 1022
+    },
+    {
+      "id": "healthy-B",
+      "requested": "/tmp/vive-origin-n07-healthy-20261107-01/B/providers/reader.vive",
+      "snapshot": {
+        "version": 1,
+        "entry": "/tmp/vive-origin-n07-healthy-20261107-01/B/providers/reader.vive",
+        "sources": [
+          [
+            "/tmp/vive-origin-n07-healthy-20261107-01/B/providers/reader.vive",
+            "import selected.vive\n"
+          ],
+          [
+            "/tmp/vive-origin-n07-healthy-20261107-01/B/providers/B.vive",
+            "# The representation is module-private because this is a resource.\nresource Reader handle:word\nprivate foreign trusted nounwind proc raw_open c vloop_open in handle?:word data?:word ok handle data err data\nprivate foreign trusted nounwind proc raw_read c vloop_read in handle:word data?:word ok handle data err handle data\nprivate foreign trusted nounwind proc raw_close c vloop_close in handle:word data?:word ok data err data\n\nproc open_reader in resource?:Reader data?:word ok resource data err data\n  locals handle:word\n  call raw_open handle data else refused\n  pack resource handle\n  return ok\nrefused:\n  return err\nend\n\nproc read_reader in resource:Reader data?:word ok resource data err resource data\n  locals handle:word\n  unpack resource handle\n  call raw_read handle data -> read_ok read_error\nread_ok:\n  pack resource handle\n  return ok\nread_error:\n  pack resource handle\n  return err\nend\n\nproc close_reader in resource:Reader data?:word ok data err data\n  locals handle:word\n  unpack resource handle\n  call raw_close handle data else failed\n  return ok\nfailed:\n  return err\nend\n"
+          ]
+        ],
+        "interface": {
+          "procedures": [
+            {
+              "name": "open_reader",
+              "params": [],
+              "keyParams": [],
+              "orderParams": [],
+              "formals": [
+                {
+                  "name": "resource",
+                  "ty": {
+                    "kind": "nominal",
+                    "name": "Reader",
+                    "arguments": []
+                  },
+                  "entry": false,
+                  "ok": true,
+                  "err": false,
+                  "loanFrom": null
+                },
+                {
+                  "name": "data",
+                  "ty": {
+                    "kind": "word"
+                  },
+                  "entry": false,
+                  "ok": true,
+                  "err": true,
+                  "loanFrom": null
+                }
+              ]
+            },
+            {
+              "name": "read_reader",
+              "params": [],
+              "keyParams": [],
+              "orderParams": [],
+              "formals": [
+                {
+                  "name": "resource",
+                  "ty": {
+                    "kind": "nominal",
+                    "name": "Reader",
+                    "arguments": []
+                  },
+                  "entry": true,
+                  "ok": true,
+                  "err": true,
+                  "loanFrom": null
+                },
+                {
+                  "name": "data",
+                  "ty": {
+                    "kind": "word"
+                  },
+                  "entry": false,
+                  "ok": true,
+                  "err": true,
+                  "loanFrom": null
+                }
+              ]
+            },
+            {
+              "name": "close_reader",
+              "params": [],
+              "keyParams": [],
+              "orderParams": [],
+              "formals": [
+                {
+                  "name": "resource",
+                  "ty": {
+                    "kind": "nominal",
+                    "name": "Reader",
+                    "arguments": []
+                  },
+                  "entry": true,
+                  "ok": false,
+                  "err": false,
+                  "loanFrom": null
+                },
+                {
+                  "name": "data",
+                  "ty": {
+                    "kind": "word"
+                  },
+                  "entry": false,
+                  "ok": true,
+                  "err": true,
+                  "loanFrom": null
+                }
+              ]
+            }
+          ],
+          "nominals": [
+            {
+              "name": "Reader",
+              "params": [],
+              "resource": true,
+              "hostOwned": false,
+              "constructible": false,
+              "anchor": null,
+              "fields": []
+            }
+          ]
+        }
+      },
+      "process": {
+        "expected_rc": 0,
+        "expected_stderr_utf8": "",
+        "stdout": "One complete JSON snapshot, followed by one LF; exact object/list/value/type equality, no key-order or whitespace-byte oracle"
+      },
+      "closure_source_bytes": 1112,
+      "semantic_public_interface_canonical_blob": "9873411f6c41adafcd74cb4395338108270662a5",
+      "semantic_public_interface_canonical_bytes": 1022
+    }
+  ],
+  "interface_preservation": "Each entire ordered interface equals PROVIDER.json.interface. No origin fields or qualified public names may be invented; missing/extra fields fail. Private internal origins do change to canonical A.vive or B.vive."
+}
