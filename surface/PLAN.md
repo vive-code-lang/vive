@@ -92,7 +92,9 @@ with original/restored inspection and exact retention complete. The initial
 diagnostic-prefix failure and consumer byte-comparator error remain retained.
 The next [trusted-variant packet](tests/context/scope-origins/captured/variants/README.md)
 freezes three interventions and twelve paired workers before executable source.
-Source/full43 approvals and actual qualification are pending. The thirteen complete
+Known sources, full43 external maps, fixed recipes, profile identities and the
+complete-reply receiver now pass their bounded source/data gates. Actual worker
+qualification remains pending. The thirteen complete
 causal groups remain open despite the successful ordinary and saved-data checks.
 Actual mixed-body tool edits and full failure-inclusive agent costs stay separate;
 no production syntax, resource guarantee or minimum 2× win is implied.
@@ -108,8 +110,10 @@ Core114 source is integrated at `6931e5d90`. Its actual Linux
 now pass at producing HEAD `b69645b1f`, including the exact complete Reader
 snapshot, 9,959 theorem-dependency audit and independent conditional-duty checks.
 The four tool objects and approval are fixed at `372c80cc9`; all 45 raw evidence
-members restore exactly. Next qualify the separate Linux process helper against
-real owned-process controls, finish driver/owner-model review, then execute A's
+members restore exactly. The separate Linux helper now passes six real
+owned-process cases and outer supervision at `2c479b430`; all59 release members
+restore exactly. Independent A-driver review closed the mutable actor-alias and
+actual-interpreter binding gaps before any target. Next select and execute A's
 four-artifact behavior gate with the unchanged fourteen histories. Existing
 fbc/540c observations retain historical authority; no earlier runtime claim is
 relabelled for these new tools. The generic process-helper race and portable fix

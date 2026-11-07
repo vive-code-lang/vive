@@ -36,8 +36,10 @@ Three [known workers](tests/context/scope-origins/captured/variants/SOURCE.md)
 pass Root and independent source/full43-proposal review and are committed at
 `33c123088`. Complete external approvals are committed at `ce2dcb39b`; the
 [fixed recipes](tests/context/scope-origins/captured/variants/RECIPE.md) at
-`b9080f6f5` pass 68 guarded metadata controls in both Python modes. No source
-bundle has been encoded. Installation identities, receiver/controller and
+`b9080f6f5` pass 68 guarded metadata controls in both Python modes. Three complete
+profile identities are fixed at `f35ea7bc7`; the complete-reply receiver at
+`3a8386c17` passes 180 refusal controls per mode. No source bundle has been
+encoded. Controller and runtime/input selection, installation encoding and
 launches remain unrun. The packet separates 20 predicted snapshot invocations, 18 predicted
 child attempts and twelve queries that healthy replies would report; there is
 no independent inner-process counter. N06/N07/N09/N10 remain queued separately.
@@ -56,8 +58,11 @@ encodings, while its emitted Core text is slightly larger. Minimum 2× whole-fra
 and complete task-cost gates remain open. The proposed A runtime gate uses 14
 unchanged independent histories, 28 Reference and 56 native observations across
 four artifacts, with eight owned executable retirements. Fresh tools and the
-provider/owner-model intake now pass. The runtime remains unrun pending the real
-process-transport gate and final driver review. Jeff independently
+provider/owner-model intake now pass. The runtime remains unrun, with its
+independent driver review complete after two focused repairs: independently
+frozen actor arguments and actual-controller interpreter binding. Root's 47
+pure controls pass in both modes, plus seven retained-helper data controls.
+The next step is explicit execution selection and the 176-actor run. Jeff independently
 reviewed the selected guard/consumption/sentinel expectations; that is source
 review, not the new runtime result.
 
@@ -65,8 +70,10 @@ The [Linux process helper](tests/cross_layer/LINUX-PROCESSES.md) at `fb8bf7aeb`
 keeps pipe IO separate from reaping and retains the leader through group cleanup.
 All twelve deterministic fake methods pass normally and under `-O`; discovery
 also passes and leaves subsequent ordinary Surface imports allowed. The six-case
-real owned-process smoke packet is frozen at `91bde9399`; its runner and
-supervisor are under source review, without actual OS observations. Keep the generic helper
+real owned-process smoke packet is frozen at `91bde9399`. Its actual six cases
+and outer supervisor pass at `2c479b430`, including Root's independent full-stream
+inspection. All 59 release members restore exactly; the transport approval is
+`9f0965290`. Keep the generic helper
 unchanged and track its portable race fix in #325. No A execution is selected
 until the real transport gate and complete driver review finish.
 
@@ -97,15 +104,15 @@ producers, inode identities or observations after a source update.
 
 ## Continue in this order
 
-1. Publish the focused checkpoint, then qualify the Linux process helper against
-   the frozen real owned-process smoke controls. Core114 build/intake is complete;
+1. Select and run the reviewed A behavior gate with the qualified Linux helper.
+   Core114 build/intake and the six-case real process gate are complete;
    preserve its exact tools, source closure, independent literals and raw evidence.
-2. Finish the three trusted worker installation/receiver controls and bounded qualification.
+2. Finish the three trusted worker controller/installation controls and bounded qualification.
    Keep the remaining causal groups distinct; do not widen ordinary requests or
    shorten complete frames to rescue overflow.
-3. Execute the separately reviewed A behavior gate with fresh approved tools,
-   preserving Done/Code guards after consumption, error zero, physical resource
-   identity, exact declaring grants and false-return output sentinels.
+3. Retain and inspect A's actual evidence, preserving Done/Code guards after
+   consumption, error zero, physical resource identity, exact declaring grants
+   and false-return output sentinels. Do not infer a native-size comparison.
 4. Qualify public captured context and real mixed-body edit transactions, then
    compare complete failure-inclusive agent costs against strong factored Core.
    Preserve negative E05 and improve beyond the minimum 2× target.
