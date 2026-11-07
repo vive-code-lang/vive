@@ -47,7 +47,11 @@ def main():
     parser.add_argument('--lake', type=Path, required=True)
     parser.add_argument('--build-report', type=Path, required=True)
     parser.add_argument('--artifacts', type=Path, required=True)
+    parser.add_argument('--edited-source', type=Path)
+    parser.add_argument('--edited-provider', type=Path)
     args = parser.parse_args()
+    edited = args.edited_source is not None
+    need(edited == (args.edited_provider is not None), 'edited source/provider must be supplied together')
     for pin in (args.source_revision, args.core_review_git):
         need(re.fullmatch('[0-9a-f]{40}', pin) is not None, 'supply full immutable Git revision')
     pin = args.source_revision
@@ -61,6 +65,9 @@ def main():
                   host_observations=0, runtime_status='pending',
                   limits='Reused20 record histories plus7 manual U histories; Source only, no old Core replay. Requested routes coalesce only by exact product bytes after separate admission/snapshots. No host-misuse, observed leaf-trace, static Core parity, token/performance or native-proof claim.')
     protected, tools, completed, owned = {}, {}, [], []
+    report['cohort'] = 'edited-U02' if edited else 'full'
+    if edited:
+        report['limits'] = 'One actual edited-path reused U02 history; both requested routes freshly admitted before exact-byte coalescing. No full cohort, new holdout, host-misuse, static parity or performance claim.'
     h = rt = None
 
     def save():
@@ -317,44 +324,66 @@ def main():
             tools[path] = h.identity(path)
             report['tools'].append(h.snap(path))
         provider_paths = {}
-        for name, profile in providers.items():
-            provider = stage(out/'providers'/name/'provider.vive', profile['source'].encode())
+        for name, profile in ([( 'values', providers['values'])] if edited else providers.items()):
+            if edited:
+                provider = args.edited_provider.absolute()
+                need(provider.resolve() == provider and provider.is_relative_to(ROOT/'.local') and
+                     stat.S_ISREG(provider.lstat().st_mode) and provider.lstat().st_uid == os.getuid() and
+                     provider.lstat().st_nlink == 1 and provider.read_bytes() == profile['source'].encode(),
+                     'edited provider is not exact owned values source')
+                protect(provider)
+            else:
+                provider = stage(out/'providers'/name/'provider.vive', profile['source'].encode())
             provider_paths[name] = provider
             run('provider-'+name+'-check', [CORE/'.lake/build/bin/vive', 'check', provider])
             snapshot('provider-'+name, provider, provider)
-        calibration = [dict(id='leaf-255', hex='ff', inputs=[], expected=dict(
-            ok=False, words=[], fault=dict(source_procedure='read_first', line=5)))]
-        observe('calibration', provider_paths['fault-on-255'], 'read_first',
-                provider_paths['fault-on-255'], calibration, 0, 1, providers['fault-on-255']['fault_site'])
+        if not edited:
+            calibration = [dict(id='leaf-255', hex='ff', inputs=[], expected=dict(
+                ok=False, words=[], fault=dict(source_procedure='read_first', line=5)))]
+            observe('calibration', provider_paths['fault-on-255'], 'read_first',
+                    provider_paths['fault-on-255'], calibration, 0, 1, providers['fault-on-255']['fault_site'])
         prefix = [sys.executable, '-B', ROOT/'surface/vive']
         values = provider_paths['values']
         common = ['--core-library', values, '--core-query', 'compiled', '--lake', args.lake]
         api_controls = {}
-        for result in ('Reply', 'Field'):
+        for result in (('Reply',) if edited else ('Reply', 'Field')):
             text = packet['prefix']+'pub run(view input:Bytes,n:Count)->'+result+'{return Ok(0);}\n'
             source = stage(out/'sources'/('api-'+result+'.vive'), text.encode())
             api_controls[result] = rt.decode(run('api-control-'+result, [*prefix, 'api', source, *common]))
         jobs = []
         for row in packet['use_programs']:
-            source = stage(out/'sources'/(row['id']+'.vive'), (packet['prefix']+row['body']).encode())
+            if edited and row['id'] != 'U02':
+                continue
+            if edited:
+                source = args.edited_source.absolute()
+                need(source.resolve() == source and source.is_relative_to(ROOT/'.local') and
+                     stat.S_ISREG(source.lstat().st_mode) and source.lstat().st_uid == os.getuid() and
+                     source.lstat().st_nlink == 1 and source.read_bytes() == (packet['prefix']+row['body']).encode(),
+                     'edited path is not exact owned frozen U02 bytes')
+                report['edited_source'] = protect(source)
+                need([observation['id'] for observation in row['observations']] == ['captured-three-skip-zero'],
+                     'edited U02 must select exactly its one original history')
+            else:
+                source = stage(out/'sources'/(row['id']+'.vive'), (packet['prefix']+row['body']).encode())
             rows = [dict(**observation, expected={key: observation[key] for key in ('ok','words','fault')})
                     for observation in row['observations']]
             jobs.append(dict(id=row['id'], source=source, provider='values', entry='run', rows=rows,
                              words=2, scalars=1, helpers=2, api=api_controls['Field' if row['id']=='U04' else 'Reply']))
-        text = fixed(BASE/'program.vive', fixtures).decode()
-        for edit in packet['record_client_reuse']['edits_each_exactly_once']:
-            need(text.count(edit['old']) == 1, 'record loop edit must match exactly once')
-            text = text.replace(edit['old'], edit['new'])
-        source = stage(out/'sources/record-count.vive', text.encode())
-        api = rt.decode(fixed(BASE/'source-api.json', fixtures))
-        for name in providers:
-            for entry in ('run', 'probe'):
-                rows = [row for row in records if (row['provider'], row['entry']) == (name, entry)]
-                if rows:
-                    jobs.append(dict(id='record-'+name+'-'+entry, source=source, provider=name,
-                        entry=entry, rows=rows, words=3, scalars=1 if entry=='run' else 2,
-                        helpers=2 if entry=='run' else 1, api=api))
-        expected_reference, expected_binaries = 1, 3
+        if not edited:
+            text = fixed(BASE/'program.vive', fixtures).decode()
+            for edit in packet['record_client_reuse']['edits_each_exactly_once']:
+                need(text.count(edit['old']) == 1, 'record loop edit must match exactly once')
+                text = text.replace(edit['old'], edit['new'])
+            source = stage(out/'sources/record-count.vive', text.encode())
+            api = rt.decode(fixed(BASE/'source-api.json', fixtures))
+            for name in providers:
+                for entry in ('run', 'probe'):
+                    rows = [row for row in records if (row['provider'], row['entry']) == (name, entry)]
+                    if rows:
+                        jobs.append(dict(id='record-'+name+'-'+entry, source=source, provider=name,
+                            entry=entry, rows=rows, words=3, scalars=1 if entry=='run' else 2,
+                            helpers=2 if entry=='run' else 1, api=api))
+        expected_reference, expected_binaries = (0, 0) if edited else (1, 3)
         for job in jobs:
             label, provider = job['id'], provider_paths[job['provider']]
             common = ['--core-library', provider, '--core-query', 'compiled', '--lake', args.lake]
@@ -381,7 +410,8 @@ def main():
                 expected_reference += len(job['rows']); expected_binaries += 3
                 observe(label+'-'+style, program, 'surface_export', provider, job['rows'], job['scalars'],
                         job['words'], providers[job['provider']].get('fault_site'))
-        need(len(jobs) == len(report['treatments']) == 12 and len(report['emissions']) == 24, 'incomplete Source unit set')
+        units = 1 if edited else 12
+        need(len(jobs) == len(report['treatments']) == units and len(report['emissions']) == units*2, 'incomplete Source unit set')
         report['expected'] = dict(reference=expected_reference, native=expected_reference*6, binaries=expected_binaries)
         need(sum(row['actual']['cases'] for row in report['reference']) == expected_reference and
              len(report['native']) == expected_reference*6 and len(completed) == expected_binaries, 'incomplete runtime cohort')
@@ -411,7 +441,7 @@ def main():
                 raise
         finally:
             save()
-    report.update(status='passed-count-bytes-source-runtime', runtime_status='passed',
+    report.update(status='passed-count-bytes-edited-U02' if edited else 'passed-count-bytes-source-runtime', runtime_status='passed',
                   retired_allocated_bytes=sum(row.get('allocated_bytes', 0) for row in report['cleanup']))
     save()
     print(report['status'])
