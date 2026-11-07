@@ -1,0 +1,9 @@
+{
+  "schema": "count-bytes-runtime-prerequisite/1",
+  "source_revision": "4b67137d0de787cd0da14a52b8a7730a87bc94ec",
+  "report": {
+    "bytes": 724126,
+    "blob": "f2ec377a0f328df4d1c820e2bc286081905c1603"
+  },
+  "review": "Root observed the complete 345-command pass, all 28 Reference/168 native observations and 39 completed retirements. Saved reader3e passes normally and under optimized Python; four exact-cause corruptions per mode reject. This fixed report approval permits only the separately frozen normal context/edit transaction and one reused edited U02 history, not public facts authority, a native proof or a whole-agent gain."
+}

@@ -1,0 +1,75 @@
+{
+  "schema":"count-bytes-normal-tools-contract/1",
+  "status":"source-only-controls-frozen-before-tool-feedback-unrun",
+  "classification":"informed-development-reusing-independent-U01-U02-literals",
+  "source_packet":{"revision":"f2d8dde47","path":"surface/tests/count-iteration/bytes/cases.json","before_id":"U01","after_id":"U02"},
+  "engines":["interpreted","compiled"],
+  "workspace":{"source":"source.vive","provider":"provider.vive","mode":416,"copies_not_hardlinks":true,"separate_freshness_pairs":true},
+  "source_prefix":"module count_bytes;\npub domain Count=0..4;\npub domain Pos=0..4;\npub domain Byte=0..255;\npub domain Total=0..1020;\npub sum Field { Err, Ok(Byte) }\npub sum Reply { Err, Ok(Total) }\nread_first(view input:Bytes)->Field;\nfield(view input:Bytes)->Field{return read_first(input);}\nchild(view input:Bytes)->Field{return field(input[0..1]);}\n",
+  "run_header":"pub run(view input:Bytes,n:Count)->Reply ",
+  "before_body":"{\n  total:Total:=0;\n  for i in 0..n {\n    match child(input[Pos(i)..Pos(i)+1]) {\n      Err=>{return Err();}\n      Ok(value)=>{total=total+Total(value);}\n    }\n  }\n  return Ok(total);\n}",
+  "after_body":"{\n  total:Total:=0;\n  for i in 0..n {\n    n=0;\n    if i == 0 {continue;}\n    match child(input[Pos(i)..Pos(i)+1]) {\n      Err=>{return Err();}\n      Ok(value)=>{total=total+Total(value);}\n    }\n  }\n  return Ok(total);\n}",
+  "whole_source":"source_prefix + run_header + selected body + one LF. Independently require byte equality to the selected frozen U row's prefix+body. Body file contains exactly after_body with no trailing LF; editor preserves the existing source suffix LF.",
+  "provider_source":"proc read_first in input:bytes value?:word ok input value err input\n  bytes.load value input 0 ?\n  return ok\nend\n\nproc read_size in input:bytes value?:word ok input value err input\n  bytes.len value input\n  return ok\nend\n",
+  "provider_closure":"Exactly one canonical provider.vive and its complete literal text; source-checked declarations, no provider algorithm or foreign leaf.",
+  "check_literal":{"status":"checked","profile":"scalar-0-readonly-bytes","functions":4,"core_admission":"not-run"},
+  "api_contract_without_fingerprint":{
+    "profile":"scalar-0-readonly-bytes","module":"count_bytes",
+    "domains":{"Byte":[0,255],"Count":[0,4],"Pos":[0,4],"Total":[0,1020]},
+    "functions":{"run":{"parameters":[["input","Bytes"],["n","Count"]],"result":"Reply","access":{"input":"view"}}},
+    "sums":{"Field":[["Err",[]],["Ok",["Byte"]]],"Reply":[["Err",[]],["Ok",["Total"]]]}
+  },
+  "selected_api":"Same contract except domains exactly Count/Total and sums exactly Reply. No resources/hosts/surface_only. Fingerprint is independent SHA256 of sort_keys compact JSON contract without fingerprint. Before/after and both engines equal for the same API selection.",
+  "context":{
+    "entry":"run","dependencies":true,"formats":["structured","source","auto"],
+    "profile":"scalar-0-readonly-bytes","module":"count_bytes","validation":"surface-check-passed",
+    "domains":{"Byte":[0,255],"Count":[0,4],"Pos":[0,4],"Total":[0,1020]},
+    "sums":{"Field":[["Err",[]],["Ok",["Byte"]]],"Reply":[["Err",[]],["Ok",["Total"]]]},
+    "resources":{},"callers":[],"omitted_functions":0,
+    "functions":{
+      "run":{"parameters":[["input","Bytes","view"],["n","Count"]],"result":"Reply","public":true,"body":"Exact before_body or after_body literal","calls":["child"]},
+      "child":{"parameters":[["input","Bytes","view"]],"result":"Field","public":false,"body":"{return field(input[0..1]);}","calls":["field"]},
+      "field":{"parameters":[["input","Bytes","view"]],"result":"Field","public":false,"body":"{return read_first(input);}","calls":["read_first"]},
+      "read_first":{"parameters":[["input","Bytes","view"]],"result":"Field","public":false,"body":"Core binding"}
+    },
+    "boundaries":{"signatures":"not behavior summaries","custody":"no flow-sensitive obligation map","core_admission":"not-run","revision":"source bytes only; compiler and libraries unbound"},
+    "revision":"Git blob of exact Source UTF8 bytes; no provider or compiler binding for standalone context.",
+    "source_format":"Same profile/module/entry/validation/revision/boundaries, format=source, files exactly {source.vive: entire exact Source}. No provider text silently included.",
+    "auto":"Require both structured and source complete replies first. Return shorter compact ensure_ascii=false UTF8 reply; tie selects structured. No tokenizer or omitted data.",
+    "absent":["hosts","revision_scope","facts","custody_basis","source/member origin fields for standalone functions","module_public","provider_revision"]
+  },
+  "editor":{
+    "entry":"run","experiment":"provider-bound-edit-v1","profile":"scalar-0-readonly-bytes",
+    "revision_scope":"surface-source-graph-and-core-provider-closure","validation":"surface-check-passed","core_admission":"not-run",
+    "inspect_body":"Exact selected braced body, no final file LF. No included context by default.",
+    "provider_revision":"Git blob of vive-core-provider-source-v1 + NUL + ensure_ascii=false sort_keys compact JSON {entry:canonical provider path,sources:[[canonical provider path,exact provider text]]}.",
+    "combined_revision":"Git blob of vive-provider-bound-edit-v1 + NUL + compact JSON [standalone Source blob,provider revision]. Do not substitute API fingerprint or Source-only context revision.",
+    "boundaries":{"public_editor":"unchanged","source":"one root body only","provider":"checked source declarations; no provider operation executed","unbound":"compiler, foreign implementations, tests and intent","publication":"single-file replace; noncooperating writers may race final checks"},
+    "applied":{"status":"applied","validation":"surface-check-passed","durability":"fsync-completed"},
+    "preserve":"Header/prefix/suffix/provider bytes and Source0640 mode. After full bytes exactly frozen U02; API unchanged; Source and combined edit tokens change. Cross-engine provider/edit tokens need not equal because canonical workspace paths differ."
+  },
+  "refusals":[
+    {"id":"old-before-token","pair":"successful-after","body":"after_body","expect":"saved before edit.inspect revision","exit":2,"stderr":{"status":"rejected","code":"E_STALE"}},
+    {"id":"immutable-index","pair":"successful-after","body_edit":{"old":"  for i in 0..n {","new":"  for i in 0..n { i=0;"},"expect":"current after edit.inspect revision","exit":2,"stderr":{"status":"rejected","diagnostic.code":"S_CONTROL"}},
+    {"id":"root-copy","pair":"successful-after","body_edit":{"old":"  total:Total:=0;","new":"  saved:=input; total:Total:=0;"},"expect":"current after edit.inspect revision","exit":2,"stderr":{"status":"rejected","diagnostic.code":"S_VIEW"}},
+    {"id":"source-byte-stale","pair":"separate fresh after pair","external_mutation":"After inspect, prepend exactly one LF to Source, before preservation snapshot.","body":"after_body","expect":"pre-LF edit.inspect revision","exit":2,"stderr":{"status":"rejected","code":"E_STALE"}},
+    {"id":"provider-byte-stale","pair":"another fresh after pair","external_mutation":"After inspect and structured context, prepend exactly one LF to provider, before preservation snapshot.","body":"after_body","expect":"pre-LF edit.inspect revision","exit":2,"stderr":{"status":"rejected","code":"E_STALE"},"followup":"Check/selected API still checked/identical; dependency structured context exactly identical; fresh inspect provider+combined revisions differ, Source-only context revision unchanged."}
+  ],
+  "refusal_preservation":{"stdout":"empty","source_provider":"Exact bytes and8 lstat fields dev/ino/size/mtime_ns/ctime_ns/mode/uid/nlink unchanged relative to state after any prescribed external mutation.","workspace":"Same inventory; no emitted Core/map/C/binary or leftover .source.vive.edit-* files. Record raw first failures, never reinterpret tool errors/signals/timeouts as expected refusal."},
+  "behavior_literals_reused":[
+    {"state":"before","original":"U01:three-origins","hex":"102030","inputs":[3],"ok":true,"words":[1,96],"fault":null,"manual":"16+32+48=96"},
+    {"state":"after","original":"U02:captured-three-skip-zero","hex":"102030","inputs":[3],"ok":true,"words":[1,80],"fault":null,"manual":"n is captured3 before body mutates n0; continue skips first;32+48=80"}
+  ],
+  "edited_runtime_handoff":{
+    "select":"Compiled engine's successful main edited source.vive and unchanged provider; not either mutated freshness pair.",
+    "required":"Root-selected current28-row runtime receipt must have successful exit, exact source/build/fixture pins and completed cleanup, independently recounted before handoff. Verify actual edited whole bytes equal frozen U02 before use.",
+    "case":"U02:captured-three-skip-zero only; same exact after literal above, not a new holdout.",
+    "fresh_products":"Both requested routes emit/admit/snapshot and actual typed C exports with one scalar input/two outputs. Coalesce only exact byte-equal Core products.",
+    "fully_coalesced":{"reference":1,"native":6,"native_modes":["O0","O2","fatal-ASanUBSan"],"placements":["left","right"],"retired_ELFs":3},
+    "if_distinct":{"reference":2,"native":12,"retired_ELFs":6},
+    "abi":"bool vive_record_run(const uint8_t*,size_t,uint64_t,uint64_t*,uint64_t*) with tag then payload; inactive Err payload0. Existing native observer RECORD_SCALARS1/RECORD_OUTPUTS2 normal branch only; no host-misuse claim.",
+    "limits":"Existing runtime CLI has no source-file/subset option. Root must implement/review this tiny handoff explicitly; do not replay its whole matrix or claim unimplemented flags."
+  },
+  "trust":{"current_core_tree":"9d64609c6ddfbd38352102d34a30b1ba3efd5ccc","actual_build_approval":"e4d45d7ebb4b3acfb9e98a5c4489e60598555f0e","actual_build":"ab2abe19561b66705c342876053edaedc9932f82","review":"Root's Git-controlled exact two SPEC document delta; preserve historical build, no rebuilt/equal-whole-tree claim."},
+  "limits":["Ordinary context/editor boundary only, no captured worker or public facts/basis authority.","No client behavior executed by semantic check, context, editor or declaration query.","Preserve previous failures/literals and unsupported profiles; no token, speed, deployment, static Core parity or native theorem claim."]
+}
