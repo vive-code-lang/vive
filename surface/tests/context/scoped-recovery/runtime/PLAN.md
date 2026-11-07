@@ -40,6 +40,12 @@ producing pins/tool limits retained. In particular Done1 needs a direct raw
 payload prerequisite, not only an event named close:ok. Missing authority stops
 preflight; no extra historical campaign or automatic tool rebuild is selected.
 
+The separate [prerequisite selection](prerequisites.json) now pins those exact
+completed receipts, original source objects, current build/intake and recovery
+admission records. The driver must recount their command streams and independent
+expected values before using them. This selection does not approve an unfinished
+driver or turn historical raw-adapter observations into recovery runtime results.
+
 ## Primary matrix and exact command count
 
 Six Source editions: main/wrapper9/shadow, each before/intended. Source run is
