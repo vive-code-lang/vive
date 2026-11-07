@@ -30,3 +30,5 @@ On each Rust version, the default stack passed all 480 archived native observati
 The `core-followup-checks` evidence group includes the counter profiles, compiled-interface inputs, allocation histories and individual compiler observations. Restore it with `python3 scripts/artifacts.py restore core-followup-checks --from release`.
 
 The [PostgreSQL HAVING replay](postgres.md) measures the current binding, the historical scanner and the real grouped SQL request on the same Xeon.
+
+The [worker-emission file split](worker-emission.md) compares incremental compile times separately for unit assembly and per-function edits.
