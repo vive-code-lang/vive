@@ -7,6 +7,7 @@ guarantees and proposed work. The implementation plans remain with their layers.
 | Study | Scope and state |
 | --- | --- |
 | [Embedded build inputs](embedded-build-inputs/README.md) | Six isolated warm/cold/fix controls reproduce missing include invalidation; focused Core fix owned by Jeff, no existing-artifact staleness or speed claim |
+| [Qualification dependencies](qualification-footprints.md) | Proposed command-specific installation/provider profiles and causal invalidation controls; existing exact-tree policy remains unchanged |
 | [Generated control depth](generated-control-depth.md) | Retained rustc parser-stack failure on checked Surface/Core output; explicit tool-envelope replay and proposed renderer-depth controls, without performance or default-stack qualification |
 | [Values, use contracts and call transport](value-use-and-call-transport.md) | Independent Astra/Opus review and resolved corrections; staged Core/Surface work with existing defaults preserved |
 | [Read, identity and capture controls](read-contract-controls.md) | First bounded S1 comparison of explicit snapshot/place/stable-shallow policies; finite model only, no new language default |

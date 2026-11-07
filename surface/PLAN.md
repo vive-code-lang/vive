@@ -1016,6 +1016,17 @@ Bound inference, generic expansion, compile-time evaluation, diagnostics and opt
 
 Use closed interfaces and dependency-tracked queries for incremental checking. Public range, effect, layout or ownership changes invalidate callers. Compare worker counts and cache modes for identical diagnostics and checked results. Give small projects a sequential path when parallel scheduling costs more than it saves. Runtime parallelism is a separate requirement from parallel compiler checking.
 
+Investigate [command-specific qualification footprints](../docs/research/qualification-footprints.md)
+as an S4 tooling candidate. Bind actual compiler/install inputs, embedded DSL,
+loaded provider closure, options, native headers and Reference products; the
+current sixteen checks alone are insufficient. First freeze a bounded inventory
+and independent invalidation controls, then compare it with the conservative
+whole-Core-tree policy. Preserve original tool/build identity and complete
+snapshots; required semantic checks remain required. The separate reproduced
+[embedded-input gap](../docs/research/embedded-build-inputs/README.md) has a focused
+Core-owner fix and establishes no compiler-speed or cache-policy win.
+
+
 ## Milestones and gates
 
 These are deliverable gates, not calendar promises. Preserve the existing G0-G6 and B001-B017 identifiers in the research roadmap.
