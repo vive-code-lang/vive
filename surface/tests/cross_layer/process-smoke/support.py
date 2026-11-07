@@ -12,7 +12,10 @@ import tempfile
 import time
 import types
 
-ROOT_EXECUTION_SELECTION = None  # Root must fill exact (Git, blob) after review.
+ROOT_EXECUTION_SELECTION = (
+    'b381ba708ed3d0494ff47232036fd540d6dae0a5',
+    '34fbbba4abd7faf4421b24375d519d9340c56cf9',
+)  # Root-reviewed exact interpreter/helper/packet selection; no fallback.
 SELECTION_PATH = 'surface/tests/cross_layer/process-smoke/execution-selection.json'
 PACKET_GIT = '91bde93998fc8b5bbcb17e723060c0e15524bd03'
 PACKET_PATH = 'surface/tests/cross_layer/process-smoke'

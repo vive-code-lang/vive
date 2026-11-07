@@ -16,11 +16,11 @@ ordinary installed Python/stdlib/libc/OS remain trusted, not sealed.
 
 ## Execution is intentionally blocked
 
-ROOT_EXECUTION_SELECTION=None in support.py refuses before initialization,
-staging or process launch. Root must promote/review known sources and separately
-commit an external record at
-surface/tests/cross_layer/process-smoke/execution-selection.json, then explicitly
-set the exact (full Git, blob) tuple in reviewed code. No offered CLI record,
+The initial source refused an unset ROOT_EXECUTION_SELECTION before initialization,
+staging or process launch. Root subsequently selected the exact interpreter in
+[execution-selection.json](execution-selection.json) at `b381ba708` and bound
+its exact Git/blob tuple in `support.py`. Actual OS observations remain unrun.
+No offered CLI record,
 status, current/default discovery, interpreter fallback or automatic build grants
 approval. Actual full producing --revision is mandatory and clean HEAD is checked.
 The fixed record binds helper/packet/interpreter/environment; launcher code is
