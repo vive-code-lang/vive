@@ -40,8 +40,9 @@ and historical; neither selects a generic library-change exemption.
 `check_core_review.py` exercises four positive branches and fifteen causal refusals
 using read-only Git and controlled metadata faults. Run it normally and with
 `python -O`; it loads only the selected correspondence function and executes no
-compiler, grader or model target. Fresh full grader calibration remains required
-before the new supplied-context study. The input-projection idea for avoiding
+compiler, grader or model target. The separately labelled fresh eight-case
+calibration passes at `7f8598da2`: 108 outer commands, 12 Reference/12 native
+observations and four guarded retirements. The input-projection idea for avoiding
 irrelevant future reviews remains research, not an implemented guard relaxation.
 
 Every target retains argv, environment, binary output streams and first failure.
@@ -111,7 +112,48 @@ The corrected two-case suffix passes at `06050a8df`. Across the recorded revisio
 canonical and different valid answers agree on 12 Reference/12 O2 observations;
 wrong results and consuming helpers are refused at their intended stages. Four
 executables are retired. All 518 release members restore with exact bytes/modes.
-The full new eight-case campaign and actual model-cost trial remain unrun.
+At that historical checkpoint the full new eight-case campaign was unrun;
+the later `7f8598da2` campaign is separate. The actual model-cost trial remains unrun.
+
+## Body publication and failure-inclusive accounting
+
+`body.py` accepts only a replacement `relay` body. Surface uses the ordinary
+provider-bound editor. Core first checks actual parsed declaration/procedure
+boundaries without loading proposed imports, then performs ordinary admission
+and atomic publication. Both hand a fresh complete candidate to the same grader;
+different valid code is accepted without comparing it to a canonical after blob.
+
+The original 18 body and four host controls are frozen at `2fc862487`.
+`body_controls.py` passes all 22 normally at `8ecab171a` and under optimized
+Python at `2699b8cc6`: each has 134 outer commands, 24 accepted Reference/native
+observations and four retired outputs. The first staging-mode refusal and
+mistyped-revision invocation remain distinct failed attempts. No expected
+behavior or compiler rule was changed to obtain a pass.
+
+`meter.py` has no I/O, provider transport or semantic grading. Its receiver
+passes 16 usage audits, 14 original state/copy histories and two separately
+frozen repair histories normally and under `-O` at `36f83beff`. A wrong P60
+attempt followed by an accepted P120 attempt costs 180; two wrong P60 attempts
+before success cost 240. These are manual local controls, not provider charges.
+Unknown usage never becomes zero or a comparable ratio. Visible token counts
+remain separate from provider usage, and all four conditions exist before launch.
+
+`exchange.py` persists intent before starting a provider, bounds owned-process
+cleanup and preserves collected usage on final journal failure. Its local
+process controls use Python stubs only. `submit.py` connects a fresh owned
+workspace to the qualified body publisher/grader. `run.py` has a finite request
+budget, charges failed repairs, stops on infrastructure or unknown meters, and
+has no automatic crash resume. Exhausted unaccepted conditions cannot produce
+a successful study verdict. Serial waited-child CPU/I/O counters are host work;
+cumulative maxrss is explicitly not an isolated attempt peak.
+
+`packet-recipes.json` and `prepare_packets.py` select exact before clients,
+the same full provider and faithful focused caller/helper excerpts. Surface F
+is the audited historical E05 observation, with no current freshness/edit
+authority. W/R and hidden expected histories remain offline. Freeze actual
+packet bytes, portable registration, client identity and qualified inputs before
+calling the runner. No request is authorized by an offered manifest alone.
+These harness changes alter no language grammar, default, ABI or paired spec.
 
 ## Explicit counted-policy profiles
 
