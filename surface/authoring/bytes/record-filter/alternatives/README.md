@@ -3,7 +3,10 @@
 The [four additive guard histories](GUARDS.md) were frozen at `7a4ce33e4`
 before candidate admission/execution. They extend the original sixteen without
 changing them. These are informed development comparisons, not blind holdouts.
-Both complete candidate programs are unrun at this source checkpoint.
+Both complete candidates now pass a separate eighteen-command admission at
+`324cfee61`: two new provider checks, Source checking/full API, four emissions/
+Core checks/complete snapshots, and the independent Core check/snapshot. Both
+Source request paths emit identical Core bytes per entry. Runtime remains open.
 
 [pattern.vive](pattern.vive) uses four existing S-OUTCOME-007 refutable bindings
 instead of nested scalar matches. Its declarations, provider, while loop and
@@ -23,3 +26,33 @@ receipts. Compare the stronger Core too; a gain against a larger old control
 cannot establish the minimum source/whole-agent gate. No model requests run.
 Existing Surface S-OUTCOME-007/S-LIBRARY-003 and Core VC-005 suffice; neither
 paired language semantics nor the compiler implementation changes here.
+
+The [fixed baseline approval](baseline-approval.json) selects a ten-file view
+copied from verified downloaded evidence. It does not modify or rename the
+original producing directory. The optional `--cohort alternatives --baseline-root
+/absolute/path/to/view` producer path admits both requested Source emissions,
+requires byte equality, then executes one concrete Core program. It never counts
+the same program twice. Missing approval or differing emissions/wrappers fail
+and require a revised plan.
+
+Expected new observations: 41 Reference, 246 native and 51 owned binaries,
+including one separately calibrated leaf. Original16 and additive4 run through
+both candidate programs in all native modes/placements. No fresh malformed-host
+observations are counted: only Source's existing120 may be reused after exact
+Source wrapper, observer and tool checks. Core old/new wrapper comparison is
+metadata, with no Core malformed-host coverage claim.
+
+The controller still checks all tracked source/HEAD and exact protected inputs
+and tools before/after every actor. Untracked discovery runs at initialization,
+finalization and every Source/tool/Reference/compiler boundary. Registered native
+observer calls execute an immutable completed ELF, checked byte/identity before
+and after; they do not load repository source. Only those calls defer untracked
+file discovery to the next full boundary. This is sampled cleanliness, not a
+continuous filesystem seal. Unknown scripts/loaders retain full checks.
+
+[check_guard.py](../check_guard.py) exercises the actual guard with a disposable
+Git repository and an unexecuted ELF-shaped fixture. Eight precise refusals pass
+normally and under optimized Python, including an untracked file inside an old
+empty directory and a changed/restored ELF. Query timings above describe only
+controller overhead; no compiler, client performance or end-to-end speedup is
+claimed before the actual run.

@@ -1,0 +1,59 @@
+{
+  "schema": "byte-record-baseline-approval/1",
+  "source_revision": "7faebd77cf6c0bee2bb25ec147443a44bb59d9f7",
+  "Core_tree": "aadd25d10ead975422d681ae5c2f12dcfaaf6209",
+  "report": {
+    "bytes": 1177290,
+    "blob": "063f0d6319f7e1803ca0b901a9cb7f6a12294f3c"
+  },
+  "files": [
+    {
+      "relative": "jobs/Source-inline-values-run/Source-inline-values-run.c",
+      "bytes": 20480,
+      "blob": "344e679354785800c426f890e40fd735b278df96"
+    },
+    {
+      "relative": "jobs/Source-inline-values-run/client-snapshot.json",
+      "bytes": 8109,
+      "blob": "0235abda58d0c222cfc72e64f822d01217523a17"
+    },
+    {
+      "relative": "jobs/Source-inline-values-probe/Source-inline-values-probe.c",
+      "bytes": 5282,
+      "blob": "99e1b1a70a9f63ec1d6294e3ca9c3fe7af2812ab"
+    },
+    {
+      "relative": "jobs/Source-inline-values-probe/client-snapshot.json",
+      "bytes": 3763,
+      "blob": "9ba83e94c5438f30a70c7e1d8a3dba0a0e303541"
+    },
+    {
+      "relative": "jobs/Core-manual-values-run/Core-manual-values-run.c",
+      "bytes": 8155,
+      "blob": "06311f89a5ba6da352c64940c90159dd945ae568"
+    },
+    {
+      "relative": "jobs/Core-manual-values-run/client-snapshot.json",
+      "bytes": 5240,
+      "blob": "25975d23d6601e7104c36139688e41ab6d02628f"
+    },
+    {
+      "relative": "jobs/Core-manual-values-probe/Core-manual-values-probe.c",
+      "bytes": 3856,
+      "blob": "6377260651eda27b39bb056f27ec90f8b735254f"
+    },
+    {
+      "relative": "jobs/Core-manual-values-probe/client-snapshot.json",
+      "bytes": 5246,
+      "blob": "c3188bf499376ffbdd19f9f99d0eb29480e994c5"
+    },
+    {
+      "relative": "frozen/observer.c",
+      "bytes": 8705,
+      "blob": "af7f85fb3855725108dff0e1e55067f4037b1582"
+    }
+  ],
+  "review": "Root selects exact standard-restored baseline after1610primary+12verification byte/mode checks, staged/downloaded saved-reader passes and four exact corruption controls. This ten-file view is copied for reuse, not an original producing directory.",
+  "evidence": "surface/authoring/bytes/record-filter/results/summary.json",
+  "host_scope": "120Source-inline-values run/probe observations only; fresh wrapper/observer/tools equality required. No Core malformed-host coverage."
+}
