@@ -181,10 +181,16 @@ def receive_snapshot(stdout, *, returncode, stderr, entry, sources, interface):
     return value
 
 
-def receive_denial(*, returncode, stdout, stderr):
+def receive_denial(*, returncode, stdout, stderr, entry, declaring_provider):
     need(type(returncode) is int and returncode == 1 and stdout == b''
-         and type(stderr) is bytes and b'requires host trust' in stderr,
+         and type(stderr) is bytes,
          'grant denied for a different cause')
+    entry, provider = str(entry), str(declaring_provider)
+    need(all(Path(value).is_absolute() and not any(c in value for c in "'\r\n")
+             for value in (entry, provider)), 'grant denial requires canonical selected path literals')
+    expected = (re.escape(entry.encode()) + rb": foreign symbol '[^'\r\n]+' requires host trust for declaring module '"
+                + re.escape(provider.encode()) + rb"'\n")
+    need(re.fullmatch(expected, stderr) is not None, 'grant denied for a different cause or declaring provider')
 
 
 def validate_c_export(raw):

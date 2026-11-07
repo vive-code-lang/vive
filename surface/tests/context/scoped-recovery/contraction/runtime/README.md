@@ -29,9 +29,13 @@ found that the actor guard compared a mutable plan row with itself. The repaired
 driver compares complete actor bytes against a separately frozen tuple and
 checks executable/build-output association. A second review bound the actual
 controller interpreter to the selected logical path and canonical file, both
-at intake and subsequent guards; alternate logical aliases refuse. Root's 47
-controls pass in both modes, including in-place argument mutation and interpreter
-association refusals. No A actor ran before these repairs.
+at intake and subsequent guards; alternate logical aliases refuse. Jeff's review
+also tightened grant refusals to the exact selected entry and declaring provider
+while leaving the raw symbol free. Root's 51 controls pass in both modes, including
+in-place argument mutation, equal-output R08/R09 client swapping, interpreter
+association and unrelated-provider refusals. The first added path-swap test used
+abbreviated history IDs and failed before any target; its source and streams
+remain retained. No A actor ran before these repairs.
 The actual retained helper path also
 passes seven data-only controls per mode: full raw-close and typed-output
 receipts, complete historical file inventory, and targeted corruptions. This

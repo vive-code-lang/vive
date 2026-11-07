@@ -634,7 +634,8 @@ class Controller:
         self.capture_output(spec, done)
         self.save(); self.guard('after:' + self.stage)
         if spec['kind'] == 'denial':
-            d.receive_denial(returncode=done.returncode, stdout=done.stdout, stderr=done.stderr)
+            d.receive_denial(returncode=done.returncode, stdout=done.stdout, stderr=done.stderr,
+                             entry=spec['argv'][2], declaring_provider=self.reader)
         else:
             d.need(type(done.returncode) is int and done.returncode == 0 and done.stderr == b'', 'process failure is not a modeled trap')
         return done

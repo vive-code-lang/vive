@@ -152,9 +152,17 @@ def main():
         refuse('complete-snapshot-unknown-field-preserved', lambda: d.receive_snapshot(wire(changed), returncode=0, stderr=b'', entry='/manual/only.data', sources=snap['sources'], interface=iface), 'differs')
         changed = deepcopy(snap); changed['version'] = True
         refuse('snapshot-exact-version-type', lambda: d.receive_snapshot(wire(changed), returncode=0, stderr=b'', entry='/manual/only.data', sources=snap['sources'], interface=iface), 'differs')
-        d.receive_denial(returncode=1, stdout=b'', stderr=b'raw_open requires host trust')
-        refuse('earlier-admission-is-not-grant-cause', lambda: d.receive_denial(returncode=1, stdout=b'', stderr=b'invalid source'), 'different cause')
-        refuse('grant-refusal-cannot-publish-C', lambda: d.receive_denial(returncode=1, stdout=b'partial C', stderr=b'requires host trust'), 'different cause')
+        denial_paths = dict(entry=Path('/manual/client.vive'), declaring_provider=Path('/manual/provider.vive'))
+        denial = b"/manual/client.vive: foreign symbol 'raw_open' requires host trust for declaring module '/manual/provider.vive'\n"
+        d.receive_denial(returncode=1, stdout=b'', stderr=denial, **denial_paths)
+        d.receive_denial(returncode=1, stdout=b'', stderr=denial.replace(b'raw_open', b'another_raw_symbol'), **denial_paths)
+        checked.append('grant-denial-canonical-origin-with-symbol-free')
+        refuse('earlier-admission-is-not-grant-cause', lambda: d.receive_denial(returncode=1, stdout=b'', stderr=b'invalid source', **denial_paths), 'different cause')
+        refuse('grant-refusal-cannot-publish-C', lambda: d.receive_denial(returncode=1, stdout=b'partial C', stderr=denial, **denial_paths), 'different cause')
+        refuse('grant-refusal-unrelated-declaring-module', lambda: d.receive_denial(returncode=1, stdout=b'',
+            stderr=denial.replace(b'/manual/provider.vive', b'/unrelated/other.vive'), **denial_paths), 'different cause')
+        refuse('grant-refusal-unrelated-entry-module', lambda: d.receive_denial(returncode=1, stdout=b'',
+            stderr=denial.replace(b'/manual/client.vive', b'/unrelated/client.vive'), **denial_paths), 'different cause')
         correct = b'bool vive_r2_entry(uint64_t a, uint64_t *b, uint64_t *c) { return true; }\n'
         d.validate_c_export(correct)
         refuse('typed-ABI-no-void-pointer', lambda: d.validate_c_export(correct.replace(b'uint64_t *b', b'void *b')), 'type/order')
@@ -227,6 +235,18 @@ def main():
             actual_plan[0]['argv'][0] = original_argv
             controller.validate_actor(actual_plan[0])
             checked.append('restored-registered-plan-positive')
+            r08 = next(row for row in actual_plan if row['kind'] == 'Reference'
+                       and row['history'] == 'R08-recovery-close-done-guard-after-consumption')
+            r09 = next(row for row in actual_plan if row['kind'] == 'Reference'
+                       and row['history'] == 'R09-recovery-close-error-guard-after-consumption')
+            need(receiver.rows()[7]['expected_reference'] == receiver.rows()[8]['expected_reference'],
+                 'independent R08/R09 output equality no longer holds')
+            controller.report['commands'] = [None] * actual_plan.index(r08)
+            r08['argv'], r09['argv'] = r09['argv'], r08['argv']
+            refuse('equal-output-R08-R09-Reference-argv-swap', lambda: controller.validate_actor(r08), 'registered actor')
+            r08['argv'], r09['argv'] = r09['argv'], r08['argv']
+            controller.validate_actor(r08)
+            controller.report['commands'] = []
             for kind in ('native', 'build'):
                 candidate = deepcopy(next(row for row in actual_plan if row['kind'] == kind))
                 if kind == 'native':
