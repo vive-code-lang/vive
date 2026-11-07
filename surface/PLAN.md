@@ -71,16 +71,21 @@ fourteen actual Core checks/full public snapshots also pass. Its
 [prerequisite summary](tests/context/scoped-recovery/results/prerequisites-summary.json)
 retains exact producing pins, static/authorship limits and verified receipt assets.
 
-The [bounded runtime gate](tests/context/scoped-recovery/runtime/PLAN.md) now freezes
-32 complete before/intended records, 18 artifact groups and 662 commands including
-the separate wrong-behavior control. Implement/review its driver, recount the
-selected raw-close/typed-bridge prerequisites, then execute with physical identity,
-cleanup, sentinels, ABI/grants and retirement checked against the manual histories.
-The separate [captured-observation packet](tests/context/scope-origins/captured/README.md)
-retains the conservative 39 compiler/43 total member closure. Its worker/policy
-source and externally addressed source approval are frozen; runtime/receiver and
-installation qualification still block launch. Preserve exact logical source
-labels and complete 16 KiB reply admission.
+The [bounded runtime gate](tests/context/scoped-recovery/results/runtime-summary.json)
+now passes all 662 commands at `03912cf88`, with 97 Reference / 193 native
+observations and 37 owned executables retired. Independent manual literals,
+physical identity, cleanup, sentinels, ABI/grants and admitted wrong-behavior
+controls remain intact. Both initial harness failures and restored raw evidence
+stay separate from the successful producer.
+
+The [captured-observation positives](tests/context/scope-origins/captured/results/positive-summary.json)
+pass sixteen actual workers against the conservative 39 compiler/43 total member
+closure. Complete replies, runtime, loaded identities and old-edition dependency
+association match the independent packet. Preserve all source labels, the old
+38-member installation and the complete 16 KiB cap. Next qualify additive static
+owner refusals and ordinary captured-fault controls before broader trusted
+variants, public/editor exposure or agent-task costs. The thirteen complete causal
+groups remain open despite the successful positive and saved-data checks.
 Actual mixed-body tool edits and full failure-inclusive agent costs stay separate;
 no production syntax, resource guarantee or minimum 2× win is implied.
 

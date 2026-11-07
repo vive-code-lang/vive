@@ -2,7 +2,7 @@
   "schema_version": 2,
   "layer": "Surface",
   "owner": "Shahzad team",
-  "phase": "scoped-recovery-runtime-driver-and-captured-source-development",
+  "phase": "scoped-recovery-runtime-and-captured-positive-qualified",
   "implementation_status": "scalar-0-development-subset",
   "implemented_surface_features": [
     "bounded nonnegative nominal domains and Bool",
@@ -42,7 +42,7 @@
     "bounded normal checked Core word-library bindings for private explicit named Ok/Err results,0..3 scalar fields per exit,shared CLI/context/edit/module profile,independent snapshots and exact foreign grants",
     "checked nominal Core variant results with direct matching, stored values, case-specific custody and trap settlement",
     "Bounded count loops compose with existing private closed Core word instances, preserving exact custody, scalar snapshots and acquisition restrictions; explicit-family scopes remain excluded (S-ITER-002 / S-LIBRARY-002).",
-    "one scalar Result pattern inside a root-defined private resource scope, fresh final ordinary custody and shared8192 budgets (Source-only qualification; runtime pending)"
+    "one scalar Result pattern inside a root-defined private resource scope, fresh final ordinary custody and shared8192 budgets (bounded Source/Core/Reference/native qualification)"
   ],
   "entry_document": "surface/README.md",
   "plan": "surface/PLAN.md",
@@ -51,7 +51,7 @@
   "research_map": "surface/RESEARCH.md",
   "reviewed_core_revision": "6739a3408775923a13abf491cdadc122b3de94f5",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Freeze/implement the next bounded same-function pattern/resource contract, then establish updated Core installation and fullflow qualification; minimum2x/held-out acceptance remain open.",
+  "next_milestone": "Qualify additive owner-misuse refusals and ordinary captured faults, then real mixed-body edit transactions and complete failure-inclusive costs; minimum2x remains open.",
   "milestones": [
     {
       "id": "S0",
@@ -653,16 +653,21 @@
         "native_outputs_retired": 2,
         "allocated_bytes_reclaimed": 49152,
         "remaining_outputs": []
+      },
+      "scoped_recovery_runtime": {
+        "retired_outputs": 37,
+        "allocated_bytes_reclaimed": 925696,
+        "remaining_outputs": []
       }
     },
-    "status": "scoped-recovery-runtime-driver-and-captured-source-development",
-    "published_checkpoint": "7c17ae407efaca5748c0738bff08954abaec4d3e",
-    "summary": "Recovery Source/Core prerequisites remain qualified. Independent runtime records and full actor plan are frozen; runtime driver is in development. Captured-origin worker/policy source and external43-member source approval are frozen and pass source-data checks; installation/runtime/receiver execution remains unqualified.",
+    "status": "scoped-recovery-runtime-and-captured-positive-qualified",
+    "published_checkpoint": "03912cf88eb880ec52f62c5d52cc8f1214446d4c",
+    "summary": "Runtime03912 passes662/662,97Reference/193native with37 owned outputs retired; independent manual histories and both first failed attempts are preserved. Captured03912 passes16 complete positive workers and restored full replies. Exact release/restore evidence is verified; additive owner misuse,13causal groups, actual mixed-body editor and costs remain open.",
     "next_design": "surface/PLAN.md",
     "next": [
-      "Review and qualify the bounded recovery driver against32 independent before/intended records, exact662-command plan and selected raw-close/typedResult2 receipts before executing.",
-      "Qualify the43-member receiver/runtime/full16KiB frame after reviewed installation source; preserve old38 installation and source labels.",
-      "Keep actual mixed-body edits and full failure-inclusive model costs as separate later gates; preserve negativeE05/minimum2x."
+      "Review/freeze and separately run the additive Source/Core owner-after-consumption refusal controls.",
+      "Freeze and qualify the ordinary captured-fault subset with exact causal stages; preserve all13full groups and require separate source-variant approvals.",
+      "Qualify real mixed-body editor transactions before full failure-inclusive agent costs; preserve negativeE05 and exceed the minimum2x target."
     ],
     "pattern_scope_composition": {
       "issue": 313,
@@ -807,8 +812,8 @@
       "Core_admission_commands": 14,
       "summary": "surface/tests/context/scoped-recovery/results/prerequisites-summary.json",
       "retained_members": 211,
-      "behavior_runtime": "unrun",
-      "captured_observation": "Independent packet ae2c10212; worker/policy source f14911508; external43-member source approval29ceb84e8; no encoding/worker/runtime qualification.",
+      "behavior_runtime": "qualified-finite03912",
+      "captured_observation": "qualified-sixteen-positive-workers-only03912",
       "current_member_candidate": {
         "compiler": 39,
         "total": 43
@@ -822,7 +827,7 @@
         "Reference": 97,
         "native": 193,
         "owned_ELFs": 37,
-        "executed": false
+        "executed": true
       },
       "capture_source_approval": "surface/tests/context/scope-origins/captured/approval.json",
       "capture_installation_source": {
@@ -834,6 +839,33 @@
         ],
         "guards_attempted": 0,
         "actual_encoding_or_worker": false
+      },
+      "runtime_summary": "surface/tests/context/scoped-recovery/results/runtime-summary.json",
+      "runtime": {
+        "producer": "03912cf88eb880ec52f62c5d52cc8f1214446d4c",
+        "commands": 662,
+        "Reference": 97,
+        "native": 193,
+        "retired_outputs": 37,
+        "allocated_bytes_reclaimed": 925696,
+        "remaining_outputs": [],
+        "actual_exit": 0,
+        "retained_members": 2147
+      },
+      "captured_summary": "surface/tests/context/scope-origins/captured/results/positive-summary.json",
+      "captured_positive": {
+        "producer": "03912cf88eb880ec52f62c5d52cc8f1214446d4c",
+        "workers": 16,
+        "worker_reported_queries": 32,
+        "wire_bytes": [
+          8447,
+          9281
+        ],
+        "loaded_members": 37,
+        "configured_members": 43,
+        "retained_members": 77,
+        "actual_exit": 0,
+        "thirteen_causal_groups": "open"
       }
     }
   },

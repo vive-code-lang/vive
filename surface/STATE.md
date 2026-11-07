@@ -102,27 +102,29 @@ uploaded, downloaded and standard-restored (211 total members). The
 [summary](tests/context/scoped-recovery/results/prerequisites-summary.json) keeps
 Source, Core and unrun behavior boundaries distinct.
 
-The [bounded runtime plan](tests/context/scoped-recovery/runtime/PLAN.md) is frozen
-at `d51cd67c0`: 32 before/intended obligations over the 16 manual histories,
-18 artifact groups, 97 Reference and 193 native observations, including one
-separately counted wrong-behavior control. Its 662 planned commands and 37 owned
-executable retirements remain unrun. The separate
-[prerequisite selection](tests/context/scoped-recovery/runtime/prerequisites.json)
-pins the completed raw close-payload and typed Result2 bridge receipts; the driver
-must recount them and bind the actual current tools before executing.
+The [bounded runtime qualification](tests/context/scoped-recovery/results/runtime-summary.json)
+passes at `03912cf88`: 662 validated commands, 97 Reference / 193 native O0/O2
+observations and all 37 owned executables retired, recovering 925,696 allocated
+bytes. The process exited0 with no failure or remaining outputs. Whole records
+check exact resource identity, cleanup, refusal/trap precedence, sentinels, typed
+C ABI and grants; separately counted wrong-behavior controls also pass. The two
+earlier recorder/metadata failures remain retained (665 actual commands across
+all attempts). The 2,147-member release passes download/standard restore and
+bounded inspection of all 1,324 streams and 290 complete observations.
 
-The separate [captured-origin packet](tests/context/scope-origins/captured/README.md)
-is frozen at `ae2c10212`. Worker/policy source at `f14911508` passes the source-data
-check, and external approval `29ceb84e8` binds all 43 members: 39 compiler modules,
-two historical query helpers and the worker/policy, totaling 493,257 source bytes.
-The bootstrap is separate. The installation recipe at `cac427124` also passes
-five precise offered-profile refusals and paired positives in each Python mode;
-process, encoding, capture and language-execution guard attempts remain zero.
-This is source/metadata qualification, not a working captured connector: actual
-installation, receiver/runtime, loaded-closure and complete 16 KiB frame gates
-remain open. Preserve exact logical source identity and freshness.
-Mixed-body tool transactions and failure-inclusive model costs remain later gates;
-negative E05 and the minimum 2× target stay open.
+The [captured-origin positives](tests/context/scope-origins/captured/results/positive-summary.json)
+also pass at `03912cf88`: sixteen real one-shot workers, eight manual facts per
+Python mode, with complete 8,447–9,281-byte replies and exact 37-loaded/43-configured
+member closure. The two saved before-edition replies refuse precisely when
+offered for the after edition despite equal facts/requests. All 77 archived files
+restore exactly, and the maintained restored reader accepts every complete W.
+The two queries per successful worker are reported by the worker, not an
+independent inner-process counter. Public context/editor/defaults stay unchanged.
+
+Next qualify the separately frozen static owner-misuse controls and the ordinary
+captured-fault subset. Thirteen full causal groups, actual mixed-body tool
+transactions and failure-inclusive model costs remain open. Preserve negative
+E05, the optional selected-readErr64 gap and the minimum 2× target.
 
 Source admission remains one scalar Result pattern after one private `using`
 marker in a root-defined immediate block, with one simultaneous live owner.
