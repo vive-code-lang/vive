@@ -650,5 +650,19 @@
       "bytes": 15388,
       "source_revision": "2ad862ae07b330b8c987023b53236281480673d6"
     }
+  ],
+  "e05-maintenance-preparation": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "surface-e05-maintenance-preparation-20261107.tar.gz",
+      "directory": "docs/research/results/surface-custody-context/e05-maintenance-preparation",
+      "bytes": 69072239
+    },
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "surface-e05-maintenance-preparation-restored-20261107.tar.gz",
+      "directory": "docs/research/results/surface-custody-context/e05-maintenance-preparation",
+      "bytes": 939403
+    }
   ]
 }
