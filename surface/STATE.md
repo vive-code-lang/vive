@@ -7,20 +7,41 @@ periodic coordination. Preserve other teams' work and active qualification holds
 
 ## Current checkpoint
 
-One scalar Result pattern now composes with one private resource-scope marker
-in a root-defined function. The independent [contract](tests/pattern-in-scope/README.md)
-was frozen at `6e5e919bb`, with separate budget `e2a2587f9` and additive
-`e7a1f0930` packets. Seventy affected Source-only tests pass normally and under
-optimized Python; the final broader Python run passes 1,893 tests. Five informed
-review controls retain Result-only, explicit-target, taking-RHS and import bounds.
-Original historical refusals are adopted explicitly, never rewritten.
+The bounded same-function pattern/resource slice now passes its full optimized-Source
+[replay](tests/pattern-in-scope/results/runtime-summary.json):2,612 commands,
+352 Reference and704 native O0/O2 observations across80 units. All160 owned
+executables were retired; the actual process exited0 with no first failure.
+The original producer remains `fbdfa48b5`, with actual Core build `fbc5e80fc`
+and Core tree `df857`. No later Source fix is relabelled as that producer.
 
-The transform preserves one RHS/continuation, ordinary error precedence, fresh
-final ordinary custody and both global8192-node budgets. This is Source-only
-qualification using retained provider declarations. Fresh Reader/Variant declaration prerequisites now pass under Core contract111.
-Client Core/Reference/native and normal CLI/editor gates remain pending; the
-Source admission was introduced in **draft.99 / contract110**. Typed variant/transition producer controls remain
-metadata-only; no broader resource or native guarantee follows.
+Independent saved inspection passes normally and under `-O` on both the original
+and standard-restored evidence. Twenty coherent data faults produce20 precise
+refusals, with40 unchanged/restored positives. The private release's primary
+archive restores6,855 exact byte/mode/SHA256 members into the optional cache;
+select its6,845-file `optimized-01/` subtree for the saved reader. See the summary
+for release, inventory and trust boundaries. The separate verification
+archive also restores byte-for-byte. Original task data remains available.
+
+The #318 Source repair is committed at `62eaa0e1`. An explicit continuation
+stack prevents oversized flat propagation chains from exhausting Python's stack.
+The existing raw/final8192 budgets, ordinary diagnostic precedence, fresh-name
+order and one-tail semantics remain. All74 affected tests pass normally/`-O`;
+the prepared checkout passes1,897 full Python tests in471.822s at `36b0c7196`.
+The paired specification check passes20 contracts/42 features/24 profiles/799
+reviewed sources. No grammar, Core operation, ABI or runtime root changed.
+
+The exact Source delta is frozen at `8bb6368d7`. New receivers are committed
+for452 normal-Source product-comparison actors,58 ordinary tool actors per
+selected mode and47 actual edited-file actors. **Those gates remain unrun.**
+The last requires the actual compiled-engine editor transaction,6 Reference/6
+O2 native observations and2 safely retired outputs; a frozen after-file or
+restored inode cannot substitute for the transaction.
+
+Source admission remains one scalar Result pattern after one private `using`
+marker in a root-defined immediate block, with one simultaneous live owner.
+Owning/VariantCall, loop/imported mixed and broader profile limits remain.
+Typed transition/variant closure controls are metadata-only. Historical C12,
+72 manual policy answers and all independent expected values stay unchanged.
 
 Earlier separate-helper #313 evidence remains at its original revisions:
 
@@ -50,44 +71,30 @@ is not a new independent full semantic auditor of all CLI replies.
 
 ## Current Core intake
 
-Jeff's #315 build-dependency fix and #64 nominal receiver/package fixes are
-integrated at `1bbf36e90`, preserving upstream `29098b870` and all prior history.
-The paired interface review is `d613bf86e`. His qualification retains the warm
-package bound/disposal counterexamples; owner measurements are not Root runs.
-Jeff is preparing #56 with the following contract111; Source reserves110.
-
-The guarded9f compiler rebuild passed, changing all three installed tool byte
-objects and identities. After reconciling fbc111, an actual incremental refresh
-passed and reused those tools unchanged. The fresh9930-theorem dependency audit
-uses only the permitted Core assumptions. Reader1/Variant7 public checks and
-complete ordered declaration snapshots match their full expected interfaces.
-[Prerequisites](tests/pattern-in-scope/results/prerequisites.json) record the
-fixed approval/intake and actual observations. Four precise authority refusals
-and four immediate positives pass in both modes with zero target actors.
-
-These checks do not execute a client or certify native lowering. The historical
-captured-query installation remains separate; no old profile is a fallback.
-Keep the approximately2GiB cache for the imminent full-flow consumer.
+Jeff's #315/#64 compiler/package fixes and #56/contract111 are integrated,
+preserving published history. The guarded9f build changed three tool byte
+objects/identities; the actual fbc incremental refresh reused them. Its separate
+9,930-theorem audit and complete Reader1/Variant7 declaration interfaces pass.
+The fixed build approval is `82309b561`; provider intake is `7b33caca8`.
+No new Core source or installation change accompanies #318.
 
 ## Continue in this order
 
-1. Publish the prerequisite/receiver checkpoint and verify message-board delivery.
-2. Run the frozen actual optimized-Source replay under a clean fixed revision:
-   2612 actors including genuine R07,80 inline/shared units,352 Reference/704
-   native O0/O2 observations and160 owned ELF retirements. Compare every complete
-   record to its independent manual literal. Preserve first failures.
-3. Qualify ordinary CLI/wrapper-edit preservation and actual edited-file output,
-   then independent saved inspection/release retention/restore. Normal/optimized
-   product correspondence remains separate from fresh execution in either mode.
-4. Reassess strong direct-Core and whole-agent costs after capability qualification.
-   The [new source screen](tests/pattern-in-scope/SOURCE-COST.md) removes about27%
-   versus its Surface helper form, but only14% with the provider counted. It is
-   not the minimum2x Core/agent gate, runtime equivalence or a performance result.
-
-The completed E05 study remains negative: provider totals 3010/3118 for full
-Surface/Core and 3575/3157 for focused Surface/Core. Do not repeat its already
-passing tiny paid task. Broader held-out minimum 2×, resource/concurrency, native
-refinement and feature-equivalent deployment gates remain open.
+1. Publish the tested checkpoint and confirm message-board delivery. Keep raw
+   evidence immutable; retain Source-fix/build captures separately.
+2. Run the452-actor [normal product gate](tests/pattern-in-scope/normal-products/README.md)
+   at a clean fixed revision. All80 Core/maps/C products and full snapshots/APIs
+   must correspond before reusing the original optimized runtime observations.
+3. Run the [ordinary editor gate](tests/pattern-in-scope/normal-tools/README.md)
+   and [actual edited-file follow-through](tests/pattern-in-scope/edited-runtime/README.md),
+   with externally selected completed receipts and exact live-pair identities.
+4. Select the next useful capability/context task. Consider compositional
+   immediate patterns under compiler budgets and faithful authored custody
+   origins; neither is a selected new public rule or fact/edit authority.
+5. Reassess strong direct-Core and whole-agent costs after behavior qualification.
+   The informed Source screen's27% helper reduction is about14% with the provider.
+   It does not establish the minimum2× Core/agent target. Preserve the negative
+   E05 result; do not repeat its already successful tiny paid edit.
 
 ## Recovery and verification
 

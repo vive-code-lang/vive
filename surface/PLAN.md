@@ -29,20 +29,32 @@ close accidental named-sum/explicit-target/taking-RHS admission and preserve
 root/imported helper distinctions. Owning/VariantCall and broader profiles keep
 their explicit limits. Paired draft99/contract110 records this Source change.
 
-Fresh actualfbc111 tools,9930-theorem audit and complete Reader1/Variant7
-interfaces now pass their separate prerequisites. Four authority refusals and
-four immediate positives pass normally/-O with zero target actors. The frozen
-receiver now awaits its2612-actor optimized-Source matrix:80 units,352Reference,
-704native O0/O2 and160 owned output retirements. Normal CLI/wrapper-edit and
-saved-audit/retention follow. Preserve first failures and all original expected
-values; no new Core operation, ABI or runtime root is required.
+The actual optimized-Source [runtime campaign](tests/pattern-in-scope/results/runtime-summary.json)
+now passes at its fixed producer `fbdfa48b5`:2,612 validated commands,80 units,
+352 Reference/704 native O0/O2 observations and160 retired outputs. Original
+manual literals, genuine R07 refusal and exact declaring grants are preserved.
+Independent saved inspection passes on original and standard-restored evidence
+in both reader modes;20 coherent faults refuse with40 immediate positives.
 
-The [complete new source screen](tests/pattern-in-scope/SOURCE-COST.md) counts
-190/194 pattern tokens versus260/266 for the helper control, or445/449 versus
-515/521 including the shared provider. This informed Surface comparison is not
-a fair direct-Core/whole-agent/minimum2x or runtime/performance result. Continue
-beyond this gain with meaningful capabilities and stronger independent costs;
-do not repeat the already successful tiny paid E05 task.
+The subsequent #318 stack repair is a separate Source change at `62eaa0e1`,
+not a new runtime producer. It preserves budgets and admitted products while
+returning `S_LIMIT` for oversized flat chains. Seventy-four affected tests pass
+normally/-O; the prepared checkout passes1,897 Python tests at `36b0c7196`.
+The closed reviewed compiler delta is `8bb6368d7`. No Core operation, ABI, runtime
+root or production syntax default changed.
+
+Next run the frozen452-actor normal-Source complete product gate, then actual
+CLI/editor and edited-file execution. Those receivers are committed and **unrun**.
+Complete Core/map/snapshot/C identity is required to reuse historical execution;
+actual edited-file results need the original editor pair, not template copies.
+Primary/verification release retention passes. Deeper Source-fix/build captures
+and stronger costs remain separate.
+
+The [source screen](tests/pattern-in-scope/SOURCE-COST.md) counts190/194 pattern
+tokens versus260/266 for the helper, or445/449 versus515/521 with the provider.
+This informed Source comparison is not a direct-Core/whole-agent minimum2× or
+performance result. Prioritize useful composition and necessary context over
+punctuation; preserve the negative E05 result and original expected values.
 
 Earlier qualified checkpoints below retain their original producing revisions
 and evidence limits; they are not unfinished prerequisites to rerun.
@@ -1737,26 +1749,24 @@ removes 27 tokens, about 8% of Source or 4.5% with its provider. Both forms are
 Surface; this does not pass direct-Core or whole-agent minimum 2× acceptance.
 The completed E05 study remains negative. Do not repeat its passing tiny task.
 
-After restored evidence inspection/publication, the next S2 candidate is a
-scalar Result pattern directly inside a resource-scope function. This would
-remove an artificial helper boundary, using existing syntax and Core operations.
-It is **not implemented**: the current same-function S_SCOPE rule remains.
+The same-function candidate described above is now implemented and has its
+bounded optimized runtime result. Follow its remaining normal-product, actual
+editor and edited-file gates before widening the profile.
 
-Freeze independent behavior, ordinary-match controls, exact public contracts,
-refusals and budget boundaries before implementation. Preserve one RHS evaluation,
-one selected lexical continuation, error zero, explicit keep/replace, produced
-payload guards, cleanup after consumed close and final ordinary custody checking.
-Capture any raw-node identity inside the actual parser/checking pipeline, after
-Graph reparsing. Moving the actual immediate-list tail must not copy it, change
-duplicate-name rules, retain private Binding/Type objects or bypass global costs.
+A later candidate should avoid replacing the current one-pattern limit with an
+arbitrary permanent two-pattern ceiling. Investigate immediate-block composition
+under existing cumulative budgets, including a third-pattern discriminator,
+ordinary duplicate/error priority, unique fresh origins, exact custody, terminal
+mismatch fallbacks and every downstream depth/materialization limit. A new
+adoption must preserve the older refusal records and distinguish earlier
+validated pattern fallbacks from the still-excluded ordinary taking prefix.
 
-The first bounded contract must explicitly settle placement, prefix propagation,
-selected Err/discard/Bool/local Result forms and differing error domains. One
-marker alone does not bound owner creation: ordinary helpers/acquisitions can
-introduce additional owners. Define and test that boundary without weakening
-earlier unmarked profiles. Keep owning/VariantCall, loop/import/host mixtures and
-broader compositions at their independently declared limits. Native behavior,
-normal edit flow and useful complete costs remain separate follow-on gates.
-Coordinate an actual checked Core failure with Jeff; do not speculate changes
-to his shared-fault or build-dependency work. No new runtime, ABI, production
-syntax freeze or performance claim is selected here.
+Faithful authored-origin/custody facts for already delivered scope/pattern code
+may reduce real repair work more than another small syntax reduction. Freeze
+manual entry/declaration identities first, map only to fresh final checked
+Bindings and keep synthetic outcome/trap edges unavailable. Prospective planning
+callbacks, spans or printed names cannot supply public authority. Existing
+captured-compiler, full16KiB delivery, provider freshness and actual edited-runtime
+gates remain prerequisites. Neither direction is selected production syntax or
+a public fact/edit permission. Choose it from a useful client task and fair
+complete costs; do not infer the minimum2× result from either proposal.

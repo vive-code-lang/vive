@@ -44,3 +44,16 @@ admission, Reference/native histories, ordinary CLI/editor behavior and cost
 qualification. Transition/owning-variant closure controls remain metadata-only.
 Historical C12 and earlier unrelated-function refusals stay frozen; explicit
 migration records adopt their exact Source without rewriting old receipts.
+
+The #318 repair replaces recursive suffix descent and repeated list slicing with
+an explicit continuation stack. It preserves fresh-name and Node-charge order,
+selected-arm processing and one-tail movement. Raw-valid oversized chains now
+reach the existing final `S_LIMIT`; no new depth cap, recursion-limit change or
+admission widening is introduced. The four regression methods preserve near-limit
+checking, the separate emission-slot limit and ordinary error priority.
+
+The [runtime summary](results/runtime-summary.json) records the completed
+optimized-Source campaign at its original producer. The later Source fix has
+separate committed tests; normal-Source product correspondence and actual
+editor/edited-file gates remain open. The paired Source/Core contracts and ABI
+remain compatible because the original bounds and accepted language are unchanged.

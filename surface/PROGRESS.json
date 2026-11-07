@@ -606,7 +606,8 @@
       "pattern_scope_source_cost": "surface/tests/pattern-scope-composition/results/source-counts.json",
       "pattern_in_scope_source": "surface/tests/pattern-in-scope/results/source-checks.json",
       "pattern_in_scope_source_counts": "surface/tests/pattern-in-scope/results/source-counts.json",
-      "pattern_in_scope_prerequisites": "surface/tests/pattern-in-scope/results/prerequisites.json"
+      "pattern_in_scope_prerequisites": "surface/tests/pattern-in-scope/results/prerequisites.json",
+      "pattern_in_scope_runtime": "surface/tests/pattern-in-scope/results/runtime-summary.json"
     },
     "constraints": [
       "Paired draft99/contract110 adds one root-defined scalar Result pattern after one using marker, one simultaneous owner. Ordinary errors, nonmixed profiles, owning/VariantCall restrictions and raw/final budgets remain. Named sums, imported mixed functions, loops, explicit targets/instances and taking prefix/RHS calls remain temporary exclusions.",
@@ -617,7 +618,7 @@
     "cleanup": {
       "verified_staging_allocated_bytes_reclaimed": 176037888,
       "native_allocated_bytes_reclaimed": 198930432,
-      "retained": "Current approximately2GiB Core Lake cache and historical captured-query ELF remain needed for imminent Source/Core checks. No Cargo/Rust outputs created. Original/restored evidence retained until saved inspection finishes.",
+      "retained": "Current approximately2GiB Core Lake cache, actual tools and completed primary runtime remain needed for imminent normal-product/CLI checks. Source-only isolated checkout retained until publication. No Cargo/Rust outputs created.",
       "last_staging_retirement_allocated_bytes": 82698240,
       "maintenance_cost_study": {
         "native_outputs_retired": 4,
@@ -636,17 +637,23 @@
         "retired_clone_files": 3302,
         "allocated_bytes_reclaimed": 48287744,
         "remaining_outputs": []
+      },
+      "pattern_in_scope_runtime": {
+        "native_outputs_retired": 160,
+        "allocated_bytes_reclaimed": 3948544,
+        "remaining_outputs": []
       }
     },
-    "status": "fresh-runtime-prerequisites-pass-client-matrix-next",
-    "published_checkpoint": "9f17e4142067202f8ecbd813e88da33c60f72d40",
-    "summary": "Published655 Source transform and fixed source/reader checks retained. Currentfbc111 actual incremental build,9930-theorem audit, Reader1/Variant7 full interfaces and4authority-refusal/4positive controls pass. New2612actor/352Reference/704native optimized-Source matrix and normal edit/saved-audit gates remain unrun.",
+    "status": "optimized-runtime-and-independent-restore-pass-normal-products-next",
+    "published_checkpoint": "fbdfa48b58332ddb9609f63fa8a54d77f275aa64",
+    "summary": "Original fbdfa optimized runtime passes2612 commands/352Reference/704native/80units/160retirements. Independent original/restored audits pass both modes;20coherent data faults refuse with40positives. Later Source#318 repair passes74affected methods normal/-O and1897prepared-root tests. Normal452products/58tools/47edited-runtime remain unrun; primary/verification assets are downloaded and standard-restored with exact bytes/modes.",
     "next_design": "surface/PLAN.md",
     "next": [
-      "Publish the final saved-inspection checkpoint, then freeze the proposed same-function contract before implementation.",
-      "Before the next Core/Reference/native gate, establish an actual updated installation and fixed intake for mergedad51, including both new root Lean files; completed5d8 tools/results remain historical.",
-      "Review/freeze the proposed same-function scalar-pattern/resource contract, including independent continuation/budget/one-owner boundaries, before implementation.",
-      "Preserve same-function/owning/VariantCall current exclusions until deliberate admission change; no repeated paid tinyE05 study and no minimum2x/whole-agent claim."
+      "Publish the tested checkpoint and confirm board delivery; retain deeper Source-fix/build captures separately.",
+      "At a clean fixed revision run452 normal-Source complete Core/map/snapshot/C correspondence actors under the exact reviewed Source fix.",
+      "Qualify58 ordinary CLI/editor actors per selected Python mode and47 actual edited-file actors; preserve actual transaction identities.",
+      "Select a useful context/capability task before new shorthand; current one-pattern/public-facts exclusions remain until a deliberate independent adoption.",
+      "Keep minimum2x direct-Core/whole-agent gates open and preserve the negative E05 result."
     ],
     "pattern_scope_composition": {
       "issue": 313,
@@ -701,21 +708,26 @@
       "base_freeze": "6e5e919bb606f3e077a5bf39064daff8a24f441d",
       "budget_freeze": "e2a2587f9c3725aa349f75c33df6aa939ab1094b",
       "additive_freeze": "e7a1f0930b4b80114d247baf059f9fe0b2097466",
-      "component_methods": 70,
+      "component_methods": 74,
       "modes": [
         "normal",
         "optimized"
       ],
       "full_Python": {
-        "methods": 1893,
-        "seconds": "476.840",
-        "scope": "Final Source contents before29098 merge; Core targets unrun."
+        "producer": "36b0c7196a25359f8c8f38b3ecab8d2620f684b3",
+        "methods": 1897,
+        "seconds": "471.822",
+        "scope": "Prepared checkout full Source unittest discovery; not fresh Core/native qualification."
       },
-      "runtime": "pending-frozen2612actor-optimized-Source-replay",
+      "runtime": "passed-bounded-optimized-Source-fbdfa",
       "guards": "Five informed review controls include named sum, explicit targets, taking RHS, imported mixed refusal and root/unmarked import admission. Original72 manual policy answers unchanged.",
       "implementation": "65529508be20308ff21bb62931ca2be5a55ccfcf",
-      "fixed_source_checks": "surface/tests/pattern-in-scope/results/source-checks.json"
-    }
+      "fixed_source_checks": "surface/tests/pattern-in-scope/results/source-checks.json",
+      "runtime_summary": "surface/tests/pattern-in-scope/results/runtime-summary.json",
+      "source_fix": "62eaa0e16453b44c708b76f8f11c78cd8c222e18",
+      "closed_compiler_review": "8bb6368d709e6fd105ee9a0f94bb45c848e78d5f"
+    },
+    "qualified_code_checkpoint": "36b0c7196a25359f8c8f38b3ecab8d2620f684b3"
   },
   "history": {
     "index": "surface/history/README.md",
