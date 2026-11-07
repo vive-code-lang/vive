@@ -2284,6 +2284,84 @@ done:
   return ok
 end
 
+# The projection owns the pair iterator, including every unread resident.
+resource BTreeIntoProjection<K,V,M> inner:BTreeIntoIter<K,V>
+
+proc btree_into_keys<K,V> in table:BTreeMap<K,V> iter?:BTreeIntoProjection<K,V,BTreeKeys> ok iter err table
+  call btree_into_iter<K,V> table iter.inner ?
+  return ok
+end
+
+private proc tree_into_keys_step<K,V> in iter:BTreeIntoProjection<K,V,BTreeKeys> val reverse:word item?:K ok = item err =
+  locals pair:KeyValue<K,V> other:V
+  call tree_into_step<K,V> iter.inner reverse pair ?
+  unpack pair item other
+  drop other
+  return ok
+end
+
+proc btree_into_keys_next<K,V> in iter:BTreeIntoProjection<K,V,BTreeKeys> item?:K ok = item err =
+  call tree_into_keys_step<K,V> iter 0 item ?
+  return ok
+end
+
+proc btree_into_keys_next_back<K,V> in iter:BTreeIntoProjection<K,V,BTreeKeys> item?:K ok = item err =
+  call tree_into_keys_step<K,V> iter 1 item ?
+  return ok
+end
+
+proc btree_into_values<K,V> in table:BTreeMap<K,V> iter?:BTreeIntoProjection<K,V,BTreeValues> ok iter err table
+  call btree_into_iter<K,V> table iter.inner ?
+  return ok
+end
+
+private proc tree_into_values_step<K,V> in iter:BTreeIntoProjection<K,V,BTreeValues> val reverse:word item?:V ok = item err =
+  locals pair:KeyValue<K,V> other:K
+  call tree_into_step<K,V> iter.inner reverse pair ?
+  unpack pair other item
+  drop other
+  return ok
+end
+
+proc btree_into_values_next<K,V> in iter:BTreeIntoProjection<K,V,BTreeValues> item?:V ok = item err =
+  call tree_into_values_step<K,V> iter 0 item ?
+  return ok
+end
+
+proc btree_into_values_next_back<K,V> in iter:BTreeIntoProjection<K,V,BTreeValues> item?:V ok = item err =
+  call tree_into_values_step<K,V> iter 1 item ?
+  return ok
+end
+
+proc btree_into_projection_len<K,V,M> in iter:ref<BTreeIntoProjection<K,V,M>> n?:word ok = n err =
+  locals pairs:ref<BTreeIntoIter<K,V>>
+  ref.field pairs iter inner
+  call btree_into_len<K,V> pairs n ?
+  return ok
+end
+
+proc btree_into_projection_pairs<K,V,M> in iter:BTreeIntoProjection<K,V,M> pairs?:BTreeIntoIter<K,V> ok pairs err iter
+  unpack iter pairs
+  return ok
+end
+
+proc btree_into_projection_release_empty<K,V,M> in iter:BTreeIntoProjection<K,V,M> ok - err iter
+  locals pairs:BTreeIntoIter<K,V>
+  unpack iter pairs
+  call btree_into_release_empty<K,V> pairs else occupied
+  return ok
+occupied:
+  pack iter pairs
+  return err
+end
+
+proc btree_into_projection_drop<K,V,M> in iter:BTreeIntoProjection<K,V,M> ok - err -
+  locals pairs:BTreeIntoIter<K,V>
+  unpack iter pairs
+  call btree_into_drop<K,V> pairs ?
+  return ok
+end
+
 # Rebuild in descending key order. Each pending child stores its entry count,
 # unit and next separator in its own vacant node. Each pending separator points
 # to its left child until the separator receives its permanent entry handle.

@@ -50,6 +50,8 @@ Union selects the left resident on equal keys. Intersection selects the left res
 
 ## Consuming iteration
 
+`btree_into_keys` and `btree_into_values` consume the map. Use `btree_into_keys_next` or `btree_into_values_next` to take the front, or their `_back` variants to take the back. Each step transfers the selected resident and disposes of its partner. Both ends draw from the same iterator. To settle unread pairs yourself, recover it with `btree_into_projection_pairs`.
+
 `btree_into_iter` and `btree_set_into_iter` consume their tree and reuse its backing storage. The first step from each end descends a spine. Further steps advance through the same topology. Conversion, advancement, and disposal allocate nothing. `*_into_len` reads the exact number of unvisited entries. `*_into_next` and `*_into_next_back` transfer each original map entry or set key once, in ascending or descending order. The two ends can alternate. Both stay empty after meeting.
 
 The iterators are opaque resources. Use `*_into_drop` to dispose of the remainder in ascending order. If the keys or values require explicit settlement, transfer them all and call `*_into_release_empty`. A premature empty-only release returns the same iterator for retry. The checker rejects silently abandoning the iterator. [Ownership and Rust comparison](../bench/btree-into/README.md)

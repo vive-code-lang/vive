@@ -24,3 +24,5 @@ RUSTC="$(rustup which --toolchain 1.88.0 rustc)" CC=clang python3 core/bench/sli
 The borrowed-removal replay used the original `remove_cost.vive` with its import pointed at the current `bulk_drain.vive`. We exported both roots, linked no-op timing markers and compared the observable digests with the original table. The endpoint replay resolved each private worker by source declaration and ran the original address assertions against the current runtime header. [Removal buyer and expected digests](https://github.com/vive-code-lang/vive/tree/59542a488/benchmarks/studies/stdlib/borrowed_ordered_removal/source) · [Endpoint identity driver](https://github.com/vive-code-lang/vive/blob/ffe98f242/benchmarks/studies/stdlib/slice_endpoints/source/driver.c)
 
 Restore the observations with `python3 scripts/artifacts.py restore stdlib-collection-api-checks --from release`. [Raw qualification data](https://github.com/vive-code-lang/vive/releases/download/evidence-2026-11-05/stdlib-collection-api-checks-20261106.tar.gz)
+
+[Borrowed hash removal and map projections](hash-and-iterators.md) covers the subsequent keyed removal and iterator checks.

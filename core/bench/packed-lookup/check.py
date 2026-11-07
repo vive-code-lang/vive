@@ -76,6 +76,8 @@ def build(kind, data, reserve):
 
 
 def expected(kind, case):
+    removal = kind.startswith('remove_')
+    kind = kind.removeprefix('remove_')
     data, query, start, n, reserve, deny = case
     valid = start <= len(query) and n <= len(query) - start
     key = query[start:start + n]
@@ -88,6 +90,8 @@ def expected(kind, case):
         return False, 0, attempts, query
     if not valid or key not in entries:
         return True, 31, attempts, query
+    if removal:
+        return True, entries[key] if kind == 'window_map' else n, attempts, query
     h = fold(7, [n, *key])
     if kind == 'window_map':
         value = entries[key]
@@ -131,16 +135,20 @@ def check(sanitize):
     source = HERE / 'probe.vive'
     with tempfile.TemporaryDirectory() as directory:
         tmp = Path(directory)
-        bad = tmp / 'discard.vive'
-        std = os.path.relpath(CORE / 'std/owned_hash_map.vive', tmp)
-        bad.write_text(f"import {std}\nproc bad in table:HashMap<PackedBytes,word> query:bytes ok = err =\n"
-                       "  locals view:ref<HashMap<PackedBytes,word>> value:ref<word>\n"
-                       "  ref.local view table\n  call map_get_bytes<word> view query value else miss\n"
-                       "  drop view\n  drop table\n  fault\nmiss:\n  fault\nend\n")
-        checked = subprocess.run([BIN / 'vive', 'check', bad], capture_output=True, text=True)
-        assert checked.returncode and 'live read span or reference' in checked.stderr + checked.stdout
+        for collection, get, take in (
+            ('HashMap<PackedBytes,word>', 'map_get_key_value_bytes<word> view query key value', 'map_remove_ref<PackedBytes,word> table key removed'),
+            ('HashSet<PackedBytes>', 'set_get_bytes view query key', 'set_erase_ref<PackedBytes> table key'),
+        ):
+            bad = tmp / 'aliased-removal.vive'
+            imports = os.path.relpath(HERE / 'fixture.vive', tmp)
+            bad.write_text(f"import {imports}\nproc bad in table:{collection} query:bytes ok = err =\n"
+                           f"  locals view:ref<{collection}> key:ref<PackedBytes> value:ref<word> removed:word\n"
+                           f"  ref.local view table\n  call {get} else miss\n"
+                           f"  call {take} -> miss miss\nmiss:\n  return err\nend\n")
+            checked = subprocess.run([BIN / 'vive', 'check', bad], capture_output=True, text=True)
+            assert checked.returncode and 'live read span or reference' in checked.stderr, checked.stderr
         selected = []
-        for kind in ('window_hash', 'window_map', 'window_set'):
+        for kind in ('window_hash', 'window_map', 'window_set', 'remove_window_map', 'remove_window_set'):
             samples = rows if kind != 'window_hash' else sorted({(b'', q, p, n, 0, -1)
                     for _, q, p, n, _, _ in rows})
             (tmp / 'unit.c').write_bytes(subprocess.check_output([BIN / 'nativeC', 'export', source, kind, 'vive_probe']))

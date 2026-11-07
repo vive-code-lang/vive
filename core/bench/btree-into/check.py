@@ -98,6 +98,27 @@ def trace(tmp, native, cc, kind, sanitize):
     return count
 
 
+def projection_custody(tmp, vive):
+    for module, prefix, cursor, marker in (
+        ('btree', 'btree', 'BTreeIntoProjection', 'BTree'),
+        ('owned_hash_map', 'map', 'HashMapIntoProjection', 'MapOnly'),
+    ):
+        lib = os.path.relpath(CORE/'std'/(module+'.vive'), tmp)
+        for side in ('keys', 'values'):
+            for selected in ('Parcel', 'word'):
+                other = 'word' if selected == 'Parcel' else 'Parcel'
+                types = f'{selected},{other}' if side == 'keys' else f'{other},{selected}'
+                file = tmp/'project.vive'
+                file.write_text(f'import {lib}\nresource Parcel data:owner\n'
+                                f'proc step in it:{cursor}<{types},{marker}{side.title()}> item?:{selected} ok = item err =\n'
+                                f'  call {prefix}_into_{side}_next<{types}> it item ?\n  return ok\nend\n')
+                result = sp.run([vive, 'check', file], capture_output=True, text=True)
+                if selected == 'Parcel':
+                    assert result.returncode == 0, result.stderr
+                else:
+                    assert result.returncode and 'implicit disposer' in result.stderr, result.stderr
+
+
 def check_resources(tmp, native, cc, sanitize):
     source = HERE/'pending.vive'
     exe = compile_fixture(tmp, native, cc, sanitize, source, 'pending', 'pending', '-DTRACE', '-DPENDING')
@@ -136,6 +157,7 @@ def check_resources(tmp, native, cc, sanitize):
                        + f'proc abandon in iter:BTreeIntoIter<word,{typ}> ok - err -\n  {operation}\n  return ok\nend\n')
         rejected = sp.run([native.parent/'vive', 'check', bad], capture_output=True, text=True)
         assert rejected.returncode == 1 and expected in rejected.stderr, (typ, operation, rejected.stderr)
+    projection_custody(tmp, native.parent/'vive')
     return total
 
 

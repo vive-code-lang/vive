@@ -2,46 +2,50 @@ import ../../std/owned_hash_map.vive
 import rows.vive
 
 private proc map_read in view:ref<HashMap<word,owner>> limit:word mode:word out:mutbytes rows?:word left?:word held?:word ok = rows left held err =
-  locals iter:HashMapIter<word,owner>@view second:HashMapIter<word,owner>@view first:ref<owner> item:ref<owner> pos:word key:ref<word> k:word v:word
-  call map_iter<word,owner> view iter else bad_iter
-  call map_iter<word,owner> view second else bad_iter2
+  locals keys:HashMapProjection<word,owner,MapOnlyKeys>@view values:HashMapProjection<word,owner,MapOnlyValues>@view second:HashMapProjection<word,owner,MapOnlyValues>@view first:ref<owner> item:ref<owner> pos:word key:ref<word> k:word v:word
+  call map_keys<word,owner> view keys else bad_iter
+  call map_values<word,owner> view values else bad_iter2
+  call map_projection_clone<word,owner,MapOnlyValues> view values second else bad_clone
   set rows 0
   set pos 0
-  call map_iter_next<word,owner> view second key first else empty
-  drop key
+  call map_values_next<word,owner> view second first else empty
   eq mode 2 -> bad_fault step
 step:
   lt rows limit else close
-  call map_iter_next<word,owner> view iter key item -> visit endcheck
-visit:
+  call map_keys_next<word,owner> view keys key else endcheck
+  call map_values_next<word,owner> view values item else bad_next
   ref.word k key
   ref.load v item 0 else bad_ref_load
   drop key
   eq k v else bad_mismatch
-  call map_iter_len<word,owner> view iter left else bad_len
+  call map_projection_len<word,owner,MapOnlyValues> view values left else bad_len
   call write_owner out pos item left else bad_write_owner
   drop left
   drop item
   add rows rows 1
   jump step
 endcheck:
-  call map_iter_next<word,owner> view iter key item -> bad_next close
+  call map_values_next<word,owner> view values item -> bad_next close
 close:
-  call map_iter_len<word,owner> view iter left else bad_len2
-  drop iter
+  call map_projection_len<word,owner,MapOnlyValues> view values left else bad_len2
+  drop keys
+  drop values
   drop second
   ref.load held first 0 else bad_ref_load2
   drop first
   return ok
 empty:
-  call map_iter_next<word,owner> view iter key item -> bad_next2 none
+  call map_keys_next<word,owner> view keys key -> bad_next2 none
 none:
-  call map_iter_len<word,owner> view iter left else bad_len3
-  drop iter
+  call map_projection_len<word,owner,MapOnlyValues> view values left else bad_len3
+  drop keys
+  drop values
   drop second
   set held 0xffffffffffffffff
   return ok
 bad_iter:
+  fault
+bad_clone:
   fault
 bad_iter2:
   fault

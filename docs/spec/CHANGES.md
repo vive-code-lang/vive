@@ -2390,3 +2390,5 @@ Interface review at `e2935a7ed4f6cb4cda3db9054166d49cebfe7eb5`: Review VC-013 ty
 Interface review at `5f9fe9f3f78412a08fb10f92cf1cb1fa4e65b97e`: Review the slot-effect proof split, word-sized occupancy masks and earlier release of exhausted B-tree iterators. Core admission, the Surface interface and append outcomes retain their existing semantics.
 
 Interface review at `7b2775ce60963cd905cb02a9e24a865fc50a60d0`: Reviewed borrowed BTreeMap removal and shared and mutable slice endpoints through 7b2775ce6. The projected-key answer preserves the original slice anchor. Existing custody, disjointness and disposal rules apply. Surface grammar, lowering and admission are unaffected.
+
+Interface review at `88a159914ece478a09eb473f6bd6564b6542001d`: Reviewed borrowed hash removal, shared HashMap cursor projections and consuming map projections. Existing loan origins, resident transfer, disposal and empty-only release apply. Surface grammar and admission are unaffected.

@@ -1,15 +1,15 @@
 # Collection methods
 
-The table maps 134 stable inherent methods in Rust 1.88 to the Vive library. The opt-in builder constructors and anchored builder accessors cite the policy implementation at `c7f1c96e`. Mutable ordered-map iteration cites `42ed841f`, disjoint hash-map lookup cites `8648cf8d`, mutable linked-list iteration cites `19c0c5c6`, mutable hash-map iteration cites `0499782b`, hash drains cite `6c3e19c1`, map filtering cites `a7875a9c`, hash-set filtering cites `8db2f8b1`, other hash methods cite `9aa25596`, ordered map retain cites `20d3d2da`, heap retain cites `bb221c1f`, the two heap shrink entries cite `d87d4b9a`, borrowed ordered removal cites `4e1275bc3`, and the remaining entries cite `a9944a03`. Each row links the exact Rust declaration and gives the file and line of every named Vive operation. This inventory covers the five families below. Vec, VecDeque and BTreeSet have separate inventories. Trait methods, allocator-specific unstable methods, iterator-adapter methods and primitive-slice algorithms are outside this count. [Method table](rust-collections-1.88.tsv) · [Vec methods](../../bench/vector-truncate/results/rust-vec-1.88.tsv) · [VecDeque methods](../../bench/deque-transfer/results/rust-vecdeque-1.88.tsv) · [BTreeSet methods](../../bench/btree-order/results/rust-btreeset-1.88.tsv)
+The table maps 134 stable inherent methods in Rust 1.88 to the Vive library. The opt-in builder constructors and anchored builder accessors cite the policy implementation at `c7f1c96e`. Mutable ordered-map iteration cites `42ed841f`, disjoint hash-map lookup cites `8648cf8d`, mutable linked-list iteration cites `19c0c5c6`, mutable hash-map iteration cites `0499782b`, hash drains cite `6c3e19c1`, map filtering cites `a7875a9c`, hash-set filtering cites `8db2f8b1`, other hash methods cite `9aa25596`, ordered map retain cites `20d3d2da`, heap retain cites `bb221c1f`, the two heap shrink entries cite `d87d4b9a`, hash removal and projected iterators cite their implementation revisions below, borrowed ordered removal cites `4e1275bc3`, and the remaining entries cite `a9944a03`. Each row links the exact Rust declaration and gives the file and line of every named Vive operation. This inventory covers the five families below. Vec, VecDeque and BTreeSet have separate inventories. Trait methods, allocator-specific unstable methods, iterator-adapter methods and primitive-slice algorithms are outside this count. [Method table](rust-collections-1.88.tsv) · [Vec methods](../../bench/vector-truncate/results/rust-vec-1.88.tsv) · [VecDeque methods](../../bench/deque-transfer/results/rust-vecdeque-1.88.tsv) · [BTreeSet methods](../../bench/btree-order/results/rust-btreeset-1.88.tsv)
 
 | Rust collection | Direct | Limited | Composable | Missing | Unsafe Rust only | Total |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | LinkedList | 11 | 7 | 0 | 0 | 0 | 18 |
 | BinaryHeap | 14 | 9 | 0 | 0 | 0 | 23 |
-| BTreeMap | 7 | 20 | 3 | 0 | 0 | 30 |
-| HashMap | 6 | 21 | 5 | 0 | 1 | 33 |
+| BTreeMap | 7 | 22 | 1 | 0 | 0 | 30 |
+| HashMap | 8 | 23 | 1 | 0 | 1 | 33 |
 | HashSet | 7 | 23 | 0 | 0 | 0 | 30 |
-| Total | 45 | 80 | 8 | 0 | 1 | 134 |
+| Total | 47 | 84 | 2 | 0 | 1 | 134 |
 
 Lists, hash maps and hash sets expose emptiness through a shared reference. Clearing a list releases disposable elements from front to back, retains both arenas, and leaves the list ready for new pushes. [List ownership histories](../../bench/linked-list/README.md)
 
