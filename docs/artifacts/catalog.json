@@ -1005,5 +1005,16 @@
       "source_revision": "2c479b430c8ed13dde00eca709065f58cc261a9b",
       "tag": "evidence-2026-11-05"
     }
+  ],
+  "scoped-recovery-contraction-runtime": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "surface-scoped-recovery-contraction-runtime-20261107.tar.gz",
+      "directory": ".research-cache/evidence/pattern-in-scope/scoped-recovery-contraction-runtime-20261107",
+      "bytes": 7574562,
+      "source_revision": "039b41e5f1dfff5bf768fad16ef284473e7ec398",
+      "restore_format": "evidence-cache-v1",
+      "inventory": "docs/artifacts/inventories/scoped-recovery-contraction-runtime-20261107.json"
+    }
   ]
 }
