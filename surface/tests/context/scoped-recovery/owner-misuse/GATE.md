@@ -1,5 +1,11 @@
 # Additive admission gate — frozen before execution
 
+The [completed result](results/summary.json) passes at `340fc3fc0`: eight actual
+actors, including both Source modes and the precise Core refusal, with a
+successful process exit. Positive programs remain admitted. All 26 retained
+files pass download, standard restore and bounded raw-stream inspection. These
+static controls remain separate from the completed 662-command behavior matrix.
+
 This gate is separate from the completed sixteen-history/662-command campaign.
 The independently derived [cases](cases.json) fix both negative whole programs,
 their positive anchors, exact owner token locations and refusal causes. No

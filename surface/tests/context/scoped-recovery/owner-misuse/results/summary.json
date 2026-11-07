@@ -1,0 +1,55 @@
+{
+  "schema": "scoped-recovery-additive-owner-admission-summary/1",
+  "status": "passed-eight-actor-static-owner-gate",
+  "producer": "340fc3fc079106b8b79f5c4ac51260816c4d2895",
+  "source_freeze": "f3e0be2f46b2125b4f124d0ebb1b90913e265ba9",
+  "actual_Core_build": "fbc5e80fc795024f12d9307a948958c1de44eb11",
+  "Core_tree": "df85702d674e12560e51cd8d0bc0000deaf414a5",
+  "compiler_tree": "2952ec757b32dd4400be848c45574ddafba72345",
+  "actual_process_exit": 0,
+  "commands": 8,
+  "positive_Source_checks": 2,
+  "negative_Source_checks": 2,
+  "Source_modes": [
+    0,
+    1
+  ],
+  "provider_check_and_full_snapshot": 2,
+  "positive_Core_checks": 1,
+  "negative_Core_checks": 1,
+  "Source_refusal": {
+    "exit": 2,
+    "code": "S_RESOURCE",
+    "message": "owner is unavailable or already consumed",
+    "line": 23,
+    "column": 25,
+    "token": "h"
+  },
+  "Core_refusal": {
+    "exit": 1,
+    "message_contains": "'h' is not definitely live (possibly moved, dropped, or uninitialized)",
+    "actual_source_line": 6,
+    "independent_fixture_token_column": 21
+  },
+  "report": {
+    "bytes": 24545,
+    "blob": "39023beacca5122f7ac0fd02bc423521a3112f15",
+    "first_failure": null
+  },
+  "retention": {
+    "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05",
+    "group": "scoped-recovery",
+    "asset": "surface-scoped-recovery-owner-admission-20261107.tar.gz",
+    "members": 26,
+    "bytes": 44168,
+    "sha256": "c43aa9c2d715c947e5c262604d01ac42dda18961ac5a62f7042d526f372cd73b",
+    "download_and_standard_restore_exact_bytes_modes_sha256": true,
+    "restored_saved_actors": 8
+  },
+  "Reference": 0,
+  "native": 0,
+  "builds": 0,
+  "remaining_outputs": [],
+  "compatibility": "No syntax, checker rule, Core instruction/interface/ABI or paired normative change; these are separately frozen refusal fixtures for existing contracts.",
+  "limits": "Two informed static misuse programs with positive anchors; not complete resource guarantee parity, native refinement or universal lifecycle coverage. Original sixteen histories and runtime662 remain unchanged."
+}

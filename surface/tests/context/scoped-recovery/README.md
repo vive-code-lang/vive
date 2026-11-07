@@ -42,8 +42,10 @@ comparisons pass in the runtime gate.
 Both initial failed attempts are retained alongside the successful campaign;
 download, standard restore and bounded saved inspection match all 2,147 selected
 evidence files. The [captured observation positives](../scope-origins/captured/SOURCE.md)
-pass separately, while thirteen causal groups, additive typed-owner refusals and
-actual mixed-body editor transactions remain next. A focused view follows only
+pass separately. The [additive typed-owner refusals](owner-misuse/results/summary.json)
+also pass eight separate actors at `340fc3fc0`, including Source normal/-O and
+Core rejection after consumption. Thirteen causal groups and actual mixed-body
+editor transactions remain next. A focused view follows only
 complete 16 KiB reply admission and exact dependency association. Full teaching,
 tools, failures, repairs and verification count toward any later cost result.
 Minimum 2× remains open.
