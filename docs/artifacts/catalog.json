@@ -714,5 +714,14 @@
       "bytes": 58121,
       "source_revision": "5a2bdc685357b39e6330552427e6b60b4834c417"
     }
+  ],
+  "core-sobel-registered-targets": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "core-sobel-registered-targets-20261106.tar.gz",
+      "directory": "benchmarks/results/2026-11-06-core-followups",
+      "bytes": 10922,
+      "source_revision": "5a2bdc685357b39e6330552427e6b60b4834c417"
+    }
   ]
 }

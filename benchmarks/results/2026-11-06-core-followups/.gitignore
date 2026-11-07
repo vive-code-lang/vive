@@ -344,3 +344,12 @@
 /sobel/xeon-b/samples/ffmpeg-sobel-fused-row.json
 /sobel/xeon.asm
 # end
+# evidence-2026-11-05/core-sobel-registered-targets-20261106.tar.gz
+/sobel-graph/REPLAY.md
+/sobel-graph/call_count.c
+/sobel-graph/entry-count.json
+/sobel-graph/graph.json
+/sobel-graph/initial-four-profiles.json
+/sobel-graph/prepare-graph.py
+/sobel-graph/run-registered.py
+# end

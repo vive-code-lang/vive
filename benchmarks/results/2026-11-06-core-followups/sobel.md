@@ -19,6 +19,20 @@ On Xeon, the current Clang FMA and explicit AVX2/FMA builds contained packed mul
 
 The original 12,576 observations of returns, output bytes, aliasing, errno, exceptions, x87 and MXCSR state matched for **each** of the frozen and current issuers (25,152 comparisons). Under QEMU, 12 generic CPU-mask runs per issuer also matched the full image and the recorded feature probe. The configurations included Nehalem, Haswell, and Haswell with either AVX or XSAVE masked, across the original compiler/runtime combinations. These establish safe fallback. The measured generic Clang product still took 3.6× the instructions of the AVX2/FMA product on the same host. [Target-profile issue](https://github.com/vive-code-lang/vive/issues/284) · [Original CPU and libm evidence](../../studies/core/checked_lanes/README.md)
 
+## Registered FFmpeg graph
+
+On the Xeon Platinum 8573C, CPU targeting changed the elapsed time of the complete 1920×1080 gray Sobel filter. Each cell gives milliseconds per frame for two independent schedules. Only the compiler flags for the fused Vive row changed. The upstream libraries, resident host, filter registration and other Vive rows were identical across Vive builds.
+
+| Clang 18 target for the fused row | With math errno | Without math errno |
+| --- | ---: | ---: |
+| Baseline x86-64, AVX and FMA disabled | 11.532 / 11.511 | 10.927 / 10.930 |
+| AVX2 and FMA | 3.945 / 3.948 | 2.767 / 2.768 |
+| Native Xeon | 1.856 / 1.857 | 1.636 / 1.641 |
+
+Stock FFmpeg took 1.403 / 1.398 ms. The native Vive build without math errno took 16–17% longer than stock by paired medians. Every build matched all 2,073,600 output bytes. An untimed entry counter observed 3,240 successful calls to the checked fused row covering the entire frame. Each clock used three warm-up frames followed by eight timed frames, one filter thread and 21 balanced blocks per seed. The stock build included FFmpeg's upstream x86 assembly.
+
+For #284, compiler flags account for most of the portable product's gap. Compare a portable build that can select a CPU-targeted row on this host with the native build above. Keep the masked-CPU and floating-environment controls when selecting a variant. The residual against stock still needs a separate attribution. [Graph harness](../../studies/ffmpeg/sobel_graphs/source/resident.c) · [Profile samples, complete output checks and reproduction](https://github.com/vive-code-lang/vive/releases/download/evidence-2026-11-05/core-sobel-registered-targets-20261106.tar.gz)
+
 ## Standalone square-root maps
 
 The single-operation map uses a different path from the fused Sobel expression. On the original finite panel, each entry below is marked instructions per element over 131,072 element evaluations.
