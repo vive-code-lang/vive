@@ -1,0 +1,35 @@
+import ../../std/utf8_view.vive
+
+proc scalar_roundtrip in raw:bytes out:mutbytes val code:word result?:word ok = result err =
+  locals text:Utf8String inserted:Utf8Scalar removed:Utf8Scalar held:ref<Utf8String>
+  call utf8_scalar_from_word code inserted ?
+  call utf8_string_from_bytes raw text else no_text
+  call utf8_string_insert text 1 inserted else both
+  drop inserted
+  ref.local held text
+  call utf8_string_write held out 0 else held_text
+  drop held
+  call utf8_string_remove text 1 removed else failure
+  ref.local held text
+  call utf8_string_write held out 16 else held_removed
+  drop held
+  call utf8_scalar_value removed result else close_removed
+  drop removed
+  drop text
+  return ok
+held_removed:
+  drop held
+close_removed:
+  drop removed
+failure:
+  drop text
+  return err
+held_text:
+  drop held
+  jump failure
+both:
+  drop text
+no_text:
+  drop inserted
+  return err
+end

@@ -40,7 +40,46 @@ fn emit_scalars(file:&str) {
         out.write_all(&[width as u8]).unwrap(); out.write_all(&slot).unwrap();
     }
 }
+fn emit(text:String,tag:u64,returned:usize,attempts:usize)->(usize,Option<Vec<u8>>) {
+    let mut frame=Vec::new();
+    for field in [tag,text.len() as u64,text.capacity() as u64,returned as u64] {
+        frame.extend_from_slice(&field.to_le_bytes());
+    }
+    frame.extend_from_slice(text.as_bytes());
+    (attempts,Some(frame))
+}
+
+fn indexed(raw:&[u8],args:[u64;7])->(usize,Option<Vec<u8>>) {
+    use std::panic::{catch_unwind, AssertUnwindSafe};
+    let [reserve_by,keep,op,word,lo,hi,denied]=args.map(|x|x as usize);
+    let mut alloc=Alloc{attempts:0,denied};
+    let Ok(initial)=std::str::from_utf8(raw) else {return(0,None);};
+    if !raw.is_empty() && !alloc.take() {return(alloc.attempts,None);}
+    let mut text=String::with_capacity(raw.len());text.push_str(initial);
+    if !reserve(&mut text,reserve_by,true,&mut alloc) {return(alloc.attempts,None);}
+    if catch_unwind(AssertUnwindSafe(||text.truncate(keep))).is_err() {return(alloc.attempts,None);}
+    let mut returned=0;
+    let tag=match op {
+        5=>match scalar(word as u64) {
+            None=>2,
+            Some(ch)=>{
+                returned=ch as usize;
+                if !text.is_char_boundary(lo) {
+                    assert!(catch_unwind(AssertUnwindSafe(||text.insert(lo,ch))).is_err());3
+                } else if reserve(&mut text,ch.len_utf8(),false,&mut alloc) {text.insert(lo,ch);0} else {3}
+            },
+        },
+        6=>match catch_unwind(AssertUnwindSafe(||text.remove(lo))) {
+            Ok(ch)=>{returned=ch as usize;0},Err(_)=>6,
+        },
+        7=>if catch_unwind(AssertUnwindSafe(||text.replace_range(lo..hi,""))).is_ok(){0}else{6},
+        _=>unreachable!(),
+    };
+    emit(text,tag,returned,alloc.attempts)
+}
+
 fn one(raw:&[u8],args:[u64;7])->(usize,Option<Vec<u8>>) {
+    if args[2]>=5 {return indexed(raw,args);}
     let [cap,fill,op,arg,lo,hi,denied]=args.map(|x|x as usize);
     let mut alloc=Alloc {attempts:0,denied};
     if cap>isize::MAX as usize || (cap>0 && !alloc.take()) {return (alloc.attempts,None);}
@@ -78,14 +117,11 @@ fn one(raw:&[u8],args:[u64;7])->(usize,Option<Vec<u8>>) {
             _=>unreachable!(),
         }
     }
-    let mut frame=Vec::new();
-    for field in [tag,text.len() as u64,text.capacity() as u64,returned as u64] {
-        frame.extend_from_slice(&field.to_le_bytes());
-    }
-    frame.extend_from_slice(text.as_bytes());
-    (alloc.attempts,Some(frame))
+    emit(text,tag,returned,alloc.attempts)
 }
+
 fn main() {
+    std::panic::set_hook(Box::new(|_|{}));
     let argv:Vec<_>=env::args().collect();
     if argv.len()==2 {emit_scalars(&argv[1]);return;}
     for line in io::stdin().lock().lines() {
