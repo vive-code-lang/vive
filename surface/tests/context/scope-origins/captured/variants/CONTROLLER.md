@@ -22,4 +22,7 @@ the three complete variant encodings at `379b3e88d`. Every decoded member matche
 its approved object. That data-only step ran no captured member, worker or query.
 The healthy original remains unchanged. Root has bound the exact
 [runtime/input selection](execution-selection.json) at `7a005a7f1` before launch.
-All twelve paired worker observations remain unrun.
+All twelve paired workers now pass at `be7b5b589`: six healthy and six intended
+fault replies. Independent original/restored [saved inspection](SAVED.md) passes
+both modes, and all 139 release members restore exactly. See the
+[summary](results/summary.json) for the unchanged prediction/reporting limits.

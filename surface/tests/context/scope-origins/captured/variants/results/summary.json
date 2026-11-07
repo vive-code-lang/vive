@@ -1,0 +1,90 @@
+{
+  "schema": "trusted-origin-variant-summary/1",
+  "status": "passed-selected-three-variants-and-restored-saved-inspection",
+  "producer": "be7b5b589a9d8c37a4603073ad5f53ac1f29bdf0",
+  "manual_packet": "46cc118a007ea80d7441b9b8a3370b8d8bc7ea2f",
+  "worker_sources": "33c123088d290a895d00a15b629c1370eeebd871",
+  "external_maps": "ce2dcb39b0e3e3c4d673e12b971c1076ceb06590",
+  "profile_identity_selection": "f35ea7bc7abde3e5be81272e723cff0832e41cf5",
+  "encoding_selection": "379b3e88dd8c07e8d46077629319687d24faf82d",
+  "runtime_selection": "7a005a7f1376e374d783f8aef1b402b68662d52c",
+  "process_approval": "9f0965290b976fcf078c164bea7a1db35812a1ff",
+  "report": {
+    "bytes": 43321,
+    "blob": "4b5ae9e4ac4a559806f7e7c6319676994f92912e"
+  },
+  "variants": [
+    {
+      "id": "N04-absolute-label",
+      "reason": "source-mismatch"
+    },
+    {
+      "id": "N04-omitted-trace",
+      "reason": "ambiguous-origin"
+    },
+    {
+      "id": "N08-closed-session",
+      "reason": "query-session"
+    }
+  ],
+  "actual": {
+    "exit": 0,
+    "completed": 12,
+    "validated": 12,
+    "healthy": 6,
+    "fault": 6,
+    "first_failure": null,
+    "modes": [
+      0,
+      1
+    ],
+    "reported_checked_queries": 12,
+    "independently_observed_inner_children": null,
+    "maximum_complete_reply_bytes": 9409,
+    "unchanged_reply_cap": 16384
+  },
+  "source_predictions": {
+    "snapshot_invocations": 20,
+    "child_attempts": 18,
+    "observed_counts": false
+  },
+  "saved_inspection": {
+    "reader_revision": "ae316c07674b48a39a8bd7ade2d170aaf44bd6f4",
+    "original_and_restored_modes_pass": true,
+    "reported_files": 39,
+    "run_files": 37,
+    "case_files": 3,
+    "complete_Ws": 12,
+    "controls_per_mode": 4,
+    "full_permission_bits": true
+  },
+  "retention": {
+    "group": "scoped-origin-trusted-variants",
+    "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05",
+    "asset": "surface-scoped-origin-trusted-variants-20261107.tar.gz",
+    "members": 139,
+    "raw_bytes": 3638834,
+    "archive_bytes": 858965,
+    "archive_sha256": "5081fcea6adfb70ad00034408b1393ca30a436eceb864f87a3a99c05f309269c",
+    "download_and_standard_restore": true,
+    "all_bytes_modes_SHA_match": true
+  },
+  "preserved": [
+    "All complete healthy facts/dependencies/runtime/loaded-member fields; fault results contain only selected refusal fields",
+    "Healthy predecessor immediately before each fault; original43member healthy installation unchanged",
+    "No request hooks, member omissions, reply trimming or current-tool substitution for historical query/owner",
+    "First inspector-only permission assumption failure and corrected reader are retained; no producer/oracle change"
+  ],
+  "limits": [
+    "Three selected trusted-source interventions, not all thirteen causal groups",
+    "No independent query PID counter or intervention telemetry; predictions and worker reports stay distinct",
+    "Frozen540c query/owner and5408 captured compiler source remain historical",
+    "No public context/editor authority, grammar/default change, new native observation or minimum2x cost claim"
+  ],
+  "remaining_groups": [
+    "N06-source-final-freshness",
+    "N07-provider-final-freshness",
+    "N09-member-policy-loader-approval",
+    "N10-origin-model-integrity"
+  ]
+}

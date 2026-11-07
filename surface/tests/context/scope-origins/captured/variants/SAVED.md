@@ -22,6 +22,9 @@ their repository-relative paths.
 
 Twelve successful queries are worker-reported. Twenty snapshot invocations and
 eighteen child attempts remain source predictions; the independent inner-child
-count stays null. Saved inspection establishes neither execution authentication
-nor public context/editor admission. Retention and remaining causal groups have
-their own gates.
+count stays null. All 139 [release](https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05)
+members pass download and standard restore; the maintained reader also passes
+on the restored run, cases and frozen roots in both modes. Restore group
+`scoped-origin-trusted-variants`. Saved inspection establishes neither execution
+authentication nor public context/editor admission. Remaining causal groups
+have their own gates.

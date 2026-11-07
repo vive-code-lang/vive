@@ -41,7 +41,9 @@ profile identities are fixed at `f35ea7bc7`; the complete-reply receiver at
 `3a8386c17` passes 180 refusal controls per mode. Three complete encodings
 passed at `379b3e88d`; the actual twelve paired workers pass at `be7b5b589`, with
 six healthy and six intended fault replies and no first failure. Independent
-saved inspection and retention remain next. The packet separates 20 predicted
+original/restored saved inspection passes all twelve complete replies and 39
+reported files; all 139 release members restore exactly. The [summary](tests/context/scope-origins/captured/variants/results/summary.json)
+separates 20 predicted
 snapshot invocations, 18 predicted child attempts and twelve queries reported
 by the healthy replies; there is no independent inner-process counter.
 N06/N07/N09/N10 remain queued separately.
@@ -93,6 +95,7 @@ without its separately selected execution authority; that finite run is now comp
 | Captured-origin positives | [Captured](tests/context/scope-origins/captured/results/positive-summary.json): sixteen workers, exact 37-loaded/43-configured closure and 77 restored members; query counts are worker-reported |
 | Static owner misuse | [Admission](tests/context/scoped-recovery/owner-misuse/results/summary.json): eight actors at `340fc3fc0`; separate from runtime evidence |
 | Selected ordinary capture faults | [Ordinary](tests/context/scope-origins/captured/ordinary/results/summary.json): producer `e1bc3c1c9`, two calibrations, forty workers and 630 saved-reader calls; all 645 raw/verification members restored |
+| Three trusted-origin interventions | [Paired workers](tests/context/scope-origins/captured/variants/results/summary.json): producer `be7b5b589`, twelve workers, six healthy/six fault, all 139 release members restored; independent inner-child count remains null |
 
 The ordinary subset passes original and explicitly projected-restored saved
 inspection normally and under `-O`. Both full long-path controls give the exact
@@ -109,8 +112,8 @@ producers, inode identities or observations after a source update.
 
 ## Continue in this order
 
-1. Independently inspect and retain the twelve trusted-origin worker results.
-   A176, its restored evidence, Core114 build/intake and the real process gate are complete;
+1. Review the remaining causal groups' manual interventions before implementation.
+   Twelve paired workers, A176, their restored evidence, Core114 intake and the real process gate are complete;
    preserve its exact tools, source closure, independent literals and raw evidence.
 2. Freeze the remaining causal variants before implementation and qualification.
    Keep the remaining causal groups distinct; do not widen ordinary requests or

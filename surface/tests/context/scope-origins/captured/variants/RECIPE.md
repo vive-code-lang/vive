@@ -39,6 +39,7 @@ network guards remained zero; Git reads inside the checks are closed mocks.
 Capture ordering is checked from syntax, without invoking capture.
 
 The [receiver](RECEIVER.md) and [controller](CONTROLLER.md) have passed their
-bounded source/pure checks. Explicit runtime/input selection and twelve paired
-worker observations remain separate work.
+bounded source/pure checks. The selected twelve paired workers and their
+original/restored saved inspection now pass; [results](results/summary.json)
+retain the narrower causal scope.
 The original manual packet and its future null slots stay unchanged.

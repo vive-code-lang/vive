@@ -94,8 +94,8 @@ The next [trusted-variant packet](tests/context/scope-origins/captured/variants/
 freezes three interventions and twelve paired workers before executable source.
 Known sources, full43 external maps, fixed recipes, profile identities and the
 complete-reply receiver now pass their bounded source/data gates. Actual worker
-qualification now passes twelve paired workers at `be7b5b589`, with saved
-inspection/retention next. The thirteen complete
+qualification now passes twelve paired workers at `be7b5b589`, with independent
+original/restored saved inspection and all139 release members verified. The thirteen complete
 causal groups remain open despite the successful ordinary and saved-data checks.
 Actual mixed-body tool edits and full failure-inclusive agent costs stay separate;
 no production syntax, resource guarantee or minimum 2× win is implied.

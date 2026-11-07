@@ -674,10 +674,10 @@
     },
     "status": "remaining-causal-variants-and-public-context-next",
     "published_checkpoint": "b69645b1f8b7d5a3ac2365ecddbfcc3d18cdb32a",
-    "summary": "A176passes with28Reference/56native and8outputretirements;555release membersrestoreexactly andoriginal/restored savedreaderspass. Twelve trusted-origin workerspass6healthy6fault with20/18sourcepredictions/12reportedqueries; independent saved/retention next. Remainingcausalgroups/publiccontext/editor andminimum2xwhole-agent costs stayopen.",
+    "summary": "A176with28Reference/56native and8retirements plus555restoredmembers iscomplete. Twelve trusted-origin workers with6healthy6fault passoriginal/restored savedinspection andall139release members. RemainingN06/N07/N09/N10manualplan, publiccontext/editor andminimum2xwhole-agent gates remainopen. Core#7source48ee reviewedonly; pairededition/integration/newactualtools pending.",
     "next_design": "surface/PLAN.md",
     "next": [
-      "Inspect/retain twelve trusted-origin workers; preserve their exact source/installation/query provenance and prediction/report/PID distinctions.",
+      "Review/freeze remainingN06/N07/N09/N10manualinterventions beforecode; preserve completedsource/runtime/savedqualifications.",
       "Freeze remainingN06/N07/N09/N10 manual interventions before code, then boundedqualification; do notwiden requests orrescue incompleteframes.",
       "Review isolatedCore#7exactcandidate/pairedspecnotes beforelanding; namedCorelibrary changes donot automaticallyqualify Surfacebindings.",
       "Qualify actualmixed-body context/tools/edittransactions andfailure-inclusivecosts againststrongfactoredCore, preservingnegativeE05 andexceedingminimum2x."
@@ -980,7 +980,7 @@
         "packet": "surface/tests/context/scope-origins/captured/variants/",
         "variants": 3,
         "planned_workers": 12,
-        "status": "passed-twelve-paired-workers;independent-saved-inspection/retention next",
+        "status": "passed-selected-three-variants;original/restoredsaved/retentionpass",
         "snapshot_invocations_predicted": 20,
         "child_attempts_predicted": 18,
         "checked_queries_if_healthy_pass": 12,
@@ -1008,6 +1008,20 @@
           "reported_queries": 12,
           "independent_child_count": null,
           "first_failure": null
+        },
+        "summary": "surface/tests/context/scope-origins/captured/variants/results/summary.json",
+        "retention": {
+          "group": "scoped-origin-trusted-variants",
+          "members": 139,
+          "archive_sha256": "5081fcea6adfb70ad00034408b1393ca30a436eceb864f87a3a99c05f309269c",
+          "standard_restore": true,
+          "all_bytes_modes_SHA_match": true
+        },
+        "saved_inspection": {
+          "reader": "ae316c07674b48a39a8bd7ade2d170aaf44bd6f4",
+          "reported_files": 39,
+          "largest_complete_W_bytes": 9409,
+          "normal_optimized_original_restored_pass": true
         }
       },
       "process_safety": {
@@ -1033,6 +1047,17 @@
         "archive_sha256": "b085bc78e30b97b862d431ce36f34d2b1a48f6cc077225e3067eeab6afa1f683",
         "standard_restore_pass": true
       }
+    },
+    "incoming_Core_candidate": {
+      "revision": "48ee9ea173ce7321427f14081b182f074b37d02d",
+      "status": "source-only review; not integrated",
+      "surface_grammar_host_ABI_blocker": false,
+      "conditions": [
+        "Review pairededition andVC003/004/005/007 source lock",
+        "Requalify concrete providers forzero-reserve capacity/allocation/refusal histories",
+        "Newtext/ref/UTF16/callback APIs requirequalified Surfacebindings",
+        "Currentb696/a4fe/372ctools and540ccapturedquery retainhistoricalpins; freshmatchedtoolsneededfornewnativeclaims"
+      ]
     }
   },
   "history": {
