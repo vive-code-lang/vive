@@ -1,0 +1,277 @@
+{
+  "schema": "scoped-recovery-contraction-build-approval/1",
+  "status": "Root-approved-completed-Core114-build-and-Reader-intake",
+  "build": {
+    "revision": "b69645b1f8b7d5a3ac2365ecddbfcc3d18cdb32a",
+    "reviewed_Core_source_checkpoint": "6931e5d90bdb01aae936c0c19f94cbeb8b620cca",
+    "core_tree": "a4fe3933b83376b24e061ef6fb1be48155581293",
+    "command": [
+      "/home/shahzad/~~/vive/.local/spec-tools/lean-4.19.0-linux/bin/lake",
+      "build",
+      "Vive",
+      "vive",
+      "declarations",
+      "nativeC",
+      "packageCore"
+    ],
+    "cwd": "/home/shahzad/~~/vive/core",
+    "environment": {
+      "HOME": "/home/shahzad",
+      "LANG": "en_US.UTF-8",
+      "PATH": "/home/shahzad/~~/vive/.local/spec-tools/lean-4.19.0-linux/bin:/usr/sbin:/usr/bin:/bin",
+      "LC_ALL": "C.UTF-8",
+      "TZ": "UTC",
+      "LEAN_NUM_THREADS": "1",
+      "PYTHONDONTWRITEBYTECODE": "1"
+    },
+    "report_blob": "87a04069ddcc987b42b90748373d8cea45667faa",
+    "report_bytes": 732446,
+    "elapsed_seconds": 259.4798821180011,
+    "critical_inputs": [
+      {
+        "path": "core/Vive",
+        "mode": "040000",
+        "kind": "tree",
+        "object": "c1ed8f50b989692d9ada5efd632ccd1f040836b5"
+      },
+      {
+        "path": "core/runtime",
+        "mode": "040000",
+        "kind": "tree",
+        "object": "a6de444e2561d364499e2f67d464c37d50a83aac"
+      },
+      {
+        "path": "core/tools",
+        "mode": "040000",
+        "kind": "tree",
+        "object": "74e68c7f25e9e7fc67e8de6d781a31d609011b82"
+      },
+      {
+        "path": "core/FrontendMain.lean",
+        "mode": "100644",
+        "kind": "blob",
+        "object": "a091972eccacafc761674e0ce5e6f46326a631ab"
+      },
+      {
+        "path": "core/NativeMain.lean",
+        "mode": "100644",
+        "kind": "blob",
+        "object": "3ff36757d5ba9dd616a9b7ea0f0d54e6d8519d80"
+      },
+      {
+        "path": "core/HostOwnMain.lean",
+        "mode": "100644",
+        "kind": "blob",
+        "object": "753699746c95b772e26aab2985c283569b7e106b"
+      },
+      {
+        "path": "core/PackageMain.lean",
+        "mode": "100644",
+        "kind": "blob",
+        "object": "ad94eafa296886bc7d98804d25dfa26c4b15a9ac"
+      },
+      {
+        "path": "core/Vive.lean",
+        "mode": "100644",
+        "kind": "blob",
+        "object": "c4af03a34725a276d56c2afa03752226fd955255"
+      },
+      {
+        "path": "core/lakefile.toml",
+        "mode": "100644",
+        "kind": "blob",
+        "object": "73cdbe5889050274867458024d32f229bbba453e"
+      },
+      {
+        "path": "core/lake-manifest.json",
+        "mode": "100644",
+        "kind": "blob",
+        "object": "b5a6de525ad898ad75b413b98118ba225568c707"
+      },
+      {
+        "path": "core/lean-toolchain",
+        "mode": "100644",
+        "kind": "blob",
+        "object": "7aca1d8a939cc24c413eddd793671cdce7070b74"
+      },
+      {
+        "path": "core/std/structural_keys.vive",
+        "mode": "100644",
+        "kind": "blob",
+        "object": "7346d69dd2429ad9c096eb0091d864da325531be"
+      },
+      {
+        "path": "core/std/byte_scans.vive",
+        "mode": "100644",
+        "kind": "blob",
+        "object": "33ea1254d2832de4a34fcacf83e88518fad9be4a"
+      },
+      {
+        "path": "core/std/byte_search.vive",
+        "mode": "100644",
+        "kind": "blob",
+        "object": "29b93bbbc9692555833871b73e9e7cb72ea62122"
+      },
+      {
+        "path": "core/std/word_byte_lanes.vive",
+        "mode": "100644",
+        "kind": "blob",
+        "object": "6db4b08d9d3681dc0733aaca4dab07f8105de7c8"
+      },
+      {
+        "path": "core/std/ieee_bits.vive",
+        "mode": "100644",
+        "kind": "blob",
+        "object": "9ff8b9435621119b0c5e2229e4e80965ff92837c"
+      },
+      {
+        "path": "core/ViveKeySource.lean",
+        "mode": "100644",
+        "kind": "blob",
+        "object": "56f31a0601b7147718845c96c55761a959622ca6"
+      },
+      {
+        "path": "core/ViveScanSources.lean",
+        "mode": "100644",
+        "kind": "blob",
+        "object": "952ed5f0915d30da878ad07fa6552aa50fc0d122"
+      }
+    ],
+    "tracked_Core_inventory": "Complete exact object/mode/path inventory retained in the producing build report. No generic source-delta waiver.",
+    "tool_artifacts": [
+      {
+        "path": "/home/shahzad/~~/vive/core/.lake/build/bin/vive",
+        "bytes": 174274744,
+        "blob": "343a8eac204d631f682978e5c1572286f2de48f8",
+        "identity": [
+          2096,
+          2402770,
+          174274744,
+          1794085480321505533,
+          1794085480325505531,
+          33261
+        ]
+      },
+      {
+        "path": "/home/shahzad/~~/vive/core/.lake/build/bin/declarations",
+        "bytes": 37814096,
+        "blob": "b1eecd990fd4eca6b5bbd5f38a1b57063bb43622",
+        "identity": [
+          2096,
+          3475680,
+          37814096,
+          1794085410169518562,
+          1794085410173518562,
+          33261
+        ]
+      },
+      {
+        "path": "/home/shahzad/~~/vive/core/.lake/build/bin/nativeC",
+        "bytes": 172097888,
+        "blob": "93d69c33fe6ffdaf1341a69119ef03cd34ee4e75",
+        "identity": [
+          2096,
+          2402439,
+          172097888,
+          1794085477681505728,
+          1794085477689505727,
+          33261
+        ]
+      },
+      {
+        "path": "/home/shahzad/~~/vive/core/.lake/build/bin/packageCore",
+        "bytes": 174090184,
+        "blob": "021cb512515a96a697a575625f92ed358494f2c4",
+        "identity": [
+          2096,
+          2402431,
+          174090184,
+          1794085474265506230,
+          1794085474273506228,
+          33261
+        ]
+      }
+    ],
+    "artifact_observations": [
+      {
+        "name": "vive",
+        "bytes_unchanged": false,
+        "identity_unchanged": false,
+        "baseline": "completed-fbc-receipt",
+        "observation": "changed-bytes",
+        "limit": "These are file observations, not an independent proof that a link step ran."
+      },
+      {
+        "name": "declarations",
+        "bytes_unchanged": false,
+        "identity_unchanged": false,
+        "baseline": "completed-fbc-receipt",
+        "observation": "changed-bytes",
+        "limit": "These are file observations, not an independent proof that a link step ran."
+      },
+      {
+        "name": "nativeC",
+        "bytes_unchanged": false,
+        "identity_unchanged": false,
+        "baseline": "completed-fbc-receipt",
+        "observation": "changed-bytes",
+        "limit": "These are file observations, not an independent proof that a link step ran."
+      },
+      {
+        "name": "packageCore",
+        "bytes_unchanged": false,
+        "identity_unchanged": false,
+        "baseline": "observed-prebuild-only",
+        "observation": "changed-bytes",
+        "limit": "These are file observations, not an independent proof that a link step ran."
+      }
+    ]
+  },
+  "intake": {
+    "report_blob": "6f59760a7c202aca507d7ff99aea1b78a957f2d4",
+    "report_bytes": 9205,
+    "actors": 5,
+    "actual_exit": 0,
+    "theorem_count": 9959,
+    "allowed_axioms": [
+      "propext",
+      "Quot.sound",
+      "Classical.choice"
+    ],
+    "reader": {
+      "path": "surface/tests/context/scoped-recovery/core-controls/provider.vive",
+      "bytes": 1091,
+      "blob": "aa3cdb92e5f1d93ce57dcd991b9fdff7f07fb614",
+      "manual_interface": "surface/tests/context/scope-origins/captured/PROVIDER.json",
+      "manual_interface_blob": "58cd334ea3f396f7c7cdb41bc7c680a9536f9071",
+      "complete_snapshot_blob": "2d76234c51b3980eda749abed89f0cec1272e97c",
+      "complete_snapshot_bytes": 2380,
+      "closure_files": 1,
+      "full_expected_snapshot": "Exact complete version/entry/sources/interface derived before execution from the existing independent interface and fixed regular provider. All values and list order compare type-sensitively."
+    },
+    "conditional_requirements": {
+      "source": "core/bench/static-methods/effects.vive",
+      "independent_expected": "core/bench/static-methods/conditional-duties.json",
+      "expected_blob": "8500b2f0a531f2f67e2b70a46d6efa0df12d4a03",
+      "actual_output_blob": "ba402a8d0aa0f16bbd8c283ca201b11b9f549a83",
+      "compared": "Complete hold/hold_ticket requirements only, sorted by kind as specified; complete raw metadata retained for review.",
+      "held_Risk": "Actual rc1/empty stdout/has no implicit disposer rejection at its fixed fixture, separate from Reader admission."
+    },
+    "new_Reference_native_observations": 0
+  },
+  "source_review": "Both source/interface changes113/114 are explicitly reviewed. Current source-only docs may advance only if the exact Core tree, critical objects, runtime/header/Reference closure and tool facts remain selected. Separate Source changes require their own Source gate.",
+  "authority": "Future runners must address this exact Root-reviewed Git record externally. A caller-offered status/object that is merely self-consistent cannot select tools or approve execution.",
+  "scope": "Root Linux installation observations, not cold compilation, reproducibility, native/source equivalence, Surface generic admission, resource refinement or full language/database parity.",
+  "A_runtime": "UNRUN; all176 actors/14histories/physical owner/ABI/grant/Err0/Done1/Code64 tests remain separate. Process transport/helper selections and complete driver review are still required.",
+  "retention": {
+    "group": "core114-linux",
+    "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05",
+    "asset": "core114-linux-20261107.tar.gz",
+    "compressed_bytes": 427000,
+    "sha256": "8ac259b91a442c4dc881dc1860c41120325e3022492e03df73605c19a9037cb6",
+    "members": 45,
+    "raw_bytes": 1669910,
+    "inventory": "docs/artifacts/inventories/core114-linux-20261107.json",
+    "verified": "Upload, exact download, standard restore, every member byte/mode/SHA and bounded saved audit pass. Source approval in archive predates this retention field; original bytes remain unchanged."
+  }
+}

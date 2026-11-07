@@ -1,0 +1,275 @@
+{
+  "files": [
+    {
+      "bytes": 12433,
+      "mode": "0644",
+      "path": "LICENSE",
+      "sha256": "646598d318eadfb0e876f84230d1a653dc4ca4a16ea9656980ac4e9ed87cc355"
+    },
+    {
+      "bytes": 859,
+      "mode": "0644",
+      "path": "NOTICE",
+      "sha256": "843efcbeb2911b9b12bed8128f498160a6fcac7aaa9ca8020fc91634ace33bbb"
+    },
+    {
+      "bytes": 2811,
+      "mode": "0644",
+      "path": "README.md",
+      "sha256": "33196ea2e164032385afc655333708c2bc51791c6b0a24513b511b2385c6068c"
+    },
+    {
+      "bytes": 14257,
+      "mode": "0644",
+      "path": "SOURCE-PINS.json",
+      "sha256": "600820ebfdb5f213128ee2597591c23e9c4032f64537732aa2aae87eef9b85bc"
+    },
+    {
+      "bytes": 6102,
+      "mode": "0644",
+      "path": "audit_archive.py",
+      "sha256": "39ceff5e8a2611bf21d5be15d7103c6ab303c2d3b46601a68cb16da81db6bf48"
+    },
+    {
+      "bytes": 732446,
+      "mode": "0600",
+      "path": "build/build.json",
+      "sha256": "847134dd0e20ebbc3f37960d296d8e14f3d75699992e0e97e03b3b01d8ca2797"
+    },
+    {
+      "bytes": 22716,
+      "mode": "0644",
+      "path": "build/controller.py",
+      "sha256": "f6f0495d2e896e8c7dafae0482272974b5d400c4112b4fbade13c68c41b2c0ff"
+    },
+    {
+      "bytes": 716327,
+      "mode": "0644",
+      "path": "build/previous-build.json",
+      "sha256": "b3fede2b1a8e4cf96815f9390d9fb39dae9dafd1e67b12e475985ade2d86a922"
+    },
+    {
+      "bytes": 0,
+      "mode": "0644",
+      "path": "build/stderr.bin",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 7334,
+      "mode": "0644",
+      "path": "build/stdout.bin",
+      "sha256": "bd2be5c1339cb5fb70f92d65b86e7d12a4a2cfe2bb8110e90bfd34b1d471fd31"
+    },
+    {
+      "bytes": 700,
+      "mode": "0644",
+      "path": "intake/CONDITIONAL-DUTIES.json",
+      "sha256": "233c54f8fe9e337bd2186ad29d40d6b407b640ac676788ad955fe4d6ad2d6c47"
+    },
+    {
+      "bytes": 1329,
+      "mode": "0644",
+      "path": "intake/PLAN.json",
+      "sha256": "9f12c97a6b3719e423110e2476f395bee1e10652e628e473e2809ea4cf7db0e3"
+    },
+    {
+      "bytes": 3658,
+      "mode": "0644",
+      "path": "intake/READER-SNAPSHOT.json",
+      "sha256": "d29772a5cf16d86d68a4495adeab65f96443ae109f5f9863a964a1ed088990fd"
+    },
+    {
+      "bytes": 0,
+      "mode": "0644",
+      "path": "intake/audit.stderr",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 90,
+      "mode": "0644",
+      "path": "intake/audit.stdout",
+      "sha256": "d3acbe456888f78abb3513d3b69139546ef545a7e16b743ef8559eb67f5d597e"
+    },
+    {
+      "bytes": 6908,
+      "mode": "0644",
+      "path": "intake/check.py",
+      "sha256": "7b7bd34246a82c2dc2b6833c93ca649f741704b14f2673b1799f78be623a81bb"
+    },
+    {
+      "bytes": 0,
+      "mode": "0644",
+      "path": "intake/conditional.stderr",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 4277,
+      "mode": "0644",
+      "path": "intake/conditional.stdout",
+      "sha256": "33e8b2160acd838b2f431ec277318dca3ea1e35e9b008c83250a1f0b75673637"
+    },
+    {
+      "bytes": 155,
+      "mode": "0644",
+      "path": "intake/held-risk.stderr",
+      "sha256": "7383137ff2b4d96b994d43025d9e171a331b86a7594e759a75c92da374d96b92"
+    },
+    {
+      "bytes": 0,
+      "mode": "0644",
+      "path": "intake/held-risk.stdout",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 0,
+      "mode": "0644",
+      "path": "intake/reader-check.stderr",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 21,
+      "mode": "0644",
+      "path": "intake/reader-check.stdout",
+      "sha256": "80ee5b3484322b82d5244f4f792b87ed8717bc5b261ee305ba49eb638ff32726"
+    },
+    {
+      "bytes": 0,
+      "mode": "0644",
+      "path": "intake/reader-snapshot.stderr",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 2380,
+      "mode": "0644",
+      "path": "intake/reader-snapshot.stdout",
+      "sha256": "6589aea0fbc0b8bbf8c802c38a64629320d728348fc533e87a0d60c9fc2960fc"
+    },
+    {
+      "bytes": 9205,
+      "mode": "0644",
+      "path": "intake/report.json",
+      "sha256": "ca78fa30644f2401aadb3f9958b8545e0fab260200c418fc6f9397f797ef2016"
+    },
+    {
+      "bytes": 3993,
+      "mode": "0644",
+      "path": "licensing.md",
+      "sha256": "39bf18b6c7ffb686a49ad93f8108d190c51d534ff49613572ccfacaefb56dfc2"
+    },
+    {
+      "bytes": 1102,
+      "mode": "0644",
+      "path": "recorder/fixed/MANIFEST.json",
+      "sha256": "fba804bbe7aaa1c1f073c32065968516664d659757c43896fade5047414ed222"
+    },
+    {
+      "bytes": 1376,
+      "mode": "0644",
+      "path": "recorder/fixed/README.md",
+      "sha256": "5bc8b379c40ef5324822355e7eff75394350f80b3128eba15476f7bff5211376"
+    },
+    {
+      "bytes": 22716,
+      "mode": "0644",
+      "path": "recorder/fixed/build.py",
+      "sha256": "f6f0495d2e896e8c7dafae0482272974b5d400c4112b4fbade13c68c41b2c0ff"
+    },
+    {
+      "bytes": 3891,
+      "mode": "0644",
+      "path": "recorder/fixed/check_cleanup_ast.py",
+      "sha256": "bf3f79256a6094abed4715cc223ae0edb4e63357ebff0ea73b81ac9eb16fcc6a"
+    },
+    {
+      "bytes": 806,
+      "mode": "0644",
+      "path": "recorder/fixed/cleanup-ast-check.json",
+      "sha256": "831a4ebbf2d13c108b17c1c34042bd5378531b4074fba47c2ad6e01b06e89ac2"
+    },
+    {
+      "bytes": 744,
+      "mode": "0644",
+      "path": "recorder/fixed/from-v2.patch",
+      "sha256": "eea03227485648c9641c0f97243637e0a72180df4890d1aa35ca09a5c2c3a1bd"
+    },
+    {
+      "bytes": 895,
+      "mode": "0644",
+      "path": "recorder/v1/MANIFEST.json",
+      "sha256": "0c7fe73ddd540d6ad6227663b9b9ab67a2fc54fa8f43ba94ade9fe7c855fb090"
+    },
+    {
+      "bytes": 6019,
+      "mode": "0644",
+      "path": "recorder/v1/README.md",
+      "sha256": "ef7c095239ad6dc34f78f1f560b15a14f4e51140ebd3fd4548ebd00d79d0bd27"
+    },
+    {
+      "bytes": 21435,
+      "mode": "0644",
+      "path": "recorder/v1/build.py",
+      "sha256": "1d25f443fa29b4f06af4db192151df40dd1139fb863472c45cb2eb861a8aa386"
+    },
+    {
+      "bytes": 792,
+      "mode": "0644",
+      "path": "recorder/v1/source-check.json",
+      "sha256": "e4f834b303c1593a68d1188ab5dd18e3b6cf25b2b161b9a15621fece2a4038f3"
+    },
+    {
+      "bytes": 12456,
+      "mode": "0644",
+      "path": "recorder/v1/source-selection.json",
+      "sha256": "d9677bc6501453d9c7d48ef973aed495041d05b808da130d96a042fffda9afc7"
+    },
+    {
+      "bytes": 1098,
+      "mode": "0644",
+      "path": "recorder/v2/MANIFEST.json",
+      "sha256": "b8280a06b17c299e20c88b4f54984f00f1d53b1f5a15c5cea3d6b7bda44fde3c"
+    },
+    {
+      "bytes": 4040,
+      "mode": "0644",
+      "path": "recorder/v2/README.md",
+      "sha256": "226f66e26c67a63000401d10bb1a8ff19b76a99861111979eccc61e1071c3b30"
+    },
+    {
+      "bytes": 22957,
+      "mode": "0644",
+      "path": "recorder/v2/build.py",
+      "sha256": "cb038bb19d29a50c4348f7d81999c7b21544524ed8e36062abec580c808f0694"
+    },
+    {
+      "bytes": 5187,
+      "mode": "0644",
+      "path": "recorder/v2/from-v1.patch",
+      "sha256": "d0ed9b4325790ebdbc4f023fc73989b2387106102ce81a82a60f7a79ac20c5f6"
+    },
+    {
+      "bytes": 3057,
+      "mode": "0644",
+      "path": "recorder/v2/reviewed-critical-inputs.json",
+      "sha256": "34ecd67c2e43db291881801cd3dbf8b977b797464a16ef39ea0cea2d52159e2f"
+    },
+    {
+      "bytes": 1061,
+      "mode": "0644",
+      "path": "recorder/v2/source-check.json",
+      "sha256": "04d42ff4d5ba00a64246c8975e860209a34b3ce3fb8d23c1acc74d3e7057f372"
+    },
+    {
+      "bytes": 2907,
+      "mode": "0644",
+      "path": "selection/TOOLS.md",
+      "sha256": "fccd04f6b3ab7fee2d2e421ab5b43f07042bfd9054507ed94d468ed02f194211"
+    },
+    {
+      "bytes": 9370,
+      "mode": "0644",
+      "path": "selection/build-approval.json",
+      "sha256": "4dacff5ce6263fb21b403f80c5dfcfdb8b484672d1fc3b2bb8f84ef2788df35e"
+    }
+  ],
+  "format": "vive-evidence-cache-inventory/1"
+}
