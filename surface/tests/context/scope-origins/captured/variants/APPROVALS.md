@@ -13,13 +13,13 @@ exactly the original `29ceb84e8` objects. The bootstrap, historical query artifa
 and owner record are unchanged. Core114's new ordinary tools are separate from
 this historical captured query and cannot be substituted into its profile.
 
-A future trusted recipe must select each exact record by external Git
-revision/path/blob before comparing or encoding sources. It must retain all
+The [fixed recipes](RECIPE.md) select each exact record by external Git
+revision/path/blob before comparing or encoding sources. They retain all
 members, namespaces and limits. No request field can choose a worker, profile,
 hook or expectation. Equal byte length does not justify reusing an installation
 identity. The baseline approval and recipe remain unchanged.
 
-This is source approval only. Recipe/profile identities, receiver/controller,
+This is source approval only. Encoded profile identities, receiver/controller,
 runtime/input selection and the twelve paired worker observations remain open.
 The original manual packet's null future slots describe its pre-code freeze;
 these later maps do not rewrite those expectations or turn an unrun case into a
