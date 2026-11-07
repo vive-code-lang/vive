@@ -6,8 +6,10 @@ changing them. These are informed development comparisons, not blind holdouts.
 Both complete candidates now pass a separate eighteen-command admission at
 `324cfee61`: two new provider checks, Source checking/full API, four emissions/
 Core checks/complete snapshots, and the independent Core check/snapshot. Both
-Source request paths emit identical Core bytes per entry. Runtime at `1a0c598f4` now passes 444 commands, 41 Reference and 246 native
-observations, with all 51 binaries retired. Saved inspection/retention is next.
+Source request paths emit identical Core bytes per entry. Runtime at `1a0c598f4`
+passes 444 commands, 41 Reference and 246 native observations, with all 51
+binaries retired. The [results summary](results/summary.json) records the
+downloaded evidence checks, source costs and remaining limits.
 
 [pattern.vive](pattern.vive) uses four existing S-OUTCOME-007 refutable bindings
 instead of nested scalar matches. Its declarations, provider, while loop and
@@ -36,7 +38,7 @@ requires byte equality, then executes one concrete Core program. It never counts
 the same program twice. Missing approval or differing emissions/wrappers fail
 and require a revised plan.
 
-Expected new observations: 41 Reference, 246 native and 51 owned binaries,
+Completed observations: 41 Reference, 246 native and 51 owned binaries,
 including one separately calibrated leaf. Original16 and additive4 run through
 both candidate programs in all native modes/placements. No fresh malformed-host
 observations are counted: only Source's existing120 may be reused after exact
@@ -56,7 +58,7 @@ Git repository and an unexecuted ELF-shaped fixture. Eight precise refusals pass
 normally and under optimized Python, including an untracked file inside an old
 empty directory and a changed/restored ELF. Query timings above describe only
 controller overhead; no compiler, client performance or end-to-end speedup is
-claimed before the actual run.
+claimed from these query samples.
 
 [evidence.py](evidence.py) is the separate saved-only alternative reader. It
 requires Root-selected frozen guard, approval and producer blobs, and an exact
@@ -74,3 +76,14 @@ report's fractional elapsed-time metadata. The correction uses ordinary JSON
 only for that exact Git-blob-bound build report; case/word/observation decoders
 retain strict integer semantics. No producer, client, oracle or runtime result
 changed. The original reader failure remains retained.
+
+Both immutable evidence assets are in the private
+[evidence release](https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05).
+The standard restore recovered all 1,148 primary and 12 verification members
+with exact bytes and permissions. The corrected reader passes on staged and
+downloaded data; four corrupted copies reject their specific causes. These
+checks inspect saved receipts and never replay a language target.
+
+```sh
+python3 scripts/artifacts.py restore byte-record-alternatives --from release
+```

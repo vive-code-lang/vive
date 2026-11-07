@@ -1,0 +1,272 @@
+{
+  "schema": "byte-record-alternatives-summary/1",
+  "status": "passed-bounded-existing-syntax-and-Core-simplification",
+  "source_revision": "1a0c598f415562bb6f82100d0ca3b5431d5a2205",
+  "oracle_revision": "7a4ce33e4",
+  "admission_revision": "324cfee61",
+  "admission_commands": 18,
+  "actual_Core_build": "ab2abe19561b66705c342876053edaedc9932f82",
+  "build_approval": "e4d45d7ebb4b3acfb9e98a5c4489e60598555f0e",
+  "qualification": {
+    "commands": 444,
+    "original_histories": 16,
+    "additive_histories": 4,
+    "classification": "informed development, not blind holdouts",
+    "Reference": 41,
+    "native": 246,
+    "binaries_retired": 51,
+    "modes": [
+      "O0",
+      "O2",
+      "fatal-ASan-UBSan"
+    ],
+    "placements": [
+      "left",
+      "right"
+    ],
+    "coalesced_Source_groups": 8,
+    "route_scope": "Two requested emissions admitted and byte-compared; one concrete program executed per Source group.",
+    "fresh_host_observations": 0,
+    "historical_Source_host": 120,
+    "host_scope": "Only Source values run/probe reused after exact wrapper/observer/tool equality; no Core malformed-host coverage."
+  },
+  "changes": {
+    "Source": "Four existing scalar refutable bindings remove nested match plumbing, preserving explicit Err2 policies.",
+    "Core": "Manual induction removes redundant limit/endpoint/index/accepted/code checks/copies; effective Count/Pos/Byte/Total guards and fault/refusal behavior remain."
+  },
+  "additive_controls": [
+    "RawCount5 with valid10byteframe",
+    "RawPos17 with valid18bytebacking",
+    "Selectedsize17 before ordinarylengthErr0",
+    "Tag1 then selectedvalue256 onsecondfield"
+  ],
+  "source_cost": {
+    "kind": "offline complete authored units, not model usage",
+    "comparisons": [
+      {
+        "Source_edition": "while",
+        "Core_edition": "original",
+        "frame": "program",
+        "encoding": "cl100k_base",
+        "Source_tokens": 429,
+        "Core_tokens": 812,
+        "Source_over_Core": 0.5283251231527094,
+        "C_minus_2S": -46
+      },
+      {
+        "Source_edition": "while",
+        "Core_edition": "original",
+        "frame": "program",
+        "encoding": "o200k_base",
+        "Source_tokens": 429,
+        "Core_tokens": 814,
+        "Source_over_Core": 0.527027027027027,
+        "C_minus_2S": -44
+      },
+      {
+        "Source_edition": "while",
+        "Core_edition": "original",
+        "frame": "with-provider",
+        "encoding": "cl100k_base",
+        "Source_tokens": 487,
+        "Core_tokens": 870,
+        "Source_over_Core": 0.5597701149425287,
+        "C_minus_2S": -104
+      },
+      {
+        "Source_edition": "while",
+        "Core_edition": "original",
+        "frame": "with-provider",
+        "encoding": "o200k_base",
+        "Source_tokens": 487,
+        "Core_tokens": 872,
+        "Source_over_Core": 0.5584862385321101,
+        "C_minus_2S": -102
+      },
+      {
+        "Source_edition": "while",
+        "Core_edition": "lean",
+        "frame": "program",
+        "encoding": "cl100k_base",
+        "Source_tokens": 429,
+        "Core_tokens": 716,
+        "Source_over_Core": 0.5991620111731844,
+        "C_minus_2S": -142
+      },
+      {
+        "Source_edition": "while",
+        "Core_edition": "lean",
+        "frame": "program",
+        "encoding": "o200k_base",
+        "Source_tokens": 429,
+        "Core_tokens": 718,
+        "Source_over_Core": 0.5974930362116991,
+        "C_minus_2S": -140
+      },
+      {
+        "Source_edition": "while",
+        "Core_edition": "lean",
+        "frame": "with-provider",
+        "encoding": "cl100k_base",
+        "Source_tokens": 487,
+        "Core_tokens": 774,
+        "Source_over_Core": 0.6291989664082688,
+        "C_minus_2S": -200
+      },
+      {
+        "Source_edition": "while",
+        "Core_edition": "lean",
+        "frame": "with-provider",
+        "encoding": "o200k_base",
+        "Source_tokens": 487,
+        "Core_tokens": 776,
+        "Source_over_Core": 0.6275773195876289,
+        "C_minus_2S": -198
+      },
+      {
+        "Source_edition": "pattern",
+        "Core_edition": "original",
+        "frame": "program",
+        "encoding": "cl100k_base",
+        "Source_tokens": 400,
+        "Core_tokens": 812,
+        "Source_over_Core": 0.49261083743842365,
+        "C_minus_2S": 12
+      },
+      {
+        "Source_edition": "pattern",
+        "Core_edition": "original",
+        "frame": "program",
+        "encoding": "o200k_base",
+        "Source_tokens": 400,
+        "Core_tokens": 814,
+        "Source_over_Core": 0.4914004914004914,
+        "C_minus_2S": 14
+      },
+      {
+        "Source_edition": "pattern",
+        "Core_edition": "original",
+        "frame": "with-provider",
+        "encoding": "cl100k_base",
+        "Source_tokens": 458,
+        "Core_tokens": 870,
+        "Source_over_Core": 0.5264367816091954,
+        "C_minus_2S": -46
+      },
+      {
+        "Source_edition": "pattern",
+        "Core_edition": "original",
+        "frame": "with-provider",
+        "encoding": "o200k_base",
+        "Source_tokens": 458,
+        "Core_tokens": 872,
+        "Source_over_Core": 0.5252293577981652,
+        "C_minus_2S": -44
+      },
+      {
+        "Source_edition": "pattern",
+        "Core_edition": "lean",
+        "frame": "program",
+        "encoding": "cl100k_base",
+        "Source_tokens": 400,
+        "Core_tokens": 716,
+        "Source_over_Core": 0.5586592178770949,
+        "C_minus_2S": -84
+      },
+      {
+        "Source_edition": "pattern",
+        "Core_edition": "lean",
+        "frame": "program",
+        "encoding": "o200k_base",
+        "Source_tokens": 400,
+        "Core_tokens": 718,
+        "Source_over_Core": 0.5571030640668524,
+        "C_minus_2S": -82
+      },
+      {
+        "Source_edition": "pattern",
+        "Core_edition": "lean",
+        "frame": "with-provider",
+        "encoding": "cl100k_base",
+        "Source_tokens": 458,
+        "Core_tokens": 774,
+        "Source_over_Core": 0.5917312661498708,
+        "C_minus_2S": -142
+      },
+      {
+        "Source_edition": "pattern",
+        "Core_edition": "lean",
+        "frame": "with-provider",
+        "encoding": "o200k_base",
+        "Source_tokens": 458,
+        "Core_tokens": 776,
+        "Source_over_Core": 0.5902061855670103,
+        "C_minus_2S": -140
+      }
+    ],
+    "conclusion": "Pattern400 versus oldCore812/814 appears below0.50 program-only, but strongerCore716/718 gives0.557\u20130.559. Sameprovider458vs774/776 gives0.590\u20130.592. Minimumsource/whole-agent gate remains unmet."
+  },
+  "guard_policy": {
+    "version": 1,
+    "tracked_clean": "before/after every actor",
+    "untracked_discovery": "initial/final and before/after every non-native actor",
+    "native": "tracked Git status, fixed HEAD, existing protected inputs/tools and exact completed owned ELF before/after",
+    "source_hold": "coordination rule throughout; untracked discovery is sampled at source/tool boundaries, not native-only boundaries"
+  },
+  "guard_controls": {
+    "refusals_per_mode": 8,
+    "Python_modes": [
+      "normal",
+      "optimized"
+    ],
+    "language_targets": 0,
+    "query_timing_scope": "Three local Git queries: full1.71\u20131.83s, tracked0.011\u20130.015s. Controller overhead only; no compiler/client speedup claim."
+  },
+  "saved_inspection": {
+    "first_reader": "e6292e37b rejected valid fractional elapsed-time metadata in fixed approved build report",
+    "correction": "475f38910 uses ordinary JSON only for that exact Git-blob-bound report; strict word/outcome decoding unchanged",
+    "staged": "passed after reader-only correction",
+    "downloaded": "passed",
+    "controls": [
+      "Boolean numeric word",
+      "Double-counted coalesced route",
+      "False native guard classification",
+      "Claimed fresh host reuse"
+    ],
+    "controls_status": "All4 reject precise causes; disposable copies retired; no language replay.",
+    "staging_failure": "Full os.stat_result atime comparison falsely refused copy; eight protected identity fields fixed, original retained."
+  },
+  "retention": {
+    "group": "byte-record-alternatives",
+    "tag": "evidence-2026-11-05",
+    "primary": {
+      "asset": "surface-byte-record-alternatives-20261107.tar.gz",
+      "archive_bytes": 400933,
+      "sha256": "968752231d9a8bff25dee42080bd3279cfa405f62591d98345dd7e9ea5d7a599",
+      "members": 1148,
+      "raw_bytes": 3960317
+    },
+    "verification": {
+      "asset": "surface-byte-record-alternatives-restored-20261107.tar.gz",
+      "archive_bytes": 27414,
+      "sha256": "3837c95f31a665e2eaf0cf3791c74b1cafec379a061153b07fdd05779c255ed7",
+      "members": 12,
+      "raw_bytes": 357205
+    },
+    "downloaded": "All1148+12 files match SHA256/bytes/modes; corrected reader and primary member checker pass.",
+    "restore": "python3 scripts/artifacts.py restore byte-record-alternatives --from release"
+  },
+  "cleanup": {
+    "native_allocated_bytes_reclaimed": 36388864,
+    "Cargo_Rust_outputs_created": false,
+    "retained": "Current Core Lake tools and historical query artifact for imminent work."
+  },
+  "limits": [
+    "Manual semantic call lists are not observed leaf traces.",
+    "NativeBoolean cannot identify Fault cause/location.",
+    "Saved physical memory/sentinels rely on recorded observer assertions, not serialized arrays.",
+    "No execution authentication, native/compiler theorem, static nominal/refinement/owner parity or continuous filesystem seal.",
+    "No new language semantics in these candidates; Count\u00d7Bytes is a later separate compiler change.",
+    "Whole-agent/provider-metered costs and broader resource/SSH/concurrency/deployment gates remain open."
+  ]
+}

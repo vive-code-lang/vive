@@ -652,6 +652,29 @@
       "full_python_tests": 1849,
       "status": "source-and-synthetic-provider-tests-pass; real provider/Core/native pending",
       "limits": "Imports/resources/HostType/projections/Words, stored/returned/multiple/mutable roots remain refused; no new Core ABI or operation."
+    },
+    "byte_record_alternatives": {
+      "source_revision": "1a0c598f415562bb6f82100d0ca3b5431d5a2205",
+      "summary": "surface/authoring/bytes/record-filter/alternatives/results/summary.json",
+      "commands": 444,
+      "Reference": 41,
+      "native": 246,
+      "binaries_retired": 51,
+      "status": "passed bounded runtime and restored saved inspection; minimum token gate unmet",
+      "source_tokens": 400,
+      "stronger_Core_tokens": [
+        716,
+        718
+      ],
+      "same_provider_tokens": {
+        "Source": 458,
+        "Core": [
+          774,
+          776
+        ]
+      },
+      "fresh_host_observations": 0,
+      "limits": "Twenty informed manual histories; byte-identical Source routes coalesced. No whole-agent cost, native refinement or new language semantics."
     }
   },
   "history": {

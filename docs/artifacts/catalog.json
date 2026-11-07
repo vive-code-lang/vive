@@ -563,5 +563,19 @@
       "directory": "surface/authoring/bytes/record-filter/results",
       "bytes": 461929
     }
+  ],
+  "byte-record-alternatives": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "surface-byte-record-alternatives-20261107.tar.gz",
+      "directory": "surface/authoring/bytes/record-filter/alternatives/results",
+      "bytes": 3960317
+    },
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "surface-byte-record-alternatives-restored-20261107.tar.gz",
+      "directory": "surface/authoring/bytes/record-filter/alternatives/results",
+      "bytes": 357205
+    }
   ]
 }

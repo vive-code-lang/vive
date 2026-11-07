@@ -71,8 +71,13 @@ Jeff's measured workloads, not Root remeasurements or a universal performance wi
    separate. Saved inspection passes on staged and downloaded data; four precise
    corrupted copies reject. All 1,610 primary members restore byte/mode exactly.
    Source429 versus Core812/814, or with provider487 versus870/872, still misses
-   the minimum source floor. Next qualify the existing-pattern Source and smaller
-   independently reasoned Core against original16 plus4 additive guard histories.
+   the minimum source floor. The [simplification cohort](authoring/bytes/record-filter/alternatives/results/summary.json)
+   now also passes 444 commands: 41 Reference and 246 native observations across
+   the original sixteen plus four informed additive histories. All 51 outputs
+   are retired; 1,148 primary and twelve verification members restore exactly.
+   Pattern Source uses 400 tokens versus stronger Core716/718, or with the same
+   provider458 versus774/776. The minimum floor remains unmet. There are no fresh
+   malformed-host observations or whole-agent cost measurements in this cohort.
 
 3. The [standalone Count×Bytes packet](tests/count-iteration/bytes/CONTRACT.md)
    is frozen at `4364cd0fa`. The narrow preflight implementation passes 28 focused
