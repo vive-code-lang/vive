@@ -1,0 +1,42 @@
+{
+  "schema": "Root-contraction-runtime-source-selection/1",
+  "status": "Root-reviewed-source-only-implementation-authorized; targets-unrun",
+  "owner": "Shahzad/Codex",
+  "Root_checkpoint": "b69645b1f8b7d5a3ac2365ecddbfcc3d18cdb32a",
+  "files": [
+    {
+      "path": "PLAN.md",
+      "bytes": 10821,
+      "blob": "3fb693d34534ae6944ea8d2c45806ede06b1807c"
+    },
+    {
+      "path": "COUNTS.json",
+      "bytes": 792,
+      "blob": "9b2874088b0d3c76392a2c318f12af0496be8b71"
+    },
+    {
+      "path": "OBSERVATIONS.json",
+      "bytes": 25391,
+      "blob": "070a4dd0688bc4d2f5dad8067c653bb7f6a0f6dc"
+    },
+    {
+      "path": "PINS.json",
+      "bytes": 7600,
+      "blob": "fa735728b1ac8333841083b36afc78d7d8bf4d41"
+    }
+  ],
+  "manual_history_freeze": "f9191c883cba180d2aa6c04e60aab22973d75768",
+  "existing_runtime_freeze": "d51cd67c0",
+  "source_candidate": "0bdfec7d1388c63853bbf9a2abac22ca1eb8138d",
+  "source_gate_summary": "surface/tests/context/scoped-recovery/contraction/results/source-summary.json",
+  "independent_Core_review_message": "1568730169613488169",
+  "source_decision": "Accept bounded4artifact/14history/176actor behavior plan; source/map reuse allowed by complete exact normal/-O product pins, sole reversible provider IMPORT relocation, no runtime product reuse. Preserve all real output/custody/grant controls. No new native-size/perf comparison is selected.",
+  "pending": {
+    "actual_build": "running session29094; no result/approval yet",
+    "current_build_approval": null,
+    "provider_owner_model_intake": null,
+    "driver_source_review": null,
+    "execution": null
+  },
+  "authorization": "Private driver/receiver source and pure controls only. No builds, queries, Source/Core imports, capture encodings, staging inputs, Reference/native/model execution or tracked/HEAD mutation."
+}

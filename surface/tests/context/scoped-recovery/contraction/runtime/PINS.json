@@ -1,0 +1,194 @@
+{
+  "A_inputs": [
+    {
+      "blob": "af0fe4828d7b56f4342ef0991d6a34fec05351dc",
+      "bytes": 849,
+      "copy": "inputs/A-main.vive",
+      "git": "0bdfec7d1388c63853bbf9a2abac22ca1eb8138d",
+      "label": "A-main",
+      "mode": 420,
+      "path": "surface/tests/context/scoped-recovery/contraction/A-main.vive"
+    },
+    {
+      "blob": "5cbccefb5c1a0642f4a1d2c03e8d5097ce2c5e5e",
+      "bytes": 845,
+      "copy": "inputs/A-wrapper9.vive",
+      "git": "0bdfec7d1388c63853bbf9a2abac22ca1eb8138d",
+      "label": "A-wrapper9",
+      "mode": 420,
+      "path": "surface/tests/context/scoped-recovery/contraction/A-wrapper9.vive"
+    },
+    {
+      "blob": "15ae8bc828a90b70950fe9e805287ebf3b133b0d",
+      "bytes": 215,
+      "copy": "inputs/A-body.body",
+      "git": "0bdfec7d1388c63853bbf9a2abac22ca1eb8138d",
+      "label": "A-body",
+      "mode": 420,
+      "path": "surface/tests/context/scoped-recovery/contraction/A.body"
+    },
+    {
+      "blob": "aa3cdb92e5f1d93ce57dcd991b9fdff7f07fb614",
+      "bytes": 1091,
+      "copy": "inputs/provider.vive",
+      "git": "0bdfec7d1388c63853bbf9a2abac22ca1eb8138d",
+      "label": "provider",
+      "mode": 420,
+      "path": "surface/tests/context/scoped-recovery/core-controls/provider.vive"
+    },
+    {
+      "blob": "58cd334ea3f396f7c7cdb41bc7c680a9536f9071",
+      "bytes": 3099,
+      "copy": "inputs/PROVIDER.json",
+      "git": "0bdfec7d1388c63853bbf9a2abac22ca1eb8138d",
+      "label": "manual-provider",
+      "mode": 420,
+      "path": "surface/tests/context/scope-origins/captured/PROVIDER.json"
+    }
+  ],
+  "Source_compiler_required": "2952ec757b32dd4400be848c45574ddafba72345",
+  "Source_evidence_selection": [
+    {
+      "blob": "0ce4c9c4a1b741e1e745f3ce9b4aefcde5fe7b13",
+      "bytes": 1435,
+      "relative": "API.json"
+    },
+    {
+      "blob": "1a7266cd4ec8170b0fecc9a66c7f66dec037eb47",
+      "bytes": 13268,
+      "relative": "pins.json"
+    },
+    {
+      "blob": "d5021b52a55237c57d123c04c60e8d5a9b859190",
+      "bytes": 4307,
+      "relative": "SUMMARY.json"
+    },
+    {
+      "blob": "56dfe538e7cfe7c6faec1e7ca5dd3b56cb79b098",
+      "bytes": 18050,
+      "relative": "mode-0/report.json"
+    },
+    {
+      "blob": "e044fac7e7a4369d37ef844b4dda0259b8c4b7fa",
+      "bytes": 18050,
+      "relative": "mode-1/report.json"
+    }
+  ],
+  "candidate_git": "0bdfec7d1388c63853bbf9a2abac22ca1eb8138d",
+  "candidate_selection_blob": "7a2d6acde2e7c2cc35ca6f9ceae0e344b3d4a6bd",
+  "complete_A_product_files": [
+    {
+      "blob": "982a6a987dcbd8691a1c34ea336a4ad9c70ee0a9",
+      "bytes": 3363,
+      "normal_relative": "mode-0/A-main/inline.vive",
+      "optimized_relative": "mode-1/A-main/inline.vive",
+      "rule": "both exact complete files must match; only Core IMPORT relocation may change runtime copy"
+    },
+    {
+      "blob": "b002f571dbaca58a676f54755ba36e01048653b0",
+      "bytes": 6353,
+      "normal_relative": "mode-0/A-main/inline.map.json",
+      "optimized_relative": "mode-1/A-main/inline.map.json",
+      "rule": "both exact complete files must match; only Core IMPORT relocation may change runtime copy"
+    },
+    {
+      "blob": "8cfa8d71709de2de513e83e071b742545ac5ba44",
+      "bytes": 3506,
+      "normal_relative": "mode-0/A-main/shared.vive",
+      "optimized_relative": "mode-1/A-main/shared.vive",
+      "rule": "both exact complete files must match; only Core IMPORT relocation may change runtime copy"
+    },
+    {
+      "blob": "973dae74070ec6eb18771c508bda121ba7804da8",
+      "bytes": 6432,
+      "normal_relative": "mode-0/A-main/shared.map.json",
+      "optimized_relative": "mode-1/A-main/shared.map.json",
+      "rule": "both exact complete files must match; only Core IMPORT relocation may change runtime copy"
+    },
+    {
+      "blob": "fb4a87aae3c019d74e2dfffd1892a6cea5ddf9a7",
+      "bytes": 3361,
+      "normal_relative": "mode-0/A-wrapper9/inline.vive",
+      "optimized_relative": "mode-1/A-wrapper9/inline.vive",
+      "rule": "both exact complete files must match; only Core IMPORT relocation may change runtime copy"
+    },
+    {
+      "blob": "f6c7930b2f9f4314136f9b82e43a462405075478",
+      "bytes": 6761,
+      "normal_relative": "mode-0/A-wrapper9/inline.map.json",
+      "optimized_relative": "mode-1/A-wrapper9/inline.map.json",
+      "rule": "both exact complete files must match; only Core IMPORT relocation may change runtime copy"
+    },
+    {
+      "blob": "05896accfbfe33960bf3ae27d64e508fcf1da474",
+      "bytes": 3504,
+      "normal_relative": "mode-0/A-wrapper9/shared.vive",
+      "optimized_relative": "mode-1/A-wrapper9/shared.vive",
+      "rule": "both exact complete files must match; only Core IMPORT relocation may change runtime copy"
+    },
+    {
+      "blob": "97a50cda181ac41284168818fd85eb1bd6803f30",
+      "bytes": 6844,
+      "normal_relative": "mode-0/A-wrapper9/shared.map.json",
+      "optimized_relative": "mode-1/A-wrapper9/shared.map.json",
+      "rule": "both exact complete files must match; only Core IMPORT relocation may change runtime copy"
+    }
+  ],
+  "historical_A_B_tools": {
+    "Core_tree": "df85702d674e12560e51cd8d0bc0000deaf414a5",
+    "actual_build": "fbc5e80fc795024f12d9307a948958c1de44eb11",
+    "build_approval": {
+      "blob": "8e0ef4efd8b10c844277f16147935828448b020a",
+      "git": "82309b561a213af02744c0fa1cb379186d00dbb1",
+      "path": "surface/tests/pattern-in-scope/build-approval.json"
+    },
+    "intake": {
+      "blob": "7d096b0295c97ec52831dd1f4b3d87d7d5a8b76d",
+      "git": "7b33caca835a4dd42c58e4c384dbdfc2f7f81222",
+      "path": "surface/tests/pattern-in-scope/core-intake.json"
+    },
+    "rule": "Revalidate complete actual build/critical inputs/Core inventory/ELF bytes and identities; historical raw receipts never approve current tools or a source delta."
+  },
+  "historical_runtime_count": 662,
+  "historical_runtime_current_authority": false,
+  "historical_runtime_producer": "03912cf88eb880ec52f62c5d52cc8f1214446d4c",
+  "manual_inputs": [
+    {
+      "blob": "ae3b2068b201c73a22fdb5b095372c9247f61765",
+      "bytes": 12617,
+      "git": "f9191c883cba180d2aa6c04e60aab22973d75768",
+      "path": "surface/tests/context/scoped-recovery/HISTORIES.json"
+    },
+    {
+      "blob": "2768818e7b118d601722a779fdd9e1756114b071",
+      "bytes": 4021,
+      "git": "f9191c883cba180d2aa6c04e60aab22973d75768",
+      "path": "surface/tests/context/scoped-recovery/ADDENDUM.json"
+    }
+  ],
+  "no_automatic_rebuild_or_unknown_delta": true,
+  "raw_prerequisite_selection": {
+    "Result2_bridge": {
+      "blob": "d39e08c1e746bd6e37398e13503ea8e2f7b9c302",
+      "bytes": 32678,
+      "sha256": "151da366f89265148ef3206e21659f9276009c1ed915146984effbda798a4dd5"
+    },
+    "blob": "027f1c47b4787d66a1fe7a37cfc23fdb532a21c4",
+    "bytes": 7406,
+    "git": "3e1c04db5029fa8b07333d3294e1059363288cd1",
+    "path": "surface/tests/context/scoped-recovery/runtime/prerequisites.json",
+    "raw_close": {
+      "blob": "7e6f2b98b099dfd50b73e3fd4e8b9c6ec6b45669",
+      "bytes": 198272,
+      "sha256": "afa19fe569b2002f8760f57c9e2f46daf9aaea8351d6e8e5363ae65c287c2256"
+    }
+  },
+  "required_before_driver_launch": [
+    "Root external Git-bound plan/expected/source-products/complete03912 selection",
+    "NEW actual matched build/tool/owner-model Core113/114 review and complete input closure",
+    "Root-selected exact observer/bridge/Reference/projection helper source/include closure",
+    "fixed current run revision/driver/176argv actor-plan and8output custody paths"
+  ],
+  "schema": "proposed-contraction-runtime-inputs/1",
+  "status": "PRIVATE PLAN; external Root approval NOT SUPPLIED"
+}

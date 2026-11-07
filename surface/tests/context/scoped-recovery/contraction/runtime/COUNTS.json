@@ -1,0 +1,30 @@
+{
+  "C_builds": 8,
+  "C_exports": 4,
+  "Core_checks": 62,
+  "ELF_retirements": 8,
+  "Reference": 28,
+  "Source_products_reused_by_exact_identity": 4,
+  "artifact_groups": 4,
+  "commands": 176,
+  "formula": "4 provider(initial+final check/snapshot) +4 artifacts*(check+snapshot+3grant+export) +8build +28*(script-provider-check+projected-client-check+Reference) +56native",
+  "grant_denials": 12,
+  "historical_new_counts": 0,
+  "main_histories": 13,
+  "native": 56,
+  "native_modes": [
+    "O0",
+    "O2"
+  ],
+  "new_source_optimized_runtime": 0,
+  "paths": [
+    "inline",
+    "shared"
+  ],
+  "schema": "proposed-contraction-runtime-counts/1",
+  "snapshots": 6,
+  "source_fresh_commands": 0,
+  "source_whole_A_units": 2,
+  "status": "plan-only-unapproved-unrun",
+  "wrapper9_histories": 1
+}
