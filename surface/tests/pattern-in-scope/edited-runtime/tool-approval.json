@@ -1,0 +1,53 @@
+{
+  "schema": "pattern-in-scope-edited-runtime-tool-approval/1",
+  "status": "Root-approved-completed-compiled-tool-transaction",
+  "contract_git": "4c9740a55fcc2cd2bd5e8386cb77e5bf874c40c9",
+  "tools_producer": "ab9ed05a68a6c6b9c60c03f4dfb2c993f104c407",
+  "tools_source_blob": "10506568ced51d3c4e391a47ac9725fafd648855",
+  "tools_root": ".local/object-model-research/pattern-in-scope-normal-tools-normal-01",
+  "report": {
+    "relative": "report.json",
+    "bytes": 718998,
+    "blob": "3439c61309798e195104bae8b51e23e322ee1681"
+  },
+  "handoff": {
+    "relative": "edited-runtime-handoff.json",
+    "bytes": 18416,
+    "blob": "e75968cab8cb956e7b79e1d1b895ed87241a22d5"
+  },
+  "compiler_review": {
+    "git": "8bb6368d709e6fd105ee9a0f94bb45c848e78d5f",
+    "blob": "bc4c22070f4c73e18ebdb71f4bcdf3065794b47b"
+  },
+  "reason": "Root reviewed the actual completed 58 normal-mode CLI actors against frozen 4c974 whole programs, APIs, body/context/edit recipe, exact 10 causal refusals and full byte/stat8 preservation. Both atomic edits retained 0640 and reported fsync-completed. The selected compiled pair is the original transaction path/inode, complete after/provider bytes and final snapshot association; all actual tools remain unchanged. This approves only the completed transaction as a prerequisite for the separate 47-actor edited-runtime gate; no runtime success, native proof, public facts or edit/execution grant follows.",
+  "source": {
+    "relative": "work/compiled/main/source.vive",
+    "bytes": 769,
+    "blob": "8a75c0f9c17270ab690a26f54faa8486896d659d",
+    "identity": [
+      2096,
+      3223617,
+      769,
+      1794056906982557192,
+      1794056907154784353,
+      33184,
+      1000,
+      1
+    ]
+  },
+  "provider": {
+    "relative": "work/compiled/main/provider.vive",
+    "bytes": 1091,
+    "blob": "aa3cdb92e5f1d93ce57dcd991b9fdff7f07fb614",
+    "identity": [
+      2096,
+      3223591,
+      1091,
+      1794056880804878666,
+      1794056880804878666,
+      33184,
+      1000,
+      1
+    ]
+  }
+}
