@@ -11,24 +11,31 @@ Core contract 114 is integrated through `6931e5d90`. Root reviewed the condition
 fault/disposal changes and the complete `ifFault` declaration metadata. The
 paired references pass 20 contracts, 42 retained features, 24 resource profiles
 and 804 reviewed sources. This source intake is separate from an actual Linux
-tool refresh: installed ordinary tools still have the historical `fbc5e80fc` /
-`df857` authority until that refresh completes. The captured query remains the
-separately selected historical `540c` artifact.
+tool refresh. That refresh now passes at actual producing HEAD `b69645b1f`,
+with exactly the reviewed Core114 source. The captured query remains the
+separately selected historical `540c` artifact; original fbc observations retain
+their own producing tools.
 
 Before refreshing, Root preserved the three exact installed fbc tools in a
 private compressed archive and verified all 383,953,208 decompressed bytes.
-A guarded build recorder is prepared for `Vive`, `vive`, `declarations`,
-`nativeC` and `packageCore`. Its producing HEAD must be selected explicitly;
-its complete Core source must match reviewed `6931e5d90` / tree `a4fe3933`.
-Build success alone will not approve provider interfaces or client behavior.
+The guarded `Vive`/`vive`/`declarations`/`nativeC`/`packageCore` invocation took
+259.480 seconds; all four executable byte objects and identities changed. This
+is a warm invocation, not a cold compile-time claim. The separate five-actor
+[intake](tests/context/scoped-recovery/contraction/TOOLS.md) also passes: 9,959
+Core theorem declarations with only the permitted axioms, an exact complete
+Reader snapshot, independent conditional duties and a genuine held-Risk refusal.
+All 45 retained release members restore exactly and pass bounded saved inspection.
+The [fixed approval](tests/context/scoped-recovery/contraction/build-approval.json)
+is committed at `372c80cc9`. Client behavior remains a separate gate.
 
 The next trusted-origin [manual packet](tests/context/scope-origins/captured/variants/README.md)
 is frozen at `46cc118a0`, before executable variant source. It selects a wrong
 index label, omitted tracing and a closed captured query, each immediately paired
 with its original healthy anchor in both Python modes: twelve workers proposed.
-Three private worker drafts now await independent source/full43-map review.
-Approvals, installation identities, receiver/controller and launches remain
-unrun. The packet separates 20 predicted snapshot invocations, 18 predicted
+Three [known workers](tests/context/scope-origins/captured/variants/SOURCE.md)
+pass Root and independent source/full43-proposal review and are committed at
+`33c123088`. External approvals, installation identities, receiver/controller and
+launches remain unrun. The packet separates 20 predicted snapshot invocations, 18 predicted
 child attempts and twelve queries that healthy replies would report; there is
 no independent inner-process counter. N06/N07/N09/N10 remain queued separately.
 
@@ -49,6 +56,14 @@ four artifacts, with eight owned executable retirements. It is unrun pending
 fresh tools, provider/owner-model intake and a reviewed driver. Jeff independently
 reviewed the selected guard/consumption/sentinel expectations; that is source
 review, not the new runtime result.
+
+The [Linux process helper](tests/cross_layer/LINUX-PROCESSES.md) at `fb8bf7aeb`
+keeps pipe IO separate from reaping and retains the leader through group cleanup.
+All twelve deterministic fake methods pass normally and under `-O`; discovery
+also passes and leaves subsequent ordinary Surface imports allowed. The six-case
+real owned-process smoke plan is being frozen separately. Keep the generic helper
+unchanged and track its portable race fix in #325. No A execution is selected
+until the real transport gate and complete driver review finish.
 
 ## Completed qualifications to preserve
 
@@ -77,9 +92,9 @@ producers, inode identities or observations after a source update.
 
 ## Continue in this order
 
-1. Publish the focused checkpoint, then perform the actual Core114 Linux refresh.
-   Record full tool bytes/identities and source closure, audit the relevant proofs
-   and inspect the genuine provider interfaces before new client execution.
+1. Publish the focused checkpoint, then qualify the Linux process helper against
+   the frozen real owned-process smoke controls. Core114 build/intake is complete;
+   preserve its exact tools, source closure, independent literals and raw evidence.
 2. Finish the three trusted worker source approvals and bounded qualification.
    Keep the remaining causal groups distinct; do not widen ordinary requests or
    shorten complete frames to rescue overflow.

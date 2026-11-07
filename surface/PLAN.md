@@ -103,11 +103,17 @@ API comparisons, sixteen emissions and exact normal/optimized products. Its
 63-member evidence asset passes standard restore and bounded saved inspection.
 The body saves twenty tokens while Core text grows slightly; fresh native size,
 performance and complete task cost remain unmeasured. Preserve both findings.
-Core114 source is integrated at `6931e5d90`; refresh the actual Linux tools,
-review genuine provider/owner-model inputs, then execute A's separately reviewed
+Core114 source is integrated at `6931e5d90`. Its actual Linux
+[build and five-actor intake](tests/context/scoped-recovery/contraction/TOOLS.md)
+now pass at producing HEAD `b69645b1f`, including the exact complete Reader
+snapshot, 9,959 theorem-dependency audit and independent conditional-duty checks.
+The four tool objects and approval are fixed at `372c80cc9`; all 45 raw evidence
+members restore exactly. Next qualify the separate Linux process helper against
+real owned-process controls, finish driver/owner-model review, then execute A's
 four-artifact behavior gate with the unchanged fourteen histories. Existing
-fbc/540c tools retain historical authority until explicitly replaced; source or
-spec parity alone never authorizes reusing their runtime claims for new tools.
+fbc/540c observations retain historical authority; no earlier runtime claim is
+relabelled for these new tools. The generic process-helper race and portable fix
+remain tracked separately in #325.
 
 The [source screen](tests/pattern-in-scope/SOURCE-COST.md) counts190/194 pattern
 tokens versus260/266 for the helper, or445/449 versus515/521 with the provider.
