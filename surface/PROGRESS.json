@@ -564,15 +564,15 @@
       "surface/tests/pattern-in-scope/"
     ],
     "current_Core": {
-      "integrated_upstream": "6931e5d90bdb01aae936c0c19f94cbeb8b620cca",
-      "Core_source_checkpoint": "6931e5d90bdb01aae936c0c19f94cbeb8b620cca",
-      "merge": "fbc5e80fc795024f12d9307a948958c1de44eb11",
+      "integrated_upstream": "554c1981ea53826ae975e4eb928174c3d97d9b25",
+      "Core_source_checkpoint": "554c1981ea53826ae975e4eb928174c3d97d9b25",
+      "merge": "ea982a2e3d12e01167d235bbc02a45aa59876984",
       "actual_incremental_build": "b69645b1f8b7d5a3ac2365ecddbfcc3d18cdb32a",
       "build_approval": "372c80cc98b3d6942a811e54fc7541cf126c1f88",
       "source_tool_review": "372c80cc98b3d6942a811e54fc7541cf126c1f88",
       "executable_observation": "All4actual ELF byte objects and identities changed in completed Core114 warm build;259.480s invocation, no cold/link/reproducibility theorem.",
       "theorem_audit": "9959publictheoremdeclarations; permittedpropext,Quot.sound,Classical.choice; actualLean4.19postbuildintake",
-      "peer_scope": "Jeff published contract114/#323. His 18 dual-host outcomes and 240-fixture paired gate remain peer evidence.",
+      "peer_scope": "JeffreportsCore115M5conformance245fixtures/23numeric/58nativestorage/4Rust-host plusXeonlibrary/theoremcontrols; thesearepeerresults, notfreshRootexecution.",
       "tool_installation_Core_tree": "a4fe3933b83376b24e061ef6fb1be48155581293",
       "source_tool_review_scope": "Exact actualb696/Core6931a4fe build/fourtools, full independent Reader snapshot and conditional-duties/held-Risk checks; no A/runtime/native-proof result.",
       "critical_input_count": 18,
@@ -580,12 +580,21 @@
         "core/ViveKeySource.lean",
         "core/ViveScanSources.lean"
       ],
-      "current_Core_tree": "a4fe3933b83376b24e061ef6fb1be48155581293",
-      "current_source_intake": "Actual four-executable Linux refresh and separate five-actor proof/Reader/metadata intake pass;45 exact release members restored and saved-audited.",
-      "paired_reviewed_sources": 804,
+      "current_Core_tree": "7b5a248c7b34a957d6666bf76b84032aa2b5b155",
+      "current_source_intake": "Core115source/pairedreference reviewed; matchedRootLinuxbuild/intakepending. PreviousCore114buildb696/a4fe/372ctools retainexacthistoricalauthority.",
+      "paired_reviewed_sources": 807,
       "build_approval_path": "surface/tests/context/scoped-recovery/contraction/build-approval.json",
       "build_report_blob": "87a04069ddcc987b42b90748373d8cea45667faa",
-      "intake_report_blob": "6f59760a7c202aca507d7ff99aea1b78a957f2d4"
+      "intake_report_blob": "6f59760a7c202aca507d7ff99aea1b78a957f2d4",
+      "source_boundary_review": "48ee9ea173ce7321427f14081b182f074b37d02d",
+      "installed_tool_status": "Core114actualbuild/approval retained; do nottreatoldtoolsasmatchedCore115",
+      "pre_refresh_backup": {
+        "archive_bytes": 199806607,
+        "raw_bytes": 558276912,
+        "sha256": "4f084d4d7514d51c510d22e08f6b2ec51d0c40b9471b37d759a45ea7b7a74751",
+        "decompressed_verified": true,
+        "installed_files_modified": false
+      }
     },
     "qualifications": {
       "edited_Source_admission": "docs/research/results/surface-custody-context/focused-edit-admission-summary.json",
@@ -672,11 +681,12 @@
         "producers_inputs_cache_and_release": "preserved"
       }
     },
-    "status": "remaining-causal-variants-and-public-context-next",
+    "status": "Core115-matched-tool-refresh-and-remaining-origin-plans",
     "published_checkpoint": "b69645b1f8b7d5a3ac2365ecddbfcc3d18cdb32a",
-    "summary": "A176with28Reference/56native and8retirements plus555restoredmembers iscomplete. Twelve trusted-origin workers with6healthy6fault passoriginal/restored savedinspection andall139release members. RemainingN06/N07/N09/N10manualplan, publiccontext/editor andminimum2xwhole-agent gates remainopen. Core#7source48ee reviewedonly; pairededition/integration/newactualtools pending.",
+    "summary": "ReviewedCore115source/pairededition integrated withallMogballcommitsandcurrentSurfaceA/#324progress preserved. LastactualRoottools remainCore114b696/a4fe/372c;fourELFsbackedupand558276912rawbytesverifiedbeforependingrefresh. CompletedA176/555membersand12workers/139memberskeeporiginalpins. RemainingN06/N07/N09/N10manualplan/N07healthyprerequisite/publiccontext/editor/minimum2xcostsremainopen.",
     "next_design": "surface/PLAN.md",
     "next": [
+      "Execute separatelyreviewed matchedCore115build/fulltoolintake beforeclaimingnewLinuxCore/nativeconformance; preserveexactCore114backup/historicalresults.",
       "Review/freeze remainingN06/N07/N09/N10manualinterventions beforecode; preserve completedsource/runtime/savedqualifications.",
       "Freeze remainingN06/N07/N09/N10 manual interventions before code, then boundedqualification; do notwiden requests orrescue incompleteframes.",
       "Review isolatedCore#7exactcandidate/pairedspecnotes beforelanding; namedCorelibrary changes donot automaticallyqualify Surfacebindings.",
@@ -1050,14 +1060,16 @@
     },
     "incoming_Core_candidate": {
       "revision": "48ee9ea173ce7321427f14081b182f074b37d02d",
-      "status": "source-only review; not integrated",
+      "status": "integrated-source-and-paired115;matchedRootLinuxbuild/intakepending",
       "surface_grammar_host_ABI_blocker": false,
       "conditions": [
         "Review pairededition andVC003/004/005/007 source lock",
         "Requalify concrete providers forzero-reserve capacity/allocation/refusal histories",
         "Newtext/ref/UTF16/callback APIs requirequalified Surfacebindings",
         "Currentb696/a4fe/372ctools and540ccapturedquery retainhistoricalpins; freshmatchedtoolsneededfornewnativeclaims"
-      ]
+      ],
+      "final_candidate": "554c1981ea53826ae975e4eb928174c3d97d9b25",
+      "integration": "ea982a2e3d12e01167d235bbc02a45aa59876984"
     }
   },
   "history": {

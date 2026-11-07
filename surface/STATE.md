@@ -7,16 +7,20 @@ periodic coordination. Preserve other teams’ work and active qualification hol
 
 ## Current work
 
-Core contract 114 is integrated through `6931e5d90`. Root reviewed the conditional
-fault/disposal changes and the complete `ifFault` declaration metadata. The
+Core contract 115 is integrated through `ea982a2e3`, preserving the reviewed
+`554c1981e` candidate and all contributor commits. Root reviewed the library,
+cursor-vacancy analysis/proof and paired-reference changes. Zero-reserve
+collections move allocation/refusal points; new text, reference and callback
+operations still need qualified Surface bindings. The
 paired references pass 20 contracts, 42 retained features, 24 resource profiles
-and 804 reviewed sources. This source intake is separate from an actual Linux
-tool refresh. That refresh now passes at actual producing HEAD `b69645b1f`,
-with exactly the reviewed Core114 source. The captured query remains the
+and 807 reviewed sources. This source intake is separate from a matched Linux
+tool refresh, which is next. The last qualified Root tools were built at
+`b69645b1f`, with exactly the reviewed Core114 source; they remain historical
+after this source advances. The captured query remains the
 separately selected historical `540c` artifact; original fbc observations retain
 their own producing tools.
 
-Before refreshing, Root preserved the three exact installed fbc tools in a
+Before the earlier refresh, Root preserved the three exact installed fbc tools in a
 private compressed archive and verified all 383,953,208 decompressed bytes.
 The guarded `Vive`/`vive`/`declarations`/`nativeC`/`packageCore` invocation took
 259.480 seconds; all four executable byte objects and identities changed. This
@@ -26,7 +30,9 @@ Core theorem declarations with only the permitted axioms, an exact complete
 Reader snapshot, independent conditional duties and a genuine held-Risk refusal.
 All 45 retained release members restore exactly and pass bounded saved inspection.
 The [fixed approval](tests/context/scoped-recovery/contraction/build-approval.json)
-is committed at `372c80cc9`. Client behavior remains a separate gate.
+is committed at `372c80cc9`. Before the pending Core115 refresh, all four exact
+Core114 tools were backed up and all 558,276,912 decompressed bytes verified.
+Jeff's new M5/Xeon Core115 runs remain peer evidence until separately replayed.
 
 The next trusted-origin [manual packet](tests/context/scope-origins/captured/variants/README.md)
 is frozen at `46cc118a0`, before executable variant source. It selects a wrong
@@ -112,7 +118,8 @@ producers, inode identities or observations after a source update.
 
 ## Continue in this order
 
-1. Review the remaining causal groups' manual interventions before implementation.
+1. Refresh the matched Core115 tools and intake; review the remaining causal
+   groups' manual interventions before implementation.
    Twelve paired workers, A176, their restored evidence, Core114 intake and the real process gate are complete;
    preserve its exact tools, source closure, independent literals and raw evidence.
 2. Freeze the remaining causal variants before implementation and qualification.
