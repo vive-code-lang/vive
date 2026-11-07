@@ -1,0 +1,100 @@
+{
+  "schema": "pattern-in-scope-source-checkpoint/1",
+  "status": "source-only-checks-pass-runtime-unrun",
+  "source_revision": "65529508be20308ff21bb62931ca2be5a55ccfcf",
+  "commands": [
+    {
+      "argv": [
+        ".venv/bin/python",
+        "-m",
+        "unittest",
+        "surface.tests.component.test_pattern_in_scope",
+        "surface.tests.component.test_single_owner_profile",
+        "surface.tests.component.test_pattern_scope_composition",
+        "surface.tests.component.test_failure_scope_experiment",
+        "surface.tests.component.test_nested_owners",
+        "surface.tests.component.test_owner_bindings",
+        "surface.tests.component.test_transition_bindings",
+        "-q"
+      ],
+      "methods": 70,
+      "elapsed_seconds": "7.731",
+      "returncode": 0,
+      "mode": "normal",
+      "scope": "Retained declaration metadata; provider/process sentinels in the new contract suites."
+    },
+    {
+      "argv": [
+        ".venv/bin/python",
+        "-O",
+        "-m",
+        "unittest",
+        "surface.tests.component.test_pattern_in_scope",
+        "surface.tests.component.test_single_owner_profile",
+        "surface.tests.component.test_pattern_scope_composition",
+        "surface.tests.component.test_failure_scope_experiment",
+        "surface.tests.component.test_nested_owners",
+        "surface.tests.component.test_owner_bindings",
+        "surface.tests.component.test_transition_bindings",
+        "-q"
+      ],
+      "methods": 70,
+      "elapsed_seconds": "7.446",
+      "returncode": 0,
+      "mode": "optimized",
+      "scope": "Same explicit Source refusals, normal rechecks and emitters; no actual Core/native."
+    },
+    {
+      "argv": [
+        ".venv/bin/python",
+        "scripts/specs.py",
+        "--check"
+      ],
+      "returncode": 0,
+      "scope": "20 contracts,42 features,24 resource profiles,798 reviewed sources,8 grammar examples."
+    }
+  ],
+  "earlier_broader_regression": {
+    "argv": [
+      ".venv/bin/python",
+      "-m",
+      "unittest",
+      "discover",
+      "-s",
+      "surface/tests",
+      "-p",
+      "test_*.py",
+      "-q"
+    ],
+    "actual_HEAD": "1ae0983b062034f326f1007d1168535f8c8b8f38",
+    "uncommitted_feature": true,
+    "methods": 1893,
+    "elapsed_seconds": "476.840",
+    "returncode": 0,
+    "limits": "Run before29098 Core merge, with the subsequently committed Source changes. This is not a clean fixed-revision Core/native qualification."
+  },
+  "independent_inputs": {
+    "base": "6e5e919bb606f3e077a5bf39064daff8a24f441d",
+    "budget": "e2a2587f9c3725aa349f75c33df6aa939ab1094b",
+    "additions": "e7a1f0930b4b80114d247baf059f9fe0b2097466"
+  },
+  "review_controls": {
+    "findings": "Before fixing, named-sum and explicit-target negatives reproduced4 expected-refusal failures across2 methods. Ordinary-match positives already admitted. Final typed restrictions pass normally/-O.",
+    "additional_controls": "Taking RHS refusal with ordinary-match positive, imported mixed refusal and root mixed/unmarked-import admission.",
+    "fixture_policy": "Original72 policy answers, APIs, Source and budget packets unchanged; historical C12 explicitly adopted."
+  },
+  "documents": {
+    "spec_browser": "docs/spec/results/browser.json",
+    "site_integrity": "docs/vive/results/site-integrity.json",
+    "scope": "16 Chromium theme/viewport cases plus reader/motion/offline/keyboard;608 pages/107176 local links. Selected checks, not a complete WCAG audit."
+  },
+  "remaining": [
+    "New actual Core build and Root-reviewed tool/provider intake after315/64.",
+    "Frozen actual Reference/native replay and genuine matched VariantCall refusal.",
+    "Normal CLI/edit/preservation, saved auditing/retention and complete-agent/strong direct-Core costs."
+  ],
+  "limits": [
+    "Typed variant/transition producer closure cases are metadata-only, not matched Source/native qualification.",
+    "No static Core parity, native theorem, whole-agent/minimum2x, execution-speed or deployment-size claim."
+  ]
+}

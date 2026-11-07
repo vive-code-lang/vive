@@ -579,7 +579,8 @@
       "new_root_inputs": [
         "core/ViveKeySource.lean",
         "core/ViveScanSources.lean"
-      ]
+      ],
+      "current_Core_tree": "84eeca00015c02223d90a3b13df8e344a64d3771"
     },
     "qualifications": {
       "edited_Source_admission": "docs/research/results/surface-custody-context/focused-edit-admission-summary.json",
@@ -602,7 +603,9 @@
       "maintenance_cost_study": "surface/authoring/resources/maintenance/results/study-01.json",
       "pattern_scope_runtime": "surface/tests/pattern-scope-composition/results/summary.json",
       "pattern_scope_followups": "surface/tests/pattern-scope-composition/results/followups-summary.json",
-      "pattern_scope_source_cost": "surface/tests/pattern-scope-composition/results/source-counts.json"
+      "pattern_scope_source_cost": "surface/tests/pattern-scope-composition/results/source-counts.json",
+      "pattern_in_scope_source": "surface/tests/pattern-in-scope/results/source-checks.json",
+      "pattern_in_scope_source_counts": "surface/tests/pattern-in-scope/results/source-counts.json"
     },
     "constraints": [
       "Paired draft99/contract110 adds one root-defined scalar Result pattern after one using marker, one simultaneous owner. Ordinary errors, nonmixed profiles, owning/VariantCall restrictions and raw/final budgets remain. Named sums, imported mixed functions, loops, explicit targets/instances and taking prefix/RHS calls remain temporary exclusions.",
@@ -708,7 +711,9 @@
         "scope": "Final Source contents before29098 merge; Core targets unrun."
       },
       "runtime": "pending-new-actual-Core-build-intake-and-frozen-replay",
-      "guards": "Five informed review controls include named sum, explicit targets, taking RHS, imported mixed refusal and root/unmarked import admission. Original72 manual policy answers unchanged."
+      "guards": "Five informed review controls include named sum, explicit targets, taking RHS, imported mixed refusal and root/unmarked import admission. Original72 manual policy answers unchanged.",
+      "implementation": "65529508be20308ff21bb62931ca2be5a55ccfcf",
+      "fixed_source_checks": "surface/tests/pattern-in-scope/results/source-checks.json"
     }
   },
   "history": {
