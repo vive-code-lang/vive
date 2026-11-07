@@ -11,6 +11,7 @@ import tempfile
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "hash-storage"))
 from client import BIN, CORE, prepare, prepare_owners
+from hash_backing import BACKING
 
 MAX = (1 << 64) - 1
 WORDS = """set i 0
@@ -46,13 +47,6 @@ def source(tmp, kind, owned):
     return src
 
 
-def room(kind, minimum):
-    n = 6 if kind == "map" else 4
-    while n < minimum:
-        n *= 2
-    return n
-
-
 def model(kind, case, owned, deny):
     reserve, n, holes, mode, bound = case
     tried = 0
@@ -66,7 +60,7 @@ def model(kind, case, owned, deny):
         return ordinal if ordinal != deny else None
 
     def backing():
-        return all(alloc() is not None for _ in range(1 if kind == "map" else 2))
+        return all(alloc() is not None for _ in range(BACKING[kind].allocations))
 
     def owner(tag):
         ordinal = alloc()
@@ -76,18 +70,18 @@ def model(kind, case, owned, deny):
         return True
 
     def failed():
-        return (0,0,tried),events,None
+        return (0,0,tried),events,None,None
 
-    if not backing():
+    cap = BACKING[kind].reserve(reserve)
+    if cap and not backing():
         return failed()
-    cap = room(kind,reserve)
     for i in range(n):
         if owned and not owner(i):
             return failed()
         if len(live) == cap:
             if not backing():
                 return failed()
-            cap *= 2 if kind == "map" else 4
+            cap = BACKING[kind].grow(cap)
         live.add(i)
     if holes:
         for i in range(0,n,2 if holes == 1 else 1):
@@ -98,10 +92,10 @@ def model(kind, case, owned, deny):
     if mode == 0:
         success = bound != MAX
         if success and len(live)+bound > cap:
-            target = room(kind,len(live)+bound)
+            target = BACKING[kind].reserve(len(live)+bound)
     elif mode == 2 or bound < cap:
-        target = room(kind,max(len(live),bound if mode == 1 else 0))
-    if success and target != cap:
+        target = BACKING[kind].reserve(max(len(live),bound if mode == 1 else 0))
+    if success and target and target != cap:
         success = backing()
     h = 7
     fields = [int(success),1,len(live)]
@@ -109,7 +103,7 @@ def model(kind, case, owned, deny):
         fields += [int(i in live) for i in range(n+1)]
     for x in fields:
         h = (h*33+x) & MAX
-    return (1,h,tried),events,success
+    return (1,h,tried),events,success,target if success else cap
 
 
 def run_rows(exe, rows):
@@ -162,7 +156,7 @@ def run(tmp, sanitize):
                 answers=run_rows(rust,[(family,*c) for c in cases])
                 assert len(answers)==len(cases)
                 for c,line in zip(cases,answers,strict=True):
-                    expected,_,_=model(kind,c,False,-1)
+                    expected,_,_,_=model(kind,c,False,-1)
                     assert int(line)==expected[1],(kind,c,line,expected)
             trials=[(c,-1) for c in cases]
             for c in cases:
@@ -172,7 +166,7 @@ def run(tmp, sanitize):
                     trials.extend((c,d) for d in range(count+1))
             lines=run_rows(exe,[(*c,d) for c,d in trials]); releases=refs=refusals=setup=0
             for i,((c,d),line) in enumerate(zip(trials,lines,strict=True)):
-                hdr,events,success=model(kind,c,owned,d)
+                hdr,events,success,_=model(kind,c,owned,d)
                 data=line.split()
                 assert tuple(map(int,data[:3]))==hdr,(kind,owned,c,d,hdr,data[:3])
                 observed=[tuple(map(int,v.split(","))) for v in data[3:]]

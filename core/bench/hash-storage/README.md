@@ -2,6 +2,15 @@
 
 A shared map reference reports the number of entries that fit before insertion grows the table. The map uses three quarters of its physical buckets. A shared set reference reports the dense key capacity, including slots reusable after removals. Clear disposes of all residents while retaining the backing. A set also resets its bucket heads, free list and high-water mark. It reuses its separate metadata allocation. A set that already has zero live keys skips the directory scan. The native allocator still supplies initial storage when the requested capacity is zero. [Map](../../std/owned_hash_map.vive) · [Set](../../std/owned_hash_set.vive) · [Sparse cleanup](../../std/sparse_clear.vive)
 
+Default construction and shrinking an empty table to fit leave zero capacity.
+The first insertion allocates one bucket store for a map or two stores for a
+set. If either allocation refuses, the caller recovers its original owners and
+can retry. The address checks in `owners.py` cover direct map insertion, a vacant
+map entry, set insertion and replacement. The packed lookup checks also exercise
+misses and removals against a table with no directory.
+
+## Earlier clear qualification
+
 A client cannot call clear with a live shared loan or an element type that requires explicit settlement. GCC 13 and Clang 18 independently passed these checks and the cases below. The native allocator recorded each original payload's allocation attempt, byte size and first word, and checked the paired second word at release. The five Lean facts establish capacity arithmetic, the set's insertion alternatives under its live/free partition, metadata bounds, first-occupied search and the custody of a taken value. The concrete clear loops still rely on the table representation and its disposer. [Functional corpus](check.py) · [Original-owner traces](owners.py) · [Reference facts](Storage.lean)
 
 | Per C compiler | Map | Set |

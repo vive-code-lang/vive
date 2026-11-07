@@ -2,7 +2,7 @@ import packed_bytes.vive
 import sparse_clear.vive
 
 # Each occupied bucket holds a key, its value and the key's cached hash.
-# Capacity is a power of two, with at most three quarters of its buckets live.
+# A nonempty backing is a power of two, with at most three quarters of its buckets live.
 private record HmBucket<K,V> hash:word key:K value:V
 private record HashMap<K,V> cells:slots<HmBucket<K,V>> mask:word
 private record MapEntry<K,V> map:HashMap<K,V> pos:word hash:word key:K
@@ -28,6 +28,7 @@ usable:
 more:
   le cap 9223372036854775807 else refused
   add cap cap cap
+  select.lt cap cap 8 8 cap
   jump size
 ready:
   return ok
@@ -38,7 +39,7 @@ end
 # reserve counts live entries, rather than raw buckets.
 proc map_init<K,V> in map?:HashMap<K,V> reserve:word ok map reserve err reserve
   locals cells:slots<HmBucket<K,V>> cap:word mask:word
-  set cap 8
+  set cap 0
   call hm_buckets cap reserve else refused
   slots.init cells cap else refused
   sub mask cap 1
@@ -224,7 +225,7 @@ usable:
 size:
   slots.len live cells
   select.lt need live minimum minimum live
-  set cap 8
+  set cap 0
   call hm_buckets cap need else refused
   call hm_rehash<K,V> cells mask cap else refused
 done:
@@ -265,8 +266,8 @@ private proc hm_insert_at<K,V> in cells:slots<HmBucket<K,V>> mask:word pos:word 
 usable:
   lt n limit -> insert grow
 grow:
-  le cap 9223372036854775807 else refused
-  add cap cap cap
+  add n n 1
+  call hm_buckets cap n else refused
   call hm_rehash<K,V> cells mask cap else refused
   drop pos
   call hm_gap<K,V> cells mask hash pos else refused

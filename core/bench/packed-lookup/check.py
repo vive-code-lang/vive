@@ -13,6 +13,7 @@ HERE = Path(__file__).resolve().parent
 CORE = HERE.parents[1]
 sys.path.insert(0, str(CORE))
 digest = import_module("bench.derived-keys.check").digest
+BACKING = import_module("bench.hash-storage.hash_backing").BACKING
 BIN = CORE / ".lake/build/bin"
 MASK = (1 << 64) - 1
 SEED = 14695981039346656037
@@ -48,14 +49,9 @@ def wire(keys):
 def build(kind, data, reserve):
     entries = {}
     pos = ordinal = 0
-    if kind == 'window_map':
-        cap, allocations = 8, 1
-        while reserve > cap * 3 // 4:
-            cap *= 2
-    else:
-        cap, allocations = 4, 2
-        while reserve > cap:
-            cap *= 2
+    backing = BACKING[kind.removeprefix('window_')]
+    room = backing.reserve(reserve)
+    allocations = backing.allocations if room else 0
     while pos < len(data):
         n = data[pos]
         start, pos = pos + 1, pos + 1 + n
@@ -64,12 +60,9 @@ def build(kind, data, reserve):
         key = data[start:pos]
         allocations += int(bool(key)) + int(kind == 'window_map')
         if key not in entries:
-            if kind == 'window_map' and len(entries) == cap * 3 // 4:
-                allocations += 1
-                cap *= 2
-            elif kind == 'window_set' and len(entries) == cap:
-                allocations += 2
-                cap *= 4
+            if len(entries) == room:
+                allocations += backing.allocations
+                room = backing.grow(room)
             entries[key] = ordinal
         ordinal += 1
     return True, entries, allocations
@@ -122,6 +115,8 @@ def cases():
         key = keys[0] if keys else b'x'
         for reserve in (0, len(keys)):
             attempts = max(build(k, data, reserve)[2] for k in ('window_map', 'window_set'))
+            # Exercise each backing allocation ordinal even when the table stays empty.
+            attempts = max(attempts, *(backing.allocations for backing in BACKING.values()))
             for deny in range(attempts + 2):
                 rows.add((data, b'p' + key + b'q', 1, len(key), reserve, deny))
     for data in (b'\x08abc', b'\x01q\xffshort'):

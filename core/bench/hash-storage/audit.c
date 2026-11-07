@@ -2,9 +2,10 @@
 #include "unit.c"
 
 int main(void) {
-    unsigned reserve,n,holes,refill;
+    uint64_t reserve,n,holes,refill;
     int denied;
-    while (scanf("%u %u %u %u %d",&reserve,&n,&holes,&refill,&denied)==5) {
+    while (scanf("%" SCNu64 " %" SCNu64 " %" SCNu64 " %" SCNu64 " %d",
+                 &reserve,&n,&holes,&refill,&denied)==5) {
         trace_begin(denied);
         uint64_t h=0;
 #ifdef CAP_ONLY
