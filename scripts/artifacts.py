@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
-"""Restore a retained Vive evidence group at its original paths."""
+"""Restore retained Vive evidence from a Git-maintained inventory."""
 import argparse
+import hashlib
 import json
 import os
-from pathlib import Path
+from pathlib import Path, PurePosixPath
+import re
 import shutil
+import stat
 import subprocess
 import sys
 import tarfile
@@ -13,6 +16,177 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 CATALOG = ROOT / 'docs/artifacts/catalog.json'
 REPO = 'vive-code-lang/vive'
+CACHE_FORMAT = 'evidence-cache-v1'
+CACHE_PREFIX = ('.research-cache', 'evidence', 'pattern-in-scope')
+
+
+def _relative(value, neutral=True):
+    if (type(value) is not str or not value or '\\' in value or any(ord(c) < 32 or ord(c) == 127 for c in value) or
+            value.startswith('/') or PurePosixPath(value).as_posix() != value or
+            any(part in ('.', '..') for part in value.split('/')) or
+            (neutral and any(part in ('.local', '.git', '.research-cache') for part in value.split('/')))):
+        raise ValueError('unsafe evidence inventory path')
+    value.encode('utf-8')
+    return value
+
+
+def _strict_json(raw):
+    def pairs(rows):
+        result = {}
+        for key, value in rows:
+            if key in result:
+                raise ValueError('duplicate inventory JSON key')
+            result[key] = value
+        return result
+    def bad(value):
+        raise ValueError('noninteger inventory number: ' + value)
+    return json.loads(raw, object_pairs_hook=pairs, parse_float=bad, parse_constant=bad)
+
+
+def cache_inventory(entry):
+    required = {'restore_format', 'tag', 'asset', 'directory', 'inventory', 'bytes'}
+    if not required <= set(entry) <= required | {'source_revision'}:
+        raise ValueError('unknown/missing cache catalog fields; release-only format')
+    if (entry['restore_format'] != CACHE_FORMAT or type(entry['bytes']) is not int or entry['bytes'] < 0 or
+            not isinstance(entry['tag'], str) or not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._-]*', entry['tag']) or
+            not isinstance(entry['asset'], str) or not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._-]*\.tar\.gz', entry['asset'])):
+        raise ValueError('invalid cache catalog entry')
+    if 'source_revision' in entry and (type(entry['source_revision']) is not str or
+            not re.fullmatch('[0-9a-f]{40}', entry['source_revision'])):
+        raise ValueError('full producing source revision required')
+    parts = PurePosixPath(_relative(entry['directory'], neutral=False)).parts
+    if len(parts) != 4 or parts[:3] != CACHE_PREFIX or not re.fullmatch('[a-z0-9][a-z0-9-]*', parts[3]):
+        raise ValueError('unknown evidence cache target root')
+    inventory = _relative(entry['inventory'])
+    if (PurePosixPath(inventory).parts[:3] != ('docs', 'artifacts', 'inventories') or
+            len(PurePosixPath(inventory).parts) != 4 or not inventory.endswith('.json')):
+        raise ValueError('inventory must be a direct maintained inventory JSON file')
+    path = ROOT / inventory
+    if path.resolve() != path or not stat.S_ISREG(path.lstat().st_mode):
+        raise ValueError('nonregular/redirected maintained inventory')
+    value = _strict_json(path.read_bytes())
+    if (type(value) is not dict or set(value) != {'format', 'files'} or
+            value['format'] != 'vive-evidence-cache-inventory/1' or type(value['files']) is not list or
+            not 0 < len(value['files']) <= 20000):
+        raise ValueError('invalid evidence cache inventory')
+    files = {}
+    for row in value['files']:
+        if type(row) is not dict or set(row) != {'path', 'bytes', 'mode', 'sha256'}:
+            raise ValueError('invalid evidence member record')
+        member = _relative(row['path'])
+        if (member in files or type(row['bytes']) is not int or row['bytes'] < 0 or
+                type(row['mode']) is not str or not re.fullmatch('0[0-7]{3}', row['mode']) or
+                type(row['sha256']) is not str or not re.fullmatch('[0-9a-f]{64}', row['sha256'])):
+            raise ValueError('duplicate/invalid evidence member record')
+        files[member] = row
+    if any(str(parent) in files for member in files for parent in PurePosixPath(member).parents if str(parent) != '.'):
+        raise ValueError('overlapping evidence file members')
+    total = sum(row['bytes'] for row in files.values())
+    if total != entry['bytes'] or total > 256 * 1024 * 1024:
+        raise ValueError('evidence inventory byte total/bound differs')
+    return files
+
+
+def _cache_dirs(path, create=False):
+    """Walk only the selected canonical cache hierarchy; never follow a link."""
+    current = ROOT
+    for part in path.relative_to(ROOT).parts:
+        current /= part
+        if not os.path.lexists(current):
+            if not create:
+                return False
+            current.mkdir()
+        if current.resolve() != current or not stat.S_ISDIR(current.lstat().st_mode):
+            raise ValueError('nonregular/redirected cache directory')
+    return True
+
+
+def _cache_match(path, row):
+    if path.resolve() != path or not stat.S_ISREG(path.lstat().st_mode):
+        raise ValueError('nonregular/redirected cache member')
+    with os.fdopen(os.open(path, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW), 'rb') as data:
+        before = os.fstat(data.fileno())
+        if not stat.S_ISREG(before.st_mode):
+            raise ValueError('nonregular opened cache member')
+        digest = hashlib.sha256()
+        while chunk := data.read(1024 * 1024):
+            digest.update(chunk)
+        after = os.fstat(data.fileno())
+    stable = lambda info: (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns,
+                           info.st_ctime_ns, info.st_mode, info.st_uid, info.st_gid, info.st_nlink)
+    if (before.st_size != row['bytes'] or stat.S_IMODE(before.st_mode) != int(row['mode'], 8) or
+            digest.hexdigest() != row['sha256'] or stable(before) != stable(after)):
+        raise ValueError('existing cache member differs; never overwrite')
+
+
+def _cache_existing(dest, files):
+    if not _cache_dirs(dest):
+        return set()
+    directories = {str(parent) for name in files for parent in PurePosixPath(name).parents if str(parent) != '.'}
+    present = set()
+    for path in dest.rglob('*'):
+        relative = path.relative_to(dest).as_posix()
+        if path.resolve() != path or path.is_symlink():
+            raise ValueError('redirected cache node')
+        if stat.S_ISDIR(path.lstat().st_mode) and relative in directories:
+            continue
+        if relative not in files:
+            raise ValueError('unknown node in evidence cache target')
+        _cache_match(path, files[relative]); present.add(relative)
+    return present
+
+
+def restore_cache(entry, source):
+    """Release-only new assets; verified resumable per-file publication."""
+    files = cache_inventory(entry)
+    if source not in ('auto', 'release'):
+        raise ValueError('cache evidence is release-only; no Git fallback')
+    dest = ROOT / entry['directory']
+    present = _cache_existing(dest, files)
+    missing = set(files) - present
+    if not missing:
+        return 0
+    with tempfile.TemporaryDirectory(prefix='vive-evidence-cache-') as temp:
+        work = Path(temp)
+        archive = download(entry, list(files), work, 'release')
+        staged = work / 'verified'; staged.mkdir()
+        with tarfile.open(archive) as tar:
+            archive_files = {}
+            for member in tar:
+                name = _relative(member.name)
+                if not member.isfile() or name in archive_files:
+                    raise ValueError('duplicate/nonregular evidence archive member')
+                archive_files[name] = member
+            if set(archive_files) != set(files):
+                raise ValueError('cache archive differs from exact inventory')
+            for name, row in files.items():
+                member = archive_files[name]
+                if member.size != row['bytes'] or member.mode != int(row['mode'], 8):
+                    raise ValueError('archive member size/mode differs')
+                target = staged / name; target.parent.mkdir(parents=True, exist_ok=True)
+                with tar.extractfile(member) as data, target.open('xb') as output:
+                    shutil.copyfileobj(data, output)
+                target.chmod(int(row['mode'], 8)); _cache_match(target, row)
+        # No destination writes occur until the entire archive has validated.
+        _cache_dirs(dest, create=True)
+        count = 0
+        for name in sorted(missing):
+            target = dest / name; _cache_dirs(target.parent, create=True)
+            # /tmp and the checkout may be different filesystems. The final
+            # no-overwrite link must use a verified same-directory temporary.
+            with tempfile.NamedTemporaryFile(dir=target.parent) as local:
+                with (staged / name).open('rb') as data:
+                    shutil.copyfileobj(data, local)
+                local.flush(); os.chmod(local.name, int(files[name]['mode'], 8))
+                _cache_match(Path(local.name), files[name])
+                try:
+                    os.link(local.name, target)
+                    count += 1
+                except FileExistsError:
+                    _cache_match(target, files[name])
+        if _cache_existing(dest, files) != set(files):
+            raise ValueError('incomplete cache publication')
+        return count
 
 
 def members(entry):
@@ -55,6 +229,10 @@ def download(entry, paths, directory, source):
 
 
 def restore(entry, source):
+    if 'restore_format' in entry:
+        if entry['restore_format'] != CACHE_FORMAT:
+            raise ValueError('unknown artifact restore format')
+        return restore_cache(entry, source)
     paths = members(entry)
     missing = {path for path in paths if not (ROOT / path).is_file()}
     if not missing:

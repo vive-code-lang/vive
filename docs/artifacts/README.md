@@ -30,6 +30,38 @@ The helper fills missing files at their original repository-relative paths and l
 
 The Surface component, evidence and full test targets and the spec tools restore the required `research` group automatically. The optional `count-resource` group holds file-observer transcripts, captured copies of fixed inputs and the first failed cleanup attempt. Restore it separately to inspect that run. Running `restore` without a group restores all catalogued groups.
 
+### Opt-in cached #316 evidence
+
+New pattern-in-scope release evidence may use `restore_format: evidence-cache-v1`.
+Its catalog `inventory` names an exact Git-maintained JSON file in
+`docs/artifacts/inventories/`; its `directory` is a dedicated
+`.research-cache/evidence/pattern-in-scope/<asset-id>` root. Neutral regular
+archive members restore below that directory. The existing `.research-cache/`
+exclusion suffices; do not add per-member ignore entries. Existing catalog
+entries and their original paths/ignore inventories/Git fallback stay unchanged.
+
+The inventory has format `vive-evidence-cache-inventory/1` and `files`, an array
+of exact `{path, bytes, mode, sha256}` records. Modes are four octal digits;
+byte counts are nonnegative integers and sum to catalog bytes. New entries are
+release-only: `git_source` and `tracked_members` are not allowed. `--from auto`
+requires release access and `--from git` refuses for this format.
+
+Curate only completed, explicitly selected evidence and notices. Do not archive
+the machine's `.local`, checkout/cache trees, credentials or configuration;
+neutral filenames do not sanitize content. Retain original receipt bytes and
+use explicit selected cache roots with readers that support relocated evidence.
+The inventory is a saved-byte check, not execution authentication or admission.
+
+Restore validates all archive paths/types/bytes/modes/hashes before publishing
+files and never overwrites an existing cache file. A conflicting/unknown node
+refuses. A publication failure may leave a verified partial prefix; a later
+explicit restore revalidates matching files and fills only missing members.
+No whole-asset atomicity, concurrent-writer or crash-durability promise follows.
+
+After download/restore, compare the manifest and run the selected saved reader
+before retiring the original evidence. This opt-in does not move or delete any
+legacy payload or change a frozen reader/qualification.
+
 ## Publish new evidence
 
 1. **Capture the run.** Start in a task directory or the runner's ignored output directory. Record the replay command, producing source and tool revisions, run conditions and outcome. For a partial run, say which stages completed.
