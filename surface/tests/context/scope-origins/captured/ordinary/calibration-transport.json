@@ -1,0 +1,49 @@
+{
+  "schema": "vive-scoped-origin-calibration-transport/1",
+  "status": "Root-selected source/data addendum before reader/controller repair; no calibration or fault target ran",
+  "selection": {
+    "git": "b6b5c860df77c72e9ce0717cc9049b54f45ad6d5",
+    "path": "surface/tests/context/scope-origins/captured/ordinary/selection.json",
+    "blob": "e5f9333da27262261736e4968d9074dc1c09b7f4"
+  },
+  "original_calibration": {
+    "git": "245e7c635ac024ddeac9c83f07a0d24c09735050",
+    "path": "surface/tests/context/scope-origins/captured/ordinary/CALIBRATION.json",
+    "blob": "318dcd682d7c1c035e8afd0fd81ec888783a8fe8"
+  },
+  "reason": "The verified restored historical image is mode0644, so its archived pathname cannot be argv0 for a direct Linux execution. The existing sealed worker transport is unaffected. This was found by source/file review before targets, not learned from a mismatching calibration.",
+  "original_image": {
+    "path": "docs/research/results/surface-custody-context/sealed-query/normal/inputs/declarations.elf",
+    "bytes": 37839408,
+    "blob": "720751b17e2af30bb204c480952f007eec9962aa",
+    "mode_at_review": 420,
+    "rule": "Never chmod, overwrite or retire the archived original"
+  },
+  "owned_image": {
+    "path": "/tmp/vive-origin-faults-20261107-01/query/calibration.elf",
+    "bytes": 37839408,
+    "blob": "720751b17e2af30bb204c480952f007eec9962aa",
+    "mode": 448,
+    "fresh": true
+  },
+  "calibrations": [
+    "C-good-Reader",
+    "C-bogus-Core65"
+  ],
+  "changed_field": "Only argv[0] for both direct calibrations is the owned_image.path; source CALIBRATION literals stay immutable",
+  "unchanged": [
+    "Provider argv, exact provider bytes/path, cwd and LC_ALL=C/TZ=UTC environment",
+    "Complete positive snapshot and exact negative exit65/empty stdout/diagnostic stderr",
+    "Two direct calibrations first, then forty unchanged workers;42 total target actors",
+    "Original artifact/owner byte and identity guards; original corpus/runtime/source associations",
+    "Original sealed worker artifact pathname and exact43-member installation",
+    "All selected request floats, Booleans, refusal stages and original saved controls"
+  ],
+  "requirements": [
+    "Freeze and independently check the adjusted trusted reader/manual assembler before repairing controller source",
+    "Create only the fresh owned exact-byte image after source review; verify bytes and mode before/after each calibration and finally",
+    "Preserve first sealed-v1 controller and its passing pure receipts as an unexecuted pre-target defect",
+    "Review/freeze repaired controller before actual targets; no changed executable bytes, helper variant, raised budget or new target actor"
+  ],
+  "limits": "Owned pathname/execute-mode transport only; no source-equivalence proof, target observation, worker-child exit counter or broader fault qualification"
+}
