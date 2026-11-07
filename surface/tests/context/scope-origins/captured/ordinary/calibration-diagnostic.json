@@ -1,0 +1,77 @@
+{
+  "schema": "vive-scoped-origin-calibration-diagnostic/1",
+  "status": "Explicit source-derived literal correction after preserved first calibration failure; no worker was launched",
+  "source_git": "540c6c0c66f4e9baa93104aa3425f636ea90939b",
+  "original_calibration": {
+    "git": "245e7c635ac024ddeac9c83f07a0d24c09735050",
+    "path": "surface/tests/context/scope-origins/captured/ordinary/CALIBRATION.json",
+    "blob": "318dcd682d7c1c035e8afd0fd81ec888783a8fe8"
+  },
+  "calibration_id": "C-bogus-Core65",
+  "old_expected_stderr": "/tmp/vive-origin-faults-20261107-01/providers/bad.vive: line 1: expected an import, type, record, resource, procedure, method, binding, table or map declaration\n",
+  "expected_stderr": "/tmp/vive-origin-faults-20261107-01/providers/bad.vive:1: expected an import, type, record, resource, procedure, method, binding, table or map declaration\n",
+  "source_review": [
+    {
+      "path": "core/Vive/Source/Module.lean",
+      "blob": "5a0a4459a59ff5265e1e392bb9aec150e0bdfd7e",
+      "lines": [
+        13,
+        105
+      ],
+      "finding": "Source.Line.location uses PATH: line N, but its parse default accepts bogus as a generic declaration, so this is not the rejecting formatter."
+    },
+    {
+      "path": "core/Vive/Frontend.lean",
+      "blob": "033bd9a9c55df554c7734abe30a870273a356f7b",
+      "lines": [
+        293,
+        301,
+        341
+      ],
+      "finding": "parseModule converts each Source.Line to Core.Line with location PATH:number. Unknown declaration throws that location plus Syntax.expectedDeclaration."
+    },
+    {
+      "path": "core/Vive/Core/Syntax/RawProc.lean",
+      "blob": "b7f5781cda7ad106aff5d24ad99d90af8f961e72",
+      "lines": [
+        10,
+        11
+      ],
+      "finding": "expectedDeclaration supplies the unchanged complete diagnostic message."
+    },
+    {
+      "path": "core/Vive/Core/Declarations/Projection.lean",
+      "blob": "36889991dbc5f0487487b115ecff96f24a36f7c1",
+      "lines": [
+        209,
+        223,
+        238
+      ],
+      "finding": "The --snapshot path loads Source then calls ofFiles; Result.error is printed by IO.eprintln and returns65. No IO exception or Source loader rejection supplies this diagnostic."
+    }
+  ],
+  "first_attempt": {
+    "producer": "86f212cb0de611355621791698d338adf2c8db2e",
+    "report_bytes": 42875,
+    "report_blob": "1e22700d58d29d6a861a1a5c33ab518fcf85549b",
+    "actual_process_exit": 1,
+    "calibrations_completed": 2,
+    "calibrations_validated": 1,
+    "workers": 0,
+    "saved_reader_calls": 0,
+    "failure": "ReaderError calibration-stderr; preserve complete original report/streams/inputs unchanged"
+  },
+  "change": "Only the bad direct calibration expected_stderr changes from the loader-style prefix to the actual Frontend source-defined prefix. The original CALIBRATION and FREEZE stay immutable.",
+  "unchanged": [
+    "Bad provider six bytes and canonical path, exact artifact/owner image and approved transport",
+    "Bad calibration exit65 and empty stdout; complete good calibration snapshot/environment",
+    "All forty worker requests/replies, stage expectations, whole-frame limits and immutable original corpus",
+    "Two calibrations before forty workers, then630 saved-reader calls; first failed2actors counted separately"
+  ],
+  "required_next": [
+    "Freeze independently assembled reader/manual correction before controller pin update",
+    "Reject the old loader-style prefix rather than accepting either spelling or matching only a suffix",
+    "Preserve first actual attempt and prove safe ownership before retiring/restaging its task-owned /tmp inputs for a fresh retry"
+  ],
+  "limits": "Source-defined diagnostic formatting, not a new language rule or proof that an arbitrary artifact corresponds to source. Historical image retains its existing owner/build trust."
+}

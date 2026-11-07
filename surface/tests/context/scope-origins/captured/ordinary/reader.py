@@ -14,6 +14,8 @@ ORDINARY = HERE + 'ordinary/'
 SELECTION_GIT = 'b6b5c860df77c72e9ce0717cc9049b54f45ad6d5'
 SELECTION_BLOB = 'e5f9333da27262261736e4968d9074dc1c09b7f4'
 FREEZE_BLOB = '2be01e2f14008b2eb5128746f4d9a06bf4c10721'
+TRANSPORT_GIT = '46cff39dce4bcf35f00d370b64d4aa16aa59b1d2'
+TRANSPORT_BLOB = '9ebfa535715f4a11695e1fa30e600beaa2ed59a6'
 BASE_OBJECTS = {
     'FACTS.json': 'ec3c19bb763735478d87ea6439c626f4cb8547bb',
     'PROVIDER.json': '58cd334ea3f396f7c7cdb41bc7c680a9536f9071',
@@ -132,6 +134,12 @@ class Reader:
         self.root = Path(root).resolve(strict=True)
         directory = self.root / ORDINARY
         self._selection = decode_json(pinned(directory / 'selection.json', SELECTION_BLOB))
+        self._transport = decode_json(pinned(directory / 'calibration-transport.json', TRANSPORT_BLOB))
+        same(self._transport['schema'], 'vive-scoped-origin-calibration-transport/1', 'transport-selection')
+        same(self._transport['selection'], dict(git=SELECTION_GIT, path=ORDINARY + 'selection.json',
+                                             blob=SELECTION_BLOB), 'transport-selection')
+        same(self._transport['owned_image']['path'], self._selection['case_root'] + '/query/calibration.elf',
+             'transport-selection')
         same(self._selection['schema'], 'vive-scoped-origin-ordinary-fault-selection/1', 'selection')
         same(self._selection['packet'], dict(git='245e7c635ac024ddeac9c83f07a0d24c09735050',
              path=ORDINARY + 'FREEZE.json', bytes=5158, blob=FREEZE_BLOB), 'selection')
@@ -245,7 +253,9 @@ class Reader:
     def expected_calibration(self, calibration_id):
         need(type(calibration_id) is str and calibration_id in self._calibration_rows, 'calibration-selection')
         value = copy_data(self._calibration_rows[calibration_id])
-        value['argv'][0] = str(self.root) + value['argv'][0][len('$VIVE_ROOT'):]
+        # Only this field changes under the separately pinned transport addendum.
+        # Provider/cwd/environment/results and the sealed worker path stay fixed.
+        value['argv'][0] = self._transport['owned_image']['path']
         value['cwd'] = self._calibrations['cwd']
         value['environment'] = copy_data(self._calibrations['environment'])
         return value

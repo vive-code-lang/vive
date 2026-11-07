@@ -130,10 +130,14 @@ The next [ordinary captured-fault packet](tests/context/scope-origins/captured/o
 is frozen at `245e7c635`, with separate path selection `b6b5c860d`. It selects
 two direct artifact calibrations plus forty workers. The complete saved-data
 [reader](tests/context/scope-origins/captured/ordinary/READER.md) is frozen at
-`b7450811c`: normal and optimized checks each pass forty manual envelopes,
-two calibration fixtures, forty alternate-root envelopes and 187 precise
-corruptions, with all process/import/encoding guards zero. The controller is in
-private development; no ordinary fault target has run. Preserve the original
+`f8de3e909`: normal and optimized checks each pass forty manual envelopes,
+two calibration fixtures, forty alternate-root envelopes, two alternate-root
+calibrations and 189 precise corruptions, with all process/import/encoding guards
+zero. The [controller](tests/context/scope-origins/captured/ordinary/CONTROLLER.md)
+is frozen at `b71050df3`; two independent reviews and Root's 33 helper checks per
+mode pass. No ordinary fault target has run. Source review caught the archived
+image's mode0644 before execution; the separate `46cff39dc` transport addendum
+selects an exact-byte owned mode0700 copy while preserving the archive. Preserve the original
 runtime910 case root/corpus for reused controls. Thirteen full causal groups, actual mixed-body tool
 transactions and failure-inclusive model costs remain open. Preserve negative
 E05, the optional selected-readErr64 gap and the minimum 2× target.
@@ -179,10 +183,17 @@ objects/identities; the actual fbc incremental refresh reused them. Its separate
 The fixed build approval is `82309b561`; provider intake is `7b33caca8`.
 No new Core source or installation change accompanies #318.
 
+Contract112 is now integrated through Jeff's `b41b07f5d`: shared vector views,
+mutable deduplication callbacks and projected-key settlement remain inside Core
+providers, with existing scalar Surface boundaries. The local paired-reference
+check passes801 reviewed sources. Jeff's M5/native/prebuilt-package observations
+retain their own producing evidence; no local tool rebuild or runtime replay is
+claimed. General generic callback exposure remains outside this Surface gate.
+
 ## Continue in this order
 
-1. Review and freeze the ordinary-fault controller against the committed reader,
-   then qualify its two direct calibrations and forty workers. Keep exact refusal
+1. Execute the source-reviewed ordinary-fault controller against its committed
+   reader: two direct calibrations, then forty workers. Keep exact refusal
    stages, malformed request types, complete replies and first failures. Reused
    N05/N13 saved comparisons retain their original reader and path association.
 2. Keep the remaining causal groups and trusted executable variants separate;
