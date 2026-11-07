@@ -879,5 +879,16 @@
       "bytes": 4482244,
       "source_revision": "421180d8b4478c02c5a1e65771a1838743664636"
     }
+  ],
+  "scoped-recovery": [
+    {
+      "restore_format": "evidence-cache-v1",
+      "tag": "evidence-2026-11-05",
+      "asset": "surface-scoped-recovery-source-prerequisites-20261107.tar.gz",
+      "directory": ".research-cache/evidence/pattern-in-scope/scoped-recovery-source-20261107",
+      "inventory": "docs/artifacts/inventories/scoped-recovery-source-20261107.json",
+      "bytes": 968795,
+      "source_revision": "5408a710bedab77964115d64e59d782ee22d65cc"
+    }
   ]
 }
