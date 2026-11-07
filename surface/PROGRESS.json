@@ -2,7 +2,7 @@
   "schema_version": 2,
   "layer": "Surface",
   "owner": "Shahzad team",
-  "phase": "pattern-in-scope-runtime-prerequisites-qualified",
+  "phase": "scoped-recovery-runtime-driver-and-captured-source-development",
   "implementation_status": "scalar-0-development-subset",
   "implemented_surface_features": [
     "bounded nonnegative nominal domains and Bool",
@@ -655,15 +655,14 @@
         "remaining_outputs": []
       }
     },
-    "status": "scoped-recovery-prerequisites-qualified-runtime-plan-active",
-    "published_checkpoint": "d0c023253454e63a2536968dc9e5742777d3bbf7",
-    "summary": "Internal origins remain qualified at 421180d8b. The independently frozen conditional-recovery task now passes Source prerequisites in both Python modes and fourteen actual Core admission/interface commands. No recovery history, native output, actual mixed-body edit, captured worker or cost gate has run; 211 new evidence members restore exactly.",
+    "status": "scoped-recovery-runtime-driver-and-captured-source-development",
+    "published_checkpoint": "7c17ae407efaca5748c0738bff08954abaec4d3e",
+    "summary": "Recovery Source/Core prerequisites remain qualified. Independent runtime records and full actor plan are frozen; runtime driver is in development. Captured-origin worker/policy source and external43-member source approval are frozen and pass source-data checks; installation/runtime/receiver execution remains unqualified.",
     "next_design": "surface/PLAN.md",
     "next": [
-      "Publish focused recovery checkpoint and verify its mandatory broadcast.",
-      "Review/freeze the bounded Source/Core reference/native receiver and complete physical ownership/ABI/grant/mutation expectations before execution.",
-      "Review the independent43-member captured-origin packet; worker/policy/runtime and external approvals remain unknown, with full16KiB admission unchanged.",
-      "Keep actual mixed-body edits and full failure-inclusive model costs as separate later gates; negative E05/minimum2x remain open."
+      "Review and qualify the bounded recovery driver against32 independent before/intended records, exact662-command plan and selected raw-close/typedResult2 receipts before executing.",
+      "Qualify the43-member receiver/runtime/full16KiB frame after reviewed installation source; preserve old38 installation and source labels.",
+      "Keep actual mixed-body edits and full failure-inclusive model costs as separate later gates; preserve negativeE05/minimum2x."
     ],
     "pattern_scope_composition": {
       "issue": 313,
@@ -809,12 +808,33 @@
       "summary": "surface/tests/context/scoped-recovery/results/prerequisites-summary.json",
       "retained_members": 211,
       "behavior_runtime": "unrun",
-      "captured_observation": "private independently frozen packet; no worker/approval/runtime selected",
+      "captured_observation": "Independent packet ae2c10212; worker/policy source f14911508; external43-member source approval29ceb84e8; no encoding/worker/runtime qualification.",
       "current_member_candidate": {
         "compiler": 39,
         "total": 43
       },
-      "costs": "unrun"
+      "costs": "unrun",
+      "runtime_plan": "surface/tests/context/scoped-recovery/runtime/PLAN.md",
+      "runtime_freeze": "d51cd67c0",
+      "runtime_prerequisites": "surface/tests/context/scoped-recovery/runtime/prerequisites.json",
+      "planned_runtime": {
+        "commands": 662,
+        "Reference": 97,
+        "native": 193,
+        "owned_ELFs": 37,
+        "executed": false
+      },
+      "capture_source_approval": "surface/tests/context/scope-origins/captured/approval.json",
+      "capture_installation_source": {
+        "commit": "cac427124d108c63186d4c3981f0f89092243b56",
+        "pure_refusals_per_mode": 5,
+        "modes": [
+          0,
+          1
+        ],
+        "guards_attempted": 0,
+        "actual_encoding_or_worker": false
+      }
     }
   },
   "history": {

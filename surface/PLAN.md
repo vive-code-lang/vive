@@ -71,12 +71,16 @@ fourteen actual Core checks/full public snapshots also pass. Its
 [prerequisite summary](tests/context/scoped-recovery/results/prerequisites-summary.json)
 retains exact producing pins, static/authorship limits and verified receipt assets.
 
-Next review/freeze a bounded reference/native receiver, with physical resource
-identity, cleanup, sentinels, ABI/grants and deliberately wrong behavior checked
-against the manual histories. The separate captured-observation packet prefers
-the complete conservative 39 compiler/43 total member closure over an unproven
-emission-edge cut. Unknown worker/policy/helper/runtime approvals still block its
-launch. Preserve exact logical source labels and complete 16 KiB reply admission.
+The [bounded runtime gate](tests/context/scoped-recovery/runtime/PLAN.md) now freezes
+32 complete before/intended records, 18 artifact groups and 662 commands including
+the separate wrong-behavior control. Implement/review its driver, recount the
+selected raw-close/typed-bridge prerequisites, then execute with physical identity,
+cleanup, sentinels, ABI/grants and retirement checked against the manual histories.
+The separate [captured-observation packet](tests/context/scope-origins/captured/README.md)
+retains the conservative 39 compiler/43 total member closure. Its worker/policy
+source and externally addressed source approval are frozen; runtime/receiver and
+installation qualification still block launch. Preserve exact logical source
+labels and complete 16 KiB reply admission.
 Actual mixed-body tool edits and full failure-inclusive agent costs stay separate;
 no production syntax, resource guarantee or minimum 2× win is implied.
 
