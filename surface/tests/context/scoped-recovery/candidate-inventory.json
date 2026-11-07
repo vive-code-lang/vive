@@ -1,0 +1,38 @@
+{
+  "status": "informed intended Source; admission-unrun; authored after manual seal",
+  "editions": [
+    {
+      "edition": "main",
+      "seed_source": "surface/tests/context/scope-origins/before.vive",
+      "candidate": "candidate-main.vive",
+      "body": "worker.body",
+      "kind": "mechanical exact literal body splice; no Source admission",
+      "seed_bytes": 773,
+      "seed_blob": "37b0feab81b919c1cc545c903c25c3dfe1d0cb08",
+      "candidate_bytes": 919,
+      "candidate_sha256": "cf0016ae6d8f00981e33b0e9bd1a03e4ee8356a35484bfcbecf1f18c59a0117f"
+    },
+    {
+      "edition": "wrapper9",
+      "seed_source": "surface/tests/context/scope-origins/after.vive",
+      "candidate": "candidate-wrapper9.vive",
+      "body": "worker.body",
+      "kind": "mechanical exact literal body splice; no Source admission",
+      "seed_bytes": 769,
+      "seed_blob": "8a75c0f9c17270ab690a26f54faa8486896d659d",
+      "candidate_bytes": 915,
+      "candidate_sha256": "76f0d7d286a34bd2b99ef6eedfbe112b46c38aaceb301c57147e437cd46fd5f2"
+    },
+    {
+      "edition": "shadow",
+      "seed_source": "surface/tests/context/scope-origins/shadow.vive",
+      "candidate": "candidate-shadow.vive",
+      "body": "shadow.body",
+      "kind": "mechanical exact literal body splice; no Source admission",
+      "seed_bytes": 507,
+      "seed_blob": "8b2e480b29864f7e88526320847ef6366e901daa",
+      "candidate_bytes": 648,
+      "candidate_sha256": "f17a0a198bf7ceb6bac35952dee1bdfad4003e171afc678d78065b986cec5e66"
+    }
+  ]
+}

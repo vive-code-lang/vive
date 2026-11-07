@@ -1,0 +1,18 @@
+{
+  using keep h := open_reader();
+  Ok(v) := read_reader(h) else {
+    if code == 0 {
+      match close_reader(h) {
+        Ok(_) => { return Ok(0); }
+        Err(c) => { return Err(c); }
+      }
+    }
+    return Err(code);
+  }
+  if true {
+    h:Code := 0;
+    seen:Code := h;
+  }
+  done := close_reader(h)?;
+  return Ok(v);
+}

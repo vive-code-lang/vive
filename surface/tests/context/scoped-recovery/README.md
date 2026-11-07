@@ -37,3 +37,17 @@ then freeze the actual captured-observation/editor and runtime receiver contract
 A focused view may follow only after complete 16 KiB reply admission and actual
 source/provider/dependency freshness. Full teaching, tools, failures, repairs and
 verification count toward any later cost result. Minimum 2× remains open.
+
+## Informed source candidates
+
+[Task explanation](TASK.md), [candidate notes](CANDIDATE.md), the braced
+[worker body](worker.body) and [shadow body](shadow.body) are authored suggestions,
+with complete [main](candidate-main.vive), [wrapper](candidate-wrapper9.vive) and
+[shadow](candidate-shadow.vive) source files. Their
+[mechanical inventory](candidate-inventory.json) checks literal splicing only;
+no ordinary admission or tool transaction has run. Original seeds remain in
+`../scope-origins/`.
+
+The [Core factoring outline](CORE-CONTROL.md) is not an admitted comparison
+program. [Accounting](ACCOUNTING.md) defines what a later task must charge;
+no paid requests or efficiency measurement has run.
