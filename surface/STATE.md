@@ -121,8 +121,16 @@ restore exactly, and the maintained restored reader accepts every complete W.
 The two queries per successful worker are reported by the worker, not an
 independent inner-process counter. Public context/editor/defaults stay unchanged.
 
-Next qualify the separately frozen static owner-misuse controls and the ordinary
-captured-fault subset. Thirteen full causal groups, actual mixed-body tool
+The separate [static owner gate](tests/context/scoped-recovery/owner-misuse/results/summary.json)
+passes eight actors at `340fc3fc0`: immediate positive admission and precise
+after-consumption rejection in Source normal/-O and Core. Its 26-file release
+also restores exactly; these are separate from the original 662 runtime actors.
+
+The next [ordinary captured-fault packet](tests/context/scope-origins/captured/ordinary/PLAN.md)
+is frozen at `245e7c635`, with separate path selection `b6b5c860d`. It selects
+two direct artifact calibrations plus forty workers; the new trusted reader is
+in private development and no fault target has run. Preserve the original
+runtime910 case root/corpus for reused controls. Thirteen full causal groups, actual mixed-body tool
 transactions and failure-inclusive model costs remain open. Preserve negative
 E05, the optional selected-readErr64 gap and the minimum 2× target.
 

@@ -82,8 +82,12 @@ The [captured-observation positives](tests/context/scope-origins/captured/result
 pass sixteen actual workers against the conservative 39 compiler/43 total member
 closure. Complete replies, runtime, loaded identities and old-edition dependency
 association match the independent packet. Preserve all source labels, the old
-38-member installation and the complete 16 KiB cap. Next qualify additive static
-owner refusals and ordinary captured-fault controls before broader trusted
+38-member installation and the complete 16 KiB cap. The separate
+[static owner gate](tests/context/scoped-recovery/owner-misuse/results/summary.json)
+passes eight actors at `340fc3fc0`, with exact Source/Core refusals and admitted
+positives. Next qualify the frozen
+[ordinary fault subset](tests/context/scope-origins/captured/ordinary/PLAN.md),
+two direct calibrations plus forty workers, before broader trusted
 variants, public/editor exposure or agent-task costs. The thirteen complete causal
 groups remain open despite the successful positive and saved-data checks.
 Actual mixed-body tool edits and full failure-inclusive agent costs stay separate;
