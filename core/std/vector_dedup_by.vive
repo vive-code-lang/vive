@@ -58,3 +58,129 @@ close:
 done:
   return ok
 end
+
+# A projection can edit its resident on either exit. Each decision visits the
+# later resident first, then the last resident kept in the vector.
+method project_vector_dedup_key<P,T,K> in policy:P item:T key?:K ok = key err =
+method equal_vector_dedup_keys<S,K> in settlement:S left:ref<K> right:ref<K> equal?:word ok = equal err =
+method settle_vector_dedup_value<S,V> in settlement:S value:V ok settlement err settlement
+
+private record ImplicitDedupSettlement
+
+private proc equal_dedup_keys<K:key> in settlement:ImplicitDedupSettlement left:ref<K> right:ref<K> equal?:word ok = equal err =
+  ref.eq equal left right
+  return ok
+end
+bind equal_vector_dedup_keys<ImplicitDedupSettlement,_> equal_dedup_keys
+
+private proc drop_dedup_value<V> in settlement:ImplicitDedupSettlement value:V ok settlement err settlement
+  drop value
+  return ok
+end
+bind settle_vector_dedup_value<ImplicitDedupSettlement,_> drop_dedup_value
+
+private proc vector_equal_projected_keys<P,S,T,K> in policy:P settlement:S later:T earlier:T same?:word ok = same err =
+  locals a:K b:K left:ref<K> right:ref<K> equal:word
+  call project_vector_dedup_key policy later a ?
+  call project_vector_dedup_key policy earlier b else first_only
+  ref.local left a
+  ref.local right b
+  call equal_vector_dedup_keys settlement left right equal else comparison_refused
+  call settle_vector_dedup_value settlement b else first_only
+  call settle_vector_dedup_value settlement a ?
+  set same equal
+  return ok
+comparison_refused:
+  call settle_vector_dedup_value settlement b -> first_only first_only
+first_only:
+  call settle_vector_dedup_value settlement a -> refused refused
+refused:
+  return err
+end
+
+# The comparison borrows neither resident across the next iteration. Its ordinary
+# refusal returns both residents with any edits the policy has already made.
+method same_vector_dedup_items<P,T> in policy:P later:T earlier:T same?:word ok = same err =
+
+private record MutableDedupComparison
+private record ProjectedDedupComparison
+private method decide_vector_dedup_pair<D,P,S,T,K> in policy:P settlement:S later:T earlier:T same?:word ok = same err =
+
+private proc compare_vector_dedup_items<P,S,T,K> in policy:P settlement:S later:T earlier:T same?:word ok = same err =
+  call same_vector_dedup_items policy later earlier same ?
+  return ok
+end
+bind decide_vector_dedup_pair<MutableDedupComparison,_,_,_,_> compare_vector_dedup_items
+bind decide_vector_dedup_pair<ProjectedDedupComparison,_,_,_,_> vector_equal_projected_keys
+
+# Each keep refills a hole opened by next. The callback receives only the
+# residents, so it cannot change these cursor positions.
+private proc vector_dedup_adjacent<D,P,S,T,K> in vec:Vector<T> policy:P settlement:S ok = err =
+  locals cursor:compact<T> later:T earlier:T same:word n:word
+  buffer.len n vec
+  lt 1 n else done
+  compact.open cursor vec
+  compact.next cursor earlier else finish
+next:
+  compact.next cursor later else keep_last
+  call decide_vector_dedup_pair<D,P,S,T,K> policy settlement later earlier same else restore
+  eq same 0 -> distinct duplicate
+distinct:
+  drop same
+keep_earlier:
+  compact.keep cursor earlier -> advance keep_earlier
+advance:
+  move later earlier
+  jump next
+duplicate:
+  drop same
+  call settle_vector_dedup_value settlement later -> next keep_interrupted
+keep_last:
+  compact.keep cursor earlier -> finish keep_last
+finish:
+  call compact_finish cursor vec ?
+done:
+  return ok
+restore:
+  compact.keep cursor earlier -> restore_later restore
+restore_later:
+  compact.keep cursor later -> interrupted restore_later
+keep_interrupted:
+  compact.keep cursor earlier -> interrupted keep_interrupted
+interrupted:
+  call compact_finish cursor vec -> refused refused
+refused:
+  return err
+end
+
+proc vector_dedup_by_with_settlement<P,S,T> in vec:Vector<T> policy:P settlement:S ok = err =
+  call vector_dedup_adjacent<MutableDedupComparison,P,S,T,word> vec policy settlement ?
+  return ok
+end
+
+proc vector_dedup_by_with<P,T> in vec:Vector<T> policy:P ok = err =
+  locals settlement:ImplicitDedupSettlement
+  pack settlement
+  call vector_dedup_by_with_settlement vec policy settlement else refused
+  drop settlement
+  return ok
+refused:
+  drop settlement
+  return err
+end
+
+proc vector_dedup_by_key_with_policy<P,S,T,K> in vec:Vector<T> policy:P settlement:S ok = err =
+  call vector_dedup_adjacent<ProjectedDedupComparison,P,S,T,K> vec policy settlement ?
+  return ok
+end
+
+proc vector_dedup_by_key<P,T,K:key> in vec:Vector<T> policy:P ok = err =
+  locals settlement:ImplicitDedupSettlement
+  pack settlement
+  call vector_dedup_by_key_with_policy<P,ImplicitDedupSettlement,T,K> vec policy settlement else refused
+  drop settlement
+  return ok
+refused:
+  drop settlement
+  return err
+end

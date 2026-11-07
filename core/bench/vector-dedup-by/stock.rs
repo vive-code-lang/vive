@@ -35,11 +35,16 @@ fn main() {
             x.payload[0] += 256;
             x.payload[1] = x.payload[0]^90;
             if step == stop { panic!("interrupted after mutation"); }
-            match rule { 0 => step as u64, 1 => 0, 2 => tag&3, _ => (tag^step as u64)&3 }
+            match rule { 0 => step as u64, 1 => 0, 3 => (tag^step as u64)&3, _ => tag&3 }
         };
         let result = catch_unwind(AssertUnwindSafe(|| {
             if method == 0 {
-                vec.dedup_by(|later,earlier| { calls+=1; let a=touch(later); a==touch(earlier) });
+                vec.dedup_by(|later,earlier| {
+                    calls += 1;
+                    let a = touch(later);
+                    let b = touch(earlier);
+                    a == if rule == 4 { (b + 1) & 3 } else { b }
+                });
             } else {
                 vec.dedup_by_key(|x| { calls+=1; touch(x) });
             }

@@ -6,7 +6,13 @@ An equal decision transfers the updated earlier element back to the scan. The ca
 
 The Rust 1.88 replay invokes both standard methods, mutates payloads, interrupts on either argument, and catches real predicate unwind. The Vive client explicitly settles its decision on interruption. Across 2,016 Rust cases and 2,332 native allocation histories, the replay matched 14,968 visits to original owners, 864 interruptions, survivor order, capacity, backing address, drop order and retained mutations. Both pristine and observed Clang programs agreed. Another 144 cases keep a non-disposable duplicate across a second pair and vector finish. All 144 matched the Reference interpreter, as did 57 sampled general histories. Five malformed clients fail checking. Three compaction theorems cover taking the later element, finishing an equal pair, and restoring both elements on a distinct or interrupted decision. [Rust implementation](https://github.com/rust-lang/rust/blob/1.88.0/library/alloc/src/vec/mod.rs#L2205-L2251) · [Owner replay](check.py) · [Mandatory duplicate](held_check.py) · [Refill proofs](Adjacent.lean)
 
-The public interface transfers owned elements. Rust supplies two mutable references and invokes the predicate or projection automatically.
+### Direct callbacks
+
+`vector_dedup_by_with` calls `same_vector_dedup_items` with the later resident first and the last kept resident second. Updates to either resident are visible on both ordinary exits. `vector_dedup_by_key` projects those two residents in the same order and compares their keys. Empty and singleton vectors invoke no callback.
+
+For mandatory resources, `vector_dedup_by_with_settlement` lets a policy consume each duplicate. `vector_dedup_by_key_with_policy` also lets it compare borrowed keys and settle temporary keys. Both forms use one compaction loop. A comparison refusal restores the edited residents ahead of the unread suffix. When a duplicate’s settlement refuses, that duplicate has already been consumed.
+
+`check.py OUTPUT CORE` compares the direct operations and the public cursor on the same Rust cases, recording every mutable visit and allocation release. `check_settlement.py --out OUTPUT` runs the mandatory resident and projected-key histories, then checks invalid policy and disposal combinations through Core admission, Reference and C export. Use a new output directory and point `RUSTC` at Rust 1.88.0 for both suites.
 
 Import `std/slice.vive` to borrow the whole initialized vector with `vector_as_slice`. The empty vector produces an empty slice with the same borrow lifetime. `vector_is_empty` reads the vector length through a shared reference.
 

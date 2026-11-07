@@ -30,7 +30,7 @@ def model(case, denied):
         visits.append((item[0],tag))
         item[1] += 256
         step = len(visits)
-        return (step,0,tag&3,(tag^step)&3)[rule]
+        return (step,0,tag&3,(tag^step)&3,tag&3)[rule]
 
     for i in range(1,n):
         later, earlier = items[i], kept[-1]
@@ -46,7 +46,7 @@ def model(case, denied):
             phase = 2
             kept.extend(items[i:])
             break
-        if a == b:
+        if a == ((b+1)&3 if rule==4 else b):
             drops.append(later)
         else:
             kept.append(later)
@@ -123,6 +123,7 @@ def run(out,issuer):
                 '-fno-sanitize-recover=all',*flags,'-I',CORE/'runtime','-I',d,HERE/'host.c','-o',d/'native'],check=True)
     sp.run([os.environ['RUSTC'],'--edition=2021','-O',HERE/'stock.rs','-o',out/'stock'],check=True)
     cases=list(product((0,1,2,5,9,17,31),range(4),range(2),range(4),(0,1,2,3,4,7,14,31,61)))
+    cases.extend(product((2,5,9,17),range(4),(0,),(4,),(0,1,2,3,7)))
     stock=sp.check_output([out/'stock'],input=tape(cases),text=True)
     (out/'stock.tsv').write_text(stock)
     for case,row in zip(cases,stock.splitlines(),strict=True):
@@ -133,10 +134,16 @@ def run(out,issuer):
     # Every setup allocation can refuse, before any comparator sees an owner.
     trials += [(*c,d) for c in cases if c[2:]==(0,2,0) for d in range(c[0]+2)]
     (out/'cases.tsv').write_text(tape(trials))
+    # Modes 2 and 3 drive the public cursor instead of the direct callbacks.
+    cursor_trials = [(n, shape, method + 2, rule, stop, denied)
+                     for n, shape, method, rule, stop, denied in trials]
     streams=[]
     for role in ('pristine','observed'):
         rows=sp.check_output([out/role/'native'],input=tape(trials),text=True)
         (out/(role+'.tsv')).write_text(rows);streams.append(rows.splitlines())
+        cursor = sp.check_output([out/role/'native'], input=tape(cursor_trials), text=True)
+        (out/('cursor-'+role+'.tsv')).write_text(cursor)
+        assert cursor == rows, role
     visits_total=refusals=interruptions=0;refs=[]
     for index,((*case,d),plain,seen) in enumerate(zip(trials,*streams,strict=True)):
         ok,h,attempts,visits,kept,events=model(case,d)
@@ -152,10 +159,14 @@ def run(out,issuer):
             flags=[] if d<0 else ['--deny-allocation',str(d)]
             ans=json.loads(sp.check_output([bins/'nativeC','reference',source,'dedup_trace',*map(str,case),*flags]))
             assert ans==dict(status='ok' if ok else 'err',result=h if ok else None),(case,d,ans)
+            cursor = cursor_trials[index][:-1]
+            cursor_ans = json.loads(sp.check_output([bins/'nativeC', 'reference', source,
+                                                     'dedup_trace', *map(str, cursor), *flags]))
+            assert cursor_ans == ans, (cursor, d, cursor_ans, ans)
             refs.append(dict(case=[*case,d],result=ans))
     (out/'reference.json').write_text(json.dumps(refs)+'\n')
     result=dict(source=sp.check_output(['git','-C',CORE,'rev-parse','HEAD'],text=True).strip(),
-                rust=len(cases),native_histories=len(trials),original_mutable_visits=visits_total,
+                rust=len(cases),native_histories=len(trials),cursor_histories=len(cursor_trials),original_mutable_visits=visits_total,
                 interruptions=interruptions,setup_refusals=refusals,reference=len(refs),
                 static_refusals=negative_cases(bins,out))
     (out/'qualification.json').write_text(json.dumps(result,indent=2)+'\n');print(result)
