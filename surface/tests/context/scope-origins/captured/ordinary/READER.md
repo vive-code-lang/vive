@@ -1,7 +1,8 @@
 # Ordinary captured-origin reader
 
 `reader.py` checks complete saved replies against the independent manual packet
-at `245e7c635` and the path/corpus selection at `b6b5c860d`. It does not launch
+at `245e7c635`, the path/corpus selection at `b6b5c860d` and the
+[calibration transport addendum](calibration-transport.json) at `46cff39dc`. It does not launch
 workers, import the compiler or query Core. The packet remains an unrun fault
 selection until the separate controller records actual target observations.
 
@@ -13,8 +14,12 @@ the outer-budget case accepts only its exact 52-byte frame.
 
 `assemble_manual.py` independently substitutes the frozen envelope equations,
 facts, request data and calibration literals. It never calls the reader. Keep its
-262,649-byte output outside Git; `check_reader.py` requires its exact Git blob
-`8cefd3d0ac1d9aa634aedcd1f2465e3f8237a87e`.
+262,729-byte output outside Git; `check_reader.py` requires its exact Git blob
+`8b6bc6124f625fd33b139794bf7831f767bb0b07`. The original 262,649-byte
+`8cefd3d0` manual remains historical. Only the two calibration argv0 fields
+change: they select a fresh, byte-identical mode0700 image instead of executing
+the archived mode0644 pathname. The archive stays untouched. All forty worker
+records and every other calibration field remain unchanged.
 
 ```sh
 python3 -B surface/tests/context/scope-origins/captured/ordinary/assemble_manual.py \
@@ -25,7 +30,9 @@ python3 -B surface/tests/context/scope-origins/captured/ordinary/check_reader.py
 ```
 
 Root's normal and optimized Python checks each pass 40 manual envelopes, two
-calibration fixtures, 40 alternate-root envelopes and 187 precise corruptions.
+calibration fixtures, 40 alternate-root envelopes, two alternate-root
+calibrations and 189 precise corruptions. Old archived and arbitrary alternate
+calibration paths are refused; the fixed `/tmp` path never gets a Root prefix.
 Process, encoder, language-import and worker-execution guards remain zero.
 These are saved-data tests, not real fault, Core65 or oversized-frame observations.
 

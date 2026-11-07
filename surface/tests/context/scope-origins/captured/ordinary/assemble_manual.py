@@ -15,6 +15,7 @@ PINS = {
     HERE + 'runtime-selection.json': 'e075bb250e9d4d690d1dba2461a3d4c7704c2039',
     ORDINARY + 'FREEZE.json': '2be01e2f14008b2eb5128746f4d9a06bf4c10721',
     ORDINARY + 'selection.json': 'e5f9333da27262261736e4968d9074dc1c09b7f4',
+    ORDINARY + 'calibration-transport.json': '9ebfa535715f4a11695e1fa30e600beaa2ed59a6',
 }
 
 
@@ -44,6 +45,7 @@ def main():
     provider, envelope = data[HERE + 'PROVIDER.json'], data[HERE + 'ENVELOPE.json']
     approval, runtime = data[HERE + 'approval.json'], data[HERE + 'runtime-selection.json']
     selected = data[ORDINARY + 'selection.json']
+    transport = data[ORDINARY + 'calibration-transport.json']
     workers = []
     for row in cases['positives'] + cases['negative_workers']:
         for mode in (0, 1):
@@ -104,6 +106,7 @@ def main():
     spec = data[ORDINARY + 'CALIBRATION.json']
     for row in spec['actors']:
         item = copy.deepcopy(row)
+        item['argv'][0] = transport['owned_image']['path']
         item.update(cwd=spec['cwd'], environment=spec['environment'], rc=row['expected_exit'],
                     stderr=row['expected_stderr'])
         if 'expected_snapshot' in row:
@@ -112,7 +115,7 @@ def main():
             item['stdout_exact'] = row['expected_stdout']
         calibrations.append(item)
     result = dict(status='Manual saved data from fixed equations/selection only; no reader/worker/probe output',
-        inputs=PINS, substitution='Bind only expected request artifact/build_record, positive dependency requested artifact/record and calibration argv0 $VIVE_ROOT slots; never normalize incoming replies or source/fact/case-root labels',
+        inputs=PINS, substitution='Bind only expected request artifact/build_record and positive dependency requested artifact/record $VIVE_ROOT slots; calibration argv0 is the fixed owned transport path. Never normalize incoming replies or source/fact/case-root labels',
         workers=workers, calibrations=calibrations)
     args.output.write_text(json.dumps(result, indent=2, allow_nan=False) + '\n')
 

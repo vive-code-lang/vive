@@ -13,7 +13,7 @@ import sys
 import tempfile
 from unittest.mock import patch
 
-FIXTURE_BLOB = '8cefd3d0ac1d9aa634aedcd1f2465e3f8237a87e'
+FIXTURE_BLOB = '8b6bc6124f625fd33b139794bf7831f767bb0b07'
 
 
 def need(value, message):
@@ -44,8 +44,8 @@ def bind_expected(data, root):
                 need(query[key].startswith('$VIVE_ROOT/'), 'missing expected dependency slot')
                 query[key] = prefix + query[key][len('$VIVE_ROOT'):]
     for row in data['calibrations']:
-        need(row['argv'][0].startswith('$VIVE_ROOT/'), 'missing calibration artifact slot')
-        row['argv'][0] = prefix + row['argv'][0][len('$VIVE_ROOT'):]
+        need(row['argv'][0] == '/tmp/vive-origin-faults-20261107-01/query/calibration.elf',
+             'owned calibration path changed')
 
 
 def leaf_paths(value):
@@ -237,6 +237,11 @@ def main():
         bad_cal('calibration-not-Core65', bad, 'calibration-exit', rc=1)
         bad_cal('calibration-lost-diagnostic', bad, 'calibration-stderr', stderr=b'')
         bad_cal('calibration-extra-output', bad, 'calibration-stdout', stdout=b'extra')
+        archived = copy.deepcopy(good['argv'])
+        archived[0] = str(args.root.resolve()) + '/docs/research/results/surface-custody-context/sealed-query/normal/inputs/declarations.elf'
+        bad_cal('calibration-archived-argv0', good, 'calibration-invocation', argv=archived)
+        alternate = copy.deepcopy(good['argv']); alternate[0] += '.alternate'
+        bad_cal('calibration-alternate-argv0', good, 'calibration-invocation', argv=alternate)
         with patch.object(Path, 'read_bytes', lambda *unused: (_ for _ in ()).throw(ValueError('delegation performed IO'))):
             old = reader.old_corpus_spec()
         need(old['receiver']['blob'] == 'ca5c698d1faa53d4b18c6da1042201a0eb9e4ad1'
@@ -246,7 +251,8 @@ def main():
         portable = 0
         with tempfile.TemporaryDirectory(prefix='ordinary-reader-data-') as temporary:
             alternate = Path(temporary)
-            paths = [module.ORDINARY + 'selection.json', module.ORDINARY + 'FREEZE.json']
+            paths = [module.ORDINARY + 'selection.json', module.ORDINARY + 'FREEZE.json',
+                     module.ORDINARY + 'calibration-transport.json']
             paths += [module.HERE + name for name in module.BASE_OBJECTS]
             freeze = json.loads((args.root / module.ORDINARY / 'FREEZE.json').read_bytes())
             paths += [module.ORDINARY + row['path'] for row in freeze['files']]
@@ -259,12 +265,18 @@ def main():
                 other.receive_worker(row['case_id'], row['mode'], sent_request=row['sent_request'],
                                      rc=row['rc'], stdout=stdout, stderr=b'')
                 portable += 1
+            for row in local['calibrations']:
+                other.receive_calibration(row['id'], argv=row['argv'], cwd=row['cwd'], environment=row['environment'],
+                    rc=row['rc'], stdout=wire(row['stdout_json']) if 'stdout_json' in row else row['stdout_exact'].encode(),
+                    stderr=row['stderr'].encode())
+            portable_calibrations = len(local['calibrations'])
     need(not any(guards.values()), 'forbidden operation attempted')
     need(not any(name == 'surface' or name.startswith('surface.') for name in sys.modules), 'language module imported')
     report = dict(status='pure-ordinary-reader-pass', optimization=sys.flags.optimize,
         reader_blob=blob(source.read_bytes()), fixture_blob=FIXTURE_BLOB,
         manual_worker_envelopes=accepted, manual_direct_calibrations=calibrated,
         alternate_metadata_root_envelopes=portable, precise_saved_data_refusals=refused,
+        alternate_metadata_root_calibrations=portable_calibrations,
         request_float_preserved=True, response_integer_profile=True, old_corpus_delegation='data only; no IO',
         guards=guards, actual_processes_queries_encodings_probes_languages_targets=0,
         limits='Manual data only; no real stage/Core65/frame success, old N05/N13 execution or thirteen-group qualification')
