@@ -15,7 +15,7 @@ import sys
 import tempfile
 from unittest.mock import patch
 
-SOURCE_BLOB = 'c88a84278740bf666d6bed2837aabab7fd9ccfdb'
+SOURCE_BLOB = 'e8f7e9e0782683c8011ccb43c725dcffe0ef2e51'
 MANUAL_BLOB = 'dadedebdce6799cb848fc467f85593a8602bbfe6'
 
 

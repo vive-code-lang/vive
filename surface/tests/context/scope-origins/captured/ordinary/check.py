@@ -20,12 +20,14 @@ import sys
 sys.dont_write_bytecode = True
 PUBLIC = 'surface/tests/context/scope-origins/captured/'
 HERE = PUBLIC + 'ordinary/'
-READER = 'f8de3e9096fa7b9d6f888174205d70c7ce1916bb'
+READER = 'c0cfd19998398ba0b535ae3b0b065fc9826fd6a2'
 PACKET = '245e7c635ac024ddeac9c83f07a0d24c09735050'
 SELECTION = 'b6b5c860df77c72e9ce0717cc9049b54f45ad6d5'
 SELECTION_BLOB = 'e5f9333da27262261736e4968d9074dc1c09b7f4'
 TRANSPORT = '46cff39dce4bcf35f00d370b64d4aa16aa59b1d2'
 TRANSPORT_BLOB = '9ebfa535715f4a11695e1fa30e600beaa2ed59a6'
+DIAGNOSTIC = '1042c47d8c1857ad08fb032c5a4d10f46512feef'
+DIAGNOSTIC_BLOB = '959c4525ccdd4ff5ffbddd54a2ca0f6a306d3acd'
 PROCESS = 'ce8f679340fcfc4578ff39afe102248c9376bd9c'
 PROCESS_PATH = 'surface/tests/cross_layer/processes.py'
 
@@ -269,6 +271,8 @@ class Controller:
         self.transport = json.loads(transport_raw)
         require(self.transport['selection'] == dict(git=SELECTION, path=HERE + 'selection.json',
                 blob=SELECTION_BLOB), 'calibration transport selection differs')
+        diagnostic_raw = self.source(DIAGNOSTIC, HERE + 'calibration-diagnostic.json')
+        require(blob(diagnostic_raw) == DIAGNOSTIC_BLOB, 'calibration diagnostic differs')
         freeze_record = self.selected['packet']
         raw = self.source(freeze_record['git'], freeze_record['path'])
         exact(dict(bytes=len(raw), blob=blob(raw)), freeze_record)
@@ -282,7 +286,7 @@ class Controller:
         exact(dict(bytes=len(raw), blob=blob(raw)), runtime_record)
         self.runtime = json.loads(raw)
         reader_raw = self.source(READER, HERE + 'reader.py')
-        require(len(reader_raw) == 14451 and blob(reader_raw) == 'd84d96738f1ad521037ac9d6803ca9f1bc0946db',
+        require(len(reader_raw) == 15295 and blob(reader_raw) == '418ea17a97b60eb91fbbffea9aa2780e47b6a65a',
                 'ordinary reader differs')
         reader_module = load(self.root / HERE / 'reader.py', reader_raw, '_ordinary_controller_reader')
         self.reader = reader_module.Reader(self.root)

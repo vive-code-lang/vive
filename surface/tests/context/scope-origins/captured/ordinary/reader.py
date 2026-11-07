@@ -16,6 +16,8 @@ SELECTION_BLOB = 'e5f9333da27262261736e4968d9074dc1c09b7f4'
 FREEZE_BLOB = '2be01e2f14008b2eb5128746f4d9a06bf4c10721'
 TRANSPORT_GIT = '46cff39dce4bcf35f00d370b64d4aa16aa59b1d2'
 TRANSPORT_BLOB = '9ebfa535715f4a11695e1fa30e600beaa2ed59a6'
+DIAGNOSTIC_GIT = '1042c47d8c1857ad08fb032c5a4d10f46512feef'
+DIAGNOSTIC_BLOB = '959c4525ccdd4ff5ffbddd54a2ca0f6a306d3acd'
 BASE_OBJECTS = {
     'FACTS.json': 'ec3c19bb763735478d87ea6439c626f4cb8547bb',
     'PROVIDER.json': '58cd334ea3f396f7c7cdb41bc7c680a9536f9071',
@@ -161,6 +163,12 @@ class Reader:
         self._calibrations = decode_json(raw['CALIBRATION.json'])
         self._calibration_rows = {row['id']: row for row in self._calibrations['actors']}
         need(len(self._calibration_rows) == 2, 'calibration-inventory')
+        self._diagnostic = decode_json(pinned(directory / 'calibration-diagnostic.json', DIAGNOSTIC_BLOB))
+        same(self._diagnostic['schema'], 'vive-scoped-origin-calibration-diagnostic/1', 'diagnostic-selection')
+        same(self._diagnostic['original_calibration'], self._transport['original_calibration'], 'diagnostic-selection')
+        same(self._diagnostic['calibration_id'], 'C-bogus-Core65', 'diagnostic-selection')
+        same(self._calibration_rows['C-bogus-Core65']['expected_stderr'],
+             self._diagnostic['old_expected_stderr'], 'diagnostic-selection')
         base = {name: decode_json(pinned(self.root / HERE / name, identity))
                 for name, identity in BASE_OBJECTS.items()}
         self._facts = {row['id']: row for row in base['FACTS.json']['records']}
@@ -254,8 +262,10 @@ class Reader:
         need(type(calibration_id) is str and calibration_id in self._calibration_rows, 'calibration-selection')
         value = copy_data(self._calibration_rows[calibration_id])
         # Only this field changes under the separately pinned transport addendum.
-        # Provider/cwd/environment/results and the sealed worker path stay fixed.
+        # The bad diagnostic has its own separately pinned source-review addendum.
         value['argv'][0] = self._transport['owned_image']['path']
+        if calibration_id == self._diagnostic['calibration_id']:
+            value['expected_stderr'] = self._diagnostic['expected_stderr']
         value['cwd'] = self._calibrations['cwd']
         value['environment'] = copy_data(self._calibrations['environment'])
         return value

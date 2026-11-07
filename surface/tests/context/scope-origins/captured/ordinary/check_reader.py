@@ -13,7 +13,7 @@ import sys
 import tempfile
 from unittest.mock import patch
 
-FIXTURE_BLOB = '8b6bc6124f625fd33b139794bf7831f767bb0b07'
+FIXTURE_BLOB = 'b5a4d41f4ce17f28466e250a03b608b57c50afc2'
 
 
 def need(value, message):
@@ -236,6 +236,10 @@ def main():
         bad_cal('calibration-wrong-env', good, 'calibration-invocation', environment=dict(LC_ALL='C.UTF-8', TZ='UTC'))
         bad_cal('calibration-not-Core65', bad, 'calibration-exit', rc=1)
         bad_cal('calibration-lost-diagnostic', bad, 'calibration-stderr', stderr=b'')
+        bad_cal('calibration-old-loader-prefix', bad, 'calibration-stderr',
+                stderr=b'/tmp/vive-origin-faults-20261107-01/providers/bad.vive: line 1: expected an import, type, record, resource, procedure, method, binding, table or map declaration\n')
+        bad_cal('calibration-suffix-only', bad, 'calibration-stderr',
+                stderr=b'expected an import, type, record, resource, procedure, method, binding, table or map declaration\n')
         bad_cal('calibration-extra-output', bad, 'calibration-stdout', stdout=b'extra')
         archived = copy.deepcopy(good['argv'])
         archived[0] = str(args.root.resolve()) + '/docs/research/results/surface-custody-context/sealed-query/normal/inputs/declarations.elf'
@@ -252,7 +256,7 @@ def main():
         with tempfile.TemporaryDirectory(prefix='ordinary-reader-data-') as temporary:
             alternate = Path(temporary)
             paths = [module.ORDINARY + 'selection.json', module.ORDINARY + 'FREEZE.json',
-                     module.ORDINARY + 'calibration-transport.json']
+                     module.ORDINARY + 'calibration-transport.json', module.ORDINARY + 'calibration-diagnostic.json']
             paths += [module.HERE + name for name in module.BASE_OBJECTS]
             freeze = json.loads((args.root / module.ORDINARY / 'FREEZE.json').read_bytes())
             paths += [module.ORDINARY + row['path'] for row in freeze['files']]
