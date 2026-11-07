@@ -1818,12 +1818,13 @@ complete costs; do not infer the minimum2× result from either proposal.
 
 The internal origin producer, recovery behavior and sixteen captured positives
 are now separately qualified; see [STATE.md](STATE.md) for their producing pins.
-The next bounded step is the [ordinary fault subset](tests/context/scope-origins/captured/ordinary/PLAN.md).
-Its [complete-reply reader](tests/context/scope-origins/captured/ordinary/READER.md)
-is frozen at `b7450811c` and passes guarded saved-data checks in both Python
-modes. Actual calibrations/workers remain unrun. Finish that controller gate
-before public context, actual mixed-body edits or complete task-cost claims;
-preserve the remaining causal groups as separate work.
+The [ordinary fault subset](tests/context/scope-origins/captured/ordinary/results/summary.json)
+now passes its 42 target actors and 630 separately counted saved-reader calls at
+`e1bc3c1c9`, with exact release restore and original/restored saved inspection.
+Preserve the first partial calibration failure and source-derived repairs.
+Next qualify the remaining trusted executable variants before public context,
+actual mixed-body edits or complete task-cost claims. This ordinary subset does
+not complete all thirteen groups.
 
 The small [existing-propagation candidate](tests/context/scoped-recovery/contraction/README.md)
 is a later, informed syntax cleanup: its offline worker-body proxy is 82→62
