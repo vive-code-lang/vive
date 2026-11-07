@@ -1,3 +1,4 @@
+import Vive.Core.TypeBindings
 import Vive.Source.Call
 import Vive.Core.ValueInputs
 import Vive.Core.Aliases
@@ -107,22 +108,6 @@ def Check.callActual (d : Proc) (token : String) (position : Nat) : Result (Nat 
   let i ← slotIndex d base
   unless (slotAt d i).ty.isByteView do throw s!"'{base}' is not a byte view"
   return (i, some { position, start := ← wordArg d start, count := ← wordArg d count })
-
-/-- Collect parameter evidence from matching constructors in the checked slot types. -/
-partial def Check.inferCallBinding (name : String) (bindings : List (String × Ty)) (formal actual : Ty) :
-    Result (List (String × Ty)) := do
-  match formal, actual with
-  | .var param, ty =>
-    let some previous := bindings.lookup param | return (param, ty) :: bindings
-    unless previous == ty do
-      throw s!"spell the type arguments for '{name}' ('{param}' matches both '{previous.spelling}' and '{ty.spelling}')"
-    return bindings
-  | .named f fs, .named a ts =>
-    if f != a || fs.length != ts.length then return bindings
-    (fs.zip ts).foldlM (fun bs (x,y) => inferCallBinding name bs x y) bindings
-  | .buf f, .buf a | .slots f, .slots a | .compact f, .compact a
-  | .ref f, .ref a | .slice f, .slice a => inferCallBinding name bindings f a
-  | _, _ => return bindings
 
 def Check.inferredCallTypes (name : String) (params : List String) (bindings : List (String × Ty)) : Result (List Ty) :=
   params.mapM fun param => match bindings.lookup param with

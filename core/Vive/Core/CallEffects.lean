@@ -47,8 +47,9 @@ def Checked.callRestrictions (p : Checked) (instances : List ProcInstance) (work
       if workers && !worker.workerSafe then direct := d.name :: direct
     else if workers && d.nativeLeaf.isSome && !d.threadSafeForeign then direct := d.name :: direct
     if let some bindings := p.methods.lookup d.name then
-      if !bindings.hasDefault && bindings.targets.isEmpty then openMethods := d.name :: openMethods
-      for (_, target) in bindings.targets do edges := (d.name, target) :: edges
+      if !bindings.hasDefault && bindings.targets.isEmpty && bindings.receivers.isEmpty then openMethods := d.name :: openMethods
+      for target in bindings.targets.map Prod.snd ++ bindings.receivers.map Prod.snd do
+        edges := (d.name, target) :: edges
     let sites ← proc.filterMapReachable fun ins _ => match ins with
       | .step (.call name ..) .. => if workers then none else some (Site.call name)
       | _ => if (ins.faultArgs []).isSome then some .direct else none

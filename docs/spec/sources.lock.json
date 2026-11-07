@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "68f42995960ba7739fc9e9ab1f947d41acfbc03b",
+  "reviewed_commit": "d613bf86e98e7a44a9f9ddd4df96eb2e7d706096",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1192,6 +1192,9 @@
       "path": "core/bench/typed-slice-loans/lexical/range_frames.vive.in"
     },
     {
+      "path": "core/Vive/Core/TypeBindings.lean"
+    },
+    {
       "path": "core/Vive/Core/TypeGrowth.lean"
     },
     {
@@ -2359,6 +2362,15 @@
       "path": "core/Vive/Compiler/Package/Native.lean"
     },
     {
+      "path": "core/tools/packages/admission.py"
+    },
+    {
+      "path": "core/tools/packages/build.py"
+    },
+    {
+      "path": "core/tools/packages/images.py"
+    },
+    {
       "path": "core/tools/packages/manifest.py"
     },
     {
@@ -2386,5 +2398,5 @@
       "path": "core/runtime/host_text.h"
     }
   ],
-  "review_reason": "Reviewed borrowed deque membership, stateful key projection and explicit key settlement. Existing custody and ordinary refusal rules apply. Surface grammar and lowering are compatible."
+  "review_reason": "Reviewed nominal receiver calls and package admission dependencies, original resource duties and caller-visible projections under VC-004, VC-007 and VC-012. Surface providers keep their supported syntax and scalar ABI."
 }

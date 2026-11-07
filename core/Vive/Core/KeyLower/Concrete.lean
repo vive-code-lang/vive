@@ -30,11 +30,13 @@ def ConcreteImage.build (p : Checked) (entry : String) (all : List ProcInstance)
   let derived ← Keys.generate p.records requests keyName (fun n => stem ++ "lib_" ++ n)
   -- Each cloned call already names its checked target. Its fresh concrete
   -- symbol must link even when its private implementation came from another
-  -- module. Keep lexical origins for field access and private foreign grants.
+  -- module, including when its checked body was packaged as a linked worker.
+  -- Source foreign grants and their lexical origins remain private.
   let privateNames : _root_.Std.HashSet String := procs.foldl (fun names d =>
-    if d.isPrivate && d.nativeLeaf.isNone then names.insert d.name else names) {}
+    if d.isPrivate && (d.nativeLeaf.isNone || d.nativeLeaf matches some (.linked _)) then
+      names.insert d.name else names) {}
   let linked := procs.map fun d =>
-    if d.isPrivate && d.nativeLeaf.isNone then {d with isPrivate := false} else d
+    if privateNames.contains d.name then {d with isPrivate := false} else d
   return ⟨{records := p.records, procs := linked ++ derived}, named, privateNames, keyName⟩
 
 end Vive.Core.KeyLower

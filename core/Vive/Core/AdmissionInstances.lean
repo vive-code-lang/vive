@@ -62,10 +62,15 @@ def actualTypes (bindings : List (String × Ty)) (types : List Ty) :=
 def calls (methods : MethodTable) (named : Names) (bindings : List (String × Ty)) : Instr → Instr
   | .step (.call callee types args windows) yes no =>
     let types := actualTypes bindings types
-    let target := (methods.target? callee types).orElse fun _ => named.lookup ⟨callee,types⟩
-    match target with
-    | some name => .step (.call name [] args windows) yes no
-    | none => .step (.call callee types args windows) yes no
+    if let some target := methods.target? callee types then
+      .step (.call target [] args windows) yes no
+    else
+      let selected : ProcInstance := match (methods.lookup callee).bind (·.receiverTarget? types) with
+        | some impl => ⟨impl, types.tail⟩
+        | none => ⟨callee, types⟩
+      match named.lookup selected with
+      | some name => .step (.call name [] args windows) yes no
+      | none => .step (.call selected.name selected.types args windows) yes no
   | ins => ins
 
 /-- The safety graph follows the same selected body as concrete instantiation
@@ -87,18 +92,42 @@ theorem default_call (row : methods.lookup callee = some implementations)
         .ok ⟨callee, actualTypes bindings types⟩ ∧
     calls methods named bindings (.step (.call callee types args windows) yes no) =
       .step (.call target [] args windows) yes no := by
-  simp [MethodTable.select, calls, MethodTable.target?, row, miss, defaultBody, instanceName, Option.orElse, pure] <;> rfl
+  simp [MethodTable.select, calls, MethodTable.target?, ProcedureBindings.receiverTarget?, row,
+    miss, defaultBody, instanceName, pure] <;> rfl
 
-/-- A renamed generic instance has the same formal occupancy on each exit.
-    Carry its signature into the SSA graph when rebinding the call target. -/
-def bindCalls (methods : MethodTable) (named : Names) (bindings : List (String × Ty))
-    (p : CheckedProc) : CheckedProc :=
-  let signatures := named.foldl (init := p.graph.calls) fun table (inst,symbol) =>
-    table.insert symbol (p.graph.calls.get! inst.name)
-  CheckedProc.ofCode p.decl (p.code.map (calls methods named bindings)) p.unwind p.occupied signatures
+/-- A receiver implementation forwards the caller's remaining types to the same body in both graphs. -/
+theorem receiver_call (row : methods.lookup callee = some implementations)
+    (miss : implementations.targets.lookup (actualTypes bindings types) = none)
+    (hit : implementations.receiverTarget? (actualTypes bindings types) = some target)
+    (visit : named.lookup ⟨target, (actualTypes bindings types).tail⟩ = some selected) :
+    MethodTable.select methods ⟨callee, actualTypes bindings types⟩ =
+      .ok ⟨target, (actualTypes bindings types).tail⟩ ∧
+    calls methods named bindings (.step (.call callee types args windows) yes no) =
+      .step (.call selected [] args windows) yes no := by
+  simp [MethodTable.select, calls, MethodTable.target?, row, miss, hit, visit, pure] <;> rfl
+
+structure Dispatch where
+  methods : MethodTable
+  names : Names
+  signatures : SSA.Signatures
+
+/-- All bodies in the safety graph see the same checked declarations, including
+    callbacks from other packages. Each instance has its concrete formal types. -/
+def dispatchFor (p : Checked) (named : Names) : Dispatch := Id.run do
+  let source := p.proceduresByName
+  let mut sigs := SSA.signatures (p.procs.map (·.decl))
+  for (inst, symbol) in named do
+    if let some q := source[inst.name]? then
+      let bindings := q.decl.params.zip inst.types
+      sigs := sigs.insert symbol (SSA.signature q.decl (·.subst bindings))
+  return ⟨p.methods, named, sigs⟩
+
+def bindCalls (dispatch : Dispatch) (bindings : List (String × Ty)) (p : CheckedProc) : CheckedProc :=
+  let code := p.code.map (calls dispatch.methods dispatch.names bindings)
+  {p with graph := SSA.build p.decl code dispatch.signatures}
 
 /-- The exact slots, unwind masks and instructions checked for a named generic instance. -/
-def instantiate (methods : MethodTable) (named : Names) (proc : CheckedProc)
+def instantiate (dispatch : Dispatch) (proc : CheckedProc)
     (inst : ProcInstance) (symbol : String) : CheckedProc :=
   let d := proc.decl
   let bindings := d.params.zip inst.types
@@ -106,15 +135,16 @@ def instantiate (methods : MethodTable) (named : Names) (proc : CheckedProc)
   let decl := {d with
     name := symbol, params := [], keyParams := [], orderParams := []
     args := d.args.map concrete, locals := d.locals.map concrete}
-  bindCalls methods named bindings {proc with decl}
+  let implicitForgets := proc.implicitForgets.map fun (pc, ty) => (pc, ty.subst bindings)
+  bindCalls dispatch bindings {proc with decl, implicitForgets}
 
 /-- Source and checked bodies stay in the same order when the additional views are issued. -/
-def view (methods : MethodTable) (named : Names) (bodies : List (CheckedProc × Proc))
+def view (dispatch : Dispatch) (bodies : List (CheckedProc × Proc))
     (row : ProcInstance × String) : Result (CheckedProc × Proc) := do
   let (inst,symbol) := row
   let some (proc,source) := bodies.find? (fun pair => pair.1.decl.name == inst.name)
     | throw s!"unknown procedure '{inst.name}'"
-  return (instantiate methods named proc inst symbol,source)
+  return (instantiate dispatch proc inst symbol,source)
 
 /-- Only the three interprocedural safety checks consume these views. Slots,
     source locations, control flow and unwind masks come from the checked body.
@@ -123,8 +153,9 @@ def prepare (p : Checked) (instances : List ProcInstance) (sources : List Proc) 
     Result (Checked × List ProcInstance × List Proc) := do
   let named := nameInstances p instances
   if named.isEmpty then return (p, instances, sources)
-  let additional ← named.mapM (view p.methods named (p.procs.zip sources))
-  let original := p.procs.map (bindCalls p.methods named [])
+  let dispatch := dispatchFor p named
+  let additional ← named.mapM (view dispatch (p.procs.zip sources))
+  let original := p.procs.map (bindCalls dispatch [])
   let (procs, origins) := additional.unzip
   let concrete := instances.map fun inst => (named.lookup inst).elim inst fun name => ⟨name, []⟩
   return ({p with procs := original ++ procs}, concrete, sources ++ origins)

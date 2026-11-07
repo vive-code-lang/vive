@@ -1,4 +1,5 @@
 import Vive.Core.IR.Program
+import Vive.Core.Requirements.Predicate
 
 /-! Reachable instructions, direct calls, and their concrete type arguments. -/
 namespace Vive.Core
@@ -51,10 +52,20 @@ instance : Hashable ProcInstance := ⟨fun inst => hash inst.name⟩
 def MethodTable.select (methods : MethodTable) (inst : ProcInstance) : Result ProcInstance := do
   let some bindings := methods.lookup inst.name | return inst
   if let some target := bindings.targets.lookup inst.types then return ⟨target, []⟩
+  if let some target := bindings.receiverTarget? inst.types then return ⟨target, inst.types.tail⟩
   if bindings.hasDefault then return inst
   throw s!"no implementation for '{inst.name}<{String.intercalate "," (inst.types.map Ty.spelling)}>'"
 
-def Checked.selectMethod (p : Checked) (inst : ProcInstance) := MethodTable.select p.methods inst
+/-- A nominal implementation can add bounds on the arguments forwarded by its receiver. -/
+def Checked.checkMethodBounds (p : Checked) (inst target : ProcInstance) : Result Unit := do
+  if target.name != inst.name && !target.types.isEmpty then
+    let q ← p.procedure target.name
+    Requirements.checkArguments p.records q.decl (q.decl.params.zip target.types)
+
+def Checked.selectMethod (p : Checked) (inst : ProcInstance) : Result ProcInstance := do
+  let target ← p.methods.select inst
+  p.checkMethodBounds inst target
+  return target
 
 def Checked.selectCallees (p : Checked) (sites : List ProcInstance) : Result (List ProcInstance) :=
   if p.methods.isEmpty then .ok sites else sites.mapM p.selectMethod

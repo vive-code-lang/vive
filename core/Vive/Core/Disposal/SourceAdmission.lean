@@ -7,7 +7,7 @@ namespace Vive.Core.Disposal
 /-- The exact graph and instance list on which the source checker completed both safety passes. -/
 def SafetyImage (raw safe : Checked) (visits : List ProcInstance) : Prop :=
   ∃ sources instances, raw.methodInstances = .ok instances ∧
-    (if raw.methods.any (·.2.hasDefault) then
+    (if raw.methods.preparesInstances then
       ∃ origins, AdmissionInstances.prepare raw instances sources = .ok (safe,visits,origins)
     else safe = raw ∧ visits = instances) ∧
     Disposal.Admitted safe visits
@@ -18,7 +18,7 @@ theorem checked_safety_image {program : Program} {checked : Checked} (accepted :
   unfold check withChecked withCheckedBindings at accepted
   obtain ⟨unit,_,h⟩ := Result.bind_ok accepted
   generalize ready : unit.checked = raw at h
-  cases use : raw.methods.any (·.2.hasDefault) with
+  cases use : raw.methods.preparesInstances with
     | false =>
       simp only [use,Bool.false_eq_true,if_false,pure_bind] at h
       obtain ⟨_,_,h⟩ := Result.bind_ok h
@@ -44,6 +44,12 @@ theorem checked_safety_image {program : Program} {checked : Checked} (accepted :
       subst checked
       exact ⟨safe,visits,unit.sources,instances,enumerated,by simpa [use] using Exists.intro origins prepared,⟨rows,disposed⟩⟩
 
+theorem prepares_of_default {methods : MethodTable} (active : methods.any (·.2.hasDefault) = true) :
+    methods.preparesInstances = true := by
+  obtain ⟨⟨name,b⟩,member,found⟩ := List.any_eq_true.mp active
+  change b.hasDefault = true at found
+  exact List.any_eq_true.mpr ⟨(name,b),member,by simp [found]⟩
+
 /-- With a method default, the ordinary source checker used the concrete prepared graph. -/
 theorem checked_prepared_image {program : Program} {checked : Checked}
     (accepted : check program = .ok checked) (specialized : checked.methods.any (·.2.hasDefault) = true) :
@@ -51,7 +57,7 @@ theorem checked_prepared_image {program : Program} {checked : Checked}
       AdmissionInstances.prepare checked instances sources = .ok (safe,visits,origins) ∧
       Disposal.Admitted safe visits := by
   obtain ⟨safe,visits,sources,instances,enumerated,route,disposed⟩ := checked_safety_image accepted
-  obtain ⟨origins,prepared⟩ := (by simpa [specialized] using route :
+  obtain ⟨origins,prepared⟩ := (by simpa [prepares_of_default specialized] using route :
     ∃ origins, AdmissionInstances.prepare checked instances sources = .ok (safe,visits,origins))
   exact ⟨sources,instances,safe,visits,origins,enumerated,prepared,disposed⟩
 
@@ -116,7 +122,7 @@ theorem checked_exact_method_target {program : Program} {checked : Checked}
   obtain ⟨safe,visits,image⟩ := checked_safety_image accepted
   have details := image
   obtain ⟨sources,instances,_,route,_⟩ := details
-  obtain ⟨origins,prepared⟩ := (by simpa [specialized] using route :
+  obtain ⟨origins,prepared⟩ := (by simpa [prepares_of_default specialized] using route :
     ∃ origins, AdmissionInstances.prepare checked instances sources = .ok (safe,visits,origins))
   obtain ⟨selected,_,body,atName,decl,unwind,records⟩ := prepared_exact_target
     (args := []) (windows := []) (yes := 0) (no := 0) prepared row hit found

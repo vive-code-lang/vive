@@ -1,0 +1,25 @@
+proc use_receiver in val n:word val exact:word out?:word ok = out err =
+  locals policy:Policy p:ref<Policy> ticket:Ticket
+  pack policy
+  ref.local p policy
+  eq exact 0 -> ordinary specific
+ordinary:
+  call finish<Policy,word> p n out -> done refused
+specific:
+  call make_ticket n ticket else refused
+  call finish<Policy,Ticket> p ticket out -> done refused
+done:
+  drop p
+  drop policy
+  return ok
+refused:
+  drop p
+  drop policy
+  return err
+end
+
+
+proc discard_buffer in p:ref<Policy> data:buffer<word> out?:word ok p out err p
+  call finish<Policy,buffer<word>> p data out ?
+  return ok
+end

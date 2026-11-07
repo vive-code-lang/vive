@@ -815,5 +815,14 @@
       "bytes": 6443,
       "source_revision": "ffc0bc60395be53b2419e6a73d7f1decc828e37b"
     }
+  ],
+  "core-receiver-dispatch": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "core-receiver-dispatch-20261107.tar.gz",
+      "directory": "core/bench/static-methods",
+      "bytes": 63732,
+      "source_revision": "d613bf86e98e7a44a9f9ddd4df96eb2e7d706096"
+    }
   ]
 }

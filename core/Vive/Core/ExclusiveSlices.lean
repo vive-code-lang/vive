@@ -245,7 +245,8 @@ def Authored.linkMethods (authored : Authored) (finalScope : ProcedureScope)
     | none => if finalScope.procs.any (·.name == name) then pure name else throw s!"missing authored method target '{name}'"
   methods.mapM fun (name, bindings) => do
     let targets ← bindings.targets.mapM fun (types, target) => do return (types, ← linked target)
-    return (← linked name, {bindings with targets})
+    let receivers ← bindings.receivers.mapM fun (ty, target) => do return (ty, ← linked target)
+    return (← linked name, {bindings with targets, receivers})
 
 /-- Only freshly generated workers may link across their source modules. -/
 def lower (p : Program) (headers : List Proc := []) (external : List SliceInterface := [])

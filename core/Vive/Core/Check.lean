@@ -119,7 +119,7 @@ private def prepareBindings (p : Program) (rechecking : Bool)
   let mut withoutErr := Std.HashSet.ofList ((imports.members.filter (·.withoutRefusal)).map (·.signature.name))
   for result in resolved do
     if let .ok (decl, code, _) := result then
-      if !code.isEmpty && !code.any (fun ins => ins matches .ret false) then
+      if decl.withoutRefusal code then
         withoutErr := withoutErr.insert decl.name
   let signatures := SSA.signatures p.procs
   let admit := fun (decl : Proc) (code : Array Instr) (body : Proc) => do
@@ -147,12 +147,16 @@ private def prepareBindings (p : Program) (rechecking : Bool)
     (fun requirements => authored.elim requirements fun a => sourceRequirements a scope requirements),
     rows.toList,slices⟩
 
+/-- Defaults and nominal implementations can introduce obligations at the selected type instance. -/
+def MethodTable.preparesInstances (methods : MethodTable) : Bool :=
+  methods.any fun (_, b) => b.hasDefault || !b.receivers.isEmpty
+
 private def checkBindings (p : Program) (rechecking : Bool)
     (finish : ProcedureScope → MethodTable → Checked → (Unit → Requirements.Table) → List Admission.Row → List SliceInterface → α)
     (imports : Admission.Imports := {}) (memo : Option Admission.Memo := none) : Result α := do
   let unit ← prepareBindings p rechecking imports memo
   let checked := unit.checked
-  let specialized := checked.methods.any (·.2.hasDefault)
+  let specialized := checked.methods.preparesInstances
   unless specialized do ScalarInputs.checkCalls checked unit.sources
   finiteNativeInstantiations checked
   let instances ← checked.methodInstances

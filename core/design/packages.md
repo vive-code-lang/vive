@@ -49,6 +49,8 @@ The final host supplies foreign and assembly grants with `[native].trust`. Use a
 
 To use a compiled package, replace `path = "../wire"` with `artifact = "../wire.vpkg"`. A package contains an interface, a separate optimization index, checked definitions and target-specific objects. `pack --body NAME` also publishes a selected concrete body. `pack --body '*'` publishes every available body. `--no-summaries` omits optional effects. The interface and native objects are trusted outputs of the producing compiler. Source and editable VIR go through source admission. A bodyless worker needs an object for the selected target configuration.
 
+The `package interface` command reports checked nominal receiver bounds under the public method’s parameter names. An exact binding to a private procedure has a null target in this view. Package artifacts retain the symbols needed for linking. When a selected implementation changes its declared bounds or inferred resource duties, the next check revalidates dependent packages.
+
 ## What the compiler reuses
 
 1. Independent packages at the same dependency depth check in parallel. Callers receive checked permissions, type templates and any definitions needed for compile-time evaluation.

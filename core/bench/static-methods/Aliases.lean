@@ -38,7 +38,18 @@ private def exercise (root : String) (collisions : Nat) : Result Nat := do
   unless visits == [plain,⟨first,[]⟩,⟨second,[]⟩,⟨first,[]⟩] do throw "repeated key selected another body"
   return wanted.length + existing.length + visits.length
 
+/-- A generic input becomes a shared borrow only at the concrete call. The
+    caller and the issued body must see the same formal even across packages. -/
+private def sharedBorrow : Result Unit := do
+  let decl := { (generic "read").decl with args := [{name := "value", ty := .var "T", live := true}] }
+  let p : Checked := {procs := [CheckedProc.ofCode decl #[]], records := []}
+  let (safe, [visit], _) ← prepare p [⟨"read", [.ref .word]⟩] [decl] | throw "missing borrow instance"
+  for q in safe.procs do
+    let some formals := q.graph.calls[visit.name]? | throw "missing concrete callee"
+    unless formals[0]?.any (·.sharedReference) do throw "concrete borrow treated as an ordinary write"
+
 def main (args : List String) : IO UInt32 := do
+  IO.ofExcept sharedBorrow
   let counts := args.filterMap String.toNat?
   let counts := if counts.isEmpty then [0,1,8,64,256] else counts
   let mut observations := 0

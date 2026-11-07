@@ -1,0 +1,24 @@
+
+record Selection<X>
+method score<P,A,B> in result?:word ok result err -
+
+# The receiver fixes U. When U becomes buffer<word>, dispatch reaches terminal.
+private proc step<U,V> in result?:word ok result err -
+  call score<Selection<U>,buffer<U>,V> result ?
+  return ok
+end
+private proc terminal<U,V> in result?:word ok result err -
+  set result 42
+  return ok
+end
+bind score<Selection<word>,_,_> step
+bind score<Selection<buffer<word>>,_,_> terminal
+
+proc finite_score in result?:word ok result err -
+  call score<Selection<word>,word,word> result ?
+  return ok
+end
+proc main in result?:word ok result err -
+  call finite_score result ?
+  return ok
+end

@@ -1,0 +1,52 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.IR.Declarations
+
+namespace Vive.Core
+
+/-- Collect parameter evidence from matching constructors in the checked slot types. -/
+private partial def collect (bindings : List (String × Ty)) (formal actual : Ty) :
+    Except (String × Ty × Ty) (List (String × Ty)) := do
+  match formal, actual with
+  | .var param, ty =>
+    let some previous := bindings.lookup param | return (param, ty) :: bindings
+    unless previous == ty do
+      throw (param, previous, ty)
+    return bindings
+  | .named f fs, .named a ts =>
+    if f != a || fs.length != ts.length then return bindings
+    (fs.zip ts).foldlM (fun bs (x,y) => collect bs x y) bindings
+  | .buf f, .buf a | .slots f, .slots a | .compact f, .compact a
+  | .ref f, .ref a | .slice f, .slice a => collect bindings f a
+  | _, _ => return bindings
+
+def Check.inferCallBinding (name : String) (bindings : List (String × Ty)) (formal actual : Ty) :
+    Result (List (String × Ty)) :=
+  (collect bindings formal actual).mapError fun (param, previous, ty) =>
+    s!"spell the type arguments for '{name}' ('{param}' matches both '{previous.spelling}' and '{ty.spelling}')"
+
+/-- The concrete receiver fixes these caller parameters on the selected method edge.
+    Check the full type after inference, including constructors which yield no bindings. -/
+def Ty.receiverBindings? (source receiver : Ty) : Option (List (String × Ty)) :=
+  (collect [] source receiver).toOption.filter fun env => source.subst env == receiver
+
+/-- A receiver refinement applies only after matching the full nominal type. -/
+theorem Ty.receiverBindings?_matches {source receiver : Ty} {fixed : List (String × Ty)}
+    (hit : source.receiverBindings? receiver = some fixed) : source.subst fixed = receiver := by
+  simpa [Ty.receiverBindings?] using (Option.filter_eq_some.mp hit).2
+
+/-- Fixing parameters already determined by a receiver does not change a forwarded
+    argument at any concrete call agreeing on those parameters. -/
+theorem Ty.subst_fixed_args (arg : Ty) (fixed actual : List (String × Ty))
+    (agree : ∀ name value, fixed.lookup name = some value →
+      value.subst actual = (Ty.var name).subst actual) :
+    (arg.subst fixed).subst actual = arg.subst actual := by
+  induction arg using Ty.rec
+    (motive_2 := fun args => (args.map (·.subst fixed)).map (·.subst actual) =
+      args.map (·.subst actual))
+  case var name =>
+    cases hit : fixed.lookup name with
+    | none => simp [Ty.subst, hit]
+    | some value => simpa [Ty.subst, hit] using agree name value hit
+  all_goals simp_all [Ty.subst]
+
+end Vive.Core

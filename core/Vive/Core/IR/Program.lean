@@ -3,6 +3,11 @@ import Vive.Core.SSA.Build
 
 namespace Vive.Core
 
+def Proc.withoutRefusal (d : Proc) (code : Array Instr) : Bool :=
+  match d.nativeLeaf with
+  | some (.linked call) => call.withoutRefusal
+  | _ => !code.isEmpty && !code.any (fun i => i matches .ret false)
+
 structure CheckedProc where
   decl : Proc
   graph : SSA.Graph

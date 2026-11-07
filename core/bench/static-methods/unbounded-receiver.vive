@@ -1,0 +1,14 @@
+
+record Selection<X>
+method score<P,A,B> in result?:word ok result err -
+
+# The receiver fixes U, while the independently forwarded V keeps growing.
+private proc step<U,V> in result?:word ok result err -
+  call score<Selection<U>,U,buffer<V>> result ?
+  return ok
+end
+bind score<Selection<word>,_,_> step
+proc main in result?:word ok result err -
+  call score<Selection<word>,word,word> result ?
+  return ok
+end

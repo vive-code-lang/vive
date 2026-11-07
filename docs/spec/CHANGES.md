@@ -1,5 +1,19 @@
 # Specification changes
 
+## 0.1-draft.98 / contract 109 — nominal receiver implementations
+
+Core lets a nominal type’s defining module bind a generic method implementation
+for its remaining type arguments. An exact tuple takes precedence. The reached
+implementation supplies the key, ordering and resource requirements. The
+declaration query exposes receiver types and declared bounds while keeping
+implementation names private. Source and prebuilt packages share this rule.
+Surface providers can consume it through their existing Core boundary.
+Changing the selected body’s declared bounds or inferred duties revalidates warm
+package consumers. The public package interface hides private binding targets.
+VC-004 and VC-007 cover custody and composition of resource duties.
+VC-012 covers the public declaration.
+[Qualification and replay](../../core/bench/static-methods/qualification.md).
+
 ## 0.1-draft.97 / contract 108 — separate pattern helpers and scopes
 
 S-OUTCOME-007 admits unmarked scalar-pattern helpers alongside other functions
@@ -2423,3 +2437,5 @@ Interface review at `7b2775ce60963cd905cb02a9e24a865fc50a60d0`: Reviewed borrowe
 Interface review at `88a159914ece478a09eb473f6bd6564b6542001d`: Reviewed borrowed hash removal, shared HashMap cursor projections and consuming map projections. Existing loan origins, resident transfer, disposal and empty-only release apply. Surface grammar and admission are unaffected.
 
 Interface review at `68f42995960ba7739fc9e9ab1f947d41acfbc03b`: Reviewed borrowed deque membership, stateful key projection and explicit key settlement. Existing custody and ordinary refusal rules apply. Surface grammar and lowering are compatible.
+
+Interface review at `d613bf86e98e7a44a9f9ddd4df96eb2e7d706096`: Reviewed nominal receiver calls and package admission dependencies, original resource duties and caller-visible projections under VC-004, VC-007 and VC-012. Surface providers keep their supported syntax and scalar ABI.

@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.97 / contract 108.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `68f42995960ba7739fc9e9ab1f947d41acfbc03b`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.98 / contract 109.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `d613bf86e98e7a44a9f9ddd4df96eb2e7d706096`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -679,12 +679,16 @@ Native disposal visits live elements of recursive stores in their ordinary rever
 
 #### Static procedure bindings
 
-A typed-storage library can declare a generic procedure signature with `method`. Its first type parameter selects a nominal policy. In that nominal’s defining module, `bind` associates one complete tuple of concrete type arguments with one ordinary concrete procedure. The procedure is resolved in that module’s lexical scope, so its author may keep it private. Different modules can use the same private procedure name for their own policies.
+A typed-storage library can declare a generic procedure signature with `method`. Its first type parameter selects a nominal policy. In that nominal’s defining module, `bind` can associate a complete tuple of concrete type arguments with an ordinary concrete procedure. The procedure is resolved in that module’s lexical scope, so its author may keep it private. Different modules can use the same private procedure name for their own policies.
 
 ```vive
 method compare_by<P,T> in policy:ref<P> left:ref<T> right:ref<T> order?:Ordering ok = order err =
 bind compare_by<Ascending,word> rank
 ```
+
+A nominal receiver can also supply one implementation for all remaining type arguments. For example, `bind compare_by<Ascending,_> rank_by_value` forwards the element type to `rank_by_value<T>`. The first argument must be a fully specified nominal type. Every following position is `_`, and the implementation declares one parameter for each in order. An exact tuple takes precedence regardless of declaration order. A second receiver binding for the same nominal type is an error.
+
+At a reached call, the forwarded types must satisfy the selected implementation’s declared bounds and its inferred requirements. This includes the duty to settle a live local when returning. An exact implementation can settle a resource that the receiver’s generic implementation would implicitly discard. Calls through generic helpers and separately compiled packages follow the same rule. Recursive calls must have finitely many instances. Matching the complete receiver fixes its parameters for that edge. A parameter that can still grow around a cycle is rejected. [Resource settlement](../bench/static-methods/receiver.vive) · [Finite receiver](../bench/static-methods/finite-receiver.vive) · [Unbounded free argument](../bench/static-methods/unbounded-receiver.vive)
 
 The implementation must match the substituted argument types, entry occupancy, occupancy on both ordinary exits, by-value inputs and returned borrow origins. Formal names may differ. Binding the same method and type tuple twice is an error. A generic caller can leave the implementation open. Every reachable call from a concrete procedure must resolve, including through a generic helper. Normal `call` inference selects the tuple from the arguments whenever it can. Native code calls the selected procedure directly. Reference evaluation selects the same implementation. Resource and worker checks follow the concrete target’s effects, including through generic calls.
 
@@ -692,7 +696,7 @@ An ordinary generic procedure can also use `bind`. Only its defining module may 
 
 A method may declare one or two leading live `mutslice<T>` formals. Its concrete implementation MUST declare the corresponding mutable children and preserve them on both ordinary exits. A valid binding can call other checked child procedures and use child-relative edits. Calls through different nominal policies may select private procedures with the same name in different modules. The declaration query reports the authored child types and the concrete policy tuples. [Mutable chunk policy](../std/slice_chunks_mut.vive) · [Two private implementations](examples/storage-bound-child.vive)
 
-A declaration query reports `methodBindings` for a visible method. Each entry contains its concrete type tuple. The binding grants callers access to the method while the implementation keeps its declared visibility. The library’s [slice ordering operation](../std/slice_order_by.vive) uses this facility to compare borrowed residents with a caller-owned policy. A successful comparator returns the [Ordering](../std/ordering.vive) type defined in the standard library. Its only values are less, equal and greater. Use `order_refs` for structural order, `order_words` for unsigned words, or the three named constructors. `order_code` consumes the result and returns 0, 1 or 2 respectively. External modules cannot pack an arbitrary word into an Ordering. A comparator’s ordinary refusal leaves the sorted-result slot vacant.
+A declaration query reports exact tuples in `methodBindings`. A method with receiver bindings also reports `methodReceiverBindings`, with each receiver type and its `keyParams` and `orderParams` in the method’s public parameter names. The binding grants callers access to the method while the implementation keeps its declared visibility. The library’s [slice ordering operation](../std/slice_order_by.vive) uses this facility to compare borrowed residents with a caller-owned policy. A successful comparator returns the [Ordering](../std/ordering.vive) type defined in the standard library. Its only values are less, equal and greater. Use `order_refs` for structural order, `order_words` for unsigned words, or the three named constructors. `order_code` consumes the result and returns 0, 1 or 2 respectively. External modules cannot pack an arbitrary word into an Ordering. A comparator’s ordinary refusal leaves the sorted-result slot vacant.
 
 The [cached-key slice helpers](../std/slice_stable_by.vive) bind `cache_key<P,T,K:ord>`. Projection runs at most once per resident; a child of length zero or one requires none. `slice_sort_by_cached_key` uses normally disposable keys. `slice_sort_by_cached_key_with_settlement` instead binds `settle_cached_key<P,K:ord>` to a procedure that consumes its key on both ordinary exits. It settles every acquired key even if one settlement refuses. Both variants finish key disposal or settlement before the first resident moves. Projection, scratch-allocation and settlement refusal preserve the original child and encounter order. These are ordinary library calls under the existing static binding, borrow and outcome rules. The key needs borrowed ordering, without a structural-key requirement. [Independent Rust, ownership and allocation checks](../bench/slice-bound-sort/README.md)
 
@@ -2259,6 +2263,7 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/bench/typed-slice-loans/lexical/range_frames.c](../bench/typed-slice-loans/lexical/range_frames.c) |
 | [core/bench/typed-slice-loans/lexical/range_frames.rs](../bench/typed-slice-loans/lexical/range_frames.rs) |
 | [core/bench/typed-slice-loans/lexical/range_frames.vive.in](../bench/typed-slice-loans/lexical/range_frames.vive.in) |
+| [core/Vive/Core/TypeBindings.lean](../Vive/Core/TypeBindings.lean) |
 | [core/Vive/Core/TypeGrowth.lean](../Vive/Core/TypeGrowth.lean) |
 | [core/bench/owned-vector/recursive.vive](../bench/owned-vector/recursive.vive) |
 | [core/spec/examples/recursive-stored-record.vive](examples/recursive-stored-record.vive) |
@@ -2648,6 +2653,9 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/Vive/Compiler/Package/Command.lean](../Vive/Compiler/Package/Command.lean) |
 | [core/Vive/Compiler/Package/Image.lean](../Vive/Compiler/Package/Image.lean) |
 | [core/Vive/Compiler/Package/Native.lean](../Vive/Compiler/Package/Native.lean) |
+| [core/tools/packages/admission.py](../tools/packages/admission.py) |
+| [core/tools/packages/build.py](../tools/packages/build.py) |
+| [core/tools/packages/images.py](../tools/packages/images.py) |
 | [core/tools/packages/manifest.py](../tools/packages/manifest.py) |
 | [core/tools/packages/distribution.py](../tools/packages/distribution.py) |
 | [core/Vive/Core/Native/BorrowedABI.lean](../Vive/Core/Native/BorrowedABI.lean) |

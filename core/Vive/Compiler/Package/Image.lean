@@ -89,11 +89,19 @@ deriving instance ToJson, FromJson for Core.ForeignMode
 deriving instance ToJson, FromJson for Core.ChildWindow
 deriving instance ToJson, FromJson for Core.AmbientF32
 deriving instance ToJson, FromJson for Core.LinkedWorker
+deriving instance ToJson, FromJson for Core.LinkedCall
 deriving instance ToJson, FromJson for Core.NativeLeaf
 deriving instance ToJson, FromJson for Core.Proc
 deriving instance ToJson, FromJson for Core.SliceInterface
 deriving instance ToJson, FromJson for Core.MethodBinding
-deriving instance ToJson, FromJson for Core.ProcedureBindings
+deriving instance ToJson for Core.ProcedureBindings
+
+instance : FromJson Core.ProcedureBindings where
+  fromJson? j := do
+    return {
+      hasDefault := ← j.getObjValAs? _ "hasDefault"
+      targets := ← j.getObjValAs? _ "targets"
+      receivers := (← j.getObjValAs? (Option _) "receivers").getD [] }
 deriving instance ToJson, FromJson for Core.Program
 
 deriving instance ToJson, FromJson for Core.PlacePath

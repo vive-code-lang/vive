@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.97",
-  "contract_revision": 108,
+  "edition": "0.1-draft.98",
+  "contract_revision": 109,
   "passed": true,
-  "git_base": "68f42995960ba7739fc9e9ab1f947d41acfbc03b",
-  "reviewed_core_revision": "68f42995960ba7739fc9e9ab1f947d41acfbc03b",
+  "git_base": "d613bf86e98e7a44a9f9ddd4df96eb2e7d706096",
+  "reviewed_core_revision": "d613bf86e98e7a44a9f9ddd4df96eb2e7d706096",
   "fixture_paths": [
     "core/spec/examples/packed-word-window.vive",
     "core/bench/utf8-mutate/window-wrong-view.vive",
@@ -236,7 +236,10 @@
     "ports/defradb/bootstrap_typed_fields/witness.vive",
     "core/tests/integration/place_values/copy_elements.vive",
     "core/bench/optimizer/reach-memory/forwarded-load.vive",
-    "core/bench/optimizer/reach-memory/forwarded-load.vive"
+    "core/bench/optimizer/reach-memory/forwarded-load.vive",
+    "core/bench/static-methods/receiver.vive",
+    "core/bench/static-methods/finite-receiver.vive",
+    "core/bench/static-methods/unbounded-receiver.vive"
   ],
   "fixtures": [
     {
@@ -1624,6 +1627,24 @@
       "profile": "c-host",
       "outcome": "passed",
       "expected": "positive"
+    },
+    {
+      "id": "nominal-receiver-method-settlement",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "positive"
+    },
+    {
+      "id": "finite-concrete-receiver-growth",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "positive"
+    },
+    {
+      "id": "unbounded-free-receiver-argument",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "negative"
     }
   ],
   "bounded_sum_oracle_inputs": [
@@ -1698,7 +1719,9 @@
     "discarded-scalar-result",
     "staged-scalar-results",
     "shared-call-target",
-    "worker-shared-bytes"
+    "worker-shared-bytes",
+    "receiver",
+    "finite-receiver"
   ],
   "native_rust_host_inputs": [
     "0",

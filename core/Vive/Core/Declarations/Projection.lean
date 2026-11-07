@@ -42,6 +42,12 @@ structure Formal where
   valueInput? : Option Bool := none
   deriving Repr
 
+structure ReceiverBinding where
+  receiver : Ty
+  keyParams : List String
+  orderParams : List String
+  deriving Repr
+
 structure Procedure where
   name : String
   params : List String
@@ -51,6 +57,7 @@ structure Procedure where
   floatParam? : Option String := none
   /-- An abstract method lists its concrete type tuples without exposing private bodies. -/
   methodBindings? : Option (List (List Ty)) := none
+  methodReceiverBindings? : Option (List ReceiverBinding) := none
   requirements : List Requirements.Use := []
   defaultOverrides : List (List Ty) := []
   explainRequirements : Bool := false
@@ -106,11 +113,15 @@ private def requirement (explain : Bool) (use : Requirements.Use) : Value :=
       | .binding name ts => [("kind", encode "binding"), ("method", encode name), ("types", encode ts)]
   object (fields ++ (if explain then [("operation", encode use.origin.describe), ("location", encode use.location)] else []))
 
+instance : Encode ReceiverBinding := ⟨fun b => object
+  [("receiver", encode b.receiver), ("keyParams", encode b.keyParams), ("orderParams", encode b.orderParams)]⟩
+
 instance : Encode Procedure := ⟨fun p => object <|
   [("name", encode p.name), ("params", encode p.params), ("keyParams", encode p.keyParams),
    ("orderParams", encode p.orderParams), ("formals", encode p.formals)] ++
   optional "finiteDomains" (p.floatParam?.map fun name => object [(name, encode (floatFamilyDomain.map (·.spelling)))]) ++
   optional "methodBindings" p.methodBindings? ++
+  optional "methodReceiverBindings" p.methodReceiverBindings? ++
   (if p.defaultOverrides.isEmpty then [] else [("defaultOverrides", encode p.defaultOverrides)]) ++
   (if p.requirements.isEmpty then [] else [("requirements", .array (p.requirements.map (requirement p.explainRequirements)))])⟩
 
@@ -139,8 +150,15 @@ instance : Encode Interface := ⟨fun i => object <|
   [("procedures", encode i.procedures), ("nominals", encode i.nominals)] ++
     (if i.byteLayouts.isEmpty then [] else [("byteLayouts", encode i.byteLayouts)])⟩
 
+private def receiverBinding (params : List String) (procs : List Proc) (entry : Ty × String) :
+    Option ReceiverBinding := do
+  let impl ← procs.find? (·.name == entry.2)
+  let required := fun (bounds : List String) =>
+    (params.zip impl.params).filterMap fun (source, target) => if bounds.contains target then some source else none
+  return ⟨entry.1, required impl.keyParams, required impl.orderParams⟩
+
 private def procedure (name : String) (d : Proc) (methods : MethodTable) (rows : Requirements.Table)
-    (explain : Bool) : Procedure :=
+    (procs : List Proc) (explain : Bool) : Procedure :=
   let uses := (rows[d.name]?.getD []).reverse
   let unconditional := fun k n => uses.any fun u => u.selectedBody.isNone && u.goal == .property k (.var n)
   let keys := d.params.filter fun n => d.keyParams.contains n || unconditional .key n
@@ -152,6 +170,10 @@ private def procedure (name : String) (d : Proc) (methods : MethodTable) (rows :
     defaultOverrides := ((methods.lookup d.name).filter (·.hasDefault)).toList.flatMap (fun b => b.targets.reverse.map Prod.fst)
     floatParam? := if d.floatFamily then d.params.head? else none
     methodBindings? := if d.isMethod then (methods.lookup d.name).map fun b => b.targets.reverse.map (·.1) else none
+    methodReceiverBindings? := do
+      let b ← methods.lookup d.name
+      guard (!b.receivers.isEmpty)
+      return b.receivers.reverse.filterMap (receiverBinding d.params.tail procs)
     formals := d.args.map fun a =>
       let choices := if a.otherOrigins.isEmpty then none else some (a.loanFrom.toList ++ a.otherOrigins)
       let pair := do return (← a.loanFrom, ← a.secondView)
@@ -183,7 +205,7 @@ def ofProgram (p : Program) (callerOrigin : Option String := none) : Result Inte
         | none => scope.publics[source.name]?
         | some origin => (scope.resolve origin source.name).toOption
       guard (visible.name == authored.name)
-      return procedure source.name authored methods rows (callerOrigin == some authored.origin)
+      return procedure source.name authored methods rows scope.procs (callerOrigin == some authored.origin)
     -- Checking topologically orders records for layout. Preserve declaration order,
     -- including forward references, from the now-checked program.
     ⟨procedures, p.records.map (nominal p.records callerOrigin), []⟩

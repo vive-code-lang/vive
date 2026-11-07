@@ -36,7 +36,11 @@ def link (p : Program) (scope : ProcedureScope) (imported : MethodTable := []) :
   for b in p.bindings do
     let (name, implementations) ← problemAt b.location do
       let m ← scope.resolve b.origin b.method "procedure"
-      unless b.types.length == m.params.length do throw s!"'{b.method}' expects {m.params.length} type arguments"
+      unless b.types.length + b.openArity == m.params.length do throw s!"'{b.method}' expects {m.params.length} type arguments"
+      let receiver? ← if b.openArity == 0 then pure none else do
+        unless m.isMethod do throw "only a nominal method can bind open arguments"
+        let [policy@(.named ..)] := b.types | throw "a receiver binding needs exactly one concrete nominal policy"
+        pure (some policy)
       if m.isMethod || m.policyDefault then
         let some policy := b.types.head? | throw "a policy binding needs its receiver type"
         if let .named name _ := policy then
@@ -52,14 +56,20 @@ def link (p : Program) (scope : ProcedureScope) (imported : MethodTable := []) :
       let dest ← scope.resolve b.origin b.target
       unless m.isMethod || dest.origin == b.origin do
         throw s!"the specialization of '{b.method}' must be defined in its module"
-      unless dest.params.isEmpty && !dest.isMethod && dest.nativeLeaf.isNone do
-        throw "a binding must select an ordinary concrete procedure"
-      let bindings := m.params.zip b.types
+      unless dest.params.length == b.openArity && !dest.isMethod && dest.nativeLeaf.isNone do
+        if b.openArity == 0 then throw "a binding must select an ordinary concrete procedure"
+        throw "a receiver binding needs one implementation parameter per open argument"
+      if b.openArity != 0 && (dest.floatFamily || dest.byteMap.isSome || dest.tabulate.isSome) then
+        throw "a receiver binding must select an ordinary generic procedure"
+      let bindings := m.params.zip (b.types ++ dest.params.map Ty.var)
       b.types.forM (Check.validTy p [] false)
       Requirements.checkArguments p.records m bindings
       unless sameFrame m bindings dest do
         throw s!"'{b.target}' does not match the types, occupancy or returned loans of '{b.method}'"
       let current := (table.lookup m.name).getD { hasDefault := !m.isMethod }
+      if let some policy := receiver? then
+        if (current.receivers.lookup policy).isSome then throw s!"duplicate receiver binding for '{b.method}<{policy.spelling},...>'"
+        return (m.name, {current with receivers := (policy, dest.name) :: current.receivers})
       if current.targets.any (fun x => x.1 == b.types) then
         throw s!"duplicate binding for '{b.method}<{String.intercalate "," (b.types.map Ty.spelling)}>'"
       return (m.name, {current with targets := (b.types, dest.name) :: current.targets})
