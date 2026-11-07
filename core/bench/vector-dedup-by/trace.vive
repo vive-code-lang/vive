@@ -1,4 +1,5 @@
 import ../../std/vector_dedup_by.vive
+import ../../std/slice.vive
 
 private proc touch in item:owner step:word rule:word key?:word ok = key err =
   locals tag:word second:word changing:word
@@ -21,7 +22,7 @@ refused:
 end
 
 proc dedup_trace in n:word shape:word method:word rule:word stop:word result?:word ok = result err =
-  locals vec:Vector<owner> scan:VectorDedupBy<owner> pair:VectorDedupPair<owner> later:owner earlier:owner r:ref<Vector<owner>> view:slice<owner> cap:word i:word tag:word alt:word second:word calls:word steps:word phase:word a:word b:word size:word h:word
+  locals vec:Vector<owner> scan:VectorDedupBy<owner> pair:VectorDedupPair<owner> later:owner earlier:owner r:ref<Vector<owner>> view:slice<owner> cap:word i:word tag:word alt:word second:word calls:word steps:word phase:word a:word b:word size:word h:word empty:word expected:word
   add cap n 2
   buffer.init vec cap else refused
   set i 0
@@ -40,7 +41,11 @@ fill:
   jump fill
 open:
   ref.local r vec
-  slice.open view r 0 n else initial_snapshot_failed
+  call vector_is_empty<owner> r empty else initial_snapshot_failed
+  select.eq expected n 0 1 0
+  eq empty expected -> snapshot initial_snapshot_failed
+snapshot:
+  call vector_as_slice<owner> r view else initial_snapshot_failed
   drop view
   drop r
   set calls 0

@@ -8,6 +8,8 @@ The Rust 1.88 replay invokes both standard methods, mutates payloads, interrupts
 
 The public interface transfers owned elements. Rust supplies two mutable references and invokes the predicate or projection automatically.
 
+Import `std/slice.vive` to borrow the whole initialized vector with `vector_as_slice`. The empty vector produces an empty slice with the same borrow lifetime. `vector_is_empty` reads the vector length through a shared reference.
+
 ## Read-only deduplication cost
 
 Clang 18.1.3 compiled the checked Vive code and the C++20 `std::unique` plus `vector::erase` counterpart using `-O3 -march=x86-64-v3`. The C++ standard library was libstdc++ 14. Each operation was measured around the actual library call, including duplicate destruction. Word elements were 8 bytes and both owning descriptors were 16 bytes. The five input shapes cover distinct values, one equal run, runs of four, alternating values, and distinct values with the same low-byte projection. Both programs produced the same 140 digests per payload. A separate C++ control verified the surviving original owner addresses and unchanged vector backing. The 160 Callgrind profiles include 80 independently matched caller-to-region edges.

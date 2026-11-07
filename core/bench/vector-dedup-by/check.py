@@ -82,11 +82,11 @@ end'''),
   return ok
 end'''),
         'borrowed-source': ('live read span or reference', '''proc bad in v:Vector<word> ok = err =
-  locals s:VectorDedupBy<word> r:ref<word>
+  locals s:VectorDedupBy<word> r:ref<word> observed:word
   buffer.borrow r v 0 else empty
-  call vector_dedup_by<word> v s -> invalid invalid
-invalid:
-  fault
+  call vector_dedup_by<word> v s else empty
+  ref.eq observed r r
+  call vector_dedup_finish<word> s v ?
 empty:
   return ok
 end'''),

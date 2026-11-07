@@ -12,6 +12,14 @@ invalid:
   return err
 end
 
+# Borrow the entire initialized vector, including its empty slice.
+proc vector_as_slice<T> in data:ref<Vector<T>> view?:slice<T>@data ok data view err data
+  locals n:word
+  buffer.len n data
+  slice.open view data 0 n ?
+  return ok
+end
+
 proc slice_sub<T> in data:slice<T> first:word end:word view?:slice<T>@data ok = view err =
   locals count:word
   le first end else invalid

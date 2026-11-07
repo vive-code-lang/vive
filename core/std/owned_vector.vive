@@ -152,6 +152,13 @@ empty:
   return err
 end
 
+proc vector_is_empty<T> in data:ref<Vector<T>> empty?:word ok data empty err data
+  locals n:word
+  buffer.len n data
+  select.eq empty n 0 1 0
+  return ok
+end
+
 proc vector_len<T> in vec:Vector<T> size?:word ok vec size err vec
   buffer.len size vec
   return ok
