@@ -42,3 +42,21 @@ All later checks remain subject to ordinary installation and OS trust. This
 gate establishes no general resource theorem, sanitizer coverage, whole-agent
 cost, minimum 2× efficiency or deployment-performance result. Preserve failed
 attempts and their original producing revisions alongside later successes.
+
+## Inspect restored records
+
+After `python3 scripts/artifacts.py restore pattern-scope --from release`, run:
+
+```sh
+.venv/bin/python -B surface/tests/pattern-scope-composition/inspect_followups.py \
+  --output /tmp/vive-followups-inspection.json
+```
+
+Repeat under `-O` to check the saved reader separately. It exercises the frozen
+157/58 prerequisite logic and independently checks the new ten Reference/14
+native answers. Six explicit directory mappings redirect filesystem reads to
+restored copies while keeping historical path strings. Exactly two recorded
+source projections replace live-workspace/inode authority with saved final-stat
+associations and actual restored bytes/modes. Their exact text and Git identities
+are recorded in the inspection output. This grants no runtime/edit authority
+and does not create an independent full58 API/context semantic auditor.
