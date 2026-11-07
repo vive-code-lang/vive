@@ -38,3 +38,45 @@
 /results/caller-requirements/vectors-interpreted.json
 /results/caller-requirements/vectors-parent.json
 # end
+# evidence-2026-11-05/core-selected-fault-disposal-20261107.tar.gz
+/results/fault-disposal/declarations/expected-compiled.json
+/results/fault-disposal/declarations/expected-interpreted.json
+/results/fault-disposal/declarations/private-lexical-compiled.json
+/results/fault-disposal/declarations/private-lexical-interpreted.json
+/results/fault-disposal/declarations/private-public-compiled.json
+/results/fault-disposal/declarations/private-public-interpreted.json
+/results/fault-disposal/declarations/vector-compiled.json
+/results/fault-disposal/declarations/vector-interpreted.json
+/results/fault-disposal/held-out/program.vive.in
+/results/fault-disposal/held-out/results.json
+/results/fault-disposal/linux/REVISION
+/results/fault-disposal/linux/exit-code
+/results/fault-disposal/linux/finished
+/results/fault-disposal/linux/held.json
+/results/fault-disposal/linux/native.log
+/results/fault-disposal/linux/owner-exit-code
+/results/fault-disposal/linux/owner-finished
+/results/fault-disposal/linux/owner-matrix.json
+/results/fault-disposal/linux/owner-packages.json
+/results/fault-disposal/linux/owners.log
+/results/fault-disposal/linux/run.log
+/results/fault-disposal/linux/selected.json
+/results/fault-disposal/m5/before.json
+/results/fault-disposal/m5/issued-c.json
+/results/fault-disposal/m5/issued-clock.json
+/results/fault-disposal/m5/m5-owner-matrix.json
+/results/fault-disposal/m5/vector-replay-proof.json
+/results/fault-disposal/packages/contract-113-arm64-darwin.vpkg
+/results/fault-disposal/packages/observations.json
+/results/fault-disposal/probes/fault-direct.vive
+/results/fault-disposal/probes/fault-fixed.vive
+/results/fault-disposal/probes/fault-held.vive
+/results/fault-disposal/probes/private.vive
+/results/fault-disposal/probes/quiet-direct.vive
+/results/fault-disposal/probes/quiet-fixed.vive
+/results/fault-disposal/probes/quiet-held.vive
+/results/fault-disposal/run.json
+/results/fault-disposal/vector/adjacent.json
+/results/fault-disposal/vector/projected.json
+/results/fault-disposal/vector/qualification.json
+# end

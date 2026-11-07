@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.102 / contract 113.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `86300788be069e6f296f1233f171f83c0b130e08`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.103 / contract 114.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `4388b2d6c1550d231bc3f4bbb15ed12282051cab`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -657,7 +657,7 @@ A record or variant can declare `derive copy forget`, or either use separately. 
 
 `policy proc` gives a statically selected operation an ordinary default body. The owner of a nominal policy can bind an exact implementation with the same argument and outcome types. A primitive receiver can be bound in the method's defining module. Finite specialization resolves the selected call. The standard hash policy uses independent hash and equality operations bound to the same receiver. Equal keys must produce the same digest.
 
-Core infers generic requirements from reachable operations and author-declared bounds. `ref.hash` on `ref<T>` requires `key(T)`. A comparison through shared references requires `ord(T)`. For a record with a declared ordering projection, only the selected fields contribute ordering requirements. A drop or fault unwind contributes the type parameters whose values can be implicitly disposed. Worker transfer and incoming joined reads contribute mobility and shared-element requirements respectively. Calling an abstract method requires a binding for its concrete type tuple.
+Core infers generic requirements from reachable operations and author-declared bounds. `ref.hash` on `ref<T>` requires `key(T)`. A comparison through shared references requires `ord(T)`. For a record with a declared ordering projection, only the selected fields contribute ordering requirements. An explicit drop contributes an unconditional disposal duty. An ordinary error exit follows its declared frame. A fault unwinds the live caller slots that were kept across the call. When an open callback determines whether that fault can occur, the disposal duty carries the callee and its type arguments through every forwarding call. A non-faulting selection discharges the duty. A faulting selection requires a disposer for each retained resident. An external query can report a visible condition in the optional `ifFault` field of `dispose`. [Expected declaration JSON](../bench/static-methods/conditional-duties.json) Worker transfer and incoming joined reads contribute mobility and shared-element requirements respectively. Calling an abstract method requires a binding for its concrete type tuple.
 
 An ordinary call substitutes its actual types into the callee's requirements. Recursion propagates requirements seeded by a use, so a cycle that only forwards an argument leaves that argument unconstrained. Explicit `:key` and `:ord` bounds also apply when the body leaves the parameter unused. A declaration query exposes the residual requirements. A fixed nominal receiver contributes its implementation’s duties through ordinary forwarding calls. If an exact override could still win, the query names an application to check once its types are concrete. An external query names the public caller when the choice is private. A query inside the defining module can name the private method. Core checks the concrete body selected for that tuple and enforces the author's declared bounds. All binding selection happens before native emission. [Checked declaration interface](../design/checked-declarations.md)
 
@@ -2282,6 +2282,8 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/Vive/Core/CallEffects.lean](../Vive/Core/CallEffects.lean) |
 | [core/std/slice_order_by.vive](../std/slice_order_by.vive) |
 | [core/bench/static-methods/order.vive](../bench/static-methods/order.vive) |
+| [core/bench/static-methods/callbacks.vive](../bench/static-methods/callbacks.vive) |
+| [core/bench/static-methods/conditional-duties.json](../bench/static-methods/conditional-duties.json) |
 | [core/bench/static-methods/effects.vive](../bench/static-methods/effects.vive) |
 | [core/bench/static-methods/table.vive](../bench/static-methods/table.vive) |
 | [core/std/ordering.vive](../std/ordering.vive) |

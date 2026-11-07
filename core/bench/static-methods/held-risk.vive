@@ -1,0 +1,8 @@
+import callbacks.vive
+
+resource Receipt id:word
+
+proc rejected in receipt:Receipt policy:ref<Risk> value?:word ok = value err =
+  call hold receipt policy value ?
+  return ok
+end

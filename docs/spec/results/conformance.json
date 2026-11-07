@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.102",
-  "contract_revision": 113,
+  "edition": "0.1-draft.103",
+  "contract_revision": 114,
   "passed": true,
-  "git_base": "86300788be069e6f296f1233f171f83c0b130e08",
-  "reviewed_core_revision": "86300788be069e6f296f1233f171f83c0b130e08",
+  "git_base": "4388b2d6c1550d231bc3f4bbb15ed12282051cab",
+  "reviewed_core_revision": "4388b2d6c1550d231bc3f4bbb15ed12282051cab",
   "fixture_paths": [
     "core/spec/examples/packed-word-window.vive",
     "core/bench/utf8-mutate/window-wrong-view.vive",
@@ -243,7 +243,9 @@
     "core/bench/slice-bound-sort/natural-order.vive",
     "core/bench/vector-dedup-by/projected-owners.vive",
     "core/bench/vector-dedup-by/trace.vive",
-    "core/tests/integration/requirements/receiver.vive"
+    "core/tests/integration/requirements/receiver.vive",
+    "core/bench/static-methods/effects.vive",
+    "core/bench/static-methods/held-risk.vive"
   ],
   "fixtures": [
     {
@@ -1673,6 +1675,18 @@
       "profile": "storage",
       "outcome": "passed",
       "expected": "positive"
+    },
+    {
+      "id": "selected-callback-held-owner",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "positive"
+    },
+    {
+      "id": "faulting-callback-held-owner",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "negative"
     }
   ],
   "bounded_sum_oracle_inputs": [
@@ -1753,7 +1767,8 @@
     "natural-order",
     "projected-owners",
     "trace",
-    "receiver"
+    "receiver",
+    "effects"
   ],
   "native_rust_host_inputs": [
     "0",

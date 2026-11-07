@@ -1,5 +1,9 @@
 # Specification changes
 
+## Draft 103, contract 114
+
+A disposal duty arising from an open callback keeps that callback’s fault condition through generic forwarding. A mandatory resident can stay live across a non-faulting implementation. Core refuses the same live resident for a faulting implementation. Both Surface inspection modes preserve the public `ifFault` metadata. [Public JSON](../../core/bench/static-methods/conditional-duties.json) · [Checked declaration interface](../../core/design/checked-declarations.md)
+
 ## Draft 102, contract 113
 
 Public Core declarations follow nominal receiver duties through private forwarding calls. If an exact override could change the duties, the query identifies a callable application for concrete admission. Surface’s compiled and interpreted declaration readers expose the same result. [Implementation and controls](../../core/design/checked-declarations.md)
@@ -2500,3 +2504,5 @@ Interface review at `6739a3408775923a13abf491cdadc122b3de94f5`: Reviewed declare
 Interface review at `7b3843240dfb482e4915e6b2b1a1e1022db39541`: Reviewed whole-vector borrows, checked mutable predicates and projected-key settlement in the standard library against the two independent conformance fixtures. Surface providers retain their scalar interface.
 
 Interface review at `86300788be069e6f296f1233f171f83c0b130e08`: Reviewed partial receiver selection, generic requirement projection, lexical visibility and exact-override controls. The existing Surface provider profile continues to submit concrete applications to Core.
+
+Interface review at `4388b2d6c1550d231bc3f4bbb15ed12282051cab`: Reviewed callback fault classification, guarded disposal inference, public and lexical declarations, the site and forwarding proofs, the expected public JSON, and native source and package controls. Surface preserves the metadata within its existing provider profile.

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "86300788be069e6f296f1233f171f83c0b130e08",
+  "reviewed_commit": "4388b2d6c1550d231bc3f4bbb15ed12282051cab",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1240,6 +1240,12 @@
       "path": "core/bench/static-methods/order.vive"
     },
     {
+      "path": "core/bench/static-methods/callbacks.vive"
+    },
+    {
+      "path": "core/bench/static-methods/conditional-duties.json"
+    },
+    {
       "path": "core/bench/static-methods/effects.vive"
     },
     {
@@ -2410,5 +2416,5 @@
       "path": "core/runtime/host_text.h"
     }
   ],
-  "review_reason": "Reviewed partial receiver selection, generic requirement projection, lexical visibility and exact-override controls. The existing Surface provider profile continues to submit concrete applications to Core."
+  "review_reason": "Reviewed callback fault classification, guarded disposal inference, public and lexical declarations, the site and forwarding proofs, the expected public JSON, and native source and package controls. Surface preserves the metadata within its existing provider profile."
 }

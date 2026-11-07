@@ -966,5 +966,14 @@
       "bytes": 190598,
       "source_revision": "6a0968658114187e15eb2879cd7025abd8d823a6"
     }
+  ],
+  "core-selected-fault-disposal": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "core-selected-fault-disposal-20261107.tar.gz",
+      "directory": "core/bench/static-methods",
+      "bytes": 14697,
+      "source_revision": "8b550bd519eb06d3e2a96e5f861083b89399fda4"
+    }
   ]
 }
