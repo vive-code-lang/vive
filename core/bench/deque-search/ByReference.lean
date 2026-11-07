@@ -20,5 +20,10 @@ def main (args : List String) : IO Unit := do
         report.elementsHeld == 0 && report.ownersCreated == report.ownersReleased.size &&
         memory.map ByteArray.data == #[(image.map Nat.toUInt8).toArray] do
       throw (IO.userError s!"deque {n} {pivot} {key} {mode}: {repr report}")
+    if mode == 2 then
+      let (direct, _) ← IO.ofExcept (runHostObserved p "simple_queries"
+        ([n, pivot, key].map (fun v => HostInput.word v.toUInt64)) 4000000 {})
+      unless direct.ok && direct.word == some result.toUInt64 && direct.fault.isNone do
+        throw (IO.userError s!"projected query {n} {pivot} {key}: {repr direct}")
     count := count+1
   IO.println s!"{count} reference outcomes with exact Rust resident and comparison order"
