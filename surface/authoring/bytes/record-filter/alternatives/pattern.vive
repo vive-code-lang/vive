@@ -1,0 +1,43 @@
+module record_filter;
+pub domain Count=0..4;
+pub domain Pos=0..16;
+pub domain Byte=0..255;
+pub domain Total=0..511;
+pub domain Code=0..2;
+pub sum Summary { Err(Code), Ok(Count,Total) }
+sum Field { Err, Ok(Byte) }
+sum Extent { Err, Ok(Pos) }
+sum Record { Err(Code), Skip, Take(Byte) }
+read_first(view input:Bytes)->Field;
+read_size(view input:Bytes)->Extent;
+field(view input:Bytes)->Field { return read_first(input); }
+read_record(view input:Bytes)->Record {
+  Ok(tag):=field(input[0..1]) else {return Err(2);}
+  if tag == 0 { return Skip(); }
+  if tag != 1 { return Err(1); }
+  Ok(value):=field(input[1..2]) else {return Err(2);}
+  return Take(value);
+}
+pub run(view input:Bytes,records:Count)->Summary {
+  Ok(size):=read_size(input) else {return Err(2);}
+  needed:=Pos(records)*2;
+  if size != needed { return Err(0); }
+  limit:=records;
+  index:Count:=0;
+  accepted:Count:=0;
+  total:Total:=0;
+  while index < limit {
+    base:=Pos(index)*2;
+    match read_record(input[base..base+2]) {
+      Err(code)=>{return Err(code);}
+      Skip=>{index=index+1;continue;}
+      Take(value)=>{total=total+Total(value);accepted=accepted+1;}
+    }
+    index=index+1;
+  }
+  return Ok(accepted,total);
+}
+pub probe(view input:Bytes,first:Pos,last:Pos)->Summary {
+  Ok(value):=field(input[first..last]) else {return Err(2);}
+  return Ok(1,Total(value));
+}
