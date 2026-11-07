@@ -1,6 +1,13 @@
-# Finite recovery receiver — target execution pending
+# Finite recovery runtime qualification
 
-Root owns source review, promotion, external selection and target execution.
+The [completed summary](../results/runtime-summary.json) records the actual
+`03912cf88` run: 662 validated commands, 97 Reference / 193 native observations,
+37 owned executables retired and a successful process exit. The raw campaign and
+both first failed attempts pass download and standard restore; bounded saved
+inspection checks 1,324 raw streams and all 290 complete observations. This is a
+finite behavior result, separate from actual editor transactions and agent costs.
+
+Root owns source review, external selection and target execution.
 `check.py` + `data.py` implement the fixed652 primary +10 admitted-mutant plan:
 97 Reference,193 native,37 C builds/owned retirements. No Rust, sanitizer,
 application, captured worker, CLI edit, paid-model or performance stage is added.
@@ -96,13 +103,17 @@ classification, both mutant distinctions, C ABI, val/API projection and exact
 object validation. Popen/OS spawn/network audit hooks and Source/campaign imports
 were denied; no actor or factory/preflight was executed. Results are in
 pure-{normal,optimized}-01/. The later PLAN pin correction is source-only and
-does not affect those tested pure functions. The API sample was then made an independent literal, and exact main-body splice/reversion checks were added; each affected method passed first try normally/-O in pure-api-*/pure-splice-*/. All actual662 commands remain UNRUN.
+does not affect those tested pure functions. The API sample was then made an
+independent literal, and exact main-body splice/reversion checks were added;
+each affected method passed first try normally/-O in pure-api-*/pure-splice-*/.
+These source-authoring checks remain separate from the completed actual campaign.
 
 SourceTrap vs non-null CoreFault/process failure is exact in Reference. Native
 false alone cannot distinguish SourceTrap/CoreFault; retain paired evidence and
 complete physical records. No native theorem, static Source/Core guarantee
 parity, whole-agent/minimum2x benefit, billing/cache claim or edit authority is
-established. Eventual promotion uses Conventional Commits; none authored here.
+established. The paired language references remain compatible without a new
+normative rule, source-lock refresh or ABI change.
 
 The first actual preflight at `fb78d882d` exited before any target: artifact
 recording supplied a duplicate `path` keyword. The focused recorder fix retains

@@ -1,10 +1,11 @@
 # Settle once, then recover
 
-This independently specified, informed development task now passes its
-[Source and Core prerequisites](results/prerequisites-summary.json). Both Python
-modes admit all seed/candidate editions with unchanged APIs and trace products;
-Core admits all six handwritten controls and their complete public interfaces.
-Reference/native histories, editor transactions and agent costs remain unrun. The earlier
+This independently specified, informed development task passes its
+[Source/Core prerequisites](results/prerequisites-summary.json) and
+[bounded runtime qualification](results/runtime-summary.json). At `03912cf88`,
+all 662 commands validate: 97 Reference and 193 native O0/O2 observations, with
+all 37 owned executables retired. The process exited successfully. Actual editor
+transactions and agent costs remain unrun. The earlier
 [internal origin pilot](../scope-origins/README.md) remains separately qualified.
 
 Change only the private worker body in the original scope-origins before source:
@@ -26,20 +27,26 @@ before any candidate/compiler execution. The original answers remain unchanged.
 
 These are 16 selected development histories, not independent held-out tasks or an
 exhaustive payload matrix. Malformed selected read Err(64) remains a named optional
-gap with historical S12 coverage, not newly qualified coverage. Semantic owner O
-in the tables must later be checked against actual physical identity; it is no
-native observation by itself.
+gap with historical S12 coverage, not newly qualified coverage. Native rows now
+check ordered events, counts, the exact opened FILE/token, liveness and output
+sentinels. The literal semantic owner O is distinct from that physical evidence;
+Reference records do not measure native FILE events.
 
 Keep before/after editions distinct. The shadow neighbor has its own run-body
-edit, rather than a private worker. Freeze and qualify a complete idiomatic Core
-control with shared settlement and trap-unwind helpers; generated Surface Core
-is not the comparison arm. Preserve the different static guarantees.
+edit, rather than a private worker. The separately authored, admitted Core control
+uses shared settlement and trap-unwind helpers; generated Surface Core is not the
+comparison arm. Its informed authorship and different static guarantees remain
+explicit. Typed Result2 ABI/grant controls and two admitted wrong-behavior
+comparisons pass in the runtime gate.
 
-Next: qualify ordinary Source prerequisites and the independent Core control,
-then freeze the actual captured-observation/editor and runtime receiver contracts.
-A focused view may follow only after complete 16 KiB reply admission and actual
-source/provider/dependency freshness. Full teaching, tools, failures, repairs and
-verification count toward any later cost result. Minimum 2× remains open.
+Both initial failed attempts are retained alongside the successful campaign;
+download, standard restore and bounded saved inspection match all 2,147 selected
+evidence files. The [captured observation positives](../scope-origins/captured/SOURCE.md)
+pass separately, while thirteen causal groups, additive typed-owner refusals and
+actual mixed-body editor transactions remain next. A focused view follows only
+complete 16 KiB reply admission and exact dependency association. Full teaching,
+tools, failures, repairs and verification count toward any later cost result.
+Minimum 2× remains open.
 
 ## Informed source candidates
 

@@ -1,0 +1,113 @@
+{
+  "schema": "scoped-recovery-runtime-summary/1",
+  "status": "passed-finite-Source-Core-Reference-native-runtime",
+  "producer": "03912cf88eb880ec52f62c5d52cc8f1214446d4c",
+  "manual_freeze": "f9191c883cba180d2aa6c04e60aab22973d75768",
+  "candidate_freeze": "5408a710bedab77964115d64e59d782ee22d65cc",
+  "informed_Core_freeze": "2ec39bc78249189b812f11c2ea391a284bb619b7",
+  "runtime_packet": "d51cd67c0a9f310982910c92fec1d095006edb23",
+  "prerequisite_selection": "3e1c04db5029fa8b07333d3294e1059363288cd1",
+  "actual_Core_build": "fbc5e80fc795024f12d9307a948958c1de44eb11",
+  "Core_tree": "df85702d674e12560e51cd8d0bc0000deaf414a5",
+  "compiler_tree": "2952ec757b32dd4400be848c45574ddafba72345",
+  "actual_process_exit": 0,
+  "cohorts": {
+    "original_main": 10,
+    "informed_neighbors": 3,
+    "separate_review_additions": 3,
+    "before_intended_obligations": 32
+  },
+  "counts": {
+    "primary_commands": 652,
+    "separate_mutant_commands": 10,
+    "commands_validated": 662,
+    "primary_artifact_groups": 18,
+    "additional_mutant_group": 1,
+    "Reference": 97,
+    "native": 193,
+    "native_modes": [
+      "O0",
+      "O2"
+    ],
+    "builds": 37,
+    "retired_owned_executables": 37,
+    "remaining_outputs": [],
+    "allocated_bytes_reclaimed": 925696
+  },
+  "controls": {
+    "wrong_keep_reversion": {
+      "observations": 3,
+      "additional_executions": 0,
+      "identity": "Exact admitted before Source body, freshly observed in the primary matrix, rejected against intended R03 Err9."
+    },
+    "ignored_Code64": {
+      "Reference": 1,
+      "native_O2": 1,
+      "identity": "Separately admitted Core control removes exactly the selected cleanup-code bound guard; observed wrong Err63 is rejected against intended SourceTrap."
+    },
+    "actual_C_ABI": "One uint64_t input plus two uint64_t* outputs, exact bool definition, generated C/typed Result2 bridge/observer in one translation unit; no function-pointer cast.",
+    "grants": "50 precise missing/wrong-source/importer grant refusals; only the actual copied declaring provider authorizes each export.",
+    "static_owner_misuse": "Separate additive controls planned, not qualified by this run."
+  },
+  "observed_boundaries": [
+    "Recovery only after settling the exact acquired Reader; cleanup refusal remains Err including error zero.",
+    "Valid nonzero primary error precedence, with selected cleanup payloads still validated before precedence is applied.",
+    "Byte64 pending-trap cleanup discards payload once; malformed selected Done/Code traps after consumption without retry.",
+    "Input64 no-open uses null physical boundaries; actual open refusal records zero boundaries.",
+    "Complete native events/counters/FILE/token/liveness/sentinels match literals; Reference has its separate inputs/ok/words/fault record, without physical-event claims."
+  ],
+  "attempts": [
+    {
+      "producer": "fb78d882dac32684edccb9740062321d7cbd4ae2",
+      "exit": 1,
+      "commands": 0,
+      "cause": "Recorder duplicate path keyword; real-file regression reproduces it."
+    },
+    {
+      "producer": "61d36ebfce7900c52177e59899ae7a6121b334f1",
+      "exit": 1,
+      "commands": 3,
+      "validated": 2,
+      "Reference_native_builds": 0,
+      "cause": "Successful Source check reports resource declarations plus bodies; harness body-only count was wrong. Dispatch regression reproduces it."
+    },
+    {
+      "producer": "03912cf88eb880ec52f62c5d52cc8f1214446d4c",
+      "exit": 0,
+      "commands": 662,
+      "validated": 662,
+      "first_failure": null
+    }
+  ],
+  "total_actual_actor_commands_across_attempts": 665,
+  "report": {
+    "bytes": 4556438,
+    "blob": "11822f6007cd8f6f185530d2ea58d63aa1d23d7b"
+  },
+  "saved_inspection": {
+    "original_commands": 662,
+    "original_raw_streams": 1324,
+    "original_complete_observations": 290,
+    "restored_commands": 662,
+    "restored_raw_streams": 1324,
+    "restored_complete_observations": 290,
+    "new_target_executions": 0,
+    "boundary": "Saved record/byte/type/literal comparison, not execution authentication or independent compiler correctness proof."
+  },
+  "retention": {
+    "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05",
+    "group": "scoped-recovery",
+    "asset": "surface-scoped-recovery-runtime-20261107.tar.gz",
+    "members": 2147,
+    "bytes": 10640088,
+    "sha256": "54053cbcabf7ee07690c05f2c76ce4724e1dfac1f69c9459c0657ffb820d1588",
+    "download_and_standard_restore_every_byte_mode_sha256": true
+  },
+  "compatibility": "Existing Source grammar and Core operations/interfaces/ABI only. Both paired specifications remain compatible without normative/lock changes.",
+  "remaining": [
+    "Separate additive typed-owner refusal controls.",
+    "Actual mixed-body editor transaction and complete failure-inclusive agent cost gate under parent307.",
+    "Original optional malformed selected readErr64/S12 remains explicitly unselected."
+  ],
+  "limits": "Informed finite development cohort; actual Source emission uses normal Python, with prior Source prerequisites separately qualified in both modes. No static Source/Core guarantee parity, native refinement theorem, whole-agent/minimum2x, performance/size, sanitizer, Rust or full database parity result."
+}
