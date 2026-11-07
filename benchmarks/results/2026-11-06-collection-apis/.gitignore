@@ -29,3 +29,22 @@
 /projections/tree-keys-reference.tsv
 /projections/tree-values-reference.tsv
 # end
+# evidence-2026-11-05/stdlib-scoped-direction-20261106.tar.gz
+/scoped-direction/check.py
+/scoped-direction/clock-results.json
+/scoped-direction/correctness.json
+/scoped-direction/counters.py
+/scoped-direction/counts.json
+/scoped-direction/export.py
+/scoped-direction/m5-clocks.json
+/scoped-direction/m5.py
+/scoped-direction/measure.py
+/scoped-direction/metadata.json
+/scoped-direction/oriented.vive
+/scoped-direction/owners-current.tsv.gz
+/scoped-direction/owners-reference.log
+/scoped-direction/placement.json
+/scoped-direction/placement.log
+/scoped-direction/placement.py
+/scoped-direction/shared.vive
+# end

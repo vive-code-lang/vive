@@ -664,5 +664,14 @@
       "directory": "docs/research/results/surface-custody-context/e05-maintenance-preparation",
       "bytes": 939403
     }
+  ],
+  "stdlib-scoped-direction": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "stdlib-scoped-direction-20261106.tar.gz",
+      "directory": "benchmarks/results/2026-11-06-collection-apis",
+      "bytes": 49319,
+      "source_revision": "5623ee243f41c9d4328dba9d3d2a02db05de4381"
+    }
   ]
 }

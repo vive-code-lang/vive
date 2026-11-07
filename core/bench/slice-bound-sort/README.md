@@ -99,3 +99,5 @@ The elapsed comparison uses three actual binaries produced by public Core issuer
 | 4,096 shuffled words | 0.082 / 0.350 | 0.082 / 0.320 |
 
 For the rising/falling input, adaptive versus radix-only measured 1.152 / 2.296 ms and 1.159 / 2.278 ms. Both retained essentially the same throughput on the 97-key and 65,536-word shuffled inputs. At 4,096 shuffled words the paired adaptive/radix-only median ratios were 1.020 and 1.025. Presorted and reverse inputs retained the monotone path. The cohort reached 224 accepted pairs across 28 cells, with 72 pilot processes, 404 pair attempts, minimum admitted CPU/wall 0.9933, and no admitted sibling ticks.
+
+The [current monotone-run qualification](../../../benchmarks/results/2026-11-06-collection-apis/scoped-direction.md) covers two native targets, the original owning and refusal cases, and the effect of executable layout on mixed keys.
