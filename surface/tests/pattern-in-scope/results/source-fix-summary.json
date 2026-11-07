@@ -1,0 +1,68 @@
+{
+  "schema": "Vive-Surface-pattern-scope-stack-fix-summary/1",
+  "status": "implementation-tests-release-download-and-standard-restore-pass",
+  "issue": 318,
+  "baseline": "fbdfa48b58332ddb9609f63fa8a54d77f275aa64",
+  "implementation": "62eaa0e16453b44c708b76f8f11c78cd8c222e18",
+  "review": "8bb6368d709e6fd105ee9a0f94bb45c848e78d5f",
+  "compiler_tree": "b45e74da4c5e3a9efa9644350e78401b07ee496a",
+  "change": "Iterative lexical suffix reconstruction preserves fresh names, charge/arm order, exactly-once tails and existing 8192 raw/final budgets; oversized flat propagation chains deliberately refuse instead of exhausting Python recursion.",
+  "checks": {
+    "independent_regression_fixture_blob": "3fca499245c7c3017dd541cfd7249f45d8bfcb9d",
+    "original_intended_host_recursion_failures_per_mode": 8,
+    "affected_tests": {
+      "normal": 74,
+      "optimized": 74,
+      "chronology": "Actual isolated postimage tested before committing; exact guarded bytes became 62eaa."
+    },
+    "prepared_full_suite": {
+      "revision": "36b0c7196a25359f8c8f38b3ecab8d2620f684b3",
+      "mode": "normal",
+      "tests": 1897,
+      "seconds": "471.822",
+      "attribution": "Root observed session 10831 exiting 0. Raw unittest stdout/stderr retain count/time/OK but not original argv, environment, revision or an exit receipt; no contemporaneous standalone process record is invented."
+    }
+  },
+  "first_failures": [
+    "Original production RecursionError controls are retained.",
+    "First private comparison controller optional-span KeyError is retained as a controller error.",
+    "Root first fixture has eight compiler errors plus two unrelated deepcopy-helper errors; corrected fixture changes only the helper.",
+    "Minimal isolated full discovery failed on dependencies/projection/process guards; it is not a passing full suite."
+  ],
+  "evidence": {
+    "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05",
+    "asset": "surface-pattern-in-scope-source-fix-20261107.tar.gz",
+    "compressed_bytes": 939985,
+    "sha256": "fb5574679741ed89554a711c32f7a9fea8d06b557294a65a312d70183f2e3901",
+    "members": 2528,
+    "member_bytes": 29901014,
+    "original_inputs": 2526,
+    "exact_duplicate_alias_associations": 4,
+    "inventory": "docs/artifacts/inventories/pattern-in-scope-source-fix-20261107.json",
+    "restore_group": "pattern-in-scope",
+    "restore_directory": ".research-cache/evidence/pattern-in-scope/source-fix-20261107",
+    "upload_download_exact": true,
+    "standard_restore": {
+      "status": "passed",
+      "members": 2528,
+      "member_bytes": 29901014,
+      "all_bytes_modes_SHA256_match": true,
+      "saved_prepared_suite_text_matches": true,
+      "historical_inodes_asserted": false,
+      "Source_or_native_reexecuted": false
+    }
+  },
+  "cleanup": {
+    "retired_source_only_clone": true,
+    "allocated_bytes_removed": 251056128,
+    "conditions": "Clean, all commits retained and pushed, sole ignored prerequisite fixture byte-equal to Root copy, owner released clone, no process consumers.",
+    "Rust_outputs_created": false,
+    "active_Core_cache": "retained"
+  },
+  "limits": [
+    "No grammar, Core operation, ABI, runtime root or production default changed.",
+    "The original 2,612-command, 352-Reference/704-native runtime remains attributed to fbdfa; normal-product correspondence and real editor/runtime gates are distinct.",
+    "Warm Source-only samples are not a controlled full-compiler/native performance result.",
+    "No native theorem, full-language, deployment-size or minimum 2x whole-agent claim."
+  ]
+}

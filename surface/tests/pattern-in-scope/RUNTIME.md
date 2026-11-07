@@ -76,6 +76,9 @@ parity, holdout, performance/size or whole-agent/minimum2x result. The separatel
 frozen normal-tools wrapper packet has its own later actual edited-file gate.
 
 The later #318 Source repair is reviewed separately at `8bb6368d7`.
+Its [Source-fix summary](results/source-fix-summary.json) links the original
+crashes, independent regressions, actual tests and byte-verified release restore;
+it preserves their distinct producers and first failures.
 [Normal products](normal-products/README.md), [ordinary tools](normal-tools/README.md)
 and [actual edited-file execution](edited-runtime/README.md) have frozen receivers
 and remain unrun. Their successes must not be inferred from the historical
