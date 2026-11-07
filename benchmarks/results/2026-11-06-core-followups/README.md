@@ -32,3 +32,5 @@ The `core-followup-checks` evidence group includes the counter profiles, compile
 The [PostgreSQL HAVING replay](postgres.md) measures the current binding, the historical scanner and the real grouped SQL request on the same Xeon.
 
 The [worker-emission file split](worker-emission.md) compares incremental compile times separately for unit assembly and per-function edits.
+
+The [DocID and PNG Paeth replay](native-rows.md) compares the frozen and current native rows on two CPUs and measures Paeth separately in the registered decoder.

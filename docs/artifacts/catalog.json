@@ -632,5 +632,14 @@
       "bytes": 13513,
       "source_revision": "8edfe370182ddc358509542eb1683a424a62f19c"
     }
+  ],
+  "core-docid-paeth-replay": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "core-docid-paeth-replay-20261106.tar.gz",
+      "directory": "benchmarks/results/2026-11-06-core-followups",
+      "bytes": 125208,
+      "source_revision": "2ad862ae07b330b8c987023b53236281480673d6"
+    }
   ]
 }
