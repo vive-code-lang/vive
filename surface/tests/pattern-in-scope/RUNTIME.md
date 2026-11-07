@@ -1,6 +1,9 @@
 # Finite mixed-pattern runtime receiver
 
-This receiver is frozen **unrun**. The independent inputs precede implementation:
+The actual optimized-Source campaign passed at `fbdfa48b5`:2612 validated commands,
+352 Reference/704 native observations,80 units and160 retired executables.
+Its [summary](results/runtime-summary.json) records original/restored independent
+audits, retained evidence and the remaining gates. The independent inputs precede implementation:
 base6e5e919bb, budgete2a2587f9 and additivee7a1f0930. It never replays the old
 C12 refusal as current. Read CONTRACT.md, DECISIONS.md and IMPLEMENTATION.md.
 
@@ -71,3 +74,9 @@ Lean/Lake/Clang, caches, host libraries and OS remain trusted. This is no atomic
 filesystem certificate, native theorem, normal CLI/editor result, static Core
 parity, holdout, performance/size or whole-agent/minimum2x result. The separately
 frozen normal-tools wrapper packet has its own later actual edited-file gate.
+
+The later #318 Source repair is reviewed separately at `8bb6368d7`.
+[Normal products](normal-products/README.md), [ordinary tools](normal-tools/README.md)
+and [actual edited-file execution](edited-runtime/README.md) have frozen receivers
+and remain unrun. Their successes must not be inferred from the historical
+optimized-Source campaign or from a saved reader running under `-O`.

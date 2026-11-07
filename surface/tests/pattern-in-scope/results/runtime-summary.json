@@ -1,0 +1,113 @@
+{
+  "schema": "pattern-in-scope-qualified-runtime-summary/1",
+  "status": "passed-bounded-optimized-runtime-with-normal-products-and-tools-open",
+  "issue": 316,
+  "runtime": {
+    "producer": "fbdfa48b58332ddb9609f63fa8a54d77f275aa64",
+    "source_python_optimization": 1,
+    "actual_Core_build": "fbc5e80fc795024f12d9307a948958c1de44eb11",
+    "Core_tree": "df85702d674e12560e51cd8d0bc0000deaf414a5",
+    "report_blob": "614fdd248273ca2d16165acef07d11f4a461310e",
+    "report_bytes": 15306983,
+    "commands": 2612,
+    "validated": 2612,
+    "units": 80,
+    "Reference": 352,
+    "native": 704,
+    "native_modes": [
+      "O0",
+      "O2"
+    ],
+    "Source_refusals": 16,
+    "grant_denials": 240,
+    "ELFs_retired": 160,
+    "remaining_outputs": [],
+    "allocated_bytes_removed": 3948544,
+    "first_failure": null,
+    "actual_exit_code": 0
+  },
+  "independent_inputs": {
+    "base": "6e5e919bb606f3e077a5bf39064daff8a24f441d",
+    "budgets": "e2a2587f9c3725aa349f75c33df6aa939ab1094b",
+    "additions": "e7a1f0930b4b80114d247baf059f9fe0b2097466",
+    "original_policy_answers": 72,
+    "expected_values_unchanged": true
+  },
+  "saved_inspection": {
+    "auditor_git": "da210199fcc2c731a876c2cf14f841397d492ccb",
+    "auditor_blob": "fc6080a8540f56ae93f78ecb3b894b928df3b24a",
+    "original_reader_modes": [
+      0,
+      1
+    ],
+    "standard_restored_reader_modes": [
+      0,
+      1
+    ],
+    "runtime_files": 6845,
+    "coherent_fault_cases": 20,
+    "positive_readers": 40,
+    "precise_refusals": 20,
+    "control_reader_processes": 60,
+    "first_failure": null,
+    "scope": "Independent saved consistency against original manual literals, exact artifacts/argv and fixed Root approvals; no producer/compiler execution or execution-authentication theorem."
+  },
+  "retention": {
+    "primary": {
+      "tag": "evidence-2026-11-05",
+      "asset": "surface-pattern-in-scope-runtime-20261107.tar.gz",
+      "url": "https://github.com/vive-code-lang/vive/releases/download/evidence-2026-11-05/surface-pattern-in-scope-runtime-20261107.tar.gz",
+      "archive_bytes": 2541859,
+      "archive_sha256": "f98cf31f6bef2db27e42a1c5eaccc7a7795b1cf1bfe6e9462ff32083d24c61ec",
+      "members": 6855,
+      "uncompressed_bytes": 24392481,
+      "inventory": "docs/artifacts/inventories/pattern-in-scope-runtime-20261107.json",
+      "restore_group": "pattern-in-scope",
+      "restore_root": ".research-cache/evidence/pattern-in-scope/runtime-20261107",
+      "actual_download_and_standard_restore": "passed",
+      "all_member_bytes_modes_SHA256_equal": true
+    },
+    "verification": {
+      "tag": "evidence-2026-11-05",
+      "asset": "surface-pattern-in-scope-verification-20261107.tar.gz",
+      "url": "https://github.com/vive-code-lang/vive/releases/download/evidence-2026-11-05/surface-pattern-in-scope-verification-20261107.tar.gz",
+      "archive_bytes": 291421,
+      "archive_sha256": "214d77c73c01b28f3533d8542c0dd2dd2ae142450f07ce89d7904dda770931ba",
+      "members": 181,
+      "uncompressed_bytes": 3213682,
+      "inventory": "docs/artifacts/inventories/pattern-in-scope-verification-20261107.json",
+      "actual_download_and_standard_restore": "passed",
+      "all_member_bytes_modes_SHA256_equal": true,
+      "saved_controls_records": 60,
+      "scope": "Restored saved receipts/recipes; no new runtime or actual edited-transaction authority."
+    }
+  },
+  "source_fix": {
+    "issue": 318,
+    "implementation": "62eaa0e16453b44c708b76f8f11c78cd8c222e18",
+    "compiler_tree": "b45e74da4c5e3a9efa9644350e78401b07ee496a",
+    "affected_methods": 74,
+    "affected_modes": [
+      "normal",
+      "optimized"
+    ],
+    "full_Source": {
+      "producer": "36b0c7196a25359f8c8f38b3ecab8d2620f684b3",
+      "methods": 1897,
+      "seconds": "471.822",
+      "exit_code": 0
+    },
+    "closed_review_git": "8bb6368d709e6fd105ee9a0f94bb45c848e78d5f",
+    "closed_review_blob": "bc4c22070f4c73e18ebdb71f4bcdf3065794b47b",
+    "raw_evidence_retention": "pending-separate-source-fix-asset",
+    "limits": "Actual committed Source tests; existing budgets/diagnostic order/admitted products remain. No fresh runtime on this fix yet; complete product correspondence remains open."
+  },
+  "remaining": [
+    "452 normal-Source complete Core/map/snapshot/C product-correspondence actors under the closed #318 delta",
+    "58 actual ordinary CLI/editor actors per selected Python mode",
+    "47 actual edited-file actors: six Reference/six O2 native/two retired ELFs",
+    "Separate Source-fix/build-prerequisite raw retention; primary and verification assets are verified",
+    "Strong direct-Core and held-out whole-agent costs; minimum2x remains open"
+  ],
+  "limits": "Finite informed cohorts only. No owning/VariantCall/transition runtime, broader resource coverage, native refinement proof, sanitizer, performance/size, full-language completion, held-out or whole-agent/minimum2x result. Historical C12 and all original expected values remain unchanged."
+}

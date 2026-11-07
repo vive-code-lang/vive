@@ -833,5 +833,24 @@
       "bytes": 32713,
       "source_revision": "9f85b1886fbfb5eaeafc2221e5bdd822f1d0690b"
     }
+  ],
+  "pattern-in-scope": [
+    {
+      "restore_format": "evidence-cache-v1",
+      "tag": "evidence-2026-11-05",
+      "asset": "surface-pattern-in-scope-runtime-20261107.tar.gz",
+      "directory": ".research-cache/evidence/pattern-in-scope/runtime-20261107",
+      "inventory": "docs/artifacts/inventories/pattern-in-scope-runtime-20261107.json",
+      "bytes": 24392481,
+      "source_revision": "fbdfa48b58332ddb9609f63fa8a54d77f275aa64"
+    },
+    {
+      "restore_format": "evidence-cache-v1",
+      "tag": "evidence-2026-11-05",
+      "asset": "surface-pattern-in-scope-verification-20261107.tar.gz",
+      "directory": ".research-cache/evidence/pattern-in-scope/verification-20261107",
+      "inventory": "docs/artifacts/inventories/pattern-in-scope-verification-20261107.json",
+      "bytes": 3213682
+    }
   ]
 }
