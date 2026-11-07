@@ -5,6 +5,7 @@ The feature is unimplemented at this freeze; current same-function S_SCOPE remai
 
 - [Contract](CONTRACT.md) and [selected boundaries](DECISIONS.md).
 - [Manual policy histories](cases.json), [API literals](api.json) and [refusals](refusals.json).
+- [Exact budget derivation](BUDGETS.md) and [boundary sources](budgets.json).
 - [Continuation proposal](ROOT-ELABORATION.md) and [independent critique](ELABORATION-REVIEW.md).
 
 Preserve the original main32 policy answers, six programs and budget inputs.
