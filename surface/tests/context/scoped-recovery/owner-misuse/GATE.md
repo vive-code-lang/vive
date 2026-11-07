@@ -8,7 +8,9 @@ behavioral oracle, language rule, ABI or completed producer is changed.
 Root selects the actual fbc/df857 tools through build approval `82309b561` and
 intake `7b33caca8`; the compiler tree must remain `2952ec757`. Verify exact selected
 source bytes, current Core tree, producing revision and tool bytes/identities
-before and after. No tool rebuild or artifact delta is permitted.
+before and after. The Python executable's canonical bytes and identity, logical
+invocation link and path association are also checked; ordinary stdlib/Lean/OS
+installation trust remains explicit. No tool rebuild or artifact delta is permitted.
 
 The eight ordered actors are:
 
@@ -27,10 +29,12 @@ fresh saved Core snapshot. Record each child's optimization before language
 imports and require zero preimported compiler modules. The child performs normal
 whole-program checking and custody; it does not query Core or invent an interface.
 Positive check replies include all six functions (three declarations and three
-bodies). The negative must have the frozen `S_RESOURCE` message and h23:25;
+bodies). The helper's negative exit is 2, with empty stdout and its structured
+rejection on stderr. It must have the frozen `S_RESOURCE` message and h23:25;
 syntax, missing-library or bounded-profile refusals are not substitutes.
 
-The Core positive must admit with the same provider. The negative must return
+The Core positive must admit with the same provider. `FrontendMain.lean` maps
+checked-graph exceptions to exit 1. The negative must return that exit and
 the actual checked-graph rejection containing the exact unavailable-h message,
 without a successful admission stream. Validate the independently frozen h6:21
 source token separately; do not invent a printed procedure/pc location.
@@ -39,3 +43,12 @@ Freeze argv, cwd, environment and input selections before the first actor.
 Retain stdout/stderr, exit codes, mode evidence and first failures. There are no
 Reference/native executions, C builds or owned executables in this gate. A
 source-only packet or successful positive does not count as either refusal.
+
+After review, run the maintained driver at a clean fixed revision with fresh
+artifacts. It registers all eight actors before the first target:
+
+```sh
+.venv/bin/python -B surface/tests/context/scoped-recovery/owner-misuse/check.py \
+  --source-revision FULL_REVIEWED_GIT_REVISION \
+  --artifacts "$PWD/.local/object-model-research/scoped-recovery-owner-admission-01"
+```
