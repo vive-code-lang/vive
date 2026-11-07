@@ -178,7 +178,7 @@ end
 # Both views name the same input plane with the output packet excluded. A
 # codec allocator can put that packet in a stride gap between the input rows.
 proc bmp_encode_rows in prefix:bytes suffix:bytes dst:mutbytes origin:word pitch:word suffix_at:word row:word stride:word height:word big16:word ok = err =
-  locals first:word travel:word left:word right:word cap:word rows:word rest:word pos:word y:word count:word pad:word clear_tail:word end:word at:word value:word
+  locals first:word travel:word left:word right:word cap:word rows:word rest:word pos:word y:word count:word pad:word end:word at:word value:word
   sub travel height 1
   mul travel travel pitch
   add first origin travel
@@ -195,29 +195,15 @@ proc bmp_encode_rows in prefix:bytes suffix:bytes dst:mutbytes origin:word pitch
 no_padding: eq big16 0 else init
   call byte_copy_rows prefix suffix dst first pitch row height suffix_at count ?
   return ok
-init:
-  # Ordinary BMP rows have at most three pad bytes. Clearing their final
-  # wire word before the copy lets the pixels overwrite its active bytes.
-  select.le clear_tail 4 stride 1 0
-  select.le clear_tail pad 3 clear_tail 0
-  select.eq clear_tail big16 0 clear_tail 0
-  set y 0
+init: set y 0
   set pos 0
 line: lt y height else done
-  eq clear_tail 0 -> copy clear
-clear:
-  add end pos stride
-  sub end end 4
-  bytes.write dst end u32le 0 ?
-copy:
   lt first left -> from_prefix from_suffix
 from_prefix: call byte_copy_bulk prefix[first,row] dst[pos,row] count ?
   jump copied
 from_suffix: sub at first suffix_at
   call byte_copy_bulk suffix[at,row] dst[pos,row] count ?
 copied: drop count
-  eq clear_tail 1 -> next convert
-convert:
   add end pos row
   eq big16 0 -> padding swap
 swap: set at pos
@@ -226,7 +212,21 @@ pair: lt at end else padding
   bytes.write dst at u16le value ?
   add at at 2
   jump pair
-padding: call byte_fill dst end pad 0 ?
+# BMP alignment leaves at most three trailing bytes. Fill just that suffix.
+padding:
+  eq pad 0 -> next nonempty
+nonempty:
+  le pad 3 else wider
+  eq pad 1 -> last first_pair
+first_pair:
+  bytes.write dst end u16le 0 ?
+last:
+  add at pos stride
+  sub at at 1
+  bytes.store dst at 0 ?
+  jump next
+wider:
+  call byte_fill dst end pad 0 ?
 next:
   add first first pitch
   add pos pos stride

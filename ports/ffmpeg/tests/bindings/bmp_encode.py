@@ -28,10 +28,12 @@ def check(lib):
 
     rows = lib.vive_bmp_encode_rows
     rows.argtypes, rows.restype = view * 3 + [word] * 7, ct.c_bool
-    packet = bytearray([0xA7] * 10)
-    dest = (ct.c_ubyte * len(packet)).from_buffer(packet)
-    assert rows(b"abc", 3, b"def", 3, dest, 8, 0, 5, 5, 3, 4, 2, 0)
-    assert packet == b"def\x00abc\x00\xa7\xa7"
+    for width in range(1, 5):
+        first, second = b"abcd"[:width], b"efgh"[:width]
+        packet = bytearray([0xA7] * 10)
+        dest = (ct.c_ubyte * len(packet)).from_buffer(packet)
+        assert rows(first, width, second, width, dest, 8, 0, 5, 5, width, 4, 2, 0)
+        assert packet == second.ljust(4, b"\x00") + first.ljust(4, b"\x00") + b"\xa7\xa7"
 
 
 if __name__ == "__main__":
