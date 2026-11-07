@@ -11,18 +11,27 @@ provider, model/index/ledger, policy and loaded-module guards precede a result.
 The conservative closure includes 39 compiler modules and two historical query
 helpers; known worker and policy objects bring the full map to 43.
 
-These files do not approve their own source hashes. A separate externally
-addressed Root approval must bind every known module, the selected bootstrap
-and the complete runtime before any trusted recipe encodes or launches a bundle.
-Receiver and causal variants need their own approval. Unknown approval slots
-remain failures; no request or offered passed report supplies authority.
+These files do not approve their own source hashes. The externally addressed
+Root [source approval](approval.json) at `29ceb84e8` binds all 43 known members,
+493,257 source bytes and the separate bootstrap. The installation recipe fixes
+that Git address; neither a request nor an offered bundle selects its authority.
+Complete runtime, receiver and causal-variant approvals remain separate gates.
 
 The historical sealed helper differs from the current source only by a Linux
-import guard; on this Linux-only route its original 09197236 object is retained
-explicitly. Historical snapshot369cd54e, bootstrapba1ca5fe and540c query/owner
-records remain candidates until separately selected. They are not current fbc
-tools or a source-equivalence proof. Keep the complete16KiB frame with no compact
-rescue, omitted dependencies, alternate basis or raised cap.
+import guard; this Linux-only route explicitly retains its original `09197236`
+object, snapshot helper `369cd54e`, bootstrap `ba1ca5fe` and the historical `540c`
+query/owner records. Their exact source objects and artifact bytes were verified;
+the captured worker has not executed them. They are distinct from the current
+fbc tools and establish no source-equivalence proof. Keep the complete 16 KiB
+frame with no compact rescue, omitted dependencies, alternate basis or raised cap.
+
+`installation.py` compares the complete offered profile against fresh fixed
+external approval data before encoding. It checks all member bytes and the
+bootstrap before the first source encoding. `check_recipe.py` exercises that
+metadata boundary with fixed mock Git observations: an exact positive and five
+refusals for type, package, old-member, unknown-worker and swapped-source errors.
+Process, encoding, capture and language-execution guards must remain at zero.
+These pure checks do not qualify actual capture, installation or worker behavior.
 
 Run the source-data check with Python and --root/--output paths. It validates
 syntax, literal approval maps, unchanged inherited request/query helper ASTs and
