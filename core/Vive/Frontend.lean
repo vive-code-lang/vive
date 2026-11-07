@@ -403,7 +403,13 @@ private def parseLinked (modules : List Vive.Source.Module) : Result SourceDecla
     let bindings ← files.flatMapM fun f => f.bindings.mapM fun line => problemAt line.location do
       let ["bind", spec, target] := line.words | throw "expected 'bind method<T,...> implementation'"
       let (method, args) ← nameArg spec
-      return { method, types := ← args.mapM (resolve []), target := ← identifier target,
+      let (concrete, openArity) ← if args.contains "_" then do
+        let receiver :: rest := args | throw "a receiver binding needs a nominal policy"
+        unless receiver != "_" && !rest.isEmpty && rest.all (· == "_") do
+          throw "a receiver binding needs a concrete policy followed by open type arguments"
+        pure ([receiver], rest.length)
+      else pure (args, 0)
+      return { method, types := ← concrete.mapM (resolve []), openArity, target := ← identifier target,
                origin := f.path, location := line.location : MethodBinding }
     return ⟨{ records, procs, bindings }, fields⟩
 

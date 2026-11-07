@@ -1,0 +1,44 @@
+record Policy
+resource Ticket id:word
+method finish<P,T> in p:ref<P> item:T result?:word ok p result err p
+private proc discard<U> in p:ref<Policy> item:U result?:word ok p result err p
+  drop item
+  set result 0
+  return ok
+end
+private proc settle in p:ref<Policy> item:Ticket result?:word ok p result err p
+  unpack item result
+  return ok
+end
+bind finish<Policy,_> discard
+bind finish<Policy,Ticket> settle
+private proc via<P,T> in p:ref<P> item:T result?:word ok p result err p
+  call finish<P,T> p item result ?
+  return ok
+end
+proc make_ticket in val id:word t?:Ticket ok = t err =
+  locals value:word
+  set value id
+  pack t value
+  return ok
+end
+
+proc settled_ticket in id:word out?:word ok = out err =
+  locals t:Ticket p:Policy b:ref<Policy>
+  call make_ticket id t ?
+  pack p
+  ref.local b p
+  call via<Policy,Ticket> b t out else refused
+  drop b
+  drop p
+  return ok
+refused:
+  drop b
+  drop p
+  return err
+end
+
+proc main in out?:word ok out err -
+  call settled_ticket 42 out ?
+  return ok
+end

@@ -269,7 +269,7 @@ theorem prepared_enumerated_default {p safe : Checked} {sources origins : List P
     simp
   obtain ⟨_,records⟩ := prepared_instance prepared covered source
   have actual := prepared_alias_lookup prepared covered source
-  refine ⟨symbol,_,alias,tuple ▸ selected,rewrite,actual,rfl,records,?_⟩
+  refine ⟨symbol,_,alias,tuple ▸ checked_default_dispatch selected,rewrite,actual,rfl,records,?_⟩
   intro i slot found
   exact instantiate_slot found
 

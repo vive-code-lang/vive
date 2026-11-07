@@ -109,6 +109,17 @@ theorem prepared_original {p safe : Checked} {sources origins : List Proc}
       rw [found]
       rfl
 
+/-- Exact overrides have no remaining type arguments to qualify. -/
+theorem checked_exact_dispatch {p : Checked}
+    (selected : p.methods.select inst = .ok ⟨target,[]⟩) :
+    p.selectMethod inst = .ok ⟨target,[]⟩ := by
+  simp [Checked.selectMethod,Checked.checkMethodBounds,selected,Bind.bind,Except.bind,Pure.pure,Except.pure]
+
+/-- A default keeps the original declaration and its already checked arguments. -/
+theorem checked_default_dispatch {p : Checked}
+    (selected : p.methods.select inst = .ok inst) : p.selectMethod inst = .ok inst := by
+  simp [Checked.selectMethod,Checked.checkMethodBounds,selected,Bind.bind,Except.bind,Pure.pure,Except.pure]
+
 /-- Exact runtime dispatch and the prepared call both reach the original
     declared override, including when its caller has generic substitutions. -/
 theorem prepared_exact_target {p safe : Checked} {sources origins : List Proc}
@@ -126,7 +137,7 @@ theorem prepared_exact_target {p safe : Checked} {sources origins : List Proc}
   have same : (ProcInstance.ofCall callee types bindings) = ⟨callee,actualTypes bindings types⟩ := by
     rw [actual_call_types callee]
     rfl
-  exact ⟨same ▸ selected,rewrite,prepared_original prepared found⟩
+  exact ⟨same ▸ checked_exact_dispatch selected,rewrite,prepared_original prepared found⟩
 
 /-- A local disposition in an exact method override respects the slot types of
     that selected source declaration on the actual safety image. -/
@@ -199,7 +210,7 @@ theorem prepared_default_local_no_owned_resource {p safe : Checked} {sources ori
     rfl
   obtain ⟨dispatch,rewrite⟩ := default_call (args := args) (windows := windows) (yes := yes) (no := no)
     row defaultBody miss (same ▸ alias)
-  exact ⟨same ▸ dispatch,rewrite,prepared_local_no_owned_resource prepared (alias_member alias) source atSlot
+  exact ⟨same ▸ checked_default_dispatch dispatch,rewrite,prepared_local_no_owned_resource prepared (alias_member alias) source atSlot
     enabled accepted restrictions copy isCopy body selected obligation⟩
 
 end Vive.Core.Disposal

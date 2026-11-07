@@ -42,6 +42,25 @@ theorem Checked.methodInstances_exact {p : Checked}
 namespace Disposal
 open AdmissionInstances
 
+/-- Ordinary acceptance prepares every reached instance whenever its method table requires specialization. -/
+theorem checked_prepared_path {program : Program} {raw : Checked}
+    (accepted : check program = .ok raw) (enabled : raw.methods.preparesInstances = true)
+    (path : raw.MethodPath inst) :
+    ∃ sources instances safe visits origins,
+      SafetyImage raw safe visits ∧ raw.methodInstances = .ok instances ∧
+      prepare raw instances sources = .ok (safe,visits,origins) ∧ inst ∈ instances := by
+  have nonempty : raw.methods.isEmpty = false := by
+    cases h : raw.methods with
+    | nil => simp [MethodTable.preparesInstances,h] at enabled
+    | cons => rfl
+  obtain ⟨safe,visits,image⟩ := checked_safety_image accepted
+  have complete := image
+  obtain ⟨sources,instances,enumerated,route,_⟩ := image
+  obtain ⟨origins,prepared⟩ := (by simpa [enabled] using route :
+    ∃ origins, prepare raw instances sources = .ok (safe,visits,origins))
+  exact ⟨sources,instances,safe,visits,origins,complete,enumerated,prepared,
+    ((Checked.methodInstances_exact nonempty enumerated).2.1 inst).mpr path⟩
+
 /-- Normal source acceptance supplies the same concrete instantiation to both
     method preparation and the disposal pass for a reachable default call. -/
 theorem checked_default_path {program : Program} {raw : Checked}
@@ -56,17 +75,7 @@ theorem checked_default_path {program : Program} {raw : Checked}
     simp
   have enabled : raw.methods.any (·.2.hasDefault) = true :=
     List.any_eq_true.mpr ⟨_,registered,hasDefault⟩
-  have nonempty : raw.methods.isEmpty = false := by
-    cases h : raw.methods with
-    | nil => simp [h] at enabled
-    | cons => rfl
-  obtain ⟨safe,visits,image⟩ := checked_safety_image accepted
-  have complete := image
-  obtain ⟨sources,instances,enumerated,route,_⟩ := image
-  obtain ⟨origins,prepared⟩ := (by simpa [enabled] using route :
-    ∃ origins, prepare raw instances sources = .ok (safe,visits,origins))
-  exact ⟨sources,instances,safe,visits,origins,complete,enumerated,prepared,
-    ((Checked.methodInstances_exact nonempty enumerated).2.1 inst).mpr path⟩
+  exact checked_prepared_path accepted (prepares_of_default enabled) path
 
 /-- Reachability from an actual monomorphic entry suffices for exact default
     dispatch and resource exclusion at the specialized checked slot. -/
@@ -94,6 +103,104 @@ theorem reached_default_disposal {program : Program} {raw : Checked}
   refine ⟨sources,instances,safe,visits,origins,enumerated,prepared,?_⟩
   intro proc original i slot source atSlot
   exact resolved_default_disposal image prepared row hasDefault miss member typed source atSlot
+
+/-- A completed concrete traversal qualifies the implementation of each requested call. -/
+theorem reached_call_dispatch {p : Checked} (enumerated : p.methodInstances = .ok instances)
+    (active : p.methods.isEmpty = false) (reached : p.MethodPath parent)
+    (body : p.findProc? parent.name = some proc)
+    (sites : proc.calleesAt parent.types = .ok requests)
+    (member : request ∈ requests) (choice : p.methods.select request = .ok target) :
+    p.selectMethod request = .ok target ∧ p.checkMethodBounds request target = .ok () ∧ target ∈ instances := by
+  obtain ⟨_,paths,closed⟩ := Checked.methodInstances_exact active enumerated
+  obtain ⟨children,actual,included⟩ := closed parent ((paths parent).mpr reached)
+  have selected : p.selectCallees requests = .ok children := by
+    cases result : p.selectCallees requests with
+    | error e =>
+      simp only [Checked.methodCallees,body,sites,result,Bind.bind,Except.bind,Except.mapError] at actual
+      cases actual
+    | ok cs =>
+      simpa only [Checked.methodCallees,body,sites,result,Bind.bind,Except.bind,Except.mapError] using actual
+  obtain ⟨child,found,dispatch⟩ := Requirements.mapM_member (by simpa [Checked.selectCallees,active] using selected :
+    requests.mapM p.selectMethod = .ok children) member
+  cases bounds : p.checkMethodBounds request target with
+  | error e => simp [Checked.selectMethod,choice,bounds,Bind.bind,Except.bind] at dispatch
+  | ok value =>
+    cases value
+    have same : target = child := by simpa [Checked.selectMethod,choice,bounds,Bind.bind,Except.bind,Pure.pure,Except.pure] using dispatch
+    subst child
+    exact ⟨dispatch,rfl,included _ found⟩
+
+/-- On a source-rooted call to an open receiver, the constraints pass on the actual
+    forwarded types. The rewritten call names the very concrete body checked for disposal. -/
+theorem reached_receiver_disposal {program : Program} {raw : Checked}
+    (accepted : check program = .ok raw) (path : raw.MethodPath parent)
+    (parentBody : raw.findProc? parent.name = some caller)
+    (sites : caller.calleesAt parent.types = .ok requests)
+    (member : (⟨callee,actualTypes bindings types⟩ : ProcInstance) ∈ requests)
+    (row : raw.methods.lookup callee = some implementations)
+    (miss : implementations.targets.lookup (actualTypes bindings types) = none)
+    (receiver : implementations.receiverTarget? (actualTypes bindings types) = some target)
+    (forwarded : (actualTypes bindings types).tail.isEmpty = false) :
+    let request : ProcInstance := ⟨callee,actualTypes bindings types⟩
+    let impl : ProcInstance := ⟨target,request.types.tail⟩
+    ∃ sources instances safe visits origins symbol,
+      raw.selectMethod request = .ok impl ∧ raw.checkMethodBounds request impl = .ok () ∧
+      raw.methodInstances = .ok instances ∧ impl ∈ instances ∧ SafetyImage raw safe visits ∧
+      prepare raw instances sources = .ok (safe,visits,origins) ∧
+      calls raw.methods (nameInstances raw instances) bindings (.step (.call callee types args windows) yes no) =
+        .step (.call symbol [] args windows) yes no ∧
+      ∀ {proc : CheckedProc} {original : Proc},
+        (raw.procs.zip sources).find? (fun pair => pair.1.decl.name == target) = some (proc,original) →
+        let copy := instantiate raw.methods (nameInstances raw instances) proc impl symbol
+        safe.findProc? symbol = some copy ∧
+        ∀ {i : Nat} {slot : Slot}, proc.decl.slots[i]? = some slot →
+          ∀ {faulty : CallRestrictions} {sites : List Analysis.Site} {chosen : Analysis.Site},
+            safe.callRestrictions visits false = .ok faulty →
+            copy.filterMapReachable (Analysis.select safe faulty) = .ok sites → chosen ∈ sites →
+            copy.decl.slots[i]!.ty ∈ Analysis.localTypes copy chosen →
+            ¬ OwnsResource raw.records (slot.ty.subst (proc.decl.params.zip impl.types)) := by
+  dsimp only
+  have registered : (callee,implementations) ∈ raw.methods := by
+    obtain ⟨before,after,listed,_⟩ := List.lookup_eq_some_iff.mp row
+    rw [listed]
+    simp
+  have available : implementations.receivers.isEmpty = false := by
+    cases table : implementations.receivers with
+    | cons => rfl
+    | nil =>
+      cases fallback : implementations.hasDefault <;> cases head : (actualTypes bindings types).head? <;>
+        simp [ProcedureBindings.receiverTarget?,fallback,head,table,List.lookup] at receiver
+  have active : raw.methods.isEmpty = false := by
+    cases listed : raw.methods with
+    | nil => simp [listed] at registered
+    | cons => rfl
+  have enabled : raw.methods.preparesInstances = true :=
+    List.any_eq_true.mpr ⟨(callee,implementations),registered,by simp [available]⟩
+  obtain ⟨sources,instances,safe,visits,origins,image,enumerated,prepared,_⟩ := checked_prepared_path accepted enabled path
+  have choice : raw.methods.select ⟨callee,actualTypes bindings types⟩ = .ok ⟨target,(actualTypes bindings types).tail⟩ := by
+    simp [MethodTable.select,row,miss,receiver,pure] <;> rfl
+  obtain ⟨dispatch,bounds,called⟩ := reached_call_dispatch enumerated active path parentBody sites member choice
+  obtain ⟨symbol,alias⟩ := enumerated_instance_named (p := raw) called forwarded
+  obtain ⟨_,rewrite⟩ := receiver_call (args := args) (windows := windows) (yes := yes) (no := no) row miss receiver alias
+  refine ⟨sources,instances,safe,visits,origins,symbol,dispatch,bounds,enumerated,called,image,prepared,rewrite,?_⟩
+  intro proc original source
+  have covered : ((⟨target,(actualTypes bindings types).tail⟩ : ProcInstance),symbol) ∈ nameInstances raw instances := by
+    obtain ⟨before,after,listed,_⟩ := List.lookup_eq_some_iff.mp alias
+    rw [listed]
+    simp
+  obtain ⟨declared,records⟩ := prepared_instance prepared covered source
+  refine ⟨prepared_alias_lookup prepared covered source,?_⟩
+  intro i slot whereSlot faulty sites chosen restrictions scan selected obligation
+  have excluded := image.local_no_owned_resource restrictions declared scan selected obligation
+  have fields := instantiate_slot (methods := raw.methods) (named := nameInstances raw instances)
+    (inst := (⟨target,(actualTypes bindings types).tail⟩ : ProcInstance)) (symbol := symbol) whereSlot
+  cases located : (instantiate raw.methods (nameInstances raw instances) proc
+      ⟨target,(actualTypes bindings types).tail⟩ symbol).decl.slots[i]? with
+  | none => simp [located] at fields
+  | some actual =>
+    have same : actual.ty = slot.ty.subst (proc.decl.params.zip (actualTypes bindings types).tail) :=
+      Option.some.inj (by simpa only [located,Option.map_some] using fields)
+    rwa [records,List.getElem!_of_getElem? located,same] at excluded
 
 end Disposal
 end Vive.Core

@@ -531,17 +531,23 @@ structure SliceInterface where
 structure MethodBinding where
   method : String
   types : List Ty
+  /-- The number of trailing type arguments supplied by a concrete caller. -/
+  openArity : Nat := 0
   target : String
   origin : String
   location : String
   deriving Repr, Inhabited
 
 /-- A signature requires a binding. An ordinary generic keeps its checked body
-    for every tuple without a binding. All tuples here are concrete. -/
+    for every tuple without a binding. Exact tuples precede a nominal policy’s open implementation. -/
 structure ProcedureBindings where
   hasDefault : Bool
   targets : List (List Ty × String) := []
+  receivers : List (Ty × String) := []
   deriving Repr, Inhabited
+
+def ProcedureBindings.receiverTarget? (b : ProcedureBindings) (types : List Ty) : Option String :=
+  if b.hasDefault then none else types.head?.bind fun receiver => b.receivers.lookup receiver
 
 abbrev MethodTable := List (String × ProcedureBindings)
 

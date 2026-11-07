@@ -1,4 +1,5 @@
 import Vive.Core.Instantiation.Callees
+import Vive.Core.TypeBindings
 import Vive.Core.TypeGrowth
 import Vive.Analysis.Reachable
 
@@ -42,11 +43,19 @@ def Checked.methodInstances (p : Checked) : Result (List ProcInstance) := do
   ProcInstance.reachableFromRoots roots p.methodCallees
 
 def finiteNativeInstantiations (p : Checked) : Result Unit := do
+  let receivers := p.methods.filter fun (_, row) => !row.receivers.isEmpty
   let mut edges := []
   for caller in p.procs do
     for (name, types) in ← caller.callSites do
       let callee ← p.procedure name
       edges := TypeGrowth.add edges caller.decl.name name callee.decl.params types
+      if let some row := receivers.lookup name then
+        if let some source := types.head? then
+          unless (row.targets.lookup types).isSome do
+            for (policy, target) in row.receivers do
+              if let some fixed := source.receiverBindings? policy then
+                let impl ← p.procedure target
+                edges := TypeGrowth.add edges caller.decl.name target impl.decl.params (types.tail.map (·.subst fixed))
   TypeGrowth.check edges
 
 end Vive.Core

@@ -13,6 +13,7 @@ WORD = ctypes.c_uint64
 MAX_WORD = 2**64 - 1
 
 CASES = {
+    ("finite-receiver", "finite_score"): [((), 42)],
     ("order", "scan_ascending"): [
         ((3, 1, 2, 3, 0, 77), 1), ((3, 1, 2, 3, 3, 77), 0),
         ((3, 1, 2, 3, 0, 2), None), ((4, 1, 2, 3, 0, 77), None)],
@@ -28,6 +29,7 @@ CASES = {
     ("default_client", "stamp_score_entry"): [((0, 9), 9), ((7, 9), 9), ((0, MAX_WORD), MAX_WORD)],
     ("nested-disposal", "boxed"): [((0,), 0), ((37,), 37), ((MAX_WORD,), MAX_WORD)],
     ("nested-disposal", "phantom"): [((0,), 0), ((37,), 0), ((MAX_WORD,), 0)],
+    ("receiver", "settled_ticket"): [((0,), 0), ((42,), 42), ((MAX_WORD,), MAX_WORD)],
     ("duties", "ticket_id"): [((0,), 0), ((31,), 31), ((MAX_WORD,), MAX_WORD)],
     ("scalar", "scalar_word"): [((0,), None), ((63,), 100), ((MAX_WORD,), MAX_WORD ^ 91)],
     ("scalar", "scalar_other"): [((0,), 0), ((63,), 63), ((MAX_WORD,), MAX_WORD)],
@@ -59,12 +61,18 @@ def main():
             visible["compare_by"]["methodBindings"]] == [("Ascending", "word"), ("Descending", "word")]
     library = json.loads(run(tools / "declarations", HERE / "default_client.vive"))
     assert "methodBindings" not in next(p for p in library["procedures"] if p["name"] == "score")
+    refused(tools, HERE / "unbounded-receiver.vive", "step.V grows through step.V")
+    receiver = json.loads(run(tools / "declarations", HERE / "receiver.vive"))
+    finish = next(p for p in receiver["procedures"] if p["name"] == "finish")
+    assert finish["methodReceiverBindings"] == [
+        {"receiver": {"kind": "nominal", "name": "Policy", "arguments": []}, "keyParams": [], "orderParams": []}]
+    assert finish["methodBindings"][0][1]["name"] == "Ticket"
     resident = json.loads(run(tools / "declarations", HERE / "resident.vive"))
     choose = next(p for p in resident["procedures"] if p["name"] == "choose")
     assert "methodBindings" not in choose and choose["formals"][0]["ty"]["kind"] == "mutslice"
 
     with TemporaryDirectory() as directory:
-        temp = Path(directory)
+        temp = Path(directory).resolve()
         sources = []
         for module, proc in CASES:
             source = temp / (proc + ".c")
@@ -113,6 +121,9 @@ def main():
                 source = temp / "refusal.vive"
                 source.write_text(program.replace(before, after))
                 refused(tools, source, diagnostic)
+        receiver = (HERE / "receiver.vive").read_text()
+        source.write_text(receiver.replace("bind finish<Policy,Ticket> settle", ""))
+        refused(tools, source, "has no implicit disposer")
         duties = (HERE / "duties.vive").read_text()
         for binding, diagnostic in [("bind finish<Ticket> settle", "has no implicit disposer"),
                                     ("bind visit<Ticket> local_visit", "is not mobile")]:
