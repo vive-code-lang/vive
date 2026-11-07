@@ -22,7 +22,8 @@ The 28 focused tests pass normally and with optimized Python; all 1,849 Surface
 tests pass. Their interface fixtures are explicitly synthetic. The separate
 real-tool run at `4b67137d0` now passes 345 commands, 28 Reference and 168 native
 observations. All 39 binaries are retired, reclaiming 27,795,456 allocated bytes.
-Normal context/edit tools and source-cost gates remain pending. This is not a
+The separate normal context/edit gate now passes its bounded transaction at
+`078fe6627`; source-cost gates remain pending. This is not a
 new Core operation, runtime, ABI, static-refinement/native theorem or efficiency
 result. Core compatibility is recorded in the paired change log.
 
@@ -58,7 +59,8 @@ is not execution authentication, a native theorem or a token-efficiency result.
 python3 scripts/artifacts.py restore count-bytes --from release
 ```
 
-The [normal context/edit packet](normal-tools/CONTRACT.md) is the next separate
-gate. It reuses U01→U02's independent before96/after80 values, tests five precise
+The [normal context/edit gate](normal-tools/README.md) reuses U01→U02's
+independent before96/after80 values, tests five precise
 refusals per declaration engine and follows the actual edited path into native
-execution. Its frozen packet is not a completed tool result.
+execution. It passes 54 ordinary calls and the edited path's one Reference/six
+native observations after a separately retained harness-placement failure.

@@ -1656,8 +1656,14 @@ passes its separate real-provider/Reference/native gate at `4b67137d0`: 345
 commands, 28 Reference and 168 native observations, all 39 outputs retired.
 The [bounded guide](tests/count-iteration/bytes/README.md) preserves the frozen
 packet, explicit old-refusal adoption and exact Core docs-only build review.
-Downloaded evidence checks now pass for all 885+14 retained members. Finish the
-normal context/body-edit transaction, then return to complete maintenance costs.
+Downloaded evidence checks now pass for all 885+14 retained members. The normal
+context/body-edit transaction also passes at `078fe6627`: 54 ordinary calls,
+ten refusals and one actual edited-path Reference/six-native reuse. Preserve
+the first diagnostic-placement failure; all 425+9 normal-tool evidence members
+now restore exactly and their downloaded recount passes. Return to the E05
+complete maintenance-cost diagnostic after its own grader,
+body-publication and accounting readiness. Freeze all four supplied-context
+packets/settings before requests; no general retrieval or static-parity claim.
 The qualified pattern byte client
 still uses 458 tokens with the provider versus774/776 Core, missing the floor;
 cosmetic naming is not the next mechanism.
