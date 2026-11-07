@@ -5,26 +5,28 @@ from pathlib import Path
 import time
 
 import distribution
-from cache import file_stamps
+from cache import file_stamps, stamp
 from compiler import execute, write
-from images import Images
+from images import Images, method_targets
 from manifest import closure, encode
 
 
 def contracts(image):
-    public = {}
+    index = {}
+    bound = {target for _, row in image["methods"] for target in method_targets(row)}
     for m in image["members"]:
         s = dict(m["signature"])
-        if s["isPrivate"]:
+        if s["isPrivate"] and s["name"] not in bound:
             continue
         for field in ("body", "labels", "locals", "location", "cold"):
             s.pop(field, None)
         s["args"] = [dict(a, location=None) for a in s["args"]]
         obligations = [[u["goal"], u.get("selectedBody")] for u in m["requirements"]]
-        public["proc/" + s["name"]] = [s, m["withoutRefusal"], m["mayFault"], m["workerSafe"],
-                                       m["abi"]["readOnly"], obligations]
+        kind = "impl/" if s["isPrivate"] else "proc/"
+        index[kind + s["name"]] = [s, m["withoutRefusal"], m["mayFault"], m["workerSafe"],
+                                     m["abi"]["readOnly"], obligations]
     for r in image["records"]:
-        public["type/" + r["name"]] = r
+        index["type/" + r["name"]] = r
     # Layout definitions and method bindings also affect lexical resolution.
     vocabulary = []
     for module in image["headers"]:
@@ -32,9 +34,9 @@ def contracts(image):
             words = d["header"]["words"]
             if d.get("procedure") is None and words[0] not in ("import", "record", "resource", "variant"):
                 vocabulary.append([module["file"], words, [line["words"] for line in d["body"]]])
-    public["vocabulary"] = vocabulary + image["slices"]
-    public["bindings"] = image["methods"]
-    return public
+    index["vocabulary"] = vocabulary + image["slices"]
+    index["bindings"] = image["methods"]
+    return index
 
 
 def dependencies_of(product, available):
@@ -44,8 +46,39 @@ def dependencies_of(product, available):
         key = previous["key"]
         used.update("proc/" + decl["name"] for decl, _ in key["calls"])
         used.update("type/" + r["name"] for r in key["records"])
-    # Transitive requirements of generic methods can depend on later bindings.
+    # Dispatch can cross a generic helper or a package. The selected body can
+    # strengthen its requirements while its method and binding stay identical.
+    for _, methods in available.get("bindings", ()):
+        for _, row in methods:
+            for target in method_targets(row):
+                used.update(("impl/" + target, "proc/" + target))
     return {name: value for name, value in available.items() if name in used}
+
+
+def public_contracts(index, providers):
+    """Project the package API without exposing private dispatch symbols."""
+    declarations = {key: value[0] for provider in providers for key, value in provider.items()
+                    if key.startswith(("proc/", "impl/"))}
+    visible = {key: value for key, value in index.items() if not key.startswith("impl/")}
+    bindings = []
+    for name, row in index["bindings"]:
+        method = declarations.get("proc/" + name)
+        if method is None:
+            continue
+        targets = [[types, target if "proc/" + target in declarations else None]
+                   for types, target in row["targets"]]
+        entry = dict(hasDefault=row["hasDefault"], targets=targets)
+        receivers = []
+        for receiver, target in row.get("receivers", ()):
+            body = declarations.get("impl/" + target) or declarations["proc/" + target]
+            params = list(zip(method["params"][1:], body["params"]))
+            bounds = {k: [param for param, impl in params if impl in body[k]]
+                      for k in ("keyParams", "orderParams")}
+            receivers.append(dict(receiver=receiver, **bounds))
+        if receivers:
+            entry["methodReceiverBindings"] = receivers
+        bindings.append([name, entry])
+    return dict(visible, bindings=bindings)
 
 
 def native_facts(image):
@@ -54,6 +87,7 @@ def native_facts(image):
 
 def admit(packages, compiler, compiler_id, store, work, stats):
     images = Images(store, work)
+    index_stamp = stamp(__file__)
     indices, installed, body_versions, structure, exported_facts = {}, {}, {}, {}, {}
     def admit_one(pair):
         idx, p = pair
@@ -69,10 +103,10 @@ def admit(packages, compiler, compiler_id, store, work, stats):
                         raise ValueError(f"conflicting prebuilt workers for {name}")
                 installed[name] = (p.path, info["target"], row)
             files = file_stamps([p.path])
-            if old.get("files") != files:
+            if old.get("files") != files or old.get("index_stamp") != index_stamp:
                 _, image = distribution.read(p.path)
                 index = contracts(image)
-                old = dict(files=files, index=index, native=native_facts(image), revision=old.get("revision", 0)+1)
+                old = dict(files=files, index_stamp=index_stamp, index=index, native=native_facts(image), revision=old.get("revision", 0)+1)
                 store.save("admission", p.key, encode(old))
                 images.put(p, image)
             indices[p.key] = old["index"]
@@ -96,7 +130,7 @@ def admit(packages, compiler, compiler_id, store, work, stats):
                 else:
                     available[name] = value
         old = store.json("admission", p.key, {})
-        inputs = [compiler_id, p.sources, p.providers, [d.key for d in deps]]
+        inputs = [compiler_id, index_stamp, p.sources, p.providers, [d.key for d in deps]]
         try:
             same_files = bool(old) and file_stamps(old["files"]) == old["files"]
         except FileNotFoundError:

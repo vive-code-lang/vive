@@ -6,6 +6,13 @@ from threading import Lock
 from manifest import encode
 
 
+def method_targets(bindings):
+    for _, target in bindings["targets"]:
+        yield target
+    for _, target in bindings.get("receivers", ()):
+        yield target
+
+
 class CallIndex:
     def __init__(self, headers):
         self.calls, self.methods = {}, {}
@@ -20,9 +27,7 @@ class CallIndex:
                 if decl["params"]:
                     self.templates.add(n)
             for n, row in header["methods"]:
-                targets = self.methods.setdefault(n, [])
-                targets.extend(target for _, target in row["targets"])
-                targets.extend(target for _, target in row.get("receivers", []))
+                self.methods.setdefault(n, []).extend(method_targets(row))
             for n, edit in header["residents"]:
                 self.calls[n] = [*self.calls.get(n, []), edit["target"]]
 

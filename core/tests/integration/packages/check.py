@@ -283,10 +283,30 @@ def receiver_methods(work):
             assert run(37, exact, ctypes.byref(result)) and result.value == expected
 
     observe(work/"source-receiver.so")
+    implementation = provider/"lib.vive"
+    original = implementation.read_text()
+    implementation.write_text(original.replace("proc discard<U>", "proc discard<U:ord>"))
+    api = invoke(provider, work/"receiver-cache", "interface")["contracts"]
+    receiver = dict(api["bindings"])["finish"]["methodReceiverBindings"]
+    assert receiver[0]["orderParams"] == ["T"], receiver
+    assert "discard@" not in json.dumps(api) and "settle@" not in json.dumps(api)
+    invoke(provider, work/"receiver-cache", "pack", "-o", work/"ordered.vpkg")
+    error = invoke(client, work/"receiver-cache", "check", success=False)
+    assert "does not satisfy the order bound" in error, error
+    implementation.write_text(original.replace("  drop item", "  locals pending:U\n  move item pending"))
+    error = invoke(client, work/"receiver-cache", "check", success=False)
+    assert "requires explicit transfer or disposal" in error, error
+    implementation.write_text(original)
     invoke(provider, work/"receiver-cache", "pack", "-o", work/"policies.vpkg")
     manifest.write_text(manifest.read_text().replace('path="../policies"', 'artifact="../policies.vpkg"'))
     shutil.rmtree(provider)
     observe(work/"binary-receiver.so")
+    archive = work/"policies.vpkg"
+    permissive = archive.read_bytes()
+    shutil.copyfile(work/"ordered.vpkg", archive)
+    error = invoke(client, work/"receiver-cache", "check", success=False)
+    assert "does not satisfy the order bound" in error, error
+    archive.write_bytes(permissive)
 
     with (client/"lib.vive").open("a") as source:
         source.write("""

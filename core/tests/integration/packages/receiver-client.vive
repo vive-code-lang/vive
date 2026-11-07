@@ -17,3 +17,9 @@ refused:
   drop policy
   return err
 end
+
+
+proc discard_buffer in p:ref<Policy> data:buffer<word> out?:word ok p out err p
+  call finish<Policy,buffer<word>> p data out ?
+  return ok
+end

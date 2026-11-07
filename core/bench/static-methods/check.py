@@ -57,13 +57,16 @@ def main():
     declarations = json.loads(run(tools / "declarations", HERE / "order.vive"))
     visible = {p["name"]: p for p in declarations["procedures"]}
     assert "rank" not in visible
+    assert "methodReceiverBindings" not in visible["compare_by"]
     assert [(policy["name"], element["kind"]) for policy, element in
             visible["compare_by"]["methodBindings"]] == [("Ascending", "word"), ("Descending", "word")]
     library = json.loads(run(tools / "declarations", HERE / "default_client.vive"))
     assert "methodBindings" not in next(p for p in library["procedures"] if p["name"] == "score")
     refused(tools, HERE / "unbounded-receiver.vive", "step.V grows through step.V")
     receiver = json.loads(run(tools / "declarations", HERE / "receiver.vive"))
-    finish = next(p for p in receiver["procedures"] if p["name"] == "finish")
+    projected = {p["name"]: p for p in receiver["procedures"]}
+    assert not {"discard", "settle"} & projected.keys()
+    finish = projected["finish"]
     assert finish["methodReceiverBindings"] == [
         {"receiver": {"kind": "nominal", "name": "Policy", "arguments": []}, "keyParams": [], "orderParams": []}]
     assert finish["methodBindings"][0][1]["name"] == "Ticket"
@@ -124,6 +127,14 @@ def main():
         receiver = (HERE / "receiver.vive").read_text()
         source.write_text(receiver.replace("bind finish<Policy,Ticket> settle", ""))
         refused(tools, source, "has no implicit disposer")
+
+        for binding, diagnostic in (
+            ("finish<Unknown,_> discard", "unknown record 'Unknown'"),
+            ("finish<_,Ticket> discard", "concrete policy followed by open type arguments"),
+            ("finish<Policy,_> missing", "unknown procedure 'missing'"),
+        ):
+            source.write_text(receiver.replace("finish<Policy,_> discard", binding))
+            refused(tools, source, diagnostic)
 
         implicit = receiver.replace("  drop item", "  locals pending:U\n  move item pending")
         source.write_text(implicit)

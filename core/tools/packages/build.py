@@ -14,7 +14,7 @@ import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import distribution
-from admission import admit
+from admission import admit, public_contracts
 from cache import CacheRace, Store, file_stamps, publish, stamp
 from compiler import execute, write
 from manifest import encode, lock, resolve
@@ -35,7 +35,7 @@ def build(args, packages, store, work):
     if args.action == "check":
         return stats, None
     if args.action == "interface":
-        return {"package": root.identity, "contracts": indices[root.key],
+        return {"package": root.identity, "contracts": public_contracts(indices[root.key], indices.values()),
                 "optimization": {m["signature"]["name"]: m["effects"] for m in
                                  images.header(root)["members"] if not m["signature"]["isPrivate"]}}, None
     exports = [{"name": name, "symbol": symbol, "host": True} for name, symbol in sorted(root.exports.items())]
