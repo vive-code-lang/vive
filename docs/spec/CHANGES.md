@@ -1,5 +1,28 @@
 # Specification changes
 
+## 0.1-draft.99 / contract 110 — scalar Result patterns inside private resource scopes
+
+S-OUTCOME-007 gains a bounded root-defined same-function admission slice: one
+Result pattern after one using marker in the immediate authored function block,
+one simultaneous Source owner, explicit keep/replace policy and ordinary error
+precedence. Numeric/Bool, either tag, discarded payloads, local Result RHS,
+distinct error domains, consumed-owner fallback recovery and fallible prefixes
+retain their independently frozen controls. Named sums, nested/before-marker
+patterns, loops, imported mixed functions, explicit targets/instances, typed
+consuming prefixes and taking RHS calls remain outside this slice. Historical C12 S_SCOPE is retained
+and adopted through an explicit new record, never rewritten.
+
+The private transform tracks exact Node identities, moves one actual-list tail
+once and returns fresh ordinary syntax for complete final custody validation.
+Both cumulative raw-before-clone and final8192 budgets remain; at8192/over8193
+programs and older raw/helper normalization controls retain manual counts.
+One-owner data restricts admission and never substitutes for ordinary checking.
+Variant/transition closure tests are metadata-only; fresh provider, Reference,
+native and normal edit gates remain pending at this implementation checkpoint.
+Both specs are updated. Core's existing instructions/ABI suffice, so this Source
+change needs no Core implementation or interface-lock change. Jeff's separate
+contract109 method/package revision and its reviewed Core boundary are preserved.
+
 ## 0.1-draft.98 / contract 109 — nominal receiver implementations
 
 Core lets a nominal type’s defining module bind a generic method implementation

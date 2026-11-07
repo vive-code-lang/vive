@@ -1,0 +1,17 @@
+module pattern_scope_shape_bool_payload;
+pub domain Byte = 0..63;
+pub domain Code = 0..63;
+domain Done = 0..0;
+resource Reader using close_reader;
+open_reader() -> Result[Reader,Code];
+read_reader(edit h:Reader) -> Result[Bool,Code];
+close_reader(take h:Reader) -> Result[Done,Code];
+
+pub run(work_code:Code) -> Result[Bool,Code] {
+  using replace h := open_reader();
+  Ok(flag) := read_reader(h) else {
+    return Err(work_code);
+  }
+  done := close_reader(h)?;
+  return Ok(flag);
+}

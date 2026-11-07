@@ -1,0 +1,2328 @@
+{
+  "schema": "same-function-pattern-scope-manual/1",
+  "status": "private-independent-preimplementation-unrun",
+  "cohort": "16 manual histories per policy; identical expected literals across pattern/match/helper controls",
+  "provider": {
+    "git": "7a9aa1b858579e54110695b1252e3bf868365551",
+    "path": "surface/tests/resources/count-iteration/preserved/provider.vive",
+    "blob": "aa3cdb92e5f1d93ce57dcd991b9fdff7f07fb614",
+    "closure": "Exactly one actual copied declaring provider; no imports",
+    "raw_adapter_git": "5d082c9142a4f1dfafbf8233c9741bfcb844e050",
+    "raw_profile": "cost-close-payload-v1",
+    "observer_path": "surface/authoring/count-resource/observer.c",
+    "underlying_observer_path": "surface/tests/resources/count-iteration/observer.c",
+    "result2_git": "d9cefe1b98b08d908433bfe20e99a087be62404a",
+    "result2_path": "surface/tests/resources/count-iteration/scopes/transport/result.c"
+  },
+  "sources": {
+    "pattern": {
+      "keep": "sources/pattern/keep.vive",
+      "replace": "sources/pattern/replace.vive"
+    },
+    "match": {
+      "keep": "sources/match/keep.vive",
+      "replace": "sources/match/replace.vive"
+    },
+    "helper": {
+      "keep": "sources/helper/keep.vive",
+      "replace": "sources/helper/replace.vive"
+    }
+  },
+  "domains": {
+    "Byte": [
+      0,
+      63
+    ],
+    "Code": [
+      0,
+      63
+    ],
+    "Wide": [
+      0,
+      255
+    ],
+    "Done": [
+      0,
+      0
+    ]
+  },
+  "policies": [
+    "keep",
+    "replace"
+  ],
+  "cases": [
+    {
+      "id": "S01-acquire-Err0",
+      "entry": "run",
+      "inputs": [
+        0
+      ],
+      "provider": {
+        "bytes": [
+          7
+        ],
+        "open_refused": true,
+        "open_code": 0,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": false,
+        "close_code": 0
+      },
+      "native_arguments": [
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        7,
+        0,
+        0
+      ],
+      "expected": {
+        "keep": {
+          "answer": [
+            "Err",
+            0
+          ],
+          "reference": {
+            "inputs": [
+              0
+            ],
+            "ok": true,
+            "words": [
+              1,
+              0
+            ],
+            "fault": null
+          },
+          "native": {
+            "ok": true,
+            "words": [
+              1,
+              0,
+              0
+            ],
+            "outputs_before": [
+              91,
+              92,
+              93
+            ],
+            "outputs_after": [
+              1,
+              0,
+              0
+            ],
+            "events": [
+              "open:err:0"
+            ],
+            "acquisitions": 0,
+            "read_attempts": 0,
+            "close_attempts": 0,
+            "finalizations": 0,
+            "live": 0,
+            "physical": {
+              "live_before_open": 0,
+              "live_after_open": 0,
+              "live_at_each_read": [],
+              "live_before_close": null,
+              "live_after_close": null,
+              "read_and_close_use_exact_opened_file": false,
+              "logical_native_token": null
+            }
+          }
+        },
+        "replace": {
+          "answer": [
+            "Err",
+            0
+          ],
+          "reference": {
+            "inputs": [
+              0
+            ],
+            "ok": true,
+            "words": [
+              1,
+              0
+            ],
+            "fault": null
+          },
+          "native": {
+            "ok": true,
+            "words": [
+              1,
+              0,
+              0
+            ],
+            "outputs_before": [
+              91,
+              92,
+              93
+            ],
+            "outputs_after": [
+              1,
+              0,
+              0
+            ],
+            "events": [
+              "open:err:0"
+            ],
+            "acquisitions": 0,
+            "read_attempts": 0,
+            "close_attempts": 0,
+            "finalizations": 0,
+            "live": 0,
+            "physical": {
+              "live_before_open": 0,
+              "live_after_open": 0,
+              "live_at_each_read": [],
+              "live_before_close": null,
+              "live_after_close": null,
+              "read_and_close_use_exact_opened_file": false,
+              "logical_native_token": null
+            }
+          }
+        }
+      },
+      "classification": "new manual composition history, informed by existing provider/policy contracts; unobserved and not held out"
+    },
+    {
+      "id": "S02-acquire-Err7",
+      "entry": "run",
+      "inputs": [
+        0
+      ],
+      "provider": {
+        "bytes": [
+          7
+        ],
+        "open_refused": true,
+        "open_code": 7,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": false,
+        "close_code": 0
+      },
+      "native_arguments": [
+        0,
+        0,
+        0,
+        1,
+        7,
+        0,
+        0,
+        0,
+        0,
+        1,
+        7,
+        0,
+        0
+      ],
+      "expected": {
+        "keep": {
+          "answer": [
+            "Err",
+            7
+          ],
+          "reference": {
+            "inputs": [
+              0
+            ],
+            "ok": true,
+            "words": [
+              1,
+              7
+            ],
+            "fault": null
+          },
+          "native": {
+            "ok": true,
+            "words": [
+              1,
+              7,
+              0
+            ],
+            "outputs_before": [
+              91,
+              92,
+              93
+            ],
+            "outputs_after": [
+              1,
+              7,
+              0
+            ],
+            "events": [
+              "open:err:7"
+            ],
+            "acquisitions": 0,
+            "read_attempts": 0,
+            "close_attempts": 0,
+            "finalizations": 0,
+            "live": 0,
+            "physical": {
+              "live_before_open": 0,
+              "live_after_open": 0,
+              "live_at_each_read": [],
+              "live_before_close": null,
+              "live_after_close": null,
+              "read_and_close_use_exact_opened_file": false,
+              "logical_native_token": null
+            }
+          }
+        },
+        "replace": {
+          "answer": [
+            "Err",
+            7
+          ],
+          "reference": {
+            "inputs": [
+              0
+            ],
+            "ok": true,
+            "words": [
+              1,
+              7
+            ],
+            "fault": null
+          },
+          "native": {
+            "ok": true,
+            "words": [
+              1,
+              7,
+              0
+            ],
+            "outputs_before": [
+              91,
+              92,
+              93
+            ],
+            "outputs_after": [
+              1,
+              7,
+              0
+            ],
+            "events": [
+              "open:err:7"
+            ],
+            "acquisitions": 0,
+            "read_attempts": 0,
+            "close_attempts": 0,
+            "finalizations": 0,
+            "live": 0,
+            "physical": {
+              "live_before_open": 0,
+              "live_after_open": 0,
+              "live_at_each_read": [],
+              "live_before_close": null,
+              "live_after_close": null,
+              "read_and_close_use_exact_opened_file": false,
+              "logical_native_token": null
+            }
+          }
+        }
+      },
+      "classification": "new manual composition history, informed by existing provider/policy contracts; unobserved and not held out"
+    },
+    {
+      "id": "S03-read-Ok7-close-Ok",
+      "entry": "run",
+      "inputs": [
+        0
+      ],
+      "provider": {
+        "bytes": [
+          7
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": false,
+        "close_code": 0
+      },
+      "native_arguments": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        7,
+        0,
+        0
+      ],
+      "expected": {
+        "keep": {
+          "answer": [
+            "Ok",
+            7
+          ],
+          "reference": {
+            "inputs": [
+              0
+            ],
+            "ok": true,
+            "words": [
+              0,
+              7
+            ],
+            "fault": null
+          },
+          "native": {
+            "ok": true,
+            "words": [
+              0,
+              7,
+              0
+            ],
+            "outputs_before": [
+              91,
+              92,
+              93
+            ],
+            "outputs_after": [
+              0,
+              7,
+              0
+            ],
+            "events": [
+              "open:ok",
+              "read:ok:7",
+              "close:ok"
+            ],
+            "acquisitions": 1,
+            "read_attempts": 1,
+            "close_attempts": 1,
+            "finalizations": 1,
+            "live": 0,
+            "physical": {
+              "live_before_open": 0,
+              "live_after_open": 1,
+              "live_at_each_read": [
+                1
+              ],
+              "live_before_close": 1,
+              "live_after_close": 0,
+              "read_and_close_use_exact_opened_file": true,
+              "logical_native_token": 1
+            }
+          }
+        },
+        "replace": {
+          "answer": [
+            "Ok",
+            7
+          ],
+          "reference": {
+            "inputs": [
+              0
+            ],
+            "ok": true,
+            "words": [
+              0,
+              7
+            ],
+            "fault": null
+          },
+          "native": {
+            "ok": true,
+            "words": [
+              0,
+              7,
+              0
+            ],
+            "outputs_before": [
+              91,
+              92,
+              93
+            ],
+            "outputs_after": [
+              0,
+              7,
+              0
+            ],
+            "events": [
+              "open:ok",
+              "read:ok:7",
+              "close:ok"
+            ],
+            "acquisitions": 1,
+            "read_attempts": 1,
+            "close_attempts": 1,
+            "finalizations": 1,
+            "live": 0,
+            "physical": {
+              "live_before_open": 0,
+              "live_after_open": 1,
+              "live_at_each_read": [
+                1
+              ],
+              "live_before_close": 1,
+              "live_after_close": 0,
+              "read_and_close_use_exact_opened_file": true,
+              "logical_native_token": 1
+            }
+          }
+        }
+      },
+      "classification": "new manual composition history, informed by existing provider/policy contracts; unobserved and not held out"
+    },
+    {
+      "id": "S04-read-Err0-map0",
+      "entry": "run",
+      "inputs": [
+        0
+      ],
+      "provider": {
+        "bytes": [
+          7
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 1,
+        "read_code": 0,
+        "close_refused": false,
+        "close_code": 0
+      },
+      "native_arguments": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        7,
+        0,
+        0
+      ],
+      "expected": {
+        "keep": {
+          "answer": [
+            "Err",
+            0
+          ],
+          "reference": {
+            "inputs": [
+              0
+            ],
+            "ok": true,
+            "words": [
+              1,
+              0
+            ],
+            "fault": null
+          },
+          "native": {
+            "ok": true,
+            "words": [
+              1,
+              0,
+              0
+            ],
+            "outputs_before": [
+              91,
+              92,
+              93
+            ],
+            "outputs_after": [
+              1,
+              0,
+              0
+            ],
+            "events": [
+              "open:ok",
+              "read:err:0",
+              "close:ok"
+            ],
+            "acquisitions": 1,
+            "read_attempts": 1,
+            "close_attempts": 1,
+            "finalizations": 1,
+            "live": 0,
+            "physical": {
+              "live_before_open": 0,
+              "live_after_open": 1,
+              "live_at_each_read": [
+                1
+              ],
+              "live_before_close": 1,
+              "live_after_close": 0,
+              "read_and_close_use_exact_opened_file": true,
+              "logical_native_token": 1
+            }
+          }
+        },
+        "replace": {
+          "answer": [
+            "Err",
+            0
+          ],
+          "reference": {
+            "inputs": [
+              0
+            ],
+            "ok": true,
+            "words": [
+              1,
+              0
+            ],
+            "fault": null
+          },
+          "native": {
+            "ok": true,
+            "words": [
+              1,
+              0,
+              0
+            ],
+            "outputs_before": [
+              91,
+              92,
+              93
+            ],
+            "outputs_after": [
+              1,
+              0,
+              0
+            ],
+            "events": [
+              "open:ok",
+              "read:err:0",
+              "close:ok"
+            ],
+            "acquisitions": 1,
+            "read_attempts": 1,
+            "close_attempts": 1,
+            "finalizations": 1,
+            "live": 0,
+            "physical": {
+              "live_before_open": 0,
+              "live_after_open": 1,
+              "live_at_each_read": [
+                1
+              ],
+              "live_before_close": 1,
+              "live_after_close": 0,
+              "read_and_close_use_exact_opened_file": true,
+              "logical_native_token": 1
+            }
+          }
+        }
+      },
+      "classification": "new manual composition history, informed by existing provider/policy contracts; unobserved and not held out"
+    },
+    {
+      "id": "S05-fallback-not-evaluated-on-success",
+      "entry": "fallback_trap",
+      "inputs": [
+        64
+      ],
+      "provider": {
+        "bytes": [
+          7
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": false,
+        "close_code": 0
+      },
+      "native_arguments": [
+        64,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        7,
+        0,
+        0
+      ],
+      "expected": {
+        "keep": {
+          "answer": [
+            "Ok",
+            7
+          ],
+          "reference": {
+            "inputs": [
+              64
+            ],
+            "ok": true,
+            "words": [
+              0,
+              7
+            ],
+            "fault": null
+          },
+          "native": {
+            "ok": true,
+            "words": [
+              0,
+              7,
+              0
+            ],
+            "outputs_before": [
+              91,
+              92,
+              93
+            ],
+            "outputs_after": [
+              0,
+              7,
+              0
+            ],
+            "events": [
+              "open:ok",
+              "read:ok:7",
+              "close:ok"
+            ],
+            "acquisitions": 1,
+            "read_attempts": 1,
+            "close_attempts": 1,
+            "finalizations": 1,
+            "live": 0,
+            "physical": {
+              "live_before_open": 0,
+              "live_after_open": 1,
+              "live_at_each_read": [
+                1
+              ],
+              "live_before_close": 1,
+              "live_after_close": 0,
+              "read_and_close_use_exact_opened_file": true,
+              "logical_native_token": 1
+            }
+          }
+        },
+        "replace": {
+          "answer": [
+            "Ok",
+            7
+          ],
+          "reference": {
+            "inputs": [
+              64
+            ],
+            "ok": true,
+            "words": [
+              0,
+              7
+            ],
+            "fault": null
+          },
+          "native": {
+            "ok": true,
+            "words": [
+              0,
+              7,
+              0
+            ],
+            "outputs_before": [
+              91,
+              92,
+              93
+            ],
+            "outputs_after": [
+              0,
+              7,
+              0
+            ],
+            "events": [
+              "open:ok",
+              "read:ok:7",
+              "close:ok"
+            ],
+            "acquisitions": 1,
+            "read_attempts": 1,
+            "close_attempts": 1,
+            "finalizations": 1,
+            "live": 0,
+            "physical": {
+              "live_before_open": 0,
+              "live_after_open": 1,
+              "live_at_each_read": [
+                1
+              ],
+              "live_before_close": 1,
+              "live_after_close": 0,
+              "read_and_close_use_exact_opened_file": true,
+              "logical_native_token": 1
+            }
+          }
+        }
+      },
+      "classification": "new manual composition history, informed by existing provider/policy contracts; unobserved and not held out"
+    },
+    {
+      "id": "S06-read-Err7-intentionally-map0",
+      "entry": "run",
+      "inputs": [
+        0
+      ],
+      "provider": {
+        "bytes": [
+          7
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 1,
+        "read_code": 7,
+        "close_refused": false,
+        "close_code": 0
+      },
+      "native_arguments": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        7,
+        0,
+        0,
+        1,
+        7,
+        0,
+        0
+      ],
+      "expected": {
+        "keep": {
+          "answer": [
+            "Err",
+            0
+          ],
+          "reference": {
+            "inputs": [
+              0
+            ],
+            "ok": true,
+            "words": [
+              1,
+              0
+            ],
+            "fault": null
+          },
+          "native": {
+            "ok": true,
+            "words": [
+              1,
+              0,
+              0
+            ],
+            "outputs_before": [
+              91,
+              92,
+              93
+            ],
+            "outputs_after": [
+              1,
+              0,
+              0
+            ],
+            "events": [
+              "open:ok",
+              "read:err:7",
+              "close:ok"
+            ],
+            "acquisitions": 1,
+            "read_attempts": 1,
+            "close_attempts": 1,
+            "finalizations": 1,
+            "live": 0,
+            "physical": {
+              "live_before_open": 0,
+              "live_after_open": 1,
+              "live_at_each_read": [
+                1
+              ],
+              "live_before_close": 1,
+              "live_after_close": 0,
+              "read_and_close_use_exact_opened_file": true,
+              "logical_native_token": 1
+            }
+          }
+        },
+        "replace": {
+          "answer": [
+            "Err",
+            0
+          ],
+          "reference": {
+            "inputs": [
+              0
+            ],
+            "ok": true,
+            "words": [
+              1,
+              0
+            ],
+            "fault": null
+          },
+          "native": {
+            "ok": true,
+            "words": [
+              1,
+              0,
+              0
+            ],
+            "outputs_before": [
+              91,
+              92,
+              93
+            ],
+            "outputs_after": [
+              1,
+              0,
+              0
+            ],
+            "events": [
+              "open:ok",
+              "read:err:7",
+              "close:ok"
+            ],
+            "acquisitions": 1,
+            "read_attempts": 1,
+            "close_attempts": 1,
+            "finalizations": 1,
+            "live": 0,
+            "physical": {
+              "live_before_open": 0,
+              "live_after_open": 1,
+              "live_at_each_read": [
+                1
+              ],
+              "live_before_close": 1,
+              "live_after_close": 0,
+              "read_and_close_use_exact_opened_file": true,
+              "logical_native_token": 1
+            }
+          }
+        }
+      },
+      "classification": "new manual composition history, informed by existing provider/policy contracts; unobserved and not held out"
+    },
+    {
+      "id": "S07-primary0-cleanup9",
+      "entry": "run",
+      "inputs": [
+        0
+      ],
+      "provider": {
+        "bytes": [
+          7
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 1,
+        "read_code": 0,
+        "close_refused": true,
+        "close_code": 9
+      },
+      "native_arguments": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        1,
+        9,
+        1,
+        7,
+        0,
+        0
+      ],
+      "expected": {
+        "keep": {
+          "answer": [
+            "Err",
+            0
+          ],
+          "reference": {
+            "inputs": [
+              0
+            ],
+            "ok": true,
+            "words": [
+              1,
+              0
+            ],
+            "fault": null
+          },
+          "native": {
+            "ok": true,
+            "words": [
+              1,
+              0,
+              0
+            ],
+            "outputs_before": [
+              91,
+              92,
+              93
+            ],
+            "outputs_after": [
+              1,
+              0,
+              0
+            ],
+            "events": [
+              "open:ok",
+              "read:err:0",
+              "close:err:9"
+            ],
+            "acquisitions": 1,
+            "read_attempts": 1,
+            "close_attempts": 1,
+            "finalizations": 1,
+            "live": 0,
+            "physical": {
+              "live_before_open": 0,
+              "live_after_open": 1,
+              "live_at_each_read": [
+                1
+              ],
+              "live_before_close": 1,
+              "live_after_close": 0,
+              "read_and_close_use_exact_opened_file": true,
+              "logical_native_token": 1
+            }
+          }
+        },
+        "replace": {
+          "answer": [
+            "Err",
+            9
+          ],
+          "reference": {
+            "inputs": [
+              0
+            ],
+            "ok": true,
+            "words": [
+              1,
+              9
+            ],
+            "fault": null
+          },
+          "native": {
+            "ok": true,
+            "words": [
+              1,
+              9,
+              0
+            ],
+            "outputs_before": [
+              91,
+              92,
+              93
+            ],
+            "outputs_after": [
+              1,
+              9,
+              0
+            ],
+            "events": [
+              "open:ok",
+              "read:err:0",
+              "close:err:9"
+            ],
+            "acquisitions": 1,
+            "read_attempts": 1,
+            "close_attempts": 1,
+            "finalizations": 1,
+            "live": 0,
+            "physical": {
+              "live_before_open": 0,
+              "live_after_open": 1,
+              "live_at_each_read": [
+                1
+              ],
+              "live_before_close": 1,
+              "live_after_close": 0,
+              "read_and_close_use_exact_opened_file": true,
+              "logical_native_token": 1
+            }
+          }
+        }
+      },
+      "classification": "new manual composition history, informed by existing provider/policy contracts; unobserved and not held out"
+    },
+    {
+      "id": "S08-primary7-cleanup0",
+      "entry": "run",
+      "inputs": [
+        7
+      ],
+      "provider": {
+        "bytes": [
+          7
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 1,
+        "read_code": 7,
+        "close_refused": true,
+        "close_code": 0
+      },
+      "native_arguments": [
+        7,
+        0,
+        0,
+        0,
+        0,
+        1,
+        7,
+        1,
+        0,
+        1,
+        7,
+        0,
+        0
+      ],
+      "expected": {
+        "keep": {
+          "answer": [
+            "Err",
+            7
+          ],
+          "reference": {
+            "inputs": [
+              7
+            ],
+            "ok": true,
+            "words": [
+              1,
+              7
+            ],
+            "fault": null
+          },
+          "native": {
+            "ok": true,
+            "words": [
+              1,
+              7,
+              0
+            ],
+            "outputs_before": [
+              91,
+              92,
+              93
+            ],
+            "outputs_after": [
+              1,
+              7,
+              0
+            ],
+            "events": [
+              "open:ok",
+              "read:err:7",
+              "close:err:0"
+            ],
+            "acquisitions": 1,
+            "read_attempts": 1,
+            "close_attempts": 1,
+            "finalizations": 1,
+            "live": 0,
+            "physical": {
+              "live_before_open": 0,
+              "live_after_open": 1,
+              "live_at_each_read": [
+                1
+              ],
+              "live_before_close": 1,
+              "live_after_close": 0,
+              "read_and_close_use_exact_opened_file": true,
+              "logical_native_token": 1
+            }
+          }
+        },
+        "replace": {
+          "answer": [
+            "Err",
+            0
+          ],
+          "reference": {
+            "inputs": [
+              7
+            ],
+            "ok": true,
+            "words": [
+              1,
+              0
+            ],
+            "fault": null
+          },
+          "native": {
+            "ok": true,
+            "words": [
+              1,
+              0,
+              0
+            ],
+            "outputs_before": [
+              91,
+              92,
+              93
+            ],
+            "outputs_after": [
+              1,
+              0,
+              0
+            ],
+            "events": [
+              "open:ok",
+              "read:err:7",
+              "close:err:0"
+            ],
+            "acquisitions": 1,
+            "read_attempts": 1,
+            "close_attempts": 1,
+            "finalizations": 1,
+            "live": 0,
+            "physical": {
+              "live_before_open": 0,
+              "live_after_open": 1,
+              "live_at_each_read": [
+                1
+              ],
+              "live_before_close": 1,
+              "live_after_close": 0,
+              "read_and_close_use_exact_opened_file": true,
+              "logical_native_token": 1
+            }
+          }
+        }
+      },
+      "classification": "new manual composition history, informed by existing provider/policy contracts; unobserved and not held out"
+    },
+    {
+      "id": "S09-work-Ok-close-Err0",
+      "entry": "run",
+      "inputs": [
+        0
+      ],
+      "provider": {
+        "bytes": [
+          7
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": true,
+        "close_code": 0
+      },
+      "native_arguments": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        1,
+        7,
+        0,
+        0
+      ],
+      "expected": {
+        "keep": {
+          "answer": [
+            "Err",
+            0
+          ],
+          "reference": {
+            "inputs": [
+              0
+            ],
+            "ok": true,
+            "words": [
+              1,
+              0
+            ],
+            "fault": null
+          },
+          "native": {
+            "ok": true,
+            "words": [
+              1,
+              0,
+              0
+            ],
+            "outputs_before": [
+              91,
+              92,
+              93
+            ],
+            "outputs_after": [
+              1,
+              0,
+              0
+            ],
+            "events": [
+              "open:ok",
+              "read:ok:7",
+              "close:err:0"
+            ],
+            "acquisitions": 1,
+            "read_attempts": 1,
+            "close_attempts": 1,
+            "finalizations": 1,
+            "live": 0,
+            "physical": {
+              "live_before_open": 0,
+              "live_after_open": 1,
+              "live_at_each_read": [
+                1
+              ],
+              "live_before_close": 1,
+              "live_after_close": 0,
+              "read_and_close_use_exact_opened_file": true,
+              "logical_native_token": 1
+            }
+          }
+        },
+        "replace": {
+          "answer": [
+            "Err",
+            0
+          ],
+          "reference": {
+            "inputs": [
+              0
+            ],
+            "ok": true,
+            "words": [
+              1,
+              0
+            ],
+            "fault": null
+          },
+          "native": {
+            "ok": true,
+            "words": [
+              1,
+              0,
+              0
+            ],
+            "outputs_before": [
+              91,
+              92,
+              93
+            ],
+            "outputs_after": [
+              1,
+              0,
+              0
+            ],
+            "events": [
+              "open:ok",
+              "read:ok:7",
+              "close:err:0"
+            ],
+            "acquisitions": 1,
+            "read_attempts": 1,
+            "close_attempts": 1,
+            "finalizations": 1,
+            "live": 0,
+            "physical": {
+              "live_before_open": 0,
+              "live_after_open": 1,
+              "live_at_each_read": [
+                1
+              ],
+              "live_before_close": 1,
+              "live_after_close": 0,
+              "read_and_close_use_exact_opened_file": true,
+              "logical_native_token": 1
+            }
+          }
+        }
+      },
+      "classification": "new manual composition history, informed by existing provider/policy contracts; unobserved and not held out"
+    },
+    {
+      "id": "S10-work-Ok-close-Err9",
+      "entry": "run",
+      "inputs": [
+        0
+      ],
+      "provider": {
+        "bytes": [
+          7
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": true,
+        "close_code": 9
+      },
+      "native_arguments": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        9,
+        1,
+        7,
+        0,
+        0
+      ],
+      "expected": {
+        "keep": {
+          "answer": [
+            "Err",
+            9
+          ],
+          "reference": {
+            "inputs": [
+              0
+            ],
+            "ok": true,
+            "words": [
+              1,
+              9
+            ],
+            "fault": null
+          },
+          "native": {
+            "ok": true,
+            "words": [
+              1,
+              9,
+              0
+            ],
+            "outputs_before": [
+              91,
+              92,
+              93
+            ],
+            "outputs_after": [
+              1,
+              9,
+              0
+            ],
+            "events": [
+              "open:ok",
+              "read:ok:7",
+              "close:err:9"
+            ],
+            "acquisitions": 1,
+            "read_attempts": 1,
+            "close_attempts": 1,
+            "finalizations": 1,
+            "live": 0,
+            "physical": {
+              "live_before_open": 0,
+              "live_after_open": 1,
+              "live_at_each_read": [
+                1
+              ],
+              "live_before_close": 1,
+              "live_after_close": 0,
+              "read_and_close_use_exact_opened_file": true,
+              "logical_native_token": 1
+            }
+          }
+        },
+        "replace": {
+          "answer": [
+            "Err",
+            9
+          ],
+          "reference": {
+            "inputs": [
+              0
+            ],
+            "ok": true,
+            "words": [
+              1,
+              9
+            ],
+            "fault": null
+          },
+          "native": {
+            "ok": true,
+            "words": [
+              1,
+              9,
+              0
+            ],
+            "outputs_before": [
+              91,
+              92,
+              93
+            ],
+            "outputs_after": [
+              1,
+              9,
+              0
+            ],
+            "events": [
+              "open:ok",
+              "read:ok:7",
+              "close:err:9"
+            ],
+            "acquisitions": 1,
+            "read_attempts": 1,
+            "close_attempts": 1,
+            "finalizations": 1,
+            "live": 0,
+            "physical": {
+              "live_before_open": 0,
+              "live_after_open": 1,
+              "live_at_each_read": [
+                1
+              ],
+              "live_before_close": 1,
+              "live_after_close": 0,
+              "read_and_close_use_exact_opened_file": true,
+              "logical_native_token": 1
+            }
+          }
+        }
+      },
+      "classification": "new manual composition history, informed by existing provider/policy contracts; unobserved and not held out"
+    },
+    {
+      "id": "S11-produced-Byte64",
+      "entry": "run",
+      "inputs": [
+        0
+      ],
+      "provider": {
+        "bytes": [
+          64
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": false,
+        "close_code": 0
+      },
+      "native_arguments": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        64,
+        0,
+        0
+      ],
+      "expected": {
+        "keep": {
+          "answer": [
+            "Trap"
+          ],
+          "reference": {
+            "inputs": [
+              0
+            ],
+            "ok": false,
+            "words": [],
+            "fault": null
+          },
+          "native": {
+            "ok": false,
+            "words": [],
+            "outputs_before": [
+              91,
+              92,
+              93
+            ],
+            "outputs_after": [
+              91,
+              92,
+              93
+            ],
+            "events": [
+              "open:ok",
+              "read:ok:64",
+              "close:ok"
+            ],
+            "acquisitions": 1,
+            "read_attempts": 1,
+            "close_attempts": 1,
+            "finalizations": 1,
+            "live": 0,
+            "physical": {
+              "live_before_open": 0,
+              "live_after_open": 1,
+              "live_at_each_read": [
+                1
+              ],
+              "live_before_close": 1,
+              "live_after_close": 0,
+              "read_and_close_use_exact_opened_file": true,
+              "logical_native_token": 1
+            }
+          }
+        },
+        "replace": {
+          "answer": [
+            "Trap"
+          ],
+          "reference": {
+            "inputs": [
+              0
+            ],
+            "ok": false,
+            "words": [],
+            "fault": null
+          },
+          "native": {
+            "ok": false,
+            "words": [],
+            "outputs_before": [
+              91,
+              92,
+              93
+            ],
+            "outputs_after": [
+              91,
+              92,
+              93
+            ],
+            "events": [
+              "open:ok",
+              "read:ok:64",
+              "close:ok"
+            ],
+            "acquisitions": 1,
+            "read_attempts": 1,
+            "close_attempts": 1,
+            "finalizations": 1,
+            "live": 0,
+            "physical": {
+              "live_before_open": 0,
+              "live_after_open": 1,
+              "live_at_each_read": [
+                1
+              ],
+              "live_before_close": 1,
+              "live_after_close": 0,
+              "read_and_close_use_exact_opened_file": true,
+              "logical_native_token": 1
+            }
+          }
+        }
+      },
+      "classification": "new manual composition history, informed by existing provider/policy contracts; unobserved and not held out"
+    },
+    {
+      "id": "S12-produced-read-Code64",
+      "entry": "run",
+      "inputs": [
+        0
+      ],
+      "provider": {
+        "bytes": [
+          7
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 1,
+        "read_code": 64,
+        "close_refused": false,
+        "close_code": 0
+      },
+      "native_arguments": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        64,
+        0,
+        0,
+        1,
+        7,
+        0,
+        0
+      ],
+      "expected": {
+        "keep": {
+          "answer": [
+            "Trap"
+          ],
+          "reference": {
+            "inputs": [
+              0
+            ],
+            "ok": false,
+            "words": [],
+            "fault": null
+          },
+          "native": {
+            "ok": false,
+            "words": [],
+            "outputs_before": [
+              91,
+              92,
+              93
+            ],
+            "outputs_after": [
+              91,
+              92,
+              93
+            ],
+            "events": [
+              "open:ok",
+              "read:err:64",
+              "close:ok"
+            ],
+            "acquisitions": 1,
+            "read_attempts": 1,
+            "close_attempts": 1,
+            "finalizations": 1,
+            "live": 0,
+            "physical": {
+              "live_before_open": 0,
+              "live_after_open": 1,
+              "live_at_each_read": [
+                1
+              ],
+              "live_before_close": 1,
+              "live_after_close": 0,
+              "read_and_close_use_exact_opened_file": true,
+              "logical_native_token": 1
+            }
+          }
+        },
+        "replace": {
+          "answer": [
+            "Trap"
+          ],
+          "reference": {
+            "inputs": [
+              0
+            ],
+            "ok": false,
+            "words": [],
+            "fault": null
+          },
+          "native": {
+            "ok": false,
+            "words": [],
+            "outputs_before": [
+              91,
+              92,
+              93
+            ],
+            "outputs_after": [
+              91,
+              92,
+              93
+            ],
+            "events": [
+              "open:ok",
+              "read:err:64",
+              "close:ok"
+            ],
+            "acquisitions": 1,
+            "read_attempts": 1,
+            "close_attempts": 1,
+            "finalizations": 1,
+            "live": 0,
+            "physical": {
+              "live_before_open": 0,
+              "live_after_open": 1,
+              "live_at_each_read": [
+                1
+              ],
+              "live_before_close": 1,
+              "live_after_close": 0,
+              "read_and_close_use_exact_opened_file": true,
+              "logical_native_token": 1
+            }
+          }
+        }
+      },
+      "classification": "new manual composition history, informed by existing provider/policy contracts; unobserved and not held out"
+    },
+    {
+      "id": "S13-consumed-close-Done1",
+      "entry": "run",
+      "inputs": [
+        0
+      ],
+      "provider": {
+        "bytes": [
+          7
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": false,
+        "close_code": 1
+      },
+      "native_arguments": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        1,
+        7,
+        0,
+        0
+      ],
+      "expected": {
+        "keep": {
+          "answer": [
+            "Trap"
+          ],
+          "reference": {
+            "inputs": [
+              0
+            ],
+            "ok": false,
+            "words": [],
+            "fault": null
+          },
+          "native": {
+            "ok": false,
+            "words": [],
+            "outputs_before": [
+              91,
+              92,
+              93
+            ],
+            "outputs_after": [
+              91,
+              92,
+              93
+            ],
+            "events": [
+              "open:ok",
+              "read:ok:7",
+              "close:ok"
+            ],
+            "acquisitions": 1,
+            "read_attempts": 1,
+            "close_attempts": 1,
+            "finalizations": 1,
+            "live": 0,
+            "physical": {
+              "live_before_open": 0,
+              "live_after_open": 1,
+              "live_at_each_read": [
+                1
+              ],
+              "live_before_close": 1,
+              "live_after_close": 0,
+              "read_and_close_use_exact_opened_file": true,
+              "logical_native_token": 1
+            }
+          }
+        },
+        "replace": {
+          "answer": [
+            "Trap"
+          ],
+          "reference": {
+            "inputs": [
+              0
+            ],
+            "ok": false,
+            "words": [],
+            "fault": null
+          },
+          "native": {
+            "ok": false,
+            "words": [],
+            "outputs_before": [
+              91,
+              92,
+              93
+            ],
+            "outputs_after": [
+              91,
+              92,
+              93
+            ],
+            "events": [
+              "open:ok",
+              "read:ok:7",
+              "close:ok"
+            ],
+            "acquisitions": 1,
+            "read_attempts": 1,
+            "close_attempts": 1,
+            "finalizations": 1,
+            "live": 0,
+            "physical": {
+              "live_before_open": 0,
+              "live_after_open": 1,
+              "live_at_each_read": [
+                1
+              ],
+              "live_before_close": 1,
+              "live_after_close": 0,
+              "read_and_close_use_exact_opened_file": true,
+              "logical_native_token": 1
+            }
+          }
+        }
+      },
+      "classification": "new manual composition history, informed by existing provider/policy contracts; unobserved and not held out"
+    },
+    {
+      "id": "S14-consumed-close-Code64",
+      "entry": "run",
+      "inputs": [
+        0
+      ],
+      "provider": {
+        "bytes": [
+          7
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": true,
+        "close_code": 64
+      },
+      "native_arguments": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        64,
+        1,
+        7,
+        0,
+        0
+      ],
+      "expected": {
+        "keep": {
+          "answer": [
+            "Trap"
+          ],
+          "reference": {
+            "inputs": [
+              0
+            ],
+            "ok": false,
+            "words": [],
+            "fault": null
+          },
+          "native": {
+            "ok": false,
+            "words": [],
+            "outputs_before": [
+              91,
+              92,
+              93
+            ],
+            "outputs_after": [
+              91,
+              92,
+              93
+            ],
+            "events": [
+              "open:ok",
+              "read:ok:7",
+              "close:err:64"
+            ],
+            "acquisitions": 1,
+            "read_attempts": 1,
+            "close_attempts": 1,
+            "finalizations": 1,
+            "live": 0,
+            "physical": {
+              "live_before_open": 0,
+              "live_after_open": 1,
+              "live_at_each_read": [
+                1
+              ],
+              "live_before_close": 1,
+              "live_after_close": 0,
+              "read_and_close_use_exact_opened_file": true,
+              "logical_native_token": 1
+            }
+          }
+        },
+        "replace": {
+          "answer": [
+            "Trap"
+          ],
+          "reference": {
+            "inputs": [
+              0
+            ],
+            "ok": false,
+            "words": [],
+            "fault": null
+          },
+          "native": {
+            "ok": false,
+            "words": [],
+            "outputs_before": [
+              91,
+              92,
+              93
+            ],
+            "outputs_after": [
+              91,
+              92,
+              93
+            ],
+            "events": [
+              "open:ok",
+              "read:ok:7",
+              "close:err:64"
+            ],
+            "acquisitions": 1,
+            "read_attempts": 1,
+            "close_attempts": 1,
+            "finalizations": 1,
+            "live": 0,
+            "physical": {
+              "live_before_open": 0,
+              "live_after_open": 1,
+              "live_at_each_read": [
+                1
+              ],
+              "live_before_close": 1,
+              "live_after_close": 0,
+              "read_and_close_use_exact_opened_file": true,
+              "logical_native_token": 1
+            }
+          }
+        }
+      },
+      "classification": "new manual composition history, informed by existing provider/policy contracts; unobserved and not held out"
+    },
+    {
+      "id": "S15-live-fallback-narrow64",
+      "entry": "fallback_trap",
+      "inputs": [
+        64
+      ],
+      "provider": {
+        "bytes": [
+          7
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 1,
+        "read_code": 0,
+        "close_refused": false,
+        "close_code": 0
+      },
+      "native_arguments": [
+        64,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        7,
+        0,
+        0
+      ],
+      "expected": {
+        "keep": {
+          "answer": [
+            "Trap"
+          ],
+          "reference": {
+            "inputs": [
+              64
+            ],
+            "ok": false,
+            "words": [],
+            "fault": null
+          },
+          "native": {
+            "ok": false,
+            "words": [],
+            "outputs_before": [
+              91,
+              92,
+              93
+            ],
+            "outputs_after": [
+              91,
+              92,
+              93
+            ],
+            "events": [
+              "open:ok",
+              "read:err:0",
+              "close:ok"
+            ],
+            "acquisitions": 1,
+            "read_attempts": 1,
+            "close_attempts": 1,
+            "finalizations": 1,
+            "live": 0,
+            "physical": {
+              "live_before_open": 0,
+              "live_after_open": 1,
+              "live_at_each_read": [
+                1
+              ],
+              "live_before_close": 1,
+              "live_after_close": 0,
+              "read_and_close_use_exact_opened_file": true,
+              "logical_native_token": 1
+            }
+          }
+        },
+        "replace": {
+          "answer": [
+            "Trap"
+          ],
+          "reference": {
+            "inputs": [
+              64
+            ],
+            "ok": false,
+            "words": [],
+            "fault": null
+          },
+          "native": {
+            "ok": false,
+            "words": [],
+            "outputs_before": [
+              91,
+              92,
+              93
+            ],
+            "outputs_after": [
+              91,
+              92,
+              93
+            ],
+            "events": [
+              "open:ok",
+              "read:err:0",
+              "close:ok"
+            ],
+            "acquisitions": 1,
+            "read_attempts": 1,
+            "close_attempts": 1,
+            "finalizations": 1,
+            "live": 0,
+            "physical": {
+              "live_before_open": 0,
+              "live_after_open": 1,
+              "live_at_each_read": [
+                1
+              ],
+              "live_before_close": 1,
+              "live_after_close": 0,
+              "read_and_close_use_exact_opened_file": true,
+              "logical_native_token": 1
+            }
+          }
+        }
+      },
+      "classification": "new manual composition history, informed by existing provider/policy contracts; unobserved and not held out"
+    },
+    {
+      "id": "S16-pending-trap-ignores-cleanup64",
+      "entry": "fallback_trap",
+      "inputs": [
+        64
+      ],
+      "provider": {
+        "bytes": [
+          7
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 1,
+        "read_code": 0,
+        "close_refused": true,
+        "close_code": 64
+      },
+      "native_arguments": [
+        64,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        1,
+        64,
+        1,
+        7,
+        0,
+        0
+      ],
+      "expected": {
+        "keep": {
+          "answer": [
+            "Trap"
+          ],
+          "reference": {
+            "inputs": [
+              64
+            ],
+            "ok": false,
+            "words": [],
+            "fault": null
+          },
+          "native": {
+            "ok": false,
+            "words": [],
+            "outputs_before": [
+              91,
+              92,
+              93
+            ],
+            "outputs_after": [
+              91,
+              92,
+              93
+            ],
+            "events": [
+              "open:ok",
+              "read:err:0",
+              "close:err:64"
+            ],
+            "acquisitions": 1,
+            "read_attempts": 1,
+            "close_attempts": 1,
+            "finalizations": 1,
+            "live": 0,
+            "physical": {
+              "live_before_open": 0,
+              "live_after_open": 1,
+              "live_at_each_read": [
+                1
+              ],
+              "live_before_close": 1,
+              "live_after_close": 0,
+              "read_and_close_use_exact_opened_file": true,
+              "logical_native_token": 1
+            }
+          }
+        },
+        "replace": {
+          "answer": [
+            "Trap"
+          ],
+          "reference": {
+            "inputs": [
+              64
+            ],
+            "ok": false,
+            "words": [],
+            "fault": null
+          },
+          "native": {
+            "ok": false,
+            "words": [],
+            "outputs_before": [
+              91,
+              92,
+              93
+            ],
+            "outputs_after": [
+              91,
+              92,
+              93
+            ],
+            "events": [
+              "open:ok",
+              "read:err:0",
+              "close:err:64"
+            ],
+            "acquisitions": 1,
+            "read_attempts": 1,
+            "close_attempts": 1,
+            "finalizations": 1,
+            "live": 0,
+            "physical": {
+              "live_before_open": 0,
+              "live_after_open": 1,
+              "live_at_each_read": [
+                1
+              ],
+              "live_before_close": 1,
+              "live_after_close": 0,
+              "read_and_close_use_exact_opened_file": true,
+              "logical_native_token": 1
+            }
+          }
+        }
+      },
+      "classification": "new manual composition history, informed by existing provider/policy contracts; unobserved and not held out"
+    }
+  ],
+  "metadata": {
+    "runtime_observations": 0,
+    "compiler_or_query_calls": 0,
+    "Reference_literal_format": "ordinary Result2 or modeled SourceTrap with fault:null; no provider event/FILE observation is claimed",
+    "native_literal_format": "complete unchanged REPORT3 observer schema; no invented fault discriminator",
+    "native_false_limit": "false alone cannot distinguish SourceTrap from CoreFault; actual Reference and exact guard/cleanup checks are separately required",
+    "adapter_tape_limit": "Reference private logical state is not native FILE/token1",
+    "helper_calls": "logical once-only RHS obligation, not a new provider observer trace",
+    "source_only": "Historical provider/observer pins do not authorize any current compiler/Core build",
+    "Core_control": "Independent equally factored handwritten control deferred until Root reviews scope"
+  },
+  "limits": [
+    "Current same-function mixing is refused; candidate admission is not implemented or selected",
+    "Keep/replace selects one cause and does not preserve Both",
+    "No new syntax/default/mapper/ABI/public facts authority, 2x/performance/whole-agent or native theorem"
+  ],
+  "prefreeze_refinement": "Compared with the earlier private NOTE proposal, S05 now tests successful read with wide64 (Ok7): the fallback-only conversion must not be evaluated/hoisted on success. Redundant readErr7→map7/closeOk is omitted; S08 retains primary7 versus cleanup0. This authoring refinement predates target/compiler feedback; no frozen packet or old answer changed."
+}

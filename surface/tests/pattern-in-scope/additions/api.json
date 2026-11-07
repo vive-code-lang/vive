@@ -1,0 +1,533 @@
+{
+  "schema": "same-function-pattern-scope-additive-source-API/1",
+  "status": "source-only-manual-unrun",
+  "shapes": [
+    {
+      "shape": "err-tag",
+      "check_literal": {
+        "status": "checked",
+        "profile": "scalar-0",
+        "functions": 4,
+        "core_admission": "not-run"
+      },
+      "full": {
+        "profile": "scalar-0",
+        "module": "pattern_scope_shape_err_tag",
+        "domains": {
+          "Byte": [
+            0,
+            63
+          ],
+          "Code": [
+            0,
+            63
+          ],
+          "Done": [
+            0,
+            0
+          ]
+        },
+        "functions": {
+          "run": {
+            "parameters": [
+              [
+                "work_code",
+                "Code"
+              ]
+            ],
+            "result": {
+              "Result": [
+                "Byte",
+                "Code"
+              ]
+            }
+          }
+        },
+        "fingerprint": "9875f3c9201c10bf17af2fb159ceba141af8128a16c276a14fde3690188e14ca"
+      },
+      "selected": {
+        "profile": "scalar-0",
+        "module": "pattern_scope_shape_err_tag",
+        "domains": {
+          "Byte": [
+            0,
+            63
+          ],
+          "Code": [
+            0,
+            63
+          ]
+        },
+        "functions": {
+          "run": {
+            "parameters": [
+              [
+                "work_code",
+                "Code"
+              ]
+            ],
+            "result": {
+              "Result": [
+                "Byte",
+                "Code"
+              ]
+            }
+          }
+        },
+        "fingerprint": "cdf240d72bdbadcc0fff0337a44613688398b50e37b97f7b0166688c37451a44"
+      }
+    },
+    {
+      "shape": "discard",
+      "check_literal": {
+        "status": "checked",
+        "profile": "scalar-0",
+        "functions": 4,
+        "core_admission": "not-run"
+      },
+      "full": {
+        "profile": "scalar-0",
+        "module": "pattern_scope_shape_discard",
+        "domains": {
+          "Byte": [
+            0,
+            63
+          ],
+          "Code": [
+            0,
+            63
+          ],
+          "Done": [
+            0,
+            0
+          ]
+        },
+        "functions": {
+          "run": {
+            "parameters": [
+              [
+                "work_code",
+                "Code"
+              ]
+            ],
+            "result": {
+              "Result": [
+                "Byte",
+                "Code"
+              ]
+            }
+          }
+        },
+        "fingerprint": "b0cb732f8baa4f5888db204a5f060ce755dbe92bbbab364011498810c8b039e5"
+      },
+      "selected": {
+        "profile": "scalar-0",
+        "module": "pattern_scope_shape_discard",
+        "domains": {
+          "Byte": [
+            0,
+            63
+          ],
+          "Code": [
+            0,
+            63
+          ]
+        },
+        "functions": {
+          "run": {
+            "parameters": [
+              [
+                "work_code",
+                "Code"
+              ]
+            ],
+            "result": {
+              "Result": [
+                "Byte",
+                "Code"
+              ]
+            }
+          }
+        },
+        "fingerprint": "ed42bcef8afef68c9e7b0ef876c540783ea67670b67d184ea7775cab98aab725"
+      }
+    },
+    {
+      "shape": "local-result",
+      "check_literal": {
+        "status": "checked",
+        "profile": "scalar-0",
+        "functions": 4,
+        "core_admission": "not-run"
+      },
+      "full": {
+        "profile": "scalar-0",
+        "module": "pattern_scope_shape_local_result",
+        "domains": {
+          "Byte": [
+            0,
+            63
+          ],
+          "Code": [
+            0,
+            63
+          ],
+          "Done": [
+            0,
+            0
+          ]
+        },
+        "functions": {
+          "run": {
+            "parameters": [
+              [
+                "work_code",
+                "Code"
+              ]
+            ],
+            "result": {
+              "Result": [
+                "Byte",
+                "Code"
+              ]
+            }
+          }
+        },
+        "fingerprint": "bb32784ceba807e0b0d2d7bed985d3bfecf057de4e887880c423abaf314967dd"
+      },
+      "selected": {
+        "profile": "scalar-0",
+        "module": "pattern_scope_shape_local_result",
+        "domains": {
+          "Byte": [
+            0,
+            63
+          ],
+          "Code": [
+            0,
+            63
+          ]
+        },
+        "functions": {
+          "run": {
+            "parameters": [
+              [
+                "work_code",
+                "Code"
+              ]
+            ],
+            "result": {
+              "Result": [
+                "Byte",
+                "Code"
+              ]
+            }
+          }
+        },
+        "fingerprint": "95c6413dadb801136b32f8a87da67540ff4cffc4bed56b62a921e456f2a76829"
+      }
+    },
+    {
+      "shape": "bool-payload",
+      "check_literal": {
+        "status": "checked",
+        "profile": "scalar-0",
+        "functions": 4,
+        "core_admission": "not-run"
+      },
+      "full": {
+        "profile": "scalar-0",
+        "module": "pattern_scope_shape_bool_payload",
+        "domains": {
+          "Byte": [
+            0,
+            63
+          ],
+          "Code": [
+            0,
+            63
+          ],
+          "Done": [
+            0,
+            0
+          ]
+        },
+        "functions": {
+          "run": {
+            "parameters": [
+              [
+                "work_code",
+                "Code"
+              ]
+            ],
+            "result": {
+              "Result": [
+                "Bool",
+                "Code"
+              ]
+            }
+          }
+        },
+        "fingerprint": "050ac95cfb53e183b0ce12c2d5f8dcbd3fb8ca5b29060acaf22f18f2bdeeab11"
+      },
+      "selected": {
+        "profile": "scalar-0",
+        "module": "pattern_scope_shape_bool_payload",
+        "domains": {
+          "Code": [
+            0,
+            63
+          ]
+        },
+        "functions": {
+          "run": {
+            "parameters": [
+              [
+                "work_code",
+                "Code"
+              ]
+            ],
+            "result": {
+              "Result": [
+                "Bool",
+                "Code"
+              ]
+            }
+          }
+        },
+        "fingerprint": "ccdc3bb02a648adda54e26663c30b11998116842e080bfbf2e020b284598bf11"
+      }
+    },
+    {
+      "shape": "different-errors",
+      "check_literal": {
+        "status": "checked",
+        "profile": "scalar-0",
+        "functions": 4,
+        "core_admission": "not-run"
+      },
+      "full": {
+        "profile": "scalar-0",
+        "module": "pattern_scope_shape_different_errors",
+        "domains": {
+          "Byte": [
+            0,
+            63
+          ],
+          "Code": [
+            0,
+            255
+          ],
+          "Done": [
+            0,
+            0
+          ],
+          "ReadCode": [
+            0,
+            63
+          ]
+        },
+        "functions": {
+          "run": {
+            "parameters": [
+              [
+                "work_code",
+                "Code"
+              ]
+            ],
+            "result": {
+              "Result": [
+                "Byte",
+                "Code"
+              ]
+            }
+          }
+        },
+        "fingerprint": "1629fe189f806365f90aeae2ae10b4d1d2b699fa49e9489e8f14a2a5a9c216f9"
+      },
+      "selected": {
+        "profile": "scalar-0",
+        "module": "pattern_scope_shape_different_errors",
+        "domains": {
+          "Byte": [
+            0,
+            63
+          ],
+          "Code": [
+            0,
+            255
+          ]
+        },
+        "functions": {
+          "run": {
+            "parameters": [
+              [
+                "work_code",
+                "Code"
+              ]
+            ],
+            "result": {
+              "Result": [
+                "Byte",
+                "Code"
+              ]
+            }
+          }
+        },
+        "fingerprint": "c6d8f24437aecc3b352467900b1b2442ae0d97e75516aab39098053545120e02"
+      }
+    },
+    {
+      "shape": "recover-after-close",
+      "check_literal": {
+        "status": "checked",
+        "profile": "scalar-0",
+        "functions": 4,
+        "core_admission": "not-run"
+      },
+      "full": {
+        "profile": "scalar-0",
+        "module": "pattern_scope_shape_recover_after_close",
+        "domains": {
+          "Byte": [
+            0,
+            63
+          ],
+          "Code": [
+            0,
+            63
+          ],
+          "Done": [
+            0,
+            0
+          ]
+        },
+        "functions": {
+          "run": {
+            "parameters": [
+              [
+                "work_code",
+                "Code"
+              ]
+            ],
+            "result": {
+              "Result": [
+                "Byte",
+                "Code"
+              ]
+            }
+          }
+        },
+        "fingerprint": "aca4d333736bf991716c9fedf67d89c0a5a55218866e6d6e2083fcb3f481cde3"
+      },
+      "selected": {
+        "profile": "scalar-0",
+        "module": "pattern_scope_shape_recover_after_close",
+        "domains": {
+          "Byte": [
+            0,
+            63
+          ],
+          "Code": [
+            0,
+            63
+          ]
+        },
+        "functions": {
+          "run": {
+            "parameters": [
+              [
+                "work_code",
+                "Code"
+              ]
+            ],
+            "result": {
+              "Result": [
+                "Byte",
+                "Code"
+              ]
+            }
+          }
+        },
+        "fingerprint": "aff65b9185ac260ba56e71ad170018551b8cf43afee99a3ba9315d256cd0adac"
+      }
+    },
+    {
+      "shape": "prefix",
+      "check_literal": {
+        "status": "checked",
+        "profile": "scalar-0",
+        "functions": 5,
+        "core_admission": "not-run"
+      },
+      "full": {
+        "profile": "scalar-0",
+        "module": "pattern_scope_shape_prefix",
+        "domains": {
+          "Byte": [
+            0,
+            63
+          ],
+          "Code": [
+            0,
+            63
+          ],
+          "Done": [
+            0,
+            0
+          ]
+        },
+        "functions": {
+          "run": {
+            "parameters": [
+              [
+                "ready",
+                "Bool"
+              ]
+            ],
+            "result": {
+              "Result": [
+                "Byte",
+                "Code"
+              ]
+            }
+          }
+        },
+        "fingerprint": "8fbfd71a96aad016e6c735014e28769f87a4921754cd4c063f7be36d60eee611"
+      },
+      "selected": {
+        "profile": "scalar-0",
+        "module": "pattern_scope_shape_prefix",
+        "domains": {
+          "Byte": [
+            0,
+            63
+          ],
+          "Code": [
+            0,
+            63
+          ]
+        },
+        "functions": {
+          "run": {
+            "parameters": [
+              [
+                "ready",
+                "Bool"
+              ]
+            ],
+            "result": {
+              "Result": [
+                "Byte",
+                "Code"
+              ]
+            }
+          }
+        },
+        "fingerprint": "8aedf7812e066260197e81d05cc8ebc0d8734b978d9e03fd9f248d65e37e12f4"
+      }
+    }
+  ],
+  "fingerprint_recipe": "sha256 compact recursively sorted JSON without fingerprint or LF; canonical companion has one LF excluded by mechanical byte hash",
+  "limits": "Source declaration literals, not queried interfaces; both policies and Source/match share each API"
+}

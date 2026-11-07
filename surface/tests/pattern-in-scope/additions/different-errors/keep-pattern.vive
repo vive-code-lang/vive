@@ -1,0 +1,18 @@
+module pattern_scope_shape_different_errors;
+pub domain Byte = 0..63;
+pub domain Code = 0..255;
+pub domain ReadCode = 0..63;
+domain Done = 0..0;
+resource Reader using close_reader;
+open_reader() -> Result[Reader,Code];
+read_reader(edit h:Reader) -> Result[Byte,ReadCode];
+close_reader(take h:Reader) -> Result[Done,Code];
+
+pub run(work_code:Code) -> Result[Byte,Code] {
+  using keep h := open_reader();
+  Ok(v) := read_reader(h) else {
+    return Err(work_code);
+  }
+  done := close_reader(h)?;
+  return Ok(v);
+}

@@ -779,6 +779,14 @@
       "bytes": 13705785,
       "source_revision": "ce8f679340fcfc4578ff39afe102248c9376bd9c",
       "provenance": "Completed bounded followup; original run/tool identities remain historical. Restored file copies do not retain original inodes or edited-transaction authority."
+    },
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "surface-pattern-scope-followups-verification-20261107.tar.gz",
+      "directory": "docs/research/results/surface-pattern-scope",
+      "bytes": 1738243,
+      "source_revision": "285d3244c4ed0613b2a45c8de8e15c13896f29fa",
+      "provenance": "Saved-only normal/optimized inspection, four expected data refusals/four immediate positives, restore checks and notices. No new runtime or full58 semantic-auditor authority."
     }
   ],
   "embedded-build-inputs": [

@@ -1,0 +1,22 @@
+module pattern_scope_shape_recover_after_close;
+pub domain Byte = 0..63;
+pub domain Code = 0..63;
+domain Done = 0..0;
+resource Reader using close_reader;
+open_reader() -> Result[Reader,Code];
+read_reader(edit h:Reader) -> Result[Byte,Code];
+close_reader(take h:Reader) -> Result[Done,Code];
+
+pub run(work_code:Code) -> Result[Byte,Code] {
+  using replace h := open_reader();
+  match read_reader(h) {
+    Ok(v) => {
+      done := close_reader(h)?;
+      return Ok(v);
+    }
+    Err(_) => {
+      recovered := close_reader(h)?;
+      return Ok(0);
+    }
+  }
+}

@@ -1,0 +1,1 @@
+{"domains":{"Byte":[0,63],"Code":[0,63]},"functions":{"run":{"parameters":[["work_code","Code"]],"result":{"Result":["Byte","Code"]}}},"module":"pattern_scope_shape_local_result","profile":"scalar-0"}

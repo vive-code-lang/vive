@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.98 / contract 109.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `d613bf86e98e7a44a9f9ddd4df96eb2e7d706096`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.99 / contract 110.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `d613bf86e98e7a44a9f9ddd4df96eb2e7d706096`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -382,23 +382,22 @@ retain source `8e9c8718`, Core tools `06a1e940`, corrected promotion expectation
 and earlier failed attempts. They do not establish compiler/native refinement.
 
 Surface [S-OUTCOME-007](../../surface/spec/SPEC.md#s-outcome-007) checks refutable
-scalar local bindings and normalizes them to the existing match/call/tag/guard
-operations. Only the selected predecessor continues; existing word slots carry
-its scalar snapshots. Explicit terminal fallback paths retain ordinary custody
-checks. This adds no Core instruction, ABI, carrier, source-review pin or native
-proof. Surface excludes owning/VariantCall outcomes and rejects patterns mixed
-with failure-scope statements in the same function, including unused functions.
-Separate scalar-pattern helpers can coexist with marked resource functions;
-qualified raw preservation, fresh whole-program checking and cumulative raw
-and normalized expansion budgets are Surface admission obligations. Existing
-Core calls, matches, guards, occupancy and finalizer operations suffice; no Core
-implementation, ABI or reviewed-source change is required. The new
-[composition packet](../../surface/tests/pattern-scope-composition/CONTRACT.md)
-keeps its separate provider and runtime gates. The earlier [finite scalar replay](../../docs/research/results/surface-pattern-bindings/summary.json)
-passes 172 Reference/344 native observations over 43 literals in four treatments;
-a focused four-provider Source replay retains complete fixture guards. These are
-finite checks, with malformed-provider, call-count, tool and fair-cost gates
-still open, rather than a native theorem.
+scalar local bindings through existing match/call/tag/guard operations and word
+slots. Separate unmarked pattern helpers and one bounded scalar Result pattern
+inside a root-defined private resource scope reuse these operations. The latter
+moves its one lexical continuation into the selected match arm after ordinary
+private type/custody checks, then reconstructs fresh syntax for complete ordinary
+custody checking without a planning callback. It admits one simultaneously live
+Source owner and excludes owning/VariantCall patterns, named sums in the mixed
+slice, loops, imported mixed bodies and explicit Core instances/targets. Existing
+Core matches, guards, occupancy and finalizers suffice; there is no new Core
+instruction, ABI, carrier or native theorem. Source retains cumulative raw-before-
+clone and normalized8192-node bounds, exact failure timing and explicit cleanup
+policies. The [same-function contract](../../surface/tests/pattern-in-scope/README.md)
+keeps retained-metadata component checks distinct from fresh provider and runtime
+gates. The earlier [separate-helper composition](../../surface/tests/pattern-scope-composition/CONTRACT.md)
+and [finite scalar replay](../../docs/research/results/surface-pattern-bindings/summary.json)
+retain their original revisions, migration packets and evidence limits.
 
 Missing private copyable-outcome annotations can be resolved before emission
 under [S-INFER-002](../../surface/spec/SPEC.md#s-infer-002). The resulting complete

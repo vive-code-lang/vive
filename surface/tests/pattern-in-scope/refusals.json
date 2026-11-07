@@ -1,0 +1,208 @@
+{
+  "schema": "same-function-pattern-scope-refusals/1",
+  "status": "private-source-only-unrun",
+  "cases": [
+    {
+      "id": "R01-nonterminal-else",
+      "source": "refusals/R01-nonterminal-else.vive",
+      "provider": "reader",
+      "expected": {
+        "admission": "refused",
+        "code": "S_CONTROL",
+        "line": 13,
+        "column": 3,
+        "token_text": "Ok"
+      },
+      "cause": "pattern else does not return on every path; independent of following continuation",
+      "diagnostic_message_and_span": "Source-defensible category and authored token anchor; exact wording is not selected from implementation output."
+    },
+    {
+      "id": "R02-selected-name-in-fallback",
+      "source": "refusals/R02-selected-name-in-fallback.vive",
+      "provider": "reader",
+      "expected": {
+        "admission": "refused",
+        "code": "S_NAME",
+        "line": 13,
+        "column": 50,
+        "token_text": "v"
+      },
+      "cause": "selected v is absent from RHS/fallback environment; no outer v",
+      "diagnostic_message_and_span": "Source-defensible category and authored token anchor; exact wording is not selected from implementation output."
+    },
+    {
+      "id": "R03-duplicate-selected-local",
+      "source": "refusals/R03-duplicate-selected-local.vive",
+      "provider": "reader",
+      "expected": {
+        "admission": "refused",
+        "code": "S_DUPLICATE",
+        "line": 14,
+        "column": 6,
+        "token_text": "v"
+      },
+      "cause": "v already exists in this acquired lexical block; ordinary-match tail elaboration must not accidentally permit shadowing",
+      "diagnostic_message_and_span": "Source-defensible category and authored token anchor; exact wording is not selected from implementation output."
+    },
+    {
+      "id": "R04-unused-missing-name",
+      "source": "refusals/R04-unused-missing-name.vive",
+      "provider": "reader",
+      "expected": {
+        "admission": "refused",
+        "code": "S_NAME",
+        "line": 25,
+        "column": 31,
+        "token_text": "missing"
+      },
+      "cause": "full ordinary checking includes unused private function",
+      "diagnostic_message_and_span": "Source-defensible category and authored token anchor; exact wording is not selected from implementation output."
+    },
+    {
+      "id": "R05-retained-owner-loss",
+      "source": "refusals/R05-retained-owner-loss.vive",
+      "frozen_source": {
+        "git": "bae5e3e6db2268b8f00e66564a53c9bc45af5815",
+        "path": "surface/tests/pattern-scope-composition/sources/refusals/ambient-owner-loss.vive"
+      },
+      "provider": "reader",
+      "expected": {
+        "admission": "refused",
+        "code": "S_RESOURCE"
+      },
+      "cause": "An unmarked retained edit-owner helper consumes its incoming h on fallback; caller-owned local explicit close would be legal and is not this refusal",
+      "classification": "unchanged existing #313 refusal regression, not a new informed runtime history"
+    },
+    {
+      "id": "R06-owning-pattern",
+      "source": "refusals/R06-owning-pattern.vive",
+      "frozen_source": {
+        "git": "bae5e3e6db2268b8f00e66564a53c9bc45af5815",
+        "path": "surface/tests/pattern-scope-composition/sources/refusals/owning-pattern.vive"
+      },
+      "provider": "reader",
+      "expected": {
+        "admission": "refused",
+        "code": "S_RESOURCE"
+      },
+      "cause": "Scalar pattern cannot discard an owning alternative; use actual Reader acquisition metadata",
+      "classification": "unchanged existing #313 refusal regression, not a new informed runtime history"
+    },
+    {
+      "id": "R07-real-VariantCall",
+      "source": "refusals/R07-real-VariantCall.vive",
+      "frozen_source": {
+        "git": "bae5e3e6db2268b8f00e66564a53c9bc45af5815",
+        "path": "surface/tests/pattern-scope-composition/sources/refusals/variant-pattern.vive"
+      },
+      "provider": "variant",
+      "expected": {
+        "admission": "refused",
+        "code": "S_UNSUPPORTED"
+      },
+      "cause": "Require actual replace_key genuine VariantCall before scalar-pattern refusal; missing provider is not a pass",
+      "classification": "unchanged existing #313 refusal regression, not a new informed runtime history"
+    },
+    {
+      "id": "R08-two-patterns",
+      "source": "refusals/R08-two-patterns.vive",
+      "provider": "reader",
+      "expected": {
+        "admission": "refused",
+        "code": "S_SCOPE",
+        "token_text": "Ok",
+        "line": 14,
+        "column": 3
+      },
+      "status": "Root-selected-new-bounded-profile-decision-before-implementation",
+      "cause": "Outside proposed at-most-one new mixed pattern/function; deliberate future preflight refusal is needed, current code does not define its candidate precedence",
+      "decision": "New contract admission decision2026-11-07, not an old diagnostic claim. R08 selects second mixed-function pattern; R09 selects pattern nested in loop.",
+      "diagnostic_message_and_span": "Category and literal authored tag anchor frozen; exact wording need not mirror implementation."
+    },
+    {
+      "id": "R09-pattern-in-loop",
+      "source": "refusals/R09-pattern-in-loop.vive",
+      "provider": "reader",
+      "expected": {
+        "admission": "refused",
+        "code": "S_SCOPE",
+        "token_text": "Ok",
+        "line": 14,
+        "column": 5
+      },
+      "status": "Root-selected-new-bounded-profile-decision-before-implementation",
+      "cause": "Loop composition intentionally outside first new same-function slice; existing while/scope support is not withdrawn elsewhere. Root must select exact prospective gate before implementation",
+      "decision": "New contract admission decision2026-11-07, not an old diagnostic claim. R08 selects second mixed-function pattern; R09 selects pattern nested in loop.",
+      "diagnostic_message_and_span": "Category and literal authored tag anchor frozen; exact wording need not mirror implementation."
+    },
+    {
+      "id": "R10-success-return-live-owner",
+      "source": "refusals/R10-success-return-live-owner.vive",
+      "provider": "reader",
+      "expected": {
+        "admission": "refused",
+        "code": "S_RESOURCE",
+        "line": 13,
+        "column": 34,
+        "token_text": "return"
+      },
+      "cause": "Fallback returns ordinary Ok while acquired h remains live. Scope failure_site authorizes only Err/failing propagation, not successful return; normal custody must reject.",
+      "diagnostic_message_and_span": "Source-defensible category and authored token anchor; exact wording is not selected from implementation output."
+    }
+  ],
+  "historical_migration": {
+    "git": "bae5e3e6db2268b8f00e66564a53c9bc45af5815",
+    "original_case": "C12-same-function-mix",
+    "source": "surface/tests/pattern-scope-composition/sources/refusals/same-function.vive",
+    "preserved_source": "historical/bae5/same-function.vive",
+    "preserved_original_packet": "historical/bae5/cases.json",
+    "historical_expected": {
+      "admission": "refused",
+      "code": "S_SCOPE"
+    },
+    "candidate_expectation": {
+      "admission": "checked",
+      "functions": 11,
+      "core_admission": "not-run"
+    },
+    "rule": "New adoption record only; original Source and old S_SCOPE oracle remain unchanged. Do not replay old packet as current or silently alter the old row."
+  },
+  "retained_budgets": [
+    {
+      "id": "B01-cumulative-raw-before-clone",
+      "git": "bae5e3e6db2268b8f00e66564a53c9bc45af5815",
+      "source": "surface/tests/pattern-scope-composition/sources/budgets/raw-over/entry.vive",
+      "expected": "S_LIMIT",
+      "raw": 8194,
+      "limit": 8192,
+      "classification": "existing independently frozen cumulative regression; resolve all four imported helper files from the same Git pin before execution"
+    },
+    {
+      "id": "B02-private-normalized-shared-budget",
+      "git": "bae5e3e6db2268b8f00e66564a53c9bc45af5815",
+      "source": "surface/tests/pattern-scope-composition/sources/budgets/normalized-over/entry.vive",
+      "expected": "S_LIMIT",
+      "raw": 8192,
+      "private_normalized_helpers": 8200,
+      "limit": 8192,
+      "classification": "existing independently frozen cumulative regression, separate from new standalone mixed-pattern admission"
+    }
+  ],
+  "unresolved": [],
+  "invariants": [
+    "One lexical selected continuation and one RHS evaluation; no retained Binding/Type state across private/final phases",
+    "Cumulative raw preflight finishes before any clone allocation; do not reset per function or scope",
+    "Final normalized count includes new pattern continuation, every cleanup arm and every rewritten existing helper; no raw-size shortcut",
+    "Original parser/token/source/graph limits unchanged; final ordinary Checked ownership is mandatory"
+  ],
+  "causal_faults_to_reject": [
+    "Remove same-function guard only",
+    "Clean an empty selected arm then lose v after recheck",
+    "Clone fallback including its selected continuation or execute tail on mismatch",
+    "Relax duplicate local by turning selected payload into an ordinary nested match binder",
+    "Skip produced ignored Err payload guard before fallback",
+    "Cache prospective ownership acknowledgement as final custody validation",
+    "Reset budget per function or omit privately normalized pattern/helper Nodes"
+  ],
+  "mixed_tail_budget_contract": "budgets.json and eight complete source-only files now supply independently derived accepted8192/first-over8193 boundaries. Exact S_LIMIT token is traversal-sensitive and deliberately not fabricated; category and final cumulative phase are fixed."
+}

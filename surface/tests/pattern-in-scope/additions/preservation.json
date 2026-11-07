@@ -1,0 +1,76 @@
+{
+  "schema": "same-function-pattern-scope-additions-preservation/1",
+  "status": "byte-identical-to-pre-additive-snapshot",
+  "algorithm": "Git blob SHA-1",
+  "scope": "Mechanical preservation only; no Source/compiler/query/test/runtime execution.",
+  "files": [
+    {
+      "path": "cases.json",
+      "blob": "dc6c2c5ea781bc83aadafad5bfd4fade84db4e0a"
+    },
+    {
+      "path": "api.json",
+      "blob": "899b6e5e8461bc9bbf0228f0a6d26151276f7706"
+    },
+    {
+      "path": "sources/pattern/keep.vive",
+      "blob": "3e89f2bdead2f4b0fb578d7c24a7f291a05096d6"
+    },
+    {
+      "path": "sources/pattern/replace.vive",
+      "blob": "0ebfd3b7223a1ff514dea65d78cd08278b57435c"
+    },
+    {
+      "path": "sources/match/keep.vive",
+      "blob": "6a61041bb1ed47be9daf939c28d7533ce1e17036"
+    },
+    {
+      "path": "sources/match/replace.vive",
+      "blob": "61aed349ed337a9e16a2899d51c122dc9fb316ff"
+    },
+    {
+      "path": "sources/helper/keep.vive",
+      "blob": "ccbc134038462e2bbc51d3470f14105e8371e3a3"
+    },
+    {
+      "path": "sources/helper/replace.vive",
+      "blob": "240604af0647056ba351a8d6c0368b94249c9e13"
+    },
+    {
+      "path": "budgets.json",
+      "blob": "7474472bfef7e1552b8c0c1689b7e40a99207d35"
+    },
+    {
+      "path": "budgets/keep-at-pattern.vive",
+      "blob": "fe07a8542d011342bb2fb53b5ad07d5c613228b6"
+    },
+    {
+      "path": "budgets/keep-over-pattern.vive",
+      "blob": "32a0b06deee85253db7bafc0b14ae30a43a58792"
+    },
+    {
+      "path": "budgets/keep-at-match.vive",
+      "blob": "a077b8c6fa037fe9212aefea69bec0caea57f441"
+    },
+    {
+      "path": "budgets/keep-over-match.vive",
+      "blob": "32daa6564c4e401faa4ff1923094c28fb18adc51"
+    },
+    {
+      "path": "budgets/replace-at-pattern.vive",
+      "blob": "5bef8fa041afe9b24af4346715a6b139d31721d0"
+    },
+    {
+      "path": "budgets/replace-over-pattern.vive",
+      "blob": "80786b49b60df9c828a0284cbd42c17acd9d3826"
+    },
+    {
+      "path": "budgets/replace-at-match.vive",
+      "blob": "63693d57b4d04e69fc22dc8ae79a363ab5086fa0"
+    },
+    {
+      "path": "budgets/replace-over-match.vive",
+      "blob": "4cc85fa8e27182663bf903c4bf42c3a233529d38"
+    }
+  ]
+}

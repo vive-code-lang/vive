@@ -1,0 +1,345 @@
+{
+  "schema": "same-function-pattern-scope-mixed-tail-budgets/1",
+  "status": "private-manual-derivation-unrun",
+  "limit": 8192,
+  "representation_contract": "Mixed-pattern continuation metadata adds zero semantic Nodes; selected tail exists exactly once and normalized count equals the ordinary explicit-match control",
+  "constants": {
+    "keep": 44,
+    "replace": 46,
+    "helpers": {
+      "echo_without_pads": 3,
+      "pick_private_normalized": 9
+    },
+    "main": {
+      "keep": 32,
+      "replace": 34
+    },
+    "raw_pattern_helper_pick": 7,
+    "raw_mixed_main_fixed": 18
+  },
+  "derivation": {
+    "if_raw": {
+      "if": 1,
+      "comparison": 3,
+      "return_Err_0": 3,
+      "total": 7
+    },
+    "Err_return_final_keep": {
+      "clean_payload": 1,
+      "carry_bind": 1,
+      "close_call_and_owner_name": 2,
+      "Ok_arm": 1,
+      "Err_arm": 1,
+      "cleanup_match": 1,
+      "final_return_Err_carry": 3,
+      "total": 10
+    },
+    "Err_return_final_replace": {
+      "keep_base": 10,
+      "caught_assignment_and_name": 2,
+      "total": 12
+    },
+    "conditional_final": {
+      "keep": 14,
+      "replace": 16
+    },
+    "acquisition": {
+      "match": 1,
+      "open_call": 1,
+      "Err_arm": 1,
+      "plain_Err_return_name": 3,
+      "Ok_arm": 1,
+      "total": 7
+    },
+    "pattern_fixed_excluding_selected_tail": {
+      "match": 1,
+      "read_call_and_owner_name": 2,
+      "Ok_arm": 1,
+      "Err_arm": 1,
+      "rewritten_fallback_keep": 10,
+      "rewritten_fallback_replace": 12,
+      "total_keep": 15,
+      "total_replace": 17
+    },
+    "selected_tail_fixed": {
+      "copy_bind_and_pick_call_and_v": 3,
+      "consumed_close_bind_propagate_call_name": 4,
+      "return_Ok_copy": 3,
+      "total": 10
+    },
+    "helper_pad": {
+      "typed_bind_and_literal": 2,
+      "bind_conversion_and_literal": 3
+    },
+    "lexer_recipe": {
+      "prefix": 72,
+      "echo_without_pads": 21,
+      "pick": 28,
+      "pattern_main_without_filler": 65,
+      "total_base": 186,
+      "conditional": 12,
+      "typed_pad": 6,
+      "cast_pad_delta": 1,
+      "ordinary_match_delta": 9,
+      "EOF": "appended after token-limit check; not included"
+    }
+  },
+  "cases": [
+    {
+      "id": "keep-at-pattern",
+      "source": "budgets/keep-at-pattern.vive",
+      "policy": "keep",
+      "treatment": "pattern",
+      "filler_repetitions": 581,
+      "helper_typed_pads": 7,
+      "first_pad_cast": false,
+      "count": {
+        "global_constant_without_pads": 44,
+        "per_conditional_final": 14,
+        "pad_final": 14,
+        "final": 8192,
+        "main_final": 8166,
+        "echo_final": 17,
+        "pick_final": 9,
+        "raw_snapshot": 4092,
+        "raw_snapshot_note": "pick7 + main18 +7K; pads in echo excluded because echo has no pattern",
+        "lexer_without_eof": 7200,
+        "ASCII_bytes": 18756
+      },
+      "expected": {
+        "admission": "checked",
+        "profile": "scalar-0",
+        "functions": 6,
+        "core_admission": "not-run",
+        "final_expanded_nodes": 8192
+      },
+      "classification": "independent source-only budget boundary; admission only, no runtime case",
+      "token_anchor": null
+    },
+    {
+      "id": "keep-over-pattern",
+      "source": "budgets/keep-over-pattern.vive",
+      "policy": "keep",
+      "treatment": "pattern",
+      "filler_repetitions": 581,
+      "helper_typed_pads": 7,
+      "first_pad_cast": true,
+      "count": {
+        "global_constant_without_pads": 44,
+        "per_conditional_final": 14,
+        "pad_final": 15,
+        "final": 8193,
+        "main_final": 8166,
+        "echo_final": 18,
+        "pick_final": 9,
+        "raw_snapshot": 4092,
+        "raw_snapshot_note": "pick7 + main18 +7K; pads in echo excluded because echo has no pattern",
+        "lexer_without_eof": 7201,
+        "ASCII_bytes": 18757
+      },
+      "expected": {
+        "admission": "refused",
+        "code": "S_LIMIT",
+        "phase": "cumulative final normalized failure-scope Node charge",
+        "first_disallowed_node": 8193
+      },
+      "classification": "independent source-only budget boundary; admission only, no runtime case",
+      "token_anchor": "Final normalized allocation8193; exact source token requires fixed elaboration traversal contract, not a guessed observed span"
+    },
+    {
+      "id": "keep-at-match",
+      "source": "budgets/keep-at-match.vive",
+      "policy": "keep",
+      "treatment": "match",
+      "filler_repetitions": 581,
+      "helper_typed_pads": 7,
+      "first_pad_cast": false,
+      "count": {
+        "global_constant_without_pads": 44,
+        "per_conditional_final": 14,
+        "pad_final": 14,
+        "final": 8192,
+        "main_final": 8166,
+        "echo_final": 17,
+        "pick_final": 9,
+        "raw_snapshot": 7,
+        "raw_snapshot_note": "Only unmarked pick has raw pattern syntax; its7 raw Nodes are snapshotted. Root's ordinary match has no raw snapshot.",
+        "lexer_without_eof": 7209,
+        "ASCII_bytes": 21125
+      },
+      "expected": {
+        "admission": "checked",
+        "profile": "scalar-0",
+        "functions": 6,
+        "core_admission": "not-run",
+        "final_expanded_nodes": 8192
+      },
+      "classification": "independent source-only budget boundary; admission only, no runtime case",
+      "token_anchor": null
+    },
+    {
+      "id": "keep-over-match",
+      "source": "budgets/keep-over-match.vive",
+      "policy": "keep",
+      "treatment": "match",
+      "filler_repetitions": 581,
+      "helper_typed_pads": 7,
+      "first_pad_cast": true,
+      "count": {
+        "global_constant_without_pads": 44,
+        "per_conditional_final": 14,
+        "pad_final": 15,
+        "final": 8193,
+        "main_final": 8166,
+        "echo_final": 18,
+        "pick_final": 9,
+        "raw_snapshot": 7,
+        "raw_snapshot_note": "Only unmarked pick has raw pattern syntax; its7 raw Nodes are snapshotted. Root's ordinary match has no raw snapshot.",
+        "lexer_without_eof": 7210,
+        "ASCII_bytes": 21126
+      },
+      "expected": {
+        "admission": "refused",
+        "code": "S_LIMIT",
+        "phase": "cumulative final normalized failure-scope Node charge",
+        "first_disallowed_node": 8193
+      },
+      "classification": "independent source-only budget boundary; admission only, no runtime case",
+      "token_anchor": "Final normalized allocation8193; exact source token requires fixed elaboration traversal contract, not a guessed observed span"
+    },
+    {
+      "id": "replace-at-pattern",
+      "source": "budgets/replace-at-pattern.vive",
+      "policy": "replace",
+      "treatment": "pattern",
+      "filler_repetitions": 509,
+      "helper_typed_pads": 1,
+      "first_pad_cast": false,
+      "count": {
+        "global_constant_without_pads": 46,
+        "per_conditional_final": 16,
+        "pad_final": 2,
+        "final": 8192,
+        "main_final": 8178,
+        "echo_final": 5,
+        "pick_final": 9,
+        "raw_snapshot": 3588,
+        "raw_snapshot_note": "pick7 + main18 +7K; pads in echo excluded because echo has no pattern",
+        "lexer_without_eof": 6300,
+        "ASCII_bytes": 16419
+      },
+      "expected": {
+        "admission": "checked",
+        "profile": "scalar-0",
+        "functions": 6,
+        "core_admission": "not-run",
+        "final_expanded_nodes": 8192
+      },
+      "classification": "independent source-only budget boundary; admission only, no runtime case",
+      "token_anchor": null
+    },
+    {
+      "id": "replace-over-pattern",
+      "source": "budgets/replace-over-pattern.vive",
+      "policy": "replace",
+      "treatment": "pattern",
+      "filler_repetitions": 509,
+      "helper_typed_pads": 1,
+      "first_pad_cast": true,
+      "count": {
+        "global_constant_without_pads": 46,
+        "per_conditional_final": 16,
+        "pad_final": 3,
+        "final": 8193,
+        "main_final": 8178,
+        "echo_final": 6,
+        "pick_final": 9,
+        "raw_snapshot": 3588,
+        "raw_snapshot_note": "pick7 + main18 +7K; pads in echo excluded because echo has no pattern",
+        "lexer_without_eof": 6301,
+        "ASCII_bytes": 16420
+      },
+      "expected": {
+        "admission": "refused",
+        "code": "S_LIMIT",
+        "phase": "cumulative final normalized failure-scope Node charge",
+        "first_disallowed_node": 8193
+      },
+      "classification": "independent source-only budget boundary; admission only, no runtime case",
+      "token_anchor": "Final normalized allocation8193; exact source token requires fixed elaboration traversal contract, not a guessed observed span"
+    },
+    {
+      "id": "replace-at-match",
+      "source": "budgets/replace-at-match.vive",
+      "policy": "replace",
+      "treatment": "match",
+      "filler_repetitions": 509,
+      "helper_typed_pads": 1,
+      "first_pad_cast": false,
+      "count": {
+        "global_constant_without_pads": 46,
+        "per_conditional_final": 16,
+        "pad_final": 2,
+        "final": 8192,
+        "main_final": 8178,
+        "echo_final": 5,
+        "pick_final": 9,
+        "raw_snapshot": 7,
+        "raw_snapshot_note": "Only unmarked pick has raw pattern syntax; its7 raw Nodes are snapshotted. Root's ordinary match has no raw snapshot.",
+        "lexer_without_eof": 6309,
+        "ASCII_bytes": 18500
+      },
+      "expected": {
+        "admission": "checked",
+        "profile": "scalar-0",
+        "functions": 6,
+        "core_admission": "not-run",
+        "final_expanded_nodes": 8192
+      },
+      "classification": "independent source-only budget boundary; admission only, no runtime case",
+      "token_anchor": null
+    },
+    {
+      "id": "replace-over-match",
+      "source": "budgets/replace-over-match.vive",
+      "policy": "replace",
+      "treatment": "match",
+      "filler_repetitions": 509,
+      "helper_typed_pads": 1,
+      "first_pad_cast": true,
+      "count": {
+        "global_constant_without_pads": 46,
+        "per_conditional_final": 16,
+        "pad_final": 3,
+        "final": 8193,
+        "main_final": 8178,
+        "echo_final": 6,
+        "pick_final": 9,
+        "raw_snapshot": 7,
+        "raw_snapshot_note": "Only unmarked pick has raw pattern syntax; its7 raw Nodes are snapshotted. Root's ordinary match has no raw snapshot.",
+        "lexer_without_eof": 6310,
+        "ASCII_bytes": 18501
+      },
+      "expected": {
+        "admission": "refused",
+        "code": "S_LIMIT",
+        "phase": "cumulative final normalized failure-scope Node charge",
+        "first_disallowed_node": 8193
+      },
+      "classification": "independent source-only budget boundary; admission only, no runtime case",
+      "token_anchor": "Final normalized allocation8193; exact source token requires fixed elaboration traversal contract, not a guessed observed span"
+    }
+  ],
+  "why_global": "At cap the main is below8192; helpers make the cumulative sum8192. Over-cap only changes one helper bind from2Nodes to3. Per-function reset or omitting helper charges wrongly admits8193.",
+  "preserved_prior_controls": {
+    "git": "bae5e3e6db2268b8f00e66564a53c9bc45af5815",
+    "raw_preclone": "surface/tests/pattern-scope-composition/sources/budgets/raw-over/entry.vive",
+    "normalized_helpers": "surface/tests/pattern-scope-composition/sources/budgets/normalized-over/entry.vive",
+    "status": "unchanged existing separate regression graphs; not replaced by new mixed-tail fixtures"
+  },
+  "limits": [
+    "No compiler/parser/helper import or target execution; counts are manual AST/source arithmetic",
+    "All manual constant/token derivations are supplied for Root review before freeze; ordinary-match overhead is9tokens relative to pattern syntax.",
+    "No native/runtime budget/allocation measurement or passing implementation claim"
+  ]
+}

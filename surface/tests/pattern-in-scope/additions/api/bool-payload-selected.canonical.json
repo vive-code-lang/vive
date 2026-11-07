@@ -1,0 +1,1 @@
+{"domains":{"Code":[0,63]},"functions":{"run":{"parameters":[["work_code","Code"]],"result":{"Result":["Bool","Code"]}}},"module":"pattern_scope_shape_bool_payload","profile":"scalar-0"}

@@ -1,0 +1,32 @@
+module pattern_scope_local;
+pub domain Byte = 0..63;
+pub domain Code = 0..63;
+pub domain Wide = 0..255;
+domain Done = 0..0;
+resource Reader using close_reader;
+open_reader() -> Result[Reader,Code];
+read_reader(edit h:Reader) -> Result[Byte,Code];
+close_reader(take h:Reader) -> Result[Done,Code];
+
+read_work(edit h:Reader, work_code:Code) -> Result[Byte,Code] {
+  Ok(v) := read_reader(h) else { return Err(work_code); }
+  return Ok(v);
+}
+read_narrow(edit h:Reader, wide:Wide) -> Result[Byte,Code] {
+  Ok(v) := read_reader(h) else { return Err(Code(wide)); }
+  return Ok(v);
+}
+
+pub run(work_code:Code) -> Result[Byte,Code] {
+  using replace h := open_reader();
+  v := read_work(h,work_code)?;
+  done := close_reader(h)?;
+  return Ok(v);
+}
+
+pub fallback_trap(wide:Wide) -> Result[Byte,Code] {
+  using replace h := open_reader();
+  v := read_narrow(h,wide)?;
+  done := close_reader(h)?;
+  return Ok(v);
+}

@@ -12,24 +12,36 @@ The larger focused Source packet did not improve first-attempt success here.
 Keep this negative result and the earlier controls; another paid repetition of
 the same tiny successful edit is not the next development step.
 
-The [twenty-case composition contract](tests/pattern-scope-composition/CONTRACT.md)
-is frozen at `bae5e3e6d`. Separate unmarked scalar-pattern helpers now survive
-resource-scope preparation and undergo full ordinary rechecking. All 48 affected
-checks pass normally and under optimized Python; all 1,861 Python regressions
-pass. Same-function mixing and owning/VariantCall patterns remain refused, and
-both cumulative snapshot/normalized expansion budgets remain bounded. The old
-unrelated-function rejection packet stays historical; the new contract explicitly
-adopts that source. Paired draft.97/contract108 records the admission change.
+The completed [separate-helper composition](tests/pattern-scope-composition/CONTRACT.md)
+retains its809-command/102Reference/204native runtime and separately qualified
+157 optimized products,58 CLI/edit calls per Python mode and70 followthrough
+commands. All evidence retention/saved inspection is complete; do not rerun it
+as an unfinished prerequisite or reinterpret historical C12 as current admission.
 
-The normal composition replay at `7c1d1be3e` now passes 809 actors, 102 Reference
-and 204 native observations with all 52 outputs retired. Runtime retention and
-independent original/restored saved auditing now pass, including nine corruption
-groups per reader mode and all 2287 restored runtime members. Next qualify explicit optimized Source
-subprocesses/product preservation, the frozen normal CLI/body-edit flow and
-unmasked module values, then a fair complete-source screen. This is no new
-grammar, cleanup policy, Core implementation/ABI or promised token gain. Keep the
-negative E05 result and stronger full-source/Core controls before further model
-trials.
+The next [same-function contract](tests/pattern-in-scope/README.md) was frozen
+before implementation at6e5/e2a/e7a. Its bounded continuation transform now
+passes70 affected Source tests normally/-O and a final1,893-test Python run.
+One root-defined scalar Result pattern follows one using marker in the immediate
+block; typed single-owner restrictions add no custody exemption. Ordinary type,
+duplicate and resource errors keep precedence, and fresh final ordinary checking
+and both cumulative8192 budgets remain mandatory. Five informed review controls
+close accidental named-sum/explicit-target/taking-RHS admission and preserve
+root/imported helper distinctions. Owning/VariantCall and broader profiles keep
+their explicit limits. Paired draft99/contract110 records this Source change.
+
+Fresh provider/Core/Reference/native and normal edit qualification remain next.
+First merge/review Jeff's published64/109 and establish a new actual local build
+and exact tool/provider intake after315/64. The planned finite replay has80units,
+352Reference/704native O0/O2 and160 retired outputs. The private receiver is not
+yet a qualification result. All first failures, manual expected values and prior
+receipts remain immutable. No new Core operation, ABI or runtime root is needed.
+
+The [complete new source screen](tests/pattern-in-scope/SOURCE-COST.md) counts
+190/194 pattern tokens versus260/266 for the helper control, or445/449 versus
+515/521 including the shared provider. This informed Surface comparison is not
+a fair direct-Core/whole-agent/minimum2x or runtime/performance result. Continue
+beyond this gain with meaningful capabilities and stronger independent costs;
+do not repeat the already successful tiny paid E05 task.
 
 Earlier qualified checkpoints below retain their original producing revisions
 and evidence limits; they are not unfinished prerequisites to rerun.
