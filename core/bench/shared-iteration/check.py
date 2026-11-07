@@ -142,8 +142,20 @@ def rejections(native,tmp):
         sig=f'proc bad in one:{typ} two:{typ} ok = err =\n'+locals_
         opened=f'  ref.local a one\n  ref.local b two\n  call {name}_iter<{params}> a it else fail\n'
         check('wrong-root',sig+opened+f'  call {name}_iter_next<{params}> b it {outputs} else fail\n  fault\nfail:\n  fault\nend\n','different view')
-        check('live-item',sig+opened+f'  call {name}_iter_next<{params}> a it {outputs} else empty\n  drop it\n  drop a\n  fault\nempty:\n  fault\nfail:\n  fault\nend\n','live read span or reference')
+        check('live-item',sig.replace('ok = err =', 'seen?:word ok = seen err =')+opened+f'  call {name}_iter_next<{params}> a it {outputs} else empty\n  drop it\n  drop a\n  drop one\n  ref.word seen item\n  return ok\nempty:\n  fault\nfail:\n  fault\nend\n','live read span or reference')
         count+=2
+        if name == 'map':
+            keys = 'HashMapProjection<word,word,MapOnlyKeys>'
+            root = 'ref<HashMap<word,word>>'
+            check('projection-root', f'proc bad in a:{root} b:{root} it:{keys}@a k?:ref<word>@b ok = k err =\n'
+                  '  call map_keys_next<word,word> b it k ?\n  return ok\nend\n', 'different view')
+            check('projection-kind', f'proc bad in a:{root} it:{keys}@a v?:ref<word>@a ok = v err =\n'
+                  '  call map_values_next<word,word> a it v ?\n  return ok\nend\n', 'MapOnlyValues')
+            check('projection-loan', f'proc bad in one:{typ} seen?:word ok = seen err =\n'
+                  f'  locals a:{root} it:{keys}@a item:ref<word>\n'
+                  '  ref.local a one\n  call map_keys<word,word> a it else missing\n  call map_keys_next<word,word> a it item else empty\n'
+                  '  drop it\n  drop a\n  drop one\n  ref.word seen item\n  return ok\nmissing:\n  fault\nempty:\n  fault\nend\n', 'live read span or reference')
+            count+=3
     return count
 
 

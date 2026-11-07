@@ -607,9 +607,14 @@ exhausted:
 end
 
 # Retain the physical scan position and the exact number of live items.
-private record HashMapIter<K,V> anchored HashMap<K,V> next_group:word ready:word left:word
+private record MapKeyValues
+private record MapOnlyKeys
+private record MapOnlyValues
+private record HashMapProjection<K,V,M> anchored HashMap<K,V> next_group:word ready:word left:word
 
-proc map_iter<K,V> in map:ref<HashMap<K,V>> iter?:HashMapIter<K,V>@map ok = iter err =
+type HashMapIter<K,V> = HashMapProjection<K,V,MapKeyValues>
+
+private proc hm_iter<K,V,M> in map:ref<HashMap<K,V>> iter?:HashMapProjection<K,V,M>@map ok = iter err =
   locals cells:ref<slots<HmBucket<K,V>>> next_group:word ready:word left:word
   ref.field cells map cells
   slots.len left cells
@@ -619,16 +624,28 @@ proc map_iter<K,V> in map:ref<HashMap<K,V>> iter?:HashMapIter<K,V>@map ok = iter
   return ok
 end
 
-proc map_iter_len<K,V> in map:ref<HashMap<K,V>> iter:HashMapIter<K,V>@map n?:word ok = n err =
-  locals next_group:word ready:word left:word
-  unpack iter next_group ready left
-  set n left
-  pack iter next_group ready left
+proc map_projection_len<K,V,M> in map:ref<HashMap<K,V>> iter:HashMapProjection<K,V,M>@map n?:word ok = n err =
+  set n iter.left
   return ok
 end
 
-proc map_iter_next<K,V> in map:ref<HashMap<K,V>> iter:HashMapIter<K,V>@map key?:ref<K>@map value?:ref<V>@map ok = key value err =
-  locals next_group:word ready:word left:word cap:word index:word lane:word lower:word cells:ref<slots<HmBucket<K,V>>> bucket:ref<HmBucket<K,V>>
+proc map_iter<K,V> in map:ref<HashMap<K,V>> iter?:HashMapIter<K,V>@map ok = iter err =
+  call hm_iter<K,V,MapKeyValues> map iter ?
+  return ok
+end
+
+proc map_keys<K,V> in map:ref<HashMap<K,V>> iter?:HashMapProjection<K,V,MapOnlyKeys>@map ok = iter err =
+  call hm_iter<K,V,MapOnlyKeys> map iter ?
+  return ok
+end
+
+proc map_values<K,V> in map:ref<HashMap<K,V>> iter?:HashMapProjection<K,V,MapOnlyValues>@map ok = iter err =
+  call hm_iter<K,V,MapOnlyValues> map iter ?
+  return ok
+end
+
+private proc hm_iter_bucket<K,V,M> in map:ref<HashMap<K,V>> iter:HashMapProjection<K,V,M>@map bucket?:ref<HmBucket<K,V>>@map ok = bucket err =
+  locals next_group:word ready:word left:word cap:word index:word lane:word lower:word cells:ref<slots<HmBucket<K,V>>>
   unpack iter next_group ready left
   eq left 0 -> empty open
 open:
@@ -648,8 +665,6 @@ select:
   sub index next_group 64
   add index index lane
   slots.borrow bucket cells index else scan
-  ref.field key bucket key
-  ref.field value bucket value
   sub left left 1
   pack iter next_group ready left
   return ok
@@ -657,6 +672,42 @@ exhausted:
 empty:
   pack iter next_group ready left
   return err
+end
+
+proc map_iter_len<K,V> in map:ref<HashMap<K,V>> iter:HashMapIter<K,V>@map n?:word ok = n err =
+  call map_projection_len<K,V,MapKeyValues> map iter n ?
+  return ok
+end
+
+proc map_projection_clone<K,V,M> in map:ref<HashMap<K,V>> iter:HashMapProjection<K,V,M>@map copy?:HashMapProjection<K,V,M>@map ok = copy err =
+  locals group:word ready:word left:word
+  set group iter.next_group
+  set ready iter.ready
+  set left iter.left
+  pack copy group ready left
+  return ok
+end
+
+proc map_iter_next<K,V> in map:ref<HashMap<K,V>> iter:HashMapIter<K,V>@map key?:ref<K>@map value?:ref<V>@map ok = key value err =
+  locals bucket:ref<HmBucket<K,V>>
+  call hm_iter_bucket<K,V,MapKeyValues> map iter bucket ?
+  ref.field key bucket key
+  ref.field value bucket value
+  return ok
+end
+
+proc map_keys_next<K,V> in map:ref<HashMap<K,V>> iter:HashMapProjection<K,V,MapOnlyKeys>@map key?:ref<K>@map ok = key err =
+  locals bucket:ref<HmBucket<K,V>>
+  call hm_iter_bucket<K,V,MapOnlyKeys> map iter bucket ?
+  ref.field key bucket key
+  return ok
+end
+
+proc map_values_next<K,V> in map:ref<HashMap<K,V>> iter:HashMapProjection<K,V,MapOnlyValues>@map value?:ref<V>@map ok = value err =
+  locals bucket:ref<HmBucket<K,V>>
+  call hm_iter_bucket<K,V,MapOnlyValues> map iter bucket ?
+  ref.field value bucket value
+  return ok
 end
 
 # Consuming iteration removes buckets without backshifting. The caller owns
@@ -854,8 +905,6 @@ proc map_filter_close<K,V> in scan:HashMapFilter<K,V> map?:HashMap<K,V> ok map e
 end
 
 # Both modes visit each resident once. Only the key/value mode lends its key.
-private record MapKeyValues
-private record MapOnlyValues
 resource HashMapIterMut<K,V,M> state:HashMapFilter<K,V>
 resource HashMapMutEntry<K,V,M> state:HashMapFilterVisit<K,V>
 
