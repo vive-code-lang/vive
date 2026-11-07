@@ -1,0 +1,178 @@
+{
+  "schema": "Root-A-recovery-execution-selection/1",
+  "artifacts": "/home/shahzad/~~/vive/.local/object-model-research/scoped-recovery-contraction-runtime-normal-01",
+  "packet": {
+    "PLAN.md": {
+      "git": "3b8aacf50acf801fa74fc536859ddf694b9ff19d",
+      "path": "surface/tests/context/scoped-recovery/contraction/runtime/PLAN.md",
+      "bytes": 10821,
+      "blob": "3fb693d34534ae6944ea8d2c45806ede06b1807c"
+    },
+    "COUNTS.json": {
+      "git": "3b8aacf50acf801fa74fc536859ddf694b9ff19d",
+      "path": "surface/tests/context/scoped-recovery/contraction/runtime/COUNTS.json",
+      "bytes": 792,
+      "blob": "9b2874088b0d3c76392a2c318f12af0496be8b71"
+    },
+    "OBSERVATIONS.json": {
+      "git": "3b8aacf50acf801fa74fc536859ddf694b9ff19d",
+      "path": "surface/tests/context/scoped-recovery/contraction/runtime/OBSERVATIONS.json",
+      "bytes": 25391,
+      "blob": "070a4dd0688bc4d2f5dad8067c653bb7f6a0f6dc"
+    },
+    "PINS.json": {
+      "git": "3b8aacf50acf801fa74fc536859ddf694b9ff19d",
+      "path": "surface/tests/context/scoped-recovery/contraction/runtime/PINS.json",
+      "bytes": 7600,
+      "blob": "fa735728b1ac8333841083b36afc78d7d8bf4d41"
+    }
+  },
+  "source_selection": {
+    "git": "3b8aacf50acf801fa74fc536859ddf694b9ff19d",
+    "path": "surface/tests/context/scoped-recovery/contraction/runtime/SOURCE-SELECTION.json",
+    "bytes": 1829,
+    "blob": "1ebf8246d9de39fcf9e1d30b3b1b374680e963c8"
+  },
+  "build_approval": {
+    "git": "372c80cc98b3d6942a811e54fc7541cf126c1f88",
+    "path": "surface/tests/context/scoped-recovery/contraction/build-approval.json",
+    "bytes": 10000,
+    "blob": "387a274cb27e36d5a228f597b445522559055700"
+  },
+  "build_report": {
+    "path": "/home/shahzad/~~/vive/.local/object-model-research/core-refresh-contract114-01/build.json",
+    "bytes": 732446,
+    "blob": "87a04069ddcc987b42b90748373d8cea45667faa"
+  },
+  "intake_report": {
+    "path": "/home/shahzad/~~/vive/.local/object-model-research/core-114-linux-intake-01/report.json",
+    "bytes": 9205,
+    "blob": "6f59760a7c202aca507d7ff99aea1b78a957f2d4"
+  },
+  "source_products": {
+    "directory": "/home/shahzad/~~/vive/.local/object-model-research/scoped-recovery-contraction-source"
+  },
+  "historical_runtime": {
+    "report": {
+      "path": "/home/shahzad/~~/vive/.local/object-model-research/scoped-recovery-runtime-normal-03/report.json",
+      "bytes": 4556438,
+      "blob": "11822f6007cd8f6f185530d2ea58d63aa1d23d7b"
+    },
+    "directory": "/home/shahzad/~~/vive/.local/object-model-research/scoped-recovery-runtime-normal-03",
+    "origin_artifacts": "/home/shahzad/~~/vive/.local/object-model-research/scoped-recovery-runtime-normal-03"
+  },
+  "raw_receipts": {
+    "raw_close": {
+      "path": "/home/shahzad/~~/vive/.research-cache/evidence/pattern-in-scope/runtime-20261107/optimized-01/prerequisites/reader.json",
+      "bytes": 198272,
+      "blob": "7e6f2b98b099dfd50b73e3fd4e8b9c6ec6b45669"
+    },
+    "Result2_bridge": {
+      "path": "/home/shahzad/~~/vive/.research-cache/evidence/pattern-in-scope/runtime-20261107/optimized-01/prerequisites/transport.json",
+      "bytes": 32678,
+      "blob": "d39e08c1e746bd6e37398e13503ea8e2f7b9c302"
+    }
+  },
+  "process_helper": {
+    "git": "fb8bf7aebac174bc1d93c6fa748238e9a820ce58",
+    "path": "surface/tests/cross_layer/linux_processes.py",
+    "bytes": 4686,
+    "blob": "ac4b2db41d7bb290bc9c78144357560458f64e59"
+  },
+  "process_approval": {
+    "git": "9f0965290b976fcf078c164bea7a1db35812a1ff",
+    "path": "surface/tests/cross_layer/process-smoke/approval.json",
+    "bytes": 2076,
+    "blob": "f3b1d26cf8ffc257fed68ca4a40b4d8d8edf37c7"
+  },
+  "auxiliary_tools": {
+    "python": {
+      "logical": "/home/shahzad/~~/vive/.venv/bin/python",
+      "path": "/usr/bin/python3.12",
+      "bytes": 14384,
+      "blob": "528d52e205e04d36c5e1bda8feab96665636be10",
+      "identity": [
+        2096,
+        231380,
+        14384,
+        1727781350000000000,
+        1777376190380155796,
+        33261
+      ],
+      "logical_identity": [
+        2096,
+        604129,
+        7,
+        1792841357350575737,
+        1792841357350575737,
+        41471
+      ]
+    },
+    "cc": {
+      "logical": "/usr/sbin/clang",
+      "path": "/usr/bin/clang-18",
+      "bytes": 145424,
+      "blob": "387f7db8c6c95f94e6295b20389656c50a0815ef",
+      "identity": [
+        2096,
+        229705,
+        145424,
+        1729035644000000000,
+        1777376186388155133,
+        33261
+      ],
+      "logical_identity": [
+        2096,
+        230448,
+        8,
+        1729035644000000000,
+        1777376188272155446,
+        41471
+      ]
+    },
+    "lake": {
+      "logical": "/home/shahzad/~~/vive/.local/spec-tools/lean-4.19.0-linux/bin/lake",
+      "path": "/home/shahzad/~~/vive/.local/spec-tools/lean-4.19.0-linux/bin/lake",
+      "bytes": 11928,
+      "blob": "4afbbb9f847521f09d3e4892a65be8e13264ef96",
+      "identity": [
+        2096,
+        3980804,
+        11928,
+        1746084455000000000,
+        1792987274968494755,
+        33261
+      ],
+      "logical_identity": [
+        2096,
+        3980804,
+        11928,
+        1746084455000000000,
+        1792987274968494755,
+        33261
+      ]
+    },
+    "lean": {
+      "logical": "/home/shahzad/~~/vive/.local/spec-tools/lean-4.19.0-linux/bin/lean",
+      "path": "/home/shahzad/~~/vive/.local/spec-tools/lean-4.19.0-linux/bin/lean",
+      "bytes": 8880,
+      "blob": "1d71eb1937c09bbb698499dfa83dc5cdd5900c7d",
+      "identity": [
+        2096,
+        3980802,
+        8880,
+        1746084398000000000,
+        1792987274968494755,
+        33261
+      ],
+      "logical_identity": [
+        2096,
+        3980802,
+        8880,
+        1746084398000000000,
+        1792987274968494755,
+        33261
+      ]
+    }
+  }
+}
