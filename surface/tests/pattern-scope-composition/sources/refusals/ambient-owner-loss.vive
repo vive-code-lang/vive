@@ -1,0 +1,48 @@
+module pattern_scope_reader;
+pub domain Byte = 0..63;
+pub domain Total = 0..255;
+pub domain Code = 0..63;
+domain Done = 0..0;
+resource Reader using close_reader;
+open_reader() -> Result[Reader,Code];
+read_reader(edit h:Reader) -> Result[Byte,Code];
+close_reader(take h:Reader) -> Result[Done,Code];
+
+choose(flag:Bool) -> Result[Byte,Code] {
+  if flag { return Ok(7); }
+  return Err(0);
+}
+echo(x:Byte) -> Result[Byte,Code] { return Ok(x); }
+plain(flag:Bool) -> Result[Total,Code] {
+  Ok(v) := choose(flag) else { return Err(0); }
+  return Ok(Total(v));
+}
+read_pattern(edit h:Reader) -> Result[Total,Code] {
+  Ok(v) := read_reader(h) else { return Err(0); }
+  return Ok(Total(v));
+}
+unused_guard(x:Byte) -> Byte {
+  Ok(n) := echo(x) else { return 0; }
+  return n;
+}
+
+pub via_plain(flag:Bool) -> Result[Total,Code] {
+  using keep h := open_reader();
+  value := plain(flag)?;
+  done := close_reader(h)?;
+  return Ok(value);
+}
+pub via_read(flag:Bool) -> Result[Total,Code] {
+  using keep h := open_reader();
+  value := read_pattern(h)?;
+  done := close_reader(h)?;
+  return Ok(value);
+}
+
+bad_retained(edit h:Reader) -> Result[Total,Code] {
+  Ok(v) := read_reader(h) else {
+    closed := close_reader(h);
+    return Err(0);
+  }
+  return Ok(Total(v));
+}

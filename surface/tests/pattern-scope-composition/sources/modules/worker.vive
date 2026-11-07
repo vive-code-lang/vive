@@ -1,0 +1,14 @@
+module worker;
+import choices as c;
+import helpers as h;
+domain Done = 0..0;
+resource Reader using close_reader;
+open_reader() -> Result[Reader,c.Code];
+read_reader(edit h:Reader) -> Result[c.Byte,c.Code];
+close_reader(take h:Reader) -> Result[Done,c.Code];
+pub run(flag:Bool) -> Result[c.Total,c.Code] {
+  using replace owner := open_reader();
+  value := h.guard(flag)?;
+  done := close_reader(owner)?;
+  return Ok(value);
+}

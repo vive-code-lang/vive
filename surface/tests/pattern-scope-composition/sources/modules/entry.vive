@@ -1,0 +1,5 @@
+module entry;
+import worker as w;
+import choices as c;
+pub run(flag:Bool) -> Result[c.Total,c.Code] { return w.run(flag); }
+fallback() -> c.Total { return 63; }

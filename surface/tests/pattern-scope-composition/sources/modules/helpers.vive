@@ -1,0 +1,10 @@
+module helpers;
+import choices as c;
+pub guard(flag:Bool) -> Result[c.Total,c.Code] {
+  Yes(n) := c.pick(flag) else { return c.fallback(); }
+  return Ok(c.Total(n));
+}
+unused(x:c.Read) -> c.Total {
+  Yes(n) := x else { return 0; }
+  return c.Total(n);
+}

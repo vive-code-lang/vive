@@ -1,0 +1,16 @@
+module budget;
+import snap0 as a;
+import snap1 as b;
+import snap2 as c;
+import snap3 as d;
+pub domain Total = 0..255;
+pub domain Code = 0..63;
+domain Done = 0..0;
+resource Reader using close_reader;
+open_reader() -> Result[Reader,Code];
+close_reader(take h:Reader) -> Result[Done,Code];
+pub run() -> Result[Total,Code] {
+  using keep h := open_reader();
+  done := close_reader(h)?;
+  return Ok(0);
+}

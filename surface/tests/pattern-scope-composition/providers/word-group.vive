@@ -1,0 +1,22 @@
+# Independent word-only provider; no Surface-generated body.
+
+proc triple in n:word mode:word a?:word b?:word c?:word ok = a b c err =
+  eq mode 0 -> refused selected
+selected:
+  set a n
+  add b n 1
+  add c n 2
+  set n 999
+  set mode 999
+  return ok
+refused:
+  set a 999
+  set b 998
+  set c 997
+  set n 999
+  set mode 999
+  drop a
+  drop b
+  drop c
+  return err
+end

@@ -1,0 +1,10 @@
+module choices;
+pub domain Byte = 0..63;
+pub domain Total = 0..255;
+pub domain Code = 0..63;
+pub sum Read { No, Yes(Byte) }
+pub pick(flag:Bool) -> Read {
+  if flag { return Yes(7); }
+  return No();
+}
+pub fallback() -> Result[Total,Code] { return Err(0); }

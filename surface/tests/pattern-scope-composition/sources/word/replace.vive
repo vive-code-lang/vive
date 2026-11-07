@@ -1,0 +1,36 @@
+module pattern_scope_word;
+pub domain Input = 0..9;
+pub domain Mode = 0..1;
+pub domain A = 0..10;
+domain B = 0..10;
+domain C = 0..10;
+domain Done = 0..0;
+domain Byte = 0..63;
+pub domain Code = 0..63;
+resource Reader using close_reader;
+open_reader() -> Result[Reader,Code];
+read_reader(edit h:Reader) -> Result[Byte,Code];
+close_reader(take h:Reader) -> Result[Done,Code];
+sum Triple { Err, Ok(A,B,C) }
+triple(mode:Mode,n:Input) -> Triple;
+selected(mode:Mode,n:Input) -> Result[A,Code] {
+  Ok(a,_,_) := triple(mode,n) else { return Err(0); }
+  return Ok(a);
+}
+mismatch(mode:Mode,n:Input) -> Result[A,Code] {
+  Err := triple(mode,n) else { return Err(0); }
+  return Ok(7);
+}
+
+pub via_word(n:Input,mode:Mode) -> Result[A,Code] {
+  using replace h := open_reader();
+  value := selected(mode,n)?;
+  done := close_reader(h)?;
+  return Ok(value);
+}
+pub via_mismatch(n:Input,mode:Mode) -> Result[A,Code] {
+  using replace h := open_reader();
+  value := mismatch(mode,n)?;
+  done := close_reader(h)?;
+  return Ok(value);
+}
