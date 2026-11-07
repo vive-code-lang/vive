@@ -1,5 +1,18 @@
 # Specification changes
 
+## 0.1-draft.100 / contract 111 — slice ordering by element type
+
+Core’s standard library uses a checked nominal receiver to sort either mutable
+child stably or unstably, or select a zero-based rank. An invalid rank refuses
+with the residents in their original order. The Surface provider boundary carries
+the existing scalar result. VC-004, VC-005 and VC-007 cover custody, backing and
+resident duties.
+
+The Apple M5 Max run matched all 12 retained ownership and oracle tables byte
+for byte across 1,390 histories and 48,460 original resident observations. A
+separate consumer returned 897 both from source and from its prebuilt package
+after the provider source was removed. [Qualification](../../core/bench/slice-bound-sort/README.md#declared-element-order).
+
 ## 0.1-draft.99 / contract 110 — scalar Result patterns inside private resource scopes
 
 S-OUTCOME-007 gains a bounded root-defined same-function admission slice: one
@@ -2462,3 +2475,5 @@ Interface review at `88a159914ece478a09eb473f6bd6564b6542001d`: Reviewed borrowe
 Interface review at `68f42995960ba7739fc9e9ab1f947d41acfbc03b`: Reviewed borrowed deque membership, stateful key projection and explicit key settlement. Existing custody and ordinary refusal rules apply. Surface grammar and lowering are compatible.
 
 Interface review at `d613bf86e98e7a44a9f9ddd4df96eb2e7d706096`: Reviewed nominal receiver calls and package admission dependencies, original resource duties and caller-visible projections under VC-004, VC-007 and VC-012. Surface providers keep their supported syntax and scalar ABI.
+
+Interface review at `6739a3408775923a13abf491cdadc122b3de94f5`: Reviewed declared-order mutable slice sorting and rank selection, original resident custody and the scalar provider boundary. Contract 110 Surface admission and its pending runtime work remain separately recorded.

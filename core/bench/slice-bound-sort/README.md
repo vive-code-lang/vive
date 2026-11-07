@@ -23,6 +23,7 @@ Run `check_words.py`, `check_owners.py` or `check_host.py` with `--issuer <built
 Import [slice_natural_order.vive](../../std/slice_natural_order.vive) for `slice_sort`, `slice_sort_unstable` and `slice_select_nth_unstable`. All three use the element type’s declared order. Stable sorting preserves ties. Selection places the requested rank inside its existing child and refuses an out-of-range rank before touching the child. A projected order can omit an owning payload. The complete resident moves with its payload.
 
 [check_natural.py](check_natural.py) compares each operation with Rust 1.88, then checks original allocations, sibling order, invalid ranks and denied scratch allocations in ordinary and sanitized native runs. [natural-order.vive](natural-order.vive) is a small executable example.
+
 At [9f85b1886](https://github.com/vive-code-lang/vive/commit/9f85b1886fbfb5eaeafc2221e5bdd822f1d0690b), 1,390 M5 histories observed 48,460 original resident identities. Stable and unstable sorting each ran 240 accepted and 90 invalid cases. Rank selection ran 400 accepted and 330 invalid cases. All 12 input, oracle, native and scratch-refusal tables matched the saved C79 run byte for byte. Restoring the evidence also reproduced all 15 archived members. [Raw results](https://github.com/vive-code-lang/vive/releases/download/evidence-2026-11-05/core-natural-slice-order-20261107.tar.gz)
 
 

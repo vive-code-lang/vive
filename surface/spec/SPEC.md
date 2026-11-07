@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.99 / contract 110.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `d613bf86e98e7a44a9f9ddd4df96eb2e7d706096`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.100 / contract 111.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `6739a3408775923a13abf491cdadc122b3de94f5`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This document defines **Surface S0**, a complete candidate for discussion and conformance work. The **scalar-0** development compiler implements the bounded subset below through checked Core; the broader grammar remains a candidate, not a production syntax freeze. The root numeric frontend remains a separate executable research control. Core's implemented profiles are specified in the [companion Core specification](../../core/spec/SPEC.md).
@@ -1569,6 +1569,8 @@ The Core declaration interface supplies inferred key, ordering, disposal, worker
 
 
 A checked Core provider can use a nominal policy to select a procedure at compile time. Its generic helpers call that procedure with ordinary argument inference. A provider can bind a generic implementation for a concrete nominal receiver and override individual type tuples. Core checks the selected implementation’s requirements and resource settlement, including across prebuilt packages. A provider may use the library’s checked Ordering internally and expose an ordinary scalar result through its existing provider interface. Surface has no syntax for declaring or binding these Core methods. [Core static procedure bindings](../../core/spec/SPEC.md#static-procedure-bindings)
+
+A Core provider can sort a borrowed mutable child by its declared element order or select a rank within that child. An owning payload moves with its resident. The provider can return an ordinary scalar through its supported Surface interface. [Core slice ordering](../../core/std/slice_natural_order.vive)
 
 A Core provider can use ordinary cached-key slice helpers with either disposable keys or explicit key settlement. It completes key disposal or settlement before moving residents and retains the original child order on projection, scratch-allocation or settlement refusal. These helpers add no Surface syntax or collection lowering. [Core cached-key calls](../../core/spec/SPEC.md#static-procedure-bindings)
 

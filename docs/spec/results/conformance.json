@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.98",
-  "contract_revision": 109,
+  "edition": "0.1-draft.100",
+  "contract_revision": 111,
   "passed": true,
-  "git_base": "d613bf86e98e7a44a9f9ddd4df96eb2e7d706096",
-  "reviewed_core_revision": "d613bf86e98e7a44a9f9ddd4df96eb2e7d706096",
+  "git_base": "6739a3408775923a13abf491cdadc122b3de94f5",
+  "reviewed_core_revision": "6739a3408775923a13abf491cdadc122b3de94f5",
   "fixture_paths": [
     "core/spec/examples/packed-word-window.vive",
     "core/bench/utf8-mutate/window-wrong-view.vive",
@@ -239,7 +239,8 @@
     "core/bench/optimizer/reach-memory/forwarded-load.vive",
     "core/bench/static-methods/receiver.vive",
     "core/bench/static-methods/finite-receiver.vive",
-    "core/bench/static-methods/unbounded-receiver.vive"
+    "core/bench/static-methods/unbounded-receiver.vive",
+    "core/bench/slice-bound-sort/natural-order.vive"
   ],
   "fixtures": [
     {
@@ -1645,6 +1646,12 @@
       "profile": "storage",
       "outcome": "passed",
       "expected": "negative"
+    },
+    {
+      "id": "natural-order-mutable-slice",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "positive"
     }
   ],
   "bounded_sum_oracle_inputs": [
@@ -1721,7 +1728,8 @@
     "shared-call-target",
     "worker-shared-bytes",
     "receiver",
-    "finite-receiver"
+    "finite-receiver",
+    "natural-order"
   ],
   "native_rust_host_inputs": [
     "0",

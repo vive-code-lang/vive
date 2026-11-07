@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.99 / contract 110.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `d613bf86e98e7a44a9f9ddd4df96eb2e7d706096`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.100 / contract 111.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `6739a3408775923a13abf491cdadc122b3de94f5`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -696,6 +696,8 @@ An ordinary generic procedure can also use `bind`. Only its defining module may 
 A method may declare one or two leading live `mutslice<T>` formals. Its concrete implementation MUST declare the corresponding mutable children and preserve them on both ordinary exits. A valid binding can call other checked child procedures and use child-relative edits. Calls through different nominal policies may select private procedures with the same name in different modules. The declaration query reports the authored child types and the concrete policy tuples. [Mutable chunk policy](../std/slice_chunks_mut.vive) · [Two private implementations](examples/storage-bound-child.vive)
 
 A declaration query reports exact tuples in `methodBindings`. A method with receiver bindings also reports `methodReceiverBindings`, with each receiver type and its `keyParams` and `orderParams` in the method’s public parameter names. The binding grants callers access to the method while the implementation keeps its declared visibility. The library’s [slice ordering operation](../std/slice_order_by.vive) uses this facility to compare borrowed residents with a caller-owned policy. A successful comparator returns the [Ordering](../std/ordering.vive) type defined in the standard library. Its only values are less, equal and greater. Use `order_refs` for structural order, `order_words` for unsigned words, or the three named constructors. `order_code` consumes the result and returns 0, 1 or 2 respectively. External modules cannot pack an arbitrary word into an Ordering. A comparator’s ordinary refusal leaves the sorted-result slot vacant.
+
+A lexical mutable child can use its element type’s declared order. `slice_sort` is stable. `slice_sort_unstable` sorts in place. `slice_select_nth_unstable` places the element of the requested zero-based rank in its sorted position and partitions the child around it. An out-of-range rank refuses before moving any resident. Each move carries the complete resident, including owned fields outside the ordering projection. The sibling retains its original order. [Library](../std/slice_natural_order.vive) · [Executable example](../bench/slice-bound-sort/natural-order.vive)
 
 The [cached-key slice helpers](../std/slice_stable_by.vive) bind `cache_key<P,T,K:ord>`. Projection runs at most once per resident; a child of length zero or one requires none. `slice_sort_by_cached_key` uses normally disposable keys. `slice_sort_by_cached_key_with_settlement` instead binds `settle_cached_key<P,K:ord>` to a procedure that consumes its key on both ordinary exits. It settles every acquired key even if one settlement refuses. Both variants finish key disposal or settlement before the first resident moves. Projection, scratch-allocation and settlement refusal preserve the original child and encounter order. These are ordinary library calls under the existing static binding, borrow and outcome rules. The key needs borrowed ordering, without a structural-key requirement. [Independent Rust, ownership and allocation checks](../bench/slice-bound-sort/README.md)
 
@@ -1937,6 +1939,7 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/Vive/Core/TableCheck.lean](../Vive/Core/TableCheck.lean) |
 | [core/Vive/Core/Loans.lean](../Vive/Core/Loans.lean) |
 | [core/std/stable_sort.vive](../std/stable_sort.vive) |
+| [core/std/slice_natural_order.vive](../std/slice_natural_order.vive) |
 | [core/std/slice_stable_by.vive](../std/slice_stable_by.vive) |
 | [core/std/binary_heap.vive](../std/binary_heap.vive) |
 | [core/std/search.vive](../std/search.vive) |

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "d613bf86e98e7a44a9f9ddd4df96eb2e7d706096",
+  "reviewed_commit": "6739a3408775923a13abf491cdadc122b3de94f5",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -215,6 +215,9 @@
     },
     {
       "path": "core/std/stable_sort.vive"
+    },
+    {
+      "path": "core/std/slice_natural_order.vive"
     },
     {
       "path": "core/std/slice_stable_by.vive"
@@ -2398,5 +2401,5 @@
       "path": "core/runtime/host_text.h"
     }
   ],
-  "review_reason": "Reviewed nominal receiver calls and package admission dependencies, original resource duties and caller-visible projections under VC-004, VC-007 and VC-012. Surface providers keep their supported syntax and scalar ABI."
+  "review_reason": "Reviewed declared-order mutable slice sorting and rank selection, original resident custody and the scalar provider boundary. Contract 110 Surface admission and its pending runtime work remain separately recorded."
 }
