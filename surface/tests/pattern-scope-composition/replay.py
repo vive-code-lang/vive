@@ -416,7 +416,7 @@ class Replay:
                 closure.append((path,text))
             same(len(closure),offered['source_count'],'incomplete materialized provider closure')
             root=(tree/HERE/'providers/reader-variant.vive' if name=='variant' else tree/root_recipe['path'])
-            same(closure[0][0],root,'provider entry is not first closure member')
+            need(closure[0][0]==root,'provider entry is not first closure member')
             self.check(root,'provider-'+name+'-check')
             snapshot=self.snapshot(root,'provider-'+name+'-snapshot',closure)
             canonical=(json.dumps(snapshot['interface'],sort_keys=True,ensure_ascii=False,separators=(',',':'),allow_nan=False)+'\n').encode()
