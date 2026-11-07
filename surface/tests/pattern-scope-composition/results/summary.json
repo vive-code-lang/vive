@@ -71,9 +71,10 @@
   },
   "separate_followups": {
     "Python_mode_fix": "c30c3bf1cb5a95a59b6a22934b93d516daea1dff;3host tests per mode and3actual Source checks modes0/1/2; no new native observations",
-    "optimized_products": "157actor receiver committed, unrun",
-    "normal_tools": "e149619ea contract and58actor receiver committed, unrun",
-    "module_values": "5c6b893e8 source-informed unmasked additions, unrun"
+    "summary": "surface/tests/pattern-scope-composition/results/followups-summary.json",
+    "optimized_products": "157 actual commands passed at28c6; exact products permit historical runtime reuse, not fresh optimized native observations",
+    "normal_tools": "58 actual commands/10 precise refusals per Python mode passed at28c6",
+    "module_and_edited_values": "70 commands/10Reference/14native/six retirements passed atce8f; independent module5c6/e149 literals; original20/809 unchanged"
   },
-  "limits": "Finite informed composition histories, including explicit-match controls, real Reader/WordGroup payload guards and physical native cleanup. No general helper-call trace, clone allocation instrumentation in runtime, public CLI/edit pass, fresh optimized Source/native run, static Core parity, native theorem, performance/size or minimum2x result."
+  "limits": "Finite informed primary composition histories. Followup tool/runtime observations have separate producers, profiles and trust limits in their linked summary. No general helper-call trace, runtime clone-allocation instrumentation, static Core parity, native theorem, performance/size, whole-agent or minimum2x claim."
 }

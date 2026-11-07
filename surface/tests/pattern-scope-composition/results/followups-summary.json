@@ -1,0 +1,98 @@
+{
+  "schema": "surface-pattern-scope-followups/1",
+  "status": "passed-targets-and-standard-restore-saved-inspection-pending",
+  "issue": 313,
+  "source_producer": "28c6c4f1394a7176e288dd015c5ac591af87f71c",
+  "runtime_producer": "ce8f679340fcfc4578ff39afe102248c9376bd9c",
+  "installation": {
+    "actual_incremental_build": "5d8dd9d14ad0ee5f5df065f4926bcf4e2762dce5",
+    "Core_tree": "f98cf8aa54e78a6624b172588fe17af15c31c8b1",
+    "approval": "5266bb8dd8a96a1c3121dc137229376d2226d1d1",
+    "intake": "d5801e3a7feaca95b6f39e216d476ce6f16170ea",
+    "executables": "All three exact pre/post bytes and identity6 unchanged; actual successful incremental invocation, not newly relinked/cold/reproducible binaries.",
+    "theorem_audit": "9906 public theorem declarations; only propext, Quot.sound, Classical.choice; not native compiler refinement."
+  },
+  "optimized_products": {
+    "actors": 157,
+    "actual_Source_optimization": 1,
+    "Source_mode_markers": 59,
+    "complete_Core_and_maps": 28,
+    "complete_snapshots": 36,
+    "whole_C_exports": 26,
+    "fresh_Reference": 0,
+    "fresh_native": 0,
+    "report_blob": "45e67ad99d797d3f42127629740df19101f6b545",
+    "reuse": "Historical normal7c102Reference/204native only by complete product correspondence"
+  },
+  "normal_tools": {
+    "actors_per_mode": 58,
+    "precise_refusals_per_mode": 10,
+    "modes": [
+      "normal",
+      "optimized"
+    ],
+    "normal_report_blob": "30565759b7dcefa6f85a2a4d804b227f0ddc44e8",
+    "optimized_report_blob": "5ee3ea4d3c80a5fa575fbac909cc2423eaa435c1",
+    "runtime_executed": false,
+    "nested_dependencies": "Real serialized Lake dependency builds and declaration queries; no zero-build or nested command-count claim."
+  },
+  "followthrough": {
+    "actors": 70,
+    "Reference": 10,
+    "native": 14,
+    "module": {
+      "Reference": 4,
+      "native": 8,
+      "modes": [
+        "O0",
+        "O2"
+      ]
+    },
+    "actual_edited_file": {
+      "Reference": 6,
+      "native": 6,
+      "modes": [
+        "O2"
+      ],
+      "new_answer": "Ok9; two other Err0/cleanup histories explicitly reused"
+    },
+    "retired_ELFs": 6,
+    "allocated_bytes_reclaimed": 147456,
+    "remaining_outputs": [],
+    "report_blob": "f6007467404037cefbf9c9f194794b6891a46ae3",
+    "prerequisite_reader": "Complete157 product/mode/stream and58 preservation/handoff recount; reviewed producer/tool/OS trust for full58 API/context semantics, not a new independent full58 semantic auditor.",
+    "independent_normal809_audit": "passed before and after actual runtime"
+  },
+  "source_cost": {
+    "summary": "surface/tests/pattern-scope-composition/SOURCE-COST.md",
+    "removed_tokens": 27,
+    "scope": "Surface-to-Surface only; roughly8percent root/4.5percent joined provider, not minimum2x/direct-Core/whole-agent acceptance"
+  },
+  "retention": {
+    "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05",
+    "group": "pattern-scope",
+    "assets": [
+      {
+        "asset": "surface-pattern-scope-completed-followups-20261107.tar.gz",
+        "members": 996,
+        "raw_bytes": 11797308,
+        "archive_bytes": 1524921,
+        "sha256": "7bb1635e1fe0f6b4e279ac7c611467fe2c9aa72318b9cb185cacaecf9c90f13f"
+      },
+      {
+        "asset": "surface-pattern-scope-followthrough-70-20261107.tar.gz",
+        "members": 219,
+        "raw_bytes": 13705785,
+        "archive_bytes": 1710625,
+        "sha256": "5fb483d6cfb23be4b3257c23d9a3c3b27281406d927a54f8c11b397728c946ba"
+      }
+    ],
+    "standard_restore": "all1215 disjoint members exact bytes/modes",
+    "restored_saved_inspection": "pending; restored copies are not original edited transactions or original inodes"
+  },
+  "limits": [
+    "Finite informed development cases; original20/809 and maskedC09 remain unchanged.",
+    "No new grammar/Core operation/ABI/runtime root, native theorem, sanitizer cohort, general resource proof or cost/performance/deployment claim.",
+    "Same-function/owning/VariantCall exclusions remain in the current compiler; next same-function proposal is unimplemented."
+  ]
+}

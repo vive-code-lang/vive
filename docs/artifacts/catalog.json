@@ -763,6 +763,22 @@
       "bytes": 21721020,
       "source_revision": "e2ad2989f829a49718b87ee622823510de941477",
       "provenance": "Saved-reader/corruption and separately labeled post-primary mode controls; not a fresh native run at the catalog revision."
+    },
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "surface-pattern-scope-completed-followups-20261107.tar.gz",
+      "directory": "docs/research/results/surface-pattern-scope",
+      "bytes": 11797308,
+      "source_revision": "28c6c4f1394a7176e288dd015c5ac591af87f71c",
+      "provenance": "Completed bounded followup; original run/tool identities remain historical. Restored file copies do not retain original inodes or edited-transaction authority."
+    },
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "surface-pattern-scope-followthrough-70-20261107.tar.gz",
+      "directory": "docs/research/results/surface-pattern-scope",
+      "bytes": 13705785,
+      "source_revision": "ce8f679340fcfc4578ff39afe102248c9376bd9c",
+      "provenance": "Completed bounded followup; original run/tool identities remain historical. Restored file copies do not retain original inodes or edited-transaction authority."
     }
   ],
   "embedded-build-inputs": [
