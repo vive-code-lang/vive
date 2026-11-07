@@ -26,3 +26,5 @@ The borrowed-removal replay used the original `remove_cost.vive` with its import
 Restore the observations with `python3 scripts/artifacts.py restore stdlib-collection-api-checks --from release`. [Raw qualification data](https://github.com/vive-code-lang/vive/releases/download/evidence-2026-11-05/stdlib-collection-api-checks-20261106.tar.gz)
 
 [Borrowed hash removal and map projections](hash-and-iterators.md) covers the subsequent keyed removal and iterator checks.
+
+The [scoped-sort direction comparison](scoped-direction.md) measures ordered runs and isolates the effect of worker placement on mixed keys.
