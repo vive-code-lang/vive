@@ -25,11 +25,19 @@ The original exact-build-tree branch remains valid; other trees require a new
 review. Actual ab2/e4 provenance and `c.core_tree` stay unchanged, with current
 tree correspondence recorded separately. This does not refresh old measurements.
 
-`check_core_review.py` exercises both positive branches and seven causal refusals
+The separately fixed [collection intake](core-intake.json) admits Core tree
+`4b109a5c` only for E05's exact no-import Reader provider. It checks all 22
+changed path blobs/modes and sixteen unchanged compiler/runtime/tool/build and
+embedded-input records. Library and benchmark changes are not described as
+documentation-only. Future trees and other profiles still refuse; the actual
+ab2/e4 tools are not relabelled as a fresh build.
+
+`check_core_review.py` exercises three positive branches and fifteen causal refusals
 using read-only Git and controlled metadata faults. Run it normally and with
 `python -O`; it loads only the selected correspondence function and executes no
 compiler, grader or model target. Fresh full grader calibration remains required
-before the new supplied-context study.
+before the new supplied-context study. The input-projection idea for avoiding
+irrelevant future reviews remains research, not an implemented guard relaxation.
 
 Every target retains argv, environment, binary output streams and first failure.
 Three frozen E05 after histories check ordinary Err0, caller-selected close9 and
