@@ -1,0 +1,21 @@
+resource Receipt id:word
+
+proc observed in id:word out?:word ok = out err =
+  locals n:word receipt:Receipt initial:word selected:Fast loan:ref<Fast> value:word
+  set n id
+  pack receipt n
+  set initial 0
+  pack selected initial
+  ref.local loan selected
+  call hold receipt loan value -> finish refused
+refused:
+  set value 0
+finish:
+  drop loan
+  drop selected
+  unpack receipt n
+  add out n value
+  drop n
+  drop value
+  return ok
+end

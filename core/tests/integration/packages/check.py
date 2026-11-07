@@ -261,6 +261,40 @@ def helper_objects(work):
     assert symbol["bump"] in observe(consumer, "mixed-objects", (13, 10), work/"consumer-cache")
 
 
+def held_callback(work):
+    provider, client = work/"callbacks", work/"receipt-client"
+    provider.mkdir()
+    client.mkdir()
+    library = provider/"lib.vive"
+    callbacks = (ROOT/"core/bench/static-methods/callbacks.vive").read_text()
+    library.write_text(callbacks)
+    (provider/"vive.toml").write_text('[package]\nname="callbacks"\nversion="1"\n')
+    source = (HERE/"held-callback.vive").read_text()
+    for mode, dependency in (("source", 'path="../callbacks"'), ("archive", 'artifact="../callbacks.vpkg"')):
+        cache = work/("receipt-" + mode + "-cache")
+        if mode == "archive":
+            invoke(provider, cache, "pack", "-o", work/"callbacks.vpkg")
+            shutil.rmtree(provider)
+        (client/"vive.toml").write_text('[package]\nname="receipts"\nversion="1"\n[dependencies]\n'
+                                        f'callbacks={{{dependency}}}\n[exports]\nobserved="vive_observed"\n')
+        buyer = client/"lib.vive"
+        buyer.write_text(source)
+        output = work/("receipt-" + mode + ".so")
+        invoke(client, cache, "build", "-o", output)
+        observed = ctypes.CDLL(str(output)).vive_observed
+        word = ctypes.c_uint64
+        observed.argtypes = [word, ctypes.POINTER(word)]
+        observed.restype = ctypes.c_bool
+        value = word()
+        assert observed(41, ctypes.byref(value)) and value.value == 48
+        if mode == "source":
+            library.write_text(callbacks.replace("set word 7\n  return ok", "fault"))
+            assert "has no implicit disposer" in invoke(client, cache, "check", success=False)
+            library.write_text(callbacks)
+        buyer.write_text(source.replace("selected:Fast loan:ref<Fast>", "selected:Risk loan:ref<Risk>"))
+        assert "has no implicit disposer" in invoke(client, cache, "check", success=False)
+
+
 def receiver_methods(work):
     provider, client = work/"policies", work/"receiver-client"
     provider.mkdir()
@@ -330,4 +364,5 @@ if __name__ == "__main__":
         propagated_effect(Path(directory))
         helper_objects(Path(directory))
         receiver_methods(Path(directory))
+        held_callback(Path(directory))
     print("Package admission, selective imports, shared specialization, incremental builds and opaque native linkage passed.")
