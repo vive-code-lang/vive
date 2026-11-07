@@ -173,6 +173,16 @@ def main():
 
         with tempfile.TemporaryDirectory(prefix='A-runtime-pure-data-') as temp:
             root = Path(temp); out = root / 'metadata'; out.mkdir()
+            python_data = root / 'selected-python.data'
+            python_data.write_bytes(b'not an executable; association data only')
+            python_record = dict(logical=str(python_data), path=str(python_data))
+            with patch.object(module.sys, 'executable', str(python_data)):
+                module.validate_controller_python(python_record)
+                checked.append('actual-controller-Python-association-positive')
+                refuse('different-controller-logical-alias', lambda: module.validate_controller_python(
+                    dict(logical=str(root / 'other-alias'), path=str(python_data))), 'logical association')
+                refuse('different-controller-canonical-target', lambda: module.validate_controller_python(
+                    dict(logical=str(python_data), path=str(root / 'other-target'))), 'canonical association')
             signal_calls = []
             future_root = root / 'standalone-data'; future_root.mkdir()
             future_out = future_root / '.local/object-model-research/manual-metadata-only'

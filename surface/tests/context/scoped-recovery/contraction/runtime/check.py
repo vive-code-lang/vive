@@ -84,6 +84,12 @@ def identity(path):
     s=path.stat();return [s.st_dev,s.st_ino,s.st_size,s.st_mtime_ns,s.st_ctime_ns,s.st_mode]
 
 
+def validate_controller_python(record):
+    actual = Path(sys.executable).absolute()
+    d.same(str(actual), record['logical'], 'actual controller Python logical association differs')
+    d.same(str(actual.resolve(strict=True)), record['path'], 'actual controller Python canonical association differs')
+
+
 def regular(path):
     d.need(path.is_absolute() and path==path.resolve(strict=True) and not path.is_symlink(),'redirected input')
     with os.fdopen(os.open(path,os.O_RDONLY|os.O_CLOEXEC|os.O_NONBLOCK|getattr(os,'O_NOFOLLOW',0)),'rb') as stream:
@@ -237,6 +243,8 @@ class Controller:
             d.same(regular(path), raw, 'selected/owned bytes changed')
             d.same(identity(path), stamp, 'selected/owned identity changed')
         for name, previous in self.tools_facts.items():
+            if name == 'python':
+                validate_controller_python(previous)
             logical, target = Path(previous['logical']), Path(previous['path'])
             d.same([str(logical.resolve(strict=True)), identity(target),
                     [logical.lstat().st_dev, logical.lstat().st_ino, logical.lstat().st_size,
@@ -290,6 +298,8 @@ class Controller:
         d.same([self.env['LEAN_NUM_THREADS'], self.env['PYTHONDONTWRITEBYTECODE']], ['1', '1'], 'selected environment policy')
         self.tools = {}
         for name, record in self.authority['auxiliary_tools'].items():
+            if name == 'python':
+                validate_controller_python(record)
             logical = Path(record['logical']); target = logical.resolve(strict=True)
             current = facts(target)
             d.need(os.access(logical, os.X_OK), 'auxiliary executable permission')

@@ -27,8 +27,11 @@ external execution selector. Root and the author each passed the initial 40
 guarded pure controls in normal and optimized Python. Independent review then
 found that the actor guard compared a mutable plan row with itself. The repaired
 driver compares complete actor bytes against a separately frozen tuple and
-checks executable/build-output association; Root's 44 controls pass in both modes,
-including an in-place argument mutation. No A actor ran before this repair.
+checks executable/build-output association. A second review bound the actual
+controller interpreter to the selected logical path and canonical file, both
+at intake and subsequent guards; alternate logical aliases refuse. Root's 47
+controls pass in both modes, including in-place argument mutation and interpreter
+association refusals. No A actor ran before these repairs.
 The actual retained helper path also
 passes seven data-only controls per mode: full raw-close and typed-output
 receipts, complete historical file inventory, and targeted corruptions. This
