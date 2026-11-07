@@ -1,0 +1,52 @@
+{
+  "schema": "Root-trusted-origin-variant-encoding-selection/1",
+  "owner": "Shahzad/Codex",
+  "recipe": {
+    "git": "b9080f6f515b00d686b8f7a16069bbf5192f1f85",
+    "path": "surface/tests/context/scope-origins/captured/variants/installation.py",
+    "bytes": 9921,
+    "blob": "1ba17b8a15638775732f5f9f63b3ddd09bcd1dcc"
+  },
+  "identity_selection": {
+    "git": "f35ea7bc7abde3e5be81272e723cff0832e41cf5",
+    "path": "surface/tests/context/scope-origins/captured/variants/identities.json",
+    "bytes": 2001,
+    "blob": "293005d09872ba50f1e5ce9a33b249552eccf31c"
+  },
+  "installations": [
+    {
+      "variant": "N04-absolute-label",
+      "installation": "90b33ecdcd65ae60e35b954f6c0859d52b08ad60",
+      "approval_git": "ce2dcb39b0e3e3c4d673e12b971c1076ceb06590",
+      "approval_path": "surface/tests/context/scope-origins/captured/variants/approvals/N04-absolute-label.json",
+      "approval_blob": "6287890f907229d5b5d0ab951b4c767de998f374",
+      "member_count": 43,
+      "source_bytes": 493257,
+      "output": "/home/shahzad/~~/vive/.local/object-model-research/scoped-origin-variant-encodings/N04-absolute-label"
+    },
+    {
+      "variant": "N04-omitted-trace",
+      "installation": "bff853a9f59061cfd212efc58fd2d2f75e6e685e",
+      "approval_git": "ce2dcb39b0e3e3c4d673e12b971c1076ceb06590",
+      "approval_path": "surface/tests/context/scope-origins/captured/variants/approvals/N04-omitted-trace.json",
+      "approval_blob": "2a2f0152febc20fcb74cb55858e23a377d196064",
+      "member_count": 43,
+      "source_bytes": 493187,
+      "output": "/home/shahzad/~~/vive/.local/object-model-research/scoped-origin-variant-encodings/N04-omitted-trace"
+    },
+    {
+      "variant": "N08-closed-session",
+      "installation": "ff35b3d558b8ec6c78cc6789d932943520c564e6",
+      "approval_git": "ce2dcb39b0e3e3c4d673e12b971c1076ceb06590",
+      "approval_path": "surface/tests/context/scope-origins/captured/variants/approvals/N08-closed-session.json",
+      "approval_blob": "3f03e599921b54466da459481ca577516d241125",
+      "member_count": 43,
+      "source_bytes": 493283,
+      "output": "/home/shahzad/~~/vive/.local/object-model-research/scoped-origin-variant-encodings/N08-closed-session"
+    }
+  ],
+  "authorization": "Encode only these three complete externally approved maps using the fixed recipe, before later read-only controller qualification. No captured member, worker, helper, Source/Core program or query may execute under this selection.",
+  "worker_execution": false,
+  "query_execution": false,
+  "runtime_approval": false
+}
