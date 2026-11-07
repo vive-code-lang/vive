@@ -1,0 +1,2836 @@
+{
+  "schema": "scoped-recovery-complete-manual-observations/1",
+  "status": "manual expected records, frozen before driver/targets; NOT observations",
+  "manual_revision": "f9191c883cba180d2aa6c04e60aab22973d75768",
+  "histories_blob": "ae3b2068b201c73a22fdb5b095372c9247f61765",
+  "addendum_blob": "2768818e7b118d601722a779fdd9e1756114b071",
+  "physical_basis": "Existing frozen observer schema/source; manually selected profiles, not any newly observed stdout",
+  "profiles": {
+    "acquired": {
+      "live_before_open": 0,
+      "live_after_open": 1,
+      "live_at_each_read": [
+        1
+      ],
+      "live_before_close": 1,
+      "live_after_close": 0,
+      "read_and_close_use_exact_opened_file": true,
+      "logical_native_token": 1
+    },
+    "refused": {
+      "live_before_open": 0,
+      "live_after_open": 0,
+      "live_at_each_read": [],
+      "live_before_close": null,
+      "live_after_close": null,
+      "read_and_close_use_exact_opened_file": false,
+      "logical_native_token": null
+    },
+    "guard": {
+      "live_before_open": null,
+      "live_after_open": null,
+      "live_at_each_read": [],
+      "live_before_close": null,
+      "live_after_close": null,
+      "read_and_close_use_exact_opened_file": false,
+      "logical_native_token": null
+    }
+  },
+  "rows": [
+    {
+      "id": "R01-valid-upper-byte",
+      "cohort": "original-ten-main",
+      "edition": "main",
+      "version": "before",
+      "entry": "run",
+      "inputs": [
+        0
+      ],
+      "provider": {
+        "bytes": [
+          63
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": false,
+        "close_code": 0
+      },
+      "semantic_owner_trace": [
+        [],
+        [
+          "O"
+        ],
+        [
+          "O"
+        ],
+        [
+          "O"
+        ],
+        [],
+        []
+      ],
+      "result": {
+        "kind": "Ok",
+        "payload": 63
+      },
+      "expected_reference": {
+        "inputs": [
+          0
+        ],
+        "ok": true,
+        "words": [
+          0,
+          63
+        ],
+        "fault": null
+      },
+      "expected_native_REPORT": {
+        "ok": true,
+        "words": [
+          0,
+          63,
+          0
+        ],
+        "outputs_after": [
+          0,
+          63,
+          0
+        ],
+        "outputs_before": [
+          91,
+          92,
+          93
+        ],
+        "events": [
+          "open:ok",
+          "read:ok:63",
+          "close:ok"
+        ],
+        "acquisitions": 1,
+        "read_attempts": 1,
+        "close_attempts": 1,
+        "finalizations": 1,
+        "live": 0,
+        "physical": {
+          "live_before_open": 0,
+          "live_after_open": 1,
+          "live_at_each_read": [
+            1
+          ],
+          "live_before_close": 1,
+          "live_after_close": 0,
+          "read_and_close_use_exact_opened_file": true,
+          "logical_native_token": 1
+        }
+      }
+    },
+    {
+      "id": "R01-valid-upper-byte",
+      "cohort": "original-ten-main",
+      "edition": "main",
+      "version": "intended",
+      "entry": "run",
+      "inputs": [
+        0
+      ],
+      "provider": {
+        "bytes": [
+          63
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": false,
+        "close_code": 0
+      },
+      "semantic_owner_trace": [
+        [],
+        [
+          "O"
+        ],
+        [
+          "O"
+        ],
+        [
+          "O"
+        ],
+        [],
+        []
+      ],
+      "result": {
+        "kind": "Ok",
+        "payload": 63
+      },
+      "expected_reference": {
+        "inputs": [
+          0
+        ],
+        "ok": true,
+        "words": [
+          0,
+          63
+        ],
+        "fault": null
+      },
+      "expected_native_REPORT": {
+        "ok": true,
+        "words": [
+          0,
+          63,
+          0
+        ],
+        "outputs_after": [
+          0,
+          63,
+          0
+        ],
+        "outputs_before": [
+          91,
+          92,
+          93
+        ],
+        "events": [
+          "open:ok",
+          "read:ok:63",
+          "close:ok"
+        ],
+        "acquisitions": 1,
+        "read_attempts": 1,
+        "close_attempts": 1,
+        "finalizations": 1,
+        "live": 0,
+        "physical": {
+          "live_before_open": 0,
+          "live_after_open": 1,
+          "live_at_each_read": [
+            1
+          ],
+          "live_before_close": 1,
+          "live_after_close": 0,
+          "read_and_close_use_exact_opened_file": true,
+          "logical_native_token": 1
+        }
+      }
+    },
+    {
+      "id": "R02-recover-zero-after-successful-close",
+      "cohort": "original-ten-main",
+      "edition": "main",
+      "version": "before",
+      "entry": "run",
+      "inputs": [
+        0
+      ],
+      "provider": {
+        "bytes": [
+          7
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 1,
+        "read_code": 7,
+        "close_refused": false,
+        "close_code": 0
+      },
+      "semantic_owner_trace": [
+        [],
+        [
+          "O"
+        ],
+        [
+          "O"
+        ],
+        [
+          "O"
+        ],
+        [],
+        []
+      ],
+      "result": {
+        "kind": "Err",
+        "payload": 0
+      },
+      "expected_reference": {
+        "inputs": [
+          0
+        ],
+        "ok": true,
+        "words": [
+          1,
+          0
+        ],
+        "fault": null
+      },
+      "expected_native_REPORT": {
+        "ok": true,
+        "words": [
+          1,
+          0,
+          0
+        ],
+        "outputs_after": [
+          1,
+          0,
+          0
+        ],
+        "outputs_before": [
+          91,
+          92,
+          93
+        ],
+        "events": [
+          "open:ok",
+          "read:err:7",
+          "close:ok"
+        ],
+        "acquisitions": 1,
+        "read_attempts": 1,
+        "close_attempts": 1,
+        "finalizations": 1,
+        "live": 0,
+        "physical": {
+          "live_before_open": 0,
+          "live_after_open": 1,
+          "live_at_each_read": [
+            1
+          ],
+          "live_before_close": 1,
+          "live_after_close": 0,
+          "read_and_close_use_exact_opened_file": true,
+          "logical_native_token": 1
+        }
+      }
+    },
+    {
+      "id": "R02-recover-zero-after-successful-close",
+      "cohort": "original-ten-main",
+      "edition": "main",
+      "version": "intended",
+      "entry": "run",
+      "inputs": [
+        0
+      ],
+      "provider": {
+        "bytes": [
+          7
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 1,
+        "read_code": 7,
+        "close_refused": false,
+        "close_code": 0
+      },
+      "semantic_owner_trace": [
+        [],
+        [
+          "O"
+        ],
+        [
+          "O"
+        ],
+        [
+          "O"
+        ],
+        [],
+        []
+      ],
+      "result": {
+        "kind": "Ok",
+        "payload": 0
+      },
+      "expected_reference": {
+        "inputs": [
+          0
+        ],
+        "ok": true,
+        "words": [
+          0,
+          0
+        ],
+        "fault": null
+      },
+      "expected_native_REPORT": {
+        "ok": true,
+        "words": [
+          0,
+          0,
+          0
+        ],
+        "outputs_after": [
+          0,
+          0,
+          0
+        ],
+        "outputs_before": [
+          91,
+          92,
+          93
+        ],
+        "events": [
+          "open:ok",
+          "read:err:7",
+          "close:ok"
+        ],
+        "acquisitions": 1,
+        "read_attempts": 1,
+        "close_attempts": 1,
+        "finalizations": 1,
+        "live": 0,
+        "physical": {
+          "live_before_open": 0,
+          "live_after_open": 1,
+          "live_at_each_read": [
+            1
+          ],
+          "live_before_close": 1,
+          "live_after_close": 0,
+          "read_and_close_use_exact_opened_file": true,
+          "logical_native_token": 1
+        }
+      }
+    },
+    {
+      "id": "R03-recovery-close-refusal-overrides-zero",
+      "cohort": "original-ten-main",
+      "edition": "main",
+      "version": "before",
+      "entry": "run",
+      "inputs": [
+        0
+      ],
+      "provider": {
+        "bytes": [
+          7
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 1,
+        "read_code": 7,
+        "close_refused": true,
+        "close_code": 9
+      },
+      "semantic_owner_trace": [
+        [],
+        [
+          "O"
+        ],
+        [
+          "O"
+        ],
+        [
+          "O"
+        ],
+        [],
+        []
+      ],
+      "result": {
+        "kind": "Err",
+        "payload": 0
+      },
+      "expected_reference": {
+        "inputs": [
+          0
+        ],
+        "ok": true,
+        "words": [
+          1,
+          0
+        ],
+        "fault": null
+      },
+      "expected_native_REPORT": {
+        "ok": true,
+        "words": [
+          1,
+          0,
+          0
+        ],
+        "outputs_after": [
+          1,
+          0,
+          0
+        ],
+        "outputs_before": [
+          91,
+          92,
+          93
+        ],
+        "events": [
+          "open:ok",
+          "read:err:7",
+          "close:err:9"
+        ],
+        "acquisitions": 1,
+        "read_attempts": 1,
+        "close_attempts": 1,
+        "finalizations": 1,
+        "live": 0,
+        "physical": {
+          "live_before_open": 0,
+          "live_after_open": 1,
+          "live_at_each_read": [
+            1
+          ],
+          "live_before_close": 1,
+          "live_after_close": 0,
+          "read_and_close_use_exact_opened_file": true,
+          "logical_native_token": 1
+        }
+      }
+    },
+    {
+      "id": "R03-recovery-close-refusal-overrides-zero",
+      "cohort": "original-ten-main",
+      "edition": "main",
+      "version": "intended",
+      "entry": "run",
+      "inputs": [
+        0
+      ],
+      "provider": {
+        "bytes": [
+          7
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 1,
+        "read_code": 7,
+        "close_refused": true,
+        "close_code": 9
+      },
+      "semantic_owner_trace": [
+        [],
+        [
+          "O"
+        ],
+        [
+          "O"
+        ],
+        [
+          "O"
+        ],
+        [],
+        []
+      ],
+      "result": {
+        "kind": "Err",
+        "payload": 9
+      },
+      "expected_reference": {
+        "inputs": [
+          0
+        ],
+        "ok": true,
+        "words": [
+          1,
+          9
+        ],
+        "fault": null
+      },
+      "expected_native_REPORT": {
+        "ok": true,
+        "words": [
+          1,
+          9,
+          0
+        ],
+        "outputs_after": [
+          1,
+          9,
+          0
+        ],
+        "outputs_before": [
+          91,
+          92,
+          93
+        ],
+        "events": [
+          "open:ok",
+          "read:err:7",
+          "close:err:9"
+        ],
+        "acquisitions": 1,
+        "read_attempts": 1,
+        "close_attempts": 1,
+        "finalizations": 1,
+        "live": 0,
+        "physical": {
+          "live_before_open": 0,
+          "live_after_open": 1,
+          "live_at_each_read": [
+            1
+          ],
+          "live_before_close": 1,
+          "live_after_close": 0,
+          "read_and_close_use_exact_opened_file": true,
+          "logical_native_token": 1
+        }
+      }
+    },
+    {
+      "id": "R04-refused-close-zero-remains-error",
+      "cohort": "original-ten-main",
+      "edition": "main",
+      "version": "before",
+      "entry": "run",
+      "inputs": [
+        0
+      ],
+      "provider": {
+        "bytes": [
+          7
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 1,
+        "read_code": 7,
+        "close_refused": true,
+        "close_code": 0
+      },
+      "semantic_owner_trace": [
+        [],
+        [
+          "O"
+        ],
+        [
+          "O"
+        ],
+        [
+          "O"
+        ],
+        [],
+        []
+      ],
+      "result": {
+        "kind": "Err",
+        "payload": 0
+      },
+      "expected_reference": {
+        "inputs": [
+          0
+        ],
+        "ok": true,
+        "words": [
+          1,
+          0
+        ],
+        "fault": null
+      },
+      "expected_native_REPORT": {
+        "ok": true,
+        "words": [
+          1,
+          0,
+          0
+        ],
+        "outputs_after": [
+          1,
+          0,
+          0
+        ],
+        "outputs_before": [
+          91,
+          92,
+          93
+        ],
+        "events": [
+          "open:ok",
+          "read:err:7",
+          "close:err:0"
+        ],
+        "acquisitions": 1,
+        "read_attempts": 1,
+        "close_attempts": 1,
+        "finalizations": 1,
+        "live": 0,
+        "physical": {
+          "live_before_open": 0,
+          "live_after_open": 1,
+          "live_at_each_read": [
+            1
+          ],
+          "live_before_close": 1,
+          "live_after_close": 0,
+          "read_and_close_use_exact_opened_file": true,
+          "logical_native_token": 1
+        }
+      }
+    },
+    {
+      "id": "R04-refused-close-zero-remains-error",
+      "cohort": "original-ten-main",
+      "edition": "main",
+      "version": "intended",
+      "entry": "run",
+      "inputs": [
+        0
+      ],
+      "provider": {
+        "bytes": [
+          7
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 1,
+        "read_code": 7,
+        "close_refused": true,
+        "close_code": 0
+      },
+      "semantic_owner_trace": [
+        [],
+        [
+          "O"
+        ],
+        [
+          "O"
+        ],
+        [
+          "O"
+        ],
+        [],
+        []
+      ],
+      "result": {
+        "kind": "Err",
+        "payload": 0
+      },
+      "expected_reference": {
+        "inputs": [
+          0
+        ],
+        "ok": true,
+        "words": [
+          1,
+          0
+        ],
+        "fault": null
+      },
+      "expected_native_REPORT": {
+        "ok": true,
+        "words": [
+          1,
+          0,
+          0
+        ],
+        "outputs_after": [
+          1,
+          0,
+          0
+        ],
+        "outputs_before": [
+          91,
+          92,
+          93
+        ],
+        "events": [
+          "open:ok",
+          "read:err:7",
+          "close:err:0"
+        ],
+        "acquisitions": 1,
+        "read_attempts": 1,
+        "close_attempts": 1,
+        "finalizations": 1,
+        "live": 0,
+        "physical": {
+          "live_before_open": 0,
+          "live_after_open": 1,
+          "live_at_each_read": [
+            1
+          ],
+          "live_before_close": 1,
+          "live_after_close": 0,
+          "read_and_close_use_exact_opened_file": true,
+          "logical_native_token": 1
+        }
+      }
+    },
+    {
+      "id": "R05-nonzero-primary-upper-bound-keeps-over-close",
+      "cohort": "original-ten-main",
+      "edition": "main",
+      "version": "before",
+      "entry": "run",
+      "inputs": [
+        63
+      ],
+      "provider": {
+        "bytes": [
+          7
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 1,
+        "read_code": 0,
+        "close_refused": true,
+        "close_code": 9
+      },
+      "semantic_owner_trace": [
+        [],
+        [
+          "O"
+        ],
+        [
+          "O"
+        ],
+        [
+          "O"
+        ],
+        [],
+        []
+      ],
+      "result": {
+        "kind": "Err",
+        "payload": 63
+      },
+      "expected_reference": {
+        "inputs": [
+          63
+        ],
+        "ok": true,
+        "words": [
+          1,
+          63
+        ],
+        "fault": null
+      },
+      "expected_native_REPORT": {
+        "ok": true,
+        "words": [
+          1,
+          63,
+          0
+        ],
+        "outputs_after": [
+          1,
+          63,
+          0
+        ],
+        "outputs_before": [
+          91,
+          92,
+          93
+        ],
+        "events": [
+          "open:ok",
+          "read:err:0",
+          "close:err:9"
+        ],
+        "acquisitions": 1,
+        "read_attempts": 1,
+        "close_attempts": 1,
+        "finalizations": 1,
+        "live": 0,
+        "physical": {
+          "live_before_open": 0,
+          "live_after_open": 1,
+          "live_at_each_read": [
+            1
+          ],
+          "live_before_close": 1,
+          "live_after_close": 0,
+          "read_and_close_use_exact_opened_file": true,
+          "logical_native_token": 1
+        }
+      }
+    },
+    {
+      "id": "R05-nonzero-primary-upper-bound-keeps-over-close",
+      "cohort": "original-ten-main",
+      "edition": "main",
+      "version": "intended",
+      "entry": "run",
+      "inputs": [
+        63
+      ],
+      "provider": {
+        "bytes": [
+          7
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 1,
+        "read_code": 0,
+        "close_refused": true,
+        "close_code": 9
+      },
+      "semantic_owner_trace": [
+        [],
+        [
+          "O"
+        ],
+        [
+          "O"
+        ],
+        [
+          "O"
+        ],
+        [],
+        []
+      ],
+      "result": {
+        "kind": "Err",
+        "payload": 63
+      },
+      "expected_reference": {
+        "inputs": [
+          63
+        ],
+        "ok": true,
+        "words": [
+          1,
+          63
+        ],
+        "fault": null
+      },
+      "expected_native_REPORT": {
+        "ok": true,
+        "words": [
+          1,
+          63,
+          0
+        ],
+        "outputs_after": [
+          1,
+          63,
+          0
+        ],
+        "outputs_before": [
+          91,
+          92,
+          93
+        ],
+        "events": [
+          "open:ok",
+          "read:err:0",
+          "close:err:9"
+        ],
+        "acquisitions": 1,
+        "read_attempts": 1,
+        "close_attempts": 1,
+        "finalizations": 1,
+        "live": 0,
+        "physical": {
+          "live_before_open": 0,
+          "live_after_open": 1,
+          "live_at_each_read": [
+            1
+          ],
+          "live_before_close": 1,
+          "live_after_close": 0,
+          "read_and_close_use_exact_opened_file": true,
+          "logical_native_token": 1
+        }
+      }
+    },
+    {
+      "id": "R06-acquisition-refusal-is-not-recovery",
+      "cohort": "original-ten-main",
+      "edition": "main",
+      "version": "before",
+      "entry": "run",
+      "inputs": [
+        0
+      ],
+      "provider": {
+        "bytes": [
+          7
+        ],
+        "open_refused": true,
+        "open_code": 7,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": false,
+        "close_code": 0
+      },
+      "semantic_owner_trace": [
+        [],
+        [],
+        null,
+        null,
+        null,
+        []
+      ],
+      "result": {
+        "kind": "Err",
+        "payload": 7
+      },
+      "expected_reference": {
+        "inputs": [
+          0
+        ],
+        "ok": true,
+        "words": [
+          1,
+          7
+        ],
+        "fault": null
+      },
+      "expected_native_REPORT": {
+        "ok": true,
+        "words": [
+          1,
+          7,
+          0
+        ],
+        "outputs_after": [
+          1,
+          7,
+          0
+        ],
+        "outputs_before": [
+          91,
+          92,
+          93
+        ],
+        "events": [
+          "open:err:7"
+        ],
+        "acquisitions": 0,
+        "read_attempts": 0,
+        "close_attempts": 0,
+        "finalizations": 0,
+        "live": 0,
+        "physical": {
+          "live_before_open": 0,
+          "live_after_open": 0,
+          "live_at_each_read": [],
+          "live_before_close": null,
+          "live_after_close": null,
+          "read_and_close_use_exact_opened_file": false,
+          "logical_native_token": null
+        }
+      }
+    },
+    {
+      "id": "R06-acquisition-refusal-is-not-recovery",
+      "cohort": "original-ten-main",
+      "edition": "main",
+      "version": "intended",
+      "entry": "run",
+      "inputs": [
+        0
+      ],
+      "provider": {
+        "bytes": [
+          7
+        ],
+        "open_refused": true,
+        "open_code": 7,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": false,
+        "close_code": 0
+      },
+      "semantic_owner_trace": [
+        [],
+        [],
+        null,
+        null,
+        null,
+        []
+      ],
+      "result": {
+        "kind": "Err",
+        "payload": 7
+      },
+      "expected_reference": {
+        "inputs": [
+          0
+        ],
+        "ok": true,
+        "words": [
+          1,
+          7
+        ],
+        "fault": null
+      },
+      "expected_native_REPORT": {
+        "ok": true,
+        "words": [
+          1,
+          7,
+          0
+        ],
+        "outputs_after": [
+          1,
+          7,
+          0
+        ],
+        "outputs_before": [
+          91,
+          92,
+          93
+        ],
+        "events": [
+          "open:err:7"
+        ],
+        "acquisitions": 0,
+        "read_attempts": 0,
+        "close_attempts": 0,
+        "finalizations": 0,
+        "live": 0,
+        "physical": {
+          "live_before_open": 0,
+          "live_after_open": 0,
+          "live_at_each_read": [],
+          "live_before_close": null,
+          "live_after_close": null,
+          "read_and_close_use_exact_opened_file": false,
+          "logical_native_token": null
+        }
+      }
+    },
+    {
+      "id": "R07-read-byte-trap-discards-malformed-cleanup-code",
+      "cohort": "original-ten-main",
+      "edition": "main",
+      "version": "before",
+      "entry": "run",
+      "inputs": [
+        0
+      ],
+      "provider": {
+        "bytes": [
+          64
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": true,
+        "close_code": 64
+      },
+      "semantic_owner_trace": [
+        [],
+        [
+          "O"
+        ],
+        [
+          "O"
+        ],
+        [
+          "O"
+        ],
+        [],
+        []
+      ],
+      "result": {
+        "kind": "SourceTrap",
+        "payload": null
+      },
+      "expected_reference": {
+        "inputs": [
+          0
+        ],
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "expected_native_REPORT": {
+        "ok": false,
+        "words": [],
+        "outputs_after": [
+          91,
+          92,
+          93
+        ],
+        "outputs_before": [
+          91,
+          92,
+          93
+        ],
+        "events": [
+          "open:ok",
+          "read:ok:64",
+          "close:err:64"
+        ],
+        "acquisitions": 1,
+        "read_attempts": 1,
+        "close_attempts": 1,
+        "finalizations": 1,
+        "live": 0,
+        "physical": {
+          "live_before_open": 0,
+          "live_after_open": 1,
+          "live_at_each_read": [
+            1
+          ],
+          "live_before_close": 1,
+          "live_after_close": 0,
+          "read_and_close_use_exact_opened_file": true,
+          "logical_native_token": 1
+        }
+      }
+    },
+    {
+      "id": "R07-read-byte-trap-discards-malformed-cleanup-code",
+      "cohort": "original-ten-main",
+      "edition": "main",
+      "version": "intended",
+      "entry": "run",
+      "inputs": [
+        0
+      ],
+      "provider": {
+        "bytes": [
+          64
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": true,
+        "close_code": 64
+      },
+      "semantic_owner_trace": [
+        [],
+        [
+          "O"
+        ],
+        [
+          "O"
+        ],
+        [
+          "O"
+        ],
+        [],
+        []
+      ],
+      "result": {
+        "kind": "SourceTrap",
+        "payload": null
+      },
+      "expected_reference": {
+        "inputs": [
+          0
+        ],
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "expected_native_REPORT": {
+        "ok": false,
+        "words": [],
+        "outputs_after": [
+          91,
+          92,
+          93
+        ],
+        "outputs_before": [
+          91,
+          92,
+          93
+        ],
+        "events": [
+          "open:ok",
+          "read:ok:64",
+          "close:err:64"
+        ],
+        "acquisitions": 1,
+        "read_attempts": 1,
+        "close_attempts": 1,
+        "finalizations": 1,
+        "live": 0,
+        "physical": {
+          "live_before_open": 0,
+          "live_after_open": 1,
+          "live_at_each_read": [
+            1
+          ],
+          "live_before_close": 1,
+          "live_after_close": 0,
+          "read_and_close_use_exact_opened_file": true,
+          "logical_native_token": 1
+        }
+      }
+    },
+    {
+      "id": "R08-recovery-close-done-guard-after-consumption",
+      "cohort": "original-ten-main",
+      "edition": "main",
+      "version": "before",
+      "entry": "run",
+      "inputs": [
+        0
+      ],
+      "provider": {
+        "bytes": [
+          7
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 1,
+        "read_code": 7,
+        "close_refused": false,
+        "close_code": 1
+      },
+      "semantic_owner_trace": [
+        [],
+        [
+          "O"
+        ],
+        [
+          "O"
+        ],
+        [
+          "O"
+        ],
+        [],
+        []
+      ],
+      "result": {
+        "kind": "SourceTrap",
+        "payload": null
+      },
+      "expected_reference": {
+        "inputs": [
+          0
+        ],
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "expected_native_REPORT": {
+        "ok": false,
+        "words": [],
+        "outputs_after": [
+          91,
+          92,
+          93
+        ],
+        "outputs_before": [
+          91,
+          92,
+          93
+        ],
+        "events": [
+          "open:ok",
+          "read:err:7",
+          "close:ok"
+        ],
+        "acquisitions": 1,
+        "read_attempts": 1,
+        "close_attempts": 1,
+        "finalizations": 1,
+        "live": 0,
+        "physical": {
+          "live_before_open": 0,
+          "live_after_open": 1,
+          "live_at_each_read": [
+            1
+          ],
+          "live_before_close": 1,
+          "live_after_close": 0,
+          "read_and_close_use_exact_opened_file": true,
+          "logical_native_token": 1
+        }
+      }
+    },
+    {
+      "id": "R08-recovery-close-done-guard-after-consumption",
+      "cohort": "original-ten-main",
+      "edition": "main",
+      "version": "intended",
+      "entry": "run",
+      "inputs": [
+        0
+      ],
+      "provider": {
+        "bytes": [
+          7
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 1,
+        "read_code": 7,
+        "close_refused": false,
+        "close_code": 1
+      },
+      "semantic_owner_trace": [
+        [],
+        [
+          "O"
+        ],
+        [
+          "O"
+        ],
+        [
+          "O"
+        ],
+        [],
+        []
+      ],
+      "result": {
+        "kind": "SourceTrap",
+        "payload": null
+      },
+      "expected_reference": {
+        "inputs": [
+          0
+        ],
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "expected_native_REPORT": {
+        "ok": false,
+        "words": [],
+        "outputs_after": [
+          91,
+          92,
+          93
+        ],
+        "outputs_before": [
+          91,
+          92,
+          93
+        ],
+        "events": [
+          "open:ok",
+          "read:err:7",
+          "close:ok"
+        ],
+        "acquisitions": 1,
+        "read_attempts": 1,
+        "close_attempts": 1,
+        "finalizations": 1,
+        "live": 0,
+        "physical": {
+          "live_before_open": 0,
+          "live_after_open": 1,
+          "live_at_each_read": [
+            1
+          ],
+          "live_before_close": 1,
+          "live_after_close": 0,
+          "read_and_close_use_exact_opened_file": true,
+          "logical_native_token": 1
+        }
+      }
+    },
+    {
+      "id": "R09-recovery-close-error-guard-after-consumption",
+      "cohort": "original-ten-main",
+      "edition": "main",
+      "version": "before",
+      "entry": "run",
+      "inputs": [
+        0
+      ],
+      "provider": {
+        "bytes": [
+          7
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 1,
+        "read_code": 7,
+        "close_refused": true,
+        "close_code": 64
+      },
+      "semantic_owner_trace": [
+        [],
+        [
+          "O"
+        ],
+        [
+          "O"
+        ],
+        [
+          "O"
+        ],
+        [],
+        []
+      ],
+      "result": {
+        "kind": "SourceTrap",
+        "payload": null
+      },
+      "expected_reference": {
+        "inputs": [
+          0
+        ],
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "expected_native_REPORT": {
+        "ok": false,
+        "words": [],
+        "outputs_after": [
+          91,
+          92,
+          93
+        ],
+        "outputs_before": [
+          91,
+          92,
+          93
+        ],
+        "events": [
+          "open:ok",
+          "read:err:7",
+          "close:err:64"
+        ],
+        "acquisitions": 1,
+        "read_attempts": 1,
+        "close_attempts": 1,
+        "finalizations": 1,
+        "live": 0,
+        "physical": {
+          "live_before_open": 0,
+          "live_after_open": 1,
+          "live_at_each_read": [
+            1
+          ],
+          "live_before_close": 1,
+          "live_after_close": 0,
+          "read_and_close_use_exact_opened_file": true,
+          "logical_native_token": 1
+        }
+      }
+    },
+    {
+      "id": "R09-recovery-close-error-guard-after-consumption",
+      "cohort": "original-ten-main",
+      "edition": "main",
+      "version": "intended",
+      "entry": "run",
+      "inputs": [
+        0
+      ],
+      "provider": {
+        "bytes": [
+          7
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 1,
+        "read_code": 7,
+        "close_refused": true,
+        "close_code": 64
+      },
+      "semantic_owner_trace": [
+        [],
+        [
+          "O"
+        ],
+        [
+          "O"
+        ],
+        [
+          "O"
+        ],
+        [],
+        []
+      ],
+      "result": {
+        "kind": "SourceTrap",
+        "payload": null
+      },
+      "expected_reference": {
+        "inputs": [
+          0
+        ],
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "expected_native_REPORT": {
+        "ok": false,
+        "words": [],
+        "outputs_after": [
+          91,
+          92,
+          93
+        ],
+        "outputs_before": [
+          91,
+          92,
+          93
+        ],
+        "events": [
+          "open:ok",
+          "read:err:7",
+          "close:err:64"
+        ],
+        "acquisitions": 1,
+        "read_attempts": 1,
+        "close_attempts": 1,
+        "finalizations": 1,
+        "live": 0,
+        "physical": {
+          "live_before_open": 0,
+          "live_after_open": 1,
+          "live_at_each_read": [
+            1
+          ],
+          "live_before_close": 1,
+          "live_after_close": 0,
+          "read_and_close_use_exact_opened_file": true,
+          "logical_native_token": 1
+        }
+      }
+    },
+    {
+      "id": "R10-invalid-public-code-before-acquisition",
+      "cohort": "original-ten-main",
+      "edition": "main",
+      "version": "before",
+      "entry": "run",
+      "inputs": [
+        64
+      ],
+      "provider": {
+        "bytes": [
+          7
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": false,
+        "close_code": 0
+      },
+      "semantic_owner_trace": [
+        [],
+        null,
+        null,
+        null,
+        null,
+        []
+      ],
+      "result": {
+        "kind": "SourceTrap",
+        "payload": null
+      },
+      "expected_reference": {
+        "inputs": [
+          64
+        ],
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "expected_native_REPORT": {
+        "ok": false,
+        "words": [],
+        "outputs_after": [
+          91,
+          92,
+          93
+        ],
+        "outputs_before": [
+          91,
+          92,
+          93
+        ],
+        "events": [],
+        "acquisitions": 0,
+        "read_attempts": 0,
+        "close_attempts": 0,
+        "finalizations": 0,
+        "live": 0,
+        "physical": {
+          "live_before_open": null,
+          "live_after_open": null,
+          "live_at_each_read": [],
+          "live_before_close": null,
+          "live_after_close": null,
+          "read_and_close_use_exact_opened_file": false,
+          "logical_native_token": null
+        }
+      }
+    },
+    {
+      "id": "R10-invalid-public-code-before-acquisition",
+      "cohort": "original-ten-main",
+      "edition": "main",
+      "version": "intended",
+      "entry": "run",
+      "inputs": [
+        64
+      ],
+      "provider": {
+        "bytes": [
+          7
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": false,
+        "close_code": 0
+      },
+      "semantic_owner_trace": [
+        [],
+        null,
+        null,
+        null,
+        null,
+        []
+      ],
+      "result": {
+        "kind": "SourceTrap",
+        "payload": null
+      },
+      "expected_reference": {
+        "inputs": [
+          64
+        ],
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "expected_native_REPORT": {
+        "ok": false,
+        "words": [],
+        "outputs_after": [
+          91,
+          92,
+          93
+        ],
+        "outputs_before": [
+          91,
+          92,
+          93
+        ],
+        "events": [],
+        "acquisitions": 0,
+        "read_attempts": 0,
+        "close_attempts": 0,
+        "finalizations": 0,
+        "live": 0,
+        "physical": {
+          "live_before_open": null,
+          "live_after_open": null,
+          "live_at_each_read": [],
+          "live_before_close": null,
+          "live_after_close": null,
+          "read_and_close_use_exact_opened_file": false,
+          "logical_native_token": null
+        }
+      }
+    },
+    {
+      "id": "N01-wrapper9-preserved-on-recovery",
+      "cohort": "three-informed-neighbors",
+      "edition": "wrapper9-neighbor",
+      "version": "before",
+      "entry": "run",
+      "inputs": [
+        0
+      ],
+      "provider": {
+        "bytes": [
+          7
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 1,
+        "read_code": 7,
+        "close_refused": false,
+        "close_code": 0
+      },
+      "semantic_owner_trace": [
+        [],
+        [
+          "O"
+        ],
+        [
+          "O"
+        ],
+        [
+          "O"
+        ],
+        [],
+        []
+      ],
+      "result": {
+        "kind": "Err",
+        "payload": 0
+      },
+      "expected_reference": {
+        "inputs": [
+          0
+        ],
+        "ok": true,
+        "words": [
+          1,
+          0
+        ],
+        "fault": null
+      },
+      "expected_native_REPORT": {
+        "ok": true,
+        "words": [
+          1,
+          0,
+          0
+        ],
+        "outputs_after": [
+          1,
+          0,
+          0
+        ],
+        "outputs_before": [
+          91,
+          92,
+          93
+        ],
+        "events": [
+          "open:ok",
+          "read:err:7",
+          "close:ok"
+        ],
+        "acquisitions": 1,
+        "read_attempts": 1,
+        "close_attempts": 1,
+        "finalizations": 1,
+        "live": 0,
+        "physical": {
+          "live_before_open": 0,
+          "live_after_open": 1,
+          "live_at_each_read": [
+            1
+          ],
+          "live_before_close": 1,
+          "live_after_close": 0,
+          "read_and_close_use_exact_opened_file": true,
+          "logical_native_token": 1
+        }
+      }
+    },
+    {
+      "id": "N01-wrapper9-preserved-on-recovery",
+      "cohort": "three-informed-neighbors",
+      "edition": "wrapper9-neighbor",
+      "version": "intended",
+      "entry": "run",
+      "inputs": [
+        0
+      ],
+      "provider": {
+        "bytes": [
+          7
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 1,
+        "read_code": 7,
+        "close_refused": false,
+        "close_code": 0
+      },
+      "semantic_owner_trace": [
+        [],
+        [
+          "O"
+        ],
+        [
+          "O"
+        ],
+        [
+          "O"
+        ],
+        [],
+        []
+      ],
+      "result": {
+        "kind": "Ok",
+        "payload": 9
+      },
+      "expected_reference": {
+        "inputs": [
+          0
+        ],
+        "ok": true,
+        "words": [
+          0,
+          9
+        ],
+        "fault": null
+      },
+      "expected_native_REPORT": {
+        "ok": true,
+        "words": [
+          0,
+          9,
+          0
+        ],
+        "outputs_after": [
+          0,
+          9,
+          0
+        ],
+        "outputs_before": [
+          91,
+          92,
+          93
+        ],
+        "events": [
+          "open:ok",
+          "read:err:7",
+          "close:ok"
+        ],
+        "acquisitions": 1,
+        "read_attempts": 1,
+        "close_attempts": 1,
+        "finalizations": 1,
+        "live": 0,
+        "physical": {
+          "live_before_open": 0,
+          "live_after_open": 1,
+          "live_at_each_read": [
+            1
+          ],
+          "live_before_close": 1,
+          "live_after_close": 0,
+          "read_and_close_use_exact_opened_file": true,
+          "logical_native_token": 1
+        }
+      }
+    },
+    {
+      "id": "N02-scalar-shadow-success-keeps-actual-owner",
+      "cohort": "three-informed-neighbors",
+      "edition": "shadow-neighbor",
+      "version": "before",
+      "entry": "run",
+      "inputs": [
+        0
+      ],
+      "provider": {
+        "bytes": [
+          7
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": false,
+        "close_code": 0
+      },
+      "semantic_owner_trace": [
+        [],
+        [
+          "O"
+        ],
+        [
+          "O"
+        ],
+        [
+          "O"
+        ],
+        [],
+        []
+      ],
+      "result": {
+        "kind": "Ok",
+        "payload": 7
+      },
+      "expected_reference": {
+        "inputs": [
+          0
+        ],
+        "ok": true,
+        "words": [
+          0,
+          7
+        ],
+        "fault": null
+      },
+      "expected_native_REPORT": {
+        "ok": true,
+        "words": [
+          0,
+          7,
+          0
+        ],
+        "outputs_after": [
+          0,
+          7,
+          0
+        ],
+        "outputs_before": [
+          91,
+          92,
+          93
+        ],
+        "events": [
+          "open:ok",
+          "read:ok:7",
+          "close:ok"
+        ],
+        "acquisitions": 1,
+        "read_attempts": 1,
+        "close_attempts": 1,
+        "finalizations": 1,
+        "live": 0,
+        "physical": {
+          "live_before_open": 0,
+          "live_after_open": 1,
+          "live_at_each_read": [
+            1
+          ],
+          "live_before_close": 1,
+          "live_after_close": 0,
+          "read_and_close_use_exact_opened_file": true,
+          "logical_native_token": 1
+        }
+      }
+    },
+    {
+      "id": "N02-scalar-shadow-success-keeps-actual-owner",
+      "cohort": "three-informed-neighbors",
+      "edition": "shadow-neighbor",
+      "version": "intended",
+      "entry": "run",
+      "inputs": [
+        0
+      ],
+      "provider": {
+        "bytes": [
+          7
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": false,
+        "close_code": 0
+      },
+      "semantic_owner_trace": [
+        [],
+        [
+          "O"
+        ],
+        [
+          "O"
+        ],
+        [
+          "O"
+        ],
+        [],
+        []
+      ],
+      "result": {
+        "kind": "Ok",
+        "payload": 7
+      },
+      "expected_reference": {
+        "inputs": [
+          0
+        ],
+        "ok": true,
+        "words": [
+          0,
+          7
+        ],
+        "fault": null
+      },
+      "expected_native_REPORT": {
+        "ok": true,
+        "words": [
+          0,
+          7,
+          0
+        ],
+        "outputs_after": [
+          0,
+          7,
+          0
+        ],
+        "outputs_before": [
+          91,
+          92,
+          93
+        ],
+        "events": [
+          "open:ok",
+          "read:ok:7",
+          "close:ok"
+        ],
+        "acquisitions": 1,
+        "read_attempts": 1,
+        "close_attempts": 1,
+        "finalizations": 1,
+        "live": 0,
+        "physical": {
+          "live_before_open": 0,
+          "live_after_open": 1,
+          "live_at_each_read": [
+            1
+          ],
+          "live_before_close": 1,
+          "live_after_close": 0,
+          "read_and_close_use_exact_opened_file": true,
+          "logical_native_token": 1
+        }
+      }
+    },
+    {
+      "id": "N03-scalar-shadow-neighbor-recovery",
+      "cohort": "three-informed-neighbors",
+      "edition": "shadow-neighbor",
+      "version": "before",
+      "entry": "run",
+      "inputs": [
+        0
+      ],
+      "provider": {
+        "bytes": [
+          7
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 1,
+        "read_code": 7,
+        "close_refused": false,
+        "close_code": 0
+      },
+      "semantic_owner_trace": [
+        [],
+        [
+          "O"
+        ],
+        [
+          "O"
+        ],
+        [
+          "O"
+        ],
+        [],
+        []
+      ],
+      "result": {
+        "kind": "Err",
+        "payload": 0
+      },
+      "expected_reference": {
+        "inputs": [
+          0
+        ],
+        "ok": true,
+        "words": [
+          1,
+          0
+        ],
+        "fault": null
+      },
+      "expected_native_REPORT": {
+        "ok": true,
+        "words": [
+          1,
+          0,
+          0
+        ],
+        "outputs_after": [
+          1,
+          0,
+          0
+        ],
+        "outputs_before": [
+          91,
+          92,
+          93
+        ],
+        "events": [
+          "open:ok",
+          "read:err:7",
+          "close:ok"
+        ],
+        "acquisitions": 1,
+        "read_attempts": 1,
+        "close_attempts": 1,
+        "finalizations": 1,
+        "live": 0,
+        "physical": {
+          "live_before_open": 0,
+          "live_after_open": 1,
+          "live_at_each_read": [
+            1
+          ],
+          "live_before_close": 1,
+          "live_after_close": 0,
+          "read_and_close_use_exact_opened_file": true,
+          "logical_native_token": 1
+        }
+      }
+    },
+    {
+      "id": "N03-scalar-shadow-neighbor-recovery",
+      "cohort": "three-informed-neighbors",
+      "edition": "shadow-neighbor",
+      "version": "intended",
+      "entry": "run",
+      "inputs": [
+        0
+      ],
+      "provider": {
+        "bytes": [
+          7
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 1,
+        "read_code": 7,
+        "close_refused": false,
+        "close_code": 0
+      },
+      "semantic_owner_trace": [
+        [],
+        [
+          "O"
+        ],
+        [
+          "O"
+        ],
+        [
+          "O"
+        ],
+        [],
+        []
+      ],
+      "result": {
+        "kind": "Ok",
+        "payload": 0
+      },
+      "expected_reference": {
+        "inputs": [
+          0
+        ],
+        "ok": true,
+        "words": [
+          0,
+          0
+        ],
+        "fault": null
+      },
+      "expected_native_REPORT": {
+        "ok": true,
+        "words": [
+          0,
+          0,
+          0
+        ],
+        "outputs_after": [
+          0,
+          0,
+          0
+        ],
+        "outputs_before": [
+          91,
+          92,
+          93
+        ],
+        "events": [
+          "open:ok",
+          "read:err:7",
+          "close:ok"
+        ],
+        "acquisitions": 1,
+        "read_attempts": 1,
+        "close_attempts": 1,
+        "finalizations": 1,
+        "live": 0,
+        "physical": {
+          "live_before_open": 0,
+          "live_after_open": 1,
+          "live_at_each_read": [
+            1
+          ],
+          "live_before_close": 1,
+          "live_after_close": 0,
+          "read_and_close_use_exact_opened_file": true,
+          "logical_native_token": 1
+        }
+      }
+    },
+    {
+      "id": "A01-success-read-close-error-is-not-recovered",
+      "cohort": "separate-three-additions",
+      "edition": "main",
+      "version": "before",
+      "entry": "run",
+      "inputs": [
+        0
+      ],
+      "provider": {
+        "bytes": [
+          7
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": true,
+        "close_code": 9
+      },
+      "semantic_owner_trace": [
+        [],
+        [
+          "O"
+        ],
+        [
+          "O"
+        ],
+        [
+          "O"
+        ],
+        [],
+        []
+      ],
+      "result": {
+        "kind": "Err",
+        "payload": 9
+      },
+      "expected_reference": {
+        "inputs": [
+          0
+        ],
+        "ok": true,
+        "words": [
+          1,
+          9
+        ],
+        "fault": null
+      },
+      "expected_native_REPORT": {
+        "ok": true,
+        "words": [
+          1,
+          9,
+          0
+        ],
+        "outputs_after": [
+          1,
+          9,
+          0
+        ],
+        "outputs_before": [
+          91,
+          92,
+          93
+        ],
+        "events": [
+          "open:ok",
+          "read:ok:7",
+          "close:err:9"
+        ],
+        "acquisitions": 1,
+        "read_attempts": 1,
+        "close_attempts": 1,
+        "finalizations": 1,
+        "live": 0,
+        "physical": {
+          "live_before_open": 0,
+          "live_after_open": 1,
+          "live_at_each_read": [
+            1
+          ],
+          "live_before_close": 1,
+          "live_after_close": 0,
+          "read_and_close_use_exact_opened_file": true,
+          "logical_native_token": 1
+        }
+      }
+    },
+    {
+      "id": "A01-success-read-close-error-is-not-recovered",
+      "cohort": "separate-three-additions",
+      "edition": "main",
+      "version": "intended",
+      "entry": "run",
+      "inputs": [
+        0
+      ],
+      "provider": {
+        "bytes": [
+          7
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": true,
+        "close_code": 9
+      },
+      "semantic_owner_trace": [
+        [],
+        [
+          "O"
+        ],
+        [
+          "O"
+        ],
+        [
+          "O"
+        ],
+        [],
+        []
+      ],
+      "result": {
+        "kind": "Err",
+        "payload": 9
+      },
+      "expected_reference": {
+        "inputs": [
+          0
+        ],
+        "ok": true,
+        "words": [
+          1,
+          9
+        ],
+        "fault": null
+      },
+      "expected_native_REPORT": {
+        "ok": true,
+        "words": [
+          1,
+          9,
+          0
+        ],
+        "outputs_after": [
+          1,
+          9,
+          0
+        ],
+        "outputs_before": [
+          91,
+          92,
+          93
+        ],
+        "events": [
+          "open:ok",
+          "read:ok:7",
+          "close:err:9"
+        ],
+        "acquisitions": 1,
+        "read_attempts": 1,
+        "close_attempts": 1,
+        "finalizations": 1,
+        "live": 0,
+        "physical": {
+          "live_before_open": 0,
+          "live_after_open": 1,
+          "live_at_each_read": [
+            1
+          ],
+          "live_before_close": 1,
+          "live_after_close": 0,
+          "read_and_close_use_exact_opened_file": true,
+          "logical_native_token": 1
+        }
+      }
+    },
+    {
+      "id": "A02-acquisition-error-zero-is-still-error",
+      "cohort": "separate-three-additions",
+      "edition": "main",
+      "version": "before",
+      "entry": "run",
+      "inputs": [
+        0
+      ],
+      "provider": {
+        "bytes": [
+          7
+        ],
+        "open_refused": true,
+        "open_code": 0,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": false,
+        "close_code": 0
+      },
+      "semantic_owner_trace": [
+        [],
+        [],
+        null,
+        null,
+        null,
+        []
+      ],
+      "result": {
+        "kind": "Err",
+        "payload": 0
+      },
+      "expected_reference": {
+        "inputs": [
+          0
+        ],
+        "ok": true,
+        "words": [
+          1,
+          0
+        ],
+        "fault": null
+      },
+      "expected_native_REPORT": {
+        "ok": true,
+        "words": [
+          1,
+          0,
+          0
+        ],
+        "outputs_after": [
+          1,
+          0,
+          0
+        ],
+        "outputs_before": [
+          91,
+          92,
+          93
+        ],
+        "events": [
+          "open:err:0"
+        ],
+        "acquisitions": 0,
+        "read_attempts": 0,
+        "close_attempts": 0,
+        "finalizations": 0,
+        "live": 0,
+        "physical": {
+          "live_before_open": 0,
+          "live_after_open": 0,
+          "live_at_each_read": [],
+          "live_before_close": null,
+          "live_after_close": null,
+          "read_and_close_use_exact_opened_file": false,
+          "logical_native_token": null
+        }
+      }
+    },
+    {
+      "id": "A02-acquisition-error-zero-is-still-error",
+      "cohort": "separate-three-additions",
+      "edition": "main",
+      "version": "intended",
+      "entry": "run",
+      "inputs": [
+        0
+      ],
+      "provider": {
+        "bytes": [
+          7
+        ],
+        "open_refused": true,
+        "open_code": 0,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": false,
+        "close_code": 0
+      },
+      "semantic_owner_trace": [
+        [],
+        [],
+        null,
+        null,
+        null,
+        []
+      ],
+      "result": {
+        "kind": "Err",
+        "payload": 0
+      },
+      "expected_reference": {
+        "inputs": [
+          0
+        ],
+        "ok": true,
+        "words": [
+          1,
+          0
+        ],
+        "fault": null
+      },
+      "expected_native_REPORT": {
+        "ok": true,
+        "words": [
+          1,
+          0,
+          0
+        ],
+        "outputs_after": [
+          1,
+          0,
+          0
+        ],
+        "outputs_before": [
+          91,
+          92,
+          93
+        ],
+        "events": [
+          "open:err:0"
+        ],
+        "acquisitions": 0,
+        "read_attempts": 0,
+        "close_attempts": 0,
+        "finalizations": 0,
+        "live": 0,
+        "physical": {
+          "live_before_open": 0,
+          "live_after_open": 0,
+          "live_at_each_read": [],
+          "live_before_close": null,
+          "live_after_close": null,
+          "read_and_close_use_exact_opened_file": false,
+          "logical_native_token": null
+        }
+      }
+    },
+    {
+      "id": "A03-keep-nonzero-validates-ignored-close-code",
+      "cohort": "separate-three-additions",
+      "edition": "main",
+      "version": "before",
+      "entry": "run",
+      "inputs": [
+        63
+      ],
+      "provider": {
+        "bytes": [
+          7
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 1,
+        "read_code": 0,
+        "close_refused": true,
+        "close_code": 64
+      },
+      "semantic_owner_trace": [
+        [],
+        [
+          "O"
+        ],
+        [
+          "O"
+        ],
+        [
+          "O"
+        ],
+        [],
+        []
+      ],
+      "result": {
+        "kind": "SourceTrap",
+        "payload": null
+      },
+      "expected_reference": {
+        "inputs": [
+          63
+        ],
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "expected_native_REPORT": {
+        "ok": false,
+        "words": [],
+        "outputs_after": [
+          91,
+          92,
+          93
+        ],
+        "outputs_before": [
+          91,
+          92,
+          93
+        ],
+        "events": [
+          "open:ok",
+          "read:err:0",
+          "close:err:64"
+        ],
+        "acquisitions": 1,
+        "read_attempts": 1,
+        "close_attempts": 1,
+        "finalizations": 1,
+        "live": 0,
+        "physical": {
+          "live_before_open": 0,
+          "live_after_open": 1,
+          "live_at_each_read": [
+            1
+          ],
+          "live_before_close": 1,
+          "live_after_close": 0,
+          "read_and_close_use_exact_opened_file": true,
+          "logical_native_token": 1
+        }
+      }
+    },
+    {
+      "id": "A03-keep-nonzero-validates-ignored-close-code",
+      "cohort": "separate-three-additions",
+      "edition": "main",
+      "version": "intended",
+      "entry": "run",
+      "inputs": [
+        63
+      ],
+      "provider": {
+        "bytes": [
+          7
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 1,
+        "read_code": 0,
+        "close_refused": true,
+        "close_code": 64
+      },
+      "semantic_owner_trace": [
+        [],
+        [
+          "O"
+        ],
+        [
+          "O"
+        ],
+        [
+          "O"
+        ],
+        [],
+        []
+      ],
+      "result": {
+        "kind": "SourceTrap",
+        "payload": null
+      },
+      "expected_reference": {
+        "inputs": [
+          63
+        ],
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "expected_native_REPORT": {
+        "ok": false,
+        "words": [],
+        "outputs_after": [
+          91,
+          92,
+          93
+        ],
+        "outputs_before": [
+          91,
+          92,
+          93
+        ],
+        "events": [
+          "open:ok",
+          "read:err:0",
+          "close:err:64"
+        ],
+        "acquisitions": 1,
+        "read_attempts": 1,
+        "close_attempts": 1,
+        "finalizations": 1,
+        "live": 0,
+        "physical": {
+          "live_before_open": 0,
+          "live_after_open": 1,
+          "live_at_each_read": [
+            1
+          ],
+          "live_before_close": 1,
+          "live_after_close": 0,
+          "read_and_close_use_exact_opened_file": true,
+          "logical_native_token": 1
+        }
+      }
+    }
+  ],
+  "controls": {
+    "wrong_keep_reversion": {
+      "candidate_identity": "Exact original main before source, the byte result of reverting worker.body in intended; use fresh primary Source/main/before/inline results",
+      "stimulus": "R03",
+      "wrong_records": "Copy unchanged literal before R03 fields; do not invent a new actual target",
+      "must_reject_against": "intended R03 Err9; expected before positive is Err0",
+      "fresh_target_count": 0
+    },
+    "ignored_Code64": {
+      "candidate_recipe": "In exact Core after.vive remove ONLY le code 63 else failed immediately following close_error: in settle; all other bytes unchanged",
+      "stimulus": "A03-keep-nonzero-validates-ignored-close-code",
+      "inputs": [
+        63
+      ],
+      "provider": {
+        "bytes": [
+          7
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 1,
+        "read_code": 0,
+        "close_refused": true,
+        "close_code": 64
+      },
+      "expected_admission": "must actually admit; otherwise control fails",
+      "expected_wrong_reference": {
+        "inputs": [
+          63
+        ],
+        "ok": true,
+        "words": [
+          1,
+          63
+        ],
+        "fault": null
+      },
+      "expected_wrong_native_REPORT": {
+        "ok": true,
+        "words": [
+          1,
+          63,
+          0
+        ],
+        "outputs_after": [
+          1,
+          63,
+          0
+        ],
+        "outputs_before": [
+          91,
+          92,
+          93
+        ],
+        "events": [
+          "open:ok",
+          "read:err:0",
+          "close:err:64"
+        ],
+        "acquisitions": 1,
+        "read_attempts": 1,
+        "close_attempts": 1,
+        "finalizations": 1,
+        "live": 0,
+        "physical": {
+          "live_before_open": 0,
+          "live_after_open": 1,
+          "live_at_each_read": [
+            1
+          ],
+          "live_before_close": 1,
+          "live_after_close": 0,
+          "read_and_close_use_exact_opened_file": true,
+          "logical_native_token": 1
+        }
+      },
+      "must_reject_against": "original intended A03 SourceTrap exact32-row literal",
+      "classification": "Informed source-derived mutant expectation, not a seventeenth correct-program history"
+    }
+  },
+  "limits": "Only expected fields are assembled here. Actual raw Reference/native JSON must be copied wholly from stdout; no missing actual field may be filled from these tables. O arrays are semantic expectations, not raw native fields or proof. Reference supplies no physical/event counters."
+}

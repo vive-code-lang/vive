@@ -1,0 +1,40 @@
+{
+  "schema": "scoped-recovery-proposed-runtime-counts/1",
+  "status": "plan-only-unrun",
+  "primary": {
+    "artifact_groups": 18,
+    "Source_units": 12,
+    "handwritten_Core_units": 6,
+    "commands": 652,
+    "Source_actors": 30,
+    "Core_checks": 212,
+    "snapshots": 20,
+    "grant_denials": 48,
+    "C_exports": 18,
+    "C_builds": 36,
+    "Reference": 96,
+    "native": 192,
+    "ELF_retirements": 36
+  },
+  "ignored_code_mutant": {
+    "artifact_groups": 1,
+    "commands": 10,
+    "Core_checks": 3,
+    "snapshots": 1,
+    "grant_denials": 2,
+    "C_exports": 1,
+    "C_builds": 1,
+    "Reference": 1,
+    "native": 1,
+    "ELF_retirements": 1
+  },
+  "selected_total": {
+    "commands": 662,
+    "Reference": 97,
+    "native": 193,
+    "C_builds": 37,
+    "ELF_retirements": 37
+  },
+  "wrong_keep_reversion": "uses current primary execution of identical admitted before code, no new command/result counted",
+  "unselected": "typed-owner misuse, extra raw calibration, readErr64, source-O products, sanitizers/Rust/application/agent/editor/captured work"
+}
