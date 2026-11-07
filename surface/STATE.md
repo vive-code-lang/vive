@@ -30,12 +30,36 @@ the prepared checkout passes1,897 full Python tests in471.822s at `36b0c7196`.
 The paired specification check passes20 contracts/42 features/24 profiles/799
 reviewed sources. No grammar, Core operation, ABI or runtime root changed.
 
-The exact Source delta is frozen at `8bb6368d7`. New receivers are committed
-for452 normal-Source product-comparison actors,58 ordinary tool actors per
-selected mode and47 actual edited-file actors. **Those gates remain unrun.**
-The last requires the actual compiled-engine editor transaction,6 Reference/6
-O2 native observations and2 safely retired outputs; a frozen after-file or
-restored inode cannot substitute for the transaction.
+The exact Source delta is frozen at `8bb6368d7`. The separate
+[follow-up gates](tests/pattern-in-scope/results/followups-summary.json) now pass:
+
+| Gate | Producing revision | Result |
+| --- | --- | --- |
+| Normal Source products | `ab9ed05a6` | 452 commands; 80 complete Core/map/C pairs; 84 full snapshots |
+| Ordinary CLI/editor | `ab9ed05a6` | 58 commands and ten precise refusals in each Python mode |
+| Actual edited-file execution | `f38e43c6a` | 47 commands; six Reference/six native O2 observations; two outputs retired |
+
+All 204 normal-product Source children record optimization 0 before compiler
+imports. Product equality reuses historical execution; it adds no new native
+observations. The edited-file gate uses the original compiled-engine atomic
+transaction pair, approved at `f38e43c6a`, rather than a template or restored
+inode. It preserves edited Ok(9), error zero over cleanup failure and one
+cleanup on a produced Byte(64) trap. The qualification process and all owned-output
+consumers finished; the two retirements recovered 49,152 allocated bytes.
+
+The follow-up and Source-fix assets pass download, standard restore and every
+member byte/mode check. The bounded restored follow-up reader checks 94 raw
+streams and twelve complete manual observations. Its first container-format
+mistakes are retained; the actual 47-actor producer passed first try. This reader
+is not a full independent CLI/interface/C-metadata auditor or execution proof.
+
+The next internal experiment is frozen at `5b051a1dd`: [scoped authored
+origins](tests/context/scope-origins/PLAN.md), with 29 manual facts and seventeen
+fault/refusal groups. Implementation proceeds in an isolated checkout. The
+selected producer is default-off and the consumer stays internal; public
+context, captured installations, editor authority and default marked-unit
+unavailability remain unchanged. No origin test pass or new guarantee is
+claimed before the implementation and its separate qualification.
 
 Source admission remains one scalar Result pattern after one private `using`
 marker in a root-defined immediate block, with one simultaneous live owner.
@@ -80,21 +104,19 @@ No new Core source or installation change accompanies #318.
 
 ## Continue in this order
 
-1. Publish the tested checkpoint and confirm message-board delivery. Keep raw
-   evidence immutable; retain Source-fix/build captures separately.
-2. Run the452-actor [normal product gate](tests/pattern-in-scope/normal-products/README.md)
-   at a clean fixed revision. All80 Core/maps/C products and full snapshots/APIs
-   must correspond before reusing the original optimized runtime observations.
-3. Run the [ordinary editor gate](tests/pattern-in-scope/normal-tools/README.md)
-   and [actual edited-file follow-through](tests/pattern-in-scope/edited-runtime/README.md),
-   with externally selected completed receipts and exact live-pair identities.
-4. Select the next useful capability/context task. Consider compositional
-   immediate patterns under compiler budgets and faithful authored custody
-   origins; neither is a selected new public rule or fact/edit authority.
-5. Reassess strong direct-Core and whole-agent costs after behavior qualification.
-   The informed Source screen's27% helper reduction is about14% with the provider.
-   It does not establish the minimum2× Core/agent target. Preserve the negative
-   E05 result; do not repeat its already successful tiny paid edit.
+1. Publish the qualified checkpoint and confirm message-board delivery. Preserve
+   the four immutable follow-up runs, original transaction pair and release assets.
+2. Implement the frozen default-off origin producer and separate internal index.
+   Require exact manual facts, final Binding correspondence, synthetic-edge
+   exclusion, stale-model checks and unchanged ordinary Source behavior.
+3. Review both specs where affected and qualify complete default-off/on products
+   before reusing runtime evidence. Public captured context and mixed-body editing
+   require their own later source/provider/compiler freshness and actual-edit gates.
+4. Keep compositional immediate patterns as a distinct later candidate under
+   existing budgets; do not replace the current limit with an arbitrary fixed two.
+5. Reassess strong direct-Core and whole-agent costs on a useful repair task.
+   Preserve the negative E05 result and minimum 2× target. Archive the earlier
+   build/audit raw captures separately; actual fbc build metadata is already retained.
 
 ## Recovery and verification
 
@@ -107,4 +129,6 @@ active context; their exact records remain available at immutable revisions.
 Regenerate/check paired spec HTML after reference edits. Build the atlas before
 its link check, and finish the build before browser checks. Keep the approved
 Butter & Ink/Golden Swing design. Current Core cache and captured-query tools
-remain needed for imminent integration; no Cargo/Rust outputs were created.
+remain needed for subsequent integration; no Cargo/Rust outputs were created.
+The completed source-only checkout was safely retired, recovering 251,056,128
+allocated bytes after its commits and sole ignored fixture were retained.

@@ -1,6 +1,6 @@
 {
   "schema": "pattern-in-scope-qualified-runtime-summary/1",
-  "status": "passed-bounded-optimized-runtime-with-normal-products-and-tools-open",
+  "status": "passed-bounded-optimized-runtime-and-qualified-followups",
   "issue": 316,
   "runtime": {
     "producer": "fbdfa48b58332ddb9609f63fa8a54d77f275aa64",
@@ -99,15 +99,14 @@
     },
     "closed_review_git": "8bb6368d709e6fd105ee9a0f94bb45c848e78d5f",
     "closed_review_blob": "bc4c22070f4c73e18ebdb71f4bcdf3065794b47b",
-    "raw_evidence_retention": "pending-separate-source-fix-asset",
-    "limits": "Actual committed Source tests; existing budgets/diagnostic order/admitted products remain. No fresh runtime on this fix yet; complete product correspondence remains open."
+    "raw_evidence_retention": "passed-separate-source-fix-asset-see-source-fix-summary.json",
+    "limits": "Original Source tests and budgets remain distinct from later452 product correspondence and47 actual edited-wrapper actors. The original fbdfa runtime is not relabelled."
   },
   "remaining": [
-    "452 normal-Source complete Core/map/snapshot/C product-correspondence actors under the closed #318 delta",
-    "58 actual ordinary CLI/editor actors per selected Python mode",
-    "47 actual edited-file actors: six Reference/six O2 native/two retired ELFs",
-    "Separate Source-fix/build-prerequisite raw retention; primary and verification assets are verified",
-    "Strong direct-Core and held-out whole-agent costs; minimum2x remains open"
+    "Earlier build/audit raw-stream retention; actual fbc build metadata is already in primary evidence.",
+    "Broader owning/VariantCall/resource/loop/import profiles and public scoped facts remain unqualified.",
+    "Strong direct-Core and held-out whole-agent costs; minimum2x remains open."
   ],
-  "limits": "Finite informed cohorts only. No owning/VariantCall/transition runtime, broader resource coverage, native refinement proof, sanitizer, performance/size, full-language completion, held-out or whole-agent/minimum2x result. Historical C12 and all original expected values remain unchanged."
+  "limits": "Finite informed cohorts only. No owning/VariantCall/transition runtime, broader resource coverage, native refinement proof, sanitizer, performance/size, full-language completion, held-out or whole-agent/minimum2x result. Historical C12 and all original expected values remain unchanged.",
+  "followups_summary": "surface/tests/pattern-in-scope/results/followups-summary.json"
 }

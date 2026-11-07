@@ -1,6 +1,12 @@
-# Normal Source product correspondence — UNRUN
+# Normal Source product correspondence
 
-This receiver adds a452-actor gate:204 normal Source actors (34 checks,
+The actual gate passes at `ab9ed05a6`: all 452 actors, 80 complete Core/map/C
+pairs and 84 full snapshots. All 204 Source preimport receipts record mode 0.
+See the [qualified follow-up summary](../results/followups-summary.json) for
+original pins and verified release restore. This reuses historical runtime;
+it adds no fresh Reference/native observation.
+
+This receiver defines a 452-actor gate:204 normal Source actors (34 checks,
 34 full APIs,40 selected APIs,80 inline/shared emissions,16 precise refusals),
 84 Core checks,84 complete snapshots and80 actual C exports. All Source
 children must demonstrate optimization0 before importing the compiler.
@@ -41,6 +47,6 @@ stops; there is no runtime fallback or broad normalization. Historical352
 Reference/704 native observations are reusable only after complete correspondence,
 and remain historical. This gate does not repeat the240 old grant denials.
 
-Only source/AST review has occurred for this receiver. No452-actor pass or
-normal Source/native result is claimed. No public fact/edit basis, native proof,
-performance/cost or whole-agent claim follows. First failures must be retained.
+The actual process exited 0 with all registered products and snapshots checked.
+No public fact/edit basis, native proof, performance/cost or whole-agent claim
+follows. Preserve the original runtime producer and all first failures.

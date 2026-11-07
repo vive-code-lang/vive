@@ -80,6 +80,8 @@ Its [Source-fix summary](results/source-fix-summary.json) links the original
 crashes, independent regressions, actual tests and byte-verified release restore;
 it preserves their distinct producers and first failures.
 [Normal products](normal-products/README.md), [ordinary tools](normal-tools/README.md)
-and [actual edited-file execution](edited-runtime/README.md) have frozen receivers
-and remain unrun. Their successes must not be inferred from the historical
-optimized-Source campaign or from a saved reader running under `-O`.
+and [actual edited-file execution](edited-runtime/README.md) now pass their
+separate actual gates: 452 products, 58 CLI actors per Python mode and 47 edited
+actors with six Reference/six native observations. The [follow-up summary](results/followups-summary.json)
+records their exact producers and verified retention. Their results come from
+those runs, not inference from the historical campaign or a saved reader's mode.

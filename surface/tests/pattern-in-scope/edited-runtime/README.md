@@ -1,4 +1,9 @@
-# Actual edited wrapper histories — UNRUN
+# Actual edited wrapper histories
+
+The actual `f38e43c6a` campaign passes all 47 actors, six Reference/six native
+O2 observations and two safe ELF retirements. The [follow-up summary](../results/followups-summary.json)
+records the exact original transaction, report, first saved-reader corrections
+and verified release restore. No native theorem or public facts authority follows.
 
 This receiver targets only the actual successful compiled-engine edited pair
 from the frozen4c974 ordinary-tool packet. It emits from that actual Source
@@ -20,9 +25,10 @@ tool report and actual compiled edited-runtime handoff; status alone is not
 approval. The bounded tool loader checks streams/plan/preservation/final pair
 associations, not a second full independent implementation of every CLI reply.
 
-Before execution, Root freezes a new exact object at
-`surface/tests/pattern-in-scope/edited-runtime/tool-approval.json` and selects
-its Git/blob outside the request. No such approval is supplied by this commit.
+Root froze the completed transaction at `f38e43c6a` in
+`surface/tests/pattern-in-scope/edited-runtime/tool-approval.json`, blob
+`93005f079e19d85720f29ebe2991a2630d885799`, selected outside the request.
+A new execution still needs an explicitly reviewed actual transaction.
 Its closed schema is:
 
 ```
@@ -70,6 +76,8 @@ Reference SourceTrap is false/fault:null. Native false alone does not classify
 CoreFault. No sanitizer/host/budget/static parity, captured facts/basis/permission,
 native proof, token/performance or whole-agent claim follows.
 
-Only exact-byte/AST/static source checks have run for this added receiver.
-The actual47 gate remains **UNRUN**, pending completed runtime/tool selection.
-No tool approval, report values or target-pass claim is minted here.
+The actual process exited 0; all 47 commands and full manual records validated.
+Both owned outputs were removed with no consumers or remaining files, recovering
+49,152 allocated bytes. Original and standard-restored bounded inspection match
+94 raw streams and twelve complete manual observations. This is saved consistency,
+not a full independent CLI/interface/C-metadata auditor or restored inode authority.

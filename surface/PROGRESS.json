@@ -607,7 +607,9 @@
       "pattern_in_scope_source": "surface/tests/pattern-in-scope/results/source-checks.json",
       "pattern_in_scope_source_counts": "surface/tests/pattern-in-scope/results/source-counts.json",
       "pattern_in_scope_prerequisites": "surface/tests/pattern-in-scope/results/prerequisites.json",
-      "pattern_in_scope_runtime": "surface/tests/pattern-in-scope/results/runtime-summary.json"
+      "pattern_in_scope_runtime": "surface/tests/pattern-in-scope/results/runtime-summary.json",
+      "pattern_in_scope_followups": "surface/tests/pattern-in-scope/results/followups-summary.json",
+      "pattern_in_scope_source_fix": "surface/tests/pattern-in-scope/results/source-fix-summary.json"
     },
     "constraints": [
       "Paired draft99/contract110 adds one root-defined scalar Result pattern after one using marker, one simultaneous owner. Ordinary errors, nonmixed profiles, owning/VariantCall restrictions and raw/final budgets remain. Named sums, imported mixed functions, loops, explicit targets/instances and taking prefix/RHS calls remain temporary exclusions.",
@@ -618,7 +620,7 @@
     "cleanup": {
       "verified_staging_allocated_bytes_reclaimed": 176037888,
       "native_allocated_bytes_reclaimed": 198930432,
-      "retained": "Current approximately2GiB Core Lake cache, actual tools and completed primary runtime remain needed for imminent normal-product/CLI checks. Source-only isolated checkout retained until publication. No Cargo/Rust outputs created.",
+      "retained": "Approximately 2 GiB Core Lake cache and actual tools remain needed for subsequent integration. Original follow-up runs/pair remain immutable. No Cargo/Rust outputs created.",
       "last_staging_retirement_allocated_bytes": 82698240,
       "maintenance_cost_study": {
         "native_outputs_retired": 4,
@@ -642,18 +644,27 @@
         "native_outputs_retired": 160,
         "allocated_bytes_reclaimed": 3948544,
         "remaining_outputs": []
+      },
+      "source_fix_clone": {
+        "allocated_bytes_reclaimed": 251056128,
+        "clean_all_commits_retained_fixture_preserved_no_consumers": true
+      },
+      "pattern_in_scope_edited_runtime": {
+        "native_outputs_retired": 2,
+        "allocated_bytes_reclaimed": 49152,
+        "remaining_outputs": []
       }
     },
-    "status": "optimized-runtime-and-independent-restore-pass-normal-products-next",
-    "published_checkpoint": "fbdfa48b58332ddb9609f63fa8a54d77f275aa64",
-    "summary": "Original fbdfa optimized runtime passes2612 commands/352Reference/704native/80units/160retirements. Independent original/restored audits pass both modes;20coherent data faults refuse with40positives. Later Source#318 repair passes74affected methods normal/-O and1897prepared-root tests. Normal452products/58tools/47edited-runtime remain unrun; primary/verification assets are downloaded and standard-restored with exact bytes/modes.",
+    "status": "bounded-pattern-scope-flow-qualified-internal-origins-in-progress",
+    "published_checkpoint": "ab9ed05a68a6c6b9c60c03f4dfb2c993f104c407",
+    "summary": "The original fbdfa optimized runtime remains 2612 commands/352 Reference/704 native. Normal ab9ed product correspondence passes 452, ordinary CLI/editor passes 58 per Python mode, and actual f38 edited runtime passes 47 with 6 Reference/6 native and 2 retired outputs. Source-fix/follow-up release assets pass download/standard restore; original producers and first helper failures remain distinct. Frozen 5b051 scoped-origin controls precede the isolated default-off internal implementation; no new public facts/admission/ABI or 2x result.",
     "next_design": "surface/PLAN.md",
     "next": [
-      "Publish the tested checkpoint and confirm board delivery; retain deeper Source-fix/build captures separately.",
-      "At a clean fixed revision run452 normal-Source complete Core/map/snapshot/C correspondence actors under the exact reviewed Source fix.",
-      "Qualify58 ordinary CLI/editor actors per selected Python mode and47 actual edited-file actors; preserve actual transaction identities.",
-      "Select a useful context/capability task before new shorthand; current one-pattern/public-facts exclusions remain until a deliberate independent adoption.",
-      "Keep minimum2x direct-Core/whole-agent gates open and preserve the negative E05 result."
+      "Publish and verify the qualified checkpoint broadcast; preserve immutable original runs/transaction pair.",
+      "Implement/review frozen 5b051 default-off scoped-origin producer and separate internal index; require all 29 manual facts/17 fault groups and original legacy controls.",
+      "Qualify unchanged ordinary behavior and complete on/off products before reusing runtime; public captured context and mixed-body editing remain later gates.",
+      "Retain earlier build/audit raw captures separately; actual fbc build JSON is already archived.",
+      "Preserve minimum 2x/negative E05 and measure a useful repair task against equally focused factored Core."
     ],
     "pattern_scope_composition": {
       "issue": 313,
@@ -725,9 +736,23 @@
       "fixed_source_checks": "surface/tests/pattern-in-scope/results/source-checks.json",
       "runtime_summary": "surface/tests/pattern-in-scope/results/runtime-summary.json",
       "source_fix": "62eaa0e16453b44c708b76f8f11c78cd8c222e18",
-      "closed_compiler_review": "8bb6368d709e6fd105ee9a0f94bb45c848e78d5f"
+      "closed_compiler_review": "8bb6368d709e6fd105ee9a0f94bb45c848e78d5f",
+      "followups_summary": "surface/tests/pattern-in-scope/results/followups-summary.json",
+      "source_fix_summary": "surface/tests/pattern-in-scope/results/source-fix-summary.json",
+      "normal_products": "passed452-at-ab9ed",
+      "ordinary_tools": "passed58-per-mode-at-ab9ed",
+      "actual_edited_runtime": "passed47-at-f38"
     },
-    "qualified_code_checkpoint": "36b0c7196a25359f8c8f38b3ecab8d2620f684b3"
+    "qualified_code_checkpoint": "f38e43c6ae6907fa108307cf937dd86c182bde55",
+    "scope_origins": {
+      "contract_freeze": "5b051a1dd0f4b2449f3d8d96a524a2aabed07001",
+      "plan": "surface/tests/context/scope-origins/PLAN.md",
+      "manual_facts": 29,
+      "fault_groups": 17,
+      "status": "isolated-implementation-in-progress-not-qualified",
+      "default_trace": false,
+      "public_context_editor_or_captured_change": false
+    }
   },
   "history": {
     "index": "surface/history/README.md",

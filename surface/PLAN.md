@@ -43,12 +43,24 @@ normally/-O; the prepared checkout passes1,897 Python tests at `36b0c7196`.
 The closed reviewed compiler delta is `8bb6368d7`. No Core operation, ABI, runtime
 root or production syntax default changed.
 
-Next run the frozen452-actor normal-Source complete product gate, then actual
-CLI/editor and edited-file execution. Those receivers are committed and **unrun**.
-Complete Core/map/snapshot/C identity is required to reuse historical execution;
-actual edited-file results need the original editor pair, not template copies.
-Primary/verification release retention passes. Deeper Source-fix/build captures
-and stronger costs remain separate.
+The [follow-up qualification](tests/pattern-in-scope/results/followups-summary.json)
+now passes: 452 normal-Source product actors at `ab9ed05a6`, 58 ordinary CLI/editor
+actors per Python mode, and 47 actual edited-file actors at `f38e43c6a`. All 80
+Core/map/C pairs and 84 complete snapshots correspond before historical runtime
+reuse. The real atomic editor pair passes six Reference/six native observations;
+both owned outputs are retired. Source-fix and follow-up evidence is downloaded,
+standard-restored and byte/mode verified. Original producers and first helper
+failures stay distinct; remaining build/audit raw retention is separate.
+
+Next implement the frozen [internal scoped-origin plan](tests/context/scope-origins/PLAN.md)
+at `5b051a1dd`. Its 29 manual fact expectations and seventeen refusal/fault groups
+precede implementation. A default-off producer and separate internal index must
+preserve ordinary Source behavior and the existing default ambiguous-origin
+refusal. Final checked Binding identities, authored spelling, explicit lineage,
+closed synthetic accounting and stale index/ledger/profile detection are required.
+This selects an internal development experiment, with public context/captured/edit
+exposure and useful-task costs still separately gated. No new public fact basis,
+resource guarantee, production syntax or minimum 2× result follows.
 
 The [source screen](tests/pattern-in-scope/SOURCE-COST.md) counts190/194 pattern
 tokens versus260/266 for the helper, or445/449 versus515/521 with the provider.
@@ -1749,9 +1761,11 @@ removes 27 tokens, about 8% of Source or 4.5% with its provider. Both forms are
 Surface; this does not pass direct-Core or whole-agent minimum 2× acceptance.
 The completed E05 study remains negative. Do not repeat its passing tiny task.
 
-The same-function candidate described above is now implemented and has its
-bounded optimized runtime result. Follow its remaining normal-product, actual
-editor and edited-file gates before widening the profile.
+The same-function candidate described above now passes its bounded optimized
+runtime, normal product correspondence, ordinary editor and actual edited-file
+execution. Preserve those completed producing revisions instead of rerunning
+them as unfinished prerequisites. Internal authored-origin work is next; broader
+language admission stays a separate decision.
 
 A later candidate should avoid replacing the current one-pattern limit with an
 arbitrary permanent two-pattern ceiling. Investigate immediate-block composition

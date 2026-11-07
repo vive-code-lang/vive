@@ -1,11 +1,17 @@
-# Ordinary mixed-worker wrapper tools — UNRUN
+# Ordinary mixed-worker wrapper tools
+
+Both Python modes pass 58 actual outer actors at `ab9ed05a6`, including ten
+precise refusals per mode and two atomic publications with retained 0640 modes.
+The original normal-mode compiled pair supplies the separately qualified
+edited-runtime transaction at `f38e43c6a`. See the [follow-up summary](../results/followups-summary.json)
+for exact producers, physical preservation and verified evidence restore.
 
 The receiver targets the unchanged independent packet at
 4c9740a55fcc2cd2bd5e8386cb77e5bf874c40c9. Only the public run wrapper body
 changes; the private mixed worker, complete before/after programs, APIs,
 context/edit literals and retained0640 Source/provider modes stay frozen.
 
-The planned58 outer actors cover both ordinary engines (29 each), full/public
+The 58 outer actors cover both ordinary engines (29 each), full/public
 APIs, structured/source/auto context, edit inspect/apply and five exact refusals
 per engine: old combined edit token, nonterminal pattern fallback, body-to-EOF
 escape, Source-LF stale revision and provider-LF stale revision. Rejected edits
@@ -29,14 +35,14 @@ After Root commits/selects a clean producing revision, use a fresh task:
   --artifacts "$PWD/.local/object-model-research/pattern-in-scope-normal-tools-normal-01"
 ```
 
-Repeat separately under `python -O -B` with a different fresh output when Root
-authorizes actual execution. No receiver or ordinary CLI has run as part of
-adding this source. There is no58-actor pass or measured tool result yet.
+For a deliberate new replay, select a fresh producing revision and separate
+normal/optimized workspaces. The recorded completed runs retain their original
+revision and transaction identities; do not relabel restored files as live edits.
 
-The proposed edited-runtime handoff verifies only the tool transaction and
-retains the three frozen later behavior literals. The [edited-runtime receiver](../edited-runtime/README.md) is added but
-**unrun**; Root must independently approve the completed tool transaction and
-#316 runtime audit/cleanup before qualifying those actual edited paths.
+The tool handoff verifies only its transaction and retains the three frozen
+behavior literals. The [edited-runtime receiver](../edited-runtime/README.md)
+subsequently passed using Root's exact `f38e43c6a` approval and original pair.
+These remain separate completed runs with distinct evidence and authority.
 No provider operation, Reference/native/client Core admission or model request
 is supplied by this tool receiver. Source-only context revisions remain unbound
 to compiler/provider; there is no captured fact/public basis, new edit/execution
