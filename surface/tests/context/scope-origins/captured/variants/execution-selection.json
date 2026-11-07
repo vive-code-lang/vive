@@ -1,0 +1,163 @@
+{
+  "schema": "Root-trusted-origin-variant-execution/1",
+  "artifacts": "/home/shahzad/~~/vive/.local/object-model-research/scoped-origin-trusted-variants-normal-01",
+  "case_root": "/tmp/vive-origin-trusted-variants-20261107-01",
+  "process_approval": {
+    "git": "9f0965290b976fcf078c164bea7a1db35812a1ff",
+    "path": "surface/tests/cross_layer/process-smoke/approval.json",
+    "bytes": 2076,
+    "blob": "f3b1d26cf8ffc257fed68ca4a40b4d8d8edf37c7"
+  },
+  "interpreter": {
+    "invocation": "/usr/sbin/python3",
+    "canonical": "/usr/bin/python3.12",
+    "bytes": 14384,
+    "blob": "528d52e205e04d36c5e1bda8feab96665636be10",
+    "identity": [
+      2096,
+      231380,
+      14384,
+      1727781350000000000,
+      1777376190380155796,
+      33261
+    ],
+    "logical_identity": [
+      2096,
+      228743,
+      10,
+      1727781350000000000,
+      1777376178348158703,
+      41471
+    ]
+  },
+  "query": {
+    "artifact": {
+      "path": "/home/shahzad/~~/vive/docs/research/results/surface-custody-context/sealed-query/normal/inputs/declarations.elf",
+      "bytes": 37839408,
+      "blob": "720751b17e2af30bb204c480952f007eec9962aa",
+      "identity": [
+        2096,
+        3226408,
+        37839408,
+        1794069844368394279,
+        1794069844368394279,
+        33188
+      ]
+    },
+    "build_record": {
+      "path": "/home/shahzad/~~/vive/docs/research/results/surface-custody-context/integration/core-integration-private-groups/query-build-record.json",
+      "bytes": 106884,
+      "blob": "94f750fb6cdd88930206e962e282fb6b2fd83474",
+      "identity": [
+        2096,
+        3226160,
+        106884,
+        1794069841986121357,
+        1794069841986121357,
+        33188
+      ]
+    }
+  },
+  "installations": {
+    "healthy": {
+      "directory": "/home/shahzad/~~/vive/.local/object-model-research/scoped-origin-positive-01/installation",
+      "files": {
+        "captured_loader.py": {
+          "bytes": 9766,
+          "blob": "ba1ca5fe1d561ee85f720184e3cc8fb20169b805"
+        },
+        "approval.json": {
+          "bytes": 15970,
+          "blob": "86beba47be8d0527f4b827c1cded92b6558d9323"
+        },
+        "profile.json": {
+          "bytes": 8520,
+          "blob": "bbccfdbcb335f9e673a036ca8d3a8841230d4fcd"
+        },
+        "bundle.json": {
+          "bytes": 661474,
+          "blob": "576c1ece7151e1662e5836572f9591ae8c71752e"
+        },
+        "manifest.json": {
+          "bytes": 14804,
+          "blob": "e9dd5e1ac948ebedbb1ff402c5875d59a3a04946"
+        }
+      }
+    },
+    "N04-absolute-label": {
+      "directory": "/home/shahzad/~~/vive/.local/object-model-research/scoped-origin-variant-encodings/N04-absolute-label/installation",
+      "files": {
+        "captured_loader.py": {
+          "bytes": 9766,
+          "blob": "ba1ca5fe1d561ee85f720184e3cc8fb20169b805"
+        },
+        "approval.json": {
+          "bytes": 16124,
+          "blob": "6287890f907229d5b5d0ab951b4c767de998f374"
+        },
+        "profile.json": {
+          "bytes": 8520,
+          "blob": "9027787ca1e26fe1f2a2c65a93c0b9a9213f3c10"
+        },
+        "bundle.json": {
+          "bytes": 661474,
+          "blob": "439c0dff76bb952cb950df8fdfcbd77f51100f47"
+        },
+        "manifest.json": {
+          "bytes": 14892,
+          "blob": "ab5621582b5ec2803c5334536854ca10213b2c80"
+        }
+      }
+    },
+    "N04-omitted-trace": {
+      "directory": "/home/shahzad/~~/vive/.local/object-model-research/scoped-origin-variant-encodings/N04-omitted-trace/installation",
+      "files": {
+        "captured_loader.py": {
+          "bytes": 9766,
+          "blob": "ba1ca5fe1d561ee85f720184e3cc8fb20169b805"
+        },
+        "approval.json": {
+          "bytes": 16123,
+          "blob": "2a2f0152febc20fcb74cb55858e23a377d196064"
+        },
+        "profile.json": {
+          "bytes": 8520,
+          "blob": "5c1c7f90e8d25ae03cad5fc0a8bc5dca6c809951"
+        },
+        "bundle.json": {
+          "bytes": 661378,
+          "blob": "1d29ac0e385d9b435e88a92305e8bdd912f8abd3"
+        },
+        "manifest.json": {
+          "bytes": 14889,
+          "blob": "5a697f4a57d9074aa4bc95eef9b9a1c31375fb68"
+        }
+      }
+    },
+    "N08-closed-session": {
+      "directory": "/home/shahzad/~~/vive/.local/object-model-research/scoped-origin-variant-encodings/N08-closed-session/installation",
+      "files": {
+        "captured_loader.py": {
+          "bytes": 9766,
+          "blob": "ba1ca5fe1d561ee85f720184e3cc8fb20169b805"
+        },
+        "approval.json": {
+          "bytes": 16124,
+          "blob": "3f03e599921b54466da459481ca577516d241125"
+        },
+        "profile.json": {
+          "bytes": 8520,
+          "blob": "b045596a274653afa877cfc0b9cf06ee74458c55"
+        },
+        "bundle.json": {
+          "bytes": 661506,
+          "blob": "2fb21ff11abb044093a8d2a1d12e624d202afb74"
+        },
+        "manifest.json": {
+          "bytes": 14892,
+          "blob": "a0676a3cbabb971be0e098aa1c3107d8ae9bd788"
+        }
+      }
+    }
+  }
+}
