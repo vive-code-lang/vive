@@ -4669,7 +4669,8 @@
           "native": 168,
           "retired": 39,
           "host_misuse": 0
-        }
+        },
+        "runtime_evidence": "surface/tests/count-iteration/bytes/results/summary.json"
       }
     },
     "resource_count_composition": {

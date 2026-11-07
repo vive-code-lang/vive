@@ -577,5 +577,19 @@
       "directory": "surface/authoring/bytes/record-filter/alternatives/results",
       "bytes": 357205
     }
+  ],
+  "count-bytes": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "surface-count-bytes-runtime-20261107.tar.gz",
+      "directory": "surface/tests/count-iteration/bytes/results",
+      "bytes": 1911509
+    },
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "surface-count-bytes-restored-20261107.tar.gz",
+      "directory": "surface/tests/count-iteration/bytes/results",
+      "bytes": 251732
+    }
   ]
 }

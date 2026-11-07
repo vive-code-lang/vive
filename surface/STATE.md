@@ -85,8 +85,12 @@ Jeff's measured workloads, not Root remeasurements or a universal performance wi
    checks pass. The separate real-provider run at `4b67137d0` passes 345 commands,
    28 Reference and 168 native observations, with all 39 binaries retired.
    Saved inspection passes normally/-O; four corrupted copies per mode reject
-   specific causes. Release retention/downloaded checks and normal context/edit
-   integration are next. No Core implementation/ABI changes.
+   specific causes. Both release assets standard-restore all 885+14 members with
+   exact bytes/modes; the downloaded reader and primary member checker pass.
+   The [summary](tests/count-iteration/bytes/results/summary.json) preserves the
+   boundaries. Normal context/edit integration is next, with its independent
+   [transaction packet](tests/count-iteration/bytes/normal-tools/CONTRACT.md)
+   frozen at `198f5645b`. No Core implementation/ABI changes.
 
 4. The [E05 grader](authoring/resources/maintenance/results/summary.json) remains
    qualified across its original prefix/corrected suffix. Actual model/context

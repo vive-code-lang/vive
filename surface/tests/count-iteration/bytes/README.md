@@ -47,6 +47,18 @@ Python. Four corrupted copies per mode reject a Boolean word, double-counted
 route, false guard classification and changed C arity for their specific causes.
 Both emissions are admitted and snapshotted, but their identical bytes count as
 one executed treatment. The seven small histories, twenty reused/informed record
-histories and raw-leaf calibration stay distinct. Immutable release retention
-and downloaded inspection are the next checkpoint; saved consistency is not
-execution authentication, a native theorem or a token-efficiency result.
+histories and raw-leaf calibration stay distinct. The [retained summary](results/summary.json)
+records both immutable assets in the private
+[evidence release](https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05).
+All 885 primary and fourteen verification members restore with exact bytes and
+permissions; the downloaded reader passes in both Python modes. Saved consistency
+is not execution authentication, a native theorem or a token-efficiency result.
+
+```sh
+python3 scripts/artifacts.py restore count-bytes --from release
+```
+
+The [normal context/edit packet](normal-tools/CONTRACT.md) is the next separate
+gate. It reuses U01→U02's independent before96/after80 values, tests five precise
+refusals per declaration engine and follows the actual edited path into native
+execution. Its frozen packet is not a completed tool result.

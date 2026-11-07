@@ -650,7 +650,7 @@
         "optimized"
       ],
       "full_python_tests": 1849,
-      "status": "bounded real-provider/Core/Reference/native pass; normal tools and retention pending",
+      "status": "bounded runtime and restored saved inspection pass; normal context/edit pending",
       "limits": "Imports/resources/HostType/projections/Words, stored/returned/multiple/mutable roots remain refused; no new Core ABI or operation.",
       "runtime_revision": "4b67137d0de787cd0da14a52b8a7730a87bc94ec",
       "runtime": {
@@ -660,7 +660,10 @@
         "retired": 39,
         "allocated_bytes_reclaimed": 27795456
       },
-      "saved_inspection": "normal/optimized pass; four exact-cause corruption refusals per mode; no target replay"
+      "saved_inspection": "normal/optimized pass; four exact-cause corruption refusals per mode; no target replay",
+      "summary": "surface/tests/count-iteration/bytes/results/summary.json",
+      "retention": "count-bytes release group; 885+14 members verified after standard restore",
+      "normal_tool_contract": "198f5645b"
     },
     "byte_record_alternatives": {
       "source_revision": "1a0c598f415562bb6f82100d0ca3b5431d5a2205",

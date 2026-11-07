@@ -1,0 +1,101 @@
+{
+  "schema": "surface-count-bytes-summary/1",
+  "status": "passed-bounded-runtime-and-restored-saved-inspection",
+  "source_revision": "4b67137d0de787cd0da14a52b8a7730a87bc94ec",
+  "implementation_revision": "f2d8dde47",
+  "frozen_contract_revision": "4364cd0fa",
+  "actual_Core_build": "ab2abe19561b66705c342876053edaedc9932f82",
+  "build_approval": "e4d45d7ebb4b3acfb9e98a5c4489e60598555f0e",
+  "core_review": "surface/tests/count-iteration/bytes/core-review.json",
+  "correspondence": "Only the paired Core SPEC edition95/106\u219296/107 documents differ; actual build/tool provenance stays historical. No Core implementation or ABI change.",
+  "source_tests": {
+    "focused_per_Python_mode": 28,
+    "Python_modes": [
+      "normal",
+      "optimized"
+    ],
+    "full_Surface_Python_tests": 1849
+  },
+  "runtime": {
+    "commands": 345,
+    "Reference": 28,
+    "native": 168,
+    "binaries_retired": 39,
+    "small_manual_histories": 7,
+    "reused_original_record_histories": 16,
+    "informed_additive_record_histories": 4,
+    "separate_raw_leaf_calibration": 1,
+    "modes": [
+      "O0",
+      "O2",
+      "fatal-ASan-UBSan"
+    ],
+    "placements": [
+      "left",
+      "right"
+    ],
+    "admitted_emissions": 24,
+    "coalesced_units": 12,
+    "fresh_host_misuse": 0,
+    "accounting": "Each requested route has fresh emission/admission/snapshot; exact byte equality permits one concrete execution per unit."
+  },
+  "observer_controls": {
+    "synthetic_C_checks": 8,
+    "language_targets": 0,
+    "cases": "true/false at both placements, wrong ABI, false publication, extra output write, and two-output host-mode refusal"
+  },
+  "approval_control": "Missing immutable review refuses before all target commands.",
+  "saved_inspection": {
+    "reader_revision": "3e748debb4a057d1b08caf4e6440f517a43facb2",
+    "reader_blob": "161b1b20d8f00ded0f7e32a15609f231fe61fb75",
+    "initial": "first invocation passed",
+    "downloaded": "normal and optimized Python passed",
+    "corruptions_per_mode": 4,
+    "corruptions": [
+      "Boolean numeric word",
+      "double-counted identical route",
+      "false guard classification",
+      "changed C output arity"
+    ],
+    "scope": "Saved consistency only; no producer/compiler/target replay or execution authentication."
+  },
+  "retention": {
+    "group": "count-bytes",
+    "tag": "evidence-2026-11-05",
+    "primary": {
+      "asset": "surface-count-bytes-runtime-20261107.tar.gz",
+      "compressed_bytes": 249146,
+      "members": 885,
+      "raw_bytes": 1911509,
+      "sha256": "04bd5ff6d229eb9c19dc97bbe02b3f37b0af932ac39279073d630871a7399625"
+    },
+    "verification": {
+      "asset": "surface-count-bytes-restored-20261107.tar.gz",
+      "compressed_bytes": 23484,
+      "members": 14,
+      "raw_bytes": 251732,
+      "sha256": "df0f7ec4f30cef3bee989762fa7ee7e4354e94e3dae92c5a789ab4490150f143"
+    },
+    "downloaded": "All 885+14 members match bytes/modes/SHA256; downloaded reader and primary member checker pass.",
+    "restore": "python3 scripts/artifacts.py restore count-bytes --from release",
+    "staging_failure": "A notice copy referenced a retired prior staging path; original error retained, repository license/notice copied after rechecking existing files. No target changed."
+  },
+  "cleanup": {
+    "native_allocated_bytes_reclaimed": 27795456,
+    "disposable_reader_copy_allocated_bytes_reclaimed": 11796480,
+    "Rust_Cargo_outputs_created": false,
+    "retained": "Current Core Lake tools, historical query artifact and evidence copies still needed by remaining consumers."
+  },
+  "pending": [
+    "Normal context/edit transaction and real edited-path reuse",
+    "Matched complete-source and whole-agent minimum2x gate",
+    "Broader resource/SSH/concurrency/host/traversal and deployment acceptance"
+  ],
+  "limits": [
+    "Finite informed development; existing while and Core controls retain their own revisions.",
+    "Manual leaf-call obligations are not observed call traces.",
+    "Native Boolean false cannot distinguish provider Fault from Source trap; Reference checks provider/line anchors.",
+    "Physical input/sentinel assertions are saved observations, not serialized physical arrays.",
+    "No general lifetime/refinement/static Core parity, native theorem, compile-speed, runtime-speed or binary-size result."
+  ]
+}
