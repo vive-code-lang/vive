@@ -6,7 +6,8 @@ changing them. These are informed development comparisons, not blind holdouts.
 Both complete candidates now pass a separate eighteen-command admission at
 `324cfee61`: two new provider checks, Source checking/full API, four emissions/
 Core checks/complete snapshots, and the independent Core check/snapshot. Both
-Source request paths emit identical Core bytes per entry. Runtime remains open.
+Source request paths emit identical Core bytes per entry. Runtime at `1a0c598f4` now passes 444 commands, 41 Reference and 246 native
+observations, with all 51 binaries retired. Saved inspection/retention is next.
 
 [pattern.vive](pattern.vive) uses four existing S-OUTCOME-007 refutable bindings
 instead of nested scalar matches. Its declarations, provider, while loop and
@@ -56,3 +57,14 @@ normally and under optimized Python, including an untracked file inside an old
 empty directory and a changed/restored ELF. Query timings above describe only
 controller overhead; no compiler, client performance or end-to-end speedup is
 claimed before the actual run.
+
+[evidence.py](evidence.py) is the separate saved-only alternative reader. It
+requires Root-selected frozen guard, approval and producer blobs, and an exact
+b301 baseline helper source from which only pure definitions/constants load.
+It checks the exact 444-actor plan, Source route equality, twenty manual results,
+mode/arity/guard policy, fixed baseline association and all 51 retirements. It
+never replays a compiler/client or claims historical physical-array reconstruction.
+The initial source screen is negative against the stronger Core: pattern400
+versus lean716/718; with the same provider458 versus774/776. Whole-agent cost
+has not been measured. A program-only ratio against the larger old control is
+not the minimum-gate result.
