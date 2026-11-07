@@ -137,6 +137,7 @@ class _Expand:
         self.patterns = patterns
         self.origins = origins
         self.origin = None
+        self.owner_origins = {} if origins is not None and origins.available else None
 
     def fresh(self, token):
         while True:
@@ -151,23 +152,23 @@ class _Expand:
         if self.count > 8192:
             fail('S_LIMIT', 'failure-scope expansion exceeds 8192 syntax nodes', token)
 
-    def node(self, kind, token, value=None, children=None, *, lineage=None, role=None):
+    def node(self, kind, token, value=None, children=None, *, lineage=None, role=None, part=None):
         self.charge(token)
         node = Node(kind, token, value=value, children=[] if children is None else children)
         if self.origins is not None and self.origins.available:
             if lineage is None:
                 if role is not None and self.origin is not None:
-                    lineage = self.origin.synthetic(role)
+                    lineage = self.origin.synthetic(role, part=part)
             if lineage is not None:
                 lineage.copy_to(node)
         return node
 
-    def name(self, token, role):
-        return self.node('name', token, value=token.text, role=role)
+    def name(self, token, role, part):
+        return self.node('name', token, value=token.text, role=role, part=part)
 
     def returned_error(self, token, value, role):
-        error = self.node('call', replace(token, text='Err'), value='Err', children=[value], role=role)
-        return self.node('return', token, children=[error], role=role)
+        error = self.node('call', replace(token, text='Err'), value='Err', children=[value], role=role, part='result')
+        return self.node('return', token, children=[error], role=role, part='return')
 
     def markers(self, nodes):
         """An acquisition's remaining lexical block becomes its Ok arm."""
@@ -177,13 +178,13 @@ class _Expand:
             if node.kind == 'failure_scope':
                 policy, name = node.value
                 error = self.fresh(node.token)
-                good = self.node('arm', replace(node.token, text='Ok'), value=[name], children=output, role='acquire-ok')
+                good = self.node('arm', replace(node.token, text='Ok'), value=[name], children=output, role='acquire-ok', part='Ok')
                 bad = self.node('arm', replace(node.token, text='Err'), value=[error],
-                                children=[self.returned_error(node.token, self.name(error, 'acquire-refusal'), 'acquire-refusal')], role='acquire-err')
+                                children=[self.returned_error(node.token, self.name(error, 'acquire-refusal', 'payload'), 'acquire-refusal')], role='acquire-err', part='Err')
                 match = self.node('match', node.token, value=[bad, good], children=node.children,
                                   lineage=replace(self.origin, declarations=()) if self.origin is not None else None)
                 if self.origin is not None:
-                    self.origin.synthetic('acquire-ok', declarations=self.origin.declarations).copy_to(good)
+                    self.origin.synthetic('acquire-ok', declarations=self.origin.declarations, part='Ok').copy_to(good)
                 match.failure_policy = policy.text
                 output = [match]
             else:
@@ -211,6 +212,10 @@ class _Expand:
                     fail('S_SCOPE', 'failure scope requires an owner-free acquisition refusal', match.token)
                 good = next(arm for arm in match.value if arm.token.text == 'Ok')
                 owner = good.binding[0]
+                if self.owner_origins is not None:
+                    lineage = getattr(good, '_scope_origin', None)
+                    if lineage is not None and len(lineage.declarations) == 1:
+                        self.owner_origins[owner] = lineage.declarations[0]
                 nominal = owner.type.root().name
                 terminal = checked.resources[nominal]
                 if terminal is None:
@@ -261,14 +266,17 @@ class _Expand:
         for owner in reversed(live):
             policy, terminal = self.marked[owner]
             caught = self.fresh(token)
+            owner_key = self.owner_origins.get(owner) if self.owner_origins is not None else None
+            def part(label):
+                return (owner_key, label) if self.owner_origins is not None else None
             call = self.node('call', replace(token, text=terminal.text), value=terminal.text,
-                             children=[self.name(replace(token, text=self.renamed[owner].text), 'cleanup')], role='cleanup')
-            good = self.node('arm', replace(token, text='Ok'), value=[replace(token, text='_')], role='cleanup')
-            replacement = ([self.node('assign', replace(token, text=carry.text), children=[self.name(caught, 'cleanup')], role='cleanup')]
+                             children=[self.name(replace(token, text=self.renamed[owner].text), 'cleanup', part('owner'))], role='cleanup', part=part('call'))
+            good = self.node('arm', replace(token, text='Ok'), value=[replace(token, text='_')], role='cleanup', part=part('Ok'))
+            replacement = ([self.node('assign', replace(token, text=carry.text), children=[self.name(caught, 'cleanup', part('caught'))], role='cleanup', part=part('replace'))]
                            if policy == 'replace' else [])
-            bad = self.node('arm', replace(token, text='Err'), value=[caught], children=replacement, role='cleanup')
-            output.append(self.node('match', token, value=[good, bad], children=[call], role='cleanup'))
-        output.append(self.returned_error(token, self.name(carry, 'cleanup'), 'cleanup'))
+            bad = self.node('arm', replace(token, text='Err'), value=[caught], children=replacement, role='cleanup', part=part('Err'))
+            output.append(self.node('match', token, value=[good, bad], children=[call], role='cleanup', part=part('match')))
+        output.append(self.returned_error(token, self.name(carry, 'cleanup', 'carry'), 'cleanup'))
         return output
 
     def statements(self, nodes):
@@ -322,7 +330,7 @@ class _Expand:
                     lineage = getattr(node, '_scope_origin', None)
                     expression = self.clean(value.children[0])
                     self.origin = lineage
-                    carry_lineage = (replace(lineage.synthetic('primary-error'), entry=lineage.entry)
+                    carry_lineage = (replace(lineage.synthetic('primary-error', part='carry'), entry=lineage.entry)
                                      if lineage is not None else None)
                     output.append(self.node('bind', carry, value=error_type,
                                             children=[expression], lineage=carry_lineage))
@@ -339,14 +347,14 @@ class _Expand:
                 continuation = output
                 if node.kind == 'assign':
                     continuation.insert(0, self.node('assign', node.token,
-                                                    children=[self.name(result, 'propagation')], role='propagation'))
+                                                    children=[self.name(result, 'propagation', 'value')], role='propagation', part='assign'))
                 lineage = getattr(node, '_scope_origin', None)
-                good_lineage = (lineage.synthetic('propagation', declarations=lineage.declarations)
+                good_lineage = (lineage.synthetic('propagation', declarations=lineage.declarations, part='Ok')
                                 if lineage is not None and node.kind == 'bind' else None)
                 good = self.node('arm', replace(node.token, text='Ok'), value=[result],
-                                 children=continuation, role='propagation', lineage=good_lineage)
+                                 children=continuation, role='propagation', lineage=good_lineage, part='Ok')
                 bad = self.node('arm', replace(node.token, text='Err'), value=[caught],
-                                children=self.cleanup(live, caught, node.token), role='propagation')
+                                children=self.cleanup(live, caught, node.token), role='propagation', part='Err')
                 cleaned = self.node('match', node.token, value=[bad, good],
                                     children=[self.clean(node.children[0].children[0])],
                                     lineage=replace(lineage, declarations=()) if lineage is not None else None)

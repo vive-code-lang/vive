@@ -94,7 +94,7 @@ def check(checked, node, scopes, loop_depth):
     selected = Node('arm', node.token, value=node.value)
     lineage = getattr(node, '_scope_origin', None)
     if lineage is not None:
-        lineage.synthetic('pattern-selected', declarations=lineage.declarations).copy_to(selected)
+        lineage.synthetic('pattern-selected', declarations=lineage.declarations, part=node.token.text).copy_to(selected)
     selected.binding = bindings
     arms = []
     for tag, payloads in variants:
@@ -110,7 +110,7 @@ def check(checked, node, scopes, loop_depth):
         arm = Node('arm', replace(node.token, text=tag),
                    value=[replace(node.token, text='_') for _ in payloads], children=body)
         if lineage is not None:
-            lineage.synthetic('pattern-discard').copy_to(arm)
+            lineage.synthetic('pattern-discard', part=tag).copy_to(arm)
         arm.binding = [None for _ in payloads]
         arms.append(arm)
     # Only the selected predecessor reaches later statements. Publish its names

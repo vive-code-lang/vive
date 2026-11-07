@@ -24,14 +24,15 @@ class Lineage:
     expected: tuple | None = None
     role: str | None = None
     anchor: int | None = None
+    part: str | tuple | None = None
 
     def copy_to(self, target):
         target._scope_origin = self
         return target
 
-    def synthetic(self, role, *, declarations=()):
+    def synthetic(self, role, *, declarations=(), part=None):
         return Lineage(self.function, None, declarations=declarations,
-                       role=role, anchor=self.raw if self.raw is not None else self.anchor)
+                       role=role, anchor=self.raw if self.raw is not None else self.anchor, part=part)
 
 
 # Every synthesized Node is explicitly allocated by one of these transformations.
@@ -44,6 +45,42 @@ ROLES = {
     'propagation': ('arm', 'match', 'owner_match', 'name', 'assign'),
     'primary-error': ('bind',),
 }
+
+
+@dataclass(frozen=True)
+class Raw:
+    kind: str
+    lineage: Lineage
+    parent: int | None
+    slot: tuple
+    token: tuple
+    value: object
+    constructor: str | None
+
+
+def _syntax_edges(body):
+    """Immediate parent/local slot, without retaining full paths or recursing."""
+    from .model import Node
+    pending = [(body, None, ('body',))]
+    while pending:
+        value, parent, slot = pending.pop()
+        if isinstance(value, Node):
+            yield value, parent, slot
+            pending.extend(((value.value, value, ('value',)), (value.children, value, ('children',))))
+        elif isinstance(value, list):
+            pending.extend((child, parent, (*slot, index)) for index, child in reversed(tuple(enumerate(value))))
+
+
+def _syntax_value(node):
+    if node.kind in ('arm', 'pattern_bind', 'failure_scope'):
+        return tuple(token.text for token in node.value)
+    if node.kind in ('match', 'owner_match', 'transition_match'):
+        return None
+    value = node.value
+    if value is None or type(value) in (str, int, bool):
+        return value
+    # Closed source annotations are represented as primitives, never Type refs.
+    return ('annotation', str(value))
 
 
 @dataclass(frozen=True)
@@ -162,7 +199,7 @@ class Builder:
             def mark(node, *, entry=None, declarations=(), expected=None):
                 lineage = Lineage(fi, self.raw, entry, tuple(declarations), expected)
                 self.raw += 1
-                self.raw_inventory.append((node.kind, lineage))
+                self.raw_inventory.append(None)
                 lineage.copy_to(node)
                 return lineage
 
@@ -225,10 +262,12 @@ class Builder:
                     else:
                         self.available = False
             block(fn.body or (), env, visible)
-            from .failure_scopes import walk
-            for node in walk(fn.body):
+            for node, parent, slot in _syntax_edges(fn.body):
                 lineage = _node_lineage(node)
-                self.raw_inventory[lineage.raw] = (node.kind, lineage)
+                self.raw_inventory[lineage.raw] = Raw(node.kind, lineage,
+                    None if parent is None else _node_lineage(parent).raw, slot,
+                    (node.token.text, node.token.line, node.token.column),
+                    _syntax_value(node), node.constructor)
 
     def finish(self, checked):
         if not self.available:
@@ -297,6 +336,204 @@ class Builder:
                     else:
                         _fail('correspondence', 'unrecognized final lexical statement')
 
+    def _validate_relations(self, checked, functions, nodes, resolutions):
+        """Project the existing finite rewrites onto raw parent/local-slot rows.
+
+        Every raw Node has one retained/transformed counterpart or one exact
+        wrapper elision. Generated parts have concrete parents/slots; a role
+        label or a borrowed same-function anchor supplies neither relation.
+        """
+        def key(node):
+            mark = _node_lineage(node)
+            if mark.role is None:
+                return ('raw', mark.raw)
+            part = mark.part
+            if not (type(part) is str or type(part) is tuple and len(part) == 2
+                    and type(part[0]) is int and type(part[1]) is str):
+                _fail('correspondence', 'synthetic allocation has no explicit part')
+            return ('synthetic', mark.anchor, mark.role, part)
+
+        def synthetic(anchor, role, part):
+            return ('synthetic', anchor, role, part)
+
+        actual, locations, retained = {}, {}, {}
+        for _, node, mark in nodes:
+            identity = key(node)
+            if identity in actual:
+                _fail('correspondence', 'duplicate final allocation part')
+            actual[identity] = node
+            raw = mark.raw if mark.role is None else mark.anchor if mark.role == 'primary-error' else None
+            if raw is not None:
+                if raw in retained:
+                    _fail('correspondence', 'raw syntax has multiple final counterparts')
+                retained[raw] = identity
+        for fi, function in functions:
+            for node, parent, slot in _syntax_edges(function.body):
+                locations[key(node)] = (('function', fi) if parent is None else key(parent), slot)
+        raw_children = {(row.parent, row.slot): index for index, row in enumerate(self.raw_inventory)
+                        if row.parent is not None}
+
+        def child(parent, slot):
+            found = raw_children.get((parent, slot))
+            if found is None:
+                _fail('correspondence', 'rewrite lost its exact raw child')
+            return found
+
+        elisions = {}
+        for raw, identity in retained.items():
+            row, node = self.raw_inventory[raw], actual[identity]
+            if identity[0] == 'synthetic':
+                wrapper = child(raw, ('children', 0))
+                wrapped = self.raw_inventory[wrapper]
+                if row.kind != 'return' or wrapped.kind != 'call' or wrapped.value != 'Err':
+                    _fail('correspondence', 'primary-error rewrite has no exact Err wrapper')
+                child(wrapper, ('children', 0))
+                elisions[wrapper] = identity
+            elif row.kind in ('bind', 'assign') and node.kind == 'match':
+                wrapper = child(raw, ('children', 0))
+                if self.raw_inventory[wrapper].kind != 'propagate':
+                    _fail('correspondence', 'routing rewrite has no exact propagation wrapper')
+                child(wrapper, ('children', 0))
+                elisions[wrapper] = identity
+        if set(retained).intersection(elisions) or set(retained).union(elisions) != set(range(len(self.raw_inventory))):
+            _fail('correspondence', 'retained raw syntax and exact wrapper elisions are incomplete')
+
+        expected = {}
+        def put(identity, parent, slot, kinds=None, value=None):
+            node = actual.get(identity)
+            if node is None or identity in expected:
+                _fail('correspondence', 'missing or duplicate projected allocation')
+            if kinds is not None and node.kind not in kinds:
+                _fail('correspondence', 'generated part has the wrong concrete form')
+            if value is not None and node.value != value:
+                _fail('correspondence', 'generated part has the wrong routing value')
+            expected[identity] = (parent, slot)
+            return node
+
+        def arm(identity, parent, position, tag):
+            node = put(identity, parent, ('value', position), ('arm',))
+            if node.token.text != tag or len(node.value) != 1 or len(node.binding) != 1:
+                _fail('correspondence', 'generated arm lost its exact tag/payload slot')
+            return node
+
+        def returned(anchor, role, parent, position, carry, payload_part):
+            result = synthetic(anchor, role, 'result')
+            returned = synthetic(anchor, role, 'return')
+            put(returned, parent, ('children', position), ('return',))
+            put(result, returned, ('children', 0), ('result',), 'Err')
+            name = put(synthetic(anchor, role, payload_part), result, ('children', 0), ('name',))
+            if name.binding is not carry:
+                _fail('correspondence', 'generated error payload lost its exact carry Binding')
+
+        marked = {row.lineage.declarations[0]: row for row in self.raw_inventory if row.kind == 'failure_scope'}
+        def cleanup(anchor, parent, prefix, position, carry):
+            owners = [identity[3][0] for identity in actual if identity[:3] == ('synthetic', anchor, 'cleanup')
+                      and type(identity[3]) is tuple and identity[3][1] == 'match']
+            if len(owners) != 1 or owners[0] not in marked:
+                _fail('correspondence', 'cleanup lost its one marked acquisition declaration')
+            owner_key = owners[0]
+            source = marked[owner_key]
+            if source.lineage.function != self.raw_inventory[anchor].lineage.function:
+                _fail('correspondence', 'cleanup crossed its marked acquisition function')
+            owner = resolutions[owner_key]
+            terminal = checked.resources.get(owner.type.root().name)
+            if terminal is None:
+                _fail('correspondence', 'cleanup lost its ordinary resource terminal')
+            def part(label):
+                return synthetic(anchor, 'cleanup', (owner_key, label))
+            matched = part('match')
+            put(matched, parent, (*prefix, position), ('match', 'owner_match'))
+            put(part('call'), matched, ('children', 0), ('call',), terminal.text)
+            name = put(part('owner'), part('call'), ('children', 0), ('name',))
+            if name.binding is not owner:
+                _fail('correspondence', 'cleanup call lost its exact acquired Binding')
+            good = arm(part('Ok'), matched, 0, 'Ok')
+            bad = arm(part('Err'), matched, 1, 'Err')
+            if good.value[0].text != '_' or good.binding[0] is not None or good.children:
+                _fail('correspondence', 'cleanup success must discard its one payload')
+            if source.value[0] == 'replace':
+                assignment = put(part('replace'), part('Err'), ('children', 0), ('assign',))
+                caught = put(part('caught'), part('replace'), ('children', 0), ('name',))
+                if assignment.binding is not carry or caught.binding is not bad.binding[0]:
+                    _fail('correspondence', 'replace cleanup lost its carry/caught Bindings')
+            elif source.value[0] != 'keep' or bad.children:
+                _fail('correspondence', 'cleanup policy differs from its marked source')
+            # Root-block returns use body slots; arm/branch returns use children.
+            returned_key = synthetic(anchor, 'cleanup', 'return')
+            put(returned_key, parent, (*prefix, position + 1), ('return',))
+            result = synthetic(anchor, 'cleanup', 'result')
+            put(result, returned_key, ('children', 0), ('result',), 'Err')
+            payload = put(synthetic(anchor, 'cleanup', 'carry'), result, ('children', 0), ('name',))
+            if payload.binding is not carry:
+                _fail('correspondence', 'cleanup return lost its exact primary carry')
+
+        blocks = {}
+        for raw, row in enumerate(self.raw_inventory):
+            if row.lineage.entry is not None:
+                block = (row.lineage.function, row.parent, row.slot[:-1])
+                blocks.setdefault(block, []).append(raw)
+        for (fi, parent_raw, prefix), statements in blocks.items():
+            parent = ('function', fi) if parent_raw is None else retained[parent_raw]
+            if parent_raw is not None and self.raw_inventory[parent_raw].kind == 'pattern_bind':
+                tag = 'Err' if self.raw_inventory[parent_raw].token[0] == 'Ok' else 'Ok'
+                parent, prefix = synthetic(parent_raw, 'pattern-discard', tag), ('children',)
+            position = 0
+            for raw in sorted(statements, key=lambda index: self.raw_inventory[index].slot[-1]):
+                row, identity = self.raw_inventory[raw], retained[raw]
+                node = put(identity, parent, (*prefix, position))
+                if row.kind == 'failure_scope':
+                    good = synthetic(raw, 'acquire-ok', 'Ok')
+                    bad = synthetic(raw, 'acquire-err', 'Err')
+                    arm(good, identity, 1, 'Ok')
+                    refused = arm(bad, identity, 0, 'Err')
+                    returned(raw, 'acquire-refusal', bad, 0, refused.binding[0], 'payload')
+                    parent, prefix, position = good, ('children',), 0
+                elif row.kind == 'pattern_bind':
+                    tag = row.token[0]
+                    selected = synthetic(raw, 'pattern-selected', tag)
+                    discarded = synthetic(raw, 'pattern-discard', 'Err' if tag == 'Ok' else 'Ok')
+                    arm(selected, identity, 0 if tag == 'Ok' else 1, tag)
+                    arm(discarded, identity, 1 if tag == 'Ok' else 0, 'Err' if tag == 'Ok' else 'Ok')
+                    parent, prefix, position = selected, ('children',), 0
+                elif identity[0] == 'synthetic':
+                    if identity != synthetic(raw, 'primary-error', 'carry'):
+                        _fail('correspondence', 'unknown authored-entry replacement')
+                    cleanup(raw, parent, prefix, position + 1, node.binding)
+                    position += 3
+                elif row.kind in ('bind', 'assign') and node.kind == 'match':
+                    good = synthetic(raw, 'propagation', 'Ok')
+                    bad = synthetic(raw, 'propagation', 'Err')
+                    arm(good, identity, 1, 'Ok')
+                    refused = arm(bad, identity, 0, 'Err')
+                    cleanup(raw, bad, ('children',), 0, refused.binding[0])
+                    if row.kind == 'assign':
+                        assignment = synthetic(raw, 'propagation', 'assign')
+                        put(assignment, good, ('children', 0), ('assign',))
+                        put(synthetic(raw, 'propagation', 'value'), assignment, ('children', 0), ('name',))
+                    parent, prefix, position = good, ('children',), 1 if row.kind == 'assign' else 0
+                else:
+                    position += 1
+        for raw, identity in retained.items():
+            row, node = self.raw_inventory[raw], actual[identity]
+            if row.lineage.entry is None:
+                parent = elisions.get(row.parent, retained.get(row.parent))
+                if parent is None:
+                    _fail('correspondence', 'retained expression lost its source parent')
+                put(identity, parent, ('children', 0) if row.parent in elisions else row.slot)
+            if identity[0] == 'raw' and row.kind not in ('failure_scope', 'pattern_bind'):
+                if row.kind in ('bind', 'assign') and node.kind == 'match':
+                    continue
+                value = (tuple(resolutions[d].name if d is not None else '_' for d in row.lineage.declarations)
+                         if row.kind == 'arm' else resolutions[row.lineage.expected[0]].name
+                         if row.kind == 'name' else row.value)
+                if (_metadata_snapshot(_syntax_value(node)) != _metadata_snapshot(value)
+                        or node.constructor != row.constructor
+                        or (node.token.line, node.token.column) != row.token[1:]):
+                    _fail('correspondence', 'retained authored form/value differs from its raw relation')
+        if set(expected) != set(actual) or expected != locations:
+            _fail('correspondence', 'final allocations differ from projected concrete parents/slots')
+
+
     def _resolve(self, checked):
         from .failure_scopes import walk
         functions, nodes, bindings = [], [], []
@@ -347,7 +584,7 @@ class Builder:
                 anchor = lineage.raw if lineage.raw is not None else lineage.anchor
                 if type(anchor) is not int or not 0 <= anchor < len(self.raw_inventory):
                     _fail('correspondence', 'syntax lineage has no captured parent')
-                raw_kind, raw_lineage = self.raw_inventory[anchor]
+                raw_kind, raw_lineage = self.raw_inventory[anchor].kind, self.raw_inventory[anchor].lineage
                 if raw_lineage.function != fi:
                     _fail('correspondence', 'syntax lineage crossed a function boundary')
                 if lineage.role is not None:
@@ -360,7 +597,7 @@ class Builder:
                     declarations = (raw_lineage.declarations if lineage.role in ('acquire-ok', 'pattern-selected')
                                     or lineage.role == 'propagation' and node.kind == 'arm'
                                     and node.token.text == 'Ok' and raw_kind == 'bind' else ())
-                    expected = raw_lineage.synthetic(lineage.role, declarations=declarations)
+                    expected = raw_lineage.synthetic(lineage.role, declarations=declarations, part=lineage.part)
                     if lineage.role == 'primary-error':
                         if raw_kind != 'return':
                             _fail('correspondence', 'primary error carry lost its return parent')
@@ -369,10 +606,10 @@ class Builder:
                         _fail('correspondence', 'synthetic association differs from its captured parent')
                 else:
                     expected = (replace(raw_lineage, declarations=()) if raw_kind in
-                                ('failure_scope', 'pattern_bind') or raw_kind == 'bind' and node.kind == 'match' else raw_lineage)
+                                ('failure_scope', 'pattern_bind') or raw_kind in ('bind', 'assign') and node.kind == 'match' else raw_lineage)
                     allowed_kind = {'failure_scope': ('match', 'owner_match'),
                                     'pattern_bind': ('match',), 'match': ('match', 'owner_match', 'transition_match'),
-                                    'bind': ('bind', 'match'), 'call': ('call', 'convert', 'result')}.get(raw_kind, (raw_kind,))
+                                    'bind': ('bind', 'match'), 'assign': ('assign', 'match'), 'call': ('call', 'convert', 'result')}.get(raw_kind, (raw_kind,))
                     if lineage != expected or node.kind not in allowed_kind or anchor in seen_raw:
                         _fail('correspondence', 'authored syntax transfer changed or duplicated its identity')
                     seen_raw.add(anchor)
@@ -411,6 +648,7 @@ class Builder:
             if lineage.expected is not None:
                 if len(lineage.expected) != 1 or node.binding is not resolutions.get(lineage.expected[0]):
                     _fail('correspondence', 'authored name does not resolve to its exact final Binding')
+        self._validate_relations(checked, functions, nodes, resolutions)
         self._validate_lexical(functions, resolutions)
         return Ledger(self.source, self.source_name, tuple(self.functions), tuple(self.declarations),
                       tuple(self.entries), tuple(nodes), tuple(bindings),
@@ -442,7 +680,7 @@ def _metadata_snapshot(value):
             if isinstance(item, (tuple, list)):
                 output.append(('container', type(item), len(item)))
                 pending.extend(('visit', child) for child in reversed(item))
-            elif type(item) in (Ledger, Lineage, Function, Declaration, Entry,
+            elif type(item) in (Ledger, Lineage, Raw, Function, Declaration, Entry,
                                 FunctionSite, BindingSite, StatementSite):
                 output.append(('row', type(item)))
                 for field in reversed(fields(item)):
