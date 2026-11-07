@@ -757,6 +757,56 @@ occupied:
   return err
 end
 
+# The projection owns the pair iterator, including every unread resident.
+private record HashMapIntoProjection<K,V,M> inner:HashMapIntoIter<K,V>
+
+proc map_into_keys<K,V> in table:HashMap<K,V> iter?:HashMapIntoProjection<K,V,MapOnlyKeys> ok iter err table
+  call map_into_iter<K,V> table iter.inner ?
+  return ok
+end
+
+proc map_into_keys_next<K,V> in iter:HashMapIntoProjection<K,V,MapOnlyKeys> item?:K ok = item err =
+  locals other:V
+  call map_into_next<K,V> iter.inner item other ?
+  drop other
+  return ok
+end
+
+proc map_into_values<K,V> in table:HashMap<K,V> iter?:HashMapIntoProjection<K,V,MapOnlyValues> ok iter err table
+  call map_into_iter<K,V> table iter.inner ?
+  return ok
+end
+
+proc map_into_values_next<K,V> in iter:HashMapIntoProjection<K,V,MapOnlyValues> item?:V ok = item err =
+  locals other:K
+  call map_into_next<K,V> iter.inner other item ?
+  drop other
+  return ok
+end
+
+proc map_into_projection_len<K,V,M> in iter:ref<HashMapIntoProjection<K,V,M>> n?:word ok = n err =
+  locals pairs:ref<HashMapIntoIter<K,V>> cells:ref<slots<HmBucket<K,V>>>
+  ref.field pairs iter inner
+  ref.field cells pairs cells
+  slots.len n cells
+  return ok
+end
+
+proc map_into_projection_pairs<K,V,M> in iter:HashMapIntoProjection<K,V,M> pairs?:HashMapIntoIter<K,V> ok pairs err iter
+  unpack iter pairs
+  return ok
+end
+
+proc map_into_projection_release_empty<K,V,M> in iter:HashMapIntoProjection<K,V,M> ok - err iter
+  locals pairs:HashMapIntoIter<K,V>
+  unpack iter pairs
+  call map_into_release_empty<K,V> pairs else occupied
+  return ok
+occupied:
+  pack iter pairs
+  return err
+end
+
 # A drain owns the map until every key and value has been yielded or disposed.
 # Its backing can be returned intact, including after an early close.
 resource HashMapDrain<K,V> entries:HashMapIntoIter<K,V>
