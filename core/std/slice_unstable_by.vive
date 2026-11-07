@@ -226,49 +226,45 @@ heap:
   return ok
 end
 
-# Scan a single shared view until the first mixed run. The owner becomes
-# writable again on every exit from the scan.
+# Equal neighbors leave the direction undecided. Once a pair differs,
+# only the opposite ordering can end the run.
 private proc child_direction<P,T> in data:slice<T> policy:ref<P> val n:word direction?:word ok = direction err =
-  locals i:word prior:word a:ref<T> b:ref<T> compared:Ordering tag:word less:word greater:word
-  set less 0
-  set greater 0
+  locals i:word prior:word order:word
   set i 1
-scan:
-  lt i n else monotone
+prefix:
+  lt i n else ordered
   sub prior i 1
-  slice.get a data prior ?
-  slice.get b data i else bad_a
-  call compare_by policy a b compared else bad_b
-  drop b
-  drop a
-  call order_code compared tag ?
-  eq tag 0 -> ascending maybe_desc
-ascending:
-  set less 1
-  jump advance
-maybe_desc:
-  eq tag 2 -> descending advance
-descending:
-  set greater 1
-advance:
-  drop tag
-  eq less 0 -> step mixed
+  call slice_view_order_code_at<P,T> data policy prior i order ?
+  add i i 1
+  eq order 1 -> equal classify
+equal:
+  drop order
+  jump prefix
+classify:
+  eq order 0 -> up down
+up:
+  drop order
+  lt i n else ordered
+  sub prior i 1
+  call slice_view_order_code_at<P,T> data policy prior i order ?
+  add i i 1
+  eq order 2 -> mixed up
+down:
+  drop order
+  lt i n else reversed
+  sub prior i 1
+  call slice_view_order_code_at<P,T> data policy prior i order ?
+  add i i 1
+  eq order 0 -> mixed down
+ordered:
+  set direction 0
+  return ok
+reversed:
+  set direction 1
+  return ok
 mixed:
-  eq greater 0 -> step ended
-ended:
   set direction 2
   return ok
-step:
-  add i i 1
-  jump scan
-monotone:
-  set direction greater
-  return ok
-bad_b:
-  drop b
-bad_a:
-  drop a
-  return err
 end
 
 # A nearly reversed range can be repaired just as cheaply as a nearly
