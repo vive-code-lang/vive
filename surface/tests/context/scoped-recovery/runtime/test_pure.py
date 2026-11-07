@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 import subprocess
 import sys
+import tempfile
 from types import ModuleType, SimpleNamespace
 import unittest
 from unittest.mock import patch
@@ -36,6 +37,26 @@ PACKET=d.decode((ROOT/'surface/tests/context/scoped-recovery/runtime/OBSERVATION
 class Pure(unittest.TestCase):
     def refused(self,fn,*args,**kwargs):
         with self.assertRaises(ValueError):fn(*args,**kwargs)
+
+    def test_real_file_artifact_and_external_receipt_recording(self):
+        with tempfile.TemporaryDirectory(prefix='vive-recovery-recorder-') as directory:
+            root=Path(directory).resolve()
+            fake=receiver.Receiver.__new__(receiver.Receiver)
+            fake.out=root/'output';fake.out.mkdir()
+            fake.protected={};fake.report={'files':[],'inputs':[]}
+            raw=b'{"independent":true}\n'
+            artifact=fake.keep(fake.out/'nested/input.json',raw,'literal-artifact')
+            self.assertEqual(artifact.read_bytes(),raw)
+            self.assertEqual(fake.report['files'][0],{'role':'literal-artifact',**receiver.facts(artifact)})
+            self.refused(fake.keep,artifact,raw,'collision')
+            supplied=root/'selected.json';supplied.write_bytes(raw)
+            value=fake.external(supplied,{'bytes':len(raw),'blob':d.blob(raw)},'selected-receipt')
+            self.assertEqual(value,{'independent':True})
+            self.assertEqual(fake.report['inputs'][0],{'role':'selected-receipt',**receiver.facts(supplied)})
+            retained=fake.out/'prerequisites/selected-receipt.json'
+            self.assertEqual(retained.read_bytes(),raw)
+            self.assertIn(retained,fake.protected)
+            self.assertEqual(ATTEMPTS,[])
 
     def test_complete_manual_data_and_actor_inventory(self):
         rows=d.rows(PACKET);self.assertEqual(len(rows),32)

@@ -103,3 +103,10 @@ false alone cannot distinguish SourceTrap/CoreFault; retain paired evidence and
 complete physical records. No native theorem, static Source/Core guarantee
 parity, whole-agent/minimum2x benefit, billing/cache claim or edit authority is
 established. Eventual promotion uses Conventional Commits; none authored here.
+
+The first actual preflight at `fb78d882d` exited before any target: artifact
+recording supplied a duplicate `path` keyword. The focused recorder fix retains
+the path already present in the complete file facts. Its real-file regression
+reproduces the original error and covers both artifact retention and external
+receipt copying; all ten pure methods pass normally and under `-O`. The first
+failed receipt remains separate, with zero target commands and zero owned outputs.

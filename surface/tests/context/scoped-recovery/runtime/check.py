@@ -167,7 +167,7 @@ class Receiver:
 
     def external(self,path,selection,label,metadata=False):
         raw=regular(path);exact_object(raw,selection,label)
-        self.protected[path]=(raw,identity(path));self.report['inputs'].append(dict(path=str(path),role=label,**facts(path)))
+        self.protected[path]=(raw,identity(path));self.report['inputs'].append(dict(role=label,**facts(path)))
         self.keep(self.out/'prerequisites'/(label+'.json'),raw,label)
         return d.decode(raw,metadata=metadata)
 
@@ -180,7 +180,7 @@ class Receiver:
 
     def retain(self,path,role):
         raw=regular(path);d.need(path not in self.protected,'artifact retained twice')
-        self.protected[path]=(raw,identity(path));self.report['files'].append(dict(path=str(path),role=role,**facts(path)))
+        self.protected[path]=(raw,identity(path));self.report['files'].append(dict(role=role,**facts(path)))
         return path
 
     def full_untracked(self):
