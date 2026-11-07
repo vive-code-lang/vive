@@ -40,6 +40,16 @@ completed campaigns for task-cost preparation.
 
 ## Current Core intake
 
+Jeff's collection API checkpoint `8facd3b02` is integrated with both teams' small
+commits retained. The [owner's report](../benchmarks/results/2026-11-06-collection-apis/README.md)
+records slice endpoints, projected search, borrowed B-tree removal and HashMap
+membership; those Apple M5 observations are Jeff's, not Root remeasurements.
+Root's paired-spec, atlas and Chromium reader checks pass after the merge.
+Compiler/runtime/build sources are unchanged, while Core library inputs and
+paired review metadata changed. E05 preparation's old closed `9d` review cannot
+admit this new tree; freeze an explicit source/tool correspondence before its
+next qualification. Preserve Jeff's continuing hash-removal and fault-join work.
+
 Jeff's `8563c838c` and `d0ef52a80` are integrated without history rewriting.
 The [projection intake](../docs/research/results/surface-custody-context/core-projection-intake-summary.json)
 retains host-layout/effect/text and 49 protocol checks per Python mode, including
