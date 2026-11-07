@@ -29,12 +29,13 @@ close accidental named-sum/explicit-target/taking-RHS admission and preserve
 root/imported helper distinctions. Owning/VariantCall and broader profiles keep
 their explicit limits. Paired draft99/contract110 records this Source change.
 
-Fresh provider/Core/Reference/native and normal edit qualification remain next.
-First merge/review Jeff's published64/109 and establish a new actual local build
-and exact tool/provider intake after315/64. The planned finite replay has80units,
-352Reference/704native O0/O2 and160 retired outputs. The private receiver is not
-yet a qualification result. All first failures, manual expected values and prior
-receipts remain immutable. No new Core operation, ABI or runtime root is needed.
+Fresh actualfbc111 tools,9930-theorem audit and complete Reader1/Variant7
+interfaces now pass their separate prerequisites. Four authority refusals and
+four immediate positives pass normally/-O with zero target actors. The frozen
+receiver now awaits its2612-actor optimized-Source matrix:80 units,352Reference,
+704native O0/O2 and160 owned output retirements. Normal CLI/wrapper-edit and
+saved-audit/retention follow. Preserve first failures and all original expected
+values; no new Core operation, ABI or runtime root is required.
 
 The [complete new source screen](tests/pattern-in-scope/SOURCE-COST.md) counts
 190/194 pattern tokens versus260/266 for the helper control, or445/449 versus

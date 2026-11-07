@@ -17,9 +17,9 @@ Original historical refusals are adopted explicitly, never rewritten.
 
 The transform preserves one RHS/continuation, ordinary error precedence, fresh
 final ordinary custody and both global8192-node budgets. This is Source-only
-qualification using retained provider declarations. Fresh provider/Core,
-Reference/native and normal CLI/editor gates remain pending under paired
-**draft.99 / contract110**. Typed variant/transition producer controls remain
+qualification using retained provider declarations. Fresh Reader/Variant declaration prerequisites now pass under Core contract111.
+Client Core/Reference/native and normal CLI/editor gates remain pending; the
+Source admission was introduced in **draft.99 / contract110**. Typed variant/transition producer controls remain
 metadata-only; no broader resource or native guarantee follows.
 
 Earlier separate-helper #313 evidence remains at its original revisions:
@@ -56,27 +56,30 @@ The paired interface review is `d613bf86e`. His qualification retains the warm
 package bound/disposal counterexamples; owner measurements are not Root runs.
 Jeff is preparing #56 with the following contract111; Source reserves110.
 
-No local actual build/intake has run after #315/#64. The last actual incremental
-build remains `5d8dd9d14` / tree `f98cf8aa`: 9,906-theorem audit passed and all
-three executable bytes/identities were reused. That historical approval/refusal
-profile does not authorize the current Core tree. Establish a new exact build
-and intake, including the18 critical inputs and two root Lean modules, before
-new Core/Reference/native observations. Historical captured-query tools remain
-separate. Keep the approximately2GiB cache for this imminent build.
+The guarded9f compiler rebuild passed, changing all three installed tool byte
+objects and identities. After reconciling fbc111, an actual incremental refresh
+passed and reused those tools unchanged. The fresh9930-theorem dependency audit
+uses only the permitted Core assumptions. Reader1/Variant7 public checks and
+complete ordered declaration snapshots match their full expected interfaces.
+[Prerequisites](tests/pattern-in-scope/results/prerequisites.json) record the
+fixed approval/intake and actual observations. Four precise authority refusals
+and four immediate positives pass in both modes with zero target actors.
+
+These checks do not execute a client or certify native lowering. The historical
+captured-query installation remains separate; no old profile is a fallback.
+Keep the approximately2GiB cache for the imminent full-flow consumer.
 
 ## Continue in this order
 
-1. Commit/publish the Source-only implementation, paired110 and precise recovery
-   state in cohesive changes, then verify the mandatory message-board delivery.
-2. Run one guarded actual Core build at the clean frozen revision. Review the
-   resulting tools and full actual provider interfaces before issuing the new
-   fixed approval/intake; old tools are not a fallback.
-3. Freeze/review the real replay and pure/zero-target refusal controls. Planned
-   matrix:80 inline/shared units,352 Reference/704 native O0/O2 observations,
-   160 owned binaries. Compare all outputs to the independent manual literals,
-   preserve first failures, and retire only completed inactive owned outputs.
-4. Complete normal CLI/editor preservation and saved evidence auditing/retention.
-   Reassess costs against strong direct-Core and whole-agent controls afterward.
+1. Publish the prerequisite/receiver checkpoint and verify message-board delivery.
+2. Run the frozen actual optimized-Source replay under a clean fixed revision:
+   2612 actors including genuine R07,80 inline/shared units,352 Reference/704
+   native O0/O2 observations and160 owned ELF retirements. Compare every complete
+   record to its independent manual literal. Preserve first failures.
+3. Qualify ordinary CLI/wrapper-edit preservation and actual edited-file output,
+   then independent saved inspection/release retention/restore. Normal/optimized
+   product correspondence remains separate from fresh execution in either mode.
+4. Reassess strong direct-Core and whole-agent costs after capability qualification.
    The [new source screen](tests/pattern-in-scope/SOURCE-COST.md) removes about27%
    versus its Surface helper form, but only14% with the provider counted. It is
    not the minimum2x Core/agent gate, runtime equivalence or a performance result.

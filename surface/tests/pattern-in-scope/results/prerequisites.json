@@ -1,0 +1,79 @@
+{
+  "schema": "pattern-in-scope-runtime-prerequisites/1",
+  "status": "actual-prerequisites-pass-client-runtime-unrun",
+  "current_Core_revision": "fbc5e80fc795024f12d9307a948958c1de44eb11",
+  "Core_tree": "df85702d674e12560e51cd8d0bc0000deaf414a5",
+  "builds": [
+    {
+      "revision": "9f17e4142067202f8ecbd813e88da33c60f72d40",
+      "report_blob": "24dbad0f396573f5112f1d11a9e5300280e82f7f",
+      "controller_seconds": "1648.3318378829863",
+      "installed_ELFs": "All3 byte objects/identities changed from5d8."
+    },
+    {
+      "revision": "fbc5e80fc795024f12d9307a948958c1de44eb11",
+      "report_blob": "6250c050bfb369760a60719a9aa565a9b01b157d",
+      "controller_seconds": "19.047456439002417",
+      "installed_ELFs": "All3 byte objects/identities unchanged from completed9f; actual new invocation, not a relink."
+    }
+  ],
+  "theorem_audit": {
+    "theorems": 9930,
+    "axioms": [
+      "propext",
+      "Quot.sound",
+      "Classical.choice"
+    ],
+    "result": "passed",
+    "scope": "Transitive theorem dependency check only; not a Source/native refinement proof."
+  },
+  "provider_queries": {
+    "result": "passed",
+    "actors": 4,
+    "complete_ordered_closures": {
+      "reader": 1,
+      "variant": 7
+    },
+    "interfaces": "All canonical fields equal retained historical complete expectations under the new actual tools. No foreign leaf/client executed."
+  },
+  "authority": {
+    "approval_git": "82309b561a213af02744c0fa1cb379186d00dbb1",
+    "approval_blob": "8e0ef4efd8b10c844277f16147935828448b020a",
+    "intake_git": "7b33caca835a4dd42c58e4c384dbdfc2f7f81222",
+    "intake_blob": "7d096b0295c97ec52831dd1f4b3d87d7d5a8b76d",
+    "authority_control_producer": "0eb136e371a80e07bf2ee7b24f516e066267e33d",
+    "refusals": 4,
+    "immediate_positives": 4,
+    "modes": [
+      "normal",
+      "optimized"
+    ],
+    "target_actors": 0,
+    "result": "Wrong externally selected approval blob and old5d8 actual-build report refuse at their exact validation causes; immediate correct authority-only checks pass."
+  },
+  "pure_packet_and_reuse": {
+    "producer": "1829acf51caf153812bdb1ccdc1fcd81538285a4",
+    "modes": [
+      "normal",
+      "optimized"
+    ],
+    "packet": "5 precise data refusals/6 full positives per mode,57 unchanged frozen files,0 Popen attempts inside pure guard.",
+    "reuse": "5 precise file/object refusals/6 positives per mode,0 Popen/factory/targets.",
+    "result": "passed"
+  },
+  "runtime": {
+    "status": "unrun",
+    "planned_source_mode": "optimized",
+    "planned_actors_with_genuine_R07": 2612,
+    "planned_units": 80,
+    "planned_Reference": 352,
+    "planned_native": 704,
+    "planned_owned_ELFs": 160
+  },
+  "remaining": [
+    "Actual client Source/Core/Reference/native replay.",
+    "Normal CLI and actual wrapper edit/followthrough.",
+    "Independent saved audit, release retention/restore and complete costs."
+  ],
+  "limits": "No native/host proof, broad static Core parity, whole-agent/minimum2x, compilation/runtime speed or deployment-size claim."
+}

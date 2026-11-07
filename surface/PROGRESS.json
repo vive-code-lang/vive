@@ -2,7 +2,7 @@
   "schema_version": 2,
   "layer": "Surface",
   "owner": "Shahzad team",
-  "phase": "pattern-in-scope-source-implemented-runtime-pending",
+  "phase": "pattern-in-scope-runtime-prerequisites-qualified",
   "implementation_status": "scalar-0-development-subset",
   "implemented_surface_features": [
     "bounded nonnegative nominal domains and Bool",
@@ -564,23 +564,23 @@
       "surface/tests/pattern-in-scope/"
     ],
     "current_Core": {
-      "integrated_upstream": "29098b870a96dd5ff338b8a10f00f337a4d7dfb6",
-      "Core_source_checkpoint": "d613bf86e98e7a44a9f9ddd4df96eb2e7d706096",
-      "merge": "1bbf36e90571f8b58c190392ddea450b81549855",
-      "actual_incremental_build": "5d8dd9d14ad0ee5f5df065f4926bcf4e2762dce5",
-      "build_approval": "5266bb8dd8a96a1c3121dc137229376d2226d1d1",
-      "source_tool_review": "d5801e3a7feaca95b6f39e216d476ce6f16170ea",
-      "executable_observation": "All three installed byte objects and identity6 unchanged from ab2; actual new incremental invocation, not new relinking.",
-      "theorem_audit": "9906 public theorem declarations; allowed propext, Quot.sound, Classical.choice",
-      "peer_scope": "Jeff completed64/contract109; preparing56/contract111 after Source110. Owner-attributed warm-package/disposal and first M5 buyer evidence remain separate.",
-      "tool_installation_Core_tree": "f98cf8aa54e78a6624b172588fe17af15c31c8b1",
-      "source_tool_review_scope": "Historical fixedf98 profile only. No local build/intake after315/64; establish fresh authority before targets.",
+      "integrated_upstream": "fbc5e80fc795024f12d9307a948958c1de44eb11",
+      "Core_source_checkpoint": "6739a3408775923a13abf491cdadc122b3de94f5",
+      "merge": "fbc5e80fc795024f12d9307a948958c1de44eb11",
+      "actual_incremental_build": "fbc5e80fc795024f12d9307a948958c1de44eb11",
+      "build_approval": "82309b561a213af02744c0fa1cb379186d00dbb1",
+      "source_tool_review": "7b33caca835a4dd42c58e4c384dbdfc2f7f81222",
+      "executable_observation": "All3changed at9f actualbuild; actualfbc refresh reused all3 bytes/identity6. No relink/reproducibility theorem.",
+      "theorem_audit": "9930publictheoremdeclarations; permittedpropext,Quot.sound,Classical.choice",
+      "peer_scope": "Jeff published56/contract111;57/58 remain his independent scopes.",
+      "tool_installation_Core_tree": "df85702d674e12560e51cd8d0bc0000deaf414a5",
+      "source_tool_review_scope": "Exact actualfbc build/currentCoretree, Root-selected new actual tools and Reader1/Variant7 interfaces; no post-build Core delta or historical fallback.",
       "critical_input_count": 18,
       "new_root_inputs": [
         "core/ViveKeySource.lean",
         "core/ViveScanSources.lean"
       ],
-      "current_Core_tree": "84eeca00015c02223d90a3b13df8e344a64d3771"
+      "current_Core_tree": "df85702d674e12560e51cd8d0bc0000deaf414a5"
     },
     "qualifications": {
       "edited_Source_admission": "docs/research/results/surface-custody-context/focused-edit-admission-summary.json",
@@ -605,7 +605,8 @@
       "pattern_scope_followups": "surface/tests/pattern-scope-composition/results/followups-summary.json",
       "pattern_scope_source_cost": "surface/tests/pattern-scope-composition/results/source-counts.json",
       "pattern_in_scope_source": "surface/tests/pattern-in-scope/results/source-checks.json",
-      "pattern_in_scope_source_counts": "surface/tests/pattern-in-scope/results/source-counts.json"
+      "pattern_in_scope_source_counts": "surface/tests/pattern-in-scope/results/source-counts.json",
+      "pattern_in_scope_prerequisites": "surface/tests/pattern-in-scope/results/prerequisites.json"
     },
     "constraints": [
       "Paired draft99/contract110 adds one root-defined scalar Result pattern after one using marker, one simultaneous owner. Ordinary errors, nonmixed profiles, owning/VariantCall restrictions and raw/final budgets remain. Named sums, imported mixed functions, loops, explicit targets/instances and taking prefix/RHS calls remain temporary exclusions.",
@@ -637,9 +638,9 @@
         "remaining_outputs": []
       }
     },
-    "status": "same-function-pattern-source-checks-pass-fresh-runtime-pending",
-    "published_checkpoint": "fca356c7ae5fb90f667be46155fc5b0f5e6d09c2",
-    "summary": "Independent6e5/e2a/e7a packets precede bounded continuation implementation. Final70 affected Source checks pass normally/-O; final broader Python1893 passes before Core64 merge. Five additional reviewed admission/import controls preserve ordinary matches and original oracles. Runtime/provider/edit/cost qualification remains separate. Core29098/contract109 merged; fresh local build/intake pending.",
+    "status": "fresh-runtime-prerequisites-pass-client-matrix-next",
+    "published_checkpoint": "9f17e4142067202f8ecbd813e88da33c60f72d40",
+    "summary": "Published655 Source transform and fixed source/reader checks retained. Currentfbc111 actual incremental build,9930-theorem audit, Reader1/Variant7 full interfaces and4authority-refusal/4positive controls pass. New2612actor/352Reference/704native optimized-Source matrix and normal edit/saved-audit gates remain unrun.",
     "next_design": "surface/PLAN.md",
     "next": [
       "Publish the final saved-inspection checkpoint, then freeze the proposed same-function contract before implementation.",
@@ -710,7 +711,7 @@
         "seconds": "476.840",
         "scope": "Final Source contents before29098 merge; Core targets unrun."
       },
-      "runtime": "pending-new-actual-Core-build-intake-and-frozen-replay",
+      "runtime": "pending-frozen2612actor-optimized-Source-replay",
       "guards": "Five informed review controls include named sum, explicit targets, taking RHS, imported mixed refusal and root/unmarked import admission. Original72 manual policy answers unchanged.",
       "implementation": "65529508be20308ff21bb62931ca2be5a55ccfcf",
       "fixed_source_checks": "surface/tests/pattern-in-scope/results/source-checks.json"
