@@ -1,0 +1,22 @@
+{
+  "correspondence": {
+    "schema": "count-bytes-core-docs-review/1",
+    "build_approval_git": "e4d45d7ebb4b3acfb9e98a5c4489e60598555f0e",
+    "build_revision": "ab2abe19561b66705c342876053edaedc9932f82",
+    "build_core_tree": "aadd25d10ead975422d681ae5c2f12dcfaaf6209",
+    "reviewed_core_tree": "9d64609c6ddfbd38352102d34a30b1ba3efd5ccc",
+    "changed_paths": [
+      {
+        "path": "core/spec/SPEC.html",
+        "before": "ece5c29f3d98a3bc5ef7d2c707ca67302823d2bc",
+        "after": "748e056169576a57695c7ea5c5f50f888286a28e"
+      },
+      {
+        "path": "core/spec/SPEC.md",
+        "before": "4ee55ff083ee78221fac0a158af86bac85ae969f",
+        "after": "55dd5ea1416cd636f634f02ef46e2dad76a9f923"
+      }
+    ]
+  },
+  "review": "Root inspected the exact Core diff and checked both file byte strings: only paired edition95/contract106 changes to96/107. Compiled sources, runtime, operation contracts and ABI are byte-identical at these Git revisions. Actual ab2/e4 tools retain historical build provenance; this is an explicit editorial correspondence review, not a fresh build or a native correctness proof."
+}

@@ -24,3 +24,18 @@ checks pass; real provider metadata, emitted Core, Reference/native modes,
 normal context/edit tools and source-cost gates remain pending. This is not a
 new Core operation, runtime, ABI, static-refinement/native theorem or efficiency
 result. Core compatibility is recorded in the paired change log.
+
+[runtime.py](runtime.py) runs the frozen seven small histories plus the twenty
+record histories through real providers, both requested Core emissions, complete
+typed declarations, Reference execution and native O0/O2/fatal-sanitizer modes
+at both guarded placements. Byte-identical products execute once. Its fully
+coalesced plan is 28 Reference and 168 native observations with 39 owned outputs;
+these are planned counts until a successful receipt is retained. A separately
+calibrated raw leaf runs first. No malformed-host observations are included.
+
+The [explicit Core review](core-review.json) binds the actual historical ab2/e4
+tools to the current Core tree: only the two paired SPEC editions changed.
+The receiver requires that review at a caller-selected immutable Git revision
+and verifies the exact diff, blobs, build receipt and tool objects before targets.
+It does not relabel those tools as a fresh build. See the receiver's `--help`
+for its required producing revision, review revision and private output directory.

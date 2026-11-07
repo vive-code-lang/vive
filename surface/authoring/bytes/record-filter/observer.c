@@ -1,4 +1,4 @@
-/* Unrun typed byte-root observer. Policy answers live in the frozen JSON.
+/* Typed byte-root observer. Policy answers live in the frozen JSON.
    Compile separately with RECORD_SCALARS=1 (run), 2 (probe), or 0 (raw leaf).
    Derived from syntax/position_observer.c; no foreign leaf or trace shim. */
 #define _GNU_SOURCE
@@ -15,8 +15,19 @@
 #ifndef RECORD_SCALARS
 #error RECORD_SCALARS must be selected explicitly
 #endif
+#ifndef RECORD_OUTPUTS
+#define RECORD_OUTPUTS 3
+#endif
 
-#if RECORD_SCALARS == 1
+#if RECORD_SCALARS == 1 && RECORD_OUTPUTS == 2
+#define RESULT_WORDS 2
+extern bool vive_record_run(const uint8_t *, size_t, uint64_t,
+                            uint64_t *, uint64_t *);
+static bool invoke(const uint8_t *data, size_t count, const uint64_t in[2],
+                   uint64_t *const out[3]) {
+    return vive_record_run(data, count, in[0], out[0], out[1]);
+}
+#elif RECORD_SCALARS == 1 && RECORD_OUTPUTS == 3
 #define RESULT_WORDS 3
 extern bool vive_record_run(const uint8_t *, size_t, uint64_t,
                             uint64_t *, uint64_t *, uint64_t *);
@@ -25,6 +36,9 @@ static bool invoke(const uint8_t *data, size_t count, const uint64_t in[2],
     return vive_record_run(data, count, in[0], out[0], out[1], out[2]);
 }
 #elif RECORD_SCALARS == 2
+#if RECORD_OUTPUTS != 3
+#error probe requires three output words
+#endif
 #define RESULT_WORDS 3
 extern bool vive_record_probe(const uint8_t *, size_t, uint64_t, uint64_t,
                               uint64_t *, uint64_t *, uint64_t *);
@@ -116,6 +130,9 @@ static bool host_case(const char *name, enum host_kind *kind,
 
 int main(int argc, char **argv) {
     bool host = argc > 1 && !strcmp(argv[1], "host");
+#if RECORD_SCALARS == 1 && RECORD_OUTPUTS == 2
+    if (host) return 2; /* No two-output malformed-host contract is claimed. */
+#endif
     if ((!host && (argc != 4 + RECORD_SCALARS || strcmp(argv[1], "observe"))) ||
         (host && argc != 4)) return 2;
     const char *placement = argv[argc - 1];
@@ -158,6 +175,9 @@ int main(int argc, char **argv) {
     reset_outputs(output);
     if (!host) {
         bool ok = invoke(data, count, in, out);
+#if RECORD_SCALARS == 1 && RECORD_OUTPUTS == 2
+        if (output[2] != UINT64_MAX - 2) { status = 4; goto finish; }
+#endif
         if (!ok && !unchanged_outputs(output)) { status = 4; goto finish; }
         if (!same_input(data, hex, count)) { status = 5; goto finish; }
         printf("{\"ok\":%s,\"words\":", ok ? "true" : "false");
