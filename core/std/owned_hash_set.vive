@@ -85,34 +85,46 @@ proc set_drop<K> in set:HashSet<K> ok - err -
   return ok
 end
 
-# On a hit, return its index and the exact link that led to its slot.
-# On a miss, pred names the zero link where a new entry can be appended.
-private proc set_find<K> in cells:slots<K> meta:owner mask:word item:K hash:word pred?:word idx?:word ok = pred idx err = pred
-  locals link:word i:word dirs:word query:ref<K> resident:ref<K> matches:word
-  ref.local query item
-  add dirs mask 1
-  and pred hash mask
-probe:
-  owner.load link meta pred else broken
-  eq link 0 -> absent compare
-compare:
-  sub i link 1
-  slots.borrow resident cells i else broken
-  ref.eq matches resident query
-  drop resident
-  eq matches 1 -> found skip
-skip:
-  add pred dirs i
-  jump probe
-found:
-  set idx i
-  drop query
+# The incoming link is the directory head or the preceding slot's link. A miss
+# returns the zero link at the end, which insertion can fill directly.
+private proc set_chain_key<K> in cells:ref<slots<K>> meta:ref<owner> at:word slot?:word key?:ref<K>@cells ok = slot key err =
+  locals link:word
+  ref.load link meta at else broken
+  eq link 0 -> missing resident
+resident:
+  sub slot link 1
+  slots.borrow key cells slot else broken
   return ok
-absent:
-  drop query
+missing:
   return err
 broken:
   fault
+end
+
+private proc set_find_ref<K> in cells:ref<slots<K>> meta:ref<owner> mask:word query:ref<K> hash:word pred?:word idx?:word resident?:ref<K>@cells ok = pred idx resident err = pred
+  locals dirs:word matches:word
+  add dirs mask 1
+  and pred hash mask
+probe:
+  call set_chain_key<K> cells meta pred idx resident ?
+  ref.eq matches resident query
+  eq matches 1 -> found next
+next:
+  drop resident
+  add pred dirs idx
+  drop idx
+  jump probe
+found:
+  return ok
+end
+
+private proc set_find<K> in cells:slots<K> meta:owner mask:word item:K hash:word pred?:word idx?:word ok = pred idx err = pred
+  locals view:ref<slots<K>> links:ref<owner> query:ref<K> resident:ref<K>
+  ref.local view cells
+  ref.local links meta
+  ref.local query item
+  call set_find_ref<K> view links mask query hash pred idx resident ?
+  return ok
 end
 
 # Allocate both replacements before taking any key. A walk in physical order
@@ -333,30 +345,30 @@ broken:
   fault
 end
 
-proc set_take<K> in set:HashSet<K> query:K stored?:K ok set query stored err set query
-  locals cells:slots<K> meta:owner mask:word top:word free:word hash:word pred:word i:word at:word
+private proc set_take_at<K> in set:HashSet<K> pred:word slot:word stored?:K ok = stored err =
+  locals cells:slots<K> meta:owner mask:word top:word free:word at:word
   unpack set cells meta mask top free
-  value.hash hash query
-  call set_find<K> cells meta mask query hash pred i else absent
   add at mask 1
-  add at at i
-  call set_unlink_at<K> cells meta free pred i at stored else broken
+  add at at slot
+  call set_unlink_at<K> cells meta free pred slot at stored else broken
   pack set cells meta mask top free
   return ok
-absent:
-  pack set cells meta mask top free
-  return err
 broken:
   fault
 end
 
-proc set_erase<K> in set:HashSet<K> query:K ok set query err set query
-  locals stored:K
-  call set_take<K> set query stored else absent
-  drop stored
+proc set_take<K> in set:HashSet<K> query:K stored?:K ok = stored err =
+  locals needle:ref<K>
+  ref.local needle query
+  call set_take_ref<K> set needle stored ?
   return ok
-absent:
-  return err
+end
+
+proc set_erase<K> in set:HashSet<K> query:K ok = err =
+  locals needle:ref<K>
+  ref.local needle query
+  call set_erase_ref<K> set needle ?
+  return ok
 end
 
 # The cursor owns the collection. A live visit owns the resident temporarily,
@@ -695,77 +707,91 @@ refused:
   return err
 end
 
-# Both owned-key and byte-view probes follow the same bucket links.
-private proc set_read_chain<K> in set:ref<HashSet<K>> hash:word cells?:ref<slots<K>>@set meta?:ref<owner>@set dirs?:word at?:word ok = cells meta dirs at err =
-  locals mask_view:ref<word> mask:word
+private proc set_parts<K> in set:ref<HashSet<K>> cells?:ref<slots<K>>@set meta?:ref<owner>@set mask?:word ok = cells meta mask err =
+  locals field:ref<word>
   ref.field cells set cells
   ref.field meta set meta
-  ref.field mask_view set mask
-  ref.word mask mask_view
-  drop mask_view
-  add dirs mask 1
-  and at hash mask
+  ref.field field set mask
+  ref.word mask field
   return ok
 end
 
-private proc set_chain_next<K> in cells:ref<slots<K>> meta:ref<owner> dirs:word at:word key?:ref<K>@cells ok = key err =
-  locals link:word idx:word
-  ref.load link meta at else missing
-  eq link 0 -> missing resident
-resident:
-  sub idx link 1
-  slots.borrow key cells idx else missing
-  add at dirs idx
-  return ok
-missing:
-  return err
-end
-
-proc set_get<K> in set:ref<HashSet<K>> query:ref<K> key?:ref<K>@set ok = key err =
-  locals cells:ref<slots<K>> meta:ref<owner> hash:word dirs:word at:word equal:word
+private proc set_lookup<K> in set:ref<HashSet<K>> query:ref<K> pred?:word idx?:word key?:ref<K>@set ok = pred idx key err =
+  locals cells:ref<slots<K>> meta:ref<owner> hash:word mask:word
+  call set_parts<K> set cells meta mask ?
   ref.hash hash query
-  call set_read_chain<K> set hash cells meta dirs at else absent
-probe:
-  call set_chain_next<K> cells meta dirs at key else missing
-  ref.eq equal key query
-  eq equal 1 -> found next
-next:
-  drop key
-  jump probe
-found:
-  drop meta
-  drop cells
+  call set_find_ref<K> cells meta mask query hash pred idx key else missing
   return ok
 missing:
-  drop meta
-  drop cells
-absent:
+  drop pred
   return err
 end
 
-proc set_get_bytes in set:ref<HashSet<PackedBytes>> query:bytes key?:ref<PackedBytes>@set ok = key err =
-  locals cells:ref<slots<PackedBytes>> meta:ref<owner> hash:word dirs:word at:word equal:word
-  call packed_bytes_hash query hash else absent
-  call set_read_chain<PackedBytes> set hash cells meta dirs at else absent
+private proc set_lookup_bytes in set:ref<HashSet<PackedBytes>> query:bytes pred?:word idx?:word key?:ref<PackedBytes>@set ok = pred idx key err =
+  locals cells:ref<slots<PackedBytes>> meta:ref<owner> hash:word mask:word dirs:word at:word equal:word
+  call packed_bytes_hash query hash ?
+  call set_parts<PackedBytes> set cells meta mask ?
+  and at hash mask
+  add dirs mask 1
 probe:
-  call set_chain_next<PackedBytes> cells meta dirs at key else missing
-  call packed_eq_bytes key query equal else release
+  call set_chain_key<PackedBytes> cells meta at idx key ?
+  call packed_eq_bytes key query equal else invalid
   eq equal 1 -> found next
 next:
   drop equal
   drop key
+  add at dirs idx
+  drop idx
   jump probe
 found:
-  drop meta
-  drop cells
+  set pred at
   return ok
-release:
+invalid:
   drop key
-missing:
-  drop meta
-  drop cells
-absent:
+  drop idx
   return err
+end
+
+proc set_get<K> in set:ref<HashSet<K>> query:ref<K> key?:ref<K>@set ok = key err =
+  locals pred:word idx:word
+  call set_lookup<K> set query pred idx key ?
+  return ok
+end
+
+proc set_take_ref<K> in set:HashSet<K> query:ref<K> stored?:K ok = stored err =
+  locals view:ref<HashSet<K>> key:ref<K> pred:word idx:word
+  ref.local view set
+  call set_lookup<K> view query pred idx key ?
+  call set_take_at<K> set pred idx stored ?
+  return ok
+end
+
+proc set_erase_ref<K> in set:HashSet<K> query:ref<K> ok = err =
+  locals stored:K
+  call set_take_ref<K> set query stored ?
+  drop stored
+  return ok
+end
+
+proc set_get_bytes in set:ref<HashSet<PackedBytes>> query:bytes key?:ref<PackedBytes>@set ok = key err =
+  locals pred:word idx:word
+  call set_lookup_bytes set query pred idx key ?
+  return ok
+end
+
+proc set_take_bytes in set:HashSet<PackedBytes> query:bytes stored?:PackedBytes ok = stored err =
+  locals view:ref<HashSet<PackedBytes>> key:ref<PackedBytes> pred:word idx:word
+  ref.local view set
+  call set_lookup_bytes view query pred idx key ?
+  call set_take_at<PackedBytes> set pred idx stored ?
+  return ok
+end
+
+proc set_erase_bytes in set:HashSet<PackedBytes> query:bytes ok = err =
+  locals stored:PackedBytes
+  call set_take_bytes set query stored ?
+  drop stored
+  return ok
 end
 
 # The caller can keep several shared keys live. Each result borrows the

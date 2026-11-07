@@ -92,3 +92,57 @@ proc window_hash in src:bytes offset:word count:word result?:word ok = result er
   call packed_bytes_hash src[offset,count] result ?
   return ok
 end
+
+# A second lookup with the resident key must miss, even in a full-hash
+# collision chain. Reinserting it makes the same byte-window query hit again.
+proc remove_window_map in keys:bytes query:mutbytes offset:word count:word reserve:word result?:word ok = result err =
+  locals table:HashMap<PackedBytes,owner> stored:PackedBytes value:owner q:ref<PackedBytes> duplicate:owner
+  call packed_build_map keys reserve table ?
+  call map_remove_entry_bytes<owner> table query[offset,count] stored value else miss
+  ref.local q stored
+  call map_remove_ref<PackedBytes,owner> table q duplicate -> duplicate_hit removed
+removed:
+  call map_put<PackedBytes,owner> table stored value else insert_failed
+  call map_remove_bytes<owner> table query[offset,count] value else lost
+  owner.load result value 0 else bad_value
+  drop value
+  jump done
+miss:
+  set result 31
+done:
+  drop table
+  return ok
+duplicate_hit:
+  fault
+insert_failed:
+  fault
+lost:
+  fault
+bad_value:
+  fault
+end
+
+proc remove_window_set in keys:bytes query:mutbytes offset:word count:word reserve:word result?:word ok = result err =
+  locals table:HashSet<PackedBytes> stored:PackedBytes q:ref<PackedBytes> inserted:word
+  call packed_build_set keys reserve table ?
+  call set_take_bytes table query[offset,count] stored else miss
+  ref.local q stored
+  call set_erase_ref<PackedBytes> table q -> duplicate_hit removed
+removed:
+  call packed_len q result else bad_key
+  call set_insert<PackedBytes> table stored inserted else bad_key
+  eq inserted 1 else lost
+  call set_erase_bytes table query[offset,count] else lost
+  jump done
+miss:
+  set result 31
+done:
+  drop table
+  return ok
+duplicate_hit:
+  fault
+bad_key:
+  fault
+lost:
+  fault
+end

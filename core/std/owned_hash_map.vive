@@ -358,13 +358,13 @@ done:
   return ok
 end
 
-# Return the original resident key, keeping the caller's equal query distinct.
-proc map_take_entry<K,V> in map:HashMap<K,V> key:K stored?:K out?:V ok map key stored out err map key
-  locals cells:slots<HmBucket<K,V>> mask:word hash:word pos:word b:HmBucket<K,V> tag:word
+# Lookup has finished before the exclusive take. Both query forms therefore
+# remove the same resident bucket and close its probe chain exactly once.
+private proc hm_take_at<K,V> in map:HashMap<K,V> pos:word stored?:K value?:V ok = stored value err =
+  locals cells:slots<HmBucket<K,V>> mask:word bucket:HmBucket<K,V> tag:word
   unpack map cells mask
-  call hm_probe<K,V> cells mask key hash pos else missing
-  slots.take cells pos b else missing
-  unpack b tag stored out
+  slots.take cells pos bucket else missing
+  unpack bucket tag stored value
   call hm_close<K,V> cells mask pos -> done done
 done:
   pack map cells mask
@@ -374,13 +374,33 @@ missing:
   return err
 end
 
-proc map_remove<K,V> in map:HashMap<K,V> key:K out?:V ok map key out err map key
+proc map_remove_entry<K,V> in map:HashMap<K,V> query:ref<K> stored?:K value?:V ok = stored value err =
+  locals view:ref<HashMap<K,V>> pos:word bucket:ref<HmBucket<K,V>>
+  ref.local view map
+  call hm_lookup<K,V> view query pos bucket ?
+  call hm_take_at<K,V> map pos stored value ?
+  return ok
+end
+
+proc map_remove_ref<K,V> in map:HashMap<K,V> query:ref<K> value?:V ok = value err =
   locals stored:K
-  call map_take_entry<K,V> map key stored out else missing
+  call map_remove_entry<K,V> map query stored value ?
   drop stored
   return ok
-missing:
-  return err
+end
+
+proc map_take_entry<K,V> in map:HashMap<K,V> key:K stored?:K out?:V ok = stored out err =
+  locals query:ref<K>
+  ref.local query key
+  call map_remove_entry<K,V> map query stored out ?
+  return ok
+end
+
+proc map_remove<K,V> in map:HashMap<K,V> key:K out?:V ok = out err =
+  locals query:ref<K>
+  ref.local query key
+  call map_remove_ref<K,V> map query out ?
+  return ok
 end
 
 # The ticket keeps the map, its temporary hole, and the original key and hash.
@@ -478,67 +498,91 @@ restore:
   return err
 end
 
-# Shared probes leave the bucket in place. Both results borrow the map, so the
-# caller can drop an independent equal query immediately after a successful read.
-proc map_get_key_value<K,V> in map:ref<HashMap<K,V>> query:ref<K> key?:ref<K>@map value?:ref<V>@map ok map query key value err map query
-  locals cells:ref<slots<HmBucket<K,V>>> mask_view:ref<word> bucket:ref<HmBucket<K,V>> mask:word hash:word pos:word
+private proc hm_parts<K,V> in map:ref<HashMap<K,V>> cells?:ref<slots<HmBucket<K,V>>>@map mask?:word ok = cells mask err =
+  locals field:ref<word>
   ref.field cells map cells
-  ref.field mask_view map mask
-  ref.word mask mask_view
+  ref.field field map mask
+  ref.word mask field
+  return ok
+end
+
+private proc hm_lookup<K,V> in map:ref<HashMap<K,V>> query:ref<K> pos?:word bucket?:ref<HmBucket<K,V>>@map ok = pos bucket err =
+  locals cells:ref<slots<HmBucket<K,V>>> mask:word hash:word
+  call hm_parts<K,V> map cells mask ?
   ref.hash hash query
-  call hm_find<K,V> cells mask query hash pos bucket else missing
-  ref.field key bucket key
-  ref.field value bucket value
+  call hm_find<K,V> cells mask query hash pos bucket else absent
   return ok
-missing:
+absent:
+  drop pos
   return err
 end
 
-proc map_get<K,V> in map:ref<HashMap<K,V>> query:ref<K> value?:ref<V>@map ok map query value err map query
-  locals key:ref<K>
-  call map_get_key_value<K,V> map query key value else missing
-  return ok
-missing:
-  return err
-end
-
-
-# A borrowed byte window can end as soon as lookup returns. Both results are
-# references into the map, whose original key and value stay in their bucket.
-proc map_get_key_value_bytes<V> in map:ref<HashMap<PackedBytes,V>> query:bytes key?:ref<PackedBytes>@map value?:ref<V>@map ok = key value err =
-  locals cells:ref<slots<HmBucket<PackedBytes,V>>> mask_view:ref<word> bucket:ref<HmBucket<PackedBytes,V>> mask:word hash:word pos:word equal:word
-  call packed_bytes_hash query hash else absent
-  ref.field cells map cells
-  ref.field mask_view map mask
-  ref.word mask mask_view
-  and pos hash mask
+private proc hm_lookup_bytes<V> in map:ref<HashMap<PackedBytes,V>> query:bytes pos?:word bucket?:ref<HmBucket<PackedBytes,V>>@map ok = pos bucket err =
+  locals cells:ref<slots<HmBucket<PackedBytes,V>>> key:ref<PackedBytes> mask:word hash:word i:word equal:word
+  call packed_bytes_hash query hash ?
+  call hm_parts<PackedBytes,V> map cells mask ?
+  and i hash mask
 probe:
-  call hm_candidate<PackedBytes,V> cells mask hash pos bucket else missing
+  call hm_candidate<PackedBytes,V> cells mask hash i bucket ?
   ref.field key bucket key
-  call packed_eq_bytes key query equal else release
+  call packed_eq_bytes key query equal else invalid
   eq equal 1 -> found next
 next:
   drop equal
-  drop key
-  add pos pos 1
-  and pos pos mask
+  drop bucket
+  add i i 1
+  and i i mask
   jump probe
 found:
+  set pos i
+  return ok
+invalid:
+  drop bucket
+  return err
+end
+
+# Returned references borrow the collection. An independent query may end here.
+proc map_get_key_value<K,V> in map:ref<HashMap<K,V>> query:ref<K> key?:ref<K>@map value?:ref<V>@map ok = key value err =
+  locals pos:word bucket:ref<HmBucket<K,V>>
+  call hm_lookup<K,V> map query pos bucket ?
+  ref.field key bucket key
   ref.field value bucket value
   return ok
-release:
-  drop key
-missing:
-absent:
-  return err
+end
+
+proc map_get<K,V> in map:ref<HashMap<K,V>> query:ref<K> value?:ref<V>@map ok = value err =
+  locals key:ref<K>
+  call map_get_key_value<K,V> map query key value ?
+  return ok
+end
+
+proc map_get_key_value_bytes<V> in map:ref<HashMap<PackedBytes,V>> query:bytes key?:ref<PackedBytes>@map value?:ref<V>@map ok = key value err =
+  locals pos:word bucket:ref<HmBucket<PackedBytes,V>>
+  call hm_lookup_bytes<V> map query pos bucket ?
+  ref.field key bucket key
+  ref.field value bucket value
+  return ok
 end
 
 proc map_get_bytes<V> in map:ref<HashMap<PackedBytes,V>> query:bytes value?:ref<V>@map ok = value err =
   locals key:ref<PackedBytes>
-  call map_get_key_value_bytes<V> map query key value else absent
+  call map_get_key_value_bytes<V> map query key value ?
   return ok
-absent:
-  return err
+end
+
+proc map_remove_entry_bytes<V> in map:HashMap<PackedBytes,V> query:bytes stored?:PackedBytes value?:V ok = stored value err =
+  locals view:ref<HashMap<PackedBytes,V>> pos:word bucket:ref<HmBucket<PackedBytes,V>>
+  ref.local view map
+  call hm_lookup_bytes<V> view query pos bucket ?
+  call hm_take_at<PackedBytes,V> map pos stored value ?
+  return ok
+end
+
+proc map_remove_bytes<V> in map:HashMap<PackedBytes,V> query:bytes value?:V ok = value err =
+  locals stored:PackedBytes
+  call map_remove_entry_bytes<V> map query stored value ?
+  drop stored
+  return ok
 end
 
 # A read scan can return several simultaneous views into the same map.
