@@ -1,0 +1,7340 @@
+{
+  "schema": "prospective-pattern-scope-origin-oracle/1",
+  "status": "private-independent-source-only-unrun",
+  "basis": {
+    "contract_git": "4c9740a55fcc2cd2bd5e8386cb77e5bf874c40c9",
+    "path": "surface/tests/pattern-in-scope/normal-tools",
+    "provider_git": "7a9aa1b858579e54110695b1252e3bf868365551",
+    "provider_blob": "aa3cdb92e5f1d93ce57dcd991b9fdff7f07fb614",
+    "provider_required": "Actual matched ordinary Reader metadata; no missing-library refusal counted"
+  },
+  "current_default": "All marked source remains ambiguous-origin; no new public/context/captured profile or edit authority.",
+  "fixture_bytes": "Named .vive files are complete UTF8/LF inputs. source_blob is mechanical Git blob identity, not admission. Logical file is the exact parse capture label.",
+  "fixtures": {
+    "before": {
+      "file": "source.vive",
+      "bytes": 773,
+      "source_blob": "37b0feab81b919c1cc545c903c25c3dfe1d0cb08",
+      "source_file": "before.vive",
+      "classification": "exact frozen4c974",
+      "functions": {
+        "open_reader": {
+          "file": "source.vive",
+          "ordinal": 0,
+          "name_span": [
+            7,
+            1,
+            7,
+            12
+          ],
+          "name": "open_reader"
+        },
+        "read_reader": {
+          "file": "source.vive",
+          "ordinal": 1,
+          "name_span": [
+            8,
+            1,
+            8,
+            12
+          ],
+          "name": "read_reader"
+        },
+        "close_reader": {
+          "file": "source.vive",
+          "ordinal": 2,
+          "name_span": [
+            9,
+            1,
+            9,
+            13
+          ],
+          "name": "close_reader"
+        },
+        "worker": {
+          "file": "source.vive",
+          "ordinal": 3,
+          "name_span": [
+            11,
+            1,
+            11,
+            7
+          ],
+          "name": "worker"
+        },
+        "fallback_trap": {
+          "file": "source.vive",
+          "ordinal": 4,
+          "name_span": [
+            18,
+            5,
+            18,
+            18
+          ],
+          "name": "fallback_trap"
+        },
+        "run": {
+          "file": "source.vive",
+          "ordinal": 5,
+          "name_span": [
+            25,
+            5,
+            25,
+            8
+          ],
+          "name": "run"
+        }
+      },
+      "bindings": {
+        "read_reader.h": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 1,
+            "name_span": [
+              8,
+              1,
+              8,
+              12
+            ],
+            "name": "read_reader"
+          },
+          "ordinal": 0,
+          "name_span": [
+            8,
+            18,
+            8,
+            19
+          ],
+          "name": "h",
+          "type": "Reader",
+          "mode": "edit"
+        },
+        "close_reader.h": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 2,
+            "name_span": [
+              9,
+              1,
+              9,
+              13
+            ],
+            "name": "close_reader"
+          },
+          "ordinal": 0,
+          "name_span": [
+            9,
+            19,
+            9,
+            20
+          ],
+          "name": "h",
+          "type": "Reader",
+          "mode": "take"
+        },
+        "worker.work_code": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 3,
+            "name_span": [
+              11,
+              1,
+              11,
+              7
+            ],
+            "name": "worker"
+          },
+          "ordinal": 0,
+          "name_span": [
+            11,
+            8,
+            11,
+            17
+          ],
+          "name": "work_code",
+          "type": "Code",
+          "mode": null
+        },
+        "worker.h": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 3,
+            "name_span": [
+              11,
+              1,
+              11,
+              7
+            ],
+            "name": "worker"
+          },
+          "ordinal": 1,
+          "name_span": [
+            12,
+            14,
+            12,
+            15
+          ],
+          "name": "h",
+          "type": "Reader",
+          "mode": null
+        },
+        "worker.v": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 3,
+            "name_span": [
+              11,
+              1,
+              11,
+              7
+            ],
+            "name": "worker"
+          },
+          "ordinal": 2,
+          "name_span": [
+            13,
+            6,
+            13,
+            7
+          ],
+          "name": "v",
+          "type": "Byte",
+          "mode": null
+        },
+        "worker.done": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 3,
+            "name_span": [
+              11,
+              1,
+              11,
+              7
+            ],
+            "name": "worker"
+          },
+          "ordinal": 3,
+          "name_span": [
+            14,
+            3,
+            14,
+            7
+          ],
+          "name": "done",
+          "type": "Done",
+          "mode": null
+        },
+        "fallback_trap.wide": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 4,
+            "name_span": [
+              18,
+              5,
+              18,
+              18
+            ],
+            "name": "fallback_trap"
+          },
+          "ordinal": 0,
+          "name_span": [
+            18,
+            19,
+            18,
+            23
+          ],
+          "name": "wide",
+          "type": "Wide",
+          "mode": null
+        },
+        "fallback_trap.h": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 4,
+            "name_span": [
+              18,
+              5,
+              18,
+              18
+            ],
+            "name": "fallback_trap"
+          },
+          "ordinal": 1,
+          "name_span": [
+            19,
+            14,
+            19,
+            15
+          ],
+          "name": "h",
+          "type": "Reader",
+          "mode": null
+        },
+        "fallback_trap.v": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 4,
+            "name_span": [
+              18,
+              5,
+              18,
+              18
+            ],
+            "name": "fallback_trap"
+          },
+          "ordinal": 2,
+          "name_span": [
+            20,
+            6,
+            20,
+            7
+          ],
+          "name": "v",
+          "type": "Byte",
+          "mode": null
+        },
+        "fallback_trap.done": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 4,
+            "name_span": [
+              18,
+              5,
+              18,
+              18
+            ],
+            "name": "fallback_trap"
+          },
+          "ordinal": 3,
+          "name_span": [
+            21,
+            3,
+            21,
+            7
+          ],
+          "name": "done",
+          "type": "Done",
+          "mode": null
+        },
+        "run.work_code": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 5,
+            "name_span": [
+              25,
+              5,
+              25,
+              8
+            ],
+            "name": "run"
+          },
+          "ordinal": 0,
+          "name_span": [
+            25,
+            9,
+            25,
+            18
+          ],
+          "name": "work_code",
+          "type": "Code",
+          "mode": null
+        },
+        "run.value": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 5,
+            "name_span": [
+              25,
+              5,
+              25,
+              8
+            ],
+            "name": "run"
+          },
+          "ordinal": 1,
+          "name_span": [
+            26,
+            3,
+            26,
+            8
+          ],
+          "name": "value",
+          "type": "Byte",
+          "mode": null
+        }
+      },
+      "statements": {
+        "worker:0": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 3,
+            "name_span": [
+              11,
+              1,
+              11,
+              7
+            ],
+            "name": "worker"
+          },
+          "ordinal": 0,
+          "head_span": [
+            12,
+            3,
+            12,
+            8
+          ],
+          "kind": "failure_scope"
+        },
+        "worker:1": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 3,
+            "name_span": [
+              11,
+              1,
+              11,
+              7
+            ],
+            "name": "worker"
+          },
+          "ordinal": 1,
+          "head_span": [
+            13,
+            3,
+            13,
+            5
+          ],
+          "kind": "pattern_bind"
+        },
+        "worker:2": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 3,
+            "name_span": [
+              11,
+              1,
+              11,
+              7
+            ],
+            "name": "worker"
+          },
+          "ordinal": 2,
+          "head_span": [
+            13,
+            34,
+            13,
+            40
+          ],
+          "kind": "return"
+        },
+        "worker:3": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 3,
+            "name_span": [
+              11,
+              1,
+              11,
+              7
+            ],
+            "name": "worker"
+          },
+          "ordinal": 3,
+          "head_span": [
+            14,
+            3,
+            14,
+            7
+          ],
+          "kind": "bind"
+        },
+        "worker:4": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 3,
+            "name_span": [
+              11,
+              1,
+              11,
+              7
+            ],
+            "name": "worker"
+          },
+          "ordinal": 4,
+          "head_span": [
+            15,
+            3,
+            15,
+            9
+          ],
+          "kind": "return"
+        },
+        "fallback_trap:0": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 4,
+            "name_span": [
+              18,
+              5,
+              18,
+              18
+            ],
+            "name": "fallback_trap"
+          },
+          "ordinal": 0,
+          "head_span": [
+            19,
+            3,
+            19,
+            8
+          ],
+          "kind": "failure_scope"
+        },
+        "fallback_trap:1": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 4,
+            "name_span": [
+              18,
+              5,
+              18,
+              18
+            ],
+            "name": "fallback_trap"
+          },
+          "ordinal": 1,
+          "head_span": [
+            20,
+            3,
+            20,
+            5
+          ],
+          "kind": "pattern_bind"
+        },
+        "fallback_trap:2": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 4,
+            "name_span": [
+              18,
+              5,
+              18,
+              18
+            ],
+            "name": "fallback_trap"
+          },
+          "ordinal": 2,
+          "head_span": [
+            20,
+            34,
+            20,
+            40
+          ],
+          "kind": "return"
+        },
+        "fallback_trap:3": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 4,
+            "name_span": [
+              18,
+              5,
+              18,
+              18
+            ],
+            "name": "fallback_trap"
+          },
+          "ordinal": 3,
+          "head_span": [
+            21,
+            3,
+            21,
+            7
+          ],
+          "kind": "bind"
+        },
+        "fallback_trap:4": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 4,
+            "name_span": [
+              18,
+              5,
+              18,
+              18
+            ],
+            "name": "fallback_trap"
+          },
+          "ordinal": 4,
+          "head_span": [
+            22,
+            3,
+            22,
+            9
+          ],
+          "kind": "return"
+        },
+        "run:0": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 5,
+            "name_span": [
+              25,
+              5,
+              25,
+              8
+            ],
+            "name": "run"
+          },
+          "ordinal": 0,
+          "head_span": [
+            26,
+            3,
+            26,
+            8
+          ],
+          "kind": "bind"
+        },
+        "run:1": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 5,
+            "name_span": [
+              25,
+              5,
+              25,
+              8
+            ],
+            "name": "run"
+          },
+          "ordinal": 1,
+          "head_span": [
+            27,
+            3,
+            27,
+            9
+          ],
+          "kind": "return"
+        }
+      }
+    },
+    "after": {
+      "file": "source.vive",
+      "bytes": 769,
+      "source_blob": "8a75c0f9c17270ab690a26f54faa8486896d659d",
+      "source_file": "after.vive",
+      "classification": "exact frozen4c974",
+      "functions": {
+        "open_reader": {
+          "file": "source.vive",
+          "ordinal": 0,
+          "name_span": [
+            7,
+            1,
+            7,
+            12
+          ],
+          "name": "open_reader"
+        },
+        "read_reader": {
+          "file": "source.vive",
+          "ordinal": 1,
+          "name_span": [
+            8,
+            1,
+            8,
+            12
+          ],
+          "name": "read_reader"
+        },
+        "close_reader": {
+          "file": "source.vive",
+          "ordinal": 2,
+          "name_span": [
+            9,
+            1,
+            9,
+            13
+          ],
+          "name": "close_reader"
+        },
+        "worker": {
+          "file": "source.vive",
+          "ordinal": 3,
+          "name_span": [
+            11,
+            1,
+            11,
+            7
+          ],
+          "name": "worker"
+        },
+        "fallback_trap": {
+          "file": "source.vive",
+          "ordinal": 4,
+          "name_span": [
+            18,
+            5,
+            18,
+            18
+          ],
+          "name": "fallback_trap"
+        },
+        "run": {
+          "file": "source.vive",
+          "ordinal": 5,
+          "name_span": [
+            25,
+            5,
+            25,
+            8
+          ],
+          "name": "run"
+        }
+      },
+      "bindings": {
+        "read_reader.h": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 1,
+            "name_span": [
+              8,
+              1,
+              8,
+              12
+            ],
+            "name": "read_reader"
+          },
+          "ordinal": 0,
+          "name_span": [
+            8,
+            18,
+            8,
+            19
+          ],
+          "name": "h",
+          "type": "Reader",
+          "mode": "edit"
+        },
+        "close_reader.h": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 2,
+            "name_span": [
+              9,
+              1,
+              9,
+              13
+            ],
+            "name": "close_reader"
+          },
+          "ordinal": 0,
+          "name_span": [
+            9,
+            19,
+            9,
+            20
+          ],
+          "name": "h",
+          "type": "Reader",
+          "mode": "take"
+        },
+        "worker.work_code": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 3,
+            "name_span": [
+              11,
+              1,
+              11,
+              7
+            ],
+            "name": "worker"
+          },
+          "ordinal": 0,
+          "name_span": [
+            11,
+            8,
+            11,
+            17
+          ],
+          "name": "work_code",
+          "type": "Code",
+          "mode": null
+        },
+        "worker.h": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 3,
+            "name_span": [
+              11,
+              1,
+              11,
+              7
+            ],
+            "name": "worker"
+          },
+          "ordinal": 1,
+          "name_span": [
+            12,
+            14,
+            12,
+            15
+          ],
+          "name": "h",
+          "type": "Reader",
+          "mode": null
+        },
+        "worker.v": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 3,
+            "name_span": [
+              11,
+              1,
+              11,
+              7
+            ],
+            "name": "worker"
+          },
+          "ordinal": 2,
+          "name_span": [
+            13,
+            6,
+            13,
+            7
+          ],
+          "name": "v",
+          "type": "Byte",
+          "mode": null
+        },
+        "worker.done": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 3,
+            "name_span": [
+              11,
+              1,
+              11,
+              7
+            ],
+            "name": "worker"
+          },
+          "ordinal": 3,
+          "name_span": [
+            14,
+            3,
+            14,
+            7
+          ],
+          "name": "done",
+          "type": "Done",
+          "mode": null
+        },
+        "fallback_trap.wide": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 4,
+            "name_span": [
+              18,
+              5,
+              18,
+              18
+            ],
+            "name": "fallback_trap"
+          },
+          "ordinal": 0,
+          "name_span": [
+            18,
+            19,
+            18,
+            23
+          ],
+          "name": "wide",
+          "type": "Wide",
+          "mode": null
+        },
+        "fallback_trap.h": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 4,
+            "name_span": [
+              18,
+              5,
+              18,
+              18
+            ],
+            "name": "fallback_trap"
+          },
+          "ordinal": 1,
+          "name_span": [
+            19,
+            14,
+            19,
+            15
+          ],
+          "name": "h",
+          "type": "Reader",
+          "mode": null
+        },
+        "fallback_trap.v": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 4,
+            "name_span": [
+              18,
+              5,
+              18,
+              18
+            ],
+            "name": "fallback_trap"
+          },
+          "ordinal": 2,
+          "name_span": [
+            20,
+            6,
+            20,
+            7
+          ],
+          "name": "v",
+          "type": "Byte",
+          "mode": null
+        },
+        "fallback_trap.done": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 4,
+            "name_span": [
+              18,
+              5,
+              18,
+              18
+            ],
+            "name": "fallback_trap"
+          },
+          "ordinal": 3,
+          "name_span": [
+            21,
+            3,
+            21,
+            7
+          ],
+          "name": "done",
+          "type": "Done",
+          "mode": null
+        },
+        "run.work_code": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 5,
+            "name_span": [
+              25,
+              5,
+              25,
+              8
+            ],
+            "name": "run"
+          },
+          "ordinal": 0,
+          "name_span": [
+            25,
+            9,
+            25,
+            18
+          ],
+          "name": "work_code",
+          "type": "Code",
+          "mode": null
+        },
+        "run.value": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 5,
+            "name_span": [
+              25,
+              5,
+              25,
+              8
+            ],
+            "name": "run"
+          },
+          "ordinal": 1,
+          "name_span": [
+            26,
+            3,
+            26,
+            8
+          ],
+          "name": "value",
+          "type": "Byte",
+          "mode": null
+        }
+      },
+      "statements": {
+        "worker:0": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 3,
+            "name_span": [
+              11,
+              1,
+              11,
+              7
+            ],
+            "name": "worker"
+          },
+          "ordinal": 0,
+          "head_span": [
+            12,
+            3,
+            12,
+            8
+          ],
+          "kind": "failure_scope"
+        },
+        "worker:1": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 3,
+            "name_span": [
+              11,
+              1,
+              11,
+              7
+            ],
+            "name": "worker"
+          },
+          "ordinal": 1,
+          "head_span": [
+            13,
+            3,
+            13,
+            5
+          ],
+          "kind": "pattern_bind"
+        },
+        "worker:2": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 3,
+            "name_span": [
+              11,
+              1,
+              11,
+              7
+            ],
+            "name": "worker"
+          },
+          "ordinal": 2,
+          "head_span": [
+            13,
+            34,
+            13,
+            40
+          ],
+          "kind": "return"
+        },
+        "worker:3": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 3,
+            "name_span": [
+              11,
+              1,
+              11,
+              7
+            ],
+            "name": "worker"
+          },
+          "ordinal": 3,
+          "head_span": [
+            14,
+            3,
+            14,
+            7
+          ],
+          "kind": "bind"
+        },
+        "worker:4": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 3,
+            "name_span": [
+              11,
+              1,
+              11,
+              7
+            ],
+            "name": "worker"
+          },
+          "ordinal": 4,
+          "head_span": [
+            15,
+            3,
+            15,
+            9
+          ],
+          "kind": "return"
+        },
+        "fallback_trap:0": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 4,
+            "name_span": [
+              18,
+              5,
+              18,
+              18
+            ],
+            "name": "fallback_trap"
+          },
+          "ordinal": 0,
+          "head_span": [
+            19,
+            3,
+            19,
+            8
+          ],
+          "kind": "failure_scope"
+        },
+        "fallback_trap:1": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 4,
+            "name_span": [
+              18,
+              5,
+              18,
+              18
+            ],
+            "name": "fallback_trap"
+          },
+          "ordinal": 1,
+          "head_span": [
+            20,
+            3,
+            20,
+            5
+          ],
+          "kind": "pattern_bind"
+        },
+        "fallback_trap:2": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 4,
+            "name_span": [
+              18,
+              5,
+              18,
+              18
+            ],
+            "name": "fallback_trap"
+          },
+          "ordinal": 2,
+          "head_span": [
+            20,
+            34,
+            20,
+            40
+          ],
+          "kind": "return"
+        },
+        "fallback_trap:3": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 4,
+            "name_span": [
+              18,
+              5,
+              18,
+              18
+            ],
+            "name": "fallback_trap"
+          },
+          "ordinal": 3,
+          "head_span": [
+            21,
+            3,
+            21,
+            7
+          ],
+          "kind": "bind"
+        },
+        "fallback_trap:4": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 4,
+            "name_span": [
+              18,
+              5,
+              18,
+              18
+            ],
+            "name": "fallback_trap"
+          },
+          "ordinal": 4,
+          "head_span": [
+            22,
+            3,
+            22,
+            9
+          ],
+          "kind": "return"
+        },
+        "run:0": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 5,
+            "name_span": [
+              25,
+              5,
+              25,
+              8
+            ],
+            "name": "run"
+          },
+          "ordinal": 0,
+          "head_span": [
+            26,
+            3,
+            26,
+            8
+          ],
+          "kind": "bind"
+        },
+        "run:1": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 5,
+            "name_span": [
+              25,
+              5,
+              25,
+              8
+            ],
+            "name": "run"
+          },
+          "ordinal": 1,
+          "head_span": [
+            27,
+            3,
+            27,
+            9
+          ],
+          "kind": "return"
+        }
+      }
+    },
+    "replace-control": {
+      "file": "source.vive",
+      "bytes": 779,
+      "source_blob": "834380b42fd05b18444d6ede31df235f76676c20",
+      "source_file": "replace-control.vive",
+      "classification": "additive informed source-only; admission unrun",
+      "functions": {
+        "open_reader": {
+          "file": "source.vive",
+          "ordinal": 0,
+          "name_span": [
+            7,
+            1,
+            7,
+            12
+          ],
+          "name": "open_reader"
+        },
+        "read_reader": {
+          "file": "source.vive",
+          "ordinal": 1,
+          "name_span": [
+            8,
+            1,
+            8,
+            12
+          ],
+          "name": "read_reader"
+        },
+        "close_reader": {
+          "file": "source.vive",
+          "ordinal": 2,
+          "name_span": [
+            9,
+            1,
+            9,
+            13
+          ],
+          "name": "close_reader"
+        },
+        "worker": {
+          "file": "source.vive",
+          "ordinal": 3,
+          "name_span": [
+            11,
+            1,
+            11,
+            7
+          ],
+          "name": "worker"
+        },
+        "fallback_trap": {
+          "file": "source.vive",
+          "ordinal": 4,
+          "name_span": [
+            18,
+            5,
+            18,
+            18
+          ],
+          "name": "fallback_trap"
+        },
+        "run": {
+          "file": "source.vive",
+          "ordinal": 5,
+          "name_span": [
+            25,
+            5,
+            25,
+            8
+          ],
+          "name": "run"
+        }
+      },
+      "bindings": {
+        "read_reader.h": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 1,
+            "name_span": [
+              8,
+              1,
+              8,
+              12
+            ],
+            "name": "read_reader"
+          },
+          "ordinal": 0,
+          "name_span": [
+            8,
+            18,
+            8,
+            19
+          ],
+          "name": "h",
+          "type": "Reader",
+          "mode": "edit"
+        },
+        "close_reader.h": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 2,
+            "name_span": [
+              9,
+              1,
+              9,
+              13
+            ],
+            "name": "close_reader"
+          },
+          "ordinal": 0,
+          "name_span": [
+            9,
+            19,
+            9,
+            20
+          ],
+          "name": "h",
+          "type": "Reader",
+          "mode": "take"
+        },
+        "worker.work_code": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 3,
+            "name_span": [
+              11,
+              1,
+              11,
+              7
+            ],
+            "name": "worker"
+          },
+          "ordinal": 0,
+          "name_span": [
+            11,
+            8,
+            11,
+            17
+          ],
+          "name": "work_code",
+          "type": "Code",
+          "mode": null
+        },
+        "worker.h": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 3,
+            "name_span": [
+              11,
+              1,
+              11,
+              7
+            ],
+            "name": "worker"
+          },
+          "ordinal": 1,
+          "name_span": [
+            12,
+            17,
+            12,
+            18
+          ],
+          "name": "h",
+          "type": "Reader",
+          "mode": null
+        },
+        "worker.v": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 3,
+            "name_span": [
+              11,
+              1,
+              11,
+              7
+            ],
+            "name": "worker"
+          },
+          "ordinal": 2,
+          "name_span": [
+            13,
+            6,
+            13,
+            7
+          ],
+          "name": "v",
+          "type": "Byte",
+          "mode": null
+        },
+        "worker.done": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 3,
+            "name_span": [
+              11,
+              1,
+              11,
+              7
+            ],
+            "name": "worker"
+          },
+          "ordinal": 3,
+          "name_span": [
+            14,
+            3,
+            14,
+            7
+          ],
+          "name": "done",
+          "type": "Done",
+          "mode": null
+        },
+        "fallback_trap.wide": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 4,
+            "name_span": [
+              18,
+              5,
+              18,
+              18
+            ],
+            "name": "fallback_trap"
+          },
+          "ordinal": 0,
+          "name_span": [
+            18,
+            19,
+            18,
+            23
+          ],
+          "name": "wide",
+          "type": "Wide",
+          "mode": null
+        },
+        "fallback_trap.h": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 4,
+            "name_span": [
+              18,
+              5,
+              18,
+              18
+            ],
+            "name": "fallback_trap"
+          },
+          "ordinal": 1,
+          "name_span": [
+            19,
+            17,
+            19,
+            18
+          ],
+          "name": "h",
+          "type": "Reader",
+          "mode": null
+        },
+        "fallback_trap.v": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 4,
+            "name_span": [
+              18,
+              5,
+              18,
+              18
+            ],
+            "name": "fallback_trap"
+          },
+          "ordinal": 2,
+          "name_span": [
+            20,
+            6,
+            20,
+            7
+          ],
+          "name": "v",
+          "type": "Byte",
+          "mode": null
+        },
+        "fallback_trap.done": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 4,
+            "name_span": [
+              18,
+              5,
+              18,
+              18
+            ],
+            "name": "fallback_trap"
+          },
+          "ordinal": 3,
+          "name_span": [
+            21,
+            3,
+            21,
+            7
+          ],
+          "name": "done",
+          "type": "Done",
+          "mode": null
+        },
+        "run.work_code": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 5,
+            "name_span": [
+              25,
+              5,
+              25,
+              8
+            ],
+            "name": "run"
+          },
+          "ordinal": 0,
+          "name_span": [
+            25,
+            9,
+            25,
+            18
+          ],
+          "name": "work_code",
+          "type": "Code",
+          "mode": null
+        },
+        "run.value": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 5,
+            "name_span": [
+              25,
+              5,
+              25,
+              8
+            ],
+            "name": "run"
+          },
+          "ordinal": 1,
+          "name_span": [
+            26,
+            3,
+            26,
+            8
+          ],
+          "name": "value",
+          "type": "Byte",
+          "mode": null
+        }
+      },
+      "statements": {
+        "worker:0": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 3,
+            "name_span": [
+              11,
+              1,
+              11,
+              7
+            ],
+            "name": "worker"
+          },
+          "ordinal": 0,
+          "head_span": [
+            12,
+            3,
+            12,
+            8
+          ],
+          "kind": "failure_scope"
+        },
+        "worker:1": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 3,
+            "name_span": [
+              11,
+              1,
+              11,
+              7
+            ],
+            "name": "worker"
+          },
+          "ordinal": 1,
+          "head_span": [
+            13,
+            3,
+            13,
+            5
+          ],
+          "kind": "pattern_bind"
+        },
+        "worker:2": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 3,
+            "name_span": [
+              11,
+              1,
+              11,
+              7
+            ],
+            "name": "worker"
+          },
+          "ordinal": 2,
+          "head_span": [
+            13,
+            34,
+            13,
+            40
+          ],
+          "kind": "return"
+        },
+        "worker:3": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 3,
+            "name_span": [
+              11,
+              1,
+              11,
+              7
+            ],
+            "name": "worker"
+          },
+          "ordinal": 3,
+          "head_span": [
+            14,
+            3,
+            14,
+            7
+          ],
+          "kind": "bind"
+        },
+        "worker:4": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 3,
+            "name_span": [
+              11,
+              1,
+              11,
+              7
+            ],
+            "name": "worker"
+          },
+          "ordinal": 4,
+          "head_span": [
+            15,
+            3,
+            15,
+            9
+          ],
+          "kind": "return"
+        },
+        "fallback_trap:0": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 4,
+            "name_span": [
+              18,
+              5,
+              18,
+              18
+            ],
+            "name": "fallback_trap"
+          },
+          "ordinal": 0,
+          "head_span": [
+            19,
+            3,
+            19,
+            8
+          ],
+          "kind": "failure_scope"
+        },
+        "fallback_trap:1": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 4,
+            "name_span": [
+              18,
+              5,
+              18,
+              18
+            ],
+            "name": "fallback_trap"
+          },
+          "ordinal": 1,
+          "head_span": [
+            20,
+            3,
+            20,
+            5
+          ],
+          "kind": "pattern_bind"
+        },
+        "fallback_trap:2": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 4,
+            "name_span": [
+              18,
+              5,
+              18,
+              18
+            ],
+            "name": "fallback_trap"
+          },
+          "ordinal": 2,
+          "head_span": [
+            20,
+            34,
+            20,
+            40
+          ],
+          "kind": "return"
+        },
+        "fallback_trap:3": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 4,
+            "name_span": [
+              18,
+              5,
+              18,
+              18
+            ],
+            "name": "fallback_trap"
+          },
+          "ordinal": 3,
+          "head_span": [
+            21,
+            3,
+            21,
+            7
+          ],
+          "kind": "bind"
+        },
+        "fallback_trap:4": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 4,
+            "name_span": [
+              18,
+              5,
+              18,
+              18
+            ],
+            "name": "fallback_trap"
+          },
+          "ordinal": 4,
+          "head_span": [
+            22,
+            3,
+            22,
+            9
+          ],
+          "kind": "return"
+        },
+        "run:0": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 5,
+            "name_span": [
+              25,
+              5,
+              25,
+              8
+            ],
+            "name": "run"
+          },
+          "ordinal": 0,
+          "head_span": [
+            26,
+            3,
+            26,
+            8
+          ],
+          "kind": "bind"
+        },
+        "run:1": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 5,
+            "name_span": [
+              25,
+              5,
+              25,
+              8
+            ],
+            "name": "run"
+          },
+          "ordinal": 1,
+          "head_span": [
+            27,
+            3,
+            27,
+            9
+          ],
+          "kind": "return"
+        }
+      }
+    },
+    "shadow": {
+      "file": "shadow.vive",
+      "bytes": 507,
+      "source_blob": "8b2e480b29864f7e88526320847ef6366e901daa",
+      "source_file": "shadow.vive",
+      "classification": "additive informed source-only; admission unrun",
+      "functions": {
+        "open_reader": {
+          "file": "shadow.vive",
+          "ordinal": 0,
+          "name_span": [
+            6,
+            1,
+            6,
+            12
+          ],
+          "name": "open_reader"
+        },
+        "read_reader": {
+          "file": "shadow.vive",
+          "ordinal": 1,
+          "name_span": [
+            7,
+            1,
+            7,
+            12
+          ],
+          "name": "read_reader"
+        },
+        "close_reader": {
+          "file": "shadow.vive",
+          "ordinal": 2,
+          "name_span": [
+            8,
+            1,
+            8,
+            13
+          ],
+          "name": "close_reader"
+        },
+        "run": {
+          "file": "shadow.vive",
+          "ordinal": 3,
+          "name_span": [
+            10,
+            5,
+            10,
+            8
+          ],
+          "name": "run"
+        }
+      },
+      "bindings": {
+        "read_reader.h": {
+          "function": {
+            "file": "shadow.vive",
+            "ordinal": 1,
+            "name_span": [
+              7,
+              1,
+              7,
+              12
+            ],
+            "name": "read_reader"
+          },
+          "ordinal": 0,
+          "name_span": [
+            7,
+            18,
+            7,
+            19
+          ],
+          "name": "h",
+          "type": "Reader",
+          "mode": "edit"
+        },
+        "close_reader.h": {
+          "function": {
+            "file": "shadow.vive",
+            "ordinal": 2,
+            "name_span": [
+              8,
+              1,
+              8,
+              13
+            ],
+            "name": "close_reader"
+          },
+          "ordinal": 0,
+          "name_span": [
+            8,
+            19,
+            8,
+            20
+          ],
+          "name": "h",
+          "type": "Reader",
+          "mode": "take"
+        },
+        "run.code": {
+          "function": {
+            "file": "shadow.vive",
+            "ordinal": 3,
+            "name_span": [
+              10,
+              5,
+              10,
+              8
+            ],
+            "name": "run"
+          },
+          "ordinal": 0,
+          "name_span": [
+            10,
+            9,
+            10,
+            13
+          ],
+          "name": "code",
+          "type": "Code",
+          "mode": null
+        },
+        "run.h": {
+          "function": {
+            "file": "shadow.vive",
+            "ordinal": 3,
+            "name_span": [
+              10,
+              5,
+              10,
+              8
+            ],
+            "name": "run"
+          },
+          "ordinal": 1,
+          "name_span": [
+            11,
+            14,
+            11,
+            15
+          ],
+          "name": "h",
+          "type": "Reader",
+          "mode": null
+        },
+        "run.v": {
+          "function": {
+            "file": "shadow.vive",
+            "ordinal": 3,
+            "name_span": [
+              10,
+              5,
+              10,
+              8
+            ],
+            "name": "run"
+          },
+          "ordinal": 2,
+          "name_span": [
+            12,
+            6,
+            12,
+            7
+          ],
+          "name": "v",
+          "type": "Byte",
+          "mode": null
+        },
+        "run.scalar_h": {
+          "function": {
+            "file": "shadow.vive",
+            "ordinal": 3,
+            "name_span": [
+              10,
+              5,
+              10,
+              8
+            ],
+            "name": "run"
+          },
+          "ordinal": 3,
+          "name_span": [
+            14,
+            5,
+            14,
+            6
+          ],
+          "name": "h",
+          "type": "Code",
+          "mode": null
+        },
+        "run.seen": {
+          "function": {
+            "file": "shadow.vive",
+            "ordinal": 3,
+            "name_span": [
+              10,
+              5,
+              10,
+              8
+            ],
+            "name": "run"
+          },
+          "ordinal": 4,
+          "name_span": [
+            15,
+            5,
+            15,
+            9
+          ],
+          "name": "seen",
+          "type": "Code",
+          "mode": null
+        },
+        "run.done": {
+          "function": {
+            "file": "shadow.vive",
+            "ordinal": 3,
+            "name_span": [
+              10,
+              5,
+              10,
+              8
+            ],
+            "name": "run"
+          },
+          "ordinal": 5,
+          "name_span": [
+            17,
+            3,
+            17,
+            7
+          ],
+          "name": "done",
+          "type": "Done",
+          "mode": null
+        }
+      },
+      "statements": {
+        "run:0": {
+          "function": {
+            "file": "shadow.vive",
+            "ordinal": 3,
+            "name_span": [
+              10,
+              5,
+              10,
+              8
+            ],
+            "name": "run"
+          },
+          "ordinal": 0,
+          "head_span": [
+            11,
+            3,
+            11,
+            8
+          ],
+          "kind": "failure_scope"
+        },
+        "run:1": {
+          "function": {
+            "file": "shadow.vive",
+            "ordinal": 3,
+            "name_span": [
+              10,
+              5,
+              10,
+              8
+            ],
+            "name": "run"
+          },
+          "ordinal": 1,
+          "head_span": [
+            12,
+            3,
+            12,
+            5
+          ],
+          "kind": "pattern_bind"
+        },
+        "run:2": {
+          "function": {
+            "file": "shadow.vive",
+            "ordinal": 3,
+            "name_span": [
+              10,
+              5,
+              10,
+              8
+            ],
+            "name": "run"
+          },
+          "ordinal": 2,
+          "head_span": [
+            12,
+            34,
+            12,
+            40
+          ],
+          "kind": "return"
+        },
+        "run:3": {
+          "function": {
+            "file": "shadow.vive",
+            "ordinal": 3,
+            "name_span": [
+              10,
+              5,
+              10,
+              8
+            ],
+            "name": "run"
+          },
+          "ordinal": 3,
+          "head_span": [
+            13,
+            3,
+            13,
+            5
+          ],
+          "kind": "if"
+        },
+        "run:4": {
+          "function": {
+            "file": "shadow.vive",
+            "ordinal": 3,
+            "name_span": [
+              10,
+              5,
+              10,
+              8
+            ],
+            "name": "run"
+          },
+          "ordinal": 4,
+          "head_span": [
+            14,
+            5,
+            14,
+            6
+          ],
+          "kind": "bind"
+        },
+        "run:5": {
+          "function": {
+            "file": "shadow.vive",
+            "ordinal": 3,
+            "name_span": [
+              10,
+              5,
+              10,
+              8
+            ],
+            "name": "run"
+          },
+          "ordinal": 5,
+          "head_span": [
+            15,
+            5,
+            15,
+            9
+          ],
+          "kind": "bind"
+        },
+        "run:6": {
+          "function": {
+            "file": "shadow.vive",
+            "ordinal": 3,
+            "name_span": [
+              10,
+              5,
+              10,
+              8
+            ],
+            "name": "run"
+          },
+          "ordinal": 6,
+          "head_span": [
+            17,
+            3,
+            17,
+            7
+          ],
+          "kind": "bind"
+        },
+        "run:7": {
+          "function": {
+            "file": "shadow.vive",
+            "ordinal": 3,
+            "name_span": [
+              10,
+              5,
+              10,
+              8
+            ],
+            "name": "run"
+          },
+          "ordinal": 7,
+          "head_span": [
+            18,
+            3,
+            18,
+            9
+          ],
+          "kind": "return"
+        }
+      }
+    }
+  },
+  "positives": [
+    {
+      "id": "before/worker/0",
+      "fixture": "before",
+      "source_blob": "37b0feab81b919c1cc545c903c25c3dfe1d0cb08",
+      "selection": {
+        "function_ordinal": 3,
+        "function_span": [
+          11,
+          1,
+          11,
+          7
+        ],
+        "statement_ordinal": 0,
+        "head_span": [
+          12,
+          3,
+          12,
+          8
+        ]
+      },
+      "expected": {
+        "status": "collected-internal",
+        "function_return_requires": [],
+        "loop": null,
+        "name_resolution": {},
+        "return_contract": {
+          "Result": [
+            "Byte",
+            "Code"
+          ]
+        },
+        "domains": {
+          "Byte": [
+            0,
+            63
+          ],
+          "Code": [
+            0,
+            63
+          ]
+        },
+        "core_admission": "not-run",
+        "boundary": "Internal observation only; source/provider/compiler/query freshness and public reply budgets unbound.",
+        "site": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 3,
+            "name_span": [
+              11,
+              1,
+              11,
+              7
+            ],
+            "name": "worker"
+          },
+          "ordinal": 0,
+          "head_span": [
+            12,
+            3,
+            12,
+            8
+          ],
+          "kind": "failure_scope"
+        },
+        "live": [],
+        "bindings": [],
+        "trap_duty": []
+      },
+      "expected_visible": {
+        "work_code": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 3,
+            "name_span": [
+              11,
+              1,
+              11,
+              7
+            ],
+            "name": "worker"
+          },
+          "ordinal": 0,
+          "name_span": [
+            11,
+            8,
+            11,
+            17
+          ],
+          "name": "work_code",
+          "type": "Code",
+          "mode": null
+        }
+      }
+    },
+    {
+      "id": "before/worker/1",
+      "fixture": "before",
+      "source_blob": "37b0feab81b919c1cc545c903c25c3dfe1d0cb08",
+      "selection": {
+        "function_ordinal": 3,
+        "function_span": [
+          11,
+          1,
+          11,
+          7
+        ],
+        "statement_ordinal": 1,
+        "head_span": [
+          13,
+          3,
+          13,
+          5
+        ]
+      },
+      "expected": {
+        "status": "collected-internal",
+        "function_return_requires": [],
+        "loop": null,
+        "name_resolution": {},
+        "return_contract": {
+          "Result": [
+            "Byte",
+            "Code"
+          ]
+        },
+        "domains": {
+          "Byte": [
+            0,
+            63
+          ],
+          "Code": [
+            0,
+            63
+          ]
+        },
+        "core_admission": "not-run",
+        "boundary": "Internal observation only; source/provider/compiler/query freshness and public reply budgets unbound.",
+        "site": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 3,
+            "name_span": [
+              11,
+              1,
+              11,
+              7
+            ],
+            "name": "worker"
+          },
+          "ordinal": 1,
+          "head_span": [
+            13,
+            3,
+            13,
+            5
+          ],
+          "kind": "pattern_bind"
+        },
+        "live": [
+          {
+            "function": {
+              "file": "source.vive",
+              "ordinal": 3,
+              "name_span": [
+                11,
+                1,
+                11,
+                7
+              ],
+              "name": "worker"
+            },
+            "ordinal": 1,
+            "name_span": [
+              12,
+              14,
+              12,
+              15
+            ],
+            "name": "h",
+            "type": "Reader",
+            "mode": null
+          }
+        ],
+        "bindings": [
+          {
+            "function": {
+              "file": "source.vive",
+              "ordinal": 3,
+              "name_span": [
+                11,
+                1,
+                11,
+                7
+              ],
+              "name": "worker"
+            },
+            "ordinal": 1,
+            "name_span": [
+              12,
+              14,
+              12,
+              15
+            ],
+            "name": "h",
+            "type": "Reader",
+            "mode": null
+          }
+        ],
+        "trap_duty": [
+          {
+            "owner": {
+              "function": {
+                "file": "source.vive",
+                "ordinal": 3,
+                "name_span": [
+                  11,
+                  1,
+                  11,
+                  7
+                ],
+                "name": "worker"
+              },
+              "ordinal": 1,
+              "name_span": [
+                12,
+                14,
+                12,
+                15
+              ],
+              "name": "h",
+              "type": "Reader",
+              "mode": null
+            },
+            "action": "close_reader",
+            "authority": "owning-caller"
+          }
+        ]
+      },
+      "expected_visible": {
+        "work_code": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 3,
+            "name_span": [
+              11,
+              1,
+              11,
+              7
+            ],
+            "name": "worker"
+          },
+          "ordinal": 0,
+          "name_span": [
+            11,
+            8,
+            11,
+            17
+          ],
+          "name": "work_code",
+          "type": "Code",
+          "mode": null
+        },
+        "h": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 3,
+            "name_span": [
+              11,
+              1,
+              11,
+              7
+            ],
+            "name": "worker"
+          },
+          "ordinal": 1,
+          "name_span": [
+            12,
+            14,
+            12,
+            15
+          ],
+          "name": "h",
+          "type": "Reader",
+          "mode": null
+        }
+      }
+    },
+    {
+      "id": "before/worker/2",
+      "fixture": "before",
+      "source_blob": "37b0feab81b919c1cc545c903c25c3dfe1d0cb08",
+      "selection": {
+        "function_ordinal": 3,
+        "function_span": [
+          11,
+          1,
+          11,
+          7
+        ],
+        "statement_ordinal": 2,
+        "head_span": [
+          13,
+          34,
+          13,
+          40
+        ]
+      },
+      "expected": {
+        "status": "collected-internal",
+        "function_return_requires": [],
+        "loop": null,
+        "name_resolution": {},
+        "return_contract": {
+          "Result": [
+            "Byte",
+            "Code"
+          ]
+        },
+        "domains": {
+          "Byte": [
+            0,
+            63
+          ],
+          "Code": [
+            0,
+            63
+          ]
+        },
+        "core_admission": "not-run",
+        "boundary": "Internal observation only; source/provider/compiler/query freshness and public reply budgets unbound.",
+        "site": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 3,
+            "name_span": [
+              11,
+              1,
+              11,
+              7
+            ],
+            "name": "worker"
+          },
+          "ordinal": 2,
+          "head_span": [
+            13,
+            34,
+            13,
+            40
+          ],
+          "kind": "return"
+        },
+        "live": [
+          {
+            "function": {
+              "file": "source.vive",
+              "ordinal": 3,
+              "name_span": [
+                11,
+                1,
+                11,
+                7
+              ],
+              "name": "worker"
+            },
+            "ordinal": 1,
+            "name_span": [
+              12,
+              14,
+              12,
+              15
+            ],
+            "name": "h",
+            "type": "Reader",
+            "mode": null
+          }
+        ],
+        "bindings": [
+          {
+            "function": {
+              "file": "source.vive",
+              "ordinal": 3,
+              "name_span": [
+                11,
+                1,
+                11,
+                7
+              ],
+              "name": "worker"
+            },
+            "ordinal": 1,
+            "name_span": [
+              12,
+              14,
+              12,
+              15
+            ],
+            "name": "h",
+            "type": "Reader",
+            "mode": null
+          }
+        ],
+        "trap_duty": [
+          {
+            "owner": {
+              "function": {
+                "file": "source.vive",
+                "ordinal": 3,
+                "name_span": [
+                  11,
+                  1,
+                  11,
+                  7
+                ],
+                "name": "worker"
+              },
+              "ordinal": 1,
+              "name_span": [
+                12,
+                14,
+                12,
+                15
+              ],
+              "name": "h",
+              "type": "Reader",
+              "mode": null
+            },
+            "action": "close_reader",
+            "authority": "owning-caller"
+          }
+        ]
+      },
+      "expected_visible": {
+        "work_code": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 3,
+            "name_span": [
+              11,
+              1,
+              11,
+              7
+            ],
+            "name": "worker"
+          },
+          "ordinal": 0,
+          "name_span": [
+            11,
+            8,
+            11,
+            17
+          ],
+          "name": "work_code",
+          "type": "Code",
+          "mode": null
+        },
+        "h": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 3,
+            "name_span": [
+              11,
+              1,
+              11,
+              7
+            ],
+            "name": "worker"
+          },
+          "ordinal": 1,
+          "name_span": [
+            12,
+            14,
+            12,
+            15
+          ],
+          "name": "h",
+          "type": "Reader",
+          "mode": null
+        }
+      }
+    },
+    {
+      "id": "before/worker/3",
+      "fixture": "before",
+      "source_blob": "37b0feab81b919c1cc545c903c25c3dfe1d0cb08",
+      "selection": {
+        "function_ordinal": 3,
+        "function_span": [
+          11,
+          1,
+          11,
+          7
+        ],
+        "statement_ordinal": 3,
+        "head_span": [
+          14,
+          3,
+          14,
+          7
+        ]
+      },
+      "expected": {
+        "status": "collected-internal",
+        "function_return_requires": [],
+        "loop": null,
+        "name_resolution": {},
+        "return_contract": {
+          "Result": [
+            "Byte",
+            "Code"
+          ]
+        },
+        "domains": {
+          "Byte": [
+            0,
+            63
+          ],
+          "Code": [
+            0,
+            63
+          ]
+        },
+        "core_admission": "not-run",
+        "boundary": "Internal observation only; source/provider/compiler/query freshness and public reply budgets unbound.",
+        "site": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 3,
+            "name_span": [
+              11,
+              1,
+              11,
+              7
+            ],
+            "name": "worker"
+          },
+          "ordinal": 3,
+          "head_span": [
+            14,
+            3,
+            14,
+            7
+          ],
+          "kind": "bind"
+        },
+        "live": [
+          {
+            "function": {
+              "file": "source.vive",
+              "ordinal": 3,
+              "name_span": [
+                11,
+                1,
+                11,
+                7
+              ],
+              "name": "worker"
+            },
+            "ordinal": 1,
+            "name_span": [
+              12,
+              14,
+              12,
+              15
+            ],
+            "name": "h",
+            "type": "Reader",
+            "mode": null
+          }
+        ],
+        "bindings": [
+          {
+            "function": {
+              "file": "source.vive",
+              "ordinal": 3,
+              "name_span": [
+                11,
+                1,
+                11,
+                7
+              ],
+              "name": "worker"
+            },
+            "ordinal": 1,
+            "name_span": [
+              12,
+              14,
+              12,
+              15
+            ],
+            "name": "h",
+            "type": "Reader",
+            "mode": null
+          }
+        ],
+        "trap_duty": [
+          {
+            "owner": {
+              "function": {
+                "file": "source.vive",
+                "ordinal": 3,
+                "name_span": [
+                  11,
+                  1,
+                  11,
+                  7
+                ],
+                "name": "worker"
+              },
+              "ordinal": 1,
+              "name_span": [
+                12,
+                14,
+                12,
+                15
+              ],
+              "name": "h",
+              "type": "Reader",
+              "mode": null
+            },
+            "action": "close_reader",
+            "authority": "owning-caller"
+          }
+        ]
+      },
+      "expected_visible": {
+        "work_code": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 3,
+            "name_span": [
+              11,
+              1,
+              11,
+              7
+            ],
+            "name": "worker"
+          },
+          "ordinal": 0,
+          "name_span": [
+            11,
+            8,
+            11,
+            17
+          ],
+          "name": "work_code",
+          "type": "Code",
+          "mode": null
+        },
+        "h": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 3,
+            "name_span": [
+              11,
+              1,
+              11,
+              7
+            ],
+            "name": "worker"
+          },
+          "ordinal": 1,
+          "name_span": [
+            12,
+            14,
+            12,
+            15
+          ],
+          "name": "h",
+          "type": "Reader",
+          "mode": null
+        },
+        "v": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 3,
+            "name_span": [
+              11,
+              1,
+              11,
+              7
+            ],
+            "name": "worker"
+          },
+          "ordinal": 2,
+          "name_span": [
+            13,
+            6,
+            13,
+            7
+          ],
+          "name": "v",
+          "type": "Byte",
+          "mode": null
+        }
+      }
+    },
+    {
+      "id": "before/worker/4",
+      "fixture": "before",
+      "source_blob": "37b0feab81b919c1cc545c903c25c3dfe1d0cb08",
+      "selection": {
+        "function_ordinal": 3,
+        "function_span": [
+          11,
+          1,
+          11,
+          7
+        ],
+        "statement_ordinal": 4,
+        "head_span": [
+          15,
+          3,
+          15,
+          9
+        ]
+      },
+      "expected": {
+        "status": "collected-internal",
+        "function_return_requires": [],
+        "loop": null,
+        "name_resolution": {},
+        "return_contract": {
+          "Result": [
+            "Byte",
+            "Code"
+          ]
+        },
+        "domains": {
+          "Byte": [
+            0,
+            63
+          ],
+          "Code": [
+            0,
+            63
+          ]
+        },
+        "core_admission": "not-run",
+        "boundary": "Internal observation only; source/provider/compiler/query freshness and public reply budgets unbound.",
+        "site": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 3,
+            "name_span": [
+              11,
+              1,
+              11,
+              7
+            ],
+            "name": "worker"
+          },
+          "ordinal": 4,
+          "head_span": [
+            15,
+            3,
+            15,
+            9
+          ],
+          "kind": "return"
+        },
+        "live": [],
+        "bindings": [],
+        "trap_duty": []
+      },
+      "expected_visible": {
+        "work_code": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 3,
+            "name_span": [
+              11,
+              1,
+              11,
+              7
+            ],
+            "name": "worker"
+          },
+          "ordinal": 0,
+          "name_span": [
+            11,
+            8,
+            11,
+            17
+          ],
+          "name": "work_code",
+          "type": "Code",
+          "mode": null
+        },
+        "h": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 3,
+            "name_span": [
+              11,
+              1,
+              11,
+              7
+            ],
+            "name": "worker"
+          },
+          "ordinal": 1,
+          "name_span": [
+            12,
+            14,
+            12,
+            15
+          ],
+          "name": "h",
+          "type": "Reader",
+          "mode": null
+        },
+        "v": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 3,
+            "name_span": [
+              11,
+              1,
+              11,
+              7
+            ],
+            "name": "worker"
+          },
+          "ordinal": 2,
+          "name_span": [
+            13,
+            6,
+            13,
+            7
+          ],
+          "name": "v",
+          "type": "Byte",
+          "mode": null
+        },
+        "done": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 3,
+            "name_span": [
+              11,
+              1,
+              11,
+              7
+            ],
+            "name": "worker"
+          },
+          "ordinal": 3,
+          "name_span": [
+            14,
+            3,
+            14,
+            7
+          ],
+          "name": "done",
+          "type": "Done",
+          "mode": null
+        }
+      }
+    },
+    {
+      "id": "before/fallback_trap/0",
+      "fixture": "before",
+      "source_blob": "37b0feab81b919c1cc545c903c25c3dfe1d0cb08",
+      "selection": {
+        "function_ordinal": 4,
+        "function_span": [
+          18,
+          5,
+          18,
+          18
+        ],
+        "statement_ordinal": 0,
+        "head_span": [
+          19,
+          3,
+          19,
+          8
+        ]
+      },
+      "expected": {
+        "status": "collected-internal",
+        "function_return_requires": [],
+        "loop": null,
+        "name_resolution": {},
+        "return_contract": {
+          "Result": [
+            "Byte",
+            "Code"
+          ]
+        },
+        "domains": {
+          "Byte": [
+            0,
+            63
+          ],
+          "Code": [
+            0,
+            63
+          ]
+        },
+        "core_admission": "not-run",
+        "boundary": "Internal observation only; source/provider/compiler/query freshness and public reply budgets unbound.",
+        "site": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 4,
+            "name_span": [
+              18,
+              5,
+              18,
+              18
+            ],
+            "name": "fallback_trap"
+          },
+          "ordinal": 0,
+          "head_span": [
+            19,
+            3,
+            19,
+            8
+          ],
+          "kind": "failure_scope"
+        },
+        "live": [],
+        "bindings": [],
+        "trap_duty": []
+      },
+      "expected_visible": {
+        "wide": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 4,
+            "name_span": [
+              18,
+              5,
+              18,
+              18
+            ],
+            "name": "fallback_trap"
+          },
+          "ordinal": 0,
+          "name_span": [
+            18,
+            19,
+            18,
+            23
+          ],
+          "name": "wide",
+          "type": "Wide",
+          "mode": null
+        }
+      }
+    },
+    {
+      "id": "before/fallback_trap/1",
+      "fixture": "before",
+      "source_blob": "37b0feab81b919c1cc545c903c25c3dfe1d0cb08",
+      "selection": {
+        "function_ordinal": 4,
+        "function_span": [
+          18,
+          5,
+          18,
+          18
+        ],
+        "statement_ordinal": 1,
+        "head_span": [
+          20,
+          3,
+          20,
+          5
+        ]
+      },
+      "expected": {
+        "status": "collected-internal",
+        "function_return_requires": [],
+        "loop": null,
+        "name_resolution": {},
+        "return_contract": {
+          "Result": [
+            "Byte",
+            "Code"
+          ]
+        },
+        "domains": {
+          "Byte": [
+            0,
+            63
+          ],
+          "Code": [
+            0,
+            63
+          ]
+        },
+        "core_admission": "not-run",
+        "boundary": "Internal observation only; source/provider/compiler/query freshness and public reply budgets unbound.",
+        "site": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 4,
+            "name_span": [
+              18,
+              5,
+              18,
+              18
+            ],
+            "name": "fallback_trap"
+          },
+          "ordinal": 1,
+          "head_span": [
+            20,
+            3,
+            20,
+            5
+          ],
+          "kind": "pattern_bind"
+        },
+        "live": [
+          {
+            "function": {
+              "file": "source.vive",
+              "ordinal": 4,
+              "name_span": [
+                18,
+                5,
+                18,
+                18
+              ],
+              "name": "fallback_trap"
+            },
+            "ordinal": 1,
+            "name_span": [
+              19,
+              14,
+              19,
+              15
+            ],
+            "name": "h",
+            "type": "Reader",
+            "mode": null
+          }
+        ],
+        "bindings": [
+          {
+            "function": {
+              "file": "source.vive",
+              "ordinal": 4,
+              "name_span": [
+                18,
+                5,
+                18,
+                18
+              ],
+              "name": "fallback_trap"
+            },
+            "ordinal": 1,
+            "name_span": [
+              19,
+              14,
+              19,
+              15
+            ],
+            "name": "h",
+            "type": "Reader",
+            "mode": null
+          }
+        ],
+        "trap_duty": [
+          {
+            "owner": {
+              "function": {
+                "file": "source.vive",
+                "ordinal": 4,
+                "name_span": [
+                  18,
+                  5,
+                  18,
+                  18
+                ],
+                "name": "fallback_trap"
+              },
+              "ordinal": 1,
+              "name_span": [
+                19,
+                14,
+                19,
+                15
+              ],
+              "name": "h",
+              "type": "Reader",
+              "mode": null
+            },
+            "action": "close_reader",
+            "authority": "owning-caller"
+          }
+        ]
+      },
+      "expected_visible": {
+        "wide": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 4,
+            "name_span": [
+              18,
+              5,
+              18,
+              18
+            ],
+            "name": "fallback_trap"
+          },
+          "ordinal": 0,
+          "name_span": [
+            18,
+            19,
+            18,
+            23
+          ],
+          "name": "wide",
+          "type": "Wide",
+          "mode": null
+        },
+        "h": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 4,
+            "name_span": [
+              18,
+              5,
+              18,
+              18
+            ],
+            "name": "fallback_trap"
+          },
+          "ordinal": 1,
+          "name_span": [
+            19,
+            14,
+            19,
+            15
+          ],
+          "name": "h",
+          "type": "Reader",
+          "mode": null
+        }
+      }
+    },
+    {
+      "id": "before/fallback_trap/2",
+      "fixture": "before",
+      "source_blob": "37b0feab81b919c1cc545c903c25c3dfe1d0cb08",
+      "selection": {
+        "function_ordinal": 4,
+        "function_span": [
+          18,
+          5,
+          18,
+          18
+        ],
+        "statement_ordinal": 2,
+        "head_span": [
+          20,
+          34,
+          20,
+          40
+        ]
+      },
+      "expected": {
+        "status": "collected-internal",
+        "function_return_requires": [],
+        "loop": null,
+        "name_resolution": {},
+        "return_contract": {
+          "Result": [
+            "Byte",
+            "Code"
+          ]
+        },
+        "domains": {
+          "Byte": [
+            0,
+            63
+          ],
+          "Code": [
+            0,
+            63
+          ]
+        },
+        "core_admission": "not-run",
+        "boundary": "Internal observation only; source/provider/compiler/query freshness and public reply budgets unbound.",
+        "site": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 4,
+            "name_span": [
+              18,
+              5,
+              18,
+              18
+            ],
+            "name": "fallback_trap"
+          },
+          "ordinal": 2,
+          "head_span": [
+            20,
+            34,
+            20,
+            40
+          ],
+          "kind": "return"
+        },
+        "live": [
+          {
+            "function": {
+              "file": "source.vive",
+              "ordinal": 4,
+              "name_span": [
+                18,
+                5,
+                18,
+                18
+              ],
+              "name": "fallback_trap"
+            },
+            "ordinal": 1,
+            "name_span": [
+              19,
+              14,
+              19,
+              15
+            ],
+            "name": "h",
+            "type": "Reader",
+            "mode": null
+          }
+        ],
+        "bindings": [
+          {
+            "function": {
+              "file": "source.vive",
+              "ordinal": 4,
+              "name_span": [
+                18,
+                5,
+                18,
+                18
+              ],
+              "name": "fallback_trap"
+            },
+            "ordinal": 1,
+            "name_span": [
+              19,
+              14,
+              19,
+              15
+            ],
+            "name": "h",
+            "type": "Reader",
+            "mode": null
+          }
+        ],
+        "trap_duty": [
+          {
+            "owner": {
+              "function": {
+                "file": "source.vive",
+                "ordinal": 4,
+                "name_span": [
+                  18,
+                  5,
+                  18,
+                  18
+                ],
+                "name": "fallback_trap"
+              },
+              "ordinal": 1,
+              "name_span": [
+                19,
+                14,
+                19,
+                15
+              ],
+              "name": "h",
+              "type": "Reader",
+              "mode": null
+            },
+            "action": "close_reader",
+            "authority": "owning-caller"
+          }
+        ]
+      },
+      "expected_visible": {
+        "wide": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 4,
+            "name_span": [
+              18,
+              5,
+              18,
+              18
+            ],
+            "name": "fallback_trap"
+          },
+          "ordinal": 0,
+          "name_span": [
+            18,
+            19,
+            18,
+            23
+          ],
+          "name": "wide",
+          "type": "Wide",
+          "mode": null
+        },
+        "h": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 4,
+            "name_span": [
+              18,
+              5,
+              18,
+              18
+            ],
+            "name": "fallback_trap"
+          },
+          "ordinal": 1,
+          "name_span": [
+            19,
+            14,
+            19,
+            15
+          ],
+          "name": "h",
+          "type": "Reader",
+          "mode": null
+        }
+      }
+    },
+    {
+      "id": "before/fallback_trap/3",
+      "fixture": "before",
+      "source_blob": "37b0feab81b919c1cc545c903c25c3dfe1d0cb08",
+      "selection": {
+        "function_ordinal": 4,
+        "function_span": [
+          18,
+          5,
+          18,
+          18
+        ],
+        "statement_ordinal": 3,
+        "head_span": [
+          21,
+          3,
+          21,
+          7
+        ]
+      },
+      "expected": {
+        "status": "collected-internal",
+        "function_return_requires": [],
+        "loop": null,
+        "name_resolution": {},
+        "return_contract": {
+          "Result": [
+            "Byte",
+            "Code"
+          ]
+        },
+        "domains": {
+          "Byte": [
+            0,
+            63
+          ],
+          "Code": [
+            0,
+            63
+          ]
+        },
+        "core_admission": "not-run",
+        "boundary": "Internal observation only; source/provider/compiler/query freshness and public reply budgets unbound.",
+        "site": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 4,
+            "name_span": [
+              18,
+              5,
+              18,
+              18
+            ],
+            "name": "fallback_trap"
+          },
+          "ordinal": 3,
+          "head_span": [
+            21,
+            3,
+            21,
+            7
+          ],
+          "kind": "bind"
+        },
+        "live": [
+          {
+            "function": {
+              "file": "source.vive",
+              "ordinal": 4,
+              "name_span": [
+                18,
+                5,
+                18,
+                18
+              ],
+              "name": "fallback_trap"
+            },
+            "ordinal": 1,
+            "name_span": [
+              19,
+              14,
+              19,
+              15
+            ],
+            "name": "h",
+            "type": "Reader",
+            "mode": null
+          }
+        ],
+        "bindings": [
+          {
+            "function": {
+              "file": "source.vive",
+              "ordinal": 4,
+              "name_span": [
+                18,
+                5,
+                18,
+                18
+              ],
+              "name": "fallback_trap"
+            },
+            "ordinal": 1,
+            "name_span": [
+              19,
+              14,
+              19,
+              15
+            ],
+            "name": "h",
+            "type": "Reader",
+            "mode": null
+          }
+        ],
+        "trap_duty": [
+          {
+            "owner": {
+              "function": {
+                "file": "source.vive",
+                "ordinal": 4,
+                "name_span": [
+                  18,
+                  5,
+                  18,
+                  18
+                ],
+                "name": "fallback_trap"
+              },
+              "ordinal": 1,
+              "name_span": [
+                19,
+                14,
+                19,
+                15
+              ],
+              "name": "h",
+              "type": "Reader",
+              "mode": null
+            },
+            "action": "close_reader",
+            "authority": "owning-caller"
+          }
+        ]
+      },
+      "expected_visible": {
+        "wide": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 4,
+            "name_span": [
+              18,
+              5,
+              18,
+              18
+            ],
+            "name": "fallback_trap"
+          },
+          "ordinal": 0,
+          "name_span": [
+            18,
+            19,
+            18,
+            23
+          ],
+          "name": "wide",
+          "type": "Wide",
+          "mode": null
+        },
+        "h": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 4,
+            "name_span": [
+              18,
+              5,
+              18,
+              18
+            ],
+            "name": "fallback_trap"
+          },
+          "ordinal": 1,
+          "name_span": [
+            19,
+            14,
+            19,
+            15
+          ],
+          "name": "h",
+          "type": "Reader",
+          "mode": null
+        },
+        "v": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 4,
+            "name_span": [
+              18,
+              5,
+              18,
+              18
+            ],
+            "name": "fallback_trap"
+          },
+          "ordinal": 2,
+          "name_span": [
+            20,
+            6,
+            20,
+            7
+          ],
+          "name": "v",
+          "type": "Byte",
+          "mode": null
+        }
+      }
+    },
+    {
+      "id": "before/fallback_trap/4",
+      "fixture": "before",
+      "source_blob": "37b0feab81b919c1cc545c903c25c3dfe1d0cb08",
+      "selection": {
+        "function_ordinal": 4,
+        "function_span": [
+          18,
+          5,
+          18,
+          18
+        ],
+        "statement_ordinal": 4,
+        "head_span": [
+          22,
+          3,
+          22,
+          9
+        ]
+      },
+      "expected": {
+        "status": "collected-internal",
+        "function_return_requires": [],
+        "loop": null,
+        "name_resolution": {},
+        "return_contract": {
+          "Result": [
+            "Byte",
+            "Code"
+          ]
+        },
+        "domains": {
+          "Byte": [
+            0,
+            63
+          ],
+          "Code": [
+            0,
+            63
+          ]
+        },
+        "core_admission": "not-run",
+        "boundary": "Internal observation only; source/provider/compiler/query freshness and public reply budgets unbound.",
+        "site": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 4,
+            "name_span": [
+              18,
+              5,
+              18,
+              18
+            ],
+            "name": "fallback_trap"
+          },
+          "ordinal": 4,
+          "head_span": [
+            22,
+            3,
+            22,
+            9
+          ],
+          "kind": "return"
+        },
+        "live": [],
+        "bindings": [],
+        "trap_duty": []
+      },
+      "expected_visible": {
+        "wide": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 4,
+            "name_span": [
+              18,
+              5,
+              18,
+              18
+            ],
+            "name": "fallback_trap"
+          },
+          "ordinal": 0,
+          "name_span": [
+            18,
+            19,
+            18,
+            23
+          ],
+          "name": "wide",
+          "type": "Wide",
+          "mode": null
+        },
+        "h": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 4,
+            "name_span": [
+              18,
+              5,
+              18,
+              18
+            ],
+            "name": "fallback_trap"
+          },
+          "ordinal": 1,
+          "name_span": [
+            19,
+            14,
+            19,
+            15
+          ],
+          "name": "h",
+          "type": "Reader",
+          "mode": null
+        },
+        "v": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 4,
+            "name_span": [
+              18,
+              5,
+              18,
+              18
+            ],
+            "name": "fallback_trap"
+          },
+          "ordinal": 2,
+          "name_span": [
+            20,
+            6,
+            20,
+            7
+          ],
+          "name": "v",
+          "type": "Byte",
+          "mode": null
+        },
+        "done": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 4,
+            "name_span": [
+              18,
+              5,
+              18,
+              18
+            ],
+            "name": "fallback_trap"
+          },
+          "ordinal": 3,
+          "name_span": [
+            21,
+            3,
+            21,
+            7
+          ],
+          "name": "done",
+          "type": "Done",
+          "mode": null
+        }
+      }
+    },
+    {
+      "id": "before/run/0",
+      "fixture": "before",
+      "source_blob": "37b0feab81b919c1cc545c903c25c3dfe1d0cb08",
+      "selection": {
+        "function_ordinal": 5,
+        "function_span": [
+          25,
+          5,
+          25,
+          8
+        ],
+        "statement_ordinal": 0,
+        "head_span": [
+          26,
+          3,
+          26,
+          8
+        ]
+      },
+      "expected": {
+        "status": "collected-internal",
+        "function_return_requires": [],
+        "loop": null,
+        "name_resolution": {},
+        "return_contract": {
+          "Result": [
+            "Byte",
+            "Code"
+          ]
+        },
+        "domains": {
+          "Byte": [
+            0,
+            63
+          ],
+          "Code": [
+            0,
+            63
+          ]
+        },
+        "core_admission": "not-run",
+        "boundary": "Internal observation only; source/provider/compiler/query freshness and public reply budgets unbound.",
+        "site": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 5,
+            "name_span": [
+              25,
+              5,
+              25,
+              8
+            ],
+            "name": "run"
+          },
+          "ordinal": 0,
+          "head_span": [
+            26,
+            3,
+            26,
+            8
+          ],
+          "kind": "bind"
+        },
+        "live": [],
+        "bindings": [],
+        "trap_duty": []
+      },
+      "expected_visible": {
+        "work_code": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 5,
+            "name_span": [
+              25,
+              5,
+              25,
+              8
+            ],
+            "name": "run"
+          },
+          "ordinal": 0,
+          "name_span": [
+            25,
+            9,
+            25,
+            18
+          ],
+          "name": "work_code",
+          "type": "Code",
+          "mode": null
+        }
+      }
+    },
+    {
+      "id": "before/run/1",
+      "fixture": "before",
+      "source_blob": "37b0feab81b919c1cc545c903c25c3dfe1d0cb08",
+      "selection": {
+        "function_ordinal": 5,
+        "function_span": [
+          25,
+          5,
+          25,
+          8
+        ],
+        "statement_ordinal": 1,
+        "head_span": [
+          27,
+          3,
+          27,
+          9
+        ]
+      },
+      "expected": {
+        "status": "collected-internal",
+        "function_return_requires": [],
+        "loop": null,
+        "name_resolution": {},
+        "return_contract": {
+          "Result": [
+            "Byte",
+            "Code"
+          ]
+        },
+        "domains": {
+          "Byte": [
+            0,
+            63
+          ],
+          "Code": [
+            0,
+            63
+          ]
+        },
+        "core_admission": "not-run",
+        "boundary": "Internal observation only; source/provider/compiler/query freshness and public reply budgets unbound.",
+        "site": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 5,
+            "name_span": [
+              25,
+              5,
+              25,
+              8
+            ],
+            "name": "run"
+          },
+          "ordinal": 1,
+          "head_span": [
+            27,
+            3,
+            27,
+            9
+          ],
+          "kind": "return"
+        },
+        "live": [],
+        "bindings": [],
+        "trap_duty": []
+      },
+      "expected_visible": {
+        "work_code": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 5,
+            "name_span": [
+              25,
+              5,
+              25,
+              8
+            ],
+            "name": "run"
+          },
+          "ordinal": 0,
+          "name_span": [
+            25,
+            9,
+            25,
+            18
+          ],
+          "name": "work_code",
+          "type": "Code",
+          "mode": null
+        },
+        "value": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 5,
+            "name_span": [
+              25,
+              5,
+              25,
+              8
+            ],
+            "name": "run"
+          },
+          "ordinal": 1,
+          "name_span": [
+            26,
+            3,
+            26,
+            8
+          ],
+          "name": "value",
+          "type": "Byte",
+          "mode": null
+        }
+      }
+    },
+    {
+      "id": "after/worker/0",
+      "fixture": "after",
+      "source_blob": "8a75c0f9c17270ab690a26f54faa8486896d659d",
+      "selection": {
+        "function_ordinal": 3,
+        "function_span": [
+          11,
+          1,
+          11,
+          7
+        ],
+        "statement_ordinal": 0,
+        "head_span": [
+          12,
+          3,
+          12,
+          8
+        ]
+      },
+      "expected": {
+        "status": "collected-internal",
+        "function_return_requires": [],
+        "loop": null,
+        "name_resolution": {},
+        "return_contract": {
+          "Result": [
+            "Byte",
+            "Code"
+          ]
+        },
+        "domains": {
+          "Byte": [
+            0,
+            63
+          ],
+          "Code": [
+            0,
+            63
+          ]
+        },
+        "core_admission": "not-run",
+        "boundary": "Internal observation only; source/provider/compiler/query freshness and public reply budgets unbound.",
+        "site": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 3,
+            "name_span": [
+              11,
+              1,
+              11,
+              7
+            ],
+            "name": "worker"
+          },
+          "ordinal": 0,
+          "head_span": [
+            12,
+            3,
+            12,
+            8
+          ],
+          "kind": "failure_scope"
+        },
+        "live": [],
+        "bindings": [],
+        "trap_duty": []
+      },
+      "expected_visible": {
+        "work_code": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 3,
+            "name_span": [
+              11,
+              1,
+              11,
+              7
+            ],
+            "name": "worker"
+          },
+          "ordinal": 0,
+          "name_span": [
+            11,
+            8,
+            11,
+            17
+          ],
+          "name": "work_code",
+          "type": "Code",
+          "mode": null
+        }
+      }
+    },
+    {
+      "id": "after/worker/1",
+      "fixture": "after",
+      "source_blob": "8a75c0f9c17270ab690a26f54faa8486896d659d",
+      "selection": {
+        "function_ordinal": 3,
+        "function_span": [
+          11,
+          1,
+          11,
+          7
+        ],
+        "statement_ordinal": 1,
+        "head_span": [
+          13,
+          3,
+          13,
+          5
+        ]
+      },
+      "expected": {
+        "status": "collected-internal",
+        "function_return_requires": [],
+        "loop": null,
+        "name_resolution": {},
+        "return_contract": {
+          "Result": [
+            "Byte",
+            "Code"
+          ]
+        },
+        "domains": {
+          "Byte": [
+            0,
+            63
+          ],
+          "Code": [
+            0,
+            63
+          ]
+        },
+        "core_admission": "not-run",
+        "boundary": "Internal observation only; source/provider/compiler/query freshness and public reply budgets unbound.",
+        "site": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 3,
+            "name_span": [
+              11,
+              1,
+              11,
+              7
+            ],
+            "name": "worker"
+          },
+          "ordinal": 1,
+          "head_span": [
+            13,
+            3,
+            13,
+            5
+          ],
+          "kind": "pattern_bind"
+        },
+        "live": [
+          {
+            "function": {
+              "file": "source.vive",
+              "ordinal": 3,
+              "name_span": [
+                11,
+                1,
+                11,
+                7
+              ],
+              "name": "worker"
+            },
+            "ordinal": 1,
+            "name_span": [
+              12,
+              14,
+              12,
+              15
+            ],
+            "name": "h",
+            "type": "Reader",
+            "mode": null
+          }
+        ],
+        "bindings": [
+          {
+            "function": {
+              "file": "source.vive",
+              "ordinal": 3,
+              "name_span": [
+                11,
+                1,
+                11,
+                7
+              ],
+              "name": "worker"
+            },
+            "ordinal": 1,
+            "name_span": [
+              12,
+              14,
+              12,
+              15
+            ],
+            "name": "h",
+            "type": "Reader",
+            "mode": null
+          }
+        ],
+        "trap_duty": [
+          {
+            "owner": {
+              "function": {
+                "file": "source.vive",
+                "ordinal": 3,
+                "name_span": [
+                  11,
+                  1,
+                  11,
+                  7
+                ],
+                "name": "worker"
+              },
+              "ordinal": 1,
+              "name_span": [
+                12,
+                14,
+                12,
+                15
+              ],
+              "name": "h",
+              "type": "Reader",
+              "mode": null
+            },
+            "action": "close_reader",
+            "authority": "owning-caller"
+          }
+        ]
+      },
+      "expected_visible": {
+        "work_code": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 3,
+            "name_span": [
+              11,
+              1,
+              11,
+              7
+            ],
+            "name": "worker"
+          },
+          "ordinal": 0,
+          "name_span": [
+            11,
+            8,
+            11,
+            17
+          ],
+          "name": "work_code",
+          "type": "Code",
+          "mode": null
+        },
+        "h": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 3,
+            "name_span": [
+              11,
+              1,
+              11,
+              7
+            ],
+            "name": "worker"
+          },
+          "ordinal": 1,
+          "name_span": [
+            12,
+            14,
+            12,
+            15
+          ],
+          "name": "h",
+          "type": "Reader",
+          "mode": null
+        }
+      }
+    },
+    {
+      "id": "after/worker/2",
+      "fixture": "after",
+      "source_blob": "8a75c0f9c17270ab690a26f54faa8486896d659d",
+      "selection": {
+        "function_ordinal": 3,
+        "function_span": [
+          11,
+          1,
+          11,
+          7
+        ],
+        "statement_ordinal": 2,
+        "head_span": [
+          13,
+          34,
+          13,
+          40
+        ]
+      },
+      "expected": {
+        "status": "collected-internal",
+        "function_return_requires": [],
+        "loop": null,
+        "name_resolution": {},
+        "return_contract": {
+          "Result": [
+            "Byte",
+            "Code"
+          ]
+        },
+        "domains": {
+          "Byte": [
+            0,
+            63
+          ],
+          "Code": [
+            0,
+            63
+          ]
+        },
+        "core_admission": "not-run",
+        "boundary": "Internal observation only; source/provider/compiler/query freshness and public reply budgets unbound.",
+        "site": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 3,
+            "name_span": [
+              11,
+              1,
+              11,
+              7
+            ],
+            "name": "worker"
+          },
+          "ordinal": 2,
+          "head_span": [
+            13,
+            34,
+            13,
+            40
+          ],
+          "kind": "return"
+        },
+        "live": [
+          {
+            "function": {
+              "file": "source.vive",
+              "ordinal": 3,
+              "name_span": [
+                11,
+                1,
+                11,
+                7
+              ],
+              "name": "worker"
+            },
+            "ordinal": 1,
+            "name_span": [
+              12,
+              14,
+              12,
+              15
+            ],
+            "name": "h",
+            "type": "Reader",
+            "mode": null
+          }
+        ],
+        "bindings": [
+          {
+            "function": {
+              "file": "source.vive",
+              "ordinal": 3,
+              "name_span": [
+                11,
+                1,
+                11,
+                7
+              ],
+              "name": "worker"
+            },
+            "ordinal": 1,
+            "name_span": [
+              12,
+              14,
+              12,
+              15
+            ],
+            "name": "h",
+            "type": "Reader",
+            "mode": null
+          }
+        ],
+        "trap_duty": [
+          {
+            "owner": {
+              "function": {
+                "file": "source.vive",
+                "ordinal": 3,
+                "name_span": [
+                  11,
+                  1,
+                  11,
+                  7
+                ],
+                "name": "worker"
+              },
+              "ordinal": 1,
+              "name_span": [
+                12,
+                14,
+                12,
+                15
+              ],
+              "name": "h",
+              "type": "Reader",
+              "mode": null
+            },
+            "action": "close_reader",
+            "authority": "owning-caller"
+          }
+        ]
+      },
+      "expected_visible": {
+        "work_code": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 3,
+            "name_span": [
+              11,
+              1,
+              11,
+              7
+            ],
+            "name": "worker"
+          },
+          "ordinal": 0,
+          "name_span": [
+            11,
+            8,
+            11,
+            17
+          ],
+          "name": "work_code",
+          "type": "Code",
+          "mode": null
+        },
+        "h": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 3,
+            "name_span": [
+              11,
+              1,
+              11,
+              7
+            ],
+            "name": "worker"
+          },
+          "ordinal": 1,
+          "name_span": [
+            12,
+            14,
+            12,
+            15
+          ],
+          "name": "h",
+          "type": "Reader",
+          "mode": null
+        }
+      }
+    },
+    {
+      "id": "after/worker/3",
+      "fixture": "after",
+      "source_blob": "8a75c0f9c17270ab690a26f54faa8486896d659d",
+      "selection": {
+        "function_ordinal": 3,
+        "function_span": [
+          11,
+          1,
+          11,
+          7
+        ],
+        "statement_ordinal": 3,
+        "head_span": [
+          14,
+          3,
+          14,
+          7
+        ]
+      },
+      "expected": {
+        "status": "collected-internal",
+        "function_return_requires": [],
+        "loop": null,
+        "name_resolution": {},
+        "return_contract": {
+          "Result": [
+            "Byte",
+            "Code"
+          ]
+        },
+        "domains": {
+          "Byte": [
+            0,
+            63
+          ],
+          "Code": [
+            0,
+            63
+          ]
+        },
+        "core_admission": "not-run",
+        "boundary": "Internal observation only; source/provider/compiler/query freshness and public reply budgets unbound.",
+        "site": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 3,
+            "name_span": [
+              11,
+              1,
+              11,
+              7
+            ],
+            "name": "worker"
+          },
+          "ordinal": 3,
+          "head_span": [
+            14,
+            3,
+            14,
+            7
+          ],
+          "kind": "bind"
+        },
+        "live": [
+          {
+            "function": {
+              "file": "source.vive",
+              "ordinal": 3,
+              "name_span": [
+                11,
+                1,
+                11,
+                7
+              ],
+              "name": "worker"
+            },
+            "ordinal": 1,
+            "name_span": [
+              12,
+              14,
+              12,
+              15
+            ],
+            "name": "h",
+            "type": "Reader",
+            "mode": null
+          }
+        ],
+        "bindings": [
+          {
+            "function": {
+              "file": "source.vive",
+              "ordinal": 3,
+              "name_span": [
+                11,
+                1,
+                11,
+                7
+              ],
+              "name": "worker"
+            },
+            "ordinal": 1,
+            "name_span": [
+              12,
+              14,
+              12,
+              15
+            ],
+            "name": "h",
+            "type": "Reader",
+            "mode": null
+          }
+        ],
+        "trap_duty": [
+          {
+            "owner": {
+              "function": {
+                "file": "source.vive",
+                "ordinal": 3,
+                "name_span": [
+                  11,
+                  1,
+                  11,
+                  7
+                ],
+                "name": "worker"
+              },
+              "ordinal": 1,
+              "name_span": [
+                12,
+                14,
+                12,
+                15
+              ],
+              "name": "h",
+              "type": "Reader",
+              "mode": null
+            },
+            "action": "close_reader",
+            "authority": "owning-caller"
+          }
+        ]
+      },
+      "expected_visible": {
+        "work_code": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 3,
+            "name_span": [
+              11,
+              1,
+              11,
+              7
+            ],
+            "name": "worker"
+          },
+          "ordinal": 0,
+          "name_span": [
+            11,
+            8,
+            11,
+            17
+          ],
+          "name": "work_code",
+          "type": "Code",
+          "mode": null
+        },
+        "h": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 3,
+            "name_span": [
+              11,
+              1,
+              11,
+              7
+            ],
+            "name": "worker"
+          },
+          "ordinal": 1,
+          "name_span": [
+            12,
+            14,
+            12,
+            15
+          ],
+          "name": "h",
+          "type": "Reader",
+          "mode": null
+        },
+        "v": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 3,
+            "name_span": [
+              11,
+              1,
+              11,
+              7
+            ],
+            "name": "worker"
+          },
+          "ordinal": 2,
+          "name_span": [
+            13,
+            6,
+            13,
+            7
+          ],
+          "name": "v",
+          "type": "Byte",
+          "mode": null
+        }
+      }
+    },
+    {
+      "id": "after/worker/4",
+      "fixture": "after",
+      "source_blob": "8a75c0f9c17270ab690a26f54faa8486896d659d",
+      "selection": {
+        "function_ordinal": 3,
+        "function_span": [
+          11,
+          1,
+          11,
+          7
+        ],
+        "statement_ordinal": 4,
+        "head_span": [
+          15,
+          3,
+          15,
+          9
+        ]
+      },
+      "expected": {
+        "status": "collected-internal",
+        "function_return_requires": [],
+        "loop": null,
+        "name_resolution": {},
+        "return_contract": {
+          "Result": [
+            "Byte",
+            "Code"
+          ]
+        },
+        "domains": {
+          "Byte": [
+            0,
+            63
+          ],
+          "Code": [
+            0,
+            63
+          ]
+        },
+        "core_admission": "not-run",
+        "boundary": "Internal observation only; source/provider/compiler/query freshness and public reply budgets unbound.",
+        "site": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 3,
+            "name_span": [
+              11,
+              1,
+              11,
+              7
+            ],
+            "name": "worker"
+          },
+          "ordinal": 4,
+          "head_span": [
+            15,
+            3,
+            15,
+            9
+          ],
+          "kind": "return"
+        },
+        "live": [],
+        "bindings": [],
+        "trap_duty": []
+      },
+      "expected_visible": {
+        "work_code": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 3,
+            "name_span": [
+              11,
+              1,
+              11,
+              7
+            ],
+            "name": "worker"
+          },
+          "ordinal": 0,
+          "name_span": [
+            11,
+            8,
+            11,
+            17
+          ],
+          "name": "work_code",
+          "type": "Code",
+          "mode": null
+        },
+        "h": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 3,
+            "name_span": [
+              11,
+              1,
+              11,
+              7
+            ],
+            "name": "worker"
+          },
+          "ordinal": 1,
+          "name_span": [
+            12,
+            14,
+            12,
+            15
+          ],
+          "name": "h",
+          "type": "Reader",
+          "mode": null
+        },
+        "v": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 3,
+            "name_span": [
+              11,
+              1,
+              11,
+              7
+            ],
+            "name": "worker"
+          },
+          "ordinal": 2,
+          "name_span": [
+            13,
+            6,
+            13,
+            7
+          ],
+          "name": "v",
+          "type": "Byte",
+          "mode": null
+        },
+        "done": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 3,
+            "name_span": [
+              11,
+              1,
+              11,
+              7
+            ],
+            "name": "worker"
+          },
+          "ordinal": 3,
+          "name_span": [
+            14,
+            3,
+            14,
+            7
+          ],
+          "name": "done",
+          "type": "Done",
+          "mode": null
+        }
+      }
+    },
+    {
+      "id": "after/fallback_trap/0",
+      "fixture": "after",
+      "source_blob": "8a75c0f9c17270ab690a26f54faa8486896d659d",
+      "selection": {
+        "function_ordinal": 4,
+        "function_span": [
+          18,
+          5,
+          18,
+          18
+        ],
+        "statement_ordinal": 0,
+        "head_span": [
+          19,
+          3,
+          19,
+          8
+        ]
+      },
+      "expected": {
+        "status": "collected-internal",
+        "function_return_requires": [],
+        "loop": null,
+        "name_resolution": {},
+        "return_contract": {
+          "Result": [
+            "Byte",
+            "Code"
+          ]
+        },
+        "domains": {
+          "Byte": [
+            0,
+            63
+          ],
+          "Code": [
+            0,
+            63
+          ]
+        },
+        "core_admission": "not-run",
+        "boundary": "Internal observation only; source/provider/compiler/query freshness and public reply budgets unbound.",
+        "site": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 4,
+            "name_span": [
+              18,
+              5,
+              18,
+              18
+            ],
+            "name": "fallback_trap"
+          },
+          "ordinal": 0,
+          "head_span": [
+            19,
+            3,
+            19,
+            8
+          ],
+          "kind": "failure_scope"
+        },
+        "live": [],
+        "bindings": [],
+        "trap_duty": []
+      },
+      "expected_visible": {
+        "wide": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 4,
+            "name_span": [
+              18,
+              5,
+              18,
+              18
+            ],
+            "name": "fallback_trap"
+          },
+          "ordinal": 0,
+          "name_span": [
+            18,
+            19,
+            18,
+            23
+          ],
+          "name": "wide",
+          "type": "Wide",
+          "mode": null
+        }
+      }
+    },
+    {
+      "id": "after/fallback_trap/1",
+      "fixture": "after",
+      "source_blob": "8a75c0f9c17270ab690a26f54faa8486896d659d",
+      "selection": {
+        "function_ordinal": 4,
+        "function_span": [
+          18,
+          5,
+          18,
+          18
+        ],
+        "statement_ordinal": 1,
+        "head_span": [
+          20,
+          3,
+          20,
+          5
+        ]
+      },
+      "expected": {
+        "status": "collected-internal",
+        "function_return_requires": [],
+        "loop": null,
+        "name_resolution": {},
+        "return_contract": {
+          "Result": [
+            "Byte",
+            "Code"
+          ]
+        },
+        "domains": {
+          "Byte": [
+            0,
+            63
+          ],
+          "Code": [
+            0,
+            63
+          ]
+        },
+        "core_admission": "not-run",
+        "boundary": "Internal observation only; source/provider/compiler/query freshness and public reply budgets unbound.",
+        "site": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 4,
+            "name_span": [
+              18,
+              5,
+              18,
+              18
+            ],
+            "name": "fallback_trap"
+          },
+          "ordinal": 1,
+          "head_span": [
+            20,
+            3,
+            20,
+            5
+          ],
+          "kind": "pattern_bind"
+        },
+        "live": [
+          {
+            "function": {
+              "file": "source.vive",
+              "ordinal": 4,
+              "name_span": [
+                18,
+                5,
+                18,
+                18
+              ],
+              "name": "fallback_trap"
+            },
+            "ordinal": 1,
+            "name_span": [
+              19,
+              14,
+              19,
+              15
+            ],
+            "name": "h",
+            "type": "Reader",
+            "mode": null
+          }
+        ],
+        "bindings": [
+          {
+            "function": {
+              "file": "source.vive",
+              "ordinal": 4,
+              "name_span": [
+                18,
+                5,
+                18,
+                18
+              ],
+              "name": "fallback_trap"
+            },
+            "ordinal": 1,
+            "name_span": [
+              19,
+              14,
+              19,
+              15
+            ],
+            "name": "h",
+            "type": "Reader",
+            "mode": null
+          }
+        ],
+        "trap_duty": [
+          {
+            "owner": {
+              "function": {
+                "file": "source.vive",
+                "ordinal": 4,
+                "name_span": [
+                  18,
+                  5,
+                  18,
+                  18
+                ],
+                "name": "fallback_trap"
+              },
+              "ordinal": 1,
+              "name_span": [
+                19,
+                14,
+                19,
+                15
+              ],
+              "name": "h",
+              "type": "Reader",
+              "mode": null
+            },
+            "action": "close_reader",
+            "authority": "owning-caller"
+          }
+        ]
+      },
+      "expected_visible": {
+        "wide": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 4,
+            "name_span": [
+              18,
+              5,
+              18,
+              18
+            ],
+            "name": "fallback_trap"
+          },
+          "ordinal": 0,
+          "name_span": [
+            18,
+            19,
+            18,
+            23
+          ],
+          "name": "wide",
+          "type": "Wide",
+          "mode": null
+        },
+        "h": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 4,
+            "name_span": [
+              18,
+              5,
+              18,
+              18
+            ],
+            "name": "fallback_trap"
+          },
+          "ordinal": 1,
+          "name_span": [
+            19,
+            14,
+            19,
+            15
+          ],
+          "name": "h",
+          "type": "Reader",
+          "mode": null
+        }
+      }
+    },
+    {
+      "id": "after/fallback_trap/2",
+      "fixture": "after",
+      "source_blob": "8a75c0f9c17270ab690a26f54faa8486896d659d",
+      "selection": {
+        "function_ordinal": 4,
+        "function_span": [
+          18,
+          5,
+          18,
+          18
+        ],
+        "statement_ordinal": 2,
+        "head_span": [
+          20,
+          34,
+          20,
+          40
+        ]
+      },
+      "expected": {
+        "status": "collected-internal",
+        "function_return_requires": [],
+        "loop": null,
+        "name_resolution": {},
+        "return_contract": {
+          "Result": [
+            "Byte",
+            "Code"
+          ]
+        },
+        "domains": {
+          "Byte": [
+            0,
+            63
+          ],
+          "Code": [
+            0,
+            63
+          ]
+        },
+        "core_admission": "not-run",
+        "boundary": "Internal observation only; source/provider/compiler/query freshness and public reply budgets unbound.",
+        "site": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 4,
+            "name_span": [
+              18,
+              5,
+              18,
+              18
+            ],
+            "name": "fallback_trap"
+          },
+          "ordinal": 2,
+          "head_span": [
+            20,
+            34,
+            20,
+            40
+          ],
+          "kind": "return"
+        },
+        "live": [
+          {
+            "function": {
+              "file": "source.vive",
+              "ordinal": 4,
+              "name_span": [
+                18,
+                5,
+                18,
+                18
+              ],
+              "name": "fallback_trap"
+            },
+            "ordinal": 1,
+            "name_span": [
+              19,
+              14,
+              19,
+              15
+            ],
+            "name": "h",
+            "type": "Reader",
+            "mode": null
+          }
+        ],
+        "bindings": [
+          {
+            "function": {
+              "file": "source.vive",
+              "ordinal": 4,
+              "name_span": [
+                18,
+                5,
+                18,
+                18
+              ],
+              "name": "fallback_trap"
+            },
+            "ordinal": 1,
+            "name_span": [
+              19,
+              14,
+              19,
+              15
+            ],
+            "name": "h",
+            "type": "Reader",
+            "mode": null
+          }
+        ],
+        "trap_duty": [
+          {
+            "owner": {
+              "function": {
+                "file": "source.vive",
+                "ordinal": 4,
+                "name_span": [
+                  18,
+                  5,
+                  18,
+                  18
+                ],
+                "name": "fallback_trap"
+              },
+              "ordinal": 1,
+              "name_span": [
+                19,
+                14,
+                19,
+                15
+              ],
+              "name": "h",
+              "type": "Reader",
+              "mode": null
+            },
+            "action": "close_reader",
+            "authority": "owning-caller"
+          }
+        ]
+      },
+      "expected_visible": {
+        "wide": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 4,
+            "name_span": [
+              18,
+              5,
+              18,
+              18
+            ],
+            "name": "fallback_trap"
+          },
+          "ordinal": 0,
+          "name_span": [
+            18,
+            19,
+            18,
+            23
+          ],
+          "name": "wide",
+          "type": "Wide",
+          "mode": null
+        },
+        "h": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 4,
+            "name_span": [
+              18,
+              5,
+              18,
+              18
+            ],
+            "name": "fallback_trap"
+          },
+          "ordinal": 1,
+          "name_span": [
+            19,
+            14,
+            19,
+            15
+          ],
+          "name": "h",
+          "type": "Reader",
+          "mode": null
+        }
+      }
+    },
+    {
+      "id": "after/fallback_trap/3",
+      "fixture": "after",
+      "source_blob": "8a75c0f9c17270ab690a26f54faa8486896d659d",
+      "selection": {
+        "function_ordinal": 4,
+        "function_span": [
+          18,
+          5,
+          18,
+          18
+        ],
+        "statement_ordinal": 3,
+        "head_span": [
+          21,
+          3,
+          21,
+          7
+        ]
+      },
+      "expected": {
+        "status": "collected-internal",
+        "function_return_requires": [],
+        "loop": null,
+        "name_resolution": {},
+        "return_contract": {
+          "Result": [
+            "Byte",
+            "Code"
+          ]
+        },
+        "domains": {
+          "Byte": [
+            0,
+            63
+          ],
+          "Code": [
+            0,
+            63
+          ]
+        },
+        "core_admission": "not-run",
+        "boundary": "Internal observation only; source/provider/compiler/query freshness and public reply budgets unbound.",
+        "site": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 4,
+            "name_span": [
+              18,
+              5,
+              18,
+              18
+            ],
+            "name": "fallback_trap"
+          },
+          "ordinal": 3,
+          "head_span": [
+            21,
+            3,
+            21,
+            7
+          ],
+          "kind": "bind"
+        },
+        "live": [
+          {
+            "function": {
+              "file": "source.vive",
+              "ordinal": 4,
+              "name_span": [
+                18,
+                5,
+                18,
+                18
+              ],
+              "name": "fallback_trap"
+            },
+            "ordinal": 1,
+            "name_span": [
+              19,
+              14,
+              19,
+              15
+            ],
+            "name": "h",
+            "type": "Reader",
+            "mode": null
+          }
+        ],
+        "bindings": [
+          {
+            "function": {
+              "file": "source.vive",
+              "ordinal": 4,
+              "name_span": [
+                18,
+                5,
+                18,
+                18
+              ],
+              "name": "fallback_trap"
+            },
+            "ordinal": 1,
+            "name_span": [
+              19,
+              14,
+              19,
+              15
+            ],
+            "name": "h",
+            "type": "Reader",
+            "mode": null
+          }
+        ],
+        "trap_duty": [
+          {
+            "owner": {
+              "function": {
+                "file": "source.vive",
+                "ordinal": 4,
+                "name_span": [
+                  18,
+                  5,
+                  18,
+                  18
+                ],
+                "name": "fallback_trap"
+              },
+              "ordinal": 1,
+              "name_span": [
+                19,
+                14,
+                19,
+                15
+              ],
+              "name": "h",
+              "type": "Reader",
+              "mode": null
+            },
+            "action": "close_reader",
+            "authority": "owning-caller"
+          }
+        ]
+      },
+      "expected_visible": {
+        "wide": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 4,
+            "name_span": [
+              18,
+              5,
+              18,
+              18
+            ],
+            "name": "fallback_trap"
+          },
+          "ordinal": 0,
+          "name_span": [
+            18,
+            19,
+            18,
+            23
+          ],
+          "name": "wide",
+          "type": "Wide",
+          "mode": null
+        },
+        "h": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 4,
+            "name_span": [
+              18,
+              5,
+              18,
+              18
+            ],
+            "name": "fallback_trap"
+          },
+          "ordinal": 1,
+          "name_span": [
+            19,
+            14,
+            19,
+            15
+          ],
+          "name": "h",
+          "type": "Reader",
+          "mode": null
+        },
+        "v": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 4,
+            "name_span": [
+              18,
+              5,
+              18,
+              18
+            ],
+            "name": "fallback_trap"
+          },
+          "ordinal": 2,
+          "name_span": [
+            20,
+            6,
+            20,
+            7
+          ],
+          "name": "v",
+          "type": "Byte",
+          "mode": null
+        }
+      }
+    },
+    {
+      "id": "after/fallback_trap/4",
+      "fixture": "after",
+      "source_blob": "8a75c0f9c17270ab690a26f54faa8486896d659d",
+      "selection": {
+        "function_ordinal": 4,
+        "function_span": [
+          18,
+          5,
+          18,
+          18
+        ],
+        "statement_ordinal": 4,
+        "head_span": [
+          22,
+          3,
+          22,
+          9
+        ]
+      },
+      "expected": {
+        "status": "collected-internal",
+        "function_return_requires": [],
+        "loop": null,
+        "name_resolution": {},
+        "return_contract": {
+          "Result": [
+            "Byte",
+            "Code"
+          ]
+        },
+        "domains": {
+          "Byte": [
+            0,
+            63
+          ],
+          "Code": [
+            0,
+            63
+          ]
+        },
+        "core_admission": "not-run",
+        "boundary": "Internal observation only; source/provider/compiler/query freshness and public reply budgets unbound.",
+        "site": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 4,
+            "name_span": [
+              18,
+              5,
+              18,
+              18
+            ],
+            "name": "fallback_trap"
+          },
+          "ordinal": 4,
+          "head_span": [
+            22,
+            3,
+            22,
+            9
+          ],
+          "kind": "return"
+        },
+        "live": [],
+        "bindings": [],
+        "trap_duty": []
+      },
+      "expected_visible": {
+        "wide": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 4,
+            "name_span": [
+              18,
+              5,
+              18,
+              18
+            ],
+            "name": "fallback_trap"
+          },
+          "ordinal": 0,
+          "name_span": [
+            18,
+            19,
+            18,
+            23
+          ],
+          "name": "wide",
+          "type": "Wide",
+          "mode": null
+        },
+        "h": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 4,
+            "name_span": [
+              18,
+              5,
+              18,
+              18
+            ],
+            "name": "fallback_trap"
+          },
+          "ordinal": 1,
+          "name_span": [
+            19,
+            14,
+            19,
+            15
+          ],
+          "name": "h",
+          "type": "Reader",
+          "mode": null
+        },
+        "v": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 4,
+            "name_span": [
+              18,
+              5,
+              18,
+              18
+            ],
+            "name": "fallback_trap"
+          },
+          "ordinal": 2,
+          "name_span": [
+            20,
+            6,
+            20,
+            7
+          ],
+          "name": "v",
+          "type": "Byte",
+          "mode": null
+        },
+        "done": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 4,
+            "name_span": [
+              18,
+              5,
+              18,
+              18
+            ],
+            "name": "fallback_trap"
+          },
+          "ordinal": 3,
+          "name_span": [
+            21,
+            3,
+            21,
+            7
+          ],
+          "name": "done",
+          "type": "Done",
+          "mode": null
+        }
+      }
+    },
+    {
+      "id": "after/run/0",
+      "fixture": "after",
+      "source_blob": "8a75c0f9c17270ab690a26f54faa8486896d659d",
+      "selection": {
+        "function_ordinal": 5,
+        "function_span": [
+          25,
+          5,
+          25,
+          8
+        ],
+        "statement_ordinal": 0,
+        "head_span": [
+          26,
+          3,
+          26,
+          8
+        ]
+      },
+      "expected": {
+        "status": "collected-internal",
+        "function_return_requires": [],
+        "loop": null,
+        "name_resolution": {},
+        "return_contract": {
+          "Result": [
+            "Byte",
+            "Code"
+          ]
+        },
+        "domains": {
+          "Byte": [
+            0,
+            63
+          ],
+          "Code": [
+            0,
+            63
+          ]
+        },
+        "core_admission": "not-run",
+        "boundary": "Internal observation only; source/provider/compiler/query freshness and public reply budgets unbound.",
+        "site": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 5,
+            "name_span": [
+              25,
+              5,
+              25,
+              8
+            ],
+            "name": "run"
+          },
+          "ordinal": 0,
+          "head_span": [
+            26,
+            3,
+            26,
+            8
+          ],
+          "kind": "bind"
+        },
+        "live": [],
+        "bindings": [],
+        "trap_duty": []
+      },
+      "expected_visible": {
+        "work_code": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 5,
+            "name_span": [
+              25,
+              5,
+              25,
+              8
+            ],
+            "name": "run"
+          },
+          "ordinal": 0,
+          "name_span": [
+            25,
+            9,
+            25,
+            18
+          ],
+          "name": "work_code",
+          "type": "Code",
+          "mode": null
+        }
+      }
+    },
+    {
+      "id": "after/run/1",
+      "fixture": "after",
+      "source_blob": "8a75c0f9c17270ab690a26f54faa8486896d659d",
+      "selection": {
+        "function_ordinal": 5,
+        "function_span": [
+          25,
+          5,
+          25,
+          8
+        ],
+        "statement_ordinal": 1,
+        "head_span": [
+          27,
+          3,
+          27,
+          9
+        ]
+      },
+      "expected": {
+        "status": "collected-internal",
+        "function_return_requires": [],
+        "loop": null,
+        "name_resolution": {},
+        "return_contract": {
+          "Result": [
+            "Byte",
+            "Code"
+          ]
+        },
+        "domains": {
+          "Byte": [
+            0,
+            63
+          ],
+          "Code": [
+            0,
+            63
+          ]
+        },
+        "core_admission": "not-run",
+        "boundary": "Internal observation only; source/provider/compiler/query freshness and public reply budgets unbound.",
+        "site": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 5,
+            "name_span": [
+              25,
+              5,
+              25,
+              8
+            ],
+            "name": "run"
+          },
+          "ordinal": 1,
+          "head_span": [
+            27,
+            3,
+            27,
+            9
+          ],
+          "kind": "return"
+        },
+        "live": [],
+        "bindings": [],
+        "trap_duty": []
+      },
+      "expected_visible": {
+        "work_code": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 5,
+            "name_span": [
+              25,
+              5,
+              25,
+              8
+            ],
+            "name": "run"
+          },
+          "ordinal": 0,
+          "name_span": [
+            25,
+            9,
+            25,
+            18
+          ],
+          "name": "work_code",
+          "type": "Code",
+          "mode": null
+        },
+        "value": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 5,
+            "name_span": [
+              25,
+              5,
+              25,
+              8
+            ],
+            "name": "run"
+          },
+          "ordinal": 1,
+          "name_span": [
+            26,
+            3,
+            26,
+            8
+          ],
+          "name": "value",
+          "type": "Byte",
+          "mode": null
+        }
+      }
+    },
+    {
+      "id": "replace-control/worker/1",
+      "fixture": "replace-control",
+      "source_blob": "834380b42fd05b18444d6ede31df235f76676c20",
+      "selection": {
+        "function_ordinal": 3,
+        "function_span": [
+          11,
+          1,
+          11,
+          7
+        ],
+        "statement_ordinal": 1,
+        "head_span": [
+          13,
+          3,
+          13,
+          5
+        ]
+      },
+      "expected": {
+        "status": "collected-internal",
+        "function_return_requires": [],
+        "loop": null,
+        "name_resolution": {},
+        "return_contract": {
+          "Result": [
+            "Byte",
+            "Code"
+          ]
+        },
+        "domains": {
+          "Byte": [
+            0,
+            63
+          ],
+          "Code": [
+            0,
+            63
+          ]
+        },
+        "core_admission": "not-run",
+        "boundary": "Internal observation only; source/provider/compiler/query freshness and public reply budgets unbound.",
+        "site": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 3,
+            "name_span": [
+              11,
+              1,
+              11,
+              7
+            ],
+            "name": "worker"
+          },
+          "ordinal": 1,
+          "head_span": [
+            13,
+            3,
+            13,
+            5
+          ],
+          "kind": "pattern_bind"
+        },
+        "live": [
+          {
+            "function": {
+              "file": "source.vive",
+              "ordinal": 3,
+              "name_span": [
+                11,
+                1,
+                11,
+                7
+              ],
+              "name": "worker"
+            },
+            "ordinal": 1,
+            "name_span": [
+              12,
+              17,
+              12,
+              18
+            ],
+            "name": "h",
+            "type": "Reader",
+            "mode": null
+          }
+        ],
+        "bindings": [
+          {
+            "function": {
+              "file": "source.vive",
+              "ordinal": 3,
+              "name_span": [
+                11,
+                1,
+                11,
+                7
+              ],
+              "name": "worker"
+            },
+            "ordinal": 1,
+            "name_span": [
+              12,
+              17,
+              12,
+              18
+            ],
+            "name": "h",
+            "type": "Reader",
+            "mode": null
+          }
+        ],
+        "trap_duty": [
+          {
+            "owner": {
+              "function": {
+                "file": "source.vive",
+                "ordinal": 3,
+                "name_span": [
+                  11,
+                  1,
+                  11,
+                  7
+                ],
+                "name": "worker"
+              },
+              "ordinal": 1,
+              "name_span": [
+                12,
+                17,
+                12,
+                18
+              ],
+              "name": "h",
+              "type": "Reader",
+              "mode": null
+            },
+            "action": "close_reader",
+            "authority": "owning-caller"
+          }
+        ]
+      },
+      "expected_visible": {
+        "work_code": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 3,
+            "name_span": [
+              11,
+              1,
+              11,
+              7
+            ],
+            "name": "worker"
+          },
+          "ordinal": 0,
+          "name_span": [
+            11,
+            8,
+            11,
+            17
+          ],
+          "name": "work_code",
+          "type": "Code",
+          "mode": null
+        },
+        "h": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 3,
+            "name_span": [
+              11,
+              1,
+              11,
+              7
+            ],
+            "name": "worker"
+          },
+          "ordinal": 1,
+          "name_span": [
+            12,
+            17,
+            12,
+            18
+          ],
+          "name": "h",
+          "type": "Reader",
+          "mode": null
+        }
+      }
+    },
+    {
+      "id": "replace-control/worker/2",
+      "fixture": "replace-control",
+      "source_blob": "834380b42fd05b18444d6ede31df235f76676c20",
+      "selection": {
+        "function_ordinal": 3,
+        "function_span": [
+          11,
+          1,
+          11,
+          7
+        ],
+        "statement_ordinal": 2,
+        "head_span": [
+          13,
+          34,
+          13,
+          40
+        ]
+      },
+      "expected": {
+        "status": "collected-internal",
+        "function_return_requires": [],
+        "loop": null,
+        "name_resolution": {},
+        "return_contract": {
+          "Result": [
+            "Byte",
+            "Code"
+          ]
+        },
+        "domains": {
+          "Byte": [
+            0,
+            63
+          ],
+          "Code": [
+            0,
+            63
+          ]
+        },
+        "core_admission": "not-run",
+        "boundary": "Internal observation only; source/provider/compiler/query freshness and public reply budgets unbound.",
+        "site": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 3,
+            "name_span": [
+              11,
+              1,
+              11,
+              7
+            ],
+            "name": "worker"
+          },
+          "ordinal": 2,
+          "head_span": [
+            13,
+            34,
+            13,
+            40
+          ],
+          "kind": "return"
+        },
+        "live": [
+          {
+            "function": {
+              "file": "source.vive",
+              "ordinal": 3,
+              "name_span": [
+                11,
+                1,
+                11,
+                7
+              ],
+              "name": "worker"
+            },
+            "ordinal": 1,
+            "name_span": [
+              12,
+              17,
+              12,
+              18
+            ],
+            "name": "h",
+            "type": "Reader",
+            "mode": null
+          }
+        ],
+        "bindings": [
+          {
+            "function": {
+              "file": "source.vive",
+              "ordinal": 3,
+              "name_span": [
+                11,
+                1,
+                11,
+                7
+              ],
+              "name": "worker"
+            },
+            "ordinal": 1,
+            "name_span": [
+              12,
+              17,
+              12,
+              18
+            ],
+            "name": "h",
+            "type": "Reader",
+            "mode": null
+          }
+        ],
+        "trap_duty": [
+          {
+            "owner": {
+              "function": {
+                "file": "source.vive",
+                "ordinal": 3,
+                "name_span": [
+                  11,
+                  1,
+                  11,
+                  7
+                ],
+                "name": "worker"
+              },
+              "ordinal": 1,
+              "name_span": [
+                12,
+                17,
+                12,
+                18
+              ],
+              "name": "h",
+              "type": "Reader",
+              "mode": null
+            },
+            "action": "close_reader",
+            "authority": "owning-caller"
+          }
+        ]
+      },
+      "expected_visible": {
+        "work_code": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 3,
+            "name_span": [
+              11,
+              1,
+              11,
+              7
+            ],
+            "name": "worker"
+          },
+          "ordinal": 0,
+          "name_span": [
+            11,
+            8,
+            11,
+            17
+          ],
+          "name": "work_code",
+          "type": "Code",
+          "mode": null
+        },
+        "h": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 3,
+            "name_span": [
+              11,
+              1,
+              11,
+              7
+            ],
+            "name": "worker"
+          },
+          "ordinal": 1,
+          "name_span": [
+            12,
+            17,
+            12,
+            18
+          ],
+          "name": "h",
+          "type": "Reader",
+          "mode": null
+        }
+      }
+    },
+    {
+      "id": "shadow/run/4",
+      "fixture": "shadow",
+      "source_blob": "8b2e480b29864f7e88526320847ef6366e901daa",
+      "selection": {
+        "function_ordinal": 3,
+        "function_span": [
+          10,
+          5,
+          10,
+          8
+        ],
+        "statement_ordinal": 4,
+        "head_span": [
+          14,
+          5,
+          14,
+          6
+        ]
+      },
+      "expected": {
+        "status": "collected-internal",
+        "function_return_requires": [],
+        "loop": null,
+        "name_resolution": {},
+        "return_contract": {
+          "Result": [
+            "Byte",
+            "Code"
+          ]
+        },
+        "domains": {
+          "Byte": [
+            0,
+            63
+          ],
+          "Code": [
+            0,
+            63
+          ]
+        },
+        "core_admission": "not-run",
+        "boundary": "Internal observation only; source/provider/compiler/query freshness and public reply budgets unbound.",
+        "site": {
+          "function": {
+            "file": "shadow.vive",
+            "ordinal": 3,
+            "name_span": [
+              10,
+              5,
+              10,
+              8
+            ],
+            "name": "run"
+          },
+          "ordinal": 4,
+          "head_span": [
+            14,
+            5,
+            14,
+            6
+          ],
+          "kind": "bind"
+        },
+        "live": [
+          {
+            "function": {
+              "file": "shadow.vive",
+              "ordinal": 3,
+              "name_span": [
+                10,
+                5,
+                10,
+                8
+              ],
+              "name": "run"
+            },
+            "ordinal": 1,
+            "name_span": [
+              11,
+              14,
+              11,
+              15
+            ],
+            "name": "h",
+            "type": "Reader",
+            "mode": null
+          }
+        ],
+        "bindings": [
+          {
+            "function": {
+              "file": "shadow.vive",
+              "ordinal": 3,
+              "name_span": [
+                10,
+                5,
+                10,
+                8
+              ],
+              "name": "run"
+            },
+            "ordinal": 1,
+            "name_span": [
+              11,
+              14,
+              11,
+              15
+            ],
+            "name": "h",
+            "type": "Reader",
+            "mode": null
+          }
+        ],
+        "trap_duty": [
+          {
+            "owner": {
+              "function": {
+                "file": "shadow.vive",
+                "ordinal": 3,
+                "name_span": [
+                  10,
+                  5,
+                  10,
+                  8
+                ],
+                "name": "run"
+              },
+              "ordinal": 1,
+              "name_span": [
+                11,
+                14,
+                11,
+                15
+              ],
+              "name": "h",
+              "type": "Reader",
+              "mode": null
+            },
+            "action": "close_reader",
+            "authority": "owning-caller"
+          }
+        ]
+      },
+      "expected_visible": {
+        "code": {
+          "function": {
+            "file": "shadow.vive",
+            "ordinal": 3,
+            "name_span": [
+              10,
+              5,
+              10,
+              8
+            ],
+            "name": "run"
+          },
+          "ordinal": 0,
+          "name_span": [
+            10,
+            9,
+            10,
+            13
+          ],
+          "name": "code",
+          "type": "Code",
+          "mode": null
+        },
+        "h": {
+          "function": {
+            "file": "shadow.vive",
+            "ordinal": 3,
+            "name_span": [
+              10,
+              5,
+              10,
+              8
+            ],
+            "name": "run"
+          },
+          "ordinal": 1,
+          "name_span": [
+            11,
+            14,
+            11,
+            15
+          ],
+          "name": "h",
+          "type": "Reader",
+          "mode": null
+        },
+        "v": {
+          "function": {
+            "file": "shadow.vive",
+            "ordinal": 3,
+            "name_span": [
+              10,
+              5,
+              10,
+              8
+            ],
+            "name": "run"
+          },
+          "ordinal": 2,
+          "name_span": [
+            12,
+            6,
+            12,
+            7
+          ],
+          "name": "v",
+          "type": "Byte",
+          "mode": null
+        }
+      }
+    },
+    {
+      "id": "shadow/run/5",
+      "fixture": "shadow",
+      "source_blob": "8b2e480b29864f7e88526320847ef6366e901daa",
+      "selection": {
+        "function_ordinal": 3,
+        "function_span": [
+          10,
+          5,
+          10,
+          8
+        ],
+        "statement_ordinal": 5,
+        "head_span": [
+          15,
+          5,
+          15,
+          9
+        ]
+      },
+      "expected": {
+        "status": "collected-internal",
+        "function_return_requires": [],
+        "loop": null,
+        "name_resolution": {
+          "h": {
+            "function": {
+              "file": "shadow.vive",
+              "ordinal": 3,
+              "name_span": [
+                10,
+                5,
+                10,
+                8
+              ],
+              "name": "run"
+            },
+            "ordinal": 3,
+            "name_span": [
+              14,
+              5,
+              14,
+              6
+            ],
+            "name": "h",
+            "type": "Code",
+            "mode": null
+          }
+        },
+        "return_contract": {
+          "Result": [
+            "Byte",
+            "Code"
+          ]
+        },
+        "domains": {
+          "Byte": [
+            0,
+            63
+          ],
+          "Code": [
+            0,
+            63
+          ]
+        },
+        "core_admission": "not-run",
+        "boundary": "Internal observation only; source/provider/compiler/query freshness and public reply budgets unbound.",
+        "site": {
+          "function": {
+            "file": "shadow.vive",
+            "ordinal": 3,
+            "name_span": [
+              10,
+              5,
+              10,
+              8
+            ],
+            "name": "run"
+          },
+          "ordinal": 5,
+          "head_span": [
+            15,
+            5,
+            15,
+            9
+          ],
+          "kind": "bind"
+        },
+        "live": [
+          {
+            "function": {
+              "file": "shadow.vive",
+              "ordinal": 3,
+              "name_span": [
+                10,
+                5,
+                10,
+                8
+              ],
+              "name": "run"
+            },
+            "ordinal": 1,
+            "name_span": [
+              11,
+              14,
+              11,
+              15
+            ],
+            "name": "h",
+            "type": "Reader",
+            "mode": null
+          }
+        ],
+        "bindings": [
+          {
+            "function": {
+              "file": "shadow.vive",
+              "ordinal": 3,
+              "name_span": [
+                10,
+                5,
+                10,
+                8
+              ],
+              "name": "run"
+            },
+            "ordinal": 1,
+            "name_span": [
+              11,
+              14,
+              11,
+              15
+            ],
+            "name": "h",
+            "type": "Reader",
+            "mode": null
+          },
+          {
+            "function": {
+              "file": "shadow.vive",
+              "ordinal": 3,
+              "name_span": [
+                10,
+                5,
+                10,
+                8
+              ],
+              "name": "run"
+            },
+            "ordinal": 3,
+            "name_span": [
+              14,
+              5,
+              14,
+              6
+            ],
+            "name": "h",
+            "type": "Code",
+            "mode": null
+          }
+        ],
+        "trap_duty": [
+          {
+            "owner": {
+              "function": {
+                "file": "shadow.vive",
+                "ordinal": 3,
+                "name_span": [
+                  10,
+                  5,
+                  10,
+                  8
+                ],
+                "name": "run"
+              },
+              "ordinal": 1,
+              "name_span": [
+                11,
+                14,
+                11,
+                15
+              ],
+              "name": "h",
+              "type": "Reader",
+              "mode": null
+            },
+            "action": "close_reader",
+            "authority": "owning-caller"
+          }
+        ]
+      },
+      "expected_visible": {
+        "code": {
+          "function": {
+            "file": "shadow.vive",
+            "ordinal": 3,
+            "name_span": [
+              10,
+              5,
+              10,
+              8
+            ],
+            "name": "run"
+          },
+          "ordinal": 0,
+          "name_span": [
+            10,
+            9,
+            10,
+            13
+          ],
+          "name": "code",
+          "type": "Code",
+          "mode": null
+        },
+        "h": {
+          "function": {
+            "file": "shadow.vive",
+            "ordinal": 3,
+            "name_span": [
+              10,
+              5,
+              10,
+              8
+            ],
+            "name": "run"
+          },
+          "ordinal": 3,
+          "name_span": [
+            14,
+            5,
+            14,
+            6
+          ],
+          "name": "h",
+          "type": "Code",
+          "mode": null
+        },
+        "v": {
+          "function": {
+            "file": "shadow.vive",
+            "ordinal": 3,
+            "name_span": [
+              10,
+              5,
+              10,
+              8
+            ],
+            "name": "run"
+          },
+          "ordinal": 2,
+          "name_span": [
+            12,
+            6,
+            12,
+            7
+          ],
+          "name": "v",
+          "type": "Byte",
+          "mode": null
+        }
+      }
+    },
+    {
+      "id": "shadow/run/6",
+      "fixture": "shadow",
+      "source_blob": "8b2e480b29864f7e88526320847ef6366e901daa",
+      "selection": {
+        "function_ordinal": 3,
+        "function_span": [
+          10,
+          5,
+          10,
+          8
+        ],
+        "statement_ordinal": 6,
+        "head_span": [
+          17,
+          3,
+          17,
+          7
+        ]
+      },
+      "expected": {
+        "status": "collected-internal",
+        "function_return_requires": [],
+        "loop": null,
+        "name_resolution": {},
+        "return_contract": {
+          "Result": [
+            "Byte",
+            "Code"
+          ]
+        },
+        "domains": {
+          "Byte": [
+            0,
+            63
+          ],
+          "Code": [
+            0,
+            63
+          ]
+        },
+        "core_admission": "not-run",
+        "boundary": "Internal observation only; source/provider/compiler/query freshness and public reply budgets unbound.",
+        "site": {
+          "function": {
+            "file": "shadow.vive",
+            "ordinal": 3,
+            "name_span": [
+              10,
+              5,
+              10,
+              8
+            ],
+            "name": "run"
+          },
+          "ordinal": 6,
+          "head_span": [
+            17,
+            3,
+            17,
+            7
+          ],
+          "kind": "bind"
+        },
+        "live": [
+          {
+            "function": {
+              "file": "shadow.vive",
+              "ordinal": 3,
+              "name_span": [
+                10,
+                5,
+                10,
+                8
+              ],
+              "name": "run"
+            },
+            "ordinal": 1,
+            "name_span": [
+              11,
+              14,
+              11,
+              15
+            ],
+            "name": "h",
+            "type": "Reader",
+            "mode": null
+          }
+        ],
+        "bindings": [
+          {
+            "function": {
+              "file": "shadow.vive",
+              "ordinal": 3,
+              "name_span": [
+                10,
+                5,
+                10,
+                8
+              ],
+              "name": "run"
+            },
+            "ordinal": 1,
+            "name_span": [
+              11,
+              14,
+              11,
+              15
+            ],
+            "name": "h",
+            "type": "Reader",
+            "mode": null
+          }
+        ],
+        "trap_duty": [
+          {
+            "owner": {
+              "function": {
+                "file": "shadow.vive",
+                "ordinal": 3,
+                "name_span": [
+                  10,
+                  5,
+                  10,
+                  8
+                ],
+                "name": "run"
+              },
+              "ordinal": 1,
+              "name_span": [
+                11,
+                14,
+                11,
+                15
+              ],
+              "name": "h",
+              "type": "Reader",
+              "mode": null
+            },
+            "action": "close_reader",
+            "authority": "owning-caller"
+          }
+        ]
+      },
+      "expected_visible": {
+        "code": {
+          "function": {
+            "file": "shadow.vive",
+            "ordinal": 3,
+            "name_span": [
+              10,
+              5,
+              10,
+              8
+            ],
+            "name": "run"
+          },
+          "ordinal": 0,
+          "name_span": [
+            10,
+            9,
+            10,
+            13
+          ],
+          "name": "code",
+          "type": "Code",
+          "mode": null
+        },
+        "h": {
+          "function": {
+            "file": "shadow.vive",
+            "ordinal": 3,
+            "name_span": [
+              10,
+              5,
+              10,
+              8
+            ],
+            "name": "run"
+          },
+          "ordinal": 1,
+          "name_span": [
+            11,
+            14,
+            11,
+            15
+          ],
+          "name": "h",
+          "type": "Reader",
+          "mode": null
+        },
+        "v": {
+          "function": {
+            "file": "shadow.vive",
+            "ordinal": 3,
+            "name_span": [
+              10,
+              5,
+              10,
+              8
+            ],
+            "name": "run"
+          },
+          "ordinal": 2,
+          "name_span": [
+            12,
+            6,
+            12,
+            7
+          ],
+          "name": "v",
+          "type": "Byte",
+          "mode": null
+        }
+      }
+    }
+  ],
+  "negative_groups": [
+    {
+      "id": "N00-default-unchanged",
+      "stage": "existing index_authored",
+      "cause": "Use the exact before/after marked source and select any function, including run.",
+      "reason": "ambiguous-origin",
+      "reason_status": "existing",
+      "no_partial_facts": true
+    },
+    {
+      "id": "N01-wrong-source",
+      "stage": "index construction",
+      "cause": "Offer after source against complete before Checked.",
+      "reason": "source-mismatch",
+      "reason_status": "existing",
+      "no_partial_facts": true
+    },
+    {
+      "id": "N02-reused-index",
+      "stage": "require_current",
+      "cause": "Use before index with a fresh after Checked despite identical selected tuple/fact.",
+      "reason": "stale-model",
+      "reason_status": "existing",
+      "no_partial_facts": true
+    },
+    {
+      "id": "N03-missing-origin",
+      "stage": "new pilot correspondence",
+      "cause": "Drop the worker mismatch-return entry origin at raw_clone/clean transfer.",
+      "reason": "correspondence",
+      "reason_status": "proposed internal choice",
+      "no_partial_facts": true
+    },
+    {
+      "id": "N04-duplicate-origin",
+      "stage": "new pilot correspondence",
+      "cause": "Assign one authored pattern/continuation entry origin to two distinct final nodes, or one final node to two authored ordinals.",
+      "reason": "correspondence",
+      "reason_status": "proposed internal choice",
+      "no_partial_facts": true
+    },
+    {
+      "id": "N05-cross-function-owner",
+      "stage": "new pilot correspondence",
+      "cause": "Resolve worker.h to fallback_trap.h: both printed h:Reader, distinct declarations/final Bindings.",
+      "reason": "correspondence",
+      "reason_status": "proposed internal choice",
+      "no_partial_facts": true
+    },
+    {
+      "id": "N06-private-prepared-owner",
+      "stage": "new pilot correspondence",
+      "cause": "Use the private prepared Binding in a ledger resolution instead of the distinct fresh final Binding.",
+      "reason": "correspondence",
+      "reason_status": "proposed internal choice",
+      "no_partial_facts": true
+    },
+    {
+      "id": "N07-selected-payload-leak",
+      "stage": "new pilot visibility validation",
+      "cause": "Expose worker.v at the pattern RHS or mismatch return, or expose a new bind at its own RHS.",
+      "reason": "correspondence",
+      "reason_status": "proposed internal choice",
+      "no_partial_facts": true
+    },
+    {
+      "id": "N08-generated-node-same-span",
+      "stage": "internal node reference/collection lookup",
+      "cause": "Ask for an actual generated cleanup/status/final return node carrying an authored token span. A valid authored tuple still selects only its authored before-entry.",
+      "reason": "correspondence",
+      "reason_status": "proposed internal choice; exact messages unresolved",
+      "no_partial_facts": true
+    },
+    {
+      "id": "N09-ledger-index-mutation",
+      "stage": "require_current",
+      "cause": "After indexing replace only ledger resolution, visible map, source_name, FunctionSite ordinal or BindingSite authored spelling; Checked unchanged.",
+      "reason": "stale-model",
+      "reason_status": "proposed strengthening for this pilot",
+      "no_partial_facts": true
+    },
+    {
+      "id": "N10-checked-mutation",
+      "stage": "require_current",
+      "cause": "Mutate final type/Binding association/call plan/terminal/domain/profile or detach a parameter prefix after indexing.",
+      "reason": "stale-model",
+      "reason_status": "existing checked-model boundary; fresh parameter-layout check also retained",
+      "no_partial_facts": true
+    },
+    {
+      "id": "N11-late-walk-failure",
+      "stage": "whole final ordinary custody walk",
+      "cause": "Trusted harness delegates ordinary observer then raises after the selected entry. Never use a client hook or failure_site acknowledgement.",
+      "reason": "no collected result",
+      "reason_status": "behavior contract; exact exception not frozen",
+      "no_partial_facts": true
+    },
+    {
+      "id": "N12-binding-budgets",
+      "stage": "collection",
+      "cause": "Owner positive with max_bindings0; shadow/5 with max_bindings1. Empty positive may use0; shadow/5 must pass2.",
+      "reason": "unavailable-budget",
+      "reason_status": "existing",
+      "no_partial_facts": true
+    },
+    {
+      "id": "N13-walk-budget",
+      "stage": "collection",
+      "cause": "Any positive with max_walk_entries0; bool/negative/ceiling+1 budgets reject instead of coercion. Do not guess a normalized exact callback count.",
+      "reason": "unavailable-budget or invalid-budget ValueError",
+      "reason_status": "existing; branch selected by valid0 versus malformed limits",
+      "no_partial_facts": true
+    },
+    {
+      "id": "N14-wrong-selector",
+      "stage": "selection",
+      "cause": "Bool ordinals, float span component, wrong filename/source identity or correct ordinal with wrong token span must not pick first span/name match.",
+      "reason": "selection/source-mismatch",
+      "reason_status": "existing selections; future source-identity binding separate",
+      "no_partial_facts": true
+    },
+    {
+      "id": "N15-outside-pilot",
+      "stage": "explicit new internal profile preflight",
+      "cause": "Real imports/forwarding/projection, targets/instances, pending/SSH/host, owning/Variant outcomes, incoming-owner marked function or unaccounted multi-clone multiplicity.",
+      "reason": "unavailable",
+      "reason_status": "proposed profile refusal; Source-rejected cases and missing providers do not count as origin controls",
+      "no_partial_facts": true
+    },
+    {
+      "id": "N16-single-owner-profile-mutation",
+      "stage": "new pilot require_current",
+      "cause": "Change only Checked.single_owner_functions after indexing; all AST/origin tuples unchanged. This field is read by the ordinary ownership recheck.",
+      "reason": "stale-model",
+      "reason_status": "proposed snapshot coverage; current snapshot field list omits it",
+      "no_partial_facts": true
+    }
+  ],
+  "inventory_checks": [
+    "Every authored declaration including bodyless h formals maps to one final Binding; every remaining final Binding/Node has one recognized synthetic role.",
+    "All authored entries have one final before-evaluation event; all original entry/declaration origins are accounted once.",
+    "A separate reparsing validates source structure only; spans/names/fn.bindings offsets never establish final alias correspondence."
+  ],
+  "mandatory_legacy_controls": [
+    "original11 custody records unchanged, especially A04 shadow/A09 empty loop/A11 retained helper",
+    "current marker ambiguous-origin defaults unchanged",
+    "normal admission/API/Core/maps/C both styles/modes unchanged in separate gate"
+  ],
+  "limitations": [
+    "No compiler/parser/index/collector/query/runtime executed to create oracle.",
+    "New reason spellings/profile/API are proposals awaiting Root freeze.",
+    "Facts retain current unbound freshness/core_admission/boundary; identities are not permission or proof.",
+    "No actual mixed-body editor or captured worker/installation refresh is authorized."
+  ]
+}
