@@ -1016,5 +1016,16 @@
       "restore_format": "evidence-cache-v1",
       "inventory": "docs/artifacts/inventories/scoped-recovery-contraction-runtime-20261107.json"
     }
+  ],
+  "scoped-origin-trusted-variants": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "surface-scoped-origin-trusted-variants-20261107.tar.gz",
+      "directory": ".research-cache/evidence/pattern-in-scope/scoped-origin-trusted-variants-20261107",
+      "bytes": 3638834,
+      "source_revision": "be7b5b589a9d8c37a4603073ad5f53ac1f29bdf0",
+      "restore_format": "evidence-cache-v1",
+      "inventory": "docs/artifacts/inventories/scoped-origin-trusted-variants-20261107.json"
+    }
   ]
 }
