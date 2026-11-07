@@ -1,0 +1,61 @@
+{
+  "schema": "e05-metering-additive-literals/1",
+  "status": "hand-authored-unrun-before-tests",
+  "basis": "Additive causal checks; retain the original16 audit and14 state records unchanged. P60 and P120 refer only to the original provider literals11/13/17/19 and22/26/34/38.",
+  "model": "claude-opus-5-5",
+  "conditions": ["surface/full", "core/full", "surface/focused", "core/focused"],
+  "state_controls": [
+    {
+      "id": "wrong-then-accepted-same-condition",
+      "condition": "surface/full",
+      "steps": [
+        {"op": "begin", "condition": "surface/full", "id": "a"},
+        {"op": "finish", "condition": "surface/full", "id": "a", "provider": "P60", "outcome": "submitted", "accepted": false},
+        {"op": "begin", "condition": "surface/full", "id": "b"},
+        {"op": "finish", "condition": "surface/full", "id": "b", "provider": "P120", "outcome": "submitted", "accepted": true}
+      ],
+      "after_accepted_begin_refusal": "already-accepted",
+      "expected": {
+        "requests": 2,
+        "state": "accepted",
+        "accepted": true,
+        "usage_complete": true,
+        "known_provider_token_subtotal": 180,
+        "provider_tokens": 180,
+        "tokens_per_accepted_task": 180,
+        "core/full_state": "not-started",
+        "surface/focused_state": "not-started",
+        "core/focused_state": "not-started",
+        "comparison_ready": false,
+        "all_ratios": null
+      }
+    },
+    {
+      "id": "two-wrong-then-accepted-at-cap",
+      "condition": "surface/full",
+      "steps": [
+        {"op": "begin", "condition": "surface/full", "id": "a"},
+        {"op": "finish", "condition": "surface/full", "id": "a", "provider": "P60", "outcome": "submitted", "accepted": false},
+        {"op": "begin", "condition": "surface/full", "id": "b"},
+        {"op": "finish", "condition": "surface/full", "id": "b", "provider": "P60", "outcome": "submitted", "accepted": false},
+        {"op": "begin", "condition": "surface/full", "id": "c"},
+        {"op": "finish", "condition": "surface/full", "id": "c", "provider": "P120", "outcome": "submitted", "accepted": true}
+      ],
+      "after_accepted_begin_refusal": "already-accepted",
+      "expected": {
+        "requests": 3,
+        "state": "accepted",
+        "accepted": true,
+        "usage_complete": true,
+        "known_provider_token_subtotal": 240,
+        "provider_tokens": 240,
+        "tokens_per_accepted_task": 240,
+        "core/full_state": "not-started",
+        "surface/focused_state": "not-started",
+        "core/focused_state": "not-started",
+        "comparison_ready": false,
+        "all_ratios": null
+      }
+    }
+  ]
+}

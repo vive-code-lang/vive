@@ -26,7 +26,8 @@ def actual_git(*args):
 
 constants = {'PUBLIC', 'BUILD_APPROVAL', 'CORE_REVIEW_GIT', 'CORE_REVIEW_PATH',
              'REVIEWED_CORE_TREE', 'CORE_DOCS', 'INTAKE_GIT', 'INTAKE_PATH', 'INTAKE_TREE',
-             'HASH_INTAKE_GIT', 'HASH_INTAKE_PATH', 'HASH_INTAKE_TREE'}
+             'HASH_INTAKE_GIT', 'HASH_INTAKE_PATH', 'HASH_INTAKE_TREE',
+             'SORT_INTAKE_GIT', 'SORT_INTAKE_PATH', 'SORT_INTAKE_TREE'}
 functions = {'core_correspondence', 'collection_correspondence'}
 module = ast.parse(SOURCE.read_bytes())
 nodes = [node for node in module.body if
@@ -119,58 +120,60 @@ with tempfile.TemporaryDirectory(prefix='vive-core-review-controls-') as tempora
          'earlier collection correspondence changed')
     results.append(dict(case='earlier-collection', status='passed'))
 
-    intake_revision = namespace['HASH_INTAKE_GIT']
-    intake_query = ('show', intake_revision+':'+namespace['HASH_INTAKE_PATH'])
-    namespace['git'] = actual_git
-    recorder = Recorder(root/'collection')
-    value = namespace['core_correspondence'](recorder, GRADER, intake_revision)
-    need(value['basis'] == 'fixed-collection-source-review' and
-         value['actual_build_core_tree'] == TREE and value['fresh_build'] is False and
-         len(recorder.files) == 1, 'collection review relabelled actual build')
-    need(recorder.files[0][0].read_bytes() == actual_git(*intake_query),
-         'fixed collection review text changed')
-    results.append(dict(case='collection', status='passed'))
+    # Preserve the existing31-path controls and add the same causes for the fixed33-path review.
+    for cohort,intake_key,path_key in [('collection','HASH_INTAKE_GIT','HASH_INTAKE_PATH'),('sort','SORT_INTAKE_GIT','SORT_INTAKE_PATH')]:
+        intake_revision = namespace[intake_key]
+        intake_query = ('show', intake_revision+':'+namespace[path_key])
+        namespace['git'] = actual_git
+        recorder = Recorder(root/cohort)
+        value = namespace['core_correspondence'](recorder, GRADER, intake_revision)
+        need(value['basis'] == 'fixed-collection-source-review' and
+             value['actual_build_core_tree'] == TREE and value['fresh_build'] is False and
+             len(recorder.files) == 1, 'collection review relabelled actual build')
+        need(recorder.files[0][0].read_bytes() == actual_git(*intake_query),
+             'fixed collection review text changed')
+        results.append(dict(case=cohort, status='passed'))
 
-    def bad_intake(kind):
-        def query(*args):
-            raw = actual_git(*args)
-            if args == intake_query and kind in ('envelope', 'build', 'provider'):
-                value = json.loads(raw)
-                if kind == 'envelope':value['status'] = 'unapproved'
-                elif kind == 'build':value['actual_build_approval_git'] = '0'*40
-                else:value['provider_closures'][0]['blob'] = '0'*40
-                return json.dumps(value).encode()
-            if kind == 'paths' and args[0] == 'diff':
-                return raw+b'core/std/unreviewed.vive\n'
-            first = 'core/bench/borrowed-hash/check_collections.py'
-            if kind == 'blob' and args == ('rev-parse', intake_revision+':'+first):
-                return b'0'*40+b'\n'
-            if kind == 'mode' and args == ('ls-tree', intake_revision, '--', first):
-                return raw.replace(b'100644', b'100755', 1)
-            if kind == 'critical' and args == ('rev-parse', intake_revision+':core/Vive'):
-                return b'0'*40+b'\n'
-            return raw
-        return query
+        def bad_intake(kind):
+            def query(*args):
+                raw = actual_git(*args)
+                if args == intake_query and kind in ('envelope', 'build', 'provider'):
+                    value = json.loads(raw)
+                    if kind == 'envelope':value['status'] = 'unapproved'
+                    elif kind == 'build':value['actual_build_approval_git'] = '0'*40
+                    else:value['provider_closures'][0]['blob'] = '0'*40
+                    return json.dumps(value).encode()
+                if kind == 'paths' and args[0] == 'diff':
+                    return raw+b'core/std/unreviewed.vive\n'
+                first = 'core/bench/borrowed-hash/check_collections.py'
+                if kind == 'blob' and args == ('rev-parse', intake_revision+':'+first):
+                    return b'0'*40+b'\n'
+                if kind == 'mode' and args == ('ls-tree', intake_revision, '--', first):
+                    return raw.replace(b'100644', b'100755', 1)
+                if kind == 'critical' and args == ('rev-parse', intake_revision+':core/Vive'):
+                    return b'0'*40+b'\n'
+                return raw
+            return query
 
-    intake_controls = [('profile', 'collection correspondence is E05-only'),
-        ('envelope', 'fixed collection intake envelope differs'),
-        ('build', 'collection intake build correspondence differs'),
-        ('provider', 'collection intake Reader closure differs'),
-        ('paths', 'collection intake changed paths differ'),
-        ('blob', 'collection intake path/blob/mode differs'),
-        ('mode', 'collection intake path/blob/mode differs'),
-        ('critical', 'collection intake compiler/runtime/build input differs')]
-    for name, reason in intake_controls:
-        namespace['git'] = bad_intake(name)
-        recorder = Recorder(root/('collection-'+name))
-        try:
-            namespace['core_correspondence'](recorder, GRADER, intake_revision,
-                                             'using-keep' if name == 'profile' else 'e05')
-        except ValueError as error:
-            need(reason in str(error) and recorder.files == [], 'wrong collection refusal')
-        else:
-            raise ValueError('accepted bad collection correspondence: '+name)
-        results.append(dict(case='collection-'+name, status='rejected', reason=reason))
+        intake_controls = [('profile', 'collection correspondence is E05-only'),
+            ('envelope', 'fixed collection intake envelope differs'),
+            ('build', 'collection intake build correspondence differs'),
+            ('provider', 'collection intake Reader closure differs'),
+            ('paths', 'collection intake changed paths differ'),
+            ('blob', 'collection intake path/blob/mode differs'),
+            ('mode', 'collection intake path/blob/mode differs'),
+            ('critical', 'collection intake compiler/runtime/build input differs')]
+        for name, reason in intake_controls:
+            namespace['git'] = bad_intake(name)
+            recorder = Recorder(root/(cohort+'-'+name))
+            try:
+                namespace['core_correspondence'](recorder, GRADER, intake_revision,
+                                                 'using-keep' if name == 'profile' else 'e05')
+            except ValueError as error:
+                need(reason in str(error) and recorder.files == [], 'wrong collection refusal')
+            else:
+                raise ValueError('accepted bad collection correspondence: '+name)
+            results.append(dict(case=cohort+'-'+name, status='rejected', reason=reason))
 print(json.dumps(dict(status='passed-fixed-Core-correspondence-controls',
                      base_revision=SOURCE_BASE, reviewed_revision=REVISION, controls=results,
                      scope='Actual read-only Git with controlled query faults; AST-selected correspondence only. No compiler, grader, model or native target executed.'), sort_keys=True))

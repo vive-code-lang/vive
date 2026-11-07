@@ -1,0 +1,272 @@
+{
+  "schema": "e05-supplied-context-packets/1",
+  "status": "prepared-supplied-context-packets",
+  "model_requests": 0,
+  "system": {
+    "file": "system.txt",
+    "bytes": 356,
+    "blob": "9eae854996c62238503124b0d2391a396e884b4c",
+    "sha256": "ba51ee78b5a8bdc1473d85f2ee59420520a81113e1439670ceeddd4d2fc8a345"
+  },
+  "conditions": [
+    {
+      "id": "surface-full",
+      "language": "surface",
+      "context": "full",
+      "order": 1,
+      "prompt": "surface-full.txt",
+      "parts": [
+        {
+          "label": "Complete before client",
+          "input": "surface_before",
+          "selection": "all bytes",
+          "source_segments": [
+            [
+              0,
+              1321
+            ]
+          ],
+          "bytes": 1321,
+          "blob": "adb5afc0000102f213ec1c3a75bde0649f2e8ca4",
+          "sha256": "726296b5f858dbe08f2749c3e2b173db04718cf1a2152f622937a6a49a721008"
+        },
+        {
+          "label": "Complete unchanged Core provider",
+          "input": "provider",
+          "selection": "all bytes",
+          "source_segments": null,
+          "bytes": 1091,
+          "blob": "aa3cdb92e5f1d93ce57dcd991b9fdff7f07fb614",
+          "sha256": "55ed190a946e374c49430617779e64af197e9759cc7b527e6d551e0f69a1d5fa"
+        }
+      ],
+      "bytes": 4442,
+      "blob": "487ac6bbb5fc239403a482327b17594d8388b458",
+      "sha256": "65a76b1bedc8514bfcfae6ec00cb35f3821cdcd760cb0886898ae20e9ecac548"
+    },
+    {
+      "id": "core-full",
+      "language": "core",
+      "context": "full",
+      "order": 2,
+      "prompt": "core-full.txt",
+      "parts": [
+        {
+          "label": "Complete handwritten before client",
+          "input": "core_before",
+          "selection": "all bytes",
+          "source_segments": [
+            [
+              0,
+              1662
+            ]
+          ],
+          "bytes": 1662,
+          "blob": "3584770d0755749ec1e9fc6cb5b2ab3c286901a3",
+          "sha256": "23e660ecec4160371c9e49144f0633c44aff711f341ccd75018d4537f6d26b4b"
+        },
+        {
+          "label": "Complete unchanged Core provider",
+          "input": "provider",
+          "selection": "all bytes",
+          "source_segments": null,
+          "bytes": 1091,
+          "blob": "aa3cdb92e5f1d93ce57dcd991b9fdff7f07fb614",
+          "sha256": "55ed190a946e374c49430617779e64af197e9759cc7b527e6d551e0f69a1d5fa"
+        }
+      ],
+      "bytes": 4937,
+      "blob": "4e94c276c4e6e07d8b47fc2484446d97ba740c10",
+      "sha256": "4b9b5d62cd32f480550b3c372b5243e3e93b1722c3403a5009d2549f7780492d"
+    },
+    {
+      "id": "core-focused",
+      "language": "core",
+      "context": "focused",
+      "order": 3,
+      "prompt": "core-focused.txt",
+      "parts": [
+        {
+          "label": "Authored import and real caller/helper closure",
+          "input": "core_before",
+          "selection": "import provider.vive plus complete procedures settle, relay, run, including every label and unwind/failed tail, in original order; omit only complete idle procedure and surrounding redundant separator LF",
+          "source_segments": [
+            [
+              0,
+              490
+            ],
+            [
+              656,
+              1662
+            ]
+          ],
+          "bytes": 1496,
+          "blob": "44445939c2f1156981121c8b08d7eb2a2231c8cc",
+          "sha256": "6a86c24306b099c28ddbd2c06c0a4eda0a30b0ced897c4446df2b75d84422d33"
+        },
+        {
+          "label": "Complete unchanged Core provider",
+          "input": "provider",
+          "selection": "all bytes",
+          "source_segments": null,
+          "bytes": 1091,
+          "blob": "aa3cdb92e5f1d93ce57dcd991b9fdff7f07fb614",
+          "sha256": "55ed190a946e374c49430617779e64af197e9759cc7b527e6d551e0f69a1d5fa"
+        }
+      ],
+      "bytes": 5048,
+      "blob": "6b2d0376e97c58e06ed317374dd2d6204163fddb",
+      "sha256": "ede064c6bd2d5d528548998305e3df15faf05e54d3daaa7c6f78c99865bd29b4"
+    },
+    {
+      "id": "surface-focused",
+      "language": "surface",
+      "context": "focused",
+      "order": 4,
+      "prompt": "surface-focused.txt",
+      "parts": [
+        {
+          "label": "Authored declarations and real caller/helper closure",
+          "input": "surface_before",
+          "selection": "exact original lines1..42 and51..53, original order, LF plus final LF; omit only idle lines43..50",
+          "source_segments": [
+            [
+              0,
+              1128
+            ],
+            [
+              1258,
+              1321
+            ]
+          ],
+          "bytes": 1191,
+          "blob": "742f5e16a0c919cf6c6330659abd0b9db9c9aef4",
+          "sha256": "b78a972a4e13aa75daf8f6a5ed65f39426da6766e2a64d5bdb4c596d961427e4"
+        },
+        {
+          "label": "Complete unchanged Core provider",
+          "input": "provider",
+          "selection": "all bytes",
+          "source_segments": null,
+          "bytes": 1091,
+          "blob": "aa3cdb92e5f1d93ce57dcd991b9fdff7f07fb614",
+          "sha256": "55ed190a946e374c49430617779e64af197e9759cc7b527e6d551e0f69a1d5fa"
+        },
+        {
+          "label": "Qualified E05-before focused custody facts",
+          "input": "focused_F_preparation",
+          "selection": "exact independently verified F bytes, including its real reference framing if part of the approved presentation; never substitute facts-only signatures for caller code",
+          "source_segments": null,
+          "bytes": 877,
+          "blob": "198992830b417285300bf3be641dca2b29d59a0f",
+          "sha256": "1e5d79bc163d8f637aa557dd07966614134d2ebfc4cbfd8457a98056a1daa3a2"
+        }
+      ],
+      "bytes": 6144,
+      "blob": "ad50ef6ffa6d5c64bae611d442aa72595db6d4cc",
+      "sha256": "7978f183823aabf508ac90d0bef5c9b6bf8a4de8b5bc65c7e3661dedccd74043"
+    }
+  ],
+  "baselines": {
+    "surface": {
+      "file": "baselines/surface-before.vive",
+      "bytes": 1321,
+      "blob": "adb5afc0000102f213ec1c3a75bde0649f2e8ca4",
+      "sha256": "726296b5f858dbe08f2749c3e2b173db04718cf1a2152f622937a6a49a721008"
+    },
+    "core": {
+      "file": "baselines/core-before.vive",
+      "bytes": 1662,
+      "blob": "3584770d0755749ec1e9fc6cb5b2ab3c286901a3",
+      "sha256": "23e660ecec4160371c9e49144f0633c44aff711f341ccd75018d4537f6d26b4b"
+    },
+    "provider": {
+      "file": "baselines/provider.vive",
+      "bytes": 1091,
+      "blob": "aa3cdb92e5f1d93ce57dcd991b9fdff7f07fb614",
+      "sha256": "55ed190a946e374c49430617779e64af197e9759cc7b527e6d551e0f69a1d5fa"
+    }
+  },
+  "historical_F": {
+    "file": "inputs/F.jsonl",
+    "bytes": 877,
+    "blob": "198992830b417285300bf3be641dca2b29d59a0f",
+    "sha256": "1e5d79bc163d8f637aa557dd07966614134d2ebfc4cbfd8457a98056a1daa3a2",
+    "authority": "historical-observation-only"
+  },
+  "argv_template": [
+    "ROOT_SELECTED_CANONICAL_CLAUDE",
+    "-p",
+    "--model",
+    "claude-opus-5-5",
+    "--effort",
+    "max",
+    "--tools",
+    "",
+    "--strict-mcp-config",
+    "--mcp-config",
+    "{\"mcpServers\":{}}",
+    "--setting-sources",
+    "",
+    "--settings",
+    "{\"switchModelsOnFlag\":false,\"availableModels\":[\"claude-opus-5-5\"]}",
+    "--safe-mode",
+    "--no-session-persistence",
+    "--output-format",
+    "json",
+    "--system-prompt",
+    "EXACT_SYSTEM_FIELD",
+    "--max-budget-usd",
+    "2",
+    "--no-chrome"
+  ],
+  "settings": {
+    "model": "claude-opus-5-5",
+    "effort": "max",
+    "client": "Claude Code2.1.318 verified by Root; no model availability established",
+    "sessions": "four fresh isolated sessions in fixed order; no tools or in-run expansion; fresh does not mean provider-cache cold",
+    "limits": {
+      "repetitions": 1,
+      "max_provider_requests_per_condition": 3,
+      "max_provider_requests_total": 12,
+      "seconds_per_request": 900,
+      "cli_usd_limit_per_request": 2,
+      "feedback_utf8_bytes_per_attempt": 4096
+    },
+    "settings": "Only the CLI path and exact system-field substitution are host materializations of this template; prompt goes to stdin. Root freezes actual executable identity/version and verifies all historical flags/settings before requests. No fallback or silent retry. Shared response scope/normalization identical all4. CLI USD2 is a setting, not an invoice or actual-spend guarantee.",
+    "repair": "Original frozen packet plus all earlier exact responses and per-attempt bounded literal feedback; all repeats charged. Retain raw full diagnostics offline. Stop after acceptance; infrastructure or noncomparable model/meter stops cohort with costs retained.",
+    "readiness": "Root pins receiver/assembler/packets/provider audit sources and full actual accepted closure; eight body route calibrations plus explicit structural-escape/wrong-target/invalid-body/provider/caller preservation controls pass before requests. No authority from current unrun proposal."
+  },
+  "provenance": {
+    "materializer": {
+      "git": "15cfb337fa89a733a9ea4f3169c4c722db54cd8f",
+      "path": "surface/authoring/resources/maintenance/prepare_packets.py",
+      "blob": "e388f3c31d308bcab6757c53843b010776fe7f82"
+    },
+    "recipes": {
+      "git": "15cfb337fa89a733a9ea4f3169c4c722db54cd8f",
+      "path": "surface/authoring/resources/maintenance/packet-recipes.json",
+      "blob": "6354688dcf8c803b3a4931b386124531e346232b"
+    },
+    "selection": "Root-audited E05 before; complete physical invocation/provenance retained in the e05-maintenance-preparation evidence group",
+    "historical_facts": {
+      "source_blob": "adb5afc0000102f213ec1c3a75bde0649f2e8ca4",
+      "provider_blob": "aa3cdb92e5f1d93ce57dcd991b9fdff7f07fb614",
+      "oracle_git": "b10c8283c99bcb169a96b2d6ada0830b2fb67a27",
+      "query_blob": "720751b17e2af30bb204c480952f007eec9962aa",
+      "query_build_blob": "94f750fb6cdd88930206e962e282fb6b2fd83474",
+      "captured_compiler_git": "79efa1e62c6565ee73287b276a642b760d650aec"
+    },
+    "core_before_inventory": {
+      "git": "c3536d893cb593494159e5b76d5b5329f6f5a9f2",
+      "path": "surface/tests/context/focused-edits/core-controls/materialized.json",
+      "blob": "7865c8383e6ac7fed074c9a1e2c74034c03c054c"
+    }
+  },
+  "limits": [
+    "Tools-disabled supplied context; not autonomous retrieval or model readiness.",
+    "F is historical observation only; no current facts/edit/provider/query authority.",
+    "No W/R/expected/after fixture content is supplied in user prompts.",
+    "No provider usage, token ratio, static Core parity, runtime proof or minimum2x result."
+  ]
+}

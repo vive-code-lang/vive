@@ -651,6 +651,27 @@
       "source_revision": "2ad862ae07b330b8c987023b53236281480673d6"
     }
   ],
+  "e05-maintenance-preparation": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "surface-e05-maintenance-preparation-20261107.tar.gz",
+      "directory": "docs/research/results/surface-custody-context/e05-maintenance-preparation",
+      "bytes": 69072239
+    },
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "surface-e05-maintenance-preparation-restored-20261107.tar.gz",
+      "directory": "docs/research/results/surface-custody-context/e05-maintenance-preparation",
+      "bytes": 939403
+    },
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "surface-e05-sort-intake-20261107.tar.gz",
+      "directory": "docs/research/results/surface-custody-context/e05-maintenance-preparation",
+      "bytes": 1166458,
+      "source_revision": "f95559215f7f352802877eeb3d95ef65b8ae921e"
+    }
+  ],
   "stdlib-scoped-direction": [
     {
       "tag": "evidence-2026-11-05",

@@ -1,0 +1,450 @@
+{
+  "schema": "E05-Core-source-correspondence/1",
+  "status": "Root-approved-exact-intake-not-fresh-build",
+  "actual_build_revision": "ab2abe19561b66705c342876053edaedc9932f82",
+  "actual_build_approval_git": "e4d45d7ebb4b3acfb9e98a5c4489e60598555f0e",
+  "actual_build_core_tree": "aadd25d10ead975422d681ae5c2f12dcfaaf6209",
+  "reviewed_upstream_revision": "e4972c3a718abf1eda27aa127202872813b01452",
+  "reviewed_core_tree": "f168951166db44235400b46ecc0c6372ec14b911",
+  "changed_paths": [
+    {
+      "path": "core/bench/borrowed-hash/check_collections.py",
+      "before": "fadf34329df0abf2b6e795f3bead71577df2c968",
+      "after": "abf5b08d9d629b8d8302a1f00091e418435fe11e",
+      "before_mode": "100644",
+      "after_mode": "100644",
+      "status": "M",
+      "category": "bench"
+    },
+    {
+      "path": "core/bench/btree-into/check.py",
+      "before": "a22b3c10e0cd622db066e649521771d5d336a826",
+      "after": "3a7855549fc35726da02bd13555f03a666e378c7",
+      "before_mode": "100644",
+      "after_mode": "100644",
+      "status": "M",
+      "category": "bench"
+    },
+    {
+      "path": "core/bench/btree-order/check.py",
+      "before": "6832b654409d84ad74a054edb0281304f79001e3",
+      "after": "c14bb5799bd3ca25ddb2ed7885e7d0d5c2e256ad",
+      "before_mode": "100644",
+      "after_mode": "100644",
+      "status": "M",
+      "category": "bench"
+    },
+    {
+      "path": "core/bench/btree-order/keys.vive",
+      "before": "bb51592b349c6cc6581979337c8af2986e54e6fe",
+      "after": "bbe88ea34758f161d7443581eec1fb01adbabbb5",
+      "before_mode": "100644",
+      "after_mode": "100644",
+      "status": "M",
+      "category": "bench"
+    },
+    {
+      "path": "core/bench/packed-lookup/check.py",
+      "before": "ec145b544bc6857d41b8a17222820d16eb89fee6",
+      "after": "9feb6ada47bb3003b492ce6e4d33ae6bfe8488ce",
+      "before_mode": "100644",
+      "after_mode": "100644",
+      "status": "M",
+      "category": "bench"
+    },
+    {
+      "path": "core/bench/packed-lookup/probe.vive",
+      "before": "71af52f5f6b3e78838f5e06ed6bf66d2f705830a",
+      "after": "b610ba5e0ef027f33514a553b464607b20e8459e",
+      "before_mode": "100644",
+      "after_mode": "100644",
+      "status": "M",
+      "category": "bench"
+    },
+    {
+      "path": "core/bench/shared-iteration/check.py",
+      "before": "9af0d849e955162cf79795d9aa15f3944255a2ca",
+      "after": "30109d08f0f2d2fd4d1d724d7bc9011be9ad8f0c",
+      "before_mode": "100644",
+      "after_mode": "100644",
+      "status": "M",
+      "category": "bench"
+    },
+    {
+      "path": "core/bench/shared-iteration/map.vive",
+      "before": "2d5ecc436179d3412c790be415a3e3d8b2d10d92",
+      "after": "42fd0c5961abeca4fca96dbe4469190fa75b64b8",
+      "before_mode": "100644",
+      "after_mode": "100644",
+      "status": "M",
+      "category": "bench"
+    },
+    {
+      "path": "core/bench/slice-bound-sort/README.md",
+      "before": "805986f4f6eadeff85021f6f7d27e55ceefdbcfb",
+      "after": "2e9822cf994f627a367349cf572113bdcc6caa55",
+      "before_mode": "100644",
+      "after_mode": "100644",
+      "status": "M",
+      "category": "bench"
+    },
+    {
+      "path": "core/bench/slice-disjoint/check.py",
+      "before": "6d4519927b2a51c5356a9ebbd281d8f2506fbade",
+      "after": "7cf8fdb517cbe1996cd466bf2a0d4478fd9df124",
+      "before_mode": "100644",
+      "after_mode": "100644",
+      "status": "M",
+      "category": "bench"
+    },
+    {
+      "path": "core/bench/slice-disjoint/owners.vive",
+      "before": "ec0f5ebcafefc3387d527fb8d3069df3d391a3c4",
+      "after": "616857c2039537c2456447d99b36dbc557fdac71",
+      "before_mode": "100644",
+      "after_mode": "100644",
+      "status": "M",
+      "category": "bench"
+    },
+    {
+      "path": "core/bench/slice-disjoint/stock.rs",
+      "before": "ac37739c4c6178952937cecce6900ebd2c9aba0f",
+      "after": "ae8cb1155c6f47828f46e97735f84232bf634b86",
+      "before_mode": "100644",
+      "after_mode": "100644",
+      "status": "M",
+      "category": "bench"
+    },
+    {
+      "path": "core/bench/slice-match/check.py",
+      "before": "d0f3d092688cd9c97fc0c9c608797dc8ad324bc3",
+      "after": "3ffc8ad1cc8723ad1937075665d861104452a81a",
+      "before_mode": "100644",
+      "after_mode": "100644",
+      "status": "M",
+      "category": "bench"
+    },
+    {
+      "path": "core/bench/slice-match/probe.vive",
+      "before": "ff3ff3f512cfa460f993e3062e38f8746e5e4602",
+      "after": "443f0ae5cae69d01a5f6882334c50251b181eadc",
+      "before_mode": "100644",
+      "after_mode": "100644",
+      "status": "M",
+      "category": "bench"
+    },
+    {
+      "path": "core/bench/slice-match/stock.rs",
+      "before": "46809f2891cd632bfc25b4eddaf478e9c5f49926",
+      "after": "053ef1ad02e3de3e2235f0517ca568005f23c868",
+      "before_mode": "100644",
+      "after_mode": "100644",
+      "status": "M",
+      "category": "bench"
+    },
+    {
+      "path": "core/bench/slice-search-by/check.py",
+      "before": "96c28629fbe3249c50cdb542e3edf73c58a6ec0a",
+      "after": "7dbd7840af2c9711b46121a20537ecaf6ec536aa",
+      "before_mode": "100644",
+      "after_mode": "100644",
+      "status": "M",
+      "category": "bench"
+    },
+    {
+      "path": "core/bench/slice-search-by/workload.vive",
+      "before": "8ed4b06eecfb19b11acf4f2b2da91e09654a17b4",
+      "after": "b886dfd6be2df40e068e121bd3d11f5b81bddbb4",
+      "before_mode": "100644",
+      "after_mode": "100644",
+      "status": "M",
+      "category": "bench"
+    },
+    {
+      "path": "core/spec/SPEC.html",
+      "before": "ece5c29f3d98a3bc5ef7d2c707ca67302823d2bc",
+      "after": "447a3a9108fbbc5ed3bccb9f99db356a5bd788ff",
+      "before_mode": "100644",
+      "after_mode": "100644",
+      "status": "M",
+      "category": "paired-spec"
+    },
+    {
+      "path": "core/spec/SPEC.md",
+      "before": "4ee55ff083ee78221fac0a158af86bac85ae969f",
+      "after": "8aa2915063939d3de9687e9987265be70ccaabcb",
+      "before_mode": "100644",
+      "after_mode": "100644",
+      "status": "M",
+      "category": "paired-spec"
+    },
+    {
+      "path": "core/std/borrowed-iteration.md",
+      "before": "fcf5489bb4f79b1f51d748ce09828b7bb9033814",
+      "after": "27f8e617898acd39fbd337f18894075feded82e7",
+      "before_mode": "100644",
+      "after_mode": "100644",
+      "status": "M",
+      "category": "stdlib-documentation-and-coverage"
+    },
+    {
+      "path": "core/std/btree.md",
+      "before": "282e9e739138675ad7ddc06828cee2b4ad307f0f",
+      "after": "acbcce246a71a4a357ca629c8805f241915e69eb",
+      "before_mode": "100644",
+      "after_mode": "100644",
+      "status": "M",
+      "category": "stdlib-documentation-and-coverage"
+    },
+    {
+      "path": "core/std/btree.vive",
+      "before": "b9c50dfa4178cf39f7a667c02ff3478eae627ff9",
+      "after": "0a0512070e78c990ff6776da4041848666c41a74",
+      "before_mode": "100644",
+      "after_mode": "100644",
+      "status": "M",
+      "category": "stdlib-source"
+    },
+    {
+      "path": "core/std/coverage/README.md",
+      "before": "da328fc8dd9e40f6b82f2f826423bbe49c3b3f55",
+      "after": "3116c9dcbf115a2d036207742aee27d13880b8a2",
+      "before_mode": "100644",
+      "after_mode": "100644",
+      "status": "M",
+      "category": "stdlib-documentation-and-coverage"
+    },
+    {
+      "path": "core/std/coverage/SLICE.md",
+      "before": "d11f5f407870c3f4c60d5404d1f17f8f812f7c54",
+      "after": "e1baef858d99fc037c5b1bd24697c6250b96eb50",
+      "before_mode": "100644",
+      "after_mode": "100644",
+      "status": "M",
+      "category": "stdlib-documentation-and-coverage"
+    },
+    {
+      "path": "core/std/coverage/rust-collections-1.88.tsv",
+      "before": "2a90c7be63deb80e5286460a10d3f8e2d9f3b908",
+      "after": "80fc3d46a2a7b349111a5dc4d8fc0e18f7f99273",
+      "before_mode": "100644",
+      "after_mode": "100644",
+      "status": "M",
+      "category": "stdlib-documentation-and-coverage"
+    },
+    {
+      "path": "core/std/coverage/rust-slice-1.88.tsv",
+      "before": "bcb5584f97dfbf1fbb2a1a11e126625796b707f3",
+      "after": "021c9c07bf0dfceec2a02bd6cdb3edc390a98268",
+      "before_mode": "100644",
+      "after_mode": "100644",
+      "status": "M",
+      "category": "stdlib-documentation-and-coverage"
+    },
+    {
+      "path": "core/std/owned-collections.md",
+      "before": "b8e83ae5869527c6b0c87bc33db88cbbef75b46c",
+      "after": "a842571bbba54b8b5e97968f83c3719d137b3929",
+      "before_mode": "100644",
+      "after_mode": "100644",
+      "status": "M",
+      "category": "stdlib-documentation-and-coverage"
+    },
+    {
+      "path": "core/std/owned_hash_map.vive",
+      "before": "43f9763ad325d65f180ce73238caf216a0bbadb5",
+      "after": "50644fb2e03bca199272c020e2e881251b700ff6",
+      "before_mode": "100644",
+      "after_mode": "100644",
+      "status": "M",
+      "category": "stdlib-source"
+    },
+    {
+      "path": "core/std/owned_hash_set.vive",
+      "before": "859c22b696b734ddcbc51e4a4e3a1e618f27b9fa",
+      "after": "4fd622c6afad508656b591894bbd7beff67177db",
+      "before_mode": "100644",
+      "after_mode": "100644",
+      "status": "M",
+      "category": "stdlib-source"
+    },
+    {
+      "path": "core/std/slice.vive",
+      "before": "848c2fb27e7603ac51538927d28227be5d3344a3",
+      "after": "1c54011585f4a4b7f6cd8b42634c9b2a4ab458a4",
+      "before_mode": "100644",
+      "after_mode": "100644",
+      "status": "M",
+      "category": "stdlib-source"
+    },
+    {
+      "path": "core/std/slice_disjoint_mut.vive",
+      "before": "51c25dcd1d9313321545712f689eb22c69117d5c",
+      "after": "0a1af5f4d91a4a2199d8dd5eefbb7b35b434d2e9",
+      "before_mode": "100644",
+      "after_mode": "100644",
+      "status": "M",
+      "category": "stdlib-source"
+    },
+    {
+      "path": "core/std/slice_search_by.vive",
+      "before": "e9bc2a2b97f04c0297f01525f8fe75f7aeff81fd",
+      "after": "85bb1530759b5fb9b145a87a54ffeff09eeece30",
+      "before_mode": "100644",
+      "after_mode": "100644",
+      "status": "M",
+      "category": "stdlib-source"
+    },
+    {
+      "path": "core/std/slice_unstable_by.vive",
+      "before": "379fe0df67d891f3915ce68ef4314e61c393faee",
+      "after": "a68bc74edd47c3788b546179f91f1fed8edd613c",
+      "before_mode": "100644",
+      "after_mode": "100644",
+      "status": "M",
+      "category": "stdlib-source"
+    }
+  ],
+  "prior_review_revision": "8edfe370182ddc358509542eb1683a424a62f19c",
+  "delta_since_prior_review": [
+    {
+      "path": "core/bench/slice-bound-sort/README.md",
+      "before": "805986f4f6eadeff85021f6f7d27e55ceefdbcfb",
+      "after": "2e9822cf994f627a367349cf572113bdcc6caa55",
+      "before_mode": "100644",
+      "after_mode": "100644",
+      "status": "M",
+      "category": "bench"
+    },
+    {
+      "path": "core/std/slice_unstable_by.vive",
+      "before": "379fe0df67d891f3915ce68ef4314e61c393faee",
+      "after": "a68bc74edd47c3788b546179f91f1fed8edd613c",
+      "before_mode": "100644",
+      "after_mode": "100644",
+      "status": "M",
+      "category": "stdlib-source"
+    }
+  ],
+  "critical_change_flags": [],
+  "incoming_Surface_compiler_tools_delta": [],
+  "scope": "Exact33-path ab2/e4-to-e497 source intake;16 unchanged critical inputs and fixed no-import Reader only. Candidate needs separate Root approval. No fresh build/native qualification or generic projection adoption.",
+  "provider_closures": [
+    {
+      "role": "E05 fixed typed Reader",
+      "revision": "7a9aa1b858579e54110695b1252e3bf868365551",
+      "path": "surface/tests/resources/count-iteration/preserved/provider.vive",
+      "blob": "aa3cdb92e5f1d93ce57dcd991b9fdff7f07fb614",
+      "imports": [],
+      "loaded_changed_stdlib_paths": [],
+      "source_files": 1
+    }
+  ],
+  "unchanged_compiler_runtime_tool_build_and_embedded_inputs": [
+    {
+      "path": "core/Vive",
+      "before": "5692decdf886f878d597b626431d7b15cdb93ee5",
+      "after": "5692decdf886f878d597b626431d7b15cdb93ee5",
+      "unchanged": true
+    },
+    {
+      "path": "core/runtime",
+      "before": "a6de444e2561d364499e2f67d464c37d50a83aac",
+      "after": "a6de444e2561d364499e2f67d464c37d50a83aac",
+      "unchanged": true
+    },
+    {
+      "path": "core/tools",
+      "before": "5f5a03ee3cb51ca5f1c57860b887fca8586178bb",
+      "after": "5f5a03ee3cb51ca5f1c57860b887fca8586178bb",
+      "unchanged": true
+    },
+    {
+      "path": "core/FrontendMain.lean",
+      "before": "a091972eccacafc761674e0ce5e6f46326a631ab",
+      "after": "a091972eccacafc761674e0ce5e6f46326a631ab",
+      "unchanged": true
+    },
+    {
+      "path": "core/NativeMain.lean",
+      "before": "3ff36757d5ba9dd616a9b7ea0f0d54e6d8519d80",
+      "after": "3ff36757d5ba9dd616a9b7ea0f0d54e6d8519d80",
+      "unchanged": true
+    },
+    {
+      "path": "core/HostOwnMain.lean",
+      "before": "753699746c95b772e26aab2985c283569b7e106b",
+      "after": "753699746c95b772e26aab2985c283569b7e106b",
+      "unchanged": true
+    },
+    {
+      "path": "core/PackageMain.lean",
+      "before": "ad94eafa296886bc7d98804d25dfa26c4b15a9ac",
+      "after": "ad94eafa296886bc7d98804d25dfa26c4b15a9ac",
+      "unchanged": true
+    },
+    {
+      "path": "core/Vive.lean",
+      "before": "c4af03a34725a276d56c2afa03752226fd955255",
+      "after": "c4af03a34725a276d56c2afa03752226fd955255",
+      "unchanged": true
+    },
+    {
+      "path": "core/lakefile.toml",
+      "before": "a36faec2fe3a9f69dd838b77ef01ab2151b688a2",
+      "after": "a36faec2fe3a9f69dd838b77ef01ab2151b688a2",
+      "unchanged": true
+    },
+    {
+      "path": "core/lake-manifest.json",
+      "before": "b5a6de525ad898ad75b413b98118ba225568c707",
+      "after": "b5a6de525ad898ad75b413b98118ba225568c707",
+      "unchanged": true
+    },
+    {
+      "path": "core/lean-toolchain",
+      "before": "7aca1d8a939cc24c413eddd793671cdce7070b74",
+      "after": "7aca1d8a939cc24c413eddd793671cdce7070b74",
+      "unchanged": true
+    },
+    {
+      "path": "core/std/structural_keys.vive",
+      "before": "7346d69dd2429ad9c096eb0091d864da325531be",
+      "after": "7346d69dd2429ad9c096eb0091d864da325531be",
+      "unchanged": true
+    },
+    {
+      "path": "core/std/byte_scans.vive",
+      "before": "33ea1254d2832de4a34fcacf83e88518fad9be4a",
+      "after": "33ea1254d2832de4a34fcacf83e88518fad9be4a",
+      "unchanged": true
+    },
+    {
+      "path": "core/std/byte_search.vive",
+      "before": "29b93bbbc9692555833871b73e9e7cb72ea62122",
+      "after": "29b93bbbc9692555833871b73e9e7cb72ea62122",
+      "unchanged": true
+    },
+    {
+      "path": "core/std/word_byte_lanes.vive",
+      "before": "6db4b08d9d3681dc0733aaca4dab07f8105de7c8",
+      "after": "6db4b08d9d3681dc0733aaca4dab07f8105de7c8",
+      "unchanged": true
+    },
+    {
+      "path": "core/std/ieee_bits.vive",
+      "before": "9ff8b9435621119b0c5e2229e4e80965ff92837c",
+      "after": "9ff8b9435621119b0c5e2229e4e80965ff92837c",
+      "unchanged": true
+    }
+  ],
+  "profile": "fixed-typed-Reader-provider-no-imports",
+  "Root_review": "Root independently checked all 33 changed path Git objects/modes and the same 16 unchanged compiler/runtime/tool/build/embedded inputs at e4972c3a7. The only two changes since the closed 8ed intake are the scoped-sort library body and its benchmark README; the fixed 7a9 Reader provider has no imports and loads neither. This is a closed f1689511 E05-only correspondence, not a fresh build, generic exemption or new native theorem. Existing exact artifact checks remain required.",
+  "merged_revision": "5aac18ddd8412c94f27d0e2505166c58db2e1a2a",
+  "merged_core_tree": "f168951166db44235400b46ecc0c6372ec14b911",
+  "review_rationale": {
+    "sort_change": "Equal neighbors leave direction undecided; first non-equal selects ascending/descending, then first opposite pair ends the run. Pair order and comparator call count/order match the previous flags scan. Existing slice_view_order_code_at releases both element refs on success and refusal.",
+    "loaded_closure": "Frozen7a9 Reader aa3 has no imports and only raw_open/raw_read/raw_close foreign wrappers. Core Source.Module.visit follows explicit relative imports; no implicit sort/whole-stdlib loading. New sort text is not one of the unchanged five embedded DSL inputs.",
+    "limits": "Source review only, no new compiler/native proof, fresh binary build, model request or performance measurement. Root must separately approve this exact tree and pass passive actual-ELF/prerequisite checks."
+  }
+}

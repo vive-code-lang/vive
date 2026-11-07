@@ -1,0 +1,133 @@
+{
+  "schema": "E05-maintenance-preparation-summary/1",
+  "status": "passed-bounded-gates-and-restored-evidence",
+  "model_requests": 0,
+  "actual_Core_build": "ab2abe19561b66705c342876053edaedc9932f82",
+  "actual_Core_tree": "aadd25d10ead975422d681ae5c2f12dcfaaf6209",
+  "reviewed_current_Core_tree": "56e53441d3b3ba51bb06c560f17160ddf6eeb3c1",
+  "fresh_grader": {
+    "source": "7f8598da22e8cacfeac2f1a0fadd0dfa564d0f37",
+    "conditions": 8,
+    "commands": 108,
+    "Reference": 12,
+    "native_O2": 12,
+    "retired": 4
+  },
+  "body": {
+    "frozen_controls": "2fc86248726773b39a7600bf0a17f53f3f5eb2f3",
+    "normal_source": "8ecab171a968b1400147f3cc37ac5687cd97954f",
+    "optimized_source": "2699b8cc600f5ffa72d2a330dac6ac3e5d1470f1",
+    "per_mode": {
+      "cases": 22,
+      "commands": 134,
+      "Reference": 12,
+      "native_O2": 12,
+      "retired": 4
+    },
+    "first_attempt": "Mode0640 provider staging refused before any target; corrected only fixture staging mode. Separate mistyped-revision invocation refused before output creation."
+  },
+  "accounting": {
+    "source": "36f83beffcc9da242de9aaee8b0c6be5b8b8a1f7",
+    "modes": [
+      "normal",
+      "optimized"
+    ],
+    "audits": 16,
+    "original_state_histories": 14,
+    "additive_repair_histories": 2,
+    "manual_repair_totals": [
+      180,
+      240
+    ],
+    "limits": "Local independent literals; not actual provider usage."
+  },
+  "transport": {
+    "source": "05d511e91ab549e4dadb84ddef177f0ca3daed10",
+    "modes": [
+      "normal",
+      "optimized"
+    ],
+    "cases_per_mode": 9,
+    "provider_requests": 0,
+    "coverage": [
+      "raw bytes",
+      "known nonzero",
+      "timeout",
+      "launched journal failure",
+      "settled journal failure with known reply",
+      "intent refusal",
+      "duplicate and nonfinite JSON",
+      "UTF-8 feedback bound",
+      "isolated temporary cwd"
+    ],
+    "historical": "Earlier eight-case and intermediate nine-case receipts retained separately; source correspondence for pure controls is externally attested, not fabricated inside their receipts."
+  },
+  "submission_cli": {
+    "source": "5f2e5d0951ce3ad7218a333f1fd9857af33396d5",
+    "conditions": 2,
+    "commands": 46,
+    "Reference": 6,
+    "native_O2": 6,
+    "retired": 2
+  },
+  "context_packets": {
+    "source": "4ebdcf5a95f5337b63ecd6642f86a7fb881717dc",
+    "manifest": "../packets/manifest.json",
+    "historical_F_authority": false,
+    "visible_counts": "REGISTRATION.md records the two pinned tokenizer instruments; focused Surface is larger than full Source in this small task."
+  },
+  "native_cleanup": {
+    "new_outputs_retired": 14,
+    "allocated_bytes_reclaimed": 344064,
+    "retained_cache": "Shared Core Lake approximately2GiB and historical query ELF/build records for imminent consumers; no Cargo/Rust outputs created."
+  },
+  "retention": {
+    "group": "e05-maintenance-preparation",
+    "tag": "evidence-2026-11-05",
+    "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05",
+    "primary": {
+      "asset": "surface-e05-maintenance-preparation-20261107.tar.gz",
+      "compressed_bytes": 15074739,
+      "members": 2848,
+      "raw_bytes": 69072239,
+      "sha256": "11a87811dbd884af6b0c4f28335f1c3c4734b13c80cc2b8a0b513bc34c9e1319"
+    },
+    "verification": {
+      "asset": "surface-e05-maintenance-preparation-restored-20261107.tar.gz",
+      "compressed_bytes": 59975,
+      "members": 6,
+      "raw_bytes": 939403,
+      "sha256": "119c9c9ee7b577bc39de3ee4324aea6819c65e3bcb1a67708e1b63a33b66a569"
+    },
+    "restored": "All2854 members checked for exact bytes/modes; saved recount is not compiler/native/model replay."
+  },
+  "limits": [
+    "One informed E05 development task; no held-out/autonomous retrieval/static-parity or minimum2x acceptance.",
+    "Actual model availability/usage remains unrun; earlier negative complete-source and repair findings preserved.",
+    "Ordinary compiler/rendering/OS and transitive imports remain trusted; no end-to-end native proof.",
+    "Historical and current tools/receipts remain distinct; actual ab2 objects are not a fresh build."
+  ],
+  "post_qualification_sort_intake": {
+    "approval": "3309656da96dcd77b4dcd504924212d0de5d3091",
+    "implementation": "f95559215f7f352802877eeb3d95ef65b8ae921e",
+    "reviewed_Core_tree": "f168951166db44235400b46ecc0c6372ec14b911",
+    "changed_paths": 33,
+    "unchanged_critical_inputs": 16,
+    "metadata_controls_per_mode": {
+      "positive": 5,
+      "refused": 23
+    },
+    "passive_preflight_commands": 0,
+    "actual_ELFs_rechecked": 3,
+    "new_native_observations": 0,
+    "new_model_requests": 0,
+    "asset": {
+      "asset": "surface-e05-sort-intake-20261107.tar.gz",
+      "members": 35,
+      "raw_bytes": 1166458,
+      "compressed_bytes": 268231,
+      "sha256": "929b3cf9bacda48c68096b13ec3cad5d7daa383fc007fcf62da77474cdbdc7e4"
+    },
+    "restore": "All35 additional members downloaded with exact bytes/modes; old preparation cohorts and producing pins remain unchanged."
+  }
+}

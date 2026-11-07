@@ -1,0 +1,117 @@
+Task ID: E05-retained-helper-error-zero
+Condition: surface-focused
+Language: surface; context: focused
+
+Task
+Change relay so that it returns ordinary Err(0), rather than ordinary Ok(0), while retaining the exact incoming Reader on both ordinary exits. Do not read, close, acquire, replace, store or return a Reader from relay. The owning caller must remain unchanged and perform the sole close. Its existing cleanup-error precedence, including cleanup Err9 over helper Err0, must remain intact. The selected read payload guard must still trap before relay on malformed input; pending-trap cleanup must discard malformed cleanup payloads. Preserve acquisition refusal, zero trips, the real continue, input/output ABI, all declared bounds and all other functions. Err0 is a real ordinary error, not missing output or a modeled trap. Alternative valid in-scope bodies are accepted; no canonical source text is required.
+
+Response contract
+Supply exactly one brace-delimited relay body. Header remains relay(edit h:Reader) -> Result[Total,Code]. Result has Ok(Total) and Err(Code); numeric zero may belong to either, and their tags differ. Return is explicit, e.g. return expression;. The edit parameter retains the same Reader on every ordinary exit; the owning caller remains responsible for closing it. Calls to close_reader consume the Reader on both ordinary exits. Byte/Code bounds are0..63, Total0..255, Done0..0, Count0..3. Normal checked arithmetic/conversions may trap; a trap with a live owner invokes separate modeled cleanup and publishes no result. The provider and complete real caller supplied below determine actual behavior. Do not modify any signature or introduce another declaration.
+
+Fixed target header
+```text
+relay(edit h:Reader) -> Result[Total,Code]
+```
+Exact before body
+```text
+{
+  return Ok(0);
+}
+```
+
+These are excerpts of the fixed full before program, not a replacement module. Omitted idle remains unchanged in the complete candidate. Original locations and ordinals refer to the retained full source. Tools are disabled; no in-run expansion is available.
+Source excerpt ranges are original full-source lines1..42 followed by51..53; only unchanged idle at43..50 is omitted. relay keeps original function ordinal5, and its return is statement0 with head span[52,3,52,9] in the complete53-line baseline. Do not renumber these identities from the concatenated excerpt.
+Authored declarations and real caller/helper closure
+```text
+module custody_context;
+domain Count = 0..3;
+domain Byte = 0..63;
+domain Total = 0..255;
+domain Code = 0..63;
+domain Done = 0..0;
+resource Reader using close_reader;
+open_reader() -> Result[Reader,Code];
+read_reader(edit reader:Reader) -> Result[Byte,Code];
+close_reader(take reader:Reader) -> Result[Done,Code];
+pub run(limit:Count) -> Result[Total,Code] {
+  match open_reader() {
+    Err(e) => {
+      return Err(e);
+    }
+    Ok(h) => {
+      total:Total := 0;
+      for i in 0..limit {
+        if i == 0 {
+          h:Code := 0;
+          total = Total(h);
+          continue;
+        }
+        match read_reader(h) {
+          Err(e) => {
+            match close_reader(h) {
+              Ok(_) => { return Err(e); }
+              Err(c) => { return Err(c); }
+            }
+          }
+          Ok(v) => {
+            match relay(h) { Ok(n) => { total = total + n; } Err(e) => { match close_reader(h) { Ok(_) => { return Err(e); } Err(c) => { return Err(c); } } } }
+          }
+        }
+      }
+      match close_reader(h) {
+        Ok(_) => { return Ok(total); }
+        Err(c) => { return Err(c); }
+      }
+    }
+  }
+}
+relay(edit h:Reader) -> Result[Total,Code] {
+  return Ok(0);
+}
+```
+Complete unchanged Core provider
+```text
+# The representation is module-private because this is a resource.
+resource Reader handle:word
+private foreign trusted nounwind proc raw_open c vloop_open in handle?:word data?:word ok handle data err data
+private foreign trusted nounwind proc raw_read c vloop_read in handle:word data?:word ok handle data err handle data
+private foreign trusted nounwind proc raw_close c vloop_close in handle:word data?:word ok data err data
+
+proc open_reader in resource?:Reader data?:word ok resource data err data
+  locals handle:word
+  call raw_open handle data else refused
+  pack resource handle
+  return ok
+refused:
+  return err
+end
+
+proc read_reader in resource:Reader data?:word ok resource data err resource data
+  locals handle:word
+  unpack resource handle
+  call raw_read handle data -> read_ok read_error
+read_ok:
+  pack resource handle
+  return ok
+read_error:
+  pack resource handle
+  return err
+end
+
+proc close_reader in resource:Reader data?:word ok data err data
+  locals handle:word
+  unpack resource handle
+  call raw_close handle data else failed
+  return ok
+failed:
+  return err
+end
+```
+
+The following F is a historical internal E05-before observation only. It does not establish current source/provider/compiler/query freshness, public facts authority or permission to edit. The full real authored caller/helper context is supplied separately. W/R are offline audit evidence only.
+Qualified E05-before focused custody facts
+```text
+{"core_admission":"not-run","facts":{"b":[[0,[51,12,51,13],"h","Reader","edit"]],"f":["/home/shahzad/~~/vive/.local/object-model-research/focused-edited-facts-normal-01/work/E05/client.vive",5,[51,1,51,6],"relay"],"format":"custody-facts-local/0","v":{"boundary":"Internal observation only; source/provider/compiler/query freshness and public reply budgets unbound.","core_admission":"not-run","domains":{"Code":[0,63],"Total":[0,255]},"function_return_requires":[0],"live":[0],"loop":null,"name_resolution":{},"return_contract":{"Result":["Total","Code"]},"site":[0,[52,3,52,9],"return"],"status":"collected-internal","trap_duty":[[0,"retain-to-caller","retained-input"]]}},"public_basis":false,"receipt":{"algorithm":"sha256","bytes":10440,"digest":"44c589fa7e57b0397797b7425c7871cf39edda1c45201cd4c07c932777c5b23d"},"schema":"custody-focused/0","status":"observation-only"}
+```
+
+Return only the replacement relay body in the specified language-specific form. Do not change any other source or the provider.

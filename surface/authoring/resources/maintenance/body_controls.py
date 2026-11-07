@@ -56,10 +56,10 @@ def load(path, name, pin):
     return module
 
 
-def write(path, raw):
+def write(path, raw, mode=0o640):
     path.parent.mkdir(parents=True,exist_ok=True)
     with path.open('xb') as stream: stream.write(raw)
-    path.chmod(0o640)
+    path.chmod(mode)
 
 
 def file_record(path):
@@ -113,7 +113,10 @@ def run_case(args, raw_packet, oracle):
         provider=git('show','7a9aa1b858579e54110695b1252e3bf868365551:surface/tests/resources/count-iteration/preserved/provider.vive')
         same(blob(provider),oracle['basis']['provider_blob'],'wrong independent provider')
         work=case_dir/'work'; candidate=work/'client.vive'; declaring=work/'provider.vive'; sibling=work/'sibling.keep'
-        write(candidate,baseline); write(declaring,provider); write(sibling,b'unchanged sibling\x00\xff\r\n')
+        # Ordinary Receiver.regular requires staged source/provider mode0644.
+        # Diagnostic receipts retain their separate private mode0640.
+        write(candidate,baseline,0o644); write(declaring,provider,0o644)
+        write(sibling,b'unchanged sibling\x00\xff\r\n')
         original_files={p.name:file_record(p) for p in (candidate,declaring,sibling)}
         report.update(original_input=file_record(original),before=original_files); save()
         prep=load(PUBLIC+'prepare.py','_body_case_prepare',args.source_revision)

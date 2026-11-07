@@ -2,7 +2,7 @@
   "schema_version": 2,
   "layer": "Surface",
   "owner": "Shahzad team",
-  "phase": "selected-custody-tooling-provider-freshness",
+  "phase": "informed-maintenance-cost-readiness",
   "implementation_status": "scalar-0-development-subset",
   "implemented_surface_features": [
     "bounded nonnegative nominal domains and Bool",
@@ -558,14 +558,18 @@
       "docs/research/checked-context-provenance.md",
       "surface/STATE.md",
       "surface/PROGRESS.json",
-      "surface/authoring/bytes/record-filter/"
+      "surface/authoring/bytes/record-filter/",
+      "surface/authoring/resources/maintenance/"
     ],
     "current_Core": {
-      "integrated_upstream": "d0ef52a80efab284e79ceb5b10491435a19cfd79",
-      "merge": "ab2abe19561b66705c342876053edaedc9932f82",
+      "integrated_upstream": "e4972c3a718abf1eda27aa127202872813b01452",
+      "Core_source_checkpoint": "5623ee243f41c9d4328dba9d3d2a02db05de4381",
+      "merge": "5aac18ddd8412c94f27d0e2505166c58db2e1a2a",
       "actual_build": "ab2abe19561b66705c342876053edaedc9932f82",
-      "Core_tree": "aadd25d10ead975422d681ae5c2f12dcfaaf6209",
-      "scope": "Observed fresh three-tool build, Vive library/9906-theorem axiom audit and complete Reader/edited Source smoke. Earlier runtime retains its63560 build; no new native equivalence or performance claim."
+      "actual_build_Core_tree": "aadd25d10ead975422d681ae5c2f12dcfaaf6209",
+      "current_Core_tree": "f168951166db44235400b46ecc0c6372ec14b911",
+      "source_tool_review": "3309656da96dcd77b4dcd504924212d0de5d3091",
+      "scope": "The E05-only review checks exactly 33 changed paths and 16 unchanged critical inputs; the declaring Reader has no imports. Current source correspondence is reviewed, not a fresh build. Owner benchmark reports and Core branches remain separate evidence."
     },
     "qualifications": {
       "edited_Source_admission": "docs/research/results/surface-custody-context/focused-edit-admission-summary.json",
@@ -581,7 +585,10 @@
       "authored_source_counts": "docs/research/results/surface-custody-context/focused-edit-source-counts-summary.json",
       "maintenance_grader": "surface/authoring/resources/maintenance/results/summary.json",
       "counted_cleanup_policies": "surface/authoring/resources/using-count/results/summary.json",
-      "byte_record": "surface/authoring/bytes/record-filter/results/summary.json"
+      "byte_record": "surface/authoring/bytes/record-filter/results/summary.json",
+      "count_bytes": "surface/tests/count-iteration/bytes/results/summary.json",
+      "count_bytes_normal_tools": "surface/tests/count-iteration/bytes/normal-tools/results/summary.json",
+      "maintenance_preparation": "surface/authoring/resources/maintenance/results/preparation.json"
     },
     "constraints": [
       "No language/default/Core ABI change in these qualifications. Both paired specs and compatibility contracts remain unchanged.",
@@ -591,18 +598,18 @@
     ],
     "cleanup": {
       "verified_staging_allocated_bytes_reclaimed": 176037888,
-      "native_allocated_bytes_reclaimed": 198488064,
-      "retained": "Original raw runs and restored evidence for imminent consumers; shared approximately2GiB Core Lake cache; historical captured-query ELF/build receipt. No Cargo/Rust outputs created.",
+      "native_allocated_bytes_reclaimed": 198832128,
+      "retained": "Shared approximately 2 GiB Core Lake and historical query ELF/build receipts needed for imminent model-submission grading. Retained original/restored raw evidence and verified staging remain until their last consumers; no Cargo/Rust outputs created.",
       "last_staging_retirement_allocated_bytes": 82698240
     },
-    "status": "standalone-count-Bytes-source-tests-pass; actual-integration-pending",
-    "published_checkpoint": "1a0c598f415562bb6f82100d0ca3b5431d5a2205",
-    "summary": "Byte-record while client and separate handwritten Core pass618 commands/49Reference/294native/120Source-host;57binaries retired. All1610primarymembers restore byte/mode exactly; saved reader and4precise receipt-corruption controls pass. Complete-source minimum remains missed.",
-    "next_design": "surface/authoring/bytes/record-filter/CONTRACT.md",
+    "status": "E05-preparation-qualified-exact-context-frozen-registered-trial-next",
+    "published_checkpoint": "78afcaf90484489b5d6a305f734a7e0b9ae52f66",
+    "summary": "Count × Bytes full integration and the ordinary tool transaction pass at their separate pins. E05 fresh calibration, body publication in normal/optimized Python, 32 pure accounting controls, nine local transport controls per mode and both actual submission CLI paths pass. All 2,854 base evidence members and 35 later sort-intake members standard-restored exactly. No provider request in this new supplied-context study yet.",
+    "next_design": "surface/authoring/resources/maintenance/REGISTRATION.md",
     "next": [
-      "Run real provider/Core declaration/Reference/native integration for the frozen Count\u00d7Bytes intersection and existing record policies. Preserve seven tiny histories separately, exact three-word outputs, causal provider calibration and Source-only host scope.",
-      "Inspect owner-free for\u00d7Bytes composition as one bounded optional S2 admission gap, not a prerequisite for the client or a new ABI. Review both specs/compatibility before changing its current refusal.",
-      "Prepare fair actual model/context trials only after packets, settings/meters and candidate/infrastructure policy are frozen. No provider-metered trial has run; preserve negative complete-source findings and broaderS1-S7 gates."
+      "Publish the portable E05 registration/checkpoint, verify current actual tools and run the four fixed supplied-context conditions under a source/HEAD hold. Persist intent before every request; unknown or failed operational accounting stops the cohort.",
+      "Inspect actual provider/repair costs and complete accepted source closures separately. Focused Surface context is already larger than full source for this tiny task; preserve negative results and use the dominant observed cost to select the next justified change.",
+      "Continue beyond local2x wins while preserving independent behavior/integration tests and broader S1-S7 gates. Core nominal/refinement/exact-original-owner gaps, general resources including SSH, concurrency and native/deployment proofs remain open."
     ],
     "facts_edit_integration": {
       "source": "b204a11ff2adc376070204861ae0463a942cfa23",
