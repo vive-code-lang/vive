@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.103 / contract 114.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `4388b2d6c1550d231bc3f4bbb15ed12282051cab`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.104 / contract 115.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -567,6 +567,8 @@ Closing a paired position releases its owned fields and their disposal duties. A
 
 A list can be cleared when its elements have implicit disposers. It releases original elements from front to back, retains storage, and can be refilled. Lists, hash maps and hash sets accept shared references for emptiness queries. A caller with mandatory-disposal elements must take and settle them explicitly. [Owning list history](../bench/linked-list/clear.vive)
 
+The default owned hash map and hash set have capacity zero after a zero reservation. Construction makes no allocator call. The first insertion can allocate and can take its ordinary refusal exit. Shrinking an empty collection to zero releases its backing. [Empty map and set](examples/empty-hash-capacity.vive)
+
 A shared ordered map or set iterator reports its exact remaining length across reads from either end. A checked clone copies its position while both iterators borrow the same tree. Returned keys and pairs stay live after either iterator closes while the tree view remains live. A refused clone leaves its original position usable. [Bounded set clone](examples/ordered-iterator-clone.vive)
 
 An ordered map can lend separate key and value iterators. A client can read either end, retrieve the exact remaining length, and try to clone its position. Each item borrows the original map, independently of either cursor. Opening or cloning a nonempty traversal can refuse path storage. [Retained owning value](examples/projected-owned-value.vive)
@@ -584,6 +586,8 @@ The checked `u8` scalar stores an octet. `u8.from_word` accepts 0 through 255 an
 A shared octet slice supports `slice.read` with the eleven byte layouts, plus `slice.find_byte` and `slice.rfind_byte` with an octet needle. Results are relative to the selected slice. Reads beyond its end and searches with no match take the refusal edge without changing the destination. [Checked field and search example](examples/utf8-octet-search.vive)
 
 An owning UTF-8 string stores a contiguous sequence of initialized octets. Its byte view is a shared slice into that same allocation. A valid string subrange returns the corresponding byte subrange, and an empty slice still retains the string. Growth and mutation require the exclusive owner. [Checked string slice](examples/utf8-owned-octets.vive)
+
+Indexed string edits use byte positions at UTF-8 character boundaries. An invalid position or refused growth preserves the original string. ASCII case conversion can edit an exclusive substring in place. With a shared view, it can create a new string or compare two views while folding only ASCII letters. UTF-16 conversion reads two-octet units. Strict decoding refuses an unpaired surrogate, lossy decoding emits U+FFFD, and an encoding iterator borrows its UTF-8 source. [Text operations and limits](../std/coverage/TEXT.md)
 
 A literal match iterator retains its two exact shared string views in a paired record. Each result belongs to the haystack alone and may be used after the iterator and the pattern are released. Forward and reverse iteration independently choose disjoint matches and report offsets relative to the original haystack view. An empty literal visits every Unicode scalar boundary once. Once exhausted, the iterator stays exhausted while it retains its two input loans. [Runnable result lifetime](examples/utf8-match-outlives-pattern.vive)
 
@@ -654,6 +658,8 @@ These are named model/API guarantees. Ordinary `word` is not automatically a che
 ### VC-007 - Values compose their duties
 
 A record or variant can declare `derive copy forget`, or either use separately. The checker derives the requested permission from its fields or all case payloads. A generic declaration inherits conditions only on the parameters its representation uses. `dup dest src` requires copying. If `dest:T` and `src:ref<T>`, it copies the referenced value. Dotted operands follow the same type and visibility rules. Overwriting an occupied place, `clear`, and leaving a local in scope on an ordinary exit require permission to forget its contents. Explicit disposal, mandatory settlement and permission to cross a worker boundary have their own rules. A nominal wrapper around a word can grant the same uses as a word. A resource with the same bits still requires settlement.
+
+The checked optimizer can omit a compaction keep’s vacancy check when every incoming path establishes a hole. Calls can replace their argument slots on either exit. A known write footprint outside the cursor preserves its vacancy count. An instruction without a write summary can preserve the count when its operands exclude the cursor. The transfer applies to every element type. [Vacancy analysis](../Vive/Core/Optimize/Compaction/Vacancy.lean) · [Reference proof](../Vive/Core/CursorVacancy.lean)
 
 `policy proc` gives a statically selected operation an ordinary default body. The owner of a nominal policy can bind an exact implementation with the same argument and outcome types. A primitive receiver can be bound in the method's defining module. Finite specialization resolves the selected call. The standard hash policy uses independent hash and equality operations bound to the same receiver. Equal keys must produce the same digest.
 
@@ -934,6 +940,8 @@ A `compact<T>` cursor owns the kept prefix and unread suffix of its original buf
 A borrowed slice of a compaction cursor uses coordinates relative to the unread suffix under [VC-005](#vc-005). The native implementation takes constant time and allocates nothing. A nonempty result points into the retained backing. The current native empty descriptor has a null data pointer. The Reference evaluator materializes the unread sequence before projecting the requested interval. [Slice model and bounds proofs](../bench/vector-cursor-slice/View.lean)
 
 A shared vector reference can query emptiness or lend a slice of its entire initialized prefix. The slice sees the original residents and keeps its loan from the vector. A mutable vector can deduplicate consecutive residents using either their projected keys or a predicate on the residents themselves. The callback receives the later resident first and the last kept resident second. Mutations made before a refusal remain visible. A successful comparison consumes each duplicate through its settlement policy and preserves the order of survivors. If a callback refuses, the vector receives the still-owned residents in order. Duplicates already consumed stay consumed, and the policy settles any projected keys it still owns. [Vector operations and refusal histories](../bench/vector-dedup-by/README.md#direct-callbacks)
+
+A shared adjacent predicate receives the later resident and the last survivor by reference. Its policy settles each duplicate with `settle_vector_dedup_value`. Comparing a distinct prefix leaves the residents in place. A refused comparison restores the current pair ahead of the unread suffix. A refused settlement has already consumed the duplicate. [Shared vector qualification](../bench/vector-dedup-by/README.md#direct-callbacks)
 
 `compact.close vec cur` requires a live cursor and a vacant buffer output. It moves the original buffer to `vec` when the prefix meets the suffix or the suffix is empty. Element order and capacity are preserved. If a hole separates the prefix from an unread element, close refuses and leaves `cur` live and `vec` vacant.
 
@@ -2343,6 +2351,9 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/std/fixed_rows.vive](../std/fixed_rows.vive) |
 | [core/std/byte_vector.vive](../std/byte_vector.vive) |
 | [core/std/utf8.vive](../std/utf8.vive) |
+| [core/std/utf16.vive](../std/utf16.vive) |
+| [core/std/utf16_unit.vive](../std/utf16_unit.vive) |
+| [core/std/utf8_ascii.vive](../std/utf8_ascii.vive) |
 | [core/std/utf8_view.vive](../std/utf8_view.vive) |
 | [core/bench/utf8-owned-bytes/PackedUtf8.lean](../bench/utf8-owned-bytes/PackedUtf8.lean) |
 | [core/std/utf8_scalar.vive](../std/utf8_scalar.vive) |
