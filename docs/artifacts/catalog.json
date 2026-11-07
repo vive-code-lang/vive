@@ -723,5 +723,14 @@
       "bytes": 10922,
       "source_revision": "5a2bdc685357b39e6330552427e6b60b4834c417"
     }
+  ],
+  "stdlib-text-placement-replay": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "stdlib-text-placement-replay-20261106.tar.gz",
+      "directory": "benchmarks/results/2026-11-06-core-followups",
+      "bytes": 19221,
+      "source_revision": "86475055075b12027df4fad416666cc3fc7b2c64"
+    }
   ]
 }

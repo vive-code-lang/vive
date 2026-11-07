@@ -26,6 +26,8 @@ Use `compare --minimum-effect` to look for a paired median shift large enough to
 
 For a focused diagnosis, `replay` takes the saved case, arm, call count and sample seed. Use `diagnose` to inspect generated C, disassembly and build commands when tracing a gap to lowering or native code generation. [Diagnostic commands](README.md#inspect-a-result)
 
+When two builds give a repeatable timing difference that the hot instructions do not explain, keep the stock clocks and relink the same worker objects at several text offsets. Record the addresses of the timed entry and its hot callee. If the ranking reverses, report the range across placements before attributing a speedup or regression to a source change. [Text comparisons](results/2026-11-06-core-followups/text-placement.md) · [Ordered-run scan](results/2026-11-06-collection-apis/scoped-direction.md)
+
 ## Revise the selection as the code matures
 
 Shrink a case when a smaller fixture preserves its signal. Replace a prototype fixture when the implemented path can answer the same question. Merge overlapping cases that exercise the same mechanism and support the same decision. A cheap case can still guard against a known regression after timings converge. Retire a case from the maintained selection when the path or distinction ceases to matter.

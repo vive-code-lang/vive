@@ -353,3 +353,11 @@
 /sobel-graph/prepare-graph.py
 /sobel-graph/run-registered.py
 # end
+# evidence-2026-11-05/stdlib-text-placement-replay-20261106.tar.gz
+/text-placement/REPLAY.md
+/text-placement/instructions.json
+/text-placement/instructions.py
+/text-placement/sweep.json
+/text-placement/sweep.py
+/text-placement/unit.c
+# end
