@@ -1,0 +1,53 @@
+{
+  "schema": "surface-pattern-scope-preparation/1",
+  "status": "passed-bounded-preparation-and-downloaded-saved-reader-awaiting-runtime",
+  "contract_freeze": "bae5e3e6db2268b8f00e66564a53c9bc45af5815",
+  "implementation": "66c29169098f22d79e2958e61bf37f2881148e21",
+  "actual_Core_build": "ab2abe19561b66705c342876053edaedc9932f82",
+  "actual_Core_approval": "e4d45d7ebb4b3acfb9e98a5c4489e60598555f0e",
+  "new_intake_review": "b7a3354aebef603656f089b7cb5e6a0e9583885e",
+  "checks": {
+    "affected_Source_per_mode": 48,
+    "Source_modes": [
+      "normal",
+      "optimized"
+    ],
+    "full_Python_normal": 1861,
+    "actual_provider_Core_checks": 4,
+    "actual_provider_complete_snapshots": 4,
+    "actual_interface_Source_per_mode": 8,
+    "provider_closure_sizes": [
+      1,
+      3,
+      3,
+      7
+    ]
+  },
+  "provenance": "Source tests and actual-interface checks captured the two uncommitted implementation postimages before66c291690. Those exact postimages are preserved; the later commit does not relabel the old runs. Core-only captures preserve bae5/f168 and actual ab2 tool pins; current companion docs are separately reviewed.",
+  "preserved_failures": [
+    "Initial absolute Core import staging refusal; only relative import spelling corrected.",
+    "Component normal03 expected S_NAME for aliased private syntax but actual S_RESULT; corrected receiver expectation, not frozen semantic oracle or compiler.",
+    "Initial Root intake comparison used full historical artifact rows against portable projected rows; explicit path/bytes/blob projection fixes record shape while original actual ELF checks retain full identity.",
+    "First downloaded reader assumed every captured path was private. Corrected the reader to select the existing repository-source capture tree for repository members; original payload/expected values unchanged."
+  ],
+  "retention": {
+    "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05",
+    "group": "pattern-scope",
+    "asset": "surface-pattern-scope-preparation-20261107.tar.gz",
+    "archive_bytes": 251225,
+    "archive_sha256": "482e8305897adba8adc05b4103711244b372af46c050d0c7d9e85b1b86acf449",
+    "members": 137,
+    "raw_bytes": 1593293,
+    "manifest_sha256": "090502e59a2d8fa91ebb426a852a406a5d04df40ec33d2adde59cdcf45941a42",
+    "restore_status": "passed-all137-primary-and11-verification-members-exact-bytes-and-modes",
+    "verification": {
+      "asset": "surface-pattern-scope-preparation-restored-20261107.tar.gz",
+      "archive_bytes": 11680,
+      "archive_sha256": "3e1a51b77ece97db9a55a222df35cebd9397e1cf67f36097126ac5d466c47923",
+      "members": 11,
+      "raw_bytes": 53026
+    }
+  },
+  "limits": "Preparation only. No new Reference/native composition run, CLI/editor gate, static parity, helper-call trace, native theorem, provider algorithm, performance, size, model-cost or minimum2x result.",
+  "saved_reader": "Downloaded saved reader rechecks nine provider actors/streams, all four complete snapshot closures and full interface identities, both eight-case Source matrices, and48/48/1861 Python result logs. This is saved consistency, not execution authentication."
+}

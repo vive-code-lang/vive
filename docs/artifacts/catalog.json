@@ -732,5 +732,22 @@
       "bytes": 19221,
       "source_revision": "86475055075b12027df4fad416666cc3fc7b2c64"
     }
+  ],
+  "pattern-scope": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "surface-pattern-scope-preparation-20261107.tar.gz",
+      "directory": "docs/research/results/surface-pattern-scope",
+      "bytes": 1593293,
+      "source_revision": "3aaa8ac16106597b11e4495a2cfa6021a7a3bfc1",
+      "provenance": "Mixed saved preparation receipts; retain their individual source pins and dirty implementation status. This catalog revision is not a fresh execution."
+    },
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "surface-pattern-scope-preparation-restored-20261107.tar.gz",
+      "directory": "docs/research/results/surface-pattern-scope",
+      "bytes": 53026,
+      "source_revision": "3aaa8ac16106597b11e4495a2cfa6021a7a3bfc1"
+    }
   ]
 }
