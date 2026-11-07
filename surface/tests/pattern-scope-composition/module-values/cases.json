@@ -1,0 +1,27 @@
+{
+  "schema":"pattern-scope-module-additions/1",
+  "status":"literal-plan-only-unrun",
+  "classification":"source-informed-post-model-development-controls; not blind holdout",
+  "primary_packet":{"git":"bae5e3e6db2268b8f00e66564a53c9bc45af5815","path":"surface/tests/pattern-scope-composition/cases.json","unchanged":true,"C09_role":"Original replace+closeErr9 policy case remains unchanged; these additions distinguish ordinary helper values with valid normal cleanup0."},
+  "source":{"git":"bae5e3e6db2268b8f00e66564a53c9bc45af5815","entry":"surface/tests/pattern-scope-composition/sources/modules/entry.vive","files":["entry.vive","worker.vive","helpers.vive","choices.vive"],"entry_function":"run","policy":"replace","changes":[]},
+  "provider":{"git":"7a9aa1b858579e54110695b1252e3bf868365551","path":"surface/tests/resources/count-iteration/preserved/provider.vive","blob":"aa3cdb92e5f1d93ce57dcd991b9fdff7f07fb614","controls":{"bytes":[7],"open_refused":false,"open_code":0,"read_error_at":0,"read_code":0,"close_refused":false,"close_code":0},"raw_adapter_git":"5d082c9142a4f1dfafbf8233c9741bfcb844e050","transport_git":"d9cefe1b98b08d908433bfe20e99a087be62404a"},
+  "custody_order":["acquisitions","read_attempts","close_attempts","finalizations","live"],
+  "cases":[
+    {
+      "id":"M01-module-fallback-Err0","inputs":[0],"control_changes":{},"result":["Err",0],
+      "events":["open:ok","close:ok"],"custody":[1,0,1,1,0],
+      "Reference":{"inputs":[0],"ok":true,"words":[1,0],"fault":null},
+      "native":{"ok":true,"words":[1,0,0],"outputs_before":[91,92,93],"outputs_after":[1,0,0],"events":["open:ok","close:ok"],"acquisitions":1,"read_attempts":0,"close_attempts":1,"finalizations":1,"live":0,"physical":{"live_before_open":0,"live_after_open":1,"live_at_each_read":[],"live_before_close":1,"live_after_close":0,"read_and_close_use_exact_opened_file":true,"logical_native_token":1}},
+      "manual":"pick(false)->No; helpers.guard mismatch enters choices.fallback()->Err0; valid closeDone0 preserves Err0. entry.fallback scalar63 must not replace the qualified call. Helper duty is not a provider trace."
+    },
+    {
+      "id":"M02-module-selected-Ok7","inputs":[1],"control_changes":{},"result":["Ok",7],
+      "events":["open:ok","close:ok"],"custody":[1,0,1,1,0],
+      "Reference":{"inputs":[1],"ok":true,"words":[0,7],"fault":null},
+      "native":{"ok":true,"words":[0,7,0],"outputs_before":[91,92,93],"outputs_after":[0,7,0],"events":["open:ok","close:ok"],"acquisitions":1,"read_attempts":0,"close_attempts":1,"finalizations":1,"live":0,"physical":{"live_before_open":0,"live_after_open":1,"live_at_each_read":[],"live_before_close":1,"live_after_close":0,"read_and_close_use_exact_opened_file":true,"logical_native_token":1}},
+      "manual":"pick(true)->Yes7; selected n7 converts to Total7 and guard returns Ok7; valid closeDone0 preserves Ok7. No fallback or read is required, but no helper trace field is invented."
+    }
+  ],
+  "followthrough":{"prerequisite":"Root-selected completed primary receipt with exact source/tool/Core/C product bytes and full provider closure recounted; do not infer success from active run or self-reported counts.","reuse":"Existing primary C09 inline/shared generated Core and typed C exports only; no source change or new Source/CLI behavior.","styles":["inline","shared"],"native_modes":["O0","O2"],"Reference_observations":4,"native_observations":8,"native_builds":4,"retirements":4,"Reference_projection":"Exact qualified cost-close raw Reader leaves plus reversible import-only projection of those same retained Core products; no provider algorithm rewrite.","ABI":"One scalar Bool-as-word input; ordinary two-word Result; REPORT transport adds padding0, preserves original91/92/93 sentinels. Exact native grant names the actual declaring Reader module.","cleanup":"Only task-owned newly built binaries; retire after all consumers exit, preserve first failures/raw streams and any unsafe-to-retire outputs."},
+  "limits":["Primary20 and C09 literal remain untouched; source-informed additions are separate, not corrections or unseen holdouts.","Source-only literal plan; no imports/tests/target/Git/shared mutation during authoring.","Component qualified-name/contextual-constructor controls still matter; finite values do not prove general module correctness.","No CoreFault/native theorem/static parity/token/performance/deployment or whole-agent claim."]
+}
