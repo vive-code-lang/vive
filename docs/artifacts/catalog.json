@@ -749,5 +749,14 @@
       "bytes": 53026,
       "source_revision": "3aaa8ac16106597b11e4495a2cfa6021a7a3bfc1"
     }
+  ],
+  "embedded-build-inputs": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "core-include-trace-control-20261107.tar.gz",
+      "directory": "docs/research/results/core-include-trace",
+      "bytes": 284073,
+      "provenance": "Original isolated producer was outside Git; retained literal sources, source states and raw observations identify the run. No producing project commit is invented."
+    }
   ]
 }

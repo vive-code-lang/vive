@@ -1,0 +1,15 @@
+{
+  "schema": "include-trace-six-controls/1",
+  "classification": "independent preimplementation literal expectations, retained unchanged",
+  "toolchain": "leanprover/lean4:v4.19.0",
+  "controls": [
+    {"phase": "A-baseline", "workspace": "warm", "watched": "W0\n", "hidden": "H0\n", "configuration": "untracked-hidden", "stdout": "W0:H0\n"},
+    {"phase": "B-hidden-only-warm", "workspace": "warm", "watched": "W0\n", "hidden": "H1\n", "configuration": "untracked-hidden", "stdout": "W0:H0\n"},
+    {"phase": "C-cold-H1", "workspace": "cold", "watched": "W0\n", "hidden": "H1\n", "configuration": "untracked-hidden", "stdout": "W0:H1\n"},
+    {"phase": "D-watched-warm", "workspace": "warm", "watched": "W1\n", "hidden": "H1\n", "configuration": "untracked-hidden", "stdout": "W1:H1\n"},
+    {"phase": "E-explicit-input", "workspace": "warm", "watched": "W1\n", "hidden": "H1\n", "configuration": "explicit-hidden-input", "stdout": "W1:H1\n"},
+    {"phase": "F-fixed-hidden-warm", "workspace": "warm", "watched": "W1\n", "hidden": "H2\n", "configuration": "explicit-hidden-input", "stdout": "W1:H2\n"}
+  ],
+  "stderr": "empty for every witness; build warnings retained verbatim",
+  "limits": "Toy-specific dependency invalidation; not a Core-staleness, performance or native theorem. No compiler/runtime request performed by the saved auditor."
+}

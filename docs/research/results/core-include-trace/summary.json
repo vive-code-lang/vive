@@ -1,0 +1,22 @@
+{
+  "schema": "embedded-input-control/1",
+  "status": "passed-six-toy-controls-and-downloaded-saved-audit",
+  "issue": "https://github.com/vive-code-lang/vive/issues/314",
+  "controls": 6,
+  "actors": 12,
+  "saved_Payload_products": 60,
+  "allocated_bytes_reclaimed": 16785408,
+  "archive": {
+    "asset": "core-include-trace-control-20261107.tar.gz",
+    "bytes": 77415,
+    "sha256": "b603fe19256dd3dd9421948dbef4a93d1af41a4113a834e74a3cd23357172638",
+    "members": 130,
+    "raw_bytes": 284073,
+    "manifest_sha256": "197fae43a2720961f7481f18e2c77d6d0f39b9bc0c3b843990aefdda5b5ec7bf",
+    "restore_group": "embedded-build-inputs",
+    "restore": "all130members-byte-mode-exact; saved audit rerun with explicit filesystem-read relocation"
+  },
+  "provenance": "Original isolated toy producer was outside Git; original code, source states, streams, historical identities and unrun draft remain separately retained. No producing project commit is invented.",
+  "limits": "Toy-specific Lean4.19 build invalidation; not evidence existing Core binaries are stale, a performance measurement, full dependency extraction or native theorem.",
+  "Core_fix_owner": "Jeff/Core; separate actual warm/cold qualification pending"
+}

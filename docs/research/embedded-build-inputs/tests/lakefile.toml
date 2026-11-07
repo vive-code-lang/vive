@@ -1,0 +1,16 @@
+name = "include_trace_toy"
+version = "0.1.0"
+
+[[input_file]]
+name = "watched"
+path = "input/watched.txt"
+text = false
+
+[[lean_lib]]
+name = "Toy"
+globs = ["Toy.*"]
+needs = ["watched"]
+
+[[lean_exe]]
+name = "witness"
+root = "Main"
