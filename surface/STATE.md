@@ -8,33 +8,42 @@ periodic coordination. Preserve other teams’ work and active qualification hol
 ## Current work
 
 Core contract 115 is integrated through `ea982a2e3`, preserving the reviewed
-`554c1981e` candidate and all contributor commits. Root reviewed the library,
-cursor-vacancy analysis/proof and paired-reference changes. Zero-reserve
-collections move allocation/refusal points; new text, reference and callback
-operations still need qualified Surface bindings. The
-paired references pass 20 contracts, 42 retained features, 24 resource profiles
-and 807 reviewed sources. This source intake is separate from a matched Linux
-tool refresh, which is next. The last qualified Root tools were built at
-`b69645b1f`, with exactly the reviewed Core114 source; they remain historical
-after this source advances. The captured query remains the
-separately selected historical `540c` artifact; original fbc observations retain
-their own producing tools.
+`554c1981e` candidate and all contributor commits. Both paired references pass
+20 contracts, 42 retained features, 24 resource profiles and 807 reviewed sources.
+Zero-reserve collections move allocation/refusal points; new text, reference and
+callback operations still need separately qualified Surface bindings.
 
-Before the earlier refresh, Root preserved the three exact installed fbc tools in a
-private compressed archive and verified all 383,953,208 decompressed bytes.
-The guarded `Vive`/`vive`/`declarations`/`nativeC`/`packageCore` invocation took
-259.480 seconds; all four executable byte objects and identities changed. This
-is a warm invocation, not a cold compile-time claim. The separate five-actor
-[intake](tests/context/scoped-recovery/contraction/TOOLS.md) also passes: 9,959
-Core theorem declarations with only the permitted axioms, an exact complete
-Reader snapshot, independent conditional duties and a genuine held-Risk refusal.
-All 45 retained release members restore exactly and pass bounded saved inspection.
-The [fixed approval](tests/context/scoped-recovery/contraction/build-approval.json)
-is committed at `372c80cc9`. Before the pending Core115 refresh, all four exact
-Core114 tools were backed up and all 558,276,912 decompressed bytes verified.
-Jeff's new M5/Xeon Core115 runs remain peer evidence until separately replayed.
+Root's matched Linux Core115 tools now pass at producing revision `0bf10544d`, exact
+Core tree `7b5a248c`. The warm incremental build took 62.754 seconds. Three output
+objects changed; `declarations` retained identical bytes and identity. The existing
+391-case scalar Surface/Core replay passes all 391 primary Reference and 782
+native `-O0`/`-O2` observations, plus unchanged public CLI, edit and mutation controls.
+A separate twelve-command intake passes the 9,956-declaration theorem-dependency
+audit, exact Reader snapshot, conditional duties, held-Risk refusal and selected
+empty-hash, UTF-16 and shared-vector admission/refusal checks. All six installed
+Core/Lake/Lean facts match before and after that intake. This is finite static and
+scalar evidence, not new collection/conversion/dedup runtime or native proof.
+Raw retention, restored saved inspection and the new fixed approval are next;
+the current report objects are recorded in [PROGRESS.json](PROGRESS.json).
 
-The next trusted-origin [manual packet](tests/context/scope-origins/captured/variants/README.md)
+Historical Core114 tools and the `372c80cc9`
+[approval](tests/context/scoped-recovery/contraction/build-approval.json) retain
+their own producing authority. All four exact executables were preserved and all
+558,276,912 decompressed bytes verified before the Core115 refresh. The earlier
+Core114 build/intake and its 45 restored members remain complete; do not rerun
+or relabel A176. The captured query still uses its separately selected historical
+`540c` artifact, irrespective of current tools. Jeff's M5/Xeon evidence is
+published separately at `ed0fb5ee0`; Root restored its fifteen members and
+verified the original composition tree, without a new timing replay.
+
+The next [two-file N07 anchors](tests/context/scope-origins/captured/n07/healthy/README.md)
+freeze four healthy workers before execution. Root independently reconstructed
+all complete 8,695-byte replies. The separate [saved-data reader](tests/context/scope-origins/captured/n07/healthy/RECEIVER.md)
+passes 172 refusals and 708 successful validations per Python mode. Actual
+workers, the controller, live identities and the later timed retarget remain
+unselected/unrun. Both canonical equal-byte providers must remain present.
+
+The completed trusted-origin [manual packet](tests/context/scope-origins/captured/variants/README.md)
 is frozen at `46cc118a0`, before executable variant source. It selects a wrong
 index label, omitted tracing and a closed captured query, each immediately paired
 with its original healthy anchor in both Python modes: twelve workers proposed.
@@ -118,8 +127,8 @@ producers, inode identities or observations after a source update.
 
 ## Continue in this order
 
-1. Refresh the matched Core115 tools and intake; review the remaining causal
-   groups' manual interventions before implementation.
+1. Retain/restore the completed Core115 build, scalar replay and static intake;
+   freeze/select the N07 healthy controller and live identities before execution.
    Twelve paired workers, A176, their restored evidence, Core114 intake and the real process gate are complete;
    preserve its exact tools, source closure, independent literals and raw evidence.
 2. Freeze the remaining causal variants before implementation and qualification.
