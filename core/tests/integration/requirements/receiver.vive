@@ -1,0 +1,64 @@
+private record Ordinary
+private record Special
+record Answer
+
+method observe<P,T> in item:T result?:word ok = result err =
+private method route<A,P,T> in item:T result?:word ok = result err =
+
+private proc observed<P,T> in item:T result?:word ok = result err =
+  call observe<P,T> item result ?
+  return ok
+end
+bind route<Ordinary,_,_> observed
+bind route<Special,_,_> observed
+
+private proc relay<A,P,T> in item:T result?:word ok = result err =
+  call route<A,P,T> item result ?
+  return ok
+end
+
+proc direct<P,T> in item:T result?:word ok = result err =
+  call route<Ordinary,P,T> item result ?
+  return ok
+end
+proc forwarded<P,T> in item:T result?:word ok = result err =
+  call relay<Ordinary,P,T> item result ?
+  return ok
+end
+proc direct_choice<P,T> in item:T result?:word ok = result err =
+  call route<Special,P,T> item result ?
+  return ok
+end
+proc forwarded_choice<P,T> in item:T result?:word ok = result err =
+  call relay<Special,P,T> item result ?
+  return ok
+end
+
+# No substitution for T makes (T,T) equal to the exact (Answer,word) tuple.
+proc repeated<T> in item:T result?:word ok = result err =
+  call relay<Special,T,T> item result ?
+  return ok
+end
+
+private proc next in item:word result?:word ok = result err =
+  add result item 1
+  return ok
+end
+private proc exact in item:word result?:word ok = result err =
+  set result 99
+  return ok
+end
+bind observe<word,word> next
+bind route<Special,Answer,word> exact
+
+proc main in result?:word ok result err -
+  locals item:word regular:word special:word
+  set item 41
+  call forwarded<word,word> item regular ?
+  call forwarded_choice<Answer,word> item special ?
+  add result regular special
+  drop item
+  drop regular
+  drop special
+  return ok
+end

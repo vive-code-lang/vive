@@ -26,6 +26,9 @@ structure Use where
 def Use.reported (u : Use) : Sum Predicate Application :=
   u.selectedBody.elim (.inl u.goal) .inr
 
+def Use.insertReported (row : List Use) (u : Use) : List Use :=
+  if row.any (·.reported == u.reported) then row else u :: row
+
 def Use.rename (u : Use) (name : String → String) : Use := {u with
   goal := match u.goal with | .binding n ts => .binding (name n) ts | other => other
   origin := match u.origin with | .call n => .call (name n) | other => other
@@ -100,7 +103,7 @@ def Table.ofFacts (facts : List Fact) : Table :=
   facts.foldl (init := {}) fun rows f =>
     rows.alter f.procedure fun prior =>
       let row := prior.getD []
-      some (if row.any (·.reported == f.use.reported) then row else f.use :: row)
+      some (Use.insertReported row f.use)
 
 def Graph.solve (g : Graph) (p : Checked) : Result Table := do
   return Table.ofFacts (← Analysis.Reachable.reachableFromRoots g.roots (g.consequences p))

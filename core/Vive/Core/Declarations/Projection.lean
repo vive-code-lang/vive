@@ -1,5 +1,6 @@
 import Vive.Frontend
 import Vive.Core.Check
+import Vive.Core.Declarations.Requirements
 import Vive.JsonOutput
 
 /-! Caller-visible declarations of a checked source program. No native specialization,
@@ -150,16 +151,16 @@ instance : Encode Interface := ⟨fun i => object <|
   [("procedures", encode i.procedures), ("nominals", encode i.nominals)] ++
     (if i.byteLayouts.isEmpty then [] else [("byteLayouts", encode i.byteLayouts)])⟩
 
-private def receiverBinding (params : List String) (procs : List Proc) (entry : Ty × String) :
+private def receiverBinding (params : List String) (procs : Std.HashMap String Proc) (entry : Ty × String) :
     Option ReceiverBinding := do
-  let impl ← procs.find? (·.name == entry.2)
+  let impl ← procs[entry.2]?
   let required := fun (bounds : List String) =>
     (params.zip impl.params).filterMap fun (source, target) => if bounds.contains target then some source else none
   return ⟨entry.1, required impl.keyParams, required impl.orderParams⟩
 
-private def procedure (name : String) (d : Proc) (methods : MethodTable) (rows : Requirements.Table)
-    (procs : List Proc) (explain : Bool) : Procedure :=
-  let uses := (rows[d.name]?.getD []).reverse
+private def procedure (name : String) (d : Proc) (view : RequirementView) (explain : Bool) : Procedure :=
+  let methods := view.methods
+  let uses := view.forProcedure name d
   let unconditional := fun k n => uses.any fun u => u.selectedBody.isNone && u.goal == .property k (.var n)
   let keys := d.params.filter fun n => d.keyParams.contains n || unconditional .key n
   let orders := d.params.filter fun n => !keys.contains n && (d.orderParams.contains n || unconditional .order n)
@@ -173,7 +174,7 @@ private def procedure (name : String) (d : Proc) (methods : MethodTable) (rows :
     methodReceiverBindings? := do
       let b ← methods.lookup d.name
       guard (!b.receivers.isEmpty)
-      return b.receivers.reverse.filterMap (receiverBinding d.params.tail procs)
+      return b.receivers.reverse.filterMap (receiverBinding d.params.tail view.procedures)
     formals := d.args.map fun a =>
       let choices := if a.otherOrigins.isEmpty then none else some (a.loanFrom.toList ++ a.otherOrigins)
       let pair := do return (← a.loanFrom, ← a.secondView)
@@ -200,12 +201,14 @@ private def nominal (records : List Record) (origin : Option String) (r : Record
     origin sees that module's lexical scope. Both use original source spellings. -/
 def ofProgram (p : Program) (callerOrigin : Option String := none) : Result Interface :=
   withRequirements p fun scope methods _ rows =>
+    let byName := if methods.isEmpty then {} else Std.HashMap.ofList (scope.procs.map fun d => (d.name, d))
+    let view : RequirementView := ⟨methods, rows, byName, p.records, callerOrigin⟩
     let procedures := (p.procs.zip scope.procs).filterMap fun (source, authored) => do
       let visible ← match callerOrigin with
         | none => scope.publics[source.name]?
         | some origin => (scope.resolve origin source.name).toOption
       guard (visible.name == authored.name)
-      return procedure source.name authored methods rows scope.procs (callerOrigin == some authored.origin)
+      return procedure source.name authored view (callerOrigin == some authored.origin)
     -- Checking topologically orders records for layout. Preserve declaration order,
     -- including forward references, from the now-checked program.
     ⟨procedures, p.records.map (nominal p.records callerOrigin), []⟩

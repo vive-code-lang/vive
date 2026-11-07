@@ -33,6 +33,20 @@ def check():
         ("selectedCall", "visit"), ("selectedCall", "finish")}
     assert not selected["ticket_id"].get("requirements")
 
+    receiver = HERE / "receiver.vive"
+    external = declarations(receiver)
+    for name in ("direct", "forwarded", "repeated"):
+        duty, = external[name]["requirements"]
+        assert (duty["kind"], duty["method"]) == ("binding", "observe")
+        assert [t["name"] for t in duty["types"]] == (["T", "T"] if name == "repeated" else ["P", "T"])
+    for name in ("direct_choice", "forwarded_choice"):
+        duty, = external[name]["requirements"]
+        assert (duty["kind"], duty["procedure"]) == ("selectedCall", name)
+    choice, = declarations(receiver, within=True)["forwarded_choice"]["requirements"]
+    assert choice["procedure"] == "route" and choice["types"][0]["name"] == "Special"
+    answer = json.loads(subprocess.check_output([BIN / "nativeC", "reference", receiver, "main"]))
+    assert answer == {"status": "ok", "result": 141}
+
     child = declarations(CORE / "std/slice_stable_by.vive")["slice_sort_by_cached_key"]
     assert child["orderParams"] == ["K"]
 

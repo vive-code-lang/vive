@@ -29,6 +29,20 @@ def Check.inferCallBinding (name : String) (bindings : List (String × Ty)) (for
 def Ty.receiverBindings? (source receiver : Ty) : Option (List (String × Ty)) :=
   (collect [] source receiver).toOption.filter fun env => source.subst env == receiver
 
+/-- Could this open type tuple instantiate to an exact override? Repeated parameters
+    must agree across the whole tuple, including inside nominal arguments. -/
+def ProcedureBindings.mayOverride (b : ProcedureBindings) (types : List Ty) : Bool :=
+  b.targets.any fun (exact, _) =>
+    let fixed := (types.zip exact).foldlM (fun bs (pattern, value) => collect bs pattern value) []
+    fixed.toOption.any fun bs => types.map (·.subst bs) == exact
+
+/-- A receiver body is determined before specialization only when no exact tuple
+    can take precedence over it. -/
+def ProcedureBindings.fixedReceiver? (b : ProcedureBindings) (types : List Ty) : Option String := do
+  let target ← b.receiverTarget? types
+  guard (!b.mayOverride types)
+  return target
+
 /-- A receiver refinement applies only after matching the full nominal type. -/
 theorem Ty.receiverBindings?_matches {source receiver : Ty} {fixed : List (String × Ty)}
     (hit : source.receiverBindings? receiver = some fixed) : source.subst fixed = receiver := by

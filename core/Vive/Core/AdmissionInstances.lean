@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Instantiation.Callees
+import Vive.Core.TypeBindings
 
 /-! The source checker normally propagates a generic body's resource, worker
     and scalar-input requirements to its callers. With an exact binding, an
@@ -59,13 +60,16 @@ def nameInstances (p : Checked) (instances : List ProcInstance) : Names := Id.ru
 def actualTypes (bindings : List (String × Ty)) (types : List Ty) :=
   if bindings.isEmpty then types else types.map (·.subst bindings)
 
-def calls (methods : MethodTable) (named : Names) (bindings : List (String × Ty)) : Instr → Instr
+def calls (methods : MethodTable) (named : Names) (bindings : List (String × Ty))
+    (ins : Instr) (symbolic := false) : Instr := match ins with
   | .step (.call callee types args windows) yes no =>
     let types := actualTypes bindings types
     if let some target := methods.target? callee types then
       .step (.call target [] args windows) yes no
     else
-      let selected : ProcInstance := match (methods.lookup callee).bind (·.receiverTarget? types) with
+      let receiver := (methods.lookup callee).bind fun b =>
+        if symbolic then b.fixedReceiver? types else b.receiverTarget? types
+      let selected : ProcInstance := match receiver with
         | some impl => ⟨impl, types.tail⟩
         | none => ⟨callee, types⟩
       match named.lookup selected with
@@ -123,7 +127,7 @@ def dispatchFor (p : Checked) (named : Names) : Dispatch := Id.run do
   return ⟨p.methods, named, sigs⟩
 
 def bindCalls (dispatch : Dispatch) (bindings : List (String × Ty)) (p : CheckedProc) : CheckedProc :=
-  let code := p.code.map (calls dispatch.methods dispatch.names bindings)
+  let code := p.code.map fun ins => calls dispatch.methods dispatch.names bindings ins (!p.decl.params.isEmpty)
   {p with graph := SSA.build p.decl code dispatch.signatures}
 
 /-- The exact slots, unwind masks and instructions checked for a named generic instance. -/
