@@ -1,0 +1,134 @@
+{
+  "schema": "pattern-in-scope-normal-products-compiler-review/1",
+  "status": "Root-reviewed-closed-Source-fix",
+  "baseline": "fbdfa48b58332ddb9609f63fa8a54d77f275aa64",
+  "after_revision": "62eaa0e16453b44c708b76f8f11c78cd8c222e18",
+  "compiler_before": "78bfa876e8ad3153db9f688b918cc6d94275faf8",
+  "compiler_after": "b45e74da4c5e3a9efa9644350e78401b07ee496a",
+  "changed_paths": [
+    {
+      "path": "surface/compiler/failure_scopes.py",
+      "before": {
+        "mode": "100644",
+        "kind": "blob",
+        "object": "332acb4586fafd4c89b2fc0ef89b44a72c069696"
+      },
+      "after": {
+        "mode": "100644",
+        "kind": "blob",
+        "object": "06283071fa2dbe0ee5e1da15e584388bb7f73d50"
+      }
+    }
+  ],
+  "unchanged_inputs": [
+    {
+      "path": "core",
+      "mode": "040000",
+      "kind": "tree",
+      "object": "df85702d674e12560e51cd8d0bc0000deaf414a5"
+    },
+    {
+      "path": "surface/tools",
+      "mode": "040000",
+      "kind": "tree",
+      "object": "9a3743b3efd8f9de5c6376bb43561c257daaf3dd"
+    },
+    {
+      "path": "surface/vive",
+      "mode": "100755",
+      "kind": "blob",
+      "object": "879891dd94dab531f103dd6b57a1201237e751a7"
+    },
+    {
+      "path": "surface/tests/pattern-in-scope/replay.py",
+      "mode": "100644",
+      "kind": "blob",
+      "object": "f03c679f3dc11bcfda42905309cec63dea9a4797"
+    },
+    {
+      "path": "surface/tests/pattern-in-scope/packet.py",
+      "mode": "100644",
+      "kind": "blob",
+      "object": "78cc12a4f6fa18161b441a6da929622a84b59e88"
+    },
+    {
+      "path": "surface/tests/pattern-scope-composition/replay.py",
+      "mode": "100644",
+      "kind": "blob",
+      "object": "9b169e01e138f52d4d264a12384586e24e044145"
+    },
+    {
+      "path": "surface/authoring/count-resource/runtime.py",
+      "mode": "100644",
+      "kind": "blob",
+      "object": "4221c882bb6fdc5f2fca910c9ea0714d0c575519"
+    },
+    {
+      "path": "surface/tests/count-iteration/latch/runtime.py",
+      "mode": "100644",
+      "kind": "blob",
+      "object": "781b4c7cf1febcc49b3a56a7e1cec2c871e2f780"
+    },
+    {
+      "path": "surface/tests/cross_layer/processes.py",
+      "mode": "100644",
+      "kind": "blob",
+      "object": "068764492394d721521cdf14211d2a74af07c828"
+    },
+    {
+      "path": "surface/tests/resources/count-iteration/contract.py",
+      "mode": "100644",
+      "kind": "blob",
+      "object": "32bf0413368b30756a9d7ac015876858b7dfe3b2"
+    },
+    {
+      "path": "surface/tests/resources/count-iteration/scopes/runtime_codecs.py",
+      "mode": "100644",
+      "kind": "blob",
+      "object": "5fea59b83246a6c3522ad7aedd487a29866b5515"
+    },
+    {
+      "path": "surface/tests/context/focused-edits/runtime.py",
+      "mode": "100644",
+      "kind": "blob",
+      "object": "99e50017509cffc8389145bd5b0ae40054bb7f61"
+    },
+    {
+      "path": "surface/tests/resources/count-iteration/scopes/runtime_prerequisites.py",
+      "mode": "100644",
+      "kind": "blob",
+      "object": "1901de4912301aec37e4df922633012b5a23a919"
+    },
+    {
+      "path": "surface/tests/resources/count-iteration/scopes/transport/check.py",
+      "mode": "100644",
+      "kind": "blob",
+      "object": "3e8234b6960fc37ed46287d2e61bc41021842f58"
+    },
+    {
+      "path": "surface/tests/resources/count-iteration/runtime.py",
+      "mode": "100644",
+      "kind": "blob",
+      "object": "9bbbe0ad968c04bb5d605d8ee414358186b7bc2c"
+    },
+    {
+      "path": "surface/authoring/count-resource/adapters.py",
+      "mode": "100644",
+      "kind": "blob",
+      "object": "abbf59d7f8b169b11cfacf3c2c9f61dfd7367221"
+    },
+    {
+      "path": "surface/tests/resources/count-iteration/reference.py",
+      "mode": "100644",
+      "kind": "blob",
+      "object": "c2dd697e38bb031cb3537694f197ff93d8d6e030"
+    },
+    {
+      "path": "surface/tests/results/Reference.lean",
+      "mode": "100644",
+      "kind": "blob",
+      "object": "010c1b644964c5b718a4d67c8b6ca4414fd719a1"
+    }
+  ],
+  "reason": "Root reviewed the committed #318 lexical-suffix stack repair and four regression methods. Actual isolated Source checks pass74 methods normally/-O; the complete 34-source private product screen preserves APIs, Core and maps. Raw/final8192 budgets, ordinary error priority, fresh-name/charge order and current admission limits remain unchanged. No other compiler, Core, tools or selected helper input changes are approved. Full normal products and actual editor/runtime gates remain separate and unrun; this record grants no native or public facts authority."
+}
