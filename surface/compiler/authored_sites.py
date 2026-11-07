@@ -31,37 +31,61 @@ def _checked_snapshot(checked):
     construction; this is not the future source/provider/compiler freshness seal.
     """
     from .model import Binding, Function, Node, Type
-    active = []
-
     def freeze(value):
-        if value is None or type(value) in (str, int, bool):
-            return value
-        if isinstance(value, Type):
-            return (Type, _ObjectRef(value), freeze(value.root().name))
-        if isinstance(value, Enum):
-            return (type(value), freeze(value.value))
-        if any(item is value for item in active):
-            _fail('correspondence', 'cyclic checked model cannot be indexed')
-        active.append(value)
-        try:
-            if isinstance(value, dict):
-                return (dict, tuple((freeze(k), freeze(v)) for k, v in value.items()))
-            if isinstance(value, (list, tuple, set, frozenset)):
-                return (type(value), tuple(freeze(v) for v in value))
-            if is_dataclass(value):
-                identity = _ObjectRef(value) if isinstance(value, (Binding, Function, Node)) else None
-                return (type(value), identity,
-                        tuple((field.name, freeze(getattr(value, field.name))) for field in fields(value)))
-            _fail('profile', 'unsupported checked metadata in custody index')
-        finally:
-            active.pop()
+        # A flat event stream bounds host stack use for generated continuation
+        # trees. Merely freezing iteratively into nested tuples would still make
+        # snapshot equality recurse through that same unbounded tree depth.
+        output, active = [], set()
+        pending = [('visit', value)]
+        while pending:
+            operation, item = pending.pop()
+            if operation == 'leave':
+                active.remove(item)
+                output.append(('leave',))
+                continue
+            if operation == 'field':
+                output.append(('field', item))
+                continue
+            if item is None or type(item) in (str, int, bool):
+                output.append(('scalar', type(item), item))
+                continue
+            if isinstance(item, Type):
+                output.append(('type', _ObjectRef(item)))
+                pending.append(('visit', item.root().name))
+                continue
+            if isinstance(item, Enum):
+                output.append(('enum', type(item)))
+                pending.append(('visit', item.value))
+                continue
+            identity = id(item)
+            if identity in active:
+                _fail('correspondence', 'cyclic checked model cannot be indexed')
+            active.add(identity)
+            pending.append(('leave', identity))
+            if isinstance(item, dict):
+                output.append(('container', dict, len(item)))
+                for key, child in reversed(tuple(item.items())):
+                    pending.append(('visit', child))
+                    pending.append(('visit', key))
+            elif isinstance(item, (list, tuple, set, frozenset)):
+                output.append(('container', type(item), len(item)))
+                pending.extend(('visit', child) for child in reversed(tuple(item)))
+            elif is_dataclass(item):
+                alias = _ObjectRef(item) if isinstance(item, (Binding, Function, Node)) else None
+                output.append(('dataclass', type(item), alias))
+                for field in reversed(fields(item)):
+                    pending.append(('visit', getattr(item, field.name)))
+                    pending.append(('field', field.name))
+            else:
+                _fail('profile', 'unsupported checked metadata in custody index')
+        return tuple(output)
 
     names = ('source', 'module', 'domains', 'sums', 'resources', 'source_profile',
              'count_resource_profile', 'functions', 'externals', 'calls',
              'variant_bindings', 'variant_providers', 'variant_types',
              'host_schemas', 'core_instances', 'has_word_spans', 'window_callers',
              'pending_resources', 'operation_sinks', 'operation_functions',
-             'operation_roots', 'operation_parameters', '_ownership_validated')
+             'operation_roots', 'operation_parameters', 'single_owner_functions', '_ownership_validated')
     return tuple((name, freeze(getattr(checked, name))) for name in names)
 
 
