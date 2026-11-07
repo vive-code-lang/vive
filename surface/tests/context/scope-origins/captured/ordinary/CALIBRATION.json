@@ -1,0 +1,174 @@
+{
+  "status": "Root-selected source/data plan only; two processes unrun and separately counted from workers",
+  "selection": "Root decision Core65-plan; exact existing historical ELF, no rebuild/variant/tracing dependency",
+  "before_all_workers": true,
+  "environment": {
+    "LC_ALL": "C",
+    "TZ": "UTC"
+  },
+  "cwd": "/tmp/vive-origin-faults-20261107-01",
+  "artifact": {
+    "path": "docs/research/results/surface-custody-context/sealed-query/normal/inputs/declarations.elf",
+    "bytes": 37839408,
+    "blob": "720751b17e2af30bb204c480952f007eec9962aa"
+  },
+  "owner": {
+    "path": "docs/research/results/surface-custody-context/integration/core-integration-private-groups/query-build-record.json",
+    "bytes": 106884,
+    "blob": "94f750fb6cdd88930206e962e282fb6b2fd83474"
+  },
+  "pre_post": [
+    "Verify exact selected ELF bytes/blob/identity/canonical resolution before and after each process; no alternate executable/PATH/build fallback",
+    "Verify exact selected owner record and both regular canonical provider byte objects",
+    "Use group-bounded ordinary process capture with full raw stdout/stderr/returncode; retain first failures",
+    "Do not classify timeout, IO error/status1, missing provider or a Python forced exception as Core65"
+  ],
+  "actors": [
+    {
+      "id": "C-good-Reader",
+      "argv": [
+        "$VIVE_ROOT/docs/research/results/surface-custody-context/sealed-query/normal/inputs/declarations.elf",
+        "--snapshot",
+        "/tmp/vive-origin-faults-20261107-01/providers/reader.vive"
+      ],
+      "provider_fixture": "fixtures/reader.vive",
+      "expected_exit": 0,
+      "expected_stderr": "",
+      "expected_stdout_shape": "Complete integer JSON with one final LF; compare every field/list in expected_snapshot, not a subset",
+      "expected_snapshot": {
+        "version": 1,
+        "entry": "/tmp/vive-origin-faults-20261107-01/providers/reader.vive",
+        "sources": [
+          [
+            "/tmp/vive-origin-faults-20261107-01/providers/reader.vive",
+            "# The representation is module-private because this is a resource.\nresource Reader handle:word\nprivate foreign trusted nounwind proc raw_open c vloop_open in handle?:word data?:word ok handle data err data\nprivate foreign trusted nounwind proc raw_read c vloop_read in handle:word data?:word ok handle data err handle data\nprivate foreign trusted nounwind proc raw_close c vloop_close in handle:word data?:word ok data err data\n\nproc open_reader in resource?:Reader data?:word ok resource data err data\n  locals handle:word\n  call raw_open handle data else refused\n  pack resource handle\n  return ok\nrefused:\n  return err\nend\n\nproc read_reader in resource:Reader data?:word ok resource data err resource data\n  locals handle:word\n  unpack resource handle\n  call raw_read handle data -> read_ok read_error\nread_ok:\n  pack resource handle\n  return ok\nread_error:\n  pack resource handle\n  return err\nend\n\nproc close_reader in resource:Reader data?:word ok data err data\n  locals handle:word\n  unpack resource handle\n  call raw_close handle data else failed\n  return ok\nfailed:\n  return err\nend\n"
+          ]
+        ],
+        "interface": {
+          "procedures": [
+            {
+              "name": "open_reader",
+              "params": [],
+              "keyParams": [],
+              "orderParams": [],
+              "formals": [
+                {
+                  "name": "resource",
+                  "ty": {
+                    "kind": "nominal",
+                    "name": "Reader",
+                    "arguments": []
+                  },
+                  "entry": false,
+                  "ok": true,
+                  "err": false,
+                  "loanFrom": null
+                },
+                {
+                  "name": "data",
+                  "ty": {
+                    "kind": "word"
+                  },
+                  "entry": false,
+                  "ok": true,
+                  "err": true,
+                  "loanFrom": null
+                }
+              ]
+            },
+            {
+              "name": "read_reader",
+              "params": [],
+              "keyParams": [],
+              "orderParams": [],
+              "formals": [
+                {
+                  "name": "resource",
+                  "ty": {
+                    "kind": "nominal",
+                    "name": "Reader",
+                    "arguments": []
+                  },
+                  "entry": true,
+                  "ok": true,
+                  "err": true,
+                  "loanFrom": null
+                },
+                {
+                  "name": "data",
+                  "ty": {
+                    "kind": "word"
+                  },
+                  "entry": false,
+                  "ok": true,
+                  "err": true,
+                  "loanFrom": null
+                }
+              ]
+            },
+            {
+              "name": "close_reader",
+              "params": [],
+              "keyParams": [],
+              "orderParams": [],
+              "formals": [
+                {
+                  "name": "resource",
+                  "ty": {
+                    "kind": "nominal",
+                    "name": "Reader",
+                    "arguments": []
+                  },
+                  "entry": true,
+                  "ok": false,
+                  "err": false,
+                  "loanFrom": null
+                },
+                {
+                  "name": "data",
+                  "ty": {
+                    "kind": "word"
+                  },
+                  "entry": false,
+                  "ok": true,
+                  "err": true,
+                  "loanFrom": null
+                }
+              ]
+            }
+          ],
+          "nominals": [
+            {
+              "name": "Reader",
+              "params": [],
+              "resource": true,
+              "hostOwned": false,
+              "constructible": false,
+              "anchor": null,
+              "fields": []
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "C-bogus-Core65",
+      "argv": [
+        "$VIVE_ROOT/docs/research/results/surface-custody-context/sealed-query/normal/inputs/declarations.elf",
+        "--snapshot",
+        "/tmp/vive-origin-faults-20261107-01/providers/bad.vive"
+      ],
+      "provider_fixture": "fixtures/bad-provider.vive",
+      "expected_exit": 65,
+      "expected_stdout": "",
+      "expected_stderr": "/tmp/vive-origin-faults-20261107-01/providers/bad.vive: line 1: expected an import, type, record, resource, procedure, method, binding, table or map declaration\n"
+    }
+  ],
+  "limits": "These direct artifact exits/streams calibrate selected artifact+input. The worker subsequently uses unchanged sealed helper/profile and its provider-rejected response is distinct evidence; no independently observed worker-child exit or client/provider-operation native runtime follows.",
+  "bounds": {
+    "seconds": 120,
+    "stdout_bytes": 33554432,
+    "stderr_bytes": 65536,
+    "meaning": "Existing query ceilings; keep full streams or fail. The outer captured-W16384 cap is a separate gate, not a direct-Core metadata formatter."
+  }
+}

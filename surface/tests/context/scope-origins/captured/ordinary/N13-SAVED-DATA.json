@@ -1,0 +1,1373 @@
+{
+  "status": "Reused informed saved-data controls only; no new worker or causal source/loader fault",
+  "original_group": "N13",
+  "positive_corpus": {
+    "source_revision": "03912cf88eb880ec52f62c5d52cc8f1214446d4c",
+    "report_blob": "6a86521b690d18edd88537544a814cd5b25c5120",
+    "report_bytes": 61426,
+    "selected_relative": "mode-{mode}/shadow/run/5",
+    "stdout_bytes": 9281,
+    "mode0_stdout_blob": "48397463d1735f7c631a6e46afbbe0e63f2b256f",
+    "mode1_stdout_blob": "7a2b33e3c3c74468c952a73b9ebdf69e7ede2df6",
+    "locator": "Root-selected immutable original corpus or independently verified restore; no writes to original"
+  },
+  "rules": [
+    "For every alteration, first validate its unchanged complete positive W; use a fresh copied data object for the fault",
+    "Copy bytes/data before each alteration; never edit original corpus",
+    "Require exact ReceiverError reason after full frame/runtime checks; no generic ValueError count",
+    "Keep old runtime910/source labels and original case_root association; new fault paths do not reinterpret saved old W"
+  ],
+  "per_mode": {
+    "owner_shadow_swap": 1,
+    "descriptor_component_removals": 13,
+    "descriptor_leaf_changes": 142,
+    "total": 156
+  },
+  "expected_owner_shadow_reason": "facts",
+  "owner_shadow_operation": "Set facts.live[0] to a copy of facts.name_resolution.h; leave other fact fields unchanged",
+  "descriptor_components": [
+    "kind",
+    "public_revision",
+    "capture",
+    "source",
+    "provider",
+    "query",
+    "selection",
+    "source_profile",
+    "source_graph_limits",
+    "limits",
+    "anchor",
+    "origins",
+    "trust"
+  ],
+  "expected_descriptor_reason": "dependencies",
+  "descriptor_leaf_operations": [
+    {
+      "path": [
+        "trust"
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "origins",
+        "checked_source_profile"
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "origins",
+        "parse_source_name"
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "origins",
+        "trace_authored_origins"
+      ],
+      "original_type": "bool",
+      "operation": "not"
+    },
+    {
+      "path": [
+        "origins",
+        "kind"
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "anchor"
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "limits",
+        "query_seconds"
+      ],
+      "original_type": "int",
+      "operation": "add1"
+    },
+    {
+      "path": [
+        "limits",
+        "query_stderr"
+      ],
+      "original_type": "int",
+      "operation": "add1"
+    },
+    {
+      "path": [
+        "limits",
+        "query_stdout"
+      ],
+      "original_type": "int",
+      "operation": "add1"
+    },
+    {
+      "path": [
+        "limits",
+        "provider_bytes"
+      ],
+      "original_type": "int",
+      "operation": "add1"
+    },
+    {
+      "path": [
+        "limits",
+        "provider_files"
+      ],
+      "original_type": "int",
+      "operation": "add1"
+    },
+    {
+      "path": [
+        "limits",
+        "max_walk_entries"
+      ],
+      "original_type": "int",
+      "operation": "add1"
+    },
+    {
+      "path": [
+        "limits",
+        "max_bindings"
+      ],
+      "original_type": "int",
+      "operation": "add1"
+    },
+    {
+      "path": [
+        "source_graph_limits",
+        "per_file_bytes"
+      ],
+      "original_type": "int",
+      "operation": "add1"
+    },
+    {
+      "path": [
+        "source_graph_limits",
+        "depth"
+      ],
+      "original_type": "int",
+      "operation": "add1"
+    },
+    {
+      "path": [
+        "source_graph_limits",
+        "bytes"
+      ],
+      "original_type": "int",
+      "operation": "add1"
+    },
+    {
+      "path": [
+        "source_graph_limits",
+        "modules"
+      ],
+      "original_type": "int",
+      "operation": "add1"
+    },
+    {
+      "path": [
+        "source_profile"
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "selection",
+        "head_span",
+        3
+      ],
+      "original_type": "int",
+      "operation": "add1"
+    },
+    {
+      "path": [
+        "selection",
+        "head_span",
+        2
+      ],
+      "original_type": "int",
+      "operation": "add1"
+    },
+    {
+      "path": [
+        "selection",
+        "head_span",
+        1
+      ],
+      "original_type": "int",
+      "operation": "add1"
+    },
+    {
+      "path": [
+        "selection",
+        "head_span",
+        0
+      ],
+      "original_type": "int",
+      "operation": "add1"
+    },
+    {
+      "path": [
+        "selection",
+        "statement"
+      ],
+      "original_type": "int",
+      "operation": "add1"
+    },
+    {
+      "path": [
+        "selection",
+        "function_span",
+        3
+      ],
+      "original_type": "int",
+      "operation": "add1"
+    },
+    {
+      "path": [
+        "selection",
+        "function_span",
+        2
+      ],
+      "original_type": "int",
+      "operation": "add1"
+    },
+    {
+      "path": [
+        "selection",
+        "function_span",
+        1
+      ],
+      "original_type": "int",
+      "operation": "add1"
+    },
+    {
+      "path": [
+        "selection",
+        "function_span",
+        0
+      ],
+      "original_type": "int",
+      "operation": "add1"
+    },
+    {
+      "path": [
+        "selection",
+        "function"
+      ],
+      "original_type": "int",
+      "operation": "add1"
+    },
+    {
+      "path": [
+        "query",
+        "authority"
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "query",
+        "requested_build_record"
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "query",
+        "requested_artifact"
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "query",
+        "checked_queries"
+      ],
+      "original_type": "int",
+      "operation": "add1"
+    },
+    {
+      "path": [
+        "query",
+        "historical_Core_tree"
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "query",
+        "historical_build"
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "query",
+        "build_record_blob"
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "query",
+        "artifact_bytes"
+      ],
+      "original_type": "int",
+      "operation": "add1"
+    },
+    {
+      "path": [
+        "query",
+        "artifact_blob"
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "provider",
+        "interface_bytes"
+      ],
+      "original_type": "int",
+      "operation": "add1"
+    },
+    {
+      "path": [
+        "provider",
+        "interface_blob"
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "provider",
+        "files",
+        0,
+        "blob"
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "provider",
+        "files",
+        0,
+        "bytes"
+      ],
+      "original_type": "int",
+      "operation": "add1"
+    },
+    {
+      "path": [
+        "provider",
+        "files",
+        0,
+        "canonical"
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "provider",
+        "canonical_entry"
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "provider",
+        "requested"
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "source",
+        "files",
+        0,
+        "blob"
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "source",
+        "files",
+        0,
+        "bytes"
+      ],
+      "original_type": "int",
+      "operation": "add1"
+    },
+    {
+      "path": [
+        "source",
+        "files",
+        0,
+        "canonical"
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "source",
+        "files",
+        0,
+        "logical"
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "source",
+        "canonical_entry"
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "source",
+        "requested"
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "capture",
+        "objects",
+        42,
+        1
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "capture",
+        "objects",
+        42,
+        0
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "capture",
+        "objects",
+        41,
+        1
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "capture",
+        "objects",
+        41,
+        0
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "capture",
+        "objects",
+        40,
+        1
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "capture",
+        "objects",
+        40,
+        0
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "capture",
+        "objects",
+        39,
+        1
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "capture",
+        "objects",
+        39,
+        0
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "capture",
+        "objects",
+        38,
+        1
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "capture",
+        "objects",
+        38,
+        0
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "capture",
+        "objects",
+        37,
+        1
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "capture",
+        "objects",
+        37,
+        0
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "capture",
+        "objects",
+        36,
+        1
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "capture",
+        "objects",
+        36,
+        0
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "capture",
+        "objects",
+        35,
+        1
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "capture",
+        "objects",
+        35,
+        0
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "capture",
+        "objects",
+        34,
+        1
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "capture",
+        "objects",
+        34,
+        0
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "capture",
+        "objects",
+        33,
+        1
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "capture",
+        "objects",
+        33,
+        0
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "capture",
+        "objects",
+        32,
+        1
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "capture",
+        "objects",
+        32,
+        0
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "capture",
+        "objects",
+        31,
+        1
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "capture",
+        "objects",
+        31,
+        0
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "capture",
+        "objects",
+        30,
+        1
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "capture",
+        "objects",
+        30,
+        0
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "capture",
+        "objects",
+        29,
+        1
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "capture",
+        "objects",
+        29,
+        0
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "capture",
+        "objects",
+        28,
+        1
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "capture",
+        "objects",
+        28,
+        0
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "capture",
+        "objects",
+        27,
+        1
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "capture",
+        "objects",
+        27,
+        0
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "capture",
+        "objects",
+        26,
+        1
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "capture",
+        "objects",
+        26,
+        0
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "capture",
+        "objects",
+        25,
+        1
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "capture",
+        "objects",
+        25,
+        0
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "capture",
+        "objects",
+        24,
+        1
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "capture",
+        "objects",
+        24,
+        0
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "capture",
+        "objects",
+        23,
+        1
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "capture",
+        "objects",
+        23,
+        0
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "capture",
+        "objects",
+        22,
+        1
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "capture",
+        "objects",
+        22,
+        0
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "capture",
+        "objects",
+        21,
+        1
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "capture",
+        "objects",
+        21,
+        0
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "capture",
+        "objects",
+        20,
+        1
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "capture",
+        "objects",
+        20,
+        0
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "capture",
+        "objects",
+        19,
+        1
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "capture",
+        "objects",
+        19,
+        0
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "capture",
+        "objects",
+        18,
+        1
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "capture",
+        "objects",
+        18,
+        0
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "capture",
+        "objects",
+        17,
+        1
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "capture",
+        "objects",
+        17,
+        0
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "capture",
+        "objects",
+        16,
+        1
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "capture",
+        "objects",
+        16,
+        0
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "capture",
+        "objects",
+        15,
+        1
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "capture",
+        "objects",
+        15,
+        0
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "capture",
+        "objects",
+        14,
+        1
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "capture",
+        "objects",
+        14,
+        0
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "capture",
+        "objects",
+        13,
+        1
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "capture",
+        "objects",
+        13,
+        0
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "capture",
+        "objects",
+        12,
+        1
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "capture",
+        "objects",
+        12,
+        0
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "capture",
+        "objects",
+        11,
+        1
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "capture",
+        "objects",
+        11,
+        0
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "capture",
+        "objects",
+        10,
+        1
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "capture",
+        "objects",
+        10,
+        0
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "capture",
+        "objects",
+        9,
+        1
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "capture",
+        "objects",
+        9,
+        0
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "capture",
+        "objects",
+        8,
+        1
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "capture",
+        "objects",
+        8,
+        0
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "capture",
+        "objects",
+        7,
+        1
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "capture",
+        "objects",
+        7,
+        0
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "capture",
+        "objects",
+        6,
+        1
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "capture",
+        "objects",
+        6,
+        0
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "capture",
+        "objects",
+        5,
+        1
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "capture",
+        "objects",
+        5,
+        0
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "capture",
+        "objects",
+        4,
+        1
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "capture",
+        "objects",
+        4,
+        0
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "capture",
+        "objects",
+        3,
+        1
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "capture",
+        "objects",
+        3,
+        0
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "capture",
+        "objects",
+        2,
+        1
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "capture",
+        "objects",
+        2,
+        0
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "capture",
+        "objects",
+        1,
+        1
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "capture",
+        "objects",
+        1,
+        0
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "capture",
+        "objects",
+        0,
+        1
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "capture",
+        "objects",
+        0,
+        0
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "capture",
+        "compiler_revision"
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "capture",
+        "source_bytes"
+      ],
+      "original_type": "int",
+      "operation": "add1"
+    },
+    {
+      "path": [
+        "capture",
+        "member_count"
+      ],
+      "original_type": "int",
+      "operation": "add1"
+    },
+    {
+      "path": [
+        "capture",
+        "installation"
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    },
+    {
+      "path": [
+        "public_revision"
+      ],
+      "original_type": "bool",
+      "operation": "not"
+    },
+    {
+      "path": [
+        "kind"
+      ],
+      "original_type": "str",
+      "operation": "append!"
+    }
+  ],
+  "new_workers": 0,
+  "existing_manual_180": "The earlier180 pure/manual corruptions stay retained separately; these156 are an informed reused actual-saved-data subset, not additional independent histories or full13-group qualification"
+}

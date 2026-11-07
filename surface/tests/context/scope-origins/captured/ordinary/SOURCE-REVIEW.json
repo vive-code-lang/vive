@@ -1,0 +1,133 @@
+{
+  "status": "Pinned source and data review only; no language imports, requests or targets",
+  "captured_rows": [
+    {
+      "module": "surface.compiler.authored_sites",
+      "physical": "surface/compiler/authored_sites.py",
+      "logical": "surface/compiler/authored_sites.py",
+      "package": false,
+      "git": "5408a710bedab77964115d64e59d782ee22d65cc",
+      "blob": "cd6418605ec5b89e80e1065b6f3390bdb14a02f9",
+      "bytes": 21379
+    },
+    {
+      "module": "surface.compiler.checking",
+      "physical": "surface/compiler/checking.py",
+      "logical": "surface/compiler/checking.py",
+      "package": false,
+      "git": "5408a710bedab77964115d64e59d782ee22d65cc",
+      "blob": "beadf9df5a3d95f52b5ab2c59d9382935d8c6bf8",
+      "bytes": 46288
+    },
+    {
+      "module": "surface.compiler.custody_facts",
+      "physical": "surface/compiler/custody_facts.py",
+      "logical": "surface/compiler/custody_facts.py",
+      "package": false,
+      "git": "5408a710bedab77964115d64e59d782ee22d65cc",
+      "blob": "580149d16a16476504acf0b3b2a331e00aa7e26d",
+      "bytes": 6092
+    },
+    {
+      "module": "surface.compiler.failure_scopes",
+      "physical": "surface/compiler/failure_scopes.py",
+      "logical": "surface/compiler/failure_scopes.py",
+      "package": false,
+      "git": "5408a710bedab77964115d64e59d782ee22d65cc",
+      "blob": "1608a04cef11023ca34c7cb312829f04f9bdbd5e",
+      "bytes": 29051
+    },
+    {
+      "module": "surface.compiler.model",
+      "physical": "surface/compiler/model.py",
+      "logical": "surface/compiler/model.py",
+      "package": false,
+      "git": "5408a710bedab77964115d64e59d782ee22d65cc",
+      "blob": "deb7e40240680767f083cfdbdff5c412e4edfc70",
+      "bytes": 3950
+    },
+    {
+      "module": "surface.compiler.modules",
+      "physical": "surface/compiler/modules.py",
+      "logical": "surface/compiler/modules.py",
+      "package": false,
+      "git": "5408a710bedab77964115d64e59d782ee22d65cc",
+      "blob": "6b0506558ed3a3ca9215f39f8d5b046b8690507d",
+      "bytes": 30619
+    },
+    {
+      "module": "surface.compiler.scope_origins",
+      "physical": "surface/compiler/scope_origins.py",
+      "logical": "surface/compiler/scope_origins.py",
+      "package": false,
+      "git": "5408a710bedab77964115d64e59d782ee22d65cc",
+      "blob": "e9685ab45fe44b5d32b0df6405ef9bdf8f45abac",
+      "bytes": 43014
+    },
+    {
+      "module": "surface.tools.checked_snapshot",
+      "physical": "surface/tools/checked_snapshot.py",
+      "logical": "surface/tools/checked_snapshot.py",
+      "package": false,
+      "git": "eff28c08313aff05e133bcaa17e673047f3c84f8",
+      "blob": "369cd54e2a03c70c76e0c042903d10fd2382ac05",
+      "bytes": 6740
+    },
+    {
+      "module": "surface.tools.profile_data",
+      "physical": "surface/tests/context/scope-origins/captured/profile_data.py",
+      "logical": "surface/tools/profile_data.py",
+      "package": false,
+      "git": "f1491150857d281e6fac8273ee58ff7100331635",
+      "blob": "2209228827127beed386f5f3639a7f333c2b0544",
+      "bytes": 4889
+    },
+    {
+      "module": "surface.tools.sealed_query",
+      "physical": "surface/tools/sealed_query.py",
+      "logical": "surface/tools/sealed_query.py",
+      "package": false,
+      "git": "eff28c08313aff05e133bcaa17e673047f3c84f8",
+      "blob": "091972361b7212cff22eff0493656db08f156a5f",
+      "bytes": 11606
+    },
+    {
+      "module": "surface.tools.worker",
+      "physical": "surface/tests/context/scope-origins/captured/worker.py",
+      "logical": "surface/tools/worker.py",
+      "package": false,
+      "git": "f1491150857d281e6fac8273ee58ff7100331635",
+      "blob": "f96296d864d66c7a50ed77a59451a8fdb1533a64",
+      "bytes": 14443
+    }
+  ],
+  "historical_Core": {
+    "git": "540c6c0c66f4e9baa93104aa3425f636ea90939b",
+    "paths": [
+      "core/tools/CompiledDeclarations.lean",
+      "core/Vive/Core/Declarations/Projection.lean",
+      "core/Vive/Source/Module.lean",
+      "core/Vive/Frontend.lean",
+      "core/Vive/Core/Syntax/RawProc.lean"
+    ],
+    "reason": "regular bogus file has no IO/import failure; Source parse creates unknown declaration; Frontend returns Result.error; command prints diagnostic and returns65; sealed snapshot maps only65 to ProviderRejected"
+  },
+  "precedence": [
+    "captured imports and _installation precede _request",
+    "_integer_json precedes request key/selection/limit shape",
+    "source path resolve and record read precede SealedQuery.capture",
+    "record approval hash precedes record JSON and artifact open; artifact digest precedes ELF magic",
+    "actual query1 plus checked snapshot precedes CoreLibrary and complete Graph checking",
+    "ordinary Diagnostic precedes index/collector; Graph.check marks successful outside-pilot profile unavailable only after ordinary checking",
+    "ScopeIndex.select precedes collect; collect repeats whole custody and fails closed on binding/walk budget before query2",
+    "only successful collection constructs descriptor/result then actual query2 and all final guards",
+    "outer bootstrap constructs complete W before16384-byte admission; reply-budget replaces it with exact52-byte frame"
+  ],
+  "no_claims": [
+    "No new ordinary fault input has been run",
+    "No actual Core65 control from a forced exception",
+    "No Source diagnostic/profile/budget count from missing provider or wrong earlier refusal",
+    "No independent inner process observer/query count from a source prediction",
+    "No modified captured member or worker hook authorized"
+  ]
+}

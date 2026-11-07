@@ -1,0 +1,143 @@
+{
+  "status": "private manual/source-review freeze before fault driver or target authorization",
+  "source_approval_git": "29ceb84e8f7352fdcfb1dfd5069b660d1dec589c",
+  "runtime_selection_git": "91018afd83d47c70610454e6e961c6d5bd267aed",
+  "completed_positive_source": "03912cf88eb880ec52f62c5d52cc8f1214446d4c",
+  "groups": "selected N01/N02/N03/N05/N08/N11/N12/N13, not complete13",
+  "planned_direct_calibrations": 2,
+  "planned_workers": 40,
+  "planned_outer_process_actors": 42,
+  "mechanical_JSON_hash_count_checks": "pass",
+  "fault_driver_authored": false,
+  "shared_edits_or_commits": 0,
+  "modified_executable_members": 0,
+  "files": [
+    {
+      "path": "ARTIFACT-DERIVATIONS.json",
+      "bytes": 1218,
+      "blob": "5936a77673113d72072881304321a961dc9080b9",
+      "sha256": "d316f9ebeca95fddffdbe51c9d1dd3c85ba4f1a197a9b65cad097fe61f80600d"
+    },
+    {
+      "path": "CALIBRATION.json",
+      "bytes": 7226,
+      "blob": "318dcd682d7c1c035e8afd0fd81ec888783a8fe8",
+      "sha256": "130423a12fd42ef1f9f1395ba661bec6d6b0b675fafaaff0ad2a2c0b2c5410f3"
+    },
+    {
+      "path": "CASES.json",
+      "bytes": 30048,
+      "blob": "215d28de7d58f97dd977e69d48473cfc8b3b4172",
+      "sha256": "f51be13373500511d7308800ff379c3e2a1eac9caf4ad3b4e8335a7fb3b0ff38"
+    },
+    {
+      "path": "COUNTS.json",
+      "bytes": 1646,
+      "blob": "53ef816f6a3d3b2b3a9cb6e07fc9396ccf349ba9",
+      "sha256": "1f7776cf16a9a165e22edd7b4820f8f8fe66c7eb008f48eba4b05db5615979b4"
+    },
+    {
+      "path": "FIXTURES.json",
+      "bytes": 1496,
+      "blob": "84f6ab3c91751e4371a455e9e3b0484c8b62de4e",
+      "sha256": "512efe8522537f7973e8f86c4c56bd16b831ecad5198e830a165d5a8aaa43a04"
+    },
+    {
+      "path": "FRAME-PREDICTION.json",
+      "bytes": 4754,
+      "blob": "2bbb002ee43a37914d5bcc9aa272afc790e7da93",
+      "sha256": "59fcf4ca66ee16e3ca9b70c54156131a282a2d46bb05570571386aae7ca52dc9"
+    },
+    {
+      "path": "HANDOFF.md",
+      "bytes": 3708,
+      "blob": "1cab172d00d044ace3d3e382413d5b99c95d34f8",
+      "sha256": "a141e91bfb78aac74748c8cb729faa0bb0e909185dd80e975f149b26c5ab89b8"
+    },
+    {
+      "path": "N05-ASSOCIATION.json",
+      "bytes": 994,
+      "blob": "f358fa92502045155717cb113a47a91162fbc58c",
+      "sha256": "dcdccd167ad05a2ca55668bc8a28b73ac4e203c9bb647288cfb332d7faa39456"
+    },
+    {
+      "path": "N13-SAVED-DATA.json",
+      "bytes": 23360,
+      "blob": "3e676500e63140385dc4e59c6c2db01d4c2eaecc",
+      "sha256": "ca8ee985e261cfe179e34d953e63cbb4a90c7412544dc3e624337e0acd0879fb"
+    },
+    {
+      "path": "PLAN.md",
+      "bytes": 11568,
+      "blob": "5d7e33b274dd53cd4fe241cfdd233a0345a36d4e",
+      "sha256": "1b2b7acacdcb2ea337c383c06c99e3b5d5e2f4965cef56ec4216d439d32a03ba"
+    },
+    {
+      "path": "SOURCE-REVIEW.json",
+      "bytes": 5538,
+      "blob": "98b3d55200e13dd168b06e7a2039804d16b0b5c1",
+      "sha256": "e0f90f91c4f544bd56baefa79f8152c6c8b77150ef14edf8f7dfa0e6384d8ece"
+    },
+    {
+      "path": "STAGES.json",
+      "bytes": 3310,
+      "blob": "bae5316ecc790b99c843406346ca031cb33c6d2d",
+      "sha256": "026c2fc9a63d17eb67cd6b376fd4eb5c8c704367eb300d7e7f22cfe22b0ddb4d"
+    },
+    {
+      "path": "fixtures/after.vive",
+      "bytes": 769,
+      "blob": "8a75c0f9c17270ab690a26f54faa8486896d659d",
+      "sha256": "4ac345041ba44bce5dfe504f10da60a54c339b3c8d966c6276d6ff38c3293e91"
+    },
+    {
+      "path": "fixtures/bad-provider.vive",
+      "bytes": 6,
+      "blob": "5ffba7b57dc7af00e29b1a598d1c56c2ed3b9ebd",
+      "sha256": "7056e94d4dd347c0408f8f6b661397af029363c54cf81af465c1d469f435f1b0"
+    },
+    {
+      "path": "fixtures/before.vive",
+      "bytes": 773,
+      "blob": "37b0feab81b919c1cc545c903c25c3dfe1d0cb08",
+      "sha256": "ed5374df90e4dc8697117e19a7608077797bd5fd01c971aeefda3abfcbd47e85"
+    },
+    {
+      "path": "fixtures/bool.vive",
+      "bytes": 48,
+      "blob": "206324ce14e0b8142d8bdeb122ca8ead12ee491d",
+      "sha256": "6ddba2a31fabbb17e9e609562b2beae4d405d0a6e9d94ed9fd353d3c435ae12f"
+    },
+    {
+      "path": "fixtures/reader.vive",
+      "bytes": 1091,
+      "blob": "aa3cdb92e5f1d93ce57dcd991b9fdff7f07fb614",
+      "sha256": "55ed190a946e374c49430617779e64af197e9759cc7b527e6d551e0f69a1d5fa"
+    },
+    {
+      "path": "fixtures/scalar/dep.vive",
+      "bytes": 48,
+      "blob": "d3f87aa80bd8285feb6a7a868ff0cc43d3585983",
+      "sha256": "3e474284fdb9ed6c734814fe38aaaab2fe0ec5753c49b1a4f2b1c709ad278f18"
+    },
+    {
+      "path": "fixtures/scalar/entry.vive",
+      "bytes": 70,
+      "blob": "e48be0c5dcf2a4f8837c98bf488ad5436fb1e8c5",
+      "sha256": "78a837d394e26c3d11a226c976669a634de80466d168f325076e1d5ab6fc1dff"
+    },
+    {
+      "path": "fixtures/shadow.vive",
+      "bytes": 507,
+      "blob": "8b2e480b29864f7e88526320847ef6366e901daa",
+      "sha256": "31e174b79dfecbf44987a5d1275c877b34a5684e0083386cceb89f1f72d82bd0"
+    },
+    {
+      "path": "fixtures/unused-name.vive",
+      "bytes": 775,
+      "blob": "498b53785589e2e37108e5e7cd8e411d04bf52ee",
+      "sha256": "45f729baa4dad7ffc68e9bd466213389ccd533e4f92597f0b4ac55006d955053"
+    }
+  ],
+  "requests_language_imports_queries_target_builds_client_native_model_executions": 0
+}

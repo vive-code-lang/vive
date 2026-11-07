@@ -1,0 +1,834 @@
+{
+  "status": "manually frozen proposed request data only; no requests sent or driver written",
+  "fault_root": "/tmp/vive-origin-faults-20261107-01",
+  "vive_root_binding": "Bind $VIVE_ROOT only for selected artifact/owner paths before requests; Root must separately freeze new fault path association instead of changing runtime910/old corpus",
+  "positives": [
+    {
+      "id": "P-empty-0",
+      "fact": "before/worker/0",
+      "fixture": "fixtures/before.vive",
+      "request": {
+        "schema": "internal-captured-bridge-request/1",
+        "source": "/tmp/vive-origin-faults-20261107-01/pair/source.vive",
+        "provider": "/tmp/vive-origin-faults-20261107-01/providers/reader.vive",
+        "artifact": "$VIVE_ROOT/docs/research/results/surface-custody-context/sealed-query/normal/inputs/declarations.elf",
+        "build_record": "$VIVE_ROOT/docs/research/results/surface-custody-context/integration/core-integration-private-groups/query-build-record.json",
+        "selection": {
+          "function": 3,
+          "function_span": [
+            11,
+            1,
+            11,
+            7
+          ],
+          "statement": 0,
+          "head_span": [
+            12,
+            3,
+            12,
+            8
+          ]
+        },
+        "limits": {
+          "max_bindings": 0
+        }
+      }
+    },
+    {
+      "id": "P-owner-1",
+      "fact": "before/worker/2",
+      "fixture": "fixtures/before.vive",
+      "request": {
+        "schema": "internal-captured-bridge-request/1",
+        "source": "/tmp/vive-origin-faults-20261107-01/pair/source.vive",
+        "provider": "/tmp/vive-origin-faults-20261107-01/providers/reader.vive",
+        "artifact": "$VIVE_ROOT/docs/research/results/surface-custody-context/sealed-query/normal/inputs/declarations.elf",
+        "build_record": "$VIVE_ROOT/docs/research/results/surface-custody-context/integration/core-integration-private-groups/query-build-record.json",
+        "selection": {
+          "function": 3,
+          "function_span": [
+            11,
+            1,
+            11,
+            7
+          ],
+          "statement": 2,
+          "head_span": [
+            13,
+            34,
+            13,
+            40
+          ]
+        },
+        "limits": {
+          "max_bindings": 1
+        }
+      }
+    },
+    {
+      "id": "P-shadow-2",
+      "fact": "shadow/run/5",
+      "fixture": "fixtures/shadow.vive",
+      "request": {
+        "schema": "internal-captured-bridge-request/1",
+        "source": "/tmp/vive-origin-faults-20261107-01/shadow.vive",
+        "provider": "/tmp/vive-origin-faults-20261107-01/providers/reader.vive",
+        "artifact": "$VIVE_ROOT/docs/research/results/surface-custody-context/sealed-query/normal/inputs/declarations.elf",
+        "build_record": "$VIVE_ROOT/docs/research/results/surface-custody-context/integration/core-integration-private-groups/query-build-record.json",
+        "selection": {
+          "function": 3,
+          "function_span": [
+            10,
+            5,
+            10,
+            8
+          ],
+          "statement": 5,
+          "head_span": [
+            15,
+            5,
+            15,
+            9
+          ]
+        },
+        "limits": {
+          "max_bindings": 2
+        }
+      }
+    },
+    {
+      "id": "P-short-0",
+      "fact": "before/worker/0",
+      "fixture": "fixtures/before.vive",
+      "request": {
+        "schema": "internal-captured-bridge-request/1",
+        "source": "/tmp/vive-origin-faults-20261107-01/short/pair/source.vive",
+        "provider": "/tmp/vive-origin-faults-20261107-01/providers/reader.vive",
+        "artifact": "$VIVE_ROOT/docs/research/results/surface-custody-context/sealed-query/normal/inputs/declarations.elf",
+        "build_record": "$VIVE_ROOT/docs/research/results/surface-custody-context/integration/core-integration-private-groups/query-build-record.json",
+        "selection": {
+          "function": 3,
+          "function_span": [
+            11,
+            1,
+            11,
+            7
+          ],
+          "statement": 0,
+          "head_span": [
+            12,
+            3,
+            12,
+            8
+          ]
+        },
+        "limits": {
+          "max_bindings": 0
+        }
+      }
+    }
+  ],
+  "negative_workers": [
+    {
+      "id": "N01-extra-trace",
+      "original_group": "N01",
+      "request": {
+        "schema": "internal-captured-bridge-request/1",
+        "source": "/tmp/vive-origin-faults-20261107-01/pair/source.vive",
+        "provider": "/tmp/vive-origin-faults-20261107-01/providers/reader.vive",
+        "artifact": "$VIVE_ROOT/docs/research/results/surface-custody-context/sealed-query/normal/inputs/declarations.elf",
+        "build_record": "$VIVE_ROOT/docs/research/results/surface-custody-context/integration/core-integration-private-groups/query-build-record.json",
+        "selection": {
+          "function": 3,
+          "function_span": [
+            11,
+            1,
+            11,
+            7
+          ],
+          "statement": 2,
+          "head_span": [
+            13,
+            34,
+            13,
+            40
+          ]
+        },
+        "limits": {
+          "max_bindings": 1
+        },
+        "trace_authored_origins": true
+      },
+      "source_fixture": "fixtures/before.vive",
+      "positive_anchor": "P-owner-1",
+      "first_trustworthy_stage": "_request required-key set before path resolution/record capture/query",
+      "expected_query_attempts_from_source": 0,
+      "expected_loaded_set": "L17",
+      "expected_outer_exit": 0,
+      "expected_outer_stderr": "",
+      "expected_inner": {
+        "status": "unavailable",
+        "reason": "request-schema",
+        "core_admission": "not-run"
+      }
+    },
+    {
+      "id": "N01-extra-limit",
+      "original_group": "N01",
+      "request": {
+        "schema": "internal-captured-bridge-request/1",
+        "source": "/tmp/vive-origin-faults-20261107-01/pair/source.vive",
+        "provider": "/tmp/vive-origin-faults-20261107-01/providers/reader.vive",
+        "artifact": "$VIVE_ROOT/docs/research/results/surface-custody-context/sealed-query/normal/inputs/declarations.elf",
+        "build_record": "$VIVE_ROOT/docs/research/results/surface-custody-context/integration/core-integration-private-groups/query-build-record.json",
+        "selection": {
+          "function": 3,
+          "function_span": [
+            11,
+            1,
+            11,
+            7
+          ],
+          "statement": 2,
+          "head_span": [
+            13,
+            34,
+            13,
+            40
+          ]
+        },
+        "limits": {
+          "max_bindings": 1,
+          "max_reply_utf8_bytes": 16384
+        }
+      },
+      "source_fixture": "fixtures/before.vive",
+      "positive_anchor": "P-owner-1",
+      "first_trustworthy_stage": "_request limit-key set before query",
+      "expected_query_attempts_from_source": 0,
+      "expected_loaded_set": "L17",
+      "expected_outer_exit": 0,
+      "expected_outer_stderr": "",
+      "expected_inner": {
+        "status": "unavailable",
+        "reason": "limit-schema",
+        "core_admission": "not-run"
+      }
+    },
+    {
+      "id": "N01-Boolean-function",
+      "original_group": "N01",
+      "request": {
+        "schema": "internal-captured-bridge-request/1",
+        "source": "/tmp/vive-origin-faults-20261107-01/pair/source.vive",
+        "provider": "/tmp/vive-origin-faults-20261107-01/providers/reader.vive",
+        "artifact": "$VIVE_ROOT/docs/research/results/surface-custody-context/sealed-query/normal/inputs/declarations.elf",
+        "build_record": "$VIVE_ROOT/docs/research/results/surface-custody-context/integration/core-integration-private-groups/query-build-record.json",
+        "selection": {
+          "function": true,
+          "function_span": [
+            11,
+            1,
+            11,
+            7
+          ],
+          "statement": 2,
+          "head_span": [
+            13,
+            34,
+            13,
+            40
+          ]
+        },
+        "limits": {
+          "max_bindings": 1
+        }
+      },
+      "source_fixture": "fixtures/before.vive",
+      "positive_anchor": "P-owner-1",
+      "first_trustworthy_stage": "_request exact integer selection check before query",
+      "expected_query_attempts_from_source": 0,
+      "expected_loaded_set": "L17",
+      "expected_outer_exit": 0,
+      "expected_outer_stderr": "",
+      "expected_inner": {
+        "status": "unavailable",
+        "reason": "selection-schema",
+        "core_admission": "not-run"
+      }
+    },
+    {
+      "id": "N01-float-span",
+      "original_group": "N01",
+      "request": {
+        "schema": "internal-captured-bridge-request/1",
+        "source": "/tmp/vive-origin-faults-20261107-01/pair/source.vive",
+        "provider": "/tmp/vive-origin-faults-20261107-01/providers/reader.vive",
+        "artifact": "$VIVE_ROOT/docs/research/results/surface-custody-context/sealed-query/normal/inputs/declarations.elf",
+        "build_record": "$VIVE_ROOT/docs/research/results/surface-custody-context/integration/core-integration-private-groups/query-build-record.json",
+        "selection": {
+          "function": 3,
+          "function_span": [
+            11.0,
+            1,
+            11,
+            7
+          ],
+          "statement": 2,
+          "head_span": [
+            13,
+            34,
+            13,
+            40
+          ]
+        },
+        "limits": {
+          "max_bindings": 1
+        }
+      },
+      "source_fixture": "fixtures/before.vive",
+      "positive_anchor": "P-owner-1",
+      "first_trustworthy_stage": "_integer_json walk before request shape/query",
+      "expected_query_attempts_from_source": 0,
+      "expected_loaded_set": "L17",
+      "expected_outer_exit": 0,
+      "expected_outer_stderr": "",
+      "expected_inner": {
+        "status": "unavailable",
+        "reason": "integer-JSON-profile",
+        "core_admission": "not-run"
+      }
+    },
+    {
+      "id": "N01-Boolean-limit",
+      "original_group": "N01",
+      "request": {
+        "schema": "internal-captured-bridge-request/1",
+        "source": "/tmp/vive-origin-faults-20261107-01/pair/source.vive",
+        "provider": "/tmp/vive-origin-faults-20261107-01/providers/reader.vive",
+        "artifact": "$VIVE_ROOT/docs/research/results/surface-custody-context/sealed-query/normal/inputs/declarations.elf",
+        "build_record": "$VIVE_ROOT/docs/research/results/surface-custody-context/integration/core-integration-private-groups/query-build-record.json",
+        "selection": {
+          "function": 3,
+          "function_span": [
+            11,
+            1,
+            11,
+            7
+          ],
+          "statement": 2,
+          "head_span": [
+            13,
+            34,
+            13,
+            40
+          ]
+        },
+        "limits": {
+          "max_bindings": true
+        }
+      },
+      "source_fixture": "fixtures/before.vive",
+      "positive_anchor": "P-owner-1",
+      "first_trustworthy_stage": "_request exact integer limit check before query",
+      "expected_query_attempts_from_source": 0,
+      "expected_loaded_set": "L17",
+      "expected_outer_exit": 0,
+      "expected_outer_stderr": "",
+      "expected_inner": {
+        "status": "unavailable",
+        "reason": "limit-schema",
+        "core_admission": "not-run"
+      }
+    },
+    {
+      "id": "N01-wrong-head-span",
+      "original_group": "N01",
+      "request": {
+        "schema": "internal-captured-bridge-request/1",
+        "source": "/tmp/vive-origin-faults-20261107-01/pair/source.vive",
+        "provider": "/tmp/vive-origin-faults-20261107-01/providers/reader.vive",
+        "artifact": "$VIVE_ROOT/docs/research/results/surface-custody-context/sealed-query/normal/inputs/declarations.elf",
+        "build_record": "$VIVE_ROOT/docs/research/results/surface-custody-context/integration/core-integration-private-groups/query-build-record.json",
+        "selection": {
+          "function": 3,
+          "function_span": [
+            11,
+            1,
+            11,
+            7
+          ],
+          "statement": 2,
+          "head_span": [
+            13,
+            34,
+            13,
+            41
+          ]
+        },
+        "limits": {
+          "max_bindings": 1
+        }
+      },
+      "source_fixture": "fixtures/before.vive",
+      "positive_anchor": "P-owner-1",
+      "first_trustworthy_stage": "ScopeIndex.select after complete ordinary check and correspondence, before collect/query2",
+      "expected_query_attempts_from_source": 1,
+      "expected_loaded_set": "L37",
+      "expected_outer_exit": 0,
+      "expected_outer_stderr": "",
+      "expected_inner": {
+        "status": "unavailable",
+        "reason": "selection",
+        "core_admission": "not-run"
+      }
+    },
+    {
+      "id": "N02-unused-S_NAME",
+      "original_group": "N02",
+      "request": {
+        "schema": "internal-captured-bridge-request/1",
+        "source": "/tmp/vive-origin-faults-20261107-01/pair/source.vive",
+        "provider": "/tmp/vive-origin-faults-20261107-01/providers/reader.vive",
+        "artifact": "$VIVE_ROOT/docs/research/results/surface-custody-context/sealed-query/normal/inputs/declarations.elf",
+        "build_record": "$VIVE_ROOT/docs/research/results/surface-custody-context/integration/core-integration-private-groups/query-build-record.json",
+        "selection": {
+          "function": 3,
+          "function_span": [
+            11,
+            1,
+            11,
+            7
+          ],
+          "statement": 2,
+          "head_span": [
+            13,
+            34,
+            13,
+            40
+          ]
+        },
+        "limits": {
+          "max_bindings": 1
+        }
+      },
+      "source_fixture": "fixtures/unused-name.vive",
+      "positive_anchor": "P-owner-1",
+      "first_trustworthy_stage": "ordinary Checked preparation lookup in unused fallback_trap; no index/facts",
+      "expected_query_attempts_from_source": 1,
+      "expected_loaded_set": "L37",
+      "expected_outer_exit": 0,
+      "expected_outer_stderr": "",
+      "expected_inner": {
+        "status": "source-rejected",
+        "diagnostic": {
+          "code": "S_NAME",
+          "message": "unbound name missing_code",
+          "line": 20,
+          "column": 45,
+          "source": "source.vive"
+        },
+        "core_admission": "not-run"
+      }
+    },
+    {
+      "id": "N03-Bool-profile",
+      "original_group": "N03",
+      "request": {
+        "schema": "internal-captured-bridge-request/1",
+        "source": "/tmp/vive-origin-faults-20261107-01/bool/source.vive",
+        "provider": "/tmp/vive-origin-faults-20261107-01/providers/reader.vive",
+        "artifact": "$VIVE_ROOT/docs/research/results/surface-custody-context/sealed-query/normal/inputs/declarations.elf",
+        "build_record": "$VIVE_ROOT/docs/research/results/surface-custody-context/integration/core-integration-private-groups/query-build-record.json",
+        "selection": {
+          "function": 0,
+          "function_span": [
+            1,
+            19,
+            1,
+            22
+          ],
+          "statement": 0,
+          "head_span": [
+            1,
+            35,
+            1,
+            41
+          ]
+        }
+      },
+      "source_fixture": "fixtures/bool.vive",
+      "positive_anchor": "P-owner-1",
+      "first_trustworthy_stage": "successful complete Graph.check/custody, then Unavailable(profile) consumer before site selection",
+      "expected_query_attempts_from_source": 1,
+      "expected_loaded_set": "L37",
+      "expected_outer_exit": 0,
+      "expected_outer_stderr": "",
+      "expected_inner": {
+        "status": "unavailable",
+        "reason": "profile",
+        "core_admission": "not-run"
+      },
+      "ordinary_admission_required": true
+    },
+    {
+      "id": "N03-two-file-profile",
+      "original_group": "N03",
+      "request": {
+        "schema": "internal-captured-bridge-request/1",
+        "source": "/tmp/vive-origin-faults-20261107-01/scalar/entry.vive",
+        "provider": "/tmp/vive-origin-faults-20261107-01/providers/reader.vive",
+        "artifact": "$VIVE_ROOT/docs/research/results/surface-custody-context/sealed-query/normal/inputs/declarations.elf",
+        "build_record": "$VIVE_ROOT/docs/research/results/surface-custody-context/integration/core-integration-private-groups/query-build-record.json",
+        "selection": {
+          "function": 0,
+          "function_span": [
+            1,
+            36,
+            1,
+            39
+          ],
+          "statement": 0,
+          "head_span": [
+            1,
+            52,
+            1,
+            58
+          ]
+        }
+      },
+      "source_fixture": "fixtures/scalar/entry.vive",
+      "positive_anchor": "P-owner-1",
+      "first_trustworthy_stage": "successful linked two-file Graph.check/custody, then profile consumer refusal",
+      "expected_query_attempts_from_source": 1,
+      "expected_loaded_set": "L37",
+      "expected_outer_exit": 0,
+      "expected_outer_stderr": "",
+      "expected_inner": {
+        "status": "unavailable",
+        "reason": "profile",
+        "core_admission": "not-run"
+      },
+      "additional_files": [
+        {
+          "fixture": "fixtures/scalar/dep.vive",
+          "target": "/tmp/vive-origin-faults-20261107-01/scalar/dep.vive"
+        }
+      ],
+      "ordinary_admission_required": true
+    },
+    {
+      "id": "N08-wrong-ELF",
+      "original_group": "N08/artifact",
+      "request": {
+        "schema": "internal-captured-bridge-request/1",
+        "source": "/tmp/vive-origin-faults-20261107-01/pair/source.vive",
+        "provider": "/tmp/vive-origin-faults-20261107-01/providers/reader.vive",
+        "artifact": "/tmp/vive-origin-faults-20261107-01/query/wrong.elf",
+        "build_record": "$VIVE_ROOT/docs/research/results/surface-custody-context/integration/core-integration-private-groups/query-build-record.json",
+        "selection": {
+          "function": 3,
+          "function_span": [
+            11,
+            1,
+            11,
+            7
+          ],
+          "statement": 2,
+          "head_span": [
+            13,
+            34,
+            13,
+            40
+          ]
+        },
+        "limits": {
+          "max_bindings": 1
+        }
+      },
+      "source_fixture": "fixtures/before.vive",
+      "positive_anchor": "P-owner-1",
+      "first_trustworthy_stage": "SealedQuery.capture fixed-length captured digest before ELF magic/any execute",
+      "expected_query_attempts_from_source": 0,
+      "expected_loaded_set": "L17",
+      "expected_outer_exit": 0,
+      "expected_outer_stderr": "",
+      "expected_inner": {
+        "status": "unavailable",
+        "reason": "query-artifact-mismatch",
+        "core_admission": "not-run"
+      },
+      "artifact_derivation": "ARTIFACT-DERIVATIONS.json#/wrong_ELF"
+    },
+    {
+      "id": "N08-wrong-owner",
+      "original_group": "N08/owner",
+      "request": {
+        "schema": "internal-captured-bridge-request/1",
+        "source": "/tmp/vive-origin-faults-20261107-01/pair/source.vive",
+        "provider": "/tmp/vive-origin-faults-20261107-01/providers/reader.vive",
+        "artifact": "$VIVE_ROOT/docs/research/results/surface-custody-context/sealed-query/normal/inputs/declarations.elf",
+        "build_record": "/tmp/vive-origin-faults-20261107-01/query/wrong-record.json",
+        "selection": {
+          "function": 3,
+          "function_span": [
+            11,
+            1,
+            11,
+            7
+          ],
+          "statement": 2,
+          "head_span": [
+            13,
+            34,
+            13,
+            40
+          ]
+        },
+        "limits": {
+          "max_bindings": 1
+        }
+      },
+      "source_fixture": "fixtures/before.vive",
+      "positive_anchor": "P-owner-1",
+      "first_trustworthy_stage": "SealedQuery.capture owner-record hash before JSON/artifact open",
+      "expected_query_attempts_from_source": 0,
+      "expected_loaded_set": "L17",
+      "expected_outer_exit": 0,
+      "expected_outer_stderr": "",
+      "expected_inner": {
+        "status": "unavailable",
+        "reason": "query-approval",
+        "core_admission": "not-run"
+      },
+      "artifact_derivation": "ARTIFACT-DERIVATIONS.json#/wrong_owner"
+    },
+    {
+      "id": "N08-real-Core65",
+      "original_group": "N08/Core65",
+      "request": {
+        "schema": "internal-captured-bridge-request/1",
+        "source": "/tmp/vive-origin-faults-20261107-01/pair/source.vive",
+        "provider": "/tmp/vive-origin-faults-20261107-01/providers/bad.vive",
+        "artifact": "$VIVE_ROOT/docs/research/results/surface-custody-context/sealed-query/normal/inputs/declarations.elf",
+        "build_record": "$VIVE_ROOT/docs/research/results/surface-custody-context/integration/core-integration-private-groups/query-build-record.json",
+        "selection": {
+          "function": 3,
+          "function_span": [
+            11,
+            1,
+            11,
+            7
+          ],
+          "statement": 2,
+          "head_span": [
+            13,
+            34,
+            13,
+            40
+          ]
+        },
+        "limits": {
+          "max_bindings": 1
+        }
+      },
+      "source_fixture": "fixtures/before.vive",
+      "positive_anchor": "P-owner-1",
+      "first_trustworthy_stage": "actual approved historical declarations --snapshot returns65 on bogus declaration; fixed helper raises ProviderRejected",
+      "expected_query_attempts_from_source": 1,
+      "expected_loaded_set": "L17",
+      "expected_outer_exit": 0,
+      "expected_outer_stderr": "",
+      "expected_inner": {
+        "status": "provider-rejected",
+        "reason": "provider-rejected",
+        "core_admission": "not-run"
+      },
+      "provider_fixture": "fixtures/bad-provider.vive",
+      "expected_inner_query": {
+        "exit": 65,
+        "stdout": "",
+        "stderr": "/tmp/vive-origin-faults-20261107-01/providers/bad.vive: line 1: expected an import, type, record, resource, procedure, method, binding, table or map declaration\n",
+        "authority": "source-reviewed prediction; worker suppresses child streams; outer reply alone does not directly record them"
+      }
+    },
+    {
+      "id": "N11-owner-bindings-0",
+      "original_group": "N11/bindings",
+      "request": {
+        "schema": "internal-captured-bridge-request/1",
+        "source": "/tmp/vive-origin-faults-20261107-01/pair/source.vive",
+        "provider": "/tmp/vive-origin-faults-20261107-01/providers/reader.vive",
+        "artifact": "$VIVE_ROOT/docs/research/results/surface-custody-context/sealed-query/normal/inputs/declarations.elf",
+        "build_record": "$VIVE_ROOT/docs/research/results/surface-custody-context/integration/core-integration-private-groups/query-build-record.json",
+        "selection": {
+          "function": 3,
+          "function_span": [
+            11,
+            1,
+            11,
+            7
+          ],
+          "statement": 2,
+          "head_span": [
+            13,
+            34,
+            13,
+            40
+          ]
+        },
+        "limits": {
+          "max_bindings": 0
+        }
+      },
+      "source_fixture": "fixtures/before.vive",
+      "positive_anchor": "P-owner-1",
+      "first_trustworthy_stage": "collect_entry after whole ordinary custody walk: one selected owner exceeds0",
+      "expected_query_attempts_from_source": 1,
+      "expected_loaded_set": "L37",
+      "expected_outer_exit": 0,
+      "expected_outer_stderr": "",
+      "expected_inner": {
+        "status": "unavailable",
+        "reason": "unavailable-budget",
+        "core_admission": "not-run"
+      }
+    },
+    {
+      "id": "N11-shadow-bindings-1",
+      "original_group": "N11/bindings",
+      "request": {
+        "schema": "internal-captured-bridge-request/1",
+        "source": "/tmp/vive-origin-faults-20261107-01/shadow.vive",
+        "provider": "/tmp/vive-origin-faults-20261107-01/providers/reader.vive",
+        "artifact": "$VIVE_ROOT/docs/research/results/surface-custody-context/sealed-query/normal/inputs/declarations.elf",
+        "build_record": "$VIVE_ROOT/docs/research/results/surface-custody-context/integration/core-integration-private-groups/query-build-record.json",
+        "selection": {
+          "function": 3,
+          "function_span": [
+            10,
+            5,
+            10,
+            8
+          ],
+          "statement": 5,
+          "head_span": [
+            15,
+            5,
+            15,
+            9
+          ]
+        },
+        "limits": {
+          "max_bindings": 1
+        }
+      },
+      "source_fixture": "fixtures/shadow.vive",
+      "positive_anchor": "P-shadow-2",
+      "first_trustworthy_stage": "collect_entry after whole custody walk: owner plus distinct scalar shadow exceeds1",
+      "expected_query_attempts_from_source": 1,
+      "expected_loaded_set": "L37",
+      "expected_outer_exit": 0,
+      "expected_outer_stderr": "",
+      "expected_inner": {
+        "status": "unavailable",
+        "reason": "unavailable-budget",
+        "core_admission": "not-run"
+      }
+    },
+    {
+      "id": "N11-walk-0",
+      "original_group": "N11/walk",
+      "request": {
+        "schema": "internal-captured-bridge-request/1",
+        "source": "/tmp/vive-origin-faults-20261107-01/pair/source.vive",
+        "provider": "/tmp/vive-origin-faults-20261107-01/providers/reader.vive",
+        "artifact": "$VIVE_ROOT/docs/research/results/surface-custody-context/sealed-query/normal/inputs/declarations.elf",
+        "build_record": "$VIVE_ROOT/docs/research/results/surface-custody-context/integration/core-integration-private-groups/query-build-record.json",
+        "selection": {
+          "function": 3,
+          "function_span": [
+            11,
+            1,
+            11,
+            7
+          ],
+          "statement": 0,
+          "head_span": [
+            12,
+            3,
+            12,
+            8
+          ]
+        },
+        "limits": {
+          "max_bindings": 0,
+          "max_walk_entries": 0
+        }
+      },
+      "source_fixture": "fixtures/before.vive",
+      "positive_anchor": "P-empty-0",
+      "first_trustworthy_stage": "first second-walk ordinary entry observer increments walked to1 over0",
+      "expected_query_attempts_from_source": 1,
+      "expected_loaded_set": "L37",
+      "expected_outer_exit": 0,
+      "expected_outer_stderr": "",
+      "expected_inner": {
+        "status": "unavailable",
+        "reason": "unavailable-budget",
+        "core_admission": "not-run"
+      }
+    },
+    {
+      "id": "N12-long-full-W",
+      "original_group": "N12",
+      "request": {
+        "schema": "internal-captured-bridge-request/1",
+        "source": "/tmp/vive-origin-faults-20261107-01/long/l00_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx/l01_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx/l02_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx/l03_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx/l04_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx/l05_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx/l06_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx/l07_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx/l08_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx/source.vive",
+        "provider": "/tmp/vive-origin-faults-20261107-01/providers/reader.vive",
+        "artifact": "$VIVE_ROOT/docs/research/results/surface-custody-context/sealed-query/normal/inputs/declarations.elf",
+        "build_record": "$VIVE_ROOT/docs/research/results/surface-custody-context/integration/core-integration-private-groups/query-build-record.json",
+        "selection": {
+          "function": 3,
+          "function_span": [
+            11,
+            1,
+            11,
+            7
+          ],
+          "statement": 0,
+          "head_span": [
+            12,
+            3,
+            12,
+            8
+          ]
+        },
+        "limits": {
+          "max_bindings": 0
+        }
+      },
+      "source_fixture": "fixtures/before.vive",
+      "positive_anchor": "P-short-0",
+      "first_trustworthy_stage": "unchanged source completes success path/query2; bootstrap constructs full W then refuses cap",
+      "expected_query_attempts_from_source": 2,
+      "expected_loaded_set": null,
+      "expected_outer_exit": 2,
+      "expected_outer_stderr": "",
+      "expected_inner": null,
+      "expected_outer": {
+        "exit": 2,
+        "stdout": "{\"status\": \"unavailable\", \"reason\": \"reply-budget\"}\n",
+        "stdout_bytes": 52,
+        "stderr": ""
+      },
+      "expected_delivered_loaded_set": null
+    }
+  ],
+  "not_delivered_on_refusal": [
+    "facts",
+    "dependencies",
+    "descriptor",
+    "custody_basis"
+  ]
+}

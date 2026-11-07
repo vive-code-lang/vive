@@ -1,0 +1,20 @@
+{
+  "status": "Reuse existing qualified positive pairs as saved data; no new worker or source mutation",
+  "original_group": "N05",
+  "source_revision": "03912cf88eb880ec52f62c5d52cc8f1214446d4c",
+  "report_blob": "6a86521b690d18edd88537544a814cd5b25c5120",
+  "modes": [
+    0,
+    1
+  ],
+  "before": "mode-{mode}/before/worker/2",
+  "after": "mode-{mode}/after/worker/2",
+  "unchanged_positive_requirements": "Both complete original Ws must pass original runtime910 receiver first; sent requests and facts are exactly equal, whole Source blob/length differs",
+  "before_source_blob": "37b0feab81b919c1cc545c903c25c3dfe1d0cb08",
+  "after_source_blob": "8a75c0f9c17270ab690a26f54faa8486896d659d",
+  "operation": "Offer saved before W under after/worker/2 with same mode and unchanged after sent request",
+  "expected": "ReceiverError",
+  "reason": "dependencies",
+  "new_workers": 0,
+  "not_claimed": "No new source freshness/final-query hook, changed-source runtime or public edit authority"
+}

@@ -1,0 +1,52 @@
+{
+  "status": "Frozen proposed bound, not execution",
+  "per_mode": {
+    "positive_workers": 4,
+    "negative_workers": 16,
+    "total_workers": 20,
+    "source_predicted_query_attempts": 18,
+    "query_attempts_with_predicted_Core65_exit": 1,
+    "checked_queries_reported_only_by_success_W": 8
+  },
+  "modes": [
+    0,
+    1
+  ],
+  "total_workers": 40,
+  "new_workers_for_N05": 0,
+  "new_workers_for_N13": 0,
+  "group_scope": [
+    "N01 selected schema/semantic-selection",
+    "N02 unused body",
+    "N03 two admitted profiles",
+    "N05 reused same-request association",
+    "N08 artifact/owner/Core65 only",
+    "N11 selected0/1/2 and zero-walk boundaries",
+    "N12 full-W long path",
+    "N13 reused saved-data subset"
+  ],
+  "not_full_13": true,
+  "direct_artifact_calibration_actors": 2,
+  "direct_artifact_calibration_scope": "Once before both-mode40worker subset; one checked snapshot success and one actual65",
+  "total_outer_process_actors_including_calibration": 42,
+  "source_predicted_inner_query_attempts_both_modes": 36,
+  "artifact_attempts_direct_plus_worker_source_prediction": 38,
+  "not_independent_worker_child_observation": true,
+  "N05_saved_data_reader_calls": 6,
+  "N13_saved_data_reader_calls": 624,
+  "total_saved_data_reader_calls_with_each_unchanged_anchor": 630,
+  "worker_query_attempt_distribution_source_prediction": {
+    "zero_call_workers": 14,
+    "one_call_workers": 16,
+    "two_call_workers": 10
+  },
+  "worker_outer_results_if_all_cases_match": {
+    "success": 8,
+    "inner_refusal_exit0": 30,
+    "outer_budget_exit2": 2
+  },
+  "direct_calibration_results": {
+    "exit0": 1,
+    "exit65": 1
+  }
+}

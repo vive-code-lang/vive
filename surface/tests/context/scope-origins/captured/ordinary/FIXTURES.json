@@ -1,0 +1,59 @@
+{
+  "status": "Manual source-input fixtures only; no parse, admission, query or target run",
+  "files": [
+    {
+      "path": "fixtures/after.vive",
+      "bytes": 769,
+      "blob": "8a75c0f9c17270ab690a26f54faa8486896d659d",
+      "final_LF": true
+    },
+    {
+      "path": "fixtures/bad-provider.vive",
+      "bytes": 6,
+      "blob": "5ffba7b57dc7af00e29b1a598d1c56c2ed3b9ebd",
+      "final_LF": true
+    },
+    {
+      "path": "fixtures/before.vive",
+      "bytes": 773,
+      "blob": "37b0feab81b919c1cc545c903c25c3dfe1d0cb08",
+      "final_LF": true
+    },
+    {
+      "path": "fixtures/bool.vive",
+      "bytes": 48,
+      "blob": "206324ce14e0b8142d8bdeb122ca8ead12ee491d",
+      "final_LF": false
+    },
+    {
+      "path": "fixtures/reader.vive",
+      "bytes": 1091,
+      "blob": "aa3cdb92e5f1d93ce57dcd991b9fdff7f07fb614",
+      "final_LF": true
+    },
+    {
+      "path": "fixtures/scalar/dep.vive",
+      "bytes": 48,
+      "blob": "d3f87aa80bd8285feb6a7a868ff0cc43d3585983",
+      "final_LF": false
+    },
+    {
+      "path": "fixtures/scalar/entry.vive",
+      "bytes": 70,
+      "blob": "e48be0c5dcf2a4f8837c98bf488ad5436fb1e8c5",
+      "final_LF": false
+    },
+    {
+      "path": "fixtures/shadow.vive",
+      "bytes": 507,
+      "blob": "8b2e480b29864f7e88526320847ef6366e901daa",
+      "final_LF": true
+    },
+    {
+      "path": "fixtures/unused-name.vive",
+      "bytes": 775,
+      "blob": "498b53785589e2e37108e5e7cd8e411d04bf52ee",
+      "final_LF": true
+    }
+  ]
+}

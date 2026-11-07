@@ -1,0 +1,32 @@
+{
+  "status": "Exact deterministic data derivations only; no fault ELF/record materialized or executed",
+  "wrong_ELF": {
+    "base_path": "docs/research/results/surface-custody-context/sealed-query/normal/inputs/declarations.elf",
+    "base_bytes": 37839408,
+    "base_blob": "720751b17e2af30bb204c480952f007eec9962aa",
+    "operation": {
+      "kind": "xor-byte",
+      "offset": 0,
+      "mask": 1,
+      "before": 127,
+      "after": 126
+    },
+    "result_bytes": 37839408,
+    "result_blob": "61e0859ec833fae4711d9bbe329e8084280dd691",
+    "expected_stage": "SealedQuery.capture digest before ELF magic check",
+    "expected_reason": "query-artifact-mismatch"
+  },
+  "wrong_owner": {
+    "base_path": "docs/research/results/surface-custody-context/integration/core-integration-private-groups/query-build-record.json",
+    "base_bytes": 106884,
+    "base_blob": "94f750fb6cdd88930206e962e282fb6b2fd83474",
+    "operation": {
+      "kind": "append-bytes",
+      "hex": "20"
+    },
+    "result_bytes": 106885,
+    "result_blob": "3b01b5686e9c28575afb2f09b0665ca9ce5ec43e",
+    "expected_stage": "SealedQuery.capture build-record hash before record JSON/artifact open",
+    "expected_reason": "query-approval"
+  }
+}
