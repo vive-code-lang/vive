@@ -549,7 +549,9 @@ class Receiver:
             self.retain(modepath,'actual-Source-preimport-mode')
             value=d.decode(done.stdout);action=spec['action']
             if action=='check':
-                d.same(value,dict(status='checked',ownership_validated=True,profile='scalar-0',functions=1 if g['edition']=='shadow-neighbor' else 3,core_admission='not-run',experimental_word_outcomes=False),'Source full normal check contract')
+                # The normal checked graph includes three resource declarations
+                # as well as the authored bodies (one shadow body, three others).
+                d.same(value,dict(status='checked',ownership_validated=True,profile='scalar-0',functions=4 if g['edition']=='shadow-neighbor' else 6,core_admission='not-run',experimental_word_outcomes=False),'Source full normal check contract')
             elif action.endswith('api'):
                 expected=self.source_apis[(g['edition'],g['version'])]
                 d.same(value,selected_api(expected) if action=='selected-api' else expected,'Source full/selected API contract')

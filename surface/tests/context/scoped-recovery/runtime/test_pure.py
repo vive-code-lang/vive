@@ -58,6 +58,30 @@ class Pure(unittest.TestCase):
             self.assertIn(retained,fake.protected)
             self.assertEqual(ATTEMPTS,[])
 
+    def test_Source_check_counts_include_resource_declarations(self):
+        with tempfile.TemporaryDirectory(prefix='vive-recovery-check-status-') as directory:
+            root=Path(directory).resolve()
+            for edition,count,bodies in [('main',6,3),('wrapper9-neighbor',6,3),('shadow-neighbor',4,1)]:
+                for offered in (count,bodies,True):
+                    path=root/(edition+'-'+str(offered)+'.json')
+                    mode={'optimization':0,'expected':0,'interpreter':'/selected/python',
+                          'dont_write_bytecode':True,'compiler_modules_loaded':[]}
+                    path.write_text(json.dumps(mode))
+                    fake=receiver.Receiver.__new__(receiver.Receiver)
+                    fake.tools={'python':'/selected/python'};fake.protected={}
+                    fake.report={'files':[],'commands':[{'validated':False}]};fake.save=lambda:None
+                    reply={'status':'checked','ownership_validated':True,'profile':'scalar-0',
+                           'functions':offered,'core_admission':'not-run','experimental_word_outcomes':False}
+                    spec={'kind':'Source','action':'check','mode_evidence':str(path)}
+                    done=SimpleNamespace(stdout=json.dumps(reply).encode())
+                    if type(offered) is int and offered==count:
+                        fake.dispatch(spec,done,{'edition':edition})
+                        self.assertTrue(fake.report['commands'][0]['validated'])
+                    else:
+                        self.refused(fake.dispatch,spec,done,{'edition':edition})
+                        self.assertFalse(fake.report['commands'][0]['validated'])
+            self.assertEqual(ATTEMPTS,[])
+
     def test_complete_manual_data_and_actor_inventory(self):
         rows=d.rows(PACKET);self.assertEqual(len(rows),32)
         groups=d.groups(PACKET);plan=d.actor_plan(groups)

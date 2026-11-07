@@ -110,3 +110,11 @@ the path already present in the complete file facts. Its real-file regression
 reproduces the original error and covers both artifact retention and external
 receipt copying; all ten pure methods pass normally and under `-O`. The first
 failed receipt remains separate, with zero target commands and zero owned outputs.
+
+The next attempt at `61d36ebfc` completed the two provider actors and the first
+Source check, then its metadata assertion failed: the normal graph counts three
+resource declarations as functions alongside the bodies. The exact counts are
+six for main/wrapper and four for shadow. The dispatch regression accepts those
+complete replies and rejects body-only and Boolean counts; it fails against the
+old recorder. All eleven pure methods pass in both modes. No Reference/native
+history or C build ran in that attempt; the behavioral literals remain unchanged.
