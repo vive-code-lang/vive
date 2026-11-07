@@ -1,0 +1,21 @@
+{
+  "schema": "manual-scoped-origin-query-candidate/1",
+  "status": "historical artifact/owner record candidate requiring explicit Root review before this new installation",
+  "artifact": {
+    "blob": "720751b17e2af30bb204c480952f007eec9962aa",
+    "bytes": 37839408
+  },
+  "build_revision": "540c6c0c66f4e9baa93104aa3425f636ea90939b",
+  "Core_tree_at_build": "babafb062254710ec3592f853e8a8a4b1271777b",
+  "build_record_blob": "94f750fb6cdd88930206e962e282fb6b2fd83474",
+  "historical_source_files": 743,
+  "historical_source_bytes": 4983232,
+  "build_record_restore_path": "docs/research/results/surface-custody-context/integration/core-integration-private-groups/query-build-record.json",
+  "restore": "python3 scripts/artifacts.py restore custody-context --from release",
+  "trust": "Explicit historical owner/build assertion, not a source-equivalence proof, fresh checkout build, launcher seal or public basis.",
+  "actual_new_queries": 0,
+  "new_builds": 0,
+  "artifact_path": "$ROOT_SELECTED_HISTORICAL_ELF",
+  "record_path": "$ROOT_SELECTED_HISTORICAL_OWNER_RECORD",
+  "selection_gate": "Verify exact bytes and separately Root-approved source/helper/bootstrap/worker/policy/receiver. No current fbc artifact substitution or old38 installation mutation."
+}

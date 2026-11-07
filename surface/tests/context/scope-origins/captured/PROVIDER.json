@@ -1,0 +1,121 @@
+{
+  "schema": "manual-historical-query-reader-expectation/1",
+  "status": "existing independent Q01/integrity literal; no new query observation",
+  "source": {
+    "git": "7a9aa1b858579e54110695b1252e3bf868365551",
+    "path": "surface/tests/resources/count-iteration/preserved/provider.vive",
+    "blob": "aa3cdb92e5f1d93ce57dcd991b9fdff7f07fb614",
+    "bytes": 1091,
+    "requested": "$CASE_ROOT/providers/reader.vive",
+    "canonical_entry": "$CASE_ROOT/providers/reader.vive",
+    "closure": "Exactly this one copied declaring provider, no imports"
+  },
+  "interface": {
+    "procedures": [
+      {
+        "name": "open_reader",
+        "params": [],
+        "keyParams": [],
+        "orderParams": [],
+        "formals": [
+          {
+            "name": "resource",
+            "ty": {
+              "kind": "nominal",
+              "name": "Reader",
+              "arguments": []
+            },
+            "entry": false,
+            "ok": true,
+            "err": false,
+            "loanFrom": null
+          },
+          {
+            "name": "data",
+            "ty": {
+              "kind": "word"
+            },
+            "entry": false,
+            "ok": true,
+            "err": true,
+            "loanFrom": null
+          }
+        ]
+      },
+      {
+        "name": "read_reader",
+        "params": [],
+        "keyParams": [],
+        "orderParams": [],
+        "formals": [
+          {
+            "name": "resource",
+            "ty": {
+              "kind": "nominal",
+              "name": "Reader",
+              "arguments": []
+            },
+            "entry": true,
+            "ok": true,
+            "err": true,
+            "loanFrom": null
+          },
+          {
+            "name": "data",
+            "ty": {
+              "kind": "word"
+            },
+            "entry": false,
+            "ok": true,
+            "err": true,
+            "loanFrom": null
+          }
+        ]
+      },
+      {
+        "name": "close_reader",
+        "params": [],
+        "keyParams": [],
+        "orderParams": [],
+        "formals": [
+          {
+            "name": "resource",
+            "ty": {
+              "kind": "nominal",
+              "name": "Reader",
+              "arguments": []
+            },
+            "entry": true,
+            "ok": false,
+            "err": false,
+            "loanFrom": null
+          },
+          {
+            "name": "data",
+            "ty": {
+              "kind": "word"
+            },
+            "entry": false,
+            "ok": true,
+            "err": true,
+            "loanFrom": null
+          }
+        ]
+      }
+    ],
+    "nominals": [
+      {
+        "name": "Reader",
+        "params": [],
+        "resource": true,
+        "hostOwned": false,
+        "constructible": false,
+        "anchor": null,
+        "fields": []
+      }
+    ]
+  },
+  "interface_canonical_blob": "9873411f6c41adafcd74cb4395338108270662a5",
+  "interface_canonical_bytes": 1022,
+  "preservation": "Compare the entire ordered interface and provider closure type-sensitively. Missing/extra/unknown metadata is not silently normalized."
+}

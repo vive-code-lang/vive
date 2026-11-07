@@ -1,0 +1,1139 @@
+{
+  "schema": "manual-captured-scope-origin-facts/1",
+  "status": "eight original full manual records; no new recovery/candidate facts",
+  "oracle": {
+    "git": "5b051a1dd0f4b2449f3d8d96a524a2aabed07001",
+    "path": "surface/tests/context/scope-origins/oracle.json",
+    "blob": "2220618281995188de0e65702800f42bd8d1a7ac"
+  },
+  "substitution": "Only $CASE_ROOT path slots in request/dependency expectations are bound before launch. Fact file labels and every fact value/type/list are literal, never path-normalized.",
+  "records": [
+    {
+      "id": "before/worker/0",
+      "source": {
+        "fixture": "before",
+        "git": "5b051a1dd0f4b2449f3d8d96a524a2aabed07001",
+        "path": "surface/tests/context/scope-origins/before.vive",
+        "blob": "37b0feab81b919c1cc545c903c25c3dfe1d0cb08",
+        "bytes": 773,
+        "logical_parse_name": "source.vive",
+        "requested": "$CASE_ROOT/pair/source.vive",
+        "canonical_entry": "$CASE_ROOT/pair/source.vive"
+      },
+      "request_selection": {
+        "function": 3,
+        "function_span": [
+          11,
+          1,
+          11,
+          7
+        ],
+        "statement": 0,
+        "head_span": [
+          12,
+          3,
+          12,
+          8
+        ]
+      },
+      "limits": {},
+      "expected_facts": {
+        "status": "collected-internal",
+        "function_return_requires": [],
+        "loop": null,
+        "name_resolution": {},
+        "return_contract": {
+          "Result": [
+            "Byte",
+            "Code"
+          ]
+        },
+        "domains": {
+          "Byte": [
+            0,
+            63
+          ],
+          "Code": [
+            0,
+            63
+          ]
+        },
+        "core_admission": "not-run",
+        "boundary": "Internal observation only; source/provider/compiler/query freshness and public reply budgets unbound.",
+        "site": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 3,
+            "name_span": [
+              11,
+              1,
+              11,
+              7
+            ],
+            "name": "worker"
+          },
+          "ordinal": 0,
+          "head_span": [
+            12,
+            3,
+            12,
+            8
+          ],
+          "kind": "failure_scope"
+        },
+        "live": [],
+        "bindings": [],
+        "trap_duty": []
+      }
+    },
+    {
+      "id": "before/worker/1",
+      "source": {
+        "fixture": "before",
+        "git": "5b051a1dd0f4b2449f3d8d96a524a2aabed07001",
+        "path": "surface/tests/context/scope-origins/before.vive",
+        "blob": "37b0feab81b919c1cc545c903c25c3dfe1d0cb08",
+        "bytes": 773,
+        "logical_parse_name": "source.vive",
+        "requested": "$CASE_ROOT/pair/source.vive",
+        "canonical_entry": "$CASE_ROOT/pair/source.vive"
+      },
+      "request_selection": {
+        "function": 3,
+        "function_span": [
+          11,
+          1,
+          11,
+          7
+        ],
+        "statement": 1,
+        "head_span": [
+          13,
+          3,
+          13,
+          5
+        ]
+      },
+      "limits": {},
+      "expected_facts": {
+        "status": "collected-internal",
+        "function_return_requires": [],
+        "loop": null,
+        "name_resolution": {},
+        "return_contract": {
+          "Result": [
+            "Byte",
+            "Code"
+          ]
+        },
+        "domains": {
+          "Byte": [
+            0,
+            63
+          ],
+          "Code": [
+            0,
+            63
+          ]
+        },
+        "core_admission": "not-run",
+        "boundary": "Internal observation only; source/provider/compiler/query freshness and public reply budgets unbound.",
+        "site": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 3,
+            "name_span": [
+              11,
+              1,
+              11,
+              7
+            ],
+            "name": "worker"
+          },
+          "ordinal": 1,
+          "head_span": [
+            13,
+            3,
+            13,
+            5
+          ],
+          "kind": "pattern_bind"
+        },
+        "live": [
+          {
+            "function": {
+              "file": "source.vive",
+              "ordinal": 3,
+              "name_span": [
+                11,
+                1,
+                11,
+                7
+              ],
+              "name": "worker"
+            },
+            "ordinal": 1,
+            "name_span": [
+              12,
+              14,
+              12,
+              15
+            ],
+            "name": "h",
+            "type": "Reader",
+            "mode": null
+          }
+        ],
+        "bindings": [
+          {
+            "function": {
+              "file": "source.vive",
+              "ordinal": 3,
+              "name_span": [
+                11,
+                1,
+                11,
+                7
+              ],
+              "name": "worker"
+            },
+            "ordinal": 1,
+            "name_span": [
+              12,
+              14,
+              12,
+              15
+            ],
+            "name": "h",
+            "type": "Reader",
+            "mode": null
+          }
+        ],
+        "trap_duty": [
+          {
+            "owner": {
+              "function": {
+                "file": "source.vive",
+                "ordinal": 3,
+                "name_span": [
+                  11,
+                  1,
+                  11,
+                  7
+                ],
+                "name": "worker"
+              },
+              "ordinal": 1,
+              "name_span": [
+                12,
+                14,
+                12,
+                15
+              ],
+              "name": "h",
+              "type": "Reader",
+              "mode": null
+            },
+            "action": "close_reader",
+            "authority": "owning-caller"
+          }
+        ]
+      }
+    },
+    {
+      "id": "before/worker/2",
+      "source": {
+        "fixture": "before",
+        "git": "5b051a1dd0f4b2449f3d8d96a524a2aabed07001",
+        "path": "surface/tests/context/scope-origins/before.vive",
+        "blob": "37b0feab81b919c1cc545c903c25c3dfe1d0cb08",
+        "bytes": 773,
+        "logical_parse_name": "source.vive",
+        "requested": "$CASE_ROOT/pair/source.vive",
+        "canonical_entry": "$CASE_ROOT/pair/source.vive"
+      },
+      "request_selection": {
+        "function": 3,
+        "function_span": [
+          11,
+          1,
+          11,
+          7
+        ],
+        "statement": 2,
+        "head_span": [
+          13,
+          34,
+          13,
+          40
+        ]
+      },
+      "limits": {},
+      "expected_facts": {
+        "status": "collected-internal",
+        "function_return_requires": [],
+        "loop": null,
+        "name_resolution": {},
+        "return_contract": {
+          "Result": [
+            "Byte",
+            "Code"
+          ]
+        },
+        "domains": {
+          "Byte": [
+            0,
+            63
+          ],
+          "Code": [
+            0,
+            63
+          ]
+        },
+        "core_admission": "not-run",
+        "boundary": "Internal observation only; source/provider/compiler/query freshness and public reply budgets unbound.",
+        "site": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 3,
+            "name_span": [
+              11,
+              1,
+              11,
+              7
+            ],
+            "name": "worker"
+          },
+          "ordinal": 2,
+          "head_span": [
+            13,
+            34,
+            13,
+            40
+          ],
+          "kind": "return"
+        },
+        "live": [
+          {
+            "function": {
+              "file": "source.vive",
+              "ordinal": 3,
+              "name_span": [
+                11,
+                1,
+                11,
+                7
+              ],
+              "name": "worker"
+            },
+            "ordinal": 1,
+            "name_span": [
+              12,
+              14,
+              12,
+              15
+            ],
+            "name": "h",
+            "type": "Reader",
+            "mode": null
+          }
+        ],
+        "bindings": [
+          {
+            "function": {
+              "file": "source.vive",
+              "ordinal": 3,
+              "name_span": [
+                11,
+                1,
+                11,
+                7
+              ],
+              "name": "worker"
+            },
+            "ordinal": 1,
+            "name_span": [
+              12,
+              14,
+              12,
+              15
+            ],
+            "name": "h",
+            "type": "Reader",
+            "mode": null
+          }
+        ],
+        "trap_duty": [
+          {
+            "owner": {
+              "function": {
+                "file": "source.vive",
+                "ordinal": 3,
+                "name_span": [
+                  11,
+                  1,
+                  11,
+                  7
+                ],
+                "name": "worker"
+              },
+              "ordinal": 1,
+              "name_span": [
+                12,
+                14,
+                12,
+                15
+              ],
+              "name": "h",
+              "type": "Reader",
+              "mode": null
+            },
+            "action": "close_reader",
+            "authority": "owning-caller"
+          }
+        ]
+      }
+    },
+    {
+      "id": "before/worker/3",
+      "source": {
+        "fixture": "before",
+        "git": "5b051a1dd0f4b2449f3d8d96a524a2aabed07001",
+        "path": "surface/tests/context/scope-origins/before.vive",
+        "blob": "37b0feab81b919c1cc545c903c25c3dfe1d0cb08",
+        "bytes": 773,
+        "logical_parse_name": "source.vive",
+        "requested": "$CASE_ROOT/pair/source.vive",
+        "canonical_entry": "$CASE_ROOT/pair/source.vive"
+      },
+      "request_selection": {
+        "function": 3,
+        "function_span": [
+          11,
+          1,
+          11,
+          7
+        ],
+        "statement": 3,
+        "head_span": [
+          14,
+          3,
+          14,
+          7
+        ]
+      },
+      "limits": {},
+      "expected_facts": {
+        "status": "collected-internal",
+        "function_return_requires": [],
+        "loop": null,
+        "name_resolution": {},
+        "return_contract": {
+          "Result": [
+            "Byte",
+            "Code"
+          ]
+        },
+        "domains": {
+          "Byte": [
+            0,
+            63
+          ],
+          "Code": [
+            0,
+            63
+          ]
+        },
+        "core_admission": "not-run",
+        "boundary": "Internal observation only; source/provider/compiler/query freshness and public reply budgets unbound.",
+        "site": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 3,
+            "name_span": [
+              11,
+              1,
+              11,
+              7
+            ],
+            "name": "worker"
+          },
+          "ordinal": 3,
+          "head_span": [
+            14,
+            3,
+            14,
+            7
+          ],
+          "kind": "bind"
+        },
+        "live": [
+          {
+            "function": {
+              "file": "source.vive",
+              "ordinal": 3,
+              "name_span": [
+                11,
+                1,
+                11,
+                7
+              ],
+              "name": "worker"
+            },
+            "ordinal": 1,
+            "name_span": [
+              12,
+              14,
+              12,
+              15
+            ],
+            "name": "h",
+            "type": "Reader",
+            "mode": null
+          }
+        ],
+        "bindings": [
+          {
+            "function": {
+              "file": "source.vive",
+              "ordinal": 3,
+              "name_span": [
+                11,
+                1,
+                11,
+                7
+              ],
+              "name": "worker"
+            },
+            "ordinal": 1,
+            "name_span": [
+              12,
+              14,
+              12,
+              15
+            ],
+            "name": "h",
+            "type": "Reader",
+            "mode": null
+          }
+        ],
+        "trap_duty": [
+          {
+            "owner": {
+              "function": {
+                "file": "source.vive",
+                "ordinal": 3,
+                "name_span": [
+                  11,
+                  1,
+                  11,
+                  7
+                ],
+                "name": "worker"
+              },
+              "ordinal": 1,
+              "name_span": [
+                12,
+                14,
+                12,
+                15
+              ],
+              "name": "h",
+              "type": "Reader",
+              "mode": null
+            },
+            "action": "close_reader",
+            "authority": "owning-caller"
+          }
+        ]
+      }
+    },
+    {
+      "id": "before/worker/4",
+      "source": {
+        "fixture": "before",
+        "git": "5b051a1dd0f4b2449f3d8d96a524a2aabed07001",
+        "path": "surface/tests/context/scope-origins/before.vive",
+        "blob": "37b0feab81b919c1cc545c903c25c3dfe1d0cb08",
+        "bytes": 773,
+        "logical_parse_name": "source.vive",
+        "requested": "$CASE_ROOT/pair/source.vive",
+        "canonical_entry": "$CASE_ROOT/pair/source.vive"
+      },
+      "request_selection": {
+        "function": 3,
+        "function_span": [
+          11,
+          1,
+          11,
+          7
+        ],
+        "statement": 4,
+        "head_span": [
+          15,
+          3,
+          15,
+          9
+        ]
+      },
+      "limits": {},
+      "expected_facts": {
+        "status": "collected-internal",
+        "function_return_requires": [],
+        "loop": null,
+        "name_resolution": {},
+        "return_contract": {
+          "Result": [
+            "Byte",
+            "Code"
+          ]
+        },
+        "domains": {
+          "Byte": [
+            0,
+            63
+          ],
+          "Code": [
+            0,
+            63
+          ]
+        },
+        "core_admission": "not-run",
+        "boundary": "Internal observation only; source/provider/compiler/query freshness and public reply budgets unbound.",
+        "site": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 3,
+            "name_span": [
+              11,
+              1,
+              11,
+              7
+            ],
+            "name": "worker"
+          },
+          "ordinal": 4,
+          "head_span": [
+            15,
+            3,
+            15,
+            9
+          ],
+          "kind": "return"
+        },
+        "live": [],
+        "bindings": [],
+        "trap_duty": []
+      }
+    },
+    {
+      "id": "after/worker/2",
+      "source": {
+        "fixture": "after",
+        "git": "5b051a1dd0f4b2449f3d8d96a524a2aabed07001",
+        "path": "surface/tests/context/scope-origins/after.vive",
+        "blob": "8a75c0f9c17270ab690a26f54faa8486896d659d",
+        "bytes": 769,
+        "logical_parse_name": "source.vive",
+        "requested": "$CASE_ROOT/pair/source.vive",
+        "canonical_entry": "$CASE_ROOT/pair/source.vive"
+      },
+      "request_selection": {
+        "function": 3,
+        "function_span": [
+          11,
+          1,
+          11,
+          7
+        ],
+        "statement": 2,
+        "head_span": [
+          13,
+          34,
+          13,
+          40
+        ]
+      },
+      "limits": {},
+      "expected_facts": {
+        "status": "collected-internal",
+        "function_return_requires": [],
+        "loop": null,
+        "name_resolution": {},
+        "return_contract": {
+          "Result": [
+            "Byte",
+            "Code"
+          ]
+        },
+        "domains": {
+          "Byte": [
+            0,
+            63
+          ],
+          "Code": [
+            0,
+            63
+          ]
+        },
+        "core_admission": "not-run",
+        "boundary": "Internal observation only; source/provider/compiler/query freshness and public reply budgets unbound.",
+        "site": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 3,
+            "name_span": [
+              11,
+              1,
+              11,
+              7
+            ],
+            "name": "worker"
+          },
+          "ordinal": 2,
+          "head_span": [
+            13,
+            34,
+            13,
+            40
+          ],
+          "kind": "return"
+        },
+        "live": [
+          {
+            "function": {
+              "file": "source.vive",
+              "ordinal": 3,
+              "name_span": [
+                11,
+                1,
+                11,
+                7
+              ],
+              "name": "worker"
+            },
+            "ordinal": 1,
+            "name_span": [
+              12,
+              14,
+              12,
+              15
+            ],
+            "name": "h",
+            "type": "Reader",
+            "mode": null
+          }
+        ],
+        "bindings": [
+          {
+            "function": {
+              "file": "source.vive",
+              "ordinal": 3,
+              "name_span": [
+                11,
+                1,
+                11,
+                7
+              ],
+              "name": "worker"
+            },
+            "ordinal": 1,
+            "name_span": [
+              12,
+              14,
+              12,
+              15
+            ],
+            "name": "h",
+            "type": "Reader",
+            "mode": null
+          }
+        ],
+        "trap_duty": [
+          {
+            "owner": {
+              "function": {
+                "file": "source.vive",
+                "ordinal": 3,
+                "name_span": [
+                  11,
+                  1,
+                  11,
+                  7
+                ],
+                "name": "worker"
+              },
+              "ordinal": 1,
+              "name_span": [
+                12,
+                14,
+                12,
+                15
+              ],
+              "name": "h",
+              "type": "Reader",
+              "mode": null
+            },
+            "action": "close_reader",
+            "authority": "owning-caller"
+          }
+        ]
+      }
+    },
+    {
+      "id": "replace-control/worker/2",
+      "source": {
+        "fixture": "replace-control",
+        "git": "5b051a1dd0f4b2449f3d8d96a524a2aabed07001",
+        "path": "surface/tests/context/scope-origins/replace-control.vive",
+        "blob": "834380b42fd05b18444d6ede31df235f76676c20",
+        "bytes": 779,
+        "logical_parse_name": "source.vive",
+        "requested": "$CASE_ROOT/source.vive",
+        "canonical_entry": "$CASE_ROOT/source.vive"
+      },
+      "request_selection": {
+        "function": 3,
+        "function_span": [
+          11,
+          1,
+          11,
+          7
+        ],
+        "statement": 2,
+        "head_span": [
+          13,
+          34,
+          13,
+          40
+        ]
+      },
+      "limits": {},
+      "expected_facts": {
+        "status": "collected-internal",
+        "function_return_requires": [],
+        "loop": null,
+        "name_resolution": {},
+        "return_contract": {
+          "Result": [
+            "Byte",
+            "Code"
+          ]
+        },
+        "domains": {
+          "Byte": [
+            0,
+            63
+          ],
+          "Code": [
+            0,
+            63
+          ]
+        },
+        "core_admission": "not-run",
+        "boundary": "Internal observation only; source/provider/compiler/query freshness and public reply budgets unbound.",
+        "site": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 3,
+            "name_span": [
+              11,
+              1,
+              11,
+              7
+            ],
+            "name": "worker"
+          },
+          "ordinal": 2,
+          "head_span": [
+            13,
+            34,
+            13,
+            40
+          ],
+          "kind": "return"
+        },
+        "live": [
+          {
+            "function": {
+              "file": "source.vive",
+              "ordinal": 3,
+              "name_span": [
+                11,
+                1,
+                11,
+                7
+              ],
+              "name": "worker"
+            },
+            "ordinal": 1,
+            "name_span": [
+              12,
+              17,
+              12,
+              18
+            ],
+            "name": "h",
+            "type": "Reader",
+            "mode": null
+          }
+        ],
+        "bindings": [
+          {
+            "function": {
+              "file": "source.vive",
+              "ordinal": 3,
+              "name_span": [
+                11,
+                1,
+                11,
+                7
+              ],
+              "name": "worker"
+            },
+            "ordinal": 1,
+            "name_span": [
+              12,
+              17,
+              12,
+              18
+            ],
+            "name": "h",
+            "type": "Reader",
+            "mode": null
+          }
+        ],
+        "trap_duty": [
+          {
+            "owner": {
+              "function": {
+                "file": "source.vive",
+                "ordinal": 3,
+                "name_span": [
+                  11,
+                  1,
+                  11,
+                  7
+                ],
+                "name": "worker"
+              },
+              "ordinal": 1,
+              "name_span": [
+                12,
+                17,
+                12,
+                18
+              ],
+              "name": "h",
+              "type": "Reader",
+              "mode": null
+            },
+            "action": "close_reader",
+            "authority": "owning-caller"
+          }
+        ]
+      }
+    },
+    {
+      "id": "shadow/run/5",
+      "source": {
+        "fixture": "shadow",
+        "git": "5b051a1dd0f4b2449f3d8d96a524a2aabed07001",
+        "path": "surface/tests/context/scope-origins/shadow.vive",
+        "blob": "8b2e480b29864f7e88526320847ef6366e901daa",
+        "bytes": 507,
+        "logical_parse_name": "shadow.vive",
+        "requested": "$CASE_ROOT/shadow.vive",
+        "canonical_entry": "$CASE_ROOT/shadow.vive"
+      },
+      "request_selection": {
+        "function": 3,
+        "function_span": [
+          10,
+          5,
+          10,
+          8
+        ],
+        "statement": 5,
+        "head_span": [
+          15,
+          5,
+          15,
+          9
+        ]
+      },
+      "limits": {},
+      "expected_facts": {
+        "status": "collected-internal",
+        "function_return_requires": [],
+        "loop": null,
+        "name_resolution": {
+          "h": {
+            "function": {
+              "file": "shadow.vive",
+              "ordinal": 3,
+              "name_span": [
+                10,
+                5,
+                10,
+                8
+              ],
+              "name": "run"
+            },
+            "ordinal": 3,
+            "name_span": [
+              14,
+              5,
+              14,
+              6
+            ],
+            "name": "h",
+            "type": "Code",
+            "mode": null
+          }
+        },
+        "return_contract": {
+          "Result": [
+            "Byte",
+            "Code"
+          ]
+        },
+        "domains": {
+          "Byte": [
+            0,
+            63
+          ],
+          "Code": [
+            0,
+            63
+          ]
+        },
+        "core_admission": "not-run",
+        "boundary": "Internal observation only; source/provider/compiler/query freshness and public reply budgets unbound.",
+        "site": {
+          "function": {
+            "file": "shadow.vive",
+            "ordinal": 3,
+            "name_span": [
+              10,
+              5,
+              10,
+              8
+            ],
+            "name": "run"
+          },
+          "ordinal": 5,
+          "head_span": [
+            15,
+            5,
+            15,
+            9
+          ],
+          "kind": "bind"
+        },
+        "live": [
+          {
+            "function": {
+              "file": "shadow.vive",
+              "ordinal": 3,
+              "name_span": [
+                10,
+                5,
+                10,
+                8
+              ],
+              "name": "run"
+            },
+            "ordinal": 1,
+            "name_span": [
+              11,
+              14,
+              11,
+              15
+            ],
+            "name": "h",
+            "type": "Reader",
+            "mode": null
+          }
+        ],
+        "bindings": [
+          {
+            "function": {
+              "file": "shadow.vive",
+              "ordinal": 3,
+              "name_span": [
+                10,
+                5,
+                10,
+                8
+              ],
+              "name": "run"
+            },
+            "ordinal": 1,
+            "name_span": [
+              11,
+              14,
+              11,
+              15
+            ],
+            "name": "h",
+            "type": "Reader",
+            "mode": null
+          },
+          {
+            "function": {
+              "file": "shadow.vive",
+              "ordinal": 3,
+              "name_span": [
+                10,
+                5,
+                10,
+                8
+              ],
+              "name": "run"
+            },
+            "ordinal": 3,
+            "name_span": [
+              14,
+              5,
+              14,
+              6
+            ],
+            "name": "h",
+            "type": "Code",
+            "mode": null
+          }
+        ],
+        "trap_duty": [
+          {
+            "owner": {
+              "function": {
+                "file": "shadow.vive",
+                "ordinal": 3,
+                "name_span": [
+                  10,
+                  5,
+                  10,
+                  8
+                ],
+                "name": "run"
+              },
+              "ordinal": 1,
+              "name_span": [
+                11,
+                14,
+                11,
+                15
+              ],
+              "name": "h",
+              "type": "Reader",
+              "mode": null
+            },
+            "action": "close_reader",
+            "authority": "owning-caller"
+          }
+        ]
+      }
+    }
+  ]
+}

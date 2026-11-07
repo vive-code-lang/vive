@@ -1,0 +1,256 @@
+{
+  "schema": "manual-captured-scoped-origin-packet/1",
+  "status": "private source/data freeze before worker implementation; all actual execution unrun",
+  "name": "captured-scoped-origin-observation/1",
+  "source_revision": "5408a710bedab77964115d64e59d782ee22d65cc",
+  "compiler_tree": "2952ec757b32dd4400be848c45574ddafba72345",
+  "selected_closure": {
+    "alternative": "conservative_all_literal",
+    "compiler_members": 39,
+    "total_captured_members": 43,
+    "worker_policy_gate": "Known future objects must be selected and separately externally approved; null pins are unmet gates"
+  },
+  "positive_ids": [
+    "before/worker/0",
+    "before/worker/1",
+    "before/worker/2",
+    "before/worker/3",
+    "before/worker/4",
+    "after/worker/2",
+    "replace-control/worker/2",
+    "shadow/run/5"
+  ],
+  "normal_modes": [
+    0,
+    1
+  ],
+  "queries_per_successful_worker": 2,
+  "positive_workers_per_mode": 8,
+  "positive_checked_queries_per_mode": 16,
+  "positive_count_claim": "Eight Source observations, not generated-client Core/Reference/native or eight independent semantics holdouts",
+  "whole_source": "Complete normal Graph.check/custody including unused bodies before indexing; exact final ledger/index snapshots; no planner callback or ordinary-index fallback",
+  "request_contract": "ENVELOPE.json",
+  "facts": "FACTS.json",
+  "provider": "PROVIDER.json",
+  "query_candidate": "QUERY.json",
+  "source_closure": "CLOSURE.json",
+  "negative_groups": [
+    {
+      "id": "N01-schema-and-selection",
+      "stage": "before query",
+      "controls": [
+        "top-level trace/index/profile/source_name/hook/interface/ledger/format key",
+        "unknown limits max_reply_utf8_bytes",
+        "Boolean or float selection fields",
+        "Boolean/negative/over-ceiling limits"
+      ],
+      "expect": [
+        "request-schema",
+        "limit-schema",
+        "selection-schema",
+        "integer-JSON-profile as applicable"
+      ],
+      "no_partial": true
+    },
+    {
+      "id": "N02-genuine-whole-source-diagnostic",
+      "stage": "complete ordinary Source check after matched provider1",
+      "fixture": "Change an otherwise unused valid scalar body to return an unbound name; keep selected worker source/selection valid",
+      "expect": {
+        "status": "source-rejected",
+        "diagnostic_code": "S_NAME"
+      },
+      "causal": "Actual ordinary checker must reach the invalid unused body; no indexing/facts or provider-missing substitute",
+      "no_partial": true
+    },
+    {
+      "id": "N03-successful-outside-pilot",
+      "stage": "after genuine ordinary check",
+      "fixtures": [
+        "valid plain Bool source",
+        "valid actual two-file scalar import graph"
+      ],
+      "expect": {
+        "status": "unavailable",
+        "reason": "profile"
+      },
+      "causal": "Matched provider prerequisite and complete normal admission must pass before new index refuses; no Source-rejected profile counted",
+      "no_partial": true
+    },
+    {
+      "id": "N04-label-and-missing-trace",
+      "stage": "new index after normal check",
+      "variants": [
+        "separately approved worker calls index with absolute source label",
+        "separately approved worker omits tracing, with otherwise exact compiler map"
+      ],
+      "expect": [
+        "source-mismatch",
+        "ambiguous-origin respectively"
+      ],
+      "causal": "No request flag is added; both are trusted source variants, each with unchanged positive anchor",
+      "no_partial": true
+    },
+    {
+      "id": "N05-old-edition-or-request-association",
+      "stage": "approved receiver before releasing observation",
+      "variants": [
+        "offer before/worker/2 W as after/worker/2 at same path/equal fact",
+        "offer correct W with a different sent selection/Source identity"
+      ],
+      "expect": "exact receiver association refusal; historical W retained; no successful delivery/reference",
+      "no_partial": true
+    },
+    {
+      "id": "N06-source-final-freshness",
+      "stage": "after collection/result construction before query2",
+      "variants": [
+        "Source body bytes changed while API/selected tuple stays equal",
+        "equal-byte requested-root alias retarget",
+        "late Source FIFO with no writer"
+      ],
+      "expect": {
+        "status": "unavailable",
+        "reason": "source-changed"
+      },
+      "causal": "Separate approved causal variants and completed hooks; two real provider observations where reached; timeout/generic failure is not this cause",
+      "no_partial": true
+    },
+    {
+      "id": "N07-provider-final-freshness",
+      "stage": "query2/complete comparison",
+      "variants": [
+        "equal-byte provider/import retarget under real provider loader",
+        "changed unused/nested interface metadata or exact JSON type"
+      ],
+      "expect": {
+        "status": "unavailable",
+        "reason": "provider-changed"
+      },
+      "causal": "Compare complete ordered closure/interface, not API/symbol masks or check_bytes alone. Real loader variants require actually admitted provider prerequisite.",
+      "no_partial": true,
+      "classification": "Real import-retarget requires actual loader input; a separately approved metadata substitution after a real query is an informed interface-comparison control, not actual Core output."
+    },
+    {
+      "id": "N08-query-source-and-session-authority",
+      "stage": "artifact/record capture or query2",
+      "variants": [
+        "byte-distinct ELF",
+        "wrong owner record",
+        "closed sealed session before query2",
+        "actual provider rejection by selected Core query with exit65"
+      ],
+      "expect": [
+        "query-artifact-mismatch",
+        "query-approval",
+        "query-session",
+        "provider-rejected respectively"
+      ],
+      "causal": "Never call a forced ProviderRejected an actual Core65; no Lake/PATH/new artifact fallback",
+      "no_partial": true,
+      "reason_review": "Exact reason spellings reviewed from eff28 sealed_query source before worker code; wrong record blob/artifact fields refuse query-approval."
+    },
+    {
+      "id": "N09-member-policy-and-loader-approval",
+      "stage": "external approval or worker preflight/final identity",
+      "variants": [
+        "missing/old scope_origins or another compiler member under fixed new policy",
+        "self-consistent unapproved offered profile/bundle",
+        "offered policy self-waiver",
+        "late module-loader change",
+        "unrelated checkout/valid stale pyc sentinel"
+      ],
+      "expect": [
+        "fixed-policy old-member substitution: captured-member-approval; separately approved missing-member map: captured-members",
+        "external-member-approval before launch",
+        "external-member-approval before launch",
+        "captured-module-identity",
+        "unchanged named installation facts/dependencies; no checkout sentinel"
+      ],
+      "causal": "All modified executable objects require separate test approval; unchanged old38 installation remains separate",
+      "no_partial": true
+    },
+    {
+      "id": "N10-origin-and-model-integrity",
+      "stage": "real normal Source plus internal consumer/final guard",
+      "variants": [
+        "R01 relabel authored worker.work_code RHS as cleanup",
+        "borrow legitimate return anchor/owner part",
+        "late primitive ledger/index/single_owner mutation"
+      ],
+      "expect": [
+        "correspondence",
+        "correspondence",
+        "stale-model"
+      ],
+      "causal": "Actual normal Source success, approved trusted variant and completed hook; no caller-supplied lineage authority",
+      "no_partial": true
+    },
+    {
+      "id": "N11-collector-budgets",
+      "stage": "complete ordinary custody observation",
+      "variants": [
+        "owner selected with max_bindings0",
+        "shadow selected with max_bindings1",
+        "any selected state with max_walk_entries0"
+      ],
+      "expect": {
+        "status": "unavailable",
+        "reason": "unavailable-budget"
+      },
+      "positive_boundaries": "Corresponding actual empty/owner/shadow observations pass with binding limits0/1/2; no exact normalized callback count is invented",
+      "no_partial": true
+    },
+    {
+      "id": "N12-full-wire-budget",
+      "stage": "outer loader, after complete real short positive",
+      "fixture": "same valid Source/selection at an independently screened long canonical path",
+      "expect": {
+        "exit": 2,
+        "status": "unavailable",
+        "reason": "reply-budget",
+        "stdout_bytes": 52,
+        "stderr": ""
+      },
+      "causal": "Count entire new runtime/result/dependency reply plus LF. No short-path overflow, truncation, omitted members, compact/receipt rescue or request cap override.",
+      "no_partial": true
+    },
+    {
+      "id": "N13-independent-receiver-corruptions",
+      "stage": "pure saved reply validation, never worker authority",
+      "variants": [
+        "owner/shadow Binding swap",
+        "drop/change any full descriptor component/leaf",
+        "wrong logical label to canonical Source mapping",
+        "old installation/current compiler mislabel",
+        "changed fact boundary/null/type"
+      ],
+      "expect": "precise independent validation refusal after exact positive, no successful observation release",
+      "no_partial": true
+    }
+  ],
+  "approval_sequence": [
+    "Freeze manual facts/source associations/envelope/causes and exact closure alternatives before worker code",
+    "Root review known historical query/helper/bootstrap choice; keep old38 map untouched",
+    "Author/review fixed bounded worker and policy; commit known bytes",
+    "Separately commit Root external full43 approval including now-known worker/policy; no self-approval",
+    "Approve exact receiver/helper closure and each causal fault variant outside requests",
+    "Only then encode/verify bundle and independently freeze full runtime/stage import expectations before workers",
+    "Run bounded normal/-O actual query/Source observations; retain first failures; independent audit/release/restore"
+  ],
+  "gates_unfulfilled": [
+    "new worker and policy known Git objects",
+    "new external43-member installation approval and actual installation identity/source-byte sum",
+    "new receiver/source/test-variant approval",
+    "Root selection of historical artifact/owner bytes for this packet",
+    "exact interpreter/runtime and refusal-stage import expectations tied to approved worker",
+    "actual short/full-frame and long overflow observations"
+  ],
+  "nonclaims": [
+    "no new recovery/candidate-body fact",
+    "no worker implementation, imports, query, build, Reference/native or model run by packet author",
+    "no public CLI/editor/default context or custody basis change",
+    "no generated client Core/runtime/operation admission from provider snapshots",
+    "no native correctness, performance, size, token or minimum2x claim"
+  ]
+}

@@ -1,0 +1,67 @@
+{
+  "status": "private manual/source-review freeze before worker code; not executable approval",
+  "source_revision": "5408a710bedab77964115d64e59d782ee22d65cc",
+  "compiler_tree": "2952ec757b32dd4400be848c45574ddafba72345",
+  "selected_compiler_members": 39,
+  "selected_total_after_known_worker_policy": 43,
+  "eight_original_facts": true,
+  "source_imports_or_execution": false,
+  "queries_builds_reference_native_model_requests": 0,
+  "shared_edits_or_commits": 0,
+  "files": [
+    {
+      "path": "CLOSURE-ALL-LITERAL.json",
+      "bytes": 33872,
+      "blob": "59579d60d21c426c55fd3e8f9bef7beea946f70d",
+      "sha256": "1c9f2add06fd03a0a2ce6c458f216c3e2b68eaad4da8e0822b9d2c46b958e685"
+    },
+    {
+      "path": "CLOSURE.json",
+      "bytes": 43127,
+      "blob": "4fcc04c3f5c0d284664f1a8667f656bc2ebae9d3",
+      "sha256": "bfb443a7eadf38df2679c38d378d3322a7dbddafafed9dc77fb623c0101cf3ed"
+    },
+    {
+      "path": "CONTRACT.md",
+      "bytes": 10027,
+      "blob": "143383b1928c28e3ffb6cf289c26ac23098bd877",
+      "sha256": "438ca735916a6412f3457c3638178687487a70d90bae9404a8b31cab45175570"
+    },
+    {
+      "path": "ENVELOPE.json",
+      "bytes": 8874,
+      "blob": "548f60fe0c84cd5818c506db495e1eb6c93f090f",
+      "sha256": "4aafe7ce9464241569c33ee35bd0de605dfbdf6fdd1effa9587a40622287212b"
+    },
+    {
+      "path": "FACTS.json",
+      "bytes": 26352,
+      "blob": "ec3c19bb763735478d87ea6439c626f4cb8547bb",
+      "sha256": "05216ba7294d320df3e4fd835df442b6e7a9a5316b2045b032caafa8d2c4ab34"
+    },
+    {
+      "path": "PACKET.json",
+      "bytes": 10997,
+      "blob": "e3e21e9aa125cc2eec64dc02a2ac95ec57894382",
+      "sha256": "c0d5137ce68c36b2471a569f521d7bc1c040b73a9997620f8a132d1130415853"
+    },
+    {
+      "path": "PROVIDER.json",
+      "bytes": 3099,
+      "blob": "58cd334ea3f396f7c7cdb41bc7c680a9536f9071",
+      "sha256": "d18f9b43c6cdeedd6245a5753355184511a693aff7f3a629c1d61581c2491fc6"
+    },
+    {
+      "path": "QUERY.json",
+      "bytes": 1264,
+      "blob": "3dc95fa0f8700f021173e97d300e007364de6e3a",
+      "sha256": "22e732b00541ace5120a0e12715d225e897cfd348cd40e4886f7954353ca9a45"
+    },
+    {
+      "path": "README.md",
+      "bytes": 2830,
+      "blob": "12a9c0a67e0e4abf369ce4c61ded9bd1ebb26521",
+      "sha256": "122b6b0dc768ae4d16c6ded206cc56ae689c3ce38ce7f3d8caeac3e552f01645"
+    }
+  ]
+}

@@ -1,0 +1,1471 @@
+{
+  "schema": "manual-captured-origin-closure-review/1",
+  "status": "source review only; no executable approval",
+  "source_revision": "5408a710bedab77964115d64e59d782ee22d65cc",
+  "compiler_tree": "2952ec757b32dd4400be848c45574ddafba72345",
+  "selected_alternative": "conservative_all_literal",
+  "compiler": [
+    {
+      "module": "surface.compiler",
+      "physical": "surface/compiler/__init__.py",
+      "package": true,
+      "blob": "a8d450c0d1c34caf2a600d6556b68f81a1f2f49e",
+      "bytes": 87,
+      "git": "5408a710bedab77964115d64e59d782ee22d65cc",
+      "logical": "surface/compiler/__init__.py"
+    },
+    {
+      "module": "surface.compiler.authored_sites",
+      "physical": "surface/compiler/authored_sites.py",
+      "package": false,
+      "blob": "cd6418605ec5b89e80e1065b6f3390bdb14a02f9",
+      "bytes": 21379,
+      "git": "5408a710bedab77964115d64e59d782ee22d65cc",
+      "logical": "surface/compiler/authored_sites.py"
+    },
+    {
+      "module": "surface.compiler.byte_adapters",
+      "physical": "surface/compiler/byte_adapters.py",
+      "package": false,
+      "blob": "82707f12e3a1bbef2ab095aa58f33e73627f4a69",
+      "bytes": 4417,
+      "git": "5408a710bedab77964115d64e59d782ee22d65cc",
+      "logical": "surface/compiler/byte_adapters.py"
+    },
+    {
+      "module": "surface.compiler.byte_calls",
+      "physical": "surface/compiler/byte_calls.py",
+      "package": false,
+      "blob": "f54b5449618a05574fd49653601d19ef77312fe7",
+      "bytes": 4076,
+      "git": "5408a710bedab77964115d64e59d782ee22d65cc",
+      "logical": "surface/compiler/byte_calls.py"
+    },
+    {
+      "module": "surface.compiler.checking",
+      "physical": "surface/compiler/checking.py",
+      "package": false,
+      "blob": "beadf9df5a3d95f52b5ab2c59d9382935d8c6bf8",
+      "bytes": 46288,
+      "git": "5408a710bedab77964115d64e59d782ee22d65cc",
+      "logical": "surface/compiler/checking.py"
+    },
+    {
+      "module": "surface.compiler.core_calls",
+      "physical": "surface/compiler/core_calls.py",
+      "package": false,
+      "blob": "df857845462ee2a17d02ea52fa13259712f53d44",
+      "bytes": 21589,
+      "git": "5408a710bedab77964115d64e59d782ee22d65cc",
+      "logical": "surface/compiler/core_calls.py"
+    },
+    {
+      "module": "surface.compiler.core_instances",
+      "physical": "surface/compiler/core_instances.py",
+      "package": false,
+      "blob": "78fe3c38f97eb5c787619733a7ff87bf93fc8879",
+      "bytes": 4350,
+      "git": "5408a710bedab77964115d64e59d782ee22d65cc",
+      "logical": "surface/compiler/core_instances.py"
+    },
+    {
+      "module": "surface.compiler.count_iteration",
+      "physical": "surface/compiler/count_iteration.py",
+      "package": false,
+      "blob": "521ba2cffe50b516646206873698d1fedb104ff8",
+      "bytes": 10093,
+      "git": "5408a710bedab77964115d64e59d782ee22d65cc",
+      "logical": "surface/compiler/count_iteration.py"
+    },
+    {
+      "module": "surface.compiler.custody_facts",
+      "physical": "surface/compiler/custody_facts.py",
+      "package": false,
+      "blob": "580149d16a16476504acf0b3b2a331e00aa7e26d",
+      "bytes": 6092,
+      "git": "5408a710bedab77964115d64e59d782ee22d65cc",
+      "logical": "surface/compiler/custody_facts.py"
+    },
+    {
+      "module": "surface.compiler.declarations",
+      "physical": "surface/compiler/declarations.py",
+      "package": false,
+      "blob": "8707e054366766cc885591d2a8056e9dfc9a1771",
+      "bytes": 3200,
+      "git": "5408a710bedab77964115d64e59d782ee22d65cc",
+      "logical": "surface/compiler/declarations.py"
+    },
+    {
+      "module": "surface.compiler.failure_scopes",
+      "physical": "surface/compiler/failure_scopes.py",
+      "package": false,
+      "blob": "1608a04cef11023ca34c7cb312829f04f9bdbd5e",
+      "bytes": 29051,
+      "git": "5408a710bedab77964115d64e59d782ee22d65cc",
+      "logical": "surface/compiler/failure_scopes.py"
+    },
+    {
+      "module": "surface.compiler.host_schemas",
+      "physical": "surface/compiler/host_schemas.py",
+      "package": false,
+      "blob": "3aeb226636419b94dc99189e557b599691469700",
+      "bytes": 5306,
+      "git": "5408a710bedab77964115d64e59d782ee22d65cc",
+      "logical": "surface/compiler/host_schemas.py"
+    },
+    {
+      "module": "surface.compiler.host_views",
+      "physical": "surface/compiler/host_views.py",
+      "package": false,
+      "blob": "29fce5d0ca92e8ea44661bbafe5d7974003fa22e",
+      "bytes": 4198,
+      "git": "5408a710bedab77964115d64e59d782ee22d65cc",
+      "logical": "surface/compiler/host_views.py"
+    },
+    {
+      "module": "surface.compiler.inference",
+      "physical": "surface/compiler/inference.py",
+      "package": false,
+      "blob": "cf7db6ddb44ed7d361f18238c33b239e50362ead",
+      "bytes": 7358,
+      "git": "5408a710bedab77964115d64e59d782ee22d65cc",
+      "logical": "surface/compiler/inference.py"
+    },
+    {
+      "module": "surface.compiler.lowering",
+      "physical": "surface/compiler/lowering.py",
+      "package": false,
+      "blob": "79f16275288519ee6ce3c2ecb4de938650e31dec",
+      "bytes": 38737,
+      "git": "5408a710bedab77964115d64e59d782ee22d65cc",
+      "logical": "surface/compiler/lowering.py"
+    },
+    {
+      "module": "surface.compiler.model",
+      "physical": "surface/compiler/model.py",
+      "package": false,
+      "blob": "deb7e40240680767f083cfdbdff5c412e4edfc70",
+      "bytes": 3950,
+      "git": "5408a710bedab77964115d64e59d782ee22d65cc",
+      "logical": "surface/compiler/model.py"
+    },
+    {
+      "module": "surface.compiler.modules",
+      "physical": "surface/compiler/modules.py",
+      "package": false,
+      "blob": "6b0506558ed3a3ca9215f39f8d5b046b8690507d",
+      "bytes": 30619,
+      "git": "5408a710bedab77964115d64e59d782ee22d65cc",
+      "logical": "surface/compiler/modules.py"
+    },
+    {
+      "module": "surface.compiler.operation_bodies",
+      "physical": "surface/compiler/operation_bodies.py",
+      "package": false,
+      "blob": "4a47b1ccf82f75b31e3780bc4c64515651fb5a58",
+      "bytes": 12780,
+      "git": "5408a710bedab77964115d64e59d782ee22d65cc",
+      "logical": "surface/compiler/operation_bodies.py"
+    },
+    {
+      "module": "surface.compiler.operation_body_units",
+      "physical": "surface/compiler/operation_body_units.py",
+      "package": false,
+      "blob": "7be28c3ba49c5c596d9362809cf610795e9ef5b2",
+      "bytes": 3042,
+      "git": "5408a710bedab77964115d64e59d782ee22d65cc",
+      "logical": "surface/compiler/operation_body_units.py"
+    },
+    {
+      "module": "surface.compiler.operation_branches",
+      "physical": "surface/compiler/operation_branches.py",
+      "package": false,
+      "blob": "dcc19afe3af8db2c08250097d759f21970c4cfd5",
+      "bytes": 9689,
+      "git": "5408a710bedab77964115d64e59d782ee22d65cc",
+      "logical": "surface/compiler/operation_branches.py"
+    },
+    {
+      "module": "surface.compiler.operation_calls",
+      "physical": "surface/compiler/operation_calls.py",
+      "package": false,
+      "blob": "8c080a86257f3844a1702d5508cd3bb0bed86f2f",
+      "bytes": 6723,
+      "git": "5408a710bedab77964115d64e59d782ee22d65cc",
+      "logical": "surface/compiler/operation_calls.py"
+    },
+    {
+      "module": "surface.compiler.operation_emission",
+      "physical": "surface/compiler/operation_emission.py",
+      "package": false,
+      "blob": "0eb8ef2ac4ef5cccf578d2c992c589b86bcfc19d",
+      "bytes": 1020,
+      "git": "5408a710bedab77964115d64e59d782ee22d65cc",
+      "logical": "surface/compiler/operation_emission.py"
+    },
+    {
+      "module": "surface.compiler.operation_forwarding",
+      "physical": "surface/compiler/operation_forwarding.py",
+      "package": false,
+      "blob": "4364705fffc7a65d95e3718918505dcfa1de3ead",
+      "bytes": 4353,
+      "git": "5408a710bedab77964115d64e59d782ee22d65cc",
+      "logical": "surface/compiler/operation_forwarding.py"
+    },
+    {
+      "module": "surface.compiler.operation_lexical_source",
+      "physical": "surface/compiler/operation_lexical_source.py",
+      "package": false,
+      "blob": "b84b5656ca5363eb2fc8ce0a033ac782f0b061aa",
+      "bytes": 13285,
+      "git": "5408a710bedab77964115d64e59d782ee22d65cc",
+      "logical": "surface/compiler/operation_lexical_source.py"
+    },
+    {
+      "module": "surface.compiler.operation_lexical_units",
+      "physical": "surface/compiler/operation_lexical_units.py",
+      "package": false,
+      "blob": "41cdf3fcb09cad3440809630e7da1127f715e679",
+      "bytes": 2178,
+      "git": "5408a710bedab77964115d64e59d782ee22d65cc",
+      "logical": "surface/compiler/operation_lexical_units.py"
+    },
+    {
+      "module": "surface.compiler.operation_literals",
+      "physical": "surface/compiler/operation_literals.py",
+      "package": false,
+      "blob": "349db128bc1b4739676bb802acee0ba53856c2da",
+      "bytes": 3800,
+      "git": "5408a710bedab77964115d64e59d782ee22d65cc",
+      "logical": "surface/compiler/operation_literals.py"
+    },
+    {
+      "module": "surface.compiler.operation_source",
+      "physical": "surface/compiler/operation_source.py",
+      "package": false,
+      "blob": "fc45b9b2d54541c2ff44b3e187db277a3ebfb54b",
+      "bytes": 24009,
+      "git": "5408a710bedab77964115d64e59d782ee22d65cc",
+      "logical": "surface/compiler/operation_source.py"
+    },
+    {
+      "module": "surface.compiler.operation_trees",
+      "physical": "surface/compiler/operation_trees.py",
+      "package": false,
+      "blob": "6a7a7c423cafb05c76f0ee883a71c7424e1ee5af",
+      "bytes": 15226,
+      "git": "5408a710bedab77964115d64e59d782ee22d65cc",
+      "logical": "surface/compiler/operation_trees.py"
+    },
+    {
+      "module": "surface.compiler.operation_units",
+      "physical": "surface/compiler/operation_units.py",
+      "package": false,
+      "blob": "948bc82f837b10fb7aaaa919bdc903f3321aee2d",
+      "bytes": 9765,
+      "git": "5408a710bedab77964115d64e59d782ee22d65cc",
+      "logical": "surface/compiler/operation_units.py"
+    },
+    {
+      "module": "surface.compiler.ownership",
+      "physical": "surface/compiler/ownership.py",
+      "package": false,
+      "blob": "70d65760b428c0adb7684d4b59f3c81560db4678",
+      "bytes": 13604,
+      "git": "5408a710bedab77964115d64e59d782ee22d65cc",
+      "logical": "surface/compiler/ownership.py"
+    },
+    {
+      "module": "surface.compiler.parser",
+      "physical": "surface/compiler/parser.py",
+      "package": false,
+      "blob": "2410eaecd8943e5901de8abbe5ed6508cec9aac8",
+      "bytes": 22295,
+      "git": "5408a710bedab77964115d64e59d782ee22d65cc",
+      "logical": "surface/compiler/parser.py"
+    },
+    {
+      "module": "surface.compiler.pattern_bindings",
+      "physical": "surface/compiler/pattern_bindings.py",
+      "package": false,
+      "blob": "764580531967d26f9de503a76584bc691f56aca3",
+      "bytes": 5633,
+      "git": "5408a710bedab77964115d64e59d782ee22d65cc",
+      "logical": "surface/compiler/pattern_bindings.py"
+    },
+    {
+      "module": "surface.compiler.profiles",
+      "physical": "surface/compiler/profiles.py",
+      "package": false,
+      "blob": "177b9ac8551f4104ca02d94d08c6c7e8df17fae7",
+      "bytes": 407,
+      "git": "5408a710bedab77964115d64e59d782ee22d65cc",
+      "logical": "surface/compiler/profiles.py"
+    },
+    {
+      "module": "surface.compiler.projection_catalog",
+      "physical": "surface/compiler/projection_catalog.py",
+      "package": false,
+      "blob": "060b7fa783049ced46c896393aa714b547c6982c",
+      "bytes": 5087,
+      "git": "5408a710bedab77964115d64e59d782ee22d65cc",
+      "logical": "surface/compiler/projection_catalog.py"
+    },
+    {
+      "module": "surface.compiler.readonly_views",
+      "physical": "surface/compiler/readonly_views.py",
+      "package": false,
+      "blob": "1e04a6f49d3b993c19b835a7b3036ed95d33929c",
+      "bytes": 2468,
+      "git": "5408a710bedab77964115d64e59d782ee22d65cc",
+      "logical": "surface/compiler/readonly_views.py"
+    },
+    {
+      "module": "surface.compiler.scope_origins",
+      "physical": "surface/compiler/scope_origins.py",
+      "package": false,
+      "blob": "e9685ab45fe44b5d32b0df6405ef9bdf8f45abac",
+      "bytes": 43014,
+      "git": "5408a710bedab77964115d64e59d782ee22d65cc",
+      "logical": "surface/compiler/scope_origins.py"
+    },
+    {
+      "module": "surface.compiler.shared",
+      "physical": "surface/compiler/shared.py",
+      "package": false,
+      "blob": "ec2e0e1c3ff8b6d79cab8caef82d637fc7519d41",
+      "bytes": 6749,
+      "git": "5408a710bedab77964115d64e59d782ee22d65cc",
+      "logical": "surface/compiler/shared.py"
+    },
+    {
+      "module": "surface.compiler.terminal_tails",
+      "physical": "surface/compiler/terminal_tails.py",
+      "package": false,
+      "blob": "88b6cf5803e97734fc9e43c5b2230da046884c97",
+      "bytes": 3708,
+      "git": "5408a710bedab77964115d64e59d782ee22d65cc",
+      "logical": "surface/compiler/terminal_tails.py"
+    },
+    {
+      "module": "surface.compiler.variant_values",
+      "physical": "surface/compiler/variant_values.py",
+      "package": false,
+      "blob": "5c1ed5b65569d9a2007b28d36e85b1f1f17e3a54",
+      "bytes": 5954,
+      "git": "5408a710bedab77964115d64e59d782ee22d65cc",
+      "logical": "surface/compiler/variant_values.py"
+    }
+  ],
+  "query_helpers": [
+    {
+      "module": "surface.tools.sealed_query",
+      "physical": "surface/tools/sealed_query.py",
+      "logical": "surface/tools/sealed_query.py",
+      "package": false,
+      "git": "eff28c08313aff05e133bcaa17e673047f3c84f8",
+      "blob": "091972361b7212cff22eff0493656db08f156a5f",
+      "bytes": 11606,
+      "reviewed_local_import_roots": []
+    },
+    {
+      "module": "surface.tools.checked_snapshot",
+      "physical": "surface/tools/checked_snapshot.py",
+      "logical": "surface/tools/checked_snapshot.py",
+      "package": false,
+      "git": "eff28c08313aff05e133bcaa17e673047f3c84f8",
+      "blob": "369cd54e2a03c70c76e0c042903d10fd2382ac05",
+      "bytes": 6740,
+      "reviewed_local_import_roots": [
+        "surface.compiler.declarations"
+      ]
+    }
+  ],
+  "compiler_count": 39,
+  "query_helper_count": 2,
+  "total_members_after_known_worker_policy": 43,
+  "known_member_bytes": 473925,
+  "future_members": [
+    {
+      "module": "surface.tools.worker",
+      "physical": "surface/tests/context/scoped-origin-capture/worker.py",
+      "git": null,
+      "blob": null,
+      "bytes": null,
+      "gate": "Known Root-selected Git object and separate external approval required before encoding/launch",
+      "logical": "surface/tools/worker.py",
+      "package": false
+    },
+    {
+      "module": "surface.tools.profile_data",
+      "physical": "surface/tests/context/scoped-origin-capture/profile_data.py",
+      "git": null,
+      "blob": null,
+      "bytes": null,
+      "gate": "Known Root-selected Git object and separate external approval; policy cannot self-approve",
+      "logical": "surface/tools/profile_data.py",
+      "package": false
+    }
+  ],
+  "bootstrap": {
+    "git": "eff28c08313aff05e133bcaa17e673047f3c84f8",
+    "path": "surface/tools/captured_loader.py",
+    "blob": "ba1ca5fe1d561ee85f720184e3cc8fb20169b805",
+    "bytes": 9766,
+    "captured_member": false
+  },
+  "local_import_edges": [
+    {
+      "source": "surface.compiler.authored_sites",
+      "target": "surface.compiler",
+      "line": 0
+    },
+    {
+      "source": "surface.compiler.authored_sites",
+      "target": "surface.compiler.model",
+      "line": 33
+    },
+    {
+      "source": "surface.compiler.authored_sites",
+      "target": "surface.compiler.core_calls",
+      "line": 254
+    },
+    {
+      "source": "surface.compiler.authored_sites",
+      "target": "surface.compiler.failure_scopes",
+      "line": 255
+    },
+    {
+      "source": "surface.compiler.authored_sites",
+      "target": "surface.compiler.model",
+      "line": 256
+    },
+    {
+      "source": "surface.compiler.authored_sites",
+      "target": "surface.compiler.scope_origins",
+      "line": 415
+    },
+    {
+      "source": "surface.compiler.byte_adapters",
+      "target": "surface.compiler",
+      "line": 0
+    },
+    {
+      "source": "surface.compiler.byte_adapters",
+      "target": "surface.compiler.model",
+      "line": 2
+    },
+    {
+      "source": "surface.compiler.byte_calls",
+      "target": "surface.compiler",
+      "line": 0
+    },
+    {
+      "source": "surface.compiler.byte_calls",
+      "target": "surface.compiler.model",
+      "line": 2
+    },
+    {
+      "source": "surface.compiler.byte_calls",
+      "target": "surface.compiler.profiles",
+      "line": 3
+    },
+    {
+      "source": "surface.compiler.byte_calls",
+      "target": "surface.compiler.checking",
+      "line": 14
+    },
+    {
+      "source": "surface.compiler.byte_calls",
+      "target": "surface.compiler.checking",
+      "line": 57
+    },
+    {
+      "source": "surface.compiler.checking",
+      "target": "surface.compiler",
+      "line": 0
+    },
+    {
+      "source": "surface.compiler.checking",
+      "target": "surface.compiler.model",
+      "line": 6
+    },
+    {
+      "source": "surface.compiler.checking",
+      "target": "surface.compiler.core_calls",
+      "line": 8
+    },
+    {
+      "source": "surface.compiler.checking",
+      "target": "surface.compiler.parser",
+      "line": 9
+    },
+    {
+      "source": "surface.compiler.checking",
+      "target": "surface.compiler.profiles",
+      "line": 10
+    },
+    {
+      "source": "surface.compiler.checking",
+      "target": "surface.compiler.readonly_views",
+      "line": 11
+    },
+    {
+      "source": "surface.compiler.checking",
+      "target": "surface.compiler.core_instances",
+      "line": 17
+    },
+    {
+      "source": "surface.compiler.checking",
+      "target": "surface.compiler.ownership",
+      "line": 48
+    },
+    {
+      "source": "surface.compiler.checking",
+      "target": "surface.compiler.count_iteration",
+      "line": 73
+    },
+    {
+      "source": "surface.compiler.checking",
+      "target": "surface.compiler.projection_catalog",
+      "line": 75
+    },
+    {
+      "source": "surface.compiler.checking",
+      "target": "surface.compiler.host_views",
+      "line": 81
+    },
+    {
+      "source": "surface.compiler.checking",
+      "target": "surface.compiler.byte_calls",
+      "line": 84
+    },
+    {
+      "source": "surface.compiler.checking",
+      "target": "surface.compiler.operation_units",
+      "line": 86
+    },
+    {
+      "source": "surface.compiler.checking",
+      "target": "surface.compiler.operation_units",
+      "line": 179
+    },
+    {
+      "source": "surface.compiler.checking",
+      "target": "surface.compiler.inference",
+      "line": 272
+    },
+    {
+      "source": "surface.compiler.checking",
+      "target": "surface.compiler.operation_units",
+      "line": 284
+    },
+    {
+      "source": "surface.compiler.checking",
+      "target": "surface.compiler.count_iteration",
+      "line": 327
+    },
+    {
+      "source": "surface.compiler.checking",
+      "target": "surface.compiler.ownership",
+      "line": 339
+    },
+    {
+      "source": "surface.compiler.checking",
+      "target": "surface.compiler.host_views",
+      "line": 441
+    },
+    {
+      "source": "surface.compiler.checking",
+      "target": "surface.compiler.byte_calls",
+      "line": 446
+    },
+    {
+      "source": "surface.compiler.checking",
+      "target": "surface.compiler.operation_units",
+      "line": 470
+    },
+    {
+      "source": "surface.compiler.checking",
+      "target": "surface.compiler.pattern_bindings",
+      "line": 570
+    },
+    {
+      "source": "surface.compiler.checking",
+      "target": "surface.compiler.count_iteration",
+      "line": 626
+    },
+    {
+      "source": "surface.compiler.checking",
+      "target": "surface.compiler.host_schemas",
+      "line": 738
+    },
+    {
+      "source": "surface.compiler.core_calls",
+      "target": "surface.compiler",
+      "line": 0
+    },
+    {
+      "source": "surface.compiler.core_calls",
+      "target": "surface.compiler.host_schemas",
+      "line": 284
+    },
+    {
+      "source": "surface.compiler.core_instances",
+      "target": "surface.compiler",
+      "line": 0
+    },
+    {
+      "source": "surface.compiler.core_instances",
+      "target": "surface.compiler.core_calls",
+      "line": 9
+    },
+    {
+      "source": "surface.compiler.count_iteration",
+      "target": "surface.compiler",
+      "line": 0
+    },
+    {
+      "source": "surface.compiler.count_iteration",
+      "target": "surface.compiler.model",
+      "line": 4
+    },
+    {
+      "source": "surface.compiler.count_iteration",
+      "target": "surface.compiler.pattern_bindings",
+      "line": 5
+    },
+    {
+      "source": "surface.compiler.count_iteration",
+      "target": "surface.compiler.profiles",
+      "line": 6
+    },
+    {
+      "source": "surface.compiler.custody_facts",
+      "target": "surface.compiler",
+      "line": 0
+    },
+    {
+      "source": "surface.compiler.custody_facts",
+      "target": "surface.compiler.ownership",
+      "line": 7
+    },
+    {
+      "source": "surface.compiler.declarations",
+      "target": "surface.compiler",
+      "line": 0
+    },
+    {
+      "source": "surface.compiler.failure_scopes",
+      "target": "surface.compiler",
+      "line": 0
+    },
+    {
+      "source": "surface.compiler.failure_scopes",
+      "target": "surface.compiler.core_calls",
+      "line": 8
+    },
+    {
+      "source": "surface.compiler.failure_scopes",
+      "target": "surface.compiler.model",
+      "line": 11
+    },
+    {
+      "source": "surface.compiler.failure_scopes",
+      "target": "surface.compiler.parser",
+      "line": 12
+    },
+    {
+      "source": "surface.compiler.failure_scopes",
+      "target": "surface.compiler.checking",
+      "line": 13
+    },
+    {
+      "source": "surface.compiler.failure_scopes",
+      "target": "surface.compiler.ownership",
+      "line": 14
+    },
+    {
+      "source": "surface.compiler.failure_scopes",
+      "target": "surface.compiler.profiles",
+      "line": 15
+    },
+    {
+      "source": "surface.compiler.failure_scopes",
+      "target": "surface.compiler.pattern_bindings",
+      "line": 19
+    },
+    {
+      "source": "surface.compiler.failure_scopes",
+      "target": "surface.compiler.count_iteration",
+      "line": 408
+    },
+    {
+      "source": "surface.compiler.failure_scopes",
+      "target": "surface.compiler.scope_origins",
+      "line": 412
+    },
+    {
+      "source": "surface.compiler.failure_scopes",
+      "target": "surface.compiler.pattern_bindings",
+      "line": 414
+    },
+    {
+      "source": "surface.compiler.failure_scopes",
+      "target": "surface.compiler.terminal_tails",
+      "line": 478
+    },
+    {
+      "source": "surface.compiler.host_schemas",
+      "target": "surface.compiler",
+      "line": 0
+    },
+    {
+      "source": "surface.compiler.host_views",
+      "target": "surface.compiler",
+      "line": 0
+    },
+    {
+      "source": "surface.compiler.host_views",
+      "target": "surface.compiler.model",
+      "line": 2
+    },
+    {
+      "source": "surface.compiler.host_views",
+      "target": "surface.compiler.profiles",
+      "line": 3
+    },
+    {
+      "source": "surface.compiler.host_views",
+      "target": "surface.compiler.host_schemas",
+      "line": 66
+    },
+    {
+      "source": "surface.compiler.inference",
+      "target": "surface.compiler",
+      "line": 0
+    },
+    {
+      "source": "surface.compiler.inference",
+      "target": "surface.compiler.model",
+      "line": 6
+    },
+    {
+      "source": "surface.compiler.lowering",
+      "target": "surface.compiler",
+      "line": 0
+    },
+    {
+      "source": "surface.compiler.lowering",
+      "target": "surface.compiler.checking",
+      "line": 4
+    },
+    {
+      "source": "surface.compiler.lowering",
+      "target": "surface.compiler.readonly_views",
+      "line": 5
+    },
+    {
+      "source": "surface.compiler.lowering",
+      "target": "surface.compiler.core_calls",
+      "line": 6
+    },
+    {
+      "source": "surface.compiler.lowering",
+      "target": "surface.compiler.byte_adapters",
+      "line": 7
+    },
+    {
+      "source": "surface.compiler.lowering",
+      "target": "surface.compiler",
+      "line": 8
+    },
+    {
+      "source": "surface.compiler.lowering",
+      "target": "surface.compiler.variant_values",
+      "line": 8
+    },
+    {
+      "source": "surface.compiler.lowering",
+      "target": "surface.compiler.model",
+      "line": 9
+    },
+    {
+      "source": "surface.compiler.lowering",
+      "target": "surface.compiler.byte_calls",
+      "line": 170
+    },
+    {
+      "source": "surface.compiler.lowering",
+      "target": "surface.compiler.shared",
+      "line": 657
+    },
+    {
+      "source": "surface.compiler.model",
+      "target": "surface.compiler",
+      "line": 0
+    },
+    {
+      "source": "surface.compiler.modules",
+      "target": "surface.compiler",
+      "line": 0
+    },
+    {
+      "source": "surface.compiler.modules",
+      "target": "surface.compiler.model",
+      "line": 8
+    },
+    {
+      "source": "surface.compiler.modules",
+      "target": "surface.compiler.parser",
+      "line": 9
+    },
+    {
+      "source": "surface.compiler.modules",
+      "target": "surface.compiler.checking",
+      "line": 10
+    },
+    {
+      "source": "surface.compiler.modules",
+      "target": "surface.compiler.profiles",
+      "line": 11
+    },
+    {
+      "source": "surface.compiler.modules",
+      "target": "surface.compiler.pattern_bindings",
+      "line": 12
+    },
+    {
+      "source": "surface.compiler.modules",
+      "target": "surface.compiler.failure_scopes",
+      "line": 144
+    },
+    {
+      "source": "surface.compiler.modules",
+      "target": "surface.compiler.scope_origins",
+      "line": 180
+    },
+    {
+      "source": "surface.compiler.modules",
+      "target": "surface.compiler.count_iteration",
+      "line": 185
+    },
+    {
+      "source": "surface.compiler.modules",
+      "target": "surface.compiler.projection_catalog",
+      "line": 188
+    },
+    {
+      "source": "surface.compiler.modules",
+      "target": "surface.compiler.host_views",
+      "line": 191
+    },
+    {
+      "source": "surface.compiler.modules",
+      "target": "surface.compiler.operation_forwarding",
+      "line": 204
+    },
+    {
+      "source": "surface.compiler.modules",
+      "target": "surface.compiler.operation_body_units",
+      "line": 205
+    },
+    {
+      "source": "surface.compiler.modules",
+      "target": "surface.compiler.operation_lexical_units",
+      "line": 206
+    },
+    {
+      "source": "surface.compiler.modules",
+      "target": "surface.compiler.failure_scopes",
+      "line": 207
+    },
+    {
+      "source": "surface.compiler.modules",
+      "target": "surface.compiler.failure_scopes",
+      "line": 503
+    },
+    {
+      "source": "surface.compiler.operation_bodies",
+      "target": "surface.compiler",
+      "line": 0
+    },
+    {
+      "source": "surface.compiler.operation_bodies",
+      "target": "surface.compiler.model",
+      "line": 4
+    },
+    {
+      "source": "surface.compiler.operation_bodies",
+      "target": "surface.compiler.operation_emission",
+      "line": 5
+    },
+    {
+      "source": "surface.compiler.operation_bodies",
+      "target": "surface.compiler.parser",
+      "line": 6
+    },
+    {
+      "source": "surface.compiler.operation_bodies",
+      "target": "surface.compiler.operation_calls",
+      "line": 7
+    },
+    {
+      "source": "surface.compiler.operation_bodies",
+      "target": "surface.compiler.operation_literals",
+      "line": 8
+    },
+    {
+      "source": "surface.compiler.operation_bodies",
+      "target": "surface.compiler.operation_branches",
+      "line": 9
+    },
+    {
+      "source": "surface.compiler.operation_body_units",
+      "target": "surface.compiler",
+      "line": 0
+    },
+    {
+      "source": "surface.compiler.operation_body_units",
+      "target": "surface.compiler.model",
+      "line": 2
+    },
+    {
+      "source": "surface.compiler.operation_body_units",
+      "target": "surface.compiler.checking",
+      "line": 3
+    },
+    {
+      "source": "surface.compiler.operation_body_units",
+      "target": "surface.compiler.operation_bodies",
+      "line": 4
+    },
+    {
+      "source": "surface.compiler.operation_body_units",
+      "target": "surface.compiler.operation_source",
+      "line": 28
+    },
+    {
+      "source": "surface.compiler.operation_branches",
+      "target": "surface.compiler",
+      "line": 0
+    },
+    {
+      "source": "surface.compiler.operation_branches",
+      "target": "surface.compiler.operation_emission",
+      "line": 9
+    },
+    {
+      "source": "surface.compiler.operation_branches",
+      "target": "surface.compiler.operation_calls",
+      "line": 10
+    },
+    {
+      "source": "surface.compiler.operation_branches",
+      "target": "surface.compiler.operation_literals",
+      "line": 11
+    },
+    {
+      "source": "surface.compiler.operation_calls",
+      "target": "surface.compiler",
+      "line": 0
+    },
+    {
+      "source": "surface.compiler.operation_emission",
+      "target": "surface.compiler",
+      "line": 0
+    },
+    {
+      "source": "surface.compiler.operation_forwarding",
+      "target": "surface.compiler",
+      "line": 0
+    },
+    {
+      "source": "surface.compiler.operation_forwarding",
+      "target": "surface.compiler.model",
+      "line": 2
+    },
+    {
+      "source": "surface.compiler.operation_forwarding",
+      "target": "surface.compiler.checking",
+      "line": 3
+    },
+    {
+      "source": "surface.compiler.operation_forwarding",
+      "target": "surface.compiler.operation_calls",
+      "line": 4
+    },
+    {
+      "source": "surface.compiler.operation_forwarding",
+      "target": "surface.compiler.operation_literals",
+      "line": 5
+    },
+    {
+      "source": "surface.compiler.operation_lexical_source",
+      "target": "surface.compiler",
+      "line": 0
+    },
+    {
+      "source": "surface.compiler.operation_lexical_source",
+      "target": "surface.compiler.model",
+      "line": 8
+    },
+    {
+      "source": "surface.compiler.operation_lexical_source",
+      "target": "surface.compiler.operation_emission",
+      "line": 9
+    },
+    {
+      "source": "surface.compiler.operation_lexical_source",
+      "target": "surface.compiler.parser",
+      "line": 10
+    },
+    {
+      "source": "surface.compiler.operation_lexical_source",
+      "target": "surface.compiler.operation_calls",
+      "line": 11
+    },
+    {
+      "source": "surface.compiler.operation_lexical_source",
+      "target": "surface.compiler.operation_literals",
+      "line": 12
+    },
+    {
+      "source": "surface.compiler.operation_lexical_source",
+      "target": "surface.compiler.operation_trees",
+      "line": 13
+    },
+    {
+      "source": "surface.compiler.operation_lexical_units",
+      "target": "surface.compiler",
+      "line": 0
+    },
+    {
+      "source": "surface.compiler.operation_lexical_units",
+      "target": "surface.compiler.model",
+      "line": 2
+    },
+    {
+      "source": "surface.compiler.operation_lexical_units",
+      "target": "surface.compiler.checking",
+      "line": 3
+    },
+    {
+      "source": "surface.compiler.operation_lexical_units",
+      "target": "surface.compiler.operation_lexical_source",
+      "line": 4
+    },
+    {
+      "source": "surface.compiler.operation_literals",
+      "target": "surface.compiler",
+      "line": 0
+    },
+    {
+      "source": "surface.compiler.operation_literals",
+      "target": "surface.compiler.operation_emission",
+      "line": 9
+    },
+    {
+      "source": "surface.compiler.operation_literals",
+      "target": "surface.compiler.operation_calls",
+      "line": 10
+    },
+    {
+      "source": "surface.compiler.operation_source",
+      "target": "surface.compiler",
+      "line": 0
+    },
+    {
+      "source": "surface.compiler.operation_source",
+      "target": "surface.compiler.model",
+      "line": 9
+    },
+    {
+      "source": "surface.compiler.operation_source",
+      "target": "surface.compiler.operation_emission",
+      "line": 10
+    },
+    {
+      "source": "surface.compiler.operation_source",
+      "target": "surface.compiler.parser",
+      "line": 11
+    },
+    {
+      "source": "surface.compiler.operation_source",
+      "target": "surface.compiler.operation_calls",
+      "line": 12
+    },
+    {
+      "source": "surface.compiler.operation_source",
+      "target": "surface.compiler.operation_literals",
+      "line": 13
+    },
+    {
+      "source": "surface.compiler.operation_source",
+      "target": "surface.compiler.operation_trees",
+      "line": 14
+    },
+    {
+      "source": "surface.compiler.operation_trees",
+      "target": "surface.compiler",
+      "line": 0
+    },
+    {
+      "source": "surface.compiler.operation_trees",
+      "target": "surface.compiler.operation_branches",
+      "line": 9
+    },
+    {
+      "source": "surface.compiler.operation_trees",
+      "target": "surface.compiler.operation_emission",
+      "line": 10
+    },
+    {
+      "source": "surface.compiler.operation_trees",
+      "target": "surface.compiler.operation_calls",
+      "line": 11
+    },
+    {
+      "source": "surface.compiler.operation_trees",
+      "target": "surface.compiler.operation_literals",
+      "line": 12
+    },
+    {
+      "source": "surface.compiler.operation_units",
+      "target": "surface.compiler",
+      "line": 0
+    },
+    {
+      "source": "surface.compiler.operation_units",
+      "target": "surface.compiler.core_calls",
+      "line": 2
+    },
+    {
+      "source": "surface.compiler.operation_units",
+      "target": "surface.compiler.operation_calls",
+      "line": 3
+    },
+    {
+      "source": "surface.compiler.operation_units",
+      "target": "surface.compiler.model",
+      "line": 4
+    },
+    {
+      "source": "surface.compiler.operation_units",
+      "target": "surface.compiler.operation_forwarding",
+      "line": 114
+    },
+    {
+      "source": "surface.compiler.operation_units",
+      "target": "surface.compiler.model",
+      "line": 116
+    },
+    {
+      "source": "surface.compiler.operation_units",
+      "target": "surface.compiler.lowering",
+      "line": 117
+    },
+    {
+      "source": "surface.compiler.ownership",
+      "target": "surface.compiler",
+      "line": 0
+    },
+    {
+      "source": "surface.compiler.ownership",
+      "target": "surface.compiler.core_calls",
+      "line": 2
+    },
+    {
+      "source": "surface.compiler.ownership",
+      "target": "surface.compiler.model",
+      "line": 3
+    },
+    {
+      "source": "surface.compiler.parser",
+      "target": "surface.compiler",
+      "line": 0
+    },
+    {
+      "source": "surface.compiler.parser",
+      "target": "surface.compiler.model",
+      "line": 4
+    },
+    {
+      "source": "surface.compiler.parser",
+      "target": "surface.compiler.operation_lexical_source",
+      "line": 229
+    },
+    {
+      "source": "surface.compiler.parser",
+      "target": "surface.compiler.operation_bodies",
+      "line": 320
+    },
+    {
+      "source": "surface.compiler.parser",
+      "target": "surface.compiler.operation_bodies",
+      "line": 336
+    },
+    {
+      "source": "surface.compiler.pattern_bindings",
+      "target": "surface.compiler",
+      "line": 0
+    },
+    {
+      "source": "surface.compiler.pattern_bindings",
+      "target": "surface.compiler.model",
+      "line": 4
+    },
+    {
+      "source": "surface.compiler.profiles",
+      "target": "surface.compiler",
+      "line": 0
+    },
+    {
+      "source": "surface.compiler.projection_catalog",
+      "target": "surface.compiler",
+      "line": 0
+    },
+    {
+      "source": "surface.compiler.projection_catalog",
+      "target": "surface.compiler.core_calls",
+      "line": 9
+    },
+    {
+      "source": "surface.compiler.projection_catalog",
+      "target": "surface.compiler.host_schemas",
+      "line": 10
+    },
+    {
+      "source": "surface.compiler.projection_catalog",
+      "target": "surface.compiler.model",
+      "line": 11
+    },
+    {
+      "source": "surface.compiler.projection_catalog",
+      "target": "surface.compiler.parser",
+      "line": 12
+    },
+    {
+      "source": "surface.compiler.readonly_views",
+      "target": "surface.compiler",
+      "line": 0
+    },
+    {
+      "source": "surface.compiler.readonly_views",
+      "target": "surface.compiler.model",
+      "line": 2
+    },
+    {
+      "source": "surface.compiler.readonly_views",
+      "target": "surface.compiler.profiles",
+      "line": 3
+    },
+    {
+      "source": "surface.compiler.scope_origins",
+      "target": "surface.compiler",
+      "line": 0
+    },
+    {
+      "source": "surface.compiler.scope_origins",
+      "target": "surface.compiler.authored_sites",
+      "line": 9
+    },
+    {
+      "source": "surface.compiler.scope_origins",
+      "target": "surface.compiler.model",
+      "line": 63
+    },
+    {
+      "source": "surface.compiler.scope_origins",
+      "target": "surface.compiler.failure_scopes",
+      "line": 148
+    },
+    {
+      "source": "surface.compiler.scope_origins",
+      "target": "surface.compiler.core_calls",
+      "line": 275
+    },
+    {
+      "source": "surface.compiler.scope_origins",
+      "target": "surface.compiler.failure_scopes",
+      "line": 538
+    },
+    {
+      "source": "surface.compiler.scope_origins",
+      "target": "surface.compiler.model",
+      "line": 661
+    },
+    {
+      "source": "surface.compiler.scope_origins",
+      "target": "surface.compiler.failure_scopes",
+      "line": 767
+    },
+    {
+      "source": "surface.compiler.shared",
+      "target": "surface.compiler",
+      "line": 0
+    },
+    {
+      "source": "surface.compiler.shared",
+      "target": "surface.compiler.model",
+      "line": 2
+    },
+    {
+      "source": "surface.compiler.shared",
+      "target": "surface.compiler.checking",
+      "line": 3
+    },
+    {
+      "source": "surface.compiler.shared",
+      "target": "surface.compiler.readonly_views",
+      "line": 4
+    },
+    {
+      "source": "surface.compiler.shared",
+      "target": "surface.compiler.lowering",
+      "line": 5
+    },
+    {
+      "source": "surface.compiler.shared",
+      "target": "surface.compiler.byte_adapters",
+      "line": 6
+    },
+    {
+      "source": "surface.compiler.shared",
+      "target": "surface.compiler.byte_calls",
+      "line": 22
+    },
+    {
+      "source": "surface.compiler.terminal_tails",
+      "target": "surface.compiler",
+      "line": 0
+    },
+    {
+      "source": "surface.compiler.terminal_tails",
+      "target": "surface.compiler.model",
+      "line": 9
+    },
+    {
+      "source": "surface.compiler.variant_values",
+      "target": "surface.compiler",
+      "line": 0
+    },
+    {
+      "source": "surface.compiler.variant_values",
+      "target": "surface.compiler.core_calls",
+      "line": 4
+    },
+    {
+      "source": "surface.tools.checked_snapshot",
+      "target": "surface.compiler.declarations",
+      "line": 15
+    }
+  ],
+  "stdlib_roots": [
+    "copy",
+    "dataclasses",
+    "enum",
+    "errno",
+    "fcntl",
+    "hashlib",
+    "json",
+    "math",
+    "os",
+    "pathlib",
+    "posixpath",
+    "re",
+    "selectors",
+    "signal",
+    "stat",
+    "subprocess",
+    "sys",
+    "time"
+  ],
+  "dynamic_review": {
+    "compiler_dynamic_surface_import_calls": [],
+    "frontend": "Reviewed current frontend.py: direct model/parser/checking/lowering imports, no __getattr__/__import__/import_module route; not imported by worker roots",
+    "closed_namespace": "Unknown Surface module must fail closed; no mutable checkout/pyc/PathFinder fallback",
+    "future_worker": "Review every static/dynamic literal root against fixed closure before approval; a changed root needs an amended review"
+  },
+  "positive_loaded_prediction": {
+    "compiler_dormant": [
+      "surface.compiler.byte_adapters",
+      "surface.compiler.lowering",
+      "surface.compiler.shared",
+      "surface.compiler.variant_values",
+      "surface.compiler.operation_source",
+      "surface.compiler.terminal_tails"
+    ],
+    "compiler_loaded": [
+      "surface.compiler",
+      "surface.compiler.authored_sites",
+      "surface.compiler.byte_calls",
+      "surface.compiler.checking",
+      "surface.compiler.core_calls",
+      "surface.compiler.core_instances",
+      "surface.compiler.count_iteration",
+      "surface.compiler.custody_facts",
+      "surface.compiler.declarations",
+      "surface.compiler.failure_scopes",
+      "surface.compiler.host_schemas",
+      "surface.compiler.host_views",
+      "surface.compiler.inference",
+      "surface.compiler.model",
+      "surface.compiler.modules",
+      "surface.compiler.operation_bodies",
+      "surface.compiler.operation_body_units",
+      "surface.compiler.operation_branches",
+      "surface.compiler.operation_calls",
+      "surface.compiler.operation_emission",
+      "surface.compiler.operation_forwarding",
+      "surface.compiler.operation_lexical_source",
+      "surface.compiler.operation_lexical_units",
+      "surface.compiler.operation_literals",
+      "surface.compiler.operation_trees",
+      "surface.compiler.operation_units",
+      "surface.compiler.ownership",
+      "surface.compiler.parser",
+      "surface.compiler.pattern_bindings",
+      "surface.compiler.profiles",
+      "surface.compiler.projection_catalog",
+      "surface.compiler.readonly_views",
+      "surface.compiler.scope_origins"
+    ],
+    "total_loaded": 37,
+    "gate": "Future worker must keep reviewed bridge imports and fixed Graph/check/index/collect path. Freeze exact sorted loaded_members, including four tool members, from source review before launch; do not learn it from returned W."
+  },
+  "admission_only_alternative": {
+    "selected": false,
+    "compiler_count": 35,
+    "total_with_helpers_worker_policy": 39,
+    "excluded_edge": {
+      "source": "surface.compiler.operation_units",
+      "function": "emit_unit",
+      "line": 117,
+      "target": "surface.compiler.lowering"
+    },
+    "downstream_modules": [
+      "surface.compiler.byte_adapters",
+      "surface.compiler.lowering",
+      "surface.compiler.shared",
+      "surface.compiler.variant_values"
+    ],
+    "review": "Graph/checking/ownership/index/collection do not call emit_unit; operation admission can render tiny plans with already captured renderers. No request exposes emission. This cut is not needed by the selected conservative alternative and is not an unrestricted closure theorem."
+  },
+  "current_helper_delta": {
+    "module": "surface.tools.sealed_query",
+    "current_blob": "fa8a21db7f1b72e3a56a4c2326ce509cf0f8fdbf",
+    "selected_historical_blob": "091972361b7212cff22eff0493656db08f156a5f",
+    "meaning": "Current version adds a Linux import guard. Distinct bytes are not silently approved."
+  },
+  "limits": {
+    "max_members": 64,
+    "max_member_bytes": 262144,
+    "max_captured_bytes": 2097152,
+    "max_profile_bytes": 65536,
+    "max_bundle_bytes": 3145728,
+    "max_request_bytes": 262144,
+    "max_full_reply_LF_bytes": 16384
+  },
+  "future_member_path_note": "Proposed maintained study paths; Root selects before code/source approval. Null object pins are launch-blocking unmet gates, never matching wildcards."
+}
