@@ -29,7 +29,8 @@ def lex(source):
     return tokens
 
 
-RESERVED = set('module import pub domain type record sum resource interface impl const view edit take using return if else while for parallel in match scope break continue unsafe spawn await true false'.split())
+DECLARATION_HEADS = {'module', 'import', 'pub', 'domain', 'sum', 'resource'}
+RESERVED = DECLARATION_HEADS | set('type record interface impl const view edit take using return if else while for parallel in match scope break continue unsafe spawn await true false'.split())
 PRECEDENCE = {'||': 1, '&&': 2, '==': 3, '!=': 3, '<': 4, '<=': 4,
               '>': 4, '>=': 4, '+': 5, '-': 5, '*': 6, '/': 6, '%': 6}
 
@@ -71,6 +72,16 @@ class Parser:
             self.take()
             return True
         return False
+
+    def at_core_group(self):
+        return self.token.text == 'core' and self.tokens[self.pos + 1].text == '{'
+
+    def accept_block_end(self, opening):
+        token = self.token
+        if token.text == '<eof>' or token.text in DECLARATION_HEADS or self.at_core_group():
+            boundary = 'end of input' if token.text == '<eof>' else repr(token.text)
+            fail('S_SYNTAX', f"expected '}}' before {boundary} (block opened at {opening.line}:{opening.column})", token)
+        return self.accept('}')
 
     def name(self):
         token = self.token
@@ -154,7 +165,7 @@ class Parser:
                 fail('S_IMPORT', 'imports must precede declarations', self.token)
             start = self.token
             public = self.accept('pub')
-            if self.token.text == 'core' and self.tokens[self.pos + 1].text == '{':
+            if self.at_core_group():
                 if public:
                     fail('S_UNSUPPORTED', 'checked Core projection groups must remain private', start)
                 marker = self.take('core'); self.take('{')
@@ -345,12 +356,10 @@ class Parser:
         self.depth += 1
         if self.depth > 32:
             fail('S_LIMIT', 'block nesting budget exceeded', self.token)
-        self.take('{'); statements = []
-        while self.token.text != '}':
-            if self.token.text == '<eof>':
-                fail('S_SYNTAX', 'unterminated block', self.token)
+        opening = self.take('{'); statements = []
+        while not self.accept_block_end(opening):
             statements.append(self.statement())
-        self.take('}'); self.depth -= 1
+        self.depth -= 1
         return statements
 
     def pattern_payloads(self):
@@ -370,13 +379,12 @@ class Parser:
             value = self.expression(); self.take(';')
             return Node('return', token, children=[value])
         if self.accept('match'):
-            value = self.expression(); self.take('{'); arms = []
-            while self.token.text != '}':
+            value = self.expression(); opening = self.take('{'); arms = []
+            while not self.accept_block_end(opening):
                 tag = self.name()
                 payloads = self.pattern_payloads()
                 self.take('=>')
                 arms.append(Node('arm', tag, value=payloads, children=self.block()))
-            self.take('}')
             return Node('match', token, value=arms, children=[value])
         if self.accept('if'):
             condition = self.expression(); yes = self.block(); no = []

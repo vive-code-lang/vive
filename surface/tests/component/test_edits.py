@@ -85,6 +85,7 @@ class CheckedEdits(unittest.TestCase):
 
     def test_invalid_syntax_type_and_declaration_injection_are_untouched(self):
         for body in ('{ return ; }', '{ return true; }', '{ return missing; }',
+                     '{ return n;\npub injected() -> Tiny { return 0; }',
                      '{ return n; } pub injected() -> Tiny { return 0; }'):
             with self.subTest(body=body), self.assertRaises(Diagnostic):
                 self.apply(body)
