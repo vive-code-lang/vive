@@ -23,8 +23,19 @@ python3 -I -S -B surface/tests/context/scope-origins/captured/late/results/check
 
 Relocated inspection requires explicit `--case-copies` and `--aliases` inputs;
 it never falls back to original paths or claims copied inode identities. The
-raw-run archive and restore inventory are still being prepared at this checkpoint.
-Original roots, files and streams remain intact.
+[completed retention summary](summary.json) records all 128 release
+members downloaded and standard-restored. Root's original and restored saved
+inspections pass in both Python modes. Original roots, files and streams remain
+intact. To inspect the restored files:
+
+```sh
+python3 scripts/artifacts.py restore late-origin-workers --from release
+base="$PWD/.research-cache/evidence/pattern-in-scope/late-origin-workers-20261108"
+python3 -I -S -B surface/tests/context/scope-origins/captured/late/results/check_saved.py \
+  --run "$base/run" --sources "$base/inputs" \
+  --parent-stdout "$base/parent/stdout.bin" --parent-stderr "$base/parent/stderr.bin" \
+  --case-copies "$base/case-copies" --aliases "$base/aliases.json"
+```
 
 The reader executes no retained language, worker, receiver, recipe, controller or
 process-helper code. It checks saved consistency and current files, not execution

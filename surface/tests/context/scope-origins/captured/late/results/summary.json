@@ -1,0 +1,77 @@
+{
+  "schema": "late-origin-sixteen-runtime-summary/1",
+  "status": "passed-actual-original-restored-saved-inspection",
+  "producer": "4144369567d86bcba933e85335b396d59c3e9bf8",
+  "report": {
+    "bytes": 266246,
+    "blob": "6cd3030cbece9e7158473c4f664e0b6b35d5353b"
+  },
+  "controller": {
+    "bytes": 34586,
+    "blob": "8cbe01e20174131cc296885a357d6bdff926db26"
+  },
+  "execution_selection": "19f27f049689e1459086709d4dcdb59002ba8770",
+  "workers": 16,
+  "healthy": 8,
+  "fault": 8,
+  "healthy_reported_queries": 16,
+  "source_predicted_snapshot_invocations": 32,
+  "source_predicted_child_attempts": 32,
+  "independent_inner_process_count": null,
+  "first_failure": null,
+  "ordered_guards": 37,
+  "filesystem_nodes": 70,
+  "creation_regular_files": 36,
+  "retained_worker_streams": 32,
+  "reported_creation_stream_files": 68,
+  "modes": {
+    "0": {
+      "completed": 8,
+      "validated": 8,
+      "healthy": 4,
+      "fault": 4,
+      "healthy_reported_queries": 8
+    },
+    "1": {
+      "completed": 8,
+      "validated": 8,
+      "healthy": 4,
+      "fault": 4,
+      "healthy_reported_queries": 8
+    }
+  },
+  "control_refusals": {
+    "N06-source-bytes": "source-changed",
+    "N07-import-retarget": "provider-changed",
+    "N09-late-module-loader": "captured-module-identity",
+    "N10-late-single-owner": "stale-model"
+  },
+  "saved_reader": {
+    "source": "b75fd86c95a6ec21742c99f654db04c0ed0bece4",
+    "bytes": 18153,
+    "blob": "5fb8b64b170de64d73d25745b9cb6dec75273cdc",
+    "Root_original_normal_optimized_pass": true,
+    "Root_restored_normal_optimized_pass": true,
+    "relocated_old_path_fallback": false,
+    "copied_inode_equivalence_claim": false
+  },
+  "retention": {
+    "group": "late-origin-workers",
+    "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05",
+    "asset": "surface-late-origin-workers-20261108.tar.gz",
+    "members": 128,
+    "raw_bytes": 1053379,
+    "archive_bytes": 112778,
+    "archive_sha256": "08057e9d87bb6db195fa57a0dacfed725664bdf0fc7eff4eea6b1187e04f24f0",
+    "manifest_blob": "c9c62fb750776783ddd4667104d05858b22eeb6f",
+    "download_standard_restore_all_bytes_modes_SHA": true
+  },
+  "limits": [
+    "Exact selected16worker histories; not every queued causal group or a new arbitrary-source public receiver.",
+    "N10 changes both membership and type; N09/N10 use source reach plus adjacent healthy/refusal, without independent in-memory telemetry.",
+    "Queries16 are healthy worker reports;32snapshot/child counts are source predictions; independent inner count remainsnull.",
+    "Saved inspection does not replay targets or authenticate historical execution; relocated file identities are fresh.",
+    "Outer controller environment not fully captured; prelaunch metadata and post-run attestations retain explicit provenance limits.",
+    "No Core/native correctness, public custody/edit authority, agent-cost or full database/deployment claim."
+  ]
+}

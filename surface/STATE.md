@@ -61,7 +61,10 @@ normal/optimized Python, with sixteen healthy-reported queries and no first
 failure. Independent inner process count remains null. Complete replies and
 exact N06/N07 poststates passed through the final guard; in-memory N09/N10
 mutations have reviewed source reach, not independent mutation telemetry.
-Independent saved inspection and raw-run retention are in progress.
+All 128 raw-run release members are downloaded, standard-restored and independently
+inspected in both Python modes. The [actual summary](tests/context/scope-origins/captured/late/results/summary.json)
+keeps historical creation states, explicit final transitions and copied-file
+identity limits separate. No producer was rerun.
 
 The known sources, complete external maps, qualified recipe metadata and four
 selected encodings retain their separate producing revisions. The
@@ -157,9 +160,9 @@ producers, inode identities or observations after a source update.
 
 ## Continue in this order
 
-1. Finish independent saved inspection and raw retention of the actual sixteen
-   late workers. Preserve all original roots, inputs, frames and completed cohorts;
-   do not rerun them as unfinished prerequisites.
+1. Preserve the completed sixteen-worker cohort and its 128 restored members.
+   Keep original roots, inputs, frames and independent expectations; do not rerun
+   them as unfinished prerequisites.
 2. Qualify a separately selected current-parser installation under the
    [migration plan](PLAN.md). Preserve the old captured43 source/helper/query
    authority and freeze new diagnostic controls before compiler feedback.
@@ -187,3 +190,9 @@ roughly 2 GiB Lake cache is retained for imminent integration; no Cargo/Rust
 outputs were created. Four verified duplicate transfer archives were retired
 after their last consumers, recovering 73,289,728 allocated bytes while keeping
 original producers, inputs, verified caches and immutable release assets.
+
+The completed [N07 guard study](../docs/research/results/n07-guard-comparison/README.md)
+is integrated at `cb6c96352`: both host packets restore and all saved recounts
+pass. Full-byte checks remain unchanged. Retiring only its verified unused study
+checkout and temporary copies recovered 417,685,504 allocated bytes; original
+inputs and release evidence are preserved.

@@ -1109,5 +1109,16 @@
       "bytes": 9545036,
       "source_revision": "f469921439a92fa630b4341d979880cd4bea9363"
     }
+  ],
+  "late-origin-workers": [
+    {
+      "asset": "surface-late-origin-workers-20261108.tar.gz",
+      "bytes": 1053379,
+      "directory": ".research-cache/evidence/pattern-in-scope/late-origin-workers-20261108",
+      "inventory": "docs/artifacts/inventories/late-origin-workers-20261108.json",
+      "restore_format": "evidence-cache-v1",
+      "source_revision": "4144369567d86bcba933e85335b396d59c3e9bf8",
+      "tag": "evidence-2026-11-05"
+    }
   ]
 }

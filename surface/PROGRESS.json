@@ -51,7 +51,7 @@
   "research_map": "surface/RESEARCH.md",
   "reviewed_core_revision": "48ee9ea173ce7321427f14081b182f074b37d02d",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Retain the original16 late-worker evidence, qualify a separate current-parser installation, then connect public custody facts to real body edits and measure complete failure-inclusive costs beyond minimum2x.",
+  "next_milestone": "Qualify the separately selected current-parser installation, then connect public custody facts to real body edits and measure complete failure-inclusive costs beyond minimum2x. Original16late evidence is fully retained.",
   "milestones": [
     {
       "id": "S0",
@@ -1169,7 +1169,7 @@
       "Root_six_key_requests": 16,
       "Root_exact_Git_source_pins": 21,
       "fault_worker_approval_installation_bound": true,
-      "next": "Independent saved inspection/retention of actual414 cohort, then separate current-parser installation and public custody/editor connector.",
+      "next": "Completed original/restored128member evidence; review/promote separate current-parser full43 approval/recipe and later public custody contract.",
       "known_worker_sources": [
         {
           "control": "N06",
@@ -1247,16 +1247,19 @@
       "frame_encoding_summary": "surface/tests/context/scope-origins/captured/late/frames/summary.json",
       "controller": "4144369567d86bcba933e85335b396d59c3e9bf8",
       "actual_worker_summary": {
-        "status": "passed-controller-exit0-saved-review-in-progress",
+        "status": "passed-actual-original-restored-retained",
         "producer": "4144369567d86bcba933e85335b396d59c3e9bf8",
         "healthy": 8,
         "fault": 8,
         "healthy_reported_queries": 16,
         "independent_inner_count": null,
         "first_failure": null,
-        "retention": "pending"
+        "retention": "surface/tests/context/scope-origins/captured/late/results/summary.json",
+        "retained_members": 128,
+        "Root_original_restored_normal_optimized_saved_pass": true
       },
-      "pure_controller_controls_per_mode": 66
+      "pure_controller_controls_per_mode": 66,
+      "current_parser_migration_source": "881116bcc693c2e8849bd70fe0a9eee412d8a2c4"
     }
   },
   "history": {
