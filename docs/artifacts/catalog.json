@@ -1153,5 +1153,16 @@
       "source_revision": "154aca014eff30787c3c4ea04d4ccdf682523677",
       "tag": "evidence-2026-11-05"
     }
+  ],
+  "custody-owned-joins": [
+    {
+      "asset": "surface-custody-owned-joins-20261108.tar.gz",
+      "bytes": 3305140,
+      "directory": ".research-cache/evidence/pattern-in-scope/custody-owned-joins-20261108",
+      "inventory": "docs/artifacts/inventories/custody-owned-joins-20261108.json",
+      "restore_format": "evidence-cache-v1",
+      "source_revision": "9b3d24229e0d39a2ba6425022acca397ff1d819a",
+      "tag": "evidence-2026-11-05"
+    }
   ]
 }

@@ -1,6 +1,6 @@
 {
   "schema": "vive-owned-inspection-join-summary/1",
-  "status": "passed-four-normal-calls; retention-pending",
+  "status": "passed-four-normal-calls-and-retained-saved-inspection",
   "source_revision": "9b3d24229e0d39a2ba6425022acca397ff1d819a",
   "controller_blob": "4cd28141345f63f4ecb2f8c7cffd482697b866dc",
   "manual_blob": "2b56f4ff1077376f071a497ec2465202eb522827",
@@ -87,9 +87,21 @@
     "scope": "fake controller effects only"
   },
   "retention": {
-    "status": "pending",
-    "planned_group": "custody-owned-joins",
-    "planned_asset": "surface-custody-owned-joins-20261108.tar.gz"
+    "status": "download-byte-mode-compared-standard-restored-saved-checked",
+    "group": "custody-owned-joins",
+    "asset": "surface-custody-owned-joins-20261108.tar.gz",
+    "members": 136,
+    "raw_bytes": 3305140,
+    "archive_bytes": 990637,
+    "sha256": "cb1551668d81862f44bd0d96e63bdb6cca9bf21847b8da7df74e3df439b245a9",
+    "inventory": "docs/artifacts/inventories/custody-owned-joins-20261108.json",
+    "directory": ".research-cache/evidence/pattern-in-scope/custody-owned-joins-20261108",
+    "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05",
+    "curated_and_restored_saved_modes": [
+      0,
+      1
+    ],
+    "copied_inodes_are_original": false
   },
   "limits": [
     "Selected normal-mode internal Source/provider/worker/final-refresh flow only.",
@@ -108,6 +120,7 @@
     "negative_trials": 12,
     "negative_control_scope": "Four immutable-byte refusals; post-state and closed-membership cases separately reach their checks.",
     "target_replays": 0,
-    "download_and_restored_checks": "pending"
+    "download_and_restored_checks": "passed-all136-files-and-both-modes",
+    "reader_revision": "405dd0b221a15f0958b7bd1b3510ea31a5b5ecb8"
   }
 }

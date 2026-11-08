@@ -582,12 +582,12 @@
       "Broader resource/concurrency/host/native and complete deployment guarantees remain separate gates.",
       "Normal public promotion must use owned Git per-body/interface observations, preserving exact-byte association and selected Git/runtime trust; no custom normal identity algorithm."
     ],
-    "status": "Real normal owned inspection join passes; raw evidence retention and public focused delivery remain open.",
+    "status": "Real normal owned inspection join and136-file retention complete; focused public delivery and trusted relocatable tools remain next.",
     "published_checkpoint": "4aef482463321764689b13f800415bb00766f64a",
     "summary": "Both original eight current-parser workers and the separate two-worker stdin gate are complete, retained and restored. The private owned inspection join passes eleven independent component methods and 163 affected methods per mode with simulated external work. A separately selected real host join, public custody exposure, nested cancellation and complete task costs remain open.",
     "next_design": "surface/PLAN.md",
     "next": [
-      "Retain and restore the completed four-call real owned join at9b3d24229 with independent saved-reader/corruption controls; do not rerun it as pending.",
+      "The real owned join at9b3d24229 is complete, retained and restored; do not replay it. Next freeze the bounded full host-evidence capsule and retrieval/overflow contract before the first compact public route.",
       "After the real private join, qualify bounded focused/reference evidence association, storage/lifetime/overflow and trusted relocatable tool selection before the first compact public custody route; preserve default commands and writer --expect.",
       "Preserve complete wire/interface checking; qualify bounded lossless presentation and failure-inclusive costs separately.",
       "Keep staged-schema source sketches separate from any future execution or paid/timed study."
@@ -799,7 +799,7 @@
         "published_revision": "23276d3be804a29f2ea4f2aea2373e89cf22acb7",
         "real_gate": {
           "guide": "surface/tests/context/custody-owned-join/README.md",
-          "status": "passed-four-normal-calls; retention-pending",
+          "status": "complete-retained-restored-saved-inspected",
           "actors": 4,
           "workers_predicted": 3,
           "host_snapshots_predicted": 8,
@@ -834,8 +834,10 @@
             ],
             "negative_trials_per_mode": 6,
             "target_replays": 0,
-            "download_and_standard_restore": "pending"
-          }
+            "download_and_standard_restore": "passed-all136-files-and-both-modes"
+          },
+          "retention_group": "custody-owned-joins",
+          "restored_members": 136
         }
       }
     },

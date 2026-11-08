@@ -19,11 +19,11 @@ now passes at `9b3d24229`: three complete/admitted workers, eight actual host
 snapshot returns, two selected late LF refusals and all ten guards. No first or
 secondary failure occurred. Root independently matched all selected raw frames,
 34 run files, 78 protected inputs and eight final case files. Six provider
-observations are worker-reported; independent inner telemetry stays null. Retain
-and restore this completed run next; do not replay it. The
-[saved reader](tests/context/custody-owned-join/SAVED.md) passes both modes on the
-curated bytes and refuses all six frozen corruptions per mode; those data checks
-include no target replay. Download/standard restore remain pending.
+observations are worker-reported; independent inner telemetry stays null. All
+136 release members pass downloaded byte/mode comparison, standard restore and
+[saved inspection](tests/context/custody-owned-join/SAVED.md) in both modes.
+The reader refuses all six frozen corruptions per mode. These saved-data checks
+include no target replay; do not rerun the completed original gate.
 The independent controller group still passes 27 controls per Python mode with
 zero guarded effects; those fake controls are separate from the actual run.
 

@@ -22,7 +22,7 @@ Copied inodes are never claimed to equal the original observations.
 
 ## Commands
 
-Once the new catalog group is registered, restore and inspect it:
+Restore the independently downloaded and verified release payload:
 
 ```sh
 python3 scripts/artifacts.py restore custody-owned-joins --from release
@@ -54,7 +54,10 @@ those tests do not separately reach later semantic comparison branches. LF and
 extra-file controls reach their post-state and closed-membership checks. The
 maintained driver also passes all twelve trials with no target replay.
 
-Release download, standard restore and restored saved inspection remain pending
-until recorded in [summary.json](summary.json). None of these checks grants public
+All 136 release members passed downloaded byte/mode comparison, standard restore
+and restored saved inspection in both modes. The archive is 990,637 bytes, holding
+3,305,140 raw bytes. Read [summary.json](summary.json) for its exact digest and
+[private release](https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05).
+No original run or case input was retired. None of these checks grants public
 custody authority, current freshness, edit permission, optimized joined-flow,
 client Core/native behavior, nested cancellation or complete agent-cost savings.
