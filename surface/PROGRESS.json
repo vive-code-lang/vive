@@ -1286,6 +1286,23 @@
       ],
       "captured_source_execution": false,
       "public_custody": false
+    },
+    "public_inspection_refactor": {
+      "status": "passed-component-refactor",
+      "paths": [
+        "surface/tools/resource_edit.py",
+        "surface/tests/component/test_resource_inspection_observation.py"
+      ],
+      "affected_tests_per_mode": 65,
+      "modes": [
+        0,
+        1
+      ],
+      "new_tests": 8,
+      "inspect_signature_and_apply_unchanged": true,
+      "legacy_interface_mutability_unchanged": true,
+      "new_public_custody": false,
+      "new_Core_native": false
     }
   },
   "history": {

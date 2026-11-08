@@ -1,11 +1,12 @@
 """Provider-bound one-body edits with checked Source/provider revalidation."""
+from dataclasses import dataclass
 import json
 from pathlib import Path
 
 from surface.compiler.core_calls import CoreLibrary
 from surface.compiler.failure_scopes import _Parser
 from surface.compiler.frontend import Diagnostic, Token, PROFILE
-from surface.compiler.modules import Graph
+from surface.compiler.modules import Graph, Module
 from surface.compiler.profiles import DEFAULT_SOURCE_PROFILE, SourceProfile
 from surface.tools import edit, provider_snapshot
 
@@ -33,6 +34,15 @@ def boundary(provider):
             publication='single-file replace; noncooperating writers may race final checks'))
 
 
+@dataclass
+class _InspectionObservation:
+    """Private staged inspection; legacy provider/reply values remain mutable."""
+    graph: Graph
+    root: Module
+    provider: provider_snapshot.ProviderSnapshot
+    reply: dict
+
+
 def inspect(path, entry, provider, *, lake=None, recheck='checked', core_query='interpreted',
             include_context=False):
     if recheck not in ('checked', 'sources'):
@@ -41,6 +51,14 @@ def inspect(path, entry, provider, *, lake=None, recheck='checked', core_query='
         raise ValueError('Core declaration engine must be interpreted or compiled')
     if type(include_context) is not bool:
         raise ValueError('selected inspection context must be explicitly true or false')
+    observation = _capture_inspection(path, entry, provider, lake=lake, core_query=core_query,
+                                      include_context=include_context)
+    return _finish_inspection(observation, lake=lake, recheck=recheck, core_query=core_query)
+
+
+def _capture_inspection(path, entry, provider, *, lake=None, core_query='interpreted',
+                        include_context=False):
+    """Capture and render once; the reply still needs final freshness checks."""
     path = Path(path)
     data, _ = edit.read_source(path)
     graph, root = edit.source_graph(path, data)
@@ -62,10 +80,15 @@ def inspect(path, entry, provider, *, lake=None, recheck='checked', core_query='
         result.update(validation='surface-check-failed', diagnostic=error.record())
         if include_context:
             result['context_status'] = 'unavailable-surface-check-failed'
-    captured.require_current(lake=lake, mode=recheck, engine=core_query)
-    if not graph.unchanged():
+    return _InspectionObservation(graph, root, captured, result)
+
+
+def _finish_inspection(observation, *, lake=None, recheck='checked', core_query='interpreted'):
+    """Return the staged reply only after the existing provider/source checks."""
+    observation.provider.require_current(lake=lake, mode=recheck, engine=core_query)
+    if not observation.graph.unchanged():
         raise edit.EditError('E_STALE', 'Surface source changed during inspection')
-    return result
+    return observation.reply
 
 
 def apply(path, entry, expected, body, provider, *, lake=None, recheck='checked', core_query='interpreted'):
