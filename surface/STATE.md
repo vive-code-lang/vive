@@ -20,7 +20,10 @@ snapshot returns, two selected late LF refusals and all ten guards. No first or
 secondary failure occurred. Root independently matched all selected raw frames,
 34 run files, 78 protected inputs and eight final case files. Six provider
 observations are worker-reported; independent inner telemetry stays null. Retain
-and restore this completed run with saved-reader controls next; do not replay it.
+and restore this completed run next; do not replay it. The
+[saved reader](tests/context/custody-owned-join/SAVED.md) passes both modes on the
+curated bytes and refuses all six frozen corruptions per mode; those data checks
+include no target replay. Download/standard restore remain pending.
 The independent controller group still passes 27 controls per Python mode with
 zero guarded effects; those fake controls are separate from the actual run.
 

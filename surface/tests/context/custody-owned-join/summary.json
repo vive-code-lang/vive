@@ -96,5 +96,18 @@
     "No optimized joined flow, same-revision interface-only drift or requested-alias full-flow result.",
     "Historical helper/profile/query images and original completed cohorts retain their separate authority and counts.",
     "No public CLI/basis/writer change, client Core/native execution, nested cancellation, hostile-memory, all-tree cleanup or complete agent-cost result."
-  ]
+  ],
+  "saved_inspection": {
+    "reader_blob": "b77bc55d50e96db81c35a194cf4d1489f4527c72",
+    "critical_files": 53,
+    "curated_modes": [
+      0,
+      1
+    ],
+    "negative_trials_per_mode": 6,
+    "negative_trials": 12,
+    "negative_control_scope": "Four immutable-byte refusals; post-state and closed-membership cases separately reach their checks.",
+    "target_replays": 0,
+    "download_and_restored_checks": "pending"
+  }
 }

@@ -3,8 +3,9 @@
 The [four-call normal-mode gate](summary.json) passes at `9b3d24229`: three
 complete workers, eight host snapshot returns and all ten guards, with no first
 or secondary failure. Root independently matched every selected raw worker/host
-reply and both owned post states. Retention and restored saved inspection remain
-next. This is separate from the completed eight-parser and two-stdin-worker
+reply and both owned post states. The [saved reader](SAVED.md) passes curated
+inspection and six corruption cases per Python mode; release download and
+restored saved inspection remain next. This is separate from the completed eight-parser and two-stdin-worker
 cohorts; their targets do not need replay. The frozen plan/source preserve their
 earlier unrun wording as history.
 

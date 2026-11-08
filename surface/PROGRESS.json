@@ -824,7 +824,18 @@
           "first_failure": null,
           "actual_parent_modes": [
             0
-          ]
+          ],
+          "saved_reader": {
+            "guide": "surface/tests/context/custody-owned-join/SAVED.md",
+            "critical_files": 53,
+            "curated_modes": [
+              0,
+              1
+            ],
+            "negative_trials_per_mode": 6,
+            "target_replays": 0,
+            "download_and_standard_restore": "pending"
+          }
         }
       }
     },
