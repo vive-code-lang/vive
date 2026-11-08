@@ -27,3 +27,7 @@ null. They are unmet gates, not wildcards. No new worker or timed intervention
 has run. The [manifest](MANIFEST.json) seals the thirteen manual source files;
 this navigation page is outside that historical seal. [Queued siblings](QUEUED.json)
 and public context/editor, runtime and whole-agent cost gates remain separate.
+
+The [filesystem postconditions](POSTSTATES.md) clarify the controller's exact
+allowed transitions, including N07 directory metadata changes. This addendum
+precedes controller code and does not alter the frozen replies or manifest.
