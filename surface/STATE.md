@@ -47,6 +47,14 @@ Six independent acquisition methods and thirteen unchanged descriptor methods
 pass in each Python mode, using a simulated trusted Git primitive. Actual
 normal-path Git/runtime/public-tool qualification remains separate.
 
+The [owned-input runner](tests/context/custody-runner/README.md) is now maintained
+as a private component. Its fixed launcher receives the known bootstrap/profile/
+bundle/request as immutable stdin bytes, with a byte-identical production Linux
+helper. Independent preflight passes 55 positives and 70 refusals per mode,
+using five simulated transport calls and no actual worker/query. Its original
+source-review repairs and exact streams remain retained locally. Actual launch
+headers, nested-request cancellation and the public/provider join are still open.
+
 The adapter derives the unchanged source revision directly from its owned strict
 rows. An additive real-FIFO swap exposed a redundant blocking legacy reopen;
 the focused repair removes it and retains strict final checks. Jeff owns the
