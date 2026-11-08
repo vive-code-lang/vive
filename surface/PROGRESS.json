@@ -711,15 +711,15 @@
         "producers_inputs_cache_and_release": "preserved"
       }
     },
-    "status": "N07-healthy-controller-review-and-live-selection",
+    "status": "current-parser-data-qualified-and-public-inspection-preparation",
     "published_checkpoint": "57a06d2ccf5917d0ee215983d14866453bd901f3",
-    "summary": "Core115 build, 391-case scalar replay, twelve-command static intake and verified 2,409-member restoration are complete. The fixed tool snapshot is separate from historical campaigns. N07 manual/reader are published; controller review is closing current-tree, owned-directory and clean-index guards before any live selection or workers.",
+    "summary": "Core115 and original late-worker evidence are complete and retained. Current-parser pure controls/real metadata pass both modes; one data encoding matches all43 members plus bootstrap. All73 release members are restored and saved-inspected in both modes. Public custody preparation and actual path-bound parser gates remain unfinished.",
     "next_design": "surface/PLAN.md",
     "next": [
-      "Review/promote the fixed N07 healthy controller and its pure controls; deliberately select actual interpreter, output and all live file/alias identities before four workers.",
-      "Preserve the completed Core115 evidence and exact old campaigns; do not rerun them as unfinished gates.",
-      "Continue remaining N06/N07/N09/N10 controls, then real mixed-body context/editor transactions and complete failure-inclusive costs beyond the minimum 2x.",
-      "Independently review #317 raw Git-discovery/RSS evidence before choosing any payload-layout or cache change; preserve exact status visibility."
+      "Freeze actual worker paths/labels and complete frames before the current-parser diagnostic/valid/budget runs.",
+      "Integrate the behavior-preserving inspection capture/final-check refactor, then select the sealed public custody pilot without changing legacy --expect.",
+      "Preserve full wire/interface validation; require separately bounded compact presentation before cost/default promotion.",
+      "Review the staged schema-writer maintenance oracle with Jeff; use factored Core, symmetric retrieval and failure-inclusive costs, without selecting a paid/timed study prematurely."
     ],
     "pattern_scope_composition": {
       "issue": 313,
@@ -798,7 +798,7 @@
       "ordinary_tools": "passed58-per-mode-at-ab9ed",
       "actual_edited_runtime": "passed47-at-f38"
     },
-    "qualified_code_checkpoint": "f38e43c6ae6907fa108307cf937dd86c182bde55",
+    "qualified_code_checkpoint": "353321a04e9b59a5cc3e16189dd392d57a0f4ae4",
     "scope_origins": {
       "contract_freeze": "5b051a1dd0f4b2449f3d8d96a524a2aabed07001",
       "plan": "surface/tests/context/scope-origins/PLAN.md",
@@ -1260,6 +1260,32 @@
       },
       "pure_controller_controls_per_mode": 66,
       "current_parser_migration_source": "881116bcc693c2e8849bd70fe0a9eee412d8a2c4"
+    },
+    "parser95df_installation": {
+      "summary": "surface/tests/context/scope-origins/captured/parser95df/SAVED.md",
+      "pure_producer": "46d9ddea79706e5c51b493182b1c998609f50e8a",
+      "metadata_producer": "fb1c99cf4a525b9598d54a9c23c09bd072a75ecc",
+      "encoding_producer": "353321a04e9b59a5cc3e16189dd392d57a0f4ae4",
+      "pure_modes": [
+        0,
+        1
+      ],
+      "ordinary_refusals": 116,
+      "batch_refusals": 53,
+      "process_result_subtrials": 8,
+      "copies": 6,
+      "real_metadata_Git_reads_per_mode": 2,
+      "encoded_members": 43,
+      "payload_bytes": 503440,
+      "installation": "865b5e815c8650e2206e69eae7a3e871f8c7dc37",
+      "retention_group": "parser95df-installation",
+      "restored_members": 73,
+      "original_restored_saved_modes": [
+        0,
+        1
+      ],
+      "captured_source_execution": false,
+      "public_custody": false
     }
   },
   "history": {

@@ -7,6 +7,18 @@ periodic coordination. Preserve other teams’ work and active qualification hol
 
 ## Current work
 
+The [current-parser installation](tests/context/scope-origins/captured/parser95df/SAVED.md)
+now passes independent pure recipe controls and real read-only metadata in both
+Python modes. One data encoding independently matches all 43 selected members
+and the bootstrap; all 73 release members are downloaded, standard-restored and
+saved-inspected in both modes. No captured compiler/worker ran. Actual diagnostic,
+valid/budget and worker path/label gates remain next; public custody is unfinished.
+The public inspection pilot is being prepared through a behavior-preserving
+capture/final-check refactor. Its opt-in should imply context and the sealed
+compiled route; expanded correctness output needs a separate bounded compact
+presentation gate before any cost/default claim. Jeff's staged schema-writer
+maintenance proposal is under independent source review; no study is registered.
+
 Provider-bound `./surface/vive edit inspect ... --context` now exposes the existing
 checked-signature context beside the body and unchanged edit revision. Seventeen
 affected component tests pass in both Python modes. A real compiled-query CLI

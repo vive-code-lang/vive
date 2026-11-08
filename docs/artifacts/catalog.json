@@ -1120,5 +1120,16 @@
       "source_revision": "4144369567d86bcba933e85335b396d59c3e9bf8",
       "tag": "evidence-2026-11-05"
     }
+  ],
+  "parser95df-installation": [
+    {
+      "asset": "surface-parser95df-installation-20261108.tar.gz",
+      "bytes": 1700398,
+      "directory": ".research-cache/evidence/pattern-in-scope/parser95df-installation-20261108",
+      "inventory": "docs/artifacts/inventories/parser95df-installation-20261108.json",
+      "restore_format": "evidence-cache-v1",
+      "source_revision": "353321a04e9b59a5cc3e16189dd392d57a0f4ae4",
+      "tag": "evidence-2026-11-05"
+    }
   ]
 }

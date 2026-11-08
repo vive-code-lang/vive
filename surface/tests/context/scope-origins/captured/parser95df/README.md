@@ -1,7 +1,10 @@
 # Current-parser custody installation candidate
 
-This source/data checkpoint follows the [Surface migration plan](../../../../../PLAN.md).
-It grants no encoding, installation, runtime or public custody authority.
+This bounded migration follows the [Surface plan](../../../../../PLAN.md).
+The fixed source map, independent recipe controls, real read-only metadata and
+one data encoding now pass. [SAVED.md](SAVED.md) identifies the producing
+revisions and restored evidence. Captured compiler/worker execution and public
+custody remain separate, unfinished gates.
 
 The [policy source](profile_data.py) changes exactly two fixed-width literals
 from the historical policy: compiler revision to
@@ -14,7 +17,7 @@ objects. Thirty-eight compiler members are identical; only the parser changes,
 from 22,295 to 22,712 bytes. The proposed complete 43-member source total is
 493,674 bytes. The worker, snapshot helper, historical `091` query helper,
 bootstrap and selected query/owner remain unchanged. Their complete external map
-must be separately committed and selected after this known source checkpoint.
+is separately selected at `3137b7300f52f69458f502fbaa36168aa303bb16`.
 Do not substitute the checkout's newer query helper or current Core tools.
 
 The [manual seal](MANUAL-FREEZE.json) precedes compiler feedback:
@@ -33,9 +36,8 @@ Freeze those associations before worker feedback; never normalize a reply to
 match a proposed basename. The Graph and direct-lexer oversized-source messages
 are intentionally distinct. The malformed Bool match is no positive typed case.
 
-Next: select the known policy in a complete external approval, qualify a closed
-recipe and its independent metadata controls, then separately select encoding and
-small Source/bridge gates. Preserve all old captures and their original evidence.
+Next: freeze actual paths/labels and complete replies for the small Source/bridge
+gates before execution. Preserve all old captures and their original evidence.
 The public consumer/editor connector follows those gates. Neither language
 grammar, Core ABI nor either specification changes in this checkpoint; no
 equivalence, native or whole-agent cost result is established.
