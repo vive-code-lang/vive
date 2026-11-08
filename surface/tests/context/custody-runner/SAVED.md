@@ -37,3 +37,15 @@ this saved-data reader. Root reviewed the source before execution. Original and
 curated copies each passed normal/-O saved checks on the first attempt; four
 finite own-copy data faults per mode refused after unchanged positives. Those
 checks replayed no producer. Root owns retention and publication of the receipts.
+
+The [retained summary](summary.json) records all 83 selected release members
+(2,232,033 raw bytes), archive digest and producing source. Root downloaded and
+compared every byte/mode, standard-restored and ran this reader in both modes.
+The [exact inventory](../../../../docs/artifacts/inventories/custody-stdin-workers-20261108.json)
+covers source/history material outside this reader's closed subtrees.
+
+```sh
+python3 scripts/artifacts.py restore custody-stdin-workers --from release
+python3 -I -S -B surface/tests/context/custody-runner/check_saved.py \
+  --evidence .research-cache/evidence/pattern-in-scope/custody-stdin-workers-20261108
+```

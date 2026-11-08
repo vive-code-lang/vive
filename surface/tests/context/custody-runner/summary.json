@@ -69,6 +69,22 @@
     "Original eight-worker evidence retains its separate producer and counts."
   ],
   "retention": {
-    "status": "pending-independent-saved-reader-and-release"
-  }
+    "status": "download-byte-mode-compared-standard-restored-saved-checked",
+    "group": "custody-stdin-workers",
+    "asset": "surface-custody-stdin-workers-20261108.tar.gz",
+    "members": 83,
+    "raw_bytes": 2232033,
+    "archive_bytes": 650673,
+    "sha256": "c6f9549e3ae8a484845d2df45b8be7a71d6612b2dad6dca989243c96437015f7",
+    "inventory": "docs/artifacts/inventories/custody-stdin-workers-20261108.json",
+    "directory": ".research-cache/evidence/pattern-in-scope/custody-stdin-workers-20261108",
+    "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05",
+    "original_curated_restored_saved_modes": [
+      0,
+      1
+    ],
+    "corruptions_refused_per_mode": 4,
+    "target_replays": 0
+  },
+  "saved_reader_revision": "44e4849a6b8a9d4cb03e69e20f244fb3e01085b4"
 }

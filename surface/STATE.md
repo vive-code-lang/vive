@@ -56,8 +56,9 @@ source-review repairs and exact streams remain retained locally. The separately 
 now passes at `154aca014`, with all seven guards, 18,416 exact stdout bytes and
 four worker-reported observations; independent inner count remains null. Root
 matched both raw replies/requests to the previously established originals.
-Retained saved inspection is next. Nested cancellation and the public/provider
-join remain open; do not rerun the completed positive gate.
+All 83 selected release members are downloaded, byte/mode-compared,
+standard-restored and saved-inspected in both modes. Nested cancellation and the
+public/provider join remain open; do not rerun the completed positive gate.
 
 The adapter derives the unchanged source revision directly from its owned strict
 rows. An additive real-FIFO swap exposed a redundant blocking legacy reopen;

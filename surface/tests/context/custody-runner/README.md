@@ -46,4 +46,5 @@ worker receipts retain their own commands, source pins and limits.
 The [two-worker live gate](LIVE.md) is separately frozen. Its six in-memory
 controller groups pass both Python modes with all five guarded effects zero.
 The actual launches now pass; their complete streams match the original manual
-observations exactly. Retention and saved inspection are in progress.
+observations exactly. All 83 selected release members are downloaded, byte/mode-compared,
+standard-restored and saved-inspected in both Python modes; see [saved evidence](SAVED.md).
