@@ -77,7 +77,11 @@ def _identity(info):
 
 
 def read_selection(path):
-    """Read one regular leaf once; reject replacement or change during that read."""
+    """Freeze one bounded read; reject observed identity/metadata changes.
+
+    This is a location hint, not an atomic byte snapshot or freshness proof.
+    Concurrent writes with unchanged observed stat fields may go undetected.
+    """
     try:
         path = Path(path)
         before = path.lstat()
