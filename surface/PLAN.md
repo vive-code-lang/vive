@@ -1935,7 +1935,8 @@ sequencing decision, not a public schema, syntax or basis freeze. One proposed
 redundant flags establish no measured gain. Existing commands without the option
 and writer `--expect` remain unchanged.
 
-Before public exposure, select a trusted relocatable producer/query installation.
+Before public exposure, select a
+[trusted relocatable producer/query installation](../docs/research/trusted-tool-installations.md).
 Machine-local `865b`/`720751`/`94f` paths or offered configuration cannot supply
 that authority. Freeze complete source/host-interface/context/evidence association
 and retrieval/lifetime/readback rules. The existing v0 focused receipt does not
