@@ -41,12 +41,15 @@ bootstrap; all 73 release members restore and saved-inspect exactly. Its profile
 is `865b5e815c8650e2206e69eae7a3e871f8c7dc37`. No captured compiler/worker ran.
 The separate diagnostics, valid counterparts and budget cases remain unrun.
 
-Next freeze and review the eight new-site positive observations: four independent
-manual selections over two renamed/prefix/shadow programs, each in both Python
-modes. Bind actual paths, full replies, loaded set, interpreter/tool/input identity
-and producing revision before launching. Never normalize output to a proposed
-basename or learn acceptance from target output. This is a bounded Source/bridge
-step before the public interface/provider join, not the public CLI itself.
+The eight new-site current-parser workers now pass at
+`ae390f11f628b4d1bd6e902f6191ccd8c78ee85a`: four selections per Python mode,
+all 21 guards, no first or secondary failure. Independent reconstruction matches
+every complete reply: 73,166 stdout bytes total, empty stderr and exit zero.
+The workers report 16 successful provider observations; the independent inner
+process count remains null. All 37 selected loaded members match. Saved-only
+inspection and download-verified retention are in progress. Do not replay this
+completed run or normalize its paths. The separate diagnostic/valid/budget packet
+remains unrun. This finite Source/bridge result does not implement the public CLI.
 
 Then join ordinary whole-source checking with fresh captured observations and
 complete immutable provider interfaces. Keep source errors ahead of unsupported
