@@ -583,7 +583,7 @@
       "Normal public promotion must use owned Git per-body/interface observations, preserving exact-byte association and selected Git/runtime trust; no custom normal identity algorithm."
     ],
     "status": "Real owned join/retention and immutable historical evidence complete; bounded compact delivery next.",
-    "published_checkpoint": "d2f89b897eb0744d9f75c15f5f05d2428bf0124b",
+    "published_checkpoint": "6ca5960d058167bbb29429ef31ee6636d33217d8",
     "summary": "The real four-call owned inspection join and 136-file retained evidence are complete. Immutable historical evidence now passes eight new component methods plus the unchanged original eleven in both Python modes, with simulated external work. Bounded storage/retrieval, compact public exposure, nested cancellation and complete task costs remain open.",
     "next_design": "surface/PLAN.md",
     "next": [
@@ -958,6 +958,21 @@
         "signal": 0,
         "thread": 0
       }
+    },
+    "private_capsule_contract": {
+      "contract": "surface/tests/context/custody-capsule/CONTRACT.md",
+      "independent_cases": "surface/tests/context/custody-capsule/CASES.json",
+      "status": "frozen before implementation; codec and storage controls UNRUN",
+      "limits": {
+        "wire": 16384,
+        "capsule": 32768,
+        "focus": 16384,
+        "store_bytes": 1048576,
+        "store_objects": 128
+      },
+      "lookup": "historical; caller/reference/record scope match; no live fallback",
+      "disk_publish": "host-confirmed sync; post-replace uncertainty suppresses success without claiming rollback",
+      "public_contract": "unselected; paired review before exposure"
     }
   },
   "history": {

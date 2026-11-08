@@ -1,0 +1,133 @@
+{
+  "schema": "proposed-private-capsule-behaviors/1",
+  "status": "Frozen independent behavior cases before private implementation; UNRUN; public wire/basis unselected",
+  "candidate_limits_bytes_including_LF": {
+    "capsule_record": 32768,
+    "original_worker_wire": 16384,
+    "whole_focus": 16384,
+    "committed_aggregate": 1048576,
+    "committed_objects": 128
+  },
+  "cases": [
+    {
+      "id": "C01-lossless-small-observation",
+      "given": "Trusted completed join with owned full Source bytes including CRLF/Unicode, requested alias distinct from canonical path, ordered provider closure, unknown interface Bool/int fields, full ordinary context and admitted exact W",
+      "expected": [
+        "capsule plus required W reconstruct every retained value and exact original Source/W bytes",
+        "fact decoding preserves all12 fields, order, distinct shadow IDs, null versus active-empty loop, domains and arbitrary return contract",
+        "stage/read back both exact objects and commit before focus/ref success",
+        "retrieval returns original immutable capsule/W or fresh decoded copies"
+      ]
+    },
+    {
+      "id": "C02-offered-success-is-not-authority",
+      "given": "Caller offers self-consistent JoinedInspection/Prepared/capsule bytes, valid hashes, and a plausible success W without trusted installation/runtime/ordinary-join admission",
+      "expected": [
+        "no publishable fresh facts, basis, worker selection or edit grant",
+        "formatter or byte-store success does not authenticate producer/Source",
+        "historical byte lookup may validate data but never upgrades it to current trusted execution",
+        "pure historical serialization may succeed, but its observation-only labels and data constructors confer no execution authority"
+      ]
+    },
+    {
+      "id": "C03-ordinary-and-final-failure-priority",
+      "given": "Unused-body Source S_NAME, or Source/entry-alias drift before final check, or provider closure/interface change at I1 (including Bool-to-int with identical source revision)",
+      "expected": [
+        "ordinary error/refusal keeps its actual original cause and factsNone",
+        "no successful capsule/focus/reference or store-as-admission fallback",
+        "interface equality covers complete payload, not just revision or selected declarations",
+        "no extra query beyond the already selected pair and no new E_CUSTODY/basis"
+      ]
+    },
+    {
+      "id": "C04-exact-limits-and-large-interface",
+      "given": "Otherwise valid new capsule complete frame exactly32768B versus32769B; valid whole focus16384B versus16385B; interface alone larger than32768B but within ordinary snapshot limits; aggregate at/full beyond1MiB",
+      "expected": [
+        "accept exact selected boundaries only after all other gates",
+        "explicit presentation-unavailable on overflow before facts/ref success",
+        "no trimming, hash-only stand-in, dropped interface/context, cap raise or eviction of promised objects",
+        "presentation limits do not turn valid Source/worker observations into language/profile rejection"
+      ]
+    },
+    {
+      "id": "C05-format-and-transport-remain-separate",
+      "given": "Fact encoder returns tagged expanded fallback, exceeds values/depth/int budgets, or has a raw W larger than16KiB",
+      "expected": [
+        "full W admission precedes any focus; no partial prefix fact extraction",
+        "never silently label expanded fallback compact or assume the whole focus fits",
+        "compact tag is mandatory; expanded fallback is unavailable; exact whole-frame cap governs success",
+        "valid but unpresentable values yield presentation-unavailable without weaker facts"
+      ]
+    },
+    {
+      "id": "C06-write-readback-and-publication-failure",
+      "given": "Write failure, staged-byte mismatch, missing W companion, commit failure, or post-replace directory-fsync error",
+      "expected": [
+        "no focus/ref success on required write/readback/publication failure",
+        "preserve first cause and prior committed objects; no auto-repair or invented rollback",
+        "post-replace bytes may remain published with explicit durability-unconfirmed status",
+        "private disk publication requires confirmed host sync; public contract unselected; v0 durability semantics unchanged"
+      ]
+    },
+    {
+      "id": "C07-missing-corrupt-or-cross-kind-retrieval",
+      "given": "Missing capsule/W, wrong digest/byte count, Bool count, changed/noncanonical record, changed companion, wrong store scope or wrong record kind",
+      "expected": [
+        "explicit retrieval failure without facts/currentness or another object's payload",
+        "no latest alias, current-path reread, hidden query, online rebuild or replacement receipt",
+        "all original record/W bytes and associations must validate before decoded evidence returns"
+      ]
+    },
+    {
+      "id": "C08-history-mutation-and-lifetime",
+      "given": "Source/provider changes after completed join; caller mutates decoded data; a newer inspection publishes another capsule; task/store is later retired",
+      "expected": [
+        "old named lookup remains the exact historical observation, never current facts or writer --expect",
+        "no eviction during the promised active scope; new observations use their own identities",
+        "decoded mutation cannot change stored baseline or another lookup",
+        "after explicit scope end or lost storage, lookup fails explicitly; no permanence/currentness promise is invented"
+      ]
+    },
+    {
+      "id": "C09-v0-and-new-contracts-do-not-conflate",
+      "given": "Existing v0 receipts and new capsule records coexist in separately selected namespaces/endpoints",
+      "expected": [
+        "old exact v0 lookup/expanded-W behavior remains unchanged",
+        "v0 delivery cannot call a new capsule a custody-receipt/0",
+        "new protocol may reuse raw FileStore byte transactions only within unchanged storage caps",
+        "neither retrieval reference nor a serialized source_identity selects trusted installation/runtime"
+      ]
+    }
+  ],
+  "claims_excluded": [
+    "public basis/default promotion or changed --expect",
+    "freshness through formatting/storage or historical lookup",
+    "runtime/native correctness or query/source equivalence",
+    "whole-agent or minimum2x savings",
+    "completed gates replayed as new evidence"
+  ],
+  "private_contract": "CONTRACT.md",
+  "selected_private_choices": {
+    "scope": "caller-bound active task namespace; explicit retirement; no eviction",
+    "schemas": [
+      "custody-owned-capsule/0",
+      "custody-owned-focused/0"
+    ],
+    "expanded_fallback": "presentation-unavailable",
+    "publication": "both exact staged readbacks, atomic commit, exact committed retrieval, host-confirmed disk sync",
+    "observation_time": "existing final provider/Source checks; retrieval historical",
+    "graph_limits": {
+      "modules": 32,
+      "bytes": 262144,
+      "depth": 16,
+      "per_file_bytes": 65536
+    },
+    "entry_derivation": "first owned Source and provider rows under Graph.read/decode_snapshot invariants"
+  },
+  "remaining_public_decisions": [
+    "public syntax, errors and whole reply cap",
+    "store discovery, scope retirement and availability UX",
+    "trusted installation selection",
+    "inline body/context versus retrieval and complete cost accounting"
+  ]
+}

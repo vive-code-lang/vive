@@ -83,6 +83,10 @@ no stale edit was observed.
 After the real private join, qualify bounded focused/reference evidence and
 retrieval before the first compact public opt-in. Expanded output serves internal
 evidence and explicit diagnostics; no temporary expanded default is required.
+The private [capsule contract](tests/context/custody-capsule/CONTRACT.md) and its
+nine case groups are frozen before implementation: complete owned data, scoped
+historical lookup, unchanged storage caps, explicit presentation refusal and
+confirmed disk sync. Codec/storage results remain unrun at this freeze.
 Trusted relocatable tools, complete host interface/context association, storage
 limits/lifetime/readback and explicit presentation refusal need approval. Existing
 v0 receipts do not retain the whole host observation. Review the paired public

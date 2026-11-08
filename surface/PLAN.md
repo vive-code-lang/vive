@@ -1923,8 +1923,13 @@ pins and scopes distinct; broader causal groups remain open. The private
 the immutable provider pair, complete worker admission and final freshness.
 Eleven preplanned methods and 163 affected methods pass per Python mode with
 simulated external work. The request-owned runner's separately retained real
-success gate is complete. Next qualify the real host/provider/worker/final-refresh
-flow; component controls do not establish that flow.
+success gate is complete. The separate real host/provider/worker/final-refresh
+gate now passes at `9b3d24229`, with four calls, three admitted workers and eight
+actual host snapshot returns. All 136 retained members restore and saved-inspect;
+do not replay that completed gate. The additive immutable historical evidence
+carrier at `6ca5960d0` passes eight new independent methods, the unchanged eleven
+and 118 focused component methods per Python mode. That carrier has component
+evidence; the earlier real run did not exercise it.
 
 The development sequence is internal real-join qualification, then bounded
 focused/reference presentation, then the first compact public opt-in. Expanded
@@ -1934,6 +1939,15 @@ sequencing decision, not a public schema, syntax or basis freeze. One proposed
 `--custody-selection` option can imply context and the fixed selected route;
 redundant flags establish no measured gain. Existing commands without the option
 and writer `--expect` remain unchanged.
+
+The next private implementation follows the frozen
+[bounded historical capsule contract](tests/context/custody-capsule/CONTRACT.md)
+and [nine independent case groups](tests/context/custody-capsule/CASES.json).
+Keep complete owned host evidence and exact W, task-scoped historical references,
+unchanged 16/32/16 KiB wire/capsule/focus ceilings and 1 MiB/128-object storage.
+Require compact roundtrip, explicit overflow refusal and confirmed host sync for
+disk publication; preserve uncertain post-replace bytes without claiming rollback.
+No codec or new public route has been qualified by freezing these choices.
 
 Before public exposure, select a
 [trusted relocatable producer/query installation](../docs/research/trusted-tool-installations.md).
