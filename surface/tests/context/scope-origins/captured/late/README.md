@@ -31,3 +31,6 @@ and public context/editor, runtime and whole-agent cost gates remain separate.
 The [filesystem postconditions](POSTSTATES.md) clarify the controller's exact
 allowed transitions, including N07 directory metadata changes. This addendum
 precedes controller code and does not alter the frozen replies or manifest.
+
+The separately reviewed [known worker sources](SOURCES.md) are being recorded
+before full installation approval. They remain unexecuted test fixtures.
