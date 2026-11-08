@@ -1,0 +1,119 @@
+{
+  "schema": "late-origin-selected-profile-identities/1",
+  "status": "Selected metadata identities after qualified recipe controls; no bundle encoding or worker execution",
+  "recipe_source": {
+    "git": "6820f6da157d391c3da61af20225a47201ce7dde",
+    "path": "surface/tests/context/scope-origins/captured/late/installation.py",
+    "bytes": 11014,
+    "blob": "7b11298a432227a83a6a804bc00845c4c7dede69"
+  },
+  "metadata_checks_source": "6662d48e13eba83d1fddab41db81d57165192dfe",
+  "calibration": {
+    "healthy_canonical_identity": "622f67a3d9ad2bbf0f78f991c9ff9ee428f93f75",
+    "healthy_pretty_file_blob": "bbccfdbcb335f9e673a036ca8d3a8841230d4fcd"
+  },
+  "canonical_rule": "Git blob of ASCII JSON with sorted keys, compact separators, ensure_ascii=True, allow_nan=False, no LF",
+  "pretty_rule": "UTF-8 JSON with sorted keys,indent2,ensure_ascii=False,allow_nan=False,one LF",
+  "rows": [
+    {
+      "id": "N06-source-bytes",
+      "source_approval": {
+        "id": "N06-source-bytes",
+        "git": "23c9f66b4237e64ac6c9a5e656c83f2f555ab9bb",
+        "path": "surface/tests/context/scope-origins/captured/late/approvals/N06-source-bytes.json",
+        "bytes": 16164,
+        "blob": "2f1c8231835db699b4eeb24241303c20e1f0a5b9",
+        "source_bytes": 498070
+      },
+      "installation_identity": "308f4f5145478e357ceee5e8f067eab9311b59d4",
+      "profile_file": {
+        "path": "surface/tests/context/scope-origins/captured/late/profiles/N06-source-bytes.json",
+        "bytes": 8520,
+        "blob": "06549c7a1324a03b8b4b4dbeb0c86868e8109b18"
+      },
+      "member_count": 43,
+      "source_bytes": 498070,
+      "encoded_bundle": null,
+      "installation_directory": null,
+      "receiver": null,
+      "controller": null,
+      "runtime_execution_selection": null
+    },
+    {
+      "id": "N07-import-retarget",
+      "source_approval": {
+        "id": "N07-import-retarget",
+        "git": "ea37915d1f62213984a6351b60bbc68a02293a6b",
+        "path": "surface/tests/context/scope-origins/captured/late/approvals/N07-import-retarget.json",
+        "bytes": 16170,
+        "blob": "1f2749101c30a889f1100f75e1482390ee19a282",
+        "source_bytes": 501614
+      },
+      "installation_identity": "5cdcd465493bb3c504370b052daf779ac30b74c6",
+      "profile_file": {
+        "path": "surface/tests/context/scope-origins/captured/late/profiles/N07-import-retarget.json",
+        "bytes": 8520,
+        "blob": "3ccd1af1e8b202067ef4ca3676bc45e740ebcfec"
+      },
+      "member_count": 43,
+      "source_bytes": 501614,
+      "encoded_bundle": null,
+      "installation_directory": null,
+      "receiver": null,
+      "controller": null,
+      "runtime_execution_selection": null
+    },
+    {
+      "id": "N09-late-module-loader",
+      "source_approval": {
+        "id": "N09-late-module-loader",
+        "git": "c99a6667a9d8578034ad5f06dc14fe30e5b75cf7",
+        "path": "surface/tests/context/scope-origins/captured/late/approvals/N09-late-module-loader.json",
+        "bytes": 16171,
+        "blob": "af9b60a8ab037a2a7b43f7dedb329febe9f1ea02",
+        "source_bytes": 495104
+      },
+      "installation_identity": "599eb001b59f48a64ad5dcbf77ad93154bdee4e1",
+      "profile_file": {
+        "path": "surface/tests/context/scope-origins/captured/late/profiles/N09-late-module-loader.json",
+        "bytes": 8520,
+        "blob": "17bb47d19268bc0052ca196ef7aa6e8aae7ad00a"
+      },
+      "member_count": 43,
+      "source_bytes": 495104,
+      "encoded_bundle": null,
+      "installation_directory": null,
+      "receiver": null,
+      "controller": null,
+      "runtime_execution_selection": null
+    },
+    {
+      "id": "N10-late-single-owner",
+      "source_approval": {
+        "id": "N10-late-single-owner",
+        "git": "824651e44e1d30840dcf0558b7e134f5ab7f5302",
+        "path": "surface/tests/context/scope-origins/captured/late/approvals/N10-late-single-owner.json",
+        "bytes": 16169,
+        "blob": "7e248717924d1749e68b3f416e0040775bc92fdd",
+        "source_bytes": 495159
+      },
+      "installation_identity": "929ca80c0ca4afb1563d9180777629adcc9e1c66",
+      "profile_file": {
+        "path": "surface/tests/context/scope-origins/captured/late/profiles/N10-late-single-owner.json",
+        "bytes": 8520,
+        "blob": "3a2353612ad9edb9743fb0883ab9fcaa67c1893e"
+      },
+      "member_count": 43,
+      "source_bytes": 495159,
+      "encoded_bundle": null,
+      "installation_directory": null,
+      "receiver": null,
+      "controller": null,
+      "runtime_execution_selection": null
+    }
+  ],
+  "workers_executed": 0,
+  "queries_executed": 0,
+  "source_byte_encoding_performed": false,
+  "limits": "A data profile identity is not an encoded bundle, installed runtime observation, execution authentication, public basis or native proof."
+}
