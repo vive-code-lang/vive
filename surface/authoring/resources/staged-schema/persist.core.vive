@@ -1,0 +1,40 @@
+import provider.vive
+
+proc persist in val expected:word tag?:word payload?:word ok = tag payload err =
+  locals file:Staged value:word outcome:word
+  le expected 63 else failed
+  call open_staged file value else consumed_error
+  drop value
+  call write_sdl file value else live_error
+  le value 63 else trap_live
+  eq value expected else reject_live
+  drop value
+  call flush_staged file value else live_error
+  eq value 0 else trap_live
+  drop value
+  call sync_staged file value else live_error
+  eq value 0 else trap_live
+  set outcome 0
+  jump close
+live_error:
+  eq value 0 else trap_live
+reject_live:
+  set outcome 1
+close:
+  drop value
+  call close_staged file value else consumed_error
+  eq value 0 else failed
+  jump publish
+consumed_error:
+  eq value 0 else failed
+  set outcome 1
+publish:
+  set tag outcome
+  set payload 0
+  return ok
+trap_live:
+  drop value
+  call close_staged file value -> failed failed
+failed:
+  return err
+end
