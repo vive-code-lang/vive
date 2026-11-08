@@ -23,8 +23,10 @@ audit, exact Reader snapshot, conditional duties, held-Risk refusal and selected
 empty-hash, UTF-16 and shared-vector admission/refusal checks. All six installed
 Core/Lake/Lean facts match before and after that intake. This is finite static and
 scalar evidence, not new collection/conversion/dedup runtime or native proof.
-Raw retention, restored saved inspection and the new fixed approval are next;
-the current report objects are recorded in [PROGRESS.json](PROGRESS.json).
+All 2,409 release members are downloaded, standard-restored and independently
+inspected in both Python modes. The [fixed tool snapshot](tests/cross_layer/core115-linux/approval.json)
+and [bounded replay summary](tests/cross_layer/core115-linux/summary.json) preserve
+source, stream and trust boundaries; report objects are in [PROGRESS.json](PROGRESS.json).
 
 Historical Core114 tools and the `372c80cc9`
 [approval](tests/context/scoped-recovery/contraction/build-approval.json) retain
@@ -42,6 +44,9 @@ all complete 8,695-byte replies. The separate [saved-data reader](tests/context/
 passes 172 refusals and 708 successful validations per Python mode. Actual
 workers, the controller, live identities and the later timed retarget remain
 unselected/unrun. Both canonical equal-byte providers must remain present.
+Controller review closes the current-source pin and owned-directory modes;
+Root also reproduced an index-only edit missed by working-tree-only Git probes.
+The original conservative full-status guard must be restored before any worker.
 
 The completed trusted-origin [manual packet](tests/context/scope-origins/captured/variants/README.md)
 is frozen at `46cc118a0`, before executable variant source. It selects a wrong
@@ -127,8 +132,9 @@ producers, inode identities or observations after a source update.
 
 ## Continue in this order
 
-1. Retain/restore the completed Core115 build, scalar replay and static intake;
-   freeze/select the N07 healthy controller and live identities before execution.
+1. Review/promote the fixed N07 healthy controller and select live identities
+   before its four workers. Core115 build/scalar/static checks and restored
+   evidence are complete.
    Twelve paired workers, A176, their restored evidence, Core114 intake and the real process gate are complete;
    preserve its exact tools, source closure, independent literals and raw evidence.
 2. Freeze the remaining causal variants before implementation and qualification.
