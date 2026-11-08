@@ -27,7 +27,7 @@ def digest(raw): return hashlib.sha256(raw).hexdigest()
 class LocalRestore(unittest.TestCase):
     def setUp(self):
         if OUTPUT is None:
-            self.case = Path(tempfile.mkdtemp(prefix='vive-artifact-local-'))
+            self.case = Path(tempfile.mkdtemp(prefix='vive-artifact-local-')).resolve()
         else:
             self.case = OUTPUT/self._testMethodName; self.case.mkdir()
         self.root = self.case/'checkout'; self.root.mkdir()
@@ -35,6 +35,7 @@ class LocalRestore(unittest.TestCase):
         self.subject = importlib.util.module_from_spec(spec); spec.loader.exec_module(self.subject)
         self.subject.ROOT = self.root; self.subject.CATALOG = self.root/'catalog.json'
         self.download_calls = []; self.temp_count = 0; self.local_count = 0
+        self.real_temporary_directory = tempfile.TemporaryDirectory
         real_named = self.subject.tempfile.NamedTemporaryFile
         @contextmanager
         def owned_temporary(**unused):
@@ -116,7 +117,14 @@ class LocalRestore(unittest.TestCase):
 
     def test_cache_exact_bytes_modes_and_complete_no_download(self):
         entry,_,contents = self.asset()
-        self.assertEqual(self.subject.restore(entry,'auto'),2); self.assert_contents(entry,contents)
+        physical_temp = self.case/'physical-temp'
+        physical_temp.mkdir()
+        selected_temp = self.case/'system-temp'
+        selected_temp.symlink_to(physical_temp, target_is_directory=True)
+        with patch.object(tempfile, 'tempdir', str(selected_temp)), \
+             patch.object(tempfile, 'TemporaryDirectory', self.real_temporary_directory):
+            self.assertEqual(self.subject.restore(entry,'auto'),2)
+        self.assert_contents(entry,contents)
         self.assertEqual(self.download_calls[0]['source'],'release')
         self.assertEqual(self.subject.restore(entry,'release'),0); self.assertEqual(len(self.download_calls),1)
         self.assertFalse((self.root/entry['directory']/'.gitignore').exists())

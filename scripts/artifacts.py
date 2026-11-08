@@ -146,7 +146,8 @@ def restore_cache(entry, source):
     missing = set(files) - present
     if not missing:
         return 0
-    with tempfile.TemporaryDirectory(prefix='vive-evidence-cache-') as temp:
+    temp_parent = Path(tempfile.gettempdir()).resolve(strict=True)
+    with tempfile.TemporaryDirectory(dir=temp_parent, prefix='vive-evidence-cache-') as temp:
         work = Path(temp)
         archive = download(entry, list(files), work, 'release')
         staged = work / 'verified'; staged.mkdir()
