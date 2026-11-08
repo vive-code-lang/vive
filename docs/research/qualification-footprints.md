@@ -95,3 +95,42 @@ requires its own inventory, causal controls and current-policy comparison.
 Surface tracks this investigation under S4. Correctness and freshness checks
 remain mandatory; a reusable build is never evidence that an edited program
 has passed semantic admission.
+
+## Measuring Git directory discovery
+
+A full `git status --porcelain --untracked-files=normal` visited 16,920 directories when it had to find individually ignored receipts. Moving the same tree outside the checkout reduced the count to seven. The 16,913-directory difference accounts for the receipt root and all of its subdirectories. This experiment follows the earlier comparison of a restored research checkout with a clean clone. [Earlier checkout measurements](https://github.com/vive-code-lang/vive/issues/317#issuecomment-6705373331)
+
+| CPU and filesystem | Receipt placement | Cache off, ms | Cache on, ms | Cache off, peak MiB | Cache on, peak MiB | Directory visits |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| M5 Max, APFS | Outside checkout | 20.07 | 20.27 | 10.07 | 10.08 | 7 |
+| M5 Max, APFS | Directory ignored | 19.70 | 20.00 | 10.08 | 10.08 | 7 |
+| M5 Max, APFS | Files individually ignored | 386.60 | 37.53 | 10.08 | 10.95 | 16,920 |
+| M5 Max, APFS | Untracked directory | 19.49 | 18.52 | 10.06 | 10.08 | 11 |
+| Xeon Platinum 8573C, overlayfs | Outside checkout | 34.30 | 34.36 | 11.25 | 11.25 | 7 |
+| Xeon Platinum 8573C, overlayfs | Directory ignored | 34.18 | 34.26 | 11.25 | 11.25 | 7 |
+| Xeon Platinum 8573C, overlayfs | Files individually ignored | 252.05 | 80.32 | 11.25 | 11.25 | 16,920 |
+| Xeon Platinum 8573C, overlayfs | Untracked directory | 34.40 | 34.29 | 11.25 | 11.25 | 11 |
+
+Each cell is the median of 24 warm repetitions covering all placement orders. Both engines issued the full status command. Each mode used its own Git index and set `core.untrackedCache` to `false` or `true`. With caching enabled, Git reported zero directory opens on the warm individually ignored tree and still visited 16,920 directory records. The untracked directory produced a dirty result after eleven directory visits. RSS is the median peak from a separate, adjacent invocation of the same command. The first Linux trial included the Python launcher's resident memory, so the reported series uses GNU Time 1.9.
+
+Trace2 recorded the following Git executables and versions.
+
+- On the M5 the executable was `/usr/local/share/og/2026-11-04T0150Z.autopkg/libexec/openai-git/bin/git`, version `2.55.0.openai.921.g9fe64f46bdef`.
+- On the Xeon the executable was `/root/.local/share/og/2026-10-08T2014Z/libexec/openai-git/bin/git`, version `2.55.0.openai.911.g06873a30d2f3`.
+
+Both executables received `-c core.preloadIndexBulk=true -c core.fsmonitor=false -c core.untrackedCache=false status --porcelain --untracked-files=normal`. The cached arm changed the last setting to `true`. The effect of the toolchain-supplied `core.preloadIndexBulk` key is unknown. Git provenance consists of the observed version labels and argv. The packet retains the parsed RSS peaks. Git and meter binary/source pins and individual native meter reports were outside the capture.
+
+Both hosts used synthetic source tree `bcc300ec2242aa8858b2f17cce10acb50476666f` and 16,384 ten-byte receipts. All 88 prescribed status outputs and 88 restorations matched on each host, including tracked edits and deletions, staged and untracked additions, a shadow header, and a tracked symlink retargeted between identical provider files. An unexpected source-like file inside the receipt tree became newly visible only in the individually ignored placement. Changing ignored tool and import products left clean layouts clean. [Controls frozen before measurement](https://github.com/vive-code-lang/vive/issues/317#issuecomment-6714902139)
+
+Two later index-only controls returned `MM` and `AD` in both full-status modes on both hosts. In each case `git diff --quiet HEAD --` exited zero. [Held-out index states](https://github.com/vive-code-lang/vive/issues/317#issuecomment-6715301716)
+
+Shahzad’s independent reviewer checked the full 52-file packet, recomputed both hosts’ status rows and medians, and confirmed the trace counts. The next qualification experiment can keep restored receipts outside a source-only checkout and retain the original provider, installed-tool, import and semantic checks. That real gate must establish which external files its commands can read. The times above measure Git discovery.
+
+A fresh standard restore reproduced the 55,472-byte replay packet. It contains the runner, frozen inputs, both hosts’ samples, exact porcelain outputs and untimed Git traces. Set `DISCOVERY_TIME` if the native time utility is outside `/usr/bin/time`. [Private release asset](https://github.com/vive-code-lang/vive/releases/download/evidence-2026-11-05/qualification-discovery-20261108-0019.tar.gz)
+
+```sh
+python3 scripts/artifacts.py restore qualification-discovery --from release
+scratch=$(mktemp -d)
+tar -xzf docs/research/results/qualification-discovery/raw/observations.tar.gz -C "$scratch"
+python3 -E -S "$scratch/discovery.py" "$scratch/protocol.json" "$scratch/measurement"
+```
