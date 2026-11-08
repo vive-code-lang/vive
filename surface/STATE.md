@@ -20,6 +20,13 @@ compiled route; expanded correctness output needs a separate bounded compact
 presentation gate before any cost/default claim. Jeff's staged schema-writer
 maintenance proposal is under independent source review; no study is registered.
 
+The new private selector parses only four authored-location fields into immutable
+values; ten component tests pass in each Python mode. The separate owned provider
+adapter passes twelve tests per mode, preserving the existing source revision
+while comparing complete immutable interfaces through one caller-owned sealed
+session. These components neither approve a query/session nor expose custody
+facts publicly. Complete worker-frame admission and the live join remain next.
+
 Provider-bound `./surface/vive edit inspect ... --context` now exposes the existing
 checked-signature context beside the body and unchanged edit revision. Seventeen
 affected component tests pass in both Python modes. A real compiled-query CLI

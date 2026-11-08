@@ -1303,6 +1303,29 @@
       "legacy_interface_mutability_unchanged": true,
       "new_public_custody": false,
       "new_Core_native": false
+    },
+    "public_custody_components": {
+      "status": "private-components-only-public-route-unimplemented",
+      "selector": {
+        "implementation": "02c0d95b588880205745c22a34a2af1cc3e52d31",
+        "path": "surface/tools/custody_selection.py",
+        "tests_per_mode": 10,
+        "modes": [
+          0,
+          1
+        ]
+      },
+      "provider": {
+        "path": "surface/tools/custody_provider.py",
+        "tests_per_mode": 12,
+        "modes": [
+          0,
+          1
+        ],
+        "query_capture_or_approval": false,
+        "real_query_or_native": false
+      },
+      "next": "Complete whole-frame structural admission, then select actual producer/host/interface association and public-route gates. No new --expect semantics."
     }
   },
   "history": {
