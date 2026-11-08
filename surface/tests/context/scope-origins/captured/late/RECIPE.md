@@ -71,3 +71,31 @@ from space to TAB. The alternate must refuse at the fixed source-object check
 before profile projection. This case distinguishes a hash/byte binding from a
 length-only check; the earlier swapped and compact records have different lengths.
 The inert fixture grants no approval, and no recipe or worker ran to construct it.
+
+## Known source, before metadata execution
+
+The [dedicated recipe](installation.py) is a separately reviewed adaptation of
+the original three-variant recipe. Its exact source is 11,014 bytes, Git blob
+`7b11298a432227a83a6a804bc00845c4c7dede69`. It selects each approval and worker
+revision independently; legacy code is untouched. Source review corrected a
+prospective metadata variable binding before any capture call.
+
+The [independent checker](check_recipe.py) owns the original42 plus four manual
+worker projections. It loads only the verified recipe byte buffer into a fresh
+module, avoiding a source/pyc loader. Source review identified that binding issue
+before any test run. Reports require a fresh absolute path and exclusive creation.
+The checker uses guarded fake Git responses; process, network, encoding, capture,
+Source/member execution and guarded writes must remain zero. The report write
+occurs after that guarded phase. Original19, additive equal-length refusal,
+length-only reader fault and extra strict/closure controls stay separately counted.
+These commands remain unrun at this source checkpoint:
+
+```sh
+python3 -I -S -B surface/tests/context/scope-origins/captured/late/check_recipe.py \
+  --root "$PWD" --output /tmp/vive-late-recipe-normal.json
+python3 -I -S -B -O surface/tests/context/scope-origins/captured/late/check_recipe.py \
+  --root "$PWD" --output /tmp/vive-late-recipe-optimized.json
+```
+
+Neither command encodes a profile, imports a worker or runs a declaration query.
+Actual Git-source intake and all later installation/runtime gates remain separate.
