@@ -136,3 +136,5 @@ scratch=$(mktemp -d)
 tar -xzf docs/research/results/qualification-discovery/raw/observations.tar.gz -C "$scratch"
 python3 -E -S "$scratch/discovery.py" "$scratch/protocol.json" "$scratch/measurement"
 ```
+
+The [actual N07 guard comparison](results/n07-guard-comparison/README.md) subsequently used the original full-status command, live inputs and mutation controls on the Linux producer and an M5 control. Keeping 289 optional receipts outside reduced the paired final-guard time by 15.7 ms and 52.2 ms respectively. On both hosts, a real mapped write to the owner record also showed why intermediate metadata-only revalidation cannot preserve the original live-byte check.

@@ -1089,5 +1089,25 @@
       "bytes": 3933081,
       "source_revision": "45c71e2fcc43be93f519218e77e8366bba3c733a"
     }
+  ],
+  "qualification-guard-n07": [
+    {
+      "restore_format": "evidence-cache-v1",
+      "tag": "evidence-2026-11-05",
+      "asset": "n07-guard-m5-control-20261108-0259.tar.gz",
+      "directory": ".research-cache/evidence/pattern-in-scope/n07-guard-m5-control-20261108-0259",
+      "inventory": "docs/artifacts/inventories/n07-guard-m5-control-20261108-0259.json",
+      "bytes": 453710,
+      "source_revision": "3ae44d4918dee64307a43a38901c15157ba6cef5"
+    },
+    {
+      "restore_format": "evidence-cache-v1",
+      "tag": "evidence-2026-11-05",
+      "asset": "n07-guard-linux-producer-20261108-0305.tar.gz",
+      "directory": ".research-cache/evidence/pattern-in-scope/n07-guard-linux-producer-20261108-0305",
+      "inventory": "docs/artifacts/inventories/n07-guard-linux-producer-20261108-0305.json",
+      "bytes": 9545036,
+      "source_revision": "f469921439a92fa630b4341d979880cd4bea9363"
+    }
   ]
 }
