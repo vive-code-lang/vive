@@ -1,0 +1,163 @@
+{
+  "schema": "parser95df-proposed-positive-inputs/1",
+  "status": "no case roots created; permissions/live identities pending Root selection",
+  "roots": [
+    "/tmp/vive-parser95df-positive-20261108-01/m0",
+    "/tmp/vive-parser95df-positive-20261108-01/m1"
+  ],
+  "provider_utf8": "# The representation is module-private because this is a resource.\nresource Reader handle:word\nprivate foreign trusted nounwind proc raw_open c vloop_open in handle?:word data?:word ok handle data err data\nprivate foreign trusted nounwind proc raw_read c vloop_read in handle:word data?:word ok handle data err handle data\nprivate foreign trusted nounwind proc raw_close c vloop_close in handle:word data?:word ok data err data\n\nproc open_reader in resource?:Reader data?:word ok resource data err data\n  locals handle:word\n  call raw_open handle data else refused\n  pack resource handle\n  return ok\nrefused:\n  return err\nend\n\nproc read_reader in resource:Reader data?:word ok resource data err resource data\n  locals handle:word\n  unpack resource handle\n  call raw_read handle data -> read_ok read_error\nread_ok:\n  pack resource handle\n  return ok\nread_error:\n  pack resource handle\n  return err\nend\n\nproc close_reader in resource:Reader data?:word ok data err data\n  locals handle:word\n  unpack resource handle\n  call raw_close handle data else failed\n  return ok\nfailed:\n  return err\nend\n",
+  "regular_files": [
+    {
+      "kind": "Source",
+      "path": "/tmp/vive-parser95df-positive-20261108-01/m0/sources/lease_prefix.vive",
+      "text_reference": {
+        "file": "ORIGINAL-POSITIVES.json",
+        "source_id": "lease-prefix",
+        "field": "source_utf8"
+      },
+      "bytes": 808,
+      "blob": "bf8fda7ff8a1a9338711f45113ec160016f559e1",
+      "mode": null,
+      "identity": null
+    },
+    {
+      "kind": "Source",
+      "path": "/tmp/vive-parser95df-positive-20261108-01/m0/sources/lease_shadow.vive",
+      "text_reference": {
+        "file": "ORIGINAL-POSITIVES.json",
+        "source_id": "lease-shadow",
+        "field": "source_utf8"
+      },
+      "bytes": 592,
+      "blob": "e731133837f61d2b672e4a00dbf4071e9e46d08d",
+      "mode": null,
+      "identity": null
+    },
+    {
+      "kind": "Core-provider",
+      "path": "/tmp/vive-parser95df-positive-20261108-01/m0/providers/reader.vive",
+      "text_reference": {
+        "file": "INPUTS.json",
+        "field": "provider_utf8"
+      },
+      "bytes": 1091,
+      "blob": "aa3cdb92e5f1d93ce57dcd991b9fdff7f07fb614",
+      "mode": null,
+      "identity": null
+    },
+    {
+      "kind": "request",
+      "path": "/tmp/vive-parser95df-positive-20261108-01/m0/requests/P01.json",
+      "actor_reference": "P01/m0",
+      "bytes": 581,
+      "blob": "f81ddadaae360acdeb3d2146908e0a4fd96c03a4",
+      "mode": null,
+      "identity": null
+    },
+    {
+      "kind": "request",
+      "path": "/tmp/vive-parser95df-positive-20261108-01/m0/requests/P02.json",
+      "actor_reference": "P02/m0",
+      "bytes": 583,
+      "blob": "4beee7182fb886c01e786ba8f9bd378bbef0e147",
+      "mode": null,
+      "identity": null
+    },
+    {
+      "kind": "request",
+      "path": "/tmp/vive-parser95df-positive-20261108-01/m0/requests/P03.json",
+      "actor_reference": "P03/m0",
+      "bytes": 581,
+      "blob": "12fe8e3b24f8031d18866019e823202feca0f24c",
+      "mode": null,
+      "identity": null
+    },
+    {
+      "kind": "request",
+      "path": "/tmp/vive-parser95df-positive-20261108-01/m0/requests/P04.json",
+      "actor_reference": "P04/m0",
+      "bytes": 581,
+      "blob": "69d4fcd44c4a23b7eb0c277bb6c7de3be538feba",
+      "mode": null,
+      "identity": null
+    },
+    {
+      "kind": "Source",
+      "path": "/tmp/vive-parser95df-positive-20261108-01/m1/sources/lease_prefix.vive",
+      "text_reference": {
+        "file": "ORIGINAL-POSITIVES.json",
+        "source_id": "lease-prefix",
+        "field": "source_utf8"
+      },
+      "bytes": 808,
+      "blob": "bf8fda7ff8a1a9338711f45113ec160016f559e1",
+      "mode": null,
+      "identity": null
+    },
+    {
+      "kind": "Source",
+      "path": "/tmp/vive-parser95df-positive-20261108-01/m1/sources/lease_shadow.vive",
+      "text_reference": {
+        "file": "ORIGINAL-POSITIVES.json",
+        "source_id": "lease-shadow",
+        "field": "source_utf8"
+      },
+      "bytes": 592,
+      "blob": "e731133837f61d2b672e4a00dbf4071e9e46d08d",
+      "mode": null,
+      "identity": null
+    },
+    {
+      "kind": "Core-provider",
+      "path": "/tmp/vive-parser95df-positive-20261108-01/m1/providers/reader.vive",
+      "text_reference": {
+        "file": "INPUTS.json",
+        "field": "provider_utf8"
+      },
+      "bytes": 1091,
+      "blob": "aa3cdb92e5f1d93ce57dcd991b9fdff7f07fb614",
+      "mode": null,
+      "identity": null
+    },
+    {
+      "kind": "request",
+      "path": "/tmp/vive-parser95df-positive-20261108-01/m1/requests/P01.json",
+      "actor_reference": "P01/m1",
+      "bytes": 581,
+      "blob": "2be1deab7419109f31219a7361dca9dbaeb805b1",
+      "mode": null,
+      "identity": null
+    },
+    {
+      "kind": "request",
+      "path": "/tmp/vive-parser95df-positive-20261108-01/m1/requests/P02.json",
+      "actor_reference": "P02/m1",
+      "bytes": 583,
+      "blob": "260c1f266dbc7587ce1bc8ab5da3b8991f90f642",
+      "mode": null,
+      "identity": null
+    },
+    {
+      "kind": "request",
+      "path": "/tmp/vive-parser95df-positive-20261108-01/m1/requests/P03.json",
+      "actor_reference": "P03/m1",
+      "bytes": 581,
+      "blob": "268cb267dfaaa3b088cfb97f2cfddefaf0925757",
+      "mode": null,
+      "identity": null
+    },
+    {
+      "kind": "request",
+      "path": "/tmp/vive-parser95df-positive-20261108-01/m1/requests/P04.json",
+      "actor_reference": "P04/m1",
+      "bytes": 581,
+      "blob": "e8dc431b3717dda4cb4b8433154e6f6d11a1c3df",
+      "mode": null,
+      "identity": null
+    }
+  ],
+  "regular_file_count": 14,
+  "source_and_provider_text_bytes": 4982,
+  "requested_case_directories_may_not_exist_yet": true,
+  "no_source_imports": "Both Source modules are standalone; provider is one exact declaring source with no imports; there are no alias inputs in this proposal."
+}

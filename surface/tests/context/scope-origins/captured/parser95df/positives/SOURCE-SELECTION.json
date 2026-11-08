@@ -1,0 +1,36 @@
+{
+  "schema": "vive-parser95df-positive-source-selection/1",
+  "status": "Known data only; no live execution authority",
+  "fixed_approval": {
+    "git": "3137b7300f52f69458f502fbaa36168aa303bb16",
+    "path": "surface/tests/context/scope-origins/captured/parser95df/approval.json",
+    "bytes": 15882,
+    "blob": "b986224d996956bfdb54d78f4b0e4f695f54675c"
+  },
+  "manual_facts": {
+    "public_copy": "ORIGINAL-POSITIVES.json",
+    "bytes": 15870,
+    "blob": "c00bef909345f799a6c2ec73f1ebfd8c8928f767",
+    "role": "Independently authored pre-implementation manual; copied exactly"
+  },
+  "historical_header_dependency_template": {
+    "git": "48600144e9b8a93262714b1bdd272506c50aeb72",
+    "path": "surface/tests/context/scope-origins/captured/late/HEALTHY-W.json",
+    "bytes": 144856,
+    "blob": "e8e5cb70ca75da611630ff0aa549924e32e67b0c"
+  },
+  "provider": {
+    "git": "7a9aa1b858579e54110695b1252e3bf868365551",
+    "path": "surface/tests/resources/count-iteration/preserved/provider.vive",
+    "bytes": 1091,
+    "blob": "aa3cdb92e5f1d93ce57dcd991b9fdff7f07fb614"
+  },
+  "qualified_data_installation": "865b5e815c8650e2206e69eae7a3e871f8c7dc37",
+  "review": "Independent packet author, Root complete typed eight-frame reconstruction and independent static import/branch review; no target feedback",
+  "pending": [
+    "Known controller/pure controls",
+    "Actual live runtime/env/argv/input identities",
+    "Producing revision and external launch selection"
+  ],
+  "actual_worker_query_calls": 0
+}

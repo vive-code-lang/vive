@@ -1,0 +1,42 @@
+{
+  "schema": "vive-parser95df-positive-data-manifest/1",
+  "status": "Curated source data, all targets unrun",
+  "files": [
+    {
+      "path": "ACTORS.json",
+      "bytes": 37420,
+      "blob": "c26323013b6b44df06f63c2d6eca2d45a589cc20"
+    },
+    {
+      "path": "DEPENDENCY-BASE.json",
+      "bytes": 7363,
+      "blob": "77bb48f43faa83678c3430856a0fa3ac94b5cc5c"
+    },
+    {
+      "path": "HEADERS.json",
+      "bytes": 6059,
+      "blob": "55d30238357fba237c42b13e693efe98936b8f07"
+    },
+    {
+      "path": "INPUTS.json",
+      "bytes": 6186,
+      "blob": "2f2ad1ddcf7b5c31a82a174ca976ff4886aea575"
+    },
+    {
+      "path": "ORIGINAL-POSITIVES.json",
+      "bytes": 15870,
+      "blob": "c00bef909345f799a6c2ec73f1ebfd8c8928f767"
+    },
+    {
+      "path": "PROVIDER-INTERFACE.json",
+      "bytes": 3099,
+      "blob": "58cd334ea3f396f7c7cdb41bc7c680a9536f9071"
+    },
+    {
+      "path": "SOURCE-SELECTION.json",
+      "bytes": 1510,
+      "blob": "c607bc0e9373d231ac8e94b997bf526e85eb88a9"
+    }
+  ],
+  "excluded": "Machine-local state, original authoring receipt/context and private path inventory were not copied."
+}

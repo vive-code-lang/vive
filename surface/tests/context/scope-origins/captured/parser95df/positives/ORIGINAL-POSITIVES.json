@@ -1,0 +1,601 @@
+{
+  "schema": "public-custody-independent-new-source-positives/1",
+  "status": "Manual informed unrun; no compiler/model feedback",
+  "sources": [
+    {
+      "id": "lease-prefix",
+      "proposed_logical_parse_label": "lease_prefix.vive",
+      "source_utf8": "module pattern_scope_local;\npub domain Byte = 0..63;\npub domain Code = 0..63;\npub domain Wide = 0..255;\ndomain Done = 0..0;\nresource Reader using close_reader;\nopen_reader() -> Result[Reader,Code];\nread_reader(edit h:Reader) -> Result[Byte,Code];\nclose_reader(take h:Reader) -> Result[Done,Code];\n\nworker(work_code:Code) -> Result[Byte,Code] {\n  marker := work_code;\n  using keep lease := open_reader();\n  Ok(v) := read_reader(lease) else { return Err(work_code); }\n  done := close_reader(lease)?;\n  return Ok(v);\n}\n\npub fallback_trap(wide:Wide) -> Result[Byte,Code] {\n  using keep h := open_reader();\n  Ok(v) := read_reader(h) else { return Err(Code(wide)); }\n  done := close_reader(h)?;\n  return Ok(v);\n}\n\npub run(work_code:Code) -> Result[Byte,Code] {\n  value := worker(work_code)?;\n  return Ok(value);\n}\n",
+      "bytes": 808,
+      "blob": "bf8fda7ff8a1a9338711f45113ec160016f559e1",
+      "actual_root": null,
+      "requested_path": null,
+      "canonical_entry": null,
+      "actual_Graph_label": null
+    },
+    {
+      "id": "lease-shadow",
+      "proposed_logical_parse_label": "lease_shadow.vive",
+      "source_utf8": "module pattern_scope_origin_shadow;\npub domain Byte = 0..63;\npub domain Code = 0..63;\ndomain Done = 0..0;\nresource Reader using close_reader;\nopen_reader() -> Result[Reader,Code];\nread_reader(edit h:Reader) -> Result[Byte,Code];\nclose_reader(take h:Reader) -> Result[Done,Code];\n\nworker(code:Code) -> Result[Byte,Code] {\n  using keep lease := open_reader();\n  Ok(v) := read_reader(lease) else { return Err(code); }\n  if true {\n    lease:Code := 0;\n    seen:Code := lease;\n  }\n  done := close_reader(lease)?;\n  return Ok(v);\n}\n\npub run(code:Code) -> Result[Byte,Code] { return worker(code); }\n",
+      "bytes": 592,
+      "blob": "e731133837f61d2b672e4a00dbf4071e9e46d08d",
+      "actual_root": null,
+      "requested_path": null,
+      "canonical_entry": null,
+      "actual_Graph_label": null
+    }
+  ],
+  "records": [
+    {
+      "id": "P01-renamed-prefix-pattern",
+      "source_id": "lease-prefix",
+      "entry": "worker",
+      "selection": {
+        "function": 3,
+        "function_span": [
+          11,
+          1,
+          11,
+          7
+        ],
+        "statement": 2,
+        "head_span": [
+          14,
+          3,
+          14,
+          5
+        ]
+      },
+      "expected_facts": {
+        "status": "collected-internal",
+        "function_return_requires": [],
+        "loop": null,
+        "name_resolution": {},
+        "return_contract": {
+          "Result": [
+            "Byte",
+            "Code"
+          ]
+        },
+        "domains": {
+          "Byte": [
+            0,
+            63
+          ],
+          "Code": [
+            0,
+            63
+          ]
+        },
+        "core_admission": "not-run",
+        "boundary": "Internal observation only; source/provider/compiler/query freshness and public reply budgets unbound.",
+        "site": {
+          "function": {
+            "file": "lease_prefix.vive",
+            "ordinal": 3,
+            "name_span": [
+              11,
+              1,
+              11,
+              7
+            ],
+            "name": "worker"
+          },
+          "ordinal": 2,
+          "head_span": [
+            14,
+            3,
+            14,
+            5
+          ],
+          "kind": "pattern_bind"
+        },
+        "live": [
+          {
+            "function": {
+              "file": "lease_prefix.vive",
+              "ordinal": 3,
+              "name_span": [
+                11,
+                1,
+                11,
+                7
+              ],
+              "name": "worker"
+            },
+            "ordinal": 2,
+            "name_span": [
+              13,
+              14,
+              13,
+              19
+            ],
+            "name": "lease",
+            "type": "Reader",
+            "mode": null
+          }
+        ],
+        "bindings": [
+          {
+            "function": {
+              "file": "lease_prefix.vive",
+              "ordinal": 3,
+              "name_span": [
+                11,
+                1,
+                11,
+                7
+              ],
+              "name": "worker"
+            },
+            "ordinal": 2,
+            "name_span": [
+              13,
+              14,
+              13,
+              19
+            ],
+            "name": "lease",
+            "type": "Reader",
+            "mode": null
+          }
+        ],
+        "trap_duty": [
+          {
+            "owner": {
+              "function": {
+                "file": "lease_prefix.vive",
+                "ordinal": 3,
+                "name_span": [
+                  11,
+                  1,
+                  11,
+                  7
+                ],
+                "name": "worker"
+              },
+              "ordinal": 2,
+              "name_span": [
+                13,
+                14,
+                13,
+                19
+              ],
+              "name": "lease",
+              "type": "Reader",
+              "mode": null
+            },
+            "action": "close_reader",
+            "authority": "owning-caller"
+          }
+        ]
+      },
+      "expected_private_root": true,
+      "reason": "New source and selector outside the old fixed eight-case receiver table; one scalar prefix shifts Binding/site ordinals and owner spelling changes."
+    },
+    {
+      "id": "P02-renamed-prefix-fallback",
+      "source_id": "lease-prefix",
+      "entry": "worker",
+      "selection": {
+        "function": 3,
+        "function_span": [
+          11,
+          1,
+          11,
+          7
+        ],
+        "statement": 3,
+        "head_span": [
+          14,
+          38,
+          14,
+          44
+        ]
+      },
+      "expected_facts": {
+        "status": "collected-internal",
+        "function_return_requires": [],
+        "loop": null,
+        "name_resolution": {},
+        "return_contract": {
+          "Result": [
+            "Byte",
+            "Code"
+          ]
+        },
+        "domains": {
+          "Byte": [
+            0,
+            63
+          ],
+          "Code": [
+            0,
+            63
+          ]
+        },
+        "core_admission": "not-run",
+        "boundary": "Internal observation only; source/provider/compiler/query freshness and public reply budgets unbound.",
+        "site": {
+          "function": {
+            "file": "lease_prefix.vive",
+            "ordinal": 3,
+            "name_span": [
+              11,
+              1,
+              11,
+              7
+            ],
+            "name": "worker"
+          },
+          "ordinal": 3,
+          "head_span": [
+            14,
+            38,
+            14,
+            44
+          ],
+          "kind": "return"
+        },
+        "live": [
+          {
+            "function": {
+              "file": "lease_prefix.vive",
+              "ordinal": 3,
+              "name_span": [
+                11,
+                1,
+                11,
+                7
+              ],
+              "name": "worker"
+            },
+            "ordinal": 2,
+            "name_span": [
+              13,
+              14,
+              13,
+              19
+            ],
+            "name": "lease",
+            "type": "Reader",
+            "mode": null
+          }
+        ],
+        "bindings": [
+          {
+            "function": {
+              "file": "lease_prefix.vive",
+              "ordinal": 3,
+              "name_span": [
+                11,
+                1,
+                11,
+                7
+              ],
+              "name": "worker"
+            },
+            "ordinal": 2,
+            "name_span": [
+              13,
+              14,
+              13,
+              19
+            ],
+            "name": "lease",
+            "type": "Reader",
+            "mode": null
+          }
+        ],
+        "trap_duty": [
+          {
+            "owner": {
+              "function": {
+                "file": "lease_prefix.vive",
+                "ordinal": 3,
+                "name_span": [
+                  11,
+                  1,
+                  11,
+                  7
+                ],
+                "name": "worker"
+              },
+              "ordinal": 2,
+              "name_span": [
+                13,
+                14,
+                13,
+                19
+              ],
+              "name": "lease",
+              "type": "Reader",
+              "mode": null
+            },
+            "action": "close_reader",
+            "authority": "owning-caller"
+          }
+        ]
+      },
+      "expected_private_root": true,
+      "reason": "New source and selector outside the old fixed eight-case receiver table; one scalar prefix shifts Binding/site ordinals and owner spelling changes."
+    },
+    {
+      "id": "P03-renamed-prefix-settled",
+      "source_id": "lease-prefix",
+      "entry": "worker",
+      "selection": {
+        "function": 3,
+        "function_span": [
+          11,
+          1,
+          11,
+          7
+        ],
+        "statement": 5,
+        "head_span": [
+          16,
+          3,
+          16,
+          9
+        ]
+      },
+      "expected_facts": {
+        "status": "collected-internal",
+        "function_return_requires": [],
+        "loop": null,
+        "name_resolution": {},
+        "return_contract": {
+          "Result": [
+            "Byte",
+            "Code"
+          ]
+        },
+        "domains": {
+          "Byte": [
+            0,
+            63
+          ],
+          "Code": [
+            0,
+            63
+          ]
+        },
+        "core_admission": "not-run",
+        "boundary": "Internal observation only; source/provider/compiler/query freshness and public reply budgets unbound.",
+        "site": {
+          "function": {
+            "file": "lease_prefix.vive",
+            "ordinal": 3,
+            "name_span": [
+              11,
+              1,
+              11,
+              7
+            ],
+            "name": "worker"
+          },
+          "ordinal": 5,
+          "head_span": [
+            16,
+            3,
+            16,
+            9
+          ],
+          "kind": "return"
+        },
+        "live": [],
+        "bindings": [],
+        "trap_duty": []
+      },
+      "expected_private_root": true,
+      "reason": "New source and selector outside the old fixed eight-case receiver table; one scalar prefix shifts Binding/site ordinals and owner spelling changes."
+    },
+    {
+      "id": "P04-private-renamed-shadow",
+      "source_id": "lease-shadow",
+      "entry": "worker",
+      "selection": {
+        "function": 3,
+        "function_span": [
+          10,
+          1,
+          10,
+          7
+        ],
+        "statement": 5,
+        "head_span": [
+          15,
+          5,
+          15,
+          9
+        ]
+      },
+      "expected_facts": {
+        "status": "collected-internal",
+        "function_return_requires": [],
+        "loop": null,
+        "name_resolution": {
+          "lease": {
+            "function": {
+              "file": "lease_shadow.vive",
+              "ordinal": 3,
+              "name_span": [
+                10,
+                1,
+                10,
+                7
+              ],
+              "name": "worker"
+            },
+            "ordinal": 3,
+            "name_span": [
+              14,
+              5,
+              14,
+              10
+            ],
+            "name": "lease",
+            "type": "Code",
+            "mode": null
+          }
+        },
+        "return_contract": {
+          "Result": [
+            "Byte",
+            "Code"
+          ]
+        },
+        "domains": {
+          "Byte": [
+            0,
+            63
+          ],
+          "Code": [
+            0,
+            63
+          ]
+        },
+        "core_admission": "not-run",
+        "boundary": "Internal observation only; source/provider/compiler/query freshness and public reply budgets unbound.",
+        "site": {
+          "function": {
+            "file": "lease_shadow.vive",
+            "ordinal": 3,
+            "name_span": [
+              10,
+              1,
+              10,
+              7
+            ],
+            "name": "worker"
+          },
+          "ordinal": 5,
+          "head_span": [
+            15,
+            5,
+            15,
+            9
+          ],
+          "kind": "bind"
+        },
+        "live": [
+          {
+            "function": {
+              "file": "lease_shadow.vive",
+              "ordinal": 3,
+              "name_span": [
+                10,
+                1,
+                10,
+                7
+              ],
+              "name": "worker"
+            },
+            "ordinal": 1,
+            "name_span": [
+              11,
+              14,
+              11,
+              19
+            ],
+            "name": "lease",
+            "type": "Reader",
+            "mode": null
+          }
+        ],
+        "bindings": [
+          {
+            "function": {
+              "file": "lease_shadow.vive",
+              "ordinal": 3,
+              "name_span": [
+                10,
+                1,
+                10,
+                7
+              ],
+              "name": "worker"
+            },
+            "ordinal": 1,
+            "name_span": [
+              11,
+              14,
+              11,
+              19
+            ],
+            "name": "lease",
+            "type": "Reader",
+            "mode": null
+          },
+          {
+            "function": {
+              "file": "lease_shadow.vive",
+              "ordinal": 3,
+              "name_span": [
+                10,
+                1,
+                10,
+                7
+              ],
+              "name": "worker"
+            },
+            "ordinal": 3,
+            "name_span": [
+              14,
+              5,
+              14,
+              10
+            ],
+            "name": "lease",
+            "type": "Code",
+            "mode": null
+          }
+        ],
+        "trap_duty": [
+          {
+            "owner": {
+              "function": {
+                "file": "lease_shadow.vive",
+                "ordinal": 3,
+                "name_span": [
+                  10,
+                  1,
+                  10,
+                  7
+                ],
+                "name": "worker"
+              },
+              "ordinal": 1,
+              "name_span": [
+                11,
+                14,
+                11,
+                19
+              ],
+              "name": "lease",
+              "type": "Reader",
+              "mode": null
+            },
+            "action": "close_reader",
+            "authority": "owning-caller"
+          }
+        ]
+      },
+      "expected_private_root": true,
+      "reason": "The visible lease:Code is ordinal3; live Reader lease is ordinal1. Private worker plus public passthrough wrapper remains distinct from the old public run fixture."
+    }
+  ],
+  "shared_provider": {
+    "source_bytes": 1091,
+    "source_blob": "aa3cdb92e5f1d93ce57dcd991b9fdff7f07fb614",
+    "source_path": null,
+    "interface_identity": null
+  },
+  "labels": "Proposed source_name labels only. Root must select actual paths/Graph labels before full-W freeze; never normalize actual replies. Original facts/oracles remain untouched.",
+  "new_installation": null,
+  "runtime": null,
+  "full_expected_W": null,
+  "custody_basis_values": null,
+  "limits": "Fixtures define independent tests, never the consumer acceptance algorithm. The consumer accepts fresh facts from its owned approved producer and checks schema/reference/association; it must not select a known answer by case ID."
+}

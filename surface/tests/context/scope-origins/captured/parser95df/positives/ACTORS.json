@@ -1,0 +1,994 @@
+{
+  "schema": "parser95df-eight-independent-positive-actors/1",
+  "status": "pre-execution manual expectations; no actual runtime authority",
+  "base": "/tmp/vive-parser95df-positive-20261108-01",
+  "order": "all P01..P04 in m0, then all P01..P04 in m1",
+  "actors": [
+    {
+      "index": 0,
+      "id": "P01/m0",
+      "manual_id": "P01-renamed-prefix-pattern",
+      "mode": 0,
+      "root": "/tmp/vive-parser95df-positive-20261108-01/m0",
+      "private_entry": "worker",
+      "source_id": "lease-prefix",
+      "fact_reference": {
+        "file": "ORIGINAL-POSITIVES.json",
+        "record_id": "P01-renamed-prefix-pattern",
+        "field": "expected_facts"
+      },
+      "source_file": "/tmp/vive-parser95df-positive-20261108-01/m0/sources/lease_prefix.vive",
+      "provider_file": "/tmp/vive-parser95df-positive-20261108-01/m0/providers/reader.vive",
+      "request_path": "/tmp/vive-parser95df-positive-20261108-01/m0/requests/P01.json",
+      "request": {
+        "schema": "internal-captured-bridge-request/1",
+        "source": "/tmp/vive-parser95df-positive-20261108-01/m0/sources/lease_prefix.vive",
+        "provider": "/tmp/vive-parser95df-positive-20261108-01/m0/providers/reader.vive",
+        "artifact": "/home/shahzad/~~/vive/docs/research/results/surface-custody-context/sealed-query/normal/inputs/declarations.elf",
+        "build_record": "/home/shahzad/~~/vive/docs/research/results/surface-custody-context/integration/core-integration-private-groups/query-build-record.json",
+        "selection": {
+          "function": 3,
+          "function_span": [
+            11,
+            1,
+            11,
+            7
+          ],
+          "statement": 2,
+          "head_span": [
+            14,
+            3,
+            14,
+            5
+          ]
+        }
+      },
+      "dependency_values": {
+        "source": {
+          "requested": "/tmp/vive-parser95df-positive-20261108-01/m0/sources/lease_prefix.vive",
+          "canonical_entry": "/tmp/vive-parser95df-positive-20261108-01/m0/sources/lease_prefix.vive",
+          "files": [
+            {
+              "logical": "/tmp/vive-parser95df-positive-20261108-01/m0/sources/lease_prefix.vive",
+              "canonical": "/tmp/vive-parser95df-positive-20261108-01/m0/sources/lease_prefix.vive",
+              "bytes": 808,
+              "blob": "bf8fda7ff8a1a9338711f45113ec160016f559e1"
+            }
+          ]
+        },
+        "provider": {
+          "requested": "/tmp/vive-parser95df-positive-20261108-01/m0/providers/reader.vive",
+          "canonical_entry": "/tmp/vive-parser95df-positive-20261108-01/m0/providers/reader.vive",
+          "files": [
+            {
+              "canonical": "/tmp/vive-parser95df-positive-20261108-01/m0/providers/reader.vive",
+              "bytes": 1091,
+              "blob": "aa3cdb92e5f1d93ce57dcd991b9fdff7f07fb614"
+            }
+          ],
+          "interface_blob": "9873411f6c41adafcd74cb4395338108270662a5",
+          "interface_bytes": 1022
+        },
+        "selection": {
+          "function": 3,
+          "function_span": [
+            11,
+            1,
+            11,
+            7
+          ],
+          "statement": 2,
+          "head_span": [
+            14,
+            3,
+            14,
+            5
+          ]
+        },
+        "anchor": "/tmp/vive-parser95df-positive-20261108-01/m0/sources",
+        "origins": {
+          "kind": "internal-scope-origins/1",
+          "trace_authored_origins": true,
+          "parse_source_name": "lease_prefix.vive",
+          "checked_source_profile": "control"
+        }
+      },
+      "expected_returncode": 0,
+      "expected_stderr": "",
+      "expected_request_framing": {
+        "encoding": "UTF-8 compact sorted JSON plus exactly one LF",
+        "bytes": 581,
+        "blob": "f81ddadaae360acdeb3d2146908e0a4fd96c03a4",
+        "sha256": "d0da77aa01b878ed4eabf79fc65fde370df5088fe55d398619c17e9360a7d7d2"
+      },
+      "expected_reply_framing": {
+        "encoding": "UTF-8 compact sorted JSON plus exactly one LF",
+        "bytes": 9208,
+        "blob": "1b802b7ee7b2661bcb73708acaa3483999963f5f",
+        "sha256": "fdca01c464f547ea29fdbe2a5de6ea01661f77b6a8c36b6221ec59350c146240",
+        "max_including_LF": 16384
+      },
+      "launch_template": {
+        "argv0": null,
+        "fixed_tail": [
+          "-I",
+          "-S",
+          "-B",
+          "/tmp/vive-parser95df-encoding-20261108-01/installation/captured_loader.py",
+          "/tmp/vive-parser95df-encoding-20261108-01/installation/profile.json",
+          "/tmp/vive-parser95df-encoding-20261108-01/installation/bundle.json",
+          "/tmp/vive-parser95df-positive-20261108-01/m0/requests/P01.json"
+        ],
+        "cwd": null,
+        "environment": null,
+        "actual_interpreter_identity": null
+      },
+      "live_input_identities": null,
+      "producing_HEAD": null
+    },
+    {
+      "index": 1,
+      "id": "P02/m0",
+      "manual_id": "P02-renamed-prefix-fallback",
+      "mode": 0,
+      "root": "/tmp/vive-parser95df-positive-20261108-01/m0",
+      "private_entry": "worker",
+      "source_id": "lease-prefix",
+      "fact_reference": {
+        "file": "ORIGINAL-POSITIVES.json",
+        "record_id": "P02-renamed-prefix-fallback",
+        "field": "expected_facts"
+      },
+      "source_file": "/tmp/vive-parser95df-positive-20261108-01/m0/sources/lease_prefix.vive",
+      "provider_file": "/tmp/vive-parser95df-positive-20261108-01/m0/providers/reader.vive",
+      "request_path": "/tmp/vive-parser95df-positive-20261108-01/m0/requests/P02.json",
+      "request": {
+        "schema": "internal-captured-bridge-request/1",
+        "source": "/tmp/vive-parser95df-positive-20261108-01/m0/sources/lease_prefix.vive",
+        "provider": "/tmp/vive-parser95df-positive-20261108-01/m0/providers/reader.vive",
+        "artifact": "/home/shahzad/~~/vive/docs/research/results/surface-custody-context/sealed-query/normal/inputs/declarations.elf",
+        "build_record": "/home/shahzad/~~/vive/docs/research/results/surface-custody-context/integration/core-integration-private-groups/query-build-record.json",
+        "selection": {
+          "function": 3,
+          "function_span": [
+            11,
+            1,
+            11,
+            7
+          ],
+          "statement": 3,
+          "head_span": [
+            14,
+            38,
+            14,
+            44
+          ]
+        }
+      },
+      "dependency_values": {
+        "source": {
+          "requested": "/tmp/vive-parser95df-positive-20261108-01/m0/sources/lease_prefix.vive",
+          "canonical_entry": "/tmp/vive-parser95df-positive-20261108-01/m0/sources/lease_prefix.vive",
+          "files": [
+            {
+              "logical": "/tmp/vive-parser95df-positive-20261108-01/m0/sources/lease_prefix.vive",
+              "canonical": "/tmp/vive-parser95df-positive-20261108-01/m0/sources/lease_prefix.vive",
+              "bytes": 808,
+              "blob": "bf8fda7ff8a1a9338711f45113ec160016f559e1"
+            }
+          ]
+        },
+        "provider": {
+          "requested": "/tmp/vive-parser95df-positive-20261108-01/m0/providers/reader.vive",
+          "canonical_entry": "/tmp/vive-parser95df-positive-20261108-01/m0/providers/reader.vive",
+          "files": [
+            {
+              "canonical": "/tmp/vive-parser95df-positive-20261108-01/m0/providers/reader.vive",
+              "bytes": 1091,
+              "blob": "aa3cdb92e5f1d93ce57dcd991b9fdff7f07fb614"
+            }
+          ],
+          "interface_blob": "9873411f6c41adafcd74cb4395338108270662a5",
+          "interface_bytes": 1022
+        },
+        "selection": {
+          "function": 3,
+          "function_span": [
+            11,
+            1,
+            11,
+            7
+          ],
+          "statement": 3,
+          "head_span": [
+            14,
+            38,
+            14,
+            44
+          ]
+        },
+        "anchor": "/tmp/vive-parser95df-positive-20261108-01/m0/sources",
+        "origins": {
+          "kind": "internal-scope-origins/1",
+          "trace_authored_origins": true,
+          "parse_source_name": "lease_prefix.vive",
+          "checked_source_profile": "control"
+        }
+      },
+      "expected_returncode": 0,
+      "expected_stderr": "",
+      "expected_request_framing": {
+        "encoding": "UTF-8 compact sorted JSON plus exactly one LF",
+        "bytes": 583,
+        "blob": "4beee7182fb886c01e786ba8f9bd378bbef0e147",
+        "sha256": "d7c449db7286ac70954b688757da5a5c676b90c1e1b52f6ed22321c7a73a120f"
+      },
+      "expected_reply_framing": {
+        "encoding": "UTF-8 compact sorted JSON plus exactly one LF",
+        "bytes": 9206,
+        "blob": "a9df7460d02b1aa9c58776a60fcffe0945f9de13",
+        "sha256": "6c161c01dda8aad1deb132cd75430cda5229a7944616a22948ccebec28ffd2b7",
+        "max_including_LF": 16384
+      },
+      "launch_template": {
+        "argv0": null,
+        "fixed_tail": [
+          "-I",
+          "-S",
+          "-B",
+          "/tmp/vive-parser95df-encoding-20261108-01/installation/captured_loader.py",
+          "/tmp/vive-parser95df-encoding-20261108-01/installation/profile.json",
+          "/tmp/vive-parser95df-encoding-20261108-01/installation/bundle.json",
+          "/tmp/vive-parser95df-positive-20261108-01/m0/requests/P02.json"
+        ],
+        "cwd": null,
+        "environment": null,
+        "actual_interpreter_identity": null
+      },
+      "live_input_identities": null,
+      "producing_HEAD": null
+    },
+    {
+      "index": 2,
+      "id": "P03/m0",
+      "manual_id": "P03-renamed-prefix-settled",
+      "mode": 0,
+      "root": "/tmp/vive-parser95df-positive-20261108-01/m0",
+      "private_entry": "worker",
+      "source_id": "lease-prefix",
+      "fact_reference": {
+        "file": "ORIGINAL-POSITIVES.json",
+        "record_id": "P03-renamed-prefix-settled",
+        "field": "expected_facts"
+      },
+      "source_file": "/tmp/vive-parser95df-positive-20261108-01/m0/sources/lease_prefix.vive",
+      "provider_file": "/tmp/vive-parser95df-positive-20261108-01/m0/providers/reader.vive",
+      "request_path": "/tmp/vive-parser95df-positive-20261108-01/m0/requests/P03.json",
+      "request": {
+        "schema": "internal-captured-bridge-request/1",
+        "source": "/tmp/vive-parser95df-positive-20261108-01/m0/sources/lease_prefix.vive",
+        "provider": "/tmp/vive-parser95df-positive-20261108-01/m0/providers/reader.vive",
+        "artifact": "/home/shahzad/~~/vive/docs/research/results/surface-custody-context/sealed-query/normal/inputs/declarations.elf",
+        "build_record": "/home/shahzad/~~/vive/docs/research/results/surface-custody-context/integration/core-integration-private-groups/query-build-record.json",
+        "selection": {
+          "function": 3,
+          "function_span": [
+            11,
+            1,
+            11,
+            7
+          ],
+          "statement": 5,
+          "head_span": [
+            16,
+            3,
+            16,
+            9
+          ]
+        }
+      },
+      "dependency_values": {
+        "source": {
+          "requested": "/tmp/vive-parser95df-positive-20261108-01/m0/sources/lease_prefix.vive",
+          "canonical_entry": "/tmp/vive-parser95df-positive-20261108-01/m0/sources/lease_prefix.vive",
+          "files": [
+            {
+              "logical": "/tmp/vive-parser95df-positive-20261108-01/m0/sources/lease_prefix.vive",
+              "canonical": "/tmp/vive-parser95df-positive-20261108-01/m0/sources/lease_prefix.vive",
+              "bytes": 808,
+              "blob": "bf8fda7ff8a1a9338711f45113ec160016f559e1"
+            }
+          ]
+        },
+        "provider": {
+          "requested": "/tmp/vive-parser95df-positive-20261108-01/m0/providers/reader.vive",
+          "canonical_entry": "/tmp/vive-parser95df-positive-20261108-01/m0/providers/reader.vive",
+          "files": [
+            {
+              "canonical": "/tmp/vive-parser95df-positive-20261108-01/m0/providers/reader.vive",
+              "bytes": 1091,
+              "blob": "aa3cdb92e5f1d93ce57dcd991b9fdff7f07fb614"
+            }
+          ],
+          "interface_blob": "9873411f6c41adafcd74cb4395338108270662a5",
+          "interface_bytes": 1022
+        },
+        "selection": {
+          "function": 3,
+          "function_span": [
+            11,
+            1,
+            11,
+            7
+          ],
+          "statement": 5,
+          "head_span": [
+            16,
+            3,
+            16,
+            9
+          ]
+        },
+        "anchor": "/tmp/vive-parser95df-positive-20261108-01/m0/sources",
+        "origins": {
+          "kind": "internal-scope-origins/1",
+          "trace_authored_origins": true,
+          "parse_source_name": "lease_prefix.vive",
+          "checked_source_profile": "control"
+        }
+      },
+      "expected_returncode": 0,
+      "expected_stderr": "",
+      "expected_request_framing": {
+        "encoding": "UTF-8 compact sorted JSON plus exactly one LF",
+        "bytes": 581,
+        "blob": "12fe8e3b24f8031d18866019e823202feca0f24c",
+        "sha256": "b7e7d1ece0b4d8e981116ad60ac491a8d309407595cd37d30407d325da1895a0"
+      },
+      "expected_reply_framing": {
+        "encoding": "UTF-8 compact sorted JSON plus exactly one LF",
+        "bytes": 8618,
+        "blob": "ce3cdda2019efab8d05dce0a5d3eca03152b7843",
+        "sha256": "f915d2cdd4daa0b9a8903c06149000b57ba8e10c2c44a919a731ee82cc466e6a",
+        "max_including_LF": 16384
+      },
+      "launch_template": {
+        "argv0": null,
+        "fixed_tail": [
+          "-I",
+          "-S",
+          "-B",
+          "/tmp/vive-parser95df-encoding-20261108-01/installation/captured_loader.py",
+          "/tmp/vive-parser95df-encoding-20261108-01/installation/profile.json",
+          "/tmp/vive-parser95df-encoding-20261108-01/installation/bundle.json",
+          "/tmp/vive-parser95df-positive-20261108-01/m0/requests/P03.json"
+        ],
+        "cwd": null,
+        "environment": null,
+        "actual_interpreter_identity": null
+      },
+      "live_input_identities": null,
+      "producing_HEAD": null
+    },
+    {
+      "index": 3,
+      "id": "P04/m0",
+      "manual_id": "P04-private-renamed-shadow",
+      "mode": 0,
+      "root": "/tmp/vive-parser95df-positive-20261108-01/m0",
+      "private_entry": "worker",
+      "source_id": "lease-shadow",
+      "fact_reference": {
+        "file": "ORIGINAL-POSITIVES.json",
+        "record_id": "P04-private-renamed-shadow",
+        "field": "expected_facts"
+      },
+      "source_file": "/tmp/vive-parser95df-positive-20261108-01/m0/sources/lease_shadow.vive",
+      "provider_file": "/tmp/vive-parser95df-positive-20261108-01/m0/providers/reader.vive",
+      "request_path": "/tmp/vive-parser95df-positive-20261108-01/m0/requests/P04.json",
+      "request": {
+        "schema": "internal-captured-bridge-request/1",
+        "source": "/tmp/vive-parser95df-positive-20261108-01/m0/sources/lease_shadow.vive",
+        "provider": "/tmp/vive-parser95df-positive-20261108-01/m0/providers/reader.vive",
+        "artifact": "/home/shahzad/~~/vive/docs/research/results/surface-custody-context/sealed-query/normal/inputs/declarations.elf",
+        "build_record": "/home/shahzad/~~/vive/docs/research/results/surface-custody-context/integration/core-integration-private-groups/query-build-record.json",
+        "selection": {
+          "function": 3,
+          "function_span": [
+            10,
+            1,
+            10,
+            7
+          ],
+          "statement": 5,
+          "head_span": [
+            15,
+            5,
+            15,
+            9
+          ]
+        }
+      },
+      "dependency_values": {
+        "source": {
+          "requested": "/tmp/vive-parser95df-positive-20261108-01/m0/sources/lease_shadow.vive",
+          "canonical_entry": "/tmp/vive-parser95df-positive-20261108-01/m0/sources/lease_shadow.vive",
+          "files": [
+            {
+              "logical": "/tmp/vive-parser95df-positive-20261108-01/m0/sources/lease_shadow.vive",
+              "canonical": "/tmp/vive-parser95df-positive-20261108-01/m0/sources/lease_shadow.vive",
+              "bytes": 592,
+              "blob": "e731133837f61d2b672e4a00dbf4071e9e46d08d"
+            }
+          ]
+        },
+        "provider": {
+          "requested": "/tmp/vive-parser95df-positive-20261108-01/m0/providers/reader.vive",
+          "canonical_entry": "/tmp/vive-parser95df-positive-20261108-01/m0/providers/reader.vive",
+          "files": [
+            {
+              "canonical": "/tmp/vive-parser95df-positive-20261108-01/m0/providers/reader.vive",
+              "bytes": 1091,
+              "blob": "aa3cdb92e5f1d93ce57dcd991b9fdff7f07fb614"
+            }
+          ],
+          "interface_blob": "9873411f6c41adafcd74cb4395338108270662a5",
+          "interface_bytes": 1022
+        },
+        "selection": {
+          "function": 3,
+          "function_span": [
+            10,
+            1,
+            10,
+            7
+          ],
+          "statement": 5,
+          "head_span": [
+            15,
+            5,
+            15,
+            9
+          ]
+        },
+        "anchor": "/tmp/vive-parser95df-positive-20261108-01/m0/sources",
+        "origins": {
+          "kind": "internal-scope-origins/1",
+          "trace_authored_origins": true,
+          "parse_source_name": "lease_shadow.vive",
+          "checked_source_profile": "control"
+        }
+      },
+      "expected_returncode": 0,
+      "expected_stderr": "",
+      "expected_request_framing": {
+        "encoding": "UTF-8 compact sorted JSON plus exactly one LF",
+        "bytes": 581,
+        "blob": "69d4fcd44c4a23b7eb0c277bb6c7de3be538feba",
+        "sha256": "f10b569cd2198a785fbc7875e473d5b6cd96cfaa65a82ba5e2df1751d2ff70bf"
+      },
+      "expected_reply_framing": {
+        "encoding": "UTF-8 compact sorted JSON plus exactly one LF",
+        "bytes": 9551,
+        "blob": "c1a2159c328b6d32246d3876ca4b334fc1e9823c",
+        "sha256": "70fea4e85d197e1d32e5392735a0fd113a5c51bad0facd2a3a6591cf72947af7",
+        "max_including_LF": 16384
+      },
+      "launch_template": {
+        "argv0": null,
+        "fixed_tail": [
+          "-I",
+          "-S",
+          "-B",
+          "/tmp/vive-parser95df-encoding-20261108-01/installation/captured_loader.py",
+          "/tmp/vive-parser95df-encoding-20261108-01/installation/profile.json",
+          "/tmp/vive-parser95df-encoding-20261108-01/installation/bundle.json",
+          "/tmp/vive-parser95df-positive-20261108-01/m0/requests/P04.json"
+        ],
+        "cwd": null,
+        "environment": null,
+        "actual_interpreter_identity": null
+      },
+      "live_input_identities": null,
+      "producing_HEAD": null
+    },
+    {
+      "index": 4,
+      "id": "P01/m1",
+      "manual_id": "P01-renamed-prefix-pattern",
+      "mode": 1,
+      "root": "/tmp/vive-parser95df-positive-20261108-01/m1",
+      "private_entry": "worker",
+      "source_id": "lease-prefix",
+      "fact_reference": {
+        "file": "ORIGINAL-POSITIVES.json",
+        "record_id": "P01-renamed-prefix-pattern",
+        "field": "expected_facts"
+      },
+      "source_file": "/tmp/vive-parser95df-positive-20261108-01/m1/sources/lease_prefix.vive",
+      "provider_file": "/tmp/vive-parser95df-positive-20261108-01/m1/providers/reader.vive",
+      "request_path": "/tmp/vive-parser95df-positive-20261108-01/m1/requests/P01.json",
+      "request": {
+        "schema": "internal-captured-bridge-request/1",
+        "source": "/tmp/vive-parser95df-positive-20261108-01/m1/sources/lease_prefix.vive",
+        "provider": "/tmp/vive-parser95df-positive-20261108-01/m1/providers/reader.vive",
+        "artifact": "/home/shahzad/~~/vive/docs/research/results/surface-custody-context/sealed-query/normal/inputs/declarations.elf",
+        "build_record": "/home/shahzad/~~/vive/docs/research/results/surface-custody-context/integration/core-integration-private-groups/query-build-record.json",
+        "selection": {
+          "function": 3,
+          "function_span": [
+            11,
+            1,
+            11,
+            7
+          ],
+          "statement": 2,
+          "head_span": [
+            14,
+            3,
+            14,
+            5
+          ]
+        }
+      },
+      "dependency_values": {
+        "source": {
+          "requested": "/tmp/vive-parser95df-positive-20261108-01/m1/sources/lease_prefix.vive",
+          "canonical_entry": "/tmp/vive-parser95df-positive-20261108-01/m1/sources/lease_prefix.vive",
+          "files": [
+            {
+              "logical": "/tmp/vive-parser95df-positive-20261108-01/m1/sources/lease_prefix.vive",
+              "canonical": "/tmp/vive-parser95df-positive-20261108-01/m1/sources/lease_prefix.vive",
+              "bytes": 808,
+              "blob": "bf8fda7ff8a1a9338711f45113ec160016f559e1"
+            }
+          ]
+        },
+        "provider": {
+          "requested": "/tmp/vive-parser95df-positive-20261108-01/m1/providers/reader.vive",
+          "canonical_entry": "/tmp/vive-parser95df-positive-20261108-01/m1/providers/reader.vive",
+          "files": [
+            {
+              "canonical": "/tmp/vive-parser95df-positive-20261108-01/m1/providers/reader.vive",
+              "bytes": 1091,
+              "blob": "aa3cdb92e5f1d93ce57dcd991b9fdff7f07fb614"
+            }
+          ],
+          "interface_blob": "9873411f6c41adafcd74cb4395338108270662a5",
+          "interface_bytes": 1022
+        },
+        "selection": {
+          "function": 3,
+          "function_span": [
+            11,
+            1,
+            11,
+            7
+          ],
+          "statement": 2,
+          "head_span": [
+            14,
+            3,
+            14,
+            5
+          ]
+        },
+        "anchor": "/tmp/vive-parser95df-positive-20261108-01/m1/sources",
+        "origins": {
+          "kind": "internal-scope-origins/1",
+          "trace_authored_origins": true,
+          "parse_source_name": "lease_prefix.vive",
+          "checked_source_profile": "control"
+        }
+      },
+      "expected_returncode": 0,
+      "expected_stderr": "",
+      "expected_request_framing": {
+        "encoding": "UTF-8 compact sorted JSON plus exactly one LF",
+        "bytes": 581,
+        "blob": "2be1deab7419109f31219a7361dca9dbaeb805b1",
+        "sha256": "7ec20cbfb0951ad0b722678f7e20bdad32af33d51dfda43d0ecacfab8f32e0e0"
+      },
+      "expected_reply_framing": {
+        "encoding": "UTF-8 compact sorted JSON plus exactly one LF",
+        "bytes": 9208,
+        "blob": "2ec014f3f738a1720d4a66e437b18d71d3883be0",
+        "sha256": "0788c3f4cade9f454b74df0fa4e0c5559a76eead89b67cd17972a1366ae646dc",
+        "max_including_LF": 16384
+      },
+      "launch_template": {
+        "argv0": null,
+        "fixed_tail": [
+          "-I",
+          "-S",
+          "-B",
+          "-O",
+          "/tmp/vive-parser95df-encoding-20261108-01/installation/captured_loader.py",
+          "/tmp/vive-parser95df-encoding-20261108-01/installation/profile.json",
+          "/tmp/vive-parser95df-encoding-20261108-01/installation/bundle.json",
+          "/tmp/vive-parser95df-positive-20261108-01/m1/requests/P01.json"
+        ],
+        "cwd": null,
+        "environment": null,
+        "actual_interpreter_identity": null
+      },
+      "live_input_identities": null,
+      "producing_HEAD": null
+    },
+    {
+      "index": 5,
+      "id": "P02/m1",
+      "manual_id": "P02-renamed-prefix-fallback",
+      "mode": 1,
+      "root": "/tmp/vive-parser95df-positive-20261108-01/m1",
+      "private_entry": "worker",
+      "source_id": "lease-prefix",
+      "fact_reference": {
+        "file": "ORIGINAL-POSITIVES.json",
+        "record_id": "P02-renamed-prefix-fallback",
+        "field": "expected_facts"
+      },
+      "source_file": "/tmp/vive-parser95df-positive-20261108-01/m1/sources/lease_prefix.vive",
+      "provider_file": "/tmp/vive-parser95df-positive-20261108-01/m1/providers/reader.vive",
+      "request_path": "/tmp/vive-parser95df-positive-20261108-01/m1/requests/P02.json",
+      "request": {
+        "schema": "internal-captured-bridge-request/1",
+        "source": "/tmp/vive-parser95df-positive-20261108-01/m1/sources/lease_prefix.vive",
+        "provider": "/tmp/vive-parser95df-positive-20261108-01/m1/providers/reader.vive",
+        "artifact": "/home/shahzad/~~/vive/docs/research/results/surface-custody-context/sealed-query/normal/inputs/declarations.elf",
+        "build_record": "/home/shahzad/~~/vive/docs/research/results/surface-custody-context/integration/core-integration-private-groups/query-build-record.json",
+        "selection": {
+          "function": 3,
+          "function_span": [
+            11,
+            1,
+            11,
+            7
+          ],
+          "statement": 3,
+          "head_span": [
+            14,
+            38,
+            14,
+            44
+          ]
+        }
+      },
+      "dependency_values": {
+        "source": {
+          "requested": "/tmp/vive-parser95df-positive-20261108-01/m1/sources/lease_prefix.vive",
+          "canonical_entry": "/tmp/vive-parser95df-positive-20261108-01/m1/sources/lease_prefix.vive",
+          "files": [
+            {
+              "logical": "/tmp/vive-parser95df-positive-20261108-01/m1/sources/lease_prefix.vive",
+              "canonical": "/tmp/vive-parser95df-positive-20261108-01/m1/sources/lease_prefix.vive",
+              "bytes": 808,
+              "blob": "bf8fda7ff8a1a9338711f45113ec160016f559e1"
+            }
+          ]
+        },
+        "provider": {
+          "requested": "/tmp/vive-parser95df-positive-20261108-01/m1/providers/reader.vive",
+          "canonical_entry": "/tmp/vive-parser95df-positive-20261108-01/m1/providers/reader.vive",
+          "files": [
+            {
+              "canonical": "/tmp/vive-parser95df-positive-20261108-01/m1/providers/reader.vive",
+              "bytes": 1091,
+              "blob": "aa3cdb92e5f1d93ce57dcd991b9fdff7f07fb614"
+            }
+          ],
+          "interface_blob": "9873411f6c41adafcd74cb4395338108270662a5",
+          "interface_bytes": 1022
+        },
+        "selection": {
+          "function": 3,
+          "function_span": [
+            11,
+            1,
+            11,
+            7
+          ],
+          "statement": 3,
+          "head_span": [
+            14,
+            38,
+            14,
+            44
+          ]
+        },
+        "anchor": "/tmp/vive-parser95df-positive-20261108-01/m1/sources",
+        "origins": {
+          "kind": "internal-scope-origins/1",
+          "trace_authored_origins": true,
+          "parse_source_name": "lease_prefix.vive",
+          "checked_source_profile": "control"
+        }
+      },
+      "expected_returncode": 0,
+      "expected_stderr": "",
+      "expected_request_framing": {
+        "encoding": "UTF-8 compact sorted JSON plus exactly one LF",
+        "bytes": 583,
+        "blob": "260c1f266dbc7587ce1bc8ab5da3b8991f90f642",
+        "sha256": "18ca66f67d7daf0a4fb236b398fd4c27ca78627cefdcc394c1f7e6d5587c4f15"
+      },
+      "expected_reply_framing": {
+        "encoding": "UTF-8 compact sorted JSON plus exactly one LF",
+        "bytes": 9206,
+        "blob": "640a807767ed3925ccadfdf50485d27a39221dda",
+        "sha256": "4d93462914c6e2aec4ba04eb5770779f210014b61dd2ec8eebf0854d73c1e6ed",
+        "max_including_LF": 16384
+      },
+      "launch_template": {
+        "argv0": null,
+        "fixed_tail": [
+          "-I",
+          "-S",
+          "-B",
+          "-O",
+          "/tmp/vive-parser95df-encoding-20261108-01/installation/captured_loader.py",
+          "/tmp/vive-parser95df-encoding-20261108-01/installation/profile.json",
+          "/tmp/vive-parser95df-encoding-20261108-01/installation/bundle.json",
+          "/tmp/vive-parser95df-positive-20261108-01/m1/requests/P02.json"
+        ],
+        "cwd": null,
+        "environment": null,
+        "actual_interpreter_identity": null
+      },
+      "live_input_identities": null,
+      "producing_HEAD": null
+    },
+    {
+      "index": 6,
+      "id": "P03/m1",
+      "manual_id": "P03-renamed-prefix-settled",
+      "mode": 1,
+      "root": "/tmp/vive-parser95df-positive-20261108-01/m1",
+      "private_entry": "worker",
+      "source_id": "lease-prefix",
+      "fact_reference": {
+        "file": "ORIGINAL-POSITIVES.json",
+        "record_id": "P03-renamed-prefix-settled",
+        "field": "expected_facts"
+      },
+      "source_file": "/tmp/vive-parser95df-positive-20261108-01/m1/sources/lease_prefix.vive",
+      "provider_file": "/tmp/vive-parser95df-positive-20261108-01/m1/providers/reader.vive",
+      "request_path": "/tmp/vive-parser95df-positive-20261108-01/m1/requests/P03.json",
+      "request": {
+        "schema": "internal-captured-bridge-request/1",
+        "source": "/tmp/vive-parser95df-positive-20261108-01/m1/sources/lease_prefix.vive",
+        "provider": "/tmp/vive-parser95df-positive-20261108-01/m1/providers/reader.vive",
+        "artifact": "/home/shahzad/~~/vive/docs/research/results/surface-custody-context/sealed-query/normal/inputs/declarations.elf",
+        "build_record": "/home/shahzad/~~/vive/docs/research/results/surface-custody-context/integration/core-integration-private-groups/query-build-record.json",
+        "selection": {
+          "function": 3,
+          "function_span": [
+            11,
+            1,
+            11,
+            7
+          ],
+          "statement": 5,
+          "head_span": [
+            16,
+            3,
+            16,
+            9
+          ]
+        }
+      },
+      "dependency_values": {
+        "source": {
+          "requested": "/tmp/vive-parser95df-positive-20261108-01/m1/sources/lease_prefix.vive",
+          "canonical_entry": "/tmp/vive-parser95df-positive-20261108-01/m1/sources/lease_prefix.vive",
+          "files": [
+            {
+              "logical": "/tmp/vive-parser95df-positive-20261108-01/m1/sources/lease_prefix.vive",
+              "canonical": "/tmp/vive-parser95df-positive-20261108-01/m1/sources/lease_prefix.vive",
+              "bytes": 808,
+              "blob": "bf8fda7ff8a1a9338711f45113ec160016f559e1"
+            }
+          ]
+        },
+        "provider": {
+          "requested": "/tmp/vive-parser95df-positive-20261108-01/m1/providers/reader.vive",
+          "canonical_entry": "/tmp/vive-parser95df-positive-20261108-01/m1/providers/reader.vive",
+          "files": [
+            {
+              "canonical": "/tmp/vive-parser95df-positive-20261108-01/m1/providers/reader.vive",
+              "bytes": 1091,
+              "blob": "aa3cdb92e5f1d93ce57dcd991b9fdff7f07fb614"
+            }
+          ],
+          "interface_blob": "9873411f6c41adafcd74cb4395338108270662a5",
+          "interface_bytes": 1022
+        },
+        "selection": {
+          "function": 3,
+          "function_span": [
+            11,
+            1,
+            11,
+            7
+          ],
+          "statement": 5,
+          "head_span": [
+            16,
+            3,
+            16,
+            9
+          ]
+        },
+        "anchor": "/tmp/vive-parser95df-positive-20261108-01/m1/sources",
+        "origins": {
+          "kind": "internal-scope-origins/1",
+          "trace_authored_origins": true,
+          "parse_source_name": "lease_prefix.vive",
+          "checked_source_profile": "control"
+        }
+      },
+      "expected_returncode": 0,
+      "expected_stderr": "",
+      "expected_request_framing": {
+        "encoding": "UTF-8 compact sorted JSON plus exactly one LF",
+        "bytes": 581,
+        "blob": "268cb267dfaaa3b088cfb97f2cfddefaf0925757",
+        "sha256": "4d0ab441d396d42adc92308f663bcd3ac1c53ebf961cfb2049b951830b70eb00"
+      },
+      "expected_reply_framing": {
+        "encoding": "UTF-8 compact sorted JSON plus exactly one LF",
+        "bytes": 8618,
+        "blob": "4215c70a1188a1928552c3995e5de7bd7d29baae",
+        "sha256": "7c1f929462d3c1c9ccdc8d73cc23b6b6ebc3a5af32b0cbc1487343ab36bb02e0",
+        "max_including_LF": 16384
+      },
+      "launch_template": {
+        "argv0": null,
+        "fixed_tail": [
+          "-I",
+          "-S",
+          "-B",
+          "-O",
+          "/tmp/vive-parser95df-encoding-20261108-01/installation/captured_loader.py",
+          "/tmp/vive-parser95df-encoding-20261108-01/installation/profile.json",
+          "/tmp/vive-parser95df-encoding-20261108-01/installation/bundle.json",
+          "/tmp/vive-parser95df-positive-20261108-01/m1/requests/P03.json"
+        ],
+        "cwd": null,
+        "environment": null,
+        "actual_interpreter_identity": null
+      },
+      "live_input_identities": null,
+      "producing_HEAD": null
+    },
+    {
+      "index": 7,
+      "id": "P04/m1",
+      "manual_id": "P04-private-renamed-shadow",
+      "mode": 1,
+      "root": "/tmp/vive-parser95df-positive-20261108-01/m1",
+      "private_entry": "worker",
+      "source_id": "lease-shadow",
+      "fact_reference": {
+        "file": "ORIGINAL-POSITIVES.json",
+        "record_id": "P04-private-renamed-shadow",
+        "field": "expected_facts"
+      },
+      "source_file": "/tmp/vive-parser95df-positive-20261108-01/m1/sources/lease_shadow.vive",
+      "provider_file": "/tmp/vive-parser95df-positive-20261108-01/m1/providers/reader.vive",
+      "request_path": "/tmp/vive-parser95df-positive-20261108-01/m1/requests/P04.json",
+      "request": {
+        "schema": "internal-captured-bridge-request/1",
+        "source": "/tmp/vive-parser95df-positive-20261108-01/m1/sources/lease_shadow.vive",
+        "provider": "/tmp/vive-parser95df-positive-20261108-01/m1/providers/reader.vive",
+        "artifact": "/home/shahzad/~~/vive/docs/research/results/surface-custody-context/sealed-query/normal/inputs/declarations.elf",
+        "build_record": "/home/shahzad/~~/vive/docs/research/results/surface-custody-context/integration/core-integration-private-groups/query-build-record.json",
+        "selection": {
+          "function": 3,
+          "function_span": [
+            10,
+            1,
+            10,
+            7
+          ],
+          "statement": 5,
+          "head_span": [
+            15,
+            5,
+            15,
+            9
+          ]
+        }
+      },
+      "dependency_values": {
+        "source": {
+          "requested": "/tmp/vive-parser95df-positive-20261108-01/m1/sources/lease_shadow.vive",
+          "canonical_entry": "/tmp/vive-parser95df-positive-20261108-01/m1/sources/lease_shadow.vive",
+          "files": [
+            {
+              "logical": "/tmp/vive-parser95df-positive-20261108-01/m1/sources/lease_shadow.vive",
+              "canonical": "/tmp/vive-parser95df-positive-20261108-01/m1/sources/lease_shadow.vive",
+              "bytes": 592,
+              "blob": "e731133837f61d2b672e4a00dbf4071e9e46d08d"
+            }
+          ]
+        },
+        "provider": {
+          "requested": "/tmp/vive-parser95df-positive-20261108-01/m1/providers/reader.vive",
+          "canonical_entry": "/tmp/vive-parser95df-positive-20261108-01/m1/providers/reader.vive",
+          "files": [
+            {
+              "canonical": "/tmp/vive-parser95df-positive-20261108-01/m1/providers/reader.vive",
+              "bytes": 1091,
+              "blob": "aa3cdb92e5f1d93ce57dcd991b9fdff7f07fb614"
+            }
+          ],
+          "interface_blob": "9873411f6c41adafcd74cb4395338108270662a5",
+          "interface_bytes": 1022
+        },
+        "selection": {
+          "function": 3,
+          "function_span": [
+            10,
+            1,
+            10,
+            7
+          ],
+          "statement": 5,
+          "head_span": [
+            15,
+            5,
+            15,
+            9
+          ]
+        },
+        "anchor": "/tmp/vive-parser95df-positive-20261108-01/m1/sources",
+        "origins": {
+          "kind": "internal-scope-origins/1",
+          "trace_authored_origins": true,
+          "parse_source_name": "lease_shadow.vive",
+          "checked_source_profile": "control"
+        }
+      },
+      "expected_returncode": 0,
+      "expected_stderr": "",
+      "expected_request_framing": {
+        "encoding": "UTF-8 compact sorted JSON plus exactly one LF",
+        "bytes": 581,
+        "blob": "e8dc431b3717dda4cb4b8433154e6f6d11a1c3df",
+        "sha256": "2465178dc99034a8126f88f92f422a7092fd499f123db95b1f7aedf8202959eb"
+      },
+      "expected_reply_framing": {
+        "encoding": "UTF-8 compact sorted JSON plus exactly one LF",
+        "bytes": 9551,
+        "blob": "2b63ffc8b294bda6407967e57e8240acbe557d21",
+        "sha256": "f6475d071ed6fdbbd410337503e54fc23a70c9975561b5412714d8d34485d8bb",
+        "max_including_LF": 16384
+      },
+      "launch_template": {
+        "argv0": null,
+        "fixed_tail": [
+          "-I",
+          "-S",
+          "-B",
+          "-O",
+          "/tmp/vive-parser95df-encoding-20261108-01/installation/captured_loader.py",
+          "/tmp/vive-parser95df-encoding-20261108-01/installation/profile.json",
+          "/tmp/vive-parser95df-encoding-20261108-01/installation/bundle.json",
+          "/tmp/vive-parser95df-positive-20261108-01/m1/requests/P04.json"
+        ],
+        "cwd": null,
+        "environment": null,
+        "actual_interpreter_identity": null
+      },
+      "live_input_identities": null,
+      "producing_HEAD": null
+    }
+  ],
+  "worker_calls_predicted": 8,
+  "captured_provider_observations_predicted": 16,
+  "healthy_reported_queries_if_all_succeed": 16,
+  "ordinary_host_provider_observations_selected": 0,
+  "independent_inner_process_count": null,
+  "actual_runs": 0
+}
