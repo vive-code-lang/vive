@@ -19,6 +19,9 @@ provider row is the canonical entry required by `decode_snapshot`. Derive these
 entries from those owned rows, never from W or a fresh path resolution.
 No new Git work, live source reads, query, checker, callback or executable
 selection occurs inside this codec or historical lookup.
+Frozen field-equivalent carriers are also accepted as data: immutable object
+tuples, observation JSON bytes and worker stdout bytes. Class names and identity
+grant no approval; this permits pure historical tooling without compiler imports.
 
 The observation instant is the existing final provider/Source check. Storage
 does not extend freshness through publication. An earlier failure keeps its
@@ -161,6 +164,10 @@ missing or false sync status uses `durability-unconfirmed`. Wrap failed committe
 retrieval as `store-readback`. Preserve underlying causes; incidental exceptions
 are test failures, not accepted protocol refusals. Upstream inspection errors
 remain outside this codec and retain their original types and causes.
+Advertised store limits above the selected caps or with incorrect types use
+`store-write`. Coherently referenced noncanonical or wrong-kind R uses `record`;
+coherent byte references with inconsistent reconstructed dependencies use
+`association`. None of these checks recomputes the earlier Git observations.
 
 Missing, corrupt, noncanonical, cross-scope, wrong-kind or mismatched companions
 fail without live fallback. Lookup never grants `--expect`, currentness or a

@@ -1947,7 +1947,13 @@ Keep complete owned host evidence and exact W, task-scoped historical references
 unchanged 16/32/16 KiB wire/capsule/focus ceilings and 1 MiB/128-object storage.
 Require compact roundtrip, explicit overflow refusal and confirmed host sync for
 disk publication; preserve uncertain post-replace bytes without claiming rollback.
-No codec or new public route has been qualified by freezing these choices.
+The private codec now passes three exact prepare goldens and nine independent
+methods per mode, with 53 recorded refusals and no guarded effects. Its maintained
+test block is unchanged; three post-review durability controls also pass, and
+the final focused group has 130 methods per mode. Keep those
+synthetic storage controls separate from the next real FileStore/reopen and
+post-replace sync gate, and from the later actual inspection-to-capsule route.
+No public route or whole-agent cost result follows from this component evidence.
 
 Before public exposure, select a
 [trusted relocatable producer/query installation](../docs/research/trusted-tool-installations.md).

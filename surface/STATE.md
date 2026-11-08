@@ -84,9 +84,16 @@ After the real private join, qualify bounded focused/reference evidence and
 retrieval before the first compact public opt-in. Expanded output serves internal
 evidence and explicit diagnostics; no temporary expanded default is required.
 The private [capsule contract](tests/context/custody-capsule/CONTRACT.md) and its
-nine case groups are frozen before implementation: complete owned data, scoped
+nine case groups were frozen before implementation: complete owned data, scoped
 historical lookup, unchanged storage caps, explicit presentation refusal and
-confirmed disk sync. Codec/storage results remain unrun at this freeze.
+confirmed disk sync. The private codec now passes three exact prepare-only
+goldens and nine independent methods per mode, including 53 recorded refusals.
+The unchanged maintained test block passes guarded standalone execution, with
+zero compiler/process/network/filesystem effects. Three additional post-review
+durability-adapter methods also pass; the final suite has 12 methods, 56 refusal
+records and 130 focused component methods per mode. Its storage/sync/reopen controls are simulated. Next
+qualify real FileStore publication/reopen and post-replace sync uncertainty,
+then the actual inspection-to-capsule route; no public command is implemented.
 Trusted relocatable tools, complete host interface/context association, storage
 limits/lifetime/readback and explicit presentation refusal need approval. Existing
 v0 receipts do not retain the whole host observation. Review the paired public
