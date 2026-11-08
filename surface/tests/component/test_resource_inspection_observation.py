@@ -176,6 +176,51 @@ class ResourceInspectionObservation(unittest.TestCase):
         read.assert_not_called()
         self.capture.assert_not_called()
 
+    def test_prepared_source_and_owned_provider_render_without_recapture_or_reparse(self):
+        legacy = self.inspect(include_context=True)
+        self.capture.reset_mock()
+        graph, root, span = resource_edit._prepare_inspection(self.path, 'choose')
+        self.capture.assert_not_called()
+        captured = self.capture_provider(self.provider)  # Explicit component metadata, not Core admission.
+        check, describe = Graph.check, context.describe
+        models = []
+
+        def check_graph(*args, **kwargs):
+            checked = check(*args, **kwargs)
+            models.append(checked)
+            return checked
+
+        def describe_checked(checked, *args, **kwargs):
+            self.assertEqual(len(models), 1)
+            self.assertIs(checked, models[0])
+            return describe(checked, *args, **kwargs)
+
+        with patch.object(edit, 'read_source', side_effect=AssertionError('already read')), \
+             patch.object(edit, 'source_graph', side_effect=AssertionError('already parsed')), \
+             patch.object(resource_edit, 'selected_span', side_effect=AssertionError('already selected')), \
+             patch.object(provider_snapshot, 'capture', side_effect=AssertionError('already owned')), \
+             patch.object(provider_snapshot.ProviderSnapshot, 'require_current',
+                          side_effect=AssertionError('finalization is separate')), \
+             patch.object(Graph, 'check', check_graph), \
+             patch.object(context, 'describe', side_effect=describe_checked):
+            observation = resource_edit._check_inspection(
+                graph, root, span, 'choose', captured, include_context=True)
+        self.assertEqual(len(models), 1)
+        self.assertIs(observation.graph, graph)
+        self.assertIs(observation.root, root)
+        self.assertIs(observation.provider, captured)
+        self.assertEqual(observation.reply, legacy)
+        self.assertEqual(resource_edit._finish_inspection(observation), legacy)
+        self.assertEqual(self.capture.call_count, 1)  # Only the final legacy provider recheck.
+
+    def test_missing_source_never_reaches_capture_or_check_render(self):
+        self.path.unlink()
+        with patch.object(resource_edit, '_check_inspection') as render:
+            with self.assertRaises(FileNotFoundError):
+                self.inspect(include_context=True)
+        self.capture.assert_not_called()
+        render.assert_not_called()
+
 
 if __name__ == '__main__':
     unittest.main()

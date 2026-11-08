@@ -59,11 +59,22 @@ def inspect(path, entry, provider, *, lake=None, recheck='checked', core_query='
 def _capture_inspection(path, entry, provider, *, lake=None, core_query='interpreted',
                         include_context=False):
     """Capture and render once; the reply still needs final freshness checks."""
+    graph, root, span = _prepare_inspection(path, entry)
+    captured = provider_snapshot.capture(provider, lake=lake, engine=core_query)
+    return _check_inspection(graph, root, span, entry, captured, include_context=include_context)
+
+
+def _prepare_inspection(path, entry):
+    """Own the ordinary source graph and selected body before any provider query."""
     path = Path(path)
     data, _ = edit.read_source(path)
     graph, root = edit.source_graph(path, data)
-    start, end = selected_span(root, entry)
-    captured = provider_snapshot.capture(provider, lake=lake, engine=core_query)
+    return graph, root, selected_span(root, entry)
+
+
+def _check_inspection(graph, root, span, entry, captured, *, include_context=False):
+    """Check/render the prepared source with an owned provider; do not finalize."""
+    start, end = span
     result = dict(entry=entry, revision=bound_revision(graph, root, captured),
                   body=root.text[start:end], **boundary(captured))
     try:

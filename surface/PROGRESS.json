@@ -640,7 +640,16 @@
       "inspect_signature_and_apply_unchanged": true,
       "legacy_interface_mutability_unchanged": true,
       "new_public_custody": false,
-      "new_Core_native": false
+      "new_Core_native": false,
+      "owned_provider_render_extraction": {
+        "tests_per_mode": 69,
+        "modes": [
+          0,
+          1
+        ],
+        "public_inspect_apply_finalizer_unchanged": true,
+        "new_query_or_public_flag": false
+      }
     },
     "public_custody_components": {
       "status": "private-components-only-public-route-unimplemented",
@@ -708,7 +717,24 @@
       ],
       "captured_source_or_map_changed": false,
       "Core_ABI_or_source_lock_changed": false,
-      "status": "integrated-tested-awaiting-publication"
+      "status": "closed-after-both-team-integration-review",
+      "closure": "https://github.com/vive-code-lang/vive/issues/327#issuecomment-6717810985"
+    },
+    "current_parser_positive_gate": {
+      "packet": "6c07d8ae2befb3b9751acb82978f27c30764f22d",
+      "reader": "ca031fe06ea339c87f42d0643595a35b04a3d995",
+      "path": "surface/tests/context/scope-origins/captured/parser95df/positives/README.md",
+      "planned_workers": 8,
+      "actual_workers": 0,
+      "independent_inner_process_count": null,
+      "static_expected_loaded_members": 37,
+      "pure_reader_positive_receives_per_mode": 141,
+      "pure_reader_refusals_per_mode": 58,
+      "pure_modes": [
+        0,
+        1
+      ],
+      "remaining": "Known controller/pure tests and external live runtime/tool/installation/input authority before Root launch. No public custody CLI or cost result."
     }
   },
   "history": {

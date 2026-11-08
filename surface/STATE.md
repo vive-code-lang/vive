@@ -19,6 +19,11 @@ checks complete metadata and source/ref association, and enforces a selected
 binding limit up to 32. Its synthetic structural cases are not Source/native
 admission or fresh producer authority.
 
+Source preparation and same-model rendering now have private reusable helpers
+for an already-owned provider. The public inspect/apply/finalizer implementations
+remain unchanged; 69 directly affected methods pass in each Python mode. This
+prepares the join without adding a callback, provider approval or public flag.
+
 The adapter derives the unchanged source revision directly from its owned strict
 rows. An additive real-FIFO swap exposed a redundant blocking legacy reopen;
 the focused repair removes it and retains strict final checks. Jeff owns the
@@ -103,7 +108,8 @@ The host-reader fix was reviewed against both VC-012/module references and the
 shared compatibility manifest. It enforces selected-file policy without changing
 Source grammar, Core procedure/schema metadata or ABI. Its new host-only helper
 does not alter the frozen 43-member installation; no Core source-lock refresh is
-required. Issue #327 awaits the team's published integration readback.
+required. Peer ancestry/frozen-source review completed and #327 is closed at
+[the shared readback](https://github.com/vive-code-lang/vive/issues/327#issuecomment-6717810985).
 
 Minimum 2× complete source and failure-inclusive whole-agent cost remains open;
 continue improving beyond it. General resources/concurrency/host support, native
