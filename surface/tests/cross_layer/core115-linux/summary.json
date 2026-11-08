@@ -1,0 +1,76 @@
+{
+  "schema": "Vive-Core115-Linux-verification-summary/1",
+  "status": "completed-and-restored-finite-checks",
+  "producing_revision": "0bf10544de101bdbca49785ee46b023409fbaae6",
+  "Core_tree": "7b5a248c7b34a957d6666bf76b84032aa2b5b155",
+  "build": {
+    "elapsed_seconds": 62.75402368803043,
+    "profile": "warm incremental",
+    "targets": [
+      "Vive",
+      "vive",
+      "declarations",
+      "nativeC",
+      "packageCore"
+    ],
+    "changed_outputs": [
+      "vive",
+      "nativeC",
+      "packageCore"
+    ],
+    "unchanged_output": "declarations"
+  },
+  "scalar": {
+    "cases": 391,
+    "primary_Reference": 391,
+    "primary_native": 782,
+    "native_profiles": [
+      "-O0",
+      "-O2"
+    ],
+    "controls": {
+      "source_edit_changes_behavior": true,
+      "cosmetic_edit_preserves_behavior": true,
+      "public_cli_run_build_rejection_trap": "passed",
+      "mutation_controls": [
+        "comparison < changed to <= detected in reference and both native profiles",
+        "missing domain guards detected in reference and both native profiles"
+      ]
+    }
+  },
+  "static_intake": {
+    "actors": 12,
+    "theorems": 9956,
+    "axioms": [
+      "propext",
+      "Quot.sound",
+      "Classical.choice"
+    ],
+    "Reference_native_replay": false
+  },
+  "evidence": {
+    "group": "core115-linux",
+    "tag": "evidence-2026-11-05",
+    "asset": "core115-linux-20261107.tar.gz",
+    "archive_bytes": 2050304,
+    "archive_sha256": "187e9c3ea137abc82362efbb30a46f0b81683a366a01b4de0c26594f41d1052a",
+    "members": 2409,
+    "raw_bytes": 9410968,
+    "manifest_blob": "e8503a063820cff49aecde922b6732afea10571d",
+    "tool_ELFs_included": false,
+    "original_and_restored_saved_modes": [
+      "normal",
+      "optimized"
+    ]
+  },
+  "approval": "surface/tests/cross_layer/core115-linux/approval.json",
+  "saved_reader_blob": "2d930915bd3183b1f5c39908736881f3407164e3",
+  "limits": [
+    "Linux host and exact recorded tool objects only; filesystem identities are historical host facts, not portable restorations.",
+    "Warm incremental invocation; no cold-build or reproducibility claim.",
+    "Scalar tests predate the later #310 parser diagnostic correction and retain producing revision0bf.",
+    "New Core library checks are static: no new collection/conversion/shared-dedup runtime or Surface binding is admitted.",
+    "C rendering, native compiler and OS remain outside the Core model proof; no native correctness, full language, database parity or minimum2x cost result.",
+    "Historical Core114 A176 and captured540c query keep their own exact approvals and producers."
+  ]
+}

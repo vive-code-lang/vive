@@ -1,0 +1,509 @@
+{
+  "schema": "Vive-Core115-Linux-tool-approval/1",
+  "status": "Root-reviewed-selected-installation",
+  "authority": "Shahzad/Codex, after actual build/static intake, independent scalar behavior and verified release restoration. This record selects tool bytes; it grants no new language profile or native theorem.",
+  "build": {
+    "revision": "0bf10544de101bdbca49785ee46b023409fbaae6",
+    "core_tree": "7b5a248c7b34a957d6666bf76b84032aa2b5b155",
+    "report_blob": "5b73b20b658e659216572741af50a0319458808c",
+    "report_bytes": 746928,
+    "command": [
+      "/home/shahzad/~~/vive/.local/spec-tools/lean-4.19.0-linux/bin/lake",
+      "build",
+      "Vive",
+      "vive",
+      "declarations",
+      "nativeC",
+      "packageCore"
+    ],
+    "environment": {
+      "HOME": "/home/shahzad",
+      "LANG": "en_US.UTF-8",
+      "PATH": "/home/shahzad/~~/vive/.local/spec-tools/lean-4.19.0-linux/bin:/usr/sbin:/usr/bin:/bin",
+      "LC_ALL": "C.UTF-8",
+      "TZ": "UTC",
+      "LEAN_NUM_THREADS": "1",
+      "PYTHONDONTWRITEBYTECODE": "1"
+    },
+    "critical_inputs": [
+      {
+        "path": "core/Vive",
+        "mode": "040000",
+        "kind": "tree",
+        "object": "d264eef4e82182b7882bf3a3e495434a1e0b81b6"
+      },
+      {
+        "path": "core/runtime",
+        "mode": "040000",
+        "kind": "tree",
+        "object": "a6de444e2561d364499e2f67d464c37d50a83aac"
+      },
+      {
+        "path": "core/tools",
+        "mode": "040000",
+        "kind": "tree",
+        "object": "74e68c7f25e9e7fc67e8de6d781a31d609011b82"
+      },
+      {
+        "path": "core/FrontendMain.lean",
+        "mode": "100644",
+        "kind": "blob",
+        "object": "a091972eccacafc761674e0ce5e6f46326a631ab",
+        "file": {
+          "path": "/home/shahzad/~~/vive/core/FrontendMain.lean",
+          "bytes": 1662,
+          "blob": "a091972eccacafc761674e0ce5e6f46326a631ab",
+          "identity": [
+            2096,
+            2368303,
+            1662,
+            1793944871727220812,
+            1793944871727220812,
+            33188
+          ]
+        }
+      },
+      {
+        "path": "core/NativeMain.lean",
+        "mode": "100644",
+        "kind": "blob",
+        "object": "3ff36757d5ba9dd616a9b7ea0f0d54e6d8519d80",
+        "file": {
+          "path": "/home/shahzad/~~/vive/core/NativeMain.lean",
+          "bytes": 5875,
+          "blob": "3ff36757d5ba9dd616a9b7ea0f0d54e6d8519d80",
+          "identity": [
+            2096,
+            1996718,
+            5875,
+            1793997771257004343,
+            1793997771257004343,
+            33188
+          ]
+        }
+      },
+      {
+        "path": "core/HostOwnMain.lean",
+        "mode": "100644",
+        "kind": "blob",
+        "object": "753699746c95b772e26aab2985c283569b7e106b",
+        "file": {
+          "path": "/home/shahzad/~~/vive/core/HostOwnMain.lean",
+          "bytes": 1573,
+          "blob": "753699746c95b772e26aab2985c283569b7e106b",
+          "identity": [
+            2096,
+            2368306,
+            1573,
+            1793758290672424502,
+            1793758290672424502,
+            33188
+          ]
+        }
+      },
+      {
+        "path": "core/PackageMain.lean",
+        "mode": "100644",
+        "kind": "blob",
+        "object": "ad94eafa296886bc7d98804d25dfa26c4b15a9ac",
+        "file": {
+          "path": "/home/shahzad/~~/vive/core/PackageMain.lean",
+          "bytes": 139,
+          "blob": "ad94eafa296886bc7d98804d25dfa26c4b15a9ac",
+          "identity": [
+            2096,
+            2398643,
+            139,
+            1793944871727220812,
+            1793944871727220812,
+            33188
+          ]
+        }
+      },
+      {
+        "path": "core/Vive.lean",
+        "mode": "100644",
+        "kind": "blob",
+        "object": "c4af03a34725a276d56c2afa03752226fd955255",
+        "file": {
+          "path": "/home/shahzad/~~/vive/core/Vive.lean",
+          "bytes": 1847,
+          "blob": "c4af03a34725a276d56c2afa03752226fd955255",
+          "identity": [
+            2096,
+            1229013,
+            1847,
+            1793758290672424502,
+            1793758290672424502,
+            33188
+          ]
+        }
+      },
+      {
+        "path": "core/lakefile.toml",
+        "mode": "100644",
+        "kind": "blob",
+        "object": "73cdbe5889050274867458024d32f229bbba453e",
+        "file": {
+          "path": "/home/shahzad/~~/vive/core/lakefile.toml",
+          "bytes": 1837,
+          "blob": "73cdbe5889050274867458024d32f229bbba453e",
+          "identity": [
+            2096,
+            2360410,
+            1837,
+            1794035521542742318,
+            1794035521542742318,
+            33188
+          ]
+        }
+      },
+      {
+        "path": "core/lake-manifest.json",
+        "mode": "100644",
+        "kind": "blob",
+        "object": "b5a6de525ad898ad75b413b98118ba225568c707",
+        "file": {
+          "path": "/home/shahzad/~~/vive/core/lake-manifest.json",
+          "bytes": 110,
+          "blob": "b5a6de525ad898ad75b413b98118ba225568c707",
+          "identity": [
+            2096,
+            3818149,
+            110,
+            1792968147433069386,
+            1792968147433069386,
+            33188
+          ]
+        }
+      },
+      {
+        "path": "core/lean-toolchain",
+        "mode": "100644",
+        "kind": "blob",
+        "object": "7aca1d8a939cc24c413eddd793671cdce7070b74",
+        "file": {
+          "path": "/home/shahzad/~~/vive/core/lean-toolchain",
+          "bytes": 25,
+          "blob": "7aca1d8a939cc24c413eddd793671cdce7070b74",
+          "identity": [
+            2096,
+            3818178,
+            25,
+            1792968147433069386,
+            1792968147433069386,
+            33188
+          ]
+        }
+      },
+      {
+        "path": "core/std/structural_keys.vive",
+        "mode": "100644",
+        "kind": "blob",
+        "object": "7346d69dd2429ad9c096eb0091d864da325531be",
+        "file": {
+          "path": "/home/shahzad/~~/vive/core/std/structural_keys.vive",
+          "bytes": 5254,
+          "blob": "7346d69dd2429ad9c096eb0091d864da325531be",
+          "identity": [
+            2096,
+            2271191,
+            5254,
+            1793902924855262434,
+            1793902924855262434,
+            33188
+          ]
+        }
+      },
+      {
+        "path": "core/std/byte_scans.vive",
+        "mode": "100644",
+        "kind": "blob",
+        "object": "33ea1254d2832de4a34fcacf83e88518fad9be4a",
+        "file": {
+          "path": "/home/shahzad/~~/vive/core/std/byte_scans.vive",
+          "bytes": 1280,
+          "blob": "33ea1254d2832de4a34fcacf83e88518fad9be4a",
+          "identity": [
+            2096,
+            2372762,
+            1280,
+            1793778584892681056,
+            1793778584892681056,
+            33188
+          ]
+        }
+      },
+      {
+        "path": "core/std/byte_search.vive",
+        "mode": "100644",
+        "kind": "blob",
+        "object": "29b93bbbc9692555833871b73e9e7cb72ea62122",
+        "file": {
+          "path": "/home/shahzad/~~/vive/core/std/byte_search.vive",
+          "bytes": 2293,
+          "blob": "29b93bbbc9692555833871b73e9e7cb72ea62122",
+          "identity": [
+            2096,
+            1229579,
+            2293,
+            1793779373048535717,
+            1793779373048535717,
+            33188
+          ]
+        }
+      },
+      {
+        "path": "core/std/word_byte_lanes.vive",
+        "mode": "100644",
+        "kind": "blob",
+        "object": "6db4b08d9d3681dc0733aaca4dab07f8105de7c8",
+        "file": {
+          "path": "/home/shahzad/~~/vive/core/std/word_byte_lanes.vive",
+          "bytes": 768,
+          "blob": "6db4b08d9d3681dc0733aaca4dab07f8105de7c8",
+          "identity": [
+            2096,
+            2562172,
+            768,
+            1793779373048535717,
+            1793779373048535717,
+            33188
+          ]
+        }
+      },
+      {
+        "path": "core/std/ieee_bits.vive",
+        "mode": "100644",
+        "kind": "blob",
+        "object": "9ff8b9435621119b0c5e2229e4e80965ff92837c",
+        "file": {
+          "path": "/home/shahzad/~~/vive/core/std/ieee_bits.vive",
+          "bytes": 1873,
+          "blob": "9ff8b9435621119b0c5e2229e4e80965ff92837c",
+          "identity": [
+            2096,
+            2270898,
+            1873,
+            1793778584892681056,
+            1793778584892681056,
+            33188
+          ]
+        }
+      },
+      {
+        "path": "core/ViveKeySource.lean",
+        "mode": "100644",
+        "kind": "blob",
+        "object": "56f31a0601b7147718845c96c55761a959622ca6",
+        "file": {
+          "path": "/home/shahzad/~~/vive/core/ViveKeySource.lean",
+          "bytes": 180,
+          "blob": "56f31a0601b7147718845c96c55761a959622ca6",
+          "identity": [
+            2096,
+            3152531,
+            180,
+            1794035521542742318,
+            1794035521542742318,
+            33188
+          ]
+        }
+      },
+      {
+        "path": "core/ViveScanSources.lean",
+        "mode": "100644",
+        "kind": "blob",
+        "object": "952ed5f0915d30da878ad07fa6552aa50fc0d122",
+        "file": {
+          "path": "/home/shahzad/~~/vive/core/ViveScanSources.lean",
+          "bytes": 384,
+          "blob": "952ed5f0915d30da878ad07fa6552aa50fc0d122",
+          "identity": [
+            2096,
+            3152534,
+            384,
+            1794035521542742318,
+            1794035521542742318,
+            33188
+          ]
+        }
+      }
+    ],
+    "host_build_tools": [
+      {
+        "path": "/home/shahzad/~~/vive/.local/spec-tools/lean-4.19.0-linux/bin/lake",
+        "bytes": 11928,
+        "blob": "4afbbb9f847521f09d3e4892a65be8e13264ef96",
+        "identity": [
+          2096,
+          3980804,
+          11928,
+          1746084455000000000,
+          1792987274968494755,
+          33261
+        ]
+      },
+      {
+        "path": "/home/shahzad/~~/vive/.local/spec-tools/lean-4.19.0-linux/bin/lean",
+        "bytes": 8880,
+        "blob": "1d71eb1937c09bbb698499dfa83dc5cdd5900c7d",
+        "identity": [
+          2096,
+          3980802,
+          8880,
+          1746084398000000000,
+          1792987274968494755,
+          33261
+        ]
+      }
+    ],
+    "tool_artifacts": [
+      {
+        "path": "/home/shahzad/~~/vive/core/.lake/build/bin/vive",
+        "bytes": 174275304,
+        "blob": "1f55b23e7a49c8aca389f20398d9f0b82a0c9839",
+        "identity": [
+          2096,
+          2402446,
+          174275304,
+          1794094509119837639,
+          1794094509123837638,
+          33261
+        ]
+      },
+      {
+        "path": "/home/shahzad/~~/vive/core/.lake/build/bin/declarations",
+        "bytes": 37814096,
+        "blob": "b1eecd990fd4eca6b5bbd5f38a1b57063bb43622",
+        "identity": [
+          2096,
+          3475680,
+          37814096,
+          1794085410169518562,
+          1794085410173518562,
+          33261
+        ]
+      },
+      {
+        "path": "/home/shahzad/~~/vive/core/.lake/build/bin/nativeC",
+        "bytes": 172098384,
+        "blob": "9d0b2cbc7320c143aef891907f5ecbf90754e175",
+        "identity": [
+          2096,
+          2402434,
+          172098384,
+          1794094507335837956,
+          1794094507339837955,
+          33261
+        ]
+      },
+      {
+        "path": "/home/shahzad/~~/vive/core/.lake/build/bin/packageCore",
+        "bytes": 174090616,
+        "blob": "1557b771025a9c1b42c4a5c039306da5dd3e3298",
+        "identity": [
+          2096,
+          2394458,
+          174090616,
+          1794094504839838300,
+          1794094504843838300,
+          33261
+        ]
+      }
+    ],
+    "artifact_observations": [
+      {
+        "name": "vive",
+        "bytes_unchanged": false,
+        "identity_unchanged": false,
+        "baseline": "completed-Root-approved-Core114-receipt",
+        "observation": "changed-bytes",
+        "limit": "These are file observations, not an independent proof that a link step ran."
+      },
+      {
+        "name": "declarations",
+        "bytes_unchanged": true,
+        "identity_unchanged": true,
+        "baseline": "completed-Root-approved-Core114-receipt",
+        "observation": "unchanged-bytes-and-identity",
+        "limit": "These are file observations, not an independent proof that a link step ran."
+      },
+      {
+        "name": "nativeC",
+        "bytes_unchanged": false,
+        "identity_unchanged": false,
+        "baseline": "completed-Root-approved-Core114-receipt",
+        "observation": "changed-bytes",
+        "limit": "These are file observations, not an independent proof that a link step ran."
+      },
+      {
+        "name": "packageCore",
+        "bytes_unchanged": false,
+        "identity_unchanged": false,
+        "baseline": "completed-Root-approved-Core114-receipt",
+        "observation": "changed-bytes",
+        "limit": "These are file observations, not an independent proof that a link step ran."
+      }
+    ],
+    "elapsed_seconds": 62.75402368803043
+  },
+  "intake": {
+    "source_revision": "0bf10544de101bdbca49785ee46b023409fbaae6",
+    "report_blob": "0f523455a5bee39368134b7706cc3b033d8bf233",
+    "report_bytes": 38307,
+    "plan_blob": "d33373acc10912bc07460f8ee7ca30ea154210f2",
+    "judge_blob": "c6d3ef923f11f6578f1925a285fdab4f623e3d2e",
+    "actors": 12,
+    "audit": {
+      "theorem_count": 9956,
+      "axioms": [
+        "propext",
+        "Quot.sound",
+        "Classical.choice"
+      ]
+    },
+    "fixture_admission_only": true
+  },
+  "scalar_regression": {
+    "revision": "0bf10544de101bdbca49785ee46b023409fbaae6",
+    "report_blob": "a9210dc6c66d792fd37882d7b2a7a8472aca3119",
+    "report_bytes": 426982,
+    "cases": 391,
+    "primary_Reference": 391,
+    "primary_native_O0_O2": 782,
+    "controls": {
+      "source_edit_changes_behavior": true,
+      "cosmetic_edit_preserves_behavior": true,
+      "public_cli_run_build_rejection_trap": "passed",
+      "mutation_controls": [
+        "comparison < changed to <= detected in reference and both native profiles",
+        "missing domain guards detected in reference and both native profiles"
+      ]
+    },
+    "elapsed_seconds": 122.995
+  },
+  "evidence": {
+    "group": "core115-linux",
+    "tag": "evidence-2026-11-05",
+    "asset": "core115-linux-20261107.tar.gz",
+    "archive_bytes": 2050304,
+    "archive_sha256": "187e9c3ea137abc82362efbb30a46f0b81683a366a01b4de0c26594f41d1052a",
+    "members": 2409,
+    "raw_bytes": 9410968,
+    "manifest_blob": "e8503a063820cff49aecde922b6732afea10571d",
+    "tool_ELFs_included": false,
+    "original_and_restored_saved_modes": [
+      "normal",
+      "optimized"
+    ]
+  },
+  "limits": [
+    "Linux host and exact recorded tool objects only; filesystem identities are historical host facts, not portable restorations.",
+    "Warm incremental invocation; no cold-build or reproducibility claim.",
+    "Scalar tests predate the later #310 parser diagnostic correction and retain producing revision0bf.",
+    "New Core library checks are static: no new collection/conversion/shared-dedup runtime or Surface binding is admitted.",
+    "C rendering, native compiler and OS remain outside the Core model proof; no native correctness, full language, database parity or minimum2x cost result.",
+    "Historical Core114 A176 and captured540c query keep their own exact approvals and producers."
+  ]
+}
