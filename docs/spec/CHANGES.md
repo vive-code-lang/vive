@@ -1,5 +1,18 @@
 # Specification changes
 
+## Unclosed-block diagnostics — no edition change
+
+The #310 parser fix reports a declaration boundary or end of input as `S_SYNTAX`,
+with the location of the unmatched opening brace. These malformed cases use
+`S_SYNTAX` instead of the earlier unsupported/name categories; clients inspecting
+that specific diagnostic should match `S_SYNTAX`. It does not infer which earlier
+brace the author intended to write. Atomic editor rejection preserves the original
+file. Both VC-018 references were reviewed: accepted syntax, ordinary errors,
+Core admission, generated products and ABI remain unchanged, so draft.104 /
+contract115 and the Core source lock stay fixed. Historical diagnostic receipts
+and captured installations retain their original authority; this correction is
+not a new agent-cost or native-execution result.
+
 ## Draft 104, contract 115
 
 Core’s standard library admits zero-capacity hash construction, checked indexed UTF-8 edits, UTF-16 conversion and shared adjacent vector predicates. Shared comparisons retain both residents on refusal. Settling a duplicate consumes it on either exit. The cursor proof now carries a known vacancy across disjoint calls and primitives for every element type. Surface clients use the existing provider boundary for each separately qualified binding.
