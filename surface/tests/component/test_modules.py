@@ -5,14 +5,32 @@ import shutil
 import tempfile
 import unittest
 
-from surface.compiler.frontend import Diagnostic, Emitter
-from surface.compiler.modules import load
+from surface.compiler.frontend import Diagnostic, Emitter, Token
+from surface.compiler.modules import Graph, load
 from surface.compiler.shared import emit_shared
 
 HERE = Path(__file__).resolve().parents[1] / 'modules'
 
 
 class Modules(unittest.TestCase):
+    def test_requested_entry_retarget_invalidates_an_equal_byte_graph(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            for name in ('first', 'second'):
+                target = root / name
+                target.mkdir()
+                (target / 'entry.vive').write_text('module entry; pub run(x:Bool)->Bool { return x; }\n')
+            alias = root / 'active'
+            alias.symlink_to('first', target_is_directory=True)
+            graph = Graph(alias / 'entry.vive')
+            graph.read(graph.entry, Token('', 1, 1))
+            self.assertTrue(graph.unchanged())
+
+            replacement = root / 'next'
+            replacement.symlink_to('second', target_is_directory=True)
+            replacement.replace(alias)
+            self.assertFalse(graph.unchanged())
+
     def fixture(self, root):
         root.mkdir(exist_ok=True)
         for path in (HERE/'fixtures').glob('*.vive'):
