@@ -14,7 +14,10 @@ The public custody inspection route is unfinished. The
 passes eleven preplanned behavior methods and 163 affected component methods in
 normal and optimized Python. It uses actual whole-Source Graph checking and
 same-model context with simulated provider observations, Git and worker calls.
-A separately selected real host/provider/worker/final-refresh gate is next.
+The [four-call real join packet](tests/context/custody-owned-join/README.md) is
+frozen; 27 independent controller controls pass per Python mode with zero
+guarded effects. Its actual normal-mode flow remains unrun. It predicts three
+workers and eight host snapshots; independent worker-inner telemetry stays null.
 
 Unused-body errors return the unchanged failed legacy reply after final checks,
 with no object/origin/worker work. Successful collection requires exact private

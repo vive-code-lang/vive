@@ -796,7 +796,26 @@
         "provider_Git_worker": "simulated in these controls",
         "public_cli_basis_writer_changed": false,
         "final_interface_and_requested_entry_checks": true,
-        "published_revision": "23276d3be804a29f2ea4f2aea2373e89cf22acb7"
+        "published_revision": "23276d3be804a29f2ea4f2aea2373e89cf22acb7",
+        "real_gate": {
+          "guide": "surface/tests/context/custody-owned-join/README.md",
+          "status": "frozen-controls-passed; actual-flow-unrun",
+          "actors": 4,
+          "workers_predicted": 3,
+          "host_snapshots_predicted": 8,
+          "worker_query_attempts_predicted": 6,
+          "independent_worker_inner_count": null,
+          "controller_groups": 8,
+          "controls_per_mode": 27,
+          "successful_controls_per_mode": 4,
+          "refusal_controls_per_mode": 23,
+          "guarded_effects": 0,
+          "pure_modes": [
+            0,
+            1
+          ],
+          "actual_target_calls_in_controls": 0
+        }
       }
     },
     "completed_summaries": {
