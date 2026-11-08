@@ -54,18 +54,24 @@ Root reproduced an index-only edit missed by working-tree-only probes. All 83
 release members are downloaded and standard-restored; original and restored
 saved-record inspections pass in both Python modes. The [summary](tests/context/scope-origins/captured/n07/healthy/summary.json)
 keeps source predictions, worker reports and the null independent inner count
-separate. Both equal-byte canonical providers remain present. Timed retargeting
-and the N06/N09/N10 late controls remain unrun; their next manual packet must
-freeze fresh-root healthy/fault expectations before executable variants. That
-[sixteen-worker packet](tests/context/scope-origins/captured/late/README.md) is now
-frozen, with independently checked full replies, transitions, requests and source
-pins. Four separately committed [known workers](tests/context/scope-origins/captured/late/SOURCES.md)
-now pass source/AST/import/base-recovery review. Their [complete source maps](tests/context/scope-origins/captured/late/APPROVALS.md)
-are selected separately. The [recipe metadata gate](tests/context/scope-origins/captured/late/metadata/summary.json)
-passes normal/optimized fake and actual read-only Git intake, plus original/restored
-saved inspection of all61 retained members. [Profile identities](tests/context/scope-origins/captured/late/IDENTITIES.md)
-are selected as data only. Encoding, installations, full-reply receiver/controller
-and actual execution remain unfulfilled; no new late worker ran.
+separate. Both equal-byte canonical providers remain present. The separate
+[sixteen-worker late cohort](tests/context/scope-origins/captured/late/README.md)
+now passes at `414436956`: eight healthy and eight intended fault replies in
+normal/optimized Python, with sixteen healthy-reported queries and no first
+failure. Independent inner process count remains null. Complete replies and
+exact N06/N07 poststates passed through the final guard; in-memory N09/N10
+mutations have reviewed source reach, not independent mutation telemetry.
+Independent saved inspection and raw-run retention are in progress.
+
+The known sources, complete external maps, qualified recipe metadata and four
+selected encodings retain their separate producing revisions. The
+[frame and encoding summary](tests/context/scope-origins/captured/late/frames/summary.json)
+records 172 independently decoded approved members and the pure full-reply gate:
+sixteen original frames, 81 additive plus eighteen unknown-actor refusals,
+sixteen exact-cap positives and fresh-copy/decode-order checks per Python mode.
+All 88 release members are downloaded, standard-restored and independently
+inspected normally and under `-O`. Those data gates supply no public custody basis
+or native result. The controller separately passes 66 pure checks per mode.
 
 The completed trusted-origin [manual packet](tests/context/scope-origins/captured/variants/README.md)
 is frozen at `46cc118a0`, before executable variant source. It selects a wrong
@@ -85,7 +91,7 @@ reported files; all 139 release members restore exactly. The [summary](tests/con
 separates 20 predicted
 snapshot invocations, 18 predicted child attempts and twelve queries reported
 by the healthy replies; there is no independent inner-process counter.
-N06/N07/N09/N10 remain queued separately.
+The separate late sixteen-worker cohort now passes; broader queued siblings remain open.
 
 The [existing-propagation A candidate](tests/context/scoped-recovery/contraction/README.md)
 passes its bounded [Source-only gate](tests/context/scoped-recovery/contraction/results/source-summary.json):
@@ -151,22 +157,20 @@ producers, inode identities or observations after a source update.
 
 ## Continue in this order
 
-1. Review/promote the fixed N07 healthy controller and select live identities
-   before its four workers. Core115 build/scalar/static checks and restored
-   evidence are complete.
-   Twelve paired workers, A176, their restored evidence, Core114 intake and the real process gate are complete;
-   preserve its exact tools, source closure, independent literals and raw evidence.
-2. Freeze the remaining causal variants before implementation and qualification.
-   Keep the remaining causal groups distinct; do not widen ordinary requests or
-   shorten complete frames to rescue overflow.
-3. Preserve A's actual evidence and Done/Code guards after
-   consumption, error zero, physical resource identity, exact declaring grants
-   and false-return output sentinels. Do not infer a native-size comparison.
-4. Qualify public captured context and real mixed-body edit transactions, then
-   compare complete failure-inclusive agent costs against strong factored Core.
-   Preserve negative E05 and improve beyond the minimum 2× target.
-5. Revisit compositional immediate patterns as a distinct later candidate under
-   existing budgets; do not substitute an arbitrary fixed-two limit.
+1. Finish independent saved inspection and raw retention of the actual sixteen
+   late workers. Preserve all original roots, inputs, frames and completed cohorts;
+   do not rerun them as unfinished prerequisites.
+2. Qualify a separately selected current-parser installation under the
+   [migration plan](PLAN.md). Preserve the old captured43 source/helper/query
+   authority and freeze new diagnostic controls before compiler feedback.
+3. Connect selected custody observations to provider-bound inspection and the
+   existing complete-body writer. Qualify real mixed-body edits with independent
+   behavior tests, then compare complete failure-inclusive agent costs against
+   strong factored Core. Preserve negative E05 and improve beyond minimum 2×.
+4. Keep Done/Code checks after consumption, error zero, physical resource identity,
+   exact declaring grants and false-return sentinels. Native size remains separate.
+5. Revisit compositional immediate patterns under the existing budgets later;
+   do not substitute an arbitrary fixed-two limit.
 
 ## Recovery and limits
 

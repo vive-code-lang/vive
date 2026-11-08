@@ -1,0 +1,79 @@
+{
+  "schema": "late-frame-encoding-summary/1",
+  "status": "passed-original-restored-saved-inspection",
+  "producing_revisions": {
+    "frame_tests": "45c71e2fcc43be93f519218e77e8366bba3c733a",
+    "encoding": "e9d31bd71bee169a1f284737c9cbeb4ee886bce0"
+  },
+  "receiver": {
+    "git": "210abbe0369c85bc5d4db0446754f797e4a934df",
+    "bytes": 7472,
+    "blob": "f422ac7dbf6c9a94d6e526332d0c8dd1eb7dae08"
+  },
+  "reports": {
+    "normal": {
+      "bytes": 4352,
+      "blob": "d9e3bde3e691bfa2dd856e5e1a10ef66328d54d4"
+    },
+    "optimized": {
+      "bytes": 4352,
+      "blob": "f5842d0d5d046708c7a25d7a83f7675b990d448c"
+    }
+  },
+  "frame_controls_per_mode": {
+    "original_healthy": 8,
+    "original_fault": 8,
+    "additive_refusals": 81,
+    "unknown_actor_API_refusals": 18,
+    "exact_cap_positives": 16,
+    "fresh_copies": {
+      "request": 16,
+      "reply": 16,
+      "healthy_facts": 8
+    },
+    "API_calls": {
+      "expected_request": 38,
+      "expected_reply": 38,
+      "receive": 211
+    },
+    "six_guard_counters": 0,
+    "in_bounds_order_observations": {
+      "bytes_decode": 1,
+      "json_decode": 3,
+      "facts_deepcopy": 1
+    },
+    "over_cap_order_observations": {
+      "bytes_decode": 0,
+      "json_decode": 0,
+      "facts_deepcopy": 0
+    }
+  },
+  "data_encoding": {
+    "installations": 4,
+    "files": 20,
+    "approved_members": 172,
+    "approved_source_bytes": 1989947,
+    "read_only_Git_processes": 551,
+    "captured_member_bootstrap_worker_query_execution": 0,
+    "first_failure": null
+  },
+  "retention": {
+    "group": "late-frame-encoding",
+    "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05",
+    "asset": "surface-late-frame-encoding-20261108.tar.gz",
+    "members": 88,
+    "raw_bytes": 3933081,
+    "archive_bytes": 854209,
+    "archive_sha256": "5844e2a7f6635bd599a0fd42dd1939e511a711afec589c870607df4a876c28d0",
+    "manifest_blob": "9aa9a7ff86b9520250a61f499faa0ca17675581b",
+    "download_all_byte_mode_SHA_and_standard_restore": true,
+    "Root_original_restored_normal_optimized_saved_pass": true
+  },
+  "limits": [
+    "Data receiver and source encoding; no actual worker/query/native/public custody authority in these two cohorts.",
+    "Complete per-case fact/refusal comparisons are source-bound checks, not individual raw transcripts.",
+    "Frame invocation/exits are explicitly post-run Root attestation; original raw stdout/stderr retained, no invocation reconstructed.",
+    "Saved consistency and fresh decoded bytes do not authenticate historical execution or restore original inode identities.",
+    "Actual16 late workers are a separate producing414 qualification; independent saved inspection/retention still in progress."
+  ]
+}

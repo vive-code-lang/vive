@@ -2,7 +2,7 @@
   "schema_version": 2,
   "layer": "Surface",
   "owner": "Shahzad team",
-  "phase": "scoped-recovery-qualified-ordinary-capture-faults-next",
+  "phase": "late-origin-workers-qualified-public-custody-next",
   "implementation_status": "scalar-0-development-subset",
   "implemented_surface_features": [
     "bounded nonnegative nominal domains and Bool",
@@ -51,7 +51,7 @@
   "research_map": "surface/RESEARCH.md",
   "reviewed_core_revision": "48ee9ea173ce7321427f14081b182f074b37d02d",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Qualify remaining captured-origin controls and real mixed-body editor transactions, then complete failure-inclusive agent costs beyond the minimum 2x target. Preserve completed cohorts.",
+  "next_milestone": "Retain the original16 late-worker evidence, qualify a separate current-parser installation, then connect public custody facts to real body edits and measure complete failure-inclusive costs beyond minimum2x.",
   "milestones": [
     {
       "id": "S0",
@@ -1163,13 +1163,13 @@
       "source_predicted_snapshot_attempts": 32,
       "source_predicted_child_attempts": 32,
       "independent_inner_child_count": null,
-      "actual_new_workers": 0,
+      "actual_new_workers": 16,
       "Root_independent_full_healthy_Ws": 8,
       "Root_independent_full_refusal_templates": 8,
       "Root_six_key_requests": 16,
       "Root_exact_Git_source_pins": 21,
-      "fault_worker_approval_installation_bound": false,
-      "next": "Bind complete negative replies to independently selected profiles; review receiver/controller and explicit encoding/runtime selections before actual workers.",
+      "fault_worker_approval_installation_bound": true,
+      "next": "Independent saved inspection/retention of actual414 cohort, then separate current-parser installation and public custody/editor connector.",
       "known_worker_sources": [
         {
           "control": "N06",
@@ -1242,7 +1242,21 @@
         "encoded_workers": 0,
         "actual_late_workers": 0
       },
-      "selected_profile_identities": "surface/tests/context/scope-origins/captured/late/identities.json"
+      "selected_profile_identities": "surface/tests/context/scope-origins/captured/late/identities.json",
+      "complete_bound_frames": "surface/tests/context/scope-origins/captured/late/BOUND-FAULT-W.json",
+      "frame_encoding_summary": "surface/tests/context/scope-origins/captured/late/frames/summary.json",
+      "controller": "4144369567d86bcba933e85335b396d59c3e9bf8",
+      "actual_worker_summary": {
+        "status": "passed-controller-exit0-saved-review-in-progress",
+        "producer": "4144369567d86bcba933e85335b396d59c3e9bf8",
+        "healthy": 8,
+        "fault": 8,
+        "healthy_reported_queries": 16,
+        "independent_inner_count": null,
+        "first_failure": null,
+        "retention": "pending"
+      },
+      "pure_controller_controls_per_mode": 66
     }
   },
   "history": {
