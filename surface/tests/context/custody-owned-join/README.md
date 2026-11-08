@@ -1,9 +1,12 @@
 # Owned inspection join: first real gate
 
-The private join component is implemented. This four-call normal-mode gate is
-frozen, with its independent controller controls passing; the actual real
-host/provider/worker flow remains unrun. It is separate from the completed
-eight-parser and two-stdin-worker cohorts.
+The [four-call normal-mode gate](summary.json) passes at `9b3d24229`: three
+complete workers, eight host snapshot returns and all ten guards, with no first
+or secondary failure. Root independently matched every selected raw worker/host
+reply and both owned post states. Retention and restored saved inspection remain
+next. This is separate from the completed eight-parser and two-stdin-worker
+cohorts; their targets do not need replay. The frozen plan/source preserve their
+earlier unrun wording as history.
 
 ## Frozen histories
 
@@ -20,10 +23,11 @@ complete expected worker frames before target execution.
 | J03 late provider LF | Admit the complete healthy worker frame, append one owned byte, then reject provider freshness |
 | J04 late Source LF | Admit the complete healthy worker frame, append one owned byte, then reject final Source freshness |
 
-Three workers, eight host snapshots and six worker query attempts are conditional
-source predictions. Independent worker-inner telemetry remains null. Normal mode
-is selected first; optimized full-flow, alias retarget and interface-only drift
-remain separate from their existing component evidence.
+Three workers and eight host snapshot returns were observed. Six observations
+are worker-reported; independent worker-inner telemetry remains null. Four host
+Graph checks and fourteen total query-child attempts remain source predictions.
+Optimized full-flow, alias retarget and interface-only drift remain separate from
+their existing component evidence.
 
 ## Selected parent and fixed interposition
 
