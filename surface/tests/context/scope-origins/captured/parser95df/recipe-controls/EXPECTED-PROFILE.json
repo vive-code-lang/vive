@@ -1,0 +1,268 @@
+{
+  "schema": "vive-captured-profile/1",
+  "namespaces": [
+    "surface",
+    "surface.tools"
+  ],
+  "entrypoint": "surface.tools.worker",
+  "members": [
+    {
+      "module": "surface.compiler",
+      "path": "surface/compiler/__init__.py",
+      "package": true,
+      "blob": "a8d450c0d1c34caf2a600d6556b68f81a1f2f49e"
+    },
+    {
+      "module": "surface.compiler.authored_sites",
+      "path": "surface/compiler/authored_sites.py",
+      "package": false,
+      "blob": "cd6418605ec5b89e80e1065b6f3390bdb14a02f9"
+    },
+    {
+      "module": "surface.compiler.byte_adapters",
+      "path": "surface/compiler/byte_adapters.py",
+      "package": false,
+      "blob": "82707f12e3a1bbef2ab095aa58f33e73627f4a69"
+    },
+    {
+      "module": "surface.compiler.byte_calls",
+      "path": "surface/compiler/byte_calls.py",
+      "package": false,
+      "blob": "f54b5449618a05574fd49653601d19ef77312fe7"
+    },
+    {
+      "module": "surface.compiler.checking",
+      "path": "surface/compiler/checking.py",
+      "package": false,
+      "blob": "beadf9df5a3d95f52b5ab2c59d9382935d8c6bf8"
+    },
+    {
+      "module": "surface.compiler.core_calls",
+      "path": "surface/compiler/core_calls.py",
+      "package": false,
+      "blob": "df857845462ee2a17d02ea52fa13259712f53d44"
+    },
+    {
+      "module": "surface.compiler.core_instances",
+      "path": "surface/compiler/core_instances.py",
+      "package": false,
+      "blob": "78fe3c38f97eb5c787619733a7ff87bf93fc8879"
+    },
+    {
+      "module": "surface.compiler.count_iteration",
+      "path": "surface/compiler/count_iteration.py",
+      "package": false,
+      "blob": "521ba2cffe50b516646206873698d1fedb104ff8"
+    },
+    {
+      "module": "surface.compiler.custody_facts",
+      "path": "surface/compiler/custody_facts.py",
+      "package": false,
+      "blob": "580149d16a16476504acf0b3b2a331e00aa7e26d"
+    },
+    {
+      "module": "surface.compiler.declarations",
+      "path": "surface/compiler/declarations.py",
+      "package": false,
+      "blob": "8707e054366766cc885591d2a8056e9dfc9a1771"
+    },
+    {
+      "module": "surface.compiler.failure_scopes",
+      "path": "surface/compiler/failure_scopes.py",
+      "package": false,
+      "blob": "1608a04cef11023ca34c7cb312829f04f9bdbd5e"
+    },
+    {
+      "module": "surface.compiler.host_schemas",
+      "path": "surface/compiler/host_schemas.py",
+      "package": false,
+      "blob": "3aeb226636419b94dc99189e557b599691469700"
+    },
+    {
+      "module": "surface.compiler.host_views",
+      "path": "surface/compiler/host_views.py",
+      "package": false,
+      "blob": "29fce5d0ca92e8ea44661bbafe5d7974003fa22e"
+    },
+    {
+      "module": "surface.compiler.inference",
+      "path": "surface/compiler/inference.py",
+      "package": false,
+      "blob": "cf7db6ddb44ed7d361f18238c33b239e50362ead"
+    },
+    {
+      "module": "surface.compiler.lowering",
+      "path": "surface/compiler/lowering.py",
+      "package": false,
+      "blob": "79f16275288519ee6ce3c2ecb4de938650e31dec"
+    },
+    {
+      "module": "surface.compiler.model",
+      "path": "surface/compiler/model.py",
+      "package": false,
+      "blob": "deb7e40240680767f083cfdbdff5c412e4edfc70"
+    },
+    {
+      "module": "surface.compiler.modules",
+      "path": "surface/compiler/modules.py",
+      "package": false,
+      "blob": "6b0506558ed3a3ca9215f39f8d5b046b8690507d"
+    },
+    {
+      "module": "surface.compiler.operation_bodies",
+      "path": "surface/compiler/operation_bodies.py",
+      "package": false,
+      "blob": "4a47b1ccf82f75b31e3780bc4c64515651fb5a58"
+    },
+    {
+      "module": "surface.compiler.operation_body_units",
+      "path": "surface/compiler/operation_body_units.py",
+      "package": false,
+      "blob": "7be28c3ba49c5c596d9362809cf610795e9ef5b2"
+    },
+    {
+      "module": "surface.compiler.operation_branches",
+      "path": "surface/compiler/operation_branches.py",
+      "package": false,
+      "blob": "dcc19afe3af8db2c08250097d759f21970c4cfd5"
+    },
+    {
+      "module": "surface.compiler.operation_calls",
+      "path": "surface/compiler/operation_calls.py",
+      "package": false,
+      "blob": "8c080a86257f3844a1702d5508cd3bb0bed86f2f"
+    },
+    {
+      "module": "surface.compiler.operation_emission",
+      "path": "surface/compiler/operation_emission.py",
+      "package": false,
+      "blob": "0eb8ef2ac4ef5cccf578d2c992c589b86bcfc19d"
+    },
+    {
+      "module": "surface.compiler.operation_forwarding",
+      "path": "surface/compiler/operation_forwarding.py",
+      "package": false,
+      "blob": "4364705fffc7a65d95e3718918505dcfa1de3ead"
+    },
+    {
+      "module": "surface.compiler.operation_lexical_source",
+      "path": "surface/compiler/operation_lexical_source.py",
+      "package": false,
+      "blob": "b84b5656ca5363eb2fc8ce0a033ac782f0b061aa"
+    },
+    {
+      "module": "surface.compiler.operation_lexical_units",
+      "path": "surface/compiler/operation_lexical_units.py",
+      "package": false,
+      "blob": "41cdf3fcb09cad3440809630e7da1127f715e679"
+    },
+    {
+      "module": "surface.compiler.operation_literals",
+      "path": "surface/compiler/operation_literals.py",
+      "package": false,
+      "blob": "349db128bc1b4739676bb802acee0ba53856c2da"
+    },
+    {
+      "module": "surface.compiler.operation_source",
+      "path": "surface/compiler/operation_source.py",
+      "package": false,
+      "blob": "fc45b9b2d54541c2ff44b3e187db277a3ebfb54b"
+    },
+    {
+      "module": "surface.compiler.operation_trees",
+      "path": "surface/compiler/operation_trees.py",
+      "package": false,
+      "blob": "6a7a7c423cafb05c76f0ee883a71c7424e1ee5af"
+    },
+    {
+      "module": "surface.compiler.operation_units",
+      "path": "surface/compiler/operation_units.py",
+      "package": false,
+      "blob": "948bc82f837b10fb7aaaa919bdc903f3321aee2d"
+    },
+    {
+      "module": "surface.compiler.ownership",
+      "path": "surface/compiler/ownership.py",
+      "package": false,
+      "blob": "70d65760b428c0adb7684d4b59f3c81560db4678"
+    },
+    {
+      "module": "surface.compiler.parser",
+      "path": "surface/compiler/parser.py",
+      "package": false,
+      "blob": "233854f3bfb2dbf6e8bafd6d1f3b404e8c5400dc"
+    },
+    {
+      "module": "surface.compiler.pattern_bindings",
+      "path": "surface/compiler/pattern_bindings.py",
+      "package": false,
+      "blob": "764580531967d26f9de503a76584bc691f56aca3"
+    },
+    {
+      "module": "surface.compiler.profiles",
+      "path": "surface/compiler/profiles.py",
+      "package": false,
+      "blob": "177b9ac8551f4104ca02d94d08c6c7e8df17fae7"
+    },
+    {
+      "module": "surface.compiler.projection_catalog",
+      "path": "surface/compiler/projection_catalog.py",
+      "package": false,
+      "blob": "060b7fa783049ced46c896393aa714b547c6982c"
+    },
+    {
+      "module": "surface.compiler.readonly_views",
+      "path": "surface/compiler/readonly_views.py",
+      "package": false,
+      "blob": "1e04a6f49d3b993c19b835a7b3036ed95d33929c"
+    },
+    {
+      "module": "surface.compiler.scope_origins",
+      "path": "surface/compiler/scope_origins.py",
+      "package": false,
+      "blob": "e9685ab45fe44b5d32b0df6405ef9bdf8f45abac"
+    },
+    {
+      "module": "surface.compiler.shared",
+      "path": "surface/compiler/shared.py",
+      "package": false,
+      "blob": "ec2e0e1c3ff8b6d79cab8caef82d637fc7519d41"
+    },
+    {
+      "module": "surface.compiler.terminal_tails",
+      "path": "surface/compiler/terminal_tails.py",
+      "package": false,
+      "blob": "88b6cf5803e97734fc9e43c5b2230da046884c97"
+    },
+    {
+      "module": "surface.compiler.variant_values",
+      "path": "surface/compiler/variant_values.py",
+      "package": false,
+      "blob": "5c1ed5b65569d9a2007b28d36e85b1f1f17e3a54"
+    },
+    {
+      "module": "surface.tools.checked_snapshot",
+      "path": "surface/tools/checked_snapshot.py",
+      "package": false,
+      "blob": "369cd54e2a03c70c76e0c042903d10fd2382ac05"
+    },
+    {
+      "module": "surface.tools.profile_data",
+      "path": "surface/tools/profile_data.py",
+      "package": false,
+      "blob": "d263b3788a793b035bb6d30f0d999b8953c81939"
+    },
+    {
+      "module": "surface.tools.sealed_query",
+      "path": "surface/tools/sealed_query.py",
+      "package": false,
+      "blob": "091972361b7212cff22eff0493656db08f156a5f"
+    },
+    {
+      "module": "surface.tools.worker",
+      "path": "surface/tools/worker.py",
+      "package": false,
+      "blob": "f96296d864d66c7a50ed77a59451a8fdb1533a64"
+    }
+  ]
+}

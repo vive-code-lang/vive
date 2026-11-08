@@ -1,0 +1,2091 @@
+{
+  "schema": "parser95df-pre-code-metadata-controls/1",
+  "status": "independently frozen before new recipe code; UNRUN",
+  "fixed_approval": {
+    "git": "3137b7300f52f69458f502fbaa36168aa303bb16",
+    "path": "surface/tests/context/scope-origins/captured/parser95df/approval.json",
+    "bytes": 15882,
+    "blob": "b986224d996956bfdb54d78f4b0e4f695f54675c"
+  },
+  "positive": {
+    "id": "exact-complete-parser95df-profile",
+    "profile": "EXPECTED-PROFILE.json",
+    "approval": "APPROVAL-ORIGINAL.json",
+    "batch_metadata": "fixtures/batch44.check.bin",
+    "expected": "accept data only; no encoding/launch",
+    "actual_processes": 0,
+    "encoder_calls": 0,
+    "Source_policy_helper_worker_imports": 0
+  },
+  "refusals": [
+    {
+      "id": "profile-type-null",
+      "layer": "offered-profile",
+      "base": "EXPECTED-PROFILE.json",
+      "changes": [
+        {
+          "op": "set",
+          "path": "",
+          "value": null
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "external-member-approval",
+      "expected_stage": "complete offered profile validation",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "profile-type-list",
+      "layer": "offered-profile",
+      "base": "EXPECTED-PROFILE.json",
+      "changes": [
+        {
+          "op": "set",
+          "path": "",
+          "value": []
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "external-member-approval",
+      "expected_stage": "complete offered profile validation",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "profile-type-string",
+      "layer": "offered-profile",
+      "base": "EXPECTED-PROFILE.json",
+      "changes": [
+        {
+          "op": "set",
+          "path": "",
+          "value": "profile"
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "external-member-approval",
+      "expected_stage": "complete offered profile validation",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "profile-type-bool",
+      "layer": "offered-profile",
+      "base": "EXPECTED-PROFILE.json",
+      "changes": [
+        {
+          "op": "set",
+          "path": "",
+          "value": true
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "external-member-approval",
+      "expected_stage": "complete offered profile validation",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "profile-missing-schema",
+      "layer": "offered-profile",
+      "base": "EXPECTED-PROFILE.json",
+      "changes": [
+        {
+          "op": "remove",
+          "path": "/schema"
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "external-member-approval",
+      "expected_stage": "complete offered profile validation",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "profile-missing-namespaces",
+      "layer": "offered-profile",
+      "base": "EXPECTED-PROFILE.json",
+      "changes": [
+        {
+          "op": "remove",
+          "path": "/namespaces"
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "external-member-approval",
+      "expected_stage": "complete offered profile validation",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "profile-missing-entrypoint",
+      "layer": "offered-profile",
+      "base": "EXPECTED-PROFILE.json",
+      "changes": [
+        {
+          "op": "remove",
+          "path": "/entrypoint"
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "external-member-approval",
+      "expected_stage": "complete offered profile validation",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "profile-missing-members",
+      "layer": "offered-profile",
+      "base": "EXPECTED-PROFILE.json",
+      "changes": [
+        {
+          "op": "remove",
+          "path": "/members"
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "external-member-approval",
+      "expected_stage": "complete offered profile validation",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "profile-extra-approval",
+      "layer": "offered-profile",
+      "base": "EXPECTED-PROFILE.json",
+      "changes": [
+        {
+          "op": "set",
+          "path": "/approval",
+          "value": {
+            "status": "approved"
+          }
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "external-member-approval",
+      "expected_stage": "complete offered profile validation",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "profile-extra-variant",
+      "layer": "offered-profile",
+      "base": "EXPECTED-PROFILE.json",
+      "changes": [
+        {
+          "op": "set",
+          "path": "/variant",
+          "value": "parser95df"
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "external-member-approval",
+      "expected_stage": "complete offered profile validation",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "profile-extra-source_revision",
+      "layer": "offered-profile",
+      "base": "EXPECTED-PROFILE.json",
+      "changes": [
+        {
+          "op": "set",
+          "path": "/source_revision",
+          "value": "ba0f27482f8a913a232a682c556bafc95e1cc716"
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "external-member-approval",
+      "expected_stage": "complete offered profile validation",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "schema-wrong",
+      "layer": "offered-profile",
+      "base": "EXPECTED-PROFILE.json",
+      "changes": [
+        {
+          "op": "set",
+          "path": "/schema",
+          "value": "vive-captured-profile/2"
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "external-member-approval",
+      "expected_stage": "complete offered profile validation",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "schema-int",
+      "layer": "offered-profile",
+      "base": "EXPECTED-PROFILE.json",
+      "changes": [
+        {
+          "op": "set",
+          "path": "/schema",
+          "value": 1
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "external-member-approval",
+      "expected_stage": "complete offered profile validation",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "schema-bool",
+      "layer": "offered-profile",
+      "base": "EXPECTED-PROFILE.json",
+      "changes": [
+        {
+          "op": "set",
+          "path": "/schema",
+          "value": true
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "external-member-approval",
+      "expected_stage": "complete offered profile validation",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "namespaces-order",
+      "layer": "offered-profile",
+      "base": "EXPECTED-PROFILE.json",
+      "changes": [
+        {
+          "op": "set",
+          "path": "/namespaces",
+          "value": [
+            "surface.tools",
+            "surface"
+          ]
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "external-member-approval",
+      "expected_stage": "complete offered profile validation",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "namespaces-duplicate",
+      "layer": "offered-profile",
+      "base": "EXPECTED-PROFILE.json",
+      "changes": [
+        {
+          "op": "set",
+          "path": "/namespaces",
+          "value": [
+            "surface",
+            "surface"
+          ]
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "external-member-approval",
+      "expected_stage": "complete offered profile validation",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "namespaces-missing",
+      "layer": "offered-profile",
+      "base": "EXPECTED-PROFILE.json",
+      "changes": [
+        {
+          "op": "set",
+          "path": "/namespaces",
+          "value": [
+            "surface"
+          ]
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "external-member-approval",
+      "expected_stage": "complete offered profile validation",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "namespaces-extra",
+      "layer": "offered-profile",
+      "base": "EXPECTED-PROFILE.json",
+      "changes": [
+        {
+          "op": "set",
+          "path": "/namespaces",
+          "value": [
+            "surface",
+            "surface.tools",
+            "extra"
+          ]
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "external-member-approval",
+      "expected_stage": "complete offered profile validation",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "namespaces-mapping",
+      "layer": "offered-profile",
+      "base": "EXPECTED-PROFILE.json",
+      "changes": [
+        {
+          "op": "set",
+          "path": "/namespaces",
+          "value": {}
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "external-member-approval",
+      "expected_stage": "complete offered profile validation",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "namespaces-string",
+      "layer": "offered-profile",
+      "base": "EXPECTED-PROFILE.json",
+      "changes": [
+        {
+          "op": "set",
+          "path": "/namespaces",
+          "value": "surface"
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "external-member-approval",
+      "expected_stage": "complete offered profile validation",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "namespaces-bool-member",
+      "layer": "offered-profile",
+      "base": "EXPECTED-PROFILE.json",
+      "changes": [
+        {
+          "op": "set",
+          "path": "/namespaces",
+          "value": [
+            true,
+            "surface.tools"
+          ]
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "external-member-approval",
+      "expected_stage": "complete offered profile validation",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "entrypoint-wrong",
+      "layer": "offered-profile",
+      "base": "EXPECTED-PROFILE.json",
+      "changes": [
+        {
+          "op": "set",
+          "path": "/entrypoint",
+          "value": "surface.tools.profile_data"
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "external-member-approval",
+      "expected_stage": "complete offered profile validation",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "entrypoint-bool",
+      "layer": "offered-profile",
+      "base": "EXPECTED-PROFILE.json",
+      "changes": [
+        {
+          "op": "set",
+          "path": "/entrypoint",
+          "value": false
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "external-member-approval",
+      "expected_stage": "complete offered profile validation",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "members-type-mapping",
+      "layer": "offered-profile",
+      "base": "EXPECTED-PROFILE.json",
+      "changes": [
+        {
+          "op": "set",
+          "path": "/members",
+          "value": {}
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "external-member-approval",
+      "expected_stage": "complete offered profile validation",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "members-type-string",
+      "layer": "offered-profile",
+      "base": "EXPECTED-PROFILE.json",
+      "changes": [
+        {
+          "op": "set",
+          "path": "/members",
+          "value": "members"
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "external-member-approval",
+      "expected_stage": "complete offered profile validation",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "members-type-null",
+      "layer": "offered-profile",
+      "base": "EXPECTED-PROFILE.json",
+      "changes": [
+        {
+          "op": "set",
+          "path": "/members",
+          "value": null
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "external-member-approval",
+      "expected_stage": "complete offered profile validation",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "member-missing",
+      "layer": "offered-profile",
+      "base": "EXPECTED-PROFILE.json",
+      "changes": [
+        {
+          "op": "remove",
+          "path": "/members/42"
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "external-member-approval",
+      "expected_stage": "complete offered profile validation",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "member-extra",
+      "layer": "offered-profile",
+      "base": "EXPECTED-PROFILE.json",
+      "changes": [
+        {
+          "op": "append-copy",
+          "path": "/members",
+          "from": "/members/42"
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "external-member-approval",
+      "expected_stage": "complete offered profile validation",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "member-duplicate",
+      "layer": "offered-profile",
+      "base": "EXPECTED-PROFILE.json",
+      "changes": [
+        {
+          "op": "copy",
+          "from": "/members/0",
+          "path": "/members/1"
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "external-member-approval",
+      "expected_stage": "complete offered profile validation",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "members-reordered",
+      "layer": "offered-profile",
+      "base": "EXPECTED-PROFILE.json",
+      "changes": [
+        {
+          "op": "swap",
+          "paths": [
+            "/members/0",
+            "/members/1"
+          ]
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "external-member-approval",
+      "expected_stage": "complete offered profile validation",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "row-type-list",
+      "layer": "offered-profile",
+      "base": "EXPECTED-PROFILE.json",
+      "changes": [
+        {
+          "op": "set",
+          "path": "/members/30",
+          "value": []
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "external-member-approval",
+      "expected_stage": "complete offered profile validation",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "row-type-null",
+      "layer": "offered-profile",
+      "base": "EXPECTED-PROFILE.json",
+      "changes": [
+        {
+          "op": "set",
+          "path": "/members/30",
+          "value": null
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "external-member-approval",
+      "expected_stage": "complete offered profile validation",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "row-missing-module",
+      "layer": "offered-profile",
+      "base": "EXPECTED-PROFILE.json",
+      "changes": [
+        {
+          "op": "remove",
+          "path": "/members/30/module"
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "external-member-approval",
+      "expected_stage": "complete offered profile validation",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "row-missing-path",
+      "layer": "offered-profile",
+      "base": "EXPECTED-PROFILE.json",
+      "changes": [
+        {
+          "op": "remove",
+          "path": "/members/30/path"
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "external-member-approval",
+      "expected_stage": "complete offered profile validation",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "row-missing-package",
+      "layer": "offered-profile",
+      "base": "EXPECTED-PROFILE.json",
+      "changes": [
+        {
+          "op": "remove",
+          "path": "/members/30/package"
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "external-member-approval",
+      "expected_stage": "complete offered profile validation",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "row-missing-blob",
+      "layer": "offered-profile",
+      "base": "EXPECTED-PROFILE.json",
+      "changes": [
+        {
+          "op": "remove",
+          "path": "/members/30/blob"
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "external-member-approval",
+      "expected_stage": "complete offered profile validation",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "row-extra-physical",
+      "layer": "offered-profile",
+      "base": "EXPECTED-PROFILE.json",
+      "changes": [
+        {
+          "op": "set",
+          "path": "/members/30/physical",
+          "value": 0
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "external-member-approval",
+      "expected_stage": "complete offered profile validation",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "row-extra-git",
+      "layer": "offered-profile",
+      "base": "EXPECTED-PROFILE.json",
+      "changes": [
+        {
+          "op": "set",
+          "path": "/members/30/git",
+          "value": 0
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "external-member-approval",
+      "expected_stage": "complete offered profile validation",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "row-extra-bytes",
+      "layer": "offered-profile",
+      "base": "EXPECTED-PROFILE.json",
+      "changes": [
+        {
+          "op": "set",
+          "path": "/members/30/bytes",
+          "value": 0
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "external-member-approval",
+      "expected_stage": "complete offered profile validation",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "row-module-int",
+      "layer": "offered-profile",
+      "base": "EXPECTED-PROFILE.json",
+      "changes": [
+        {
+          "op": "set",
+          "path": "/members/30/module",
+          "value": 30
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "external-member-approval",
+      "expected_stage": "complete offered profile validation",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "row-module-empty",
+      "layer": "offered-profile",
+      "base": "EXPECTED-PROFILE.json",
+      "changes": [
+        {
+          "op": "set",
+          "path": "/members/30/module",
+          "value": ""
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "external-member-approval",
+      "expected_stage": "complete offered profile validation",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "row-path-bool",
+      "layer": "offered-profile",
+      "base": "EXPECTED-PROFILE.json",
+      "changes": [
+        {
+          "op": "set",
+          "path": "/members/30/path",
+          "value": true
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "external-member-approval",
+      "expected_stage": "complete offered profile validation",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "row-path-alias",
+      "layer": "offered-profile",
+      "base": "EXPECTED-PROFILE.json",
+      "changes": [
+        {
+          "op": "set",
+          "path": "/members/30/path",
+          "value": "surface/compiler/../parser.py"
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "external-member-approval",
+      "expected_stage": "complete offered profile validation",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "row-package-zero",
+      "layer": "offered-profile",
+      "base": "EXPECTED-PROFILE.json",
+      "changes": [
+        {
+          "op": "set",
+          "path": "/members/30/package",
+          "value": 0
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "external-member-approval",
+      "expected_stage": "complete offered profile validation",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "row-package-one",
+      "layer": "offered-profile",
+      "base": "EXPECTED-PROFILE.json",
+      "changes": [
+        {
+          "op": "set",
+          "path": "/members/30/package",
+          "value": 1
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "external-member-approval",
+      "expected_stage": "complete offered profile validation",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "row-package-null",
+      "layer": "offered-profile",
+      "base": "EXPECTED-PROFILE.json",
+      "changes": [
+        {
+          "op": "set",
+          "path": "/members/30/package",
+          "value": null
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "external-member-approval",
+      "expected_stage": "complete offered profile validation",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "row-blob-null",
+      "layer": "offered-profile",
+      "base": "EXPECTED-PROFILE.json",
+      "changes": [
+        {
+          "op": "set",
+          "path": "/members/30/blob",
+          "value": null
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "external-member-approval",
+      "expected_stage": "complete offered profile validation",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "row-blob-unknown",
+      "layer": "offered-profile",
+      "base": "EXPECTED-PROFILE.json",
+      "changes": [
+        {
+          "op": "set",
+          "path": "/members/30/blob",
+          "value": "0000000000000000000000000000000000000000"
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "external-member-approval",
+      "expected_stage": "complete offered profile validation",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "compiler-package-false",
+      "layer": "offered-profile",
+      "base": "EXPECTED-PROFILE.json",
+      "changes": [
+        {
+          "op": "set",
+          "path": "/members/0/package",
+          "value": false
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "external-member-approval",
+      "expected_stage": "complete offered profile validation",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "worker-package-true",
+      "layer": "offered-profile",
+      "base": "EXPECTED-PROFILE.json",
+      "changes": [
+        {
+          "op": "set",
+          "path": "/members/42/package",
+          "value": true
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "external-member-approval",
+      "expected_stage": "complete offered profile validation",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "old-parser-new-policy",
+      "layer": "offered-profile",
+      "base": "EXPECTED-PROFILE.json",
+      "changes": [
+        {
+          "op": "set",
+          "path": "/members/30/blob",
+          "value": "2410eaecd8943e5901de8abbe5ed6508cec9aac8"
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "external-member-approval",
+      "expected_stage": "complete offered profile validation",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "new-parser-old-policy",
+      "layer": "offered-profile",
+      "base": "EXPECTED-PROFILE.json",
+      "changes": [
+        {
+          "op": "set",
+          "path": "/members/40/blob",
+          "value": "2209228827127beed386f5f3639a7f333c2b0544"
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "external-member-approval",
+      "expected_stage": "complete offered profile validation",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "old-parser-and-policy",
+      "layer": "offered-profile",
+      "base": "EXPECTED-PROFILE.json",
+      "changes": [
+        {
+          "op": "set",
+          "path": "/members/30/blob",
+          "value": "2410eaecd8943e5901de8abbe5ed6508cec9aac8"
+        },
+        {
+          "op": "set",
+          "path": "/members/40/blob",
+          "value": "2209228827127beed386f5f3639a7f333c2b0544"
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "external-member-approval",
+      "expected_stage": "complete offered profile validation",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "changed-snapshot-helper",
+      "layer": "offered-profile",
+      "base": "EXPECTED-PROFILE.json",
+      "changes": [
+        {
+          "op": "set",
+          "path": "/members/39/blob",
+          "value": "0000000000000000000000000000000000000000"
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "external-member-approval",
+      "expected_stage": "complete offered profile validation",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "changed-query-helper",
+      "layer": "offered-profile",
+      "base": "EXPECTED-PROFILE.json",
+      "changes": [
+        {
+          "op": "set",
+          "path": "/members/41/blob",
+          "value": "0000000000000000000000000000000000000000"
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "external-member-approval",
+      "expected_stage": "complete offered profile validation",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "changed-worker",
+      "layer": "offered-profile",
+      "base": "EXPECTED-PROFILE.json",
+      "changes": [
+        {
+          "op": "set",
+          "path": "/members/42/blob",
+          "value": "0000000000000000000000000000000000000000"
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "external-member-approval",
+      "expected_stage": "complete offered profile validation",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "omitted-blob-row-00",
+      "layer": "offered-profile",
+      "base": "EXPECTED-PROFILE.json",
+      "changes": [
+        {
+          "op": "remove",
+          "path": "/members/0/blob"
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "external-member-approval",
+      "expected_stage": "complete offered profile validation",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "omitted-blob-row-01",
+      "layer": "offered-profile",
+      "base": "EXPECTED-PROFILE.json",
+      "changes": [
+        {
+          "op": "remove",
+          "path": "/members/1/blob"
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "external-member-approval",
+      "expected_stage": "complete offered profile validation",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "omitted-blob-row-02",
+      "layer": "offered-profile",
+      "base": "EXPECTED-PROFILE.json",
+      "changes": [
+        {
+          "op": "remove",
+          "path": "/members/2/blob"
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "external-member-approval",
+      "expected_stage": "complete offered profile validation",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "omitted-blob-row-03",
+      "layer": "offered-profile",
+      "base": "EXPECTED-PROFILE.json",
+      "changes": [
+        {
+          "op": "remove",
+          "path": "/members/3/blob"
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "external-member-approval",
+      "expected_stage": "complete offered profile validation",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "omitted-blob-row-04",
+      "layer": "offered-profile",
+      "base": "EXPECTED-PROFILE.json",
+      "changes": [
+        {
+          "op": "remove",
+          "path": "/members/4/blob"
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "external-member-approval",
+      "expected_stage": "complete offered profile validation",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "omitted-blob-row-05",
+      "layer": "offered-profile",
+      "base": "EXPECTED-PROFILE.json",
+      "changes": [
+        {
+          "op": "remove",
+          "path": "/members/5/blob"
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "external-member-approval",
+      "expected_stage": "complete offered profile validation",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "omitted-blob-row-06",
+      "layer": "offered-profile",
+      "base": "EXPECTED-PROFILE.json",
+      "changes": [
+        {
+          "op": "remove",
+          "path": "/members/6/blob"
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "external-member-approval",
+      "expected_stage": "complete offered profile validation",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "omitted-blob-row-07",
+      "layer": "offered-profile",
+      "base": "EXPECTED-PROFILE.json",
+      "changes": [
+        {
+          "op": "remove",
+          "path": "/members/7/blob"
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "external-member-approval",
+      "expected_stage": "complete offered profile validation",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "omitted-blob-row-08",
+      "layer": "offered-profile",
+      "base": "EXPECTED-PROFILE.json",
+      "changes": [
+        {
+          "op": "remove",
+          "path": "/members/8/blob"
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "external-member-approval",
+      "expected_stage": "complete offered profile validation",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "omitted-blob-row-09",
+      "layer": "offered-profile",
+      "base": "EXPECTED-PROFILE.json",
+      "changes": [
+        {
+          "op": "remove",
+          "path": "/members/9/blob"
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "external-member-approval",
+      "expected_stage": "complete offered profile validation",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "omitted-blob-row-10",
+      "layer": "offered-profile",
+      "base": "EXPECTED-PROFILE.json",
+      "changes": [
+        {
+          "op": "remove",
+          "path": "/members/10/blob"
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "external-member-approval",
+      "expected_stage": "complete offered profile validation",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "omitted-blob-row-11",
+      "layer": "offered-profile",
+      "base": "EXPECTED-PROFILE.json",
+      "changes": [
+        {
+          "op": "remove",
+          "path": "/members/11/blob"
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "external-member-approval",
+      "expected_stage": "complete offered profile validation",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "omitted-blob-row-12",
+      "layer": "offered-profile",
+      "base": "EXPECTED-PROFILE.json",
+      "changes": [
+        {
+          "op": "remove",
+          "path": "/members/12/blob"
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "external-member-approval",
+      "expected_stage": "complete offered profile validation",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "omitted-blob-row-13",
+      "layer": "offered-profile",
+      "base": "EXPECTED-PROFILE.json",
+      "changes": [
+        {
+          "op": "remove",
+          "path": "/members/13/blob"
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "external-member-approval",
+      "expected_stage": "complete offered profile validation",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "omitted-blob-row-14",
+      "layer": "offered-profile",
+      "base": "EXPECTED-PROFILE.json",
+      "changes": [
+        {
+          "op": "remove",
+          "path": "/members/14/blob"
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "external-member-approval",
+      "expected_stage": "complete offered profile validation",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "omitted-blob-row-15",
+      "layer": "offered-profile",
+      "base": "EXPECTED-PROFILE.json",
+      "changes": [
+        {
+          "op": "remove",
+          "path": "/members/15/blob"
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "external-member-approval",
+      "expected_stage": "complete offered profile validation",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "omitted-blob-row-16",
+      "layer": "offered-profile",
+      "base": "EXPECTED-PROFILE.json",
+      "changes": [
+        {
+          "op": "remove",
+          "path": "/members/16/blob"
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "external-member-approval",
+      "expected_stage": "complete offered profile validation",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "omitted-blob-row-17",
+      "layer": "offered-profile",
+      "base": "EXPECTED-PROFILE.json",
+      "changes": [
+        {
+          "op": "remove",
+          "path": "/members/17/blob"
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "external-member-approval",
+      "expected_stage": "complete offered profile validation",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "omitted-blob-row-18",
+      "layer": "offered-profile",
+      "base": "EXPECTED-PROFILE.json",
+      "changes": [
+        {
+          "op": "remove",
+          "path": "/members/18/blob"
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "external-member-approval",
+      "expected_stage": "complete offered profile validation",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "omitted-blob-row-19",
+      "layer": "offered-profile",
+      "base": "EXPECTED-PROFILE.json",
+      "changes": [
+        {
+          "op": "remove",
+          "path": "/members/19/blob"
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "external-member-approval",
+      "expected_stage": "complete offered profile validation",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "omitted-blob-row-20",
+      "layer": "offered-profile",
+      "base": "EXPECTED-PROFILE.json",
+      "changes": [
+        {
+          "op": "remove",
+          "path": "/members/20/blob"
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "external-member-approval",
+      "expected_stage": "complete offered profile validation",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "omitted-blob-row-21",
+      "layer": "offered-profile",
+      "base": "EXPECTED-PROFILE.json",
+      "changes": [
+        {
+          "op": "remove",
+          "path": "/members/21/blob"
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "external-member-approval",
+      "expected_stage": "complete offered profile validation",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "omitted-blob-row-22",
+      "layer": "offered-profile",
+      "base": "EXPECTED-PROFILE.json",
+      "changes": [
+        {
+          "op": "remove",
+          "path": "/members/22/blob"
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "external-member-approval",
+      "expected_stage": "complete offered profile validation",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "omitted-blob-row-23",
+      "layer": "offered-profile",
+      "base": "EXPECTED-PROFILE.json",
+      "changes": [
+        {
+          "op": "remove",
+          "path": "/members/23/blob"
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "external-member-approval",
+      "expected_stage": "complete offered profile validation",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "omitted-blob-row-24",
+      "layer": "offered-profile",
+      "base": "EXPECTED-PROFILE.json",
+      "changes": [
+        {
+          "op": "remove",
+          "path": "/members/24/blob"
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "external-member-approval",
+      "expected_stage": "complete offered profile validation",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "omitted-blob-row-25",
+      "layer": "offered-profile",
+      "base": "EXPECTED-PROFILE.json",
+      "changes": [
+        {
+          "op": "remove",
+          "path": "/members/25/blob"
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "external-member-approval",
+      "expected_stage": "complete offered profile validation",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "omitted-blob-row-26",
+      "layer": "offered-profile",
+      "base": "EXPECTED-PROFILE.json",
+      "changes": [
+        {
+          "op": "remove",
+          "path": "/members/26/blob"
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "external-member-approval",
+      "expected_stage": "complete offered profile validation",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "omitted-blob-row-27",
+      "layer": "offered-profile",
+      "base": "EXPECTED-PROFILE.json",
+      "changes": [
+        {
+          "op": "remove",
+          "path": "/members/27/blob"
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "external-member-approval",
+      "expected_stage": "complete offered profile validation",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "omitted-blob-row-28",
+      "layer": "offered-profile",
+      "base": "EXPECTED-PROFILE.json",
+      "changes": [
+        {
+          "op": "remove",
+          "path": "/members/28/blob"
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "external-member-approval",
+      "expected_stage": "complete offered profile validation",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "omitted-blob-row-29",
+      "layer": "offered-profile",
+      "base": "EXPECTED-PROFILE.json",
+      "changes": [
+        {
+          "op": "remove",
+          "path": "/members/29/blob"
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "external-member-approval",
+      "expected_stage": "complete offered profile validation",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "omitted-blob-row-30",
+      "layer": "offered-profile",
+      "base": "EXPECTED-PROFILE.json",
+      "changes": [
+        {
+          "op": "remove",
+          "path": "/members/30/blob"
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "external-member-approval",
+      "expected_stage": "complete offered profile validation",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "omitted-blob-row-31",
+      "layer": "offered-profile",
+      "base": "EXPECTED-PROFILE.json",
+      "changes": [
+        {
+          "op": "remove",
+          "path": "/members/31/blob"
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "external-member-approval",
+      "expected_stage": "complete offered profile validation",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "omitted-blob-row-32",
+      "layer": "offered-profile",
+      "base": "EXPECTED-PROFILE.json",
+      "changes": [
+        {
+          "op": "remove",
+          "path": "/members/32/blob"
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "external-member-approval",
+      "expected_stage": "complete offered profile validation",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "omitted-blob-row-33",
+      "layer": "offered-profile",
+      "base": "EXPECTED-PROFILE.json",
+      "changes": [
+        {
+          "op": "remove",
+          "path": "/members/33/blob"
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "external-member-approval",
+      "expected_stage": "complete offered profile validation",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "omitted-blob-row-34",
+      "layer": "offered-profile",
+      "base": "EXPECTED-PROFILE.json",
+      "changes": [
+        {
+          "op": "remove",
+          "path": "/members/34/blob"
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "external-member-approval",
+      "expected_stage": "complete offered profile validation",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "omitted-blob-row-35",
+      "layer": "offered-profile",
+      "base": "EXPECTED-PROFILE.json",
+      "changes": [
+        {
+          "op": "remove",
+          "path": "/members/35/blob"
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "external-member-approval",
+      "expected_stage": "complete offered profile validation",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "omitted-blob-row-36",
+      "layer": "offered-profile",
+      "base": "EXPECTED-PROFILE.json",
+      "changes": [
+        {
+          "op": "remove",
+          "path": "/members/36/blob"
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "external-member-approval",
+      "expected_stage": "complete offered profile validation",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "omitted-blob-row-37",
+      "layer": "offered-profile",
+      "base": "EXPECTED-PROFILE.json",
+      "changes": [
+        {
+          "op": "remove",
+          "path": "/members/37/blob"
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "external-member-approval",
+      "expected_stage": "complete offered profile validation",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "omitted-blob-row-38",
+      "layer": "offered-profile",
+      "base": "EXPECTED-PROFILE.json",
+      "changes": [
+        {
+          "op": "remove",
+          "path": "/members/38/blob"
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "external-member-approval",
+      "expected_stage": "complete offered profile validation",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "omitted-blob-row-39",
+      "layer": "offered-profile",
+      "base": "EXPECTED-PROFILE.json",
+      "changes": [
+        {
+          "op": "remove",
+          "path": "/members/39/blob"
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "external-member-approval",
+      "expected_stage": "complete offered profile validation",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "omitted-blob-row-40",
+      "layer": "offered-profile",
+      "base": "EXPECTED-PROFILE.json",
+      "changes": [
+        {
+          "op": "remove",
+          "path": "/members/40/blob"
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "external-member-approval",
+      "expected_stage": "complete offered profile validation",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "omitted-blob-row-41",
+      "layer": "offered-profile",
+      "base": "EXPECTED-PROFILE.json",
+      "changes": [
+        {
+          "op": "remove",
+          "path": "/members/41/blob"
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "external-member-approval",
+      "expected_stage": "complete offered profile validation",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "omitted-blob-row-42",
+      "layer": "offered-profile",
+      "base": "EXPECTED-PROFILE.json",
+      "changes": [
+        {
+          "op": "remove",
+          "path": "/members/42/blob"
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "external-member-approval",
+      "expected_stage": "complete offered profile validation",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "approval-equal-length-equal-parsed",
+      "layer": "external-object",
+      "base": "APPROVAL-ORIGINAL.json",
+      "changes": [
+        {
+          "op": "raw-fixture",
+          "path": "fixtures/equal-length-equal-parsed-unselected.json"
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "fixed external approval object differs",
+      "expected_stage": "fixed approval bytes/hash before decoding/projection",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "approval-canonical-reformatted",
+      "layer": "external-object",
+      "base": "APPROVAL-ORIGINAL.json",
+      "changes": [
+        {
+          "op": "serialize-compact-sorted-no-LF"
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "fixed external approval object differs",
+      "expected_stage": "fixed approval bytes/hash before decoding/projection",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "approval-extra-LF",
+      "layer": "external-object",
+      "base": "APPROVAL-ORIGINAL.json",
+      "changes": [
+        {
+          "op": "append-raw",
+          "hex": "0a"
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "fixed external approval object differs",
+      "expected_stage": "fixed approval bytes/hash before decoding/projection",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "approval-unknown-object",
+      "layer": "external-object",
+      "base": "APPROVAL-ORIGINAL.json",
+      "changes": [
+        {
+          "op": "replace-raw-byte",
+          "offset": 0,
+          "hex": "5b"
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "fixed external approval object differs",
+      "expected_stage": "fixed approval bytes/hash before decoding/projection",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "approval-raw-string",
+      "layer": "external-object",
+      "base": "APPROVAL-ORIGINAL.json",
+      "changes": [
+        {
+          "op": "response-type",
+          "type": "str"
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "fixed external approval object differs",
+      "expected_stage": "fixed approval bytes/hash before decoding/projection",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "approval-raw-bytearray",
+      "layer": "external-object",
+      "base": "APPROVAL-ORIGINAL.json",
+      "changes": [
+        {
+          "op": "response-type",
+          "type": "bytearray"
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "fixed external approval object differs",
+      "expected_stage": "fixed approval bytes/hash before decoding/projection",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "approval-changed-old-compiler-address",
+      "layer": "external-object",
+      "base": "APPROVAL-ORIGINAL.json",
+      "changes": [
+        {
+          "op": "set",
+          "path": "/compiler_revision",
+          "value": "5408a710bedab77964115d64e59d782ee22d65cc"
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "fixed external approval object differs",
+      "expected_stage": "exact selected raw record; altered parsed fields do not grant authority",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "approval-changed-same-body-old-address",
+      "layer": "external-object",
+      "base": "APPROVAL-ORIGINAL.json",
+      "changes": [
+        {
+          "op": "set",
+          "path": "/members/0/git",
+          "value": "5408a710bedab77964115d64e59d782ee22d65cc"
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "fixed external approval object differs",
+      "expected_stage": "exact selected raw record; altered parsed fields do not grant authority",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "approval-changed-bootstrap",
+      "layer": "external-object",
+      "base": "APPROVAL-ORIGINAL.json",
+      "changes": [
+        {
+          "op": "set",
+          "path": "/bootstrap/blob",
+          "value": "0000000000000000000000000000000000000000"
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "fixed external approval object differs",
+      "expected_stage": "exact selected raw record; altered parsed fields do not grant authority",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "approval-changed-query-owner",
+      "layer": "external-object",
+      "base": "APPROVAL-ORIGINAL.json",
+      "changes": [
+        {
+          "op": "set",
+          "path": "/query/build_revision",
+          "value": "0000000000000000000000000000000000000000"
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "fixed external approval object differs",
+      "expected_stage": "exact selected raw record; altered parsed fields do not grant authority",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "approval-changed-bool-size",
+      "layer": "external-object",
+      "base": "APPROVAL-ORIGINAL.json",
+      "changes": [
+        {
+          "op": "set",
+          "path": "/members/30/bytes",
+          "value": true
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "fixed external approval object differs",
+      "expected_stage": "exact selected raw record; altered parsed fields do not grant authority",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "approval-changed-integer-package",
+      "layer": "external-object",
+      "base": "APPROVAL-ORIGINAL.json",
+      "changes": [
+        {
+          "op": "set",
+          "path": "/members/0/package",
+          "value": 1
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "fixed external approval object differs",
+      "expected_stage": "exact selected raw record; altered parsed fields do not grant authority",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "approval-changed-bool-count",
+      "layer": "external-object",
+      "base": "APPROVAL-ORIGINAL.json",
+      "changes": [
+        {
+          "op": "set",
+          "path": "/member_count",
+          "value": true
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "fixed external approval object differs",
+      "expected_stage": "exact selected raw record; altered parsed fields do not grant authority",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "approval-changed-float-total",
+      "layer": "external-object",
+      "base": "APPROVAL-ORIGINAL.json",
+      "changes": [
+        {
+          "op": "set",
+          "path": "/source_bytes",
+          "value": 493674.0
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "fixed external approval object differs",
+      "expected_stage": "exact selected raw record; altered parsed fields do not grant authority",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "approval-changed-self-approval",
+      "layer": "external-object",
+      "base": "APPROVAL-ORIGINAL.json",
+      "changes": [
+        {
+          "op": "set",
+          "path": "/trust",
+          "value": "self-approved"
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "fixed external approval object differs",
+      "expected_stage": "exact selected raw record; altered parsed fields do not grant authority",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "row-package-float-zero",
+      "layer": "offered-profile",
+      "base": "EXPECTED-PROFILE.json",
+      "changes": [
+        {
+          "op": "set",
+          "path": "/members/30/package",
+          "value": 0.0
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "external-member-approval",
+      "expected_stage": "complete offered profile validation",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "approval-equal-profile-old-authored-sites-address",
+      "layer": "external-object",
+      "base": "APPROVAL-ORIGINAL.json",
+      "changes": [
+        {
+          "op": "raw-fixture",
+          "path": "fixtures/equal-profile-old-authored-sites-address.json"
+        }
+      ],
+      "expected": "refuse",
+      "expected_category": "fixed external approval object differs",
+      "expected_stage": "exact fixed record hash before projection or any batch lookup",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0,
+      "separate_from": "equal-length-equal-parsed indentation control",
+      "provenance": {
+        "module": "surface.compiler.authored_sites",
+        "selected_git": "ba0f27482f8a913a232a682c556bafc95e1cc716",
+        "unselected_git": "5408a710bedab77964115d64e59d782ee22d65cc",
+        "same_known_blob": "cd6418605ec5b89e80e1065b6f3390bdb14a02f9",
+        "equal_bytes": 15882,
+        "same_member_blobs": true,
+        "same_complete_profile_projection": true,
+        "same_complete_parsed_external_record": false,
+        "actual_Git_reads": 0,
+        "proof_boundary": "Root/peer supplied known source correspondence; this packet did not run Git"
+      }
+    }
+  ],
+  "strict_equality": "type-preserving complete key/list equality; no sorting/coercion of offered list; reject bool as integer",
+  "adjacency": "each refusal follows a fresh exact positive during future tests; report both, no all([]) pass",
+  "capture_and_profile_identity_calls": 0
+}

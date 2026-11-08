@@ -1,0 +1,80 @@
+{
+  "schema": "parser95df-pre-code-copy-controls/1",
+  "status": "UNRUN before recipe code",
+  "baseline": "full exact approved() tuple and EXPECTED-PROFILE.json",
+  "controls": [
+    {
+      "id": "caller-profile-member-mutation",
+      "mutate_return": "profile",
+      "changes": [
+        {
+          "op": "set",
+          "path": "/members/30/blob",
+          "value": "0000000000000000000000000000000000000000"
+        }
+      ],
+      "expected": "subsequent approved() returns original full record/profile/raw; verify exact original offered profile still accepts"
+    },
+    {
+      "id": "caller-profile-namespaces-mutation",
+      "mutate_return": "profile",
+      "changes": [
+        {
+          "op": "append",
+          "path": "/namespaces",
+          "value": "extra"
+        }
+      ],
+      "expected": "subsequent original four-field profile remains unchanged"
+    },
+    {
+      "id": "caller-record-member-mutation",
+      "mutate_return": "record",
+      "changes": [
+        {
+          "op": "set",
+          "path": "/members/30/git",
+          "value": "0000000000000000000000000000000000000000"
+        }
+      ],
+      "expected": "subsequent read addresses and record remain the original44 sequence"
+    },
+    {
+      "id": "caller-record-bootstrap-mutation",
+      "mutate_return": "record",
+      "changes": [
+        {
+          "op": "set",
+          "path": "/bootstrap/blob",
+          "value": "0000000000000000000000000000000000000000"
+        }
+      ],
+      "expected": "subsequent record/profile/raw and bootstrap address remain unchanged"
+    },
+    {
+      "id": "verify-positive-no-input-mutation",
+      "mutate_return": null,
+      "changes": [],
+      "expected": "verify_offered_profile returns None; offered full profile recursively unchanged"
+    },
+    {
+      "id": "verify-refusal-no-input-mutation",
+      "mutate_return": null,
+      "changes": [
+        {
+          "op": "set",
+          "path": "/members/30/package",
+          "value": 0
+        }
+      ],
+      "expected": "external-member-approval; offered invalid profile recursively unchanged"
+    }
+  ],
+  "all_effects": {
+    "actual_processes": 0,
+    "encoder": 0,
+    "Source_policy_helper_worker_imports": 0,
+    "network": 0
+  },
+  "limits": "Fresh-call isolation is required. No unnecessary no-alias-within-the-same-tuple restriction is imposed."
+}

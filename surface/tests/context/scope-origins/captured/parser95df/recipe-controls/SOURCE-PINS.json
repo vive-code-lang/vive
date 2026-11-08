@@ -1,0 +1,98 @@
+{
+  "schema": "parser95df-controls-primary-source-reads/1",
+  "fixed_external_approval": {
+    "git": "3137b7300f52f69458f502fbaa36168aa303bb16",
+    "path": "surface/tests/context/scope-origins/captured/parser95df/approval.json",
+    "bytes": 15882,
+    "blob": "b986224d996956bfdb54d78f4b0e4f695f54675c"
+  },
+  "source_reads": [
+    {
+      "path": "surface/tests/context/scope-origins/captured/parser95df/approval.json",
+      "bytes": 15882,
+      "blob": "b986224d996956bfdb54d78f4b0e4f695f54675c",
+      "sha256": "8a88a7449ac0043bbf71b9d31c4ebe84e3c85bc9e6b22f2af250d2d4b748ecf7"
+    },
+    {
+      "path": "surface/tests/context/scope-origins/captured/parser95df/profile_data.py",
+      "bytes": 4889,
+      "blob": "d263b3788a793b035bb6d30f0d999b8953c81939",
+      "sha256": "6df2b22988fd6f7a90738524454ee1572254fbc39f9b7d2e36f259fd9cd8278f"
+    },
+    {
+      "path": "surface/tests/context/scope-origins/captured/parser95df/README.md",
+      "bytes": 2499,
+      "blob": "ed06174ca42bc1df31ffc425abb4d3187ba5dfbf",
+      "sha256": "bb6679758a7fb2470ba0e51b9bfdfcce33bc968d2aca4174fd64dc7ca6fcb792"
+    },
+    {
+      "path": "surface/tests/context/scope-origins/captured/parser95df/APPROVAL.md",
+      "bytes": 1553,
+      "blob": "95b687ab3b2165ee9bb34e466230a82bbe53a5a1",
+      "sha256": "b4b733ac70aa6ad38e0872136b650438455982aa0491ef0a8da425a748ceb246"
+    },
+    {
+      "path": "surface/tests/context/scope-origins/captured/parser95df/MANUAL-FREEZE.json",
+      "bytes": 1103,
+      "blob": "f89d63d29c19bb30965b463040c6fe41817cbc8e",
+      "sha256": "62aedf0a0576b36baa5897189bb80385f27e190537f7de23c2484b0690ee0463"
+    },
+    {
+      "path": "surface/tests/context/scope-origins/captured/parser95df/DIAGNOSTICS.json",
+      "bytes": 22191,
+      "blob": "962f597c45e468fc6fea5ee20035f753574f1155",
+      "sha256": "d4e36199902e9531cc445141f5ee760062a2efcd8826a03e916600900eceef33"
+    },
+    {
+      "path": "surface/tests/context/scope-origins/captured/parser95df/VALID.json",
+      "bytes": 7311,
+      "blob": "d3a20817b30150d982bdf974fde3b38cc1c093ac",
+      "sha256": "59c23e80dfaf61ba6a35a1f233a32ce9677a321c6649d021bd7c3c2a6b0d01c3"
+    },
+    {
+      "path": "surface/tests/context/scope-origins/captured/parser95df/BUDGETS.json",
+      "bytes": 9576,
+      "blob": "b17cc163c1cab17bd2f7284fdb7b56db5940baeb",
+      "sha256": "9a0b7cc7083de866dce8115c3a7d1b9276e00f28680b97e7835a76be101ccce3"
+    },
+    {
+      "path": "surface/tests/context/scope-origins/captured/parser95df/PATH-BINDING-ADDENDUM.json",
+      "bytes": 2062,
+      "blob": "26d0297c5ca7d9e7fa179df7fc63a7ac16e0ca84",
+      "sha256": "50bb59e577a00004868e84f8c24a5eb3a1e4104129a4beca038b2b69cc92fd5a"
+    },
+    {
+      "path": "surface/tests/context/scope-origins/captured/approval.json",
+      "bytes": 15970,
+      "blob": "86beba47be8d0527f4b827c1cded92b6558d9323",
+      "sha256": "908ff2d397654e96b6dfa3a6edff8cb02b9373dcbb03a86312e1f71592268c25"
+    },
+    {
+      "path": "surface/tests/context/scope-origins/captured/late/installation.py",
+      "bytes": 11014,
+      "blob": "7b11298a432227a83a6a804bc00845c4c7dede69",
+      "sha256": "a991db49a6190fd487eb969fe903fb7c34bccff3e02495591a6fffb16be8c243"
+    },
+    {
+      "path": "surface/tests/context/scope-origins/captured/late/RECIPE.md",
+      "bytes": 6003,
+      "blob": "7262b52d272caaa462b43e3045f18c789830dbad",
+      "sha256": "862622626f03ce3d23b7dbb263cc2fa3aa29ae06a933ab3012dfb4611399b08b"
+    },
+    {
+      "path": "surface/tests/context/scope-origins/captured/late/RECIPE-HOLDOUTS.json",
+      "bytes": 17272,
+      "blob": "a835be2a9ca951fde8fecd147284bb89c5afd71c",
+      "sha256": "5783b1a34791dc84e14da82a26b8cc394507d85294526659608ffdc3e8196778"
+    },
+    {
+      "path": "surface/tests/context/scope-origins/captured/late/RECIPE-EXTRA.json",
+      "bytes": 1433,
+      "blob": "7ee22d2ba64ff73affd56f847cafe71556c29423",
+      "sha256": "fda916f65dac7ddf74d79122f8938e164597ea9d893d14754323e1cb0364f8dd"
+    }
+  ],
+  "source_Git_query_calls": 0,
+  "source_imports": 0,
+  "limits": "Fixed external Root approval/address is authority. Other rows record read bytes only; no unqueried Git/source revision is fabricated."
+}
