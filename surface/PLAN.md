@@ -1921,6 +1921,8 @@ pins and scopes distinct; broader causal groups remain open. Next connect the
 ordinary checked inspection to owned Git per-body/interface IDs, the immutable
 provider pair and fresh captured facts. Qualify the request-owned runner, selected
 failure loaded sets and final refresh before exposing public custody context.
+Keep [nested request cancellation](../docs/research/async-operation-contracts.md#nested-requests-parent-exit-does-not-settle-child-work)
+separate: worker-group cleanup does not settle a query in another session.
 Then test actual edited bodies and complete failure-inclusive costs. Private
 component tests or saved replies do not complete these public gates or establish
 the minimum 2× result.

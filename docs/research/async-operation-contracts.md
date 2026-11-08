@@ -41,7 +41,8 @@ while the caller enters group cleanup. A later signal using that released numeri
 identity is not justified by the original ownership. No actual PID-reuse incident
 was observed. The separate [Linux helper](../../surface/tests/cross_layer/LINUX-PROCESSES.md)
 at `fb8bf7aeb` keeps IO workers from reaping and passes twelve deterministic fake
-tests; its real OS qualification remains separate.
+tests. The separately bounded [OS smoke](../../surface/tests/cross_layer/process-smoke/README.md)
+now passes; its scope remains distinct from general request-tree cleanup.
 
 For the prospective S1 process profile, keep these facts distinct:
 
@@ -62,6 +63,50 @@ shortening source syntax. [waitid semantics](https://man7.org/linux/man-pages/ma
 Use the descendant-held-pipe, interruption and already-exited-leader cases as
 S5 adapter holdouts. This adds a research case to the existing S1/S5 sequence;
 it selects no portable runtime, new Core operation or Surface process syntax.
+
+### Nested requests: parent exit does not settle child work
+
+A second source review on 2026-11-08 found a cancellation gap in the custody
+qualification tooling. The [outer helper](https://github.com/vive-code-lang/vive/blob/6861d291e8555c7aff020eef00c99961dff605e4/surface/tools/linux_processes.py#L52)
+starts a worker session and kills that worker group on timeout or interruption.
+The [captured query supervisor](https://github.com/vive-code-lang/vive/blob/eff28c08313aff05e133bcaa17e673047f3c84f8/surface/tools/sealed_query.py#L224)
+starts its query in another session. Its deadline and cleanup run in the worker.
+These remain separately owned scopes even though one process launched the other.
+Python's [`start_new_session` contract](https://docs.python.org/3.12/library/subprocess.html#subprocess.Popen),
+Linux [`setsid`](https://man7.org/linux/man-pages/man2/setsid.2.html) and
+[group signalling](https://man7.org/linux/man-pages/man2/kill.2.html) explain the
+boundary: signalling one group does not select a new group created below it.
+
+If the outer helper kills the worker before its query cleanup, the query can
+outlive that supervisor. The query's 120-second limit is enforced by the Python
+parent; it is not a timer independently installed in the native query. A hard
+kill cannot run that parent's cleanup handler.
+[Linux signal semantics](https://man7.org/linux/man-pages/man7/signal.7.html)
+therefore support a source-level counterexample, not evidence of an observed
+orphaned query. No runtime cancellation incident was reproduced in this review.
+Closing a pipe or waiting for only the worker supplies no missing settlement.
+
+| Observation | Duty still requiring evidence |
+| --- | --- |
+| Worker group signalled | Settle any separately owned query session |
+| Worker reaped | Observe the query's termination through owned identity |
+| Ordinary query call completes | Preserve interruption/failure cases as separate gates |
+
+For S1, add this transfer boundary to the process-resource histories: launching
+work in another session must retain an explicit cleanup/observation obligation.
+For S5, freeze three controlled OS cases before implementation: adjacent normal
+completion, outer timeout after verified query readiness, and interruption after
+the same readiness. A quiet query-shaped fixture needs a self-termination
+fallback and an isolated supervisor with kernel-established ownership for every
+wait and cleanup. An unowned PID or command-line match is insufficient.
+
+Evaluate request-wide containment or independently supervised child ownership
+before claiming robust cancellation. Cooperative signalling can help Python
+unwind but needs its own hard-fallback analysis. Any change to the captured query
+requires a new approval/profile; preserve historical `865b`/`091` bytes and
+receipts. The planned stdin-runner positives may establish their bounded success
+path with group-scoped limits. They cannot establish request-wide cleanup,
+native correctness, new language admission or the minimum agent-cost target.
 
 ## Findings from the implementation
 
