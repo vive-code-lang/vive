@@ -1,12 +1,17 @@
-# Candidate: selected context from the same checked snapshot
+# Selected context: implementation and retained screens
+
+**Current status:** `7368fc518` exposes the existing reply shape through opt-in
+provider-bound `edit inspect --context`. Defaults and revision definitions stay
+unchanged. This supplies one coherent inspection; the historical cost screens
+below do not establish a cheaper complete authoring task or custody facts.
 
 Compiled queries improve validation latency; they do not establish the minimum
 whole-agent token gate. Next compare optional selected context with the existing
 full-source disclosure, using the already implemented `context.describe`.
 Do not invent another type checker, a second language or an effect summary.
 
-First keep this in the internal inspection API. The normal reply and public
-command stay unchanged. When requested, derive context from the **same** checked
+The initial stage kept this in the internal inspection API and preserved the
+normal reply. When requested, derive context from the **same** checked
 Surface graph and captured Core interface used by inspection. Do not launch an
 extra query or reread an unbound provider to reconstruct facts. Finish the same
 provider/Surface freshness checks after constructing context.
@@ -64,7 +69,7 @@ bodies, task intent, test schemas, teaching, reasoning and repairs; it is not
 behavior-equivalent to complete disclosure. The small per-case wins therefore
 do not select this format or establish any whole-agent saving.
 
-Keep the implementation internal and default off. This agrees with the earlier
+That first screen kept the implementation internal and default off, agreeing with the earlier
 [module-context losses](../modules/reuse/README.md) and
 [batching screen](../context-reuse/README.md): first use ordinary source delivery
 and batching as controls. Avoid another compact protocol justified only by
@@ -83,3 +88,37 @@ The validator checks actual exchanges, complete counted payloads, all four
 cases and both tokenizers. Regression mutations reject missing queries/cases,
 hidden provider/adapter source, altered bodies, weakened boundaries and
 optimistic totals. These are evidence-integrity checks, not a compiler proof.
+
+## Separate historical screen: joining two inspection replies
+
+A later offline recount selects four successful states from Surface producer
+`3f66d20ce`, with historical Core tools `15e1c040f`. Each has ordinary inspection,
+standalone context and direct contextual inspection replies. The combined call
+is the historical adapter, rather than the new public CLI flag.
+
+| Encoding | Two standalone replies | Joined inspection | Response reduction |
+| --- | ---: | ---: | ---: |
+| `o200k_base` | 2,169 | 2,050 | 5.49% |
+| `cl100k_base` | 2,119 | 2,003 | 5.47% |
+
+An independent tiktoken 0.12.0 recount reproduces these totals and checks all
+twelve complete stdout strings, shared fields and saved input associations.
+The 170,240-byte retained gzip matches Git blob
+`cab442ca6378947a24f82bf8201545d4ccda1f66`. The
+[exact pins and recount](https://github.com/vive-code-lang/vive/issues/307#issuecomment-6715768469)
+identify the historical input; this check verified Git/local-member bytes without
+redownloading the enclosing release asset.
+
+The ordinary inspection fields and shared context values match. Standalone
+context carries a Source-only revision; the combined inspection uses its
+provider-bound revision and does not separately retain the Source-only token.
+These tokens are not interchangeable, and the join is not lossless concatenation
+compression. Hypothetically deleting only the equal nested body saves another
+54 tokens in each encoding. The public reply shape remains unchanged.
+
+This denominator is two successful response bodies, whereas the earlier screen
+compares selected context with full-source disclosure. Keep both results and
+their different scopes. Requests, schemas, reasoning, failures, retries, repairs,
+additional retrieval and provider billing are excluded here. No whole-agent,
+minimum 2×, query-count or latency result follows. The next real worker-repair
+cohort must charge all required retrieval and failures against fair Core controls.
