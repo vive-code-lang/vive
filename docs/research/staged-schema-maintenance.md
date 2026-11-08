@@ -68,9 +68,14 @@ flush, sync and close remain separate observable primitives. It must not hide
 the expected-count comparison, ordering policy or result decision.
 
 Bind the expected count to the installed input bytes for both candidates. The
-proposed adapter maps zero-with-error differently from C's `count == N` for a
-hypothetical zero-byte input. Select the nonempty business-input boundary or
-repair that mapping before claiming a wider Count-domain correspondence.
+first adapter mapped zero-with-error differently from C's `count == N` for a
+hypothetical zero-byte input. Independent review prompted a source-only revision:
+the adapter now forwards every raw count and never calls `ferror`. Zero of zero
+therefore reaches flush/sync/close; zero of 28 closes and refuses. A rejected
+write tag belongs to separate typed-provider controls. The original proposal's
+write-level-error interpretation is historical; freeze revised histories before
+execution. This source correction is not runtime qualification or admission of
+empty SDL as a database business input.
 
 Charge the provider, adapters, requests, source retrieval, context, failed
 attempts, repairs and verification. With shared source cost P, Surface source S
