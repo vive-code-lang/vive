@@ -1,0 +1,67 @@
+{
+  "schema": "vive-owned-capsule-literals/1",
+  "contract_revision": "6d8c69238e4f3f5c19d52cd17fcf2436eaa309ed",
+  "scope": "Independently authored expected data, sealed before codec source; not recorded producer execution",
+  "cases": [
+    {
+      "id": "M01-crlf-owner",
+      "files": {
+        "capsule": {
+          "path": "fixtures/M01-crlf-owner/capsule.jsonl",
+          "bytes": 12328,
+          "blob": "35d4afb99d88ecd2de9bdb7b8dd7e9f767974ee7"
+        },
+        "wire": {
+          "path": "fixtures/M01-crlf-owner/wire.jsonl",
+          "bytes": 8856,
+          "blob": "8443513a86ef8f05d8b7121d6c1191e24f6e117a"
+        },
+        "focus": {
+          "path": "fixtures/M01-crlf-owner/focus.jsonl",
+          "bytes": 865,
+          "blob": "10cf74cd7a91f27b1fbd6e1ff5e3fa10e87e0d87"
+        }
+      }
+    },
+    {
+      "id": "M02-shadow",
+      "files": {
+        "capsule": {
+          "path": "fixtures/M02-shadow/capsule.jsonl",
+          "bytes": 12078,
+          "blob": "bf8f84f12486c357d21f49fd698971881bb6633a"
+        },
+        "wire": {
+          "path": "fixtures/M02-shadow/wire.jsonl",
+          "bytes": 9199,
+          "blob": "ac3fcda0d25c24b709e1f48f34c4c8f65395af56"
+        },
+        "focus": {
+          "path": "fixtures/M02-shadow/focus.jsonl",
+          "bytes": 899,
+          "blob": "1c2c18279e8414a31b7a71e6e9c0713e5480a4d5"
+        }
+      }
+    },
+    {
+      "id": "M03-active-empty-loop",
+      "files": {
+        "capsule": {
+          "path": "fixtures/M03-active-empty-loop/capsule.jsonl",
+          "bytes": 11225,
+          "blob": "cebe3c1c9ca11d842aa80b57c9814190af1b937e"
+        },
+        "wire": {
+          "path": "fixtures/M03-active-empty-loop/wire.jsonl",
+          "bytes": 8467,
+          "blob": "62129e49de6122e614164a14633ef765da4f9662"
+        },
+        "focus": {
+          "path": "fixtures/M03-active-empty-loop/focus.jsonl",
+          "bytes": 876,
+          "blob": "f5c00b7999dc122b2de7d637b936bb2b5ea4b33f"
+        }
+      }
+    }
+  ]
+}

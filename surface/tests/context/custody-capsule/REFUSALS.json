@@ -1,0 +1,37 @@
+{
+  "schema": "independent-capsule-refusal-recipes/1",
+  "status": "Before codec source/execution; isolated data or trusted-store faults",
+  "baseline": "M01-crlf-owner",
+  "cases": [
+    {"id":"N01-empty-scope","operation":"prepare scope is empty string","phase":"precondition","reason":"scope"},
+    {"id":"N02-nonascii-scope","operation":"prepare scope is café","phase":"precondition","reason":"scope"},
+    {"id":"N03-observation-extra","operation":"add unknown key to closed nine-field observation","phase":"precondition","reason":"record"},
+    {"id":"N04-header-count","operation":"change expected_header.configured_members from43 to44 (still a valid integer); W unchanged","phase":"precondition","reason":"association"},
+    {"id":"N05-interface-bool","operation":"change interface.future_capsule_control.flag from true to 1; W interface byte count unchanged","phase":"precondition","reason":"association"},
+    {"id":"N06-provider-order","operation":"reverse owned provider row order; W unchanged","phase":"precondition","reason":"association"},
+    {"id":"N07-request-source","operation":"change observation.request.source; W requested source unchanged","phase":"precondition","reason":"association"},
+    {"id":"N08-function-name","operation":"change observation.function.name from worker to absent_worker","phase":"precondition","reason":"association"},
+    {"id":"N09-codepoint-bool","operation":"body_offsets[0] becomes true","phase":"precondition","reason":"record"},
+    {"id":"N10-graph-policy","operation":"change W dependencies source_graph_limits.modules32 to33; owned independent policy remains32","phase":"precondition","reason":"association"},
+    {"id":"N11-whole-W","operation":"change W result.facts.site.head_span from[14,3,14,5] to[14,4,14,6]; owned selected head_span remains[14,3,14,5]","phase":"precondition","reason":"association","note":"An actual selection/source association violation, not a coherent different valid fact which serialization cannot authenticate."},
+    {"id":"N12-wire-over","operation":"append enough in-line spaces before W's terminal LF to make16385 bytes","phase":"precondition","reason":"budget"},
+    {"id":"N13-capsule-over","operation":"unknown retained legacy metadata pads otherwise valid R to32769 bytes","phase":"format","reason":"budget"},
+    {"id":"N14-expanded-tag","operation":"qualified formatter returns expanded fallback instead of mandatory compact tag","phase":"format","reason":"format"},
+    {"id":"N15-ref-bool-count","operation":"lookup scoped reference bytes becomes true","phase":"lookup","reason":"record"},
+    {"id":"N16-ref-wrong-scope","operation":"lookup caller scope differs from reference scope","phase":"lookup","reason":"scope"},
+    {"id":"N17-absent-record","operation":"known-shaped reference; store read_receipt raises KeyError","phase":"lookup","reason":"lookup-missing"},
+    {"id":"N18-digest-mismatch","operation":"store returns baseline capsule bytes under a different requested digest","phase":"lookup","reason":"lookup-mismatch"},
+    {"id":"N19-missing-wire","operation":"record present and correct; read_wire raises KeyError","phase":"lookup","reason":"lookup-missing"},
+    {"id":"N20-stage-write","operation":"first staged write raises selected OSError","phase":"store","reason":"store-write","cause":"identical original OSError chained"},
+    {"id":"N21-staged-readback","operation":"staged read returns changed exact bytes","phase":"store","reason":"store-readback"},
+    {"id":"N22-commit","operation":"commit raises selected OSError","phase":"store","reason":"store-commit","cause":"identical original OSError chained"},
+    {"id":"N23-committed-readback","operation":"commit completes but committed read raises KeyError","phase":"store","reason":"store-readback"},
+    {"id":"N24-durability","operation":"objects published but durability_confirmed false; selected directory fsync OSError retained by adapter","phase":"store","reason":"durability-unconfirmed","note":"No focus/ref success and no invented rollback/deletion; historical lookup may still succeed on published bytes."}
+  ],
+  "limits": [
+    "No refusal for merely constructor-created coherent data or unchanged offered Git ID with same-length comment edit",
+    "No execution/freshness proof or Source diagnostics asserted by codec",
+    "Incidental exceptions never qualify as intended refusal",
+    "C04 primitive focus-framing ceiling remains separate from full-observation reachability"
+  ]
+}
