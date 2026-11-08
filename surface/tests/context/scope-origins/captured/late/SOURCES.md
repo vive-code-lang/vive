@@ -11,6 +11,7 @@ and byte recovery; no worker has been imported or executed.
 | Control | Known source | Bytes | Git blob |
 | --- | --- | ---: | --- |
 | N06 | [Source LF](worker_source_bytes.py) | 19,256 | `9758dc771fad17788fb6eacd1cd0cdb157d5be16` |
+| N07 | [Import retarget](worker_import_retarget.py) | 22,800 | `8889adf55f486bfe8a4fab95a7a723018b033cb7` |
 
 The fixed two mode roots, exact six-key request and original whole-Source bytes
 are prerequisites. Filesystem mutations use owned canonical directory FDs,
@@ -27,3 +28,9 @@ and controller before encoding or execution. Unknown slots in the original
 manual remain historical unmet gates; later approval records must name their
 known source commits explicitly. Keep the full replies, limits and
 [postconditions](POSTSTATES.md); no public context or native guarantee follows.
+
+N07 retains both regular referents and exact initial/final entry sets. It creates
+a fresh fixed B link while A still exists, then replaces only the selected alias
+atomically. Directory device/inode/mode stay fixed; size/timestamps are not
+predicted equal. Unexpected failure residue stays failed-attempt evidence; no
+preexisting node is deleted.
