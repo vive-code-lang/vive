@@ -1,0 +1,463 @@
+{
+  "schema": "Root-late-origin-execution/1",
+  "artifacts": "/home/shahzad/~~/vive/.local/object-model-research/late-origin-workers-01",
+  "case_roots": [
+    "/tmp/vive-origin-n06-source-bytes-20261107-m0",
+    "/tmp/vive-origin-n06-source-bytes-20261107-m1",
+    "/tmp/vive-origin-n07-import-retarget-20261107-m0",
+    "/tmp/vive-origin-n07-import-retarget-20261107-m1",
+    "/tmp/vive-origin-n09-late-module-loader-20261107-m0",
+    "/tmp/vive-origin-n09-late-module-loader-20261107-m1",
+    "/tmp/vive-origin-n10-late-single-owner-20261107-m0",
+    "/tmp/vive-origin-n10-late-single-owner-20261107-m1"
+  ],
+  "receiver": {
+    "git": "210abbe0369c85bc5d4db0446754f797e4a934df",
+    "path": "surface/tests/context/scope-origins/captured/late/receiver.py",
+    "bytes": 7472,
+    "blob": "f422ac7dbf6c9a94d6e526332d0c8dd1eb7dae08"
+  },
+  "encoding_selection": {
+    "git": "a7e6ffbc04989381679a97922c1a4c978e97e2c4",
+    "path": "surface/tests/context/scope-origins/captured/late/encoding-selection.json",
+    "bytes": 3862,
+    "blob": "a6e015c3a5f34eba5d35c6f2e0489f0ec7e2a28a"
+  },
+  "encoding_receipt": {
+    "path": "/tmp/vive-origin-late-encodings-20261108-01/receipt.json",
+    "bytes": 71773,
+    "blob": "5c00592d2143d453df970192add2fdb0714039ad",
+    "identity": [
+      2096,
+      3492042,
+      71773,
+      1794106468569769904,
+      1794106468569769904,
+      33188
+    ]
+  },
+  "process_approval": {
+    "git": "9f0965290b976fcf078c164bea7a1db35812a1ff",
+    "path": "surface/tests/cross_layer/process-smoke/approval.json",
+    "bytes": 2076,
+    "blob": "f3b1d26cf8ffc257fed68ca4a40b4d8d8edf37c7"
+  },
+  "interpreter": {
+    "invocation": "/usr/sbin/python3",
+    "canonical": "/usr/bin/python3.12",
+    "bytes": 14384,
+    "blob": "528d52e205e04d36c5e1bda8feab96665636be10",
+    "identity": [
+      2096,
+      231380,
+      14384,
+      1727781350000000000,
+      1777376190380155796,
+      33261
+    ],
+    "logical_identity": [
+      2096,
+      228743,
+      10,
+      1727781350000000000,
+      1777376178348158703,
+      41471
+    ]
+  },
+  "query": {
+    "artifact": {
+      "path": "/home/shahzad/~~/vive/docs/research/results/surface-custody-context/sealed-query/normal/inputs/declarations.elf",
+      "bytes": 37839408,
+      "blob": "720751b17e2af30bb204c480952f007eec9962aa",
+      "identity": [
+        2096,
+        3226408,
+        37839408,
+        1794069844368394279,
+        1794069844368394279,
+        33188
+      ]
+    },
+    "build_record": {
+      "path": "/home/shahzad/~~/vive/docs/research/results/surface-custody-context/integration/core-integration-private-groups/query-build-record.json",
+      "bytes": 106884,
+      "blob": "94f750fb6cdd88930206e962e282fb6b2fd83474",
+      "identity": [
+        2096,
+        3226160,
+        106884,
+        1794069841986121357,
+        1794069841986121357,
+        33188
+      ]
+    }
+  },
+  "installations": {
+    "healthy": {
+      "directory": "/home/shahzad/~~/vive/.local/object-model-research/scoped-origin-positive-01/installation",
+      "directory_identity": [
+        2096,
+        3228515,
+        4096,
+        1794072405829399659,
+        1794072405829399659,
+        16877
+      ],
+      "files": {
+        "approval.json": {
+          "bytes": 15970,
+          "blob": "86beba47be8d0527f4b827c1cded92b6558d9323",
+          "identity": [
+            2096,
+            3234347,
+            15970,
+            1794072405829399659,
+            1794072405829399659,
+            33188
+          ]
+        },
+        "bundle.json": {
+          "bytes": 661474,
+          "blob": "576c1ece7151e1662e5836572f9591ae8c71752e",
+          "identity": [
+            2096,
+            3234343,
+            661474,
+            1794072405828342327,
+            1794072405828342327,
+            33188
+          ]
+        },
+        "captured_loader.py": {
+          "bytes": 9766,
+          "blob": "ba1ca5fe1d561ee85f720184e3cc8fb20169b805",
+          "identity": [
+            2096,
+            3234349,
+            9766,
+            1794072405829471348,
+            1794072405829471348,
+            33188
+          ]
+        },
+        "manifest.json": {
+          "bytes": 14804,
+          "blob": "e9dd5e1ac948ebedbb1ff402c5875d59a3a04946",
+          "identity": [
+            2096,
+            3234345,
+            14804,
+            1794072405829271979,
+            1794072405829271979,
+            33188
+          ]
+        },
+        "profile.json": {
+          "bytes": 8520,
+          "blob": "bbccfdbcb335f9e673a036ca8d3a8841230d4fcd",
+          "identity": [
+            2096,
+            3234340,
+            8520,
+            1794072405825856316,
+            1794072405825856316,
+            33188
+          ]
+        }
+      }
+    },
+    "N06-source-bytes": {
+      "directory": "/tmp/vive-origin-late-encodings-20261108-01/N06-source-bytes/installation",
+      "directory_identity": [
+        2096,
+        3492244,
+        4096,
+        1794106464589898701,
+        1794106464589898701,
+        16877
+      ],
+      "files": {
+        "approval.json": {
+          "bytes": 16164,
+          "blob": "2f1c8231835db699b4eeb24241303c20e1f0a5b9",
+          "identity": [
+            2096,
+            3492250,
+            16164,
+            1794106464589898701,
+            1794106464589898701,
+            33188
+          ]
+        },
+        "bundle.json": {
+          "bytes": 667890,
+          "blob": "382cb779298232ec3ea6eefa7f1e7b650fe5f11e",
+          "identity": [
+            2096,
+            3492247,
+            667890,
+            1794106464589194833,
+            1794106464589194833,
+            33188
+          ]
+        },
+        "captured_loader.py": {
+          "bytes": 9766,
+          "blob": "ba1ca5fe1d561ee85f720184e3cc8fb20169b805",
+          "identity": [
+            2096,
+            3492251,
+            9766,
+            1794106464589931598,
+            1794106464589931598,
+            33188
+          ]
+        },
+        "manifest.json": {
+          "bytes": 14878,
+          "blob": "24ddd01fdc0a5bfc05bc486f1d2be056df26a135",
+          "identity": [
+            2096,
+            3492248,
+            14878,
+            1794106464589856840,
+            1794106464589856840,
+            33188
+          ]
+        },
+        "profile.json": {
+          "bytes": 8520,
+          "blob": "06549c7a1324a03b8b4b4dbeb0c86868e8109b18",
+          "identity": [
+            2096,
+            3492246,
+            8520,
+            1794106464587041023,
+            1794106464587041023,
+            33188
+          ]
+        }
+      }
+    },
+    "N07-import-retarget": {
+      "directory": "/tmp/vive-origin-late-encodings-20261108-01/N07-import-retarget/installation",
+      "directory_identity": [
+        2096,
+        3492254,
+        4096,
+        1794106464930358570,
+        1794106464930358570,
+        16877
+      ],
+      "files": {
+        "approval.json": {
+          "bytes": 16170,
+          "blob": "1f2749101c30a889f1100f75e1482390ee19a282",
+          "identity": [
+            2096,
+            3492259,
+            16170,
+            1794106464930358570,
+            1794106464930358570,
+            33188
+          ]
+        },
+        "bundle.json": {
+          "bytes": 672614,
+          "blob": "a7f1035af8dc08cd3987adfaf45b12a7d5ac9007",
+          "identity": [
+            2096,
+            3492257,
+            672614,
+            1794106464929279252,
+            1794106464929279252,
+            33188
+          ]
+        },
+        "captured_loader.py": {
+          "bytes": 9766,
+          "blob": "ba1ca5fe1d561ee85f720184e3cc8fb20169b805",
+          "identity": [
+            2096,
+            3492260,
+            9766,
+            1794106464930423298,
+            1794106464930423298,
+            33188
+          ]
+        },
+        "manifest.json": {
+          "bytes": 14887,
+          "blob": "49244c86439f0fc6bef8f87ac3efc7e481fefb2d",
+          "identity": [
+            2096,
+            3492258,
+            14887,
+            1794106464930223383,
+            1794106464930223383,
+            33188
+          ]
+        },
+        "profile.json": {
+          "bytes": 8520,
+          "blob": "3ccd1af1e8b202067ef4ca3676bc45e740ebcfec",
+          "identity": [
+            2096,
+            3492256,
+            8520,
+            1794106464926973203,
+            1794106464926973203,
+            33188
+          ]
+        }
+      }
+    },
+    "N09-late-module-loader": {
+      "directory": "/tmp/vive-origin-late-encodings-20261108-01/N09-late-module-loader/installation",
+      "directory_identity": [
+        2096,
+        3492262,
+        4096,
+        1794106465229519933,
+        1794106465229519933,
+        16877
+      ],
+      "files": {
+        "approval.json": {
+          "bytes": 16171,
+          "blob": "af9b60a8ab037a2a7b43f7dedb329febe9f1ea02",
+          "identity": [
+            2096,
+            3492266,
+            16171,
+            1794106465229519933,
+            1794106465229519933,
+            33188
+          ]
+        },
+        "bundle.json": {
+          "bytes": 663934,
+          "blob": "6d79e44287aa7bcf1c77e3996d922f0a68aff9a4",
+          "identity": [
+            2096,
+            3492264,
+            663934,
+            1794106465228773064,
+            1794106465228773064,
+            33188
+          ]
+        },
+        "captured_loader.py": {
+          "bytes": 9766,
+          "blob": "ba1ca5fe1d561ee85f720184e3cc8fb20169b805",
+          "identity": [
+            2096,
+            3492267,
+            9766,
+            1794106465229552975,
+            1794106465229552975,
+            33188
+          ]
+        },
+        "manifest.json": {
+          "bytes": 14891,
+          "blob": "ff6b083b926a4bb7341b4f0a6d887186f7d4f8ab",
+          "identity": [
+            2096,
+            3492265,
+            14891,
+            1794106465229475437,
+            1794106465229475437,
+            33188
+          ]
+        },
+        "profile.json": {
+          "bytes": 8520,
+          "blob": "17bb47d19268bc0052ca196ef7aa6e8aae7ad00a",
+          "identity": [
+            2096,
+            3492263,
+            8520,
+            1794106465226692922,
+            1794106465226692922,
+            33188
+          ]
+        }
+      }
+    },
+    "N10-late-single-owner": {
+      "directory": "/tmp/vive-origin-late-encodings-20261108-01/N10-late-single-owner/installation",
+      "directory_identity": [
+        2096,
+        3492270,
+        4096,
+        1794106465510443981,
+        1794106465510443981,
+        16877
+      ],
+      "files": {
+        "approval.json": {
+          "bytes": 16169,
+          "blob": "7e248717924d1749e68b3f416e0040775bc92fdd",
+          "identity": [
+            2096,
+            3492276,
+            16169,
+            1794106465510443981,
+            1794106465510443981,
+            33188
+          ]
+        },
+        "bundle.json": {
+          "bytes": 664010,
+          "blob": "ab4c405d7a4075ba5df745df63e97e4b1e7c5453",
+          "identity": [
+            2096,
+            3492273,
+            664010,
+            1794106465509805096,
+            1794106465509805096,
+            33188
+          ]
+        },
+        "captured_loader.py": {
+          "bytes": 9766,
+          "blob": "ba1ca5fe1d561ee85f720184e3cc8fb20169b805",
+          "identity": [
+            2096,
+            3492277,
+            9766,
+            1794106465510472768,
+            1794106465510472768,
+            33188
+          ]
+        },
+        "manifest.json": {
+          "bytes": 14888,
+          "blob": "d7657d99bb4d578d7a689a03061fa43df82b6f40",
+          "identity": [
+            2096,
+            3492275,
+            14888,
+            1794106465510404948,
+            1794106465510404948,
+            33188
+          ]
+        },
+        "profile.json": {
+          "bytes": 8520,
+          "blob": "3a2353612ad9edb9743fb0883ab9fcaa67c1893e",
+          "identity": [
+            2096,
+            3492272,
+            8520,
+            1794106465507940420,
+            1794106465507940420,
+            33188
+          ]
+        }
+      }
+    }
+  },
+  "namespace_blob": "fab322d63d6d882ccfd1ae3528a5ef79ee16e37d"
+}
