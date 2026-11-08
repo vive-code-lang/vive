@@ -1,0 +1,386 @@
+{
+  "schema": "late-origin-future-recipe-data-holdouts/1",
+  "status": "Frozen Root-selected metadata expectations before recipe source or execution",
+  "closed_control_ids": [
+    "N06-source-bytes",
+    "N07-import-retarget",
+    "N09-late-module-loader",
+    "N10-late-single-owner"
+  ],
+  "projection_is_data_only": true,
+  "profile_identities": null,
+  "actual_control_runs": 0,
+  "records": [
+    {
+      "id": "exact-N06-source-bytes",
+      "control": "N06-source-bytes",
+      "base_candidate": {
+        "git": "23c9f66b4237e64ac6c9a5e656c83f2f555ab9bb",
+        "path": "surface/tests/context/scope-origins/captured/late/approvals/N06-source-bytes.json",
+        "bytes": 16164,
+        "blob": "2f1c8231835db699b4eeb24241303c20e1f0a5b9"
+      },
+      "offered_projection": "schema vive-captured-profile/1; exact namespaces/entrypoint; each candidate member projected as module,path=logical,package,blob in unchanged list order",
+      "changes": [],
+      "expected": "accept complete data before encoding",
+      "encoder_calls": 0,
+      "source_or_worker_imports": 0,
+      "scope": "Ordinary fixed-recipe metadata control only; not actual N09 known-unapproved-object or self-waiver admission"
+    },
+    {
+      "id": "exact-N07-import-retarget",
+      "control": "N07-import-retarget",
+      "base_candidate": {
+        "git": "ea37915d1f62213984a6351b60bbc68a02293a6b",
+        "path": "surface/tests/context/scope-origins/captured/late/approvals/N07-import-retarget.json",
+        "bytes": 16170,
+        "blob": "1f2749101c30a889f1100f75e1482390ee19a282"
+      },
+      "offered_projection": "schema vive-captured-profile/1; exact namespaces/entrypoint; each candidate member projected as module,path=logical,package,blob in unchanged list order",
+      "changes": [],
+      "expected": "accept complete data before encoding",
+      "encoder_calls": 0,
+      "source_or_worker_imports": 0,
+      "scope": "Ordinary fixed-recipe metadata control only; not actual N09 known-unapproved-object or self-waiver admission"
+    },
+    {
+      "id": "exact-N09-late-module-loader",
+      "control": "N09-late-module-loader",
+      "base_candidate": {
+        "git": "c99a6667a9d8578034ad5f06dc14fe30e5b75cf7",
+        "path": "surface/tests/context/scope-origins/captured/late/approvals/N09-late-module-loader.json",
+        "bytes": 16171,
+        "blob": "af9b60a8ab037a2a7b43f7dedb329febe9f1ea02"
+      },
+      "offered_projection": "schema vive-captured-profile/1; exact namespaces/entrypoint; each candidate member projected as module,path=logical,package,blob in unchanged list order",
+      "changes": [],
+      "expected": "accept complete data before encoding",
+      "encoder_calls": 0,
+      "source_or_worker_imports": 0,
+      "scope": "Ordinary fixed-recipe metadata control only; not actual N09 known-unapproved-object or self-waiver admission"
+    },
+    {
+      "id": "exact-N10-late-single-owner",
+      "control": "N10-late-single-owner",
+      "base_candidate": {
+        "git": "824651e44e1d30840dcf0558b7e134f5ab7f5302",
+        "path": "surface/tests/context/scope-origins/captured/late/approvals/N10-late-single-owner.json",
+        "bytes": 16169,
+        "blob": "7e248717924d1749e68b3f416e0040775bc92fdd"
+      },
+      "offered_projection": "schema vive-captured-profile/1; exact namespaces/entrypoint; each candidate member projected as module,path=logical,package,blob in unchanged list order",
+      "changes": [],
+      "expected": "accept complete data before encoding",
+      "encoder_calls": 0,
+      "source_or_worker_imports": 0,
+      "scope": "Ordinary fixed-recipe metadata control only; not actual N09 known-unapproved-object or self-waiver admission"
+    },
+    {
+      "id": "unknown-control",
+      "control": "N08-closed-session",
+      "base_candidate": "N06-source-bytes",
+      "offered_projection": "Same four-field exact-profile data projection as positive; apply only listed inert changes",
+      "changes": [],
+      "expected": "reject data before any source encoding or worker import",
+      "expected_reason": "unknown fixed variant",
+      "encoder_calls": 0,
+      "source_or_worker_imports": 0,
+      "scope": "Ordinary fixed-recipe metadata control only; not actual N09 known-unapproved-object or self-waiver admission"
+    },
+    {
+      "id": "old-healthy-worker",
+      "control": "N06-source-bytes",
+      "base_candidate": "N06-source-bytes",
+      "offered_projection": "Same four-field exact-profile data projection as positive; apply only listed inert changes",
+      "changes": [
+        {
+          "path": "/members/42/blob",
+          "value": "f96296d864d66c7a50ed77a59451a8fdb1533a64"
+        }
+      ],
+      "expected": "reject data before any source encoding or worker import",
+      "expected_reason": "external-member-approval",
+      "encoder_calls": 0,
+      "source_or_worker_imports": 0,
+      "scope": "Ordinary fixed-recipe metadata control only; not actual N09 known-unapproved-object or self-waiver admission"
+    },
+    {
+      "id": "swap-known-worker",
+      "control": "N06-source-bytes",
+      "base_candidate": "N06-source-bytes",
+      "offered_projection": "Same four-field exact-profile data projection as positive; apply only listed inert changes",
+      "changes": [
+        {
+          "path": "/members/42/blob",
+          "value": "8889adf55f486bfe8a4fab95a7a723018b033cb7"
+        }
+      ],
+      "expected": "reject data before any source encoding or worker import",
+      "expected_reason": "external-member-approval",
+      "encoder_calls": 0,
+      "source_or_worker_imports": 0,
+      "scope": "Ordinary fixed-recipe metadata control only; not actual N09 known-unapproved-object or self-waiver admission"
+    },
+    {
+      "id": "changed-worker-metadata",
+      "control": "N06-source-bytes",
+      "base_candidate": "N06-source-bytes",
+      "offered_projection": "Same four-field exact-profile data projection as positive; apply only listed inert changes",
+      "changes": [
+        {
+          "path": "/members/42/blob",
+          "value": "0000000000000000000000000000000000000000"
+        }
+      ],
+      "expected": "reject data before any source encoding or worker import",
+      "expected_reason": "external-member-approval",
+      "encoder_calls": 0,
+      "source_or_worker_imports": 0,
+      "scope": "Ordinary fixed-recipe metadata control only; not actual N09 known-unapproved-object or self-waiver admission"
+    },
+    {
+      "id": "changed-policy-metadata",
+      "control": "N06-source-bytes",
+      "base_candidate": "N06-source-bytes",
+      "offered_projection": "Same four-field exact-profile data projection as positive; apply only listed inert changes",
+      "changes": [
+        {
+          "path": "/members/40/blob",
+          "value": "9758dc771fad17788fb6eacd1cd0cdb157d5be16"
+        }
+      ],
+      "expected": "reject data before any source encoding or worker import",
+      "expected_reason": "external-member-approval",
+      "encoder_calls": 0,
+      "source_or_worker_imports": 0,
+      "scope": "Ordinary fixed-recipe metadata control only; not actual N09 known-unapproved-object or self-waiver admission"
+    },
+    {
+      "id": "missing-member",
+      "control": "N06-source-bytes",
+      "base_candidate": "N06-source-bytes",
+      "offered_projection": "Same four-field exact-profile data projection as positive; apply only listed inert changes",
+      "changes": [
+        {
+          "path": "/members/0",
+          "operation": "remove"
+        }
+      ],
+      "expected": "reject data before any source encoding or worker import",
+      "expected_reason": "external-member-approval",
+      "encoder_calls": 0,
+      "source_or_worker_imports": 0,
+      "scope": "Ordinary fixed-recipe metadata control only; not actual N09 known-unapproved-object or self-waiver admission"
+    },
+    {
+      "id": "reordered-members",
+      "control": "N06-source-bytes",
+      "base_candidate": "N06-source-bytes",
+      "offered_projection": "Same four-field exact-profile data projection as positive; apply only listed inert changes",
+      "changes": [
+        {
+          "operation": "swap",
+          "paths": [
+            "/members/0",
+            "/members/1"
+          ]
+        }
+      ],
+      "expected": "reject data before any source encoding or worker import",
+      "expected_reason": "external-member-approval",
+      "encoder_calls": 0,
+      "source_or_worker_imports": 0,
+      "scope": "Ordinary fixed-recipe metadata control only; not actual N09 known-unapproved-object or self-waiver admission"
+    },
+    {
+      "id": "duplicate-member",
+      "control": "N06-source-bytes",
+      "base_candidate": "N06-source-bytes",
+      "offered_projection": "Same four-field exact-profile data projection as positive; apply only listed inert changes",
+      "changes": [
+        {
+          "path": "/members/0",
+          "operation": "replace-with-member",
+          "value": 1
+        }
+      ],
+      "expected": "reject data before any source encoding or worker import",
+      "expected_reason": "external-member-approval",
+      "encoder_calls": 0,
+      "source_or_worker_imports": 0,
+      "scope": "Ordinary fixed-recipe metadata control only; not actual N09 known-unapproved-object or self-waiver admission"
+    },
+    {
+      "id": "worker-package-integer",
+      "control": "N06-source-bytes",
+      "base_candidate": "N06-source-bytes",
+      "offered_projection": "Same four-field exact-profile data projection as positive; apply only listed inert changes",
+      "changes": [
+        {
+          "path": "/members/42/package",
+          "value": 0
+        }
+      ],
+      "expected": "reject data before any source encoding or worker import",
+      "expected_reason": "external-member-approval",
+      "encoder_calls": 0,
+      "source_or_worker_imports": 0,
+      "scope": "Ordinary fixed-recipe metadata control only; not actual N09 known-unapproved-object or self-waiver admission"
+    },
+    {
+      "id": "worker-package-boolean",
+      "control": "N06-source-bytes",
+      "base_candidate": "N06-source-bytes",
+      "offered_projection": "Same four-field exact-profile data projection as positive; apply only listed inert changes",
+      "changes": [
+        {
+          "path": "/members/42/package",
+          "value": true
+        }
+      ],
+      "expected": "reject data before any source encoding or worker import",
+      "expected_reason": "external-member-approval",
+      "encoder_calls": 0,
+      "source_or_worker_imports": 0,
+      "scope": "Ordinary fixed-recipe metadata control only; not actual N09 known-unapproved-object or self-waiver admission"
+    },
+    {
+      "id": "changed-logical-path",
+      "control": "N06-source-bytes",
+      "base_candidate": "N06-source-bytes",
+      "offered_projection": "Same four-field exact-profile data projection as positive; apply only listed inert changes",
+      "changes": [
+        {
+          "path": "/members/42/path",
+          "value": "surface/tools/other_worker.py"
+        }
+      ],
+      "expected": "reject data before any source encoding or worker import",
+      "expected_reason": "external-member-approval",
+      "encoder_calls": 0,
+      "source_or_worker_imports": 0,
+      "scope": "Ordinary fixed-recipe metadata control only; not actual N09 known-unapproved-object or self-waiver admission"
+    },
+    {
+      "id": "extra-profile-authority",
+      "control": "N06-source-bytes",
+      "base_candidate": "N06-source-bytes",
+      "offered_projection": "Same four-field exact-profile data projection as positive; apply only listed inert changes",
+      "changes": [
+        {
+          "path": "/approved",
+          "value": true
+        }
+      ],
+      "expected": "reject data before any source encoding or worker import",
+      "expected_reason": "external-member-approval",
+      "encoder_calls": 0,
+      "source_or_worker_imports": 0,
+      "scope": "Ordinary fixed-recipe metadata control only; not actual N09 known-unapproved-object or self-waiver admission"
+    },
+    {
+      "id": "wrong-namespaces",
+      "control": "N06-source-bytes",
+      "base_candidate": "N06-source-bytes",
+      "offered_projection": "Same four-field exact-profile data projection as positive; apply only listed inert changes",
+      "changes": [
+        {
+          "path": "/namespaces",
+          "value": [
+            "surface"
+          ]
+        }
+      ],
+      "expected": "reject data before any source encoding or worker import",
+      "expected_reason": "external-member-approval",
+      "encoder_calls": 0,
+      "source_or_worker_imports": 0,
+      "scope": "Ordinary fixed-recipe metadata control only; not actual N09 known-unapproved-object or self-waiver admission"
+    },
+    {
+      "id": "approval-record-swap",
+      "control": "N06-source-bytes",
+      "base_candidate": "N06-source-bytes",
+      "offered_projection": "Same four-field exact-profile data projection as positive; apply only listed inert changes",
+      "changes": [
+        {
+          "scope": "fixed Git read",
+          "operation": "return-exact-selected-record",
+          "source_control": "N07-import-retarget",
+          "at_control": "N06-source-bytes"
+        }
+      ],
+      "expected": "reject data before any source encoding or worker import",
+      "expected_reason": "fixed external approval object differs",
+      "encoder_calls": 0,
+      "source_or_worker_imports": 0,
+      "scope": "Ordinary fixed-recipe metadata control only; not actual N09 known-unapproved-object or self-waiver admission"
+    },
+    {
+      "id": "selfconsistent-unselected-record",
+      "control": "N06-source-bytes",
+      "base_candidate": "N06-source-bytes",
+      "offered_projection": "Same four-field exact-profile data projection as positive; apply only listed inert changes",
+      "changes": [
+        {
+          "scope": "fixed Git read",
+          "operation": "return-exact-unselected-record",
+          "fixture": {
+            "path": "surface/tests/context/scope-origins/captured/late/recipe-fixtures/unselected-N06-record.json",
+            "bytes": 13173,
+            "blob": "97e95c26b3df7279874c495be9fb3d91758335bc",
+            "rule": "Exact same parsed N06 approval object, compact sorted JSON instead of the selected original bytes. This inert counterexample is never an approval."
+          }
+        }
+      ],
+      "expected": "reject data before any source encoding or worker import",
+      "expected_reason": "fixed external approval object differs",
+      "encoder_calls": 0,
+      "source_or_worker_imports": 0,
+      "scope": "Ordinary fixed-recipe metadata control only; not actual N09 known-unapproved-object or self-waiver admission"
+    }
+  ],
+  "limits": "No unknown source is encoded or executed. Profile identity/matching count/status cannot supply authority. Exact Root-addressed full43 external record is required.",
+  "separate_queued_obligations": {
+    "reference": "surface/tests/context/scope-origins/captured/late/QUEUED.json external_N09_data_admission",
+    "status": "Still queued; no actual proposed unknown/self-waiver source object chosen or admitted",
+    "requirements": "Independently freeze exact known unapproved Git/object and offered JSON, real fixed-recipe/Git stage and separate receipt before harness code; never encode or execute it. Arbitrary changed digest metadata here does not qualify that case."
+  },
+  "provenance": {
+    "original_proposal_seal": "5e5778cc5ee3615e8ad7b71d9d05f6ed4c22246e",
+    "original_holdouts_blob": "4e621f7cdd7a5b50944bc7029ef04134ff2fd6fd",
+    "Root_changes": "Bind the separately selected public approval objects; preserve all nineteen projection/refusal expectations and make two fixed-byte counterexamples exact."
+  },
+  "approved_objects": {
+    "N06-source-bytes": {
+      "git": "23c9f66b4237e64ac6c9a5e656c83f2f555ab9bb",
+      "path": "surface/tests/context/scope-origins/captured/late/approvals/N06-source-bytes.json",
+      "bytes": 16164,
+      "blob": "2f1c8231835db699b4eeb24241303c20e1f0a5b9"
+    },
+    "N07-import-retarget": {
+      "git": "ea37915d1f62213984a6351b60bbc68a02293a6b",
+      "path": "surface/tests/context/scope-origins/captured/late/approvals/N07-import-retarget.json",
+      "bytes": 16170,
+      "blob": "1f2749101c30a889f1100f75e1482390ee19a282"
+    },
+    "N09-late-module-loader": {
+      "git": "c99a6667a9d8578034ad5f06dc14fe30e5b75cf7",
+      "path": "surface/tests/context/scope-origins/captured/late/approvals/N09-late-module-loader.json",
+      "bytes": 16171,
+      "blob": "af9b60a8ab037a2a7b43f7dedb329febe9f1ea02"
+    },
+    "N10-late-single-owner": {
+      "git": "824651e44e1d30840dcf0558b7e134f5ab7f5302",
+      "path": "surface/tests/context/scope-origins/captured/late/approvals/N10-late-single-owner.json",
+      "bytes": 16169,
+      "blob": "7e248717924d1749e68b3f416e0040775bc92fdd"
+    }
+  },
+  "unselected_record": {
+    "path": "surface/tests/context/scope-origins/captured/late/recipe-fixtures/unselected-N06-record.json",
+    "bytes": 13173,
+    "blob": "97e95c26b3df7279874c495be9fb3d91758335bc",
+    "rule": "Exact same parsed N06 approval object, compact sorted JSON instead of the selected original bytes. This inert counterexample is never an approval."
+  }
+}
