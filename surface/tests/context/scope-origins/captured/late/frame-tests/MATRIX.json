@@ -1,0 +1,931 @@
+{
+  "schema": "independent-late-frame-data-controls/1",
+  "status": "sealed before receiver review; tests UNRUN",
+  "baseline": {
+    "original_healthy": 8,
+    "original_fault": 8
+  },
+  "exact_cap_positives": 16,
+  "additive_refusals": [
+    {
+      "id": "wrong-installation",
+      "base": 0,
+      "scope": "reply",
+      "operation": "set",
+      "path": "/installation",
+      "value": "0000000000000000000000000000000000000000"
+    },
+    {
+      "id": "outer-status",
+      "base": 0,
+      "scope": "reply",
+      "operation": "set",
+      "path": "/status",
+      "value": "unavailable"
+    },
+    {
+      "id": "configured-count",
+      "base": 0,
+      "scope": "reply",
+      "operation": "set",
+      "path": "/configured_members",
+      "value": 42
+    },
+    {
+      "id": "loaded-missing",
+      "base": 0,
+      "scope": "reply",
+      "operation": "set",
+      "path": "/loaded_members",
+      "value": [
+        "surface.compiler",
+        "surface.compiler.authored_sites",
+        "surface.compiler.byte_calls",
+        "surface.compiler.checking",
+        "surface.compiler.core_calls",
+        "surface.compiler.core_instances",
+        "surface.compiler.count_iteration",
+        "surface.compiler.custody_facts",
+        "surface.compiler.declarations",
+        "surface.compiler.failure_scopes",
+        "surface.compiler.host_schemas",
+        "surface.compiler.host_views",
+        "surface.compiler.inference",
+        "surface.compiler.model",
+        "surface.compiler.modules",
+        "surface.compiler.operation_bodies",
+        "surface.compiler.operation_body_units",
+        "surface.compiler.operation_branches",
+        "surface.compiler.operation_calls",
+        "surface.compiler.operation_emission",
+        "surface.compiler.operation_forwarding",
+        "surface.compiler.operation_lexical_source",
+        "surface.compiler.operation_lexical_units",
+        "surface.compiler.operation_literals",
+        "surface.compiler.operation_trees",
+        "surface.compiler.operation_units",
+        "surface.compiler.ownership",
+        "surface.compiler.parser",
+        "surface.compiler.pattern_bindings",
+        "surface.compiler.profiles",
+        "surface.compiler.projection_catalog",
+        "surface.compiler.readonly_views",
+        "surface.compiler.scope_origins",
+        "surface.tools.checked_snapshot",
+        "surface.tools.profile_data",
+        "surface.tools.sealed_query"
+      ]
+    },
+    {
+      "id": "loaded-order",
+      "base": 0,
+      "scope": "reply",
+      "operation": "set",
+      "path": "/loaded_members",
+      "value": [
+        "surface.tools.worker",
+        "surface.tools.sealed_query",
+        "surface.tools.profile_data",
+        "surface.tools.checked_snapshot",
+        "surface.compiler.scope_origins",
+        "surface.compiler.readonly_views",
+        "surface.compiler.projection_catalog",
+        "surface.compiler.profiles",
+        "surface.compiler.pattern_bindings",
+        "surface.compiler.parser",
+        "surface.compiler.ownership",
+        "surface.compiler.operation_units",
+        "surface.compiler.operation_trees",
+        "surface.compiler.operation_literals",
+        "surface.compiler.operation_lexical_units",
+        "surface.compiler.operation_lexical_source",
+        "surface.compiler.operation_forwarding",
+        "surface.compiler.operation_emission",
+        "surface.compiler.operation_calls",
+        "surface.compiler.operation_branches",
+        "surface.compiler.operation_body_units",
+        "surface.compiler.operation_bodies",
+        "surface.compiler.modules",
+        "surface.compiler.model",
+        "surface.compiler.inference",
+        "surface.compiler.host_views",
+        "surface.compiler.host_schemas",
+        "surface.compiler.failure_scopes",
+        "surface.compiler.declarations",
+        "surface.compiler.custody_facts",
+        "surface.compiler.count_iteration",
+        "surface.compiler.core_instances",
+        "surface.compiler.core_calls",
+        "surface.compiler.checking",
+        "surface.compiler.byte_calls",
+        "surface.compiler.authored_sites",
+        "surface.compiler"
+      ]
+    },
+    {
+      "id": "loaded-duplicate",
+      "base": 0,
+      "scope": "reply",
+      "operation": "set",
+      "path": "/loaded_members",
+      "value": [
+        "surface.compiler",
+        "surface.compiler.authored_sites",
+        "surface.compiler.byte_calls",
+        "surface.compiler.checking",
+        "surface.compiler.core_calls",
+        "surface.compiler.core_instances",
+        "surface.compiler.count_iteration",
+        "surface.compiler.custody_facts",
+        "surface.compiler.declarations",
+        "surface.compiler.failure_scopes",
+        "surface.compiler.host_schemas",
+        "surface.compiler.host_views",
+        "surface.compiler.inference",
+        "surface.compiler.model",
+        "surface.compiler.modules",
+        "surface.compiler.operation_bodies",
+        "surface.compiler.operation_body_units",
+        "surface.compiler.operation_branches",
+        "surface.compiler.operation_calls",
+        "surface.compiler.operation_emission",
+        "surface.compiler.operation_forwarding",
+        "surface.compiler.operation_lexical_source",
+        "surface.compiler.operation_lexical_units",
+        "surface.compiler.operation_literals",
+        "surface.compiler.operation_trees",
+        "surface.compiler.operation_units",
+        "surface.compiler.ownership",
+        "surface.compiler.parser",
+        "surface.compiler.pattern_bindings",
+        "surface.compiler.profiles",
+        "surface.compiler.projection_catalog",
+        "surface.compiler.readonly_views",
+        "surface.compiler.scope_origins",
+        "surface.tools.checked_snapshot",
+        "surface.tools.profile_data",
+        "surface.tools.sealed_query",
+        "surface.tools.worker",
+        "surface.compiler"
+      ]
+    },
+    {
+      "id": "runtime-mode",
+      "base": 0,
+      "scope": "reply",
+      "operation": "set",
+      "path": "/runtime/optimize",
+      "value": 1
+    },
+    {
+      "id": "runtime-flags-mode",
+      "base": 0,
+      "scope": "reply",
+      "operation": "set",
+      "path": "/runtime/flags/optimize",
+      "value": 1
+    },
+    {
+      "id": "runtime-version",
+      "base": 0,
+      "scope": "reply",
+      "operation": "set",
+      "path": "/runtime/version",
+      "value": [
+        3,
+        12,
+        8
+      ]
+    },
+    {
+      "id": "runtime-path",
+      "base": 0,
+      "scope": "reply",
+      "operation": "set",
+      "path": "/runtime/import_paths",
+      "value": [
+        "/unapproved"
+      ]
+    },
+    {
+      "id": "runtime-extra",
+      "base": 0,
+      "scope": "reply",
+      "operation": "add",
+      "path": "/runtime/extra",
+      "value": true
+    },
+    {
+      "id": "source-request",
+      "base": 0,
+      "scope": "reply",
+      "operation": "set",
+      "path": "/result/dependencies/source/requested",
+      "value": "/tmp/unselected/source.vive"
+    },
+    {
+      "id": "source-canonical",
+      "base": 0,
+      "scope": "reply",
+      "operation": "set",
+      "path": "/result/dependencies/source/canonical_entry",
+      "value": "/tmp/unselected/source.vive"
+    },
+    {
+      "id": "source-blob",
+      "base": 0,
+      "scope": "reply",
+      "operation": "set",
+      "path": "/result/dependencies/source/files/0/blob",
+      "value": "0000000000000000000000000000000000000000"
+    },
+    {
+      "id": "source-bytes",
+      "base": 0,
+      "scope": "reply",
+      "operation": "set",
+      "path": "/result/dependencies/source/files/0/bytes",
+      "value": 774
+    },
+    {
+      "id": "provider-request",
+      "base": 0,
+      "scope": "reply",
+      "operation": "set",
+      "path": "/result/dependencies/provider/requested",
+      "value": "/tmp/unselected/reader.vive"
+    },
+    {
+      "id": "provider-blob",
+      "base": 0,
+      "scope": "reply",
+      "operation": "set",
+      "path": "/result/dependencies/provider/files/0/blob",
+      "value": "0000000000000000000000000000000000000000"
+    },
+    {
+      "id": "provider-interface",
+      "base": 0,
+      "scope": "reply",
+      "operation": "set",
+      "path": "/result/dependencies/provider/interface_blob",
+      "value": "0000000000000000000000000000000000000000"
+    },
+    {
+      "id": "provider-interface-bytes",
+      "base": 0,
+      "scope": "reply",
+      "operation": "set",
+      "path": "/result/dependencies/provider/interface_bytes",
+      "value": 1023
+    },
+    {
+      "id": "selection-ordinal",
+      "base": 0,
+      "scope": "reply",
+      "operation": "set",
+      "path": "/result/dependencies/selection/statement",
+      "value": 3
+    },
+    {
+      "id": "origin-label",
+      "base": 0,
+      "scope": "reply",
+      "operation": "set",
+      "path": "/result/dependencies/origins/parse_source_name",
+      "value": "alias.vive"
+    },
+    {
+      "id": "source-profile",
+      "base": 0,
+      "scope": "reply",
+      "operation": "set",
+      "path": "/result/dependencies/source_profile",
+      "value": "control"
+    },
+    {
+      "id": "query-count",
+      "base": 0,
+      "scope": "reply",
+      "operation": "set",
+      "path": "/result/dependencies/query/checked_queries",
+      "value": 1
+    },
+    {
+      "id": "limits-binding",
+      "base": 0,
+      "scope": "reply",
+      "operation": "set",
+      "path": "/result/dependencies/limits/max_bindings",
+      "value": 31
+    },
+    {
+      "id": "site-ordinal",
+      "base": 0,
+      "scope": "reply",
+      "operation": "set",
+      "path": "/result/facts/site/ordinal",
+      "value": 3
+    },
+    {
+      "id": "site-span",
+      "base": 0,
+      "scope": "reply",
+      "operation": "set",
+      "path": "/result/facts/site/head_span",
+      "value": [
+        13,
+        34,
+        13,
+        41
+      ]
+    },
+    {
+      "id": "site-file",
+      "base": 0,
+      "scope": "reply",
+      "operation": "set",
+      "path": "/result/facts/site/function/file",
+      "value": "alias.vive"
+    },
+    {
+      "id": "facts-owner-missing",
+      "base": 0,
+      "scope": "reply",
+      "operation": "set",
+      "path": "/result/facts/live",
+      "value": []
+    },
+    {
+      "id": "facts-return-contract",
+      "base": 0,
+      "scope": "reply",
+      "operation": "set",
+      "path": "/result/facts/return_contract",
+      "value": {
+        "Result": [
+          "Bool",
+          "Code"
+        ]
+      }
+    },
+    {
+      "id": "facts-domain",
+      "base": 0,
+      "scope": "reply",
+      "operation": "set",
+      "path": "/result/facts/domains/Code",
+      "value": [
+        0,
+        255
+      ]
+    },
+    {
+      "id": "facts-trap-action",
+      "base": 0,
+      "scope": "reply",
+      "operation": "set",
+      "path": "/result/facts/trap_duty/0/action",
+      "value": "other_close"
+    },
+    {
+      "id": "facts-name-resolution",
+      "base": 0,
+      "scope": "reply",
+      "operation": "set",
+      "path": "/result/facts/name_resolution",
+      "value": {
+        "h": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 3,
+            "name_span": [
+              11,
+              1,
+              11,
+              7
+            ],
+            "name": "worker"
+          },
+          "ordinal": 1,
+          "name_span": [
+            12,
+            14,
+            12,
+            15
+          ],
+          "name": "h",
+          "type": "Reader",
+          "mode": null
+        }
+      }
+    },
+    {
+      "id": "public-authority",
+      "base": 0,
+      "scope": "reply",
+      "operation": "set",
+      "path": "/result/public_basis",
+      "value": true
+    },
+    {
+      "id": "result-status",
+      "base": 0,
+      "scope": "reply",
+      "operation": "set",
+      "path": "/result/status",
+      "value": "ok"
+    },
+    {
+      "id": "facts-extra",
+      "base": 0,
+      "scope": "reply",
+      "operation": "add",
+      "path": "/result/facts/extra",
+      "value": true
+    },
+    {
+      "id": "facts-missing-boundary",
+      "base": 0,
+      "scope": "reply",
+      "operation": "delete",
+      "path": "/result/facts/boundary"
+    },
+    {
+      "id": "outer-extra",
+      "base": 0,
+      "scope": "reply",
+      "operation": "add",
+      "path": "/extra",
+      "value": {}
+    },
+    {
+      "id": "outer-missing-runtime",
+      "base": 0,
+      "scope": "reply",
+      "operation": "delete",
+      "path": "/runtime"
+    },
+    {
+      "id": "healthy-fault-result",
+      "base": 0,
+      "scope": "reply",
+      "operation": "set",
+      "path": "/result",
+      "value": {
+        "status": "unavailable",
+        "reason": "source-changed",
+        "core_admission": "not-run"
+      }
+    },
+    {
+      "id": "fault-wrong-reason",
+      "base": 1,
+      "scope": "reply",
+      "operation": "set",
+      "path": "/result/reason",
+      "value": "provider-changed"
+    },
+    {
+      "id": "fault-facts-leak",
+      "base": 1,
+      "scope": "reply",
+      "operation": "add",
+      "path": "/result/facts",
+      "value": {
+        "status": "collected-internal",
+        "function_return_requires": [],
+        "loop": null,
+        "name_resolution": {},
+        "return_contract": {
+          "Result": [
+            "Byte",
+            "Code"
+          ]
+        },
+        "domains": {
+          "Byte": [
+            0,
+            63
+          ],
+          "Code": [
+            0,
+            63
+          ]
+        },
+        "core_admission": "not-run",
+        "boundary": "Internal observation only; source/provider/compiler/query freshness and public reply budgets unbound.",
+        "site": {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 3,
+            "name_span": [
+              11,
+              1,
+              11,
+              7
+            ],
+            "name": "worker"
+          },
+          "ordinal": 2,
+          "head_span": [
+            13,
+            34,
+            13,
+            40
+          ],
+          "kind": "return"
+        },
+        "live": [
+          {
+            "function": {
+              "file": "source.vive",
+              "ordinal": 3,
+              "name_span": [
+                11,
+                1,
+                11,
+                7
+              ],
+              "name": "worker"
+            },
+            "ordinal": 1,
+            "name_span": [
+              12,
+              14,
+              12,
+              15
+            ],
+            "name": "h",
+            "type": "Reader",
+            "mode": null
+          }
+        ],
+        "bindings": [
+          {
+            "function": {
+              "file": "source.vive",
+              "ordinal": 3,
+              "name_span": [
+                11,
+                1,
+                11,
+                7
+              ],
+              "name": "worker"
+            },
+            "ordinal": 1,
+            "name_span": [
+              12,
+              14,
+              12,
+              15
+            ],
+            "name": "h",
+            "type": "Reader",
+            "mode": null
+          }
+        ],
+        "trap_duty": [
+          {
+            "owner": {
+              "function": {
+                "file": "source.vive",
+                "ordinal": 3,
+                "name_span": [
+                  11,
+                  1,
+                  11,
+                  7
+                ],
+                "name": "worker"
+              },
+              "ordinal": 1,
+              "name_span": [
+                12,
+                14,
+                12,
+                15
+              ],
+              "name": "h",
+              "type": "Reader",
+              "mode": null
+            },
+            "action": "close_reader",
+            "authority": "owning-caller"
+          }
+        ]
+      }
+    },
+    {
+      "id": "fault-healthy-installation",
+      "base": 1,
+      "scope": "reply",
+      "operation": "set",
+      "path": "/installation",
+      "value": "622f67a3d9ad2bbf0f78f991c9ff9ee428f93f75"
+    },
+    {
+      "id": "bool-mode",
+      "base": 0,
+      "scope": "reply",
+      "operation": "set",
+      "path": "/runtime/optimize",
+      "value": false
+    },
+    {
+      "id": "bool-one-flag",
+      "base": 0,
+      "scope": "reply",
+      "operation": "set",
+      "path": "/runtime/flags/dont_write_bytecode",
+      "value": true
+    },
+    {
+      "id": "int-public-basis",
+      "base": 0,
+      "scope": "reply",
+      "operation": "set",
+      "path": "/result/public_basis",
+      "value": 0
+    },
+    {
+      "id": "bool-domain-zero",
+      "base": 0,
+      "scope": "reply",
+      "operation": "set",
+      "path": "/result/facts/domains/Byte/0",
+      "value": false
+    },
+    {
+      "id": "fact-container-type",
+      "base": 0,
+      "scope": "reply",
+      "operation": "set",
+      "path": "/result/facts/function_return_requires",
+      "value": {}
+    },
+    {
+      "id": "runtime-float-zero",
+      "base": 0,
+      "scope": "reply",
+      "operation": "set",
+      "path": "/runtime/optimize",
+      "value": 0.0
+    },
+    {
+      "id": "bool-owner-ordinal-allrefs",
+      "base": 0,
+      "scope": "reply",
+      "operation": "multiple",
+      "changes": [
+        {
+          "path": "/result/facts/live/0/ordinal",
+          "value": true
+        },
+        {
+          "path": "/result/facts/bindings/0/ordinal",
+          "value": true
+        },
+        {
+          "path": "/result/facts/trap_duty/0/owner/ordinal",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": "request-source",
+      "base": 0,
+      "scope": "request",
+      "operation": "set",
+      "path": "/source",
+      "value": "/tmp/unselected/source.vive"
+    },
+    {
+      "id": "request-provider",
+      "base": 0,
+      "scope": "request",
+      "operation": "set",
+      "path": "/provider",
+      "value": "/tmp/unselected/reader.vive"
+    },
+    {
+      "id": "request-site",
+      "base": 0,
+      "scope": "request",
+      "operation": "set",
+      "path": "/selection/head_span",
+      "value": [
+        13,
+        34,
+        13,
+        41
+      ]
+    },
+    {
+      "id": "request-float-span",
+      "base": 0,
+      "scope": "request",
+      "operation": "set",
+      "path": "/selection/head_span/0",
+      "value": 13.0
+    },
+    {
+      "id": "request-extra",
+      "base": 0,
+      "scope": "request",
+      "operation": "add",
+      "path": "/trace",
+      "value": true
+    },
+    {
+      "id": "request-missing-provider",
+      "base": 0,
+      "scope": "request",
+      "operation": "delete",
+      "path": "/provider"
+    },
+    {
+      "id": "wrong-healthy-actor",
+      "base": 0,
+      "scope": "actor",
+      "operation": "select-index",
+      "value": 4
+    },
+    {
+      "id": "wrong-mode-actor",
+      "base": 0,
+      "scope": "actor",
+      "operation": "select-index",
+      "value": 2
+    },
+    {
+      "id": "wrong-fault-actor",
+      "base": 0,
+      "scope": "actor",
+      "operation": "select-index",
+      "value": 1
+    },
+    {
+      "id": "stdout-text",
+      "base": 0,
+      "scope": "transport",
+      "operation": "stdout-text"
+    },
+    {
+      "id": "stdout-bytearray",
+      "base": 0,
+      "scope": "transport",
+      "operation": "stdout-bytearray"
+    },
+    {
+      "id": "stdout-none",
+      "base": 0,
+      "scope": "transport",
+      "operation": "stdout-none"
+    },
+    {
+      "id": "stderr-text",
+      "base": 0,
+      "scope": "transport",
+      "operation": "stderr-text"
+    },
+    {
+      "id": "stderr-nonempty",
+      "base": 0,
+      "scope": "transport",
+      "operation": "stderr-nonempty"
+    },
+    {
+      "id": "rc-boolean",
+      "base": 0,
+      "scope": "transport",
+      "operation": "rc-boolean"
+    },
+    {
+      "id": "rc-float",
+      "base": 0,
+      "scope": "transport",
+      "operation": "rc-float"
+    },
+    {
+      "id": "rc-65",
+      "base": 0,
+      "scope": "transport",
+      "operation": "rc-65"
+    },
+    {
+      "id": "no-final-LF",
+      "base": 0,
+      "scope": "transport",
+      "operation": "no-final-LF"
+    },
+    {
+      "id": "double-LF",
+      "base": 0,
+      "scope": "transport",
+      "operation": "double-LF"
+    },
+    {
+      "id": "leading-LF",
+      "base": 0,
+      "scope": "transport",
+      "operation": "leading-LF"
+    },
+    {
+      "id": "truncated",
+      "base": 0,
+      "scope": "transport",
+      "operation": "truncated"
+    },
+    {
+      "id": "concatenated",
+      "base": 0,
+      "scope": "transport",
+      "operation": "concatenated"
+    },
+    {
+      "id": "empty",
+      "base": 0,
+      "scope": "transport",
+      "operation": "empty"
+    },
+    {
+      "id": "null-JSON",
+      "base": 0,
+      "scope": "transport",
+      "operation": "null-JSON"
+    },
+    {
+      "id": "duplicate-key",
+      "base": 0,
+      "scope": "transport",
+      "operation": "duplicate-key"
+    },
+    {
+      "id": "float-JSON",
+      "base": 0,
+      "scope": "transport",
+      "operation": "float-JSON"
+    },
+    {
+      "id": "NaN-JSON",
+      "base": 0,
+      "scope": "transport",
+      "operation": "NaN-JSON"
+    },
+    {
+      "id": "Infinity-JSON",
+      "base": 0,
+      "scope": "transport",
+      "operation": "Infinity-JSON"
+    },
+    {
+      "id": "invalid-UTF8",
+      "base": 0,
+      "scope": "transport",
+      "operation": "invalid-UTF8"
+    },
+    {
+      "id": "NUL-tail",
+      "base": 0,
+      "scope": "transport",
+      "operation": "NUL-tail"
+    },
+    {
+      "id": "over-cap",
+      "base": 0,
+      "scope": "transport",
+      "operation": "over-cap"
+    },
+    {
+      "id": "over-cap-invalid-UTF8",
+      "base": 0,
+      "scope": "transport",
+      "operation": "over-cap-invalid-UTF8"
+    }
+  ],
+  "unknown_actor_values": [
+    "unselected",
+    "",
+    true,
+    0,
+    {},
+    "N06-source-bytes/m2/healthy"
+  ],
+  "copy_checks": {
+    "request": 16,
+    "reply": 16,
+    "healthy_fact": 8
+  },
+  "ordering": {
+    "oversized_bytes": 16385,
+    "monitor": "bytes.decode + stdlib JSON + full-facts deepcopy profile trace"
+  },
+  "case_counts": {
+    "additive_refusals": 81,
+    "unknown_API_refusals": 18
+  },
+  "receiver_source_reviewed": false,
+  "receiver_selection": null
+}
