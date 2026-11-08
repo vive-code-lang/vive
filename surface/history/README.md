@@ -52,3 +52,11 @@ by current compact summary links. Its `surface/PROGRESS.json` retains every
 contemporary field and historical tool fact. The newer A Source-only summary
 keeps its exact compiler/fixture/receiver pins and explicitly uncaptured whole
 checkout revision; no single producing HEAD is invented for that gate.
+
+The pre-custody-component consolidation checkpoint is retained at
+`2b1c6898e07a044fd93dc64ef34be2336d3194f0`. Retrieve its `surface/STATE.md` and
+`surface/PROGRESS.json` for the full completed Core115, recovery/pattern,
+N07/late-worker, tool and cleanup records. The current active context keeps
+compact result links and the unfinished public-custody gates. Its history index
+names every retired/replaced field; no fixtures, raw evidence, feature/resource
+ledgers or proof boundaries were removed or relabeled.
