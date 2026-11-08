@@ -1,0 +1,30 @@
+{
+  "schema": "Root-owned-join-live/1",
+  "parent_runtime": {
+    "dont_write_bytecode": true,
+    "executable": "/home/shahzad/~~/vive/.venv/bin/python",
+    "flags": {
+      "ignore_environment": 1,
+      "isolated": 1,
+      "no_site": 1,
+      "optimize": 0
+    },
+    "parent_environment": {
+      "LC_ALL": "C.UTF-8",
+      "PATH": "/usr/sbin:/usr/bin:/bin",
+      "TZ": "UTC"
+    },
+    "pycache_prefix": "/tmp/vive-custody-owned-join-gate-20261108-01/pycache",
+    "repository_imports": [],
+    "schema": "Root-owned-join-parent-probe/1",
+    "target_workers_queries": 0,
+    "version": "3.12.7 (main, Oct  1 2024, 11:15:50) [GCC 14.2.1 20240910]",
+    "xoptions": {
+      "pycache_prefix": "/tmp/vive-custody-owned-join-gate-20261108-01/pycache"
+    }
+  },
+  "source_trees": {
+    "surface/compiler": "b837323da5d1bb01a141a44841327893c467cddf",
+    "surface/tools": "4a80cc18d105ac85dd8d24144501cc2c8997cfee"
+  }
+}
