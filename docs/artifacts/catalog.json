@@ -1131,5 +1131,16 @@
       "source_revision": "353321a04e9b59a5cc3e16189dd392d57a0f4ae4",
       "tag": "evidence-2026-11-05"
     }
+  ],
+  "parser95df-positives": [
+    {
+      "asset": "surface-parser95df-positives-20261108.tar.gz",
+      "bytes": 843420,
+      "directory": ".research-cache/evidence/pattern-in-scope/parser95df-positives-20261108",
+      "inventory": "docs/artifacts/inventories/parser95df-positives-20261108.json",
+      "restore_format": "evidence-cache-v1",
+      "source_revision": "ae390f11f628b4d1bd6e902f6191ccd8c78ee85a",
+      "tag": "evidence-2026-11-05"
+    }
   ]
 }

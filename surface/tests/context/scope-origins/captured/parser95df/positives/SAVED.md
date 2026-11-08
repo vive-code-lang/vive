@@ -43,6 +43,18 @@ those subtrees are the archive inventory's separate responsibility. Original
 manual directories also contain maintained scripts and documentation, which are
 outside the eight pinned data objects.
 
+All 185 selected release files (843,420 raw bytes) were downloaded and compared
+byte for byte with modes, standard-restored and inspected in both Python modes.
+The [summary](summary.json) records the producing revision and archive digest;
+the [inventory](../../../../../../../docs/artifacts/inventories/parser95df-positives-20261108.json)
+records every saved member. Restore only the selected evidence group:
+
+```sh
+python3 scripts/artifacts.py restore parser95df-positives --from release
+python3 -B surface/tests/context/scope-origins/captured/parser95df/positives/check_saved.py \
+  --evidence .research-cache/evidence/pattern-in-scope/parser95df-positives-20261108
+```
+
 Report/prelaunch byte pins identify this retained run; the independent manual
 still supplies every expected fact. Empty parent streams and the Root prelaunch
 record are saved evidence, not independent kernel-exit or runtime authentication.

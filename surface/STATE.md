@@ -56,9 +56,11 @@ The eight new-site current-parser workers now pass at
 all 21 guards, no first or secondary failure. Independent reconstruction matches
 every complete reply: 73,166 stdout bytes total, empty stderr and exit zero.
 The workers report 16 successful provider observations; the independent inner
-process count remains null. All 37 selected loaded members match. Saved-only
-inspection and download-verified retention are in progress. Do not replay this
-completed run or normalize its paths. The separate diagnostic/valid/budget packet
+process count remains null. All 37 selected loaded members match. All 185
+selected files are downloaded, byte/mode-compared, standard-restored and
+saved-inspected in both modes; read the
+[summary](tests/context/scope-origins/captured/parser95df/positives/summary.json).
+Do not replay this completed run or normalize its paths. The separate diagnostic/valid/budget packet
 remains unrun. This finite Source/bridge result does not implement the public CLI.
 
 Then join ordinary whole-source checking with fresh captured observations and

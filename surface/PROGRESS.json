@@ -51,7 +51,7 @@
   "research_map": "surface/RESEARCH.md",
   "reviewed_core_revision": "48ee9ea173ce7321427f14081b182f074b37d02d",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Connect fresh captured custody facts to ordinary provider-bound inspection and real body edits; measure complete failure-inclusive costs beyond minimum2x. Eight current-parser positives passed; retention in progress.",
+  "next_milestone": "Connect fresh captured custody facts to ordinary provider-bound inspection and real body edits; measure complete failure-inclusive costs beyond minimum2x. Eight current-parser positives and their saved restoration are complete.",
   "milestones": [
     {
       "id": "S0",
@@ -583,10 +583,10 @@
     ],
     "status": "current-parser-positive-packet-and-public-custody-join",
     "published_checkpoint": "86f680e6109beb36455d277d117e9c31cf41a0ac",
-    "summary": "Eight new-site current-parser workers pass at ae390f11f, with all 21 guards, exact complete manual replies and 16 reported provider observations. Independent inner process count remains null. Retention/saved inspection is in progress; public custody/provider join remains unimplemented.",
+    "summary": "Eight new-site current-parser workers pass at ae390f11f, with all 21 guards and exact manual replies. All 185 release members are downloaded, byte/mode-compared, standard-restored and saved-inspected. The private owned dependency join passes 89 affected methods per mode. The public custody route remains unimplemented.",
     "next_design": "surface/PLAN.md",
     "next": [
-      "Finish saved-only original/restored inspection and publish the actual eight-positive evidence.",
+      "Implement the owned public custody runner/final refresh and classify complete non-success frames; completed eight-positive targets need no replay.",
       "Implement the opt-in public custody join using the owned provider and complete-frame consumer, preserving legacy --expect and ordinary Source error priority.",
       "Preserve complete wire/interface checking; qualify bounded lossless presentation and failure-inclusive costs separately.",
       "Keep staged-schema source sketches separate from any future execution or paid/timed study."
@@ -750,12 +750,19 @@
         0,
         1
       ],
-      "remaining": "Finish download-verified retention and saved inspection, then implement ordinary-provider/captured-worker join. Diagnostics/valid/budget and cost gates remain separate.",
+      "remaining": "Public ordinary-provider/captured-worker join, separate diagnostic/valid/budget and whole-agent cost gates remain open.",
       "source_revision": "ae390f11f628b4d1bd6e902f6191ccd8c78ee85a",
       "worker_reported_successful_provider_observations": 16,
       "stdout_bytes": 73166,
       "ordered_guards": 21,
-      "first_failure": null
+      "first_failure": null,
+      "summary": "surface/tests/context/scope-origins/captured/parser95df/positives/summary.json",
+      "retention_group": "parser95df-positives",
+      "restored_members": 185,
+      "saved_modes": [
+        0,
+        1
+      ]
     }
   },
   "history": {

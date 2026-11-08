@@ -3,8 +3,9 @@
 The controller binds the known [live input facts](execution-selection.json),
 reader and pure consumer separately from its externally selected producing
 revision. The live record contains no future HEAD or controller self-hash.
-Known source bindings do not themselves launch anything. No actual worker has
-run at this checkpoint.
+Known source bindings do not themselves launch anything. The later
+[actual run](summary.json) passed all eight workers and twenty-one guards at
+`ae390f11f`; saved inspection never reruns the controller.
 
 Both the reviewed unbound source and the three-constant binding delta pass the
 38 frozen fake/preflight control IDs in normal and optimized Python: 67

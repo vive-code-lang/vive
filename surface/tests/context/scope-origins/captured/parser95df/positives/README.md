@@ -3,7 +3,8 @@
 This independently authored packet precedes target execution. It selects four
 new private-function sites in two complete source programs, each in normal and
 optimized Python. No case root, compiler, worker or query was run to obtain an
-expected answer. Runtime/live input/producing-revision selection remains pending.
+expected answer. Runtime/live inputs were selected afterward. The [actual result](summary.json)
+records eight passing workers at `ae390f11f`, with saved-only restore checks.
 
 [ORIGINAL-POSITIVES.json](ORIGINAL-POSITIVES.json) preserves the exact pre-code
 sources and four complete facts: a renamed owner with a scalar prefix, its
@@ -33,8 +34,9 @@ The independently reviewed static import closure is 37 selected members:
 17 at startup, one from Graph reading, fourteen ordinary gate/transitive members
 and five trace/preparation members. The parser delta changes no imports. The six
 configured exclusions require uncalled nested-operation, terminal-sharing or
-emit/export routes. This supports a fixed success-path expectation; it is not an
-observed import set or execution approval. Never learn or widen it from output.
+emit/export routes. Keep this fixed success-path expectation; do not learn or
+widen the set from output. All eight actual workers
+matched it; see the result for the separate runtime selection.
 
 Actual paths in [INPUTS.json](INPUTS.json) use `mN/sources/lease_prefix.vive` and
 `lease_shadow.vive`; the provider is the unchanged standalone 1,091-byte Reader.
@@ -43,9 +45,10 @@ Graph labels must remain those canonical basenames. The complete independent
 and owner remain separate from current Core115. [Source selections](SOURCE-SELECTION.json)
 and the [curated manifest](MANIFEST.json) identify the known data.
 
-Eight workers and sixteen provider observations are predictions. No independent
-inner-process count is supplied. Live interpreter/argv/environment, file modes/
-identities, known controller and external launch selection must be frozen first.
+At freeze, eight workers and sixteen provider observations were predictions.
+The actual run completed all eight and reported sixteen successful observations;
+the independent inner-process count remains null. The result retains the later
+interpreter/argv/environment, modes/identities and external launch selection.
 Preserve the first failure and stop successful accounting; do not repair manual
 sources/facts from feedback or normalize actual replies. The parser diagnostics,
 valid/budget packet, public custody command, host-provider join, native behavior

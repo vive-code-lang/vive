@@ -40,8 +40,10 @@ Run the saved reader under `-O` for its other mode. Producer commands, original
 streams, the independently authored checker before binding and the Root-reviewed
 one-off data encoder are retained. No private context or credentials are bundled.
 
-The parser diagnostics, valid counterparts, budget boundaries and actual worker
-paths/labels remain unrun/unselected. This result executes no captured source,
+The parser diagnostics, valid counterparts and budget boundaries remain unrun.
+The later [eight-positive result](positives/summary.json) separately qualifies
+actual worker paths and complete replies; it is not part of this encoding run.
+This installation result executes no captured source,
 worker, policy, helper, bootstrap or query. It supplies no public custody basis,
 new Core/native equivalence, timing result or whole-agent cost gain. Neither
 language spec changes: these are historical installation fixtures, not grammar

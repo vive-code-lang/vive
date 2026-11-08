@@ -1,0 +1,97 @@
+{
+  "schema": "vive-parser95df-positive-summary/1",
+  "source_revision": "ae390f11f628b4d1bd6e902f6191ccd8c78ee85a",
+  "status": "passed-eight-parser95df-positives",
+  "packet_revision": "6c07d8ae2befb3b9751acb82978f27c30764f22d",
+  "reader_revision": "ca031fe06ea339c87f42d0643595a35b04a3d995",
+  "live_selection_revision": "9fbfa2b201777cf0fe14e3362458737677cad73a",
+  "controller_blob": "009a75563dbc154410ab3f06afe4a98794707542",
+  "installation": "865b5e815c8650e2206e69eae7a3e871f8c7dc37",
+  "workers": {
+    "completed": 8,
+    "validated": 8,
+    "modes": [
+      0,
+      1
+    ],
+    "per_mode": 4,
+    "stdout_bytes": 73166,
+    "stderr_bytes": 0,
+    "returncodes": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  "guards": {
+    "ordered": 21,
+    "failed": 0
+  },
+  "worker_reported_successful_provider_observations": 16,
+  "independent_inner_process_count": null,
+  "source_predictions": {
+    "ordinary_checks": 8,
+    "provider_snapshot_attempts": 16,
+    "query_child_attempts": 16
+  },
+  "ordinary_host_provider_observations": 0,
+  "loaded_members_per_worker": 37,
+  "first_failure": null,
+  "secondary_failures": [],
+  "pure_controller": {
+    "modes": [
+      0,
+      1
+    ],
+    "controls_per_mode": 38,
+    "observations_per_mode": 67,
+    "positive_per_mode": 13,
+    "controlled_refusals_per_mode": 54,
+    "guarded_effects": 0,
+    "first_checker_failure": "retained expectation-substring mismatch; controller behavior and oracle unchanged"
+  },
+  "raw_review": "All eight complete canonical W frames and request bytes independently reconstructed from frozen manual factors; no normalization or acceptance changes.",
+  "limits": [
+    "Finite selected Source/bridge observations; not a public custody command or whole-agent cost result.",
+    "Provider count is worker-reported; independent inner process telemetry remains absent.",
+    "The trusted bootstrap bounds emitted W and the controller checks collected bytes; no live hostile-stream memory ceiling.",
+    "Restored byte identity does not recreate original inode, timestamps, mode, runtime authority or freshness.",
+    "Diagnostics/valid/budget packet, public provider join, generated Core/native behavior and cost gates remain separate."
+  ],
+  "retention": {
+    "status": "download-byte-mode-compared-and-standard-restored",
+    "group": "parser95df-positives",
+    "asset": "surface-parser95df-positives-20261108.tar.gz",
+    "members": 185,
+    "raw_bytes": 843420,
+    "archive_bytes": 131783,
+    "sha256": "aff7a19a771193d7dc129362624cc2f852615b7c3bc4bd0a7d8fff82b7ed88a0",
+    "inventory": "docs/artifacts/inventories/parser95df-positives-20261108.json",
+    "directory": ".research-cache/evidence/pattern-in-scope/parser95df-positives-20261108",
+    "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05"
+  },
+  "saved_reader_revision": "247668d465742d652ff97092646160222165a68c",
+  "saved_validation": {
+    "original_modes": [
+      0,
+      1
+    ],
+    "curated_modes": [
+      0,
+      1
+    ],
+    "restored_modes": [
+      0,
+      1
+    ],
+    "adjacent_positive_checks": 18,
+    "corruption_refusals": 8,
+    "replayed_targets_queries": 0
+  },
+  "peer_saved_review": "A second team downloaded the asset and independently compared all eight original stdout streams (73,166 bytes) and all eight case requests (4,652 bytes) with its pre-run source-derived predictions. Exact match; catalog standard restore review follows publication."
+}
