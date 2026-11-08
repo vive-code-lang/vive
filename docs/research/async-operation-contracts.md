@@ -104,9 +104,14 @@ Evaluate request-wide containment or independently supervised child ownership
 before claiming robust cancellation. Cooperative signalling can help Python
 unwind but needs its own hard-fallback analysis. Any change to the captured query
 requires a new approval/profile; preserve historical `865b`/`091` bytes and
-receipts. The planned stdin-runner positives may establish their bounded success
+receipts. The completed stdin-runner positives establish their selected success
 path with group-scoped limits. They cannot establish request-wide cleanup,
 native correctness, new language admission or the minimum agent-cost target.
+
+The [focused follow-up](query-cancellation-ownership.md) compares a parent-death
+wrapper, dedicated supervision and delegated cgroup containment. Its six proposed
+leaf controls retain thread/exec/credential limits and require a new approval;
+no mechanism has been implemented or exercised.
 
 ## Findings from the implementation
 
