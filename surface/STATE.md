@@ -64,10 +64,14 @@ labels, revision inputs and byte-read count stay unchanged. The dependency
 builder uses Graph.requested_entry directly. Frozen captured maps stay unchanged;
 no stale edit was observed.
 
-After the real private join, review the opt-in public tool and paired-spec
-contract while preserving the writer: an inspection basis is not edit permission.
-Expanded correctness output can exceed 32 MiB; qualify bounded lossless
-presentation and failure-inclusive costs separately. The possible later
+After the real private join, qualify bounded focused/reference evidence and
+retrieval before the first compact public opt-in. Expanded output serves internal
+evidence and explicit diagnostics; no temporary expanded default is required.
+Trusted relocatable tools, complete host interface/context association, storage
+limits/lifetime/readback and explicit presentation refusal need approval. Existing
+v0 receipts do not retain the whole host observation. Review the paired public
+contract before exposure; an inspection basis is not edit permission. Complete
+failure-inclusive costs remain a separate gate. The possible later
 [single-producer optimization](../docs/research/agent-authoring-and-deployment.md#candidate-after-the-custody-pilot-one-inspection-producer)
 changes inspection authority and must not erase current gates or claim a speedup.
 

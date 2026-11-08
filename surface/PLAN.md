@@ -1917,15 +1917,42 @@ now passes its 42 target actors and 630 separately counted saved-reader calls at
 Preserve the first partial calibration failure and source-derived repairs.
 The trusted variants, original late workers and eight new current-parser
 positives now have separate retained results in [STATE.md](STATE.md). Keep their
-pins and scopes distinct; broader causal groups remain open. Next connect the
-ordinary checked inspection to owned Git per-body/interface IDs, the immutable
-provider pair and fresh captured facts. Qualify the request-owned runner, selected
-failure loaded sets and final refresh before exposing public custody context.
-Keep [nested request cancellation](../docs/research/async-operation-contracts.md#nested-requests-parent-exit-does-not-settle-child-work)
-separate: worker-group cleanup does not settle a query in another session.
-Then test actual edited bodies and complete failure-inclusive costs. Private
-component tests or saved replies do not complete these public gates or establish
-the minimum 2× result.
+pins and scopes distinct; broader causal groups remain open. The private
+[owned inspection join](tests/context/custody-inspection/README.md), published at
+`23276d3be`, now connects whole-Source checking, owned Git per-body/interface IDs,
+the immutable provider pair, complete worker admission and final freshness.
+Eleven preplanned methods and 163 affected methods pass per Python mode with
+simulated external work. The request-owned runner's separately retained real
+success gate is complete. Next qualify the real host/provider/worker/final-refresh
+flow; component controls do not establish that flow.
+
+The development sequence is internal real-join qualification, then bounded
+focused/reference presentation, then the first compact public opt-in. Expanded
+inspection stays useful for internal evidence and explicit diagnostic retrieval;
+a temporary public default repeating that provenance is unnecessary. This is a
+sequencing decision, not a public schema, syntax or basis freeze. One proposed
+`--custody-selection` option can imply context and the fixed selected route;
+redundant flags establish no measured gain. Existing commands without the option
+and writer `--expect` remain unchanged.
+
+Before public exposure, select a trusted relocatable producer/query installation.
+Machine-local `865b`/`720751`/`94f` paths or offered configuration cannot supply
+that authority. Freeze complete source/host-interface/context/evidence association
+and retrieval/lifetime/readback rules. The existing v0 focused receipt does not
+retain that whole host observation and cannot be relabeled as the new contract.
+Preserve complete internal interface and worker validation. Bounded storage may
+succeed losslessly or return an explicit presentation-unavailable result before
+facts/basis escape; do not silently raise limits, truncate or substitute a hash
+for required retained bytes. Review and freeze the public cap/error/schema in both
+specifications before its implementation. Selected live worker-failure policies remain separate;
+an arbitrary failed frame cannot become an invented public custody diagnosis.
+
+Keep [nested request cancellation](../docs/research/query-cancellation-ownership.md)
+separate under [#329](https://github.com/vive-code-lang/vive/issues/329): worker-group
+cleanup does not settle a query in another session. Then test actual edited bodies
+and complete failure-inclusive costs, including setup, displayed replies, retrieval,
+reinspection and repairs. Private controls, fewer flags and compact historical
+replies do not establish the minimum 2× result.
 
 The small [existing-propagation candidate](tests/context/scoped-recovery/contraction/README.md)
 is a later, informed syntax cleanup: its offline worker-body proxy is 82→62
