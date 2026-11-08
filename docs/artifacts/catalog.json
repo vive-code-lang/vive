@@ -1047,5 +1047,15 @@
       "restore_format": "evidence-cache-v1",
       "inventory": "docs/artifacts/inventories/core115-linux-20261107.json"
     }
+  ],
+  "qualification-discovery": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "qualification-discovery-20261108-0019.tar.gz",
+      "directory": "docs/research/results/qualification-discovery",
+      "bytes": 55472,
+      "source_revision": "ba0f27482f8a913a232a682c556bafc95e1cc716",
+      "source_revision_scope": "Vive developer checkout at study launch. The archived runner measured the separate synthetic Git tree bcc300ec2242aa8858b2f17cce10acb50476666f."
+    }
   ]
 }
