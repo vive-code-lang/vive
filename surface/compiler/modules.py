@@ -103,7 +103,8 @@ class Graph:
         if type(trace_authored_origins) is not bool:
             raise ValueError('trace_authored_origins requires an actual bool')
         self.trace_authored_origins = trace_authored_origins
-        self.entry = Path(entry).resolve()
+        self.requested_entry = Path(entry).absolute()
+        self.entry = self.requested_entry.resolve()
         self.root = self.entry.parent
         self.override = source
         self.source_profile = source_profile
@@ -165,12 +166,14 @@ class Graph:
     def unchanged(self):
         for logical, (actual, data) in self.files.items():
             try:
-                if logical.resolve() != actual:
+                # The root is indexed by its canonical path for imports and source labels.
+                requested = self.requested_entry if logical == self.entry else logical
+                if requested.resolve(strict=True) != actual:
                     return False
                 current = _read_source(actual)
                 if current != data:
                     return False
-            except OSError:
+            except (OSError, RuntimeError):
                 return False
         return True
 
