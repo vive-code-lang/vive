@@ -1,0 +1,43 @@
+{
+  "schema": "vive-parser95df-data-encoding-selection/1",
+  "scope": "One data-only encoding; no captured source, bootstrap, worker, helper, policy, query or native execution",
+  "recipe": {
+    "git": "d9c1a46e9b68db5e95041372b8dfdcc1c66479d1",
+    "path": "surface/tests/context/scope-origins/captured/parser95df/installation.py",
+    "bytes": 9699,
+    "blob": "ddd38fd6d02273bb7c0900d947235f6a18b85279"
+  },
+  "independent_profile": {
+    "git": "5d2d6b0b3f74768ed9c7e78f6e27e181dbc6460a",
+    "path": "surface/tests/context/scope-origins/captured/parser95df/recipe-controls/EXPECTED-PROFILE.json",
+    "canonical_encoding": "sorted-key compact ASCII integer JSON without final LF",
+    "canonical_bytes": 6680,
+    "installation": "865b5e815c8650e2206e69eae7a3e871f8c7dc37",
+    "identity_scope": "Git blob identity of that complete canonical profile, not runtime authentication"
+  },
+  "prior_gates": {
+    "pure_producer": "46d9ddea79706e5c51b493182b1c998609f50e8a",
+    "pure_modes": [0, 1],
+    "ordinary_refusals_per_mode": 116,
+    "batch_refusals_per_mode": 53,
+    "process_result_subtrials_per_mode": 8,
+    "copy_controls_per_mode": 6,
+    "real_metadata_producer": "fb1c99cf4a525b9598d54a9c23c09bd072a75ecc",
+    "real_metadata_modes": [0, 1],
+    "real_Git_reads_per_mode": 2,
+    "member_payload_reads": 0,
+    "first_failure": null
+  },
+  "encoding": {
+    "Git_commands": ["fixed approval show", "complete44 --batch-check", "complete44 --batch"],
+    "member_count": 43,
+    "member_source_bytes": 493674,
+    "separate_bootstrap_bytes": 9766,
+    "payload_bytes": 503440,
+    "complete_batch_stdout_bytes": 505741,
+    "output_files": ["profile.json", "bundle.json", "manifest.json", "approval.json", "captured_loader.py"],
+    "writes": "Only after complete ordered framing, payload object checks and empty-tail validation",
+    "verification": "Independently decode all43 members against recorded Git frames; compare bootstrap, complete profile, fixed approval and metadata; preserve raw stdin/stdout/stderr and first failure"
+  },
+  "not_selected": ["Parser diagnostics/valid/budget executions", "Worker runtime or loaded-member set", "Public custody authority", "A default installer integrity policy", "Core/native equivalence", "Performance or agent-cost claims"]
+}
