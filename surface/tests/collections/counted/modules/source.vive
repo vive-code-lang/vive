@@ -1,0 +1,40 @@
+module application;
+import bag as b;
+pub sum Report {
+    Complete(b.Total,b.Item,b.Count), OpenRefused,
+    PushRefused(b.Total,b.Item,b.Count), ReleaseRefused(b.Total,b.Item,b.Count)
+}
+
+pub run(count:b.Count, seed:b.Item, capacity:b.Count, guard:Bool) -> Report {
+    match b.acquire(capacity) {
+        Err(_) => { return OpenRefused(); }
+        Ok(numbers) => {
+            refused := false;
+            match b.fill(numbers,count,seed,guard) {
+                Ok(_) => {}
+                Err(code) => { refused = true; }
+            }
+            total:b.Total := 0;
+            first:b.Item := 0;
+            drained:b.Count := 0;
+            while true {
+                match b.pop(numbers) {
+                    Ok(value) => {
+                        if drained == 0 { first = value; }
+                        total = total + b.Total(value);
+                        drained = drained + 1;
+                    }
+                    Err(_) => { break; }
+                }
+            }
+            closed := b.release(numbers);
+            match closed {
+                Ok(_) => {
+                    if refused { return PushRefused(total,first,drained); }
+                    return Complete(total,first,drained);
+                }
+                Err(_) => { return ReleaseRefused(total,first,drained); }
+            }
+        }
+    }
+}

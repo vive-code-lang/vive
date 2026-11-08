@@ -1,0 +1,110 @@
+{
+  "schema": "count-opaque-independent-cases/1",
+  "status": "source-reasoned; all new execution UNRUN; user pause before implementation GO",
+  "source_layout": {"bag.vive": "bag.vive", "source.vive": "source.vive"},
+  "entry": "run",
+  "strategies_for_future_selection": ["inline", "shared"],
+  "output_sentinel": [987654321, 987654322, 987654323, 987654324],
+  "observer": "surface/tests/collections/vector/observer.c",
+  "observer_blob": "31e72c22b7bc07acd89eeb94f4cfa1252c05d97b",
+  "reference": "surface/tests/collections/vector/Reference.lean",
+  "reference_blob": "feb0219f49073015a38a17113385f517eb8a93a1",
+  "accepted": [
+    {"id": "P01-defining-count-edit", "bag": "bag.vive", "client": "source.vive"},
+    {"id": "P02-explicit-while-control", "bag": "bag-while.vive", "client": "source.vive"},
+    {"id": "P03-captured-endpoint", "bag": "bag-captured.vive", "client": "source.vive"},
+    {"id": "P04-two-aliases-one-family", "bag": "bag.vive", "client": "source-alias.vive"}
+  ],
+  "runtime": [
+    {
+      "id": "H01-zero-trips", "accepted": "P01-defining-count-edit",
+      "inputs": [0, 7, 0, 1], "deny_allocation": -1,
+      "semantic": {"helper_result": ["Ok", 0], "pushed_prefix": [], "drained": [], "owner": "retained through helper then consumed by explicit release"},
+      "reference": {"status": "returned", "words": [0, 0, 0, 0], "allocation_attempts": 0, "elements_held": 0, "fault": null},
+      "native": {"status": "returned", "words": [0, 0, 0, 0], "allocation_attempts": 0, "requested_bytes": [], "successful_allocations": 0, "released_blocks": 0, "live_blocks": 0}
+    },
+    {
+      "id": "H02-three-sevens", "accepted": "P01-defining-count-edit",
+      "inputs": [3, 7, 0, 0], "deny_allocation": -1,
+      "semantic": {"helper_result": ["Ok", 0], "pushed_prefix": [7, 7, 7], "drained": [7, 7, 7], "owner": "retained through helper then consumed by explicit release"},
+      "reference": {"status": "returned", "words": [0, 21, 7, 3], "allocation_attempts": 1, "elements_held": 0, "fault": null},
+      "native": {"status": "returned", "words": [0, 21, 7, 3], "allocation_attempts": 1, "requested_bytes": [32], "successful_allocations": 1, "released_blocks": 1, "live_blocks": 0}
+    },
+    {
+      "id": "H03-growth-refusal-retains-prefix-error-zero", "accepted": "P01-defining-count-edit",
+      "inputs": [3, 7, 1, 0], "deny_allocation": 1,
+      "semantic": {"helper_result": ["Err", 0], "pushed_prefix": [7], "drained": [7], "owner": "same owner and original allocation survive refused growth, consumed once by explicit release", "no_retry": true},
+      "reference": {"status": "returned", "words": [2, 7, 7, 1], "allocation_attempts": 2, "elements_held": 0, "fault": null},
+      "native": {"status": "returned", "words": [2, 7, 7, 1], "allocation_attempts": 2, "requested_bytes": [8, 16], "successful_allocations": 1, "released_blocks": 1, "live_blocks": 0}
+    },
+    {
+      "id": "H04-first-growth-refusal-error-zero", "accepted": "P01-defining-count-edit",
+      "inputs": [3, 7, 0, 0], "deny_allocation": 0,
+      "semantic": {"helper_result": ["Err", 0], "pushed_prefix": [], "drained": [], "owner": "empty owner retained through helper then consumed by explicit release", "no_retry": true},
+      "reference": {"status": "returned", "words": [2, 0, 0, 0], "allocation_attempts": 1, "elements_held": 0, "fault": null},
+      "native": {"status": "returned", "words": [2, 0, 0, 0], "allocation_attempts": 1, "requested_bytes": [32], "successful_allocations": 0, "released_blocks": 0, "live_blocks": 0}
+    },
+    {
+      "id": "H05-trap-after-partial-insertion", "accepted": "P01-defining-count-edit",
+      "inputs": [3, 7, 0, 1], "deny_allocation": -1,
+      "semantic": {"helper_result": null, "prefix_before_trap": [7, 7], "drained": null, "owner": "caller trap cleanup consumes owner via private discard", "trap_site": "Tiny(i) at i=1", "prefix_telemetry": "not directly emitted by existing observer"},
+      "reference": {"status": "trap", "words": [], "allocation_attempts": 1, "elements_held": 0, "fault": null},
+      "native": {"status": "trap", "words": [], "allocation_attempts": 1, "requested_bytes": [32], "successful_allocations": 1, "released_blocks": 1, "live_blocks": 0},
+      "physical_outputs": [987654321, 987654322, 987654323, 987654324]
+    },
+    {
+      "id": "H06-endpoint-captured-before-body-write", "accepted": "P03-captured-endpoint",
+      "inputs": [3, 7, 0, 0], "deny_allocation": -1,
+      "semantic": {"helper_result": ["Ok", 0], "pushed_prefix": [7, 7, 7], "drained": [7, 7, 7], "count_parameter_after_first_body_write": 0, "owner": "retained through helper then consumed by explicit release"},
+      "reference": {"status": "returned", "words": [0, 21, 7, 3], "allocation_attempts": 1, "elements_held": 0, "fault": null},
+      "native": {"status": "returned", "words": [0, 21, 7, 3], "allocation_attempts": 1, "requested_bytes": [32], "successful_allocations": 1, "released_blocks": 1, "live_blocks": 0},
+      "explicit_control": {"bag": "bag-while.vive", "replace_once": ["    while i < bound {\n", "    while i < bound {\n        count = 0;\n"]}
+    }
+  ],
+  "refused": [
+    {
+      "id": "N01-take-before-continuing-edge", "bag": "bag.vive", "client": "source.vive",
+      "edit_file": "bag.vive", "replace_once": ["            Ok(_) => {}", "            Ok(_) => { closed := release(numbers); continue; }"],
+      "expected": {"code": "S_RESOURCE", "token": "continue", "message_contains": "loop control must preserve entry owner custody"}
+    },
+    {
+      "id": "N02-immutable-count-index", "bag": "bag.vive", "client": "source.vive",
+      "edit_file": "bag.vive", "replace_once": ["    for i in 0..count {\n", "    for i in 0..count {\n        i = 0;\n"],
+      "expected": {"code": "S_CONTROL", "token": "i", "message": "count iteration indices cannot be assigned"}
+    },
+    {
+      "id": "N03-transitive-hidden-acquisition", "bag": "bag.vive", "client": "source.vive",
+      "edit_file": "bag.vive", "replace_once": ["    for i in 0..count {\n", "    for i in 0..count {\n        made := construct(0);\n"],
+      "append": "\nconstruct(cap:Count)->Done {\n    match acquire(cap) {\n        Err(_) => { return 0; }\n        Ok(extra) => {\n            match release(extra) { Ok(_) => { return 0; } Err(_) => { return 0; } }\n        }\n    }\n}\n",
+      "expected": {"code": "S_RESOURCE", "token": "construct", "message_contains": "acquisition inside an active loop requires a separate profile"}
+    },
+    {
+      "id": "N04-foreign-private-operation-forgery", "bag": "bag.vive", "client": "source.vive",
+      "edit_file": "source.vive", "append": "\nforge(edit numbers:b.Numbers,item:b.Item)->Result[b.Done,b.Refused] = vector_push[word];\n",
+      "expected": {"code": "S_VISIBILITY", "token": "forge", "message_contains": "only bag may bind"}
+    },
+    {
+      "id": "N05-two-canonical-families-count-profile", "bag": "bag.vive", "client": "source.vive", "extra": "other.vive",
+      "edit_file": "source.vive", "replace_once": ["import bag as b;", "import bag as b;\nimport other;"],
+      "append": "\nunused_mismatch(edit owner:b.Numbers,value:b.Item)->Result[other.Done,other.Refused] {\n    return other.push(owner,other.Item(value));\n}\n",
+      "expected": {"code": "S_RESOURCE", "token": "for", "reason": "closed count profile permits one canonical resource family; ordinary nominal mismatch is separately controlled"}
+    },
+    {
+      "id": "N06-unused-body-unbound-name", "bag": "bag.vive", "client": "source.vive",
+      "edit_file": "bag.vive", "append": "\nunused()->Done { return missing_code; }\n",
+      "expected": {"code": "S_NAME", "token": "missing_code", "message_contains": "unbound name missing_code"}
+    }
+  ],
+  "ordinary_neighbor": {
+    "id": "N07-no-count-nominal-mismatch", "same_client_edits_as": "N05-two-canonical-families-count-profile",
+    "bag": "bag-while.vive", "extra": "other.vive",
+    "expected": {"code": "S_TYPE", "token": "owner", "message_contains": "other.Numbers"}
+  },
+  "limitations": [
+    "All new Source/API/emitter/Reference/native/tool results remain UNRUN.",
+    "The existing observer checks physical relocation/free/sentinels but emits no pointer identifiers or push/pop transcript.",
+    "Reference fault=null denotes a Source-level trap rather than a Core Fault; actual current tool selection remains Root-owned.",
+    "The alias case is an admission positive; it is not an extra runtime history.",
+    "Historical runtime cohorts and oracles remain unchanged; no token, speed, native proof or minimum2x claim."
+  ]
+}

@@ -1,0 +1,83 @@
+{
+  "schema": "count-opaque-private-case-seal/1",
+  "owner": "Shahzad/CountOpaqueTests",
+  "status": "paused at user request; source/data only; implementation GO not issued",
+  "files": [
+    {
+      "path": "bag.vive",
+      "bytes": 902,
+      "sha256": "7d37fbd96f3bcce8265846a2c8316922d32f69f22e97f9b093c70f61424a360c"
+    },
+    {
+      "path": "source.vive",
+      "bytes": 1348,
+      "sha256": "d5c54a3ba2234f0c8e632ce0db2a561ec512cfb06a851cf240671a24677acaf1"
+    },
+    {
+      "path": "bag-while.vive",
+      "bytes": 963,
+      "sha256": "b2f7e790f77022343d576af700c2b0d3aed76d794882b8d9f27f6b54cec107e0"
+    },
+    {
+      "path": "bag-captured.vive",
+      "bytes": 921,
+      "sha256": "19a959ce4f169b85c2aec4db299d5ba8fa4ab7aa4cca5a4011cbd48898446c48"
+    },
+    {
+      "path": "source-alias.vive",
+      "bytes": 1375,
+      "sha256": "e14a778797372f23db262576c93eb9081f72e4caa680329007270c3ac2e50744"
+    },
+    {
+      "path": "other.vive",
+      "bytes": 555,
+      "sha256": "1dcab219a03bc3670be3e5aaf62d17d91f5e7758655b4d93b390269d4d00c618"
+    },
+    {
+      "path": "CASES.json",
+      "bytes": 8588,
+      "sha256": "ca2cce55dd6da1ff3e1c8db62935c30bc8ec302f13acfb0ed9b020bfaad2f22f"
+    },
+    {
+      "path": "CONTRACT.md",
+      "bytes": 3469,
+      "sha256": "6012ecbdf97a935b00485d2b4eac14340e2d98a895b61cef90ff4889da6a1785"
+    },
+    {
+      "path": "CHECKPOINT.md",
+      "bytes": 1933,
+      "sha256": "4a6b00c062520213910aff6556475047ef9e7a3dcc2bae1e887b7f02d6a631a9"
+    },
+    {
+      "path": "STATE.md",
+      "bytes": 931,
+      "sha256": "a3876b93cdbc09707c618ddcaeef079b30cd7e2c9234a99cc18f02a96c30aa1c"
+    }
+  ],
+  "selected_file_count": 10,
+  "selected_raw_bytes": 20985,
+  "self_excluded": true,
+  "checks_performed": [
+    "source reading",
+    "text authoring",
+    "file byte counts",
+    "SHA256 checkpoint sealing"
+  ],
+  "checks_not_performed": [
+    "JSON parser/data assembly verification",
+    "Source import/check",
+    "API/emitter checks",
+    "Core query/check",
+    "Reference/native",
+    "test harness execution"
+  ],
+  "resume": "Read CHECKPOINT.md and CASES.json; coordinate with Root and wait for explicit user continue before any further work.",
+  "publication_adjustments": [
+    {
+      "path": "STATE.md",
+      "reason": "Normalize prose-only EOF blank line; Source and case expectations unchanged",
+      "original_bytes": 932,
+      "original_sha256": "e5842c2cac41852bf2f31ec736c5c0311a2e87f91573c4f2104d6fa90758a78a"
+    }
+  ]
+}
