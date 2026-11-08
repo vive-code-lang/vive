@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-"""Four unchanged N07 healthy workers. SOURCE ONLY; Root selection is pending."""
+"""Four unchanged N07 healthy workers with a fixed Root execution selection."""
 import argparse
 import base64
 from copy import deepcopy
@@ -14,7 +14,7 @@ import subprocess
 import sys
 
 sys.dont_write_bytecode = True
-ROOT_SELECTION = None
+ROOT_SELECTION = {'git': 'bc7c5c9d8a2efe4c4a32ba1e24e1361d047e7e81', 'path': 'surface/tests/context/scope-origins/captured/n07/healthy/execution-selection.json', 'bytes': 3910, 'blob': '1769fef0fc36fdcc8b06748b3b7724a54eb29b76'}
 PARENT_REVISION = '57a06d2ccf5917d0ee215983d14866453bd901f3'
 PARENT_COMPILER_TREE = '95dfcdef654854ec5b7406f95e0b26ee51913896'
 ROOT = Path('/home/shahzad/~~/vive')

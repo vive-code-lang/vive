@@ -1,6 +1,6 @@
 # Four healthy worker controller
 
-The [controller](check.py) is complete but its `ROOT_SELECTION` is deliberately unset. It refuses before signals, files or child processes until Root commits the exact external execution selector. No actual preflight, staging, worker or query has run. The [template](selection.template.json) has null live fields and is not authority.
+The [controller](check.py) binds the exact [Root execution selection](execution-selection.json) at `bc7c5c9d8`. Root checked the known bytes and fresh interpreter, installation, query/owner identities and source namespace before binding. Actual producing HEAD and launch remain externally selected. No actual preflight, staging, worker or query has run. The [template](selection.template.json) retains its original null live fields and is not authority.
 
 The four immutable actor slots are A/B in normal and optimized Python. Their requests, argv, working directory and environment must equal the independent manual. The original five-file installation and historical sealed query stay unchanged. The current parent compiler tree is separately fixed by [the reviewed correspondence](PARENT-SOURCE.json); it does not replace the captured compiler map.
 
@@ -17,4 +17,4 @@ python3 -I -S -B -O surface/tests/context/scope-origins/captured/n07/healthy/che
 
 Each mode passes16 positives/20 refusals with four fake workers and no real worker/query. They retain pretarget regressions for the exact current-source binding, recursive parent modes under022, and a staged change hidden from a HEAD/worktree-only diff. The pending-selector control explicitly tests the unset state even after a later authorized binding.
 
-Root must separately freeze live input facts and namespace digest, commit the selector, bind its exact Git object in the controller, and externally select the actual producing HEAD/output before execution. Do not auto-approve current observations, re-encode an installation, mutate either canonical target or treat an early refusal as a successful healthy case. Actual admission is required before the later timed import-retarget experiment.
+Root froze live input facts and namespace digest, committed the selector, and bound its exact Git object separately. Root must still externally select the actual producing HEAD/output before execution. Do not auto-approve current observations, re-encode an installation, mutate either canonical target or treat an early refusal as a successful healthy case. Actual admission is required before the later timed import-retarget experiment.
