@@ -1,0 +1,34 @@
+{
+  "schema": "late-recipe-additive-equal-length-control/1",
+  "status": "Frozen additive informed control before metadata test execution",
+  "original_contract": "39db00ddf3a47106b8bb6734bfc13e97f6326e39",
+  "original_records_unchanged": 19,
+  "initial_private_recipe_source": "6323177da0f0927555da171c699ee813784464dd",
+  "record": {
+    "id": "equal-length-unselected-record",
+    "control": "N06-source-bytes",
+    "selected_approval": {
+      "git": "23c9f66b4237e64ac6c9a5e656c83f2f555ab9bb",
+      "path": "surface/tests/context/scope-origins/captured/late/approvals/N06-source-bytes.json",
+      "bytes": 16164,
+      "blob": "2f1c8231835db699b4eeb24241303c20e1f0a5b9"
+    },
+    "mutation": {
+      "byte_offset": 2,
+      "original_byte": 32,
+      "replacement_byte": 9
+    },
+    "inert_fixture": {
+      "path": "surface/tests/context/scope-origins/captured/late/recipe-fixtures/equal-length-unselected-N06-record.json",
+      "bytes": 16164,
+      "blob": "33b293eac970f24559d05d9bf7b2661ca831804f"
+    },
+    "same_length": true,
+    "same_complete_parsed_object": true,
+    "expected_reason": "fixed external approval object differs",
+    "expected_stage": "fixed external read before profile projection or encoding",
+    "encoder_calls": 0,
+    "worker_or_Source_imports": 0
+  },
+  "limits": "One additive metadata counterexample, not an original19 control, worker run or broader N09 unapproved-object admission."
+}

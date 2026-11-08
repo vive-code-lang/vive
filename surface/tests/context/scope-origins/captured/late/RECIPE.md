@@ -60,3 +60,14 @@ profile/installation identities, full-reply receiver, controller, runtime/live
 inputs and explicit encoding/execution. Source approval and this contract grant
 no launch, public context/edit basis or native theorem. Preserve the original
 manual seal, complete replies and filesystem postconditions.
+
+## Additive equal-length record control
+
+[The separate extra case](RECIPE-EXTRA.json) is frozen after the initial private
+recipe draft and before metadata qualification. It leaves the original nineteen
+expectations unchanged. The selected N06 record and its alternate both contain
+16,164 bytes and parse to the exact same object. Only indentation byte2 changes
+from space to TAB. The alternate must refuse at the fixed source-object check
+before profile projection. This case distinguishes a hash/byte binding from a
+length-only check; the earlier swapped and compact records have different lengths.
+The inert fixture grants no approval, and no recipe or worker ran to construct it.
