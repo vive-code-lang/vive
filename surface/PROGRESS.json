@@ -550,7 +550,7 @@
   },
   "active_work": {
     "owner": "Shahzad/Codex",
-    "continue_after_checkpoint": true,
+    "continue_after_checkpoint": false,
     "paths": [
       "surface/tools/",
       "surface/tests/component/",
@@ -582,15 +582,15 @@
       "Broader resource/concurrency/host/native and complete deployment guarantees remain separate gates.",
       "Normal public promotion must use owned Git per-body/interface observations, preserving exact-byte association and selected Git/runtime trust; no custom normal identity algorithm."
     ],
-    "status": "Private historical capsule codec and independent component controls pass; real storage and inspection-to-capsule gates next.",
-    "published_checkpoint": "d75cc02842409066c7c158f930c4374deff92f57",
+    "status": "PAUSED by owner; capsule implementation published; opaque-helper count feature has frozen cases only, no implementation GO.",
+    "published_checkpoint": "b7fb1af5244e62de4bea559049e8ae4617756ad7",
     "summary": "Real four-call inspection join and136-file retention are complete. Immutable evidence and bounded historical capsule code pass component controls: original9 pre-code methods plus3 post-review durability methods,56 refusal records and130 focused methods per Python mode. Storage/sync/reopen controls remain simulated. Real storage, actual inspection-to-capsule, public installation/CLI and full agent costs remain open.",
     "next_design": "surface/PLAN.md",
     "next": [
-      "Qualify real FileStore publication/reopen and injected post-replace fsync uncertainty at a committed codec source, then actual inspection-to-capsule flow; do not replay the completed9b3 join as pending.",
-      "After the real private join, qualify bounded focused/reference evidence association, storage/lifetime/overflow and trusted relocatable tool selection before the first compact public custody route; preserve default commands and writer --expect.",
-      "Preserve complete wire/interface checking; qualify bounded lossless presentation and failure-inclusive costs separately.",
-      "Keep staged-schema source sketches separate from any future execution or paid/timed study."
+      "Wait for explicit user continuation; then read HANDOVER.md and the counted/modules packet for #330",
+      "Complete independent case/harness validation before implementing count loops in one opaque resource module retained-edit helper; preserve linked declaration authority and old standalone admission",
+      "Qualify actual Source/Core/Reference/native behavior, update paired specs, and publish a focused language change",
+      "Keep #307 real storage/inspection/public installation/cost gates open; do not repeat completed earlier cohorts"
     ],
     "qualified_code_checkpoint": "2b1c6898e07a044fd93dc64ef34be2336d3194f0",
     "public_inspection_signature_context": {
@@ -1000,6 +1000,16 @@
       "independent_refusal_records_per_mode": 53,
       "post_review_methods_per_mode": 3,
       "maintained_methods_per_mode": 12
+    },
+    "execution_status": "paused-by-user",
+    "resume_authorization": "Explicit user request to continue is required",
+    "paused_count_opaque": {
+      "issue": "https://github.com/vive-code-lang/vive/issues/330",
+      "case_commit": "e82c65bd2847c635c6aabcec45a7406554c59aa2",
+      "packet": "surface/tests/collections/counted/modules/README.md",
+      "implementation": "not started; no GO",
+      "execution": "UNRUN; only packet byte/JSON checks",
+      "roles": "all subagents stopped; no active monitoring"
     }
   },
   "history": {

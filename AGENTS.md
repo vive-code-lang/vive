@@ -2,6 +2,8 @@
 
 Read `.local/LOCAL_AGENTS.md` when present for machine-local collaboration instructions. Never commit, push, bundle or publish `.local/` files or local MCP credentials; keep them outside shared documentation and artifacts.
 
+Read `HANDOVER.md` when present for the latest workstream checkpoint and pause/resume instruction. An owner-specific pause applies to that owner's agents; it does not impose a shared Git hold on other teams.
+
 ## Purpose and truthfulness
 
 Vive is a research-stage programming language for people directing coding agents. Its acceptance workload is feature-equivalent DefraDB, with smaller complete deployments and competitive performance. A production compiler and a full database rewrite are still unimplemented. Keep proposed, implemented, measured and unrun work clearly distinct.

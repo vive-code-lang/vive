@@ -7,6 +7,20 @@ in `.local/`. Work on main with small Conventional Commits; preserve teammates'
 commits and qualification holds. Full earlier context remains in the immutable
 [history index](history/README.md).
 
+## User-requested pause — November 8, 2026
+
+Shahzad's agents are paused until the user explicitly asks to continue. Read
+[HANDOVER.md](../HANDOVER.md) first. No active sub-agent or Discord watcher remains.
+Other teams follow their own owner's instructions; this is not a shared Git hold.
+
+The latest implementation checkpoint is `b7fb1af52`. The next language feature,
+[#330](https://github.com/vive-code-lang/vive/issues/330), has only a frozen
+[counted opaque-helper packet](tests/collections/counted/modules/README.md) at
+`e82c65bd2`. Source/Reference/native and harness execution are UNRUN; implementation
+received no GO. Resume with independent fixture/diagnostic validation, then preserve
+complete parsed/linked module authority through count admission before lowering.
+The earlier standalone/private count work remains complete.
+
 ## Current work
 
 The public custody inspection route is unfinished. The
