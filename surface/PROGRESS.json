@@ -753,7 +753,25 @@
         "launcher_blob": "66bd5828055acbf9fdb9284098aacdc366db9a76",
         "production_helper": "byte-identical qualified ac4b helper",
         "live_stream_byte_cap": false,
-        "nested_request_cancellation": "unqualified separate query session"
+        "nested_request_cancellation": "unqualified separate query session",
+        "live_controller": {
+          "path": "surface/tests/context/custody-runner/check_live.py",
+          "guide": "surface/tests/context/custody-runner/LIVE.md",
+          "pure_control_groups_per_mode": 6,
+          "pure_modes": [
+            0,
+            1
+          ],
+          "guarded_effects": 0,
+          "actual_new_workers": 0,
+          "selected_actors": [
+            "P01/m0",
+            "P01/m1"
+          ],
+          "expected_complete_stdout_bytes_per_actor": 9208,
+          "producing_revision": null,
+          "launch_approval": null
+        }
       }
     },
     "completed_summaries": {

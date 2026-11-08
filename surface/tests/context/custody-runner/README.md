@@ -41,3 +41,7 @@ complete provider join, final freshness and public spec/tool qualification remai
 open. Preparation checks establish no Source/Core/native theorem, performance
 result or complete agent-cost improvement. Original installation and historical
 worker receipts retain their own commands, source pins and limits.
+
+The [two-worker live gate](LIVE.md) is separately frozen. Its six in-memory
+controller groups pass both Python modes with all five guarded effects zero.
+The actual stdin launches remain unrun at this checkpoint.
