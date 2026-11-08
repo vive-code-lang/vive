@@ -61,8 +61,11 @@ def git(root, *args, data=None):
     result = subprocess.run(['/usr/bin/git', *args], cwd=root, input=data,
                             capture_output=True, timeout=60)
     require(type(result.returncode) is int and result.returncode == 0
-            and type(result.stdout) is bytes and type(result.stderr) is bytes
+            and type(result.stderr) is bytes
             and result.stderr == b'', 'read-only Git process result differs')
+    reason = ('fixed external approval object differs' if show else
+              FRAME_ERROR if args[-1] == '--batch-check' else PAYLOAD_ERROR)
+    require(type(result.stdout) is bytes, reason)
     return result.stdout
 
 
