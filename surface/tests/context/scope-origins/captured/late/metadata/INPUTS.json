@@ -1,0 +1,240 @@
+{
+  "schema": "Root-selected-completed-late-recipe-saved-inputs/1",
+  "source_revision": "6662d48e13eba83d1fddab41db81d57165192dfe",
+  "recorded_repository": "/home/shahzad/~~/vive",
+  "run_relative": ".local/object-model-research/late-recipe-pure-01",
+  "files": [
+    {
+      "neutral": "manual/RECIPE-EXTRA.json",
+      "original_relative": "surface/tests/context/scope-origins/captured/late/RECIPE-EXTRA.json",
+      "bytes": 1433,
+      "blob": "7ee22d2ba64ff73affd56f847cafe71556c29423",
+      "mode": "0644"
+    },
+    {
+      "neutral": "manual/RECIPE-HOLDOUTS.json",
+      "original_relative": "surface/tests/context/scope-origins/captured/late/RECIPE-HOLDOUTS.json",
+      "bytes": 17272,
+      "blob": "a835be2a9ca951fde8fecd147284bb89c5afd71c",
+      "mode": "0644"
+    },
+    {
+      "neutral": "manual/RECIPE.md",
+      "original_relative": "surface/tests/context/scope-origins/captured/late/RECIPE.md",
+      "bytes": 6003,
+      "blob": "7262b52d272caaa462b43e3045f18c789830dbad",
+      "mode": "0644"
+    },
+    {
+      "neutral": "manual/approvals/N06-source-bytes.json",
+      "original_relative": "surface/tests/context/scope-origins/captured/late/approvals/N06-source-bytes.json",
+      "bytes": 16164,
+      "blob": "2f1c8231835db699b4eeb24241303c20e1f0a5b9",
+      "mode": "0644"
+    },
+    {
+      "neutral": "manual/approvals/N07-import-retarget.json",
+      "original_relative": "surface/tests/context/scope-origins/captured/late/approvals/N07-import-retarget.json",
+      "bytes": 16170,
+      "blob": "1f2749101c30a889f1100f75e1482390ee19a282",
+      "mode": "0644"
+    },
+    {
+      "neutral": "manual/approvals/N09-late-module-loader.json",
+      "original_relative": "surface/tests/context/scope-origins/captured/late/approvals/N09-late-module-loader.json",
+      "bytes": 16171,
+      "blob": "af9b60a8ab037a2a7b43f7dedb329febe9f1ea02",
+      "mode": "0644"
+    },
+    {
+      "neutral": "manual/approvals/N10-late-single-owner.json",
+      "original_relative": "surface/tests/context/scope-origins/captured/late/approvals/N10-late-single-owner.json",
+      "bytes": 16169,
+      "blob": "7e248717924d1749e68b3f416e0040775bc92fdd",
+      "mode": "0644"
+    },
+    {
+      "neutral": "manual/approvals/original29.json",
+      "original_relative": "surface/tests/context/scope-origins/captured/approval.json",
+      "bytes": 15970,
+      "blob": "86beba47be8d0527f4b827c1cded92b6558d9323",
+      "mode": "0644"
+    },
+    {
+      "neutral": "manual/closure/CLOSURE-ALL-LITERAL.json",
+      "original_relative": "surface/tests/context/scope-origins/captured/CLOSURE-ALL-LITERAL.json",
+      "bytes": 33872,
+      "blob": "59579d60d21c426c55fd3e8f9bef7beea946f70d",
+      "mode": "0644"
+    },
+    {
+      "neutral": "manual/closure/CLOSURE.json",
+      "original_relative": "surface/tests/context/scope-origins/captured/CLOSURE.json",
+      "bytes": 43127,
+      "blob": "4fcc04c3f5c0d284664f1a8667f656bc2ebae9d3",
+      "mode": "0644"
+    },
+    {
+      "neutral": "manual/fixtures/equal-length-unselected-N06-record.json",
+      "original_relative": "surface/tests/context/scope-origins/captured/late/recipe-fixtures/equal-length-unselected-N06-record.json",
+      "bytes": 16164,
+      "blob": "33b293eac970f24559d05d9bf7b2661ca831804f",
+      "mode": "0644"
+    },
+    {
+      "neutral": "manual/fixtures/unselected-N06-record.json",
+      "original_relative": "surface/tests/context/scope-origins/captured/late/recipe-fixtures/unselected-N06-record.json",
+      "bytes": 13173,
+      "blob": "97e95c26b3df7279874c495be9fb3d91758335bc",
+      "mode": "0644"
+    },
+    {
+      "neutral": "run/Root-real-intake-provenance.json",
+      "original_relative": ".local/object-model-research/late-recipe-pure-01/Root-real-intake-provenance.json",
+      "bytes": 2042,
+      "blob": "af1c5acf32798c1c602d2c1fcc142034a161bf11",
+      "mode": "0644"
+    },
+    {
+      "neutral": "run/normal-invocation.json",
+      "original_relative": ".local/object-model-research/late-recipe-pure-01/normal-invocation.json",
+      "bytes": 465,
+      "blob": "1887f3df340a623d06b4e03312289946663462d3",
+      "mode": "0644"
+    },
+    {
+      "neutral": "run/normal.json",
+      "original_relative": ".local/object-model-research/late-recipe-pure-01/normal.json",
+      "bytes": 2039,
+      "blob": "517cd970c321ba1303e8aa10b805c92ff09ba7c1",
+      "mode": "0644"
+    },
+    {
+      "neutral": "run/normal.stderr",
+      "original_relative": ".local/object-model-research/late-recipe-pure-01/normal.stderr",
+      "bytes": 0,
+      "blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+      "mode": "0644"
+    },
+    {
+      "neutral": "run/normal.stdout",
+      "original_relative": ".local/object-model-research/late-recipe-pure-01/normal.stdout",
+      "bytes": 104,
+      "blob": "2271a20ee536e0c0d71dd7868e8792c3ef80c6ef",
+      "mode": "0644"
+    },
+    {
+      "neutral": "run/optimized-invocation.json",
+      "original_relative": ".local/object-model-research/late-recipe-pure-01/optimized-invocation.json",
+      "bytes": 478,
+      "blob": "bf4790010a8fe886b525f636416a811b4038f7e2",
+      "mode": "0644"
+    },
+    {
+      "neutral": "run/optimized.json",
+      "original_relative": ".local/object-model-research/late-recipe-pure-01/optimized.json",
+      "bytes": 2039,
+      "blob": "690c5a9c3da36eda33afac5e7f1fb5fd86970485",
+      "mode": "0644"
+    },
+    {
+      "neutral": "run/optimized.stderr",
+      "original_relative": ".local/object-model-research/late-recipe-pure-01/optimized.stderr",
+      "bytes": 0,
+      "blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+      "mode": "0644"
+    },
+    {
+      "neutral": "run/optimized.stdout",
+      "original_relative": ".local/object-model-research/late-recipe-pure-01/optimized.stdout",
+      "bytes": 104,
+      "blob": "2271a20ee536e0c0d71dd7868e8792c3ef80c6ef",
+      "mode": "0644"
+    },
+    {
+      "neutral": "run/real-normal.json",
+      "original_relative": ".local/object-model-research/late-recipe-pure-01/real-normal.json",
+      "bytes": 1050,
+      "blob": "0b6f9e4247cbbb6eeb60c42d78be5efa980b7333",
+      "mode": "0644"
+    },
+    {
+      "neutral": "run/real-optimized.json",
+      "original_relative": ".local/object-model-research/late-recipe-pure-01/real-optimized.json",
+      "bytes": 1050,
+      "blob": "48c1d1ff9dc67156f28383cac759e762abd46948",
+      "mode": "0644"
+    },
+    {
+      "neutral": "run/selection.json",
+      "original_relative": ".local/object-model-research/late-recipe-pure-01/selection.json",
+      "bytes": 414,
+      "blob": "4c24644e71b4c3ea77aba1d8f158dfd34080a022",
+      "mode": "0644"
+    },
+    {
+      "neutral": "source/actual_git_intake.py",
+      "original_relative": ".local/object-model-research/late-recipe-real-intake.py",
+      "bytes": 3082,
+      "blob": "aee356a89b6736729761bdbe5edb71f26671bfd4",
+      "mode": "0644"
+    },
+    {
+      "neutral": "source/check_recipe.py",
+      "original_relative": "surface/tests/context/scope-origins/captured/late/check_recipe.py",
+      "bytes": 21382,
+      "blob": "60e6af2444e02cee7b31aac2330b6be95d803a5d",
+      "mode": "0644"
+    },
+    {
+      "neutral": "source/installation.py",
+      "original_relative": "surface/tests/context/scope-origins/captured/late/installation.py",
+      "bytes": 11014,
+      "blob": "7b11298a432227a83a6a804bc00845c4c7dede69",
+      "mode": "0644"
+    },
+    {
+      "neutral": "source/original_worker.py",
+      "original_relative": "surface/tests/context/scope-origins/captured/worker.py",
+      "bytes": 14443,
+      "blob": "f96296d864d66c7a50ed77a59451a8fdb1533a64",
+      "mode": "0644"
+    },
+    {
+      "neutral": "source/profile_data.py",
+      "original_relative": "surface/tests/context/scope-origins/captured/profile_data.py",
+      "bytes": 4889,
+      "blob": "2209228827127beed386f5f3639a7f333c2b0544",
+      "mode": "0644"
+    },
+    {
+      "neutral": "source/worker_import_retarget.py",
+      "original_relative": "surface/tests/context/scope-origins/captured/late/worker_import_retarget.py",
+      "bytes": 22800,
+      "blob": "8889adf55f486bfe8a4fab95a7a723018b033cb7",
+      "mode": "0644"
+    },
+    {
+      "neutral": "source/worker_module_loader.py",
+      "original_relative": "surface/tests/context/scope-origins/captured/late/worker_module_loader.py",
+      "bytes": 16290,
+      "blob": "197586c3a4d47df287192f0ac0c7bd2ca5b0a4ba",
+      "mode": "0644"
+    },
+    {
+      "neutral": "source/worker_single_owner.py",
+      "original_relative": "surface/tests/context/scope-origins/captured/late/worker_single_owner.py",
+      "bytes": 16345,
+      "blob": "5ff295f5002c89433eb5869daea81341eaa2a3c1",
+      "mode": "0644"
+    },
+    {
+      "neutral": "source/worker_source_bytes.py",
+      "original_relative": "surface/tests/context/scope-origins/captured/late/worker_source_bytes.py",
+      "bytes": 19256,
+      "blob": "9758dc771fad17788fb6eacd1cd0cdb157d5be16",
+      "mode": "0644"
+    }
+  ],
+  "limits": "Fixed source/data objects selected after actual completed reports. This reader selection grants no encoding, profile identity, worker or runtime authority."
+}

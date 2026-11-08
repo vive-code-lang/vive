@@ -1169,7 +1169,7 @@
       "Root_six_key_requests": 16,
       "Root_exact_Git_source_pins": 21,
       "fault_worker_approval_installation_bound": false,
-      "next": "Freeze dedicated closed4 recipe metadata contract/holdouts, then reviewed recipe code before profile/installation identities, receiver/controller/runtime.",
+      "next": "Bind complete negative replies to independently selected profiles; review receiver/controller and explicit encoding/runtime selections before actual workers.",
       "known_worker_sources": [
         {
           "control": "N06",
@@ -1231,7 +1231,18 @@
           "source_bytes": 495159
         }
       ],
-      "source_approval_scope": "Known complete43 maps only; no encoding or execution authority"
+      "source_approval_scope": "Known complete43 maps only; no encoding or execution authority",
+      "recipe_source_commit": "6820f6da1",
+      "recipe_checker_commit": "6662d48e13eba83d1fddab41db81d57165192dfe",
+      "metadata_qualification": {
+        "summary": "surface/tests/context/scope-origins/captured/late/metadata/summary.json",
+        "normal_optimized_pure_and_real_Git": true,
+        "original_restored_saved_pass": true,
+        "retained_members": 61,
+        "encoded_workers": 0,
+        "actual_late_workers": 0
+      },
+      "selected_profile_identities": "surface/tests/context/scope-origins/captured/late/identities.json"
     }
   },
   "history": {

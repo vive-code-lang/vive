@@ -1,0 +1,71 @@
+{
+  "schema": "late-recipe-metadata-summary/1",
+  "status": "passed-metadata-original-restored-saved-inspection",
+  "source_revision": "6662d48e13eba83d1fddab41db81d57165192dfe",
+  "recipe_blob": "7b11298a432227a83a6a804bc00845c4c7dede69",
+  "reports": {
+    "normal": {
+      "bytes": 2039,
+      "blob": "517cd970c321ba1303e8aa10b805c92ff09ba7c1"
+    },
+    "optimized": {
+      "bytes": 2039,
+      "blob": "690c5a9c3da36eda33afac5e7f1fb5fd86970485"
+    },
+    "real-normal": {
+      "bytes": 1050,
+      "blob": "0b6f9e4247cbbb6eeb60c42d78be5efa980b7333"
+    },
+    "real-optimized": {
+      "bytes": 1050,
+      "blob": "48c1d1ff9dc67156f28383cac759e762abd46948"
+    }
+  },
+  "pure_per_mode": {
+    "original_positive_projections": 4,
+    "original_refusals": 15,
+    "additive_equal_length_refusals": 1,
+    "length_only_reader_faults": 1,
+    "additional_strict_controls": 16,
+    "static_controls": 5,
+    "positive_calls": 36,
+    "mock_Git_reads": 3824,
+    "actual_Git_processes": 0,
+    "all_eight_guard_counters": 0
+  },
+  "actual_Git_per_mode": {
+    "profiles": 4,
+    "approved_paths": 8,
+    "approval_document_reads": 16,
+    "source_bootstrap_ID_resolutions": 352,
+    "total_Git_processes": 368,
+    "source_payload_reads": 0,
+    "encoder_capture_Source_network_unexpected_process_attempts": 0
+  },
+  "saved_inspection": {
+    "reader_blob": "3a24f5bd645da42ceb6d2baf2a616bd5adb05c21",
+    "critical_inputs": 33,
+    "original_restored_normal_optimized_pass": true,
+    "manifest_members": 61,
+    "manifest_blob": "1232c086c4378e0e023225e56ff70ce263a1e4b1",
+    "producer_reruns": 0
+  },
+  "retention": {
+    "group": "late-recipe-metadata",
+    "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05",
+    "asset": "surface-late-recipe-metadata-20261108.tar.gz",
+    "members": 61,
+    "raw_bytes": 735183,
+    "archive_bytes": 107087,
+    "archive_sha256": "04665444339c8a89831e263ba6acac95a1390a0f4bebe3a1a690aa4f0b59dfff",
+    "download_standard_restore_and_all_byte_mode_SHA_checks": true
+  },
+  "limits": [
+    "Plain metadata validation, not worker/query/encoding or native execution.",
+    "Real intake resolves member/bootstrap object IDs; separate source-map review read the bytes, and future capture must reread them.",
+    "Pure stdout/stderr and invocation records retained; actual-Git raw streams absent. Post-run Root argv/exit attestation is not raw execution authentication.",
+    "Per-case refusal messages and Git transcripts are source-enforced checks, not separately retained per-case streams.",
+    "Profile identity selection after this run is separate; original reports retain identities-frozen:false.",
+    "No public custody/edit basis, queued broader N09 admission, minimum2x or performance result."
+  ]
+}

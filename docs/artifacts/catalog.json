@@ -1067,5 +1067,16 @@
       "bytes": 55472,
       "source_revision": "ba0f27482f8a913a232a682c556bafc95e1cc716"
     }
+  ],
+  "late-recipe-metadata": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "surface-late-recipe-metadata-20261108.tar.gz",
+      "directory": ".research-cache/evidence/pattern-in-scope/late-recipe-metadata-20261108",
+      "bytes": 735183,
+      "source_revision": "6662d48e13eba83d1fddab41db81d57165192dfe",
+      "restore_format": "evidence-cache-v1",
+      "inventory": "docs/artifacts/inventories/late-recipe-metadata-20261108.json"
+    }
   ]
 }

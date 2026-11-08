@@ -36,3 +36,8 @@ precedes controller code and does not alter the frozen replies or manifest.
 
 The separately reviewed [known worker sources](SOURCES.md) are recorded
 before full installation approval. They remain unexecuted test fixtures.
+
+[Source maps](APPROVALS.md), [metadata results](metadata/summary.json) and
+[saved inspection](metadata/SAVED.md) now retain the next completed gate.
+[Profile identities](IDENTITIES.md) are selected data; encoding and worker
+execution remain separate.

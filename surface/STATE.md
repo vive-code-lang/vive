@@ -61,8 +61,11 @@ freeze fresh-root healthy/fault expectations before executable variants. That
 frozen, with independently checked full replies, transitions, requests and source
 pins. Four separately committed [known workers](tests/context/scope-origins/captured/late/SOURCES.md)
 now pass source/AST/import/base-recovery review. Their [complete source maps](tests/context/scope-origins/captured/late/APPROVALS.md)
-are selected separately. Fixed recipes, installations, receiver/controller and
-actual execution remain unfulfilled; no new worker ran.
+are selected separately. The [recipe metadata gate](tests/context/scope-origins/captured/late/metadata/summary.json)
+passes normal/optimized fake and actual read-only Git intake, plus original/restored
+saved inspection of all61 retained members. [Profile identities](tests/context/scope-origins/captured/late/IDENTITIES.md)
+are selected as data only. Encoding, installations, full-reply receiver/controller
+and actual execution remain unfulfilled; no new late worker ran.
 
 The completed trusted-origin [manual packet](tests/context/scope-origins/captured/variants/README.md)
 is frozen at `46cc118a0`, before executable variant source. It selects a wrong
