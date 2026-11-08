@@ -10,7 +10,7 @@ commits and qualification holds. Full earlier context remains in the immutable
 ## Current work
 
 The public custody inspection route is unfinished. Private components now pass
-**98 affected methods together in normal and optimized Python**: the inspection
+**99 affected methods together in normal and optimized Python**: the inspection
 capture/final-check refactor, bounded immutable selector, owned sealed-provider
 adapter and complete worker-frame consumer. Existing `inspect`, same-model context,
 `apply`, `--expect`, mutable legacy provider behavior and final-check order remain
@@ -18,6 +18,12 @@ unchanged. The private frame consumer admits the full 16 KiB wire before facts,
 checks complete metadata and source/ref association, and enforces a selected
 binding limit up to 32. Its synthetic structural cases are not Source/native
 admission or fresh producer authority.
+
+The adapter derives the unchanged source revision directly from its owned strict
+rows. An additive real-FIFO swap exposed a redundant blocking legacy reopen;
+the focused repair removes it and retains strict final checks. Jeff owns the
+separate shared selected-file reader repair for existing host routes. Historical
+captured helper bytes and approvals remain unchanged.
 
 The [current-parser installation](tests/context/scope-origins/captured/parser95df/SAVED.md)
 passes independent recipe controls and real read-only metadata in both Python

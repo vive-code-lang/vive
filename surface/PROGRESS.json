@@ -655,13 +655,14 @@
       },
       "provider": {
         "path": "surface/tools/custody_provider.py",
-        "tests_per_mode": 12,
+        "tests_per_mode": 13,
         "modes": [
           0,
           1
         ],
         "query_capture_or_approval": false,
-        "real_query_or_native": false
+        "real_query_or_native": false,
+        "revision_from_owned_rows_no_legacy_reopen": true
       },
       "next": "Review the independent eight-positive current-parser packet, bind actual live inputs/producer and qualify complete replies before the public interface/provider join. No public CLI or new --expect semantics.",
       "frame": {
@@ -677,7 +678,7 @@
         "requested_binding_limit_enforced": true,
         "Source_runtime_or_freshness_authority": false
       },
-      "combined_affected_tests_per_mode": 98
+      "combined_affected_tests_per_mode": 99
     },
     "completed_summaries": {
       "Core115": "surface/tests/cross_layer/core115-linux/summary.json",

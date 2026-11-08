@@ -205,6 +205,40 @@ class CustodyProviderControls(unittest.TestCase):
                         operation()
                     self.assertIs(caught.exception, error)
 
+    def test_fifo_swap_after_strict_decode_never_reopens_owned_metadata(self):
+        import os
+
+        strict_decode = custody_provider.decode_snapshot
+        original_open = Path.open
+        swapped = []
+        blocking_opens = []
+
+        def swap_after_decode(*args, **kwargs):
+            observation = strict_decode(*args, **kwargs)
+            if not swapped:
+                self.path.unlink()
+                os.mkfifo(self.path, 0o600)
+                swapped.append(self.path)
+            return observation
+
+        def bounded_open(path, *args, **kwargs):
+            if path == self.path and path.is_fifo():
+                blocking_opens.append(path)
+                raise AssertionError('blocking Path.open on selected FIFO after strict decode')
+            return original_open(path, *args, **kwargs)
+
+        with patch.object(custody_provider, 'decode_snapshot', side_effect=swap_after_decode), \
+                patch.object(Path, 'open', new=bounded_open):
+            provider = self.capture()
+            self.assertTrue(self.path.is_fifo())
+            self.assertEqual(provider.revision, self.expected_revision())
+            self.assertEqual(provider.sources[0], (str(self.path), TEXT))
+            self.refuses('provider-changed', provider.check_bytes)
+            self.refuses('provider-changed', provider.require_current)
+        self.assertEqual(swapped, [self.path])
+        self.assertEqual(blocking_opens, [])
+        self.assertEqual(self.snapshot.call_count, 2)
+
 
 if __name__ == '__main__':
     unittest.main()

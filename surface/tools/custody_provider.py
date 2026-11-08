@@ -6,10 +6,12 @@ fallback. Its two host observations are not worker-reported query counts or
 public custody, Source/Core admission or native evidence.
 """
 from dataclasses import dataclass, field
+import json
 from pathlib import Path
 
 from surface.tools.checked_snapshot import SnapshotObservation, decode_snapshot
-from surface.tools.provider_snapshot import SourceClosure, decode_sources
+from surface.tools.edit import revision
+from surface.tools.provider_snapshot import SourceClosure
 from surface.tools.sealed_query import MAX_SECONDS, MAX_STDERR, MAX_STDOUT, SealedQuery
 
 
@@ -59,15 +61,26 @@ class CustodyProvider:
         return current
 
 
+def _owned_closure(observation):
+    """Use the existing source-v1 manifest over already-owned strict rows.
+
+    Do not decode_sources here: its legacy file reread is unnecessary after
+    strict decoding and can reopen a substituted FIFO with a blocking open.
+    Freshness remains the strict observation's check_bytes/require_same duty.
+    """
+    manifest = json.dumps(dict(entry=observation.entry,
+        sources=[list(row) for row in observation.sources]), ensure_ascii=False,
+        sort_keys=True, separators=(',', ':')).encode('utf-8')
+    return SourceClosure(Path(observation.requested), observation.entry,
+        observation.sources, revision(b'vive-core-provider-source-v1\0' + manifest))
+
+
 def _capture(requested, query, cwd, configuration):
     stdout_limit, stderr_limit, seconds = configuration
     envelope = query.snapshot(requested, cwd=cwd, stdout_limit=stdout_limit,
                               stderr_limit=stderr_limit, seconds=seconds)
     observation = decode_snapshot(requested, envelope)
-    # Reuse the existing revision/closure mechanism on the strict immutable
-    # observation, rather than rereading caller-mutable envelope containers.
-    closure = decode_sources(observation.requested, dict(version=1,
-        entry=observation.entry, sources=[list(row) for row in observation.sources]))
+    closure = _owned_closure(observation)
     return CustodyProvider(closure, observation, query, cwd, configuration)
 
 
