@@ -22,8 +22,12 @@ admission or fresh producer authority.
 The adapter derives the unchanged source revision directly from its owned strict
 rows. An additive real-FIFO swap exposed a redundant blocking legacy reopen;
 the focused repair removes it and retains strict final checks. Jeff owns the
-separate shared selected-file reader repair for existing host routes. Historical
-captured helper bytes and approvals remain unchanged.
+separate shared selected-file reader repair for existing host routes. Its
+`e8d60adee` patch is integrated through `eb3ea903f`; the requested Linux FIFO,
+substituted-hardlink and device refusals pass in both modes, as do 142 affected
+inspection/snapshot/edit component methods. It checks the descriptor supplying
+the bytes and retains each caller's limits/refusal category. Historical captured
+helper bytes and approvals remain unchanged.
 
 The [current-parser installation](tests/context/scope-origins/captured/parser95df/SAVED.md)
 passes independent recipe controls and real read-only metadata in both Python
@@ -94,6 +98,12 @@ portable-process work. #317 is closed. Current paired spec checks pass 20 shared
 contracts, 42 features, 24 resource profiles, 807 reviewed Core sources and eight
 candidate grammar examples. These private tools change neither grammar nor ABI;
 public admission changes still require deliberate paired-spec review.
+
+The host-reader fix was reviewed against both VC-012/module references and the
+shared compatibility manifest. It enforces selected-file policy without changing
+Source grammar, Core procedure/schema metadata or ABI. Its new host-only helper
+does not alter the frozen 43-member installation; no Core source-lock refresh is
+required. Issue #327 awaits the team's published integration readback.
 
 Minimum 2× complete source and failure-inclusive whole-agent cost remains open;
 continue improving beyond it. General resources/concurrency/host support, native

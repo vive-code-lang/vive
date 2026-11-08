@@ -695,6 +695,20 @@
       "retained_Core_Lake_approx_GiB": 2.0,
       "retained_reason": "Imminent integration consumers; do not delete another agent cache.",
       "completed_N07_guard_roots_recovered_allocated_bytes": 417685504
+    },
+    "selected_host_file_io": {
+      "issue": 327,
+      "peer_source": "e8d60adee2ac8ff37a30457177940b29868aaa05",
+      "integration": "eb3ea903fc48683b743f2c71b744a29494c99876",
+      "linux_focused_methods_per_mode": 2,
+      "combined_affected_methods_per_mode": 142,
+      "modes": [
+        0,
+        1
+      ],
+      "captured_source_or_map_changed": false,
+      "Core_ABI_or_source_lock_changed": false,
+      "status": "integrated-tested-awaiting-publication"
     }
   },
   "history": {
