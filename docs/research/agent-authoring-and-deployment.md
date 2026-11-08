@@ -127,6 +127,29 @@ There is no defensible percentage forecast for a feature-equivalent Vive DefraDB
 
 Do not multiply isolated savings, count only successful attempts, hide helper code or compare an optimized Vive path against an artificially verbose baseline. Report each workload and model as well as aggregate results. The next deliverable remains executable S1/S2 work, not another syntax freeze or an unsupported claim of worldwide leadership.
 
+## Candidate after the custody pilot: one inspection producer
+
+The current public-inspection pilot separately checks Source in its ordinary
+host and approved captured worker. On the successful path it predicts two
+same-session provider pairs. A later candidate could let one newly approved
+captured producer own whole-source checking, authored-site collection and the
+body/context renderer. The collector's second ownership walk and the initial/
+final complete provider-interface comparison still remain.
+
+Removing the host pair replaces its independent inspection authority; it is
+not merely caching the existing join. Freeze a new producer contract, source
+closure, runtime, ordinary-error priority, entry/site association and delivery
+format first. Current `context` imports `edit` and `core_interface`, outside the
+43-member installation; importing it directly is not already approved. Existing
+revision manifests also require complete source texts, not just per-file hashes.
+
+The possible four-to-two observation count is a source-derived hypothesis,
+not a measured process count, speedup or token gain. Complete body/context may
+exceed the historical 16 KiB worker frame, so qualify bounded lossless delivery
+and all setup/retrieval costs separately. Preserve the current pilot, old
+captures, opt-out inspection and `--expect`. If the host retains independent
+inspection authority, retain its complete check and interface join too.
+
 ## Follow-up: validate the translation, not just its endpoints
 
 A Surface program with the wrong meaning can still lower to a perfectly well-typed Core program. Core acceptance therefore cannot replace source-to-Core correctness evidence. Start with independent semantic oracles, generated positive/rejection programs and cross-execution comparisons; retain source mappings and counterexamples. These checks find defects but are not general proofs.

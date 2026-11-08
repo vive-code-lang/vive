@@ -151,6 +151,13 @@ reply. Require separately bounded lossless presentation before agent-cost or
 default promotion; preserve full interface/freshness checks and existing
 `--expect` semantics.
 
+After that correctness pilot, evaluate the separately contracted
+[single-producer inspection candidate](../docs/research/agent-authoring-and-deployment.md#candidate-after-the-custody-pilot-one-inspection-producer).
+It may remove duplicate host checking/provider observations only by replacing
+their inspection authority with a newly approved producer and complete bounded
+delivery. Preserve existing error priority and revisions deliberately; no cache,
+four-to-two speedup, default or syntax change is established.
+
 The [staged schema-writer proposal](../docs/research/staged-schema-maintenance.md)
 offers a genuine later maintenance task with an independently reviewed production
 oracle, consuming-close and ordering controls, and a compact factored Core
