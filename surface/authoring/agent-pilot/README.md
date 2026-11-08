@@ -41,9 +41,10 @@ these rows or infer a universal speed, size or token benefit.
 [Complete corrected evidence](../../../docs/spec/results/surface-agent-pilot-corrected.json)
 retains every final response, exact visible message, usage field and observed
 value, with reversible deduplication and disclosed local-path normalization.
-The [validator](validate.py) independently checks observations and accounting;
-tests deliberately remove an observation, alter a total and insert a sanitizer
-diagnostic to ensure those corruptions cannot pass.
+The reader checks observations and provider accounting in ordinary Python and
+under `-O`. Use `--counts` to recount visible text with tiktoken 0.12.0.
+Tests remove an observation, change a token count and insert a sanitizer
+diagnostic. [Validator](validate.py)
 
 After merging peer compiler changes, the separate [behavior replay](../../../docs/spec/results/surface-agent-pilot-reconciled.json)
 at `d7943b2e` with coherent Core tools `2850ab0b` again passes all twelve sources

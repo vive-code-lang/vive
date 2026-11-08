@@ -2,7 +2,10 @@ import importlib.util
 import copy
 import json
 from pathlib import Path
+import runpy
+import subprocess
 import sys
+import tempfile
 import unittest
 
 HERE = Path(__file__).resolve().parents[2] / 'authoring/agent-pilot'
@@ -91,6 +94,24 @@ class AgentPilotAccounting(unittest.TestCase):
             for name,value in saved.items():
                 sys.modules.pop(name,None)
                 if value is not None: sys.modules[name]=value
+
+    def test_optimized_cli_rejects_a_boolean_provider_count(self):
+        path = HERE.parents[2]/'docs/spec/results/surface-agent-pilot-first.json'
+        expand = runpy.run_path(str(HERE/'retain.py'))['expand']
+        data = expand(json.loads(path.read_text()))
+        attempt = data['cohort']['tasks'][0]['attempts'][0]
+        for usage in (attempt['provider']['usage'], attempt['usage']['raw']):
+            self.assertEqual(usage['cache_read_input_tokens'], 0)
+            usage['cache_read_input_tokens'] = False
+        with tempfile.TemporaryDirectory() as directory:
+            changed = Path(directory)/'bad-count.json'
+            changed.write_text(json.dumps(dict(records=data, pool={})))
+            for receipt, code in [(path, 0), (changed, 1)]:
+                with self.subTest(receipt=receipt.name):
+                    result = subprocess.run([sys.executable, '-O', str(HERE/'validate.py'), str(receipt)],
+                                            capture_output=True, text=True)
+                    self.assertEqual(result.returncode, code, result.stderr)
+                    self.assertEqual(': validated' in result.stdout, code == 0)
 
 
 if __name__ == '__main__':
