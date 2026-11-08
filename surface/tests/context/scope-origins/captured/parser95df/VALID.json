@@ -1,0 +1,68 @@
+{
+  "schema": "parser95df-independent-valid-counterparts/1",
+  "status": "Informed unrun Source counterparts; no admission/runtime guarantee",
+  "provider": {
+    "bytes": 1091,
+    "blob": "aa3cdb92e5f1d93ce57dcd991b9fdff7f07fb614",
+    "manual_interface_bytes": 1022,
+    "manual_interface_blob": "9873411f6c41adafcd74cb4395338108270662a5"
+  },
+  "records": [
+    {
+      "id": "V01-using-propagation",
+      "logical_source_name": "V01-using-propagation.vive",
+      "source_utf8": "module parser95df_reader;\npub domain Byte = 0..63;\npub domain Code = 0..63;\ndomain Done = 0..0;\nresource Reader using close_reader;\nopen_reader() -> Result[Reader,Code];\nread_reader(edit h:Reader) -> Result[Byte,Code];\nclose_reader(take h:Reader) -> Result[Done,Code];\npub run(work_code:Code) -> Result[Byte,Code] {\n  using keep h := open_reader();\n  value := read_reader(h)?;\n  done := close_reader(h)?;\n  return Ok(value);\n}\n",
+      "source_bytes": 427,
+      "source_blob": "9f8623eb8c5c4a6c48af3cdb916cd7e1a4bc6b11",
+      "expected_ordinary_Source": "success with exact selected Reader metadata; informed/unrun except the separately retained original source history",
+      "purpose": "Matched braces around genuine Reader acquisition/read/settlement",
+      "expected_internal_origin_facts": null,
+      "expected_API_or_emission": "Compare complete old/new compiler products for this same source; no new product fixture inferred here"
+    },
+    {
+      "id": "V02-original-Reader-fallback",
+      "logical_source_name": "V02-original-Reader-fallback.vive",
+      "source_utf8": "module pattern_scope_local;\npub domain Byte = 0..63;\npub domain Code = 0..63;\npub domain Wide = 0..255;\ndomain Done = 0..0;\nresource Reader using close_reader;\nopen_reader() -> Result[Reader,Code];\nread_reader(edit h:Reader) -> Result[Byte,Code];\nclose_reader(take h:Reader) -> Result[Done,Code];\n\nworker(work_code:Code) -> Result[Byte,Code] {\n  using keep h := open_reader();\n  Ok(v) := read_reader(h) else { return Err(work_code); }\n  done := close_reader(h)?;\n  return Ok(v);\n}\n\npub fallback_trap(wide:Wide) -> Result[Byte,Code] {\n  using keep h := open_reader();\n  Ok(v) := read_reader(h) else { return Err(Code(wide)); }\n  done := close_reader(h)?;\n  return Ok(v);\n}\n\npub run(work_code:Code) -> Result[Byte,Code] {\n  value := worker(work_code)?;\n  return Ok(value);\n}\n",
+      "source_bytes": 773,
+      "source_blob": "37b0feab81b919c1cc545c903c25c3dfe1d0cb08",
+      "expected_ordinary_Source": "success with exact selected Reader metadata; informed/unrun except the separately retained original source history",
+      "purpose": "Original admitted before source; exact full Reader/Result pattern fallback",
+      "expected_internal_origin_facts": null,
+      "expected_API_or_emission": "Compare complete old/new compiler products for this same source; no new product fixture inferred here"
+    },
+    {
+      "id": "V03-nested-Reader-Result-match",
+      "logical_source_name": "V03-nested-Reader-Result-match.vive",
+      "source_utf8": "module parser95df_reader;\npub domain Byte = 0..63;\npub domain Code = 0..63;\ndomain Done = 0..0;\nresource Reader using close_reader;\nopen_reader() -> Result[Reader,Code];\nread_reader(edit h:Reader) -> Result[Byte,Code];\nclose_reader(take h:Reader) -> Result[Done,Code];\npub run(work_code:Code) -> Result[Byte,Code] {\n  using keep h := open_reader();\n  match read_reader(h) {\n    Ok(v) => {\n      match close_reader(h) {\n        Ok(_) => { return Ok(v); }\n        Err(e) => { return Err(e); }\n      }\n    }\n    Err(e) => { return Err(e); }\n  }\n}\n",
+      "source_bytes": 544,
+      "source_blob": "1f155e1fcfc56ea59c2ac5a639da7d82c9870416",
+      "expected_ordinary_Source": "success with exact selected Reader metadata; informed/unrun except the separately retained original source history",
+      "purpose": "Complete Result arms, nested close match and retained error cleanup",
+      "expected_internal_origin_facts": null,
+      "expected_API_or_emission": "Compare complete old/new compiler products for this same source; no new product fixture inferred here"
+    },
+    {
+      "id": "V04-core-function-name",
+      "logical_source_name": "V04-core-function-name.vive",
+      "source_utf8": "module pattern_scope_local;\npub domain Byte = 0..63;\npub domain Code = 0..63;\npub domain Wide = 0..255;\ndomain Done = 0..0;\nresource Reader using close_reader;\nopen_reader() -> Result[Reader,Code];\nread_reader(edit h:Reader) -> Result[Byte,Code];\nclose_reader(take h:Reader) -> Result[Done,Code];\n\ncore(x:Byte) -> Byte { return x; }\n\nworker(work_code:Code) -> Result[Byte,Code] {\n  using keep h := open_reader();\n  Ok(v) := read_reader(h) else { return Err(work_code); }\n  done := close_reader(h)?;\n  return Ok(core(v));\n}\n\npub fallback_trap(wide:Wide) -> Result[Byte,Code] {\n  using keep h := open_reader();\n  Ok(v) := read_reader(h) else { return Err(Code(wide)); }\n  done := close_reader(h)?;\n  return Ok(v);\n}\n\npub run(work_code:Code) -> Result[Byte,Code] {\n  value := worker(work_code)?;\n  return Ok(value);\n}\n",
+      "source_bytes": 815,
+      "source_blob": "41e7fb737ce70784c67332a7569c7a1fc75476f7",
+      "expected_ordinary_Source": "success with exact selected Reader metadata; informed/unrun except the separately retained original source history",
+      "purpose": "core followed by ( in a genuine ordinary function header; call remains an identifier",
+      "expected_internal_origin_facts": null,
+      "expected_API_or_emission": "Compare complete old/new compiler products for this same source; no new product fixture inferred here"
+    },
+    {
+      "id": "V05-core-local-name",
+      "logical_source_name": "V05-core-local-name.vive",
+      "source_utf8": "module pattern_scope_local;\npub domain Byte = 0..63;\npub domain Code = 0..63;\npub domain Wide = 0..255;\ndomain Done = 0..0;\nresource Reader using close_reader;\nopen_reader() -> Result[Reader,Code];\nread_reader(edit h:Reader) -> Result[Byte,Code];\nclose_reader(take h:Reader) -> Result[Done,Code];\n\nworker(work_code:Code) -> Result[Byte,Code] {\n  using keep h := open_reader();\n  Ok(v) := read_reader(h) else { return Err(work_code); }\n  done := close_reader(h)?;\n  core := v;\n  return Ok(core);\n}\n\npub fallback_trap(wide:Wide) -> Result[Byte,Code] {\n  using keep h := open_reader();\n  Ok(v) := read_reader(h) else { return Err(Code(wide)); }\n  done := close_reader(h)?;\n  return Ok(v);\n}\n\npub run(work_code:Code) -> Result[Byte,Code] {\n  value := worker(work_code)?;\n  return Ok(value);\n}\n",
+      "source_bytes": 789,
+      "source_blob": "a225e7b846d0b5e267157484a05f390d8fa8ebf4",
+      "expected_ordinary_Source": "success with exact selected Reader metadata; informed/unrun except the separately retained original source history",
+      "purpose": "core followed by := at immediate statement boundary remains a local identifier",
+      "expected_internal_origin_facts": null,
+      "expected_API_or_emission": "Compare complete old/new compiler products for this same source; no new product fixture inferred here"
+    }
+  ],
+  "limits": "No new origins/facts, public API or Core/native assertions. Successful outside-pilot Source remains ordinary success with separate profile refusal."
+}

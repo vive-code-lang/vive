@@ -1,0 +1,33 @@
+{
+  "schema": "parser95df-manual-expectations-freeze/1",
+  "status": "Sealed before policy/map drafting and before all compiler feedback",
+  "source_review_only": true,
+  "Source_parser_compiler_calls": 0,
+  "queries": 0,
+  "tests": 0,
+  "original_diagnostics": 4,
+  "additive_diagnostics": 9,
+  "valid_counterparts": 5,
+  "budget_cases": 8,
+  "files": [
+    {
+      "path": "DIAGNOSTICS.json",
+      "bytes": 22191,
+      "blob": "962f597c45e468fc6fea5ee20035f753574f1155",
+      "sha256": "d4e36199902e9531cc445141f5ee760062a2efcd8826a03e916600900eceef33"
+    },
+    {
+      "path": "VALID.json",
+      "bytes": 7311,
+      "blob": "d3a20817b30150d982bdf974fde3b38cc1c093ac",
+      "sha256": "59c23e80dfaf61ba6a35a1f233a32ce9677a321c6649d021bd7c3c2a6b0d01c3"
+    },
+    {
+      "path": "BUDGETS.json",
+      "bytes": 9576,
+      "blob": "b17cc163c1cab17bd2f7284fdb7b56db5940baeb",
+      "sha256": "9a0b7cc7083de866dce8115c3a7d1b9276e00f28680b97e7835a76be101ccce3"
+    }
+  ],
+  "corrections": "Later changes require explicit separately recorded addendum; never update answers to fit implementation."
+}

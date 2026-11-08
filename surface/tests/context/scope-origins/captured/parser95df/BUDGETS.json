@@ -1,0 +1,209 @@
+{
+  "schema": "parser95df-independent-adjacent-budgets/1",
+  "status": "Manual source-derived unrun boundaries; old caps unchanged",
+  "records": [
+    {
+      "id": "B-block-32",
+      "logical_source_name": "B-block-32.vive",
+      "source_utf8": "module budget_block;\ndomain N = 0..10;\npub f(n:N)->N {\n  if true {\n  if true {\n  if true {\n  if true {\n  if true {\n  if true {\n  if true {\n  if true {\n  if true {\n  if true {\n  if true {\n  if true {\n  if true {\n  if true {\n  if true {\n  if true {\n  if true {\n  if true {\n  if true {\n  if true {\n  if true {\n  if true {\n  if true {\n  if true {\n  if true {\n  if true {\n  if true {\n  if true {\n  if true {\n  if true {\n  if true {\n    return n;\n  }\n  }\n  }\n  }\n  }\n  }\n  }\n  }\n  }\n  }\n  }\n  }\n  }\n  }\n  }\n  }\n  }\n  }\n  }\n  }\n  }\n  }\n  }\n  }\n  }\n  }\n  }\n  }\n  }\n  }\n  }\n  return n;\n}\n",
+      "exact_source_recipe": null,
+      "source_bytes": 579,
+      "source_blob": "9ebb6235b8dcc5a810f8853d3b6a9837c06cce49",
+      "expected_Graph_Source": "success",
+      "expected_Graph_diagnostic": null,
+      "expected_direct_Parser_diagnostic": null,
+      "origin_facts": null,
+      "reason": "Unchanged parser block depth32; all return paths are complete, no resource/provider pretext"
+    },
+    {
+      "id": "B-block-33",
+      "logical_source_name": "B-block-33.vive",
+      "source_utf8": "module budget_block;\ndomain N = 0..10;\npub f(n:N)->N {\n  if true {\n  if true {\n  if true {\n  if true {\n  if true {\n  if true {\n  if true {\n  if true {\n  if true {\n  if true {\n  if true {\n  if true {\n  if true {\n  if true {\n  if true {\n  if true {\n  if true {\n  if true {\n  if true {\n  if true {\n  if true {\n  if true {\n  if true {\n  if true {\n  if true {\n  if true {\n  if true {\n  if true {\n  if true {\n  if true {\n  if true {\n  if true {\n    return n;\n  }\n  }\n  }\n  }\n  }\n  }\n  }\n  }\n  }\n  }\n  }\n  }\n  }\n  }\n  }\n  }\n  }\n  }\n  }\n  }\n  }\n  }\n  }\n  }\n  }\n  }\n  }\n  }\n  }\n  }\n  }\n  }\n  return n;\n}\n",
+      "exact_source_recipe": null,
+      "source_bytes": 595,
+      "source_blob": "a6c08246a1af949158f01e0436a586d86214513c",
+      "expected_Graph_Source": "refuse",
+      "expected_Graph_diagnostic": {
+        "code": "S_LIMIT",
+        "message": "block nesting budget exceeded",
+        "line": 35,
+        "column": 11,
+        "token_text": "{"
+      },
+      "expected_direct_Parser_diagnostic": {
+        "code": "S_LIMIT",
+        "message": "block nesting budget exceeded",
+        "line": 35,
+        "column": 11,
+        "token_text": "{"
+      },
+      "origin_facts": null,
+      "reason": "Unchanged parser block depth32; all return paths are complete, no resource/provider pretext",
+      "expected_worker_result": {
+        "status": "source-rejected",
+        "diagnostic": {
+          "code": "S_LIMIT",
+          "message": "block nesting budget exceeded",
+          "line": 35,
+          "column": 11,
+          "source": "B-block-33.vive"
+        },
+        "core_admission": "not-run"
+      }
+    },
+    {
+      "id": "B-expression-48",
+      "logical_source_name": "B-expression-48.vive",
+      "source_utf8": "module budget_expression;\ndomain N = 0..10;\npub f()->N {\n  return ((((((((((((((((((((((((((((((((((((((((((((((((0))))))))))))))))))))))))))))))))))))))))))))))));\n}\n",
+      "exact_source_recipe": null,
+      "source_bytes": 167,
+      "source_blob": "6f78bed6bf97903417fc2691af9d6a58683e6260",
+      "expected_Graph_Source": "success",
+      "expected_Graph_diagnostic": null,
+      "expected_direct_Parser_diagnostic": null,
+      "origin_facts": null,
+      "reason": "Unchanged expression depth48; no surrounding call adds a hidden expression frame"
+    },
+    {
+      "id": "B-expression-49",
+      "logical_source_name": "B-expression-49.vive",
+      "source_utf8": "module budget_expression;\ndomain N = 0..10;\npub f()->N {\n  return (((((((((((((((((((((((((((((((((((((((((((((((((0)))))))))))))))))))))))))))))))))))))))))))))))));\n}\n",
+      "exact_source_recipe": null,
+      "source_bytes": 169,
+      "source_blob": "4e8cb4ea75b24c6b7bb8997fb49682b7228e0567",
+      "expected_Graph_Source": "refuse",
+      "expected_Graph_diagnostic": {
+        "code": "S_LIMIT",
+        "message": "expression nesting budget exceeded",
+        "line": 4,
+        "column": 59,
+        "token_text": "0"
+      },
+      "expected_direct_Parser_diagnostic": {
+        "code": "S_LIMIT",
+        "message": "expression nesting budget exceeded",
+        "line": 4,
+        "column": 59,
+        "token_text": "0"
+      },
+      "origin_facts": null,
+      "reason": "Unchanged expression depth48; no surrounding call adds a hidden expression frame",
+      "expected_worker_result": {
+        "status": "source-rejected",
+        "diagnostic": {
+          "code": "S_LIMIT",
+          "message": "expression nesting budget exceeded",
+          "line": 4,
+          "column": 59,
+          "source": "B-expression-49.vive"
+        },
+        "core_admission": "not-run"
+      }
+    },
+    {
+      "id": "B-literal-64",
+      "logical_source_name": "B-literal-64.vive",
+      "source_utf8": "module budget_literal;\ndomain N = 0..10;\npub f()->N {\n  return 0000000000000000000000000000000000000000000000000000000000000000;\n}\n",
+      "exact_source_recipe": null,
+      "source_bytes": 131,
+      "source_blob": "774fe13e68a661087abb35995feebac2513a91bf",
+      "expected_Graph_Source": "success",
+      "expected_Graph_diagnostic": null,
+      "expected_direct_Parser_diagnostic": null,
+      "origin_facts": null,
+      "reason": "Leading zeros denote0; the64-character neighbor is within N, rather than a huge out-of-domain numeric value"
+    },
+    {
+      "id": "B-literal-65",
+      "logical_source_name": "B-literal-65.vive",
+      "source_utf8": "module budget_literal;\ndomain N = 0..10;\npub f()->N {\n  return 00000000000000000000000000000000000000000000000000000000000000000;\n}\n",
+      "exact_source_recipe": null,
+      "source_bytes": 132,
+      "source_blob": "9d00e04a69bf6e78c4aa9ef6c0f817bd45d5f351",
+      "expected_Graph_Source": "refuse",
+      "expected_Graph_diagnostic": {
+        "code": "S_LIMIT",
+        "message": "integer literal exceeds the development parsing budget",
+        "line": 4,
+        "column": 10,
+        "token_text": "00000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expected_direct_Parser_diagnostic": {
+        "code": "S_LIMIT",
+        "message": "integer literal exceeds the development parsing budget",
+        "line": 4,
+        "column": 10,
+        "token_text": "00000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "origin_facts": null,
+      "reason": "Leading zeros denote0; the64-character neighbor is within N, rather than a huge out-of-domain numeric value",
+      "expected_worker_result": {
+        "status": "source-rejected",
+        "diagnostic": {
+          "code": "S_LIMIT",
+          "message": "integer literal exceeds the development parsing budget",
+          "line": 4,
+          "column": 10,
+          "source": "B-literal-65.vive"
+        },
+        "core_admission": "not-run"
+      }
+    },
+    {
+      "id": "B-source-65536",
+      "logical_source_name": "B-source-65536.vive",
+      "source_utf8": null,
+      "exact_source_recipe": {
+        "prefix_utf8": "module budget_source;\ndomain N = 0..10;\npub f(n:N)->N { return n; }\n",
+        "append_ASCII_space_count": 65468
+      },
+      "source_bytes": 65536,
+      "source_blob": "ccb86bfd7fab5d3a56437dab1c9863a82ab6089f",
+      "expected_Graph_Source": "success",
+      "expected_Graph_diagnostic": null,
+      "expected_direct_Parser_diagnostic": null,
+      "origin_facts": null,
+      "reason": "Graph.read checks the per-file limit before constructing Parser; direct lex has a different exact message. Recipe freezes all bytes without repeating64KiB of whitespace in JSON."
+    },
+    {
+      "id": "B-source-65537",
+      "logical_source_name": "B-source-65537.vive",
+      "source_utf8": null,
+      "exact_source_recipe": {
+        "prefix_utf8": "module budget_source;\ndomain N = 0..10;\npub f(n:N)->N { return n; }\n",
+        "append_ASCII_space_count": 65469
+      },
+      "source_bytes": 65537,
+      "source_blob": "c3163ecb68ee5728e9e6f477a50250ea602c0edb",
+      "expected_Graph_Source": "refuse",
+      "expected_Graph_diagnostic": {
+        "code": "S_LIMIT",
+        "message": "module source budget exceeded",
+        "line": 1,
+        "column": 1,
+        "token_text": ""
+      },
+      "expected_direct_Parser_diagnostic": {
+        "code": "S_LIMIT",
+        "message": "source exceeds the 64 KiB development budget",
+        "line": 1,
+        "column": 1,
+        "token_text": ""
+      },
+      "origin_facts": null,
+      "reason": "Graph.read checks the per-file limit before constructing Parser; direct lex has a different exact message. Recipe freezes all bytes without repeating64KiB of whitespace in JSON.",
+      "expected_worker_result": {
+        "status": "source-rejected",
+        "diagnostic": {
+          "code": "S_LIMIT",
+          "message": "module source budget exceeded",
+          "line": 1,
+          "column": 1,
+          "source": "B-source-65537.vive"
+        },
+        "core_admission": "not-run"
+      }
+    }
+  ],
+  "limits": "Successful pure scalar sources are ordinary Source controls, not pilot origins. No raised recursionlimit, new language cap, parser execution or Source test performed."
+}

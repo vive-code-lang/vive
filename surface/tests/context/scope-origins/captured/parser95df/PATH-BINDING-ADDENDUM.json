@@ -1,0 +1,30 @@
+{
+  "schema": "parser95df-proposed-label-versus-worker-binding/1",
+  "status": "Root source-review clarification; sealed literals/messages/positions unchanged",
+  "direct_parser_contract": "logical_source_name and diagnostic.source in the original draft are explicit proposed Parser source_name labels. With source_name omitted, Diagnostic.record omits source. They are not an actual captured-worker path guarantee.",
+  "worker_result_templates": "expected_worker_result fields in DIAGNOSTICS/BUDGETS are provisional inner-result shapes with named proposed source labels. Their source slot must be separately path-bound before any worker feedback; no complete outer W has been selected.",
+  "known_source_path": "Graph.read passes logical.relative_to(graph.root).as_posix() to failure_scopes._Parser; Graph/entry canonicalization and the exact chosen basename must be derived from the fixed request/path before launch. The >64KiB Graph refusal instead retains the initial caller Token source.",
+  "immutable_expectations": [
+    "code",
+    "message",
+    "line",
+    "column",
+    "opening location",
+    "diagnostic-before-origin stage"
+  ],
+  "future_bindings_per_case": {
+    "Root_source_root": null,
+    "requested_source_path": null,
+    "canonical_entry": null,
+    "Graph_logical_source_label": null,
+    "direct_Parser_source_name": null,
+    "sent_request": null,
+    "new_profile_identity": null,
+    "new_installation": null,
+    "runtime_selection": null,
+    "expected_loaded_members": null,
+    "complete_expected_W": null
+  },
+  "rule": "Freeze the exact path/label/request/full-W association from selected paths and known code before worker feedback. Never normalize an actual reply to a proposed basename, drop source, accept both labels, or learn the source label from a reply.",
+  "scope": "Pure scalar successful budget sources and the Bool/Yes malformed parser literal do not supply new pilot facts. Valid Reader/Result counterparts are informed/unrun. New ordinary Source checks and fresh captured-worker observations remain distinct."
+}

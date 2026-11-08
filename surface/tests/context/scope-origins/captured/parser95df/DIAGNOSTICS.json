@@ -1,0 +1,454 @@
+{
+  "schema": "parser95df-independent-syntax-expectations/1",
+  "status": "MANUAL SOURCE-DERIVED AND UNRUN; frozen before compiler feedback",
+  "historical_unit_literals": 4,
+  "additive_informed_cases": 9,
+  "records": [
+    {
+      "id": "U01-function-before-pub",
+      "logical_source_name": "U01-function-before-pub.vive",
+      "source_utf8": "module t;\npub first(x:Bool)->Bool\n{\n  return x;\npub next(x:Bool)->Bool { return x; }\n",
+      "source_bytes": 85,
+      "source_blob": "c26043c2c9d72df4795e061a8160e951b9ec6089",
+      "expected_token_text": "pub",
+      "opening": {
+        "line": 3,
+        "column": 1
+      },
+      "expected_diagnostic": {
+        "code": "S_SYNTAX",
+        "message": "expected '}' before 'pub' (block opened at 3:1)",
+        "line": 5,
+        "column": 1,
+        "source": "U01-function-before-pub.vive"
+      },
+      "expected_worker_result": {
+        "status": "source-rejected",
+        "diagnostic": {
+          "code": "S_SYNTAX",
+          "message": "expected '}' before 'pub' (block opened at 3:1)",
+          "line": 5,
+          "column": 1,
+          "source": "U01-function-before-pub.vive"
+        },
+        "core_admission": "not-run"
+      },
+      "expected_pipeline": "Graph.read/failure_scopes._Parser -> Parser.accept_block_end; before Graph.check/index/select/collect",
+      "provider_observations_if_reached": 1,
+      "provenance": "Retained ba0f274 unit fixture; manual full diagnostic expansion",
+      "notes": null
+    },
+    {
+      "id": "U02-function-at-EOF",
+      "logical_source_name": "U02-function-at-EOF.vive",
+      "source_utf8": "module t;\npub first(x:Bool)->Bool\n{\n  return x;\n",
+      "source_bytes": 48,
+      "source_blob": "00fe91a49bd1b5985c55335ced98c5b9567fe995",
+      "expected_token_text": "<eof>",
+      "opening": {
+        "line": 3,
+        "column": 1
+      },
+      "expected_diagnostic": {
+        "code": "S_SYNTAX",
+        "message": "expected '}' before end of input (block opened at 3:1)",
+        "line": 5,
+        "column": 1,
+        "source": "U02-function-at-EOF.vive"
+      },
+      "expected_worker_result": {
+        "status": "source-rejected",
+        "diagnostic": {
+          "code": "S_SYNTAX",
+          "message": "expected '}' before end of input (block opened at 3:1)",
+          "line": 5,
+          "column": 1,
+          "source": "U02-function-at-EOF.vive"
+        },
+        "core_admission": "not-run"
+      },
+      "expected_pipeline": "Graph.read/failure_scopes._Parser -> Parser.accept_block_end; before Graph.check/index/select/collect",
+      "provider_observations_if_reached": 1,
+      "provenance": "Retained ba0f274 unit fixture; manual full diagnostic expansion",
+      "notes": null
+    },
+    {
+      "id": "U03-nested-if-before-pub",
+      "logical_source_name": "U03-nested-if-before-pub.vive",
+      "source_utf8": "module t;\npub first(x:Bool)->Bool\n{\n  if x\n  {\n    return x;\npub next(x:Bool)->Bool { return x; }\n",
+      "source_bytes": 98,
+      "source_blob": "1d78eb411a64ca37786f32c7b830cb12d4bcd3b6",
+      "expected_token_text": "pub",
+      "opening": {
+        "line": 5,
+        "column": 3
+      },
+      "expected_diagnostic": {
+        "code": "S_SYNTAX",
+        "message": "expected '}' before 'pub' (block opened at 5:3)",
+        "line": 7,
+        "column": 1,
+        "source": "U03-nested-if-before-pub.vive"
+      },
+      "expected_worker_result": {
+        "status": "source-rejected",
+        "diagnostic": {
+          "code": "S_SYNTAX",
+          "message": "expected '}' before 'pub' (block opened at 5:3)",
+          "line": 7,
+          "column": 1,
+          "source": "U03-nested-if-before-pub.vive"
+        },
+        "core_admission": "not-run"
+      },
+      "expected_pipeline": "Graph.read/failure_scopes._Parser -> Parser.accept_block_end; before Graph.check/index/select/collect",
+      "provider_observations_if_reached": 1,
+      "provenance": "Retained ba0f274 unit fixture; manual full diagnostic expansion",
+      "notes": null
+    },
+    {
+      "id": "U04-match-before-domain",
+      "logical_source_name": "U04-match-before-domain.vive",
+      "source_utf8": "module t;\npub first(x:Bool)->Bool\n{\n  match x {\n    Yes => { return x; }\ndomain N = 0..1;",
+      "source_bytes": 89,
+      "source_blob": "5853f82edd28ccdcdcf1f4c5f8a03553d3506040",
+      "expected_token_text": "domain",
+      "opening": {
+        "line": 4,
+        "column": 11
+      },
+      "expected_diagnostic": {
+        "code": "S_SYNTAX",
+        "message": "expected '}' before 'domain' (block opened at 4:11)",
+        "line": 6,
+        "column": 1,
+        "source": "U04-match-before-domain.vive"
+      },
+      "expected_worker_result": {
+        "status": "source-rejected",
+        "diagnostic": {
+          "code": "S_SYNTAX",
+          "message": "expected '}' before 'domain' (block opened at 4:11)",
+          "line": 6,
+          "column": 1,
+          "source": "U04-match-before-domain.vive"
+        },
+        "core_admission": "not-run"
+      },
+      "expected_pipeline": "Graph.read/failure_scopes._Parser -> Parser.accept_block_end; before Graph.check/index/select/collect",
+      "provider_observations_if_reached": 1,
+      "provenance": "Retained ba0f274 unit fixture; manual full diagnostic expansion",
+      "notes": "Bool/Yes is malformed parser-only data. Closing braces alone does not establish typed match admission; valid Reader/Result forms are separate."
+    },
+    {
+      "id": "D-module-after-using",
+      "logical_source_name": "D-module-after-using.vive",
+      "source_utf8": "module parser95df_reader;\npub domain Byte = 0..63;\npub domain Code = 0..63;\ndomain Done = 0..0;\nresource Reader using close_reader;\nopen_reader() -> Result[Reader,Code];\nread_reader(edit h:Reader) -> Result[Byte,Code];\nclose_reader(take h:Reader) -> Result[Done,Code];\npub run(work_code:Code) -> Result[Byte,Code] {\n  using keep h := open_reader();\n  return Err(work_code);\nmodule next;\n",
+      "source_bytes": 387,
+      "source_blob": "1f2797daa8d4b76876c72f1c96fd18ff2ebc6bac",
+      "expected_token_text": "module",
+      "opening": {
+        "line": 9,
+        "column": 46
+      },
+      "expected_diagnostic": {
+        "code": "S_SYNTAX",
+        "message": "expected '}' before 'module' (block opened at 9:46)",
+        "line": 12,
+        "column": 1,
+        "source": "D-module-after-using.vive"
+      },
+      "expected_worker_result": {
+        "status": "source-rejected",
+        "diagnostic": {
+          "code": "S_SYNTAX",
+          "message": "expected '}' before 'module' (block opened at 9:46)",
+          "line": 12,
+          "column": 1,
+          "source": "D-module-after-using.vive"
+        },
+        "core_admission": "not-run"
+      },
+      "expected_pipeline": "Graph.read/failure_scopes._Parser -> Parser.accept_block_end; before Graph.check/index/select/collect",
+      "provider_observations_if_reached": 1,
+      "provenance": "Additive informed source-derived boundary before feedback",
+      "notes": "Declaration-boundary negative only; do not assert every head becomes a valid selected-Reader program after one brace insertion. module/import position and unprovided Extra resource need separate admission; V01 is a valid Reader counterpart."
+    },
+    {
+      "id": "D-import-after-using",
+      "logical_source_name": "D-import-after-using.vive",
+      "source_utf8": "module parser95df_reader;\npub domain Byte = 0..63;\npub domain Code = 0..63;\ndomain Done = 0..0;\nresource Reader using close_reader;\nopen_reader() -> Result[Reader,Code];\nread_reader(edit h:Reader) -> Result[Byte,Code];\nclose_reader(take h:Reader) -> Result[Done,Code];\npub run(work_code:Code) -> Result[Byte,Code] {\n  using keep h := open_reader();\n  return Err(work_code);\nimport neighboring;\n",
+      "source_bytes": 394,
+      "source_blob": "ae93c4b8787d20b35373a68438dfeec747ed2d10",
+      "expected_token_text": "import",
+      "opening": {
+        "line": 9,
+        "column": 46
+      },
+      "expected_diagnostic": {
+        "code": "S_SYNTAX",
+        "message": "expected '}' before 'import' (block opened at 9:46)",
+        "line": 12,
+        "column": 1,
+        "source": "D-import-after-using.vive"
+      },
+      "expected_worker_result": {
+        "status": "source-rejected",
+        "diagnostic": {
+          "code": "S_SYNTAX",
+          "message": "expected '}' before 'import' (block opened at 9:46)",
+          "line": 12,
+          "column": 1,
+          "source": "D-import-after-using.vive"
+        },
+        "core_admission": "not-run"
+      },
+      "expected_pipeline": "Graph.read/failure_scopes._Parser -> Parser.accept_block_end; before Graph.check/index/select/collect",
+      "provider_observations_if_reached": 1,
+      "provenance": "Additive informed source-derived boundary before feedback",
+      "notes": "Declaration-boundary negative only; do not assert every head becomes a valid selected-Reader program after one brace insertion. module/import position and unprovided Extra resource need separate admission; V01 is a valid Reader counterpart."
+    },
+    {
+      "id": "D-pub-after-using",
+      "logical_source_name": "D-pub-after-using.vive",
+      "source_utf8": "module parser95df_reader;\npub domain Byte = 0..63;\npub domain Code = 0..63;\ndomain Done = 0..0;\nresource Reader using close_reader;\nopen_reader() -> Result[Reader,Code];\nread_reader(edit h:Reader) -> Result[Byte,Code];\nclose_reader(take h:Reader) -> Result[Done,Code];\npub run(work_code:Code) -> Result[Byte,Code] {\n  using keep h := open_reader();\n  return Err(work_code);\npub neighbor(x:Byte)->Byte { return x; }\n",
+      "source_bytes": 415,
+      "source_blob": "0794b0acaae328bf9c184b4c16ceaf0acd9cbce3",
+      "expected_token_text": "pub",
+      "opening": {
+        "line": 9,
+        "column": 46
+      },
+      "expected_diagnostic": {
+        "code": "S_SYNTAX",
+        "message": "expected '}' before 'pub' (block opened at 9:46)",
+        "line": 12,
+        "column": 1,
+        "source": "D-pub-after-using.vive"
+      },
+      "expected_worker_result": {
+        "status": "source-rejected",
+        "diagnostic": {
+          "code": "S_SYNTAX",
+          "message": "expected '}' before 'pub' (block opened at 9:46)",
+          "line": 12,
+          "column": 1,
+          "source": "D-pub-after-using.vive"
+        },
+        "core_admission": "not-run"
+      },
+      "expected_pipeline": "Graph.read/failure_scopes._Parser -> Parser.accept_block_end; before Graph.check/index/select/collect",
+      "provider_observations_if_reached": 1,
+      "provenance": "Additive informed source-derived boundary before feedback",
+      "notes": "Declaration-boundary negative only; do not assert every head becomes a valid selected-Reader program after one brace insertion. module/import position and unprovided Extra resource need separate admission; V01 is a valid Reader counterpart."
+    },
+    {
+      "id": "D-domain-after-using",
+      "logical_source_name": "D-domain-after-using.vive",
+      "source_utf8": "module parser95df_reader;\npub domain Byte = 0..63;\npub domain Code = 0..63;\ndomain Done = 0..0;\nresource Reader using close_reader;\nopen_reader() -> Result[Reader,Code];\nread_reader(edit h:Reader) -> Result[Byte,Code];\nclose_reader(take h:Reader) -> Result[Done,Code];\npub run(work_code:Code) -> Result[Byte,Code] {\n  using keep h := open_reader();\n  return Err(work_code);\ndomain Extra = 0..1;\n",
+      "source_bytes": 395,
+      "source_blob": "b5876f14c10e00cd1ce8efb1ebf321554ebe8290",
+      "expected_token_text": "domain",
+      "opening": {
+        "line": 9,
+        "column": 46
+      },
+      "expected_diagnostic": {
+        "code": "S_SYNTAX",
+        "message": "expected '}' before 'domain' (block opened at 9:46)",
+        "line": 12,
+        "column": 1,
+        "source": "D-domain-after-using.vive"
+      },
+      "expected_worker_result": {
+        "status": "source-rejected",
+        "diagnostic": {
+          "code": "S_SYNTAX",
+          "message": "expected '}' before 'domain' (block opened at 9:46)",
+          "line": 12,
+          "column": 1,
+          "source": "D-domain-after-using.vive"
+        },
+        "core_admission": "not-run"
+      },
+      "expected_pipeline": "Graph.read/failure_scopes._Parser -> Parser.accept_block_end; before Graph.check/index/select/collect",
+      "provider_observations_if_reached": 1,
+      "provenance": "Additive informed source-derived boundary before feedback",
+      "notes": "Declaration-boundary negative only; do not assert every head becomes a valid selected-Reader program after one brace insertion. module/import position and unprovided Extra resource need separate admission; V01 is a valid Reader counterpart."
+    },
+    {
+      "id": "D-sum-after-using",
+      "logical_source_name": "D-sum-after-using.vive",
+      "source_utf8": "module parser95df_reader;\npub domain Byte = 0..63;\npub domain Code = 0..63;\ndomain Done = 0..0;\nresource Reader using close_reader;\nopen_reader() -> Result[Reader,Code];\nread_reader(edit h:Reader) -> Result[Byte,Code];\nclose_reader(take h:Reader) -> Result[Done,Code];\npub run(work_code:Code) -> Result[Byte,Code] {\n  using keep h := open_reader();\n  return Err(work_code);\nsum Extra { A, B }\n",
+      "source_bytes": 393,
+      "source_blob": "6e2b58c88f4d2974730916d4f907c2b414b61804",
+      "expected_token_text": "sum",
+      "opening": {
+        "line": 9,
+        "column": 46
+      },
+      "expected_diagnostic": {
+        "code": "S_SYNTAX",
+        "message": "expected '}' before 'sum' (block opened at 9:46)",
+        "line": 12,
+        "column": 1,
+        "source": "D-sum-after-using.vive"
+      },
+      "expected_worker_result": {
+        "status": "source-rejected",
+        "diagnostic": {
+          "code": "S_SYNTAX",
+          "message": "expected '}' before 'sum' (block opened at 9:46)",
+          "line": 12,
+          "column": 1,
+          "source": "D-sum-after-using.vive"
+        },
+        "core_admission": "not-run"
+      },
+      "expected_pipeline": "Graph.read/failure_scopes._Parser -> Parser.accept_block_end; before Graph.check/index/select/collect",
+      "provider_observations_if_reached": 1,
+      "provenance": "Additive informed source-derived boundary before feedback",
+      "notes": "Declaration-boundary negative only; do not assert every head becomes a valid selected-Reader program after one brace insertion. module/import position and unprovided Extra resource need separate admission; V01 is a valid Reader counterpart."
+    },
+    {
+      "id": "D-resource-after-using",
+      "logical_source_name": "D-resource-after-using.vive",
+      "source_utf8": "module parser95df_reader;\npub domain Byte = 0..63;\npub domain Code = 0..63;\ndomain Done = 0..0;\nresource Reader using close_reader;\nopen_reader() -> Result[Reader,Code];\nread_reader(edit h:Reader) -> Result[Byte,Code];\nclose_reader(take h:Reader) -> Result[Done,Code];\npub run(work_code:Code) -> Result[Byte,Code] {\n  using keep h := open_reader();\n  return Err(work_code);\nresource Extra;\n",
+      "source_bytes": 390,
+      "source_blob": "70435b376877476ad469362d6874b2182120a534",
+      "expected_token_text": "resource",
+      "opening": {
+        "line": 9,
+        "column": 46
+      },
+      "expected_diagnostic": {
+        "code": "S_SYNTAX",
+        "message": "expected '}' before 'resource' (block opened at 9:46)",
+        "line": 12,
+        "column": 1,
+        "source": "D-resource-after-using.vive"
+      },
+      "expected_worker_result": {
+        "status": "source-rejected",
+        "diagnostic": {
+          "code": "S_SYNTAX",
+          "message": "expected '}' before 'resource' (block opened at 9:46)",
+          "line": 12,
+          "column": 1,
+          "source": "D-resource-after-using.vive"
+        },
+        "core_admission": "not-run"
+      },
+      "expected_pipeline": "Graph.read/failure_scopes._Parser -> Parser.accept_block_end; before Graph.check/index/select/collect",
+      "provider_observations_if_reached": 1,
+      "provenance": "Additive informed source-derived boundary before feedback",
+      "notes": "Declaration-boundary negative only; do not assert every head becomes a valid selected-Reader program after one brace insertion. module/import position and unprovided Extra resource need separate admission; V01 is a valid Reader counterpart."
+    },
+    {
+      "id": "D-core-group-after-using",
+      "logical_source_name": "D-core-group-after-using.vive",
+      "source_utf8": "module parser95df_reader;\npub domain Byte = 0..63;\npub domain Code = 0..63;\ndomain Done = 0..0;\nresource Reader using close_reader;\nopen_reader() -> Result[Reader,Code];\nread_reader(edit h:Reader) -> Result[Byte,Code];\nclose_reader(take h:Reader) -> Result[Done,Code];\npub run(work_code:Code) -> Result[Byte,Code] {\n  using keep h := open_reader();\n  return Err(work_code);\ncore { projected } -> Byte;\n",
+      "source_bytes": 402,
+      "source_blob": "d5f8786a9c544bc9225f6552d2b5e15850fe4ce1",
+      "expected_token_text": "core",
+      "opening": {
+        "line": 9,
+        "column": 46
+      },
+      "expected_diagnostic": {
+        "code": "S_SYNTAX",
+        "message": "expected '}' before 'core' (block opened at 9:46)",
+        "line": 12,
+        "column": 1,
+        "source": "D-core-group-after-using.vive"
+      },
+      "expected_worker_result": {
+        "status": "source-rejected",
+        "diagnostic": {
+          "code": "S_SYNTAX",
+          "message": "expected '}' before 'core' (block opened at 9:46)",
+          "line": 12,
+          "column": 1,
+          "source": "D-core-group-after-using.vive"
+        },
+        "core_admission": "not-run"
+      },
+      "expected_pipeline": "Graph.read/failure_scopes._Parser -> Parser.accept_block_end; before Graph.check/index/select/collect",
+      "provider_observations_if_reached": 1,
+      "provenance": "Additive informed source-derived boundary before feedback",
+      "notes": "Declaration-boundary negative only; do not assert every head becomes a valid selected-Reader program after one brace insertion. module/import position and unprovided Extra resource need separate admission; V01 is a valid Reader counterpart."
+    },
+    {
+      "id": "F01-fallback-before-pub",
+      "logical_source_name": "F01-fallback-before-pub.vive",
+      "source_utf8": "module parser95df_reader;\npub domain Byte = 0..63;\npub domain Code = 0..63;\ndomain Done = 0..0;\nresource Reader using close_reader;\nopen_reader() -> Result[Reader,Code];\nread_reader(edit h:Reader) -> Result[Byte,Code];\nclose_reader(take h:Reader) -> Result[Done,Code];\npub run(work_code:Code) -> Result[Byte,Code] {\n  using keep h := open_reader();\n  Ok(v) := read_reader(h) else {\n    return Err(work_code);\npub next(x:Bool)->Bool { return x; }\n",
+      "source_bytes": 446,
+      "source_blob": "10c1d36b2c5e2e336e7da256eb47a67b7750f230",
+      "expected_token_text": "pub",
+      "opening": {
+        "line": 11,
+        "column": 32
+      },
+      "expected_diagnostic": {
+        "code": "S_SYNTAX",
+        "message": "expected '}' before 'pub' (block opened at 11:32)",
+        "line": 13,
+        "column": 1,
+        "source": "F01-fallback-before-pub.vive"
+      },
+      "expected_worker_result": {
+        "status": "source-rejected",
+        "diagnostic": {
+          "code": "S_SYNTAX",
+          "message": "expected '}' before 'pub' (block opened at 11:32)",
+          "line": 13,
+          "column": 1,
+          "source": "F01-fallback-before-pub.vive"
+        },
+        "core_admission": "not-run"
+      },
+      "expected_pipeline": "Graph.read/failure_scopes._Parser -> Parser.accept_block_end; before Graph.check/index/select/collect",
+      "provider_observations_if_reached": 1,
+      "provenance": "Additive informed source-derived inner fallback boundary before feedback",
+      "notes": "The still-open fallback block, not outer function, supplies the opener. V02 contains a complete real Reader fallback."
+    },
+    {
+      "id": "F02-Reader-match-before-domain",
+      "logical_source_name": "F02-Reader-match-before-domain.vive",
+      "source_utf8": "module parser95df_reader;\npub domain Byte = 0..63;\npub domain Code = 0..63;\ndomain Done = 0..0;\nresource Reader using close_reader;\nopen_reader() -> Result[Reader,Code];\nread_reader(edit h:Reader) -> Result[Byte,Code];\nclose_reader(take h:Reader) -> Result[Done,Code];\npub run(work_code:Code) -> Result[Byte,Code] {\n  using keep h := open_reader();\n  match read_reader(h) {\n    Ok(v) => { return Ok(v); }\ndomain Extra = 0..1;\n",
+      "source_bytes": 426,
+      "source_blob": "96b7ff8b49794d7382f81294edab6eaf8ae05cc9",
+      "expected_token_text": "domain",
+      "opening": {
+        "line": 11,
+        "column": 24
+      },
+      "expected_diagnostic": {
+        "code": "S_SYNTAX",
+        "message": "expected '}' before 'domain' (block opened at 11:24)",
+        "line": 13,
+        "column": 1,
+        "source": "F02-Reader-match-before-domain.vive"
+      },
+      "expected_worker_result": {
+        "status": "source-rejected",
+        "diagnostic": {
+          "code": "S_SYNTAX",
+          "message": "expected '}' before 'domain' (block opened at 11:24)",
+          "line": 13,
+          "column": 1,
+          "source": "F02-Reader-match-before-domain.vive"
+        },
+        "core_admission": "not-run"
+      },
+      "expected_pipeline": "Graph.read/failure_scopes._Parser -> Parser.accept_block_end; before Graph.check/index/select/collect",
+      "provider_observations_if_reached": 1,
+      "provenance": "Additive informed source-derived Result match boundary before feedback",
+      "notes": "Source parsing fails before missing arm/owner cleanup checking. V03 supplies complete nested Result/Reader arms."
+    }
+  ],
+  "full_outer_W": null,
+  "installation_identity": null,
+  "runtime_selection": null,
+  "limits": "Complete diagnostic/result expectations only. No new installation, loaded-set, runtime or Source admission claim. Ordinary parser diagnostics precede origins; provider must first be genuinely admitted."
+}
