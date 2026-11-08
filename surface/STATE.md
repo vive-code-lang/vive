@@ -56,7 +56,10 @@ saved-record inspections pass in both Python modes. The [summary](tests/context/
 keeps source predictions, worker reports and the null independent inner count
 separate. Both equal-byte canonical providers remain present. Timed retargeting
 and the N06/N09/N10 late controls remain unrun; their next manual packet must
-freeze fresh-root healthy/fault expectations before executable variants.
+freeze fresh-root healthy/fault expectations before executable variants. That
+[sixteen-worker packet](tests/context/scope-origins/captured/late/README.md) is now
+frozen, with independently checked full replies, transitions, requests and source
+pins. Fault source/approval/installation slots remain unfulfilled.
 
 The completed trusted-origin [manual packet](tests/context/scope-origins/captured/variants/README.md)
 is frozen at `46cc118a0`, before executable variant source. It selects a wrong

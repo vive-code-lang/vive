@@ -1,0 +1,607 @@
+{
+  "schema": "manual-late-origin-input-states/1",
+  "old_completed_roots_must_not_be_reused": [
+    "/tmp/vive-origin-n07-healthy-20261107-01",
+    "/tmp/vive-origin-faults-20261107-01",
+    "/tmp/vive-origin-trusted-variants-20261107-01"
+  ],
+  "source_pre_utf8": "module pattern_scope_local;\npub domain Byte = 0..63;\npub domain Code = 0..63;\npub domain Wide = 0..255;\ndomain Done = 0..0;\nresource Reader using close_reader;\nopen_reader() -> Result[Reader,Code];\nread_reader(edit h:Reader) -> Result[Byte,Code];\nclose_reader(take h:Reader) -> Result[Done,Code];\n\nworker(work_code:Code) -> Result[Byte,Code] {\n  using keep h := open_reader();\n  Ok(v) := read_reader(h) else { return Err(work_code); }\n  done := close_reader(h)?;\n  return Ok(v);\n}\n\npub fallback_trap(wide:Wide) -> Result[Byte,Code] {\n  using keep h := open_reader();\n  Ok(v) := read_reader(h) else { return Err(Code(wide)); }\n  done := close_reader(h)?;\n  return Ok(v);\n}\n\npub run(work_code:Code) -> Result[Byte,Code] {\n  value := worker(work_code)?;\n  return Ok(value);\n}\n",
+  "source_post_N06_utf8": "module pattern_scope_local;\npub domain Byte = 0..63;\npub domain Code = 0..63;\npub domain Wide = 0..255;\ndomain Done = 0..0;\nresource Reader using close_reader;\nopen_reader() -> Result[Reader,Code];\nread_reader(edit h:Reader) -> Result[Byte,Code];\nclose_reader(take h:Reader) -> Result[Done,Code];\n\nworker(work_code:Code) -> Result[Byte,Code] {\n  using keep h := open_reader();\n  Ok(v) := read_reader(h) else { return Err(work_code); }\n  done := close_reader(h)?;\n  return Ok(v);\n}\n\npub fallback_trap(wide:Wide) -> Result[Byte,Code] {\n  using keep h := open_reader();\n  Ok(v) := read_reader(h) else { return Err(Code(wide)); }\n  done := close_reader(h)?;\n  return Ok(v);\n}\n\npub run(work_code:Code) -> Result[Byte,Code] {\n  value := worker(work_code)?;\n  return Ok(value);\n}\n\n",
+  "provider_utf8": "# The representation is module-private because this is a resource.\nresource Reader handle:word\nprivate foreign trusted nounwind proc raw_open c vloop_open in handle?:word data?:word ok handle data err data\nprivate foreign trusted nounwind proc raw_read c vloop_read in handle:word data?:word ok handle data err handle data\nprivate foreign trusted nounwind proc raw_close c vloop_close in handle:word data?:word ok data err data\n\nproc open_reader in resource?:Reader data?:word ok resource data err data\n  locals handle:word\n  call raw_open handle data else refused\n  pack resource handle\n  return ok\nrefused:\n  return err\nend\n\nproc read_reader in resource:Reader data?:word ok resource data err resource data\n  locals handle:word\n  unpack resource handle\n  call raw_read handle data -> read_ok read_error\nread_ok:\n  pack resource handle\n  return ok\nread_error:\n  pack resource handle\n  return err\nend\n\nproc close_reader in resource:Reader data?:word ok data err data\n  locals handle:word\n  unpack resource handle\n  call raw_close handle data else failed\n  return ok\nfailed:\n  return err\nend\n",
+  "wrapper_utf8": "import selected.vive\n",
+  "source_pre": {
+    "bytes": 773,
+    "blob": "37b0feab81b919c1cc545c903c25c3dfe1d0cb08"
+  },
+  "source_post_N06": {
+    "bytes": 774,
+    "blob": "f3bbde5857f5965ebbf0486fd9f1f171d861b716"
+  },
+  "provider": {
+    "bytes": 1091,
+    "blob": "aa3cdb92e5f1d93ce57dcd991b9fdff7f07fb614"
+  },
+  "wrapper": {
+    "bytes": 21,
+    "blob": "05bed08ecf077bedfd62f9c61e7acb10049138f7"
+  },
+  "roots": [
+    {
+      "pair": "N06-source-bytes/m0",
+      "root": "/tmp/vive-origin-n06-source-bytes-20261107-m0",
+      "status": "Root-selected proposed fresh path, not probed/staged",
+      "initial": [
+        {
+          "path": "/tmp/vive-origin-n06-source-bytes-20261107-m0/pair/source.vive",
+          "kind": "regular",
+          "bytes": 773,
+          "blob": "37b0feab81b919c1cc545c903c25c3dfe1d0cb08",
+          "mode": "0600"
+        },
+        {
+          "path": "/tmp/vive-origin-n06-source-bytes-20261107-m0/providers/reader.vive",
+          "kind": "regular",
+          "bytes": 1091,
+          "blob": "aa3cdb92e5f1d93ce57dcd991b9fdff7f07fb614",
+          "mode": "0600"
+        }
+      ],
+      "source_file_literal_ref": "source_pre_utf8",
+      "provider_literal_ref": "provider_utf8",
+      "wrapper_literal_ref": null,
+      "all_owned_directories_mode": "0700",
+      "request_files": [
+        {
+          "path": "/tmp/vive-origin-n06-source-bytes-20261107-m0/requests/healthy.json",
+          "mode": "0600",
+          "bytes": 576,
+          "blob": "4f9ea626fd83e65a0e1e45774d2ef579c7881917"
+        },
+        {
+          "path": "/tmp/vive-origin-n06-source-bytes-20261107-m0/requests/fault.json",
+          "mode": "0600",
+          "bytes": 576,
+          "blob": "4f9ea626fd83e65a0e1e45774d2ef579c7881917"
+        }
+      ],
+      "healthy_after_state": "exact initial bytes/modes/identities/alias and all guards unchanged",
+      "fault_after_state_ref": "N06-source-bytes",
+      "unknown_initial_live_identities": null
+    },
+    {
+      "pair": "N06-source-bytes/m1",
+      "root": "/tmp/vive-origin-n06-source-bytes-20261107-m1",
+      "status": "Root-selected proposed fresh path, not probed/staged",
+      "initial": [
+        {
+          "path": "/tmp/vive-origin-n06-source-bytes-20261107-m1/pair/source.vive",
+          "kind": "regular",
+          "bytes": 773,
+          "blob": "37b0feab81b919c1cc545c903c25c3dfe1d0cb08",
+          "mode": "0600"
+        },
+        {
+          "path": "/tmp/vive-origin-n06-source-bytes-20261107-m1/providers/reader.vive",
+          "kind": "regular",
+          "bytes": 1091,
+          "blob": "aa3cdb92e5f1d93ce57dcd991b9fdff7f07fb614",
+          "mode": "0600"
+        }
+      ],
+      "source_file_literal_ref": "source_pre_utf8",
+      "provider_literal_ref": "provider_utf8",
+      "wrapper_literal_ref": null,
+      "all_owned_directories_mode": "0700",
+      "request_files": [
+        {
+          "path": "/tmp/vive-origin-n06-source-bytes-20261107-m1/requests/healthy.json",
+          "mode": "0600",
+          "bytes": 576,
+          "blob": "21bb922979c69206b044276173af28afbf804e57"
+        },
+        {
+          "path": "/tmp/vive-origin-n06-source-bytes-20261107-m1/requests/fault.json",
+          "mode": "0600",
+          "bytes": 576,
+          "blob": "21bb922979c69206b044276173af28afbf804e57"
+        }
+      ],
+      "healthy_after_state": "exact initial bytes/modes/identities/alias and all guards unchanged",
+      "fault_after_state_ref": "N06-source-bytes",
+      "unknown_initial_live_identities": null
+    },
+    {
+      "pair": "N07-import-retarget/m0",
+      "root": "/tmp/vive-origin-n07-import-retarget-20261107-m0",
+      "status": "Root-selected proposed fresh path, not probed/staged",
+      "initial": [
+        {
+          "path": "/tmp/vive-origin-n07-import-retarget-20261107-m0/pair/source.vive",
+          "kind": "regular",
+          "bytes": 773,
+          "blob": "37b0feab81b919c1cc545c903c25c3dfe1d0cb08",
+          "mode": "0600"
+        },
+        {
+          "path": "/tmp/vive-origin-n07-import-retarget-20261107-m0/providers/reader.vive",
+          "kind": "regular",
+          "bytes": 21,
+          "blob": "05bed08ecf077bedfd62f9c61e7acb10049138f7",
+          "mode": "0600"
+        },
+        {
+          "path": "/tmp/vive-origin-n07-import-retarget-20261107-m0/providers/A.vive",
+          "kind": "regular",
+          "bytes": 1091,
+          "blob": "aa3cdb92e5f1d93ce57dcd991b9fdff7f07fb614",
+          "mode": "0600"
+        },
+        {
+          "path": "/tmp/vive-origin-n07-import-retarget-20261107-m0/providers/B.vive",
+          "kind": "regular",
+          "bytes": 1091,
+          "blob": "aa3cdb92e5f1d93ce57dcd991b9fdff7f07fb614",
+          "mode": "0600"
+        },
+        {
+          "path": "/tmp/vive-origin-n07-import-retarget-20261107-m0/providers/selected.vive",
+          "kind": "symlink",
+          "target": "A.vive",
+          "canonical": "/tmp/vive-origin-n07-import-retarget-20261107-m0/providers/A.vive",
+          "mode": "0777"
+        }
+      ],
+      "source_file_literal_ref": "source_pre_utf8",
+      "provider_literal_ref": "provider_utf8",
+      "wrapper_literal_ref": "wrapper_utf8",
+      "all_owned_directories_mode": "0700",
+      "request_files": [
+        {
+          "path": "/tmp/vive-origin-n07-import-retarget-20261107-m0/requests/healthy.json",
+          "mode": "0600",
+          "bytes": 582,
+          "blob": "a3f290dea64d19bcb3644dfd7b0a93703668bef9"
+        },
+        {
+          "path": "/tmp/vive-origin-n07-import-retarget-20261107-m0/requests/fault.json",
+          "mode": "0600",
+          "bytes": 582,
+          "blob": "a3f290dea64d19bcb3644dfd7b0a93703668bef9"
+        }
+      ],
+      "healthy_after_state": "exact initial bytes/modes/identities/alias and all guards unchanged",
+      "fault_after_state_ref": "N07-import-retarget",
+      "unknown_initial_live_identities": null
+    },
+    {
+      "pair": "N07-import-retarget/m1",
+      "root": "/tmp/vive-origin-n07-import-retarget-20261107-m1",
+      "status": "Root-selected proposed fresh path, not probed/staged",
+      "initial": [
+        {
+          "path": "/tmp/vive-origin-n07-import-retarget-20261107-m1/pair/source.vive",
+          "kind": "regular",
+          "bytes": 773,
+          "blob": "37b0feab81b919c1cc545c903c25c3dfe1d0cb08",
+          "mode": "0600"
+        },
+        {
+          "path": "/tmp/vive-origin-n07-import-retarget-20261107-m1/providers/reader.vive",
+          "kind": "regular",
+          "bytes": 21,
+          "blob": "05bed08ecf077bedfd62f9c61e7acb10049138f7",
+          "mode": "0600"
+        },
+        {
+          "path": "/tmp/vive-origin-n07-import-retarget-20261107-m1/providers/A.vive",
+          "kind": "regular",
+          "bytes": 1091,
+          "blob": "aa3cdb92e5f1d93ce57dcd991b9fdff7f07fb614",
+          "mode": "0600"
+        },
+        {
+          "path": "/tmp/vive-origin-n07-import-retarget-20261107-m1/providers/B.vive",
+          "kind": "regular",
+          "bytes": 1091,
+          "blob": "aa3cdb92e5f1d93ce57dcd991b9fdff7f07fb614",
+          "mode": "0600"
+        },
+        {
+          "path": "/tmp/vive-origin-n07-import-retarget-20261107-m1/providers/selected.vive",
+          "kind": "symlink",
+          "target": "A.vive",
+          "canonical": "/tmp/vive-origin-n07-import-retarget-20261107-m1/providers/A.vive",
+          "mode": "0777"
+        }
+      ],
+      "source_file_literal_ref": "source_pre_utf8",
+      "provider_literal_ref": "provider_utf8",
+      "wrapper_literal_ref": "wrapper_utf8",
+      "all_owned_directories_mode": "0700",
+      "request_files": [
+        {
+          "path": "/tmp/vive-origin-n07-import-retarget-20261107-m1/requests/healthy.json",
+          "mode": "0600",
+          "bytes": 582,
+          "blob": "0db6f3fab4e2b18c50e30adb8c9520aa44a0cf04"
+        },
+        {
+          "path": "/tmp/vive-origin-n07-import-retarget-20261107-m1/requests/fault.json",
+          "mode": "0600",
+          "bytes": 582,
+          "blob": "0db6f3fab4e2b18c50e30adb8c9520aa44a0cf04"
+        }
+      ],
+      "healthy_after_state": "exact initial bytes/modes/identities/alias and all guards unchanged",
+      "fault_after_state_ref": "N07-import-retarget",
+      "unknown_initial_live_identities": null
+    },
+    {
+      "pair": "N09-late-module-loader/m0",
+      "root": "/tmp/vive-origin-n09-late-module-loader-20261107-m0",
+      "status": "Root-selected proposed fresh path, not probed/staged",
+      "initial": [
+        {
+          "path": "/tmp/vive-origin-n09-late-module-loader-20261107-m0/pair/source.vive",
+          "kind": "regular",
+          "bytes": 773,
+          "blob": "37b0feab81b919c1cc545c903c25c3dfe1d0cb08",
+          "mode": "0600"
+        },
+        {
+          "path": "/tmp/vive-origin-n09-late-module-loader-20261107-m0/providers/reader.vive",
+          "kind": "regular",
+          "bytes": 1091,
+          "blob": "aa3cdb92e5f1d93ce57dcd991b9fdff7f07fb614",
+          "mode": "0600"
+        }
+      ],
+      "source_file_literal_ref": "source_pre_utf8",
+      "provider_literal_ref": "provider_utf8",
+      "wrapper_literal_ref": null,
+      "all_owned_directories_mode": "0700",
+      "request_files": [
+        {
+          "path": "/tmp/vive-origin-n09-late-module-loader-20261107-m0/requests/healthy.json",
+          "mode": "0600",
+          "bytes": 588,
+          "blob": "2da81adb50b1e56801d2885c40767fe32686756c"
+        },
+        {
+          "path": "/tmp/vive-origin-n09-late-module-loader-20261107-m0/requests/fault.json",
+          "mode": "0600",
+          "bytes": 588,
+          "blob": "2da81adb50b1e56801d2885c40767fe32686756c"
+        }
+      ],
+      "healthy_after_state": "exact initial bytes/modes/identities/alias and all guards unchanged",
+      "fault_after_state_ref": "N09-late-module-loader",
+      "unknown_initial_live_identities": null
+    },
+    {
+      "pair": "N09-late-module-loader/m1",
+      "root": "/tmp/vive-origin-n09-late-module-loader-20261107-m1",
+      "status": "Root-selected proposed fresh path, not probed/staged",
+      "initial": [
+        {
+          "path": "/tmp/vive-origin-n09-late-module-loader-20261107-m1/pair/source.vive",
+          "kind": "regular",
+          "bytes": 773,
+          "blob": "37b0feab81b919c1cc545c903c25c3dfe1d0cb08",
+          "mode": "0600"
+        },
+        {
+          "path": "/tmp/vive-origin-n09-late-module-loader-20261107-m1/providers/reader.vive",
+          "kind": "regular",
+          "bytes": 1091,
+          "blob": "aa3cdb92e5f1d93ce57dcd991b9fdff7f07fb614",
+          "mode": "0600"
+        }
+      ],
+      "source_file_literal_ref": "source_pre_utf8",
+      "provider_literal_ref": "provider_utf8",
+      "wrapper_literal_ref": null,
+      "all_owned_directories_mode": "0700",
+      "request_files": [
+        {
+          "path": "/tmp/vive-origin-n09-late-module-loader-20261107-m1/requests/healthy.json",
+          "mode": "0600",
+          "bytes": 588,
+          "blob": "d0e4989b9ffeaee9bba54804cbdcf284e5c07b4d"
+        },
+        {
+          "path": "/tmp/vive-origin-n09-late-module-loader-20261107-m1/requests/fault.json",
+          "mode": "0600",
+          "bytes": 588,
+          "blob": "d0e4989b9ffeaee9bba54804cbdcf284e5c07b4d"
+        }
+      ],
+      "healthy_after_state": "exact initial bytes/modes/identities/alias and all guards unchanged",
+      "fault_after_state_ref": "N09-late-module-loader",
+      "unknown_initial_live_identities": null
+    },
+    {
+      "pair": "N10-late-single-owner/m0",
+      "root": "/tmp/vive-origin-n10-late-single-owner-20261107-m0",
+      "status": "Root-selected proposed fresh path, not probed/staged",
+      "initial": [
+        {
+          "path": "/tmp/vive-origin-n10-late-single-owner-20261107-m0/pair/source.vive",
+          "kind": "regular",
+          "bytes": 773,
+          "blob": "37b0feab81b919c1cc545c903c25c3dfe1d0cb08",
+          "mode": "0600"
+        },
+        {
+          "path": "/tmp/vive-origin-n10-late-single-owner-20261107-m0/providers/reader.vive",
+          "kind": "regular",
+          "bytes": 1091,
+          "blob": "aa3cdb92e5f1d93ce57dcd991b9fdff7f07fb614",
+          "mode": "0600"
+        }
+      ],
+      "source_file_literal_ref": "source_pre_utf8",
+      "provider_literal_ref": "provider_utf8",
+      "wrapper_literal_ref": null,
+      "all_owned_directories_mode": "0700",
+      "request_files": [
+        {
+          "path": "/tmp/vive-origin-n10-late-single-owner-20261107-m0/requests/healthy.json",
+          "mode": "0600",
+          "bytes": 586,
+          "blob": "38d05931c2cc50cb66606d131f79688ad254b2e1"
+        },
+        {
+          "path": "/tmp/vive-origin-n10-late-single-owner-20261107-m0/requests/fault.json",
+          "mode": "0600",
+          "bytes": 586,
+          "blob": "38d05931c2cc50cb66606d131f79688ad254b2e1"
+        }
+      ],
+      "healthy_after_state": "exact initial bytes/modes/identities/alias and all guards unchanged",
+      "fault_after_state_ref": "N10-late-single-owner",
+      "unknown_initial_live_identities": null
+    },
+    {
+      "pair": "N10-late-single-owner/m1",
+      "root": "/tmp/vive-origin-n10-late-single-owner-20261107-m1",
+      "status": "Root-selected proposed fresh path, not probed/staged",
+      "initial": [
+        {
+          "path": "/tmp/vive-origin-n10-late-single-owner-20261107-m1/pair/source.vive",
+          "kind": "regular",
+          "bytes": 773,
+          "blob": "37b0feab81b919c1cc545c903c25c3dfe1d0cb08",
+          "mode": "0600"
+        },
+        {
+          "path": "/tmp/vive-origin-n10-late-single-owner-20261107-m1/providers/reader.vive",
+          "kind": "regular",
+          "bytes": 1091,
+          "blob": "aa3cdb92e5f1d93ce57dcd991b9fdff7f07fb614",
+          "mode": "0600"
+        }
+      ],
+      "source_file_literal_ref": "source_pre_utf8",
+      "provider_literal_ref": "provider_utf8",
+      "wrapper_literal_ref": null,
+      "all_owned_directories_mode": "0700",
+      "request_files": [
+        {
+          "path": "/tmp/vive-origin-n10-late-single-owner-20261107-m1/requests/healthy.json",
+          "mode": "0600",
+          "bytes": 586,
+          "blob": "0844b137bb261bb4540327034a850839d80219e7"
+        },
+        {
+          "path": "/tmp/vive-origin-n10-late-single-owner-20261107-m1/requests/fault.json",
+          "mode": "0600",
+          "bytes": 586,
+          "blob": "0844b137bb261bb4540327034a850839d80219e7"
+        }
+      ],
+      "healthy_after_state": "exact initial bytes/modes/identities/alias and all guards unchanged",
+      "fault_after_state_ref": "N10-late-single-owner",
+      "unknown_initial_live_identities": null
+    }
+  ],
+  "healthy_installation": {
+    "directory": "/home/shahzad/~~/vive/.local/object-model-research/scoped-origin-positive-01/installation",
+    "files": {
+      "captured_loader.py": {
+        "bytes": 9766,
+        "blob": "ba1ca5fe1d561ee85f720184e3cc8fb20169b805"
+      },
+      "approval.json": {
+        "bytes": 15970,
+        "blob": "86beba47be8d0527f4b827c1cded92b6558d9323"
+      },
+      "profile.json": {
+        "bytes": 8520,
+        "blob": "bbccfdbcb335f9e673a036ca8d3a8841230d4fcd"
+      },
+      "bundle.json": {
+        "bytes": 661474,
+        "blob": "576c1ece7151e1662e5836572f9591ae8c71752e"
+      },
+      "manifest.json": {
+        "bytes": 14804,
+        "blob": "e9dd5e1ac948ebedbb1ff402c5875d59a3a04946"
+      }
+    },
+    "canonical_profile_identity": "622f67a3d9ad2bbf0f78f991c9ff9ee428f93f75",
+    "member_count": 43,
+    "compiler_members": 39,
+    "source_bytes": 493257,
+    "approval": {
+      "git": "29ceb84e8f7352fdcfb1dfd5069b660d1dec589c",
+      "path": "surface/tests/context/scope-origins/captured/approval.json",
+      "bytes": 15970,
+      "blob": "86beba47be8d0527f4b827c1cded92b6558d9323"
+    },
+    "recipe": {
+      "git": "cac427124d108c63186d4c3981f0f89092243b56",
+      "path": "surface/tests/context/scope-origins/captured/installation.py",
+      "bytes": 7224,
+      "blob": "0ff601574828a3aaf14887a51ef868c205c5826f"
+    },
+    "new_live_identities": null,
+    "new_launch_approval": null
+  },
+  "runtime": {
+    "git": "91018afd83d47c70610454e6e961c6d5bd267aed",
+    "blob": "e075bb250e9d4d690d1dba2461a3d4c7704c2039",
+    "interpreter": {
+      "invocation": "/usr/sbin/python3",
+      "canonical": "/usr/bin/python3.12",
+      "bytes": 14384,
+      "blob": "528d52e205e04d36c5e1bda8feab96665636be10"
+    },
+    "environment": {
+      "PATH": "/usr/sbin:/usr/bin:/bin",
+      "LC_ALL": "C.UTF-8",
+      "TZ": "UTC"
+    },
+    "runtimes": {
+      "0": {
+        "dont_write_bytecode": 1,
+        "filesystem_encoding": "utf-8",
+        "flags": {
+          "bytes_warning": 0,
+          "debug": 0,
+          "dev_mode": false,
+          "dont_write_bytecode": 1,
+          "hash_randomization": 1,
+          "ignore_environment": 1,
+          "inspect": 0,
+          "int_max_str_digits": 4300,
+          "interactive": 0,
+          "isolated": 1,
+          "n_fields": 18,
+          "n_sequence_fields": 18,
+          "n_unnamed_fields": 0,
+          "no_site": 1,
+          "no_user_site": 1,
+          "optimize": 0,
+          "quiet": 0,
+          "safe_path": true,
+          "utf8_mode": 0,
+          "verbose": 0,
+          "warn_default_encoding": 0
+        },
+        "implementation": "cpython",
+        "import_paths": [
+          "/usr/lib/python312.zip",
+          "/usr/lib/python3.12",
+          "/usr/lib/python3.12/lib-dynload"
+        ],
+        "isolated": 1,
+        "no_site": 1,
+        "optimize": 0,
+        "version": [
+          3,
+          12,
+          7
+        ],
+        "warnoptions": [],
+        "xoptions": {}
+      },
+      "1": {
+        "dont_write_bytecode": 1,
+        "filesystem_encoding": "utf-8",
+        "flags": {
+          "bytes_warning": 0,
+          "debug": 0,
+          "dev_mode": false,
+          "dont_write_bytecode": 1,
+          "hash_randomization": 1,
+          "ignore_environment": 1,
+          "inspect": 0,
+          "int_max_str_digits": 4300,
+          "interactive": 0,
+          "isolated": 1,
+          "n_fields": 18,
+          "n_sequence_fields": 18,
+          "n_unnamed_fields": 0,
+          "no_site": 1,
+          "no_user_site": 1,
+          "optimize": 1,
+          "quiet": 0,
+          "safe_path": true,
+          "utf8_mode": 0,
+          "verbose": 0,
+          "warn_default_encoding": 0
+        },
+        "implementation": "cpython",
+        "import_paths": [
+          "/usr/lib/python312.zip",
+          "/usr/lib/python3.12",
+          "/usr/lib/python3.12/lib-dynload"
+        ],
+        "isolated": 1,
+        "no_site": 1,
+        "optimize": 1,
+        "version": [
+          3,
+          12,
+          7
+        ],
+        "warnoptions": [],
+        "xoptions": {}
+      }
+    },
+    "new_live_identities": null
+  },
+  "query": {
+    "artifact": {
+      "path": "docs/research/results/surface-custody-context/sealed-query/normal/inputs/declarations.elf",
+      "bytes": 37839408,
+      "blob": "720751b17e2af30bb204c480952f007eec9962aa"
+    },
+    "build_record": {
+      "path": "docs/research/results/surface-custody-context/integration/core-integration-private-groups/query-build-record.json",
+      "bytes": 106884,
+      "blob": "94f750fb6cdd88930206e962e282fb6b2fd83474"
+    },
+    "historical_build": "540c6c0c66f4e9baa93104aa3425f636ea90939b",
+    "historical_Core_tree": "babafb062254710ec3592f853e8a8a4b1271777b",
+    "trust": "Explicit historical owner/build assertion only; no source equivalence or fresh current-Core build."
+  },
+  "request_fields": [
+    "schema",
+    "source",
+    "provider",
+    "artifact",
+    "build_record",
+    "selection"
+  ],
+  "forbidden_request_overrides": [
+    "trace_authored_origins",
+    "index",
+    "profile",
+    "engine",
+    "source_name",
+    "hook",
+    "interface",
+    "ledger",
+    "callback",
+    "format",
+    "max_reply_utf8_bytes"
+  ],
+  "limits": {
+    "max_bindings": 32,
+    "max_walk_entries": 8192,
+    "provider_files": 128,
+    "provider_bytes": 4194304,
+    "query_stdout": 33554432,
+    "query_stderr": 65536,
+    "query_seconds": 120
+  },
+  "parent_source": {
+    "git": "57a06d2ccf5917d0ee215983d14866453bd901f3",
+    "tree": "95dfcdef654854ec5b7406f95e0b26ee51913896",
+    "scope": "Explicitly reviewed parent namespace only; captured39 remains5408/2952 unchanged"
+  },
+  "Root_producing_HEAD": null,
+  "Root_execution_selection": null
+}

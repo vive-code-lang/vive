@@ -1147,6 +1147,29 @@
       "flow_sensitive_custody": false,
       "default_revision_writer_changed": false,
       "token_savings_measured": false
+    },
+    "late_origin_manual": {
+      "packet": "surface/tests/context/scope-origins/captured/late/README.md",
+      "manual_seal_blob": "8630625e96f9261a9e0f62e98f33eca04e6f6b3b",
+      "controls": [
+        "N06-source-bytes",
+        "N07-import-retarget",
+        "N09-late-module-loader",
+        "N10-late-single-owner"
+      ],
+      "planned_workers": 16,
+      "healthy": 8,
+      "fault": 8,
+      "source_predicted_snapshot_attempts": 32,
+      "source_predicted_child_attempts": 32,
+      "independent_inner_child_count": null,
+      "actual_new_workers": 0,
+      "Root_independent_full_healthy_Ws": 8,
+      "Root_independent_full_refusal_templates": 8,
+      "Root_six_key_requests": 16,
+      "Root_exact_Git_source_pins": 21,
+      "fault_worker_approval_installation_bound": false,
+      "next": "Independent published-source review, then separately approved source-only variants before encoding or execution."
     }
   },
   "history": {

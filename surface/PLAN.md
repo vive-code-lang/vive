@@ -100,6 +100,13 @@ causal groups remain open despite the successful ordinary and saved-data checks.
 Actual mixed-body tool edits and full failure-inclusive agent costs stay separate;
 no production syntax, resource guarantee or minimum 2× win is implied.
 
+The [N07 healthy prerequisite](tests/context/scope-origins/captured/n07/healthy/summary.json)
+passes four workers with original/restored saved inspection and all 83 release
+members verified. The next [late-origin manual](tests/context/scope-origins/captured/late/README.md)
+freezes sixteen fresh healthy/fault workers for source bytes, import closure,
+loaded-module identity and checked-model integrity before executable variants.
+Its fault approval slots remain null; timed interventions are still unrun.
+
 The [existing-propagation A candidate](tests/context/scoped-recovery/contraction/results/source-summary.json)
 passes the separate bounded ordinary Source gate: sixteen loads, 32 complete
 API comparisons, sixteen emissions and exact normal/optimized products. Its

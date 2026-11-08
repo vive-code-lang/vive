@@ -1,0 +1,86 @@
+{
+  "schema": "private-late-origin-controls-manual-seal/1",
+  "status": "manual/source-data only; unknown executable approvals null",
+  "actual_new_workers": 0,
+  "actual_new_queries": 0,
+  "files": [
+    {
+      "name": "ACTORS.json",
+      "bytes": 36604,
+      "blob": "d8d7340eb0746f4eb71419de23d3218461431c7e",
+      "sha256": "1f0e73ef3447644ba558fad5322ec0959c262f35cce0a46f0734072c467ede73"
+    },
+    {
+      "name": "CASES.json",
+      "bytes": 15296,
+      "blob": "8ddf97e378ef6132f9cea6efc7d03cd129fd0645",
+      "sha256": "8b9c8a9e902fadb452e705e1051fe301e14a7619a039ab1b533a140e8675d6fe"
+    },
+    {
+      "name": "CHECKS.json",
+      "bytes": 1086,
+      "blob": "8ff3b2291d265151b5270884408f158654fb20cb",
+      "sha256": "c429a911d0bc75489e0b83e4c456321c5488235a775499899d4aa1a27e6eb1a3"
+    },
+    {
+      "name": "COUNTS.json",
+      "bytes": 2927,
+      "blob": "c280c535ead976dbc96355bef0d57d4ad7291747",
+      "sha256": "450687fb52c571bf6b3745dab22b07be9dbc0eb64477fc295c8957214a8e985f"
+    },
+    {
+      "name": "FACTS.json",
+      "bytes": 3687,
+      "blob": "6526a6418ec2c5e4cd27bdd02e664f71b22b6f51",
+      "sha256": "94a29d4ab362f17d3bfc334b592741fa9021b9d5cbd5111627dab6c6da82dcd0"
+    },
+    {
+      "name": "FAULT-W.json",
+      "bytes": 31548,
+      "blob": "fa942f724251574f15e9dfc1ef7c7cda78928800",
+      "sha256": "2359875f190b7db28d1ec93eb611fe826115a9771ee2727c5d7a4adbd4b7a41d"
+    },
+    {
+      "name": "HEALTHY-W.json",
+      "bytes": 144856,
+      "blob": "e8e5cb70ca75da611630ff0aa549924e32e67b0c",
+      "sha256": "21be1ee4c6e68dc0c209357c8c963d04373c76e4181d53cd1723232937c5809b"
+    },
+    {
+      "name": "INPUTS.json",
+      "bytes": 23495,
+      "blob": "7cec0d5ea6681ec0f5d2f40e14fff7785cfdfd80",
+      "sha256": "cfa61837351d670c7ad5647d57e186bcbb6c53f0591a56eb972bd2534379ea68"
+    },
+    {
+      "name": "OBSERVATIONS.json",
+      "bytes": 47730,
+      "blob": "9dc0c7e9af89a11f58fc776270e04ece46dae716",
+      "sha256": "1de5bc048b98a369958200ee4ea39767c6b89422902a670d2a1d624be196d8aa"
+    },
+    {
+      "name": "PLAN.md",
+      "bytes": 5922,
+      "blob": "8d969b5d3b1b8611c0db3cd14c8987bf0b94d163",
+      "sha256": "7e8b2d2735a6595b4f65aeab31940cb4cc94aba1f7cdc523c9ad7447bf2504c7"
+    },
+    {
+      "name": "QUEUED.json",
+      "bytes": 3002,
+      "blob": "c897b13117d37316a0a96e21e09eb8f53ff45230",
+      "sha256": "a1d389514a069714388417db73b732fc7d47c9763b24c51ef849d958a6381e11"
+    },
+    {
+      "name": "SOURCE-PINS.json",
+      "bytes": 5364,
+      "blob": "d00156cb11e936334ac028d7779eba3f757c1559",
+      "sha256": "233ea27906fa90caabc8028a40b97533d86488dfc5cc1b454487658654cb402d"
+    },
+    {
+      "name": "SOURCE-REVIEW.md",
+      "bytes": 4656,
+      "blob": "509b1615a17ca08628a70fd4fe65857db36753fa",
+      "sha256": "1b3818dc7c817a6f6fa3200ac267564498f3472f7e335d54512d7bc17d1b12f0"
+    }
+  ]
+}

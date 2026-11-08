@@ -1,0 +1,1023 @@
+{
+  "schema": "late-origin-controls-sixteen-actors/1",
+  "order": "Case orderN06,N07,N09,N10; mode0,1; healthy immediately before fault in same root",
+  "actors": [
+    {
+      "index": 0,
+      "id": "N06-source-bytes/m0/healthy",
+      "pair": "N06-source-bytes/m0",
+      "control": "N06-source-bytes",
+      "kind": "healthy",
+      "mode": 0,
+      "root": "/tmp/vive-origin-n06-source-bytes-20261107-m0",
+      "source_basename": "source.vive",
+      "request": {
+        "schema": "internal-captured-bridge-request/1",
+        "source": "/tmp/vive-origin-n06-source-bytes-20261107-m0/pair/source.vive",
+        "provider": "/tmp/vive-origin-n06-source-bytes-20261107-m0/providers/reader.vive",
+        "artifact": "/home/shahzad/~~/vive/docs/research/results/surface-custody-context/sealed-query/normal/inputs/declarations.elf",
+        "build_record": "/home/shahzad/~~/vive/docs/research/results/surface-custody-context/integration/core-integration-private-groups/query-build-record.json",
+        "selection": {
+          "function": 3,
+          "function_span": [
+            11,
+            1,
+            11,
+            7
+          ],
+          "statement": 2,
+          "head_span": [
+            13,
+            34,
+            13,
+            40
+          ]
+        }
+      },
+      "request_path": "/tmp/vive-origin-n06-source-bytes-20261107-m0/requests/healthy.json",
+      "request_mode": "0600",
+      "request_encoding": "UTF-8 compact sorted JSON plus one LF",
+      "request_bytes": 576,
+      "request_blob": "4f9ea626fd83e65a0e1e45774d2ef579c7881917",
+      "argv": [
+        "/usr/sbin/python3",
+        "-I",
+        "-S",
+        "-B",
+        "/home/shahzad/~~/vive/.local/object-model-research/scoped-origin-positive-01/installation/captured_loader.py",
+        "/home/shahzad/~~/vive/.local/object-model-research/scoped-origin-positive-01/installation/profile.json",
+        "/home/shahzad/~~/vive/.local/object-model-research/scoped-origin-positive-01/installation/bundle.json",
+        "/tmp/vive-origin-n06-source-bytes-20261107-m0/requests/healthy.json"
+      ],
+      "unbound_argv_indices": [],
+      "cwd": "/home/shahzad/~~/vive",
+      "environment": {
+        "PATH": "/usr/sbin:/usr/bin:/bin",
+        "LC_ALL": "C.UTF-8",
+        "TZ": "UTC"
+      },
+      "timeout_seconds": 600,
+      "installation_identity": "622f67a3d9ad2bbf0f78f991c9ff9ee428f93f75",
+      "profile_selection": "known healthy29/622",
+      "producer_HEAD": null,
+      "new_execution_selector": null,
+      "new_live_identities": null
+    },
+    {
+      "index": 1,
+      "id": "N06-source-bytes/m0/fault",
+      "pair": "N06-source-bytes/m0",
+      "control": "N06-source-bytes",
+      "kind": "fault",
+      "mode": 0,
+      "root": "/tmp/vive-origin-n06-source-bytes-20261107-m0",
+      "source_basename": "source.vive",
+      "request": {
+        "schema": "internal-captured-bridge-request/1",
+        "source": "/tmp/vive-origin-n06-source-bytes-20261107-m0/pair/source.vive",
+        "provider": "/tmp/vive-origin-n06-source-bytes-20261107-m0/providers/reader.vive",
+        "artifact": "/home/shahzad/~~/vive/docs/research/results/surface-custody-context/sealed-query/normal/inputs/declarations.elf",
+        "build_record": "/home/shahzad/~~/vive/docs/research/results/surface-custody-context/integration/core-integration-private-groups/query-build-record.json",
+        "selection": {
+          "function": 3,
+          "function_span": [
+            11,
+            1,
+            11,
+            7
+          ],
+          "statement": 2,
+          "head_span": [
+            13,
+            34,
+            13,
+            40
+          ]
+        }
+      },
+      "request_path": "/tmp/vive-origin-n06-source-bytes-20261107-m0/requests/fault.json",
+      "request_mode": "0600",
+      "request_encoding": "UTF-8 compact sorted JSON plus one LF",
+      "request_bytes": 576,
+      "request_blob": "4f9ea626fd83e65a0e1e45774d2ef579c7881917",
+      "argv": [
+        "/usr/sbin/python3",
+        "-I",
+        "-S",
+        "-B",
+        null,
+        null,
+        null,
+        "/tmp/vive-origin-n06-source-bytes-20261107-m0/requests/fault.json"
+      ],
+      "unbound_argv_indices": [
+        4,
+        5,
+        6
+      ],
+      "cwd": "/home/shahzad/~~/vive",
+      "environment": {
+        "PATH": "/usr/sbin:/usr/bin:/bin",
+        "LC_ALL": "C.UTF-8",
+        "TZ": "UTC"
+      },
+      "timeout_seconds": 600,
+      "installation_identity": null,
+      "profile_selection": null,
+      "producer_HEAD": null,
+      "new_execution_selector": null,
+      "new_live_identities": null
+    },
+    {
+      "index": 2,
+      "id": "N06-source-bytes/m1/healthy",
+      "pair": "N06-source-bytes/m1",
+      "control": "N06-source-bytes",
+      "kind": "healthy",
+      "mode": 1,
+      "root": "/tmp/vive-origin-n06-source-bytes-20261107-m1",
+      "source_basename": "source.vive",
+      "request": {
+        "schema": "internal-captured-bridge-request/1",
+        "source": "/tmp/vive-origin-n06-source-bytes-20261107-m1/pair/source.vive",
+        "provider": "/tmp/vive-origin-n06-source-bytes-20261107-m1/providers/reader.vive",
+        "artifact": "/home/shahzad/~~/vive/docs/research/results/surface-custody-context/sealed-query/normal/inputs/declarations.elf",
+        "build_record": "/home/shahzad/~~/vive/docs/research/results/surface-custody-context/integration/core-integration-private-groups/query-build-record.json",
+        "selection": {
+          "function": 3,
+          "function_span": [
+            11,
+            1,
+            11,
+            7
+          ],
+          "statement": 2,
+          "head_span": [
+            13,
+            34,
+            13,
+            40
+          ]
+        }
+      },
+      "request_path": "/tmp/vive-origin-n06-source-bytes-20261107-m1/requests/healthy.json",
+      "request_mode": "0600",
+      "request_encoding": "UTF-8 compact sorted JSON plus one LF",
+      "request_bytes": 576,
+      "request_blob": "21bb922979c69206b044276173af28afbf804e57",
+      "argv": [
+        "/usr/sbin/python3",
+        "-I",
+        "-S",
+        "-B",
+        "-O",
+        "/home/shahzad/~~/vive/.local/object-model-research/scoped-origin-positive-01/installation/captured_loader.py",
+        "/home/shahzad/~~/vive/.local/object-model-research/scoped-origin-positive-01/installation/profile.json",
+        "/home/shahzad/~~/vive/.local/object-model-research/scoped-origin-positive-01/installation/bundle.json",
+        "/tmp/vive-origin-n06-source-bytes-20261107-m1/requests/healthy.json"
+      ],
+      "unbound_argv_indices": [],
+      "cwd": "/home/shahzad/~~/vive",
+      "environment": {
+        "PATH": "/usr/sbin:/usr/bin:/bin",
+        "LC_ALL": "C.UTF-8",
+        "TZ": "UTC"
+      },
+      "timeout_seconds": 600,
+      "installation_identity": "622f67a3d9ad2bbf0f78f991c9ff9ee428f93f75",
+      "profile_selection": "known healthy29/622",
+      "producer_HEAD": null,
+      "new_execution_selector": null,
+      "new_live_identities": null
+    },
+    {
+      "index": 3,
+      "id": "N06-source-bytes/m1/fault",
+      "pair": "N06-source-bytes/m1",
+      "control": "N06-source-bytes",
+      "kind": "fault",
+      "mode": 1,
+      "root": "/tmp/vive-origin-n06-source-bytes-20261107-m1",
+      "source_basename": "source.vive",
+      "request": {
+        "schema": "internal-captured-bridge-request/1",
+        "source": "/tmp/vive-origin-n06-source-bytes-20261107-m1/pair/source.vive",
+        "provider": "/tmp/vive-origin-n06-source-bytes-20261107-m1/providers/reader.vive",
+        "artifact": "/home/shahzad/~~/vive/docs/research/results/surface-custody-context/sealed-query/normal/inputs/declarations.elf",
+        "build_record": "/home/shahzad/~~/vive/docs/research/results/surface-custody-context/integration/core-integration-private-groups/query-build-record.json",
+        "selection": {
+          "function": 3,
+          "function_span": [
+            11,
+            1,
+            11,
+            7
+          ],
+          "statement": 2,
+          "head_span": [
+            13,
+            34,
+            13,
+            40
+          ]
+        }
+      },
+      "request_path": "/tmp/vive-origin-n06-source-bytes-20261107-m1/requests/fault.json",
+      "request_mode": "0600",
+      "request_encoding": "UTF-8 compact sorted JSON plus one LF",
+      "request_bytes": 576,
+      "request_blob": "21bb922979c69206b044276173af28afbf804e57",
+      "argv": [
+        "/usr/sbin/python3",
+        "-I",
+        "-S",
+        "-B",
+        "-O",
+        null,
+        null,
+        null,
+        "/tmp/vive-origin-n06-source-bytes-20261107-m1/requests/fault.json"
+      ],
+      "unbound_argv_indices": [
+        5,
+        6,
+        7
+      ],
+      "cwd": "/home/shahzad/~~/vive",
+      "environment": {
+        "PATH": "/usr/sbin:/usr/bin:/bin",
+        "LC_ALL": "C.UTF-8",
+        "TZ": "UTC"
+      },
+      "timeout_seconds": 600,
+      "installation_identity": null,
+      "profile_selection": null,
+      "producer_HEAD": null,
+      "new_execution_selector": null,
+      "new_live_identities": null
+    },
+    {
+      "index": 4,
+      "id": "N07-import-retarget/m0/healthy",
+      "pair": "N07-import-retarget/m0",
+      "control": "N07-import-retarget",
+      "kind": "healthy",
+      "mode": 0,
+      "root": "/tmp/vive-origin-n07-import-retarget-20261107-m0",
+      "source_basename": "source.vive",
+      "request": {
+        "schema": "internal-captured-bridge-request/1",
+        "source": "/tmp/vive-origin-n07-import-retarget-20261107-m0/pair/source.vive",
+        "provider": "/tmp/vive-origin-n07-import-retarget-20261107-m0/providers/reader.vive",
+        "artifact": "/home/shahzad/~~/vive/docs/research/results/surface-custody-context/sealed-query/normal/inputs/declarations.elf",
+        "build_record": "/home/shahzad/~~/vive/docs/research/results/surface-custody-context/integration/core-integration-private-groups/query-build-record.json",
+        "selection": {
+          "function": 3,
+          "function_span": [
+            11,
+            1,
+            11,
+            7
+          ],
+          "statement": 2,
+          "head_span": [
+            13,
+            34,
+            13,
+            40
+          ]
+        }
+      },
+      "request_path": "/tmp/vive-origin-n07-import-retarget-20261107-m0/requests/healthy.json",
+      "request_mode": "0600",
+      "request_encoding": "UTF-8 compact sorted JSON plus one LF",
+      "request_bytes": 582,
+      "request_blob": "a3f290dea64d19bcb3644dfd7b0a93703668bef9",
+      "argv": [
+        "/usr/sbin/python3",
+        "-I",
+        "-S",
+        "-B",
+        "/home/shahzad/~~/vive/.local/object-model-research/scoped-origin-positive-01/installation/captured_loader.py",
+        "/home/shahzad/~~/vive/.local/object-model-research/scoped-origin-positive-01/installation/profile.json",
+        "/home/shahzad/~~/vive/.local/object-model-research/scoped-origin-positive-01/installation/bundle.json",
+        "/tmp/vive-origin-n07-import-retarget-20261107-m0/requests/healthy.json"
+      ],
+      "unbound_argv_indices": [],
+      "cwd": "/home/shahzad/~~/vive",
+      "environment": {
+        "PATH": "/usr/sbin:/usr/bin:/bin",
+        "LC_ALL": "C.UTF-8",
+        "TZ": "UTC"
+      },
+      "timeout_seconds": 600,
+      "installation_identity": "622f67a3d9ad2bbf0f78f991c9ff9ee428f93f75",
+      "profile_selection": "known healthy29/622",
+      "producer_HEAD": null,
+      "new_execution_selector": null,
+      "new_live_identities": null
+    },
+    {
+      "index": 5,
+      "id": "N07-import-retarget/m0/fault",
+      "pair": "N07-import-retarget/m0",
+      "control": "N07-import-retarget",
+      "kind": "fault",
+      "mode": 0,
+      "root": "/tmp/vive-origin-n07-import-retarget-20261107-m0",
+      "source_basename": "source.vive",
+      "request": {
+        "schema": "internal-captured-bridge-request/1",
+        "source": "/tmp/vive-origin-n07-import-retarget-20261107-m0/pair/source.vive",
+        "provider": "/tmp/vive-origin-n07-import-retarget-20261107-m0/providers/reader.vive",
+        "artifact": "/home/shahzad/~~/vive/docs/research/results/surface-custody-context/sealed-query/normal/inputs/declarations.elf",
+        "build_record": "/home/shahzad/~~/vive/docs/research/results/surface-custody-context/integration/core-integration-private-groups/query-build-record.json",
+        "selection": {
+          "function": 3,
+          "function_span": [
+            11,
+            1,
+            11,
+            7
+          ],
+          "statement": 2,
+          "head_span": [
+            13,
+            34,
+            13,
+            40
+          ]
+        }
+      },
+      "request_path": "/tmp/vive-origin-n07-import-retarget-20261107-m0/requests/fault.json",
+      "request_mode": "0600",
+      "request_encoding": "UTF-8 compact sorted JSON plus one LF",
+      "request_bytes": 582,
+      "request_blob": "a3f290dea64d19bcb3644dfd7b0a93703668bef9",
+      "argv": [
+        "/usr/sbin/python3",
+        "-I",
+        "-S",
+        "-B",
+        null,
+        null,
+        null,
+        "/tmp/vive-origin-n07-import-retarget-20261107-m0/requests/fault.json"
+      ],
+      "unbound_argv_indices": [
+        4,
+        5,
+        6
+      ],
+      "cwd": "/home/shahzad/~~/vive",
+      "environment": {
+        "PATH": "/usr/sbin:/usr/bin:/bin",
+        "LC_ALL": "C.UTF-8",
+        "TZ": "UTC"
+      },
+      "timeout_seconds": 600,
+      "installation_identity": null,
+      "profile_selection": null,
+      "producer_HEAD": null,
+      "new_execution_selector": null,
+      "new_live_identities": null
+    },
+    {
+      "index": 6,
+      "id": "N07-import-retarget/m1/healthy",
+      "pair": "N07-import-retarget/m1",
+      "control": "N07-import-retarget",
+      "kind": "healthy",
+      "mode": 1,
+      "root": "/tmp/vive-origin-n07-import-retarget-20261107-m1",
+      "source_basename": "source.vive",
+      "request": {
+        "schema": "internal-captured-bridge-request/1",
+        "source": "/tmp/vive-origin-n07-import-retarget-20261107-m1/pair/source.vive",
+        "provider": "/tmp/vive-origin-n07-import-retarget-20261107-m1/providers/reader.vive",
+        "artifact": "/home/shahzad/~~/vive/docs/research/results/surface-custody-context/sealed-query/normal/inputs/declarations.elf",
+        "build_record": "/home/shahzad/~~/vive/docs/research/results/surface-custody-context/integration/core-integration-private-groups/query-build-record.json",
+        "selection": {
+          "function": 3,
+          "function_span": [
+            11,
+            1,
+            11,
+            7
+          ],
+          "statement": 2,
+          "head_span": [
+            13,
+            34,
+            13,
+            40
+          ]
+        }
+      },
+      "request_path": "/tmp/vive-origin-n07-import-retarget-20261107-m1/requests/healthy.json",
+      "request_mode": "0600",
+      "request_encoding": "UTF-8 compact sorted JSON plus one LF",
+      "request_bytes": 582,
+      "request_blob": "0db6f3fab4e2b18c50e30adb8c9520aa44a0cf04",
+      "argv": [
+        "/usr/sbin/python3",
+        "-I",
+        "-S",
+        "-B",
+        "-O",
+        "/home/shahzad/~~/vive/.local/object-model-research/scoped-origin-positive-01/installation/captured_loader.py",
+        "/home/shahzad/~~/vive/.local/object-model-research/scoped-origin-positive-01/installation/profile.json",
+        "/home/shahzad/~~/vive/.local/object-model-research/scoped-origin-positive-01/installation/bundle.json",
+        "/tmp/vive-origin-n07-import-retarget-20261107-m1/requests/healthy.json"
+      ],
+      "unbound_argv_indices": [],
+      "cwd": "/home/shahzad/~~/vive",
+      "environment": {
+        "PATH": "/usr/sbin:/usr/bin:/bin",
+        "LC_ALL": "C.UTF-8",
+        "TZ": "UTC"
+      },
+      "timeout_seconds": 600,
+      "installation_identity": "622f67a3d9ad2bbf0f78f991c9ff9ee428f93f75",
+      "profile_selection": "known healthy29/622",
+      "producer_HEAD": null,
+      "new_execution_selector": null,
+      "new_live_identities": null
+    },
+    {
+      "index": 7,
+      "id": "N07-import-retarget/m1/fault",
+      "pair": "N07-import-retarget/m1",
+      "control": "N07-import-retarget",
+      "kind": "fault",
+      "mode": 1,
+      "root": "/tmp/vive-origin-n07-import-retarget-20261107-m1",
+      "source_basename": "source.vive",
+      "request": {
+        "schema": "internal-captured-bridge-request/1",
+        "source": "/tmp/vive-origin-n07-import-retarget-20261107-m1/pair/source.vive",
+        "provider": "/tmp/vive-origin-n07-import-retarget-20261107-m1/providers/reader.vive",
+        "artifact": "/home/shahzad/~~/vive/docs/research/results/surface-custody-context/sealed-query/normal/inputs/declarations.elf",
+        "build_record": "/home/shahzad/~~/vive/docs/research/results/surface-custody-context/integration/core-integration-private-groups/query-build-record.json",
+        "selection": {
+          "function": 3,
+          "function_span": [
+            11,
+            1,
+            11,
+            7
+          ],
+          "statement": 2,
+          "head_span": [
+            13,
+            34,
+            13,
+            40
+          ]
+        }
+      },
+      "request_path": "/tmp/vive-origin-n07-import-retarget-20261107-m1/requests/fault.json",
+      "request_mode": "0600",
+      "request_encoding": "UTF-8 compact sorted JSON plus one LF",
+      "request_bytes": 582,
+      "request_blob": "0db6f3fab4e2b18c50e30adb8c9520aa44a0cf04",
+      "argv": [
+        "/usr/sbin/python3",
+        "-I",
+        "-S",
+        "-B",
+        "-O",
+        null,
+        null,
+        null,
+        "/tmp/vive-origin-n07-import-retarget-20261107-m1/requests/fault.json"
+      ],
+      "unbound_argv_indices": [
+        5,
+        6,
+        7
+      ],
+      "cwd": "/home/shahzad/~~/vive",
+      "environment": {
+        "PATH": "/usr/sbin:/usr/bin:/bin",
+        "LC_ALL": "C.UTF-8",
+        "TZ": "UTC"
+      },
+      "timeout_seconds": 600,
+      "installation_identity": null,
+      "profile_selection": null,
+      "producer_HEAD": null,
+      "new_execution_selector": null,
+      "new_live_identities": null
+    },
+    {
+      "index": 8,
+      "id": "N09-late-module-loader/m0/healthy",
+      "pair": "N09-late-module-loader/m0",
+      "control": "N09-late-module-loader",
+      "kind": "healthy",
+      "mode": 0,
+      "root": "/tmp/vive-origin-n09-late-module-loader-20261107-m0",
+      "source_basename": "source.vive",
+      "request": {
+        "schema": "internal-captured-bridge-request/1",
+        "source": "/tmp/vive-origin-n09-late-module-loader-20261107-m0/pair/source.vive",
+        "provider": "/tmp/vive-origin-n09-late-module-loader-20261107-m0/providers/reader.vive",
+        "artifact": "/home/shahzad/~~/vive/docs/research/results/surface-custody-context/sealed-query/normal/inputs/declarations.elf",
+        "build_record": "/home/shahzad/~~/vive/docs/research/results/surface-custody-context/integration/core-integration-private-groups/query-build-record.json",
+        "selection": {
+          "function": 3,
+          "function_span": [
+            11,
+            1,
+            11,
+            7
+          ],
+          "statement": 2,
+          "head_span": [
+            13,
+            34,
+            13,
+            40
+          ]
+        }
+      },
+      "request_path": "/tmp/vive-origin-n09-late-module-loader-20261107-m0/requests/healthy.json",
+      "request_mode": "0600",
+      "request_encoding": "UTF-8 compact sorted JSON plus one LF",
+      "request_bytes": 588,
+      "request_blob": "2da81adb50b1e56801d2885c40767fe32686756c",
+      "argv": [
+        "/usr/sbin/python3",
+        "-I",
+        "-S",
+        "-B",
+        "/home/shahzad/~~/vive/.local/object-model-research/scoped-origin-positive-01/installation/captured_loader.py",
+        "/home/shahzad/~~/vive/.local/object-model-research/scoped-origin-positive-01/installation/profile.json",
+        "/home/shahzad/~~/vive/.local/object-model-research/scoped-origin-positive-01/installation/bundle.json",
+        "/tmp/vive-origin-n09-late-module-loader-20261107-m0/requests/healthy.json"
+      ],
+      "unbound_argv_indices": [],
+      "cwd": "/home/shahzad/~~/vive",
+      "environment": {
+        "PATH": "/usr/sbin:/usr/bin:/bin",
+        "LC_ALL": "C.UTF-8",
+        "TZ": "UTC"
+      },
+      "timeout_seconds": 600,
+      "installation_identity": "622f67a3d9ad2bbf0f78f991c9ff9ee428f93f75",
+      "profile_selection": "known healthy29/622",
+      "producer_HEAD": null,
+      "new_execution_selector": null,
+      "new_live_identities": null
+    },
+    {
+      "index": 9,
+      "id": "N09-late-module-loader/m0/fault",
+      "pair": "N09-late-module-loader/m0",
+      "control": "N09-late-module-loader",
+      "kind": "fault",
+      "mode": 0,
+      "root": "/tmp/vive-origin-n09-late-module-loader-20261107-m0",
+      "source_basename": "source.vive",
+      "request": {
+        "schema": "internal-captured-bridge-request/1",
+        "source": "/tmp/vive-origin-n09-late-module-loader-20261107-m0/pair/source.vive",
+        "provider": "/tmp/vive-origin-n09-late-module-loader-20261107-m0/providers/reader.vive",
+        "artifact": "/home/shahzad/~~/vive/docs/research/results/surface-custody-context/sealed-query/normal/inputs/declarations.elf",
+        "build_record": "/home/shahzad/~~/vive/docs/research/results/surface-custody-context/integration/core-integration-private-groups/query-build-record.json",
+        "selection": {
+          "function": 3,
+          "function_span": [
+            11,
+            1,
+            11,
+            7
+          ],
+          "statement": 2,
+          "head_span": [
+            13,
+            34,
+            13,
+            40
+          ]
+        }
+      },
+      "request_path": "/tmp/vive-origin-n09-late-module-loader-20261107-m0/requests/fault.json",
+      "request_mode": "0600",
+      "request_encoding": "UTF-8 compact sorted JSON plus one LF",
+      "request_bytes": 588,
+      "request_blob": "2da81adb50b1e56801d2885c40767fe32686756c",
+      "argv": [
+        "/usr/sbin/python3",
+        "-I",
+        "-S",
+        "-B",
+        null,
+        null,
+        null,
+        "/tmp/vive-origin-n09-late-module-loader-20261107-m0/requests/fault.json"
+      ],
+      "unbound_argv_indices": [
+        4,
+        5,
+        6
+      ],
+      "cwd": "/home/shahzad/~~/vive",
+      "environment": {
+        "PATH": "/usr/sbin:/usr/bin:/bin",
+        "LC_ALL": "C.UTF-8",
+        "TZ": "UTC"
+      },
+      "timeout_seconds": 600,
+      "installation_identity": null,
+      "profile_selection": null,
+      "producer_HEAD": null,
+      "new_execution_selector": null,
+      "new_live_identities": null
+    },
+    {
+      "index": 10,
+      "id": "N09-late-module-loader/m1/healthy",
+      "pair": "N09-late-module-loader/m1",
+      "control": "N09-late-module-loader",
+      "kind": "healthy",
+      "mode": 1,
+      "root": "/tmp/vive-origin-n09-late-module-loader-20261107-m1",
+      "source_basename": "source.vive",
+      "request": {
+        "schema": "internal-captured-bridge-request/1",
+        "source": "/tmp/vive-origin-n09-late-module-loader-20261107-m1/pair/source.vive",
+        "provider": "/tmp/vive-origin-n09-late-module-loader-20261107-m1/providers/reader.vive",
+        "artifact": "/home/shahzad/~~/vive/docs/research/results/surface-custody-context/sealed-query/normal/inputs/declarations.elf",
+        "build_record": "/home/shahzad/~~/vive/docs/research/results/surface-custody-context/integration/core-integration-private-groups/query-build-record.json",
+        "selection": {
+          "function": 3,
+          "function_span": [
+            11,
+            1,
+            11,
+            7
+          ],
+          "statement": 2,
+          "head_span": [
+            13,
+            34,
+            13,
+            40
+          ]
+        }
+      },
+      "request_path": "/tmp/vive-origin-n09-late-module-loader-20261107-m1/requests/healthy.json",
+      "request_mode": "0600",
+      "request_encoding": "UTF-8 compact sorted JSON plus one LF",
+      "request_bytes": 588,
+      "request_blob": "d0e4989b9ffeaee9bba54804cbdcf284e5c07b4d",
+      "argv": [
+        "/usr/sbin/python3",
+        "-I",
+        "-S",
+        "-B",
+        "-O",
+        "/home/shahzad/~~/vive/.local/object-model-research/scoped-origin-positive-01/installation/captured_loader.py",
+        "/home/shahzad/~~/vive/.local/object-model-research/scoped-origin-positive-01/installation/profile.json",
+        "/home/shahzad/~~/vive/.local/object-model-research/scoped-origin-positive-01/installation/bundle.json",
+        "/tmp/vive-origin-n09-late-module-loader-20261107-m1/requests/healthy.json"
+      ],
+      "unbound_argv_indices": [],
+      "cwd": "/home/shahzad/~~/vive",
+      "environment": {
+        "PATH": "/usr/sbin:/usr/bin:/bin",
+        "LC_ALL": "C.UTF-8",
+        "TZ": "UTC"
+      },
+      "timeout_seconds": 600,
+      "installation_identity": "622f67a3d9ad2bbf0f78f991c9ff9ee428f93f75",
+      "profile_selection": "known healthy29/622",
+      "producer_HEAD": null,
+      "new_execution_selector": null,
+      "new_live_identities": null
+    },
+    {
+      "index": 11,
+      "id": "N09-late-module-loader/m1/fault",
+      "pair": "N09-late-module-loader/m1",
+      "control": "N09-late-module-loader",
+      "kind": "fault",
+      "mode": 1,
+      "root": "/tmp/vive-origin-n09-late-module-loader-20261107-m1",
+      "source_basename": "source.vive",
+      "request": {
+        "schema": "internal-captured-bridge-request/1",
+        "source": "/tmp/vive-origin-n09-late-module-loader-20261107-m1/pair/source.vive",
+        "provider": "/tmp/vive-origin-n09-late-module-loader-20261107-m1/providers/reader.vive",
+        "artifact": "/home/shahzad/~~/vive/docs/research/results/surface-custody-context/sealed-query/normal/inputs/declarations.elf",
+        "build_record": "/home/shahzad/~~/vive/docs/research/results/surface-custody-context/integration/core-integration-private-groups/query-build-record.json",
+        "selection": {
+          "function": 3,
+          "function_span": [
+            11,
+            1,
+            11,
+            7
+          ],
+          "statement": 2,
+          "head_span": [
+            13,
+            34,
+            13,
+            40
+          ]
+        }
+      },
+      "request_path": "/tmp/vive-origin-n09-late-module-loader-20261107-m1/requests/fault.json",
+      "request_mode": "0600",
+      "request_encoding": "UTF-8 compact sorted JSON plus one LF",
+      "request_bytes": 588,
+      "request_blob": "d0e4989b9ffeaee9bba54804cbdcf284e5c07b4d",
+      "argv": [
+        "/usr/sbin/python3",
+        "-I",
+        "-S",
+        "-B",
+        "-O",
+        null,
+        null,
+        null,
+        "/tmp/vive-origin-n09-late-module-loader-20261107-m1/requests/fault.json"
+      ],
+      "unbound_argv_indices": [
+        5,
+        6,
+        7
+      ],
+      "cwd": "/home/shahzad/~~/vive",
+      "environment": {
+        "PATH": "/usr/sbin:/usr/bin:/bin",
+        "LC_ALL": "C.UTF-8",
+        "TZ": "UTC"
+      },
+      "timeout_seconds": 600,
+      "installation_identity": null,
+      "profile_selection": null,
+      "producer_HEAD": null,
+      "new_execution_selector": null,
+      "new_live_identities": null
+    },
+    {
+      "index": 12,
+      "id": "N10-late-single-owner/m0/healthy",
+      "pair": "N10-late-single-owner/m0",
+      "control": "N10-late-single-owner",
+      "kind": "healthy",
+      "mode": 0,
+      "root": "/tmp/vive-origin-n10-late-single-owner-20261107-m0",
+      "source_basename": "source.vive",
+      "request": {
+        "schema": "internal-captured-bridge-request/1",
+        "source": "/tmp/vive-origin-n10-late-single-owner-20261107-m0/pair/source.vive",
+        "provider": "/tmp/vive-origin-n10-late-single-owner-20261107-m0/providers/reader.vive",
+        "artifact": "/home/shahzad/~~/vive/docs/research/results/surface-custody-context/sealed-query/normal/inputs/declarations.elf",
+        "build_record": "/home/shahzad/~~/vive/docs/research/results/surface-custody-context/integration/core-integration-private-groups/query-build-record.json",
+        "selection": {
+          "function": 3,
+          "function_span": [
+            11,
+            1,
+            11,
+            7
+          ],
+          "statement": 2,
+          "head_span": [
+            13,
+            34,
+            13,
+            40
+          ]
+        }
+      },
+      "request_path": "/tmp/vive-origin-n10-late-single-owner-20261107-m0/requests/healthy.json",
+      "request_mode": "0600",
+      "request_encoding": "UTF-8 compact sorted JSON plus one LF",
+      "request_bytes": 586,
+      "request_blob": "38d05931c2cc50cb66606d131f79688ad254b2e1",
+      "argv": [
+        "/usr/sbin/python3",
+        "-I",
+        "-S",
+        "-B",
+        "/home/shahzad/~~/vive/.local/object-model-research/scoped-origin-positive-01/installation/captured_loader.py",
+        "/home/shahzad/~~/vive/.local/object-model-research/scoped-origin-positive-01/installation/profile.json",
+        "/home/shahzad/~~/vive/.local/object-model-research/scoped-origin-positive-01/installation/bundle.json",
+        "/tmp/vive-origin-n10-late-single-owner-20261107-m0/requests/healthy.json"
+      ],
+      "unbound_argv_indices": [],
+      "cwd": "/home/shahzad/~~/vive",
+      "environment": {
+        "PATH": "/usr/sbin:/usr/bin:/bin",
+        "LC_ALL": "C.UTF-8",
+        "TZ": "UTC"
+      },
+      "timeout_seconds": 600,
+      "installation_identity": "622f67a3d9ad2bbf0f78f991c9ff9ee428f93f75",
+      "profile_selection": "known healthy29/622",
+      "producer_HEAD": null,
+      "new_execution_selector": null,
+      "new_live_identities": null
+    },
+    {
+      "index": 13,
+      "id": "N10-late-single-owner/m0/fault",
+      "pair": "N10-late-single-owner/m0",
+      "control": "N10-late-single-owner",
+      "kind": "fault",
+      "mode": 0,
+      "root": "/tmp/vive-origin-n10-late-single-owner-20261107-m0",
+      "source_basename": "source.vive",
+      "request": {
+        "schema": "internal-captured-bridge-request/1",
+        "source": "/tmp/vive-origin-n10-late-single-owner-20261107-m0/pair/source.vive",
+        "provider": "/tmp/vive-origin-n10-late-single-owner-20261107-m0/providers/reader.vive",
+        "artifact": "/home/shahzad/~~/vive/docs/research/results/surface-custody-context/sealed-query/normal/inputs/declarations.elf",
+        "build_record": "/home/shahzad/~~/vive/docs/research/results/surface-custody-context/integration/core-integration-private-groups/query-build-record.json",
+        "selection": {
+          "function": 3,
+          "function_span": [
+            11,
+            1,
+            11,
+            7
+          ],
+          "statement": 2,
+          "head_span": [
+            13,
+            34,
+            13,
+            40
+          ]
+        }
+      },
+      "request_path": "/tmp/vive-origin-n10-late-single-owner-20261107-m0/requests/fault.json",
+      "request_mode": "0600",
+      "request_encoding": "UTF-8 compact sorted JSON plus one LF",
+      "request_bytes": 586,
+      "request_blob": "38d05931c2cc50cb66606d131f79688ad254b2e1",
+      "argv": [
+        "/usr/sbin/python3",
+        "-I",
+        "-S",
+        "-B",
+        null,
+        null,
+        null,
+        "/tmp/vive-origin-n10-late-single-owner-20261107-m0/requests/fault.json"
+      ],
+      "unbound_argv_indices": [
+        4,
+        5,
+        6
+      ],
+      "cwd": "/home/shahzad/~~/vive",
+      "environment": {
+        "PATH": "/usr/sbin:/usr/bin:/bin",
+        "LC_ALL": "C.UTF-8",
+        "TZ": "UTC"
+      },
+      "timeout_seconds": 600,
+      "installation_identity": null,
+      "profile_selection": null,
+      "producer_HEAD": null,
+      "new_execution_selector": null,
+      "new_live_identities": null
+    },
+    {
+      "index": 14,
+      "id": "N10-late-single-owner/m1/healthy",
+      "pair": "N10-late-single-owner/m1",
+      "control": "N10-late-single-owner",
+      "kind": "healthy",
+      "mode": 1,
+      "root": "/tmp/vive-origin-n10-late-single-owner-20261107-m1",
+      "source_basename": "source.vive",
+      "request": {
+        "schema": "internal-captured-bridge-request/1",
+        "source": "/tmp/vive-origin-n10-late-single-owner-20261107-m1/pair/source.vive",
+        "provider": "/tmp/vive-origin-n10-late-single-owner-20261107-m1/providers/reader.vive",
+        "artifact": "/home/shahzad/~~/vive/docs/research/results/surface-custody-context/sealed-query/normal/inputs/declarations.elf",
+        "build_record": "/home/shahzad/~~/vive/docs/research/results/surface-custody-context/integration/core-integration-private-groups/query-build-record.json",
+        "selection": {
+          "function": 3,
+          "function_span": [
+            11,
+            1,
+            11,
+            7
+          ],
+          "statement": 2,
+          "head_span": [
+            13,
+            34,
+            13,
+            40
+          ]
+        }
+      },
+      "request_path": "/tmp/vive-origin-n10-late-single-owner-20261107-m1/requests/healthy.json",
+      "request_mode": "0600",
+      "request_encoding": "UTF-8 compact sorted JSON plus one LF",
+      "request_bytes": 586,
+      "request_blob": "0844b137bb261bb4540327034a850839d80219e7",
+      "argv": [
+        "/usr/sbin/python3",
+        "-I",
+        "-S",
+        "-B",
+        "-O",
+        "/home/shahzad/~~/vive/.local/object-model-research/scoped-origin-positive-01/installation/captured_loader.py",
+        "/home/shahzad/~~/vive/.local/object-model-research/scoped-origin-positive-01/installation/profile.json",
+        "/home/shahzad/~~/vive/.local/object-model-research/scoped-origin-positive-01/installation/bundle.json",
+        "/tmp/vive-origin-n10-late-single-owner-20261107-m1/requests/healthy.json"
+      ],
+      "unbound_argv_indices": [],
+      "cwd": "/home/shahzad/~~/vive",
+      "environment": {
+        "PATH": "/usr/sbin:/usr/bin:/bin",
+        "LC_ALL": "C.UTF-8",
+        "TZ": "UTC"
+      },
+      "timeout_seconds": 600,
+      "installation_identity": "622f67a3d9ad2bbf0f78f991c9ff9ee428f93f75",
+      "profile_selection": "known healthy29/622",
+      "producer_HEAD": null,
+      "new_execution_selector": null,
+      "new_live_identities": null
+    },
+    {
+      "index": 15,
+      "id": "N10-late-single-owner/m1/fault",
+      "pair": "N10-late-single-owner/m1",
+      "control": "N10-late-single-owner",
+      "kind": "fault",
+      "mode": 1,
+      "root": "/tmp/vive-origin-n10-late-single-owner-20261107-m1",
+      "source_basename": "source.vive",
+      "request": {
+        "schema": "internal-captured-bridge-request/1",
+        "source": "/tmp/vive-origin-n10-late-single-owner-20261107-m1/pair/source.vive",
+        "provider": "/tmp/vive-origin-n10-late-single-owner-20261107-m1/providers/reader.vive",
+        "artifact": "/home/shahzad/~~/vive/docs/research/results/surface-custody-context/sealed-query/normal/inputs/declarations.elf",
+        "build_record": "/home/shahzad/~~/vive/docs/research/results/surface-custody-context/integration/core-integration-private-groups/query-build-record.json",
+        "selection": {
+          "function": 3,
+          "function_span": [
+            11,
+            1,
+            11,
+            7
+          ],
+          "statement": 2,
+          "head_span": [
+            13,
+            34,
+            13,
+            40
+          ]
+        }
+      },
+      "request_path": "/tmp/vive-origin-n10-late-single-owner-20261107-m1/requests/fault.json",
+      "request_mode": "0600",
+      "request_encoding": "UTF-8 compact sorted JSON plus one LF",
+      "request_bytes": 586,
+      "request_blob": "0844b137bb261bb4540327034a850839d80219e7",
+      "argv": [
+        "/usr/sbin/python3",
+        "-I",
+        "-S",
+        "-B",
+        "-O",
+        null,
+        null,
+        null,
+        "/tmp/vive-origin-n10-late-single-owner-20261107-m1/requests/fault.json"
+      ],
+      "unbound_argv_indices": [
+        5,
+        6,
+        7
+      ],
+      "cwd": "/home/shahzad/~~/vive",
+      "environment": {
+        "PATH": "/usr/sbin:/usr/bin:/bin",
+        "LC_ALL": "C.UTF-8",
+        "TZ": "UTC"
+      },
+      "timeout_seconds": 600,
+      "installation_identity": null,
+      "profile_selection": null,
+      "producer_HEAD": null,
+      "new_execution_selector": null,
+      "new_live_identities": null
+    }
+  ],
+  "unbound_fault_paths": "Only three null installation-file argv positions may later derive from a Root-selected fault installation directory; no request can select them. Nulls prohibit launch."
+}

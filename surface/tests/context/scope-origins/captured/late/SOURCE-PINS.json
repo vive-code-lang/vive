@@ -1,0 +1,152 @@
+{
+  "schema": "late-origin-primary-source-pins/1",
+  "files": [
+    {
+      "git": "ae2c10212e54e4776c8a595ba3ccc82ef36dd20d",
+      "path": "surface/tests/context/scope-origins/captured/ENVELOPE.json",
+      "bytes": 8874,
+      "blob": "548f60fe0c84cd5818c506db495e1eb6c93f090f"
+    },
+    {
+      "git": "ae2c10212e54e4776c8a595ba3ccc82ef36dd20d",
+      "path": "surface/tests/context/scope-origins/captured/FACTS.json",
+      "bytes": 26352,
+      "blob": "ec3c19bb763735478d87ea6439c626f4cb8547bb"
+    },
+    {
+      "git": "ae2c10212e54e4776c8a595ba3ccc82ef36dd20d",
+      "path": "surface/tests/context/scope-origins/captured/PROVIDER.json",
+      "bytes": 3099,
+      "blob": "58cd334ea3f396f7c7cdb41bc7c680a9536f9071"
+    },
+    {
+      "git": "f1491150857d281e6fac8273ee58ff7100331635",
+      "path": "surface/tests/context/scope-origins/captured/worker.py",
+      "bytes": 14443,
+      "blob": "f96296d864d66c7a50ed77a59451a8fdb1533a64"
+    },
+    {
+      "git": "f1491150857d281e6fac8273ee58ff7100331635",
+      "path": "surface/tests/context/scope-origins/captured/profile_data.py",
+      "bytes": 4889,
+      "blob": "2209228827127beed386f5f3639a7f333c2b0544"
+    },
+    {
+      "git": "29ceb84e8f7352fdcfb1dfd5069b660d1dec589c",
+      "path": "surface/tests/context/scope-origins/captured/approval.json",
+      "bytes": 15970,
+      "blob": "86beba47be8d0527f4b827c1cded92b6558d9323"
+    },
+    {
+      "git": "91018afd83d47c70610454e6e961c6d5bd267aed",
+      "path": "surface/tests/context/scope-origins/captured/runtime-selection.json",
+      "bytes": 4857,
+      "blob": "e075bb250e9d4d690d1dba2461a3d4c7704c2039"
+    },
+    {
+      "git": "5408a710bedab77964115d64e59d782ee22d65cc",
+      "path": "surface/compiler/modules.py",
+      "bytes": 30619,
+      "blob": "6b0506558ed3a3ca9215f39f8d5b046b8690507d"
+    },
+    {
+      "git": "5408a710bedab77964115d64e59d782ee22d65cc",
+      "path": "surface/compiler/checking.py",
+      "bytes": 46288,
+      "blob": "beadf9df5a3d95f52b5ab2c59d9382935d8c6bf8"
+    },
+    {
+      "git": "5408a710bedab77964115d64e59d782ee22d65cc",
+      "path": "surface/compiler/failure_scopes.py",
+      "bytes": 29051,
+      "blob": "1608a04cef11023ca34c7cb312829f04f9bdbd5e"
+    },
+    {
+      "git": "5408a710bedab77964115d64e59d782ee22d65cc",
+      "path": "surface/compiler/ownership.py",
+      "bytes": 13604,
+      "blob": "70d65760b428c0adb7684d4b59f3c81560db4678"
+    },
+    {
+      "git": "5408a710bedab77964115d64e59d782ee22d65cc",
+      "path": "surface/compiler/authored_sites.py",
+      "bytes": 21379,
+      "blob": "cd6418605ec5b89e80e1065b6f3390bdb14a02f9"
+    },
+    {
+      "git": "5408a710bedab77964115d64e59d782ee22d65cc",
+      "path": "surface/compiler/scope_origins.py",
+      "bytes": 43014,
+      "blob": "e9685ab45fe44b5d32b0df6405ef9bdf8f45abac"
+    },
+    {
+      "git": "eff28c08313aff05e133bcaa17e673047f3c84f8",
+      "path": "surface/tools/checked_snapshot.py",
+      "bytes": 6740,
+      "blob": "369cd54e2a03c70c76e0c042903d10fd2382ac05"
+    },
+    {
+      "git": "eff28c08313aff05e133bcaa17e673047f3c84f8",
+      "path": "surface/tools/sealed_query.py",
+      "bytes": 11606,
+      "blob": "091972361b7212cff22eff0493656db08f156a5f"
+    },
+    {
+      "git": "eff28c08313aff05e133bcaa17e673047f3c84f8",
+      "path": "surface/tools/captured_loader.py",
+      "bytes": 9766,
+      "blob": "ba1ca5fe1d561ee85f720184e3cc8fb20169b805"
+    },
+    {
+      "git": "540c6c0c66f4e9baa93104aa3425f636ea90939b",
+      "path": "core/Vive/Source/Module.lean",
+      "bytes": 7104,
+      "blob": "5a0a4459a59ff5265e1e392bb9aec150e0bdfd7e"
+    },
+    {
+      "git": "540c6c0c66f4e9baa93104aa3425f636ea90939b",
+      "path": "core/Vive/Frontend.lean",
+      "bytes": 24170,
+      "blob": "033bd9a9c55df554c7734abe30a870273a356f7b"
+    },
+    {
+      "git": "540c6c0c66f4e9baa93104aa3425f636ea90939b",
+      "path": "core/Vive/Core/Declarations/Projection.lean",
+      "bytes": 12515,
+      "blob": "36889991dbc5f0487487b115ecff96f24a36f7c1"
+    },
+    {
+      "git": "540c6c0c66f4e9baa93104aa3425f636ea90939b",
+      "path": "core/Vive/Core/SourceScope.lean",
+      "bytes": 4023,
+      "blob": "062f73f9be74572f56c7fdb720532761819cf9b4"
+    },
+    {
+      "git": "540c6c0c66f4e9baa93104aa3425f636ea90939b",
+      "path": "core/Vive/Core/IR/Declarations.lean",
+      "bytes": 21429,
+      "blob": "123576f0687682f0a83c2229ebe3a2c74bd83b26"
+    }
+  ],
+  "old_outline": {
+    "path": ".local/object-model-research/scoped-origin-remaining-plan/MANIFEST.json",
+    "blob": "4f281c28cea4a100a9c82dbdae380fbb0ddf00e0"
+  },
+  "completed_N07_prerequisite": {
+    "producer": "80e823ddefce1503fdd08ce86512c66424a52fa6",
+    "report_bytes": 33001,
+    "report_blob": "cc60e1e534d7a251f5efe3d23812fbb3be20d4fb",
+    "workers": 4,
+    "selection": "before/worker/0",
+    "worker_reported_queries": 8,
+    "independent_inner_count": null,
+    "scope": "Prior actual Root result, not a new child run or timed fault"
+  },
+  "parent_source": {
+    "git": "57a06d2ccf5917d0ee215983d14866453bd901f3",
+    "tree": "95dfcdef654854ec5b7406f95e0b26ee51913896",
+    "captured_Source_unchanged": "5408/2952"
+  },
+  "new_profiles_or_execution_approvals": null,
+  "interpretation": "Read-only source objects and original independent literals; source reachability/size derivation only, no compiler/helper import or target."
+}

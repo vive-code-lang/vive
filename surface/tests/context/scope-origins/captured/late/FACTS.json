@@ -1,0 +1,165 @@
+{
+  "schema": "manual-late-origin-original-fact/1",
+  "provenance": {
+    "git": "ae2c10212e54e4776c8a595ba3ccc82ef36dd20d",
+    "path": "surface/tests/context/scope-origins/captured/FACTS.json",
+    "blob": "ec3c19bb763735478d87ea6439c626f4cb8547bb"
+  },
+  "original_full_record": {
+    "id": "before/worker/2",
+    "source": {
+      "fixture": "before",
+      "git": "5b051a1dd0f4b2449f3d8d96a524a2aabed07001",
+      "path": "surface/tests/context/scope-origins/before.vive",
+      "blob": "37b0feab81b919c1cc545c903c25c3dfe1d0cb08",
+      "bytes": 773,
+      "logical_parse_name": "source.vive",
+      "requested": "$CASE_ROOT/pair/source.vive",
+      "canonical_entry": "$CASE_ROOT/pair/source.vive"
+    },
+    "request_selection": {
+      "function": 3,
+      "function_span": [
+        11,
+        1,
+        11,
+        7
+      ],
+      "statement": 2,
+      "head_span": [
+        13,
+        34,
+        13,
+        40
+      ]
+    },
+    "limits": {},
+    "expected_facts": {
+      "status": "collected-internal",
+      "function_return_requires": [],
+      "loop": null,
+      "name_resolution": {},
+      "return_contract": {
+        "Result": [
+          "Byte",
+          "Code"
+        ]
+      },
+      "domains": {
+        "Byte": [
+          0,
+          63
+        ],
+        "Code": [
+          0,
+          63
+        ]
+      },
+      "core_admission": "not-run",
+      "boundary": "Internal observation only; source/provider/compiler/query freshness and public reply budgets unbound.",
+      "site": {
+        "function": {
+          "file": "source.vive",
+          "ordinal": 3,
+          "name_span": [
+            11,
+            1,
+            11,
+            7
+          ],
+          "name": "worker"
+        },
+        "ordinal": 2,
+        "head_span": [
+          13,
+          34,
+          13,
+          40
+        ],
+        "kind": "return"
+      },
+      "live": [
+        {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 3,
+            "name_span": [
+              11,
+              1,
+              11,
+              7
+            ],
+            "name": "worker"
+          },
+          "ordinal": 1,
+          "name_span": [
+            12,
+            14,
+            12,
+            15
+          ],
+          "name": "h",
+          "type": "Reader",
+          "mode": null
+        }
+      ],
+      "bindings": [
+        {
+          "function": {
+            "file": "source.vive",
+            "ordinal": 3,
+            "name_span": [
+              11,
+              1,
+              11,
+              7
+            ],
+            "name": "worker"
+          },
+          "ordinal": 1,
+          "name_span": [
+            12,
+            14,
+            12,
+            15
+          ],
+          "name": "h",
+          "type": "Reader",
+          "mode": null
+        }
+      ],
+      "trap_duty": [
+        {
+          "owner": {
+            "function": {
+              "file": "source.vive",
+              "ordinal": 3,
+              "name_span": [
+                11,
+                1,
+                11,
+                7
+              ],
+              "name": "worker"
+            },
+            "ordinal": 1,
+            "name_span": [
+              12,
+              14,
+              12,
+              15
+            ],
+            "name": "h",
+            "type": "Reader",
+            "mode": null
+          },
+          "action": "close_reader",
+          "authority": "owning-caller"
+        }
+      ]
+    }
+  },
+  "facts_canonical_bytes": 1063,
+  "facts_canonical_blob": "a6ff111bd5ddd79ab3673fcc232705fbed85b8b5",
+  "rule": "Every fact field/key/list/type and basename literal remains unchanged."
+}

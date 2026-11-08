@@ -1,0 +1,56 @@
+{
+  "schema": "manual-late-origin-queued-siblings/1",
+  "not_selected": {
+    "N06": [
+      "equal-byte requested-Source alias retarget",
+      "late Source FIFO/no writer"
+    ],
+    "N07": [
+      "equal-byte requested-provider alias retarget (check_bytes already sees it)",
+      "informed metadata substitution after real query; clearly not actual Core metadata"
+    ],
+    "N09": [
+      "known old member under fixed new policy",
+      "separately test-approved missing-member map",
+      "unrelated checkout/stale pyc isolation"
+    ],
+    "N10": [
+      "exact producer R01 cleanup relabel",
+      "genuine return-anchor/acquired-owner-part borrowing",
+      "late ledger/index metadata families beyond selected single-owner case"
+    ]
+  },
+  "external_N09_data_admission": {
+    "id": "N09-external-data-admission",
+    "separate_from_captured_workers": true,
+    "baseline": "Known b908 recipe / ce2 map / N04-absolute-label profile metadata as data only; this says nothing about its worker succeeding.",
+    "negatives": [
+      "Well-shaped43-row offered profile changes only worker blob to independently frozen unapproved object",
+      "Well-shaped43-row offered profile changes policy blob to an independently frozen unapproved proposed self-waiver"
+    ],
+    "mechanism": "Run exact trusted verify_offered_profile(root, fixed_variant, offered_data) in a separately Root-approved plain data-admission harness with real closed Git object reads, before capture/encoder. Catch only exact ValueError external-member-approval. Unknown source/worker is never encoded, imported or launched.",
+    "expected": "external-member-approval before encoder; no W/bootstrap/worker result exists",
+    "prerequisites": "Freeze exact offered JSON bytes + unapproved-object identity as inert data BEFORE harness source; no offered object may choose approval/profile/policy. Hard-deny encoder/capture/language/worker entry and retain attempt counters0.",
+    "modes": [
+      0,
+      1
+    ],
+    "planned_harness_processes": 2,
+    "recipe_validation_calls": 8,
+    "adjacent_exact_profile_positives": 4,
+    "offered_profile_refusals": 4,
+    "metadata_Git_reads_predicted": 368,
+    "metadata_Git_reads_limit": "Current b908 verify path46reads/call; count actual argv/status separately, not hidden worker/Core calls.",
+    "Core_queries": 0,
+    "workers": 0,
+    "stdout_stderr_exit_protocol": "PENDING separate plain-data admission receipt freeze; no invented captured unavailable W or forced ProviderRejected",
+    "unknown_objects": null
+  },
+  "coverage": "Existing Source126/R01 controls, recipe68/receiver180 and ordinary42/630/threevariant12 are finite separate evidence; none completes all remaining runtime/model integrity.",
+  "other_gates": [
+    "Public context/revision/editor authority",
+    "Useful recovery tasks/edits beyond already qualified separate cohorts",
+    "Full failure-inclusive whole-agent/token/cost minimum2x",
+    "General resource/native/adapter correctness"
+  ]
+}

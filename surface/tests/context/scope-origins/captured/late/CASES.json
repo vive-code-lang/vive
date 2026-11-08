@@ -1,0 +1,368 @@
+{
+  "schema": "late-origin-controls-cases/1",
+  "status": "Root-selected manual four-control slice; no new executable authority",
+  "cases": [
+    {
+      "id": "N06-source-bytes",
+      "group": "N06",
+      "anchor": "before/worker/2",
+      "intervention": "Append exactly LF to the hardcoded owned Source path for the selected mode after loaded_modules sample and before current=_decode; do not use an arbitrary request path as mutation authority.",
+      "stage": "Final graph.unchanged / requested_source equality after query2 and all preceding final comparisons",
+      "reason": "source-changed",
+      "pre": {
+        "kind": "regular",
+        "bytes": 773,
+        "blob": "37b0feab81b919c1cc545c903c25c3dfe1d0cb08",
+        "mode": "0600"
+      },
+      "post": {
+        "kind": "regular",
+        "bytes": 774,
+        "blob": "f3bbde5857f5965ebbf0486fd9f1f171d861b716",
+        "mode": "0600",
+        "identity_relation": "same dev/ino, size+1; observe timestamps without predicting numeric values"
+      },
+      "state_rule": "Exact independent before/post byte+mode predicates; every other Source/provider/query/installation input unchanged. No after-guard exemption or restoration.",
+      "ordinary_admission": "Original whole before Source checked and collected before edit; append-LF is a manual whitespace-only poststate, not a new post-edit Source qualification.",
+      "modes": [
+        0,
+        1
+      ],
+      "roots": {
+        "0": "/tmp/vive-origin-n06-source-bytes-20261107-m0",
+        "1": "/tmp/vive-origin-n06-source-bytes-20261107-m1"
+      },
+      "Source_basename": "source.vive",
+      "healthy_immediately_before_fault": true,
+      "requests": "Original six keys and exact anchor selection, with separately frozen literal new-root source/provider paths; no flags/hooks/trace/profile requests.",
+      "snapshot_invocations_predicted": 2,
+      "child_attempts_predicted": 2,
+      "complete_provider_observation_paths_required": 2,
+      "independent_inner_child_count": null,
+      "fault_reply_checked_queries": "absent",
+      "profile_authority": {
+        "base_worker": {
+          "git": "f1491150857d281e6fac8273ee58ff7100331635",
+          "blob": "f96296d864d66c7a50ed77a59451a8fdb1533a64"
+        },
+        "fault_worker_git": null,
+        "fault_worker_path": null,
+        "fault_worker_blob": null,
+        "fault_worker_bytes": null,
+        "full43_external_approval_git": null,
+        "full43_external_approval_path": null,
+        "full43_external_approval_blob": null,
+        "profile_identity": null,
+        "installation_directory": null,
+        "profile_file_blob": null,
+        "bundle_file_blob": null,
+        "manifest_file_blob": null,
+        "recipe_git": null,
+        "controller_git": null,
+        "Root_execution_selection": null,
+        "compiler": {
+          "git": "5408a710bedab77964115d64e59d782ee22d65cc",
+          "members": 39,
+          "changed": false
+        },
+        "policy": {
+          "blob": "2209228827127beed386f5f3639a7f333c2b0544",
+          "changed": false
+        },
+        "helpers": {
+          "sealed_query": "091972361b7212cff22eff0493656db08f156a5f",
+          "checked_snapshot": "369cd54e2a03c70c76e0c042903d10fd2382ac05",
+          "changed": false
+        },
+        "bootstrap": {
+          "blob": "ba1ca5fe1d561ee85f720184e3cc8fb20169b805",
+          "changed": false
+        }
+      },
+      "positive_W_file": "HEALTHY-W.json",
+      "negative_W_file": "FAULT-W.json",
+      "status": "Manual only; new healthy/fault pairs and all timed interventions unrun"
+    },
+    {
+      "id": "N07-import-retarget",
+      "group": "N07",
+      "anchor": "before/worker/2",
+      "intervention": "After loaded_modules sample, atomically retarget the hardcoded providers/selected.vive symlink from A.vive to B.vive; both regular referents remain equal-byte and unchanged.",
+      "stage": "current=_decode completes real query2, then baseline.require_same passes byte checks of original canonical files and rejects changed complete sources closure",
+      "reason": "provider-changed",
+      "pre": {
+        "entry": "providers/reader.vive",
+        "entry_bytes": 21,
+        "entry_blob": "05bed08ecf077bedfd62f9c61e7acb10049138f7",
+        "entry_literal": "import selected.vive\n",
+        "entry_mode": "0600",
+        "alias": "providers/selected.vive",
+        "symlink_target": "A.vive",
+        "symlink_mode": "0777",
+        "referents": [
+          "A.vive",
+          "B.vive"
+        ],
+        "referent_bytes": 1091,
+        "referent_blob": "aa3cdb92e5f1d93ce57dcd991b9fdff7f07fb614",
+        "referent_mode": "0600"
+      },
+      "post": {
+        "entry_and_referents": "exact unchanged bytes/modes/identities",
+        "alias": "providers/selected.vive",
+        "symlink_target": "B.vive",
+        "symlink_mode": "0777",
+        "temporary_links": "none remain",
+        "identity_relation": "New temporary B symlink allocated while A alias exists, then atomic replace: same parent device, distinct link inode; no numeric timestamp prediction; no temporary link remains.",
+        "temporary_path": "providers/.selected-next.vive",
+        "other_file_rule": "Wrapper, both canonical A/B referents and Source retain exact original bytes/modes/dev/ino/mtime/ctime."
+      },
+      "ordinary_admission": "Separate actual four-worker A/B normal/-O provider-wrapper prerequisite passed at80e/reportcc60; it selected before/worker/0. This new-root before/worker/2 pair remains unrun, and timed retarget remains unrun.",
+      "modes": [
+        0,
+        1
+      ],
+      "roots": {
+        "0": "/tmp/vive-origin-n07-import-retarget-20261107-m0",
+        "1": "/tmp/vive-origin-n07-import-retarget-20261107-m1"
+      },
+      "Source_basename": "source.vive",
+      "healthy_immediately_before_fault": true,
+      "requests": "Original six keys and exact anchor selection, with separately frozen literal new-root source/provider paths; no flags/hooks/trace/profile requests.",
+      "snapshot_invocations_predicted": 2,
+      "child_attempts_predicted": 2,
+      "complete_provider_observation_paths_required": 2,
+      "independent_inner_child_count": null,
+      "fault_reply_checked_queries": "absent",
+      "profile_authority": {
+        "base_worker": {
+          "git": "f1491150857d281e6fac8273ee58ff7100331635",
+          "blob": "f96296d864d66c7a50ed77a59451a8fdb1533a64"
+        },
+        "fault_worker_git": null,
+        "fault_worker_path": null,
+        "fault_worker_blob": null,
+        "fault_worker_bytes": null,
+        "full43_external_approval_git": null,
+        "full43_external_approval_path": null,
+        "full43_external_approval_blob": null,
+        "profile_identity": null,
+        "installation_directory": null,
+        "profile_file_blob": null,
+        "bundle_file_blob": null,
+        "manifest_file_blob": null,
+        "recipe_git": null,
+        "controller_git": null,
+        "Root_execution_selection": null,
+        "compiler": {
+          "git": "5408a710bedab77964115d64e59d782ee22d65cc",
+          "members": 39,
+          "changed": false
+        },
+        "policy": {
+          "blob": "2209228827127beed386f5f3639a7f333c2b0544",
+          "changed": false
+        },
+        "helpers": {
+          "sealed_query": "091972361b7212cff22eff0493656db08f156a5f",
+          "checked_snapshot": "369cd54e2a03c70c76e0c042903d10fd2382ac05",
+          "changed": false
+        },
+        "bootstrap": {
+          "blob": "ba1ca5fe1d561ee85f720184e3cc8fb20169b805",
+          "changed": false
+        }
+      },
+      "positive_W_file": "HEALTHY-W.json",
+      "negative_W_file": "FAULT-W.json",
+      "status": "Manual only; new healthy/fault pairs and all timed interventions unrun"
+    },
+    {
+      "id": "N09-late-module-loader",
+      "group": "N09",
+      "anchor": "before/worker/2",
+      "intervention": "After loaded_modules sample, set only the already captured surface.compiler.model module.__loader__ to None; keep the exact module object and executed set.",
+      "stage": "_require_loaded_current still sees identical objects; subsequent _installation loader check rejects before bridge-state/result/Source-final delivery",
+      "reason": "captured-module-identity",
+      "pre": {
+        "module_object": "actual existing captured model module",
+        "loader": "same actual _LOADER"
+      },
+      "post": {
+        "module_object": "same object",
+        "loader": null,
+        "filesystem": "all exact unchanged"
+      },
+      "modes": [
+        0,
+        1
+      ],
+      "roots": {
+        "0": "/tmp/vive-origin-n09-late-module-loader-20261107-m0",
+        "1": "/tmp/vive-origin-n09-late-module-loader-20261107-m1"
+      },
+      "Source_basename": "source.vive",
+      "healthy_immediately_before_fault": true,
+      "requests": "Original six keys and exact anchor selection, with separately frozen literal new-root source/provider paths; no flags/hooks/trace/profile requests.",
+      "snapshot_invocations_predicted": 2,
+      "child_attempts_predicted": 2,
+      "complete_provider_observation_paths_required": 2,
+      "independent_inner_child_count": null,
+      "fault_reply_checked_queries": "absent",
+      "profile_authority": {
+        "base_worker": {
+          "git": "f1491150857d281e6fac8273ee58ff7100331635",
+          "blob": "f96296d864d66c7a50ed77a59451a8fdb1533a64"
+        },
+        "fault_worker_git": null,
+        "fault_worker_path": null,
+        "fault_worker_blob": null,
+        "fault_worker_bytes": null,
+        "full43_external_approval_git": null,
+        "full43_external_approval_path": null,
+        "full43_external_approval_blob": null,
+        "profile_identity": null,
+        "installation_directory": null,
+        "profile_file_blob": null,
+        "bundle_file_blob": null,
+        "manifest_file_blob": null,
+        "recipe_git": null,
+        "controller_git": null,
+        "Root_execution_selection": null,
+        "compiler": {
+          "git": "5408a710bedab77964115d64e59d782ee22d65cc",
+          "members": 39,
+          "changed": false
+        },
+        "policy": {
+          "blob": "2209228827127beed386f5f3639a7f333c2b0544",
+          "changed": false
+        },
+        "helpers": {
+          "sealed_query": "091972361b7212cff22eff0493656db08f156a5f",
+          "checked_snapshot": "369cd54e2a03c70c76e0c042903d10fd2382ac05",
+          "changed": false
+        },
+        "bootstrap": {
+          "blob": "ba1ca5fe1d561ee85f720184e3cc8fb20169b805",
+          "changed": false
+        }
+      },
+      "positive_W_file": "HEALTHY-W.json",
+      "negative_W_file": "FAULT-W.json",
+      "status": "Manual only; new healthy/fault pairs and all timed interventions unrun",
+      "pre_model": {
+        "object": "The already loaded actual sys.modules surface.compiler.model object sampled by _loaded_modules",
+        "field": "__loader__",
+        "value_relation": "is the actual captured _LOADER object"
+      },
+      "post_model": {
+        "object": "Same module object, same sys.modules entry and executed-name set",
+        "field": "__loader__",
+        "value": null,
+        "other_attributes": "unchanged",
+        "lifetime": "No restoration before refusal; fresh worker ends afterwards"
+      }
+    },
+    {
+      "id": "N10-late-single-owner",
+      "group": "N10",
+      "anchor": "before/worker/2",
+      "intervention": "After collection/result/loaded_modules sample, assign actual checked.single_owner_functions=(); do not construct another Checked or sidecar.",
+      "stage": "After query2 and complete provider comparison, index.require_current delegates to checked snapshot and refuses",
+      "reason": "stale-model",
+      "pre": {
+        "model": "actual ordinary checked/custody-validated object; original metadata snapshot"
+      },
+      "post": {
+        "field": "single_owner_functions",
+        "python_type": "builtins.tuple",
+        "items": [],
+        "symbolic_value": "()",
+        "other_state": "unchanged"
+      },
+      "modes": [
+        0,
+        1
+      ],
+      "roots": {
+        "0": "/tmp/vive-origin-n10-late-single-owner-20261107-m0",
+        "1": "/tmp/vive-origin-n10-late-single-owner-20261107-m1"
+      },
+      "Source_basename": "source.vive",
+      "healthy_immediately_before_fault": true,
+      "requests": "Original six keys and exact anchor selection, with separately frozen literal new-root source/provider paths; no flags/hooks/trace/profile requests.",
+      "snapshot_invocations_predicted": 2,
+      "child_attempts_predicted": 2,
+      "complete_provider_observation_paths_required": 2,
+      "independent_inner_child_count": null,
+      "fault_reply_checked_queries": "absent",
+      "profile_authority": {
+        "base_worker": {
+          "git": "f1491150857d281e6fac8273ee58ff7100331635",
+          "blob": "f96296d864d66c7a50ed77a59451a8fdb1533a64"
+        },
+        "fault_worker_git": null,
+        "fault_worker_path": null,
+        "fault_worker_blob": null,
+        "fault_worker_bytes": null,
+        "full43_external_approval_git": null,
+        "full43_external_approval_path": null,
+        "full43_external_approval_blob": null,
+        "profile_identity": null,
+        "installation_directory": null,
+        "profile_file_blob": null,
+        "bundle_file_blob": null,
+        "manifest_file_blob": null,
+        "recipe_git": null,
+        "controller_git": null,
+        "Root_execution_selection": null,
+        "compiler": {
+          "git": "5408a710bedab77964115d64e59d782ee22d65cc",
+          "members": 39,
+          "changed": false
+        },
+        "policy": {
+          "blob": "2209228827127beed386f5f3639a7f333c2b0544",
+          "changed": false
+        },
+        "helpers": {
+          "sealed_query": "091972361b7212cff22eff0493656db08f156a5f",
+          "checked_snapshot": "369cd54e2a03c70c76e0c042903d10fd2382ac05",
+          "changed": false
+        },
+        "bootstrap": {
+          "blob": "ba1ca5fe1d561ee85f720184e3cc8fb20169b805",
+          "changed": false
+        }
+      },
+      "positive_W_file": "HEALTHY-W.json",
+      "negative_W_file": "FAULT-W.json",
+      "status": "Manual only; new healthy/fault pairs and all timed interventions unrun",
+      "pre_model": {
+        "object": "Actual fresh ordinary checked returned by Graph.check, used by the same index/collection",
+        "field": "single_owner_functions",
+        "python_type": "frozenset",
+        "members_sorted": [
+          "fallback_trap",
+          "worker"
+        ],
+        "derivation": "_MixedPatterns selects the two functions having both using marker and scalar pattern; _single_owner_selection returns frozenset"
+      },
+      "post_model": {
+        "object": "Same actual checked object; no copied/prepared refs",
+        "field": "single_owner_functions",
+        "python_type": "tuple",
+        "items": [],
+        "literal_description": "empty tuple",
+        "other_fields": "unchanged",
+        "lifetime": "Retain until this fresh worker exits; no restoration before refusal"
+      },
+      "transition_changes": [
+        "membership",
+        "container type"
+      ],
+      "claim_limit": "Composite late model-integrity mutation only; it does not isolate a container-type-tag effect."
+    }
+  ]
+}

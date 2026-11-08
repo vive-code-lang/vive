@@ -1,0 +1,117 @@
+{
+  "schema": "manual-late-origin-counts/1",
+  "workers": 16,
+  "healthy": 8,
+  "fault": 8,
+  "pairs": 8,
+  "roots": 8,
+  "modes": {
+    "0": {
+      "workers": 8,
+      "healthy": 4,
+      "fault": 4,
+      "source_predicted_snapshot_invocations": 16,
+      "source_predicted_child_attempts": 16,
+      "healthy_reported_queries_if_all_valid": 8
+    },
+    "1": {
+      "workers": 8,
+      "healthy": 4,
+      "fault": 4,
+      "source_predicted_snapshot_invocations": 16,
+      "source_predicted_child_attempts": 16,
+      "healthy_reported_queries_if_all_valid": 8
+    }
+  },
+  "source_predicted_snapshot_invocations": 32,
+  "source_predicted_child_attempts": 32,
+  "healthy_reported_queries_if_all_validated": 16,
+  "fault_W_checked_queries_field": "absent",
+  "independent_inner_process_count": null,
+  "actual_new_workers": 0,
+  "actual_new_queries": 0,
+  "reused_prior_observations": 0,
+  "Source_checks_planned": 16,
+  "Reference": 0,
+  "native": 0,
+  "builds": 0,
+  "timeout_retry_successes": 0,
+  "maximum_full_W_plus_LF": 16384,
+  "healthy_wire_predictions": [
+    {
+      "pair": "N06-source-bytes/m0",
+      "bytes": 9133,
+      "blob": "a590b08c1edfbd388af7e4c260e92d3346781a51"
+    },
+    {
+      "pair": "N06-source-bytes/m1",
+      "bytes": 9133,
+      "blob": "b3e145d1dc07e47b6c4fb3f827fa8c0e045167e6"
+    },
+    {
+      "pair": "N07-import-retarget/m0",
+      "bytes": 9300,
+      "blob": "4862daf4367d3ef01dd85fbae969b969b29502d1"
+    },
+    {
+      "pair": "N07-import-retarget/m1",
+      "bytes": 9300,
+      "blob": "352734a1ad51d72d5a60892afd8800b7658f6e67"
+    },
+    {
+      "pair": "N09-late-module-loader/m0",
+      "bytes": 9181,
+      "blob": "f9ee00aff94cac6ae09606bb86002c5fa649190e"
+    },
+    {
+      "pair": "N09-late-module-loader/m1",
+      "bytes": 9181,
+      "blob": "c4ef23b10b04a3fc446fd4fec1aee3fb59208cb3"
+    },
+    {
+      "pair": "N10-late-single-owner/m0",
+      "bytes": 9173,
+      "blob": "8b4a57c40b68779a65ce57a2166dade522147d1d"
+    },
+    {
+      "pair": "N10-late-single-owner/m1",
+      "bytes": 9173,
+      "blob": "7044b3f6d0bd90e3560b1047a6a226b5ded90ca3"
+    }
+  ],
+  "negative_lengths_conditional": [
+    {
+      "pair": "N06-source-bytes/m0",
+      "bytes": 2066
+    },
+    {
+      "pair": "N06-source-bytes/m1",
+      "bytes": 2066
+    },
+    {
+      "pair": "N07-import-retarget/m0",
+      "bytes": 2068
+    },
+    {
+      "pair": "N07-import-retarget/m1",
+      "bytes": 2068
+    },
+    {
+      "pair": "N09-late-module-loader/m0",
+      "bytes": 2076
+    },
+    {
+      "pair": "N09-late-module-loader/m1",
+      "bytes": 2076
+    },
+    {
+      "pair": "N10-late-single-owner/m0",
+      "bytes": 2063
+    },
+    {
+      "pair": "N10-late-single-owner/m1",
+      "bytes": 2063
+    }
+  ],
+  "scope": "Predictions only; two provider observations count as reached only when actual guarded source path reaches them. No independent PID/witness telemetry added."
+}

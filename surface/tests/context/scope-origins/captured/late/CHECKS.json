@@ -1,0 +1,22 @@
+{
+  "schema": "late-origin-data-consistency-checks/1",
+  "status": "passed-source-data-only",
+  "healthy_full_frames": 8,
+  "null_installation_refusal_templates": 8,
+  "six_key_requests": 16,
+  "adjacent_same_root_pairs": 8,
+  "unique_selected_roots": 8,
+  "literal_hashes_checked": 4,
+  "original_full_fact_canonical_blob": "a6ff111bd5ddd79ab3673fcc232705fbed85b8b5",
+  "all_frames_under16384": true,
+  "all_fault_worker_approval_identity_paths_unbound": true,
+  "N10_membership_and_container_type_both_change": true,
+  "old_remaining_four_seal_pins_unchanged": true,
+  "actual_new_workers": 0,
+  "actual_new_queries": 0,
+  "language_helper_compiler_imports": 0,
+  "OS_target_runs": 0,
+  "source_or_project_Git_mutations": 0,
+  "auxiliary_inspection_note": "One auxiliary literal-spelling assertion expected a display backslash-n; ordinal inspection confirmed the already correct actual LF/21byte input. No packet value was changed by that failed assertion.",
+  "scope": "JSON/data/hash and read-only source objects only; no worker/controller/encoder code or runtime qualification."
+}
