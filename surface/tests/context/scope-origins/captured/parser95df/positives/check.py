@@ -17,9 +17,9 @@ sys.dont_write_bytecode = True
 ROOT = Path('/home/shahzad/~~/vive')
 HERE = 'surface/tests/context/scope-origins/captured/parser95df/positives/'
 PACKET = '6c07d8ae2befb3b9751acb82978f27c30764f22d'
-ROOT_SELECTION = None
-READER_SOURCE = None
-CONSUMER_SOURCE = None
+ROOT_SELECTION = {'git': '9fbfa2b201777cf0fe14e3362458737677cad73a', 'path': 'surface/tests/context/scope-origins/captured/parser95df/positives/execution-selection.json', 'bytes': 4661, 'blob': '789f20eeea636b6e5b851d0fa2feb9869563254a'}
+READER_SOURCE = {'git': 'ca031fe06ea339c87f42d0643595a35b04a3d995', 'path': 'surface/tests/context/scope-origins/captured/parser95df/positives/reader.py', 'bytes': 8051, 'blob': 'd06e3f47bef219997301d5ac1ef3bb699f1474a9'}
+CONSUMER_SOURCE = {'git': '2b1c6898e07a044fd93dc64ef34be2336d3194f0', 'path': 'surface/tools/custody_observation.py', 'bytes': 10783, 'blob': 'f49cd696b80ec863b743909f67a93792ae993355'}
 MANIFEST = dict(git=PACKET,path=HERE+'MANIFEST.json',bytes=1133,blob='dd831c35f40f615dda45b4826a40c45ad7c44016')
 APPROVAL = dict(git='3137b7300f52f69458f502fbaa36168aa303bb16',path='surface/tests/context/scope-origins/captured/parser95df/approval.json',bytes=15882,blob='b986224d996956bfdb54d78f4b0e4f695f54675c')
 PROCESS = dict(git='fb8bf7aebac174bc1d93c6fa748238e9a820ce58',path='surface/tests/cross_layer/linux_processes.py',bytes=4686,blob='ac4b2db41d7bb290bc9c78144357560458f64e59')

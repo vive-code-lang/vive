@@ -17,8 +17,8 @@ from unittest.mock import patch
 sys.dont_write_bytecode = True
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[6]
-SOURCE_BYTES = 27713
-SOURCE_BLOB = '703d0c6a9886c8c7044a46a96250fa81f414f916'
+SOURCE_BYTES = 28293
+SOURCE_BLOB = '009a75563dbc154410ab3f06afe4a98794707542'
 PACKET = ROOT/'surface/tests/context/scope-origins/captured/parser95df/positives'
 RESULTS = []
 GUARDS = dict(process=0, signal=0, network=0, Source=0, real_write=0)
