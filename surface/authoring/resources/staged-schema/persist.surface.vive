@@ -1,0 +1,20 @@
+module stage_schema;
+pub domain Count = 0..63;
+pub domain Io = 0..0;
+pub domain Done = 0..0;
+resource Staged using close_staged;
+open_staged() -> Result[Staged,Io];
+write_sdl(edit file:Staged) -> Result[Count,Io];
+flush_staged(edit file:Staged) -> Result[Done,Io];
+sync_staged(edit file:Staged) -> Result[Done,Io];
+close_staged(take file:Staged) -> Result[Done,Io];
+
+pub persist(expected:Count) -> Result[Done,Io] {
+  using keep file := open_staged();
+  Ok(written) := write_sdl(file) else { return Err(0); }
+  if written != expected { return Err(0); }
+  buffered := flush_staged(file)?;
+  durable := sync_staged(file)?;
+  closed := close_staged(file)?;
+  return Ok(closed);
+}

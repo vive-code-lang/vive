@@ -154,3 +154,6 @@ source gate and whole-agent gate remain open. Relocating contracts alone cannot
 reduce cold total source; evaluate declared repeated-use workloads separately.
 A product-shaped report changes the public result unless a counted adapter
 preserves the existing contract. Future syntax must retain that distinction.
+
+The [staged schema writer](staged-schema/README.md) is a source-only maintenance
+candidate for short writes, ordered flush and sync, and consuming close.
