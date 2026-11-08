@@ -32,7 +32,10 @@ The sequence is:
    the complete interface. Construct expected dependencies before the worker
    runs. Prepare the fixed stdin transport and receive the complete bounded
    success frame before admitting its facts.
-6. Refresh through the same host provider session. Compare the complete I0/I1
+6. Freeze the already-owned Source/provider/interface bytes, complete legacy
+   reply and selected metadata, and exact admitted worker stdout into immutable
+   historical evidence. This adds no reads, queries or object-ID computation.
+7. Refresh through the same host provider session. Compare the complete I0/I1
    interfaces even if aggregate source revisions match, then require the Source
    graph and original requested entry edge to remain current. Only then return.
 
@@ -41,6 +44,18 @@ result, request and stdin. Transport errors retain their first cause. Neither
 becomes an invented stale-source diagnostic. No I1 is required after a worker
 failure because no inspection or facts return. A final provider error precedes
 a simultaneously stale Source, matching ordinary final-check ordering.
+
+Successful `JoinedInspection.evidence` contains the existing `DependencyObjects`,
+canonical complete observation JSON and exact worker stdout. Its observation
+property returns a fresh decoded value. Mutating the legacy dictionaries or
+process result cannot replace that baseline. Failed Source inspections retain
+`evidence=None`; final freshness failures return no successful evidence.
+
+The observation instant remains the completed final checks. Later evidence reads
+are historical: they neither reread files nor establish currentness, edit
+permission or producer approval. Directly constructing either data class grants
+none of those properties. No live graph, checker, query or callback is retained
+in the new evidence payload. The original six return fields remain available.
 
 ## Independent behavior checks
 
@@ -59,6 +74,8 @@ raw failures, final-error precedence and legacy dictionary equality.
 ```sh
 .venv/bin/python -B -m unittest surface.tests.component.test_custody_inspection
 .venv/bin/python -O -B -m unittest surface.tests.component.test_custody_inspection
+.venv/bin/python -B -m unittest surface.tests.component.test_custody_evidence
+.venv/bin/python -O -B -m unittest surface.tests.component.test_custody_evidence
 ```
 
 The original reviewed draft and maintained placement pass all eleven methods in
@@ -68,6 +85,22 @@ new Source/native qualification or an agent-cost result. The separate
 [runner success gate](../custody-runner/summary.json) remains complete and does
 not need replay.
 
+Eight additional [preplanned evidence controls](EVIDENCE-CASES.md) pass in both
+modes: full byte/metadata retention, Unicode and CRLF codepoint offsets, mutable
+carrier isolation, retrieval without I/O, failed-Source suppression, original
+final-error precedence, exact work counts and legacy behavior. The first private
+run passed eighteen of nineteen methods; its Unicode fixture used unsupported
+`#` Source comment syntax. Replacing only that marker with `//` made all nineteen
+pass, with the original eleven expectations unchanged. The byte-identical
+implementation required no correction. These are simulated-external-work
+component checks, not another real producer qualification.
+The maintained evidence placement also passes all nineteen standalone methods
+per mode with zero guarded process/network/signal/thread effects. A focused
+regression run across eleven inspection, provider, dependency, observation,
+selection, editing and context modules passes 118 methods per mode. Discovery
+selects only the eight new methods from their module; it does not double-count
+the inherited eleven.
+
 ## Compatibility and remaining work
 
 VC-015, VC-018 and VC-020 retain their meaning in both paired specifications and
@@ -76,7 +109,10 @@ public tool/ABI contracts are unchanged. This internal orchestration selects no
 new supported language profile or public custody authority. The Core source lock,
 grammar and generated readers therefore require no semantic update.
 
-A separately selected real host/provider/worker/final-refresh gate is next.
+The separately selected [real host join](../custody-owned-join/summary.json) and
+its retained evidence are complete; they predate the additive evidence carrier.
+Do not replay that gate or claim it exercised the new carrier. Next qualify
+bounded complete-evidence storage, compact presentation and historical retrieval.
 Public exposure needs a reviewed paired-spec/tool contract and response budget.
 Live failure loaded policies, nested-query cancellation and complete
 failure-inclusive minimum-2x agent costs remain open. The

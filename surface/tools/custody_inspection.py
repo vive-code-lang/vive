@@ -50,6 +50,19 @@ class WorkerSelection:
 
 
 @dataclass(frozen=True)
+class InspectionEvidence:
+    """Owned historical data; direct construction grants no approval."""
+    objects: custody_dependencies.DependencyObjects
+    observation_json: bytes
+    worker_stdout: bytes
+
+    @property
+    def observation(self):
+        """Return a fresh complete value, never a mutable stored baseline."""
+        return json.loads(self.observation_json)
+
+
+@dataclass(frozen=True)
 class JoinedInspection:
     legacyreply: dict
     facts: dict | None
@@ -57,6 +70,7 @@ class JoinedInspection:
     worker_result: object | None
     provider: custody_provider.CustodyProvider
     dependencies: custody_dependencies.DependencyExpectation | None
+    evidence: InspectionEvidence | None = None
 
 
 def _finish(inspection):
@@ -126,5 +140,10 @@ def inspect_owned(path, entry, provider_path, selection, *, query, worker_select
         error.worker_request = deepcopy(request)
         error.worker_stdin = prepared.stdin
         raise
+    evidence = InspectionEvidence(objects, custody_dependencies._canonical(dict(
+        legacyreply=inspection.reply, request=request, expected_header=worker_selection.header,
+        producer=producer, function=function, body_offsets=list(body), offset_units='unicode-codepoints',
+        source_profile=graph.source_profile.value, checked_source_profile=inspection.checked_source_profile)),
+        result.stdout)
     _finish(inspection)
-    return JoinedInspection(inspection.reply, facts, deepcopy(request), result, captured, dependencies)
+    return JoinedInspection(inspection.reply, facts, deepcopy(request), result, captured, dependencies, evidence)

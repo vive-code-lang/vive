@@ -32,6 +32,11 @@ with no object/origin/worker work. Successful collection requires exact private
 entry association, Git identities for owned ordered bytes, complete success-frame
 admission, full host I0/I1 interface equality and final Source/requested-entry
 freshness. Provider, Source and raw worker failures retain their own causes.
+Successful joins now also retain immutable full Source/provider/interface objects,
+complete observation metadata and exact worker output. Eight independent evidence
+methods pass beside the unchanged original eleven; decoded copies and legacy
+mutable carriers cannot alter the stored baseline. Reading the in-memory evidence
+performs no I/O and establishes no new freshness or edit authority.
 This adds no public CLI, basis, writer, `--expect`, Core ABI or language profile.
 Both specs remain compatible; component results do not qualify the real join.
 

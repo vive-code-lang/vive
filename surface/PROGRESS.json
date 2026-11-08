@@ -582,9 +582,9 @@
       "Broader resource/concurrency/host/native and complete deployment guarantees remain separate gates.",
       "Normal public promotion must use owned Git per-body/interface observations, preserving exact-byte association and selected Git/runtime trust; no custom normal identity algorithm."
     ],
-    "status": "Real normal owned inspection join and136-file retention complete; focused public delivery and trusted relocatable tools remain next.",
-    "published_checkpoint": "4aef482463321764689b13f800415bb00766f64a",
-    "summary": "Both original eight current-parser workers and the separate two-worker stdin gate are complete, retained and restored. The private owned inspection join passes eleven independent component methods and 163 affected methods per mode with simulated external work. A separately selected real host join, public custody exposure, nested cancellation and complete task costs remain open.",
+    "status": "Real owned join/retention and immutable historical evidence complete; bounded compact delivery next.",
+    "published_checkpoint": "d2f89b897eb0744d9f75c15f5f05d2428bf0124b",
+    "summary": "The real four-call owned inspection join and 136-file retained evidence are complete. Immutable historical evidence now passes eight new component methods plus the unchanged original eleven in both Python modes, with simulated external work. Bounded storage/retrieval, compact public exposure, nested cancellation and complete task costs remain open.",
     "next_design": "surface/PLAN.md",
     "next": [
       "The real owned join at9b3d24229 is complete, retained and restored; do not replay it. Next freeze the bounded full host-evidence capsule and retrieval/overflow contract before the first compact public route.",
@@ -934,6 +934,30 @@
       "v0_focused_receipt": "unchanged; does not retain complete host observation",
       "worker_failure_policy": "unselected; no generic public custody error adopted",
       "nested_cancellation_issue": 329
+    },
+    "owned_evidence": {
+      "guide": "surface/tests/context/custody-inspection/README.md",
+      "cases": "surface/tests/context/custody-inspection/EVIDENCE-CASES.md",
+      "new_component_methods": 8,
+      "original_methods_unchanged": 11,
+      "modes": [
+        0,
+        1
+      ],
+      "external_work": "simulated",
+      "first_attempt": "F02 used unsupported # Source comment; corrected only to //; original failure retained locally",
+      "observation_instant": "existing final provider and Source checks",
+      "public_contract_change": false,
+      "real_carrier_qualification": "not run",
+      "maintained_standalone_methods_per_mode": 19,
+      "affected_component_modules": 11,
+      "affected_component_methods_per_mode": 118,
+      "guarded_effects": {
+        "process": 0,
+        "network": 0,
+        "signal": 0,
+        "thread": 0
+      }
     }
   },
   "history": {
