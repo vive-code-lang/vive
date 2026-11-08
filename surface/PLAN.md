@@ -105,7 +105,10 @@ passes four workers with original/restored saved inspection and all 83 release
 members verified. The next [late-origin manual](tests/context/scope-origins/captured/late/README.md)
 freezes sixteen fresh healthy/fault workers for source bytes, import closure,
 loaded-module identity and checked-model integrity before executable variants.
-Its fault approval slots remain null; timed interventions are still unrun.
+The sixteen-worker cohort now passes at `414436956`, with eight healthy and
+eight intended refusals. All 128 raw-run members restore exactly and saved
+inspection passes both Python modes. Preserve its null independent inner-process
+count; do not rerun this completed producer as a pending prerequisite.
 
 The next public custody path can reuse the existing body writer. The shipped
 provider-bound `edit inspect --context` already joins checked signatures with
@@ -113,12 +116,15 @@ the body and edit revision; it does not expose flow-sensitive custody facts.
 A source-only review against `48600144e` finds 38 of the captured 39 compiler
 members unchanged from `5408a710b`. Only the reviewed #310 parser changes
 (`ba0f27482`), adding 417 bytes. This is a bounded migration candidate, not
-behavioral equivalence or a new installation approval.
+behavioral equivalence. The separately selected full map and
+[installation gates](tests/context/scope-origins/captured/parser95df/SAVED.md)
+now pass independent controls and real metadata in both modes, plus one data
+encoding. All 73 retained members restore exactly; no captured parser/worker ran.
 
-After the late controls, freeze a new 43-member installation and policy while
-preserving every historical capture. Independently specify the changed
-unclosed-block/EOF/match diagnostics, valid resource counterparts and `core`
-identifier lookahead controls. The explicitly historical `540c` query may remain
+The new policy, 43-member map and independent unclosed-block/EOF/match diagnostics,
+valid resource counterparts, `core` lookahead and budget controls are frozen.
+Next bind their actual Source/worker paths and full replies before execution;
+preserve every historical capture. The explicitly historical `540c` query remains
 a separate candidate for the bounded Reader metadata; current Core115/native
 authority does not follow. Select the public inspector/joiner as separate code
 outside the captured namespace, and compare complete provider interfaces as well
@@ -134,6 +140,22 @@ actual worker-body edit through the existing writer and independent behavior
 tests before complete cost measurement. Reuse unaffected completed evidence by
 explicit source review; do not repeat large runtime campaigns solely for this
 parser diagnostic delta. No minimum 2× result is established by this plan.
+
+The private inspection capture/final-check refactor now passes 65 affected tests
+per Python mode, preserving the existing public signature, same-model context
+and writer. Bounded authored selector parsing is implemented separately; the
+public flag and custody join remain unfinished. Let the future custody opt-in
+imply context and the selected sealed route. Expanded correctness output may
+exceed 32 MiB: complete 16 KiB worker admission does not bound the entire public
+reply. Require separately bounded lossless presentation before agent-cost or
+default promotion; preserve full interface/freshness checks and existing
+`--expect` semantics.
+
+The [staged schema-writer proposal](../docs/research/staged-schema-maintenance.md)
+offers a genuine later maintenance task with an independently reviewed production
+oracle, consuming-close and ordering controls, and a compact factored Core
+comparison. Freeze its exact nonempty input/adapters/held-back grader and symmetric
+retrieval before any study. No paid/timed run, counts or default is selected.
 
 The [existing-propagation A candidate](tests/context/scoped-recovery/contraction/results/source-summary.json)
 passes the separate bounded ordinary Source gate: sixteen loads, 32 complete
