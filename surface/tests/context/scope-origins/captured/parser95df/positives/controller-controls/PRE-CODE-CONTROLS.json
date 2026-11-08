@@ -1,0 +1,248 @@
+{
+  "schema": "parser95df-positive-controller-precode-controls/1",
+  "status": "Frozen source/data expectations before controller source; UNRUN",
+  "packet": "6c07d8ae2befb3b9751acb82978f27c30764f22d",
+  "cases": [
+    {
+      "id": "C01-pending-live-selection",
+      "mutation": "ROOT_SELECTION=None",
+      "expected": "refuse before signal/Git/output/module effects",
+      "stage": "selection",
+      "actual_workers_queries_staging": 0
+    },
+    {
+      "id": "C02-pending-reader-source",
+      "mutation": "READER_SOURCE=None",
+      "expected": "refuse before signal/Git/output/module effects",
+      "stage": "selection",
+      "actual_workers_queries_staging": 0
+    },
+    {
+      "id": "C03-unknown-selector-shape",
+      "mutation": "extra key/status/offered callback in fixed selector",
+      "expected": "refuse closed selector",
+      "stage": "selection",
+      "actual_workers_queries_staging": 0
+    },
+    {
+      "id": "C04-dirty-index-neighbor",
+      "mutation": "legacy diff HEAD/untracked probes empty but full porcelain MM",
+      "expected": "refuse; full status is authoritative guard",
+      "stage": "guard",
+      "actual_workers_queries_staging": 0
+    },
+    {
+      "id": "C05-clean-checkout-positive",
+      "mutation": "full porcelain empty; selected HEAD unchanged",
+      "expected": "accept metadata guard",
+      "stage": "guard",
+      "actual_workers_queries_staging": 0
+    },
+    {
+      "id": "C06-HEAD-changed",
+      "mutation": "new HEAD after registration",
+      "expected": "refuse before worker",
+      "stage": "guard",
+      "actual_workers_queries_staging": 0
+    },
+    {
+      "id": "C07-wrong-current-compiler",
+      "mutation": "current tree differs from fixed95df/ba0 anchor",
+      "expected": "refuse; no generic delta override",
+      "stage": "preflight",
+      "actual_workers_queries_staging": 0
+    },
+    {
+      "id": "C08-wrong-actual-Python",
+      "mutation": "sys.executable differs from selected logical path even if same target",
+      "expected": "refuse",
+      "stage": "interpreter",
+      "actual_workers_queries_staging": 0
+    },
+    {
+      "id": "C09-Python-link-retarget",
+      "mutation": "logical lstat/resolve differs with equal target bytes",
+      "expected": "refuse",
+      "stage": "guard",
+      "actual_workers_queries_staging": 0
+    },
+    {
+      "id": "C10-tool-byte-or-identity-change",
+      "mutation": "query artifact/owner/helper/interpreter selected bytes or identity changes",
+      "expected": "refuse before worker",
+      "stage": "guard",
+      "actual_workers_queries_staging": 0
+    },
+    {
+      "id": "C11-installation-extra-or-missing",
+      "mutation": "five-file selected directory has extra/missing/symlink member",
+      "expected": "refuse",
+      "stage": "installation",
+      "actual_workers_queries_staging": 0
+    },
+    {
+      "id": "C12-full-profile-order-or-types",
+      "mutation": "43-row profile reorders row/package bool becomes int",
+      "expected": "refuse; no coerced/focused profile",
+      "stage": "installation",
+      "actual_workers_queries_staging": 0
+    },
+    {
+      "id": "C13-bundle-mismatch",
+      "mutation": "approved bundle row/byte length/blob differs or malformed Base64",
+      "expected": "refuse before member execution",
+      "stage": "installation",
+      "actual_workers_queries_staging": 0
+    },
+    {
+      "id": "C14-reader-data-disagreement",
+      "mutation": "reader expected request/reply differs from independently assembled packet",
+      "expected": "refuse before any case staging",
+      "stage": "preflight",
+      "actual_workers_queries_staging": 0
+    },
+    {
+      "id": "C15-base-exists-or-link",
+      "mutation": "selected base preexists, including dangling symlink",
+      "expected": "refuse; no chmod/remove existing node",
+      "stage": "staging",
+      "actual_workers_queries_staging": 0
+    },
+    {
+      "id": "C16-fresh022-directories",
+      "mutation": "faithful fake mkdir mode application under umask022",
+      "expected": "all9 owned named dirs0700; all14 files0600",
+      "stage": "staging",
+      "actual_workers_queries_staging": 0
+    },
+    {
+      "id": "C17-input-collision",
+      "mutation": "selected input path exists before exclusive file creation",
+      "expected": "refuse without overwrite",
+      "stage": "staging",
+      "actual_workers_queries_staging": 0
+    },
+    {
+      "id": "C18-plan-inplace-mutation",
+      "mutation": "alter reported planned actor argv/request in place after immutable registration",
+      "expected": "refuse independently frozen complete actor bytes",
+      "stage": "actor",
+      "actual_workers_queries_staging": 0
+    },
+    {
+      "id": "C19-order",
+      "mutation": "offer actor1 at index0",
+      "expected": "refuse before transport",
+      "stage": "actor",
+      "actual_workers_queries_staging": 0
+    },
+    {
+      "id": "C20-index-bool",
+      "mutation": "index=True",
+      "expected": "refuse before transport",
+      "stage": "actor",
+      "actual_workers_queries_staging": 0
+    },
+    {
+      "id": "C21-source-path",
+      "mutation": "request points to other source",
+      "expected": "refuse before transport",
+      "stage": "actor",
+      "actual_workers_queries_staging": 0
+    },
+    {
+      "id": "C22-request-bytes",
+      "mutation": "same parsed request with changed raw file bytes",
+      "expected": "refuse before transport",
+      "stage": "actor",
+      "actual_workers_queries_staging": 0
+    },
+    {
+      "id": "C23-worker-argv",
+      "mutation": "replace installed bootstrap/profile/bundle/path or modeflag",
+      "expected": "refuse before transport",
+      "stage": "actor",
+      "actual_workers_queries_staging": 0
+    },
+    {
+      "id": "C24-equal-whitespace-wire",
+      "mutation": "valid equivalent single-line JSON within cap but differs from frozen bootstrap canonical bytes",
+      "expected": "record canonical mismatch, preserve raw, stop even if consumer accepts JSON",
+      "stage": "reply",
+      "actual_workers_queries_staging": 0
+    },
+    {
+      "id": "C25-overcap",
+      "mutation": "stdout16400 bytes",
+      "expected": "retain complete raw stdout/stderr, refuse; no live pipe-memory bound claimed",
+      "stage": "reply",
+      "actual_workers_queries_staging": 0
+    },
+    {
+      "id": "C26-wrong-full-W",
+      "mutation": "unselected nested metadata/facts/runtime/source/provider/site field changes",
+      "expected": "complete receiver refusal; no facts/counter",
+      "stage": "reply",
+      "actual_workers_queries_staging": 0
+    },
+    {
+      "id": "C27-status-type",
+      "mutation": "returncode=False or1, or nonempty stderr",
+      "expected": "refuse with raw streams retained",
+      "stage": "reply",
+      "actual_workers_queries_staging": 0
+    },
+    {
+      "id": "C28-first-failure",
+      "mutation": "worker2 fails after2 successful records; final guard also fails",
+      "expected": "retain first failure and prefix; no8/16 pass",
+      "stage": "report",
+      "actual_workers_queries_staging": 0
+    },
+    {
+      "id": "C29-input-extra-or-retarget",
+      "mutation": "new case node, changed regular bytes/mode/identity, symlink/FIFO swap",
+      "expected": "refuse before next worker; no normalization/cleanup",
+      "stage": "guard",
+      "actual_workers_queries_staging": 0
+    },
+    {
+      "id": "C30-namespace-cache-change",
+      "mutation": "Surface compiler/tools/cache membership or bytes changes",
+      "expected": "refuse full snapshot",
+      "stage": "guard",
+      "actual_workers_queries_staging": 0
+    },
+    {
+      "id": "C31-final-guard-failure",
+      "mutation": "after8 successes selected input/code/tool differs",
+      "expected": "report failure, not passed",
+      "stage": "finally",
+      "actual_workers_queries_staging": 0
+    },
+    {
+      "id": "C32-prediction-observation-separation",
+      "mutation": "all8 complete full Ws pass",
+      "expected": "workers8,reported16,predicted16,independent inner null; no hostpair",
+      "stage": "accounting",
+      "actual_workers_queries_staging": 0
+    },
+    {
+      "id": "C33-transport-scope",
+      "mutation": "Root record live_stream_byte_cap isTrue or omits explicit closed trusted bootstrap scope",
+      "expected": "refuse unknown transport claim",
+      "stage": "selection",
+      "actual_workers_queries_staging": 0
+    }
+  ],
+  "execution_allowed_now": false,
+  "future_fake_controls": "Use minimal fake process/Git/FS/reader observations or selected AST definitions. No real case roots, helper, Source, worker or query. Each refusal follows an unchanged positive where meaningful. Guard failures must not be relabeled desired worker rejection.",
+  "transport": "Existing fb8/ac4 timeout-owned-group helper; trusted fixed bootstrap16KiB emission + postcollection cap. live_stream_byte_cap=false, not hostile-memory ceiling.",
+  "actual_effects": {
+    "workers": 0,
+    "queries": 0,
+    "case_staging": 0,
+    "Source_imports": 0,
+    "encoding": 0
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "schema": "parser-positive-controller-pure-additive38/1",
+  "status": "Pre-code independent C38 expectation; no target execution",
+  "case": {
+    "id": "C38-existing-output-no-writes",
+    "setup": "Authorized output path preexists with report sentinel bytes, mode and identity",
+    "expected": [
+      "fresh output refusal occurs before writes",
+      "output_created stays false",
+      "no final guard save or report overwrite",
+      "first cause emitted on stderr",
+      "original sentinel bytes/mode/identity unchanged"
+    ]
+  },
+  "earlier_cases_unchanged": 37
+}

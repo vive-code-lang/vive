@@ -1,0 +1,35 @@
+{
+  "schema": "parser-positive-controller-review-additive-controls/1",
+  "status": "Frozen independently before Root repair; original33plusC34/C35 unchanged",
+  "original_precode_blob": "a32676ffe3ac0880684d5842670146cce77dc663",
+  "pure_setup_addendum_blob": "379d4d8a09cf314e09eed292c3b773fefcf5d5b4",
+  "cases": [
+    {
+      "id": "R36-guarded-startup",
+      "fault": "Fresh authorized out exists; creating workers or first journal persistence raises",
+      "expected": [
+        "report state exists before any output directory is created",
+        "pending source selectors still refuse before signals/Git/files/module setup",
+        "startup effects occur inside main guarded try",
+        "preserve first startup failure when IO permits; run final guard even after startup failure",
+        "failure of report persistence itself is best effort and cannot be advertised crash-durable"
+      ],
+      "effects": "fake only; never Controller.main live or actual directories/signals"
+    },
+    {
+      "id": "R37-report-identity-alias",
+      "fault": "After own records a stream, mutate report.files[-1].identity in place to resemble substituted live identity",
+      "expected": [
+        "protected identity remains original and cannot be rewritten by report mutation",
+        "subsequent guard rejects substituted identity",
+        "unchanged adjacent protected/current facts still pass"
+      ],
+      "effects": "fake file facts/streams only; no actual file creation"
+    }
+  ],
+  "root_source_corrections": [
+    "trial output under exact fresh /tmp/vive-parser95df-positive-run-20261108-01",
+    "finite captured Source/bridge observations; no generated Core/native/public authority/cost claim"
+  ],
+  "actual_target_effects": 0
+}

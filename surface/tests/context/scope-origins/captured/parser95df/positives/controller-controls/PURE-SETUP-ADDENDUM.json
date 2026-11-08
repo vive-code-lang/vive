@@ -1,0 +1,12 @@
+{
+  "schema": "parser-positive-controller-pure-reader-setup-addendum/1",
+  "status": "Root supplied reader integration contract after the original33pre-code cases; all unrun",
+  "original_controls_unchanged": "PRE-CODE-CONTROLS.json,a32676ffe3ac0880684d5842670146cce77dc663",
+  "source_slots": {"reader": null, "pure_consumer": null, "live_selection": null},
+  "setup": "Load only exact known custody_observation bytes into a fresh synthetic surface.tools binding, then exact known reader bytes. Empty package paths prevent ambient Source fallthrough. Reject any preloaded Surface binding.",
+  "cases": [
+    {"id": "C34-preloaded-pure-binding", "change": "Unexpected surface/tools/custody_observation module already present", "expected": "refuse before import/staging/worker"},
+    {"id": "C35-pure-consumer-object", "change": "Known pure consumer byte/blob/working source differs", "expected": "refuse before reader setup/staging/worker"}
+  ],
+  "limits": "Explicit known pure-code setup is not zero code imports. It imports no Source compiler, captured query/provider helper or worker in the parent. Known owned-process transport is separately loaded. No actual setup or test was executed."
+}
