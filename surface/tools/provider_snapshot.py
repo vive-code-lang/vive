@@ -6,6 +6,7 @@ from pathlib import Path
 from surface.compiler.core_interface import read_projection
 from surface.compiler.declarations import validate_interface
 from surface.tools.edit import EditError, revision
+from surface.tools.source_file import open_regular
 
 SCRIPT = Path(__file__).with_suffix('.lean')
 SOURCE_SCRIPT = Path(__file__).with_name('provider_sources.lean')
@@ -27,7 +28,7 @@ class SourceClosure:
                 raise OSError('provider entry changed')
             for name, text in self.sources:
                 path = Path(name)
-                with path.open('rb') as stream:
+                with open_regular(path) as (stream, _):
                     current = stream.read(MAX_BYTES + 1)
                 if str(path.resolve(strict=True)) != name or current != text.encode('utf-8'):
                     raise OSError('provider source changed')
