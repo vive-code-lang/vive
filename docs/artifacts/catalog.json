@@ -1036,5 +1036,16 @@
       "bytes": 8344802,
       "source_revision": "554c1981ea53826ae975e4eb928174c3d97d9b25"
     }
+  ],
+  "core115-linux": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "core115-linux-20261107.tar.gz",
+      "directory": ".research-cache/evidence/pattern-in-scope/core115-linux-20261107",
+      "bytes": 9410968,
+      "source_revision": "0bf10544de101bdbca49785ee46b023409fbaae6",
+      "restore_format": "evidence-cache-v1",
+      "inventory": "docs/artifacts/inventories/core115-linux-20261107.json"
+    }
   ]
 }
