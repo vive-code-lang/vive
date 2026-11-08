@@ -25,8 +25,8 @@ authorizes mutation.
 
 The compiler39, policy2209, helpers091/369 and bootstrapba1 remain the historical
 selections. These known files are **not installation approvals**. A later
-separate Root approval must bind each complete43 map, recipe, identity, receiver
-and controller before encoding or execution. Unknown slots in the original
+[separate Root approval](APPROVALS.md) binds each complete43 source map. A fixed
+recipe, identity, receiver and controller still precede encoding or execution. Unknown slots in the original
 manual remain historical unmet gates; later approval records must name their
 known source commits explicitly. Keep the full replies, limits and
 [postconditions](POSTSTATES.md); no public context or native guarantee follows.

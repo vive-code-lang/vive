@@ -1169,7 +1169,7 @@
       "Root_six_key_requests": 16,
       "Root_exact_Git_source_pins": 21,
       "fault_worker_approval_installation_bound": false,
-      "next": "Review known worker source, then separately bind full43 external approvals, recipes, identities, receiver and controller before encoding/execution.",
+      "next": "Freeze dedicated closed4 recipe metadata contract/holdouts, then reviewed recipe code before profile/installation identities, receiver/controller/runtime.",
       "known_worker_sources": [
         {
           "control": "N06",
@@ -1196,7 +1196,42 @@
           "blob": "5ff295f5002c89433eb5869daea81341eaa2a3c1"
         }
       ],
-      "worker_source_review": "one insertion per exact f149 worker; all fifteen imports and original pipeline recovered; source/AST only"
+      "worker_source_review": "one insertion per exact f149 worker; all fifteen imports and original pipeline recovered; source/AST only",
+      "complete_source_approvals": [
+        {
+          "id": "N06-source-bytes",
+          "git": "23c9f66b4237e64ac6c9a5e656c83f2f555ab9bb",
+          "path": "surface/tests/context/scope-origins/captured/late/approvals/N06-source-bytes.json",
+          "bytes": 16164,
+          "blob": "2f1c8231835db699b4eeb24241303c20e1f0a5b9",
+          "source_bytes": 498070
+        },
+        {
+          "id": "N07-import-retarget",
+          "git": "ea37915d1f62213984a6351b60bbc68a02293a6b",
+          "path": "surface/tests/context/scope-origins/captured/late/approvals/N07-import-retarget.json",
+          "bytes": 16170,
+          "blob": "1f2749101c30a889f1100f75e1482390ee19a282",
+          "source_bytes": 501614
+        },
+        {
+          "id": "N09-late-module-loader",
+          "git": "c99a6667a9d8578034ad5f06dc14fe30e5b75cf7",
+          "path": "surface/tests/context/scope-origins/captured/late/approvals/N09-late-module-loader.json",
+          "bytes": 16171,
+          "blob": "af9b60a8ab037a2a7b43f7dedb329febe9f1ea02",
+          "source_bytes": 495104
+        },
+        {
+          "id": "N10-late-single-owner",
+          "git": "824651e44e1d30840dcf0558b7e134f5ab7f5302",
+          "path": "surface/tests/context/scope-origins/captured/late/approvals/N10-late-single-owner.json",
+          "bytes": 16169,
+          "blob": "7e248717924d1749e68b3f416e0040775bc92fdd",
+          "source_bytes": 495159
+        }
+      ],
+      "source_approval_scope": "Known complete43 maps only; no encoding or execution authority"
     }
   },
   "history": {

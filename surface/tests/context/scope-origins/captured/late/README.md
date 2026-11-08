@@ -24,7 +24,8 @@ eight negative templates and sixteen requests, and verified all 21 source pins.
 
 The frozen manual retains its originally null worker, external approval and
 installation slots. Separately known sources are linked below; complete external
-approval and installation remain unmet gates, not wildcards. No new worker or timed intervention
+approval is now recorded in the [separate source maps](APPROVALS.md). Installation
+and execution remain unmet gates, not wildcards. No new worker or timed intervention
 has run. The [manifest](MANIFEST.json) seals the thirteen manual source files;
 this navigation page is outside that historical seal. [Queued siblings](QUEUED.json)
 and public context/editor, runtime and whole-agent cost gates remain separate.
