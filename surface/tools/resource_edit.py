@@ -41,6 +41,8 @@ class _InspectionObservation:
     root: Module
     provider: provider_snapshot.ProviderSnapshot
     reply: dict
+    checked_source_profile: str | None = None
+    requested_source: str | None = None
 
 
 def inspect(path, entry, provider, *, lake=None, recheck='checked', core_query='interpreted',
@@ -59,9 +61,11 @@ def inspect(path, entry, provider, *, lake=None, recheck='checked', core_query='
 def _capture_inspection(path, entry, provider, *, lake=None, core_query='interpreted',
                         include_context=False):
     """Capture and render once; the reply still needs final freshness checks."""
+    requested_source = str(Path(path).absolute())
     graph, root, span = _prepare_inspection(path, entry)
     captured = provider_snapshot.capture(provider, lake=lake, engine=core_query)
-    return _check_inspection(graph, root, span, entry, captured, include_context=include_context)
+    return _check_inspection(graph, root, span, entry, captured, include_context=include_context,
+                             requested_source=requested_source)
 
 
 def _prepare_inspection(path, entry):
@@ -72,13 +76,16 @@ def _prepare_inspection(path, entry):
     return graph, root, selected_span(root, entry)
 
 
-def _check_inspection(graph, root, span, entry, captured, *, include_context=False):
+def _check_inspection(graph, root, span, entry, captured, *, include_context=False,
+                      requested_source=None):
     """Check/render the prepared source with an owned provider; do not finalize."""
     start, end = span
     result = dict(entry=entry, revision=bound_revision(graph, root, captured),
                   body=root.text[start:end], **boundary(captured))
+    checked_source_profile = None
     try:
         checked = graph.check(root, CoreLibrary.for_source(captured.entry, captured.interface))
+        checked_source_profile = checked.source_profile.value
         result['validation'] = 'surface-check-passed'
         result['profile'] = checked.interface_profile((checked.functions[entry],))
         if include_context:
@@ -91,7 +98,8 @@ def _check_inspection(graph, root, span, entry, captured, *, include_context=Fal
         result.update(validation='surface-check-failed', diagnostic=error.record())
         if include_context:
             result['context_status'] = 'unavailable-surface-check-failed'
-    return _InspectionObservation(graph, root, captured, result)
+    return _InspectionObservation(graph, root, captured, result, checked_source_profile,
+                                  str(graph.entry) if requested_source is None else requested_source)
 
 
 def _finish_inspection(observation, *, lake=None, recheck='checked', core_query='interpreted'):

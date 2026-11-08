@@ -24,6 +24,16 @@ for an already-owned provider. The public inspect/apply/finalizer implementation
 remain unchanged; 69 directly affected methods pass in each Python mode. This
 prepares the join without adding a callback, provider approval or public flag.
 
+A private dependency builder now derives the expected complete worker metadata
+from the owned ordered Source bytes, full provider interface and separately
+selected producer literals. It retains the original requested path and effective
+Checked profile, which can differ from the Graph profile. The independent
+13-method corpus and affected host components pass 89 methods per Python mode.
+Inputs and returned copies cannot mutate the stored expectation. This adds no
+worker launch, freshness certificate, public field or edit authority; the public
+join and final refresh remain next. Both specs remain compatible because no
+language, provider metadata or public tool contract changes.
+
 The adapter derives the unchanged source revision directly from its owned strict
 rows. An additive real-FIFO swap exposed a redundant blocking legacy reopen;
 the focused repair removes it and retains strict final checks. Jeff owns the

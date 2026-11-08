@@ -687,7 +687,23 @@
         "requested_binding_limit_enforced": true,
         "Source_runtime_or_freshness_authority": false
       },
-      "combined_affected_tests_per_mode": 99
+      "combined_affected_tests_per_mode": 99,
+      "dependency_expectation": {
+        "path": "surface/tools/custody_dependencies.py",
+        "independent_methods_per_mode": 13,
+        "affected_methods_per_mode": 89,
+        "modes": [
+          0,
+          1
+        ],
+        "complete_provider_interface": true,
+        "ordered_raw_source_graph": true,
+        "distinct_graph_and_checked_profiles": true,
+        "original_requested_spelling_retained": true,
+        "worker_or_query_execution": false,
+        "public_cli_or_writer_changed": false,
+        "first_failure": "Frozen slotted dataclass returned Python3.12 TypeError on property assignment; remove slots without changing test expectations. Original streams retained locally."
+      }
     },
     "completed_summaries": {
       "Core115": "surface/tests/cross_layer/core115-linux/summary.json",

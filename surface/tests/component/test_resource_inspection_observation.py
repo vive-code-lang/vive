@@ -61,6 +61,19 @@ class ResourceInspectionObservation(unittest.TestCase):
         self.assertEqual(self.capture.call_count, 2)
         self.process.assert_not_called()
 
+    def test_capture_retains_requested_parent_alias_and_effective_profile(self):
+        alias = self.root/'by-name'
+        alias.symlink_to(self.root, target_is_directory=True)
+        requested = alias/self.path.name
+        observation = resource_edit._capture_inspection(requested, 'choose', self.provider)
+        self.assertEqual(observation.requested_source, str(requested))
+        self.assertEqual(observation.graph.entry, self.path)
+        self.assertNotEqual(observation.requested_source, str(observation.graph.entry))
+        self.assertEqual(observation.checked_source_profile, 'readonly-bytes')
+        self.assertNotIn('checked_source_profile', observation.reply)
+        self.assertNotIn('requested_source', observation.reply)
+        self.assertEqual(self.capture.call_count, 1)
+
     def test_source_capture_then_provider_then_same_checked_context_then_final_checks(self):
         events, checked_models = [], []
         read, parse, check, describe = edit.read_source, edit.source_graph, Graph.check, context.describe
