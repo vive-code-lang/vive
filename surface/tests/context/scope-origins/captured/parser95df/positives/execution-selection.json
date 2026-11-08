@@ -1,0 +1,174 @@
+{
+  "schema": "Root-parser95df-positive-execution/1",
+  "artifacts": "/tmp/vive-parser95df-positive-run-20261108-01",
+  "case_root": "/tmp/vive-parser95df-positive-20261108-01",
+  "packet": {
+    "git": "6c07d8ae2befb3b9751acb82978f27c30764f22d",
+    "path": "surface/tests/context/scope-origins/captured/parser95df/positives/MANIFEST.json",
+    "bytes": 1133,
+    "blob": "dd831c35f40f615dda45b4826a40c45ad7c44016"
+  },
+  "reader": {
+    "git": "ca031fe06ea339c87f42d0643595a35b04a3d995",
+    "path": "surface/tests/context/scope-origins/captured/parser95df/positives/reader.py",
+    "bytes": 8051,
+    "blob": "d06e3f47bef219997301d5ac1ef3bb699f1474a9"
+  },
+  "consumer": {
+    "git": "2b1c6898e07a044fd93dc64ef34be2336d3194f0",
+    "path": "surface/tools/custody_observation.py",
+    "bytes": 10783,
+    "blob": "f49cd696b80ec863b743909f67a93792ae993355"
+  },
+  "process_approval": {
+    "git": "9f0965290b976fcf078c164bea7a1db35812a1ff",
+    "path": "surface/tests/cross_layer/process-smoke/approval.json",
+    "bytes": 2076,
+    "blob": "f3b1d26cf8ffc257fed68ca4a40b4d8d8edf37c7"
+  },
+  "interpreter": {
+    "invocation": "/home/shahzad/~~/vive/.venv/bin/python",
+    "canonical": "/usr/bin/python3.12",
+    "bytes": 14384,
+    "blob": "528d52e205e04d36c5e1bda8feab96665636be10",
+    "identity": [
+      2096,
+      231380,
+      14384,
+      1727781350000000000,
+      1777376190380155796,
+      33261
+    ],
+    "logical_identity": [
+      2096,
+      604129,
+      7,
+      1792841357350575737,
+      1792841357350575737,
+      41471
+    ]
+  },
+  "git_tool": {
+    "path": "/usr/bin/git",
+    "bytes": 4367952,
+    "blob": "9c03f3f1eceb38a5060bccd232ce83877a03a2d8",
+    "identity": [
+      2096,
+      230945,
+      4367952,
+      1728315096000000000,
+      1777376189116155586,
+      33261
+    ]
+  },
+  "query": {
+    "artifact": {
+      "path": "/home/shahzad/~~/vive/docs/research/results/surface-custody-context/sealed-query/normal/inputs/declarations.elf",
+      "bytes": 37839408,
+      "blob": "720751b17e2af30bb204c480952f007eec9962aa",
+      "identity": [
+        2096,
+        3226408,
+        37839408,
+        1794069844368394279,
+        1794069844368394279,
+        33188
+      ]
+    },
+    "owner": {
+      "path": "/home/shahzad/~~/vive/docs/research/results/surface-custody-context/integration/core-integration-private-groups/query-build-record.json",
+      "bytes": 106884,
+      "blob": "94f750fb6cdd88930206e962e282fb6b2fd83474",
+      "identity": [
+        2096,
+        3226160,
+        106884,
+        1794069841986121357,
+        1794069841986121357,
+        33188
+      ]
+    }
+  },
+  "installation": {
+    "directory": "/tmp/vive-parser95df-encoding-20261108-01/installation",
+    "directory_identity": [
+      2096,
+      3498293,
+      4096,
+      1794112316164576097,
+      1794112316164576097,
+      16832
+    ],
+    "files": {
+      "approval.json": {
+        "bytes": 15882,
+        "blob": "b986224d996956bfdb54d78f4b0e4f695f54675c",
+        "identity": [
+          2096,
+          3498302,
+          15882,
+          1794112316164576097,
+          1794112316164576097,
+          33188
+        ]
+      },
+      "bundle.json": {
+        "bytes": 662030,
+        "blob": "bb2a74514c0b8589287c3e671d4d4ad08ca659c5",
+        "identity": [
+          2096,
+          3498298,
+          662030,
+          1794112316163986751,
+          1794112316163986751,
+          33188
+        ]
+      },
+      "captured_loader.py": {
+        "bytes": 9766,
+        "blob": "ba1ca5fe1d561ee85f720184e3cc8fb20169b805",
+        "identity": [
+          2096,
+          3498303,
+          9766,
+          1794112316164601311,
+          1794112316164601311,
+          33188
+        ]
+      },
+      "manifest.json": {
+        "bytes": 14826,
+        "blob": "cfcb75876d0026b5a587f295f8b86e7cc2dae528",
+        "identity": [
+          2096,
+          3498300,
+          14826,
+          1794112316164527576,
+          1794112316164527576,
+          33188
+        ]
+      },
+      "profile.json": {
+        "bytes": 8520,
+        "blob": "ea8967282c7550c9d400e1fa45568f83eb5c71a5",
+        "identity": [
+          2096,
+          3498294,
+          8520,
+          1794112316162423413,
+          1794112316162423413,
+          33188
+        ]
+      }
+    }
+  },
+  "namespace_blob": "b6275e3bc9fb75819cab7dd36e32993034c27571",
+  "worker_cwd": "/home/shahzad/~~/vive",
+  "worker_environment": {
+    "PATH": "/usr/sbin:/usr/bin:/bin",
+    "LC_ALL": "C.UTF-8",
+    "TZ": "UTC"
+  },
+  "live_stream_byte_cap": false,
+  "transport_scope": "fixed trusted bootstrap16KiB emission and postcollection full-wire cap; no live hostile-stream memory ceiling"
+}
