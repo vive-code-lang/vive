@@ -1,0 +1,16 @@
+{
+  "schema": "Root-selected-N07-parent-source-correspondence/1",
+  "authority": "Root explicit source/data instruction; not inferred from current HEAD or offered namespace",
+  "published_git": "57a06d2ccf5917d0ee215983d14866453bd901f3",
+  "compiler_tree": "95dfcdef654854ec5b7406f95e0b26ee51913896",
+  "baseline_build_git": "0bf10544de101bdbca49785ee46b023409fbaae6",
+  "baseline_compiler_tree": "2952ec757b32dd4400be848c45574ddafba72345",
+  "compiler_delta": [
+    "M\tsurface/compiler/parser.py"
+  ],
+  "parser_blob": "233854f3bfb2dbf6e8bafd6d1f3b404e8c5400dc",
+  "captured_revision": "5408a710bedab77964115d64e59d782ee22d65cc",
+  "captured_map_unchanged": true,
+  "Root_reported_prior_checks": "Affected18 normal/-O and corrected4 evidence modules16 passing; peer Root result, not child execution",
+  "execution_authorized": false
+}

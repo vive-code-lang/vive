@@ -1,0 +1,77 @@
+{
+  "schema": "Root-N07-healthy-execution/1",
+  "artifacts": null,
+  "case_root": "/tmp/vive-origin-n07-healthy-20261107-01",
+  "manual": {
+    "git": "c8e067359d506daec5dd9a626baf6a98079b419a",
+    "path": "surface/tests/context/scope-origins/captured/n07/healthy/MANIFEST.json",
+    "bytes": 2028,
+    "blob": "f2c32253f3c453a2ab083f523594149e558bba43"
+  },
+  "reader": {
+    "git": "1ca3c41ed9c8f5aea5f9dc9765c088eb78212f4e",
+    "path": "surface/tests/context/scope-origins/captured/n07/healthy/reader.py",
+    "bytes": 4851,
+    "blob": "4ee0261f29ff5d0f6ad84a90c541b72760c5916e"
+  },
+  "process_approval": {
+    "git": "9f0965290b976fcf078c164bea7a1db35812a1ff",
+    "path": "surface/tests/cross_layer/process-smoke/approval.json",
+    "bytes": 2076,
+    "blob": "f3b1d26cf8ffc257fed68ca4a40b4d8d8edf37c7"
+  },
+  "interpreter": {
+    "invocation": "/usr/sbin/python3",
+    "canonical": "/usr/bin/python3.12",
+    "bytes": 14384,
+    "blob": "528d52e205e04d36c5e1bda8feab96665636be10",
+    "identity": null,
+    "logical_identity": null
+  },
+  "query": {
+    "artifact": {
+      "path": "/home/shahzad/~~/vive/docs/research/results/surface-custody-context/sealed-query/normal/inputs/declarations.elf",
+      "bytes": 37839408,
+      "blob": "720751b17e2af30bb204c480952f007eec9962aa",
+      "identity": null
+    },
+    "build_record": {
+      "path": "/home/shahzad/~~/vive/docs/research/results/surface-custody-context/integration/core-integration-private-groups/query-build-record.json",
+      "bytes": 106884,
+      "blob": "94f750fb6cdd88930206e962e282fb6b2fd83474",
+      "identity": null
+    }
+  },
+  "installation": {
+    "directory": "/home/shahzad/~~/vive/.local/object-model-research/scoped-origin-positive-01/installation",
+    "directory_identity": null,
+    "files": {
+      "captured_loader.py": {
+        "bytes": 9766,
+        "blob": "ba1ca5fe1d561ee85f720184e3cc8fb20169b805",
+        "identity": null
+      },
+      "approval.json": {
+        "bytes": 15970,
+        "blob": "86beba47be8d0527f4b827c1cded92b6558d9323",
+        "identity": null
+      },
+      "profile.json": {
+        "bytes": 8520,
+        "blob": "bbccfdbcb335f9e673a036ca8d3a8841230d4fcd",
+        "identity": null
+      },
+      "bundle.json": {
+        "bytes": 661474,
+        "blob": "576c1ece7151e1662e5836572f9591ae8c71752e",
+        "identity": null
+      },
+      "manifest.json": {
+        "bytes": 14804,
+        "blob": "e9dd5e1ac948ebedbb1ff402c5875d59a3a04946",
+        "identity": null
+      }
+    }
+  },
+  "namespace_blob": null
+}
