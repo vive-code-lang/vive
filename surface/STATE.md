@@ -59,7 +59,9 @@ and the N06/N09/N10 late controls remain unrun; their next manual packet must
 freeze fresh-root healthy/fault expectations before executable variants. That
 [sixteen-worker packet](tests/context/scope-origins/captured/late/README.md) is now
 frozen, with independently checked full replies, transitions, requests and source
-pins. Fault source/approval/installation slots remain unfulfilled.
+pins. Four separately committed [known workers](tests/context/scope-origins/captured/late/SOURCES.md)
+now pass source/AST/import/base-recovery review. Their complete external approval,
+installation, receiver and controller gates remain unfulfilled; no new worker ran.
 
 The completed trusted-origin [manual packet](tests/context/scope-origins/captured/variants/README.md)
 is frozen at `46cc118a0`, before executable variant source. It selects a wrong

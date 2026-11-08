@@ -1169,7 +1169,34 @@
       "Root_six_key_requests": 16,
       "Root_exact_Git_source_pins": 21,
       "fault_worker_approval_installation_bound": false,
-      "next": "Independent published-source review, then separately approved source-only variants before encoding or execution."
+      "next": "Review known worker source, then separately bind full43 external approvals, recipes, identities, receiver and controller before encoding/execution.",
+      "known_worker_sources": [
+        {
+          "control": "N06",
+          "revision": "40df5d9847f2d86a39e852ae83b87d438ae4c8e2",
+          "path": "surface/tests/context/scope-origins/captured/late/worker_source_bytes.py",
+          "blob": "9758dc771fad17788fb6eacd1cd0cdb157d5be16"
+        },
+        {
+          "control": "N07",
+          "revision": "47a656d1a7f6f5f807fd916c93ddba37c35b45bc",
+          "path": "surface/tests/context/scope-origins/captured/late/worker_import_retarget.py",
+          "blob": "8889adf55f486bfe8a4fab95a7a723018b033cb7"
+        },
+        {
+          "control": "N09",
+          "revision": "297b0ccb19ec32a02346f43b2ea721fc112cc207",
+          "path": "surface/tests/context/scope-origins/captured/late/worker_module_loader.py",
+          "blob": "197586c3a4d47df287192f0ac0c7bd2ca5b0a4ba"
+        },
+        {
+          "control": "N10",
+          "revision": "4930c1cb485cd7a698043c581629aa39b7ff1edc",
+          "path": "surface/tests/context/scope-origins/captured/late/worker_single_owner.py",
+          "blob": "5ff295f5002c89433eb5869daea81341eaa2a3c1"
+        }
+      ],
+      "worker_source_review": "one insertion per exact f149 worker; all fifteen imports and original pipeline recovered; source/AST only"
     }
   },
   "history": {

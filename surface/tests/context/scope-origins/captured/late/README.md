@@ -22,8 +22,9 @@ selection and does not substitute for these new pairs.
 framing. Root independently reconstructed all eight healthy replies, checked all
 eight negative templates and sixteen requests, and verified all 21 source pins.
 
-Fault worker, complete external approval and installation identities are still
-null. They are unmet gates, not wildcards. No new worker or timed intervention
+The frozen manual retains its originally null worker, external approval and
+installation slots. Separately known sources are linked below; complete external
+approval and installation remain unmet gates, not wildcards. No new worker or timed intervention
 has run. The [manifest](MANIFEST.json) seals the thirteen manual source files;
 this navigation page is outside that historical seal. [Queued siblings](QUEUED.json)
 and public context/editor, runtime and whole-agent cost gates remain separate.
@@ -32,5 +33,5 @@ The [filesystem postconditions](POSTSTATES.md) clarify the controller's exact
 allowed transitions, including N07 directory metadata changes. This addendum
 precedes controller code and does not alter the frozen replies or manifest.
 
-The separately reviewed [known worker sources](SOURCES.md) are being recorded
+The separately reviewed [known worker sources](SOURCES.md) are recorded
 before full installation approval. They remain unexecuted test fixtures.
