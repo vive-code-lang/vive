@@ -582,12 +582,12 @@
       "Broader resource/concurrency/host/native and complete deployment guarantees remain separate gates.",
       "Normal public promotion must use owned Git per-body/interface observations, preserving exact-byte association and selected Git/runtime trust; no custom normal identity algorithm."
     ],
-    "status": "current-parser-positive-packet-and-public-custody-join",
-    "published_checkpoint": "facc9ee1aaf6ef32eea80d4b04ab77687c7e2a77",
-    "summary": "Original eight current-parser workers and the separate two-worker stdin launch gate are complete. Their 185- and 83-member evidence groups are downloaded, byte/mode-compared, restored and saved-inspected. Private Git-object, full-frame/refusal and runner components pass their bounded controls. The ordinary provider/public custody join and nested cancellation remain open.",
+    "status": "Private owned inspection join component controls pass; real host join and public exposure remain open.",
+    "published_checkpoint": "e9046111a2c0e5f2c1208b125fb01182bba4c635",
+    "summary": "Both original eight current-parser workers and the separate two-worker stdin gate are complete, retained and restored. The private owned inspection join passes eleven independent component methods and 163 affected methods per mode with simulated external work. A separately selected real host join, public custody exposure, nested cancellation and complete task costs remain open.",
     "next_design": "surface/PLAN.md",
     "next": [
-      "Connect the private ordinary Source/provider/full-frame join and final refresh; both original and stdin positive worker gates are complete and retained.",
+      "Qualify the private ordinary Source/provider/worker/final-refresh join with separately selected real host/runtime inputs; its 11 independent component cases and 163 affected methods pass per mode. Both completed worker cohorts remain retained.",
       "Implement the opt-in public custody join using the owned provider and complete-frame consumer, preserving legacy --expect and ordinary Source error priority.",
       "Preserve complete wire/interface checking; qualify bounded lossless presentation and failure-inclusive costs separately.",
       "Keep staged-schema source sketches separate from any future execution or paid/timed study."
@@ -781,6 +781,21 @@
           ]
         },
         "preflight_actual_workers_queries": 0
+      },
+      "inspection_join": {
+        "path": "surface/tools/custody_inspection.py",
+        "guide": "surface/tests/context/custody-inspection/README.md",
+        "independent_methods_per_mode": 11,
+        "affected_methods_per_mode": 163,
+        "modes": [
+          0,
+          1
+        ],
+        "status": "private-component-controls-passed; real-host-join-unqualified",
+        "actual_host_Graph_and_same_model_context": true,
+        "provider_Git_worker": "simulated in these controls",
+        "public_cli_basis_writer_changed": false,
+        "final_interface_and_requested_entry_checks": true
       }
     },
     "completed_summaries": {

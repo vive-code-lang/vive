@@ -9,102 +9,65 @@ commits and qualification holds. Full earlier context remains in the immutable
 
 ## Current work
 
-The public custody inspection route is unfinished. Private components now pass
-**99 affected methods together in normal and optimized Python**: the inspection
-capture/final-check refactor, bounded immutable selector, owned sealed-provider
-adapter and complete worker-frame consumer. Existing `inspect`, same-model context,
-`apply`, `--expect`, mutable legacy provider behavior and final-check order remain
-unchanged. The private frame consumer admits the full 16 KiB wire before facts,
-checks complete metadata and source/ref association, and enforces a selected
-binding limit up to 32. Its synthetic structural cases are not Source/native
-admission or fresh producer authority.
+The public custody inspection route is unfinished. The
+[private owned inspection join](tests/context/custody-inspection/README.md) now
+passes eleven preplanned behavior methods and 163 affected component methods in
+normal and optimized Python. It uses actual whole-Source Graph checking and
+same-model context with simulated provider observations, Git and worker calls.
+A separately selected real host/provider/worker/final-refresh gate is next.
 
-Source preparation and same-model rendering now have private reusable helpers
-for an already-owned provider. The public inspect/apply/finalizer implementations
-remain unchanged; 69 directly affected methods pass in each Python mode. This
-prepares the join without adding a callback, provider approval or public flag.
+Unused-body errors return the unchanged failed legacy reply after final checks,
+with no object/origin/worker work. Successful collection requires exact private
+entry association, Git identities for owned ordered bytes, complete success-frame
+admission, full host I0/I1 interface equality and final Source/requested-entry
+freshness. Provider, Source and raw worker failures retain their own causes.
+This adds no public CLI, basis, writer, `--expect`, Core ABI or language profile.
+Both specs remain compatible; component results do not qualify the real join.
 
-A private dependency builder now derives the expected complete worker metadata
-from the owned ordered Source bytes, full provider interface and separately
-selected producer literals. It retains the original requested path and effective
-Checked profile, which can differ from the Graph profile. The independent
-13-method corpus and affected host components pass 89 methods per Python mode.
-Inputs and returned copies cannot mutate the stored expectation. This adds no
-worker launch, freshness certificate, public field or edit authority; the public
-join and final refresh remain next. Both specs remain compatible because no
-language, provider metadata or public tool contract changes.
+The private components retain their independent controls:
 
-The private refusal consumer separately admits complete, bounded worker failures
-under explicitly selected failure loaded sets. It returns only the closed source,
-provider or unavailable payload; bootstrap exit-two replies remain tool failures.
-The independent 12-method corpus and unchanged success consumer pass 23 methods
-per Python mode. Its policies are synthetic controls, with no live failure-policy
-approval or public error-schema change. The normal-path identity component now snapshots every owned Source/provider
-body and the complete interface before calling the existing Git revision
-primitive. Its immutable records pair exact bytes/paths with per-object IDs; the
-pure join rejects mismatches without reopening paths or hashing them itself.
-Six independent acquisition methods and thirteen unchanged descriptor methods
-pass in each Python mode, using a simulated trusted Git primitive. Actual
-normal-path Git/runtime/public-tool qualification remains separate.
+| Component | Recorded boundary |
+| --- | --- |
+| Bounded immutable selector and owned sealed provider | Caller owns query/source/runtime approval; no Lake or source-only fallback |
+| Complete success frame | Whole 16 KiB wire, complete metadata/source/ref association and selected binding limit up to 32 before facts |
+| Complete refusal frame | 12 independent methods plus 11 unchanged success methods per mode; synthetic selected policies only, no approved live failure loaded sets |
+| Git object observations and pure dependencies | 6 acquisition plus 13 descriptor methods per mode; existing Git primitive over owned bytes, exact ordered associations, no path reopen or custom normal hash |
+| Fixed owned-input runner | 55 positives, 70 refusals and five simulated calls per mode; byte-identical qualified Linux group helper |
 
-The [owned-input runner](tests/context/custody-runner/README.md) is now maintained
-as a private component. Its fixed launcher receives the known bootstrap/profile/
-bundle/request as immutable stdin bytes, with a byte-identical production Linux
-helper. Independent preflight passes 55 positives and 70 refusals per mode,
-using five simulated transport calls and no actual worker/query. Its original
-source-review repairs and exact streams remain retained locally. The separately selected [two-worker live gate](tests/context/custody-runner/summary.json)
-now passes at `154aca014`, with all seven guards, 18,416 exact stdout bytes and
-four worker-reported observations; independent inner count remains null. Root
-matched both raw replies/requests to the previously established originals.
-All 83 selected release members are downloaded, byte/mode-compared,
-standard-restored and saved-inspected in both modes. Nested cancellation and the
-public/provider join remain open; do not rerun the completed positive gate.
-
-The adapter derives the unchanged source revision directly from its owned strict
-rows. An additive real-FIFO swap exposed a redundant blocking legacy reopen;
-the focused repair removes it and retains strict final checks. Jeff owns the
-separate shared selected-file reader repair for existing host routes. Its
-`e8d60adee` patch is integrated through `eb3ea903f`; the requested Linux FIFO,
-substituted-hardlink and device refusals pass in both modes, as do 142 affected
-inspection/snapshot/edit component methods. It checks the descriptor supplying
-the bytes and retains each caller's limits/refusal category. Historical captured
-helper bytes and approvals remain unchanged.
-
-The requested-entry freshness repair (`b3c88053f`, integrated through
-`73cc4c219`) makes Graph retain the unresolved absolute request separately from
-its canonical root. A parent-directory alias retarget invalidates inspection even
-when the replacement has identical bytes. Source rows, labels, revision inputs
-and byte-read count stay unchanged. The dependency builder now uses that owned
-Graph path directly, removing its redundant observation field and argument.
-The added host-context regression and 128 affected methods pass in each Python
-mode. This fixes stale inspection; no stale edit was observed. Frozen captured
-maps stay unchanged. Both specs remain compatible with this freshness fix.
+The [two-worker stdin success gate](tests/context/custody-runner/summary.json)
+passes at `154aca014`: seven guards, 18,416 exact stdout bytes and four
+worker-reported observations; independent inner count remains null. Both raw
+replies/requests match the previously established originals. All 83 release
+members are downloaded, byte/mode-compared, restored and saved-inspected in
+both modes. Nested cancellation and public/provider integration remain open;
+do not rerun the completed positive gate.
 
 The [current-parser installation](tests/context/scope-origins/captured/parser95df/SAVED.md)
-passes independent recipe controls and real read-only metadata in both Python
-modes. One data encoding independently matches all 43 selected members and the
-bootstrap; all 73 release members restore and saved-inspect exactly. Its profile
-is `865b5e815c8650e2206e69eae7a3e871f8c7dc37`. No captured compiler/worker ran.
-The separate diagnostics, valid counterparts and budget cases remain unrun.
+has profile `865b5e815c8650e2206e69eae7a3e871f8c7dc37`. Its recipe controls,
+read-only metadata and complete data encoding pass independently; all 73 release
+members restore and saved-inspect. That preparation stage ran no captured worker.
+The separately selected
+[eight positive workers](tests/context/scope-origins/captured/parser95df/positives/summary.json)
+then pass at `ae390f11f`: four selections per Python mode, all 21 guards,
+73,166 exact stdout bytes, empty stderr and no first or secondary failure.
+All 37 selected loaded members match; the workers report 16 provider observations
+with null independent inner telemetry. All 185 selected files are downloaded,
+byte/mode-compared, restored and saved-inspected in both modes. Do not replay
+this completed cohort or normalize its paths. Separate diagnostic, valid
+counterpart and budget cases remain unrun.
 
-The eight new-site current-parser workers now pass at
-`ae390f11f628b4d1bd6e902f6191ccd8c78ee85a`: four selections per Python mode,
-all 21 guards, no first or secondary failure. Independent reconstruction matches
-every complete reply: 73,166 stdout bytes total, empty stderr and exit zero.
-The workers report 16 successful provider observations; the independent inner
-process count remains null. All 37 selected loaded members match. All 185
-selected files are downloaded, byte/mode-compared, standard-restored and
-saved-inspected in both modes; read the
-[summary](tests/context/scope-origins/captured/parser95df/positives/summary.json).
-Do not replay this completed run or normalize its paths. The separate diagnostic/valid/budget packet
-remains unrun. This finite Source/bridge result does not implement the public CLI.
+Shared file freshness fixes are complete. Jeff's selected-file reader repair
+`e8d60adee` is retained through merge `eb3ea903f`; #327 is closed. Graph's requested
+entry repair `b3c88053f` is retained through merge `73cc4c219`; #328 is closed.
+Equal-byte parent-alias retargets now invalidate inspection. Existing source rows,
+labels, revision inputs and byte-read count stay unchanged. The dependency
+builder uses Graph.requested_entry directly. Frozen captured maps stay unchanged;
+no stale edit was observed.
 
-Then join ordinary whole-source checking with fresh captured observations and
-complete immutable provider interfaces. Keep source errors ahead of unsupported
-origin classification, use one selected sealed session for each provider pair,
-and preserve the existing writer. An inspection basis is not an edit permission.
-Expanded correctness output can exceed 32 MiB; qualify separately bounded lossless
-presentation before agent-cost/default promotion. The possible later
+After the real private join, review the opt-in public tool and paired-spec
+contract while preserving the writer: an inspection basis is not edit permission.
+Expanded correctness output can exceed 32 MiB; qualify bounded lossless
+presentation and failure-inclusive costs separately. The possible later
 [single-producer optimization](../docs/research/agent-authoring-and-deployment.md#candidate-after-the-custody-pilot-one-inspection-producer)
 changes inspection authority and must not erase current gates or claim a speedup.
 
