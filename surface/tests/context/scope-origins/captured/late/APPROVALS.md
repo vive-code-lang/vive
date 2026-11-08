@@ -11,6 +11,7 @@ logical entrypoint stays `surface.tools.worker`.
 | --- | --- | ---: |
 | N06 | [N06-source-bytes](approvals/N06-source-bytes.json) | 498,070 |
 | N07 | [N07-import-retarget](approvals/N07-import-retarget.json) | 501,614 |
+| N09 | [N09-late-module-loader](approvals/N09-late-module-loader.json) | 495,104 |
 
 Each map is a source approval only. It permits no encoding or worker/query
 launch. A dedicated closed four-ID recipe must select these records by external
