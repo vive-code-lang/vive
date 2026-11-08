@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-"""Sixteen fixed late-origin actors; encoding and execution selections pending."""
+"""Sixteen fixed late-origin actors under separately selected Root authority."""
 import argparse
 import base64
 from copy import deepcopy
@@ -17,7 +17,8 @@ sys.dont_write_bytecode = True
 ROOT = Path('/home/shahzad/~~/vive')
 PUBLIC = 'surface/tests/context/scope-origins/captured/'
 HERE = PUBLIC + 'late/'
-ROOT_SELECTION = None
+ROOT_SELECTION = dict(git='19f27f049689e1459086709d4dcdb59002ba8770',
+    path=HERE+'execution-selection.json',bytes=12148,blob='f1cdc8099ae81ae4fec81b4ce41682c6c376efaa')
 ENCODING_SELECTION = dict(git='a7e6ffbc04989381679a97922c1a4c978e97e2c4',path=HERE+'encoding-selection.json',bytes=3862,blob='a6e015c3a5f34eba5d35c6f2e0489f0ec7e2a28a')
 ENCODING_RECEIPT = dict(path='/tmp/vive-origin-late-encodings-20261108-01/receipt.json',bytes=71773,blob='5c00592d2143d453df970192add2fdb0714039ad')
 RECEIVER_GIT = '210abbe0369c85bc5d4db0446754f797e4a934df'

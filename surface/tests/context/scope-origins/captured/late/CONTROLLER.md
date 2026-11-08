@@ -15,6 +15,12 @@ removed that circular dependency before any tests or execution. The actual full
 HEAD and controller bytes remain guarded throughout. CLI arguments grant nothing
 while the selector is unset.
 
+The later [live selection](execution-selection.json), committed at `19f27f049`,
+binds those inputs for this original cohort only. The controller now names that
+known object. The pure checker refreshes its source binding and explicitly
+removes the grant for its missing-approval control; all other expectations stay
+unchanged. The actual producing HEAD is still selected separately before launch.
+
 The [pure checks](check_pure.py) extract verified definitions/constants, then use
 the independent actor packet and synthetic filesystem transitions. They cover
 pair/order/request/argv association, pending approval before effects, a fake signal

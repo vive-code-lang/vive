@@ -17,8 +17,8 @@ import sys
 import types
 from unittest.mock import patch
 
-SOURCE_BYTES = 34438
-SOURCE_BLOB = 'f66bfb5947da0ee6f230ecf9e8eb14a1a3983da8'
+SOURCE_BYTES = 34586
+SOURCE_BLOB = '8cbe01e20174131cc296885a357d6bdff926db26'
 ACTORS_BYTES = 36604
 ACTORS_BLOB = 'd8d7340eb0746f4eb71419de23d3218461431c7e'
 CONTROLS = ('N06-source-bytes','N07-import-retarget','N09-late-module-loader','N10-late-single-owner')
@@ -134,7 +134,9 @@ def main():
         require(resets==[(17,0)],'wrong branch performed reset')
         scope['sys'],scope['signal']=old_sys,old_signal
         before_effects=dict(observed)
+        saved_selection=scope['ROOT_SELECTION'];scope['ROOT_SELECTION']=None
         refuses('default-approval-early',lambda:scope['Controller'](types.SimpleNamespace()),'Root execution selection pending')
+        scope['ROOT_SELECTION']=saved_selection
         require(observed==before_effects,'pending selection attempted effects')
         for actor in actors[1::2]:
             before=synthetic_case(actor);after=selected_transition(actor,before)
