@@ -1,6 +1,6 @@
 # Two-file provider admission anchors
 
-**Frozen expectations; four healthy workers are unrun.** This is the prerequisite for the later N07 import-retarget control in [#324](https://github.com/vive-code-lang/vive/issues/324), not a new public context or resource profile.
+**Four healthy workers pass at `80e823ddefce1503fdd08ce86512c66424a52fa6`.** This is the prerequisite for the later N07 import-retarget control in [#324](https://github.com/vive-code-lang/vive/issues/324), not a new public context or resource profile. The [result](summary.json) records the producing source and restored evidence; the timed fault remains unrun.
 
 Each provider entry contains `import selected.vive`. Both canonical targets remain present with identical provider bytes. The two static states differ only in which target the alias names:
 
@@ -18,6 +18,8 @@ The four anchors select A/B in normal and optimized Python. Each unchanged captu
 - [Inputs and commands](INPUTS.json), [counts](COUNTS.json) and [exact changes](CHANGES.json): frozen path/mode/closure associations.
 - [Original fact](SOURCE-FACTS.json) and [source pins](SOURCE-PINS.json): retained semantic and source provenance.
 
-Root independently reconstructed all four complete replies from the original manual envelope, facts, external member map and runtime. No fixture has been staged, installation encoded or worker launched. The [saved-data reader](RECEIVER.md) passes its finite pure controls. The controller, producing revision and live input identities still require separate selection. Preparation-time pending labels in the frozen plan are retained intentionally.
+Root independently reconstructed all four complete replies from the original manual envelope, facts, external member map and runtime. The [saved-data reader](RECEIVER.md) passes its finite pure controls. The separately selected [controller](check.py) and [live selection](execution-selection.json) then completed all four workers, reporting eight successful queries. Root checked all complete replies and the original case identities, then checked the restored records in normal and optimized Python. Preparation-time pending labels in the frozen plan remain historical; they do not override the later result.
+
+See [saved inspection](SAVED.md) for the restore command and exact limits. Restored alias records preserve historical observations without recreating the original symlinks or inode identities.
 
 This cohort uses the explicitly selected historical declarations artifact. The current Core115 tools and their separate scalar/native checks do not replace it. A later timed A-to-B retarget needs its own frozen source and exact pre/post guards; removing A would exercise an earlier byte check and would not isolate closure comparison. Keep every original corpus, approval and completed qualification intact.

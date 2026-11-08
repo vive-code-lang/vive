@@ -1047,5 +1047,16 @@
       "restore_format": "evidence-cache-v1",
       "inventory": "docs/artifacts/inventories/core115-linux-20261107.json"
     }
+  ],
+  "scoped-origin-n07-healthy": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "surface-scoped-origin-n07-healthy-20261107.tar.gz",
+      "directory": ".research-cache/evidence/pattern-in-scope/scoped-origin-n07-healthy-20261107",
+      "bytes": 699962,
+      "source_revision": "80e823ddefce1503fdd08ce86512c66424a52fa6",
+      "restore_format": "evidence-cache-v1",
+      "inventory": "docs/artifacts/inventories/scoped-origin-n07-healthy-20261107.json"
+    }
   ]
 }

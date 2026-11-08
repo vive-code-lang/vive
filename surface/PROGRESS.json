@@ -1089,7 +1089,7 @@
     },
     "incoming_Core_candidate": {
       "revision": "48ee9ea173ce7321427f14081b182f074b37d02d",
-      "status": "Core115 is integrated and reviewed. Matched Linux build/scalar/static checks passed; raw retention and approval are pending.",
+      "status": "Core115 integrated/reviewed; matched Linux build/scalar/static, fixed approval and restored evidence complete.",
       "surface_grammar_host_ABI_blocker": false,
       "conditions": [
         "Review pairededition andVC003/004/005/007 source lock",
@@ -1112,10 +1112,10 @@
         "refusals": 172,
         "successful_validations": 708
       },
-      "actual_workers": 0,
-      "actual_queries": 0,
-      "controller": null,
-      "live_approval": null,
+      "actual_workers": 4,
+      "actual_queries": 8,
+      "controller": "80e823ddefce1503fdd08ce86512c66424a52fa6",
+      "live_approval": "bc7c5c9d8a2efe4c4a32ba1e24e1361d047e7e81",
       "independent_inner_child_count": null,
       "controller_review": {
         "v2_source": "2f217254e6c16778d0d4d2646fab41c11774ccfa",
@@ -1124,8 +1124,12 @@
           "Create all fresh owned case directories with the specified permissions.",
           "Restore conservative full status: a staged edit restored in the working tree escapes diff HEAD plus untracked-only probes."
         ],
-        "v3_status": "Source/pure repair pending; no actual preflight, staging or workers."
-      }
+        "v3_status": "Conservative full-status guard repaired; pure controls and actual four-worker run passed; pretarget history retained."
+      },
+      "actual_exit": 0,
+      "summary": "surface/tests/context/scope-origins/captured/n07/healthy/summary.json",
+      "retained_members": 83,
+      "original_restored_saved_normal_optimized_pass": true
     }
   },
   "history": {

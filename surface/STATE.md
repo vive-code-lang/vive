@@ -38,15 +38,18 @@ or relabel A176. The captured query still uses its separately selected historica
 published separately at `ed0fb5ee0`; Root restored its fifteen members and
 verified the original composition tree, without a new timing replay.
 
-The next [two-file N07 anchors](tests/context/scope-origins/captured/n07/healthy/README.md)
-freeze four healthy workers before execution. Root independently reconstructed
-all complete 8,695-byte replies. The separate [saved-data reader](tests/context/scope-origins/captured/n07/healthy/RECEIVER.md)
-passes 172 refusals and 708 successful validations per Python mode. Actual
-workers, the controller, live identities and the later timed retarget remain
-unselected/unrun. Both canonical equal-byte providers must remain present.
-Controller review closes the current-source pin and owned-directory modes;
-Root also reproduced an index-only edit missed by working-tree-only Git probes.
-The original conservative full-status guard must be restored before any worker.
+The [two-file N07 anchors](tests/context/scope-origins/captured/n07/healthy/README.md)
+now pass four healthy workers at `80e823dde`, reporting eight successful queries.
+Root independently reconstructed and checked all complete 8,695-byte replies;
+the earlier pure reader passes 172 refusals and 708 successful validations per
+Python mode. The controller restores the conservative full-status guard after
+Root reproduced an index-only edit missed by working-tree-only probes. All 83
+release members are downloaded and standard-restored; original and restored
+saved-record inspections pass in both Python modes. The [summary](tests/context/scope-origins/captured/n07/healthy/summary.json)
+keeps source predictions, worker reports and the null independent inner count
+separate. Both equal-byte canonical providers remain present. Timed retargeting
+and the N06/N09/N10 late controls remain unrun; their next manual packet must
+freeze fresh-root healthy/fault expectations before executable variants.
 
 The completed trusted-origin [manual packet](tests/context/scope-origins/captured/variants/README.md)
 is frozen at `46cc118a0`, before executable variant source. It selects a wrong
