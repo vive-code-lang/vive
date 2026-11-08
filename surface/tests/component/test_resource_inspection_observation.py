@@ -66,13 +66,42 @@ class ResourceInspectionObservation(unittest.TestCase):
         alias.symlink_to(self.root, target_is_directory=True)
         requested = alias/self.path.name
         observation = resource_edit._capture_inspection(requested, 'choose', self.provider)
-        self.assertEqual(observation.requested_source, str(requested))
+        self.assertEqual(observation.graph.requested_entry, requested)
         self.assertEqual(observation.graph.entry, self.path)
-        self.assertNotEqual(observation.requested_source, str(observation.graph.entry))
+        self.assertNotEqual(observation.graph.requested_entry, observation.graph.entry)
         self.assertEqual(observation.checked_source_profile, 'readonly-bytes')
         self.assertNotIn('checked_source_profile', observation.reply)
         self.assertNotIn('requested_source', observation.reply)
         self.assertEqual(self.capture.call_count, 1)
+
+    def test_entry_alias_retarget_during_context_rejects_inspection(self):
+        describe = context.describe
+        for same_bytes in (True, False):
+            with self.subTest(same_bytes=same_bytes):
+                case = self.root/('equal' if same_bytes else 'different')
+                first, second = case/'first', case/'second'
+                first.mkdir(parents=True); second.mkdir()
+                (first/'client.vive').write_text(SOURCE)
+                changed = SOURCE if same_bytes else SOURCE.replace('return n;', 'return 0;', 1)
+                (second/'client.vive').write_text(changed)
+                alias = case/'active'; alias.symlink_to(first, target_is_directory=True)
+                before = self.capture.call_count
+
+                def retarget(checked, *args, **kwargs):
+                    result = describe(checked, *args, **kwargs)
+                    replacement = case/'next'
+                    replacement.symlink_to(second, target_is_directory=True)
+                    replacement.replace(alias)
+                    return result
+
+                with patch.object(context, 'describe', side_effect=retarget), \
+                     self.assertRaises(edit.EditError) as error:
+                    resource_edit.inspect(alias/'client.vive', 'choose', self.provider,
+                                          include_context=True)
+                self.assertEqual(error.exception.code, 'E_STALE')
+                self.assertEqual(self.capture.call_count, before+2)
+                self.assertEqual((first/'client.vive').read_text(), SOURCE)
+                self.assertEqual((alias/'client.vive').read_text(), changed)
 
     def test_source_capture_then_provider_then_same_checked_context_then_final_checks(self):
         events, checked_models = [], []

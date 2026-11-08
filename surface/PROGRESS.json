@@ -702,7 +702,8 @@
         "original_requested_spelling_retained": true,
         "worker_or_query_execution": false,
         "public_cli_or_writer_changed": false,
-        "first_failure": "Frozen slotted dataclass returned Python3.12 TypeError on property assignment; remove slots without changing test expectations. Original streams retained locally."
+        "first_failure": "Frozen slotted dataclass returned Python3.12 TypeError on property assignment; remove slots without changing test expectations. Original streams retained locally.",
+        "requested_path_owner": "Graph.requested_entry; redundant observation field and renderer argument removed"
       }
     },
     "completed_summaries": {
@@ -763,6 +764,21 @@
         0,
         1
       ]
+    },
+    "selected_source_entry": {
+      "issue": 328,
+      "peer_source": "b3c88053fb9c6d5f67e07f9f21531080bdec08aa",
+      "integration": "73cc4c219de76a6629c133d63285a0bc8e828a76",
+      "status": "integrated-linux-checked-awaiting-peer-ancestry-closure",
+      "affected_methods_per_mode": 128,
+      "modes": [
+        0,
+        1
+      ],
+      "equal_and_different_byte_context_retargets": "E_STALE",
+      "canonical_inventory_revision_format_and_byte_reads": "unchanged",
+      "captured_maps_changed": false,
+      "stale_edit_observed": false
     }
   },
   "history": {

@@ -76,7 +76,7 @@ def expected_dependencies(inspection, request, *, producer):
         name = request[key]
         _need(type(name) is str and bool(name) and '\0' not in name
               and Path(name).is_absolute(), 'request')
-    _need(request['source'] == inspection.requested_source, 'source-request')
+    _need(request['source'] == str(graph.requested_entry), 'source-request')
     _need(request['provider'] == str(provider.requested), 'provider-request')
     try:
         selection = parse_selection(_canonical(request['selection'])).as_json()

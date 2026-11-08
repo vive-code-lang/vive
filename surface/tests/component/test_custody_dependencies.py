@@ -90,6 +90,7 @@ class CustodyDependencyControls(unittest.TestCase):
     def observation(self, interface=None, sources=PROVIDER_SOURCES):
         graph = Graph.__new__(Graph)
         graph.entry = ENTRY; graph.root = ENTRY.parent
+        graph.requested_entry = Path(REQUESTED)
         graph.source_profile = SourceProfile.READONLY_BYTES
         graph.trace_authored_origins = False
         graph.files = {ENTRY: (ENTRY, SOURCE.encode('utf-8')),
@@ -103,7 +104,7 @@ class CustodyDependencyControls(unittest.TestCase):
         session = SealedQuery(-1, (0, 0, 0), 'unselected-test-artifact', 'unselected-test-record')
         provider = CustodyProvider(closure, snapshot, session, ENTRY.parent, (33554432, 65536, 120))
         return resource_edit._InspectionObservation(graph=graph, root=root, provider=provider,
-            reply=dict(validation='surface-check-passed'), requested_source=REQUESTED, checked_source_profile='control')
+            reply=dict(validation='surface-check-passed'), checked_source_profile='control')
 
     def build(self, inspection=None, request=None, producer=None):
         # This component is pure over the owned capture: even path resolution

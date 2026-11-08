@@ -44,6 +44,16 @@ inspection/snapshot/edit component methods. It checks the descriptor supplying
 the bytes and retains each caller's limits/refusal category. Historical captured
 helper bytes and approvals remain unchanged.
 
+The requested-entry freshness repair (`b3c88053f`, integrated through
+`73cc4c219`) makes Graph retain the unresolved absolute request separately from
+its canonical root. A parent-directory alias retarget invalidates inspection even
+when the replacement has identical bytes. Source rows, labels, revision inputs
+and byte-read count stay unchanged. The dependency builder now uses that owned
+Graph path directly, removing its redundant observation field and argument.
+The added host-context regression and 128 affected methods pass in each Python
+mode. This fixes stale inspection; no stale edit was observed. Frozen captured
+maps stay unchanged. Both specs remain compatible with this freshness fix.
+
 The [current-parser installation](tests/context/scope-origins/captured/parser95df/SAVED.md)
 passes independent recipe controls and real read-only metadata in both Python
 modes. One data encoding independently matches all 43 selected members and the
