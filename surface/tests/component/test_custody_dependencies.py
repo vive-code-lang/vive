@@ -107,13 +107,24 @@ class CustodyDependencyControls(unittest.TestCase):
             reply=dict(validation='surface-check-passed'), checked_source_profile='control')
 
     def build(self, inspection=None, request=None, producer=None):
+        inspection = self.inspection if inspection is None else inspection
+        # Synthetic owned Git results for this pure join corpus. Acquisition is
+        # tested separately; the independent expected descriptor stays unchanged.
+        interface = canonical(inspection.provider.interface)
+        objects = dependencies.DependencyObjects(
+            tuple((str(logical), str(actual), raw, object_blob(raw))
+                  for logical, (actual, raw) in inspection.graph.files.items()),
+            tuple((name, text.encode('utf-8'), object_blob(text.encode('utf-8')))
+                  for name, text in inspection.provider.sources),
+            (interface, object_blob(interface)))
         # This component is pure over the owned capture: even path resolution
         # would silently replace its recorded alias association with live state.
         with patch.object(Path, 'resolve', side_effect=AssertionError('unexpected live path resolution')), \
              patch.object(Path, 'open', side_effect=AssertionError('unexpected file read')), \
              patch('os.open', side_effect=AssertionError('unexpected file open')):
-            return dependencies.expected_dependencies(self.inspection if inspection is None else inspection,
-                self.request if request is None else request, producer=self.producer if producer is None else producer)
+            return dependencies.expected_dependencies(inspection,
+                self.request if request is None else request,
+                producer=self.producer if producer is None else producer, objects=objects)
 
     def refused(self, reason, **kwargs):
         with self.assertRaises(dependencies.DependencyError) as caught:

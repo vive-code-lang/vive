@@ -39,9 +39,13 @@ under explicitly selected failure loaded sets. It returns only the closed source
 provider or unavailable payload; bootstrap exit-two replies remain tool failures.
 The independent 12-method corpus and unchanged success consumer pass 23 methods
 per Python mode. Its policies are synthetic controls, with no live failure-policy
-approval or public error-schema change. Git-owned per-body/interface identities
-also remain an explicit prerequisite for the eventual normal public path; the
-pure historical-wire dependency builder grants no normal integrity authority.
+approval or public error-schema change. The normal-path identity component now snapshots every owned Source/provider
+body and the complete interface before calling the existing Git revision
+primitive. Its immutable records pair exact bytes/paths with per-object IDs; the
+pure join rejects mismatches without reopening paths or hashing them itself.
+Six independent acquisition methods and thirteen unchanged descriptor methods
+pass in each Python mode, using a simulated trusted Git primitive. Actual
+normal-path Git/runtime/public-tool qualification remains separate.
 
 The adapter derives the unchanged source revision directly from its owned strict
 rows. An additive real-FIFO swap exposed a redundant blocking legacy reopen;

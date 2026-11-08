@@ -580,7 +580,7 @@
       "Preserve existing single-owner/resource/profile bounds, generated-origin exclusions and exact full interface/worker checks.",
       "Minimum 2x complete source and failure-inclusive agent cost remains open; preserve negative controls.",
       "Broader resource/concurrency/host/native and complete deployment guarantees remain separate gates.",
-      "Resolve Git-owned per-body and complete-interface identities from captured bytes before normal public promotion; historical wire hash controls grant no normal integrity authority."
+      "Normal public promotion must use owned Git per-body/interface observations, preserving exact-byte association and selected Git/runtime trust; no custom normal identity algorithm."
     ],
     "status": "current-parser-positive-packet-and-public-custody-join",
     "published_checkpoint": "86f680e6109beb36455d277d117e9c31cf41a0ac",
@@ -704,7 +704,8 @@
         "worker_or_query_execution": false,
         "public_cli_or_writer_changed": false,
         "first_failure": "Frozen slotted dataclass returned Python3.12 TypeError on property assignment; remove slots without changing test expectations. Original streams retained locally.",
-        "requested_path_owner": "Graph.requested_entry; redundant observation field and renderer argument removed"
+        "requested_path_owner": "Graph.requested_entry; redundant observation field and renderer argument removed",
+        "normal_identity_source": "required owned DependencyObjects from observe_objects using existing edit.revision"
       },
       "refusal": {
         "path": "surface/tools/custody_observation.py:receive_refusal",
@@ -719,6 +720,20 @@
         "success_loaded_policy_changed": false,
         "bootstrap_rc2_classified_as_source_failure": false,
         "facts_or_basis_returned": false
+      },
+      "git_objects": {
+        "independent_methods_per_mode": 6,
+        "combined_descriptor_methods_per_mode": 19,
+        "modes": [
+          0,
+          1
+        ],
+        "snapshot_all_before_first_Git_call": true,
+        "path_order_and_exact_bytes_checked": true,
+        "custom_normal_hash": false,
+        "source_path_reopen": false,
+        "Git_primitive": "existing edit.revision on owned bytes",
+        "real_Git_or_public_runtime_qualification": false
       }
     },
     "completed_summaries": {
@@ -784,7 +799,7 @@
       "issue": 328,
       "peer_source": "b3c88053fb9c6d5f67e07f9f21531080bdec08aa",
       "integration": "73cc4c219de76a6629c133d63285a0bc8e828a76",
-      "status": "integrated-linux-checked-awaiting-peer-ancestry-closure",
+      "status": "closed-after-both-team-integration-review",
       "affected_methods_per_mode": 128,
       "modes": [
         0,
@@ -793,7 +808,8 @@
       "equal_and_different_byte_context_retargets": "E_STALE",
       "canonical_inventory_revision_format_and_byte_reads": "unchanged",
       "captured_maps_changed": false,
-      "stale_edit_observed": false
+      "stale_edit_observed": false,
+      "closure": "https://github.com/vive-code-lang/vive/issues/328#issuecomment-6718475473"
     }
   },
   "history": {

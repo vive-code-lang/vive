@@ -1915,9 +1915,15 @@ The [ordinary fault subset](tests/context/scope-origins/captured/ordinary/result
 now passes its 42 target actors and 630 separately counted saved-reader calls at
 `e1bc3c1c9`, with exact release restore and original/restored saved inspection.
 Preserve the first partial calibration failure and source-derived repairs.
-Next qualify the remaining trusted executable variants before public context,
-actual mixed-body edits or complete task-cost claims. This ordinary subset does
-not complete all thirteen groups.
+The trusted variants, original late workers and eight new current-parser
+positives now have separate retained results in [STATE.md](STATE.md). Keep their
+pins and scopes distinct; broader causal groups remain open. Next connect the
+ordinary checked inspection to owned Git per-body/interface IDs, the immutable
+provider pair and fresh captured facts. Qualify the request-owned runner, selected
+failure loaded sets and final refresh before exposing public custody context.
+Then test actual edited bodies and complete failure-inclusive costs. Private
+component tests or saved replies do not complete these public gates or establish
+the minimum 2× result.
 
 The small [existing-propagation candidate](tests/context/scoped-recovery/contraction/README.md)
 is a later, informed syntax cleanup: its offline worker-body proxy is 82→62
