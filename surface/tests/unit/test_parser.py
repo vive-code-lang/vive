@@ -27,3 +27,18 @@ class ParserLimits(unittest.TestCase):
         with self.assertRaises(Diagnostic) as caught:
             Parser('module t; domain N = 0..10; pub f(n:N)->N { /* return n; }').parse()
         self.assertEqual(caught.exception.code, 'S_SYNTAX')
+
+    def test_unclosed_block_reports_the_opening_brace(self):
+        opening = 'module t;\npub first(x:Bool)->Bool\n{\n'
+        neighbor = 'pub next(x:Bool)->Bool { return x; }\n'
+        for body, boundary, line, location in [
+            ('  return x;\n', neighbor, 5, '3:1'),
+            ('  return x;\n', '', 5, '3:1'),
+            ('  if x\n  {\n    return x;\n', neighbor, 7, '5:3'),
+            ('  match x {\n    Yes => { return x; }\n', 'domain N = 0..1;', 6, '4:11'),
+        ]:
+            with self.subTest(body=body, boundary=boundary), self.assertRaises(Diagnostic) as caught:
+                Parser(opening + body + boundary).parse()
+            error = caught.exception
+            self.assertEqual((error.code, error.token.line, error.token.column), ('S_SYNTAX', line, 1))
+            self.assertIn(f'opened at {location}', error.message)
