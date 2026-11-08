@@ -16,6 +16,7 @@ sys.path.insert(0, str(ROOT))
 from surface.compiler.frontend import Diagnostic, Parser, Token, PROFILE
 from surface.compiler.modules import Graph
 from surface.compiler.profiles import DEFAULT_SOURCE_PROFILE, SourceProfile
+from surface.tools.source_file import NotRegularFile, open_regular
 
 
 class EditError(Exception):
@@ -53,11 +54,16 @@ def revision_scope(entry):
 
 
 def read_source(path):
-    info = path.lstat()
-    if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
-        raise EditError('E_FILE', 'source must be a regular file with one hard link')
-    with path.open('rb') as stream:
-        data = stream.read(65537)
+    message = 'source must be a regular file with one hard link'
+    if not stat.S_ISREG(path.lstat().st_mode):
+        raise EditError('E_FILE', message)
+    try:
+        with open_regular(path) as (stream, info):
+            if info.st_nlink != 1:
+                raise EditError('E_FILE', message)
+            data = stream.read(65537)
+    except NotRegularFile as error:
+        raise EditError('E_FILE', message) from error
     if len(data) > 65536:
         raise EditError('E_LIMIT', 'source exceeds 64 KiB')
     return data, info

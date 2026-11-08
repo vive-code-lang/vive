@@ -7,12 +7,11 @@ checked loader observation, not check_bytes alone.
 """
 from dataclasses import dataclass
 import json
-import os
 from pathlib import Path
 import posixpath
-import stat
 
 from surface.compiler.declarations import validate_interface
+from surface.tools.source_file import open_regular
 
 MAX_FILES = 128
 MAX_BYTES = 4 * 1024 * 1024
@@ -105,10 +104,7 @@ class SnapshotObservation:
                 expected = text.encode('utf-8')
                 if str(path.resolve(strict=True)) != name:
                     _fail('provider-changed')
-                fd = os.open(path,os.O_RDONLY | os.O_CLOEXEC | os.O_NONBLOCK)
-                with os.fdopen(fd,'rb') as stream:
-                    if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
-                        _fail('provider-changed')
+                with open_regular(path) as (stream, _):
                     current = stream.read(len(expected)+1)
                 if current != expected or str(path.resolve(strict=True)) != name:
                     _fail('provider-changed')
