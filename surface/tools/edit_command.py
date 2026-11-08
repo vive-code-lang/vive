@@ -23,8 +23,12 @@ def main(argv=None):
     parser.add_argument('--core-library', type=Path, help='explicit checked Core provider')
     parser.add_argument('--lake', help="path to Core's pinned Lake")
     parser.add_argument('--core-query', choices=('interpreted', 'compiled'))
+    parser.add_argument('--context', action='store_true',
+                        help='provider-bound inspect: include selected checked-signature context')
     args = parser.parse_args(argv)
     try:
+        if args.context and (args.command != 'inspect' or not args.core_library):
+            raise edit.EditError('E_ARGUMENT', '--context requires inspect with --core-library')
         if not args.core_library and (args.lake is not None or args.core_query is not None):
             raise edit.EditError('E_ARGUMENT', '--lake and --core-query require --core-library')
         if args.command == 'inspect' and (args.expect is not None or args.body_file is not None):
@@ -35,6 +39,8 @@ def main(argv=None):
         extra = dict(provider=args.core_library, lake=args.lake,
                      core_query=args.core_query or 'interpreted') if args.core_library else {}
         if args.command == 'inspect':
+            if args.context:
+                extra['include_context'] = True
             result = implementation.inspect(args.source, args.entry, **extra)
         else:
             with args.body_file.open('rb') as stream:

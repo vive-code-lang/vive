@@ -1,5 +1,6 @@
 """Transport/status controls; real provider/native receivers remain separate."""
 from contextlib import redirect_stderr, redirect_stdout
+from copy import deepcopy
 import io
 import json
 from pathlib import Path
@@ -10,7 +11,8 @@ import unittest
 from unittest.mock import patch
 
 from surface.compiler.core_interface import CoreSourceRejected
-from surface.tools import edit, edit_command, resource_edit
+from surface.tools import edit, edit_command, provider_snapshot, resource_edit
+from surface.tests.component.test_resource_edits import interface
 
 SOURCE = 'module command; domain Count = 0..9; choose(n:Count) -> Count { return n; }\n'
 
@@ -75,6 +77,51 @@ class BodyEditCommand(unittest.TestCase):
             self.assertEqual((code, err), (0, '')); self.assertEqual(json.loads(out), expected)
             inspect.assert_called_once_with(self.source, 'choose', provider=provider,
                                             lake='pinned-lake', core_query='compiled')
+
+    def test_context_joins_checked_signatures_to_the_same_provider_revision(self):
+        provider = self.root/'provider.vive'
+        provider.write_text('independent provider snapshot fixture\n')
+        def capture(path, **_):
+            return provider_snapshot.decode(path, dict(version=1, entry=str(provider),
+                sources=[[str(provider), provider.read_text()]], interface=deepcopy(interface())))
+        with patch.object(provider_snapshot, 'capture', side_effect=capture) as queries:
+            code, out, err = self.run_command('inspect', self.source, '--entry', 'choose',
+                '--core-library', provider)
+            self.assertEqual((code, err), (0, '')); ordinary = json.loads(out)
+            before = queries.call_count
+            code, out, err = self.run_command('inspect', self.source, '--entry', 'choose',
+                '--core-library', provider, '--context')
+            self.assertEqual((code, err), (0, '')); selected = json.loads(out)
+            self.assertEqual(queries.call_count-before, 2)
+            self.assertEqual({k:v for k,v in selected.items()
+                              if k not in ('context', 'context_status')}, ordinary)
+            self.assertEqual(selected['context_status'], 'checked-signatures')
+            facts = selected['context']
+            self.assertEqual(facts['domains'], {'Count': [0, 9]})
+            self.assertEqual(facts['functions']['choose']['parameters'], [['n', 'Count']])
+            self.assertEqual(facts['functions']['choose']['body'], '{ return n; }')
+            self.assertEqual(facts['boundaries']['custody'], 'no flow-sensitive obligation map')
+            self.assertNotIn('custody_basis', selected)
+            self.source.write_text(SOURCE.replace('return n;', 'return absent;'))
+            code, out, err = self.run_command('inspect', self.source, '--entry', 'choose',
+                '--core-library', provider, '--context')
+            self.assertEqual((code, err), (0, '')); refused = json.loads(out)
+            self.assertEqual(refused['validation'], 'surface-check-failed')
+            self.assertEqual(refused['context_status'], 'unavailable-surface-check-failed')
+            self.assertNotIn('context', refused)
+
+    def test_context_rejects_unsupported_routes_before_queries_or_writes(self):
+        cases = [('inspect', '--context'),
+                 ('apply', '--context', '--core-library', self.root/'provider.vive',
+                  '--expect', 'old', '--body-file', self.body)]
+        with patch.object(edit, 'inspect') as scalar, patch.object(resource_edit, 'inspect') as provider, \
+             patch.object(resource_edit, 'apply') as apply:
+            for command, *options in cases:
+                code, out, err = self.run_command(command, self.source, '--entry', 'choose', *options)
+                self.assertEqual((code, out), (2, ''))
+                self.assertEqual(json.loads(err)['code'], 'E_ARGUMENT')
+            scalar.assert_not_called(); provider.assert_not_called(); apply.assert_not_called()
+        self.assertEqual(self.source.read_text(), SOURCE)
 
     def test_invalid_option_combinations_never_query_or_publish(self):
         cases = [('inspect', '--expect', 'old'), ('inspect', '--body-file', self.body),

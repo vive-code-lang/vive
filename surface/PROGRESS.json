@@ -1130,6 +1130,23 @@
       "summary": "surface/tests/context/scope-origins/captured/n07/healthy/summary.json",
       "retained_members": 83,
       "original_restored_saved_normal_optimized_pass": true
+    },
+    "public_inspection_signature_context": {
+      "command": "./surface/vive edit inspect FILE --entry NAME --core-library PROVIDER --context",
+      "implementation": "existing same-model resource_edit.inspect(include_context=True), exposed through ordinary CLI",
+      "status": "implemented-signature-context-only",
+      "component_tests_per_mode": 17,
+      "actual_cli_transaction": [
+        "compiled checked provider inspection",
+        "existing revision-bound apply",
+        "fresh context and revision after edit",
+        "stale revision refusal with unchanged source"
+      ],
+      "initial_smoke_setup_failure": "No pinned Lake in PATH; no query ran. Corrected transaction supplies explicit --lake.",
+      "custody_basis": false,
+      "flow_sensitive_custody": false,
+      "default_revision_writer_changed": false,
+      "token_savings_measured": false
     }
   },
   "history": {

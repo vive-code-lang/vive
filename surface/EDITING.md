@@ -90,6 +90,8 @@ and selects the checked resource writer only with an explicit Core library:
 ```sh
 ./surface/vive edit inspect client.vive --entry choose \
   --core-library provider.vive --lake /path/to/pinned/lake
+./surface/vive edit inspect client.vive --entry choose \
+  --core-library provider.vive --lake /path/to/pinned/lake --context
 ./surface/vive edit apply client.vive --entry choose \
   --core-library provider.vive --lake /path/to/pinned/lake \
   --expect REVISION --body-file body.txt
@@ -128,10 +130,21 @@ response fails after replacement, the file can already contain the edit. Inspect
 the current source before retrying. The standalone `surface/tools/edit.py`
 command keeps its historical exit convention.
 
+For provider-bound inspection, `--context` includes the selected checked
+signatures, required nominal types, direct callee contracts and caller names in
+the same reply as the body and provider-bound revision. It reuses that inspection's
+checked model and final source/provider checks. The default reply is unchanged;
+the selected body also remains in its existing context function record. A
+semantic error returns `context_status: unavailable-surface-check-failed` and no
+context, while preserving the inspection diagnostic. The flag requires
+`inspect --core-library`; source-only inspection and `apply` reject it before
+queries or writes.
+
 The [frozen command contract](tests/editing/provider-snapshot/PUBLIC.md) and its
-actual subprocess/native receivers qualify this bounded route. Complete selected
-context is a separate follow-up; the command does not infer an effect or pending
-resource-duty summary or certify user intent.
+actual subprocess/native receivers qualify the existing writer route. The
+signature-context option does not add a flow-sensitive custody map, effect or
+pending-resource summary, `custody_basis`, foreign grant or behavior proof.
+Use the returned ordinary `revision` with the existing `apply --expect` command.
 
 For pure modules, `--dependencies` retrieves each reachable body from its actual
 source file. Function records identify that relative `source` and retain

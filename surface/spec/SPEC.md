@@ -1843,6 +1843,16 @@ last check. The source-only revision leaves compiler versions and external libra
 <a id="provider-bound-editor"></a>
 The experimental `./surface/vive edit inspect|apply` command accepts an explicit `--core-library FILE`, an optional `--lake PATH` and `--core-query interpreted|compiled`. With a provider, the freshness token binds the complete Surface source graph and Core’s ordered canonical provider paths and exact loaded texts, including private bodies and unused imports. Ordinary source-only edits retain their existing revision. `apply` replaces one root brace-delimited body after a complete Surface check and final source rechecks. It reports `core_admission: not-run`. Provider operations, native execution and foreign grants are outside this command. The cooperative lock and fsync cover the single-file replacement. External writers can still race after the final checks. Compiler identity, foreign implementations, tests and intent are outside the revision. Full checked queries use the interpreter by default. Compiled queries require explicit selection. Source and edit refusals exit 2. Refresh, I/O and envelope failures exit 3 without using stale results. A response-write failure can follow a successful replacement. Inspect the current source before retrying.
 
+Provider-bound `inspect --context` additionally returns selected checked-signature
+context from the same checked model, with the existing final source/provider
+checks and unchanged edit revision. It includes required nominal types, direct
+callee contracts and caller names; it supplies no flow-sensitive custody map,
+effect summary or `custody_basis`. Semantic failure suppresses context and returns
+`context_status: unavailable-surface-check-failed` with the inspection diagnostic.
+The flag requires `inspect` with `--core-library`; other routes reject it as
+`E_ARGUMENT` before querying or writing. Default inspection and `apply` remain
+unchanged.
+
 **Migration and limits.** Import-free files keep their existing unqualified API
 names and single-file behavior. Adding the first import selects the stricter
 module profile: expose domains used in public contracts with `pub`, and expect

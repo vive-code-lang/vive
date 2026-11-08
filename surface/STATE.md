@@ -7,6 +7,13 @@ periodic coordination. Preserve other teams’ work and active qualification hol
 
 ## Current work
 
+Provider-bound `./surface/vive edit inspect ... --context` now exposes the existing
+checked-signature context beside the body and unchanged edit revision. Seventeen
+affected component tests pass in both Python modes. A real compiled-query CLI
+transaction passes inspection, application, fresh reinspection and stale-revision
+refusal. This supplies no flow-sensitive custody facts or token-saving result;
+the next custody connector keeps its separate authority and qualification gates.
+
 Core contract 115 is integrated through `ea982a2e3`, preserving the reviewed
 `554c1981e` candidate and all contributor commits. Both paired references pass
 20 contracts, 42 retained features, 24 resource profiles and 807 reviewed sources.

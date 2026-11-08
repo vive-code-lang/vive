@@ -1,5 +1,16 @@
 # Specification changes
 
+## Provider inspection signature context — no edition change
+
+Surface's opt-in `edit inspect --context --core-library FILE` exposes the existing
+same-model checked-signature context beside the body and provider-bound revision.
+It preserves default replies, revision definitions, semantic-error suppression,
+the existing writer and final freshness checks. It grants no custody basis or
+flow-sensitive facts. Both references and the VC-012/VC-018/VC-019 mappings were
+reviewed: Core's checked declaration interface, admission, diagnostics, ABI and
+source lock are unchanged. Draft.104 / contract115 remain compatible. This is a
+tool transport addition, not a language grammar, runtime or token-saving result.
+
 ## Unclosed-block diagnostics — no edition change
 
 The #310 parser fix reports a declaration boundary or end of input as `S_SYNTAX`,
