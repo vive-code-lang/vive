@@ -25,7 +25,11 @@ values; ten component tests pass in each Python mode. The separate owned provide
 adapter passes twelve tests per mode, preserving the existing source revision
 while comparing complete immutable interfaces through one caller-owned sealed
 session. These components neither approve a query/session nor expose custody
-facts publicly. Complete worker-frame admission and the live join remain next.
+facts publicly. The private complete-frame consumer now passes eleven methods
+per mode, including 33 frozen origin positives, separate historical structural
+cases and additive binding-budget controls below the unchanged 16 KiB cap.
+All 98 affected component tests pass together normally and under `-O`. Fresh
+producer authority, the full provider join and the public CLI remain unfinished.
 
 Provider-bound `./surface/vive edit inspect ... --context` now exposes the existing
 checked-signature context beside the body and unchanged edit revision. Seventeen
