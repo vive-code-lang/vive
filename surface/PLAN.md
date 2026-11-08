@@ -107,6 +107,34 @@ freezes sixteen fresh healthy/fault workers for source bytes, import closure,
 loaded-module identity and checked-model integrity before executable variants.
 Its fault approval slots remain null; timed interventions are still unrun.
 
+The next public custody path can reuse the existing body writer. The shipped
+provider-bound `edit inspect --context` already joins checked signatures with
+the body and edit revision; it does not expose flow-sensitive custody facts.
+A source-only review against `48600144e` finds 38 of the captured 39 compiler
+members unchanged from `5408a710b`. Only the reviewed #310 parser changes
+(`ba0f27482`), adding 417 bytes. This is a bounded migration candidate, not
+behavioral equivalence or a new installation approval.
+
+After the late controls, freeze a new 43-member installation and policy while
+preserving every historical capture. Independently specify the changed
+unclosed-block/EOF/match diagnostics, valid resource counterparts and `core`
+identifier lookahead controls. The explicitly historical `540c` query may remain
+a separate candidate for the bounded Reader metadata; current Core115/native
+authority does not follow. Select the public inspector/joiner as separate code
+outside the captured namespace, and compare complete provider interfaces as well
+as source closures across that join.
+
+A real public consumer must own the producer invocation, exact request, full
+reply and source/provider/runtime/selection association. The old fixture receiver
+compares eight fixed cases; presentation codecs and saved stores supply no
+authority for a new arbitrary supported selection. Freeze independent new-site
+facts and malformed/stale/full-frame refusals before implementing that consumer.
+Keep its custody basis distinct from the ordinary edit revision, then qualify an
+actual worker-body edit through the existing writer and independent behavior
+tests before complete cost measurement. Reuse unaffected completed evidence by
+explicit source review; do not repeat large runtime campaigns solely for this
+parser diagnostic delta. No minimum 2× result is established by this plan.
+
 The [existing-propagation A candidate](tests/context/scoped-recovery/contraction/results/source-summary.json)
 passes the separate bounded ordinary Source gate: sixteen loads, 32 complete
 API comparisons, sixteen emissions and exact normal/optimized products. Its
