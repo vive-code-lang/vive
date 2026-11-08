@@ -579,7 +579,8 @@
       "Private custody helpers do not approve producer/runtime, grant public facts or change --expect.",
       "Preserve existing single-owner/resource/profile bounds, generated-origin exclusions and exact full interface/worker checks.",
       "Minimum 2x complete source and failure-inclusive agent cost remains open; preserve negative controls.",
-      "Broader resource/concurrency/host/native and complete deployment guarantees remain separate gates."
+      "Broader resource/concurrency/host/native and complete deployment guarantees remain separate gates.",
+      "Resolve Git-owned per-body and complete-interface identities from captured bytes before normal public promotion; historical wire hash controls grant no normal integrity authority."
     ],
     "status": "current-parser-positive-packet-and-public-custody-join",
     "published_checkpoint": "86f680e6109beb36455d277d117e9c31cf41a0ac",
@@ -704,6 +705,20 @@
         "public_cli_or_writer_changed": false,
         "first_failure": "Frozen slotted dataclass returned Python3.12 TypeError on property assignment; remove slots without changing test expectations. Original streams retained locally.",
         "requested_path_owner": "Graph.requested_entry; redundant observation field and renderer argument removed"
+      },
+      "refusal": {
+        "path": "surface/tools/custody_observation.py:receive_refusal",
+        "independent_methods_per_mode": 12,
+        "affected_success_and_refusal_methods_per_mode": 23,
+        "modes": [
+          0,
+          1
+        ],
+        "status": "private-synthetic-policies-only",
+        "live_selected_failure_sets": null,
+        "success_loaded_policy_changed": false,
+        "bootstrap_rc2_classified_as_source_failure": false,
+        "facts_or_basis_returned": false
       }
     },
     "completed_summaries": {

@@ -241,3 +241,66 @@ def receive_observation(*, expected_header, expected_dependencies, function, sel
     _same(result['dependencies'], expected_dependencies, 'dependencies')
     _facts(result['facts'], function, selection, source, body_offsets, max_bindings)
     return _copy(result['facts'])
+
+
+def receive_refusal(*, expected_header, allowed_loaded_sets, configured_members,
+                    returncode, stdout, stderr):
+    """Preserve one selected complete refusal, without facts or freshness.
+
+    Failure paths need their own externally selected complete loaded sets. An
+    unselected path is a protocol failure; it never widens the success policy.
+    Unwrapped bootstrap rc2 replies cannot enter this rc0 worker-result API.
+    """
+    _need(type(returncode) is int and returncode == 0 and type(stderr) is bytes and stderr == b'',
+          'process-result')
+    _need(type(stdout) is bytes and len(stdout) <= MAX_WIRE_BYTES, 'wire-budget')
+    _need(stdout.endswith(b'\n') and stdout.count(b'\n') == 1, 'wire-framing')
+    container = (list, tuple)
+    _need(type(configured_members) in container and len(configured_members) == 43
+          and all(type(name) is str and bool(name) for name in configured_members),
+          'refusal-loaded-policy')
+    configured = list(configured_members)
+    _need(configured == sorted(set(configured)), 'refusal-loaded-policy')
+    _need(type(allowed_loaded_sets) in container and bool(allowed_loaded_sets),
+          'refusal-loaded-policy')
+    allowed = []
+    for names in allowed_loaded_sets:
+        _need(type(names) in container and bool(names)
+              and all(type(name) is str and name in configured for name in names),
+              'refusal-loaded-policy')
+        names = list(names)
+        _need(names == sorted(set(names)) and names not in allowed, 'refusal-loaded-policy')
+        allowed.append(names)
+    value = _json(stdout)
+    header_keys = {'status', 'installation', 'runtime', 'configured_members', 'loaded_members'}
+    _keys(expected_header, header_keys, 'header')
+    _need(expected_header['status'] == 'ok'
+          and type(expected_header['configured_members']) is int
+          and expected_header['configured_members'] == 43, 'header')
+    _keys(value, header_keys | {'result'}, 'header')
+    _need(type(value['loaded_members']) is list, 'header')
+    selected = next((names for names in allowed if names == value['loaded_members']), None)
+    _need(selected is not None, 'header')
+    selected_header = {**expected_header, 'loaded_members': list(selected)}
+    _same({key: value[key] for key in header_keys}, selected_header, 'header')
+    result = value['result']
+    _need(type(result) is dict, 'refusal')
+    status = result.get('status')
+    if status == 'source-rejected':
+        _keys(result, {'status', 'diagnostic', 'core_admission'}, 'refusal')
+        diagnostic = result['diagnostic']
+        required = {'code', 'message', 'line', 'column'}
+        _need(type(diagnostic) is dict and required <= set(diagnostic) <= required | {'source'},
+              'refusal')
+        _need(all(type(diagnostic[key]) is str for key in ('code', 'message'))
+              and all(type(diagnostic[key]) is int and diagnostic[key] > 0
+                      for key in ('line', 'column'))
+              and ('source' not in diagnostic or type(diagnostic['source']) is str), 'refusal')
+    else:
+        _keys(result, {'status', 'reason', 'core_admission'}, 'refusal')
+        _need(status in ('provider-rejected', 'unavailable')
+              and type(result['reason']) is str and bool(result['reason']), 'refusal')
+        if status == 'provider-rejected':
+            _need(result['reason'] == 'provider-rejected', 'refusal')
+    _need(result['core_admission'] == 'not-run', 'refusal')
+    return _copy(result)

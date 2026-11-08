@@ -34,6 +34,15 @@ worker launch, freshness certificate, public field or edit authority; the public
 join and final refresh remain next. Both specs remain compatible because no
 language, provider metadata or public tool contract changes.
 
+The private refusal consumer separately admits complete, bounded worker failures
+under explicitly selected failure loaded sets. It returns only the closed source,
+provider or unavailable payload; bootstrap exit-two replies remain tool failures.
+The independent 12-method corpus and unchanged success consumer pass 23 methods
+per Python mode. Its policies are synthetic controls, with no live failure-policy
+approval or public error-schema change. Git-owned per-body/interface identities
+also remain an explicit prerequisite for the eventual normal public path; the
+pure historical-wire dependency builder grants no normal integrity authority.
+
 The adapter derives the unchanged source revision directly from its owned strict
 rows. An additive real-FIFO swap exposed a redundant blocking legacy reopen;
 the focused repair removes it and retains strict final checks. Jeff owns the
