@@ -36,7 +36,8 @@ bootstrap bounds emitted W and the parent applies a postcollection cap. There
 is no live hostile-stream memory ceiling. Timeout and overcap failures preserve
 original binary streams, with no truncation or successful-facts fallback.
 
-The actual stdin-launch runtime/full-header gate, selected failure loaded sets,
+The [two-worker stdin-launch result](summary.json) now passes both modes and
+all seven guards at `154aca014`. Selected failure loaded sets,
 complete provider join, final freshness and public spec/tool qualification remain
 open. Preparation checks establish no Source/Core/native theorem, performance
 result or complete agent-cost improvement. Original installation and historical
@@ -44,4 +45,5 @@ worker receipts retain their own commands, source pins and limits.
 
 The [two-worker live gate](LIVE.md) is separately frozen. Its six in-memory
 controller groups pass both Python modes with all five guarded effects zero.
-The actual stdin launches remain unrun at this checkpoint.
+The actual launches now pass; their complete streams match the original manual
+observations exactly. Retention and saved inspection are in progress.

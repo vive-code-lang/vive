@@ -1,0 +1,74 @@
+{
+  "schema": "vive-custody-stdin-success-summary/1",
+  "status": "passed-two-stdin-workers",
+  "source_revision": "154aca014eff30787c3c4ea04d4ccdf682523677",
+  "controller_blob": "e2ac74a4ae989b399dcdd07ca96c8bbcc4a8eb8e",
+  "runner_blob": "8e93e2490b01ccb11307f210f1facc58b5666a2b",
+  "launcher_blob": "66bd5828055acbf9fdb9284098aacdc366db9a76",
+  "installation": "865b5e815c8650e2206e69eae7a3e871f8c7dc37",
+  "actual_workers_completed": 2,
+  "actual_workers_validated": 2,
+  "modes": [
+    0,
+    1
+  ],
+  "actors": [
+    "P01/m0",
+    "P01/m1"
+  ],
+  "guards": [
+    "initial",
+    "before:P01/m0",
+    "after:P01/m0",
+    "before:P01/m1",
+    "after:P01/m1",
+    "final",
+    "finally"
+  ],
+  "first_failure": null,
+  "secondary_failures": [],
+  "stdin_bytes_total": 1815474,
+  "stdout_bytes_total": 18416,
+  "request_bytes_total": 1162,
+  "stderr_bytes": 0,
+  "worker_reported_successful_provider_observations": 4,
+  "independent_inner_process_count": null,
+  "source_predictions": {
+    "ordinary_checks": 2,
+    "provider_snapshot_attempts": 4,
+    "query_child_attempts": 4
+  },
+  "readonly_metadata_Git_calls": 17,
+  "actual_controller_Git_calls": 29,
+  "protected_inputs": 38,
+  "original_case_nodes": 23,
+  "loaded_members_per_worker": 37,
+  "root_raw_review": "Both requests and complete stdout frames exactly match original archived P01/m0 and P01/m1; no normalization, oracle adjustment or target replay.",
+  "pure_preflight": {
+    "modes": [
+      0,
+      1
+    ],
+    "positives_per_mode": 55,
+    "refusals_per_mode": 70,
+    "fake_transport_calls_per_mode": 5,
+    "guarded_effects": 0
+  },
+  "controller_controls": {
+    "modes": [
+      0,
+      1
+    ],
+    "groups_per_mode": 6,
+    "guarded_effects": 0
+  },
+  "scope": [
+    "Fixed stdin-launch success path and complete selected runtime/header only.",
+    "Nested-query cancellation and hostile-stream memory safety remain unqualified.",
+    "No ordinary host-provider/public custody join, generated Core/native admission or agent-cost result.",
+    "Original eight-worker evidence retains its separate producer and counts."
+  ],
+  "retention": {
+    "status": "pending-independent-saved-reader-and-release"
+  }
+}

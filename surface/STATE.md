@@ -52,8 +52,12 @@ as a private component. Its fixed launcher receives the known bootstrap/profile/
 bundle/request as immutable stdin bytes, with a byte-identical production Linux
 helper. Independent preflight passes 55 positives and 70 refusals per mode,
 using five simulated transport calls and no actual worker/query. Its original
-source-review repairs and exact streams remain retained locally. Actual launch
-headers, nested-request cancellation and the public/provider join are still open.
+source-review repairs and exact streams remain retained locally. The separately selected [two-worker live gate](tests/context/custody-runner/summary.json)
+now passes at `154aca014`, with all seven guards, 18,416 exact stdout bytes and
+four worker-reported observations; independent inner count remains null. Root
+matched both raw replies/requests to the previously established originals.
+Retained saved inspection is next. Nested cancellation and the public/provider
+join remain open; do not rerun the completed positive gate.
 
 The adapter derives the unchanged source revision directly from its owned strict
 rows. An additive real-FIFO swap exposed a redundant blocking legacy reopen;

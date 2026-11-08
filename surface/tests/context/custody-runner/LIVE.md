@@ -4,8 +4,9 @@ This separately frozen gate selects exactly original `P01/m0` and `P01/m1`.
 Each complete expected reply is 9,208 bytes, reconstructed from the seven-file
 manual frozen at `6c07d8ae2`. Requests, labels, original case files and all facts
 remain unchanged. It qualifies the new stdin launch path separately from the
-completed eight-worker run. Actual producing HEAD and launch approval are still
-unselected at this source checkpoint.
+completed eight-worker run. The [actual result](summary.json) later passed at
+`154aca014eff30787c3c4ea04d4ccdf682523677`. The original source freeze below
+preceded launch and preserves the independently selected procedure.
 
 The controller uses four known parent modules compiled from verified Git-owned
 buffers. The previous execution record supplies only explicit installation,
