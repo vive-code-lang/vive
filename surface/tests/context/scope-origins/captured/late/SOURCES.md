@@ -13,6 +13,7 @@ and byte recovery; no worker has been imported or executed.
 | N06 | [Source LF](worker_source_bytes.py) | 19,256 | `9758dc771fad17788fb6eacd1cd0cdb157d5be16` |
 | N07 | [Import retarget](worker_import_retarget.py) | 22,800 | `8889adf55f486bfe8a4fab95a7a723018b033cb7` |
 | N09 | [Module loader](worker_module_loader.py) | 16,290 | `197586c3a4d47df287192f0ac0c7bd2ca5b0a4ba` |
+| N10 | [Single-owner model](worker_single_owner.py) | 16,345 | `5ff295f5002c89433eb5869daea81341eaa2a3c1` |
 
 The fixed two mode roots, exact six-key request and original whole-Source bytes
 are prerequisites. Filesystem mutations use owned canonical directory FDs,
@@ -39,3 +40,8 @@ preexisting node is deleted.
 N09 changes only the sampled model module's loader to None, preserving the
 module object and filesystem. The original final installation guard supplies
 the intended refusal.
+
+N10 changes the actual ordinarily validated checked field from a two-member
+frozenset to an empty tuple. Both membership and container type change; the
+original checked-model snapshot supplies the refusal. No copied model,
+prepared reference or type-only sibling is substituted.
