@@ -1,0 +1,1148 @@
+{
+  "schema": "parser95df-pre-code-batch-controls/1",
+  "status": "UNRUN; batch contract Root-selected before implementation",
+  "public_API": [
+    "approved(root)",
+    "verify_offered_profile(root, offered)",
+    "capture(root, output)"
+  ],
+  "approval_first": true,
+  "metadata_commands": [
+    "git show 3137b7300f52f69458f502fbaa36168aa303bb16:surface/tests/context/scope-origins/captured/parser95df/approval.json",
+    "git cat-file --batch-check"
+  ],
+  "capture_additional_commands": [
+    "git cat-file --batch"
+  ],
+  "fixed_requests": "fixtures/batch44.requests.bin",
+  "requests": [
+    "ba0f27482f8a913a232a682c556bafc95e1cc716:surface/compiler/__init__.py",
+    "ba0f27482f8a913a232a682c556bafc95e1cc716:surface/compiler/authored_sites.py",
+    "ba0f27482f8a913a232a682c556bafc95e1cc716:surface/compiler/byte_adapters.py",
+    "ba0f27482f8a913a232a682c556bafc95e1cc716:surface/compiler/byte_calls.py",
+    "ba0f27482f8a913a232a682c556bafc95e1cc716:surface/compiler/checking.py",
+    "ba0f27482f8a913a232a682c556bafc95e1cc716:surface/compiler/core_calls.py",
+    "ba0f27482f8a913a232a682c556bafc95e1cc716:surface/compiler/core_instances.py",
+    "ba0f27482f8a913a232a682c556bafc95e1cc716:surface/compiler/count_iteration.py",
+    "ba0f27482f8a913a232a682c556bafc95e1cc716:surface/compiler/custody_facts.py",
+    "ba0f27482f8a913a232a682c556bafc95e1cc716:surface/compiler/declarations.py",
+    "ba0f27482f8a913a232a682c556bafc95e1cc716:surface/compiler/failure_scopes.py",
+    "ba0f27482f8a913a232a682c556bafc95e1cc716:surface/compiler/host_schemas.py",
+    "ba0f27482f8a913a232a682c556bafc95e1cc716:surface/compiler/host_views.py",
+    "ba0f27482f8a913a232a682c556bafc95e1cc716:surface/compiler/inference.py",
+    "ba0f27482f8a913a232a682c556bafc95e1cc716:surface/compiler/lowering.py",
+    "ba0f27482f8a913a232a682c556bafc95e1cc716:surface/compiler/model.py",
+    "ba0f27482f8a913a232a682c556bafc95e1cc716:surface/compiler/modules.py",
+    "ba0f27482f8a913a232a682c556bafc95e1cc716:surface/compiler/operation_bodies.py",
+    "ba0f27482f8a913a232a682c556bafc95e1cc716:surface/compiler/operation_body_units.py",
+    "ba0f27482f8a913a232a682c556bafc95e1cc716:surface/compiler/operation_branches.py",
+    "ba0f27482f8a913a232a682c556bafc95e1cc716:surface/compiler/operation_calls.py",
+    "ba0f27482f8a913a232a682c556bafc95e1cc716:surface/compiler/operation_emission.py",
+    "ba0f27482f8a913a232a682c556bafc95e1cc716:surface/compiler/operation_forwarding.py",
+    "ba0f27482f8a913a232a682c556bafc95e1cc716:surface/compiler/operation_lexical_source.py",
+    "ba0f27482f8a913a232a682c556bafc95e1cc716:surface/compiler/operation_lexical_units.py",
+    "ba0f27482f8a913a232a682c556bafc95e1cc716:surface/compiler/operation_literals.py",
+    "ba0f27482f8a913a232a682c556bafc95e1cc716:surface/compiler/operation_source.py",
+    "ba0f27482f8a913a232a682c556bafc95e1cc716:surface/compiler/operation_trees.py",
+    "ba0f27482f8a913a232a682c556bafc95e1cc716:surface/compiler/operation_units.py",
+    "ba0f27482f8a913a232a682c556bafc95e1cc716:surface/compiler/ownership.py",
+    "ba0f27482f8a913a232a682c556bafc95e1cc716:surface/compiler/parser.py",
+    "ba0f27482f8a913a232a682c556bafc95e1cc716:surface/compiler/pattern_bindings.py",
+    "ba0f27482f8a913a232a682c556bafc95e1cc716:surface/compiler/profiles.py",
+    "ba0f27482f8a913a232a682c556bafc95e1cc716:surface/compiler/projection_catalog.py",
+    "ba0f27482f8a913a232a682c556bafc95e1cc716:surface/compiler/readonly_views.py",
+    "ba0f27482f8a913a232a682c556bafc95e1cc716:surface/compiler/scope_origins.py",
+    "ba0f27482f8a913a232a682c556bafc95e1cc716:surface/compiler/shared.py",
+    "ba0f27482f8a913a232a682c556bafc95e1cc716:surface/compiler/terminal_tails.py",
+    "ba0f27482f8a913a232a682c556bafc95e1cc716:surface/compiler/variant_values.py",
+    "eff28c08313aff05e133bcaa17e673047f3c84f8:surface/tools/checked_snapshot.py",
+    "881116bcc693c2e8849bd70fe0a9eee412d8a2c4:surface/tests/context/scope-origins/captured/parser95df/profile_data.py",
+    "eff28c08313aff05e133bcaa17e673047f3c84f8:surface/tools/sealed_query.py",
+    "f1491150857d281e6fac8273ee58ff7100331635:surface/tests/context/scope-origins/captured/worker.py",
+    "eff28c08313aff05e133bcaa17e673047f3c84f8:surface/tools/captured_loader.py"
+  ],
+  "expected_objects": [
+    {
+      "oid": "a8d450c0d1c34caf2a600d6556b68f81a1f2f49e",
+      "type": "blob",
+      "bytes": 87
+    },
+    {
+      "oid": "cd6418605ec5b89e80e1065b6f3390bdb14a02f9",
+      "type": "blob",
+      "bytes": 21379
+    },
+    {
+      "oid": "82707f12e3a1bbef2ab095aa58f33e73627f4a69",
+      "type": "blob",
+      "bytes": 4417
+    },
+    {
+      "oid": "f54b5449618a05574fd49653601d19ef77312fe7",
+      "type": "blob",
+      "bytes": 4076
+    },
+    {
+      "oid": "beadf9df5a3d95f52b5ab2c59d9382935d8c6bf8",
+      "type": "blob",
+      "bytes": 46288
+    },
+    {
+      "oid": "df857845462ee2a17d02ea52fa13259712f53d44",
+      "type": "blob",
+      "bytes": 21589
+    },
+    {
+      "oid": "78fe3c38f97eb5c787619733a7ff87bf93fc8879",
+      "type": "blob",
+      "bytes": 4350
+    },
+    {
+      "oid": "521ba2cffe50b516646206873698d1fedb104ff8",
+      "type": "blob",
+      "bytes": 10093
+    },
+    {
+      "oid": "580149d16a16476504acf0b3b2a331e00aa7e26d",
+      "type": "blob",
+      "bytes": 6092
+    },
+    {
+      "oid": "8707e054366766cc885591d2a8056e9dfc9a1771",
+      "type": "blob",
+      "bytes": 3200
+    },
+    {
+      "oid": "1608a04cef11023ca34c7cb312829f04f9bdbd5e",
+      "type": "blob",
+      "bytes": 29051
+    },
+    {
+      "oid": "3aeb226636419b94dc99189e557b599691469700",
+      "type": "blob",
+      "bytes": 5306
+    },
+    {
+      "oid": "29fce5d0ca92e8ea44661bbafe5d7974003fa22e",
+      "type": "blob",
+      "bytes": 4198
+    },
+    {
+      "oid": "cf7db6ddb44ed7d361f18238c33b239e50362ead",
+      "type": "blob",
+      "bytes": 7358
+    },
+    {
+      "oid": "79f16275288519ee6ce3c2ecb4de938650e31dec",
+      "type": "blob",
+      "bytes": 38737
+    },
+    {
+      "oid": "deb7e40240680767f083cfdbdff5c412e4edfc70",
+      "type": "blob",
+      "bytes": 3950
+    },
+    {
+      "oid": "6b0506558ed3a3ca9215f39f8d5b046b8690507d",
+      "type": "blob",
+      "bytes": 30619
+    },
+    {
+      "oid": "4a47b1ccf82f75b31e3780bc4c64515651fb5a58",
+      "type": "blob",
+      "bytes": 12780
+    },
+    {
+      "oid": "7be28c3ba49c5c596d9362809cf610795e9ef5b2",
+      "type": "blob",
+      "bytes": 3042
+    },
+    {
+      "oid": "dcc19afe3af8db2c08250097d759f21970c4cfd5",
+      "type": "blob",
+      "bytes": 9689
+    },
+    {
+      "oid": "8c080a86257f3844a1702d5508cd3bb0bed86f2f",
+      "type": "blob",
+      "bytes": 6723
+    },
+    {
+      "oid": "0eb8ef2ac4ef5cccf578d2c992c589b86bcfc19d",
+      "type": "blob",
+      "bytes": 1020
+    },
+    {
+      "oid": "4364705fffc7a65d95e3718918505dcfa1de3ead",
+      "type": "blob",
+      "bytes": 4353
+    },
+    {
+      "oid": "b84b5656ca5363eb2fc8ce0a033ac782f0b061aa",
+      "type": "blob",
+      "bytes": 13285
+    },
+    {
+      "oid": "41cdf3fcb09cad3440809630e7da1127f715e679",
+      "type": "blob",
+      "bytes": 2178
+    },
+    {
+      "oid": "349db128bc1b4739676bb802acee0ba53856c2da",
+      "type": "blob",
+      "bytes": 3800
+    },
+    {
+      "oid": "fc45b9b2d54541c2ff44b3e187db277a3ebfb54b",
+      "type": "blob",
+      "bytes": 24009
+    },
+    {
+      "oid": "6a7a7c423cafb05c76f0ee883a71c7424e1ee5af",
+      "type": "blob",
+      "bytes": 15226
+    },
+    {
+      "oid": "948bc82f837b10fb7aaaa919bdc903f3321aee2d",
+      "type": "blob",
+      "bytes": 9765
+    },
+    {
+      "oid": "70d65760b428c0adb7684d4b59f3c81560db4678",
+      "type": "blob",
+      "bytes": 13604
+    },
+    {
+      "oid": "233854f3bfb2dbf6e8bafd6d1f3b404e8c5400dc",
+      "type": "blob",
+      "bytes": 22712
+    },
+    {
+      "oid": "764580531967d26f9de503a76584bc691f56aca3",
+      "type": "blob",
+      "bytes": 5633
+    },
+    {
+      "oid": "177b9ac8551f4104ca02d94d08c6c7e8df17fae7",
+      "type": "blob",
+      "bytes": 407
+    },
+    {
+      "oid": "060b7fa783049ced46c896393aa714b547c6982c",
+      "type": "blob",
+      "bytes": 5087
+    },
+    {
+      "oid": "1e04a6f49d3b993c19b835a7b3036ed95d33929c",
+      "type": "blob",
+      "bytes": 2468
+    },
+    {
+      "oid": "e9685ab45fe44b5d32b0df6405ef9bdf8f45abac",
+      "type": "blob",
+      "bytes": 43014
+    },
+    {
+      "oid": "ec2e0e1c3ff8b6d79cab8caef82d637fc7519d41",
+      "type": "blob",
+      "bytes": 6749
+    },
+    {
+      "oid": "88b6cf5803e97734fc9e43c5b2230da046884c97",
+      "type": "blob",
+      "bytes": 3708
+    },
+    {
+      "oid": "5c1ed5b65569d9a2007b28d36e85b1f1f17e3a54",
+      "type": "blob",
+      "bytes": 5954
+    },
+    {
+      "oid": "369cd54e2a03c70c76e0c042903d10fd2382ac05",
+      "type": "blob",
+      "bytes": 6740
+    },
+    {
+      "oid": "d263b3788a793b035bb6d30f0d999b8953c81939",
+      "type": "blob",
+      "bytes": 4889
+    },
+    {
+      "oid": "091972361b7212cff22eff0493656db08f156a5f",
+      "type": "blob",
+      "bytes": 11606
+    },
+    {
+      "oid": "f96296d864d66c7a50ed77a59451a8fdb1533a64",
+      "type": "blob",
+      "bytes": 14443
+    },
+    {
+      "oid": "ba1ca5fe1d561ee85f720184e3cc8fb20169b805",
+      "type": "blob",
+      "bytes": 9766
+    }
+  ],
+  "members_source_bytes": 493674,
+  "bootstrap_bytes": 9766,
+  "all44_payload_bytes": 503440,
+  "metadata_payload_bytes_read": 0,
+  "positive_fixtures": [
+    {
+      "id": "full44-metadata",
+      "file": "fixtures/batch44.check.bin",
+      "records": 44
+    },
+    {
+      "id": "inert2-metadata",
+      "file": "fixtures/batch2.check.bin",
+      "expected": "fixtures/batch2.expected.json",
+      "records": 2
+    },
+    {
+      "id": "inert2-payload",
+      "file": "fixtures/batch2.payload.bin",
+      "expected": "fixtures/batch2.expected.json",
+      "records": 2
+    }
+  ],
+  "refusals": [
+    {
+      "id": "check-stdout-str",
+      "mode": "check",
+      "base": "fixtures/batch2.check.bin",
+      "change": {
+        "op": "response-type",
+        "type": "str"
+      },
+      "expected": "refuse",
+      "expected_category": "closed ordered batch header/framing differs",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "check-stdout-bytearray",
+      "mode": "check",
+      "base": "fixtures/batch2.check.bin",
+      "change": {
+        "op": "response-type",
+        "type": "bytearray"
+      },
+      "expected": "refuse",
+      "expected_category": "closed ordered batch header/framing differs",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "check-missing-object",
+      "mode": "check",
+      "base": "fixtures/batch2.check.bin",
+      "change": {
+        "op": "replace-header",
+        "index": 0,
+        "header": "unknown missing\n"
+      },
+      "expected": "refuse",
+      "expected_category": "closed ordered batch header/framing differs",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "check-wrong-type",
+      "mode": "check",
+      "base": "fixtures/batch2.check.bin",
+      "change": {
+        "op": "header-field",
+        "index": 0,
+        "field": "type",
+        "value": "tree"
+      },
+      "expected": "refuse",
+      "expected_category": "closed ordered batch header/framing differs",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "check-wrong-oid",
+      "mode": "check",
+      "base": "fixtures/batch2.check.bin",
+      "change": {
+        "op": "header-field",
+        "index": 0,
+        "field": "oid",
+        "value": "0000000000000000000000000000000000000000"
+      },
+      "expected": "refuse",
+      "expected_category": "closed ordered batch header/framing differs",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "check-wrong-size",
+      "mode": "check",
+      "base": "fixtures/batch2.check.bin",
+      "change": {
+        "op": "header-field",
+        "index": 0,
+        "field": "size",
+        "value": "0"
+      },
+      "expected": "refuse",
+      "expected_category": "closed ordered batch header/framing differs",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "check-negative-size",
+      "mode": "check",
+      "base": "fixtures/batch2.check.bin",
+      "change": {
+        "op": "header-field",
+        "index": 0,
+        "field": "size",
+        "value": "-1"
+      },
+      "expected": "refuse",
+      "expected_category": "closed ordered batch header/framing differs",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "check-bool-size",
+      "mode": "check",
+      "base": "fixtures/batch2.check.bin",
+      "change": {
+        "op": "header-field",
+        "index": 0,
+        "field": "size",
+        "value": "True"
+      },
+      "expected": "refuse",
+      "expected_category": "closed ordered batch header/framing differs",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "check-float-size",
+      "mode": "check",
+      "base": "fixtures/batch2.check.bin",
+      "change": {
+        "op": "header-field",
+        "index": 0,
+        "field": "size",
+        "value": "12.0"
+      },
+      "expected": "refuse",
+      "expected_category": "closed ordered batch header/framing differs",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "check-leading-zero-size",
+      "mode": "check",
+      "base": "fixtures/batch2.check.bin",
+      "change": {
+        "op": "header-field",
+        "index": 0,
+        "field": "size",
+        "value": "012"
+      },
+      "expected": "refuse",
+      "expected_category": "closed ordered batch header/framing differs",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "check-extra-header-field",
+      "mode": "check",
+      "base": "fixtures/batch2.check.bin",
+      "change": {
+        "op": "header-extra",
+        "index": 0,
+        "text": " surplus"
+      },
+      "expected": "refuse",
+      "expected_category": "closed ordered batch header/framing differs",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "check-CRLF-header",
+      "mode": "check",
+      "base": "fixtures/batch2.check.bin",
+      "change": {
+        "op": "header-newline",
+        "index": 0,
+        "hex": "0d0a"
+      },
+      "expected": "refuse",
+      "expected_category": "closed ordered batch header/framing differs",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "check-reordered",
+      "mode": "check",
+      "base": "fixtures/batch2.check.bin",
+      "change": {
+        "op": "swap-records",
+        "indices": [
+          0,
+          1
+        ]
+      },
+      "expected": "refuse",
+      "expected_category": "closed ordered batch header/framing differs",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "check-duplicate",
+      "mode": "check",
+      "base": "fixtures/batch2.check.bin",
+      "change": {
+        "op": "replace-record-copy",
+        "index": 1,
+        "from": 0
+      },
+      "expected": "refuse",
+      "expected_category": "closed ordered batch header/framing differs",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "check-missing-record",
+      "mode": "check",
+      "base": "fixtures/batch2.check.bin",
+      "change": {
+        "op": "remove-record",
+        "index": 1
+      },
+      "expected": "refuse",
+      "expected_category": "closed ordered batch header/framing differs",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "check-truncated-header",
+      "mode": "check",
+      "base": "fixtures/batch2.check.bin",
+      "change": {
+        "op": "truncate",
+        "at": "second-header-midpoint"
+      },
+      "expected": "refuse",
+      "expected_category": "closed ordered batch header/framing differs",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "check-extra-output",
+      "mode": "check",
+      "base": "fixtures/batch2.check.bin",
+      "change": {
+        "op": "append",
+        "hex": "78"
+      },
+      "expected": "refuse",
+      "expected_category": "closed ordered batch header/framing differs",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "check-extra-LF",
+      "mode": "check",
+      "base": "fixtures/batch2.check.bin",
+      "change": {
+        "op": "append",
+        "hex": "0a"
+      },
+      "expected": "refuse",
+      "expected_category": "closed ordered batch header/framing differs",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "check-unexpected-preamble",
+      "mode": "check",
+      "base": "fixtures/batch2.check.bin",
+      "change": {
+        "op": "prepend",
+        "hex": "0a"
+      },
+      "expected": "refuse",
+      "expected_category": "closed ordered batch header/framing differs",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "payload-stdout-str",
+      "mode": "payload",
+      "base": "fixtures/batch2.payload.bin",
+      "change": {
+        "op": "response-type",
+        "type": "str"
+      },
+      "expected": "refuse",
+      "expected_category": "closed ordered batch header/framing differs",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "payload-stdout-bytearray",
+      "mode": "payload",
+      "base": "fixtures/batch2.payload.bin",
+      "change": {
+        "op": "response-type",
+        "type": "bytearray"
+      },
+      "expected": "refuse",
+      "expected_category": "closed ordered batch header/framing differs",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "payload-missing-object",
+      "mode": "payload",
+      "base": "fixtures/batch2.payload.bin",
+      "change": {
+        "op": "replace-header",
+        "index": 0,
+        "header": "unknown missing\n"
+      },
+      "expected": "refuse",
+      "expected_category": "closed ordered batch header/framing differs",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "payload-wrong-type",
+      "mode": "payload",
+      "base": "fixtures/batch2.payload.bin",
+      "change": {
+        "op": "header-field",
+        "index": 0,
+        "field": "type",
+        "value": "tree"
+      },
+      "expected": "refuse",
+      "expected_category": "closed ordered batch header/framing differs",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "payload-wrong-oid",
+      "mode": "payload",
+      "base": "fixtures/batch2.payload.bin",
+      "change": {
+        "op": "header-field",
+        "index": 0,
+        "field": "oid",
+        "value": "0000000000000000000000000000000000000000"
+      },
+      "expected": "refuse",
+      "expected_category": "closed ordered batch header/framing differs",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "payload-wrong-size",
+      "mode": "payload",
+      "base": "fixtures/batch2.payload.bin",
+      "change": {
+        "op": "header-field",
+        "index": 0,
+        "field": "size",
+        "value": "0"
+      },
+      "expected": "refuse",
+      "expected_category": "closed ordered batch header/framing differs",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "payload-negative-size",
+      "mode": "payload",
+      "base": "fixtures/batch2.payload.bin",
+      "change": {
+        "op": "header-field",
+        "index": 0,
+        "field": "size",
+        "value": "-1"
+      },
+      "expected": "refuse",
+      "expected_category": "closed ordered batch header/framing differs",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "payload-bool-size",
+      "mode": "payload",
+      "base": "fixtures/batch2.payload.bin",
+      "change": {
+        "op": "header-field",
+        "index": 0,
+        "field": "size",
+        "value": "True"
+      },
+      "expected": "refuse",
+      "expected_category": "closed ordered batch header/framing differs",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "payload-float-size",
+      "mode": "payload",
+      "base": "fixtures/batch2.payload.bin",
+      "change": {
+        "op": "header-field",
+        "index": 0,
+        "field": "size",
+        "value": "12.0"
+      },
+      "expected": "refuse",
+      "expected_category": "closed ordered batch header/framing differs",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "payload-leading-zero-size",
+      "mode": "payload",
+      "base": "fixtures/batch2.payload.bin",
+      "change": {
+        "op": "header-field",
+        "index": 0,
+        "field": "size",
+        "value": "012"
+      },
+      "expected": "refuse",
+      "expected_category": "closed ordered batch header/framing differs",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "payload-extra-header-field",
+      "mode": "payload",
+      "base": "fixtures/batch2.payload.bin",
+      "change": {
+        "op": "header-extra",
+        "index": 0,
+        "text": " surplus"
+      },
+      "expected": "refuse",
+      "expected_category": "closed ordered batch header/framing differs",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "payload-CRLF-header",
+      "mode": "payload",
+      "base": "fixtures/batch2.payload.bin",
+      "change": {
+        "op": "header-newline",
+        "index": 0,
+        "hex": "0d0a"
+      },
+      "expected": "refuse",
+      "expected_category": "closed ordered batch header/framing differs",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "payload-reordered",
+      "mode": "payload",
+      "base": "fixtures/batch2.payload.bin",
+      "change": {
+        "op": "swap-records",
+        "indices": [
+          0,
+          1
+        ]
+      },
+      "expected": "refuse",
+      "expected_category": "closed ordered batch header/framing differs",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "payload-duplicate",
+      "mode": "payload",
+      "base": "fixtures/batch2.payload.bin",
+      "change": {
+        "op": "replace-record-copy",
+        "index": 1,
+        "from": 0
+      },
+      "expected": "refuse",
+      "expected_category": "closed ordered batch header/framing differs",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "payload-missing-record",
+      "mode": "payload",
+      "base": "fixtures/batch2.payload.bin",
+      "change": {
+        "op": "remove-record",
+        "index": 1
+      },
+      "expected": "refuse",
+      "expected_category": "closed ordered batch header/framing differs",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "payload-truncated-header",
+      "mode": "payload",
+      "base": "fixtures/batch2.payload.bin",
+      "change": {
+        "op": "truncate",
+        "at": "second-header-midpoint"
+      },
+      "expected": "refuse",
+      "expected_category": "closed ordered batch header/framing differs",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "payload-extra-output",
+      "mode": "payload",
+      "base": "fixtures/batch2.payload.bin",
+      "change": {
+        "op": "append",
+        "hex": "78"
+      },
+      "expected": "refuse",
+      "expected_category": "closed ordered batch header/framing differs",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "payload-extra-LF",
+      "mode": "payload",
+      "base": "fixtures/batch2.payload.bin",
+      "change": {
+        "op": "append",
+        "hex": "0a"
+      },
+      "expected": "refuse",
+      "expected_category": "closed ordered batch header/framing differs",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "payload-unexpected-preamble",
+      "mode": "payload",
+      "base": "fixtures/batch2.payload.bin",
+      "change": {
+        "op": "prepend",
+        "hex": "0a"
+      },
+      "expected": "refuse",
+      "expected_category": "closed ordered batch header/framing differs",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "payload-same-size-wrong-payload",
+      "mode": "payload",
+      "base": "fixtures/batch2.payload.bin",
+      "change": {
+        "op": "xor-payload-byte",
+        "record": 0,
+        "offset": 0,
+        "value": 1
+      },
+      "expected": "refuse",
+      "expected_category": "exact batch payload bytes/hash/terminator differs",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "payload-payload-truncated",
+      "mode": "payload",
+      "base": "fixtures/batch2.payload.bin",
+      "change": {
+        "op": "truncate",
+        "at": "second-payload-final-byte"
+      },
+      "expected": "refuse",
+      "expected_category": "exact batch payload bytes/hash/terminator differs",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "payload-missing-payload-LF",
+      "mode": "payload",
+      "base": "fixtures/batch2.payload.bin",
+      "change": {
+        "op": "remove",
+        "at": "first-payload-terminator"
+      },
+      "expected": "refuse",
+      "expected_category": "exact batch payload bytes/hash/terminator differs",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "payload-wrong-payload-LF",
+      "mode": "payload",
+      "base": "fixtures/batch2.payload.bin",
+      "change": {
+        "op": "replace",
+        "at": "first-payload-terminator",
+        "hex": "00"
+      },
+      "expected": "refuse",
+      "expected_category": "exact batch payload bytes/hash/terminator differs",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "payload-payload-overrun",
+      "mode": "payload",
+      "base": "fixtures/batch2.payload.bin",
+      "change": {
+        "op": "insert",
+        "at": "first-payload-terminator",
+        "hex": "78"
+      },
+      "expected": "refuse",
+      "expected_category": "exact batch payload bytes/hash/terminator differs",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "payload-check-instead-of-payload",
+      "mode": "payload",
+      "base": "fixtures/batch2.payload.bin",
+      "change": {
+        "op": "raw-fixture",
+        "path": "fixtures/batch2.check.bin"
+      },
+      "expected": "refuse",
+      "expected_category": "exact batch payload bytes/hash/terminator differs",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "check-payload-response-instead",
+      "mode": "check",
+      "base": "fixtures/batch2.check.bin",
+      "change": {
+        "op": "raw-fixture",
+        "path": "fixtures/batch2.payload.bin"
+      },
+      "expected": "refuse",
+      "expected_category": "metadata response must contain headers only",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "full44-snapshot-helper-wrong-oid",
+      "mode": "check44",
+      "base": "fixtures/batch44.check.bin",
+      "change": {
+        "op": "header-field",
+        "index": 39,
+        "field": "oid",
+        "value": "0000000000000000000000000000000000000000"
+      },
+      "expected": "refuse",
+      "expected_category": "addressed object metadata differs before payload/encoding",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "full44-policy-wrong-oid",
+      "mode": "check44",
+      "base": "fixtures/batch44.check.bin",
+      "change": {
+        "op": "header-field",
+        "index": 40,
+        "field": "oid",
+        "value": "0000000000000000000000000000000000000000"
+      },
+      "expected": "refuse",
+      "expected_category": "addressed object metadata differs before payload/encoding",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "full44-query-helper-wrong-oid",
+      "mode": "check44",
+      "base": "fixtures/batch44.check.bin",
+      "change": {
+        "op": "header-field",
+        "index": 41,
+        "field": "oid",
+        "value": "0000000000000000000000000000000000000000"
+      },
+      "expected": "refuse",
+      "expected_category": "addressed object metadata differs before payload/encoding",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "full44-worker-wrong-oid",
+      "mode": "check44",
+      "base": "fixtures/batch44.check.bin",
+      "change": {
+        "op": "header-field",
+        "index": 42,
+        "field": "oid",
+        "value": "0000000000000000000000000000000000000000"
+      },
+      "expected": "refuse",
+      "expected_category": "addressed object metadata differs before payload/encoding",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "full44-bootstrap-wrong-oid",
+      "mode": "check44",
+      "base": "fixtures/batch44.check.bin",
+      "change": {
+        "op": "header-field",
+        "index": 43,
+        "field": "oid",
+        "value": "0000000000000000000000000000000000000000"
+      },
+      "expected": "refuse",
+      "expected_category": "addressed object metadata differs before payload/encoding",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "full44-missing-final-bootstrap",
+      "mode": "check44",
+      "base": "fixtures/batch44.check.bin",
+      "change": {
+        "op": "remove-record",
+        "index": 43
+      },
+      "expected": "refuse",
+      "expected_category": "exact44 object cardinality/order differs",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "full44-extra-record",
+      "mode": "check44",
+      "base": "fixtures/batch44.check.bin",
+      "change": {
+        "op": "append-record-copy",
+        "from": 0
+      },
+      "expected": "refuse",
+      "expected_category": "exact44 object cardinality/order differs",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    },
+    {
+      "id": "full44-member-bootstrap-reorder",
+      "mode": "check44",
+      "base": "fixtures/batch44.check.bin",
+      "change": {
+        "op": "swap-records",
+        "indices": [
+          42,
+          43
+        ]
+      },
+      "expected": "refuse",
+      "expected_category": "exact44 object cardinality/order differs",
+      "actual_processes": 0,
+      "encoder_calls": 0,
+      "Source_policy_helper_worker_imports": 0
+    }
+  ],
+  "process_result_controls": [
+    {
+      "id": "nonzero-rc",
+      "returncode": 1,
+      "expected": "refuse even if exact stdout"
+    },
+    {
+      "id": "bool-rc",
+      "returncode": false,
+      "expected": "refuse bool rather than accepting as int0"
+    },
+    {
+      "id": "stderr",
+      "stderr_hex": "78",
+      "expected": "refuse even if rc0/exact stdout"
+    },
+    {
+      "id": "float-rc",
+      "returncode": 0.0,
+      "expected": "refuse float rather than accepting as int0"
+    }
+  ],
+  "options_forbidden": [
+    "--filters",
+    "--textconv",
+    "--follow-symlinks",
+    "--unordered",
+    "--batch-all-objects"
+  ],
+  "effects": {
+    "actual_Git_processes": 0,
+    "encoding": 0,
+    "profile_identity_computations": 0,
+    "Source_policy_helper_worker_imports": 0
+  },
+  "limits": "Toy Git blob hashes cover inert framing data only; no source payloads or canonical profile identity were computed. Full44 source payload reads and any encoding require later separate Root authorization."
+}

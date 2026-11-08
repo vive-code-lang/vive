@@ -1,0 +1,113 @@
+{
+  "schema": "parser95df-selected-precode-data/1",
+  "status": "Independent inputs frozen before private recipe source; tests unrun",
+  "files": [
+    {
+      "path": "APPROVAL-ORIGINAL.json",
+      "bytes": 15882,
+      "blob": "b986224d996956bfdb54d78f4b0e4f695f54675c",
+      "sha256": "8a88a7449ac0043bbf71b9d31c4ebe84e3c85bc9e6b22f2af250d2d4b748ecf7",
+      "mode": "0644"
+    },
+    {
+      "path": "BATCH-CONTROLS.json",
+      "bytes": 33884,
+      "blob": "523dacf23add4e28cd81935d734d605f48c0ea66",
+      "sha256": "6a2b8f438a5c12ece49da495f01b3115ea920f391c528b80528c725afde3f5a5",
+      "mode": "0644"
+    },
+    {
+      "path": "CONTRACT.md",
+      "bytes": 9502,
+      "blob": "f8af7f58f7347d382795523ec11d1ecfc7d48b54",
+      "sha256": "035f6b8aacf2e3221ccd6fb5972fc6dc8657f089c82ea54e6996919ffcd56b53",
+      "mode": "0644"
+    },
+    {
+      "path": "CONTROLS.json",
+      "bytes": 60297,
+      "blob": "fed4a4cfe0cd5ed060daf100d46b5d55993d97c0",
+      "sha256": "e96d86cc8f433dfa0bb2eb7f40499cc890f447e7859998251e336965bb14c6ba",
+      "mode": "0644"
+    },
+    {
+      "path": "COPY-CONTROLS.json",
+      "bytes": 2373,
+      "blob": "78c79f4501d979b192d7ee251979e03d6616bac1",
+      "sha256": "6daa9722707854be3353c652f9d1a8a6af1e8eb9f75d3d9731e8d0f49a01849b",
+      "mode": "0644"
+    },
+    {
+      "path": "EXPECTED-PROFILE.json",
+      "bytes": 8520,
+      "blob": "5d99bdd3e8b229e8b2e8f0ced7922e65a2e28b17",
+      "sha256": "05dc6cee179716a00919d1d88e8d56cb555f5e4e5032611217cabfa60b4f53c8",
+      "mode": "0644"
+    },
+    {
+      "path": "OPERATIONS.md",
+      "bytes": 2043,
+      "blob": "5cfb67f97e94caa75223212a6657cb8b79c5da0a",
+      "sha256": "8828806048ea3360ff26a4eb8f3a145cccf45b7e15e513341f955c1597f1f6d3",
+      "mode": "0644"
+    },
+    {
+      "path": "SOURCE-PINS.json",
+      "bytes": 4199,
+      "blob": "1a7e758915a863709462b11ab7b9b9013242669d",
+      "sha256": "1ce6cccdce3e5dd57f05e41cef206dfe8be14ab88bc5fd23c51f26f651178b1e",
+      "mode": "0644"
+    },
+    {
+      "path": "fixtures/batch2.check.bin",
+      "bytes": 98,
+      "blob": "65a7667e242d1c0645e78fed5e8b47882e228f85",
+      "sha256": "356a752ba8001fbf7da3f012c84566c091a81f6cb661e180e7caa3ea556f3b38",
+      "mode": "0644"
+    },
+    {
+      "path": "fixtures/batch2.expected.json",
+      "bytes": 450,
+      "blob": "5efa15a220407f3515957630d5ca2e20ef4004c9",
+      "sha256": "8335b84361206cb35c1ba85621c70709e2f6a089c2bc799cc6b0de61dbdd9ba8",
+      "mode": "0644"
+    },
+    {
+      "path": "fixtures/batch2.payload.bin",
+      "bytes": 141,
+      "blob": "3d4e25a0fb04fe5b5b86bb5e6ca5e9d9c6548a09",
+      "sha256": "8084b7a64a091739ae402727c7041a9f6c3f9c09dab40e42259aebbdc2b730c4",
+      "mode": "0644"
+    },
+    {
+      "path": "fixtures/batch44.check.bin",
+      "bytes": 2257,
+      "blob": "ab5832b6e04d92ab22f8d582c9d401ae2a74b819",
+      "sha256": "f028fb5a49245a48e8f14288216e6e143b908e41fc545b8cb994861e9d8f3724",
+      "mode": "0644"
+    },
+    {
+      "path": "fixtures/batch44.requests.bin",
+      "bytes": 3365,
+      "blob": "0271272123fbe00f985df4c8304cbe18d31f93f8",
+      "sha256": "c80ce8f4b558da0aaecdf183d901829479cd1c62505e36d72574cf57c883802e",
+      "mode": "0644"
+    },
+    {
+      "path": "fixtures/equal-length-equal-parsed-unselected.json",
+      "bytes": 15882,
+      "blob": "ffe78eee364bf428c54c32c2b1382dfec1dcb2a2",
+      "sha256": "3e2c326cb1a53800c9e4dd1647e69c6207b98909128b6b63ef8bab26adc9a060",
+      "mode": "0644"
+    },
+    {
+      "path": "fixtures/equal-profile-old-authored-sites-address.json",
+      "bytes": 15882,
+      "blob": "c3b6a3e022acf2bae823466d28abe37659a833e5",
+      "sha256": "b4ca88c00468740b3240957e3a0f170515e8ce1fa1addf9505e852d7a63933bd",
+      "mode": "0644"
+    }
+  ],
+  "private_context_excluded": true,
+  "source_execution": 0
+}

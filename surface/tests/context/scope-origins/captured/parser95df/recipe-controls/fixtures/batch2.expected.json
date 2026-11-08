@@ -1,0 +1,18 @@
+{
+  "schema": "inert-two-blob-batch-data/1",
+  "records": [
+    {
+      "oid": "2ca98cc0684489839faef0f434494c784a0b75b7",
+      "type": "blob",
+      "bytes": 12,
+      "payload_hex": "616c7068610a006f6d656761"
+    },
+    {
+      "oid": "ceb35a0adf1a5ccfb396d31ee756f7aaae3d3f31",
+      "type": "blob",
+      "bytes": 29,
+      "payload_hex": "6e6f742061206865616465720a31323320626c6f6220350a454e440d0a"
+    }
+  ],
+  "not_source_or_profile": true
+}
