@@ -1,0 +1,1189 @@
+{
+  "schema": "proposed-owned-join-first-gate/1",
+  "status": "independent source/data expectations; unrun; no approval",
+  "mode": 0,
+  "roots_proposed": "/tmp/vive-custody-owned-join-20261108-01/m0",
+  "inputs": {
+    "source-baseline": {
+      "utf8": "module pattern_scope_local;\npub domain Byte = 0..63;\npub domain Code = 0..63;\npub domain Wide = 0..255;\ndomain Done = 0..0;\nresource Reader using close_reader;\nopen_reader() -> Result[Reader,Code];\nread_reader(edit h:Reader) -> Result[Byte,Code];\nclose_reader(take h:Reader) -> Result[Done,Code];\n\nworker(work_code:Code) -> Result[Byte,Code] {\n  marker := work_code;\n  using keep lease := open_reader();\n  Ok(v) := read_reader(lease) else { return Err(work_code); }\n  done := close_reader(lease)?;\n  return Ok(v);\n}\n\npub fallback_trap(wide:Wide) -> Result[Byte,Code] {\n  using keep h := open_reader();\n  Ok(v) := read_reader(h) else { return Err(Code(wide)); }\n  done := close_reader(h)?;\n  return Ok(v);\n}\n\npub run(work_code:Code) -> Result[Byte,Code] {\n  value := worker(work_code)?;\n  return Ok(value);\n}\n",
+      "bytes": 808,
+      "blob": "bf8fda7ff8a1a9338711f45113ec160016f559e1",
+      "sha256": "4d557f50e456ee40c120b89a80b91e829997e4a08189f33cbb3c11aaea19292b",
+      "mode": "0600"
+    },
+    "source-unused": {
+      "utf8": "module pattern_scope_local;\npub domain Byte = 0..63;\npub domain Code = 0..63;\npub domain Wide = 0..255;\ndomain Done = 0..0;\nresource Reader using close_reader;\nopen_reader() -> Result[Reader,Code];\nread_reader(edit h:Reader) -> Result[Byte,Code];\nclose_reader(take h:Reader) -> Result[Done,Code];\n\nworker(work_code:Code) -> Result[Byte,Code] {\n  marker := work_code;\n  using keep lease := open_reader();\n  Ok(v) := read_reader(lease) else { return Err(work_code); }\n  done := close_reader(lease)?;\n  return Ok(v);\n}\n\npub fallback_trap(wide:Wide) -> Result[Byte,Code] {\n  using keep h := open_reader();\n  Ok(v) := read_reader(h) else { return Err(missing_code); }\n  done := close_reader(h)?;\n  return Ok(v);\n}\n\npub run(work_code:Code) -> Result[Byte,Code] {\n  value := worker(work_code)?;\n  return Ok(value);\n}\n",
+      "bytes": 810,
+      "blob": "060f2684802c49aa5b2bd6559a776e4724c7327e",
+      "sha256": "f428e0f25e481f85820567a3080068be24d4024ca090c5d87dbe6235ba65203f",
+      "mode": "0600"
+    },
+    "source-post-LF": {
+      "utf8": "module pattern_scope_local;\npub domain Byte = 0..63;\npub domain Code = 0..63;\npub domain Wide = 0..255;\ndomain Done = 0..0;\nresource Reader using close_reader;\nopen_reader() -> Result[Reader,Code];\nread_reader(edit h:Reader) -> Result[Byte,Code];\nclose_reader(take h:Reader) -> Result[Done,Code];\n\nworker(work_code:Code) -> Result[Byte,Code] {\n  marker := work_code;\n  using keep lease := open_reader();\n  Ok(v) := read_reader(lease) else { return Err(work_code); }\n  done := close_reader(lease)?;\n  return Ok(v);\n}\n\npub fallback_trap(wide:Wide) -> Result[Byte,Code] {\n  using keep h := open_reader();\n  Ok(v) := read_reader(h) else { return Err(Code(wide)); }\n  done := close_reader(h)?;\n  return Ok(v);\n}\n\npub run(work_code:Code) -> Result[Byte,Code] {\n  value := worker(work_code)?;\n  return Ok(value);\n}\n\n",
+      "bytes": 809,
+      "blob": "e032b98087bcb1dd0822127bfc48c1225b3663c9",
+      "sha256": "f5d241f5f1285a05e423caf1159cf3c0ccb9759e291c46566d908ddb9a0dc606",
+      "mode": "0600"
+    },
+    "provider-baseline": {
+      "utf8": "# The representation is module-private because this is a resource.\nresource Reader handle:word\nprivate foreign trusted nounwind proc raw_open c vloop_open in handle?:word data?:word ok handle data err data\nprivate foreign trusted nounwind proc raw_read c vloop_read in handle:word data?:word ok handle data err handle data\nprivate foreign trusted nounwind proc raw_close c vloop_close in handle:word data?:word ok data err data\n\nproc open_reader in resource?:Reader data?:word ok resource data err data\n  locals handle:word\n  call raw_open handle data else refused\n  pack resource handle\n  return ok\nrefused:\n  return err\nend\n\nproc read_reader in resource:Reader data?:word ok resource data err resource data\n  locals handle:word\n  unpack resource handle\n  call raw_read handle data -> read_ok read_error\nread_ok:\n  pack resource handle\n  return ok\nread_error:\n  pack resource handle\n  return err\nend\n\nproc close_reader in resource:Reader data?:word ok data err data\n  locals handle:word\n  unpack resource handle\n  call raw_close handle data else failed\n  return ok\nfailed:\n  return err\nend\n",
+      "bytes": 1091,
+      "blob": "aa3cdb92e5f1d93ce57dcd991b9fdff7f07fb614",
+      "sha256": "55ed190a946e374c49430617779e64af197e9759cc7b527e6d551e0f69a1d5fa",
+      "mode": "0600"
+    },
+    "provider-post-LF": {
+      "utf8": "# The representation is module-private because this is a resource.\nresource Reader handle:word\nprivate foreign trusted nounwind proc raw_open c vloop_open in handle?:word data?:word ok handle data err data\nprivate foreign trusted nounwind proc raw_read c vloop_read in handle:word data?:word ok handle data err handle data\nprivate foreign trusted nounwind proc raw_close c vloop_close in handle:word data?:word ok data err data\n\nproc open_reader in resource?:Reader data?:word ok resource data err data\n  locals handle:word\n  call raw_open handle data else refused\n  pack resource handle\n  return ok\nrefused:\n  return err\nend\n\nproc read_reader in resource:Reader data?:word ok resource data err resource data\n  locals handle:word\n  unpack resource handle\n  call raw_read handle data -> read_ok read_error\nread_ok:\n  pack resource handle\n  return ok\nread_error:\n  pack resource handle\n  return err\nend\n\nproc close_reader in resource:Reader data?:word ok data err data\n  locals handle:word\n  unpack resource handle\n  call raw_close handle data else failed\n  return ok\nfailed:\n  return err\nend\n\n",
+      "bytes": 1092,
+      "blob": "2154b278e84e98e788c530e98a62b2adbd7123a6",
+      "sha256": "087b244822215f3af6468f9cd44caee7b77bf11bc3691a07b870494db0fac4c5",
+      "mode": "0600"
+    }
+  },
+  "selection": {
+    "function": 3,
+    "function_span": [
+      11,
+      1,
+      11,
+      7
+    ],
+    "statement": 2,
+    "head_span": [
+      14,
+      3,
+      14,
+      5
+    ]
+  },
+  "exact_facts": {
+    "status": "collected-internal",
+    "function_return_requires": [],
+    "loop": null,
+    "name_resolution": {},
+    "return_contract": {
+      "Result": [
+        "Byte",
+        "Code"
+      ]
+    },
+    "domains": {
+      "Byte": [
+        0,
+        63
+      ],
+      "Code": [
+        0,
+        63
+      ]
+    },
+    "core_admission": "not-run",
+    "boundary": "Internal observation only; source/provider/compiler/query freshness and public reply budgets unbound.",
+    "site": {
+      "function": {
+        "file": "lease_prefix.vive",
+        "ordinal": 3,
+        "name_span": [
+          11,
+          1,
+          11,
+          7
+        ],
+        "name": "worker"
+      },
+      "ordinal": 2,
+      "head_span": [
+        14,
+        3,
+        14,
+        5
+      ],
+      "kind": "pattern_bind"
+    },
+    "live": [
+      {
+        "function": {
+          "file": "lease_prefix.vive",
+          "ordinal": 3,
+          "name_span": [
+            11,
+            1,
+            11,
+            7
+          ],
+          "name": "worker"
+        },
+        "ordinal": 2,
+        "name_span": [
+          13,
+          14,
+          13,
+          19
+        ],
+        "name": "lease",
+        "type": "Reader",
+        "mode": null
+      }
+    ],
+    "bindings": [
+      {
+        "function": {
+          "file": "lease_prefix.vive",
+          "ordinal": 3,
+          "name_span": [
+            11,
+            1,
+            11,
+            7
+          ],
+          "name": "worker"
+        },
+        "ordinal": 2,
+        "name_span": [
+          13,
+          14,
+          13,
+          19
+        ],
+        "name": "lease",
+        "type": "Reader",
+        "mode": null
+      }
+    ],
+    "trap_duty": [
+      {
+        "owner": {
+          "function": {
+            "file": "lease_prefix.vive",
+            "ordinal": 3,
+            "name_span": [
+              11,
+              1,
+              11,
+              7
+            ],
+            "name": "worker"
+          },
+          "ordinal": 2,
+          "name_span": [
+            13,
+            14,
+            13,
+            19
+          ],
+          "name": "lease",
+          "type": "Reader",
+          "mode": null
+        },
+        "action": "close_reader",
+        "authority": "owning-caller"
+      }
+    ]
+  },
+  "worker_header": {
+    "status": "ok",
+    "installation": "865b5e815c8650e2206e69eae7a3e871f8c7dc37",
+    "runtime": {
+      "implementation": "cpython",
+      "version": [
+        3,
+        12,
+        7
+      ],
+      "isolated": 1,
+      "no_site": 1,
+      "dont_write_bytecode": 1,
+      "optimize": 0,
+      "flags": {
+        "bytes_warning": 0,
+        "debug": 0,
+        "dev_mode": false,
+        "dont_write_bytecode": 1,
+        "hash_randomization": 1,
+        "ignore_environment": 1,
+        "inspect": 0,
+        "int_max_str_digits": 4300,
+        "interactive": 0,
+        "isolated": 1,
+        "n_fields": 18,
+        "n_sequence_fields": 18,
+        "n_unnamed_fields": 0,
+        "no_site": 1,
+        "no_user_site": 1,
+        "optimize": 0,
+        "quiet": 0,
+        "safe_path": true,
+        "utf8_mode": 0,
+        "verbose": 0,
+        "warn_default_encoding": 0
+      },
+      "xoptions": {},
+      "import_paths": [
+        "/usr/lib/python312.zip",
+        "/usr/lib/python3.12",
+        "/usr/lib/python3.12/lib-dynload"
+      ],
+      "warnoptions": [],
+      "filesystem_encoding": "utf-8"
+    },
+    "configured_members": 43,
+    "loaded_members": [
+      "surface.compiler",
+      "surface.compiler.authored_sites",
+      "surface.compiler.byte_calls",
+      "surface.compiler.checking",
+      "surface.compiler.core_calls",
+      "surface.compiler.core_instances",
+      "surface.compiler.count_iteration",
+      "surface.compiler.custody_facts",
+      "surface.compiler.declarations",
+      "surface.compiler.failure_scopes",
+      "surface.compiler.host_schemas",
+      "surface.compiler.host_views",
+      "surface.compiler.inference",
+      "surface.compiler.model",
+      "surface.compiler.modules",
+      "surface.compiler.operation_bodies",
+      "surface.compiler.operation_body_units",
+      "surface.compiler.operation_branches",
+      "surface.compiler.operation_calls",
+      "surface.compiler.operation_emission",
+      "surface.compiler.operation_forwarding",
+      "surface.compiler.operation_lexical_source",
+      "surface.compiler.operation_lexical_units",
+      "surface.compiler.operation_literals",
+      "surface.compiler.operation_trees",
+      "surface.compiler.operation_units",
+      "surface.compiler.ownership",
+      "surface.compiler.parser",
+      "surface.compiler.pattern_bindings",
+      "surface.compiler.profiles",
+      "surface.compiler.projection_catalog",
+      "surface.compiler.readonly_views",
+      "surface.compiler.scope_origins",
+      "surface.tools.checked_snapshot",
+      "surface.tools.profile_data",
+      "surface.tools.sealed_query",
+      "surface.tools.worker"
+    ]
+  },
+  "worker_dependency_base": {
+    "kind": "internal-captured-scope-origins-dependencies/1",
+    "public_revision": false,
+    "capture": {
+      "installation": "865b5e815c8650e2206e69eae7a3e871f8c7dc37",
+      "member_count": 43,
+      "source_bytes": 493674,
+      "compiler_revision": "ba0f27482f8a913a232a682c556bafc95e1cc716",
+      "objects": [
+        [
+          "surface.compiler",
+          "a8d450c0d1c34caf2a600d6556b68f81a1f2f49e"
+        ],
+        [
+          "surface.compiler.authored_sites",
+          "cd6418605ec5b89e80e1065b6f3390bdb14a02f9"
+        ],
+        [
+          "surface.compiler.byte_adapters",
+          "82707f12e3a1bbef2ab095aa58f33e73627f4a69"
+        ],
+        [
+          "surface.compiler.byte_calls",
+          "f54b5449618a05574fd49653601d19ef77312fe7"
+        ],
+        [
+          "surface.compiler.checking",
+          "beadf9df5a3d95f52b5ab2c59d9382935d8c6bf8"
+        ],
+        [
+          "surface.compiler.core_calls",
+          "df857845462ee2a17d02ea52fa13259712f53d44"
+        ],
+        [
+          "surface.compiler.core_instances",
+          "78fe3c38f97eb5c787619733a7ff87bf93fc8879"
+        ],
+        [
+          "surface.compiler.count_iteration",
+          "521ba2cffe50b516646206873698d1fedb104ff8"
+        ],
+        [
+          "surface.compiler.custody_facts",
+          "580149d16a16476504acf0b3b2a331e00aa7e26d"
+        ],
+        [
+          "surface.compiler.declarations",
+          "8707e054366766cc885591d2a8056e9dfc9a1771"
+        ],
+        [
+          "surface.compiler.failure_scopes",
+          "1608a04cef11023ca34c7cb312829f04f9bdbd5e"
+        ],
+        [
+          "surface.compiler.host_schemas",
+          "3aeb226636419b94dc99189e557b599691469700"
+        ],
+        [
+          "surface.compiler.host_views",
+          "29fce5d0ca92e8ea44661bbafe5d7974003fa22e"
+        ],
+        [
+          "surface.compiler.inference",
+          "cf7db6ddb44ed7d361f18238c33b239e50362ead"
+        ],
+        [
+          "surface.compiler.lowering",
+          "79f16275288519ee6ce3c2ecb4de938650e31dec"
+        ],
+        [
+          "surface.compiler.model",
+          "deb7e40240680767f083cfdbdff5c412e4edfc70"
+        ],
+        [
+          "surface.compiler.modules",
+          "6b0506558ed3a3ca9215f39f8d5b046b8690507d"
+        ],
+        [
+          "surface.compiler.operation_bodies",
+          "4a47b1ccf82f75b31e3780bc4c64515651fb5a58"
+        ],
+        [
+          "surface.compiler.operation_body_units",
+          "7be28c3ba49c5c596d9362809cf610795e9ef5b2"
+        ],
+        [
+          "surface.compiler.operation_branches",
+          "dcc19afe3af8db2c08250097d759f21970c4cfd5"
+        ],
+        [
+          "surface.compiler.operation_calls",
+          "8c080a86257f3844a1702d5508cd3bb0bed86f2f"
+        ],
+        [
+          "surface.compiler.operation_emission",
+          "0eb8ef2ac4ef5cccf578d2c992c589b86bcfc19d"
+        ],
+        [
+          "surface.compiler.operation_forwarding",
+          "4364705fffc7a65d95e3718918505dcfa1de3ead"
+        ],
+        [
+          "surface.compiler.operation_lexical_source",
+          "b84b5656ca5363eb2fc8ce0a033ac782f0b061aa"
+        ],
+        [
+          "surface.compiler.operation_lexical_units",
+          "41cdf3fcb09cad3440809630e7da1127f715e679"
+        ],
+        [
+          "surface.compiler.operation_literals",
+          "349db128bc1b4739676bb802acee0ba53856c2da"
+        ],
+        [
+          "surface.compiler.operation_source",
+          "fc45b9b2d54541c2ff44b3e187db277a3ebfb54b"
+        ],
+        [
+          "surface.compiler.operation_trees",
+          "6a7a7c423cafb05c76f0ee883a71c7424e1ee5af"
+        ],
+        [
+          "surface.compiler.operation_units",
+          "948bc82f837b10fb7aaaa919bdc903f3321aee2d"
+        ],
+        [
+          "surface.compiler.ownership",
+          "70d65760b428c0adb7684d4b59f3c81560db4678"
+        ],
+        [
+          "surface.compiler.parser",
+          "233854f3bfb2dbf6e8bafd6d1f3b404e8c5400dc"
+        ],
+        [
+          "surface.compiler.pattern_bindings",
+          "764580531967d26f9de503a76584bc691f56aca3"
+        ],
+        [
+          "surface.compiler.profiles",
+          "177b9ac8551f4104ca02d94d08c6c7e8df17fae7"
+        ],
+        [
+          "surface.compiler.projection_catalog",
+          "060b7fa783049ced46c896393aa714b547c6982c"
+        ],
+        [
+          "surface.compiler.readonly_views",
+          "1e04a6f49d3b993c19b835a7b3036ed95d33929c"
+        ],
+        [
+          "surface.compiler.scope_origins",
+          "e9685ab45fe44b5d32b0df6405ef9bdf8f45abac"
+        ],
+        [
+          "surface.compiler.shared",
+          "ec2e0e1c3ff8b6d79cab8caef82d637fc7519d41"
+        ],
+        [
+          "surface.compiler.terminal_tails",
+          "88b6cf5803e97734fc9e43c5b2230da046884c97"
+        ],
+        [
+          "surface.compiler.variant_values",
+          "5c1ed5b65569d9a2007b28d36e85b1f1f17e3a54"
+        ],
+        [
+          "surface.tools.checked_snapshot",
+          "369cd54e2a03c70c76e0c042903d10fd2382ac05"
+        ],
+        [
+          "surface.tools.profile_data",
+          "d263b3788a793b035bb6d30f0d999b8953c81939"
+        ],
+        [
+          "surface.tools.sealed_query",
+          "091972361b7212cff22eff0493656db08f156a5f"
+        ],
+        [
+          "surface.tools.worker",
+          "f96296d864d66c7a50ed77a59451a8fdb1533a64"
+        ]
+      ]
+    },
+    "query": {
+      "artifact_blob": "720751b17e2af30bb204c480952f007eec9962aa",
+      "artifact_bytes": 37839408,
+      "build_record_blob": "94f750fb6cdd88930206e962e282fb6b2fd83474",
+      "historical_build": "540c6c0c66f4e9baa93104aa3425f636ea90939b",
+      "historical_Core_tree": "babafb062254710ec3592f853e8a8a4b1271777b",
+      "checked_queries": 2,
+      "requested_artifact": "/home/shahzad/~~/vive/docs/research/results/surface-custody-context/sealed-query/normal/inputs/declarations.elf",
+      "requested_build_record": "/home/shahzad/~~/vive/docs/research/results/surface-custody-context/integration/core-integration-private-groups/query-build-record.json",
+      "authority": "captured profile literals; same sealed read-only FD for both queries"
+    },
+    "source_profile": "readonly-bytes",
+    "source_graph_limits": {
+      "modules": 32,
+      "bytes": 262144,
+      "depth": 16,
+      "per_file_bytes": 65536
+    },
+    "limits": {
+      "max_bindings": 32,
+      "max_walk_entries": 8192,
+      "provider_files": 128,
+      "provider_bytes": 4194304,
+      "query_stdout": 33554432,
+      "query_stderr": 65536,
+      "query_seconds": 120
+    },
+    "trust": "Separate trusted loader/bootstrap, Python/stdlib, kernel exec/seals, dynamic runtime and source filesystem; historical build assertion is not source equivalence; no public basis or runtime/native theorem"
+  },
+  "worker_result_base": {
+    "status": "collected-internal-captured-bridge",
+    "query_admission": "checked-provider-observations",
+    "core_admission": "not-run",
+    "public_basis": false
+  },
+  "host_expected_interface": {
+    "procedures": [
+      {
+        "name": "open_reader",
+        "params": [],
+        "keyParams": [],
+        "orderParams": [],
+        "formals": [
+          {
+            "name": "resource",
+            "ty": {
+              "kind": "nominal",
+              "name": "Reader",
+              "arguments": []
+            },
+            "entry": false,
+            "ok": true,
+            "err": false,
+            "loanFrom": null
+          },
+          {
+            "name": "data",
+            "ty": {
+              "kind": "word"
+            },
+            "entry": false,
+            "ok": true,
+            "err": true,
+            "loanFrom": null
+          }
+        ]
+      },
+      {
+        "name": "read_reader",
+        "params": [],
+        "keyParams": [],
+        "orderParams": [],
+        "formals": [
+          {
+            "name": "resource",
+            "ty": {
+              "kind": "nominal",
+              "name": "Reader",
+              "arguments": []
+            },
+            "entry": true,
+            "ok": true,
+            "err": true,
+            "loanFrom": null
+          },
+          {
+            "name": "data",
+            "ty": {
+              "kind": "word"
+            },
+            "entry": false,
+            "ok": true,
+            "err": true,
+            "loanFrom": null
+          }
+        ]
+      },
+      {
+        "name": "close_reader",
+        "params": [],
+        "keyParams": [],
+        "orderParams": [],
+        "formals": [
+          {
+            "name": "resource",
+            "ty": {
+              "kind": "nominal",
+              "name": "Reader",
+              "arguments": []
+            },
+            "entry": true,
+            "ok": false,
+            "err": false,
+            "loanFrom": null
+          },
+          {
+            "name": "data",
+            "ty": {
+              "kind": "word"
+            },
+            "entry": false,
+            "ok": true,
+            "err": true,
+            "loanFrom": null
+          }
+        ]
+      }
+    ],
+    "nominals": [
+      {
+        "name": "Reader",
+        "params": [],
+        "resource": true,
+        "hostOwned": false,
+        "constructible": false,
+        "anchor": null,
+        "fields": []
+      }
+    ]
+  },
+  "host_snapshot_equation": {
+    "keys": [
+      "version",
+      "entry",
+      "sources",
+      "interface"
+    ],
+    "version": 1,
+    "entry": "case.provider",
+    "sources": "[[case.provider, inputs[call.provider_text].utf8]]",
+    "interface": "host_expected_interface",
+    "comparison": "Complete strict typed JSON snapshot; raw stdout is retained without rewriting. Raw Core JSON whitespace/key order is not a byte oracle."
+  },
+  "records": [
+    {
+      "id": "J01-healthy",
+      "mode": 0,
+      "root": "/tmp/vive-custody-owned-join-20261108-01/m0/healthy",
+      "source": "/tmp/vive-custody-owned-join-20261108-01/m0/healthy/sources/lease_prefix.vive",
+      "provider": "/tmp/vive-custody-owned-join-20261108-01/m0/healthy/providers/reader.vive",
+      "entry": "worker",
+      "selection": {
+        "function": 3,
+        "function_span": [
+          11,
+          1,
+          11,
+          7
+        ],
+        "statement": 2,
+        "head_span": [
+          14,
+          3,
+          14,
+          5
+        ]
+      },
+      "initial_source": "source-baseline",
+      "initial_provider": "provider-baseline",
+      "query_calls": [
+        {
+          "stage": "hostI0",
+          "provider_text": "provider-baseline",
+          "returncode": 0,
+          "stderr": ""
+        },
+        {
+          "stage": "hostI1",
+          "provider_text": "provider-baseline",
+          "returncode": 0,
+          "stderr": ""
+        }
+      ],
+      "predicted_host_snapshots": 2,
+      "predicted_workers": 1,
+      "predicted_worker_snapshots": 2,
+      "request": {
+        "schema": "internal-captured-bridge-request/1",
+        "source": "/tmp/vive-custody-owned-join-20261108-01/m0/healthy/sources/lease_prefix.vive",
+        "provider": "/tmp/vive-custody-owned-join-20261108-01/m0/healthy/providers/reader.vive",
+        "artifact": "/home/shahzad/~~/vive/docs/research/results/surface-custody-context/sealed-query/normal/inputs/declarations.elf",
+        "build_record": "/home/shahzad/~~/vive/docs/research/results/surface-custody-context/integration/core-integration-private-groups/query-build-record.json",
+        "selection": {
+          "function": 3,
+          "function_span": [
+            11,
+            1,
+            11,
+            7
+          ],
+          "statement": 2,
+          "head_span": [
+            14,
+            3,
+            14,
+            5
+          ]
+        }
+      },
+      "request_framing": {
+        "bytes": 595,
+        "blob": "ac2ff1234ebc3dd1da936dff53c02afc9f08d8e1",
+        "sha256": "0970c072d6084f4a70f47fb8f730112136da32ca4640889ae2df0972f4038be9"
+      },
+      "worker_dependency_values": {
+        "source": {
+          "requested": "/tmp/vive-custody-owned-join-20261108-01/m0/healthy/sources/lease_prefix.vive",
+          "canonical_entry": "/tmp/vive-custody-owned-join-20261108-01/m0/healthy/sources/lease_prefix.vive",
+          "files": [
+            {
+              "logical": "/tmp/vive-custody-owned-join-20261108-01/m0/healthy/sources/lease_prefix.vive",
+              "canonical": "/tmp/vive-custody-owned-join-20261108-01/m0/healthy/sources/lease_prefix.vive",
+              "bytes": 808,
+              "blob": "bf8fda7ff8a1a9338711f45113ec160016f559e1"
+            }
+          ]
+        },
+        "provider": {
+          "requested": "/tmp/vive-custody-owned-join-20261108-01/m0/healthy/providers/reader.vive",
+          "canonical_entry": "/tmp/vive-custody-owned-join-20261108-01/m0/healthy/providers/reader.vive",
+          "files": [
+            {
+              "canonical": "/tmp/vive-custody-owned-join-20261108-01/m0/healthy/providers/reader.vive",
+              "bytes": 1091,
+              "blob": "aa3cdb92e5f1d93ce57dcd991b9fdff7f07fb614"
+            }
+          ],
+          "interface_blob": "9873411f6c41adafcd74cb4395338108270662a5",
+          "interface_bytes": 1022
+        },
+        "selection": {
+          "function": 3,
+          "function_span": [
+            11,
+            1,
+            11,
+            7
+          ],
+          "statement": 2,
+          "head_span": [
+            14,
+            3,
+            14,
+            5
+          ]
+        },
+        "anchor": "/tmp/vive-custody-owned-join-20261108-01/m0/healthy/sources",
+        "origins": {
+          "kind": "internal-scope-origins/1",
+          "trace_authored_origins": true,
+          "parse_source_name": "lease_prefix.vive",
+          "checked_source_profile": "control"
+        }
+      },
+      "intervention": null,
+      "ordinary_legacy_revision": "dd5933d0bdf2bed4da8f7f240aaca87ad80d13ee",
+      "provider_revision": "e508495ea67c652859b0662a970e76e767730b07",
+      "worker_stdout_framing": {
+        "bytes": 9264,
+        "blob": "59fc72bfd9b2c6efd9d20c905d0ee618a9a5849b",
+        "sha256": "82d8157b1d741ed668afcbc5cda18fafe630a5d02fa9c65544fd489100f505f7"
+      },
+      "worker_returncode": 0,
+      "worker_stderr": "",
+      "expected": {
+        "kind": "returned-JoinedInspection",
+        "facts_reference": "exact-facts",
+        "legacy_fields": {
+          "entry": "worker",
+          "body": "{\n  marker := work_code;\n  using keep lease := open_reader();\n  Ok(v) := read_reader(lease) else { return Err(work_code); }\n  done := close_reader(lease)?;\n  return Ok(v);\n}",
+          "revision": "dd5933d0bdf2bed4da8f7f240aaca87ad80d13ee",
+          "provider_revision": "e508495ea67c652859b0662a970e76e767730b07",
+          "validation": "surface-check-passed",
+          "context_status": "checked-signatures"
+        },
+        "worker_result": "exact complete W",
+        "dependencies": "complete expected dependency value",
+        "no_public_basis": true
+      }
+    },
+    {
+      "id": "J02-unused",
+      "mode": 0,
+      "root": "/tmp/vive-custody-owned-join-20261108-01/m0/unused",
+      "source": "/tmp/vive-custody-owned-join-20261108-01/m0/unused/sources/lease_prefix.vive",
+      "provider": "/tmp/vive-custody-owned-join-20261108-01/m0/unused/providers/reader.vive",
+      "entry": "worker",
+      "selection": {
+        "function": 3,
+        "function_span": [
+          11,
+          1,
+          11,
+          7
+        ],
+        "statement": 2,
+        "head_span": [
+          14,
+          3,
+          14,
+          5
+        ]
+      },
+      "initial_source": "source-unused",
+      "initial_provider": "provider-baseline",
+      "query_calls": [
+        {
+          "stage": "hostI0",
+          "provider_text": "provider-baseline",
+          "returncode": 0,
+          "stderr": ""
+        },
+        {
+          "stage": "hostI1",
+          "provider_text": "provider-baseline",
+          "returncode": 0,
+          "stderr": ""
+        }
+      ],
+      "predicted_host_snapshots": 2,
+      "predicted_workers": 0,
+      "predicted_worker_snapshots": 0,
+      "request": {
+        "schema": "internal-captured-bridge-request/1",
+        "source": "/tmp/vive-custody-owned-join-20261108-01/m0/unused/sources/lease_prefix.vive",
+        "provider": "/tmp/vive-custody-owned-join-20261108-01/m0/unused/providers/reader.vive",
+        "artifact": "/home/shahzad/~~/vive/docs/research/results/surface-custody-context/sealed-query/normal/inputs/declarations.elf",
+        "build_record": "/home/shahzad/~~/vive/docs/research/results/surface-custody-context/integration/core-integration-private-groups/query-build-record.json",
+        "selection": {
+          "function": 3,
+          "function_span": [
+            11,
+            1,
+            11,
+            7
+          ],
+          "statement": 2,
+          "head_span": [
+            14,
+            3,
+            14,
+            5
+          ]
+        }
+      },
+      "request_framing": {
+        "bytes": 593,
+        "blob": "cf46c452d7aaec908de0eb0146757a6d42771bad",
+        "sha256": "253c4fe68ca694ebba140267957c80665d51bbcd8410530e771e23ed782bdf94"
+      },
+      "worker_dependency_values": null,
+      "intervention": null,
+      "ordinary_legacy_revision": "13472a98ef01ccc509d9bfc4430c7e731fb09cd0",
+      "provider_revision": "c641a76d734b7930e91263d93453e9d34fc01e8c",
+      "expected": {
+        "kind": "returned-JoinedInspection",
+        "facts": null,
+        "request": null,
+        "worker_result": null,
+        "dependencies": null,
+        "parent_object_calls": 0,
+        "parent_origin_index_calls": 0,
+        "legacy_fields": {
+          "entry": "worker",
+          "body": "{\n  marker := work_code;\n  using keep lease := open_reader();\n  Ok(v) := read_reader(lease) else { return Err(work_code); }\n  done := close_reader(lease)?;\n  return Ok(v);\n}",
+          "revision": "13472a98ef01ccc509d9bfc4430c7e731fb09cd0",
+          "provider_revision": "c641a76d734b7930e91263d93453e9d34fc01e8c",
+          "validation": "surface-check-failed",
+          "context_status": "unavailable-surface-check-failed",
+          "diagnostic": {
+            "code": "S_NAME",
+            "message": "unbound name missing_code",
+            "line": 21,
+            "column": 45,
+            "source": "lease_prefix.vive"
+          }
+        },
+        "legacy_absent": [
+          "context"
+        ]
+      }
+    },
+    {
+      "id": "J03-provider-drift",
+      "mode": 0,
+      "root": "/tmp/vive-custody-owned-join-20261108-01/m0/provider-drift",
+      "source": "/tmp/vive-custody-owned-join-20261108-01/m0/provider-drift/sources/lease_prefix.vive",
+      "provider": "/tmp/vive-custody-owned-join-20261108-01/m0/provider-drift/providers/reader.vive",
+      "entry": "worker",
+      "selection": {
+        "function": 3,
+        "function_span": [
+          11,
+          1,
+          11,
+          7
+        ],
+        "statement": 2,
+        "head_span": [
+          14,
+          3,
+          14,
+          5
+        ]
+      },
+      "initial_source": "source-baseline",
+      "initial_provider": "provider-baseline",
+      "query_calls": [
+        {
+          "stage": "hostI0",
+          "provider_text": "provider-baseline",
+          "returncode": 0,
+          "stderr": ""
+        },
+        {
+          "stage": "hostI1",
+          "provider_text": "provider-post-LF",
+          "returncode": 0,
+          "stderr": ""
+        }
+      ],
+      "predicted_host_snapshots": 2,
+      "predicted_workers": 1,
+      "predicted_worker_snapshots": 2,
+      "request": {
+        "schema": "internal-captured-bridge-request/1",
+        "source": "/tmp/vive-custody-owned-join-20261108-01/m0/provider-drift/sources/lease_prefix.vive",
+        "provider": "/tmp/vive-custody-owned-join-20261108-01/m0/provider-drift/providers/reader.vive",
+        "artifact": "/home/shahzad/~~/vive/docs/research/results/surface-custody-context/sealed-query/normal/inputs/declarations.elf",
+        "build_record": "/home/shahzad/~~/vive/docs/research/results/surface-custody-context/integration/core-integration-private-groups/query-build-record.json",
+        "selection": {
+          "function": 3,
+          "function_span": [
+            11,
+            1,
+            11,
+            7
+          ],
+          "statement": 2,
+          "head_span": [
+            14,
+            3,
+            14,
+            5
+          ]
+        }
+      },
+      "request_framing": {
+        "bytes": 609,
+        "blob": "0e51c466873650a37fcd61678bb9859e95d05b95",
+        "sha256": "053104e075a89a9f72f6dd8722621acf74dda05db127c34f04e8b4c657267034"
+      },
+      "worker_dependency_values": {
+        "source": {
+          "requested": "/tmp/vive-custody-owned-join-20261108-01/m0/provider-drift/sources/lease_prefix.vive",
+          "canonical_entry": "/tmp/vive-custody-owned-join-20261108-01/m0/provider-drift/sources/lease_prefix.vive",
+          "files": [
+            {
+              "logical": "/tmp/vive-custody-owned-join-20261108-01/m0/provider-drift/sources/lease_prefix.vive",
+              "canonical": "/tmp/vive-custody-owned-join-20261108-01/m0/provider-drift/sources/lease_prefix.vive",
+              "bytes": 808,
+              "blob": "bf8fda7ff8a1a9338711f45113ec160016f559e1"
+            }
+          ]
+        },
+        "provider": {
+          "requested": "/tmp/vive-custody-owned-join-20261108-01/m0/provider-drift/providers/reader.vive",
+          "canonical_entry": "/tmp/vive-custody-owned-join-20261108-01/m0/provider-drift/providers/reader.vive",
+          "files": [
+            {
+              "canonical": "/tmp/vive-custody-owned-join-20261108-01/m0/provider-drift/providers/reader.vive",
+              "bytes": 1091,
+              "blob": "aa3cdb92e5f1d93ce57dcd991b9fdff7f07fb614"
+            }
+          ],
+          "interface_blob": "9873411f6c41adafcd74cb4395338108270662a5",
+          "interface_bytes": 1022
+        },
+        "selection": {
+          "function": 3,
+          "function_span": [
+            11,
+            1,
+            11,
+            7
+          ],
+          "statement": 2,
+          "head_span": [
+            14,
+            3,
+            14,
+            5
+          ]
+        },
+        "anchor": "/tmp/vive-custody-owned-join-20261108-01/m0/provider-drift/sources",
+        "origins": {
+          "kind": "internal-scope-origins/1",
+          "trace_authored_origins": true,
+          "parse_source_name": "lease_prefix.vive",
+          "checked_source_profile": "control"
+        }
+      },
+      "intervention": {
+        "stage": "after real CompletedProcess retained and full expected W admitted; before run_worker wrapper returns",
+        "path": "/tmp/vive-custody-owned-join-20261108-01/m0/provider-drift/providers/reader.vive",
+        "operation": "append exact LF with checked no-follow owned FD",
+        "before": "provider-baseline",
+        "after": "provider-post-LF",
+        "post_identity": {
+          "dev_ino": "same checked file",
+          "mode": "0600",
+          "size": 1092,
+          "timestamps": "record actual; do not predict equality"
+        }
+      },
+      "ordinary_legacy_revision": "f28ad097c32cbb35d30372f6de55404f44d89ed6",
+      "provider_revision": "83c30af3ce9ea833796b0d906a872bed07d6fbb4",
+      "worker_stdout_framing": {
+        "bytes": 9320,
+        "blob": "910fbdc6dfe8c3a98bb6a1dac157e81c3b2147b9",
+        "sha256": "603c48fa53e3797865e4b8d0abf755a08212c9b8d46726f899f163af8828c24f"
+      },
+      "worker_returncode": 0,
+      "worker_stderr": "",
+      "expected": {
+        "kind": "raise",
+        "exception": "SnapshotUnavailable",
+        "reason": "provider-changed",
+        "JoinedInspection_returned": false,
+        "graph_final_check_reached": false,
+        "raw_worker_W": "retained privately, not returned joined facts"
+      }
+    },
+    {
+      "id": "J04-source-drift",
+      "mode": 0,
+      "root": "/tmp/vive-custody-owned-join-20261108-01/m0/source-drift",
+      "source": "/tmp/vive-custody-owned-join-20261108-01/m0/source-drift/sources/lease_prefix.vive",
+      "provider": "/tmp/vive-custody-owned-join-20261108-01/m0/source-drift/providers/reader.vive",
+      "entry": "worker",
+      "selection": {
+        "function": 3,
+        "function_span": [
+          11,
+          1,
+          11,
+          7
+        ],
+        "statement": 2,
+        "head_span": [
+          14,
+          3,
+          14,
+          5
+        ]
+      },
+      "initial_source": "source-baseline",
+      "initial_provider": "provider-baseline",
+      "query_calls": [
+        {
+          "stage": "hostI0",
+          "provider_text": "provider-baseline",
+          "returncode": 0,
+          "stderr": ""
+        },
+        {
+          "stage": "hostI1",
+          "provider_text": "provider-baseline",
+          "returncode": 0,
+          "stderr": ""
+        }
+      ],
+      "predicted_host_snapshots": 2,
+      "predicted_workers": 1,
+      "predicted_worker_snapshots": 2,
+      "request": {
+        "schema": "internal-captured-bridge-request/1",
+        "source": "/tmp/vive-custody-owned-join-20261108-01/m0/source-drift/sources/lease_prefix.vive",
+        "provider": "/tmp/vive-custody-owned-join-20261108-01/m0/source-drift/providers/reader.vive",
+        "artifact": "/home/shahzad/~~/vive/docs/research/results/surface-custody-context/sealed-query/normal/inputs/declarations.elf",
+        "build_record": "/home/shahzad/~~/vive/docs/research/results/surface-custody-context/integration/core-integration-private-groups/query-build-record.json",
+        "selection": {
+          "function": 3,
+          "function_span": [
+            11,
+            1,
+            11,
+            7
+          ],
+          "statement": 2,
+          "head_span": [
+            14,
+            3,
+            14,
+            5
+          ]
+        }
+      },
+      "request_framing": {
+        "bytes": 605,
+        "blob": "d438285a4d250dd870e790711c82d334ceb2c1e6",
+        "sha256": "fb8b0c5476db72dfed01ac0fd1925569159ecb8477e7bd62b2030cbbc8653bdc"
+      },
+      "worker_dependency_values": {
+        "source": {
+          "requested": "/tmp/vive-custody-owned-join-20261108-01/m0/source-drift/sources/lease_prefix.vive",
+          "canonical_entry": "/tmp/vive-custody-owned-join-20261108-01/m0/source-drift/sources/lease_prefix.vive",
+          "files": [
+            {
+              "logical": "/tmp/vive-custody-owned-join-20261108-01/m0/source-drift/sources/lease_prefix.vive",
+              "canonical": "/tmp/vive-custody-owned-join-20261108-01/m0/source-drift/sources/lease_prefix.vive",
+              "bytes": 808,
+              "blob": "bf8fda7ff8a1a9338711f45113ec160016f559e1"
+            }
+          ]
+        },
+        "provider": {
+          "requested": "/tmp/vive-custody-owned-join-20261108-01/m0/source-drift/providers/reader.vive",
+          "canonical_entry": "/tmp/vive-custody-owned-join-20261108-01/m0/source-drift/providers/reader.vive",
+          "files": [
+            {
+              "canonical": "/tmp/vive-custody-owned-join-20261108-01/m0/source-drift/providers/reader.vive",
+              "bytes": 1091,
+              "blob": "aa3cdb92e5f1d93ce57dcd991b9fdff7f07fb614"
+            }
+          ],
+          "interface_blob": "9873411f6c41adafcd74cb4395338108270662a5",
+          "interface_bytes": 1022
+        },
+        "selection": {
+          "function": 3,
+          "function_span": [
+            11,
+            1,
+            11,
+            7
+          ],
+          "statement": 2,
+          "head_span": [
+            14,
+            3,
+            14,
+            5
+          ]
+        },
+        "anchor": "/tmp/vive-custody-owned-join-20261108-01/m0/source-drift/sources",
+        "origins": {
+          "kind": "internal-scope-origins/1",
+          "trace_authored_origins": true,
+          "parse_source_name": "lease_prefix.vive",
+          "checked_source_profile": "control"
+        }
+      },
+      "intervention": {
+        "stage": "after real CompletedProcess retained and full expected W admitted; before run_worker wrapper returns",
+        "path": "/tmp/vive-custody-owned-join-20261108-01/m0/source-drift/sources/lease_prefix.vive",
+        "operation": "append exact LF with checked no-follow owned FD",
+        "before": "source-baseline",
+        "after": "source-post-LF",
+        "post_identity": {
+          "dev_ino": "same checked file",
+          "mode": "0600",
+          "size": 809,
+          "timestamps": "record actual; do not predict equality"
+        }
+      },
+      "ordinary_legacy_revision": "07c1ac0041c969b4302b73258e53ae29b9600102",
+      "provider_revision": "2f3dbea00ead413ccefd5c730265b0ddfd047ac5",
+      "worker_stdout_framing": {
+        "bytes": 9304,
+        "blob": "82415ceef08fa5116a1e6ffefa63fe0bd3a1e4d4",
+        "sha256": "f44d9adad4515e4a2bf036305d023510292b8d2438a0c4a240491294d089bd3f"
+      },
+      "worker_returncode": 0,
+      "worker_stderr": "",
+      "expected": {
+        "kind": "raise",
+        "exception": "EditError",
+        "code": "E_STALE",
+        "message": "Surface source changed during inspection",
+        "JoinedInspection_returned": false,
+        "host_provider_refresh": "complete equal baseline",
+        "graph_final_check_reached": true,
+        "raw_worker_W": "retained privately, not returned joined facts"
+      }
+    }
+  ],
+  "counts": {
+    "join_calls": 4,
+    "ordinary_host_checks": 4,
+    "workers_predicted": 3,
+    "host_snapshots_predicted": 8,
+    "worker_snapshot_attempts_predicted": 6,
+    "total_query_children_predicted": 14,
+    "worker_reported_observations_conditional_from_raw_W": 6,
+    "returned_join_successes": 1,
+    "returned_semantic_failures": 1,
+    "final_drift_exceptions": 2,
+    "independent_worker_inner_count": null
+  },
+  "unselected": {
+    "controller": null,
+    "producing_HEAD": null,
+    "current_parent_closure": null,
+    "parent_runtime_with_fresh_pycache_prefix": null,
+    "live_file_identities": null,
+    "Root_execution_approval": null
+  },
+  "limits": [
+    "Original completed eight/two worker gates unchanged.",
+    "Normal first slice only; optimized full-flow unrun.",
+    "Complete worker W assembled by copying worker_dependency_base, replacing only case.worker_dependency_values, adding exact_facts to worker_result_base and using worker_header. Canonical UTF8 sorted compact JSON plus one LF matches worker_stdout_framing.",
+    "All full Ws must remain <=16384; host snapshot transport has its separately selected32MiB stdout/64KiB stderr/120s bounds.",
+    "Legacy success fields are selected invariants; this is not a new complete ordinary-context oracle or public response schema.",
+    "Equal-source-revision/interface-only drift and entry-alias retarget are not actual gate actors."
+  ]
+}

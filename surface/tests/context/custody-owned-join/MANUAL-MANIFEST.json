@@ -1,0 +1,30 @@
+{
+  "schema": "owned-join-manual-seal/1",
+  "status": "source/data only; no controller implementation or target imports/execution",
+  "files": [
+    {
+      "path": "PLAN.md",
+      "bytes": 9216,
+      "blob": "a3c6be8611b23082e2ed883c4447f50004744e1e",
+      "sha256": "2f76798980ed543e1ced9d8e016ee898c02a6649d77746b64f21b723af3821ac"
+    },
+    {
+      "path": "DATA.json",
+      "bytes": 42155,
+      "blob": "2b56f4ff1077376f071a497ec2465202eb522827",
+      "sha256": "48f0b867d821ba7da3d9d1f8328a9adbabb383ed3e084c27810e69f00de50ed0"
+    },
+    {
+      "path": "SOURCE-PINS.json",
+      "bytes": 4432,
+      "blob": "f723d0cc6756c7182e2c99415538d97f1b361e72",
+      "sha256": "7053d0657dbda62f6123bf75f12d6660e1b178d3b01c985c122b962b5353902e"
+    }
+  ],
+  "join_calls": 4,
+  "workers_predicted": 3,
+  "host_snapshots_predicted": 8,
+  "worker_snapshots_predicted": 6,
+  "total_query_children_predicted": 14,
+  "independent_inner_count": null
+}

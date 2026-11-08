@@ -1,0 +1,106 @@
+{
+  "schema": "Root-owned-join-controller-precode-controls/1",
+  "owner": "Shahzad/Codex",
+  "frozen_at": "2026-11-08T08:38:02.483610+00:00",
+  "status": "independent controller effects cases before controller source; unrun",
+  "scope": "Use simulated controller effects only. No actual Source/provider/query/worker execution or qualification in these controls. Adapt harness names to reviewed source without changing these expected behaviors.",
+  "groups": [
+    {
+      "id": "G01",
+      "case": "existing output or case root",
+      "expected": [
+        "refuse without overwrite",
+        "no target imports or query/worker/capture",
+        "no original input mutation"
+      ]
+    },
+    {
+      "id": "G02",
+      "case": "initial selected code/runtime/tool/input identity mismatch",
+      "expected": [
+        "fail before target imports and new case execution",
+        "no query/worker/capture",
+        "preserve the selected mismatch as first cause"
+      ]
+    },
+    {
+      "id": "G03",
+      "case": "simulated complete four-case sequence",
+      "expected": {
+        "join_calls": 4,
+        "host_snapshots": 8,
+        "workers_completed": 3,
+        "complete_worker_frames_admitted": 3,
+        "planned_writes": 2,
+        "returned_join_successes": 1,
+        "returned_source_failures": 1,
+        "expected_drift_exceptions": 2,
+        "case_order": [
+          "J01-healthy",
+          "J02-unused",
+          "J03-provider-drift",
+          "J04-source-drift"
+        ],
+        "independent_worker_inner_count": null,
+        "source_failure_has_facts_request_worker_dependencies": false
+      }
+    },
+    {
+      "id": "G04",
+      "case": "worker bad return code, stderr or complete frame mismatch",
+      "expected": [
+        "save exact received raw streams before admission failure",
+        "do not perform planned write",
+        "do not call later case or claim expected drift",
+        "retain the first protocol failure",
+        "no fallback or retry"
+      ]
+    },
+    {
+      "id": "G05",
+      "case": "successful worker then exact selected owned-file LF write",
+      "expected": [
+        "complete expected worker frame admitted before intervention",
+        "only selected case file changes once",
+        "require complete before bytes and no-follow owned descriptor identity/mode",
+        "retain exact post bytes and real identity",
+        "wrong exception type/reason or missing second host observation fails the case"
+      ]
+    },
+    {
+      "id": "G06",
+      "case": "injected write/receipt failure before expected freshness exception",
+      "expected": [
+        "preserve actual OSError or receipt cause",
+        "do not relabel it as expected provider-changed or E_STALE",
+        "stop further actors",
+        "no retry, restoration or additional planned write"
+      ]
+    },
+    {
+      "id": "G07",
+      "case": "invalid unused body unexpectedly invokes object/origin/worker work or returns facts",
+      "expected": [
+        "fail controller accounting even if a legacy S_NAME is also present",
+        "do not count suppressed work as completed query evidence",
+        "do not execute later actors"
+      ]
+    },
+    {
+      "id": "G08",
+      "case": "first actor failure followed by final guard/report failure",
+      "expected": [
+        "first actor cause remains first",
+        "later guard or receipt errors remain separately secondary",
+        "no next actor",
+        "exact partial worker/request/stdin evidence remains available when recorded",
+        "never convert partial or missing receipts into success"
+      ]
+    }
+  ],
+  "constraints": [
+    "Root reviews source before adapting/running a checker.",
+    "No expected result is inferred from compiler or new target output.",
+    "Pure controls establish controller logic only, not Linux ownership or Source/native behavior."
+  ]
+}

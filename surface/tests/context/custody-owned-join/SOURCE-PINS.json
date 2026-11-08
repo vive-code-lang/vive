@@ -1,0 +1,116 @@
+{
+  "schema": "owned-join-proposed-source-pins/1",
+  "status": "source/data review; not a launch grant",
+  "join_publication": "23276d3be804a29f2ea4f2aea2373e89cf22acb7",
+  "current_parent_files": [
+    {
+      "path": "surface/tools/custody_inspection.py",
+      "bytes": 6708,
+      "blob": "3c59ba95f2b49913d01e6395d3312aa7da9c4b07",
+      "sha256": "ffe1e1e3ac710769d9a6f100c709b19b6cb7d3dc56176186e5b2d2e91d828d3b"
+    },
+    {
+      "path": "surface/tools/custody_provider.py",
+      "bytes": 4145,
+      "blob": "e4c789ff553211539f2840908d89b7a8928ec53e",
+      "sha256": "46f57ba47fe769e7d37e22b8c9eceb8f797fdb53a1d5b7f5abce98f8df5b599b"
+    },
+    {
+      "path": "surface/tools/custody_dependencies.py",
+      "bytes": 8293,
+      "blob": "c16787891792a16fa8c9bcc8f18c0aabe6bc02cf",
+      "sha256": "d61a9b01020c27694790fccc03c212f97505b9b5062372f4af67c8ca979f7297"
+    },
+    {
+      "path": "surface/tools/custody_observation.py",
+      "bytes": 14288,
+      "blob": "ecb1c7df56a19373bb27d6e88a18bc6ac7064d76",
+      "sha256": "e26bc2961e05a3c972424256746ec0f34785bd02fee483bcf9ee204836ec3f69"
+    },
+    {
+      "path": "surface/tools/custody_runner.py",
+      "bytes": 10309,
+      "blob": "8e93e2490b01ccb11307f210f1facc58b5666a2b",
+      "sha256": "5c6dfaab0e17fb9c2bcf45f0442ddd9eb75e2a67bc0feaf227d7fe90e4935f7b"
+    },
+    {
+      "path": "surface/tools/custody_selection.py",
+      "bytes": 4362,
+      "blob": "83c77d837ce54b9f2357e13fb560ad864b6975d3",
+      "sha256": "526cc778505f82b833509046659e83136eb149befb03b68d7deea00aa5feb790"
+    },
+    {
+      "path": "surface/tools/linux_processes.py",
+      "bytes": 4686,
+      "blob": "ac4b2db41d7bb290bc9c78144357560458f64e59",
+      "sha256": "8525298bea704c03acedb705b68ce564731089f61eddacaf31d350f70ef32841"
+    },
+    {
+      "path": "surface/tools/sealed_query.py",
+      "bytes": 11638,
+      "blob": "fa8a21db7f1b72e3a56a4c2326ce509cf0f8fdbf",
+      "sha256": "fba77dda26267a4abe5b51ca84db0bd0f9bd03138f2aad74f9a16f0d16afb81e"
+    },
+    {
+      "path": "surface/tools/source_file.py",
+      "bytes": 777,
+      "blob": "543ee5a35ea05935debfaf9112b50777dd97b509",
+      "sha256": "3760e5668efc76f2d7f3256d07c27532a7a8f82eeb9317f7584d8b15f44b5e0f"
+    },
+    {
+      "path": "surface/tools/resource_edit.py",
+      "bytes": 7422,
+      "blob": "d49bee5b4599a96be468dd76b8ed25a387c9c3d7",
+      "sha256": "69ca570af7c41c2aa8279b26a90788dd62d5f004af57436042aa0f01f6707758"
+    },
+    {
+      "path": "surface/tools/edit.py",
+      "bytes": 9442,
+      "blob": "fce42b92d78fdb7a4220080c4ffb4da27861f861",
+      "sha256": "eab090b3cdcf0c2ad829457a666e4db98664f1ee87b45d9a689e944eaa8ccf73"
+    },
+    {
+      "path": "surface/compiler/modules.py",
+      "bytes": 30889,
+      "blob": "87406a2b4edda5601740f7d44820a19c74afd2bb",
+      "sha256": "7b42fa5cababcf69273b3df822977a64c5e637a71c1714d490900b22a9607948"
+    }
+  ],
+  "parent_full_closure_approval": null,
+  "parent_query_child_source": {
+    "utf8": "import os,sys; os.execve(int(sys.argv[1]), ['declarations','--snapshot',sys.argv[2]], {'LC_ALL':'C','TZ':'UTC'})",
+    "bytes": 112,
+    "blob": "f4a5532b169691faa708b2ba0b68ce7eb03b6267",
+    "sha256": "a9e0775faf9c1ea7353ca6fca32953ebb88fc87b630a9c3ec84b902ef2a7a4f1"
+  },
+  "historical_worker": {
+    "bytes": 14443,
+    "blob": "f96296d864d66c7a50ed77a59451a8fdb1533a64"
+  },
+  "historical_worker_query_helper": {
+    "bytes": 11606,
+    "blob": "091972361b7212cff22eff0493656db08f156a5f"
+  },
+  "host_query_helper": {
+    "bytes": 11638,
+    "blob": "fa8a21db7f1b72e3a56a4c2326ce509cf0f8fdbf",
+    "difference": "Linux conditional _SEALS initialization only; independently selected source, no equivalence assertion"
+  },
+  "query": {
+    "bytes": 37839408,
+    "blob": "720751b17e2af30bb204c480952f007eec9962aa",
+    "owner_bytes": 106884,
+    "owner_blob": "94f750fb6cdd88930206e962e282fb6b2fd83474",
+    "historical_build": "540c6c0c66f4e9baa93104aa3425f636ea90939b"
+  },
+  "parent_runtime_probe": {
+    "path": "/tmp/vive-owned-join-parent-runtime-20261108-01.json",
+    "bytes": 595,
+    "blob": "7822cdd0ad6bc731ef2ea8561df778030805ca9f",
+    "sha256": "cb06a5f67940c72d45effdc5124111fd91c99199930a4dfb2517ed66a0de6836",
+    "scope": "Root stdlib-only observation, no repository/query/worker execution"
+  },
+  "output_root": "/tmp/vive-custody-owned-join-gate-20261108-01",
+  "controller_revision": null,
+  "Root_execution_approval": null
+}
