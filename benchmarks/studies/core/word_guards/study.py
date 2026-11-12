@@ -1,6 +1,7 @@
 """Compare ordinary Core calls and inline exact shifts through the public ABI."""
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 import random
@@ -19,18 +20,49 @@ def run(*args, stdout=subprocess.PIPE):
     return subprocess.run(args, stdout=stdout, text=True, check=True).stdout
 
 
+def time_bounds(out, source, procedure, pairs):
+    from benchmarks.build import lake_for
+    from benchmarks.studies.core.pass_actor import build
+    core = ROOT/'core'
+    actor = out/'actor'
+    actor.mkdir()
+    clock = build(actor, core, package='wordGuardClock', module='Clock', program='clock',
+                  source=(HERE/'Clock.lean').read_text(), lake=lake_for(core, None))
+    rng = random.Random(101)
+    samples = {'normal': [], 'forced': []}
+    witnesses = {}
+    for block in range(pairs + 1):
+        order = list(samples)
+        rng.shuffle(order)
+        for mode in order:
+            elapsed, proved = map(int, run(clock, source, procedure, mode, '200').split())
+            witnesses[mode] = proved
+            if block:
+                samples[mode].append(elapsed / 200)
+    (out/'samples.json').write_text(json.dumps(dict(samples=samples, proved=witnesses))+'\n')
+    print({key: statistics.median(v) for key, v in samples.items()}, witnesses)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('output', type=Path, nargs='?')
     parser.add_argument('--pairs', type=int, default=31)
     parser.add_argument('--entry', choices=['left', 'keep'], default='left')
+    parser.add_argument('--bounds', nargs=2, metavar=('CORE_FILE', 'PROCEDURE'),
+                        help='measure normal versus forced range analysis on an admitted procedure')
     args = parser.parse_args()
+    sys.path.insert(0, str(ROOT))
+    if sys.platform == 'darwin':
+        os.environ.setdefault('MACOSX_DEPLOYMENT_TARGET', '14.0')
     if args.output:
         out = args.output.resolve()
         out.mkdir(parents=True)
     else:
         out = Path(tempfile.mkdtemp(prefix='vive-shift-'))
     print(f'Shift artifacts in {out}', flush=True)
+    if args.bounds:
+        time_bounds(out, *args.bounds, args.pairs)
+        return
     inline = out/'inline.vive'
     run(ROOT/'surface/vive', 'emit-core-export', SOURCE, '--entry', args.entry, '--output', inline)
     native = ROOT/'benchmarks/native'

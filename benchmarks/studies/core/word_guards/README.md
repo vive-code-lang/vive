@@ -16,3 +16,10 @@ python3 benchmarks/studies/core/word_guards/study.py /tmp/shift-constant --entry
 
 The explicit Surface client exposes a tagged `Reply` through the ordinary provider
 interface. Numeric `<<` traps on refusal. Each interface retains its own outcome.
+
+Use `./benchmarks/bench study core-exact-shift --bounds CORE_FILE PROCEDURE`
+to time range analysis and comparison queries **inside the native compiler**.
+The observer admits and optimizes the file before starting the clock, then runs
+200 iterations per observation on the same procedure. The normal arm reuses
+production scheduling. The forced arm also solves procedures that normally skip
+range analysis. Its witness counts decisions proved by this analysis alone.
