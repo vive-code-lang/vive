@@ -6,6 +6,17 @@ when present, and `active_work` in [PROGRESS.json](PROGRESS.json). Preserve peer
 coordinate overlapping Core work. Completed history is retained in Git and the
 [history index](history/README.md), rather than repeated as stale next steps here.
 
+## Priority correctness correction
+
+A contextual-literal overflow defect is confirmed in current lowering: Small0..10
+`n+U` with n=1 and `n*2^63` with n=2 wrongly return success0. Both must trap.
+Operation constants can exceed their contextual domain; inferred operand type
+alone does not bound such constants. Fix this before bitwise implementation.
+The informed regression freeze is `e2675b235` under
+[contextual-literals](tests/numeric/contextual-literals/CONTRACT.md). Preserve
+pre-fix wrong observations and independently authored controls. Existing finite
+qualification below remains historical evidence, not coverage of this new defect.
+
 ## Current checkpoint — November 12, 2026
 
 S-NUMERIC-002 now adds checked nonnegative /,% using existing Core divmod.
