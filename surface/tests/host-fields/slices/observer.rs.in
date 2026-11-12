@@ -1,0 +1,44 @@
+#![allow(dead_code)]
+#![deny(unsafe_op_in_unsafe_fn)]
+use std::{cell::Cell,rc::Rc};
+mod generated{include!("generated-observed.rs");}
+#[derive(Clone,Copy)]struct Event{kind:u8,value:u64}
+struct Trace{events:Cell<[Event;6]>,count:Cell<usize>,dynamic:bool}
+impl Trace{
+ fn reset(&self){self.events.set([Event{kind:0,value:0};6]);self.count.set(0);}
+ fn record(&self,kind:u8,value:u64){let n=self.count.get();assert!(n<6,"trace overflow");let mut e=self.events.get();e[n]=Event{kind,value};self.events.set(e);self.count.set(n+1);}
+ fn json(&self)->String{let mut out=Vec::new();for e in self.events.get().into_iter().take(self.count.get()){
+  let name=match e.kind{1=>"Order.conditions",2=>"Condition.fields",3=>"Condition.desc",4=>"Store.rows",5=>"Row.value",6=>"Row.ready",7=>"Store.mirrors",8=>"Twin.value",9=>"Twin.ready",_=>panic!("event")};
+  let text=if self.dynamic&&e.kind==5{format!("{}={}",name,e.value)}else if self.dynamic&&e.kind==6{format!("{}={}",name,e.value==1)}else{name.to_owned()};out.push(format!("\"{}\"",text));
+ }format!("[{}]",out.join(","))}
+}
+struct Condition{fields:Vec<String>,desc:bool,trace:Rc<Trace>}
+struct Order{conditions:Vec<Condition>,trace:Rc<Trace>}
+#[derive(Clone,Copy)]struct LeafData{value:u64,ready:bool,dynamic:bool,sequence:[u64;2]}
+struct Row{data:LeafData,cursor:Cell<usize>,trace:Rc<Trace>}
+struct Twin{data:LeafData,trace:Rc<Trace>}
+struct Store{rows:Vec<Row>,mirrors:Vec<Twin>,trace:Rc<Trace>}
+struct Binding;
+impl generated::Host for Binding{
+@HOST_IMPL@
+}
+#[derive(Clone,Copy)]struct ConditionData{fields:&'static[&'static str],desc:bool}
+struct Case{n:u64,conditions:&'static[ConditionData],rows:&'static[LeafData],mirrors:&'static[LeafData],dynamic:bool}
+const CASES:&[Case]=&[
+@CASES@
+];
+fn main(){
+ let i:usize=std::env::args().nth(1).expect("index").parse().expect("numeric index");let c=&CASES[i];
+ let trace=Rc::new(Trace{events:Cell::new([Event{kind:0,value:0};6]),count:Cell::new(0),dynamic:c.dynamic});
+ let order=Order{conditions:c.conditions.iter().map(|d|Condition{fields:d.fields.iter().map(|s|s.to_string()).collect(),desc:d.desc,trace:trace.clone()}).collect(),trace:trace.clone()};
+ let store=Store{rows:c.rows.iter().map(|d|Row{data:*d,cursor:Cell::new(0),trace:trace.clone()}).collect(),mirrors:c.mirrors.iter().map(|d|Twin{data:*d,trace:trace.clone()}).collect(),trace:trace.clone()};
+ trace.reset();for row in &store.rows{row.cursor.set(0);}
+ let safe=generated::evaluate::<Binding>(@ARG@,c.n);let safe_trace=trace.json();
+ trace.reset();for row in &store.rows{row.cursor.set(0);}
+ let (ok,word)=generated::observe_raw::<Binding>(@ARG@,c.n);let raw_trace=trace.json();
+ let unchanged=order.conditions.len()==c.conditions.len()&&order.conditions.iter().zip(c.conditions).all(|(a,b)|a.desc==b.desc&&a.fields.iter().map(String::as_str).eq(b.fields.iter().copied()))
+  &&store.rows.len()==c.rows.len()&&store.rows.iter().zip(c.rows).all(|(a,b)|a.data.value==b.value&&a.data.ready==b.ready&&a.data.sequence==b.sequence)
+  &&store.mirrors.len()==c.mirrors.len()&&store.mirrors.iter().zip(c.mirrors).all(|(a,b)|a.data.value==b.value&&a.data.ready==b.ready);
+ let value=match safe{Some(n)=>n.to_string(),None=>"null".to_owned()};
+ println!("{{\"safe\":{{\"ok\":{},\"value\":{}}},\"raw\":{{\"ok\":{},\"word\":{}}},\"safe_trace\":{},\"raw_trace\":{},\"unchanged_projected_input\":{}}}",safe.is_some(),value,ok,word,safe_trace,raw_trace,unchanged);
+}
