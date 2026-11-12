@@ -23,11 +23,10 @@ class SourceContracts(unittest.TestCase):
             ('pub f(n:N)->N { if n == 0 { return n; } }', 'S_RETURN'),
             ('domain Other = 0..10; pub f(n:N)->Other { return n; }', 'S_TYPE'),
             ('domain Signed = -1..10;', 'S_UNSUPPORTED'),
-            ('domain Big = 0..4294967296;', 'S_UNSUPPORTED'),
             ('domain Bad = 10..0;', 'S_DOMAIN'),
             ('import std.files;', 'S_UNSUPPORTED'),
             ('pub f(n:N)->N { if n == 0 { x := n; } return x; }', 'S_NAME'),
-            ('pub f(n:N)->N { return 0 + 4294967296; }', 'S_UNSUPPORTED'),
+            ('pub f(n:N)->N { return 0 + 4294967296; }', 'S_CONSTANT'),
             ('pub f(n:N)->N { return n }', 'S_SYNTAX'),
             ('pub f(a:Bool,b:Bool,c:Bool)->Bool { return a == b == c; }', 'S_SYNTAX'),
             ('pub f(n:N)->Bool { return n < n < n; }', 'S_SYNTAX'),
@@ -42,6 +41,12 @@ class SourceContracts(unittest.TestCase):
                     Checked(PREFIX + source)
                 self.assertEqual(caught.exception.code, code)
                 self.assertGreater(caught.exception.token.column, 0)
+
+    def test_full_word_candidate_promotes_the_old_domain_budget_case(self):
+        # The original literal is retained as an explicit positive promotion;
+        # its earlier unsupported-budget forecast is recorded in the ledger.
+        checked = Checked(PREFIX + 'domain Big = 0..4294967296;')
+        self.assertEqual(checked.domains['Big'], (0, 4294967296))
 
     def test_source_location(self):
         with self.assertRaises(Diagnostic) as caught:

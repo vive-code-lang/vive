@@ -21,3 +21,11 @@ slice changes neither that protocol nor native C/Rust ABI. Surface CLI run parse
 Core output exactly, then emits the Surface tool representation. Do not advertise
 JavaScript-safe parsing of raw Core artifact output; downstream Core consumers
 need an exact parser until a separate Core protocol change is reviewed.
+
+Two older scalar-pipeline forecasts deliberately change in this profile. The
+original `domain Big = 0..4294967296;` budget rejection becomes an explicit
+positive domain-admission control. The unchanged `return 0 + 4294967296;` in
+N=0..10 still refuses, now S_CONSTANT for its out-of-domain value rather than
+S_UNSUPPORTED for the older global literal budget. Original forecasts survive
+at `abab1ab8e:surface/tests/component/test_scalar_pipeline.py`; no other old
+rejection is relaxed. Raw operation-adapter 2^32 refusals remain unchanged.
