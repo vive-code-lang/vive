@@ -1,0 +1,275 @@
+{
+  "procedures": [
+    {
+      "params": [],
+      "orderParams": [],
+      "name": "primary_value",
+      "keyParams": [],
+      "formals": [
+        {
+          "valueInput": true,
+          "ty": {
+            "name": "Root",
+            "kind": "host-record"
+          },
+          "ok": true,
+          "name": "row",
+          "loanFrom": null,
+          "err": true,
+          "entry": true
+        },
+        {
+          "ty": {
+            "kind": "word"
+          },
+          "ok": true,
+          "name": "result",
+          "loanFrom": null,
+          "err": false,
+          "entry": false
+        }
+      ]
+    },
+    {
+      "params": [],
+      "orderParams": [],
+      "name": "primary_ready",
+      "keyParams": [],
+      "formals": [
+        {
+          "valueInput": true,
+          "ty": {
+            "name": "Root",
+            "kind": "host-record"
+          },
+          "ok": true,
+          "name": "row",
+          "loanFrom": null,
+          "err": true,
+          "entry": true
+        },
+        {
+          "ty": {
+            "kind": "word"
+          },
+          "ok": true,
+          "name": "result",
+          "loanFrom": null,
+          "err": false,
+          "entry": false
+        }
+      ]
+    },
+    {
+      "params": [],
+      "orderParams": [],
+      "name": "mirror_value",
+      "keyParams": [],
+      "formals": [
+        {
+          "valueInput": true,
+          "ty": {
+            "name": "Root",
+            "kind": "host-record"
+          },
+          "ok": true,
+          "name": "row",
+          "loanFrom": null,
+          "err": true,
+          "entry": true
+        },
+        {
+          "ty": {
+            "kind": "word"
+          },
+          "ok": true,
+          "name": "result",
+          "loanFrom": null,
+          "err": false,
+          "entry": false
+        }
+      ]
+    },
+    {
+      "params": [],
+      "orderParams": [],
+      "name": "mirror_ready",
+      "keyParams": [],
+      "formals": [
+        {
+          "valueInput": true,
+          "ty": {
+            "name": "Root",
+            "kind": "host-record"
+          },
+          "ok": true,
+          "name": "row",
+          "loanFrom": null,
+          "err": true,
+          "entry": true
+        },
+        {
+          "ty": {
+            "kind": "word"
+          },
+          "ok": true,
+          "name": "result",
+          "loanFrom": null,
+          "err": false,
+          "entry": false
+        }
+      ]
+    },
+    {
+      "params": [],
+      "orderParams": [],
+      "name": "deep_value",
+      "keyParams": [],
+      "formals": [
+        {
+          "valueInput": true,
+          "ty": {
+            "name": "Envelope",
+            "kind": "host-record"
+          },
+          "ok": true,
+          "name": "outer",
+          "loanFrom": null,
+          "err": true,
+          "entry": true
+        },
+        {
+          "ty": {
+            "kind": "word"
+          },
+          "ok": true,
+          "name": "result",
+          "loanFrom": null,
+          "err": false,
+          "entry": false
+        }
+      ]
+    },
+    {
+      "params": [],
+      "orderParams": [],
+      "name": "deep_ready",
+      "keyParams": [],
+      "formals": [
+        {
+          "valueInput": true,
+          "ty": {
+            "name": "Envelope",
+            "kind": "host-record"
+          },
+          "ok": true,
+          "name": "outer",
+          "loanFrom": null,
+          "err": true,
+          "entry": true
+        },
+        {
+          "ty": {
+            "kind": "word"
+          },
+          "ok": true,
+          "name": "result",
+          "loanFrom": null,
+          "err": false,
+          "entry": false
+        }
+      ]
+    }
+  ],
+  "nominals": [
+    {
+      "resource": false,
+      "params": [],
+      "name": "Root",
+      "hostView": true,
+      "hostOwned": false,
+      "fields": [
+        {
+          "ty": {
+            "name": "Child",
+            "kind": "host-record"
+          },
+          "name": "primary"
+        },
+        {
+          "ty": {
+            "name": "Twin",
+            "kind": "host-record"
+          },
+          "name": "mirror"
+        }
+      ],
+      "constructible": true,
+      "anchor": null
+    },
+    {
+      "resource": false,
+      "params": [],
+      "name": "Child",
+      "hostView": true,
+      "hostOwned": false,
+      "fields": [
+        {
+          "ty": {
+            "kind": "word"
+          },
+          "name": "value"
+        },
+        {
+          "ty": {
+            "kind": "bool"
+          },
+          "name": "ready"
+        }
+      ],
+      "constructible": true,
+      "anchor": null
+    },
+    {
+      "resource": false,
+      "params": [],
+      "name": "Twin",
+      "hostView": true,
+      "hostOwned": false,
+      "fields": [
+        {
+          "ty": {
+            "kind": "word"
+          },
+          "name": "value"
+        },
+        {
+          "ty": {
+            "kind": "bool"
+          },
+          "name": "ready"
+        }
+      ],
+      "constructible": true,
+      "anchor": null
+    },
+    {
+      "resource": false,
+      "params": [],
+      "name": "Envelope",
+      "hostView": true,
+      "hostOwned": false,
+      "fields": [
+        {
+          "ty": {
+            "name": "Root",
+            "kind": "host-record"
+          },
+          "name": "root"
+        }
+      ],
+      "constructible": true,
+      "anchor": null
+    }
+  ]
+}

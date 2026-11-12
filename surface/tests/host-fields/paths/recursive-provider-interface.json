@@ -1,0 +1,35 @@
+{
+  "procedures": [],
+  "nominals": [
+    {
+      "resource": false,
+      "params": [],
+      "name": "Loop",
+      "hostView": true,
+      "hostOwned": false,
+      "fields": [
+        {
+          "ty": {
+            "name": "Loop",
+            "kind": "host-record"
+          },
+          "name": "next"
+        },
+        {
+          "ty": {
+            "kind": "word"
+          },
+          "name": "value"
+        },
+        {
+          "ty": {
+            "kind": "bool"
+          },
+          "name": "ready"
+        }
+      ],
+      "constructible": true,
+      "anchor": null
+    }
+  ]
+}
