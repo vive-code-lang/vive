@@ -1,0 +1,14 @@
+# Diagnostic adoption before slice implementation
+
+Root adopts all ten proposed Source refusal codes and three authority codes in
+CASES at `f35b059a4` before implementation. The original Sources/manual values and
+proposals stay unchanged. Bool/nominal/unknown-member mismatches are S_TYPE;
+unanchored numeric index contracts are S_INFERENCE; a contextual literal above
+u64 is S_CONSTANT. Unsupported text/second-index/nonleaf/bare-raw/storage forms
+retain S_UNSUPPORTED. Missing or malformed transitive schema authority is S_TYPE.
+
+The grouped-zero/max-u64 literal and loop controls are Source/both-emitter
+positives only. No maximum-index or loop native qualification follows from them.
+The handwritten Core control uses the same disclosed path accessors; it is not
+a direct typed-host cost baseline. Its index-domain adapter and Source dynamic
+Err-to-trap normalization remain charged, not hidden semantic equivalence.
