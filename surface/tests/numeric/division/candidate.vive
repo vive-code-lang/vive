@@ -1,0 +1,16 @@
+module division_word;
+pub domain Word = 0..18446744073709551615;
+pub domain Positive = 2..18446744073709551615;
+divide(a,b)->Word { return a / b; }
+pub quotient(a:Word,b:Word)->Word { return divide(a,b); }
+pub remainder(a:Word,b:Word)->Word { return a % b; }
+pub positive_quotient(a:Positive,b:Positive)->Positive { return a / b; }
+pub positive_remainder(a:Positive,b:Positive)->Positive { return a % b; }
+pub literal_quotient(a:Word)->Word { return a / 0; }
+pub literal_remainder(a:Word)->Word { return a % 0; }
+pub intermediate(a:Word,b:Word)->Word { return (a + 1) / b; }
+pub skipped(a:Word,b:Word)->Word {
+    if b == 0 { return a; }
+    return a / b;
+}
+pub shorted(n:Word)->Bool { return n == 0 || 1 / n > 0; }

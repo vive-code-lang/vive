@@ -1,0 +1,100 @@
+proc core_quotient in val a:word val b:word result?:word ok = result err =
+  locals q:word r:word
+  divmod q r a b else trap
+  set result q
+  return ok
+trap:
+  return err
+end
+
+proc core_remainder in val a:word val b:word result?:word ok = result err =
+  locals q:word r:word
+  divmod q r a b else trap
+  set result r
+  return ok
+trap:
+  return err
+end
+
+proc core_positive_quotient in val a:word val b:word result?:word ok = result err =
+  locals q:word r:word
+  le 2 a else trap
+  le 2 b else trap
+  divmod q r a b else trap
+  le 2 q else trap
+  set result q
+  return ok
+trap:
+  return err
+end
+
+proc core_positive_remainder in val a:word val b:word result?:word ok = result err =
+  locals q:word r:word
+  le 2 a else trap
+  le 2 b else trap
+  divmod q r a b else trap
+  le 2 r else trap
+  set result r
+  return ok
+trap:
+  return err
+end
+
+proc core_literal_quotient in val a:word result?:word ok = result err =
+  locals q:word r:word
+  divmod q r a 0 else trap
+  set result q
+  return ok
+trap:
+  return err
+end
+
+proc core_literal_remainder in val a:word result?:word ok = result err =
+  locals q:word r:word
+  divmod q r a 0 else trap
+  set result r
+  return ok
+trap:
+  return err
+end
+
+proc core_intermediate in val a:word val b:word result?:word ok = result err =
+  locals added:word q:word r:word
+  add added a 1
+  le a added else trap
+  divmod q r added b else trap
+  set result q
+  return ok
+trap:
+  return err
+end
+
+proc core_skipped in val a:word val b:word result?:word ok = result err =
+  locals q:word r:word
+  eq b 0 -> skipped divide
+skipped:
+  set result a
+  return ok
+divide:
+  divmod q r a b else trap
+  set result q
+  return ok
+trap:
+  return err
+end
+
+proc core_shorted in val n:word result?:word ok = result err =
+  locals q:word r:word
+  eq n 0 -> yes divide
+divide:
+  divmod q r 1 n else trap
+  lt 0 q -> yes no
+yes:
+  set result 1
+  return ok
+no:
+  set result 0
+  return ok
+trap:
+  return err
+end

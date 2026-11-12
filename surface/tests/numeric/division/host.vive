@@ -1,0 +1,17 @@
+module division_host;
+pub domain Word = 0..18446744073709551615;
+pub domain Positive = 2..18446744073709551615;
+domain Left = 2..17;
+domain Right = 0..17;
+pub run(view store:host Store,n:Word)->Word {
+    view saved := store.child;
+    left := Left(store.rows[0].value);
+    right := Right(store.mirrors[0].value);
+    return Word(left) / Word(right);
+}
+pub selected(view store:host Store,n:Word)->Positive {
+    view saved := store.child;
+    left := Positive(store.rows[0].value);
+    right := Positive(store.mirrors[0].value);
+    return left % right;
+}
