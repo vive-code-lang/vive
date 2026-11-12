@@ -1,0 +1,77 @@
+module application;
+import alpha as a;
+import beta as b;
+import gamma as c;
+pub domain Total = 0..3213;
+pub domain Failure = 0..8;
+
+pub run(first:a.Count, second:b.Count, seed:a.Item, capacity:a.Count, guard:Bool) -> Result[Total,Failure] {
+    total:Total := 0;
+    match a.acquire(capacity) {
+        Err(_) => { return Err(0); }
+        Ok(left) => {
+            refused := false;
+            match a.fill(left,first,seed,false) {
+                Ok(_) => {}
+                Err(_) => { refused = true; }
+            }
+            while true {
+                match a.pop(left) {
+                    Ok(value) => { total = total + Total(value); }
+                    Err(_) => { break; }
+                }
+            }
+            closed := a.release(left);
+            match closed {
+                Ok(_) => {}
+                Err(_) => { return Err(2); }
+            }
+            if refused { return Err(1); }
+        }
+    }
+    match b.acquire(b.Count(capacity)) {
+        Err(_) => { return Err(3); }
+        Ok(right) => {
+            refused := false;
+            match b.fill(right,second,b.Item(seed),guard) {
+                Ok(_) => {}
+                Err(_) => { refused = true; }
+            }
+            while true {
+                match b.pop(right) {
+                    Ok(value) => { total = total + Total(value); }
+                    Err(_) => { break; }
+                }
+            }
+            closed := b.release(right);
+            match closed {
+                Ok(_) => {}
+                Err(_) => { return Err(5); }
+            }
+            if refused { return Err(4); }
+        }
+    }
+    match c.acquire(c.Count(capacity)) {
+        Err(_) => { return Err(6); }
+        Ok(third) => {
+            refused := false;
+            match c.fill(third,c.Count(second),c.Item(seed),false) {
+                Ok(_) => {}
+                Err(_) => { refused = true; }
+            }
+            while true {
+                match c.pop(third) {
+                    Ok(value) => { total = total + Total(value); }
+                    Err(_) => { break; }
+                }
+            }
+            closed := c.release(third);
+            match closed {
+                Ok(_) => {}
+                Err(_) => { return Err(8); }
+            }
+            if refused { return Err(7); }
+        }
+    }
+    return Ok(total);
+}

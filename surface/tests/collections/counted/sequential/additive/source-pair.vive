@@ -1,0 +1,32 @@
+module application;
+import pair as p;
+pub run(count:p.Count,seed:p.Item)->p.Total {
+    total:p.Total := 0;
+    match p.open_left(0) {
+        Err(_) => { return 0; }
+        Ok(left) => {
+            match p.fill_left(left,count,seed) { Ok(_) => {} Err(_) => {} }
+            while true {
+                match p.pop_left(left) {
+                    Ok(value) => { total = total + p.Total(value); }
+                    Err(_) => { break; }
+                }
+            }
+            closed := p.close_left(left);
+        }
+    }
+    match p.open_right(0) {
+        Err(_) => { return total; }
+        Ok(right) => {
+            match p.fill_right(right,count,seed) { Ok(_) => {} Err(_) => {} }
+            while true {
+                match p.pop_right(right) {
+                    Ok(value) => { total = total + p.Total(value); }
+                    Err(_) => { break; }
+                }
+            }
+            closed := p.close_right(right);
+        }
+    }
+    return total;
+}

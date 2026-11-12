@@ -302,14 +302,15 @@ Count-bearing owning callers, multiple families, scopes, operations and
 host/span mixtures remain excluded; broader admission needs its own behavioral
 contract, not removal of the profile preflight. Full task-cost gates remain open.
 
-Next investigate strictly sequential use of two distinct canonical families under
-the existing one-live-owner count limit. The global single-family restriction
-currently excludes even this composition. Freeze independent equal-layout
-nominal separation, first/second acquisition refusal, retained-edit refusal and
-trap-finalization histories before selecting an admission change. Keep multiple
-simultaneous owners, new providers, scopes and host/operation mixtures outside
-that proposal. This is broader resource composition, not a special SSH rule;
-no new support or performance result follows from this plan.
+The [sequential-family extension](tests/collections/counted/sequential/README.md)
+now registers each canonical family without an arbitrary two-family ceiling,
+while retaining the one-live-owner budget and per-family binding authority.
+Thirteen independent methods and both while/count Reference/native flows pass;
+three-family and same-module discriminators remain separately labeled Source
+checks. Historical two-family misuse N05 now reaches its preexisting nominal
+S_TYPE obligation; old predictions remain unchanged. No full agent-cost gain is
+claimed. Next execute the already planned private consuming-helper slice so
+resource clients can factor complete drain/finalize policies using `take`.
 
 The latest bounded [projection-group trial](tests/projection-catalog/accounting/README.md)
 is implemented and independently qualified. Fresh Source/explicit/Core controls

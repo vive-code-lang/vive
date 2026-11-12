@@ -42,6 +42,22 @@ No Core implementation/source-lock change or token/performance claim. Next
 review the [independent proposal](tests/collections/counted/sequential/README.md)
 for strictly sequential use of two resource families under the existing one-live-owner limit; no broader admission is selected.
 
+## Sequential resource families — #332
+
+Count graphs now admit distinct opaque families sequentially under the unchanged
+one-live-Source-owner rule. Thirteen new independent methods and133 previous
+affected methods pass in both Python modes. The count flow passes14 Reference /
+28 native observations; its pre-change while control separately passes14/28.
+Same-module and three-family Source-only discriminators are separate post-freeze
+checks. [Results](tests/collections/counted/sequential/RESULTS.md) retain exact
+limits, the closed-name test correction and explicit historical N05 adoption.
+Paired draft107/contract118 passes; Core code/ABI/source lock is unchanged.
+
+Next implement private ordinary consuming Source helpers with existing `take`
+syntax. Independent cases are being prepared before implementation. Preserve
+argument-trap-before-transfer ordering, exactly-once helper cleanup, consumed
+Core formals on both exits and unchanged pending/view-duty profiles.
+
 ## Current work
 
 The public custody inspection route is unfinished. The

@@ -84,37 +84,29 @@ facts, whole-agent minimum2× costs and full deployment parity remain open.
 
 ## 6. Current checkpoint
 
-#330 and #331 are published and closed. The latest evidence checkpoint is
-`0e6fa471c`: importer-defined retained-edit count helpers, draft 106 / contract
-117, 12 new methods per Python mode, 121 prior methods normally / 133 combined
-optimized, and actual 20 Reference / 40 native development observations. All
-283 evidence files restore exactly; saved rows match the frozen packet. Earlier
-#330 results remain separate. No Core implementation/ABI/source-lock change.
+#332 implementation is ready: sequential opaque families under one live Source
+owner, complete linked authority and distinct nominal/finalizer identities.
+Thirteen independent Source methods and133 prior methods pass per Python mode.
+Count runtime passes14 Reference/28 native observations; its pre-change while
+control separately passes14/28. Read the [results](surface/tests/collections/counted/sequential/RESULTS.md).
+Paired draft107/contract118 passes, with no Core code/ABI/source-lock change.
+Raw receipts are retained locally for a batched stable-checkpoint publication.
 
-All delegated agents finished their assigned private work. Root checks Discord
-periodically during active work; no continuous watcher or shared Git hold runs.
+## 7. Active next step
 
-## 7. Next step and remaining roadmap
+Implement private ordinary consuming Source helper bodies with existing `take`.
+The independent packet is being frozen privately; preserve its cases in Git
+before implementation. One synchronous ordinary owner, existing copyable inputs
+and scalar/Result outputs, no owning returns/public native owner transport or
+pending/view-duty widening. Argument traps occur before transfer; after transfer
+the helper owns cleanup. Test early unsettled return, duplicate settlement,
+caller use after take, before/after-terminal traps and legitimate error zero.
+Shared Core exit masks must consume the owner on both ordinary exits while
+retaining edit/scalar inputs. Leave existing acquiring-helper restrictions intact.
 
-Review [the independent sequential-family proposal](surface/tests/collections/counted/sequential/README.md).
-Its two positive Sources, six misuse recipes and seven behavioral forecasts are
-saved, with all execution UNRUN and no admission change selected. It asks whether
-several canonical declarations can compose strictly sequentially under the
-existing ONE-live-Source-owner bound. Preserve equal-layout nominal distinctions.
-
-First validate the ordinary while control. The caller has five scalar inputs and
-Result[Total,Failure]; the existing four-input Report observer cannot be reused
-unchanged. Select its already documented Result tag/payload transport and adapt
-an independent observer before any native claim. Error-only returns do not
-expose the exact drained prefix; retain that observation limit. If adopted,
-review old two-family profile refusals explicitly instead of rewriting frozen
-history. Keep Core code/ABI and its reviewed source lock unchanged absent a real
-interface change. Continue independent Source/Core/Reference/native checks.
-
-The broader roadmap still requires resource/concurrency/host coverage, held-out
-agent cost below the minimum 0.50 Surface/Core ratio, compiler/runtime/deployment
-measurements and full application parity. These two composition features do not
-pass those gates or complete the language.
+Keep small Conventional Commits. Run focused correctness/full-flow checks during
+implementation; batch broader audits and raw evidence publication at stable
+milestones, per the owner's latest instruction. Continue across checkpoints.
 
 ## 8. Where everything lives
 

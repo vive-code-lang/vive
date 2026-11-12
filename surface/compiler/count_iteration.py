@@ -104,15 +104,12 @@ def groups_for_parser(module, domains, functions, parser):
 
 
 def _opaque_modules(groups, resource_groups, syntax, loop):
-    """One canonical opaque family; loops in ordinary retained-edit Source helpers."""
-    if len(resource_groups) != 1 or len(resource_groups[0].resources) != 1:
-        fail('S_RESOURCE', 'opaque count modules require one canonical resource family', loop.token)
+    """Canonical opaque families used under the unchanged one-live-owner profile."""
     if any(type(group.module) is not str or not group.module or
            type(group.public) is not frozenset or type(group.imports) is not frozenset or
            type(group.aliases) is not tuple or type(group.projections) is not tuple
            for group in groups):
         fail('S_RESOURCE', 'opaque count modules require complete parsed module authority', loop.token)
-    owner_group = resource_groups[0]
     declared = {group.module + '.' + name if not name.startswith(group.module + '.') else name
                 for group in groups for name in group.declared}
     def canonical(group, kind):
@@ -128,24 +125,39 @@ def _opaque_modules(groups, resource_groups, syntax, loop):
             if target is not None:
                 return target + '.' + member
         return kind
-    owner_name, terminal = next(iter(owner_group.resources.items()))
-    owner = canonical(owner_group, owner_name)
-    if owner_name not in owner_group.public:
-        fail('S_RESOURCE', 'count modules require an opaque public resource family', loop.token)
-    finalizer = owner_group.functions.get(terminal.text)
-    if finalizer is None or finalizer.body is not None or finalizer.core_target is None:
-        fail('S_RESOURCE', 'opaque count modules require an explicit checked finalizer', loop.token)
+    families = {}
+    for group in resource_groups:
+        for name, terminal in group.resources.items():
+            owner = canonical(group, name)
+            if name not in group.public:
+                fail('S_RESOURCE', 'count modules require opaque public resource families', loop.token)
+            if owner in families:
+                fail('S_RESOURCE', 'opaque count modules require unique canonical resource families', loop.token)
+            finalizer = group.functions.get(terminal.text)
+            if finalizer is None or finalizer.body is not None or finalizer.core_target is None:
+                fail('S_RESOURCE', 'opaque count modules require an explicit checked finalizer', loop.token)
+            families[owner] = group
     if any(node.kind == 'failure_scope' for node in syntax):
         fail('S_SCOPE', 'opaque count modules exclude failure scopes', loop.token)
-    owns = lambda group, kind: canonical(group, kind) == owner
+    def owns(group, kind):
+        return isinstance(kind, str) and canonical(group, kind) in families
+    def owner_names(group, kind):
+        if owns(group, kind):
+            yield canonical(group, kind)
+        elif isinstance(kind, OutcomeType):
+            for _, fields in kind.variants():
+                for field in fields:
+                    yield from owner_names(group, field)
     for group in groups:
         if any(_has(kind, lambda field: owns(group, field)) for kind in group.sums.values()):
             fail('S_RESOURCE', 'opaque count modules exclude stored owning sums and transitions', loop.token)
         for fn in group.functions.values():
             roles = (*fn.annotations.values(), fn.result)
-            owner_role = any(_has(kind, lambda field: owns(group, field)) for kind in roles)
-            if fn.body is None and owner_role and group is not owner_group:
-                fail('S_VISIBILITY', f'only {owner_group.module} may bind Core operations for {owner}', fn.token)
+            if fn.body is None:
+                for owner in dict.fromkeys(owner for kind in roles for owner in owner_names(group, kind)):
+                    owner_group = families[owner]
+                    if group is not owner_group:
+                        fail('S_VISIBILITY', f'only {owner_group.module} may bind Core operations for {owner}', fn.token)
             if _has(fn.result, lambda field: owns(group, field)) and not (
                     isinstance(fn.result, ResultType) and owns(group, fn.result.ok) and
                     not owns(group, fn.result.err) and fn.body is None):

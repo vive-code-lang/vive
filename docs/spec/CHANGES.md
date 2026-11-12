@@ -1,5 +1,21 @@
 # Specification changes
 
+## Draft 107, contract 118 — sequential opaque families
+
+S-ITER-002/S-MODULE-005 now permit several canonical opaque resource families
+with one checked provider, retaining the whole-graph one-live-Source-owner
+limit. Every family requires defining-module bindings and a checked finalizer;
+each count helper retains exactly one explicit owner. Equal Core layouts do
+not unify Source identities. This removes a declaration-count restriction, not
+a custody check or live-owner limit. VC-002/004/012/018 were reviewed: Core
+instructions, declaration interface, ABI and source lock remain unchanged.
+
+The unchanged historical N05 two-family misuse now passes profile preflight and
+rejects with S_TYPE at its wrong-nominal argument, matching the existing N07
+while neighbor, instead of the earlier S_RESOURCE family-count refusal. Its
+original CASES forecast and failing run remain retained; maintained tests make
+the adoption explicit. Valid draft106 programs remain compatible.
+
 ## Draft 106, contract 117 — importing-module count helpers
 
 S-ITER-002/S-MODULE-005 no longer require a count-bearing retained-edit helper

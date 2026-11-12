@@ -1,0 +1,38 @@
+module pair;
+pub domain Count = 0..17;
+pub domain Item = 0..63;
+pub domain Total = 0..2142;
+pub domain Done = 0..0;
+pub domain Refused = 0..0;
+pub domain Empty = 0..0;
+pub resource Left using discard_left;
+pub resource Right using discard_right;
+pub open_left(cap:Count)->Result[Left,Refused] = vector_init[word];
+pub push_left(edit owner:Left,item:Item)->Result[Done,Refused] = vector_push[word];
+pub pop_left(edit owner:Left)->Result[Item,Empty] = vector_pop[word];
+pub close_left(take owner:Left)->Result[Done,Done] = vector_drop[word];
+discard_left(take owner:Left)->Result[Done,Done] = vector_drop[word];
+pub open_right(cap:Count)->Result[Right,Refused] = vector_init[word];
+pub push_right(edit owner:Right,item:Item)->Result[Done,Refused] = vector_push[word];
+pub pop_right(edit owner:Right)->Result[Item,Empty] = vector_pop[word];
+pub close_right(take owner:Right)->Result[Done,Done] = vector_drop[word];
+discard_right(take owner:Right)->Result[Done,Done] = vector_drop[word];
+
+pub fill_left(edit owner:Left,count:Count,seed:Item)->Result[Done,Refused] {
+    for i in 0..count {
+        match push_left(owner,seed) {
+            Ok(_) => {}
+            Err(code) => { return Err(code); }
+        }
+    }
+    return Ok(0);
+}
+pub fill_right(edit owner:Right,count:Count,seed:Item)->Result[Done,Refused] {
+    for i in 0..count {
+        match push_right(owner,seed) {
+            Ok(_) => {}
+            Err(code) => { return Err(code); }
+        }
+    }
+    return Ok(0);
+}

@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.106 / contract 117.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.107 / contract 118.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -438,8 +438,10 @@ All operand positions above have exact arity. A value operand is a word slot or 
 ### VC-004 - Custody survives every path
 
 Surface S-ITER-002 also composes ordinary count loops with retained-edit helpers
-over one opaque resource family under S-MODULE-005, including helpers declared
-by an importing module. Surface rechecks complete
+over opaque resource families under S-MODULE-005, including helpers declared
+by an importing module. Distinct families may be used sequentially under Surface's
+unchanged one-live-owner count limit; equal Core layout grants no Source
+nominal equality. Surface rechecks complete
 module authority and exact continuing owner custody before emitting existing
 Core control flow and calls. Public helper visibility grants no private Core
 binding or native owning transport. This adds no Core instruction, ABI,

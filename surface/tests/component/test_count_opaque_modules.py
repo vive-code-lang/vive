@@ -222,6 +222,10 @@ class CountOpaqueModules(unittest.TestCase):
                 ({'code': 'S_UNSUPPORTED', 'token': 'if'}, 'bag.vive', 22, 9),
             'N03-transitive-hidden-acquisition':
                 ({'code': 'S_RESOURCE', 'token': 'b.fill'}, 'source.vive', 13, 19),
+            # #332 admits sequential families; preserve the old profile forecast
+            # in CASES and use the existing N07 nominal-neighbor obligation.
+            'N05-two-canonical-families-count-profile':
+                ({'code': 'S_TYPE', 'token': 'owner', 'message_contains': 'other.Numbers'}, 'source.vive', 44, 23),
         }
         for row in self.cases['refused']:
             with self.subTest(case=row['id']):
