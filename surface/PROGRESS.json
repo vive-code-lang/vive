@@ -599,14 +599,14 @@
       "Broader resource/concurrency/host/native and complete deployment guarantees remain separate gates.",
       "Normal public promotion must use owned Git per-body/interface observations, preserving exact-byte association and selected Git/runtime trust; no custom normal identity algorithm."
     ],
-    "status": "#346 copyable record payload bindings pass; publishing focused implementation",
-    "published_checkpoint": "afd54098879d400eb901de03a537a27f2714d5be",
+    "status": "#346 delivered; #347 finite effect actor passes; retaining milestone",
+    "published_checkpoint": "e7f93a576995b932e5466257dab45a3ef258dcd6",
     "summary": "Closed copyable records, bindings and private/public Source record-outcome contracts pass independent Source and actual Core/Reference/native gates. Broader SF-007, resources/concurrency and full agent costs remain open.",
     "next_design": "surface/PLAN.md",
     "next": [
-      "Evaluate a bounded existing vector actor for finite RHS effect discrimination without widening resource admission",
-      "Retain #344\u2013346 raw receipts at this stable value/pattern milestone",
-      "Continue useful language integration; preserve whole-agent minimum2x, native correctness and complete deployment gates as open"
+      "Retain #344\u2013347 raw receipts with verified restore and saved-row inspection",
+      "Coordinate #74 host-field assumptions with Core owner and freeze one-hop checked scalar/Bool projection contract",
+      "Keep explicit numeric domains, existing host ABI and authority; no physical load-count promise"
     ],
     "qualified_code_checkpoint": "2b1c6898e07a044fd93dc64ef34be2336d3194f0",
     "public_inspection_signature_context": {
@@ -1170,6 +1170,13 @@
       "controls": "Pre-code ordinary matches14Ref/28native; two informed captured-provider admission controls and loop/discard Source-only controls separate; explicit/inferred helper pair emits identical Core",
       "scope": "Canonical copyable record snapshots and terminal scope; actual using-pattern record contract rejects S_SCOPE, unrelated record declaration stays admitted. Core source/build/ABI/review lock unchanged.",
       "limits": "Pure results do not prove runtime call counts; no qualified/owning/VariantCall/host/generic or broad using widening."
+    },
+    "record_pattern_effects": {
+      "issue": "https://github.com/vive-code-lang/vive/issues/347",
+      "frozen_commit": "0ee5ed280",
+      "packet": "surface/tests/records/patterns/actor/README.md",
+      "status": "Source admission and actual compiled-provider/Core/Reference/native pass;6 Reference/12 native;8/8/9 and Reference heap expectations explicitly reused",
+      "limits": "No code/profile/provider/ABI widening; fallback Source-only, not observed Err runtime; no universal call-count/native theorem."
     }
   },
   "history": {

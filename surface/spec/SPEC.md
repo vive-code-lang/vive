@@ -834,8 +834,11 @@ The [record-pattern corpus](../tests/records/patterns/README.md) separates
 ordinary-match controls, binding histories, loop/discard Source-only controls,
 exact input-inference controls and captured-provider scope checks. Historical
 record-pattern exclusions are deliberately adopted with original CASES retained.
-Pure scalar observations/maps establish no general runtime call-count or native
-refinement theorem; whole-agent token gains remain a separate gate.
+The separate [vector effect actor](../tests/records/patterns/actor/README.md)
+discriminates match/pattern8 from an admitted duplicate9 through6 Reference/12
+native observations under existing resource admission. Its fallback settlement
+is Source-only coverage. This finite discriminator establishes no general runtime
+call-count or native refinement theorem; whole-agent gains remain separate.
 
 <a id="s-infer-002"></a>
 **S-INFER-002 - Exact private copyable inputs.** A private Surface function with a

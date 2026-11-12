@@ -32,9 +32,10 @@ and informed direct-forwarding calibration remain explicit.
 complete faults through both success-width directions, with separate legacy Err0
 and incomplete-transport controls. [Copyable record patterns](tests/records/patterns/README.md)
 now reduce match scaffolding under existing terminal/snapshot/scope rules.
-Separate Source-only and runtime cohorts remain explicit. Next evaluate a bounded
-existing vector actor for finite RHS effect discrimination without resource
-widening, then retain the stable milestone. Native record transport, nested
+Separate Source-only and runtime cohorts remain explicit. The [vector effect discriminator](tests/records/patterns/actor/README.md) now passes
+6 Reference/12 native under existing admission. Next retain the stable milestone
+and coordinate checked direct host scalar/Bool fields under #74, preserving
+explicit numeric boundaries and existing borrowed-host ABI. Native record transport, nested
 outcomes and owning/generic fields remain separate.
 
 Keep implementation moving in small cohesive Conventional Commits. Use focused

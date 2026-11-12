@@ -136,8 +136,9 @@ returns50 vs63. Draft120/contract131 passes without Core changes. #346 record
 payload bindings pass8 blind methods+1 informed inference control,98 record/59
 pattern methods per mode,77units and32Ref/64native; pre-code matches separately
 pass14/28. Source-only loop/discard and captured-provider using controls remain
-separate. Draft121/contract132 passes. Next bounded vector effect discrimination,
-then milestone retention. Native record ABI/nested/resource fields remain separate. The earlier636-member record milestone is verified in release assets.
+separate. Draft121/contract132 passes. The separate vector effect actor now passes6Ref/12native
+with8/8/9 and empty Reference heap, without widening. Next milestone retention,
+then coordinated one-hop checked host fields under #74. Native record ABI/nested/resource fields remain separate. The earlier636-member record milestone is verified in release assets.
 [STATE.md](surface/STATE.md) is
 the concise current resume guide; earlier state remains in Git `0829b6938`.
 

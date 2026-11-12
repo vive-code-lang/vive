@@ -5113,7 +5113,13 @@
       "controls": "Separate pre-code ordinary-match subset14 Reference/28 native; loop/discard controls are Source admission/emission only. Separate informed using checks rely on retained provider metadata, not fresh runtime. Explicit/inferred record-helper pair emits identical Core.",
       "migration": "#341 N06/#343 N09 old exclusions become explicit Source adoption with original CASES intact.",
       "limits": "No qualified/nested/owning/VariantCall/host/generic patterns or broad using expansion. RHS once is normative; pure results are not runtime call counts. No padding/native theorem/whole-agent efficiency claim.",
-      "companion_review": "Existing checked match/word snapshots suffice; Core source/build/ABI/review lock unchanged."
+      "companion_review": "Existing checked match/word snapshots suffice; Core source/build/ABI/review lock unchanged.",
+      "effect_actor": {
+        "corpus": "surface/tests/records/patterns/actor/",
+        "status": "6 Reference/12 native observations pass; match/pattern8, admitted duplicate9",
+        "scope": "Separate informed reuse of existing vector actor, same provider, one allocation/empty Reference heap; no admission widening or runtime Err fallback observation",
+        "limits": "No raw native counter or universal evaluation/cleanup theorem."
+      }
     }
   }
 }
