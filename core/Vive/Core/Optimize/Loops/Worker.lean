@@ -52,7 +52,8 @@ def Context.offers (c : Context p) (info : Info p) : Array Offer := Id.run do
     if let some o := offer row.head .finiteFma cost then out := out.push o
   for fold in c.folds do
     let cost : Cost := {scalar := {loads := 1, arithmetic := 2, branches := 1}, grouped := {loads := 1, arithmetic := 2},
-                        lanes := LinearByteFold.width, entry := {branches := 1}, addedInstructions := LinearByteFold.width}
+                        lanes := LinearByteFold.width, entry := {branches := 1}, addedInstructions := LinearByteFold.width,
+                        constantBytes := fold.kernel.size * 4}
     if let some o := offer fold.head .linearFold cost then out := out.push o
   return out
 
@@ -73,7 +74,8 @@ def select (w : Optimizer.Procedure) (extras : Array Offer) (goal : Goal)
     | _ => true
 
 def folds (graph : Checked) (p : CheckedProc) (info : Info p)
-    (read : LinearByteFold.ReadTable) (prepared : LinearByteFold.PreparedKernels) :=
-  info.regions.toList.filterMap fun r => LinearByteFold.planAt? graph read prepared p r.header
+    (read : LinearByteFold.ReadTable) (prepared : LinearByteFold.PreparedKernels) (readFits : Nat → Bool) (derive : Bool) :=
+  let live := LinearByteFold.Transition.liveness p readFits
+  info.regions.toList.filterMap fun r => LinearByteFold.planAt? graph read prepared p info r live derive
 
 end Vive.Core.Loops.Worker

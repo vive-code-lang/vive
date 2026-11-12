@@ -156,3 +156,9 @@ them. Inspection can solve bounds on demand. `boundsAvailableInProduction`
 distinguishes a certificate already used by native lowering from one computed
 only to explain the site. Use `--without word-guards` to isolate native branch
 folding from other consumers of the same certificate.
+
+`--without derived-folds` disables symbolic derivation of byte recurrences
+while preserving explicit table folds and other loop optimizations. The
+`linearFold` offer includes its immutable table in reported growth bytes.
+A caller-supplied deployment budget includes constants. The default speed
+policy limits instruction expansion and lets Clang choose machine code.
