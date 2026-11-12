@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.122 / contract 133.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.123 / contract 134.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -100,6 +100,15 @@ zero on failure rather than a caller-output sentinel. The
 Reference values from safe/raw native and dynamic callback observations. No Core
 source, ABI, admission or theorem changes; no native correctness or physical-load
 claim follows.
+
+Surface S-LIBRARY-007 composes those reads through exact typed host-record
+locals, clearing intermediate handles in reverse order before domain guards.
+Each Source occurrence retains its full root-to-leaf callback sequence; no child
+cache or getter purity is implied. Existing host operations, reference inputs
+and Rust call-scoped child borrows provide the boundary. The
+[finite nested-path gate](../../surface/tests/host-fields/paths/README.md) is
+separate from Source-only recursive-schema/depth admission. No Core source,
+visibility, ABI, lifetime theorem or native refinement changes.
 
 Surface S-LIBRARY-005 selects one or two explicit synchronous host-record
 inputs from the checked public `hostView` schema catalogue. It emits existing

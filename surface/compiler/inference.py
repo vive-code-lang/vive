@@ -34,11 +34,27 @@ def infer_outcome_inputs(checked):
             learn(kind, expected, node.token)
             return kind
         if node.kind == 'field':
+            # Resolve only a complete Bool leaf. Intermediate host references
+            # never become inferred Source values or helper entry contracts.
+            base, count = node, 0
+            while base.kind == 'field':
+                count += 1
+                if depth + count > 64:
+                    fail('S_LIMIT', 'host field path exceeds semantic expression depth 64', node.token)
+                base = base.children[0]
+            root = lookup(scopes, base.value).root().name if base.kind == 'name' else None
+            if isinstance(root, HostType):
+                fields, cursor = [], node
+                while cursor.kind == 'field':
+                    fields.append(cursor.value); cursor = cursor.children[0]
+                schemas = {row['name']: row for row in checked.host_schemas}
+                ty = {'kind': 'host-record', 'name': root.name}
+                for member in reversed(fields):
+                    schema = schemas.get(ty.get('name')) if ty.get('kind') == 'host-record' else None
+                    field = next((row for row in schema['fields'] if row['name'] == member), None) if schema else None
+                    ty = field['type'] if field is not None else {}
+                return Type('Bool' if ty == {'kind': 'bool'} else None)
             record = annotation(expression(node.children[0], scopes, depth=depth + 1).root().name)
-            if isinstance(record, HostType):
-                schema = next((row for row in checked.host_schemas if row['name'] == record.name), None)
-                member = next((row for row in schema['fields'] if row['name'] == node.value), None) if schema else None
-                return Type('Bool' if member is not None and member['type'] == {'kind': 'bool'} else None)
             return Type(annotation(dict(record.fields).get(node.value)) if isinstance(record, RecordType) else None)
         if node.kind == 'call':
             if isinstance(expected, OutcomeType) and expected.payloads(node.constructor_name) is not None:

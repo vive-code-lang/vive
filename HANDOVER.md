@@ -49,12 +49,14 @@ required independent tests and shared semantic checks.
   approved Golden Swing identity and Butter & Ink palette; no visual work is
   needed for the next feature.
 
-## Latest resume point — November 12, host fields
+## Latest resume point — November 12, host paths
 
 #348 passes the finite Source/Core/Reference/native gate for S-LIBRARY-006.
 See [current state](surface/STATE.md) and [host-field corpus](surface/tests/host-fields/README.md).
-Paired draft122/contract133 retains Core source/build/ABI/review lock unchanged.
-Next qualify a Source-owned host policy using checked field reads; #74 and full
+The direction consumer passes20Ref/40safe+40raw native. #349 nested paths now
+pass the finite gate under paired draft123/contract134, with Core source/build/
+ABI/review lock unchanged; see surface/tests/host-fields/paths/README.md.
+Continue broader Source policies/traversal; #74 and full
 language/agent-cost gates remain open. Historical sections below are retained
 context, not tasks to repeat. No pause is active.
 

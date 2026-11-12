@@ -123,13 +123,17 @@ now passes20 Reference/40 safe+40 raw native on four explicitly reused histories
 10 serial O0/O3 builds,20 owned outputs removed (37,233,528 logical bytes).
 No profile/Core change. First harness transport/region/symbol failures retained.
 
-Next #349 selects bounded nested host-record paths. Contract54aab7247, independent
-inputs b53b6d78c and diagnostic adoption c5b9833f2 precede private code. Eight
-Source methods and actual Core-only schema fixtures are committed11d977cd7;
-old-compiler red results are retained. Actual accessor/direct-Core baseline must
-pass before the prepared private patch is integrated. Existing64 semantic depth,
+#349 implements bounded nested host-record paths under S-LIBRARY-007.
+Contract54aab7247, independent inputs b53b6d78c, diagnostic adoption c5b9833f2
+and8-method harness11d977cd7 precede code.43 affected host methods per Python mode,
+98 record methods normal and77 units pass. Full runtime counts are recorded in
+[the path guide](tests/host-fields/paths/README.md); accessor/direct-Core baseline
+completed before private patch integration. Existing64 total semantic depth,
 nominal schema/typed-temporary/guard ordering and child escape fences remain.
-No indexed/slice/text/alias/resource expansion. Continue after each checkpoint.
+Complete recursive schema/8step emission and65step refusal are Source-only.
+Draft123/contract134 keeps Core source/build/ABI/source lock unchanged. No indexed/
+slice/text/alias/resource expansion, native theorem or whole-agent cost claim.
+Continue broader Source policies/traversal from actual required operations.
 
 ## Evidence and outstanding work
 

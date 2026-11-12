@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html" aria-current="page">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li><a href="#reading-this-specification">Reading this specification</a></li><li><a href="#implemented-scalar-development-profile">Implemented scalar development profile</a></li><li><a href="#a-complete-source-example">A complete source example</a></li><li><a href="#source-text-and-grammar">Source text and grammar</a></li><li><a href="#values-domains-and-representation">Values, domains and representation</a></li><li><a href="#bindings-expressions-and-control-flow">Bindings, expressions and control flow</a></li><li><a href="#functions-outcomes-and-failure">Functions, outcomes and failure</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#access-dependencies-and-validity">Access, dependencies and validity</a></li><li><a href="#records-sums-and-generic-code">Records, sums and generic code</a></li><li><a href="#tasks-observations-and-results">Tasks, observations and results</a></li><li><a href="#cancellation-and-quiescence">Cancellation and quiescence</a></li><li><a href="#communication-and-synchronization">Communication and synchronization</a></li><li><a href="#libraries-and-resource-protocols">Libraries and resource protocols</a></li><li><a href="#modules-effects-and-interfaces">Modules, effects and interfaces</a></li><li><a href="#host-data-and-foreign-calls">Host data and foreign calls</a></li><li><a href="#traversal-and-parallel-work">Traversal and parallel work</a></li><li><a href="#elaboration-and-admission">Elaboration and admission</a></li><li><a href="#optimization-and-observable-behavior">Optimization and observable behavior</a></li><li><a href="#deployment-and-implementation-limits">Deployment and implementation limits</a></li><li><a href="#diagnostics-and-tooling">Diagnostics and tooling</a></li><li><a href="#compilation-budgets-and-agent-cost">Compilation budgets and agent cost</a></li><li><a href="#compatibility-and-editions">Compatibility and editions</a></li><li><a href="#resource-coverage-appendix">Resource coverage appendix</a></li><li><a href="#recovered-feature-coverage-appendix">Recovered-feature coverage appendix</a></li><li><a href="#conformance-and-open-boundaries">Conformance and open boundaries</a></li></ol>
 <div class="rail-bottom"><a href="SPEC.md" download>Markdown source</a><a href="../../core/spec/SPEC.html">Companion Core spec</a><a href="../../docs/spec/README.md">Maintenance and checks</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.122 / contract 133<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/48ee9ea173ce7321427f14081b182f074b37d02d">48ee9ea</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.123 / contract 134<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/48ee9ea173ce7321427f14081b182f074b37d02d">48ee9ea</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>This document defines <strong>Surface S0</strong>, a complete candidate for discussion and conformance work. The <strong>scalar-0</strong> development compiler implements the bounded subset below through checked Core; the broader grammar remains a candidate, not a production syntax freeze. The root numeric frontend remains a separate executable research control. Core's implemented profiles are specified in the <a href="../../core/spec/SPEC.html">companion Core specification</a>.</p>
 <p>Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.</p>
 <span class="diagram-scroll" tabindex="0" role="region" aria-label="Scrollable language diagram"><svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 338" role="img" aria-labelledby="layers-svg-title layers-svg-desc">
@@ -2376,8 +2376,8 @@ helpers with authored parameter lists MUST declare every host parameter and its
 <code>view</code> access explicitly. S-CATALOG-001 separately permits private bodyless
 signatures derived from selected checked provider declarations.
 Call-site host-input inference, host construction, local storage, rebinding,
-returns and host payloads in outcomes are unsupported. S-LIBRARY-006 separately
-admits bounded scalar and Bool field reads; other projections/conversions remain
+returns and host payloads in outcomes are unsupported. S-LIBRARY-006 and S-LIBRARY-007 separately
+admit bounded scalar and Bool field reads; other projections/conversions remain
 unsupported.</p>
 <p>Each function admits at most two whole incoming host roots. A call MUST name
 the incoming bindings directly and MUST NOT repeat one binding for two host
@@ -2445,8 +2445,8 @@ pub read(view row:host Row)-&gt;Total {
 <p>Resolution MUST use the actual incoming binding, nominal host identity and fresh
 checked complete public schema. Source spelling or structural resemblance MUST
 NOT grant authority. Bare numeric projections, arithmetic before conversion,
-unknown/nonleaf members, nested or indexed host paths, host aliases/storage,
-mutation and resource/byte/word-span mixtures remain unsupported. Ordinary
+unknown/nonleaf terminal members, indexed host paths, host aliases/storage,
+mutation and resource/byte/word-span mixtures remain unsupported. S-LIBRARY-007 separately admits bounded nested paths. Ordinary
 copyable Source records keep their separate rules.</p>
 <p>Both callable strategies emit existing Core <code>field</code> reads. Numeric reads are
 followed by explicit interval guards. Bool reads use a typed temporary,
@@ -2465,6 +2465,48 @@ is not a published payload. The independent
 values, safe Rust results and actual raw carriers from native-only dynamic
 callback histories. This adds no Core instruction/ABI, general host projection,
 native-refinement proof or efficiency guarantee.</p>
+<p><strong>S-LIBRARY-007 - Checked nested host scalar paths.</strong> A finite path rooted in
+an explicit incoming host binding may traverse checked host-record fields to a
+word or Bool leaf: <code>Count(row.primary.value)</code> or <code>row.primary.ready</code>. Every
+intermediate MUST have exact nominal host-record type in the complete checked
+schema closure. A scalar in intermediate position is a type error. Word leaves
+retain the immediate explicit-domain conversion and full interval guards from
+S-LIBRARY-006; Bool leaves retain exact Bool. Host-record intermediates are not
+Source values and MUST NOT be stored, returned, rebound, packed or passed as
+helper actuals. The whole-root call rule remains unchanged.</p>
+<pre><code class="language-vive">pub domain Count = 2..17;
+pub domain Wide = 0..63;
+pub read(view row:host Root)-&gt;Wide {
+  first := Count(row.primary.value);
+  if row.primary.ready { return Wide(first) + 1; }
+  return Wide(first);
+}
+</code></pre>
+<p>Each occurrence evaluates its entire path root to leaf at that occurrence's
+Source evaluation point. Repeated paths MUST NOT imply a cached child, stable
+snapshot or pure getter. A completed first numeric guard precedes every callback
+of the next Source expression. Skipped branches perform no path read. Scalar
+locals keep ordinary snapshots even when a later Host callback returns a different
+value or child reference.</p>
+<p>Lowering uses a fresh, vacant Core local of the exact host-record type for each
+intermediate. After reading the leaf, it clears a Bool temporary if present, then
+clears all intermediate handles in reverse order BEFORE numeric guards can trap.
+The incoming root remains live; clearing a local handle does not destroy host
+backing. Existing Core admission and Rust call-scoped child-reference signatures
+retain their distinct responsibilities and trust boundaries.</p>
+<p>Paths consume the existing semantic expression-depth budget: surrounding depth
+plus field steps MUST NOT exceed64, with a fused domain conversion charged for
+its child. Count the finite spine before allocating its descriptor or temporary
+slots. Existing token/slot/line budgets still apply. Complete recursive borrowed
+schemas may authorize finite paths; do not impose by-value record acyclicity or
+recursively expand a layout. Missing transitive authority still rejects. The
+recursive-schema controls are Source-only and establish no cyclic native input.</p>
+<p>Indexed/slice/text paths, aliases, escaping children, mutation and resource
+mixtures remain excluded. No Core operation, ABI, general lifetime/native theorem,
+physical-load or performance/token-efficiency guarantee is added. The
+<a href="../tests/host-fields/paths/README.md">independent path corpus</a> separates explicitly
+reused one-hop histories, additive asymmetric/deep cases and native-only callback
+traces; both lowering strategies pass actual Core/Reference/native checks.</p>
 <p><a id="s-catalog-001"></a>
 <strong>S-CATALOG-001 - Private checked host projection groups.</strong> The bounded normal
 Source trial admits a private group of exact provider procedure names and an

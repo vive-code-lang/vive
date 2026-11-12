@@ -105,6 +105,28 @@ class Emitter:
         token = node.token
         if isinstance(node.type.root().name, RecordType):
             return self.record_value(node, env)
+        if node.kind in ('host_word_path', 'host_bool_path'):
+            domain, steps = node.value if node.kind == 'host_word_path' else (None, node.value)
+            source, borrowed = env[node.binding], []
+            for host, member, child in steps[:-1]:
+                destination = self.slot(child)
+                self.emit(f'field {destination} {source} {host}.{member}', token)
+                borrowed.append(destination)
+                source = destination
+            host, member, _ = steps[-1]
+            result = self.slot()
+            if domain is None:
+                bit = self.slot('bool')
+                self.emit(f'field {bit} {source} {host}.{member}', token)
+                self.emit(f'bool-word {result} {bit}', token)
+                self.emit(f'clear {bit}', token)
+            else:
+                self.emit(f'field {result} {source} {host}.{member}', token)
+            for temporary in reversed(borrowed):
+                self.emit(f'clear {temporary}', token)
+            if domain is not None:
+                self.guard(result, domain, token)
+            return result
         if node.kind == 'host_word_convert':
             domain, host, member = node.value
             result = self.slot()

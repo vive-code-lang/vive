@@ -40,9 +40,10 @@ Explicit numeric-domain guards, exact Bool and observable Host callbacks retain
 the existing by-value host ABI. Static, safe/raw and native-only dynamic cohorts
 remain separate. Nested/owning/generic/native compound transport and complete
 cost gates remain open. The [real direction policy](tests/host-fields/policy/README.md) now passes20
-Reference/40 safe+40 raw native using four explicitly reused histories. Next #349
-implements [bounded nested host paths](tests/host-fields/paths/CONTRACT.md) after
-independent inputs/baselines; traversal/indexing remains separate. Select broader
+Reference/40 safe+40 raw native using four explicitly reused histories. #349 now implements [bounded nested host paths](tests/host-fields/paths/README.md)
+after independent inputs and actual baseline-first qualification. Typed child
+handles and callback order retain the existing host ABI; traversal/indexing
+remains separate. Select broader
 collection extensions against actual required operations. Do not infer ranges,
 getter purity or stable snapshots from host schemas.
 

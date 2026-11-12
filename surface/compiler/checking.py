@@ -545,13 +545,18 @@ class Checked:
                 fail('S_TYPE', 'Result value requires a Result binding, return or match', node.token)
             unify(node.type, node.binding.type, node.token)
         elif node.kind == 'field':
-            from .host_views import field as host_field
-            descriptor = host_field(self, node, scopes)
+            from .host_views import path as host_field
+            descriptor = host_field(self, node, scopes, depth=depth)
             if descriptor is not None:
-                binding, host, member, physical = descriptor
+                binding, steps, physical = descriptor
                 if physical == 'word':
                     fail('S_UNSUPPORTED', 'host word fields require an immediate explicit domain conversion', node.token)
-                node.kind, node.binding, node.value = 'host_bool_field', binding, (host, member)
+                node.binding = binding
+                if len(steps) == 1:
+                    host, member, _ = steps[0]
+                    node.kind, node.value = 'host_bool_field', (host, member)
+                else:
+                    node.kind, node.value = 'host_bool_path', steps
                 unify(node.type, Type('Bool'), node.token)
                 return
             value = node.children[0]
@@ -609,14 +614,19 @@ class Checked:
             elif node.value in self.domains:
                 if len(node.children) != 1:
                     fail('S_ARITY', 'domain conversion expects one argument', node.token)
-                from .host_views import field as host_field
-                descriptor = host_field(self, node.children[0], scopes)
+                from .host_views import path as host_field
+                descriptor = host_field(self, node.children[0], scopes, depth=depth + 1)
                 if descriptor is not None and descriptor[-1] == 'word':
-                    binding, host, member, _ = descriptor
+                    binding, steps, _ = descriptor
                     # A fused read has a post-guard domain, never a raw operand
                     # unified with that domain by deferred conversion inference.
-                    node.kind, node.binding, node.value = 'host_word_convert', binding, (node.value, host, member)
-                    unify(node.type, Type(node.value[0]), node.token)
+                    domain, node.binding = node.value, binding
+                    if len(steps) == 1:
+                        host, member, _ = steps[0]
+                        node.kind, node.value = 'host_word_convert', (domain, host, member)
+                    else:
+                        node.kind, node.value = 'host_word_path', (domain, steps)
+                    unify(node.type, Type(domain), node.token)
                     return
                 self.expression(node.children[0], scopes, depth + 1)
                 if isinstance(node.children[0].type.root().name, RecordType):

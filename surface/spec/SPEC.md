@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.122 / contract 133.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.123 / contract 134.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This document defines **Surface S0**, a complete candidate for discussion and conformance work. The **scalar-0** development compiler implements the bounded subset below through checked Core; the broader grammar remains a candidate, not a production syntax freeze. The root numeric frontend remains a separate executable research control. Core's implemented profiles are specified in the [companion Core specification](../../core/spec/SPEC.md).
@@ -2863,8 +2863,8 @@ helpers with authored parameter lists MUST declare every host parameter and its
 `view` access explicitly. S-CATALOG-001 separately permits private bodyless
 signatures derived from selected checked provider declarations.
 Call-site host-input inference, host construction, local storage, rebinding,
-returns and host payloads in outcomes are unsupported. S-LIBRARY-006 separately
-admits bounded scalar and Bool field reads; other projections/conversions remain
+returns and host payloads in outcomes are unsupported. S-LIBRARY-006 and S-LIBRARY-007 separately
+admit bounded scalar and Bool field reads; other projections/conversions remain
 unsupported.
 
 Each function admits at most two whole incoming host roots. A call MUST name
@@ -2943,8 +2943,8 @@ pub read(view row:host Row)->Total {
 Resolution MUST use the actual incoming binding, nominal host identity and fresh
 checked complete public schema. Source spelling or structural resemblance MUST
 NOT grant authority. Bare numeric projections, arithmetic before conversion,
-unknown/nonleaf members, nested or indexed host paths, host aliases/storage,
-mutation and resource/byte/word-span mixtures remain unsupported. Ordinary
+unknown/nonleaf terminal members, indexed host paths, host aliases/storage,
+mutation and resource/byte/word-span mixtures remain unsupported. S-LIBRARY-007 separately admits bounded nested paths. Ordinary
 copyable Source records keep their separate rules.
 
 Both callable strategies emit existing Core `field` reads. Numeric reads are
@@ -2965,6 +2965,55 @@ is not a published payload. The independent
 values, safe Rust results and actual raw carriers from native-only dynamic
 callback histories. This adds no Core instruction/ABI, general host projection,
 native-refinement proof or efficiency guarantee.
+
+**S-LIBRARY-007 - Checked nested host scalar paths.** A finite path rooted in
+an explicit incoming host binding may traverse checked host-record fields to a
+word or Bool leaf: `Count(row.primary.value)` or `row.primary.ready`. Every
+intermediate MUST have exact nominal host-record type in the complete checked
+schema closure. A scalar in intermediate position is a type error. Word leaves
+retain the immediate explicit-domain conversion and full interval guards from
+S-LIBRARY-006; Bool leaves retain exact Bool. Host-record intermediates are not
+Source values and MUST NOT be stored, returned, rebound, packed or passed as
+helper actuals. The whole-root call rule remains unchanged.
+
+```vive
+pub domain Count = 2..17;
+pub domain Wide = 0..63;
+pub read(view row:host Root)->Wide {
+  first := Count(row.primary.value);
+  if row.primary.ready { return Wide(first) + 1; }
+  return Wide(first);
+}
+```
+
+Each occurrence evaluates its entire path root to leaf at that occurrence's
+Source evaluation point. Repeated paths MUST NOT imply a cached child, stable
+snapshot or pure getter. A completed first numeric guard precedes every callback
+of the next Source expression. Skipped branches perform no path read. Scalar
+locals keep ordinary snapshots even when a later Host callback returns a different
+value or child reference.
+
+Lowering uses a fresh, vacant Core local of the exact host-record type for each
+intermediate. After reading the leaf, it clears a Bool temporary if present, then
+clears all intermediate handles in reverse order BEFORE numeric guards can trap.
+The incoming root remains live; clearing a local handle does not destroy host
+backing. Existing Core admission and Rust call-scoped child-reference signatures
+retain their distinct responsibilities and trust boundaries.
+
+Paths consume the existing semantic expression-depth budget: surrounding depth
+plus field steps MUST NOT exceed64, with a fused domain conversion charged for
+its child. Count the finite spine before allocating its descriptor or temporary
+slots. Existing token/slot/line budgets still apply. Complete recursive borrowed
+schemas may authorize finite paths; do not impose by-value record acyclicity or
+recursively expand a layout. Missing transitive authority still rejects. The
+recursive-schema controls are Source-only and establish no cyclic native input.
+
+Indexed/slice/text paths, aliases, escaping children, mutation and resource
+mixtures remain excluded. No Core operation, ABI, general lifetime/native theorem,
+physical-load or performance/token-efficiency guarantee is added. The
+[independent path corpus](../tests/host-fields/paths/README.md) separates explicitly
+reused one-hop histories, additive asymmetric/deep cases and native-only callback
+traces; both lowering strategies pass actual Core/Reference/native checks.
 
 <a id="s-catalog-001"></a>
 **S-CATALOG-001 - Private checked host projection groups.** The bounded normal

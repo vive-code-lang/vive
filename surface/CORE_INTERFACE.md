@@ -69,6 +69,13 @@ separates static Reference values and safe/raw by-value native outputs from
 dynamic callback traces. Getter purity, stable values and physical load counts
 are not inferred. This Source extension changes no Core code/ABI/review lock.
 
+S-LIBRARY-007 composes these reads through checked exact host-record locals,
+reverse-cleared before numeric guards. Root-to-leaf callbacks are evaluated at
+each authored occurrence, without cached children or stable-getter assumptions.
+The [nested gate](tests/host-fields/paths/README.md) separates actual acyclic
+Reference/native objects from Source-only recursive authority/depth controls.
+No Core code/ABI/review-lock change or child-value escape grant is required.
+
 ## Boundary and entry paths
 
 Surface owns source-level syntax, name resolution, semantic domains, high-level visibility, inference, diagnostics and translation. Core owns the checked procedure/control-flow language, resource transitions, host admission, runtime and native lowering. Do not bypass Core checking by generating unchecked native code or constructing admission evidence outside its intended API.

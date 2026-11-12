@@ -1,5 +1,16 @@
 # Specification changes
 
+## Draft 123, contract 134 — checked nested host scalar paths
+
+S-LIBRARY-007 admits bounded exact host-record paths from explicit incoming
+roots to word/Bool leaves. Full callback paths retain Source order; typed child
+handles clear in reverse before guards. Immediate numeric-domain conversion,
+nominal closure and total semantic depth64 remain explicit. The earlier nested
+exclusion is adopted only for this terminal-scalar slice; no child values or
+actuals, indexing, mutation or resource mixtures. VC-001/002/005/012/013/018/019
+and SF-034/036 review requires no Core source/build/ABI/lock change. Recursive
+authority is Source-only; no cyclic input/native theorem or efficiency claim.
+
 ## Draft 122, contract 133 — checked one-hop host scalar reads
 
 S-LIBRARY-006 admits immediate explicit numeric-domain conversion of a checked
