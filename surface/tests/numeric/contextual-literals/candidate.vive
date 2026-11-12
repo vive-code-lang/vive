@@ -1,0 +1,6 @@
+module contextual_literals;
+pub domain Small = 0..10;
+pub add(n:Small)->Small { return n + 18446744073709551615; }
+pub add_left(n:Small)->Small { return 18446744073709551615 + n; }
+pub product(n:Small)->Small { return n * 9223372036854775808; }
+pub product_left(n:Small)->Small { return 9223372036854775808 * n; }

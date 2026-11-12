@@ -1,0 +1,20 @@
+{
+  "schema": "contextual-literal-overflow/1",
+  "status": "post-model manual bug regressions frozen before fixing lowering; separate from original full-word/division corpora",
+  "source": "candidate.vive",
+  "domain": [0, 10],
+  "cases": [
+    {"id":"A0","entry":"add","inputs":[0],"expected":{"status":"trap"},"reason":"U is outside Small even without carry"},
+    {"id":"A1","entry":"add","inputs":[1],"expected":{"status":"trap"},"reason":"U+1 carries to low0; must not publish low0"},
+    {"id":"A10","entry":"add","inputs":[10],"expected":{"status":"trap"},"reason":"U+10 carries to low9, insideSmall but not mathematical result"},
+    {"id":"AL1","entry":"add_left","inputs":[1],"expected":{"status":"trap"},"reason":"literal on left must also contribute actual bound"},
+    {"id":"P0","entry":"product","inputs":[0],"expected":{"status":"ok","value":0},"reason":"zero times large operation constant valid; do not ban constant merely outside domain"},
+    {"id":"P1","entry":"product","inputs":[1],"expected":{"status":"trap"},"reason":"2^63 result outsideSmall"},
+    {"id":"P2","entry":"product","inputs":[2],"expected":{"status":"trap"},"reason":"2^64 has high1 low0; must not publish low0"},
+    {"id":"P4","entry":"product","inputs":[4],"expected":{"status":"trap"},"reason":"2^65 has high2 low0"},
+    {"id":"PL0","entry":"product_left","inputs":[0],"expected":{"status":"ok","value":0},"reason":"left operation constant still permitted"},
+    {"id":"PL2","entry":"product_left","inputs":[2],"expected":{"status":"trap"},"reason":"left literal bound must prevent high-product loss"}
+  ],
+  "first_observed_defect": {"revision":"67066308915e1c2cea6bbe7a688337ce793034b0","commands":"Surface CLI run add(n=1),product(n=2)","actual":{"status":"ok","value":0},"expected":{"status":"trap"}},
+  "rule": "Operation constants need not be stored values of the contextual domain. Overflow-elision bounds must cover actual constants as well as runtime domain values. Preserve evaluation, intermediate failures, small no-large-constant Core/API bytes and existing wire/ABI/count limits."
+}
