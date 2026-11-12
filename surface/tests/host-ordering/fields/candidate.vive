@@ -1,0 +1,21 @@
+module host_algorithm;
+
+domain Count = 0..4294967295;
+pub domain Code = 0..2;
+pub sum Reply { Err(Code), Ok(Code) }
+
+pub run(view order:host Order, view index:host Index)->Reply {
+    n := Count(order.conditions.len);
+    if n == 0 { return Ok(0); }
+    if n > Count(index.fields.len) { return Ok(0); }
+    polarity := false;
+    for i in 0..n {
+        if Count(order.conditions[i].fields.len) != 1 { return Ok(0); }
+        if order.conditions[i].fields[0] != index.fields[i].name { return Ok(0); }
+        delta := order.conditions[i].desc != index.fields[i].desc;
+        if i == 0 { polarity = delta; }
+        else { if delta != polarity { return Ok(0); } }
+    }
+    if polarity { return Ok(2); }
+    return Ok(1);
+}
