@@ -6,6 +6,7 @@ guarantees and proposed work. The implementation plans remain with their layers.
 
 | Study | Scope and state |
 | --- | --- |
+| [Core compiler design review](core-compiler-design-review.md) | Checked loop semantics, typed lowering plans, SSA fact ownership and the Core/LLVM boundary, informed by the measured byte-fold change. |
 | [Embedded build inputs](embedded-build-inputs/README.md) | Six isolated warm/cold/fix controls reproduce missing include invalidation; focused Core fix owned by Jeff, no existing-artifact staleness or speed claim |
 | [Qualification dependencies](qualification-footprints.md) | Proposed command-specific installation/provider profiles and causal invalidation controls; existing exact-tree policy remains unchanged |
 | [Generated control depth](generated-control-depth.md) | Retained rustc parser-stack failure on checked Surface/Core output; explicit tool-envelope replay and proposed renderer-depth controls, without performance or default-stack qualification |
