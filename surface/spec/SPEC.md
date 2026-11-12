@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.124 / contract 135.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.125 / contract 136.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This document defines **Surface S0**, a complete candidate for discussion and conformance work. The **scalar-0** development compiler implements the bounded subset below through checked Core; the broader grammar remains a candidate, not a production syntax freeze. The root numeric frontend remains a separate executable research control. Core's implemented profiles are specified in the [companion Core specification](../../core/spec/SPEC.md).
@@ -3032,9 +3032,10 @@ The pseudo-member `len` applies only to a checked host-slice kind, including a
 slice of strings without reading its elements. On a host record, `len` remains
 ordinary exact schema lookup. Every record edge and indexed element MUST retain
 its exact public nominal schema authority. Intermediate elements/slices MUST NOT
-become Source values, locals, results or helper actuals. More than one index in
-a single path, text elements/comparison, mutation, aliases, storage/escape and
-resource/Bytes/Words-root mixtures remain unsupported.
+become Source values, locals, results or helper actuals. More than one host-record index in a single path, mutation, aliases,
+storage/escape and resource/Bytes/Words-root mixtures remain unsupported.
+S-LIBRARY-009 separately admits terminal text reads only within direct equality
+comparisons; ordinary scalar text-element extraction remains unsupported.
 
 Word and length leaves MUST be immediately converted to an explicit numeric
 domain and pass its full interval guards. Bool leaves retain exact Bool.
@@ -3072,6 +3073,53 @@ a direct typed-host cost control. The existing-parser reserved-local correction,
 initial import-layout failure and Root test header correction remain explicit.
 No Core instruction/ABI, general traversal, native theorem, deployment/performance
 win or minimum whole-agent token-efficiency claim follows.
+
+**S-LIBRARY-009 - Direct checked host text comparison.** Existing `==` and
+`!=` may compare two direct incoming-root paths ending in checked host text.
+Each operand may contain at most one host-record slice index and one optional
+terminal text-element index. Ordinary scalar paths retain S-LIBRARY-008's
+text-extraction and second-host-index exclusions.
+
+```vive
+pub domain N = 0..63;
+pub same(view order:host Order,view index:host Index,i:N,j:N)->Bool {
+  return order.conditions[i].fields[0] == index.fields[j].name;
+}
+```
+
+Every root, field and element MUST retain exact checked public schema authority.
+Both operands MUST be text paths; mixing text with a word or Bool is a type error.
+This admits no public Text type, Source string literal, stored/returned text,
+alias, helper actual, ordered comparison, mutation, escaping view or resource
+mixture. Existing literal-position, numeric-index and depth/slot/line rules apply.
+
+Comparison is exact byte equality of valid UTF-8, including empty strings and
+embedded NUL. It performs no normalization, locale or case folding. Unequal text
+is an ordinary Bool false (`0`); it MUST NOT become a modeled trap. `!=` inverts
+the comparison result while retaining identical operand evaluation and failures.
+
+Evaluate the entire left path before the right. Each path reads its receiver
+before evaluating each index. Retain the complete left typed prefix/leaf while
+evaluating the right; an index trap or failed get on the right MUST clear the
+combined live prefix, excluding any still-vacant destination, before taking the
+enclosing Source trap. Success and unequal branches choose a private bit, join,
+and reverse-clear all text/record/slice handles BEFORE publishing the Bool.
+Ordinary host failure has no Source result, distinct from returned false.
+
+Shape selection MUST NOT speculatively evaluate or mutate index syntax. Validate
+each authored index occurrence once after selecting text or ordinary scalar
+rules. Identical path spelling supplies no purity, identity-fold or cache fact:
+two calls may return different valid, stable backing strings. Existing Core
+`field`, checked `get` and `str-eq` plus Rust call-scoped references provide the
+boundary; provider backing validity and native correspondence remain trusted.
+
+The [independent text gate](../tests/host-fields/text/README.md) separates static
+UTF-8/Reference behavior from native callback histories, including same-path
+alpha/beta reads. The [JSON transport counterexample](../tests/host-fields/text/JSON-TRANSPORT.md)
+is a separate pinned-tool input-route issue; direct UTF-8 tapes preserve the
+frozen bytes without a Core change. This rule changes no parser, Core source,
+ABI, visibility or public numeric default and establishes no general text/native
+proof, cached-slice/full ordering equivalence or minimum whole-agent cost result.
 
 <a id="s-catalog-001"></a>
 **S-CATALOG-001 - Private checked host projection groups.** The bounded normal

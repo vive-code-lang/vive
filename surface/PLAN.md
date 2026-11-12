@@ -45,8 +45,10 @@ after independent inputs and actual baseline-first qualification. Typed child
 handles and callback order retain the existing host ABI; traversal/indexing
 remains separate. [Host slice scalar paths](tests/host-fields/slices/README.md)
 now cover checked lengths and one indexed record leaf, preserving receiver/index
-order and failure cleanup through actual baseline-first qualification. Text
-comparison and full traversal/ordering replacement remain separate. Select broader
+order and failure cleanup through actual baseline-first qualification. [Direct checked text comparison](tests/host-fields/text/README.md) now adds
+byte-exact equality/inequality with retained-left failure cleanup. Next qualify
+actual Source-owned ordering behavior without assuming getter purity or identical
+prefetch/callback histories; full traversal/ordering replacement remains separate. Select broader
 collection extensions against actual required operations. Do not infer ranges,
 getter purity or stable snapshots from host schemas.
 

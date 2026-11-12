@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.124",
+  "edition": "0.1-draft.125",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 135,
+  "contract_revision": 136,
   "core_reviewed_commit": "48ee9ea173ce7321427f14081b182f074b37d02d",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -5177,6 +5177,28 @@
       "reviews": "Original reserved-sum loop/CASES retained;informed total spelling Source-only.Root len fixture missing module corrected without expected-code change.First flattened-import transport failure retained;isolated copy layout fixed only.",
       "limits": "Max-u64 literal/loop Source-only;no multiple indexing/text values/comparison/child values/actuals/escape/mutation/resources,purity,physical loads,native theorem,size/speed/full ordering or whole-agent cost win.",
       "companion_review": "Existing typed host field/get/len/clear and public by-value ABI suffice;Core source/build/ABI/review lock unchanged."
+    },
+    "host_text_comparison": {
+      "rule": "S-LIBRARY-009",
+      "features": [
+        "SF-034",
+        "SF-036"
+      ],
+      "corpus": "surface/tests/host-fields/text/",
+      "status": "implemented;8 new/59 affected host methods per Python mode,23 Bytes compatibility,98 record methods normal,77 units;actual baseline-first Core/Reference/native gate passed",
+      "counts": {
+        "reference": 70,
+        "native_static_safe": 140,
+        "native_static_raw": 140,
+        "native_dynamic_safe": 20,
+        "native_dynamic_raw": 20,
+        "builds": 30
+      },
+      "scope": "Direct ==/!= checked text paths only;one host-record get plusoptionalterminaltextget peroperand;left before right,combined failure cleanup,commonreverseclear beforeBool;pure shape selection/once-only indexvalidation.",
+      "controls": "14 frozen static histories including empty/NUL/Unicode/non-normalization/skip/retainedlhs traps;2 native callback cohorts,same-path alpha/beta returns successfulfalse. Unequal Some0 differs from None/rawfalse. Core control uses disclosed same-comparison accessors,notdirect typed-host cost control.",
+      "reviews": "Pinned Lean4.19.0 surrogate-pair JSON parse counterexample isolated atcfada8621/#352;firsttape/producer/report retained,ensure_ascii=False changes inputtransportonly,same frozenstrings/bytes. NativeMarshalroot+root+word+word returnsbyvaluef4.",
+      "limits": "No publicText/literals/storage/actuals/aliases/escape/resources,orderedcomparison/normalization/purity/cache assumptions,fullorderingparity/native theorem/performance/wholeagentgain.",
+      "companion_review": "Existing typed host field/get/str-eq/clear and ABI suffice;Core source/build/ABI/parser/review lock unchanged."
     }
   }
 }

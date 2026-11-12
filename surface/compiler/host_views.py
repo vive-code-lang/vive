@@ -91,8 +91,8 @@ def field(checked, node, scopes):
     return binding, host, member, physical
 
 
-def path(checked, node, scopes, *, depth=0):
-    """Resolve a bounded scalar path; no intermediate host becomes a value."""
+def resolve_path(checked, node, scopes, *, depth=0, text=False):
+    """Read current typed shapes without checking or changing index syntax."""
     base, count = node, 0
     while base.kind in ('field', 'host_index'):
         count += 1
@@ -111,20 +111,26 @@ def path(checked, node, scopes, *, depth=0):
         spine.append(cursor); cursor = cursor.children[0]
     schemas = {row['name']: row for row in checked.host_schemas}
     ty, steps, indices = {'kind': 'host-record', 'name': kind.name}, [], 0
-    indexed = []
-    complex_path = False
+    text_indices, indexed, complex_path = 0, [], False
     for offset, item in enumerate(reversed(spine)):
         if item.kind == 'host_index':
-            indices += 1
-            if indices > 1:
-                fail('S_UNSUPPORTED', 'host paths admit at most one indexed element', item.token)
             element = ty.get('element') if ty.get('kind') == 'host-slice' else None
             if element == {'kind': 'str'}:
-                fail('S_UNSUPPORTED', 'host text indexing is outside the scalar path profile', item.token)
-            if not isinstance(element, dict) or element.get('kind') != 'host-record':
-                fail('S_TYPE', 'host indexing requires a slice of host records', item.token)
+                if not text:
+                    fail('S_UNSUPPORTED', 'host text indexing is outside the scalar path profile', item.token)
+                text_indices += 1
+                if text_indices > 1 or offset != count - 1:
+                    fail('S_UNSUPPORTED', 'host text indexing must terminate a comparison operand', item.token)
+                child = 'str'
+            else:
+                indices += 1
+                if indices > 1:
+                    fail('S_UNSUPPORTED', 'host paths admit at most one indexed element', item.token)
+                if not isinstance(element, dict) or element.get('kind') != 'host-record':
+                    fail('S_TYPE', 'host indexing requires a slice of host records', item.token)
+                child = element['name']
             index = item.children[1]
-            steps.append(('index', element['name'], index))
+            steps.append(('index', child, index))
             indexed.append((index, depth + count - offset))
             ty, complex_path = element, True
         elif ty.get('kind') == 'host-slice' and item.value == 'len':
@@ -143,10 +149,15 @@ def path(checked, node, scopes, *, depth=0):
             core = ('slice.' + ('str' if ty['element']['kind'] == 'str' else ty['element']['name'])
                     if ty.get('kind') == 'host-slice' else ty.get('name', ty['kind']))
             steps.append(('field', host, item.value, core))
-    if ty not in ({'kind': 'word'}, {'kind': 'bool'}):
+    if ty not in ({'kind': 'word'}, {'kind': 'bool'}) and not (text and ty == {'kind': 'str'}):
         fail('S_UNSUPPORTED', 'host paths require a word, Bool or slice length leaf', node.token)
+    return binding, tuple(steps), ty['kind'], tuple(indexed), complex_path
+
+
+def validate_indices(checked, descriptor, scopes):
+    """Check each scalar operand once after its use-site profile is selected."""
     from .byte_calls import MAX_POSITION
-    for index, index_depth in indexed:
+    for index, index_depth in descriptor[3]:
         if index.kind in ('int', 'host_position'):
             if index.value > MAX_POSITION:
                 fail('S_CONSTANT', f'literal host position must be within 0..{MAX_POSITION}', index.token)
@@ -160,8 +171,30 @@ def path(checked, node, scopes, *, depth=0):
                 checked.host_indices = []
             checked.host_indices.append(index)
             checked.stored.append(index)
+
+
+def path(checked, node, scopes, *, depth=0):
+    """Resolve and check the existing scalar-only host path profile."""
+    descriptor = resolve_path(checked, node, scopes, depth=depth)
+    if descriptor is None:
+        return None
+    validate_indices(checked, descriptor, scopes)
+    binding, steps, physical, _, complex_path = descriptor
     if not complex_path:
         # Preserve delivered one-hop/nested field descriptor shapes.
-        steps = [(host, member, core if core not in ('word', 'bool') else None)
-                 for _, host, member, core in steps]
-    return binding, tuple(steps), ty['kind']
+        steps = tuple((host, member, core if core not in ('word', 'bool') else None)
+                      for _, host, member, core in steps)
+    return binding, steps, physical
+
+
+def text_comparison(checked, node, scopes, *, depth=0):
+    """Choose direct host-text equality without speculative index checking."""
+    descriptors = [resolve_path(checked, operand, scopes, depth=depth + 1, text=True)
+                   for operand in node.children]
+    if not any(item is not None and item[2] == 'str' for item in descriptors):
+        return None
+    if any(item is None or item[2] != 'str' for item in descriptors):
+        fail('S_TYPE', 'host text comparison requires two direct text paths', node.token)
+    for item in descriptors:
+        validate_indices(checked, item, scopes)
+    return tuple((item[0], item[1]) for item in descriptors)

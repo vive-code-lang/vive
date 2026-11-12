@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html" aria-current="page">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li><a href="#reading-this-specification">Reading this specification</a></li><li><a href="#implemented-scalar-development-profile">Implemented scalar development profile</a></li><li><a href="#a-complete-source-example">A complete source example</a></li><li><a href="#source-text-and-grammar">Source text and grammar</a></li><li><a href="#values-domains-and-representation">Values, domains and representation</a></li><li><a href="#bindings-expressions-and-control-flow">Bindings, expressions and control flow</a></li><li><a href="#functions-outcomes-and-failure">Functions, outcomes and failure</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#access-dependencies-and-validity">Access, dependencies and validity</a></li><li><a href="#records-sums-and-generic-code">Records, sums and generic code</a></li><li><a href="#tasks-observations-and-results">Tasks, observations and results</a></li><li><a href="#cancellation-and-quiescence">Cancellation and quiescence</a></li><li><a href="#communication-and-synchronization">Communication and synchronization</a></li><li><a href="#libraries-and-resource-protocols">Libraries and resource protocols</a></li><li><a href="#modules-effects-and-interfaces">Modules, effects and interfaces</a></li><li><a href="#host-data-and-foreign-calls">Host data and foreign calls</a></li><li><a href="#traversal-and-parallel-work">Traversal and parallel work</a></li><li><a href="#elaboration-and-admission">Elaboration and admission</a></li><li><a href="#optimization-and-observable-behavior">Optimization and observable behavior</a></li><li><a href="#deployment-and-implementation-limits">Deployment and implementation limits</a></li><li><a href="#diagnostics-and-tooling">Diagnostics and tooling</a></li><li><a href="#compilation-budgets-and-agent-cost">Compilation budgets and agent cost</a></li><li><a href="#compatibility-and-editions">Compatibility and editions</a></li><li><a href="#resource-coverage-appendix">Resource coverage appendix</a></li><li><a href="#recovered-feature-coverage-appendix">Recovered-feature coverage appendix</a></li><li><a href="#conformance-and-open-boundaries">Conformance and open boundaries</a></li></ol>
 <div class="rail-bottom"><a href="SPEC.md" download>Markdown source</a><a href="../../core/spec/SPEC.html">Companion Core spec</a><a href="../../docs/spec/README.md">Maintenance and checks</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.124 / contract 135<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/48ee9ea173ce7321427f14081b182f074b37d02d">48ee9ea</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.125 / contract 136<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/48ee9ea173ce7321427f14081b182f074b37d02d">48ee9ea</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>This document defines <strong>Surface S0</strong>, a complete candidate for discussion and conformance work. The <strong>scalar-0</strong> development compiler implements the bounded subset below through checked Core; the broader grammar remains a candidate, not a production syntax freeze. The root numeric frontend remains a separate executable research control. Core's implemented profiles are specified in the <a href="../../core/spec/SPEC.html">companion Core specification</a>.</p>
 <p>Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.</p>
 <span class="diagram-scroll" tabindex="0" role="region" aria-label="Scrollable language diagram"><svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 338" role="img" aria-labelledby="layers-svg-title layers-svg-desc">
@@ -2521,9 +2521,10 @@ Item(store.rows[position(n)].value)
 slice of strings without reading its elements. On a host record, <code>len</code> remains
 ordinary exact schema lookup. Every record edge and indexed element MUST retain
 its exact public nominal schema authority. Intermediate elements/slices MUST NOT
-become Source values, locals, results or helper actuals. More than one index in
-a single path, text elements/comparison, mutation, aliases, storage/escape and
-resource/Bytes/Words-root mixtures remain unsupported.</p>
+become Source values, locals, results or helper actuals. More than one host-record index in a single path, mutation, aliases,
+storage/escape and resource/Bytes/Words-root mixtures remain unsupported.
+S-LIBRARY-009 separately admits terminal text reads only within direct equality
+comparisons; ordinary scalar text-element extraction remains unsupported.</p>
 <p>Word and length leaves MUST be immediately converted to an explicit numeric
 domain and pass its full interval guards. Bool leaves retain exact Bool.
 A nonliteral index MUST have a determined numeric domain; indexing MUST NOT
@@ -2557,6 +2558,45 @@ a direct typed-host cost control. The existing-parser reserved-local correction,
 initial import-layout failure and Root test header correction remain explicit.
 No Core instruction/ABI, general traversal, native theorem, deployment/performance
 win or minimum whole-agent token-efficiency claim follows.</p>
+<p><strong>S-LIBRARY-009 - Direct checked host text comparison.</strong> Existing <code>==</code> and
+<code>!=</code> may compare two direct incoming-root paths ending in checked host text.
+Each operand may contain at most one host-record slice index and one optional
+terminal text-element index. Ordinary scalar paths retain S-LIBRARY-008's
+text-extraction and second-host-index exclusions.</p>
+<pre><code class="language-vive">pub domain N = 0..63;
+pub same(view order:host Order,view index:host Index,i:N,j:N)-&gt;Bool {
+  return order.conditions[i].fields[0] == index.fields[j].name;
+}
+</code></pre>
+<p>Every root, field and element MUST retain exact checked public schema authority.
+Both operands MUST be text paths; mixing text with a word or Bool is a type error.
+This admits no public Text type, Source string literal, stored/returned text,
+alias, helper actual, ordered comparison, mutation, escaping view or resource
+mixture. Existing literal-position, numeric-index and depth/slot/line rules apply.</p>
+<p>Comparison is exact byte equality of valid UTF-8, including empty strings and
+embedded NUL. It performs no normalization, locale or case folding. Unequal text
+is an ordinary Bool false (<code>0</code>); it MUST NOT become a modeled trap. <code>!=</code> inverts
+the comparison result while retaining identical operand evaluation and failures.</p>
+<p>Evaluate the entire left path before the right. Each path reads its receiver
+before evaluating each index. Retain the complete left typed prefix/leaf while
+evaluating the right; an index trap or failed get on the right MUST clear the
+combined live prefix, excluding any still-vacant destination, before taking the
+enclosing Source trap. Success and unequal branches choose a private bit, join,
+and reverse-clear all text/record/slice handles BEFORE publishing the Bool.
+Ordinary host failure has no Source result, distinct from returned false.</p>
+<p>Shape selection MUST NOT speculatively evaluate or mutate index syntax. Validate
+each authored index occurrence once after selecting text or ordinary scalar
+rules. Identical path spelling supplies no purity, identity-fold or cache fact:
+two calls may return different valid, stable backing strings. Existing Core
+<code>field</code>, checked <code>get</code> and <code>str-eq</code> plus Rust call-scoped references provide the
+boundary; provider backing validity and native correspondence remain trusted.</p>
+<p>The <a href="../tests/host-fields/text/README.md">independent text gate</a> separates static
+UTF-8/Reference behavior from native callback histories, including same-path
+alpha/beta reads. The <a href="../tests/host-fields/text/JSON-TRANSPORT.md">JSON transport counterexample</a>
+is a separate pinned-tool input-route issue; direct UTF-8 tapes preserve the
+frozen bytes without a Core change. This rule changes no parser, Core source,
+ABI, visibility or public numeric default and establishes no general text/native
+proof, cached-slice/full ordering equivalence or minimum whole-agent cost result.</p>
 <p><a id="s-catalog-001"></a>
 <strong>S-CATALOG-001 - Private checked host projection groups.</strong> The bounded normal
 Source trial admits a private group of exact provider procedure names and an

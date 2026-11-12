@@ -101,43 +101,64 @@ class Emitter:
             self.emit(f'le {low} {value} else {self.trap}', token)
         self.emit(f'le {value} {high} else {self.trap}', token)
 
+    def host_path_value(self, binding, steps, env, token, *, retained=()):
+        source, borrowed = env[binding], list(retained)
+        for step in steps:
+            if step[0] == 'field':
+                _, host, member, core = step
+                destination = self.slot(core)
+                self.emit(f'field {destination} {source} {host}.{member}', token)
+                if core != 'word':
+                    borrowed.append(destination)
+            elif step[0] == 'len':
+                destination = self.slot()
+                self.emit(f'len {destination} {source}', token)
+            else:
+                _, child, index = step
+                outer, cleanup, ready = self.trap, self.label(), self.label()
+                self.trap = cleanup
+                value = str(index.value) if index.kind == 'host_position' else self.expression(index, env)
+                snapshot = self.slot()
+                self.emit(f'set {snapshot} {value}', index.token)
+                if index.kind != 'host_position':
+                    self.guard(snapshot, index.type.root().name, index.token)
+                self.trap = outer
+                destination = self.slot(child)
+                self.emit(f'get {destination} {source} {snapshot} else {cleanup}', index.token)
+                self.emit(f'jump {ready}', index.token)
+                self.mark(cleanup)
+                for temporary in reversed(borrowed):
+                    self.emit(f'clear {temporary}', index.token)
+                self.emit(f'jump {outer}', index.token)
+                self.mark(ready)
+                borrowed.append(destination)
+            source = destination
+        return source, borrowed
+
     def expression(self, node, env):
         token = node.token
         if isinstance(node.type.root().name, RecordType):
             return self.record_value(node, env)
+        if node.kind == 'host_text_compare':
+            operator, descriptors = node.value
+            left, retained = self.host_path_value(*descriptors[0], env, node.children[0].token)
+            right, retained = self.host_path_value(*descriptors[1], env, node.children[1].token,
+                                                  retained=retained)
+            decision = self.slot()
+            equal, different, settle = self.label(), self.label(), self.label()
+            self.emit(f'str-eq {left} {right} -> {equal} {different}', token)
+            self.mark(equal)
+            self.emit(f'set {decision} {1 if operator == "==" else 0}', token)
+            self.emit(f'jump {settle}', token)
+            self.mark(different)
+            self.emit(f'set {decision} {0 if operator == "==" else 1}', token)
+            self.mark(settle)
+            for temporary in reversed(retained):
+                self.emit(f'clear {temporary}', token)
+            return decision
         if node.kind in ('host_word_slice', 'host_bool_slice'):
             domain, steps = node.value if node.kind == 'host_word_slice' else (None, node.value)
-            source, borrowed = env[node.binding], []
-            for step in steps:
-                if step[0] == 'field':
-                    _, host, member, core = step
-                    destination = self.slot(core)
-                    self.emit(f'field {destination} {source} {host}.{member}', token)
-                    if core != 'word':
-                        borrowed.append(destination)
-                elif step[0] == 'len':
-                    destination = self.slot()
-                    self.emit(f'len {destination} {source}', token)
-                else:
-                    _, child, index = step
-                    outer, cleanup, ready = self.trap, self.label(), self.label()
-                    self.trap = cleanup
-                    value = str(index.value) if index.kind == 'host_position' else self.expression(index, env)
-                    snapshot = self.slot()
-                    self.emit(f'set {snapshot} {value}', index.token)
-                    if index.kind != 'host_position':
-                        self.guard(snapshot, index.type.root().name, index.token)
-                    self.trap = outer
-                    destination = self.slot(child)
-                    self.emit(f'get {destination} {source} {snapshot} else {cleanup}', index.token)
-                    self.emit(f'jump {ready}', index.token)
-                    self.mark(cleanup)
-                    for temporary in reversed(borrowed):
-                        self.emit(f'clear {temporary}', index.token)
-                    self.emit(f'jump {outer}', index.token)
-                    self.mark(ready)
-                    borrowed.append(destination)
-                source = destination
+            source, borrowed = self.host_path_value(node.binding, steps, env, token)
             result = source
             if domain is None:
                 result = self.slot()

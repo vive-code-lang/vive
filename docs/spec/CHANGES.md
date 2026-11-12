@@ -1,5 +1,17 @@
 # Specification changes
 
+## Draft 125, contract 136 — direct checked host text comparison
+
+S-LIBRARY-009 admits ==/!= between two internal checked host text paths with one
+record index and optional terminal text index per operand. Exact UTF-8 equality,
+left-before-right evaluation, combined failure cleanup and reverse clearing
+before Bool publication remain required. Unequal is ordinary false, not trap.
+Pure shape selection prevents speculative index checking. Scalar path fences,
+public types and parser/Core/ABI/source lock stay unchanged. VC-001/002/005/012/
+013/018/019 and SF-034/036 review needs no Core refresh. A separate retained JSON
+surrogate input defect uses direct UTF-8 tapes, not a Source/oracle/native fix.
+No purity/cache/full ordering/native theorem or whole-agent gain follows.
+
 ## Draft 124, contract 135 — checked host slice scalar paths
 
 S-LIBRARY-008 adds checked slice lengths and one indexed host-record scalar leaf

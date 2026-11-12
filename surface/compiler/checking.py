@@ -599,6 +599,13 @@ class Checked:
             unify(node.children[0].type, Type('Bool'), node.token)
             unify(node.type, Type('Bool'), node.token)
         elif node.kind == 'binary':
+            if node.value in ('==', '!='):
+                from .host_views import text_comparison
+                descriptors = text_comparison(self, node, scopes, depth=depth)
+                if descriptors is not None:
+                    node.kind, node.value = 'host_text_compare', (node.value, descriptors)
+                    unify(node.type, Type('Bool'), node.token)
+                    return
             if node.value in ('/', '%'):
                 fail('S_UNSUPPORTED', 'division/remainder are outside scalar-0', node.token)
             left, right = node.children

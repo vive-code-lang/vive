@@ -84,6 +84,14 @@ reuse the Bytes u64 operand policy without new Source value types. The
 trap normalization and actual safe/raw original-object execution. Existing Core
 instructions/ABI/source lock remain unchanged; indexed children do not escape.
 
+S-LIBRARY-009 uses existing host text `str-eq` for direct equality/inequality
+only. Left handles remain live through right evaluation; failure clears the
+combined prefix and success clears before Bool publication. Exact UTF-8/no
+normalization and unequal-false vs trap are distinct. The
+[text gate](tests/host-fields/text/README.md) retains the two-root/two-word by-value
+f4 marshal review and the separate JSON transport issue. No public Text type,
+parser/Core/ABI/source-lock change or getter purity/cache promise is introduced.
+
 ## Boundary and entry paths
 
 Surface owns source-level syntax, name resolution, semantic domains, high-level visibility, inference, diagnostics and translation. Core owns the checked procedure/control-flow language, resource transitions, host admission, runtime and native lowering. Do not bypass Core checking by generating unchecked native code or constructing admission evidence outside its intended API.

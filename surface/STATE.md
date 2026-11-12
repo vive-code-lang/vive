@@ -8,21 +8,22 @@ coordinate overlapping Core work. Completed history is retained in Git and the
 
 ## Current checkpoint — November 12, 2026
 
-Published feature `8db2765a4` adds S-LIBRARY-008 checked host-slice lengths and one
-indexed host-record scalar leaf. It follows delivered one-hop host reads (#348)
+S-LIBRARY-009 now adds direct checked host text ==/!= after published slice
+feature `8db2765a4`. No public Text value is introduced. It uses exact UTF-8,
+left-before-right path reads and combined failure cleanup. It follows delivered one-hop host reads (#348)
 and nested paths (#349). Inputs/diagnostics precede implementation; baseline
 runtime completes before the candidate. Original fixture forecasts and first
 failures remain retained with explicit reviews.
 
 | Current evidence | Result |
 | --- | --- |
-| Affected host methods, normal / optimized Python | 51 /51 |
+| Affected host methods, normal / optimized Python | 59 /59 |
 | Bytes compatibility / record methods normal / unit methods | 23 /98 /77 |
-| Slice runtime | 70 Reference;140 static +20 dynamic each safe/raw native |
-| Serial O0/O3 builds | 50 |
-| Paired reference | draft124 /contract135 |
+| Text runtime | 70 Reference;140 static +20 dynamic each safe/raw native |
+| Serial O0/O3 builds | 30 |
+| Paired reference | draft125 /contract136 |
 
-The [slice guide](tests/host-fields/slices/README.md) records actual inputs,
+The [text guide](tests/host-fields/text/README.md) records actual inputs,
 callback/cleanup behavior, disclosed accessor adapters and correction history.
 Literal-max/corrected-loop controls are Source/emission-only. Handwritten Core
 uses the same path accessors; it is not a direct typed-host cost baseline.
@@ -37,14 +38,22 @@ bounded Surface-to-Core connector is real; full S0 integration remains open.
 
 ## Next work
 
-#351 selects direct host-text `==`/`!=` for the remaining ordering operations.
-The [contract](tests/host-fields/text/CONTRACT.md) is frozen at `053acda42`.
-Freeze independent inputs and explicit Core/accessor baselines before code.
-Keep text as an internal comparison handle. A right-side trap must settle the
-retained left handles. No public Text, storage/aliases/actuals/escape/resources,
-normalization or purity/cache assumption is implied. The assessment is not an
-implemented feature or complete ordering replacement. Coordinate the selected
-contract with both agents; Root owns integration, specs and publishing.
+#351's [text gate](tests/host-fields/text/README.md) passes its finite Source/
+Core/Reference/native qualification. Contract053acda42, Sources922fefd10, manual
+packet1ba9643bd, diagnosticsa124fd2e6 and harnesscd6a243d3 precede implementation.
+Static and dynamic counts are recorded in that guide. A same-path getter can
+return alpha/beta, so spelling is not an identity/purity/cache fact. Unequal is
+successful false; right-path failure settles the retained left handles.
+
+Next qualify an actual Source-owned ordering policy using the delivered primitives,
+with independent outcomes and explicit callback/error semantics. Do not equate
+repeated Source paths with Core prefetched slices or assume getter purity. Full
+ordering replacement, public Text and broad traversal remain separate.
+
+The standalone [JSON probe](tests/host-fields/text/JSON-TRANSPORT.md) tracks #352:
+pinned Lean4.19.0 paired surrogate escapes decode incorrectly while direct UTF-8
+preserves the same emoji bytes. Retain first failures; input tapes use direct
+UTF-8 without changing frozen manual strings/bytes or Core/native code.
 
 Keep implementation moving: frozen expectations → focused code → Source/full-flow
 checks → paired specs/checkpoint → reviewed commit → ordinary push and verified
@@ -65,7 +74,7 @@ rerun completed historical qualifications merely because old notes say “next�
   input UTF-8 regions without executing targets. Bases/working changes and exact
   pre-portability producers remain distinct from clean-source qualification.
 
-All 100 slice native outputs were retired:188,375,592 summed logical bytes;
+All 60 text native outputs were retired:113,298,136 summed logical bytes;
 allocated blocks were not measured. No Cargo cache/new Core build was created.
 The shared roughly2 GiB Core Lean cache remains for active consumers. Do not
 remove another agent's active outputs or toolchains.

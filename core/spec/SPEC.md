@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.124 / contract 135.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.125 / contract 136.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -120,6 +120,17 @@ separates actual original-object Reference/native evidence from Source-only
 literal/loop controls. Core source, ABI, visibility, source-review lock and
 proofs are unchanged; backing validity and native correspondence retain their
 existing trusted boundaries.
+
+Surface S-LIBRARY-009 compares two checked host text paths through existing
+`str-eq`. Each operand retains bounded record/text gets; left evaluation completes
+before right. Right failure clears the combined live prefix, and both comparison
+edges reverse-clear handles before Source Bool publication. Unequal is ordinary
+false, distinct from a failed entry. Valid UTF-8 compares exactly, without
+normalization. The [finite text gate](../../surface/tests/host-fields/text/README.md)
+adds no Core/parser/ABI/source-lock or theorem change. Its retained JSON surrogate
+input counterexample is a pinned-tool interoperability issue, not native text
+semantics or an upstream fix. Host backing and native correspondence retain
+their existing trust boundaries.
 
 Surface S-LIBRARY-005 selects one or two explicit synchronous host-record
 inputs from the checked public `hostView` schema catalogue. It emits existing
