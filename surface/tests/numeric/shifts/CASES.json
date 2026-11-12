@@ -1,0 +1,409 @@
+{
+  "schema": "checked-word-shifts/1",
+  "status": "independent manualinputfreeze, compiler/Core/native execution UNRUN",
+  "contract": {
+    "path": "CONTRACT.md",
+    "revision": "2349a79f9"
+  },
+  "source_partial_freeze": "b8e308f6096ff83a8e21e9830e2bc326d55b75fc",
+  "entries": {"left": ["data", "bits"], "right": ["data", "bits"], "small_left": ["data", "bits"], "positive_right": ["data", "bits"], "keep": ["data"], "literal_left": ["data"], "literal_right": ["data"], "constant_right": ["bits"], "constant_left": ["bits"], "inferred": ["data", "bits"], "recovery": ["data"], "right_recovery": ["data"], "precedence": ["data", "bits"], "logical": ["data"]},
+  "integer_convention": "Existing exactSurfaceJSONwire; integers above2^53-1 canonicalstrings, semantic/native/Core inputs decodedexactly; logicalTrue physicalword1. RawCoreJSONunchanged/noJSsafeclaim.",
+  "behaviors": [
+    {
+      "id": "S01-left-zero-count-zero",
+      "entry": "left",
+      "inputs": [0, 0],
+      "expected": {"status": "ok", "value": 0},
+      "expected_words": [0],
+      "manual_reasoning": "zero shifted by valid runtimeCount0 remains0"
+    },
+    {
+      "id": "S02-right-upper-count-zero",
+      "entry": "right",
+      "inputs": ["18446744073709551615", 0],
+      "expected": {"status": "ok", "value": "18446744073709551615"},
+      "expected_words": ["18446744073709551615"],
+      "manual_reasoning": "logical right by0 preservesU"
+    },
+    {
+      "id": "S03-left-one-count63",
+      "entry": "left",
+      "inputs": [1, 63],
+      "expected": {"status": "ok", "value": "9223372036854775808"},
+      "expected_words": ["9223372036854775808"],
+      "manual_reasoning": "1*2^63 fitsU exactly"
+    },
+    {
+      "id": "S04-left-two-count63-loss",
+      "entry": "left",
+      "inputs": [2, 63],
+      "expected": {"status": "trap"},
+      "expected_words": [],
+      "manual_reasoning": "2*2^63=2^64 loses highbit; Coremaskedlow0 must not publish"
+    },
+    {
+      "id": "S05-right-upper-count63",
+      "entry": "right",
+      "inputs": ["18446744073709551615", 63],
+      "expected": {"status": "ok", "value": 1},
+      "expected_words": [1],
+      "manual_reasoning": "floor((2^64-1)/2^63)=1"
+    },
+    {
+      "id": "S06-left-zero-count64",
+      "entry": "left",
+      "inputs": [0, 64],
+      "expected": {"status": "trap"},
+      "expected_words": [],
+      "manual_reasoning": "invalid count traps even fordata0; do not inherit Coremod64"
+    },
+    {
+      "id": "S07-right-zero-count64",
+      "entry": "right",
+      "inputs": [0, 64],
+      "expected": {"status": "trap"},
+      "expected_words": [],
+      "manual_reasoning": "right also traps at64 even fordata0"
+    },
+    {
+      "id": "S08-left-count-upper-word",
+      "entry": "left",
+      "inputs": [1, "18446744073709551615"],
+      "expected": {"status": "trap"},
+      "expected_words": [],
+      "manual_reasoning": "countUinvalid, not masked63 producing2^63"
+    },
+    {
+      "id": "S09-right-count-upper-word",
+      "entry": "right",
+      "inputs": ["18446744073709551615", "18446744073709551615"],
+      "expected": {"status": "trap"},
+      "expected_words": [],
+      "manual_reasoning": "countUinvalid, not masked63 producing1"
+    },
+    {
+      "id": "S10-unsigned-high-right-one",
+      "entry": "right",
+      "inputs": ["9223372036854775808", 1],
+      "expected": {"status": "ok", "value": "4611686018427387904"},
+      "expected_words": ["4611686018427387904"],
+      "manual_reasoning": "logical unsigned2^63/2=2^62"
+    },
+    {
+      "id": "S11-small-left-fits",
+      "entry": "small_left",
+      "inputs": [3, 1],
+      "expected": {"status": "ok", "value": 6},
+      "expected_words": [6],
+      "manual_reasoning": "3<<1=6 withinSmall10; physicalthreshold is not Smallvalue"
+    },
+    {
+      "id": "S12-small-left-selected-upper",
+      "entry": "small_left",
+      "inputs": [6, 1],
+      "expected": {"status": "trap"},
+      "expected_words": [],
+      "manual_reasoning": "physical12fitsU but exceedsSmall10"
+    },
+    {
+      "id": "S13-positive-right-selected-minimum",
+      "entry": "positive_right",
+      "inputs": [2, 1],
+      "expected": {"status": "trap"},
+      "expected_words": [],
+      "manual_reasoning": "2>>1=1 belowPositive2"
+    },
+    {
+      "id": "S14-positive-right-fits",
+      "entry": "positive_right",
+      "inputs": [8, 1],
+      "expected": {"status": "ok", "value": 4},
+      "expected_words": [4],
+      "manual_reasoning": "8>>1=4 within2..17"
+    },
+    {
+      "id": "S15-literal-zero-has-internal-count-role",
+      "entry": "keep",
+      "inputs": [2],
+      "expected": {"status": "ok", "value": 2},
+      "expected_words": [2],
+      "manual_reasoning": "parenthesizedliteral0 need not fit dataPositive2..17; thresholdU is physicalscratch"
+    },
+    {
+      "id": "S16-dynamic-left-literal64",
+      "entry": "literal_left",
+      "inputs": [0],
+      "expected": {"status": "trap"},
+      "expected_words": [],
+      "manual_reasoning": "nonconstantdata withdirect64 admitted, runtime count trap evenzero"
+    },
+    {
+      "id": "S17-dynamic-right-parenthesized64",
+      "entry": "literal_right",
+      "inputs": [7],
+      "expected": {"status": "trap"},
+      "expected_words": [],
+      "manual_reasoning": "parenthesizedliteral64 same countrole, not Coremask0"
+    },
+    {
+      "id": "S18-outside-context-data-right",
+      "entry": "constant_right",
+      "inputs": [63],
+      "expected": {"status": "ok", "value": 1},
+      "expected_words": [1],
+      "manual_reasoning": "actualU retained despitecontextSmall; U>>63=1fitsSmall"
+    },
+    {
+      "id": "S19-outside-context-data-left-loss",
+      "entry": "constant_left",
+      "inputs": [1],
+      "expected": {"status": "trap"},
+      "expected_words": [],
+      "manual_reasoning": "actual2^63 retained despitecontextSmall; lostbit musttrap notlow0"
+    },
+    {
+      "id": "S20-private-count-inferred-from-typed-caller",
+      "entry": "inferred",
+      "inputs": [7, 1],
+      "expected": {"status": "ok", "value": 3},
+      "expected_words": [3],
+      "manual_reasoning": "Worddata and distinct Count parameter flow to private helper independently;7>>1=3"
+    },
+    {
+      "id": "S21-left-right-intermediate-loss",
+      "entry": "recovery",
+      "inputs": ["9223372036854775808"],
+      "expected": {"status": "trap"},
+      "expected_words": [],
+      "manual_reasoning": "leftassoc2^63<<1fails before later>>1 could restore2^63"
+    },
+    {
+      "id": "S22-right-left-intermediate-minimum",
+      "entry": "right_recovery",
+      "inputs": [2],
+      "expected": {"status": "trap"},
+      "expected_words": [],
+      "manual_reasoning": "leftassocPositive2>>1fails at1 before<<1couldrestore2"
+    },
+    {
+      "id": "S23-add-shift-mask-precedence",
+      "entry": "precedence",
+      "inputs": [1, 0],
+      "expected": {"status": "ok", "value": 4},
+      "expected_words": [4],
+      "manual_reasoning": "((1+1)<<(0+1))&7=4; arithmetic before shifts before mask"
+    },
+    {
+      "id": "S24-logical-short-circuit",
+      "entry": "logical",
+      "inputs": [7],
+      "expected": {"status": "ok", "value": true},
+      "expected_words": [1],
+      "manual_reasoning": "true|| skips dynamicdata<<64 comparison; physicalBool1"
+    }
+  ],
+  "refused": [
+    {
+      "id": "N01-unanchored-count-arithmetic",
+      "source_text": "module reject; domain Word=0..18446744073709551615; domain Count=0..18446744073709551615; pub run(data:Word)->Word{return data << (1 + 2);}",
+      "proposed_code": "S_INFERENCE",
+      "reason": "only directliteral gets internalcountrole; arbitrary arithmetic has no numericdomain anchor"
+    },
+    {
+      "id": "N02-private-count-only-untyped-literals",
+      "source_text": "module reject; domain Word=0..18446744073709551615; domain Count=0..18446744073709551615; turn(data:Word,bits)->Word{return data << bits;} pub run(data:Word)->Word{return turn(data,3);}",
+      "proposed_code": "S_INFERENCE",
+      "reason": "ordinaryuntypedliteralcallcannot invent privatecountparamdomain"
+    },
+    {
+      "id": "N03-count-Bool",
+      "source_text": "module reject; domain Word=0..18446744073709551615; domain Count=0..18446744073709551615; pub run(data:Word,bits:Bool)->Word{return data >> bits;}",
+      "proposed_code": "S_TYPE",
+      "reason": "Boolcount never numeric"
+    },
+    {
+      "id": "N04-data-Bool",
+      "source_text": "module reject; domain Word=0..18446744073709551615; domain Count=0..18446744073709551615; pub run(data:Bool,bits:Count)->Bool{return data << bits;}",
+      "proposed_code": "S_TYPE",
+      "reason": "Booldata never numeric"
+    },
+    {
+      "id": "N05-constant-count64",
+      "source_text": "module reject; domain Word=0..18446744073709551615; domain Count=0..18446744073709551615; pub run()->Word{return 0 << 64;}",
+      "proposed_code": "S_CONSTANT",
+      "reason": "bothconstantinvalidcount rejects evenzero"
+    },
+    {
+      "id": "N06-constant-countU",
+      "source_text": "module reject; domain Word=0..18446744073709551615; domain Count=0..18446744073709551615; pub run()->Word{return 1 >> 18446744073709551615;}",
+      "proposed_code": "S_CONSTANT",
+      "reason": "Uwithintransport butinvalidoperationcount"
+    },
+    {
+      "id": "N07-constant-loss",
+      "source_text": "module reject; domain Word=0..18446744073709551615; domain Count=0..18446744073709551615; pub run()->Word{return 9223372036854775808 << 1;}",
+      "proposed_code": "S_CONSTANT",
+      "reason": "bothconstantlostbit refuses"
+    },
+    {
+      "id": "N08-constant-selected-minimum",
+      "source_text": "module reject; domain Positive=2..17; pub run()->Positive{return 2 >> 1;}",
+      "proposed_code": "S_CONSTANT",
+      "reason": "count1valid internalrole; selectedresult1belowminimum"
+    },
+    {
+      "id": "N09-count-literal-over-transport",
+      "source_text": "module reject; domain Word=0..18446744073709551615; domain Count=0..18446744073709551615; pub run(data:Word)->Word{return data << 18446744073709551616;}",
+      "proposed_code": "S_UNSUPPORTED",
+      "reason": "internalcountrole doesnotbypassUtransportliteralceiling"
+    },
+    {
+      "id": "N10-data-result-nominal-mismatch",
+      "source_text": "module reject; domain A=0..10; domain B=0..10; domain Count=0..63; pub run(data:A,bits:Count)->B{return data << bits;}",
+      "proposed_code": "S_TYPE",
+      "reason": "resultretainsdata nominal, independentcount doesnotcoerce dataAtoB"
+    },
+    {
+      "id": "N11-constant-intermediate-minimum",
+      "source_text": "module reject; domain Positive=2..17; pub run()->Positive{return 2 >> 1 << 1;}",
+      "proposed_code": "S_CONSTANT",
+      "reason": "leftassociatedfirstselected1invalidbeforelaterrestoration"
+    },
+    {
+      "id": "N12-typed-count-constant-overflow",
+      "source_text": "module reject; domain Word=0..18446744073709551615; domain Count=0..18446744073709551615; pub run(data:Word)->Word{return data << Count(18446744073709551615 + 1);}",
+      "proposed_code": "S_CONSTANT",
+      "reason": "explicitcountdomain anchorsarithmetic butdoesnotremove its firstoverflow"
+    }
+  ],
+  "source_only_controls": [
+    {
+      "id": "P01-explicit-count-arithmetic",
+      "source_text": "module explicit; domain Word=0..18446744073709551615; domain Count=0..18446744073709551615; pub run(data:Word)->Word{return data << Count(1+2);}",
+      "expected": "admitted, typedCount(1+2)anchors3withoutnewdefault"
+    },
+    {
+      "id": "P02-explicit-private-count-contract",
+      "source_text": "module explicit; domain Word=0..18446744073709551615; domain Count=0..18446744073709551615; turn(data:Word,bits:Count)->Word{return data << bits;} pub run(data:Word)->Word{return turn(data,3);}",
+      "expected": "ordinaryliteralargument3 has explicitcalleeCountcontract, no internalrole passed"
+    },
+    {
+      "id": "P03-dynamic-data-direct-U",
+      "source_text": "module explicit; domain Word=0..18446744073709551615; domain Count=0..18446744073709551615; pub run(data:Word)->Word{return data >> (18446744073709551615);}",
+      "expected": "admitted; countroleexactU, runtimetrap notstaticbothconstant"
+    },
+    {
+      "id": "P04-constant-valid-count",
+      "source_text": "module explicit; domain Word=0..18446744073709551615; domain Count=0..18446744073709551615; pub run()->Word{return 1 << 63;}",
+      "expected_constant": "9223372036854775808"
+    }
+  ],
+  "api_left_literal": {
+    "profile": "scalar-0",
+    "module": "word_shifts",
+    "domains": {"Word": [0, "18446744073709551615"], "Count": [0, "18446744073709551615"]},
+    "functions": {
+      "left": {
+        "parameters": [["data", "Word"], ["bits", "Count"]],
+        "result": "Word"
+      }
+    },
+    "fingerprint": "ee840e6db2f25bff8d5a60971ac19c9ad983dde7dc38b8f22c830a7cde42e6b9"
+  },
+  "private_inference": {
+    "function": "shift",
+    "parameter_types": ["Word", "Count"],
+    "explicit_variant": "shift(data:Word,bits:Count)->Word",
+    "expected": "typedcaller supplies independentCount afterordinaryconstraints settle; sameAPI/Core, annotationsmaychangepositions"
+  },
+  "host_composition": {
+    "source": "host.vive",
+    "core": "host-core.vive",
+    "provider": {
+      "path": "surface/tests/host-fields/captures/provider.vive",
+      "revision": "523b3852140814f6ad93ff44f2398ec025409272",
+      "schema_host": {
+        "path": "core/bench/defradb-ordering/host.vive",
+        "revision": "062c7bfb846537c8f4d7c13666584d65e45c7fb6"
+      }
+    },
+    "entries": {"run": {"result": "Word"}, "right": {"result": "Word"}, "literal": {"result": "Word"}},
+    "rows": [
+      {
+        "id": "H01-independent-count-once",
+        "entry": "run",
+        "inputs": [0],
+        "host": {"rows": [{"value": 8, "ready": true}], "mirrors": [{"value": 1, "ready": false}], "child": {"value": 7, "ready": true}},
+        "expected": {"status": "ok", "value": 16},
+        "expected_trace": ["Store.child", "Store.rows", "Row.value", "Store.mirrors", "Twin.value"],
+        "manual_reasoning": "capture then inline data8 andCount1 exactlyonce/inorder;8<<1=16"
+      },
+      {
+        "id": "H02-data-domain-trap-skips-count",
+        "entry": "run",
+        "inputs": [0],
+        "host": {"rows": [{"value": 18, "ready": true}], "mirrors": [{"value": 1, "ready": false}], "child": {"value": 7, "ready": true}},
+        "expected": {"status": "trap"},
+        "expected_trace": ["Store.child", "Store.rows", "Row.value"],
+        "manual_reasoning": "Data18exceeds17, countRoot/leaf neverevaluated"
+      },
+      {
+        "id": "H03-count-numeric-domain-trap",
+        "entry": "run",
+        "inputs": [0],
+        "host": {"rows": [{"value": 8, "ready": true}], "mirrors": [{"value": 128, "ready": false}], "child": {"value": 7, "ready": true}},
+        "expected": {"status": "trap"},
+        "expected_trace": ["Store.child", "Store.rows", "Row.value", "Store.mirrors", "Twin.value"],
+        "manual_reasoning": "data8valid thenCount128exceeds127 BEFORE operationcountguard; no shift publication"
+      },
+      {
+        "id": "H04-count64-after-both",
+        "entry": "run",
+        "inputs": [0],
+        "host": {"rows": [{"value": 8, "ready": true}], "mirrors": [{"value": 64, "ready": false}], "child": {"value": 7, "ready": true}},
+        "expected": {"status": "trap"},
+        "expected_trace": ["Store.child", "Store.rows", "Row.value", "Store.mirrors", "Twin.value"],
+        "manual_reasoning": "Count64valid0..127 but shiftcountinvalid after both operands; not Coremask0"
+      },
+      {
+        "id": "H05-right-count64-after-both",
+        "entry": "right",
+        "inputs": [0],
+        "host": {"rows": [{"value": 8, "ready": true}], "mirrors": [{"value": 64, "ready": false}], "child": {"value": 7, "ready": true}},
+        "expected": {"status": "trap"},
+        "expected_trace": ["Store.child", "Store.rows", "Row.value", "Store.mirrors", "Twin.value"],
+        "manual_reasoning": "right countinvalid aftereffects, not Coremask0"
+      },
+      {
+        "id": "H06-literal64-preserves-data-effect",
+        "entry": "literal",
+        "inputs": [0],
+        "host": {"rows": [{"value": 8, "ready": true}], "mirrors": [{"value": 0, "ready": false}], "child": {"value": 7, "ready": true}},
+        "expected": {"status": "trap"},
+        "expected_trace": ["Store.child", "Store.rows", "Row.value"],
+        "manual_reasoning": "known64cannot skip original dataRoot/leaf/guard after savedcapture; no countcallback exists"
+      }
+    ],
+    "scope": "Six STATIC originalStore/capturecases only. DatathenCountcallbacks/guards once, leftfailure skipsright; direct64preservesdataeffect. Numericcountdomain failure and>=64bothtrap butremainseparateCore/Sourceguard obligations; same observedtracealone doesnotprovewhichguardfired."
+  },
+  "count_role": "Direct integer/parenthesized literalRHS internalrole0..U only, notstored/passed/returned/publicnewtype. OrdinaryCount nominalnotdataWord; no numericdefault forunanchoredarithmetic/privateparams.",
+  "precedence": "*/% then+- then<<>> then& then^ then| thenrelational/equality/logical. Shiftsleftassociate; prefix!aboveallbinarytiers; .. remainscontextualfor/Bytesseparator.",
+  "historical_adoption": {
+    "path": "surface/tests/numeric/bitwise/CASES.json",
+    "id": "D01-shift-remains-deferred",
+    "old_code": "S_SYNTAX",
+    "new_expectation": "admitted n<<1 withcheckedcount/loss/result; originalCaseforecastpreserved. D02complement remainsrefused."
+  },
+  "runtime_plan": {
+    "baseline": "handwrittenCore24math+6host beforeimplementation; count<64beforephysicalthreshold, selectedguard onlyaftercomputedresult",
+    "candidate": "bothSurfacecallstyles/nativeO0/O3, samefixedmanualvalues/traces; purepublicCpointeroutput separateoriginalStoreRustbyvalueinactivecarriers",
+    "compatibility": "oldno-shift arithmeticCore/API bytes and exactwire/count/capacity/resourcepermissions unchanged; optionalpackagingbatchedlater"
+  },
+  "limits": [
+    "24independentmath+6separatestatichost, no hiddenpostmodel/dynamicrows",
+    "Coremaskcountmod64 mustnotbecomeSourcepolicy;>=64trapsafterbothoperandseffects evenzero",
+    "ThresholdU>>count physicalscratch, notSourceDataDomain; actualoperationconstantsretaintheirvalue/lossbounds",
+    "No shiftsigned/rotate/saturate/modular/complement/genericcount/default/machinewidthSourceextension",
+    "No native theorem/purity/physicalload-clearcounter/performance/deployment/wholeagent2xclaim"
+  ]
+}
