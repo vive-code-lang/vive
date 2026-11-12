@@ -66,7 +66,7 @@ uses schema lookup; the pseudo-member applies only to checked host slices.
 The maintained [runtime helper](runtime.py) and [observer](observer.rs.in) have
 path-only portability edits after qualification; original producers, first
 failures, bases/working changes, generated sources/bindings/companion diffs,
-tapes/raw outputs and reports remain local for the next stable evidence batch.
+tapes/raw outputs and reports are in the [verified release packet](EVIDENCE-20261112.md).
 This is finite development evidence, not fresh clean-source/tool qualification.
 
 All 100 owned native outputs were retired: 188,375,592 summed logical file bytes.

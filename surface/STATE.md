@@ -37,9 +37,9 @@ bounded Surface-to-Core connector is real; full S0 integration remains open.
 
 ## Next work
 
-Select direct host-text `==`/`!=` for the remaining ordering policy operations.
-First freeze exact schema/path, byte equality, evaluation and failure-cleanup
-rules; then independent inputs and explicit Core/accessor baselines before code.
+#351 selects direct host-text `==`/`!=` for the remaining ordering operations.
+The [contract](tests/host-fields/text/CONTRACT.md) is frozen at `053acda42`.
+Freeze independent inputs and explicit Core/accessor baselines before code.
 Keep text as an internal comparison handle. A right-side trap must settle the
 retained left handles. No public Text, storage/aliases/actuals/escape/resources,
 normalization or purity/cache assumption is implied. The assessment is not an
@@ -59,7 +59,8 @@ rerun completed historical qualifications merely because old notes say â€œnextâ€
   exact download/restore and saved inspection verified.
 - [Direction/nested-path packet](tests/host-fields/paths/EVIDENCE-20261112.md):410
   verified members; original/restored saved inspection and corruption refusal.
-- Slice raw receipts remain local pending the next stable release batch. Its
+- [Slice packet](tests/host-fields/slices/EVIDENCE-20261112.md):270 verified
+  members and saved manual-row inspection/corruption refusal. Its
   [saved reader](tests/host-fields/slices/review_saved.py) checks manual values and
   input UTF-8 regions without executing targets. Bases/working changes and exact
   pre-portability producers remain distinct from clean-source qualification.
