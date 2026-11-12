@@ -48,7 +48,8 @@ internal literal counts, count>=64 traps and actual-data left-loss guards.
 Its original24/six histories pass90 Reference/144 numeric native/36 host per
 safe/raw route,50numeric methods per Python mode and77units. Separate4CLI+4API/
 context calls pass; D131/C142/15examples. All124 outputs retired67,860,128 logical
-bytes. Exact receipts `/tmp/vive-shifts-runtime-1112` await stable retention.
+bytes. Exact runtime/separate tool receipts restore as297+20 members of
+`shifts-numeric`; no new target run is implied.
 
 Next use the existing Bytes/count/helper-window interface and bit operations
 in a CRC-32 composition kernel, comparing independent answers with the existing

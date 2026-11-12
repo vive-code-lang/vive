@@ -20,7 +20,7 @@ route. Six prior no-shift Core/API bytes remain exact.50 focused numeric methods
 pass in both Python modes;77 units pass normally. Separate4CLIReference and
 4API/context calls pass. No runtime/oracle repairs; D131/C142/15grammar passes.
 All124 owned outputs retired67,860,128 logical bytes, with active Core cache kept.
-Exact runtime/tool receipts are local pending the next stable retention batch.
+Exact runtime/tool receipts restore as297+20 members of shifts-numeric.
 
 Next exercise new bitwise/shifts with existing Bytes/count/helper windows in a
 small CRC-32 kernel, using independent answers and the existing optimized Core

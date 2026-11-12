@@ -1356,5 +1356,23 @@
       "inventory": "docs/artifacts/inventories/bitwise-numeric-20261112.json",
       "restore_format": "evidence-cache-v1"
     }
+  ],
+  "shifts-numeric": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "shifts-numeric-20261112.tar.gz",
+      "bytes": 1478376,
+      "directory": ".research-cache/evidence/pattern-in-scope/shifts-numeric-20261112",
+      "inventory": "docs/artifacts/inventories/shifts-numeric-20261112.json",
+      "restore_format": "evidence-cache-v1"
+    },
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "shifts-tools-20261112.tar.gz",
+      "bytes": 19914,
+      "directory": ".research-cache/evidence/pattern-in-scope/shifts-tools-20261112",
+      "inventory": "docs/artifacts/inventories/shifts-tools-20261112.json",
+      "restore_format": "evidence-cache-v1"
+    }
   ]
 }

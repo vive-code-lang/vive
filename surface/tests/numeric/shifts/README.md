@@ -47,9 +47,8 @@ are excluded from the table. Count/Bytes endpoint controls remain Source-only.
 Both generated specs pass draft 131 / contract 142 with 20 VC contracts,
 42 recovered features, 24 resource profiles, 807 reviewed paths and 15 examples.
 
-Exact producers/reports/working patch are under `/tmp/vive-shifts-runtime-1112`,
-with separate public tool receipts under `/tmp/vive-shift-public-tools-1112`,
-for the next stable retention batch. The runtime guard retains input HEAD
+Exact producers/reports/working patch and separate public tool receipts are
+retained in the [verified two-asset release](EVIDENCE-20261112.md). The runtime guard retains input HEAD
 `101c0fcc3` and exact dirty production files, not an uncommitted-code theorem.
 All 124 owned outputs retired 67,860,128 logical bytes after consumers; allocated
 blocks were not measured. No Cargo/new Core build; shared active Core cache stays.

@@ -1498,7 +1498,9 @@
       "checks": "50 numeric per Python mode,77unit normal; separate4CLIReference+4API/context; D131/C142/15examples",
       "summary": "surface/tests/numeric/shifts/README.md",
       "cleanup": "124 own outputs retired67860128 logical bytes; active Corecache retained",
-      "implementation_revision": "1dc9e1d5381cf37d43557235532dd1b85c0ae469"
+      "implementation_revision": "1dc9e1d5381cf37d43557235532dd1b85c0ae469",
+      "restore_group": "shifts-numeric",
+      "retention": "297runtime+20 separate tool members; exact downloaded/restored bytes/modes and saved numeric inspection; no target reruns"
     }
   },
   "history": {
