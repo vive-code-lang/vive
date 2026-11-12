@@ -1,0 +1,7 @@
+module scalar_match_arity;
+domain N=0..7;
+sum Scalar { Have(N,N), Empty }
+inspect(value:Scalar)->N {
+    match value { Have(item) => { return item; } Empty => { return 0; } }
+}
+pub run(n:N,flag:Bool)->N { return n; }
