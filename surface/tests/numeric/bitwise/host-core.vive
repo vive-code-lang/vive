@@ -1,0 +1,106 @@
+import ../../host-fields/captures/provider.vive
+
+proc core_run in val store:Store val n:word result?:word ok = result err =
+  locals saved:Row mirrors:slice.Twin twin:Twin right:word value:word rows:slice.Row row:Row left:word
+  field saved store Store.child
+  field rows store Store.rows
+  get row rows 0 else rows_trap
+  field left row Row.value
+  clear row
+  clear rows
+  le left 10 else saved_trap
+  field mirrors store Store.mirrors
+  get twin mirrors 0 else mirrors_trap
+  field right twin Twin.value
+  clear twin
+  clear mirrors
+  le right 10 else saved_trap
+  and value left right
+  le value 10 else saved_trap
+  clear saved
+  set result value
+  return ok
+rows_trap:
+  clear rows
+  clear saved
+  return err
+mirrors_trap:
+  clear mirrors
+saved_trap:
+  clear saved
+  return err
+end
+
+proc core_selected in val store:Store val n:word result?:word ok = result err =
+  locals saved:Row mirrors:slice.Twin twin:Twin right:word value:word rows:slice.Row row:Row left:word
+  field saved store Store.child
+  field rows store Store.rows
+  get row rows 0 else rows_trap
+  field left row Row.value
+  clear row
+  clear rows
+  le 2 left else saved_trap
+  le left 17 else saved_trap
+  field mirrors store Store.mirrors
+  get twin mirrors 0 else mirrors_trap
+  field right twin Twin.value
+  clear twin
+  clear mirrors
+  le 2 right else saved_trap
+  le right 17 else saved_trap
+  and value left right
+  le 2 value else saved_trap
+  le value 17 else saved_trap
+  clear saved
+  set result value
+  return ok
+rows_trap:
+  clear rows
+  clear saved
+  return err
+mirrors_trap:
+  clear mirrors
+saved_trap:
+  clear saved
+  return err
+end
+
+proc core_eager_or in val store:Store val n:word result?:word ok = result err =
+  locals saved:Row mirrors:slice.Twin twin:Twin right:word value:word
+  field saved store Store.child
+  field mirrors store Store.mirrors
+  get twin mirrors 0 else mirrors_trap
+  field right twin Twin.value
+  clear twin
+  clear mirrors
+  le right 10 else saved_trap
+  or value 18446744073709551615 right
+  clear saved
+  set result value
+  return ok
+mirrors_trap:
+  clear mirrors
+saved_trap:
+  clear saved
+  return err
+end
+
+proc core_eager_and in val store:Store val n:word result?:word ok = result err =
+  locals saved:Row mirrors:slice.Twin twin:Twin right:word value:word
+  field saved store Store.child
+  field mirrors store Store.mirrors
+  get twin mirrors 0 else mirrors_trap
+  field right twin Twin.value
+  clear twin
+  clear mirrors
+  le right 10 else saved_trap
+  and value 0 right
+  clear saved
+  set result value
+  return ok
+mirrors_trap:
+  clear mirrors
+saved_trap:
+  clear saved
+  return err
+end

@@ -1,0 +1,201 @@
+proc core_bits_and in val a:word val b:word result?:word ok = result err =
+  locals value:word
+  and value a b
+  set result value
+  return ok
+end
+
+proc core_bits_or in val a:word val b:word result?:word ok = result err =
+  locals value:word
+  or value a b
+  set result value
+  return ok
+end
+
+proc core_bits_xor in val a:word val b:word result?:word ok = result err =
+  locals value:word
+  xor value a b
+  set result value
+  return ok
+end
+
+proc core_const_or in result?:word ok = result err =
+  locals value:word
+  or value 165 60
+  set result value
+  return ok
+end
+
+proc core_const_xor in result?:word ok = result err =
+  locals value:word
+  xor value 165 60
+  set result value
+  return ok
+end
+
+proc core_mask_equal in val a:word val b:word result?:word ok = result err =
+  locals value:word
+  and value a b
+  eq value 0 -> yes no
+yes:
+  set result 1
+  return ok
+no:
+  set result 0
+  return ok
+end
+
+proc core_small_or in val a:word val b:word result?:word ok = result err =
+  locals value:word
+  le a 10 else trap
+  le b 10 else trap
+  or value a b
+  le value 10 else trap
+  set result value
+  return ok
+trap:
+  return err
+end
+
+proc core_small_xor in val a:word val b:word result?:word ok = result err =
+  locals value:word
+  le a 10 else trap
+  le b 10 else trap
+  xor value a b
+  le value 10 else trap
+  set result value
+  return ok
+trap:
+  return err
+end
+
+proc core_floor_and in val a:word val b:word result?:word ok = result err =
+  locals value:word
+  le 2 a else trap
+  le a 17 else trap
+  le 2 b else trap
+  le b 17 else trap
+  and value a b
+  le 2 value else trap
+  le value 17 else trap
+  set result value
+  return ok
+trap:
+  return err
+end
+
+proc core_floor_or in val a:word val b:word result?:word ok = result err =
+  locals value:word
+  le 2 a else trap
+  le a 17 else trap
+  le 2 b else trap
+  le b 17 else trap
+  or value a b
+  le 2 value else trap
+  le value 17 else trap
+  set result value
+  return ok
+trap:
+  return err
+end
+
+proc core_and_mask in val n:word result?:word ok = result err =
+  locals value:word
+  le n 10 else trap
+  and value n 18446744073709551615
+  le value 10 else trap
+  set result value
+  return ok
+trap:
+  return err
+end
+
+proc core_or_mask in val n:word result?:word ok = result err =
+  locals value:word
+  le n 10 else trap
+  or value n 18446744073709551615
+  le value 10 else trap
+  set result value
+  return ok
+trap:
+  return err
+end
+
+proc core_xor_recovery in val n:word result?:word ok = result err =
+  locals first:word value:word
+  le n 10 else trap
+  xor first n 4
+  le first 10 else trap
+  xor value first 4
+  le value 10 else trap
+  set result value
+  return ok
+trap:
+  return err
+end
+
+proc core_and_recovery in val n:word result?:word ok = result err =
+  locals first:word value:word
+  le 2 n else trap
+  le n 17 else trap
+  and first n 4
+  le 2 first else trap
+  le first 17 else trap
+  or value first n
+  le 2 value else trap
+  le value 17 else trap
+  set result value
+  return ok
+trap:
+  return err
+end
+
+proc core_eager_and in val n:word result?:word ok = result err =
+  locals q:word r:word value:word
+  divmod q r n 0 else trap
+  and value 0 q
+  set result value
+  return ok
+trap:
+  return err
+end
+
+proc core_eager_or in val n:word result?:word ok = result err =
+  locals q:word r:word value:word
+  divmod q r n 0 else trap
+  or value 18446744073709551615 q
+  set result value
+  return ok
+trap:
+  return err
+end
+
+proc core_logical_or in val n:word result?:word ok = result err =
+  set result 1
+  return ok
+end
+
+proc core_logical_and in val n:word result?:word ok = result err =
+  set result 0
+  return ok
+end
+
+proc core_arithmetic in val n:word result?:word ok = result err =
+  locals added:word value:word
+  add added n 1
+  le n added else trap
+  and value added 3
+  set result value
+  return ok
+trap:
+  return err
+end
+
+proc core_tiers in val n:word result?:word ok = result err =
+  locals first:word second:word value:word
+  and first 3 1
+  xor second 2 first
+  or value n second
+  set result value
+  return ok
+end

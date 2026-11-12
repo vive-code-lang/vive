@@ -1,0 +1,25 @@
+module word_bits;
+pub domain Word = 0..18446744073709551615;
+pub domain Small = 0..10;
+pub domain Floor = 2..17;
+mask(a,b)->Word { return a & b; }
+pub bits_and(a:Word,b:Word)->Word { return mask(a,b); }
+pub bits_or(a:Word,b:Word)->Word { return a | b; }
+pub bits_xor(a:Word,b:Word)->Word { return a ^ b; }
+pub const_or()->Word { return 0xA5 | 0x3c; }
+pub const_xor()->Word { return 0xa5 ^ 0x3C; }
+pub mask_equal(a:Word,b:Word)->Bool { return a & b == 0; }
+pub small_or(a:Small,b:Small)->Small { return a | b; }
+pub small_xor(a:Small,b:Small)->Small { return a ^ b; }
+pub floor_and(a:Floor,b:Floor)->Floor { return a & b; }
+pub floor_or(a:Floor,b:Floor)->Floor { return a | b; }
+pub and_mask(n:Small)->Small { return n & 0xffff_ffff_ffff_ffff; }
+pub or_mask(n:Small)->Small { return n | 0xffff_ffff_ffff_ffff; }
+pub xor_recovery(n:Small)->Small { return n ^ 4 ^ 4; }
+pub and_recovery(n:Floor)->Floor { return n & 4 | n; }
+pub eager_and(n:Word)->Word { return 0 & (n / 0); }
+pub eager_or(n:Word)->Word { return 0xffff_ffff_ffff_ffff | (n / 0); }
+pub logical_or(n:Word)->Bool { return true || n / 0 == 0; }
+pub logical_and(n:Word)->Bool { return false && n / 0 == 0; }
+pub arithmetic(n:Word)->Word { return n + 1 & 3; }
+pub tiers(n:Word)->Word { return n | 2 ^ 3 & 1; }

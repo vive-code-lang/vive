@@ -1,0 +1,20 @@
+module host_bits;
+pub domain Word = 0..18446744073709551615;
+pub domain Small = 0..10;
+pub domain Floor = 2..17;
+pub run(view store:host Store,n:Word)->Small {
+    view saved := store.child;
+    return Small(store.rows[0].value) & Small(store.mirrors[0].value);
+}
+pub selected(view store:host Store,n:Word)->Floor {
+    view saved := store.child;
+    return Floor(store.rows[0].value) & Floor(store.mirrors[0].value);
+}
+pub eager_or(view store:host Store,n:Word)->Word {
+    view saved := store.child;
+    return 0xffff_ffff_ffff_ffff | Word(Small(store.mirrors[0].value));
+}
+pub eager_and(view store:host Store,n:Word)->Word {
+    view saved := store.child;
+    return 0 & Word(Small(store.mirrors[0].value));
+}
