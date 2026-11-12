@@ -43,8 +43,11 @@ class ByteModules(unittest.TestCase):
    for name,text in files.items():p=root/name;p.parent.mkdir(parents=True,exist_ok=True);p.write_text(text)
    library=CoreLibrary.for_source(HERE/'packet/provider.vive',deepcopy(interface()),root) if provider else None
    if capture:
-    with patch('surface.compiler.modules.Checked',wraps=Checked) as receiver:value=load(root/'source.vive',library,source_profile=profile)
-    yield value,receiver.call_args.kwargs['parsed'],library
+    seen={}
+    def receiver(*args,**kwargs):
+     seen['parsed']=deepcopy(kwargs['parsed']);return Checked(*args,**kwargs)
+    with patch('surface.compiler.modules.Checked',side_effect=receiver):value=load(root/'source.vive',library,source_profile=profile)
+    yield value,seen['parsed'],library
    else:yield load(root/'source.vive',library,source_profile=profile)
  def emit(self,value,entry,style):return Emitter(value).program_export(entry) if style=='inline' else emit_shared(value,entry)
  def test_exact_algorithm_provider_reuse_and_runtime_history_labels(self):
@@ -72,15 +75,17 @@ class ByteModules(unittest.TestCase):
       self.assertTrue(all(1<=r['core_line']<=len(core.splitlines()) for r in mapping))
  def test_frozen_nominal_visibility_and_whole_graph_refusals(self):
   for row in self.cases['refused']:
-   with self.subTest(case=row['id']),self.assertRaises(Diagnostic) as caught:
-    with self.checked(files_for(self.cases,row)):pass
-   self.assertEqual(caught.exception.code,row['proposed_code'])
+   with self.subTest(case=row['id']):
+    with self.assertRaises(Diagnostic) as caught:
+     with self.checked(files_for(self.cases,row)):pass
+    self.assertEqual(caught.exception.code,row['proposed_code'])
  def test_raw_profile_and_missing_provider_cannot_acquire_authority(self):
   for row in self.cases['profile_refusals']:
    kw={'profile':SourceProfile.CONTROL} if row.get('profile')=='CONTROL' else {'provider':False}
-   with self.subTest(case=row['id']),self.assertRaises(Diagnostic) as caught:
-    with self.checked(files_for(self.cases),**kw):pass
-   self.assertEqual(caught.exception.code,row['proposed_code'])
+   with self.subTest(case=row['id']):
+    with self.assertRaises(Diagnostic) as caught:
+     with self.checked(files_for(self.cases),**kw):pass
+    self.assertEqual(caught.exception.code,row['proposed_code'])
  def test_scalar_named_Bytes_import_preserves_lexical_value_identity(self):
   row=self.cases['legacy_scalar_shadow']
   for profile in [SourceProfile.CONTROL,SourceProfile.READONLY_BYTES]:
