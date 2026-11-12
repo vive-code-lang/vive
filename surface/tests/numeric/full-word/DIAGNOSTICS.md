@@ -36,3 +36,11 @@ S_DOMAIN; constant intermediate overflow S_CONSTANT; unanchored local S_INFERENC
 Bool and distinct nominal domains S_TYPE. The separately retained count-loop
 ceiling refuses the full-word endpoint domain with existing S_TYPE from count
 validation. This slice does not promote that loop profile.
+
+Private compatibility smokes, before shared integration, identified the same
+intentional budget-diagnostic change in borrowed-byte literal fixture
+`no-global-wide-integer` (normal and internal profiles). Its unchanged Source
+returns4294967296 in N=0..9: still rejected, now S_CONSTANT. Preserve the original
+`literal-positions.json` and its S_UNSUPPORTED forecasts; the current harness
+records this explicit adoption. This admits no byte/adapter numeric default or
+wider physical storage. All other literal-position expectations remain unchanged.

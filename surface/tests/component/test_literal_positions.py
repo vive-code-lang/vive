@@ -36,6 +36,11 @@ class LiteralPositions(unittest.TestCase):
                     if row['corpus'].endswith('syntax/literal-positions.json') and row['case'] == case['id']:
                         self.assertEqual(expected, row['historical'])
                         expected = row['normal']
+            if case['id'] == 'no-global-wide-integer':
+                # Full-word numeric admission changes the global literal budget,
+                # while this original N=0..9 Source still rejects its value.
+                self.assertEqual(expected, dict(status='rejected', code='S_UNSUPPORTED'))
+                expected = dict(status='rejected', code='S_CONSTANT')
             with self.subTest(case=case['id'], phase=phase):
                 if expected['status'] == 'checked':
                     result = checked(case['source'], normal)
