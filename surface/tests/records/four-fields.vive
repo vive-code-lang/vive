@@ -1,0 +1,14 @@
+module records_four;
+domain Wide = 0..63;
+domain Count = 0..17;
+record Quad { left:Count; ready:Bool; bonus:Count; live:Bool; }
+
+echo(value:Quad)->Quad { return value; }
+
+pub run(n:Wide,flag:Bool)->Wide {
+    value := echo(Quad(Count(n),true,1,flag));
+    total:Wide := Wide(value.left) + Wide(value.bonus) + Wide(value.bonus);
+    if value.ready { total = total + 1; }
+    if value.live { total = total + 2; }
+    return total;
+}

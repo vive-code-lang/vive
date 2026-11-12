@@ -1,0 +1,279 @@
+{
+  "schema": "private-scalar-record-proposal/1",
+  "status": "PROPOSED development slice; Root selection/exact diagnostics pending; all execution UNRUN",
+  "entry": "run",
+  "abi": {
+    "inputs": [
+      "n:Wide",
+      "flag:Bool"
+    ],
+    "outputs": [
+      "Wide"
+    ],
+    "word_outputs": 1,
+    "sentinel": 987654321,
+    "trap": "no output publication"
+  },
+  "primary": "source.vive",
+  "behaviors": [
+    {
+      "id": "B01-empty-values",
+      "source": "source.vive",
+      "inputs": [
+        0,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 0,
+        "physical_output": 0
+      }
+    },
+    {
+      "id": "B02-snapshot-ready",
+      "source": "source.vive",
+      "inputs": [
+        7,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 8,
+        "physical_output": 8
+      }
+    },
+    {
+      "id": "B03-snapshot-not-ready",
+      "source": "source.vive",
+      "inputs": [
+        7,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 7,
+        "physical_output": 7
+      }
+    },
+    {
+      "id": "B04-count-boundary",
+      "source": "source.vive",
+      "inputs": [
+        17,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 18,
+        "physical_output": 18
+      }
+    },
+    {
+      "id": "B05-constructor-narrowing-trap",
+      "source": "source.vive",
+      "inputs": [
+        18,
+        0
+      ],
+      "expected": {
+        "status": "trap",
+        "value": null,
+        "physical_output": 987654321
+      },
+      "first_failure": "argument1 Count(n) in run",
+      "ordering_observation": "requires first-failing-site Source/Core observation; native failure alone insufficient"
+    },
+    {
+      "id": "B06-first-argument-precedes-second-guard",
+      "source": "argument-order.vive",
+      "inputs": [
+        18,
+        1
+      ],
+      "expected": {
+        "status": "trap",
+        "value": null,
+        "physical_output": 987654321
+      },
+      "first_failure": "argument1 Count(n) in run; checked_ready must not begin",
+      "ordering_observation": "requires first-failing-site Source/Core observation; native failure alone insufficient"
+    },
+    {
+      "id": "B07-second-argument-guard",
+      "source": "argument-order.vive",
+      "inputs": [
+        3,
+        1
+      ],
+      "expected": {
+        "status": "trap",
+        "value": null,
+        "physical_output": 987654321
+      },
+      "first_failure": "argument2 checked_ready -> Tiny(n), after successful Count(n)",
+      "ordering_observation": "requires first-failing-site Source/Core observation; native failure alone insufficient"
+    },
+    {
+      "id": "B08-both-constructor-guards-pass",
+      "source": "argument-order.vive",
+      "inputs": [
+        0,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 1,
+        "physical_output": 1
+      }
+    },
+    {
+      "id": "B09-four-fields-false",
+      "source": "four-fields.vive",
+      "inputs": [
+        7,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 10,
+        "physical_output": 10
+      }
+    },
+    {
+      "id": "B10-four-fields-true",
+      "source": "four-fields.vive",
+      "inputs": [
+        7,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 12,
+        "physical_output": 12
+      }
+    },
+    {
+      "id": "B11-four-fields-boundary",
+      "source": "four-fields.vive",
+      "inputs": [
+        17,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 22,
+        "physical_output": 22
+      }
+    }
+  ],
+  "refused": [
+    {
+      "id": "N01-equal-shape-wrong-nominal",
+      "source": "source.vive",
+      "replace_once": [
+        [
+          "record Pair { left:Count; ready:Bool; }",
+          "record Pair { left:Count; ready:Bool; }\nrecord Twin { left:Count; ready:Bool; }"
+        ],
+        [
+          "    returned := echo(copied);",
+          "    ignored := accept_twin(copied);\n    returned := echo(copied);"
+        ]
+      ],
+      "append": "\naccept_twin(value:Twin)->Count { return value.left; }\n",
+      "expected": {
+        "admission": "refused",
+        "obligation": "nominal type mismatch; Pair cannot inhabit Twin despite equal fields"
+      }
+    },
+    {
+      "id": "N02-constructor-arity",
+      "source": "source.vive",
+      "replace_once": [
+        [
+          "    original := Pair(Count(n),flag);",
+          "    original := Pair(Count(n));"
+        ]
+      ],
+      "expected": {
+        "admission": "refused",
+        "obligation": "constructor requires exactly two field arguments in declaration order"
+      }
+    },
+    {
+      "id": "N03-duplicate-field",
+      "source": "source.vive",
+      "replace_once": [
+        [
+          "record Pair { left:Count; ready:Bool; }",
+          "record Pair { left:Count; left:Bool; }"
+        ]
+      ],
+      "expected": {
+        "admission": "refused",
+        "obligation": "field names must be unique in a closed record"
+      }
+    },
+    {
+      "id": "N04-unknown-projection",
+      "source": "source.vive",
+      "replace_once": [
+        [
+          "    return Wide(returned.left);",
+          "    return Wide(returned.absent);"
+        ]
+      ],
+      "expected": {
+        "admission": "refused",
+        "obligation": "projection must name a declared field"
+      }
+    },
+    {
+      "id": "N05-field-assignment",
+      "source": "source.vive",
+      "replace_once": [
+        [
+          "    copied := original;",
+          "    copied := original;\n    copied.left = 0;"
+        ]
+      ],
+      "expected": {
+        "admission": "refused",
+        "obligation": "fields are read-only; only whole-value assignment admitted"
+      }
+    },
+    {
+      "id": "N06-public-record-input",
+      "source": "source.vive",
+      "append": "\npub leak(value:Pair)->Wide { return Wide(value.left); }\n",
+      "expected": {
+        "admission": "refused",
+        "obligation": "private scalar-record helper values cannot cross a public record/native boundary in the first slice"
+      },
+      "replace_once": []
+    }
+  ],
+  "constructor": "declaration-order positional fields; left-to-right evaluation once; dynamic guards stop subsequent arguments",
+  "copy_contract": "nominal product snapshot on construction/local copy/whole assignment/private parameter and result; no identity or alias mutation",
+  "four_field_status": "separate budget discriminator; no permanent three-field ceiling",
+  "limits": [
+    "only standalone private records with explicitly declared numeric-domain/Bool fields",
+    "no nested/owning/loan/host/generic fields, imports, defaults, methods, field assignment or public record transport",
+    "pure scalar constructor ordering cannot be established by returned/trap bit and sentinel alone",
+    "behavior values are manual independent expectations, not compiler output or fresh measurements",
+    "diagnostic codes are intentionally unselected until Root chooses the candidate contract"
+  ],
+  "diagnostic_code_adoption": {
+    "authority": "Root selected the closed private scalar-record development slice before implementation; existing source/value/refusal obligations retained unchanged",
+    "codes": {
+      "N01-equal-shape-wrong-nominal": "S_TYPE",
+      "N02-constructor-arity": "S_ARITY",
+      "N03-duplicate-field": "S_DUPLICATE",
+      "N04-unknown-projection": "S_TYPE",
+      "N05-field-assignment": "S_UNSUPPORTED",
+      "N06-public-record-input": "S_UNSUPPORTED"
+    },
+    "guard_order": "first-failing-site predictions remain separate and unqualified; native false/sentinel cannot establish order",
+    "constructor_spelling": "declaration-order positional development convention, not production syntax freeze"
+  }
+}
