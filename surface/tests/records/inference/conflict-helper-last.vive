@@ -1,0 +1,11 @@
+module inference_conflict;
+domain Wide = 0..63;
+domain Count = 0..17;
+record Pair { left:Count; ready:Bool; }
+record Twin { left:Count; ready:Bool; }
+pub run(n:Wide,flag:Bool)->Wide {
+    first := read(Pair(Count(n),flag));
+    second := read(Twin(Count(n),flag));
+    return Wide(first) + Wide(second);
+}
+read(value)->Count { return value.left; }

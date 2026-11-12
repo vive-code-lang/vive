@@ -1,0 +1,279 @@
+{
+  "schema": "private-record-input-inference-proposal/1",
+  "status": "proposal only; Root adoption pending; all compiler execution UNRUN",
+  "entry": "run",
+  "accepted": [
+    {
+      "id": "P01-scalar-explicit",
+      "files": {
+        "source.vive": "scalar-explicit.vive"
+      }
+    },
+    {
+      "id": "P02-scalar-inferred",
+      "files": {
+        "source.vive": "scalar-inferred.vive"
+      }
+    },
+    {
+      "id": "P03-nested-explicit",
+      "files": {
+        "source.vive": "nested-explicit.vive"
+      }
+    },
+    {
+      "id": "P04-nested-inferred",
+      "files": {
+        "source.vive": "nested-inferred.vive"
+      }
+    },
+    {
+      "id": "P05-module-explicit",
+      "files": {
+        "source.vive": "module-client.vive",
+        "alpha.vive": "alpha-explicit.vive"
+      }
+    },
+    {
+      "id": "P06-module-inferred",
+      "files": {
+        "source.vive": "module-client.vive",
+        "alpha.vive": "alpha-inferred.vive"
+      }
+    },
+    {
+      "id": "P07-exact-anchors",
+      "files": {
+        "source.vive": "anchors.vive"
+      },
+      "informed": "unused return/local anchors and call-only reader; same scalar value replay"
+    }
+  ],
+  "pairs": [
+    [
+      "P01-scalar-explicit",
+      "P02-scalar-inferred"
+    ],
+    [
+      "P03-nested-explicit",
+      "P04-nested-inferred"
+    ],
+    [
+      "P05-module-explicit",
+      "P06-module-inferred"
+    ]
+  ],
+  "behaviors": [
+    {
+      "id": "R-P01-scalar-explicit",
+      "source": "source.vive",
+      "inputs": [
+        7,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 8,
+        "physical_output": 8
+      },
+      "accepted": "P01-scalar-explicit",
+      "reused_from": "surface/tests/records/CASES.json#B02-snapshot-ready"
+    },
+    {
+      "id": "R-P02-scalar-inferred",
+      "source": "source.vive",
+      "inputs": [
+        7,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 8,
+        "physical_output": 8
+      },
+      "accepted": "P02-scalar-inferred",
+      "reused_from": "surface/tests/records/CASES.json#B02-snapshot-ready"
+    },
+    {
+      "id": "R-P03-nested-explicit",
+      "accepted": "P03-nested-explicit",
+      "inputs": [
+        7,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 16,
+        "physical_output": 16
+      },
+      "reused_from": "surface/tests/records/nested/CASES.json#B02-ready-snapshots"
+    },
+    {
+      "id": "R-P04-nested-inferred",
+      "accepted": "P04-nested-inferred",
+      "inputs": [
+        7,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 16,
+        "physical_output": 16
+      },
+      "reused_from": "surface/tests/records/nested/CASES.json#B02-ready-snapshots"
+    },
+    {
+      "id": "R-P05-module-explicit",
+      "source": "source.vive",
+      "inputs": [
+        7,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 8,
+        "physical_output": 8
+      },
+      "accepted": "P05-module-explicit",
+      "reused_from": "surface/tests/records/CASES.json#B02-snapshot-ready"
+    },
+    {
+      "id": "R-P06-module-inferred",
+      "source": "source.vive",
+      "inputs": [
+        7,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 8,
+        "physical_output": 8
+      },
+      "accepted": "P06-module-inferred",
+      "reused_from": "surface/tests/records/CASES.json#B02-snapshot-ready"
+    },
+    {
+      "id": "R-P07-exact-anchors",
+      "source": "source.vive",
+      "inputs": [
+        7,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 8,
+        "physical_output": 8
+      },
+      "accepted": "P07-exact-anchors",
+      "reused_from": "surface/tests/records/CASES.json#B02-snapshot-ready"
+    }
+  ],
+  "refused": [
+    {
+      "id": "N01-unused-ambiguous-record",
+      "files": {
+        "source.vive": "ambiguous.vive"
+      },
+      "expected": {
+        "code": "S_INFERENCE",
+        "reason": "projection name/field type does not choose Pair or Twin"
+      }
+    },
+    {
+      "id": "N02-nominal-conflict-first",
+      "files": {
+        "source.vive": "conflict-helper-first.vive"
+      },
+      "expected": {
+        "code": "S_TYPE",
+        "reason": "Pair/Twin are distinct exact input contracts"
+      }
+    },
+    {
+      "id": "N03-nominal-conflict-last",
+      "files": {
+        "source.vive": "conflict-helper-last.vive"
+      },
+      "expected": {
+        "code": "S_TYPE",
+        "reason": "reordering helper declaration cannot choose one nominal"
+      }
+    },
+    {
+      "id": "N04-public-stays-explicit",
+      "source_text": "module invalid; domain N=0..3; pub run(x)->N{return 0;}",
+      "expected": {
+        "code": "S_SIGNATURE",
+        "reason": "existing boundary rule unchanged"
+      },
+      "reused_from": "surface/tests/inference/outcomes/cases.json#public-input-still-explicit"
+    },
+    {
+      "id": "N05-prototype-stays-explicit",
+      "source_text": "module invalid; domain N=0..3; bound(x)->Result[N,N]; pub run()->N{return 0;}",
+      "expected": {
+        "code": "S_SIGNATURE",
+        "reason": "existing boundary rule unchanged"
+      },
+      "reused_from": "surface/tests/inference/outcomes/cases.json#prototype-still-explicit"
+    },
+    {
+      "id": "N06-owner-mode-not-inferred",
+      "source_text": "module invalid; domain N=0..3; resource H using finish; read(edit h)->N{return 0;} pub run()->N{return 0;}",
+      "expected": {
+        "code": "S_RESOURCE",
+        "reason": "existing boundary rule unchanged"
+      },
+      "reused_from": "surface/tests/inference/outcomes/cases.json#owner-mode-not-inferred"
+    }
+  ],
+  "observer": "surface/tests/records/observer.c",
+  "abi": {
+    "inputs": [
+      "Wide",
+      "Bool"
+    ],
+    "word_outputs": 1,
+    "sentinel": 987654321
+  },
+  "exact_context": {
+    "scalar": {
+      "echo": [
+        "Pair"
+      ]
+    },
+    "nested": {
+      "snapshot": [
+        "Bundle"
+      ],
+      "extract": [
+        "Bundle"
+      ]
+    },
+    "module": {
+      "alpha.echo": [
+        "alpha.Pair"
+      ]
+    },
+    "anchors": {
+      "echo": [
+        "Pair"
+      ],
+      "from_return": [
+        "Pair"
+      ],
+      "from_local": [
+        "Pair"
+      ],
+      "calls_only": [
+        "Pair"
+      ]
+    }
+  },
+  "limits": [
+    "only omitted private copyable record input annotations, explicit result contracts unchanged",
+    "no structural/field-name guessing, general polymorphism, public/Core/owner/loan/host boundary widening",
+    "seven rows are explicit replays of two existing numeric expectations, not seven new independent value histories",
+    "existing bounded inference/context/compiler budgets remain; no new solver/observer framework"
+  ]
+}
