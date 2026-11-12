@@ -1,0 +1,15 @@
+{
+  "schema": "full-word-narrow-control/1",
+  "status": "separate informed manual rows frozen before baseline execution",
+  "source": "narrow-control.vive at482d812ae",
+  "scope": "Six separately informed compatibility histories, not part of the original34 full-word arithmetic rows. Product rows explicitly reuse surface/tests/oracles.py KNOWN literals; other rows are manually reasoned u32 boundary neighbors.",
+  "rows": [
+    {"id":"B01-add-upper","entry":"add","inputs":[4294967294,1],"expected":{"status":"ok","value":4294967295}},
+    {"id":"B02-add-domain-trap","entry":"add","inputs":[4294967295,1],"expected":{"status":"trap"}},
+    {"id":"B03-fitting-product","entry":"product","inputs":[65535,65535],"expected":{"status":"ok","value":4294836225}},
+    {"id":"B04-product-domain-trap","entry":"product","inputs":[65536,65536],"expected":{"status":"trap"}},
+    {"id":"B05-difference-upper","entry":"difference","inputs":[4294967295,1],"expected":{"status":"ok","value":4294967294}},
+    {"id":"B06-difference-underflow","entry":"difference","inputs":[0,1],"expected":{"status":"trap"}}
+  ],
+  "qualification": "Capture all three entries in both emitter modes before implementation; compare exact Core bytes afterward. Actual checked Core/Reference/native observations remain unrun at this freeze. No numeric-default, capacity, loop, performance or deployment claim."
+}
