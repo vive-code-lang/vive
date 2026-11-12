@@ -72,8 +72,8 @@ changed in the fresh successful run. No production repair was needed.
 [Runtime](runtime.py), [observer](observer.rs.in), [saved inspection](review_saved.py)
 and the public tool replay keep their scopes separate. Original/corrected
 producers, first failures, working files including json_wire.py, emitted Core/
-C/Rust, preprocessing proofs, tapes and reports remain local for the next stable
-evidence batch. Post-run portable helper edits add no fresh execution claim.
+C/Rust, preprocessing proofs, tapes and reports are in the
+[verified release packet](EVIDENCE-20261112.md). Post-run portable helper edits add no fresh execution claim.
 Saved reports pass normal/optimized inspection; carry, high-product status and
 portable-proof corruptions refuse in both modes.
 
