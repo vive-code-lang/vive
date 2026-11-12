@@ -1,0 +1,49 @@
+proc core_add in val n:word result?:word ok = result err =
+  locals value:word
+  le n 10 else trap
+  add value n 18446744073709551615
+  le n value else trap
+  le value 10 else trap
+  set result value
+  return ok
+trap:
+  return err
+end
+
+proc core_add_left in val n:word result?:word ok = result err =
+  locals value:word
+  le n 10 else trap
+  add value 18446744073709551615 n
+  le 18446744073709551615 value else trap
+  le value 10 else trap
+  set result value
+  return ok
+trap:
+  return err
+end
+
+proc core_product in val n:word result?:word ok = result err =
+  locals high:word value:word
+  le n 10 else trap
+  mulhi high n 9223372036854775808
+  eq high 0 else trap
+  mul value n 9223372036854775808
+  le value 10 else trap
+  set result value
+  return ok
+trap:
+  return err
+end
+
+proc core_product_left in val n:word result?:word ok = result err =
+  locals high:word value:word
+  le n 10 else trap
+  mulhi high 9223372036854775808 n
+  eq high 0 else trap
+  mul value 9223372036854775808 n
+  le value 10 else trap
+  set result value
+  return ok
+trap:
+  return err
+end
