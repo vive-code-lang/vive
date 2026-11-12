@@ -29,3 +29,10 @@ N=0..10 still refuses, now S_CONSTANT for its out-of-domain value rather than
 S_UNSUPPORTED for the older global literal budget. Original forecasts survive
 at `abab1ab8e:surface/tests/component/test_scalar_pipeline.py`; no other old
 rejection is relaxed. Raw operation-adapter 2^32 refusals remain unchanged.
+
+The nine Source refusal codes frozen in `1428cc0a3` are adopted as written:
+over-word domains/literals and negative domains S_UNSUPPORTED; reversed bounds
+S_DOMAIN; constant intermediate overflow S_CONSTANT; unanchored local S_INFERENCE;
+Bool and distinct nominal domains S_TYPE. The separately retained count-loop
+ceiling refuses the full-word endpoint domain with existing S_TYPE from count
+validation. This slice does not promote that loop profile.
