@@ -65,9 +65,18 @@ transitively and private types remain inaccessible. Draft117/contract128 passes
 with Core code/build/ABI/source lock unchanged. Original N03/N04 exclusions retain
 an explicit adoption review. See [public outcomes](tests/records/outcomes/public/README.md).
 
-Next select bounded private named mixed record/scalar payloads under existing
-logical-arity and flat-layout budgets. Public mixed arms, native record transport,
-record errors and owning/generic fields remain separate.
+#343 private mixed named-outcome fields now pass7 blind Source methods and1
+separately informed nested-outcome exclusion. Seventeen manual pre-code rows pass
+34 Reference/68 native observations across inline/shared and O0/O2.74 focused
+methods pass in both Python modes plus77 unit tests. Logical arity stays0..3;
+checked scalar-leaf intervals preserve record snapshots. Aggregate overflow rejects
+before expansion. Original private N08 adoption and N02 diagnostic review retain
+all frozen CASES; public N07 stays refused. Draft118/contract129 passes without
+Core source/build/ABI/source-lock changes. See [mixed payloads](tests/records/outcomes/mixed/README.md).
+
+Next retain batched #341–343 evidence, then select closed public mixed Source
+contracts. Native record ABI, record errors, nested outcomes and owning/generic
+fields remain separate.
 
 ## Evidence and outstanding work
 

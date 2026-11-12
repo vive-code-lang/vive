@@ -42,5 +42,6 @@ effect from a deliberately duplicated policy; pure and actor histories stay dist
 named payloads with stored snapshots, matching, forwarding and exact-error `?`.
 [Closed public Source outcome contracts](outcomes/public/README.md) share those
 values through imported helpers with transitive public schemas and native S_ENTRY.
-Native record ABI and wider payload products remain separate. Derived word
-placement is rebuilt after inference, independently of logical type identity.
+[Private mixed payloads](outcomes/mixed/README.md) combine records and scalar
+fields while keeping logical arity separate from flat storage. Public mixed and
+native record ABI remain separate. Derived word placement is rebuilt after inference, independently of logical type identity.

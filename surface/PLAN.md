@@ -22,9 +22,11 @@ original/informed/status cohorts and reviewed diagnostics remain separate.
 [Public Source record-outcome contracts](tests/records/outcomes/public/README.md)
 now pass independent metadata/privacy/nominal and actual Reference/native gates.
 Compound helpers stay Source-only; scalar Result entries in record graphs retain
-the legacy ABI. Next select bounded private named mixed record/scalar payloads
-under existing logical-arity and flat-layout budgets. Public mixed arms, native
-record transport, record errors and owning/generic fields remain separate.
+the legacy ABI. [Private mixed payloads](tests/records/outcomes/mixed/README.md)
+now preserve logical arity and cumulative bounded leaf intervals through actual
+Reference/native tests. Next retain the stable value-composition evidence batch
+and select closed public mixed Source contracts. Native record transport, record
+errors, nested outcomes and owning/generic fields remain separate.
 
 Keep implementation moving in small cohesive Conventional Commits. Use focused
 correctness/full-flow checks during work and batch broader evidence/audits at

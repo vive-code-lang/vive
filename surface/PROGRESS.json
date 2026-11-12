@@ -54,7 +54,9 @@
     "Exact private copyable record input inference from calls/typed locals/explicit returns under the existing bounded fixed point, preserving entry facts, public signatures and runtime transport (S-INFER-002).",
     "Closed public copyable records with canonical Source APIs, imported construction/projection, explicit Source-only record helper signatures and unchanged native scalar wrappers (S-RECORD-002).",
     "Irrefutable copyable record bindings with exact scalar/child snapshots and guarded RHS evaluation; separate checked-provider vector actor distinguishes one effect from duplicated RHS (S-RECORD-003).",
-    "Private record-bearing Result success and sole-record named alternatives with snapshots, exact errors and variable-width matching/propagation; derived entry layouts rebuilt after inference (S-OUTCOME-008)."
+    "Private record-bearing Result success and sole-record named alternatives with snapshots, exact errors and variable-width matching/propagation; derived entry layouts rebuilt after inference (S-OUTCOME-008).",
+    "Closed public Source record-bearing outcome schemas/helpers with transitive public closure and native S_ENTRY; scalar Result entries in record graphs keep legacy transport (S-OUTCOME-009).",
+    "Private mixed named scalar/Bool/record payloads retain0..3 logical fields with bounded cumulative leaf intervals, snapshots and exact nominality (S-OUTCOME-010)."
   ],
   "entry_document": "surface/README.md",
   "plan": "surface/PLAN.md",
@@ -220,8 +222,8 @@
     "new_evidence_scope": "Finite standalone and callable scalar reference/native conformance; no new theorem, agent-token or deployment-win claim"
   },
   "specifications": {
-    "edition": "0.1-draft.117",
-    "contract_revision": 128,
+    "edition": "0.1-draft.118",
+    "contract_revision": 129,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
@@ -594,14 +596,14 @@
       "Broader resource/concurrency/host/native and complete deployment guarantees remain separate gates.",
       "Normal public promotion must use owned Git per-body/interface observations, preserving exact-byte association and selected Git/runtime trust; no custom normal identity algorithm."
     ],
-    "status": "#342 closed public Source record-outcome contracts pass; publishing focused implementation",
-    "published_checkpoint": "6955c29e302dd6f7e3a601abe3c5ac147d28c60b",
+    "status": "#343 private mixed copyable outcome payloads pass; publishing focused implementation",
+    "published_checkpoint": "eed33c68b019af8660a7125e4cb853117c29e9b4",
     "summary": "Closed copyable records, bindings and private/public Source record-outcome contracts pass independent Source and actual Core/Reference/native gates. Broader SF-007, resources/concurrency and full agent costs remain open.",
     "next_design": "surface/PLAN.md",
     "next": [
-      "Select bounded private named mixed copyable record/scalar payloads under existing logical-arity and flat-width budgets",
-      "Preserve public visibility, scalar native ABI and exact snapshot/error semantics",
-      "Batch #341/#342 and next stable feature raw receipts; continue small cohesive commits"
+      "Publish batched #341\u2013343 raw receipts at this stable value-composition milestone",
+      "Select closed public mixed Source module contracts with transitive visibility and native S_ENTRY",
+      "Continue broader SF-007/resource/concurrency integration and independent full-flow gates; minimum2x whole-agent costs remain open"
     ],
     "qualified_code_checkpoint": "2b1c6898e07a044fd93dc64ef34be2336d3194f0",
     "public_inspection_signature_context": {
@@ -1125,6 +1127,15 @@
       "status": "7 Source methods;24 Reference/48 native reused main rows; separate informed8/16 and pre-observer legacy baseline6/12;40 focused normal/99 optimized/77 unit methods pass",
       "scope": "Public closed Source schemas/helpers remain surface_only; native compound entries reject S_ENTRY. Scalar Result in record graphs uses existing ABI.",
       "compatibility": "Explicit N03/N04 adoption preserves old CASES; Core source/build/ABI/source lock unchanged; no padding/native theorem or minimum2x claim."
+    },
+    "private_mixed_record_outcomes": {
+      "issue": "https://github.com/vive-code-lang/vive/issues/343",
+      "frozen_commit": "eed33c68b",
+      "packet": "surface/tests/records/outcomes/mixed/README.md",
+      "status": "7 blind Source methods plus1 informed nested exclusion;34 Reference/68 native17manual rows;74 focused methods per Python mode and77 unit methods pass",
+      "scope": "Private named0..3 logical fields, bounded cumulative scalar-leaf widths, snapshots/wholeassignment/helper inference. Public mixed remains excluded.",
+      "review": "Original private N08 explicitly adopted; public N07 remains refused. N02 historical S_ARITY forecast preserved with S_MATCH scalar-control review.",
+      "compatibility": "Core source/build/ABI/source lock unchanged. No raw-padding/native theorem/efficiency claim."
     }
   },
   "history": {

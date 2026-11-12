@@ -115,6 +115,9 @@ class Checked:
             kind = self.sums.get(kind, kind) if isinstance(kind, str) else kind
             if not self.record_outcome(kind):
                 return
+            if any(len(fields) > 1 and any(field in self.records for field in fields)
+                   for _, fields in kind.variants()):
+                fail('S_UNSUPPORTED', 'mixed record outcome contracts must remain private', token)
             if isinstance(kind, SumType) and kind.name not in self.public_sum_names:
                 fail('S_VISIBILITY', 'public signatures require a public outcome contract', token)
             if any(field != 'Bool' and field not in public_names
@@ -479,19 +482,21 @@ class Checked:
             fail('S_UNSUPPORTED', 'record-valued Result errors are outside this profile', token)
         layouts = []
         for _, fields in kind.variants():
-            records = [field for field in fields if field in self.records]
-            if records:
-                if len(fields) != 1:
-                    fail('S_UNSUPPORTED', 'a record must be the sole outcome payload', token)
-                leaves = self.records[records[0]].leaf_types
-            else:
-                for field in fields:
+            if len(fields) > 3:
+                fail('S_UNSUPPORTED', 'named outcomes admit at most three logical payloads', token)
+            leaves = []
+            for field in fields:
+                if field in self.records:
+                    part = self.records[field].leaf_types
+                else:
                     if isinstance(field, (HostType, OutcomeType)) or field in self.resources or field in self.sums:
-                        fail('S_UNSUPPORTED', 'record outcomes require copyable scalar or sole record arms', token)
+                        fail('S_UNSUPPORTED', 'record outcomes require copyable scalar or record arms', token)
                     self.scalar_type(field, token)
-                leaves = fields
-            if 1 + len(leaves) > 256:
-                fail('S_LIMIT', 'outcome layout exceeds the generated slot budget', token)
+                    part = (field,)
+                # Check cumulative words before expanding the next logical field.
+                if 1 + len(leaves) + len(part) > 256:
+                    fail('S_LIMIT', 'outcome layout exceeds the generated slot budget', token)
+                leaves.extend(part)
             layouts.append(tuple(leaves))
         return replace(kind, layouts=tuple(layouts))
 

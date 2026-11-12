@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.117 / contract 128.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.118 / contract 129.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This document defines **Surface S0**, a complete candidate for discussion and conformance work. The **scalar-0** development compiler implements the bounded subset below through checked Core; the broader grammar remains a candidate, not a production syntax freeze. The root numeric frontend remains a separate executable research control. Core's implemented profiles are specified in the [companion Core specification](../../core/spec/SPEC.md).
@@ -639,8 +639,9 @@ source/slot/inference budgets and resource-field exclusions remain unchanged.
 scalar error. A private named sum MAY have an arm with one sole record payload;
 other arms retain their zero-to-three scalar or nullary payloads. Records may
 contain acyclic child records, but MUST NOT contain outcomes, owners, loans,
-host values or generic fields in this slice. Record-valued Result errors, mixed
-record/scalar arms and nested outcomes reject S_UNSUPPORTED.
+host values or generic fields in this slice. Record-valued Result errors and
+nested outcomes reject S_UNSUPPORTED. S-OUTCOME-010 separately admits private
+mixed record/scalar arms; public mixed arms remain excluded.
 
 Construction, stored values, local copy/whole assignment, exhaustive matching,
 private helper arguments/results and direct forwarding preserve independent
@@ -710,6 +711,42 @@ status-sensitive replays, privacy/nominal/native refusals and informed scalar
 Result entry coverage. The earlier private-only N03/N04 exclusions are deliberately
 adopted as Source admission with native S_ENTRY; their original CASES remain
 historical. Scalar observations establish no raw private-padding or native theorem.
+
+<a id="s-outcome-010"></a>
+**S-OUTCOME-010 - Private mixed copyable payloads.** A private named sum MAY
+combine zero-to-three logical scalar, Bool or closed copyable record fields in
+an alternative. Each record counts as one constructor/match field. Its complete
+scalar-leaf width determines storage offsets; logical arity MUST NOT be used as
+a physical word offset. Alternatives such as `Produced(Mark,Pair,Bool)` and
+`Compared(Pair,Pair)` preserve the exact nominal identity of every field.
+
+Constructor arguments evaluate once, left to right, and complete their guards
+before the outcome is published. Stored values, whole assignments, helper
+arguments/results and extracted match records are snapshots. Reassigning an
+outcome or extracted record MUST NOT alter another snapshot. Only the selected
+alternative supplies active fields; skipped alternatives do not run their guards.
+Nullary alternatives and scalar error zero remain distinct.
+
+The compiler MUST validate every payload field and check cumulative leaf width
+plus the tag against the existing generated-slot budget before extending storage.
+A three-field alternative does not imply a three-word carrier. Derived placement
+is rebuilt after inference and remains outside logical type equality. Existing
+inactive-padding rules are unchanged; scalar observations do not inspect every
+private padding word.
+
+This gate admits private named sums only. Public mixed declarations/signatures
+reject S_UNSUPPORTED; S-OUTCOME-009's public sole-record contracts remain admitted.
+Scalar native wrappers retain their existing ABI. Core compound prototypes,
+record-valued Result errors, nested outcomes, record-payload scalar patterns and
+owning/loan/host/generic payloads remain excluded. No native record ABI is added.
+Private mixed sums remain omitted from default exported sum tables; context
+retains ordered logical fields and transitive record/domain definitions.
+
+The [mixed payload corpus](../tests/records/outcomes/mixed/README.md) retains
+independent values, exact refusals and the separately informed aggregate-width
+control. Earlier private N08 becomes an explicit admission adoption with its old
+CASES preserved; public N07 remains refused. These finite checks imply no native
+refinement, timing/size result or minimum whole-agent token gain.
 
 <a id="s-infer-002"></a>
 **S-INFER-002 - Exact private copyable inputs.** A private Surface function with a

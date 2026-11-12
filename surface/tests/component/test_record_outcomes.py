@@ -167,6 +167,15 @@ class RecordOutcomes(unittest.TestCase):
                     else:
                         self.assertTrue(any(name.endswith('Reply') for name in checked.api()['sums']))
                 continue
+            if row['id'] == 'N08-mixed-record-scalar-arm':
+                # S-OUTCOME-010 adopts private mixed fields; old CASES stays frozen.
+                self.assertEqual(row['expected']['code'], 'S_UNSUPPORTED')
+                with self.subTest(adopted=row['id']), self.checked(fixture(row, self.cases)) as checked:
+                    kind = next(kind for name, kind in checked.sums.items() if name.rsplit('.', 1)[-1] == 'Bad')
+                    self.assertEqual(len(kind.payloads('Both')), 2)
+                    self.assertEqual(kind.width, 4)
+                    self.assertFalse(any(name.endswith('Bad') for name in checked.api().get('sums', {})))
+                continue
             with self.subTest(case=row['id']), self.assertRaises(Diagnostic) as caught:
                 with self.checked(fixture(row, self.cases)):
                     pass

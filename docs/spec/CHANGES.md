@@ -1,5 +1,15 @@
 # Specification changes
 
+## Draft 118, contract 129 — private mixed copyable outcome fields
+
+S-OUTCOME-010 admits private named alternatives with zero-to-three logical
+scalar/Bool/record fields. Checked cumulative leaf intervals preserve snapshots
+and logical arity under existing storage budgets. Public mixed remains excluded;
+public sole-record and scalar native contracts are unchanged. Earlier private
+N08 is deliberately adopted as admission with historical CASES preserved; public
+N07 remains refused. VC-001/002/003/012/013/018/019 review needs no Core source,
+operation, ABI or source-lock change. No padding/native theorem or cost claim.
+
 ## Draft 117, contract 128 — closed public Source compound outcomes
 
 S-OUTCOME-009 admits public record-bearing outcomes with transitive public
