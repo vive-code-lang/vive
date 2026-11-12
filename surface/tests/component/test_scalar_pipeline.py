@@ -13,7 +13,6 @@ class SourceContracts(unittest.TestCase):
             ('pub f(n:N)->N { x := 0; return n; }', 'S_INFERENCE'),
             ('pub f(n:N)->N { return 11; }', 'S_CONSTANT'),
             ('pub f(n:N)->N { return (10 + 1) - 1; }', 'S_CONSTANT'),
-            ('pub f(n:N)->N { return n / 2; }', 'S_UNSUPPORTED'),
             ('pub f(n:N)->N { if n { return n; } return n; }', 'S_TYPE'),
             ('pub f(n:N)->N { return true; }', 'S_TYPE'),
             ('pub f(n:N)->N { return N(true); }', 'S_TYPE'),
@@ -47,6 +46,10 @@ class SourceContracts(unittest.TestCase):
         # its earlier unsupported-budget forecast is recorded in the ledger.
         checked = Checked(PREFIX + 'domain Big = 0..4294967296; pub f(n:N)->N { return n; }')
         self.assertEqual(checked.domains['Big'], (0, 4294967296))
+
+    def test_division_candidate_promotes_the_old_operator_case(self):
+        checked = Checked(PREFIX + 'pub f(n:N)->N { return n / 2; }')
+        self.assertEqual(checked.functions['f'].result, 'N')
 
     def test_source_location(self):
         with self.assertRaises(Diagnostic) as caught:
