@@ -17,8 +17,7 @@ inputs unchanged. Six Source methods pass in both Python modes,77units normally,
 and separate actual normal CLI check/API calls pass. Both specs stay D131/C142.
 
 Read the [CRC guide](tests/algorithms/crc32/README.md). All24 binaries retired
-431,160 logical bytes; active shared Core cache remains. Exact receipts are local
-pending stable retention. Initial relative-Lake transport failure is preserved,
+431,160 logical bytes; active shared Core cache remains. Exact receipts restore as129members of crc32-composition. Initial relative-Lake transport failure is preserved,
 zero Reference/builds; no Source/data/oracle/candidate repair.
 
 Next share the published Source fixture with Jeff's Core workbench for matched

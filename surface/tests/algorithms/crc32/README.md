@@ -59,8 +59,8 @@ candidate or algorithm repairs were needed.
 
 Reports/producers/working inputs are under
 `/tmp/vive-crc32-runtime-1112/resolved-lake`, with the initial transport failure
-retained in its parent. Normal tool receipts are under
-`/tmp/vive-crc32-tools-1112`; stable retention follows this checkpoint. All 24
+retained in its parent. Normal tool receipts and exact runtime material are in the
+[verified release](EVIDENCE-20261112.md). All 24
 binaries retired 431,160 logical bytes after their consumers; allocated blocks
 were not measured. No new Cargo/Core build; active shared Core cache remains.
 

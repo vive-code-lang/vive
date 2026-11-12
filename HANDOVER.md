@@ -55,15 +55,15 @@ CRC #362 is implemented at `31f9e46f6` without compiler/Core changes. The
 original 1.2KB Source program passes54 Reference/108 native observations,
 including separately labeled provider refusals;6Source methods per Python mode,
 77units and actual normal CLI check/API pass.24 binaries retired431,160logical
-bytes. Read `surface/tests/algorithms/crc32/README.md`; raw receipts are at
-`/tmp/vive-crc32-runtime-1112/resolved-lake`, with initial zero-build relative-Lake
-failure retained in its parent. Native qualification retains aa2996388 inputs
+bytes. Read `surface/tests/algorithms/crc32/README.md`; verified restore group `crc32-composition` retains129members, including
+the first zero-build relative-Lake failure and exact corrected producer. Native qualification retains aa2996388 inputs
 and captured tool identities. Later merged Core guard/exact-shift/probe work is
 not fresh native evidence; post-merge23Source/static spec checks pass.
 
-Next hand the Source fixture to Jeff's Core workbench for matched CRC/ordering
-benchmarks, retain this compact evidence batch, and continue practical library
-composition. No size/speed/deployment or whole-agent gain follows yet.
+Jeff independently reproduced/benchmarked the fixture at0aeafc5fd; same-algorithm
+parity and library gains motivate bounded Bytes module reuse. Contracta0eff with
+authorityclarification1c7, Source/API/refusal freeze9aba and harnessde8 are ready;
+private count_iteration patch waits standalone baseline before integration. No size/speed/deployment or whole-agent gain follows yet.
 
 Root owns integration/specs/GitHub/publishing. Compiler and test roles work in
 parallel with separate scopes; do not move shared HEAD during an announced

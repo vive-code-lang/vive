@@ -1383,5 +1383,15 @@
       "bytes": 702967,
       "source_revision": "49f754f3f5bbd2837acf11bd6312435734b5266a"
     }
+  ],
+  "crc32-composition": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "crc32-composition-20261112.tar.gz",
+      "bytes": 734872,
+      "directory": ".research-cache/evidence/pattern-in-scope/crc32-composition-20261112",
+      "inventory": "docs/artifacts/inventories/crc32-composition-20261112.json",
+      "restore_format": "evidence-cache-v1"
+    }
   ]
 }
