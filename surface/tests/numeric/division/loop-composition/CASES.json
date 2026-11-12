@@ -1,0 +1,215 @@
+{
+  "schema": "division-loop-post-model/1",
+  "status": "informed expectations frozen before these composition executions; original division implementation already integrated",
+  "reuse": {
+    "revision": "2e3ac3001",
+    "path": "surface/tests/count-iteration/corrections.json",
+    "rows": [
+      "existing-while-division-stays-unsupported",
+      "count-bound-division-stays-unsupported"
+    ],
+    "source": "first2Sources copied byte-identical; oldS_UNSUPPORTED forecasts retained, no historical runtime claim"
+  },
+  "scope": "12 newly reasoned finite observations on2oldSource-onlyrefusals +4onnew repeated-condition Source. Separate from28math/6host cohort; no Corecontrol/purity/theorem/cost claim.",
+  "cases": [
+    {
+      "id": "while-skipped",
+      "source": "while.vive",
+      "inputs": [
+        0,
+        1,
+        0
+      ],
+      "expected": {
+        "status": "ok",
+        "value": 0
+      }
+    },
+    {
+      "id": "while-empty-skipped",
+      "source": "while.vive",
+      "inputs": [
+        0,
+        0,
+        0
+      ],
+      "expected": {
+        "status": "ok",
+        "value": 3
+      }
+    },
+    {
+      "id": "while-add-trap",
+      "source": "while.vive",
+      "inputs": [
+        0,
+        2,
+        1
+      ],
+      "expected": {
+        "status": "trap"
+      }
+    },
+    {
+      "id": "while-nonempty",
+      "source": "while.vive",
+      "inputs": [
+        1,
+        3,
+        2
+      ],
+      "expected": {
+        "status": "ok",
+        "value": 0
+      }
+    },
+    {
+      "id": "while-empty",
+      "source": "while.vive",
+      "inputs": [
+        1,
+        1,
+        2
+      ],
+      "expected": {
+        "status": "ok",
+        "value": 3
+      }
+    },
+    {
+      "id": "while-zero",
+      "source": "while.vive",
+      "inputs": [
+        1,
+        3,
+        0
+      ],
+      "expected": {
+        "status": "trap"
+      }
+    },
+    {
+      "id": "count-skipped",
+      "source": "count.vive",
+      "inputs": [
+        0,
+        1,
+        0
+      ],
+      "expected": {
+        "status": "ok",
+        "value": 0
+      }
+    },
+    {
+      "id": "count-empty-skipped",
+      "source": "count.vive",
+      "inputs": [
+        0,
+        0,
+        0
+      ],
+      "expected": {
+        "status": "ok",
+        "value": 3
+      }
+    },
+    {
+      "id": "count-add-trap",
+      "source": "count.vive",
+      "inputs": [
+        0,
+        2,
+        1
+      ],
+      "expected": {
+        "status": "trap"
+      }
+    },
+    {
+      "id": "count-nonempty",
+      "source": "count.vive",
+      "inputs": [
+        1,
+        3,
+        2
+      ],
+      "expected": {
+        "status": "ok",
+        "value": 0
+      }
+    },
+    {
+      "id": "count-empty",
+      "source": "count.vive",
+      "inputs": [
+        1,
+        1,
+        2
+      ],
+      "expected": {
+        "status": "ok",
+        "value": 3
+      }
+    },
+    {
+      "id": "count-zero",
+      "source": "count.vive",
+      "inputs": [
+        1,
+        3,
+        0
+      ],
+      "expected": {
+        "status": "trap"
+      }
+    },
+    {
+      "id": "repeated-three",
+      "source": "repeated.vive",
+      "inputs": [
+        3,
+        1
+      ],
+      "expected": {
+        "status": "ok",
+        "value": 3
+      }
+    },
+    {
+      "id": "repeated-one",
+      "source": "repeated.vive",
+      "inputs": [
+        3,
+        2
+      ],
+      "expected": {
+        "status": "ok",
+        "value": 1
+      }
+    },
+    {
+      "id": "repeated-empty",
+      "source": "repeated.vive",
+      "inputs": [
+        1,
+        2
+      ],
+      "expected": {
+        "status": "ok",
+        "value": 0
+      }
+    },
+    {
+      "id": "repeated-zero",
+      "source": "repeated.vive",
+      "inputs": [
+        0,
+        0
+      ],
+      "expected": {
+        "status": "trap"
+      }
+    }
+  ]
+}

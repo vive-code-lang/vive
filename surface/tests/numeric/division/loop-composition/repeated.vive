@@ -1,0 +1,7 @@
+module repeated_division;
+pub domain N = 0..3;
+pub run(n:N,z:N)->N {
+  i:N := 0;
+  while i < n / z { i = i + 1; }
+  return i;
+}

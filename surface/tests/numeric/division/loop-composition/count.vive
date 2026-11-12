@@ -1,0 +1,8 @@
+module endpoint_guards;
+pub domain Mode=0..1;
+pub domain N=0..3;
+pub run(mode:Mode,n:N,z:N)->N {
+  if mode==0 { for i in 0..(n+n) { return i; } return 3; }
+  for i in 0..(n/z) { return i; }
+  return 3;
+}

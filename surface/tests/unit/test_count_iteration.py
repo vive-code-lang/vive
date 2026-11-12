@@ -166,7 +166,12 @@ class CountIteration(unittest.TestCase):
                 self.assertEqual(candidate.api(), control.api())
                 self.assertEqual(candidate.api('run'), control.api('run'))
         for row in correction['division_admission_controls']:
-            with self.subTest(division=row['id']): self.refused(row['expected']['code'], lambda: source_group(row['files']))
+            with self.subTest(division=row['id']):
+                # Preserve the old operator-budget forecast; checked division
+                # now composes with both existing endpoint forms.
+                self.assertEqual(row['expected'], dict(status='rejected', code='S_UNSUPPORTED'))
+                checked = source_group(row['files'])
+                self.assertEqual(set(checked.api('run')['functions']), {'run'})
 
     def test_frozen_host_source_with_synthetic_checked_provider(self):
         host = json.loads((PACKET / 'cases.json').read_text())['host_diagnostic']

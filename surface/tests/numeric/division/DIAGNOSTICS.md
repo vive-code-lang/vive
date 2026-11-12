@@ -14,3 +14,11 @@ from S_UNSUPPORTED to an explicit positive Source control. Keep that original
 literal in the new test; its historical unsupported forecast remains available
 at `043478d8e:surface/tests/component/test_scalar_pipeline.py`. No unrelated
 rejection is relaxed, and no signed/float/modular/default arithmetic is added.
+
+Post-integration compatibility found two original count-study division refusals
+(`existing-while-division-stays-unsupported`, `count-bound-division-stays-unsupported`).
+Both are deliberately promoted to Source positives now that division is global;
+the original corrections.json bytes/forecasts remain unchanged. The separately
+frozen informed loop-composition packet supplies new manual finite behavior
+expectations, including repeated condition division; it is not original28/6
+evidence or a count-domain/capacity expansion.
