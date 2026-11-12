@@ -1,0 +1,417 @@
+{
+  "schema": "private-take-helper-independent-cases/1",
+  "status": "source-reasoned; all Source/provider/Reference/native execution UNRUN",
+  "entry": "run",
+  "input_order": [
+    "count:Count",
+    "seed:Item",
+    "capacity:Count",
+    "guard:Bool"
+  ],
+  "accepted": [
+    {
+      "id": "P01-explicit-consuming-helper",
+      "source": "source.vive"
+    },
+    {
+      "id": "P02-argument-conversion-before-transfer",
+      "source": "argument-trap.vive"
+    },
+    {
+      "id": "P03-helper-trap-before-terminal",
+      "source": "before-terminal-trap.vive"
+    },
+    {
+      "id": "P04-helper-trap-after-terminal",
+      "source": "after-terminal-trap.vive"
+    }
+  ],
+  "refused": [
+    {
+      "id": "N01-return-with-live-input",
+      "source": "source.vive",
+      "replace_once": [
+        [
+          "    closed := release(owner);\n    match closed {\n        Ok(_) => {}\n        Err(_) => { return Err(0); }\n    }\n",
+          ""
+        ]
+      ],
+      "expected": {
+        "code": "S_RESOURCE",
+        "reason": "take input must be consumed on each ordinary helper exit; Err(0) is not automatic settlement"
+      }
+    },
+    {
+      "id": "N02-duplicate-settlement",
+      "source": "source.vive",
+      "replace_once": [
+        [
+          "    if guard { return Err(0); }",
+          "    again := release(owner);\n    if guard { return Err(0); }"
+        ]
+      ],
+      "expected": {
+        "code": "S_RESOURCE",
+        "reason": "terminal release already consumed the exact owner; cannot settle twice"
+      }
+    },
+    {
+      "id": "N03-caller-use-after-consuming-call",
+      "source": "source.vive",
+      "replace_once": [
+        [
+          "                Ok(value) => {",
+          "                Ok(value) => {\n                    again := release(numbers);"
+        ]
+      ],
+      "expected": {
+        "code": "S_RESOURCE",
+        "reason": "finish consumed caller numbers on its ordinary exit; success does not restore caller custody"
+      }
+    },
+    {
+      "id": "N04-wrong-source-nominal",
+      "source": "source.vive",
+      "append": "\nresource Other using discard_other;\ndiscard_other(take owner:Other)->Result[Done,Done] = vector_drop[word];\nwrong(take other:Other)->Result[Item,Code] { return finish(other,0,false); }\n",
+      "expected": {
+        "code": "S_TYPE",
+        "reason": "Other and Numbers stay nominally distinct despite identical buffer<word> provider representation"
+      }
+    },
+    {
+      "id": "N05-unused-invalid-helper-body",
+      "source": "source.vive",
+      "append": "\nunused()->Done { return missing_code; }\n",
+      "expected": {
+        "code": "S_NAME",
+        "message_contains": "unbound name missing_code",
+        "reason": "all parsed helper bodies remain checked, not only run reachability"
+      }
+    }
+  ],
+  "runtime": [
+    {
+      "id": "H01-empty-success",
+      "accepted": "P01-explicit-consuming-helper",
+      "inputs": [
+        0,
+        7,
+        0,
+        0
+      ],
+      "deny_allocation": -1,
+      "semantic": "Empty owner transferred to helper and consumed exactly once; empty pop is not a helper failure.",
+      "reference": {
+        "status": "returned",
+        "words": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "allocation_attempts": 0,
+        "elements_held": 0,
+        "fault": null
+      },
+      "native": {
+        "status": "returned",
+        "words": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "allocation_attempts": 0,
+        "requested_bytes": [],
+        "successful_allocations": 0,
+        "released_blocks": 0,
+        "live_blocks": 0
+      }
+    },
+    {
+      "id": "H02-three-values-success",
+      "accepted": "P01-explicit-consuming-helper",
+      "inputs": [
+        3,
+        7,
+        0,
+        0
+      ],
+      "deny_allocation": -1,
+      "semantic": "Helper pops first 7, terminal consumes remaining [7,7]; caller cannot reuse owner.",
+      "reference": {
+        "status": "returned",
+        "words": [
+          0,
+          7,
+          0,
+          0
+        ],
+        "allocation_attempts": 1,
+        "elements_held": 0,
+        "fault": null
+      },
+      "native": {
+        "status": "returned",
+        "words": [
+          0,
+          7,
+          0,
+          0
+        ],
+        "allocation_attempts": 1,
+        "requested_bytes": [
+          32
+        ],
+        "successful_allocations": 1,
+        "released_blocks": 1,
+        "live_blocks": 0
+      }
+    },
+    {
+      "id": "H03-helper-ordinary-error-zero",
+      "accepted": "P01-explicit-consuming-helper",
+      "inputs": [
+        3,
+        7,
+        0,
+        1
+      ],
+      "deny_allocation": -1,
+      "semantic": "Helper consumes owner before returning Err(0); refusal is terminal for caller custody.",
+      "reference": {
+        "status": "returned",
+        "words": [
+          2,
+          0,
+          0,
+          0
+        ],
+        "allocation_attempts": 1,
+        "elements_held": 0,
+        "fault": null
+      },
+      "native": {
+        "status": "returned",
+        "words": [
+          2,
+          0,
+          0,
+          0
+        ],
+        "allocation_attempts": 1,
+        "requested_bytes": [
+          32
+        ],
+        "successful_allocations": 1,
+        "released_blocks": 1,
+        "live_blocks": 0
+      }
+    },
+    {
+      "id": "H04-acquisition-refusal",
+      "accepted": "P01-explicit-consuming-helper",
+      "inputs": [
+        3,
+        7,
+        1,
+        0
+      ],
+      "deny_allocation": 0,
+      "semantic": "No owner is created or transferred when acquisition fails.",
+      "reference": {
+        "status": "returned",
+        "words": [
+          1,
+          0,
+          0,
+          0
+        ],
+        "allocation_attempts": 1,
+        "elements_held": 0,
+        "fault": null
+      },
+      "native": {
+        "status": "returned",
+        "words": [
+          1,
+          0,
+          0,
+          0
+        ],
+        "allocation_attempts": 1,
+        "requested_bytes": [
+          8
+        ],
+        "successful_allocations": 0,
+        "released_blocks": 0,
+        "live_blocks": 0
+      }
+    },
+    {
+      "id": "H05-argument-trap-before-transfer",
+      "accepted": "P02-argument-conversion-before-transfer",
+      "inputs": [
+        3,
+        7,
+        0,
+        0
+      ],
+      "deny_allocation": -1,
+      "semantic": "Item(Tiny(seed)) traps before helper entry/custody transfer; caller-selected private discard cleans exactly once.",
+      "reference": {
+        "status": "trap",
+        "words": [],
+        "allocation_attempts": 1,
+        "elements_held": 0,
+        "fault": null
+      },
+      "native": {
+        "status": "trap",
+        "words": [],
+        "allocation_attempts": 1,
+        "requested_bytes": [
+          32
+        ],
+        "successful_allocations": 1,
+        "released_blocks": 1,
+        "live_blocks": 0
+      },
+      "physical_outputs": [
+        987654321,
+        987654322,
+        987654323,
+        987654324
+      ]
+    },
+    {
+      "id": "H06-helper-trap-before-terminal",
+      "accepted": "P03-helper-trap-before-terminal",
+      "inputs": [
+        3,
+        7,
+        0,
+        0
+      ],
+      "deny_allocation": -1,
+      "semantic": "Helper entered with custody; Tiny(seed) traps before terminal release; selected discard consumes owner exactly once.",
+      "reference": {
+        "status": "trap",
+        "words": [],
+        "allocation_attempts": 1,
+        "elements_held": 0,
+        "fault": null
+      },
+      "native": {
+        "status": "trap",
+        "words": [],
+        "allocation_attempts": 1,
+        "requested_bytes": [
+          32
+        ],
+        "successful_allocations": 1,
+        "released_blocks": 1,
+        "live_blocks": 0
+      },
+      "physical_outputs": [
+        987654321,
+        987654322,
+        987654323,
+        987654324
+      ]
+    },
+    {
+      "id": "H07-helper-trap-after-terminal",
+      "accepted": "P04-helper-trap-after-terminal",
+      "inputs": [
+        3,
+        7,
+        0,
+        0
+      ],
+      "deny_allocation": -1,
+      "semantic": "Helper releases owner before Tiny(seed) traps; no remaining live owner and no double finalization.",
+      "reference": {
+        "status": "trap",
+        "words": [],
+        "allocation_attempts": 1,
+        "elements_held": 0,
+        "fault": null
+      },
+      "native": {
+        "status": "trap",
+        "words": [],
+        "allocation_attempts": 1,
+        "requested_bytes": [
+          32
+        ],
+        "successful_allocations": 1,
+        "released_blocks": 1,
+        "live_blocks": 0
+      },
+      "physical_outputs": [
+        987654321,
+        987654322,
+        987654323,
+        987654324
+      ]
+    },
+    {
+      "id": "H08-growth-refusal-retained-prefix",
+      "accepted": "P01-explicit-consuming-helper",
+      "inputs": [
+        3,
+        7,
+        1,
+        0
+      ],
+      "deny_allocation": 1,
+      "semantic": "Failed growth Err(0) retains original [7] owner; caller transfers it to helper; helper pops 7 and consumes it once; caller reports refused prefix.",
+      "reference": {
+        "status": "returned",
+        "words": [
+          2,
+          7,
+          0,
+          0
+        ],
+        "allocation_attempts": 2,
+        "elements_held": 0,
+        "fault": null
+      },
+      "native": {
+        "status": "returned",
+        "words": [
+          2,
+          7,
+          0,
+          0
+        ],
+        "allocation_attempts": 2,
+        "requested_bytes": [
+          8,
+          16
+        ],
+        "successful_allocations": 1,
+        "released_blocks": 1,
+        "live_blocks": 0
+      }
+    }
+  ],
+  "observer": "surface/tests/collections/vector/observer.c",
+  "reference": "surface/tests/collections/vector/Reference.lean",
+  "output_sentinel": [
+    987654321,
+    987654322,
+    987654323,
+    987654324
+  ],
+  "limits": [
+    "one synchronous unanchored take owner input per PRIVATE ordinary helper; copyable scalar parameters and Result output only",
+    "no new public native owning transport, owning return, count syntax, scopes, host/async operations or pending-view duties",
+    "before-call scalar argument traps preserve caller cleanup duty until helper entry",
+    "older caller owner retained while consuming newer owner is deferred additive/later work",
+    "pop/prefix/helper entry are semantic expectations; existing allocator observer alone does not directly report them",
+    "observer paths and native rows are independent expectations, not verified compatibility/results"
+  ]
+}

@@ -1,0 +1,56 @@
+module application;
+pub domain Count = 0..17;
+pub domain Item = 0..63;
+pub domain Done = 0..0;
+domain Code = 0..0;
+domain Empty = 0..0;
+domain Tiny = 0..0;
+resource Numbers using discard;
+acquire(cap:Count)->Result[Numbers,Code] = vector_init[word];
+push(edit owner:Numbers,item:Item)->Result[Done,Code] = vector_push[word];
+pop(edit owner:Numbers)->Result[Item,Empty] = vector_pop[word];
+release(take owner:Numbers)->Result[Done,Done] = vector_drop[word];
+discard(take owner:Numbers)->Result[Done,Done] = vector_drop[word];
+pub sum Report {
+    Complete(Item,Done,Done), OpenRefused,
+    Refused(Item,Done,Done), ReleaseRefused(Item,Done,Done)
+}
+
+finish(take owner:Numbers,seed:Item,guard:Bool)->Result[Item,Code] {
+    value:Item := 0;
+    match pop(owner) {
+        Ok(item) => { value = item; }
+        Err(_) => {}
+    }
+    closed := release(owner);
+    match closed {
+        Ok(_) => {}
+        Err(_) => { return Err(0); }
+    }
+    if guard { return Err(0); }
+    return Ok(value);
+}
+
+pub run(count:Count,seed:Item,capacity:Count,guard:Bool)->Report {
+    match acquire(capacity) {
+        Err(_) => { return OpenRefused(); }
+        Ok(numbers) => {
+            failed := false;
+            i:Count := 0;
+            while i < count {
+                match push(numbers,seed) {
+                    Ok(_) => {}
+                    Err(_) => { failed = true; break; }
+                }
+                i = i + 1;
+            }
+            match finish(numbers,seed,guard) {
+                Ok(value) => {
+                    if failed { return Refused(value,0,0); }
+                    return Complete(value,0,0);
+                }
+                Err(code) => { return Refused(Item(code),0,0); }
+            }
+        }
+    }
+}
