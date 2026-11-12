@@ -10,29 +10,32 @@ def require(condition, message):
         raise ValueError(message)
 
 
-def review(directory, packet):
+def review(directory, packet, *, unit_counts=(6, 4)):
     cases = json.loads((packet / 'CASES.json').read_text())
     static = {row['id']: row for row in cases['behaviors']}
     dynamic = {row['id']: row for row in cases['native_only_effect_controls']}
     totals = {'reference': 0, 'native_static_safe': 0, 'native_static_raw': 0,
               'native_dynamic_safe': 0, 'native_dynamic_raw': 0, 'builds': 0}
-    for phase, expected_units in [('baseline', 6), ('candidate', 4)]:
+    require(len(unit_counts) == 2, 'baseline/candidate unit counts required')
+    for phase, expected_units in zip(('baseline', 'candidate'), unit_counts):
         report = json.loads((directory / (phase + '-report.json')).read_text())
         require(report['status'] == 'passed' and report['phase'] == phase, phase + ' status')
         require(len(report['units']) == expected_units, phase + ' unit count')
         seen_units, expected_observations = set(), set()
         counts = dict.fromkeys(totals, 0)
         for unit in report['units']:
-            identity = '-'.join((unit['kind'], unit['style'], unit['entry']))
+            # Nested producer stores the canonical unit id instead of split fields.
+            identity = unit.get('id') or '-'.join((unit['kind'], unit['style'], unit['entry']))
+            entry = unit.get('entry', identity.rsplit('-', 1)[-1])
             require(identity not in seen_units, 'duplicate unit ' + identity)
             seen_units.add(identity)
-            rows = [row for row in static.values() if row['entry'] == unit['entry']]
+            rows = [row for row in static.values() if row['entry'] == entry]
             expected_reference = [dict(id=row['id'], ok=row['expected']['status'] == 'returned',
                 words=row['expected_reference']['outputs'], fault=None, allocations=0,
                 owners_created=0, owners_released=[], elements_held=0, byte_regions=[]) for row in rows]
             require(unit['reference']['actual'] == expected_reference, identity + ' Reference')
             counts['reference'] += len(rows)
-            if unit['entry'] == 'repeated':
+            if entry == 'repeated':
                 rows += list(dynamic.values())
             for mode in ('O0', 'O3'):
                 for row in rows:
