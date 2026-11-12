@@ -36,7 +36,12 @@ Validate complete original parsed groups before linking and reconstructed
 Linked declaration partitions afterward. A partial/stale/forged authority set
 MUST NOT become valid because the old one-module cardinality check was removed.
 Reuse existing module authority/visibility machinery; do not trust a caller's
-boolean claiming that an arbitrary Linked object is complete.
+boolean claiming that an arbitrary Linked object is complete. Completeness is
+checked against the actual parsed graph and current declaration tables, not
+cryptographic provenance for arbitrary hand-built Python objects outside that
+Source interface. Alias/public membership and partition relationships must match
+those authorities; omitted source text cannot be authenticated from invented
+metadata alone.
 
 Freeze client sources, exact imported bytes, public APIs and refusal expectations
 before code. Cover whole/window forwarding, nominal mismatch, private helper/
