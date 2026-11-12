@@ -1,0 +1,7 @@
+module indexed_twice;
+pub domain Wide = 0..63;
+domain Item = 2..17;
+pub run(view outer:host Crate,n:Wide)->Wide {
+    view row := outer.layers[0].rows[0];
+    return Wide(Item(row.value));
+}

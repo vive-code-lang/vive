@@ -1,0 +1,9 @@
+module indexed_earlier_scalar;
+pub domain Wide = 0..63;
+domain Item = 2..17;
+domain Pos = 0..3;
+pub run(view store:host Store,n:Wide)->Wide {
+    view items := store.rows;
+    view twin := store.mirrors[Pos(Wide(items[0].value))];
+    return Wide(Item(twin.value));
+}

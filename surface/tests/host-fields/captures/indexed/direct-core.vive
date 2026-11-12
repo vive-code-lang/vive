@@ -1,0 +1,118 @@
+import ../provider.vive
+
+proc core_run in val store:Store val n:word result?:word ok = result err =
+  locals receiver:slice.Row row:Row first:word second:word ready:bool bit:word total:word
+  le n 63 else entry_trap
+  field receiver store Store.rows
+  le n 3 else receiver_trap
+  get row receiver n else receiver_trap
+  clear receiver
+  field first row Row.value
+  le 2 first else row_trap
+  le first 17 else row_trap
+  field second row Row.value
+  le 2 second else row_trap
+  le second 17 else row_trap
+  field ready row Row.ready
+  bool-word bit ready
+  clear ready
+  add total first second
+  add total total bit
+  clear row
+  set result total
+  return ok
+row_trap:
+  clear row
+  return err
+receiver_trap:
+  clear receiver
+entry_trap:
+  return err
+end
+
+proc core_pair in val store:Store val n:word result?:word ok = result err =
+  locals items:slice.Row mirrors:slice.Twin receiver:slice.Row row:Row later:Row twin:Twin first:word second:word total:word
+  le n 63 else entry_trap
+  field items store Store.rows
+  field mirrors store Store.mirrors
+  field receiver store Store.rows
+  le n 3 else receiver_trap
+  get row receiver n else receiver_trap
+  clear receiver
+  field later store Store.child
+  le n 1 else captures_trap
+  field first row Row.value
+  le 2 first else captures_trap
+  le first 17 else captures_trap
+  get twin mirrors 0 else captures_trap
+  field second twin Twin.value
+  clear twin
+  le 2 second else captures_trap
+  le second 17 else captures_trap
+  add total first second
+  clear later
+  clear row
+  clear mirrors
+  clear items
+  set result total
+  return ok
+receiver_trap:
+  clear receiver
+  clear mirrors
+  clear items
+  return err
+captures_trap:
+  clear later
+  clear row
+  clear mirrors
+  clear items
+entry_trap:
+  return err
+end
+
+proc core_helper in val store:Store val n:word result?:word ok = result err =
+  locals items:slice.Row receiver:slice.Twin twin:Twin later:Row value:word
+  le n 63 else entry_trap
+  field items store Store.rows
+  field receiver store Store.mirrors
+  le n 3 else receiver_trap
+  get twin receiver n else receiver_trap
+  clear receiver
+  field later store Store.child
+  field value twin Twin.value
+  le 2 value else captures_trap
+  le value 17 else captures_trap
+  clear later
+  clear twin
+  clear items
+  set result value
+  return ok
+receiver_trap:
+  clear receiver
+  clear items
+  return err
+captures_trap:
+  clear later
+  clear twin
+  clear items
+entry_trap:
+  return err
+end
+
+proc core_called in val store:Store val n:word result?:word ok = result err =
+  locals saved:Row value:word first:word total:word
+  le n 63 else entry_trap
+  field saved store Store.child
+  call core_helper store n value else saved_trap
+  field first saved Row.value
+  le 2 first else saved_trap
+  le first 17 else saved_trap
+  add total value first
+  clear saved
+  set result total
+  return ok
+saved_trap:
+  clear saved
+entry_trap:
+  return err
+end

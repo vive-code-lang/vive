@@ -1,0 +1,41 @@
+module indexed_captures;
+pub domain Wide = 0..63;
+domain Item = 2..17;
+domain Pos = 0..3;
+domain Small = 0..1;
+position(n:Wide)->Pos { return Pos(n); }
+
+pub run(view store:host Store,n:Wide)->Wide {
+    view row := store.rows[position(n)];
+    first := Item(row.value);
+    second := Item(row.value);
+    total:Wide := Wide(first) + Wide(second);
+    if row.ready { return total + 1; }
+    return total;
+}
+
+pub pair(view store:host Store,n:Wide)->Wide {
+    view items := store.rows;
+    view mirrors := store.mirrors;
+    view row := store.rows[position(n)];
+    view later := store.child;
+    checked := Small(n);
+    first := Item(row.value);
+    second := Item(mirrors[0].value);
+    return Wide(first) + Wide(second);
+}
+
+helper(view store:host Store,n:Wide)->Wide {
+    view items := store.rows;
+    view twin := store.mirrors[position(n)];
+    view later := store.child;
+    value := Item(twin.value);
+    return Wide(value);
+}
+
+pub called(view store:host Store,n:Wide)->Wide {
+    view saved := store.child;
+    value := helper(store,n);
+    first := Item(saved.value);
+    return value + Wide(first);
+}

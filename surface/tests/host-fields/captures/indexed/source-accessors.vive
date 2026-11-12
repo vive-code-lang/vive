@@ -1,0 +1,43 @@
+module indexed_static_control;
+pub domain Wide = 0..63;
+domain Item = 2..17;
+domain Small = 0..1;
+domain Nonzero = 1..1;
+sum ItemRead { Err, Ok(Item) }
+sum BitRead { Err, Ok(Bool) }
+row_value(view store:host Store,n:Wide)->ItemRead;
+row_ready(view store:host Store,n:Wide)->BitRead;
+mirror_value(view store:host Store,n:Wide)->ItemRead;
+child_value(view store:host Store)->ItemRead;
+fail(n:Wide)->Wide { return Wide(Nonzero(n - n)); }
+read_row(view store:host Store,n:Wide)->Wide {
+    match row_value(store,n) { Ok(value) => { return Wide(value); } Err => { return fail(n); } }
+}
+read_mirror(view store:host Store,n:Wide)->Wide {
+    match mirror_value(store,n) { Ok(value) => { return Wide(value); } Err => { return fail(n); } }
+}
+read_child(view store:host Store,n:Wide)->Wide {
+    match child_value(store) { Ok(value) => { return Wide(value); } Err => { return fail(n); } }
+}
+
+pub run(view store:host Store,n:Wide)->Wide {
+    first := read_row(store,n);
+    second := read_row(store,n);
+    match row_ready(store,n) {
+        Ok(ready) => { if ready { return first + second + 1; } return first + second; }
+        Err => { return fail(n); }
+    }
+}
+
+pub pair(view store:host Store,n:Wide)->Wide {
+    checked := Small(n);
+    first := read_row(store,n);
+    second := read_mirror(store,0);
+    return first + second;
+}
+
+pub called(view store:host Store,n:Wide)->Wide {
+    value := read_mirror(store,n);
+    first := read_child(store,n);
+    return value + first;
+}
