@@ -37,8 +37,8 @@ def review(directory, packet, *, unit_counts=(6, 4)):
                 byte_regions=row['expected_reference'].get('byte_regions', [])) for row in rows]
             require(unit['reference']['actual'] == expected_reference, identity + ' Reference')
             counts['reference'] += len(rows)
-            if entry == 'repeated':
-                rows += list(dynamic.values())
+            rows += [row for row in dynamic.values()
+                     if row.get('entry', 'repeated') == entry]
             for mode in ('O0', 'O3'):
                 for row in rows:
                     expected_observations.add((identity, mode, row['id']))
