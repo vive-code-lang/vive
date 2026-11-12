@@ -1203,7 +1203,7 @@
         "serial_builds": 20
       },
       "cleanup": "40 owned native outputs removed;74613592 summed logical bytes; shared Core cache retained",
-      "retention": "Raw receipts preserved locally; milestone release retention pending"
+      "retention": "surface/tests/host-fields/EVIDENCE-20261112.md:150 release members/download/restored bytes and modes match; original/restored saved inspections pass under-O; altered callback trace refuses"
     }
   },
   "history": {

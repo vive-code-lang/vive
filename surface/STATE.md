@@ -116,8 +116,8 @@ only. Public host ABI remains by-value, so original sentinel forecasts stay
 retained but inapplicable. Callback traces are not machine-load counts.
 Draft122/contract133 keeps Core source/build/ABI/review lock unchanged. All40
 owned native outputs were removed (74,613,592 logical bytes); no Cargo cache was
-created. See [host-field gate](tests/host-fields/README.md). Raw receipts await
-milestone release retention. #74 remains open for broader policies/traversal and
+created. See [host-field gate](tests/host-fields/README.md). The [host release packet](tests/host-fields/EVIDENCE-20261112.md) restores150
+verified members and saved inspection passes. #74 remains open for broader policies/traversal and
 complete costs. Next qualify a bounded Source policy using these field reads.
 
 ## Evidence and outstanding work

@@ -53,7 +53,7 @@ the same directory; `--help` describes the options. Qualification used the priva
 producer before its path-only integration into this maintained helper. Do not
 label a new replay as the original qualification. The original producer, generated
 Core/C/Rust, observer diffs, input tapes, raw outputs, reports and first failures
-are retained locally pending the next release evidence batch.
+are retained in the [verified release packet](EVIDENCE-20261112.md).
 
 All40 owned `.o`/`.bin` outputs were retired after their consumers finished:
 74,613,592 summed file bytes. Allocated blocks were not measured. No Cargo cache
