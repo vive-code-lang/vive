@@ -1,0 +1,100 @@
+module mixed_reply;
+domain Wide = 0..255;
+domain Small = 0..7;
+domain Mark = 0..3;
+domain Code = 0..0;
+record Pair { left:Small; ready:Bool; }
+sum Reply {
+    Empty, Refused(Code), Scalar(Small), Legacy(Small,Bool,Mark), Single(Pair),
+    Produced(Mark,Pair,Bool), Compared(Pair,Pair), Trio(Pair,Mark,Pair)
+}
+narrow_small(value:Wide)->Small { return Small(value); }
+narrow_mark(value:Wide)->Mark { return Mark(value); }
+make(n:Wide,flag:Bool)->Reply {
+    if n == 0 { return Empty(); }
+    if n == 1 { return Refused(0); }
+    if n == 2 { return Scalar(2); }
+    if n == 3 { return Legacy(3,flag,1); }
+    if n == 4 { return Single(Pair(2,flag)); }
+    if n == 5 { return Produced(1,Pair(3,flag),true); }
+    if n == 6 { return Compared(Pair(1,true),Pair(4,flag)); }
+    if n == 7 { return Trio(Pair(2,flag),1,Pair(5,true)); }
+    if n == 8 {
+        if flag { return Produced(2,Pair(narrow_small(n),true),false); }
+        return Refused(0);
+    }
+    if n == 9 {
+        if flag { return Trio(Pair(2,true),narrow_mark(n),Pair(5,true)); }
+        return Empty();
+    }
+    return Empty();
+}
+pass(value:Reply)->Reply {
+    saved := value;
+    value = Refused(0);
+    value = Empty();
+    return saved;
+}
+relay(value)->Reply { return pass(value); }
+score(value)->Wide {
+    match value {
+        Empty => { return 1; }
+        Refused(code) => { return Wide(code) + 10; }
+        Scalar(item) => { value = Empty(); return Wide(item) + 20; }
+        Legacy(item,ready,mark) => {
+            value = Empty();
+            total:Wide := 30 + Wide(item) + Wide(item) + Wide(mark);
+            if ready { total = total + 4; }
+            return total;
+        }
+        Single(pair) => {
+            value = Empty();
+            saved := pair;
+            pair = Pair(0,false);
+            total:Wide := 50 + Wide(saved.left) + Wide(saved.left);
+            if saved.ready { total = total + 3; }
+            return total;
+        }
+        Produced(prefix,pair,tail) => {
+            value = Empty();
+            saved := pair;
+            pair = Pair(0,false);
+            total:Wide := 70 + Wide(prefix) + Wide(prefix) + Wide(prefix) + Wide(prefix)
+                + Wide(saved.left) + Wide(saved.left);
+            if saved.ready { total = total + 1; }
+            if tail { total = total + 8; }
+            return total;
+        }
+        Compared(first,second) => {
+            value = Empty();
+            a := first;
+            b := second;
+            first = Pair(0,false);
+            second = Pair(0,false);
+            total:Wide := 110 + Wide(a.left) + Wide(a.left) + Wide(a.left)
+                + Wide(b.left) + Wide(b.left);
+            if a.ready { total = total + 1; }
+            if b.ready { total = total + 4; }
+            return total;
+        }
+        Trio(first,mark,second) => {
+            value = Empty();
+            a := first;
+            b := second;
+            first = Pair(0,false);
+            second = Pair(0,false);
+            total:Wide := 150 + Wide(a.left) + Wide(a.left)
+                + Wide(mark) + Wide(mark) + Wide(mark) + Wide(b.left);
+            if a.ready { total = total + 2; }
+            if b.ready { total = total + 1; }
+            return total;
+        }
+    }
+}
+pub run(n:Wide,flag:Bool)->Wide {
+    original := make(n,flag);
+    stored := original;
+    original = Refused(0);
+    forwarded := relay(stored);
+    return score(forwarded);
+}

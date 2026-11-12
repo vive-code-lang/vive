@@ -1,0 +1,13 @@
+module mixed_limit;
+domain Wide = 0..255;
+record R0 { bit:Bool; }
+record R1 { left:R0; right:R0; }
+record R2 { left:R1; right:R1; }
+record R3 { left:R2; right:R2; }
+record R4 { left:R3; right:R3; }
+record R5 { left:R4; right:R4; }
+record R6 { left:R5; right:R5; }
+record R7 { left:R6; right:R6; }
+sum Huge { More(R7,R7,R7), Empty }
+consume(value:Huge)->Wide { return 0; }
+pub run(n:Wide,flag:Bool)->Wide { return n; }

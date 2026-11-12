@@ -1,0 +1,501 @@
+{
+  "schema": "private-mixed-record-outcomes/1",
+  "status": "Root-selected private contract; all execution UNRUN; exact recipes pending Root freeze review",
+  "entry": "run",
+  "accepted": [
+    {
+      "id": "P01-private-mixed-fields",
+      "files": {
+        "source.vive": "source.vive"
+      }
+    }
+  ],
+  "behaviors": [
+    {
+      "id": "H01-empty",
+      "accepted": "P01-private-mixed-fields",
+      "inputs": [
+        0,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 1,
+        "physical_output": 1
+      },
+      "independence": "manual pre-execution status/weight reasoning, not target output"
+    },
+    {
+      "id": "H02-error-zero",
+      "accepted": "P01-private-mixed-fields",
+      "inputs": [
+        1,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 10,
+        "physical_output": 10
+      },
+      "independence": "manual pre-execution status/weight reasoning, not target output"
+    },
+    {
+      "id": "H03-scalar",
+      "accepted": "P01-private-mixed-fields",
+      "inputs": [
+        2,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 22,
+        "physical_output": 22
+      },
+      "independence": "manual pre-execution status/weight reasoning, not target output"
+    },
+    {
+      "id": "H04-legacy-false",
+      "accepted": "P01-private-mixed-fields",
+      "inputs": [
+        3,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 37,
+        "physical_output": 37
+      },
+      "independence": "manual pre-execution status/weight reasoning, not target output"
+    },
+    {
+      "id": "H05-legacy-true",
+      "accepted": "P01-private-mixed-fields",
+      "inputs": [
+        3,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 41,
+        "physical_output": 41
+      },
+      "independence": "manual pre-execution status/weight reasoning, not target output"
+    },
+    {
+      "id": "H06-single-false",
+      "accepted": "P01-private-mixed-fields",
+      "inputs": [
+        4,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 54,
+        "physical_output": 54
+      },
+      "independence": "manual pre-execution status/weight reasoning, not target output"
+    },
+    {
+      "id": "H07-single-true",
+      "accepted": "P01-private-mixed-fields",
+      "inputs": [
+        4,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 57,
+        "physical_output": 57
+      },
+      "independence": "manual pre-execution status/weight reasoning, not target output"
+    },
+    {
+      "id": "H08-scalar-record-scalar-false",
+      "accepted": "P01-private-mixed-fields",
+      "inputs": [
+        5,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 88,
+        "physical_output": 88
+      },
+      "independence": "manual pre-execution status/weight reasoning, not target output"
+    },
+    {
+      "id": "H09-scalar-record-scalar-true",
+      "accepted": "P01-private-mixed-fields",
+      "inputs": [
+        5,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 89,
+        "physical_output": 89
+      },
+      "independence": "manual pre-execution status/weight reasoning, not target output"
+    },
+    {
+      "id": "H10-two-records-false",
+      "accepted": "P01-private-mixed-fields",
+      "inputs": [
+        6,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 122,
+        "physical_output": 122
+      },
+      "independence": "manual pre-execution status/weight reasoning, not target output"
+    },
+    {
+      "id": "H11-two-records-true",
+      "accepted": "P01-private-mixed-fields",
+      "inputs": [
+        6,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 126,
+        "physical_output": 126
+      },
+      "independence": "manual pre-execution status/weight reasoning, not target output"
+    },
+    {
+      "id": "H12-record-scalar-record-false",
+      "accepted": "P01-private-mixed-fields",
+      "inputs": [
+        7,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 163,
+        "physical_output": 163
+      },
+      "independence": "manual pre-execution status/weight reasoning, not target output"
+    },
+    {
+      "id": "H13-record-scalar-record-true",
+      "accepted": "P01-private-mixed-fields",
+      "inputs": [
+        7,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 165,
+        "physical_output": 165
+      },
+      "independence": "manual pre-execution status/weight reasoning, not target output"
+    },
+    {
+      "id": "H14-skip-small-guard",
+      "accepted": "P01-private-mixed-fields",
+      "inputs": [
+        8,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 10,
+        "physical_output": 10
+      },
+      "independence": "manual pre-execution status/weight reasoning, not target output"
+    },
+    {
+      "id": "H15-small-guard-trap",
+      "accepted": "P01-private-mixed-fields",
+      "inputs": [
+        8,
+        1
+      ],
+      "expected": {
+        "status": "trap",
+        "value": null,
+        "physical_output": 987654321
+      },
+      "independence": "manual pre-execution status/weight reasoning, not target output"
+    },
+    {
+      "id": "H16-skip-middle-guard",
+      "accepted": "P01-private-mixed-fields",
+      "inputs": [
+        9,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 1,
+        "physical_output": 1
+      },
+      "independence": "manual pre-execution status/weight reasoning, not target output"
+    },
+    {
+      "id": "H17-middle-guard-trap",
+      "accepted": "P01-private-mixed-fields",
+      "inputs": [
+        9,
+        1
+      ],
+      "expected": {
+        "status": "trap",
+        "value": null,
+        "physical_output": 987654321
+      },
+      "independence": "manual pre-execution status/weight reasoning, not target output"
+    }
+  ],
+  "refused": [
+    {
+      "id": "N01-constructor-logical-arity",
+      "replace_once": [
+        [
+          "Produced(1,Pair(3,flag),true)",
+          "Produced(1,Pair(3,flag))"
+        ]
+      ],
+      "expected": {
+        "code": "S_ARITY"
+      },
+      "positive": "P01-private-mixed-fields",
+      "file": "source.vive"
+    },
+    {
+      "id": "N02-match-logical-arity",
+      "replace_once": [
+        [
+          "Produced(prefix,pair,tail) =>",
+          "Produced(prefix,pair) =>"
+        ]
+      ],
+      "expected": {
+        "code": "S_ARITY"
+      },
+      "positive": "P01-private-mixed-fields",
+      "file": "source.vive"
+    },
+    {
+      "id": "N03-wrong-record-nominal",
+      "replace_once": [
+        [
+          "Produced(1,Pair(3,flag),true)",
+          "Produced(1,Twin(3,flag),true)"
+        ]
+      ],
+      "append": "\nrecord Twin { left:Small; ready:Bool; }\n",
+      "expected": {
+        "code": "S_TYPE"
+      },
+      "positive": "P01-private-mixed-fields",
+      "file": "source.vive"
+    },
+    {
+      "id": "N04-four-logical-fields",
+      "append": "\nsum TooMany { More(Pair,Mark,Pair,Bool) }\n",
+      "expected": {
+        "code": "S_UNSUPPORTED"
+      },
+      "positive": "P01-private-mixed-fields",
+      "file": "source.vive"
+    },
+    {
+      "id": "N05-nested-outcome",
+      "append": "\nsum Nested { Next(Reply) }\n",
+      "expected": {
+        "code": "S_UNSUPPORTED"
+      },
+      "positive": "P01-private-mixed-fields",
+      "file": "source.vive"
+    },
+    {
+      "id": "N06-record-error",
+      "append": "\nbad()->Result[Small,Pair] { return Ok(0); }\n",
+      "expected": {
+        "code": "S_UNSUPPORTED"
+      },
+      "positive": "P01-private-mixed-fields",
+      "file": "source.vive"
+    },
+    {
+      "id": "N07-public-mixed-deferred",
+      "replace_once": [
+        [
+          "domain Wide =",
+          "pub domain Wide ="
+        ],
+        [
+          "domain Small =",
+          "pub domain Small ="
+        ],
+        [
+          "domain Mark =",
+          "pub domain Mark ="
+        ],
+        [
+          "domain Code =",
+          "pub domain Code ="
+        ],
+        [
+          "record Pair {",
+          "pub record Pair {"
+        ],
+        [
+          "sum Reply {",
+          "pub sum Reply {"
+        ]
+      ],
+      "expected": {
+        "code": "S_UNSUPPORTED",
+        "reason": "all underlying contracts public; public mixed admission remains deferred"
+      },
+      "positive": "P01-private-mixed-fields",
+      "file": "source.vive"
+    },
+    {
+      "id": "N08-core-mixed-prototype",
+      "append": "\nbound(value:Reply)->Reply;\n",
+      "expected": {
+        "code": "S_UNSUPPORTED"
+      },
+      "positive": "P01-private-mixed-fields",
+      "file": "source.vive"
+    },
+    {
+      "id": "N09-mixed-record-scalar-pattern",
+      "append": "\npattern(n:Wide,flag:Bool)->Wide {\n    Produced(prefix,pair,tail) := make(n,flag) else { return 0; }\n    return 0;\n}\n",
+      "expected": {
+        "code": "S_UNSUPPORTED"
+      },
+      "positive": "P01-private-mixed-fields",
+      "file": "source.vive"
+    },
+    {
+      "id": "N10-outcome-in-record",
+      "append": "\nrecord Bad { value:Reply; }\n",
+      "expected": {
+        "code": "S_UNSUPPORTED"
+      },
+      "positive": "P01-private-mixed-fields",
+      "file": "source.vive"
+    }
+  ],
+  "observer": "surface/tests/records/observer.c",
+  "abi": {
+    "word_inputs": 2,
+    "word_outputs": 1,
+    "sentinel": 987654321
+  },
+  "logical_payloads": {
+    "Reply": [
+      [
+        "Empty",
+        []
+      ],
+      [
+        "Refused",
+        [
+          "Code"
+        ]
+      ],
+      [
+        "Scalar",
+        [
+          "Small"
+        ]
+      ],
+      [
+        "Legacy",
+        [
+          "Small",
+          "Bool",
+          "Mark"
+        ]
+      ],
+      [
+        "Single",
+        [
+          "Pair"
+        ]
+      ],
+      [
+        "Produced",
+        [
+          "Mark",
+          "Pair",
+          "Bool"
+        ]
+      ],
+      [
+        "Compared",
+        [
+          "Pair",
+          "Pair"
+        ]
+      ],
+      [
+        "Trio",
+        [
+          "Pair",
+          "Mark",
+          "Pair"
+        ]
+      ]
+    ]
+  },
+  "records": {
+    "Pair": [
+      [
+        "left",
+        "Small"
+      ],
+      [
+        "ready",
+        "Bool"
+      ]
+    ]
+  },
+  "field_width_reasoning": {
+    "Pair": 2,
+    "Produced": [
+      1,
+      2,
+      1
+    ],
+    "Compared": [
+      2,
+      2
+    ],
+    "Trio": [
+      2,
+      1,
+      2
+    ],
+    "logical_limit": 3,
+    "largest_payload_words": 5,
+    "note": "private interval reasoning only, not a native host ABI"
+  },
+  "informed_limit": {
+    "source": "layout-limit.vive",
+    "record_width": 128,
+    "logical_fields": 3,
+    "tag_plus_payload_width": 385,
+    "existing_generated_slot_budget": 256,
+    "expected_code": "S_LIMIT",
+    "scope": "bounded aggregate layout before expansion; separate informed budget control, no runtime oracle"
+  },
+  "compatibility": {
+    "private_adoption": "#341 N08-mixed-record-scalar-arm becomes explicit admission reuse; retain oldCASE/unsupportedforecast",
+    "public_unchanged": "#342 N07-mixed-record-arm remains S_UNSUPPORTED; public sole-record outcome behavior unchanged"
+  },
+  "limits": [
+    "private copyable named outcomes only; no Result/error/nested/owner/host/generic/Core/public mixed widening",
+    "all seventeen values manually reasoned; no new target-derived oracle",
+    "match/scalar observer discriminates logical fields and selected tags, not every inactive padding bit or native theorem",
+    "existing source/width/emitter budgets apply before oversized storage expansion; no new fixed flat-field cap"
+  ]
+}
