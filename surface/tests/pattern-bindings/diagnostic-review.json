@@ -1,0 +1,7 @@
+{
+  "case": "qualified-pattern",
+  "original_expected": "S_SYNTAX",
+  "reviewed_expected": "S_UNSUPPORTED",
+  "baseline": "da9100c41",
+  "reason": "Unchanged parser rejects dotted assignment-shaped syntax with its existing record-field-assignment profile guard before new Result checking/transport. Qualified patterns remain unsupported; Source and original rejection packet are unchanged."
+}

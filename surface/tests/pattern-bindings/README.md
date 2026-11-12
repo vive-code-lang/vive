@@ -49,3 +49,9 @@ Use a fresh output directory. The report preserves raw actors and isolated Core,
 map and C artifacts; it retires inactive owned binaries before declaring a pass.
 The focused provider receiver lives in
 [`cross_layer/pattern_providers.py`](../cross_layer/pattern_providers.py).
+
+The later [diagnostic review](diagnostic-review.json) preserves the qualified-
+pattern Source and original S_SYNTAX forecast. The unchanged parser alone now
+reaches its established dotted-field S_UNSUPPORTED guard before Result checking.
+The maintained test adopts that exact refusal code; no syntax is admitted and
+no production change or new runtime result follows from this metadata repair.

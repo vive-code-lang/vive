@@ -24,7 +24,12 @@ class PatternBindings(unittest.TestCase):
             library = CoreLibrary(OWNED / 'library.vive', owner_interface()) if effective.get('provider_fixture') else None
             with self.subTest(case=case['id']), self.assertRaises(Diagnostic) as caught:
                 Checked(effective['source'], library)
-            self.assertEqual(caught.exception.code, case['expected']['code'], case['id'])
+            expected = case['expected']['code']
+            if case['id'] == 'qualified-pattern':
+                review = json.loads((HERE / 'diagnostic-review.json').read_text())
+                self.assertEqual(expected, review['original_expected'])
+                expected = review['reviewed_expected']
+            self.assertEqual(caught.exception.code, expected, case['id'])
 
     def test_frozen_program_and_admission_controls_lower_both_strategies(self):
         packet = json.loads((HERE / 'cases.json').read_text())
