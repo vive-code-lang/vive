@@ -1,0 +1,7 @@
+module capture_field_chain;
+pub domain Wide = 0..63;
+domain Length = 0..2;
+pub run(view outer:host Envelope,n:Wide)->Wide {
+    view items := (outer.store.rows);
+    return Wide(Length(items.len));
+}

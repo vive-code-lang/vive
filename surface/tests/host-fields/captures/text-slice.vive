@@ -1,0 +1,6 @@
+module capture_text_slice;
+pub domain Wide = 0..63;
+pub run(view condition:host Condition,view indexed:host IndexField,n:Wide)->Bool {
+    view names := condition.fields;
+    return names[0] == indexed.name;
+}

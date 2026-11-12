@@ -1,0 +1,181 @@
+import provider.vive
+
+proc core_run in val store:Store val n:word result?:word ok = result err =
+  locals items:slice.Row selected:Row first:word second:word ready:bool bit:word total:word
+  le n 63 else entry_trap
+  field items store Store.rows
+  le n 3 else bad
+  get selected items n else bad
+  field first selected Row.value
+  clear selected
+  le 2 first else bad
+  le first 17 else bad
+  get selected items n else bad
+  field second selected Row.value
+  clear selected
+  le 2 second else bad
+  le second 17 else bad
+  get selected items n else bad
+  field ready selected Row.ready
+  bool-word bit ready
+  clear ready
+  clear selected
+  add total first second
+  add total total bit
+  clear items
+  set result total
+  return ok
+bad:
+  clear items
+entry_trap:
+  return err
+end
+
+proc core_pair in val store:Store val n:word result?:word ok = result err =
+  locals items:slice.Row mirrors:slice.Twin row:Row twin:Twin first:word second:word total:word
+  le n 63 else entry_trap
+  field items store Store.rows
+  field mirrors store Store.mirrors
+  le n 1 else bad
+  get row items 0 else bad
+  field first row Row.value
+  clear row
+  le 2 first else bad
+  le first 17 else bad
+  get twin mirrors 0 else bad
+  field second twin Twin.value
+  clear twin
+  le 2 second else bad
+  le second 17 else bad
+  add total first second
+  clear mirrors
+  clear items
+  set result total
+  return ok
+bad:
+  clear mirrors
+  clear items
+entry_trap:
+  return err
+end
+
+proc core_iterated in val store:Store val n:word result?:word ok = result err =
+  locals items:slice.Row selected:Row i:word value:word total:word length:word
+  le n 63 else entry_trap
+  field items store Store.rows
+  le n 2 else bad
+  set i 0
+  set total 0
+  lt i n -> body finish
+body:
+  eq i 0 -> advance read
+advance:
+  add i i 1
+  lt i n -> body finish
+read:
+  get selected items 0 else bad
+  field value selected Row.value
+  clear selected
+  le 2 value else bad
+  le value 17 else bad
+  add total total value
+  jump finish
+finish:
+  len length items
+  le length 2 else bad
+  add total total length
+  clear items
+  set result total
+  return ok
+bad:
+  clear items
+entry_trap:
+  return err
+end
+
+proc core_helper in val store:Store val n:word result?:word ok = result err =
+  locals mirrors:slice.Twin selected:Twin value:word
+  le n 63 else entry_trap
+  field mirrors store Store.mirrors
+  get selected mirrors 0 else bad
+  field value selected Twin.value
+  clear selected
+  le 2 value else bad
+  le value 17 else bad
+  clear mirrors
+  set result value
+  return ok
+bad:
+  clear mirrors
+entry_trap:
+  return err
+end
+
+proc core_called in val store:Store val n:word result?:word ok = result err =
+  locals items:slice.Row selected:Row value:word first:word total:word
+  le n 63 else entry_trap
+  field items store Store.rows
+  call core_helper store n value else bad
+  get selected items 0 else bad
+  field first selected Row.value
+  clear selected
+  le 2 first else bad
+  le first 17 else bad
+  add total value first
+  clear items
+  set result total
+  return ok
+bad:
+  clear items
+entry_trap:
+  return err
+end
+
+proc core_child in val store:Store val n:word result?:word ok = result err =
+  locals child:Row first:word ready:bool bit:word total:word
+  le n 63 else entry_trap
+  field child store Store.child
+  field first child Row.value
+  le 2 first else bad
+  le first 17 else bad
+  field ready child Row.ready
+  bool-word bit ready
+  clear ready
+  add total first bit
+  clear child
+  set result total
+  return ok
+bad:
+  clear child
+entry_trap:
+  return err
+end
+
+proc core_selected in val store:Store val n:word result?:word ok = result err =
+  locals items:slice.Row current:slice.Row selected:Row later:word earlier:word total:word
+  le n 63 else entry_trap
+  field items store Store.rows
+  field current store Store.rows
+  get selected current 0 else bad_current
+  field later selected Row.value
+  clear selected
+  clear current
+  le 2 later else bad
+  le later 17 else bad
+  get selected items 0 else bad
+  field earlier selected Row.value
+  clear selected
+  le 2 earlier else bad
+  le earlier 17 else bad
+  add total later later
+  add total total earlier
+  clear items
+  set result total
+  return ok
+bad_current:
+  clear current
+bad:
+  clear items
+entry_trap:
+  return err
+end

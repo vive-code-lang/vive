@@ -1,0 +1,356 @@
+{
+  "schema": "function-root-host-captures/1",
+  "status": "independent input freeze, new Source/Core/native execution UNRUN",
+  "contract": "CONTRACT.md atc843da676",
+  "source_freeze": "523b38521",
+  "provider": "provider.vive",
+  "entries": {
+    "run": {
+      "root": "Store",
+      "parameter": "store",
+      "core": "core_run"
+    },
+    "pair": {
+      "root": "Store",
+      "parameter": "store",
+      "core": "core_pair"
+    },
+    "iterated": {
+      "root": "Store",
+      "parameter": "store",
+      "core": "core_iterated"
+    },
+    "called": {
+      "root": "Store",
+      "parameter": "store",
+      "core": "core_called"
+    },
+    "child": {
+      "root": "Store",
+      "parameter": "store",
+      "core": "core_child"
+    },
+    "selected": {
+      "root": "Store",
+      "parameter": "store",
+      "core": "core_selected"
+    }
+  },
+  "domains": {
+    "Wide": [
+      0,
+      63
+    ],
+    "Item": [
+      2,
+      17
+    ],
+    "Pos": [
+      0,
+      3
+    ],
+    "Small": [
+      0,
+      1
+    ],
+    "Step": [
+      0,
+      2
+    ],
+    "Length": [
+      0,
+      2
+    ]
+  },
+  "behaviors": [
+    {
+      "id": "C01-slice-false",
+      "entry": "run",
+      "host": {"rows": [{"value": 2, "ready": false}], "mirrors": [{"value": 7, "ready": false}], "child": {"value": 7, "ready": true}},
+      "inputs": [0],
+      "expected": {"status": "returned", "value": 4},
+      "expected_reference": {"ok": true, "words": [4], "byte_regions": []},
+      "expected_capture_trace": ["Store.rows", "Row.value", "Row.value", "Row.ready"],
+      "manual_reasoning": "one captured descriptor, two word2 snapshots, false adds0"
+    },
+    {
+      "id": "C02-slice-upper-true",
+      "entry": "run",
+      "host": {"rows": [{"value": 17, "ready": true}], "mirrors": [{"value": 7, "ready": false}], "child": {"value": 7, "ready": true}},
+      "inputs": [0],
+      "expected": {"status": "returned", "value": 35},
+      "expected_reference": {"ok": true, "words": [35], "byte_regions": []},
+      "expected_capture_trace": ["Store.rows", "Row.value", "Row.value", "Row.ready"],
+      "manual_reasoning": "17+17+true1=35"
+    },
+    {
+      "id": "C03-one-capture-leaf-trap",
+      "entry": "run",
+      "host": {"rows": [{"value": 1, "ready": true}], "mirrors": [{"value": 7, "ready": false}], "child": {"value": 7, "ready": true}},
+      "inputs": [0],
+      "expected": {"status": "trap", "value": null},
+      "expected_reference": {"ok": false, "words": [], "byte_regions": []},
+      "expected_capture_trace": ["Store.rows", "Row.value"],
+      "manual_reasoning": "Item1invalid; expression temporary ends then single capture settles"
+    },
+    {
+      "id": "C04-one-capture-get-trap",
+      "entry": "run",
+      "host": {"rows": [{"value": 2, "ready": true}], "mirrors": [{"value": 7, "ready": false}], "child": {"value": 7, "ready": true}},
+      "inputs": [1],
+      "expected": {"status": "trap", "value": null},
+      "expected_reference": {"ok": false, "words": [], "byte_regions": []},
+      "expected_capture_trace": ["Store.rows"],
+      "manual_reasoning": "Pos1valid but captured length1 get1 refuses with no selected Row"
+    },
+    {
+      "id": "C05-one-capture-index-trap",
+      "entry": "run",
+      "host": {"rows": [{"value": 2, "ready": true}, {"value": 2, "ready": true}, {"value": 2, "ready": true}, {"value": 2, "ready": true}, {"value": 2, "ready": true}], "mirrors": [{"value": 7, "ready": false}], "child": {"value": 7, "ready": true}},
+      "inputs": [4],
+      "expected": {"status": "trap", "value": null},
+      "expected_reference": {"ok": false, "words": [], "byte_regions": []},
+      "expected_capture_trace": ["Store.rows"],
+      "manual_reasoning": "capture evaluates before Pos4trap; get4 would be in bounds for five rows"
+    },
+    {
+      "id": "C06-two-capture-order",
+      "entry": "pair",
+      "host": {"rows": [{"value": 2, "ready": true}], "mirrors": [{"value": 7, "ready": false}], "child": {"value": 7, "ready": true}},
+      "inputs": [0],
+      "expected": {"status": "returned", "value": 9},
+      "expected_reference": {"ok": true, "words": [9], "byte_regions": []},
+      "expected_capture_trace": ["Store.rows", "Store.mirrors", "Row.value", "Twin.value"],
+      "manual_reasoning": "two leading captures in declaration order;2+7=9"
+    },
+    {
+      "id": "C07-two-capture-guard-trap",
+      "entry": "pair",
+      "host": {"rows": [{"value": 2, "ready": true}], "mirrors": [{"value": 7, "ready": false}], "child": {"value": 7, "ready": true}},
+      "inputs": [2],
+      "expected": {"status": "trap", "value": null},
+      "expected_reference": {"ok": false, "words": [], "byte_regions": []},
+      "expected_capture_trace": ["Store.rows", "Store.mirrors"],
+      "manual_reasoning": "Small2invalid after both initializers, settle mirrors thenitems"
+    },
+    {
+      "id": "C08-two-capture-leaf-trap",
+      "entry": "pair",
+      "host": {"rows": [{"value": 2, "ready": true}], "mirrors": [{"value": 18, "ready": false}], "child": {"value": 7, "ready": true}},
+      "inputs": [0],
+      "expected": {"status": "trap", "value": null},
+      "expected_reference": {"ok": false, "words": [], "byte_regions": []},
+      "expected_capture_trace": ["Store.rows", "Store.mirrors", "Row.value", "Twin.value"],
+      "manual_reasoning": "first2valid; mirror18invalid; captures live until failure"
+    },
+    {
+      "id": "C09-zero-loop-retains",
+      "entry": "iterated",
+      "host": {"rows": [{"value": 2, "ready": true}], "mirrors": [{"value": 7, "ready": false}], "child": {"value": 7, "ready": true}},
+      "inputs": [0],
+      "expected": {"status": "returned", "value": 1},
+      "expected_reference": {"ok": true, "words": [1], "byte_regions": []},
+      "expected_capture_trace": ["Store.rows"],
+      "manual_reasoning": "zero body iterations still retain capture for postloop length1"
+    },
+    {
+      "id": "C10-continue-break-retain",
+      "entry": "iterated",
+      "host": {"rows": [{"value": 2, "ready": true}], "mirrors": [{"value": 7, "ready": false}], "child": {"value": 7, "ready": true}},
+      "inputs": [2],
+      "expected": {"status": "returned", "value": 3},
+      "expected_reference": {"ok": true, "words": [3], "byte_regions": []},
+      "expected_capture_trace": ["Store.rows", "Row.value"],
+      "manual_reasoning": "continuei0 and breaki1 preserve outer capture; row2+length1=3"
+    },
+    {
+      "id": "C11-callee-return-keeps-caller",
+      "entry": "called",
+      "host": {"rows": [{"value": 2, "ready": true}], "mirrors": [{"value": 7, "ready": false}], "child": {"value": 7, "ready": true}},
+      "inputs": [0],
+      "expected": {"status": "returned", "value": 9},
+      "expected_reference": {"ok": true, "words": [9], "byte_regions": []},
+      "expected_capture_trace": ["Store.rows", "Store.mirrors", "Twin.value", "Row.value"],
+      "manual_reasoning": "callee returns7 after its own capture settles; caller items2 remains usable"
+    },
+    {
+      "id": "C12-callee-trap-settles-both",
+      "entry": "called",
+      "host": {"rows": [{"value": 2, "ready": true}], "mirrors": [{"value": 18, "ready": false}], "child": {"value": 7, "ready": true}},
+      "inputs": [0],
+      "expected": {"status": "trap", "value": null},
+      "expected_reference": {"ok": false, "words": [], "byte_regions": []},
+      "expected_capture_trace": ["Store.rows", "Store.mirrors", "Twin.value"],
+      "manual_reasoning": "callee Item18trap settles own mirrors then callers items"
+    },
+    {
+      "id": "C13-record-capture",
+      "entry": "child",
+      "host": {"rows": [{"value": 2, "ready": true}], "mirrors": [{"value": 7, "ready": false}], "child": {"value": 7, "ready": true}},
+      "inputs": [0],
+      "expected": {"status": "returned", "value": 8},
+      "expected_reference": {"ok": true, "words": [8], "byte_regions": []},
+      "expected_capture_trace": ["Store.child", "Row.value", "Row.ready"],
+      "manual_reasoning": "captured Row reference7/true yields8 without rereading Store.child"
+    },
+    {
+      "id": "C14-descriptor-static",
+      "entry": "selected",
+      "host": {"rows": [{"value": 2, "ready": true}], "mirrors": [{"value": 7, "ready": false}], "child": {"value": 7, "ready": true}},
+      "inputs": [0],
+      "expected": {"status": "returned", "value": 6},
+      "expected_reference": {"ok": true, "words": [6], "byte_regions": []},
+      "expected_capture_trace": ["Store.rows", "Store.rows", "Row.value", "Row.value"],
+      "manual_reasoning": "stable Root returns sameA: later2twice+captured earlier2=6"
+    }
+  ],
+  "native_only_effect_controls": [
+    {
+      "id": "D01-capture-A-uncaptured-B",
+      "entry": "selected",
+      "host": {"rows": [{"value": 2, "ready": true}], "mirrors": [{"value": 7, "ready": false}], "child": {"value": 7, "ready": true}, "rows_sequence": [[{"value": 2, "ready": true}], [{"value": 7, "ready": true}]]},
+      "inputs": [0],
+      "expected": {"status": "returned", "value": 16},
+      "expected_capture_trace": ["Store.rows=A", "Store.rows=B", "Row.value=7", "Row.value=2"],
+      "manual_reasoning": "initializer selects stableA; uncaptured getter later selects stableB; weighted later7+7+retainedA2=16. Rebinding capture toB would21; caching uncaptured Root asA would6."
+    },
+    {
+      "id": "D02-capture-is-not-deep-snapshot",
+      "entry": "run",
+      "host": {"rows": [{"value": 2, "ready": true, "value_sequence": [2, 7]}], "mirrors": [{"value": 7, "ready": false}], "child": {"value": 7, "ready": true}},
+      "inputs": [0],
+      "expected": {"status": "returned", "value": 10},
+      "expected_capture_trace": ["Store.rows", "Row.value=2", "Row.value=7", "Row.ready=true"],
+      "manual_reasoning": "captured sliceA backing retained once, leaf callbacks legitimately change2then7;2+7+1=10; no deep data/value caching"
+    }
+  ],
+  "control_boundary": {
+    "Core_manual": "direct-core.vive exact captured handles/lifetimes/root callbacks; caller/callee and LIFO settlement explicitly authored",
+    "Source_accessor": "accessor.vive stable immutable VALUE/trap control only; no capture feature, callback counts/initializer-before-guard/caller schedules differ, dynamic cohorts excluded",
+    "policy": "no whole-policy Core delegate hidden behind Source control; scalar read accessors only, actual getErr normalized by dynamic Nonzero(n-n)",
+    "evidence": "callback traces cannot observe descriptor clear order; typed Core/maps/source review independently needed for LIFO, no native cleanup theorem"
+  },
+  "refused": [
+    {
+      "id": "N01-late-capture",
+      "source": "candidate.vive",
+      "replace_once": [["pub run(view store:host Store,n:Wide)->Wide {\n    view items := store.rows;", "pub run(view store:host Store,n:Wide)->Wide {\n    before:Wide := 0;\n    view items := store.rows;"]],
+      "proposed_code": "S_UNSUPPORTED",
+      "status": "independent proposed diagnosis; Root must adopt before implementation, no target feedback"
+    },
+    {
+      "id": "N02-block-capture",
+      "source": "candidate.vive",
+      "append": "\nnested(view store:host Store,n:Wide)->Wide { if n == 0 { view items := store.rows; return Wide(Length(items.len)); } return 0; }\n",
+      "proposed_code": "S_UNSUPPORTED",
+      "status": "independent proposed diagnosis; Root must adopt before implementation, no target feedback"
+    },
+    {
+      "id": "N03-indexed-initializer",
+      "source": "candidate.vive",
+      "replace_once": [["pub run(view store:host Store,n:Wide)->Wide {\n    view items := store.rows;", "pub run(view store:host Store,n:Wide)->Wide {\n    view items := store.rows[0];"]],
+      "proposed_code": "S_UNSUPPORTED",
+      "status": "independent proposed diagnosis; Root must adopt before implementation, no target feedback"
+    },
+    {
+      "id": "N04-bare-root-copy",
+      "source": "candidate.vive",
+      "replace_once": [["pub run(view store:host Store,n:Wide)->Wide {\n    view items := store.rows;", "pub run(view store:host Store,n:Wide)->Wide {\n    view items := store;"]],
+      "proposed_code": "S_UNSUPPORTED",
+      "status": "independent proposed diagnosis; Root must adopt before implementation, no target feedback"
+    },
+    {
+      "id": "N05-capture-from-capture",
+      "source": "field-chain.vive",
+      "replace_once": [["view items := (outer.store.rows);", "view retained := outer.store;\n    view items := retained.rows;"]],
+      "proposed_code": "S_UNSUPPORTED",
+      "reason": "second initializer has a valid field step/slice result but its root is captured, not actual incoming binding",
+      "status": "independent proposed diagnosis; Root must adopt before implementation, no target feedback"
+    },
+    {
+      "id": "N06-scalar-capture",
+      "source": "candidate.vive",
+      "replace_once": [["view child := store.child;", "view child := store.child.value;"]],
+      "proposed_code": "S_UNSUPPORTED",
+      "status": "independent proposed diagnosis; Root must adopt before implementation, no target feedback"
+    },
+    {
+      "id": "N07-ordinary-local-copy",
+      "source": "candidate.vive",
+      "replace_once": [["pub run(view store:host Store,n:Wide)->Wide {\n    view items := store.rows;", "pub run(view store:host Store,n:Wide)->Wide {\n    view items := store.rows;\n    alias := items;"]],
+      "proposed_code": "S_VIEW",
+      "status": "independent proposed diagnosis; Root must adopt before implementation, no target feedback"
+    },
+    {
+      "id": "N08-captured-record-actual",
+      "source": "candidate.vive",
+      "replace_once": [["pub child(view store:host Store,n:Wide)->Wide {\n    view child := store.child;", "pub child(view store:host Store,n:Wide)->Wide {\n    view child := store.child;\n    copied := need_row(child,n);"]],
+      "append": "\nneed_row(view row:host Row,n:Wide)->Wide { return Wide(Item(row.value)); }\n",
+      "proposed_code": "S_VIEW",
+      "reason": "underlying Row nominal matches helper parameter; internal capture must still not gain incoming-root argument authority",
+      "status": "independent proposed diagnosis; Root must adopt before implementation, no target feedback"
+    },
+    {
+      "id": "N09-return-captured-handle",
+      "source": "candidate.vive",
+      "append": "\nescape(view store:host Store,n:Wide)->Wide { view child := store.child; return child; }\n",
+      "proposed_code": "S_VIEW",
+      "status": "independent proposed diagnosis; Root must adopt before implementation, no target feedback"
+    },
+    {
+      "id": "N10-rebind-capture",
+      "source": "candidate.vive",
+      "replace_once": [["pub run(view store:host Store,n:Wide)->Wide {\n    view items := store.rows;", "pub run(view store:host Store,n:Wide)->Wide {\n    view items := store.rows;\n    items = store.rows;"]],
+      "proposed_code": "S_VIEW",
+      "status": "independent proposed diagnosis; Root must adopt before implementation, no target feedback"
+    },
+    {
+      "id": "N11-duplicate-capture",
+      "source": "candidate.vive",
+      "replace_once": [["pub run(view store:host Store,n:Wide)->Wide {\n    view items := store.rows;", "pub run(view store:host Store,n:Wide)->Wide {\n    view items := store.rows;\n    view items := store.rows;"]],
+      "proposed_code": "S_DUPLICATE",
+      "status": "independent proposed diagnosis; Root must adopt before implementation, no target feedback"
+    },
+    {
+      "id": "N12-text-capture",
+      "source": "text-slice.vive",
+      "replace_once": [["view names := condition.fields;", "view names := indexed.name;"]],
+      "proposed_code": "S_UNSUPPORTED",
+      "status": "independent proposed diagnosis; Root must adopt before implementation, no target feedback"
+    }
+  ],
+  "source_controls": [
+    {
+      "id": "P01-multifield-grouped-initializer",
+      "source": "field-chain.vive",
+      "expected": "admitted Source/both emitters; settle intermediate Store after final captured slice selection"
+    },
+    {
+      "id": "P02-slice-str-capture",
+      "source": "text-slice.vive",
+      "expected": "admitted Source/both emitters; captured slice.str root only inside existing comparison, not a text alias"
+    }
+  ],
+  "authority_controls": [
+    {
+      "id": "A01-missing-Row",
+      "source": "candidate.vive",
+      "mutation": "omit actual checked Row declaration",
+      "proposed_code": "S_TYPE"
+    },
+    {
+      "id": "A02-malformed-Store-marker",
+      "source": "candidate.vive",
+      "mutation": "Store.hostView=1",
+      "proposed_code": "S_TYPE"
+    }
+  ],
+  "abi": "public whole incoming Store+nWide, resultWide; captured handles are internal only, no public view type/actual/return; review same public root+word f2 ABI before observer",
+  "limits": [
+    "14manual static plus2new separately frozen native callback cohorts; no target-derived values",
+    "leading declaration prefix only; no partial fallible initializer/panic cleanup claim",
+    "descriptor capture retains selected backing, not deep snapshots or getter purity; stableA/B buffers remain valid",
+    "outercaptures survive zero/break/continue/backedges; inlinecallee cleans only own captures, failedcall then settles caller",
+    "no callback parity Sourceaccessor vsCore/candidate; no physical load/cleanup counts, full retainedCoreordering parity, costs/size/speed/2x/native theorem"
+  ]
+}
