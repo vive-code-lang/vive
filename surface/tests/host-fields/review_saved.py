@@ -31,8 +31,10 @@ def review(directory, packet, *, unit_counts=(6, 4)):
             seen_units.add(identity)
             rows = [row for row in static.values() if row['entry'] == entry]
             expected_reference = [dict(id=row['id'], ok=row['expected']['status'] == 'returned',
-                words=row['expected_reference']['outputs'], fault=None, allocations=0,
-                owners_created=0, owners_released=[], elements_held=0, byte_regions=[]) for row in rows]
+                words=row['expected_reference'].get('outputs', row['expected_reference'].get('words')),
+                fault=None, allocations=0,
+                owners_created=0, owners_released=[], elements_held=0,
+                byte_regions=row['expected_reference'].get('byte_regions', [])) for row in rows]
             require(unit['reference']['actual'] == expected_reference, identity + ' Reference')
             counts['reference'] += len(rows)
             if entry == 'repeated':
