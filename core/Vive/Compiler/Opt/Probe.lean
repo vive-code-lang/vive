@@ -17,6 +17,7 @@ def probe (p : Checked) (r : Request) : IO Json := do
   let refTime ← IO.monoNanosNow
   let unit ← IO.ofExcept (cSource p r)
   let exportTime ← IO.monoNanosNow
+  if let some path := r.saveC then IO.FS.writeFile path unit
   let cc := (← IO.getEnv "CC").getD "clang"
   let runtime := r.runtime.getD ((← IO.appPath).parent.getD "." / "../../../runtime").toString
   IO.FS.withTempDir fun dir => do

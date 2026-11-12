@@ -13,6 +13,7 @@ structure Request where
   site : Option String := none
   options : Optimizer.Options := {}
   output : Option System.FilePath := none
+  saveC : Option System.FilePath := none
   json : Bool := false
   emit : String := "ssa"
   replacement : Option String := none
@@ -43,6 +44,7 @@ def parse (r : Request) : List String → Result Request
   | "--replace" :: op :: rest => parse {r with replacement := some op} rest
   | "--oracle" :: exe :: rest => parse {r with oracle := some exe} rest
   | "--at" :: a :: rest => parse {r with site := some a} rest
+  | "--save-c" :: p :: rest => parse {r with saveC := some p} rest
   | "--out" :: p :: rest => parse {r with output := some p} rest
   | "--emit" :: e :: rest => do
     unless ["ssa","c","bounds","reference"].contains e do throw "expected --emit ssa, bounds, c or reference"

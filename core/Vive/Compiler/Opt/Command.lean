@@ -100,9 +100,11 @@ def run (args : List String) : IO UInt32 := do
       IO.println out.toString
       return (0 : UInt32)
     unless ["inspect","compare","replay","probe"].contains mode do throw (IO.userError usage)
+    let start ← IO.monoNanosNow
     let p ← if let some s := saved then IO.ofExcept s.admit else Compiler.load path (choices := native.modules)
     let result ← if mode == "probe" then do
-      let result ← probe p r
+      let admissionNs := (← IO.monoNanosNow) - start
+      let result := (← probe p r).setObjVal! "coreAdmissionNs" (toJson admissionNs)
       if let some out := r.output then IO.FS.writeFile out (result.pretty ++ "\n") else IO.println result.pretty
       return (if (← IO.ofExcept (result.getObjValAs? Bool "match")) then 0 else 1 : UInt32)
     else if mode == "compare" then do

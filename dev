@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Build, inspect and test Vive from one checkout with its pinned Core toolchain."""
 import argparse
+import json
 import os
 from pathlib import Path
 import shutil
@@ -33,6 +34,8 @@ def main():
     check = commands.add_parser('check', help='run a focused development suite')
     check.add_argument('layer', choices=[*TARGETS, 'optimizer'])
     check.add_argument('--match', help='run only Surface unittest names matching this pattern')
+    check.add_argument('--test', metavar='MODULE[.CLASS[.METHOD]]',
+                       help='run one Surface unittest target in the current Python environment')
     opt = commands.add_parser('opt', help='build the optimizer CLI and forward its arguments')
     opt.add_argument('args', nargs=argparse.REMAINDER)
     package = commands.add_parser('package', help='build and run the Core package driver')
@@ -43,7 +46,29 @@ def main():
     probe.add_argument('words', nargs='*')
     probe.add_argument('--without', action='append', default=[])
     probe.add_argument('--benchmark', help='also time a named suite workload against C++ and Rust')
+    probe.add_argument('--surface', action='store_true', help='lower a Surface source entry before probing')
+    probe.add_argument('--calls', choices=('inline', 'shared'), help='Surface helper lowering')
+    probe.add_argument('--core-library', type=Path, help='Core provider for the Surface entry')
+    probe.add_argument('--out-dir', type=Path, help='retain the Surface map, checked graph and probe report here')
+    probe.add_argument('--line', type=int, help='show Core instructions mapped to this Surface line')
+    probe.add_argument('--assembly', action='store_true', help='retain compiler assembly for this Surface probe')
+    probe.add_argument('--expect', type=json.loads, metavar='JSON',
+                       help='independent expected Core observation (status and result)')
     args = parser.parse_args()
+    if args.command == 'check' and args.test:
+        if args.layer != 'surface':
+            parser.error('--test selects a Surface unittest')
+        search = [str(ROOT), str(ROOT/'scripts'), str(ROOT/'surface/tests')]
+        env = {**os.environ, 'PYTHONPATH': os.pathsep.join(search + [os.environ.get('PYTHONPATH', '')]),
+               'TMPDIR': str(Path(tempfile.gettempdir()).resolve())}
+        unittest = [sys.executable, '-m', 'unittest', args.test]
+        if args.match:
+            unittest.extend(['-k', args.match])
+        subprocess.run(unittest, check=True, cwd=ROOT, env=env)
+        return
+    if args.command == 'probe' and not args.surface and (args.assembly or any(
+            value is not None for value in (args.calls, args.core_library, args.out_dir, args.expect, args.line))):
+        parser.error('Surface probe options require --surface')
     lake = Path(lake_for(CORE, args.lake))
     resolved = shutil.which(str(lake)) or str(lake)
     env = os.environ.copy()
@@ -102,7 +127,11 @@ def main():
         run([binary, 'opt', *args.args], Path.cwd())
     else:
         flags = [item for name in args.without for item in ('--without', name)]
-        run([binary, 'opt', 'probe', args.file, args.root, *flags, '--', *args.words], Path.cwd())
+        if args.surface:
+            from scripts.surface_probe import probe
+            probe(ROOT, binary, resolved, args, env, flags)
+        else:
+            run([binary, 'opt', 'probe', args.file, args.root, *flags, '--', *args.words], Path.cwd())
         if args.benchmark:
             experiment = [item for name in args.without for item in ('--after-without', name)]
             baseline = ['--before', ROOT] if experiment else []

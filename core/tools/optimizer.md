@@ -120,6 +120,32 @@ The benchmark
 runner's selection, diagnostics and measurement policy are in
 [the benchmark guide](../../benchmarks/README.md).
 
+### Probe a Surface entry
+
+```sh
+./dev check surface --test surface.tests.component.test_shifts
+./dev probe --surface surface/tests/numeric/shifts/candidate.vive keep 2 \
+  --line 11 --assembly --expect '{"status":"ok","result":2}'
+```
+
+A named unittest runs in the invoking Python environment. It can select a module,
+class or method. Use broad discovery for suites that require the archived research
+fixtures. A Surface probe lowers the actual entry with the regular frontend, then
+runs the Core probe with the same public inputs. Supply a provider with
+`--core-library FILE` and select `--calls shared` to investigate helper boundaries.
+The ordinary probe supports word, byte and word-span inputs. A host with callbacks
+needs its application observer.
+
+Each invocation retains the generated Core, source map, portable checked snapshot,
+emitted C and JSON report in a fresh directory. Use `--out-dir DIR` to choose its
+parent. The report includes the input and independent expected observation.
+`firstMismatch` identifies the first observed disagreement (Reference or native).
+Agreement between the executors alone cannot find incorrect Surface lowering.
+`surfaceExportProcessNs` includes frontend launch and loading. Core loading/admission, optimization/export,
+Clang compile/link and native calls have separate clocks. Use `--benchmark CASE`
+for calibrated runtime measurements. Use the reported snapshot with `opt replay`
+or `opt reduce`.
+
 `opt inspect FILE ROOT --through guards --at PC --json` reports unsigned
 bounds on the two comparison operands and which incoming instructions established
 them. Inspection can solve bounds on demand. `boundsAvailableInProduction`
