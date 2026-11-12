@@ -1,0 +1,65 @@
+module host_captures;
+pub domain Wide = 0..63;
+domain Item = 2..17;
+domain Pos = 0..3;
+domain Small = 0..1;
+domain Step = 0..2;
+domain Length = 0..2;
+position(n:Wide)->Pos { return Pos(n); }
+
+pub run(view store:host Store,n:Wide)->Wide {
+    view items := store.rows;
+    first := Item(items[position(n)].value);
+    second := Item(items[position(n)].value);
+    total:Wide := Wide(first) + Wide(second);
+    if items[position(n)].ready { return total + 1; }
+    return total;
+}
+
+pub pair(view store:host Store,n:Wide)->Wide {
+    view items := store.rows;
+    view mirrors := store.mirrors;
+    checked := Small(n);
+    first := Item(items[0].value);
+    second := Item(mirrors[0].value);
+    return Wide(first) + Wide(second);
+}
+
+pub iterated(view store:host Store,n:Wide)->Wide {
+    view items := store.rows;
+    total:Wide := 0;
+    for i in 0..Step(n) {
+        if i == 0 { continue; }
+        value := Item(items[0].value);
+        total = total + Wide(value);
+        break;
+    }
+    return total + Wide(Length(items.len));
+}
+
+helper(view store:host Store,n:Wide)->Wide {
+    view mirrors := store.mirrors;
+    value := Item(mirrors[0].value);
+    return Wide(value);
+}
+
+pub called(view store:host Store,n:Wide)->Wide {
+    view items := store.rows;
+    value := helper(store,n);
+    first := Item(items[0].value);
+    return value + Wide(first);
+}
+
+pub child(view store:host Store,n:Wide)->Wide {
+    view child := store.child;
+    first := Item(child.value);
+    if child.ready { return Wide(first) + 1; }
+    return Wide(first);
+}
+
+pub selected(view store:host Store,n:Wide)->Wide {
+    view items := store.rows;
+    later := Item(store.rows[0].value);
+    earlier := Item(items[0].value);
+    return Wide(later) + Wide(later) + Wide(earlier);
+}

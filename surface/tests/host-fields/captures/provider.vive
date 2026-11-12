@@ -1,0 +1,76 @@
+import ../../../../core/bench/defradb-ordering/host.vive
+
+host Store rows:slice.Row mirrors:slice.Twin child:Row
+host Row value:word ready:bool
+host Twin value:word ready:bool
+host Envelope store:Store
+
+proc row_value in val store:Store val n:word result?:word ok = result err =
+  locals items:slice.Row selected:Row
+  field items store Store.rows
+  le n 3 else bad
+  get selected items n else bad
+  field result selected Row.value
+  clear selected
+  clear items
+  return ok
+bad:
+  clear items
+  return err
+end
+
+proc row_ready in val store:Store val n:word result?:word ok = result err =
+  locals items:slice.Row selected:Row bit:bool
+  field items store Store.rows
+  le n 3 else bad
+  get selected items n else bad
+  field bit selected Row.ready
+  bool-word result bit
+  clear bit
+  clear selected
+  clear items
+  return ok
+bad:
+  clear items
+  return err
+end
+
+proc mirror_value in val store:Store val n:word result?:word ok = result err =
+  locals items:slice.Twin selected:Twin
+  field items store Store.mirrors
+  le n 3 else bad
+  get selected items n else bad
+  field result selected Twin.value
+  clear selected
+  clear items
+  return ok
+bad:
+  clear items
+  return err
+end
+
+proc child_value in val store:Store result?:word ok = result err =
+  locals child:Row
+  field child store Store.child
+  field result child Row.value
+  clear child
+  return ok
+end
+
+proc child_ready in val store:Store result?:word ok = result err =
+  locals child:Row bit:bool
+  field child store Store.child
+  field bit child Row.ready
+  bool-word result bit
+  clear bit
+  clear child
+  return ok
+end
+
+proc row_count in val store:Store result?:word ok = result err =
+  locals items:slice.Row
+  field items store Store.rows
+  len result items
+  clear items
+  return ok
+end

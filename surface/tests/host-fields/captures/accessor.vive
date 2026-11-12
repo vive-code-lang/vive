@@ -1,0 +1,74 @@
+module capture_static_control;
+pub domain Wide = 0..63;
+domain Item = 2..17;
+domain Small = 0..1;
+domain Step = 0..2;
+domain Length = 0..2;
+domain Nonzero = 1..1;
+sum ItemRead { Err, Ok(Item) }
+sum BitRead { Err, Ok(Bool) }
+sum LengthRead { Err, Ok(Length) }
+row_value(view store:host Store,n:Wide)->ItemRead;
+row_ready(view store:host Store,n:Wide)->BitRead;
+mirror_value(view store:host Store,n:Wide)->ItemRead;
+child_value(view store:host Store)->ItemRead;
+child_ready(view store:host Store)->BitRead;
+row_count(view store:host Store)->LengthRead;
+fail(n:Wide)->Wide { return Wide(Nonzero(n - n)); }
+read_row(view store:host Store,n:Wide)->Wide {
+    match row_value(store,n) { Ok(value) => { return Wide(value); } Err => { return fail(n); } }
+}
+read_mirror(view store:host Store,n:Wide)->Wide {
+    match mirror_value(store,n) { Ok(value) => { return Wide(value); } Err => { return fail(n); } }
+}
+
+pub run(view store:host Store,n:Wide)->Wide {
+    first := read_row(store,n);
+    second := read_row(store,n);
+    match row_ready(store,n) {
+        Ok(ready) => { if ready { return first + second + 1; } return first + second; }
+        Err => { return fail(n); }
+    }
+}
+
+pub pair(view store:host Store,n:Wide)->Wide {
+    checked := Small(n);
+    first := read_row(store,0);
+    second := read_mirror(store,0);
+    return first + second;
+}
+
+pub iterated(view store:host Store,n:Wide)->Wide {
+    total:Wide := 0;
+    for i in 0..Step(n) {
+        if i == 0 { continue; }
+        value := read_row(store,0);
+        total = total + value;
+        break;
+    }
+    match row_count(store) {
+        Ok(length) => { return total + Wide(length); }
+        Err => { return fail(n); }
+    }
+}
+
+pub called(view store:host Store,n:Wide)->Wide {
+    value := read_mirror(store,0);
+    first := read_row(store,0);
+    return value + first;
+}
+
+pub child(view store:host Store,n:Wide)->Wide {
+    first:Wide := 0;
+    match child_value(store) { Ok(value) => { first = Wide(value); } Err => { return fail(n); } }
+    match child_ready(store) {
+        Ok(ready) => { if ready { return first + 1; } return first; }
+        Err => { return fail(n); }
+    }
+}
+
+pub selected(view store:host Store,n:Wide)->Wide {
+    later := read_row(store,0);
+    earlier := read_row(store,0);
+    return later + later + earlier;
+}
