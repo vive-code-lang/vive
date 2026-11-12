@@ -1,0 +1,489 @@
+{
+  "schema": "record-bindings-independent-cases/1",
+  "status": "Root-selected parenthesized development syntax; all execution UNRUN",
+  "entry": "run",
+  "accepted": [
+    {
+      "id": "P01-scalar-bindings",
+      "files": {
+        "source.vive": "scalar.vive"
+      }
+    },
+    {
+      "id": "P02-child-record-bindings",
+      "files": {
+        "source.vive": "nested.vive"
+      }
+    },
+    {
+      "id": "P03-imported-public-call-rhs",
+      "files": {
+        "source.vive": "public.vive",
+        "shapes.vive": "shapes.vive"
+      }
+    },
+    {
+      "id": "P04-one-field-record",
+      "files": {
+        "source.vive": "single.vive"
+      }
+    },
+    {
+      "id": "P05-multifield-trailing-comma",
+      "files": {
+        "source.vive": "trailing.vive"
+      }
+    },
+    {
+      "id": "P06-repeated-copyable-discards",
+      "files": {
+        "source.vive": "discards.vive"
+      }
+    },
+    {
+      "id": "P07-bound-snapshots-survive-reassignment",
+      "files": {
+        "source.vive": "snapshots.vive"
+      }
+    }
+  ],
+  "refused": [
+    {
+      "id": "N01-empty-pattern",
+      "positive": "P01-scalar-bindings",
+      "file": "source.vive",
+      "replace_once": [
+        [
+          "    (left,ready) := returned;",
+          "    () := returned;"
+        ]
+      ],
+      "expected": {
+        "code": "S_SYNTAX"
+      }
+    },
+    {
+      "id": "N02-grouped-single-without-comma",
+      "positive": "P01-scalar-bindings",
+      "file": "source.vive",
+      "replace_once": [
+        [
+          "    (left,ready) := returned;",
+          "    (left) := returned;"
+        ]
+      ],
+      "expected": {
+        "code": "S_SYNTAX"
+      }
+    },
+    {
+      "id": "N03-scalar-rhs",
+      "positive": "P01-scalar-bindings",
+      "file": "source.vive",
+      "replace_once": [
+        [
+          "    (left,ready) := returned;",
+          "    (left,ready) := n;"
+        ]
+      ],
+      "expected": {
+        "code": "S_TYPE"
+      }
+    },
+    {
+      "id": "N04-unresolved-private-rhs",
+      "positive": "P01-scalar-bindings",
+      "file": "source.vive",
+      "append": "\nunused(value)->Wide { (a,b) := value; return 0; }\n",
+      "expected": {
+        "code": "S_INFERENCE"
+      }
+    },
+    {
+      "id": "N05-arity",
+      "positive": "P01-scalar-bindings",
+      "file": "source.vive",
+      "replace_once": [
+        [
+          "    (left,ready) := returned;",
+          "    (left,) := returned;"
+        ]
+      ],
+      "expected": {
+        "code": "S_ARITY"
+      }
+    },
+    {
+      "id": "N06-duplicate-names",
+      "positive": "P01-scalar-bindings",
+      "file": "source.vive",
+      "replace_once": [
+        [
+          "    (left,ready) := returned;",
+          "    (left,left) := returned;"
+        ]
+      ],
+      "expected": {
+        "code": "S_DUPLICATE"
+      }
+    },
+    {
+      "id": "N07-current-scope-redeclaration",
+      "positive": "P01-scalar-bindings",
+      "file": "source.vive",
+      "replace_once": [
+        [
+          "    (left,ready) := returned;",
+          "    left:Count := 0;\n    (left,ready) := returned;"
+        ]
+      ],
+      "expected": {
+        "code": "S_DUPLICATE"
+      }
+    },
+    {
+      "id": "N08-block-scope",
+      "positive": "P01-scalar-bindings",
+      "file": "source.vive",
+      "replace_once": [
+        [
+          "    (left,ready) := returned;\n    if ready { return Wide(left) + 1; }\n    return Wide(left);",
+          "    if flag { (left,ready) := returned; }\n    return Wide(left);"
+        ]
+      ],
+      "expected": {
+        "code": "S_NAME"
+      }
+    },
+    {
+      "id": "N09-child-nominal-mismatch",
+      "positive": "P02-child-record-bindings",
+      "file": "source.vive",
+      "replace_once": [
+        [
+          "    (item,bonus) := returned;",
+          "    (item,bonus) := returned;\n    wrong := need_twin(item);"
+        ]
+      ],
+      "append": "\nrecord Twin { value:Count; ready:Bool; }\nneed_twin(value:Twin)->Count { return value.value; }\n",
+      "expected": {
+        "code": "S_TYPE"
+      }
+    },
+    {
+      "id": "N10-bare-comma",
+      "positive": "P01-scalar-bindings",
+      "file": "source.vive",
+      "replace_once": [
+        [
+          "    (left,ready) := returned;",
+          "    left,ready := returned;"
+        ]
+      ],
+      "expected": {
+        "code": "S_SYNTAX"
+      }
+    },
+    {
+      "id": "N11-nominal-pattern",
+      "positive": "P01-scalar-bindings",
+      "file": "source.vive",
+      "replace_once": [
+        [
+          "    (left,ready) := returned;",
+          "    Pair(left,ready) := returned;"
+        ]
+      ],
+      "expected": {
+        "code": "S_SYNTAX"
+      }
+    },
+    {
+      "id": "N12-nested-pattern",
+      "positive": "P01-scalar-bindings",
+      "file": "source.vive",
+      "replace_once": [
+        [
+          "    (left,ready) := returned;",
+          "    ((left),ready) := returned;"
+        ]
+      ],
+      "expected": {
+        "code": "S_SYNTAX"
+      }
+    },
+    {
+      "id": "N13-typed-pattern",
+      "positive": "P01-scalar-bindings",
+      "file": "source.vive",
+      "replace_once": [
+        [
+          "    (left,ready) := returned;",
+          "    (left:Count,ready) := returned;"
+        ]
+      ],
+      "expected": {
+        "code": "S_SYNTAX"
+      }
+    },
+    {
+      "id": "N14-else-pattern",
+      "positive": "P01-scalar-bindings",
+      "file": "source.vive",
+      "replace_once": [
+        [
+          "    (left,ready) := returned;",
+          "    (left,ready) := returned else { return 0; }"
+        ]
+      ],
+      "expected": {
+        "code": "S_SYNTAX"
+      }
+    }
+  ],
+  "behaviors": [
+    {
+      "id": "P01-scalar-bindings-B02-snapshot-ready",
+      "source": "source.vive",
+      "inputs": [
+        7,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 8,
+        "physical_output": 8
+      },
+      "accepted": "P01-scalar-bindings",
+      "reused_from": "surface/tests/records/CASES.json#B02-snapshot-ready"
+    },
+    {
+      "id": "P01-scalar-bindings-B03-snapshot-not-ready",
+      "source": "source.vive",
+      "inputs": [
+        7,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 7,
+        "physical_output": 7
+      },
+      "accepted": "P01-scalar-bindings",
+      "reused_from": "surface/tests/records/CASES.json#B03-snapshot-not-ready"
+    },
+    {
+      "id": "P01-scalar-bindings-B05-constructor-narrowing-trap",
+      "source": "source.vive",
+      "inputs": [
+        18,
+        0
+      ],
+      "expected": {
+        "status": "trap",
+        "value": null,
+        "physical_output": 987654321
+      },
+      "first_failure": "argument1 Count(n) in run",
+      "ordering_observation": "requires first-failing-site Source/Core observation; native failure alone insufficient",
+      "accepted": "P01-scalar-bindings",
+      "reused_from": "surface/tests/records/CASES.json#B05-constructor-narrowing-trap"
+    },
+    {
+      "id": "P02-child-record-bindings-B02-ready-snapshots",
+      "accepted": "P02-child-record-bindings",
+      "inputs": [
+        7,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 16,
+        "physical_output": 16
+      },
+      "reused_from": "surface/tests/records/nested/CASES.json#B02-ready-snapshots"
+    },
+    {
+      "id": "P02-child-record-bindings-B03-not-ready-snapshots",
+      "accepted": "P02-child-record-bindings",
+      "inputs": [
+        7,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 15,
+        "physical_output": 15
+      },
+      "reused_from": "surface/tests/records/nested/CASES.json#B03-not-ready-snapshots"
+    },
+    {
+      "id": "P02-child-record-bindings-B05-nested-construction-trap",
+      "accepted": "P02-child-record-bindings",
+      "inputs": [
+        18,
+        0
+      ],
+      "expected": {
+        "status": "trap",
+        "value": null,
+        "physical_output": 987654321
+      },
+      "reused_from": "surface/tests/records/nested/CASES.json#B05-nested-construction-trap"
+    },
+    {
+      "id": "P03-imported-public-call-rhs-B02-snapshot-ready",
+      "source": "source.vive",
+      "inputs": [
+        7,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 8,
+        "physical_output": 8
+      },
+      "accepted": "P03-imported-public-call-rhs",
+      "reused_from": "surface/tests/records/public/CASES.json#B02-snapshot-ready"
+    },
+    {
+      "id": "P03-imported-public-call-rhs-B03-snapshot-not-ready",
+      "source": "source.vive",
+      "inputs": [
+        7,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 7,
+        "physical_output": 7
+      },
+      "accepted": "P03-imported-public-call-rhs",
+      "reused_from": "surface/tests/records/public/CASES.json#B03-snapshot-not-ready"
+    },
+    {
+      "id": "P03-imported-public-call-rhs-B05-constructor-narrowing-trap",
+      "source": "source.vive",
+      "inputs": [
+        18,
+        0
+      ],
+      "expected": {
+        "status": "trap",
+        "value": null,
+        "physical_output": 987654321
+      },
+      "first_failure": "argument1 Count(n) in run",
+      "ordering_observation": "requires first-failing-site Source/Core observation; native failure alone insufficient",
+      "accepted": "P03-imported-public-call-rhs",
+      "reused_from": "surface/tests/records/public/CASES.json#B05-constructor-narrowing-trap"
+    },
+    {
+      "id": "P04-one-field-record-B02-snapshot-ready",
+      "source": "source.vive",
+      "inputs": [
+        7,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 8,
+        "physical_output": 8
+      },
+      "accepted": "P04-one-field-record",
+      "reused_from": "surface/tests/records/CASES.json#B02-snapshot-ready"
+    },
+    {
+      "id": "P05-multifield-trailing-comma-B02-snapshot-ready",
+      "source": "source.vive",
+      "inputs": [
+        7,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 8,
+        "physical_output": 8
+      },
+      "accepted": "P05-multifield-trailing-comma",
+      "reused_from": "surface/tests/records/CASES.json#B02-snapshot-ready"
+    },
+    {
+      "id": "P06-repeated-copyable-discards-B02-snapshot-ready",
+      "source": "source.vive",
+      "inputs": [
+        7,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 8,
+        "physical_output": 8
+      },
+      "accepted": "P06-repeated-copyable-discards",
+      "reused_from": "surface/tests/records/CASES.json#B02-snapshot-ready"
+    },
+    {
+      "id": "P07-bound-snapshots-survive-reassignment-B02-snapshot-ready",
+      "source": "source.vive",
+      "inputs": [
+        7,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 8,
+        "physical_output": 8
+      },
+      "accepted": "P07-bound-snapshots-survive-reassignment",
+      "reused_from": "surface/tests/records/CASES.json#B02-snapshot-ready"
+    },
+    {
+      "id": "P06-repeated-copyable-discards-B05-constructor-narrowing-trap",
+      "source": "source.vive",
+      "inputs": [
+        18,
+        0
+      ],
+      "expected": {
+        "status": "trap",
+        "value": null,
+        "physical_output": 987654321
+      },
+      "first_failure": "argument1 Count(n) in run",
+      "ordering_observation": "requires first-failing-site Source/Core observation; native failure alone insufficient",
+      "accepted": "P06-repeated-copyable-discards",
+      "reused_from": "surface/tests/records/CASES.json#B05-constructor-narrowing-trap"
+    },
+    {
+      "id": "P07-bound-snapshots-survive-reassignment-B03-snapshot-not-ready",
+      "source": "source.vive",
+      "inputs": [
+        7,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 7,
+        "physical_output": 7
+      },
+      "accepted": "P07-bound-snapshots-survive-reassignment",
+      "reused_from": "surface/tests/records/CASES.json#B03-snapshot-not-ready"
+    }
+  ],
+  "observer": "surface/tests/records/observer.c",
+  "abi": {
+    "word_inputs": 2,
+    "word_outputs": 1,
+    "sentinel": 987654321
+  },
+  "syntax": "(left,ready) := expr; (only,) := expr; optional multi-field trailing comma; no other pattern forms",
+  "limits": [
+    "RHS already exact copyable record; evaluate once before binding; declaration-order scalar/child snapshots",
+    "underscore repeats/discards only copyable fields and cannot erase RHS traps",
+    "all15behavior rows explicitlyreuse earlier values; not15new independent histories",
+    "pure values/traps/sentinels do not prove runtime call counts; effect actor separate baseline-first",
+    "S_SYNTAX chosen for explicitly excluded bare/nominal/nested/typed/else syntax; Root review before run",
+    "no recordABI/resources/outcomes/loans/hostfield/generic/default widening"
+  ]
+}

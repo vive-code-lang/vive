@@ -1,0 +1,13 @@
+module application;
+import shapes as sh;
+pub run(n:sh.Wide,flag:Bool)->sh.Wide {
+    original := sh.Pair(sh.Count(n),flag);
+    saved:sh.Pair := sh.copy(original);
+    original = sh.Pair(0,false);
+    nested := sh.wrap(saved);
+    projected:sh.Pair := nested.item;
+    nested = sh.Bundle(sh.Pair(0,false),0);
+    (left,ready) := sh.unwrap(sh.Bundle(projected,1));
+    if ready { return sh.Wide(left) + 1; }
+    return sh.Wide(left);
+}
