@@ -1,0 +1,14 @@
+import providers/size-refusal.vive
+
+# Reply.Err is a successful Source return: tag0/padding0, not Core refusal.
+proc core_refusal in input:bytes tag?:word value?:word ok input tag value err input
+  locals length?:word
+  call read_size input length -> unexpected expected
+unexpected:
+  drop length
+  return err
+expected:
+  set tag 0
+  set value 0
+  return ok
+end

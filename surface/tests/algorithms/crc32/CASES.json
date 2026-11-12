@@ -1,0 +1,314 @@
+{
+  "schema": "crc32-byte-composition/1",
+  "status": "independent local-library oracles frozen before Source algorithm implementation; actual Vive Core/Source/native execution UNRUN",
+  "contract": {
+    "path": "CONTRACT.md",
+    "revision": "1d8f36226"
+  },
+  "entry_control_freeze": "d72d2f5b8226e67c6f8261a7739ef1c171570f41",
+  "entries": {"whole": [], "window": ["first", "last"]},
+  "oracle": {
+    "kind": "independent Python zlib values, not handwritten math and not Vive-derived",
+    "python": "3.12.7 (main, Oct  1 2024, 11:15:50) [GCC 14.2.1 20240910]",
+    "python_implementation": "CPython",
+    "zlib_compile": "1.3.1",
+    "zlib_runtime": "1.3.1",
+    "function": "zlib.crc32(selected_bytes, 0)",
+    "invalid_windows": "checked manually against0<=first<=last<=len; zlib not called for invalid rows, Python slice clamping never defines expectation",
+    "references": [
+      "https://docs.python.org/3/library/zlib.html#zlib.crc32",
+      "https://www.rfc-editor.org/rfc/rfc1952.txt"
+    ]
+  },
+  "pins": {
+    "revision": "d72d2f5b8226e67c6f8261a7739ef1c171570f41",
+    "core_stdlib": [
+      {
+        "path": "core/std/crc32.vive",
+        "blob": "15fbd94413110aa89e2fb484bb8ba95e9a6bdc68"
+      },
+      {
+        "path": "core/std/crc32_portable.vive",
+        "blob": "af7b8d1cab79d87d364087e5e98f8afc7df0cd1d"
+      },
+      {
+        "path": "core/std/crc32_step.vive",
+        "blob": "abda23d3936a3629f92db328d0a21feced71fefb"
+      }
+    ],
+    "lawful_provider": {
+      "path": "surface/tests/libraries/borrowed-bytes/helpers/provider.vive",
+      "blob": "6c90679f8d87cb08f9527a1038377a426b6949fb"
+    },
+    "scope": "Git code pins only; actual Core/tool admission and executable provenance recorded at qualification, no new Core build."
+  },
+  "lawful_window_cases": [
+    {
+      "id": "C01-empty-whole",
+      "entry": "whole",
+      "hex": "",
+      "inputs": [],
+      "expected": {"status": "ok", "reply": "Ok", "value": 0},
+      "expected_words": [1, 0],
+      "oracle_selected_hex": "",
+      "reason": "final xor cancels initial state; Ok0 is tag1/value0"
+    },
+    {
+      "id": "C02-standard",
+      "entry": "whole",
+      "hex": "313233343536373839",
+      "inputs": [],
+      "expected": {"status": "ok", "reply": "Ok", "value": 3421780262},
+      "expected_words": [1, 3421780262],
+      "oracle_selected_hex": "313233343536373839",
+      "reason": "standard ASCII123456789"
+    },
+    {
+      "id": "C03-zero-byte",
+      "entry": "whole",
+      "hex": "00",
+      "inputs": [],
+      "expected": {"status": "ok", "reply": "Ok", "value": 3523407757},
+      "expected_words": [1, 3523407757],
+      "oracle_selected_hex": "00",
+      "reason": "zero byte still advances CRC"
+    },
+    {
+      "id": "C04-high-bit-byte",
+      "entry": "whole",
+      "hex": "80",
+      "inputs": [],
+      "expected": {"status": "ok", "reply": "Ok", "value": 1069182125},
+      "expected_words": [1, 1069182125],
+      "oracle_selected_hex": "80",
+      "reason": "u8 high bit, no sign extension"
+    },
+    {
+      "id": "C05-ff-byte",
+      "entry": "whole",
+      "hex": "ff",
+      "inputs": [],
+      "expected": {"status": "ok", "reply": "Ok", "value": 4278190080},
+      "expected_words": [1, 4278190080],
+      "oracle_selected_hex": "ff",
+      "reason": "all byte bits, unsigned result"
+    },
+    {
+      "id": "C06-asymmetric",
+      "entry": "whole",
+      "hex": "00ff80017f42",
+      "inputs": [],
+      "expected": {"status": "ok", "reply": "Ok", "value": 2806579110},
+      "expected_words": [1, 2806579110],
+      "oracle_selected_hex": "00ff80017f42",
+      "reason": "mixed zero/high/low/asymmetric bytes"
+    },
+    {
+      "id": "C07-asymmetric-reordered",
+      "entry": "whole",
+      "hex": "427f0180ff00",
+      "inputs": [],
+      "expected": {"status": "ok", "reply": "Ok", "value": 1115552845},
+      "expected_words": [1, 1115552845],
+      "oracle_selected_hex": "427f0180ff00",
+      "reason": "order sensitivity, not sum/xor of input"
+    },
+    {
+      "id": "C08-whole-equivalent-window",
+      "entry": "window",
+      "hex": "313233343536373839",
+      "inputs": [0, 9],
+      "expected": {"status": "ok", "reply": "Ok", "value": 3421780262},
+      "expected_words": [1, 3421780262],
+      "oracle_selected_hex": "313233343536373839",
+      "reason": "same selected bytes as whole standard"
+    },
+    {
+      "id": "C09-offset-standard-window",
+      "entry": "window",
+      "hex": "aa5531323334353637383900ff",
+      "inputs": [2, 11],
+      "expected": {"status": "ok", "reply": "Ok", "value": 3421780262},
+      "expected_words": [1, 3421780262],
+      "oracle_selected_hex": "313233343536373839",
+      "reason": "ignore asymmetric prefix/suffix; same nine selected bytes"
+    },
+    {
+      "id": "C10-offset-asymmetric-window",
+      "entry": "window",
+      "hex": "00ff80017f42",
+      "inputs": [1, 5],
+      "expected": {"status": "ok", "reply": "Ok", "value": 3352665985},
+      "expected_words": [1, 3352665985],
+      "oracle_selected_hex": "ff80017f",
+      "reason": "selectedff80017f only, not whole parent"
+    },
+    {
+      "id": "C11-empty-window-start",
+      "entry": "window",
+      "hex": "313233343536373839",
+      "inputs": [0, 0],
+      "expected": {"status": "ok", "reply": "Ok", "value": 0},
+      "expected_words": [1, 0],
+      "oracle_selected_hex": "",
+      "reason": "valid empty start => Ok0"
+    },
+    {
+      "id": "C12-empty-window-end",
+      "entry": "window",
+      "hex": "313233343536373839",
+      "inputs": [9, 9],
+      "expected": {"status": "ok", "reply": "Ok", "value": 0},
+      "expected_words": [1, 0],
+      "oracle_selected_hex": "",
+      "reason": "valid empty at parent end => Ok0"
+    },
+    {
+      "id": "C13-empty-parent-window",
+      "entry": "window",
+      "hex": "",
+      "inputs": [0, 0],
+      "expected": {"status": "ok", "reply": "Ok", "value": 0},
+      "expected_words": [1, 0],
+      "oracle_selected_hex": "",
+      "reason": "empty parent has valid0..0 window"
+    },
+    {
+      "id": "C14-reversed-window",
+      "entry": "window",
+      "hex": "313233343536373839",
+      "inputs": [5, 4],
+      "expected": {"status": "trap"},
+      "expected_words": [],
+      "oracle_selected_hex": null,
+      "reason": "reversed endpoints trap; do not inherit Python empty slicing"
+    },
+    {
+      "id": "C15-window-past-end",
+      "entry": "window",
+      "hex": "313233343536373839",
+      "inputs": [0, 10],
+      "expected": {"status": "trap"},
+      "expected_words": [],
+      "oracle_selected_hex": null,
+      "reason": "out-of-bounds end traps; do not clamp Python slice"
+    },
+    {
+      "id": "C16-empty-offset-past-end",
+      "entry": "window",
+      "hex": "313233343536373839",
+      "inputs": [10, 10],
+      "expected": {"status": "trap"},
+      "expected_words": [],
+      "oracle_selected_hex": null,
+      "reason": "zero length does not authorize offset beyond parent"
+    }
+  ],
+  "scripted_provider_refusals": [
+    {
+      "id": "R01-size-ordinary-refusal",
+      "entry": "whole",
+      "hex": "41",
+      "inputs": [],
+      "provider": "providers/size-refusal.vive",
+      "control": "size-refusal-core.vive",
+      "control_entry": "core_refusal",
+      "expected": {"status": "ok", "reply": "Err", "value": null},
+      "expected_words": [0, 0],
+      "scope": "read_size ordinarily refuses before any checksum policy; not a stdlib checksum parity case, no Fault"
+    },
+    {
+      "id": "R02-first-ordinary-refusal",
+      "entry": "whole",
+      "hex": "41",
+      "inputs": [],
+      "provider": "providers/first-refusal.vive",
+      "control": "first-refusal-core.vive",
+      "control_entry": "core_refusal",
+      "expected": {"status": "ok", "reply": "Err", "value": null},
+      "expected_words": [0, 0],
+      "scope": "read_size1 succeeds, first byte ordinarily refuses; not a stdlib checksum parity case, no Fault"
+    }
+  ],
+  "api_literals": {
+    "whole": {
+      "profile": "scalar-0-readonly-bytes",
+      "module": "crc32_bytes",
+      "domains": {"Crc": [0, 4294967295]},
+      "functions": {
+        "whole": {
+          "parameters": [["input", "Bytes"]],
+          "result": "Reply",
+          "access": {
+            "input": "view"
+          }
+        }
+      },
+      "sums": {
+        "Reply": [
+          [
+            "Err",
+            []
+          ],
+          [
+            "Ok",
+            [
+              "Crc"
+            ]
+          ]
+        ]
+      },
+      "fingerprint": "a867485d7a131cc6be158ac7175b6669a62fbc3b8121d7ba6e031595d7e70f60"
+    },
+    "window": {
+      "profile": "scalar-0-readonly-bytes",
+      "module": "crc32_bytes",
+      "domains": {"Crc": [0, 4294967295], "Count": [0, 4294967295]},
+      "functions": {
+        "window": {
+          "parameters": [["input", "Bytes"], ["first", "Count"], ["last", "Count"]],
+          "result": "Reply",
+          "access": {
+            "input": "view"
+          }
+        }
+      },
+      "sums": {
+        "Reply": [
+          [
+            "Err",
+            []
+          ],
+          [
+            "Ok",
+            [
+              "Crc"
+            ]
+          ]
+        ]
+      },
+      "fingerprint": "ede44b21fbbcc1914d87b465d997777807b3c883d33110fd0ad8051a041cb11d"
+    }
+  },
+  "abi": {
+    "logical_sum": "Reply.Err tag0 no payload (scalar ABI pad0); Reply.Ok(Crc) tag1/payloadCRC",
+    "ordinary_Err": "successful outer return, published words[0,0], not observed from lawful checksum cases",
+    "empty_Ok": "successful outer return[1,0], distinct from ordinaryErr",
+    "trap": "Core/Source refusal, no published output words; public pointer activity reviewed from actual export before native observer",
+    "pointer_sentinels": [987654321, 987654320]
+  },
+  "control": {
+    "lawful": "direct-core.vive wrappers around existing optimized stdlib; initstate0xffffffff, update without finalconditioning, finalxor0xffffffff",
+    "window": "ordinary bounds validation rejects reverse/past-end before projecting[first,span]; selectedspan remains borrowed/read-only",
+    "scripted": "two explicit provider refusal graphs plus tiny Core Reply.Err controls, distinct from stdlib which bypasses Source providers",
+    "helper_modes": "both requested Source helper modes may share same checked frame lowering; not independent algorithms"
+  },
+  "limits": [
+    "16lawful/window original rows (13OkCRC,3trap) plus2separately labeled scriptedordinaryErr; Fault and malformed provider payload studies unrun",
+    "No Source checksum algorithm authored/executed by independent oracle author; implementation agent must not read expected values",
+    "No hidden whole-policy Core checksum delegate in Source, no copied RFC C implementation; Source owns bit/byte logic",
+    "Existing readonlyBytes/count/helper-window/sum ABI and exactJSON only; no Source import/host/resource/root/Core/compiler change bydefault",
+    "Input bytes unchanged; no pointer-invalid/fault/cache mutation/dynamic callback/performance/binary/token claim",
+    "If composition exposes a gap, preserve first failure and freeze focused regression before fix; ordinary composition alone keeps spec editions/locks unchanged"
+  ]
+}

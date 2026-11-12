@@ -1,0 +1,8 @@
+# Scripted ordinary refusal; no fault or malformed payload behavior.
+proc read_size in input:bytes value?:word ok input value err input
+  return err
+end
+proc read_first in input:bytes value?:word ok input value err input
+  bytes.load value input 0 ?
+  return ok
+end
