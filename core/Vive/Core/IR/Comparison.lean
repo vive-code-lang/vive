@@ -3,6 +3,14 @@ import Vive.Core.IR.Word
 
 namespace Vive.Core.IR
 
+/-- Decide an unsigned comparison if it has the same answer throughout both intervals. -/
+def Cmp.onIntervals (c : Cmp) (alo ahi blo bhi : UInt64) : Option Bool :=
+  match c with
+  | .eq => if ahi < blo || bhi < alo then some false else
+    if alo == ahi && blo == bhi then some (alo == blo) else none
+  | .lt => if ahi < blo then some true else if bhi ≤ alo then some false else none
+  | .le => if ahi ≤ blo then some true else if bhi < alo then some false else none
+
 /-- The relation known on a taken CFG edge, expressed with the queried
     operand on the left. Consumers need no branch-polarity or opcode tables. -/
 inductive WordRelation where

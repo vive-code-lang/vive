@@ -460,3 +460,20 @@ refused:
   drop pair
   return err
 end
+
+# Both incoming paths bound x. The write after the join must still refuse an empty view.
+proc guarded_byte in data:mutbytes val x:word out?:word ok = out err =
+  locals selected:word
+  le x 17 -> copy mask
+copy:
+  set selected x
+  jump joined
+mask:
+  and selected x 15
+joined:
+  le selected 17 else failed
+  bytes.store data 0 selected ?
+  set out selected
+  return ok
+failed: return err
+end

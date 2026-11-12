@@ -119,3 +119,10 @@ installs the authoring suite’s pinned dependencies into an ignored local envir
 The benchmark
 runner's selection, diagnostics and measurement policy are in
 [the benchmark guide](../../benchmarks/README.md).
+
+`opt inspect FILE ROOT --through guards --at PC --json` reports unsigned
+bounds on the two comparison operands and which incoming instructions established
+them. Inspection can solve bounds on demand. `boundsAvailableInProduction`
+distinguishes a certificate already used by native lowering from one computed
+only to explain the site. Use `--without word-guards` to isolate native branch
+folding from other consumers of the same certificate.

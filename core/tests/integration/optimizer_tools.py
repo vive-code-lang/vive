@@ -41,6 +41,17 @@ def partitioned_bounds(tmp):
     assert (selected['location'], selected['required'], selected['producer']) == (details['location'], details['required'], details['producer'])
 
 
+def joined_word_guards(source):
+    report = json.loads(opt('inspect', source, 'guarded_byte', '--through', 'guards',
+                            '--at', ' 17', '--json'))['solver']
+    entry, joined = report['guards']
+    assert entry['decision'] is None and joined['decision'] is True
+    assert len(joined['left']['origins']) == 2
+    for value, result in [('17', 17), ('37', 5)]:
+        run = json.loads(opt('probe', source, 'guarded_byte', '--', 'hex:00', value))
+        assert run['match'] and run['native']['result'] == result
+
+
 def host_probes(tmp):
     opus = CORE.parent/'ports/ffmpeg/opus/packet.vive'
     packet = 'hex:4f707573486561640102380180bb0000000000'
@@ -112,6 +123,7 @@ def main():
         opt('reduce', source, 'read_sized', *picked, '--keep', 'proved', '--out', small)
         reduced = json.loads(opt('replay', small, 'read_sized', '--json', *picked))
         assert any(x['proved'] for x in reduced['accesses'])
+        joined_word_guards(CORE/'tests/integration/checked_optimizer/accesses.vive')
         partitioned_bounds(tmp)
         host_probes(tmp)
     print('Optimizer stages, linked replay, editable blocks, invalid edges, C comparisons and reduction passed.')

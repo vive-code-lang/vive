@@ -11,6 +11,7 @@ structure Options where
   contexts : Bool := true
   variants : Bool := true
   differenceBounds : Bool := true
+  wordGuards : Bool := true
   loopLowering : Bool := true
   inspect : Bool := false
 
@@ -21,7 +22,8 @@ def Options.disable (o : Options) : String → Result Options
   | "contexts" => pure {o with contexts := false}
   | "variants" => pure {o with variants := false}
   | "difference-bounds" => pure {o with differenceBounds := false}
+  | "word-guards" => pure {o with wordGuards := false}
   | "loop-lowering" => pure {o with loopLowering := false}
-  | other => throw s!"unknown optional pass '{other}' (borrows, constants, accesses, contexts, variants, difference-bounds, loop-lowering)"
+  | other => throw s!"unknown optional pass '{other}' (borrows, constants, accesses, contexts, variants, difference-bounds, word-guards, loop-lowering)"
 
 end Vive.Core.Optimizer

@@ -1,4 +1,5 @@
 import Vive.Core.Difference.Plan
+import Vive.Core.StoredWordPlan
 import Lean.Data.Json
 
 namespace Vive.Compiler.Opt
@@ -60,5 +61,38 @@ def evidence (p : CheckedProc) (plan : GapPlan.Plan p) (q : GapPlan.Demand) : Li
               ("source",toJson (String.intercalate " " line.words))])
           else pending := src :: pending
   return (result.toList.eraseDups,groups.toList)
+
+/-- Inspection only. Walk backwards while the selected bound already held;
+    report the incoming operations that first established it on each path. -/
+def boundOrigins (p : CheckedProc) (cert : StoredWord.Certificate p) (pc slot cap : Nat) : List Json := Id.run do
+  let mut predecessors := Array.replicate p.code.size []
+  for src in [:p.code.size] do
+    if cert.table[src]?.join.isSome then
+      for (dst,_) in SSA.successors p.code[src]! do
+        predecessors := predecessors.modify dst (src :: ·)
+  let mut todo := [(pc,slot)]
+  let mut seen : Std.HashSet (Nat × Nat) := {}
+  let mut origins : Std.HashSet Nat := {}
+  while !todo.isEmpty do
+    let key :: rest := todo | break
+    todo := rest
+    if seen.contains key then continue
+    seen := seen.insert key
+    let (dst,home) := key
+    for src in predecessors[dst]! do
+      let before := cert.table[src]!.get!
+      let carry := fun i => StoredWord.argBound before (.reg i) ≤ cap
+      match p.code[src]! with
+      | .step (.set target (.reg fromSlot)) .. =>
+        let prev := if target == home then fromSlot else home
+        if carry prev then todo := (src,prev) :: todo else origins := origins.insert src
+      | .step op .. =>
+        let preserves := [true,false].all fun ok => (Range.writtenSlots ok op).any (!·.contains home)
+        if preserves && carry home then todo := (src,home) :: todo else origins := origins.insert src
+      | _ => todo := (src,home) :: todo
+  return origins.toList.mergeSort.map fun src =>
+    let line := p.decl.body[src]?
+    Json.mkObj [("pc",toJson src),("location",toJson (line.map (·.location))),
+      ("instruction",toJson (line.map fun l => String.intercalate " " l.words))]
 
 end Vive.Compiler.Opt

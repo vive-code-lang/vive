@@ -24,7 +24,7 @@ structure Request where
   inputs : List String := []
   predicate : String := "kept"
 
-def stages := ["input","borrows","constants","accesses","calls","bounds","loops","c"]
+def stages := ["input","borrows","constants","accesses","calls","bounds","guards","loops","c"]
 
 def parse (r : Request) : List String → Result Request
   | [] => pure r
@@ -120,6 +120,25 @@ def concreteWorker (source : Checked) (r : Request) : Result (Checked × String 
     | hits => throw ("ambiguous instance: " ++ String.intercalate ", " (hits.map fun (i,_) => spelling i))
   return (graph,resolved,names.map fun (i,n) => (spelling i,n))
 
+private def wordGuards (w : Procedure) (r : Request) := Id.run do
+  let p := w.proc
+  let table : StoredWord.Plan p := w.storedWords.orElse fun _ => StoredWord.analyze p true
+  let mut rows := #[]
+  for pc in [:p.code.size] do
+    let some (.step (.cmp cmp x y) ..) := p.code[pc]? | continue
+    unless selectedSite p pc r.site do continue
+    let operand := fun (a : Arg) => Id.run do
+      let upper := table.upper? pc a
+      let origins := match r.site,a,table,upper with
+        | some _,.reg slot,some cert,some cap =>
+          if cap < StoredWord.wordMax then boundOrigins p cert pc slot cap else []
+        | _,_,_,_ => []
+      return Json.mkObj [("upper",toJson upper),("origins",toJson origins)]
+    rows := rows.push <| Json.mkObj [("pc",toJson pc),
+      ("location",toJson (p.decl.body[pc]?.map (·.location))),
+      ("left",operand x),("right",operand y),("decision",toJson (table.comparison? pc cmp x y))]
+  return Json.mkObj [("boundsAvailableInProduction",toJson w.storedWords.isSome),("guards",toJson rows)]
+
 def report (source : Checked) (r : Request) : Result Json := do
   let (graph,resolved,instances) ← concreteWorker source r
   let stage := r.stage
@@ -134,7 +153,8 @@ def report (source : Checked) (r : Request) : Result Json := do
     let plan ← Optimizer.run graph r.root (policy := r.policy) (options := {r.options with inspect := true})
     let some w := plan.procedures.find? (·.proc.decl.name == resolved) | throw s!"unknown reachable worker '{resolved}'"
     let some t := w.inspection | throw "missing optimizer inspection"
-    pure (w.proc,decisions w r.site,Json.mkObj [("certificates",toJson t.differences.certificates.length),
+    if stage == "guards" then pure (w.proc,[],wordGuards w r) else
+      pure (w.proc,decisions w r.site,Json.mkObj [("certificates",toJson t.differences.certificates.length),
       ("projectedEdges",toJson t.differences.projectedEdges),("visits",toJson t.differences.visits)])
   let selected := (List.range p.code.size).filter fun pc => selectedSite p pc r.site
   if r.site.isSome && selected.isEmpty then throw s!"no instruction matches {r.site.get!} in {resolved}"
@@ -149,6 +169,7 @@ def display (j : Json) (r : Request) : Result String := do
   let ir ← j.getObjValAs? String "ssa"
   let rows ← j.getObjValAs? (List Json) "accesses"
   let mut lines := #[ir]
+  if r.stage == "guards" then lines := lines.push (← j.getObjVal? "solver").pretty
   if r.stage == "bounds" then
     lines := lines.push s!"solver {(← j.getObjVal? "solver").compress}"
     for row in rows do

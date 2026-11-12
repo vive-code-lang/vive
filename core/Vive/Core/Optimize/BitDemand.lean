@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.IR.Program
+import Vive.Core.IR.Comparison
 import Vive.Core.ByteLayout
 
 namespace Vive.Core.BitDemand
@@ -43,11 +44,7 @@ private def binKnown (op : Bin) (a b : Known) : Known :=
   | _ => {}
 
 private def compare? (c : Cmp) (a b : Known) : Option Bool :=
-  match c with
-  | .eq => if a.high < b.low || b.high < a.low then some false else
-    if a.low == a.high && b.low == b.high then some (a.low == b.low) else none
-  | .lt => if a.high < b.low then some true else if b.high ≤ a.low then some false else none
-  | .le => if a.high ≤ b.low then some true else if b.high < a.low then some false else none
+  c.onIntervals a.low a.high b.low b.high
 
 private structure Context where
   p : CheckedProc

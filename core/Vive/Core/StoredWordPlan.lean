@@ -118,6 +118,17 @@ def Plan.upper? (plan : Plan p) (pc : Nat) : Arg → Option Nat
   | .lit k => some k.toNat
   | .reg i => plan.bound? pc i
 
+def minimum : Arg → UInt64
+  | .lit n => n | .reg _ => 0
+
+def ceiling (cap : Nat) : UInt64 := (min cap wordMax).toUInt64
+
+/-- Query the same edge-sensitive certificate used for narrow stores. A register
+    has no positive lower bound in this domain; an immediate is exact. -/
+def Plan.comparison? (plan : Plan p) (pc : Nat) (cmp : Cmp) (x y : Arg) : Option Bool := do
+  let hi := fun a => (plan.upper? pc a).map ceiling
+  cmp.onIntervals (minimum x) (← hi x) (minimum y) (← hi y)
+
 def Plan.admits (plan : Plan p) (pc : Nat) (arg : Arg) (layout : ByteLayout) : Bool :=
   match arg with
   | .reg slot => (plan.bound? pc slot).any (· ≤ layout.maxValue.toNat)
@@ -149,8 +160,8 @@ private def needed (p : CheckedProc) : Bool := Id.run do
     | _ => pure ()
   return shifted && loaded
 
-def analyze (p : CheckedProc) : Plan p := do
-  guard (needed p)
+def analyze (p : CheckedProc) (inspectAll := false) : Plan p := do
+  guard (inspectAll || needed p)
   match closed : Analysis.forward p.code.size (entry p) join (edges p) with
   | some table => return ⟨table,closed⟩
   | none => none
