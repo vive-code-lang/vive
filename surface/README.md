@@ -24,6 +24,11 @@ compose checked provider calls with complete ordinary-exit contracts and named
 word results. Stored products, general operation bodies
 and owning host exports remain outside this profile.
 
+Closed [copyable records](tests/records/README.md), field bindings and
+[public Source record-outcome helpers](tests/records/outcomes/public/README.md)
+compose through checked Core. Compound helper signatures stay Source-only;
+scalar native wrappers retain their ABI. Resource/generic fields remain open.
+
 ## Start here
 
 ```sh

@@ -40,6 +40,7 @@ effect from a deliberately duplicated policy; pure and actor histories stay dist
 
 [Private record-bearing outcomes](outcomes/README.md) compose record success/
 named payloads with stored snapshots, matching, forwarding and exact-error `?`.
-Public compound outcomes/native record ABI and wider payload products remain
-separate. Derived word placement is rebuilt after inference, independently of
-logical type identity.
+[Closed public Source outcome contracts](outcomes/public/README.md) share those
+values through imported helpers with transitive public schemas and native S_ENTRY.
+Native record ABI and wider payload products remain separate. Derived word
+placement is rebuilt after inference, independently of logical type identity.
