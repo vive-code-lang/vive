@@ -1,5 +1,19 @@
 # Specification changes
 
+## Draft 112, contract 123 — nested private copyable products
+
+S-RECORD-001 admits same-module acyclic private record fields with numeric/Bool
+leaves. Recursive construction, projected child records, copies, whole assignment
+and explicit private helper snapshots retain independent values. Forward declarations
+are supported; direct/mutual cycles reject S_TYPE even when unused. Bounded layout
+expansion rejects S_LIMIT before exceeding the current 256-slot producer width.
+No permanent two-level nesting ceiling is selected. Context closes transitive
+record/domain dependencies. Outcome/owner/loan/host/generic fields, mutable
+projections and public record ABI remain excluded. VC-001/002/012/013/018/019
+review requires no Core operation/schema/ABI/source-lock change: existing words
+and private calls carry the flattened snapshots. Finite tests remain distinct
+from a native theorem, production representation freeze or efficiency claim.
+
 ## Draft 111, contract 122 — private records in scalar libraries
 
 S-RECORD-001 admits imported libraries' private scalar records behind closed

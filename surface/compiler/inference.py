@@ -33,8 +33,8 @@ def infer_outcome_inputs(checked):
             learn(kind, expected, node.token)
             return kind
         if node.kind == 'field':
-            record = expression(node.children[0], scopes, depth=depth + 1).root().name
-            return Type(dict(record.fields).get(node.value) if isinstance(record, RecordType) else None)
+            record = annotation(expression(node.children[0], scopes, depth=depth + 1).root().name)
+            return Type(annotation(dict(record.fields).get(node.value)) if isinstance(record, RecordType) else None)
         if node.kind == 'call':
             if isinstance(expected, OutcomeType) and expected.payloads(node.constructor_name) is not None:
                 for arg, kind in zip(node.children, expected.payloads(node.constructor_name)):

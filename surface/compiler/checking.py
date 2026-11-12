@@ -92,12 +92,7 @@ class Checked:
                                 parser.resources, source_profile)
         self.count_resource_profile = bool(count_resources)
         self.records = dict(getattr(parser, 'records', {}))
-        for name, record in self.records.items():
-            token = getattr(parser, 'declaration_tokens', {}).get(name, record_token)
-            for _, kind in record.fields:
-                if isinstance(kind, (HostType, OutcomeType)) or kind in self.records or kind in self.resources:
-                    fail('S_UNSUPPORTED', 'record fields require scalar numeric domains or Bool', token)
-                self.scalar_type(kind, token)
+        self.prepare_records(getattr(parser, 'declaration_tokens', {}), record_token)
         self.core_instances, self.resource_core_types = {}, {}
         from .host_views import prepare as prepare_hosts
         prepare_hosts(self, parser)
@@ -369,6 +364,47 @@ class Checked:
         for name in self.functions:
             self.check_calls(name, [])
 
+    def prepare_records(self, tokens, fallback):
+        # Named edges avoid recursive structural hashing. Resolve every record,
+        # including unused declarations, before computing any expanded layout.
+        if len(self.records) + sum(len(record.fields) for record in self.records.values()) > 8192:
+            fail('S_LIMIT', 'record dependency graph exceeds the source node budget', fallback)
+        dependencies, parents = {}, {name: [] for name in self.records}
+        for name, record in self.records.items():
+            token = tokens.get(name, fallback)
+            dependencies[name] = set()
+            for _, kind in record.fields:
+                if kind in self.records:
+                    if kind.rpartition('.')[0] != name.rpartition('.')[0]:
+                        fail('S_TYPE', 'nested records must belong to the same module', token)
+                    if kind not in dependencies[name]:
+                        dependencies[name].add(kind)
+                        parents[kind].append(name)
+                else:
+                    if isinstance(kind, (HostType, OutcomeType)) or kind in self.resources or kind in self.sums:
+                        fail('S_UNSUPPORTED', 'record leaves require scalar numeric domains or Bool', token)
+                    self.scalar_type(kind, token)
+        ready = [name for name, children in dependencies.items() if not children]
+        for name in ready:
+            for parent in parents[name]:
+                dependencies[parent].remove(name)
+                if not dependencies[parent]:
+                    ready.append(parent)
+        if len(ready) != len(self.records):
+            name = next(name for name, children in dependencies.items() if children)
+            fail('S_TYPE', 'cyclic by-value record fields have no finite layout', tokens.get(name, fallback))
+        resolved = {}
+        for name in ready:
+            record = self.records[name]
+            leaves = []
+            for _, kind in record.fields:
+                fields = resolved[kind].leaf_types if kind in self.records else (kind,)
+                if len(leaves) + len(fields) > 256:
+                    fail('S_LIMIT', 'record layout exceeds the generated slot budget', tokens.get(name, fallback))
+                leaves.extend(fields)
+            resolved[name] = replace(record, leaf_types=tuple(leaves))
+        self.records = {name: resolved[name] for name in self.records}
+
     def _validate_ownership(self):
         if self.resources:
             from .ownership import check_ownership
@@ -431,7 +467,7 @@ class Checked:
             record = value.type.root().name
             if not isinstance(record, RecordType) or node.value not in dict(record.fields):
                 fail('S_TYPE', f'unknown record field {node.value}', node.token)
-            unify(node.type, Type(dict(record.fields)[node.value]), node.token)
+            unify(node.type, self.named_type(dict(record.fields)[node.value], node.token), node.token)
         elif node.kind == 'bool':
             unify(node.type, Type('Bool'), node.token)
         elif node.kind=='byte_window':
@@ -468,11 +504,11 @@ class Checked:
         elif node.kind == 'call':
             if node.value in self.records:
                 record = self.records[node.value]
-                if len(node.children) != record.width:
-                    fail('S_ARITY', f'{record.name} expects {record.width} fields', node.token)
+                if len(node.children) != len(record.fields):
+                    fail('S_ARITY', f'{record.name} expects {len(record.fields)} fields', node.token)
                 for child, (_, kind) in zip(node.children, record.fields):
                     self.expression(child, scopes, depth + 1)
-                    unify(child.type, Type(kind), child.token)
+                    unify(child.type, self.named_type(kind, child.token), child.token)
                     self.stored.append(child)
                 node.kind = 'record'
                 unify(node.type, Type(record), node.token)

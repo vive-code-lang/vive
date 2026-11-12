@@ -168,10 +168,11 @@
         "core/Vive/Core/IR.lean",
         "core/Vive/Builder.lean",
         "surface/tests/records/README.md",
-        "surface/tests/records/modules/README.md"
+        "surface/tests/records/modules/README.md",
+        "surface/tests/records/nested/README.md"
       ],
       "acceptance": "Fields and selected variants retain duties; generic wrapping cannot erase dependencies.",
-      "limits": "Private scalar records/copy snapshots/context are implemented; owner/nested/generic wrappers and duty-preserving record fields remain separate unimplemented Surface gates."
+      "limits": "Private acyclic scalar-leaf records, recursive snapshots and context are implemented; outcome/owner/loan/host/generic wrappers and duty-preserving record fields remain separate Surface gates."
     },
     {
       "id": "SF-008",

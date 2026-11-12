@@ -99,10 +99,11 @@ class RecordType:
     """A closed nominal scalar product; no tag or independent identity."""
     name: str
     fields: tuple
+    leaf_types: tuple = ()
 
     @property
     def width(self):
-        return len(self.fields)
+        return len(self.leaf_types) if self.leaf_types else len(self.fields)
 
     def __str__(self):
         return self.name

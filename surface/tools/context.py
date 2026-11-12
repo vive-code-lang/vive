@@ -69,35 +69,36 @@ def describe(checked, entry, expand=(), dependencies=False):
     types, domains, sums, resources, products = set(), {}, {}, {}, {}
 
     def use(kind):
-        if kind is None or kind in types:
-            return
-        types.add(kind)
-        if isinstance(kind, RecordType):
-            products[kind.name] = [[name, field] for name, field in kind.fields]
-            for _, field in kind.fields:
-                use(field)
-        elif isinstance(kind, str) and kind in checked.records:
-            use(checked.records[kind])
-        elif isinstance(kind, OutcomeType):
-            if isinstance(kind, SumType):
-                sums[kind.name] = [[tag, list(fields)] for tag, fields in kind.variants()]
-            for _, fields in kind.variants():
-                for field in fields:
-                    use(field)
-        elif kind in checked.domains:
-            domains[kind] = list(checked.domains[kind])
-        elif kind in checked.resources:
-            terminal = checked.resources[kind]
-            if terminal is None:
-                resources[kind] = {'trap_finalizer': None,
-                    'role': 'pending duty' if kind in checked.pending_resources else 'retained view'}
-                if kind in checked.pending_resources:
-                    resources[kind]['view_contract'] = checked.pending_roots[kind]
-                    use(checked.pending_roots[kind])
-                return
-            finalizer = terminal.text
-            resources[kind] = {'trap_finalizer': finalizer}
-            functions.add(finalizer)
+        pending_types = [kind]
+        while pending_types:
+            kind = pending_types.pop()
+            if kind is None or kind in types:
+                continue
+            types.add(kind)
+            if isinstance(kind, RecordType):
+                products[kind.name] = [[name, field] for name, field in kind.fields]
+                pending_types.extend(field for _, field in reversed(kind.fields))
+            elif isinstance(kind, str) and kind in checked.records:
+                pending_types.append(checked.records[kind])
+            elif isinstance(kind, OutcomeType):
+                if isinstance(kind, SumType):
+                    sums[kind.name] = [[tag, list(fields)] for tag, fields in kind.variants()]
+                for _, fields in kind.variants():
+                    pending_types.extend(fields)
+            elif kind in checked.domains:
+                domains[kind] = list(checked.domains[kind])
+            elif kind in checked.resources:
+                terminal = checked.resources[kind]
+                if terminal is None:
+                    resources[kind] = {'trap_finalizer': None,
+                        'role': 'pending duty' if kind in checked.pending_resources else 'retained view'}
+                    if kind in checked.pending_resources:
+                        resources[kind]['view_contract'] = checked.pending_roots[kind]
+                        pending_types.append(checked.pending_roots[kind])
+                    continue
+                finalizer = terminal.text
+                resources[kind] = {'trap_finalizer': finalizer}
+                functions.add(finalizer)
 
     for name in bodies:
         fn = checked.functions[name]

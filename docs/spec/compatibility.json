@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.111",
+  "edition": "0.1-draft.112",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 122,
+  "contract_revision": 123,
   "core_reviewed_commit": "48ee9ea173ce7321427f14081b182f074b37d02d",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -5007,12 +5007,18 @@
       "status": "implemented;10 Source/context methods and22 Reference/44 native observations pass",
       "corpus": "surface/tests/records/",
       "scope": "Standalone private closed nominal numeric/Bool products, declaration-order constructor, readonlyprojection, copies/wholeassignment/explicitprivatehelper snapshots; no tag/heap/publicrecordABI.",
-      "limits": "No public/generic/nested/owner/loan/hostrecord fields or fieldassignment; first-failing-guard trace qualification separate; no minimum2x/runtime/size/proof claim.",
+      "limits": "No public/generic/owner/loan/hostrecord fields or fieldassignment; first-failing-guard trace qualification separate; no minimum2x/runtime/size/proof claim.",
       "module_extension": {
         "corpus": "surface/tests/records/modules/",
         "status": "implemented; 6 independent Source methods, 2 informed recheck controls and 24 Reference/48 native reused observations pass",
         "scope": "Private library scalar records/constructors/helpers behind public scalar wrappers, qualified record/field domains, complete linked partitions and whole-module freshness.",
         "limits": "No public record signatures/ABI, nested/owner/loan/host/generic fields or field mutation; guard-site qualification remains separate."
+      },
+      "nested_extension": {
+        "corpus": "surface/tests/records/nested/",
+        "status": "implemented; 8 Source methods, 14 Reference/28 native observations; separate informed four-level replay 2 Reference/4 native",
+        "scope": "Same-module acyclic private record fields with scalar leaves, recursive snapshots and transitive context closure. Forward declarations accepted; unused direct/mutual cycles reject S_TYPE; width beyond current256slot producer budget rejects S_LIMIT before expansion.",
+        "limits": "No outcome/owner/loan/host/generic fields, field mutation or public record ABI; no permanent two-level nesting ceiling."
       }
     }
   }

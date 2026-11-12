@@ -21,7 +21,9 @@ forecasts stay separate: nativefalse/sentinels alone are not order evidence.
 
 [Private library records](modules/README.md) now compose behind public scalar
 wrappers with canonical identities and private constructor/type/helper visibility.
-Public record signatures, generic/nested/owner/loan/host fields and field mutation
+[Nested private products](nested/README.md) now compose acyclic same-module
+records with recursive snapshot/projection/helper semantics and bounded layouts.
+Public record signatures, generic/outcome/owner/loan/host fields and field mutation
 remain deferred. Existing budgets apply without a fixed3fieldlimit.
 Public scalar entries keep the existing two-input/one-output ABI. Private helper
 context includes ordered record fields and numeric dependencies. No minimum2x,

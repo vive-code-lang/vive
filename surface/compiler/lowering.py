@@ -106,11 +106,9 @@ class Emitter:
         if isinstance(node.type.root().name, RecordType):
             return self.record_value(node, env)
         if node.kind == 'field':
-            record = node.children[0].type.root().name
-            values = self.record_value(node.children[0], env)
+            values = self.record_projection(node, env)
             result = self.slot()
-            index = [name for name, _ in record.fields].index(node.value)
-            self.emit(f'set {result} {values[index]}', token)
+            self.emit(f'set {result} {values[0]}', token)
             return result
         if node.kind in ('int', 'bool'):
             return str(int(node.value))
@@ -435,24 +433,43 @@ class Emitter:
         if node.kind == 'name':
             return env[node.binding]
         record = node.type.root().name
-        outputs = outputs or tuple(self.slot() for _ in record.fields)
-        if node.kind == 'record':
+        outputs = outputs or tuple(self.slot() for _ in range(record.width))
+        if node.kind == 'field':
+            self.copy_result(outputs, self.record_projection(node, env), node.token)
+        elif node.kind == 'record':
             snapshots = []
             # Complete and guard each argument before evaluating its successor;
             # publish no replacement field until every snapshot is ready.
             for child, (_, kind) in zip(node.children, record.fields):
                 value = self.expression(child, env)
-                saved = self.slot()
-                self.emit(f'set {saved} {value}', child.token)
-                self.guard(saved, kind, child.token)
-                snapshots.append(saved)
+                if kind in self.checked.records:
+                    saved = tuple(self.slot() for _ in value)
+                    self.copy_result(saved, value, child.token)
+                    self.guard_record(saved, self.checked.records[kind], child.token)
+                    snapshots.extend(saved)
+                else:
+                    saved = self.slot()
+                    self.emit(f'set {saved} {value}', child.token)
+                    self.guard(saved, kind, child.token)
+                    snapshots.append(saved)
             self.copy_result(outputs, snapshots, node.token)
         else:
             self.call(node, env, outputs)
         return outputs
 
+    def record_projection(self, node, env):
+        parent = node.children[0].type.root().name
+        values = self.record_value(node.children[0], env)
+        offset = 0
+        for name, kind in parent.fields:
+            width = self.checked.records[kind].width if kind in self.checked.records else 1
+            if name == node.value:
+                return values[offset:offset + width]
+            offset += width
+        raise ValueError('checked record projection is missing its declared field')
+
     def guard_record(self, values, record, token):
-        for value, (_, kind) in zip(values, record.fields):
+        for value, kind in zip(values, record.leaf_types):
             self.guard(value, kind, token)
 
     def result_value(self, node, env, outputs=None):
