@@ -37,7 +37,7 @@ def infer_outcome_inputs(checked):
             # Resolve only a complete Bool leaf. Intermediate host references
             # never become inferred Source values or helper entry contracts.
             base, count = node, 0
-            while base.kind == 'field':
+            while base.kind in ('field', 'host_index'):
                 count += 1
                 if depth + count > 64:
                     fail('S_LIMIT', 'host field path exceeds semantic expression depth 64', node.token)
@@ -45,14 +45,21 @@ def infer_outcome_inputs(checked):
             root = lookup(scopes, base.value).root().name if base.kind == 'name' else None
             if isinstance(root, HostType):
                 fields, cursor = [], node
-                while cursor.kind == 'field':
-                    fields.append(cursor.value); cursor = cursor.children[0]
+                while cursor.kind in ('field', 'host_index'):
+                    fields.append(cursor); cursor = cursor.children[0]
                 schemas = {row['name']: row for row in checked.host_schemas}
                 ty = {'kind': 'host-record', 'name': root.name}
-                for member in reversed(fields):
-                    schema = schemas.get(ty.get('name')) if ty.get('kind') == 'host-record' else None
-                    field = next((row for row in schema['fields'] if row['name'] == member), None) if schema else None
-                    ty = field['type'] if field is not None else {}
+                for offset, item in enumerate(reversed(fields)):
+                    if item.kind == 'host_index':
+                        expression(item.children[1], scopes, defer_untyped_tag=False,
+                                   depth=depth + count - offset)
+                        ty = ty.get('element', {}) if ty.get('kind') == 'host-slice' else {}
+                    elif ty.get('kind') == 'host-slice' and item.value == 'len':
+                        ty = {'kind': 'word'}
+                    else:
+                        schema = schemas.get(ty.get('name')) if ty.get('kind') == 'host-record' else None
+                        field = next((row for row in schema['fields'] if row['name'] == item.value), None) if schema else None
+                        ty = field['type'] if field is not None else {}
                 return Type('Bool' if ty == {'kind': 'bool'} else None)
             record = annotation(expression(node.children[0], scopes, depth=depth + 1).root().name)
             return Type(annotation(dict(record.fields).get(node.value)) if isinstance(record, RecordType) else None)

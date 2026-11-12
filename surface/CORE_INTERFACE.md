@@ -76,6 +76,14 @@ The [nested gate](tests/host-fields/paths/README.md) separates actual acyclic
 Reference/native objects from Source-only recursive authority/depth controls.
 No Core code/ABI/review-lock change or child-value escape grant is required.
 
+S-LIBRARY-008 adds existing host-slice length/get operations with a bounded
+indexed scalar path. Receiver-prefix cleanup covers index-expression traps and
+get refusal; successful handles clear before guards. Contextual literal positions
+reuse the Bytes u64 operand policy without new Source value types. The
+[slice gate](tests/host-fields/slices/README.md) records disclosed accessor/Source
+trap normalization and actual safe/raw original-object execution. Existing Core
+instructions/ABI/source lock remain unchanged; indexed children do not escape.
+
 ## Boundary and entry paths
 
 Surface owns source-level syntax, name resolution, semantic domains, high-level visibility, inference, diagnostics and translation. Core owns the checked procedure/control-flow language, resource transitions, host admission, runtime and native lowering. Do not bypass Core checking by generating unchecked native code or constructing admission evidence outside its intended API.

@@ -494,13 +494,22 @@ class Parser:
                 for field in parts[1:]:
                     token = Token(field, name.line, name.column, name.source)
                     left = Node('field', token, value=field, children=[left])
-        while self.accept('.'):
-            field = self.name()
-            left = Node('field', field, value=field.text, children=[left])
-        if self.experimental_byte_views and self.accept('['):
-            first=self.expression(0,depth+1);self.take('..')
-            last=self.expression(0,depth+1);self.take(']')
-            left=Node('byte_window',left.token,children=[left,first,last])
+        while True:
+            if self.accept('.'):
+                field = self.name()
+                left = Node('field', field, value=field.text, children=[left])
+            elif self.experimental_byte_views and self.accept('['):
+                first = self.expression(0, depth + 1)
+                if self.accept('..'):
+                    last = self.expression(0, depth + 1); self.take(']')
+                    left = Node('byte_window', left.token, children=[left, first, last])
+                    # Existing byte windows end this postfix phase. Only the
+                    # new index form can continue into fields or another index.
+                    break
+                self.take(']')
+                left = Node('host_index', left.token, children=[left, first])
+            else:
+                break
         while self.token.text == '?':
             left = Node('propagate', self.take(), children=[left])
         comparisons = set()

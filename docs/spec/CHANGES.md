@@ -1,5 +1,17 @@
 # Specification changes
 
+## Draft 124, contract 135 — checked host slice scalar paths
+
+S-LIBRARY-008 adds checked slice lengths and one indexed host-record scalar leaf
+per path. Explicit numeric guards/exact Bool, receiver-before-index evaluation,
+index-trap/get-refusal cleanup and reverse success clearing remain required.
+Contextual u64 literal positions add no public default; existing Bytes windows
+retain their boundary. Earlier index/slice exclusions are adopted only for this
+scalar slice; no text values/child actuals/alias/storage/escape/resources.
+VC-001/002/005/012/013/018/019 and SF-034/036 review needs no Core source/build/
+ABI/lock change. Disclosed accessor controls and informed fixture corrections
+remain separate; no native theorem, complete ordering or efficiency claim.
+
 ## Draft 123, contract 134 — checked nested host scalar paths
 
 S-LIBRARY-007 admits bounded exact host-record paths from explicit incoming

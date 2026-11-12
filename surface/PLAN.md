@@ -43,7 +43,10 @@ cost gates remain open. The [real direction policy](tests/host-fields/policy/REA
 Reference/40 safe+40 raw native using four explicitly reused histories. #349 now implements [bounded nested host paths](tests/host-fields/paths/README.md)
 after independent inputs and actual baseline-first qualification. Typed child
 handles and callback order retain the existing host ABI; traversal/indexing
-remains separate. Select broader
+remains separate. [Host slice scalar paths](tests/host-fields/slices/README.md)
+now cover checked lengths and one indexed record leaf, preserving receiver/index
+order and failure cleanup through actual baseline-first qualification. Text
+comparison and full traversal/ordering replacement remain separate. Select broader
 collection extensions against actual required operations. Do not infer ranges,
 getter purity or stable snapshots from host schemas.
 

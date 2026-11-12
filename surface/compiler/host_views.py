@@ -92,9 +92,9 @@ def field(checked, node, scopes):
 
 
 def path(checked, node, scopes, *, depth=0):
-    """Resolve a finite scalar leaf path; intermediate hosts never become values."""
+    """Resolve a bounded scalar path; no intermediate host becomes a value."""
     base, count = node, 0
-    while base.kind == 'field':
+    while base.kind in ('field', 'host_index'):
         count += 1
         if depth + count > 64:
             fail('S_LIMIT', 'host field path exceeds semantic expression depth 64', node.token)
@@ -105,26 +105,63 @@ def path(checked, node, scopes, *, depth=0):
     kind = binding.type.root().name
     if not isinstance(kind, HostType):
         return None
-    # Count the complete spine before allocating the descriptor.
-    fields, cursor = [], node
-    while cursor.kind == 'field':
-        fields.append(cursor)
-        cursor = cursor.children[0]
+    # Count before allocating a descriptor; closure itself is already complete.
+    spine, cursor = [], node
+    while cursor.kind in ('field', 'host_index'):
+        spine.append(cursor); cursor = cursor.children[0]
     schemas = {row['name']: row for row in checked.host_schemas}
-    host, steps = kind.name, []
-    for index, item in enumerate(reversed(fields)):
-        schema = schemas.get(host)
-        if schema is None:
-            fail('S_TYPE', f'missing checked host schema for {host}', item.token)
-        member = next((row for row in schema['fields'] if row['name'] == item.value), None)
-        if member is None:
-            fail('S_TYPE', f'unknown host field {host}.{item.value}', item.token)
-        ty = member['type']
-        steps.append((host, item.value, ty.get('name')))
-        if index == count - 1:
-            if ty not in ({'kind': 'word'}, {'kind': 'bool'}):
-                fail('S_UNSUPPORTED', 'host paths require a word or Bool leaf', item.token)
-            return binding, tuple(steps), ty['kind']
-        if ty.get('kind') != 'host-record':
-            fail('S_TYPE', 'host path intermediates require checked host records', item.token)
-        host = ty['name']
+    ty, steps, indices = {'kind': 'host-record', 'name': kind.name}, [], 0
+    indexed = []
+    complex_path = False
+    for offset, item in enumerate(reversed(spine)):
+        if item.kind == 'host_index':
+            indices += 1
+            if indices > 1:
+                fail('S_UNSUPPORTED', 'host paths admit at most one indexed element', item.token)
+            element = ty.get('element') if ty.get('kind') == 'host-slice' else None
+            if element == {'kind': 'str'}:
+                fail('S_UNSUPPORTED', 'host text indexing is outside the scalar path profile', item.token)
+            if not isinstance(element, dict) or element.get('kind') != 'host-record':
+                fail('S_TYPE', 'host indexing requires a slice of host records', item.token)
+            index = item.children[1]
+            steps.append(('index', element['name'], index))
+            indexed.append((index, depth + count - offset))
+            ty, complex_path = element, True
+        elif ty.get('kind') == 'host-slice' and item.value == 'len':
+            steps.append(('len', None, None))
+            ty, complex_path = {'kind': 'word'}, True
+        else:
+            if ty.get('kind') != 'host-record':
+                fail('S_TYPE', 'host path intermediates require checked host records', item.token)
+            host = ty['name']; schema = schemas.get(host)
+            if schema is None:
+                fail('S_TYPE', f'missing checked host schema for {host}', item.token)
+            member = next((row for row in schema['fields'] if row['name'] == item.value), None)
+            if member is None:
+                fail('S_TYPE', f'unknown host field {host}.{item.value}', item.token)
+            ty = member['type']
+            core = ('slice.' + ('str' if ty['element']['kind'] == 'str' else ty['element']['name'])
+                    if ty.get('kind') == 'host-slice' else ty.get('name', ty['kind']))
+            steps.append(('field', host, item.value, core))
+    if ty not in ({'kind': 'word'}, {'kind': 'bool'}):
+        fail('S_UNSUPPORTED', 'host paths require a word, Bool or slice length leaf', node.token)
+    from .byte_calls import MAX_POSITION
+    for index, index_depth in indexed:
+        if index.kind in ('int', 'host_position'):
+            if index.value > MAX_POSITION:
+                fail('S_CONSTANT', f'literal host position must be within 0..{MAX_POSITION}', index.token)
+            index.kind = 'host_position'
+        else:
+            checked.expression(index, scopes, index_depth)
+            actual = index.type.root().name
+            if actual is not None and actual not in checked.domains:
+                fail('S_TYPE', 'host indices require a numeric domain', index.token)
+            if not hasattr(checked, 'host_indices'):
+                checked.host_indices = []
+            checked.host_indices.append(index)
+            checked.stored.append(index)
+    if not complex_path:
+        # Preserve delivered one-hop/nested field descriptor shapes.
+        steps = [(host, member, core if core not in ('word', 'bool') else None)
+                 for _, host, member, core in steps]
+    return binding, tuple(steps), ty['kind']

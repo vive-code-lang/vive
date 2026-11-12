@@ -800,10 +800,11 @@
         "core/RustMain.lean",
         "core/bench/defradb-ordering/integration/direct/README.md",
         "surface/tests/host-fields/README.md",
-        "surface/tests/host-fields/paths/README.md"
+        "surface/tests/host-fields/paths/README.md",
+        "surface/tests/host-fields/slices/README.md"
       ],
       "acceptance": "Emit the checked graph through nativeRust export with read-only host inputs and preserve the declared exits.",
-      "limits": "Surface must supply host bindings and preserve their lifetimes. General preservation for arbitrary host projections remains open. S-LIBRARY-006 has finite one-hop word/Bool Source/Reference/native evidence; general projections, escaping/owning/mutable hosts and broader joint integration remain open. S-LIBRARY-007 separately qualifies finite nested host-record paths to word/Bool leaves; child values and indexing remain excluded."
+      "limits": "Surface must supply host bindings and preserve their lifetimes. General preservation for arbitrary host projections remains open. S-LIBRARY-006 has finite one-hop word/Bool Source/Reference/native evidence; general projections, escaping/owning/mutable hosts and broader joint integration remain open. S-LIBRARY-007 separately qualifies finite nested host-record paths to word/Bool leaves; child values and indexing remain excluded. S-LIBRARY-008 separately qualifies checked slice lengths/one indexed scalar leaf;full text/traversal and complete costs remain open."
     },
     {
       "id": "SF-035",
@@ -850,10 +851,11 @@
         "core/bench/defradb-ordering/integration/direct/README.md",
         "core/bench/defradb-slices/README.md",
         "surface/tests/host-fields/README.md",
-        "surface/tests/host-fields/paths/README.md"
+        "surface/tests/host-fields/paths/README.md",
+        "surface/tests/host-fields/slices/README.md"
       ],
       "acceptance": "Reject overlapping edits, read-only mutation and escaping loans; exercise ordering and K-means integration.",
-      "limits": "Core acceptance alone is not proof of Surface meaning preservation. S-LIBRARY-006 has finite one-hop word/Bool Source/Reference/native evidence; general projections, escaping/owning/mutable hosts and broader joint integration remain open. S-LIBRARY-007 separately qualifies finite nested host-record paths to word/Bool leaves; child values and indexing remain excluded."
+      "limits": "Core acceptance alone is not proof of Surface meaning preservation. S-LIBRARY-006 has finite one-hop word/Bool Source/Reference/native evidence; general projections, escaping/owning/mutable hosts and broader joint integration remain open. S-LIBRARY-007 separately qualifies finite nested host-record paths to word/Bool leaves; child values and indexing remain excluded. S-LIBRARY-008 separately qualifies checked slice lengths/one indexed scalar leaf;full text/traversal and complete costs remain open."
     },
     {
       "id": "SF-037",

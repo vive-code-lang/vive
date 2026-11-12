@@ -136,11 +136,21 @@ slice/text/alias/resource expansion, native theorem or whole-agent cost claim.
 The [path/policy evidence packet](tests/host-fields/paths/EVIDENCE-20261112.md)
 restores410 verified members; original/restored saved inspection passes, altered
 nested callback refuses. No target rebuild or clean-source qualification follows.
-Next #350 selects [host-slice scalar paths](tests/host-fields/slices/CONTRACT.md),
-contract7b0f7f2b4 before independent fixtures/code. It adds lengths and at most one
-indexed host-record element ending in word/Bool, with receiver-before-index order
-and failure-prefix cleanup. Existing Bytes windows and contextual u64 literal
-positions remain. No implementation yet; continue after input freeze.
+#350 now implements checked host-slice lengths and at most one indexed host-record
+scalar leaf under S-LIBRARY-008. Contract7b0f7f2b4, Sources971ff2dba, manual packet
+f35b059a4, diagnostics18ba4e5b2 and harness4003e4f9b precede production code.
+51 host methods per Python mode,23 Bytes methods,98 record methods normal and77
+units pass. Baseline-first actual runtime passes70 Reference,140 static and20
+dynamic observations each safe/raw native across50 serial O0/O3 builds.
+Disclosed Pos3 path adapters and Source Err-to-trap normalization stay charged;
+handwritten Core is a same-accessor control, not direct typed-host cost evidence.
+Original reserved-sum loop and missing-module test failures remain retained with
+explicit informed corrections. Maxliteral/corrected loop are Source-only.
+All100 owned outputs retired188,375,592 logical bytes;no Cargo/newCore build.
+Draft124/contract135 keeps Core source/ABI/review lock unchanged.
+See [the slice guide](tests/host-fields/slices/README.md). Raw packet retention is
+pending next stable batch. Continue remaining Source-owned ordering operations/
+scoped traversal;no text comparison,child values,resource or full-language claim.
 
 ## Evidence and outstanding work
 

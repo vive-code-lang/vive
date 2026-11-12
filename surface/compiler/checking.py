@@ -396,6 +396,12 @@ class Checked:
                 if (kind.root().name in self.resources and
                         fn.annotations.get(token.text) != kind.root().name):
                     fail('S_RESOURCE', 'owner inputs require an explicit resource type and access mode', token)
+        for index in getattr(self, 'host_indices', ()):
+            actual = index.type.root().name
+            if actual is None:
+                fail('S_INFERENCE', 'host index requires a determined numeric domain', index.token)
+            if actual not in self.domains:
+                fail('S_TYPE', 'host indices require a numeric domain', index.token)
         for node in self.nodes:
             name = node.type.root().name
             if name is None:
@@ -552,7 +558,9 @@ class Checked:
                 if physical == 'word':
                     fail('S_UNSUPPORTED', 'host word fields require an immediate explicit domain conversion', node.token)
                 node.binding = binding
-                if len(steps) == 1:
+                if len(steps[0]) == 4:
+                    node.kind, node.value = 'host_bool_slice', steps
+                elif len(steps) == 1:
                     host, member, _ = steps[0]
                     node.kind, node.value = 'host_bool_field', (host, member)
                 else:
@@ -569,6 +577,10 @@ class Checked:
             unify(node.type, self.named_type(dict(record.fields)[node.value], node.token), node.token)
         elif node.kind == 'bool':
             unify(node.type, Type('Bool'), node.token)
+        elif node.kind == 'host_index':
+            from .host_views import path as host_path
+            host_path(self, node, scopes, depth=depth)
+            fail('S_UNSUPPORTED', 'indexed host elements are not Source values', node.token)
         elif node.kind=='byte_window':
             fail('S_VIEW','byte windows are call-local arguments, not stored values',node.token)
         elif node.kind == 'int':
@@ -621,7 +633,9 @@ class Checked:
                     # A fused read has a post-guard domain, never a raw operand
                     # unified with that domain by deferred conversion inference.
                     domain, node.binding = node.value, binding
-                    if len(steps) == 1:
+                    if len(steps[0]) == 4:
+                        node.kind, node.value = 'host_word_slice', (domain, steps)
+                    elif len(steps) == 1:
                         host, member, _ = steps[0]
                         node.kind, node.value = 'host_word_convert', (domain, host, member)
                     else:

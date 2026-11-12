@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.123 / contract 134.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.124 / contract 135.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -109,6 +109,17 @@ and Rust call-scoped child borrows provide the boundary. The
 [finite nested-path gate](../../surface/tests/host-fields/paths/README.md) is
 separate from Source-only recursive-schema/depth admission. No Core source,
 visibility, ABI, lifetime theorem or native refinement changes.
+
+Surface S-LIBRARY-008 uses existing typed host-slice `len` and checked `get`
+with at most one indexed host-record element per Source path. Receiver callbacks
+precede index evaluation; index traps/get refusal clear the live prefix, and
+successful handles reverse-clear before terminal guards. Get refusal becomes a
+modeled Source trap, not a successful fallback. Contextual u64 literal positions
+add no Source numeric default. The [finite slice gate](../../surface/tests/host-fields/slices/README.md)
+separates actual original-object Reference/native evidence from Source-only
+literal/loop controls. Core source, ABI, visibility, source-review lock and
+proofs are unchanged; backing validity and native correspondence retain their
+existing trusted boundaries.
 
 Surface S-LIBRARY-005 selects one or two explicit synchronous host-record
 inputs from the checked public `hostView` schema catalogue. It emits existing

@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.123 / contract 134.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.124 / contract 135.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This document defines **Surface S0**, a complete candidate for discussion and conformance work. The **scalar-0** development compiler implements the bounded subset below through checked Core; the broader grammar remains a candidate, not a production syntax freeze. The root numeric frontend remains a separate executable research control. Core's implemented profiles are specified in the [companion Core specification](../../core/spec/SPEC.md).
@@ -2863,7 +2863,7 @@ helpers with authored parameter lists MUST declare every host parameter and its
 `view` access explicitly. S-CATALOG-001 separately permits private bodyless
 signatures derived from selected checked provider declarations.
 Call-site host-input inference, host construction, local storage, rebinding,
-returns and host payloads in outcomes are unsupported. S-LIBRARY-006 and S-LIBRARY-007 separately
+returns and host payloads in outcomes are unsupported. S-LIBRARY-006 through S-LIBRARY-008 separately
 admit bounded scalar and Bool field reads; other projections/conversions remain
 unsupported.
 
@@ -2943,8 +2943,9 @@ pub read(view row:host Row)->Total {
 Resolution MUST use the actual incoming binding, nominal host identity and fresh
 checked complete public schema. Source spelling or structural resemblance MUST
 NOT grant authority. Bare numeric projections, arithmetic before conversion,
-unknown/nonleaf terminal members, indexed host paths, host aliases/storage,
-mutation and resource/byte/word-span mixtures remain unsupported. S-LIBRARY-007 separately admits bounded nested paths. Ordinary
+unknown/nonleaf terminal members, host aliases/storage,
+mutation and resource/byte/word-span mixtures remain unsupported. S-LIBRARY-007 admits nested paths; S-LIBRARY-008 separately adds bounded indexed
+paths. Ordinary
 copyable Source records keep their separate rules.
 
 Both callable strategies emit existing Core `field` reads. Numeric reads are
@@ -3001,19 +3002,76 @@ backing. Existing Core admission and Rust call-scoped child-reference signatures
 retain their distinct responsibilities and trust boundaries.
 
 Paths consume the existing semantic expression-depth budget: surrounding depth
-plus field steps MUST NOT exceed64, with a fused domain conversion charged for
+plus field steps MUST NOT exceed 64, with a fused domain conversion charged for
 its child. Count the finite spine before allocating its descriptor or temporary
 slots. Existing token/slot/line budgets still apply. Complete recursive borrowed
 schemas may authorize finite paths; do not impose by-value record acyclicity or
 recursively expand a layout. Missing transitive authority still rejects. The
 recursive-schema controls are Source-only and establish no cyclic native input.
 
-Indexed/slice/text paths, aliases, escaping children, mutation and resource
-mixtures remain excluded. No Core operation, ABI, general lifetime/native theorem,
+S-LIBRARY-008 separately admits bounded slice lengths and indexed scalar leaves.
+Text values, aliases, escaping children, mutation and resource mixtures remain
+excluded. No Core operation, ABI, general lifetime/native theorem,
 physical-load or performance/token-efficiency guarantee is added. The
 [independent path corpus](../tests/host-fields/paths/README.md) separates explicitly
 reused one-hop histories, additive asymmetric/deep cases and native-only callback
 traces; both lowering strategies pass actual Core/Reference/native checks.
+
+**S-LIBRARY-008 - Checked host slice scalar paths.** An incoming-root path may
+observe the length of a checked host slice or index at most one slice of exact
+host-record elements before ending at a word, Bool or slice-length leaf:
+
+```vive
+Length(order.conditions.len)
+order.conditions[position(n)].desc
+Length(order.conditions[position(n)].fields.len)
+Item(store.rows[position(n)].value)
+```
+
+The pseudo-member `len` applies only to a checked host-slice kind, including a
+slice of strings without reading its elements. On a host record, `len` remains
+ordinary exact schema lookup. Every record edge and indexed element MUST retain
+its exact public nominal schema authority. Intermediate elements/slices MUST NOT
+become Source values, locals, results or helper actuals. More than one index in
+a single path, text elements/comparison, mutation, aliases, storage/escape and
+resource/Bytes/Words-root mixtures remain unsupported.
+
+Word and length leaves MUST be immediately converted to an explicit numeric
+domain and pass its full interval guards. Bool leaves retain exact Bool.
+A nonliteral index MUST have a determined numeric domain; indexing MUST NOT
+invent a default or infer an unannotated input's domain. Bool is a type error;
+an unresolved index is an inference error. A plain unsigned literal (including
+grouping) in `0..18446744073709551615` is a contextual physical position, matching
+the existing normal Bytes operand policy. A larger literal rejects S_CONSTANT.
+This is not a stored Source type, full-word arithmetic or permission for a
+compound untyped expression. Existing Bytes half-open windows retain their
+postfix boundary and admission rules.
+
+Evaluation proceeds through receiver field callbacks to the selected slice,
+then evaluates and snapshots the index exactly once, then performs checked get.
+An index-expression trap MUST clear the live receiver prefix before continuing
+to the enclosing trap. Get refusal MUST clear that prefix while leaving the
+selected destination vacant, then take the modeled Source trap; it MUST NOT
+publish an ordinary successful fallback. On success, all Bool/record/slice
+handles clear in reverse order BEFORE a terminal domain guard can trap. Nested
+expression cleanup retains its own obligations before enclosing prefix cleanup.
+Skipped branches perform no path read. Separate occurrences reevaluate complete
+paths; no cached receiver, getter purity or stable backing value is inferred.
+
+The existing total semantic depth 64 includes fused path/index-expression work;
+slot, token and line budgets remain unchanged. Core typed field/get/len/clear
+operations, original-object Rust slice references and the public by-value host
+entry retain their distinct admission and trust boundaries. A failed host entry
+has no Source payload. Provider backing validity and native correspondence are
+not established by Source metadata checking.
+
+The [independent slice gate](../tests/host-fields/slices/README.md) separates
+static Reference/native, reused callback controls and Source-only literal/loop
+examples. Its handwritten Core control uses disclosed path accessors; it is not
+a direct typed-host cost control. The existing-parser reserved-local correction,
+initial import-layout failure and Root test header correction remain explicit.
+No Core instruction/ABI, general traversal, native theorem, deployment/performance
+win or minimum whole-agent token-efficiency claim follows.
 
 <a id="s-catalog-001"></a>
 **S-CATALOG-001 - Private checked host projection groups.** The bounded normal

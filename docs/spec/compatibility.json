@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.123",
+  "edition": "0.1-draft.124",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 134,
+  "contract_revision": 135,
   "core_reviewed_commit": "48ee9ea173ce7321427f14081b182f074b37d02d",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -5155,6 +5155,28 @@
       "controls": "18 static rows:14 explicitly reused plus4 additive asymmetric/deep histories;2 separately native-only dynamic controls reused with path prefixes. Complete recursive authority and8-step finite paths are Source/emission-only;65steps reject.",
       "limits": "No indices/slices/text/aliases/storage/child actuals/escape/mutation/resources,purity/cache assumptions,cyclic native inputs,physical-load/speed/size/native theorem or whole-agent cost claim.",
       "companion_review": "Existing typed host field/clear/guard operations and public by-value ABI suffice;Core source/build/ABI/review lock unchanged."
+    },
+    "host_scalar_slices": {
+      "rule": "S-LIBRARY-008",
+      "features": [
+        "SF-034",
+        "SF-036"
+      ],
+      "corpus": "surface/tests/host-fields/slices/",
+      "status": "implemented;8 new/51 affected host methods per Python mode,23 Bytes compatibility methods,98 record methods normal,77 units;finite actual Core/Reference/native gate passed",
+      "counts": {
+        "reference": 70,
+        "native_static_safe": 140,
+        "native_static_raw": 140,
+        "native_dynamic_safe": 20,
+        "native_dynamic_raw": 20,
+        "builds": 50
+      },
+      "scope": "Checked slice length and at most one indexed host-record scalar leaf;receiver before index,prefix cleanup on indextrap/getrefusal,reverse-clear before guards;contextual u64 literals and existing depth/budgets.",
+      "controls": "14 frozen static cases plus2 explicitly reused native-only callback histories;handwritten Core uses same disclosed Pos3 guarded path accessors with dynamic Source Err-to-trap normalization,not direct typed-host cost control.",
+      "reviews": "Original reserved-sum loop/CASES retained;informed total spelling Source-only.Root len fixture missing module corrected without expected-code change.First flattened-import transport failure retained;isolated copy layout fixed only.",
+      "limits": "Max-u64 literal/loop Source-only;no multiple indexing/text values/comparison/child values/actuals/escape/mutation/resources,purity,physical loads,native theorem,size/speed/full ordering or whole-agent cost win.",
+      "companion_review": "Existing typed host field/get/len/clear and public by-value ABI suffice;Core source/build/ABI/review lock unchanged."
     }
   }
 }
