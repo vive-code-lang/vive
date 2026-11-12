@@ -1,0 +1,171 @@
+{
+  "schema": "ordering-captured-fields/1",
+  "status": "explicit36-case replay input freeze; Source admission is separate, new target runtime UNRUN",
+  "source": {
+    "path": "surface/tests/host-ordering/captured/candidate.vive",
+    "revision_policy": "the Git commit freezing this packet and Source together; runtime caller supplies that exact revision",
+    "entry": "run"
+  },
+  "provider": {
+    "path": "surface/tests/host-ordering/algorithm/provider.vive",
+    "revision": "c642f77a8de9e3138e9112d0a645eae759f83959",
+    "schema_host": {
+      "path": "core/bench/defradb-ordering/host.vive",
+      "revision": "062c7bfb846537c8f4d7c13666584d65e45c7fb6"
+    },
+    "scope": "same complete checked public actual schemas; all imported/provider authoring/setup cost remains charged, including unused procedures"
+  },
+  "reuse": {
+    "path": "surface/tests/host-ordering/behavior.json",
+    "revision": "4dcb3af2d02ac2090bcb9884f1c1d957494a746a",
+    "selection": "ALL36 original rows in original order, complete original order/index objects and strings",
+    "kind": "explicit replay; expected_original copied from frozen manual data, never regenerated from candidate or old receiver",
+    "new_independent_behavior_count": 0
+  },
+  "api": {
+    "module": "host_algorithm",
+    "profile": "scalar-0-readonly-host",
+    "domains": {
+      "Code": [
+        0,
+        2
+      ]
+    },
+    "sums": {
+      "Reply": [
+        [
+          "Err",
+          [
+            "Code"
+          ]
+        ],
+        [
+          "Ok",
+          [
+            "Code"
+          ]
+        ]
+      ]
+    },
+    "functions": {
+      "run": {
+        "parameters": [
+          [
+            "order",
+            {
+              "host": "Order"
+            }
+          ],
+          [
+            "index",
+            {
+              "host": "Index"
+            }
+          ]
+        ],
+        "result": "Reply",
+        "access": {
+          "order": "view",
+          "index": "view"
+        }
+      }
+    },
+    "host_closure": [
+      "Order",
+      "Condition",
+      "Index",
+      "IndexField"
+    ]
+  },
+  "private_count_domain": [
+    0,
+    4294967295
+  ],
+  "controls": {
+    "source_accessor": {
+      "path": "surface/tests/host-ordering/algorithm/source.vive",
+      "revision": "871d511da16cdbb4324d32387585447828d2b322",
+      "entry": "run"
+    },
+    "Core_same_six_accessors": {
+      "path": "surface/tests/host-ordering/algorithm/core-accessor-control.vive",
+      "revision": "7f190c8f6694c46f9f2cbb379a006c71e2e168bb",
+      "entry": "core_ordering"
+    },
+    "comparison_contract": "surface/tests/host-ordering/algorithm/comparison-plan.json",
+    "accounting_rules": "surface/tests/host-ordering/algorithm/COSTS.md",
+    "scope": "reference linked exact files, no copied or verbosity-inflated control; Core direct-typed controlB outside this initial reuse remains separately scoped"
+  },
+  "cases": [
+    {"id": "empty-both", "expected_original": {"ok": true, "code": 0}, "expected_source": {"variant": "Ok", "code": 0}, "expected_public": {"ok": true, "words": [1, 0]}},
+    {"id": "empty-order-nonempty-index", "expected_original": {"ok": true, "code": 0}, "expected_source": {"variant": "Ok", "code": 0}, "expected_public": {"ok": true, "words": [1, 0]}},
+    {"id": "missing-index-fields", "expected_original": {"ok": true, "code": 0}, "expected_source": {"variant": "Ok", "code": 0}, "expected_public": {"ok": true, "words": [1, 0]}},
+    {"id": "order-longer-than-index", "expected_original": {"ok": true, "code": 0}, "expected_source": {"variant": "Ok", "code": 0}, "expected_public": {"ok": true, "words": [1, 0]}},
+    {"id": "empty-requested-path", "expected_original": {"ok": true, "code": 0}, "expected_source": {"variant": "Ok", "code": 0}, "expected_public": {"ok": true, "words": [1, 0]}},
+    {"id": "nested-requested-path", "expected_original": {"ok": true, "code": 0}, "expected_source": {"variant": "Ok", "code": 0}, "expected_public": {"ok": true, "words": [1, 0]}},
+    {"id": "one-ascending-forward", "expected_original": {"ok": true, "code": 1}, "expected_source": {"variant": "Ok", "code": 1}, "expected_public": {"ok": true, "words": [1, 1]}},
+    {"id": "ascending-request-descending-index", "expected_original": {"ok": true, "code": 2}, "expected_source": {"variant": "Ok", "code": 2}, "expected_public": {"ok": true, "words": [1, 2]}},
+    {"id": "one-descending-forward", "expected_original": {"ok": true, "code": 1}, "expected_source": {"variant": "Ok", "code": 1}, "expected_public": {"ok": true, "words": [1, 1]}},
+    {"id": "descending-request-ascending-index", "expected_original": {"ok": true, "code": 2}, "expected_source": {"variant": "Ok", "code": 2}, "expected_public": {"ok": true, "words": [1, 2]}},
+    {"id": "mixed-absolute-directions-forward", "expected_original": {"ok": true, "code": 1}, "expected_source": {"variant": "Ok", "code": 1}, "expected_public": {"ok": true, "words": [1, 1]}},
+    {"id": "mixed-absolute-directions-reverse", "expected_original": {"ok": true, "code": 2}, "expected_source": {"variant": "Ok", "code": 2}, "expected_public": {"ok": true, "words": [1, 2]}},
+    {"id": "three-field-uniform-forward", "expected_original": {"ok": true, "code": 1}, "expected_source": {"variant": "Ok", "code": 1}, "expected_public": {"ok": true, "words": [1, 1]}},
+    {"id": "three-field-uniform-reverse", "expected_original": {"ok": true, "code": 2}, "expected_source": {"variant": "Ok", "code": 2}, "expected_public": {"ok": true, "words": [1, 2]}},
+    {"id": "mixed-relative-polarity", "expected_original": {"ok": true, "code": 0}, "expected_source": {"variant": "Ok", "code": 0}, "expected_public": {"ok": true, "words": [1, 0]}},
+    {"id": "late-relative-polarity-mismatch", "expected_original": {"ok": true, "code": 0}, "expected_source": {"variant": "Ok", "code": 0}, "expected_public": {"ok": true, "words": [1, 0]}},
+    {"id": "first-name-missing", "expected_original": {"ok": true, "code": 0}, "expected_source": {"variant": "Ok", "code": 0}, "expected_public": {"ok": true, "words": [1, 0]}},
+    {"id": "late-name-mismatch", "expected_original": {"ok": true, "code": 0}, "expected_source": {"variant": "Ok", "code": 0}, "expected_public": {"ok": true, "words": [1, 0]}},
+    {"id": "forward-ignores-index-suffix", "expected_original": {"ok": true, "code": 1}, "expected_source": {"variant": "Ok", "code": 1}, "expected_public": {"ok": true, "words": [1, 1]}},
+    {"id": "reverse-ignores-index-suffix", "expected_original": {"ok": true, "code": 2}, "expected_source": {"variant": "Ok", "code": 2}, "expected_public": {"ok": true, "words": [1, 2]}},
+    {"id": "duplicate-names-forward", "expected_original": {"ok": true, "code": 1}, "expected_source": {"variant": "Ok", "code": 1}, "expected_public": {"ok": true, "words": [1, 1]}},
+    {"id": "duplicate-names-reverse", "expected_original": {"ok": true, "code": 2}, "expected_source": {"variant": "Ok", "code": 2}, "expected_public": {"ok": true, "words": [1, 2]}},
+    {"id": "duplicate-name-second-position-mismatch", "expected_original": {"ok": true, "code": 0}, "expected_source": {"variant": "Ok", "code": 0}, "expected_public": {"ok": true, "words": [1, 0]}},
+    {"id": "duplicate-name-mixed-polarity", "expected_original": {"ok": true, "code": 0}, "expected_source": {"variant": "Ok", "code": 0}, "expected_public": {"ok": true, "words": [1, 0]}},
+    {"id": "empty-name-one-segment-match", "expected_original": {"ok": true, "code": 1}, "expected_source": {"variant": "Ok", "code": 1}, "expected_public": {"ok": true, "words": [1, 1]}},
+    {"id": "empty-name-mismatch", "expected_original": {"ok": true, "code": 0}, "expected_source": {"variant": "Ok", "code": 0}, "expected_public": {"ok": true, "words": [1, 0]}},
+    {"id": "dotted-single-segment-match", "expected_original": {"ok": true, "code": 1}, "expected_source": {"variant": "Ok", "code": 1}, "expected_public": {"ok": true, "words": [1, 1]}},
+    {"id": "dotted-name-not-first-component", "expected_original": {"ok": true, "code": 0}, "expected_source": {"variant": "Ok", "code": 0}, "expected_public": {"ok": true, "words": [1, 0]}},
+    {"id": "nested-path-not-dotted-field", "expected_original": {"ok": true, "code": 0}, "expected_source": {"variant": "Ok", "code": 0}, "expected_public": {"ok": true, "words": [1, 0]}},
+    {"id": "embedded-nul-exact-match", "expected_original": {"ok": true, "code": 1}, "expected_source": {"variant": "Ok", "code": 1}, "expected_public": {"ok": true, "words": [1, 1]}},
+    {"id": "embedded-nul-late-mismatch", "expected_original": {"ok": true, "code": 0}, "expected_source": {"variant": "Ok", "code": 0}, "expected_public": {"ok": true, "words": [1, 0]}},
+    {"id": "composed-unicode-exact-reverse", "expected_original": {"ok": true, "code": 2}, "expected_source": {"variant": "Ok", "code": 2}, "expected_public": {"ok": true, "words": [1, 2]}},
+    {"id": "decomposed-unicode-exact-forward", "expected_original": {"ok": true, "code": 1}, "expected_source": {"variant": "Ok", "code": 1}, "expected_public": {"ok": true, "words": [1, 1]}},
+    {"id": "composed-decomposed-unicode-mismatch", "expected_original": {"ok": true, "code": 0}, "expected_source": {"variant": "Ok", "code": 0}, "expected_public": {"ok": true, "words": [1, 0]}},
+    {"id": "case-sensitive-name-mismatch", "expected_original": {"ok": true, "code": 0}, "expected_source": {"variant": "Ok", "code": 0}, "expected_public": {"ok": true, "words": [1, 0]}},
+    {"id": "late-nested-path-rejection", "expected_original": {"ok": true, "code": 0}, "expected_source": {"variant": "Ok", "code": 0}, "expected_public": {"ok": true, "words": [1, 0]}}
+  ],
+  "transport": {
+    "public_success": "Reply tag1 followed by original code0/1/2; Err tag0 remains declared but no Err return exists in candidate",
+    "trap": "private Source failure, no public payload; by-value inactive words are not SourceErr0/Ok0",
+    "unicode": "preserve original strings/NUL/Unicode, use direct UTF8 JSON tape after issue352 rather than invalid surrogate transport; native construction must preserve exact bytes",
+    "native": "original Rust Order/Index objects, safe/raw checked public host entry; review actual two-output carrier before observer"
+  },
+  "qualification_premises": [
+    "stable immutable field-only projections and complete live backing for the synchronous call",
+    "all queried Order/Index/path lengths within Count0..u32MAX; only exact original36 finite small inputs",
+    "captured Order/Index slice callbacks occur once in Source prefix order, including empty-order path; do not claim full retained-Core callback parity",
+    "Condition.fields is reread by separate path-length/text expressions; no cached child values or callback-purity proof",
+    "i<n remains arithmetic only; checked gets and domain guards remain"
+  ],
+  "exclusions": [
+    "no getter ordinaryErr0/refusal/oversized-domain/control-provider parity; direct get/domain traps remain outer failures",
+    "no arbitrary callback mutation or snapshot/coherence/purity assumption",
+    "no indexed/block-local/text capture, child actuals, new language/compiler/Core/ABI changes",
+    "no full retained-Core ordering/database parity or token/speed/binary/no-copy/native theorem"
+  ],
+  "next": "Root checks selected API/ABI and actual Core, then reruns exact original36 Reference/native inputs against unchanged pinned controls; no new control wrapper or fabricated histories.",
+  "predecessor": {
+    "packet": "surface/tests/host-ordering/fields/CASES.json",
+    "revision": "e640f6cb2a4a25cc0e1ff28f5cf2c7788d6cb17f",
+    "kind": "exact original36 manual mapping reuse; not new independent behavior"
+  },
+  "capture_contract": {
+    "feature_revision": "c92b295c7",
+    "initializers": [
+      "view conditions := order.conditions;",
+      "view fields := index.fields;"
+    ],
+    "schedule": "Capture conditions then fields once before numeric guards/empty return; all later root paths reuse descriptors. Condition.fields and leaf/text accesses still evaluate at each authored occurrence.",
+    "lifetime": "function scope LIFO trap/return; loop exits retain captures; not a deep value snapshot or purity assumption"
+  }
+}
