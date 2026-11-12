@@ -7,6 +7,9 @@ cli.add_argument('--packet',type=Path,default=Path(__file__).resolve().parent);c
 args=cli.parse_args();R=Path(__file__).resolve().parents[3];C=R/'core';P=args.packet.resolve();O=args.output.resolve();O.mkdir(exist_ok=False)
 lake=args.lake.resolve();env={**os.environ,'PATH':str(lake.parent)+os.pathsep+os.environ['PATH']};cc=shutil.which('clang')
 packet=json.loads((P/'CASES.json').read_text());report={'status':'running','base':subprocess.check_output(['git','rev-parse','HEAD'],text=True).strip(),'working_changes':subprocess.check_output(['git','status','--porcelain'],text=True).splitlines(),'commands':[],'observations':[],'first_failure':None}
+units = packet.get('accepted') or [
+ {'id':Path(source).stem,'source':source,'files':{'source.vive':source}}
+ for source in dict.fromkeys(row['source'] for row in packet['behaviors'])]
 def save():(O/'report.json').write_text(json.dumps(report,indent=2)+'\n')
 def run(label,argv,stdin=None):
  p=subprocess.run(list(map(str,argv)),cwd=C,env=env,input=stdin,text=True,capture_output=True,timeout=180)
@@ -16,8 +19,13 @@ def run(label,argv,stdin=None):
  return p.stdout
 try:
  for strategy in ('inline','shared'):
-  for source in dict.fromkeys(row['source'] for row in packet['behaviors']):
-   histories=[row for row in packet['behaviors'] if row['source']==source];label=strategy+'-'+Path(source).stem;folder=O/label;folder.mkdir();shutil.copyfile(P/source,folder/'source.vive');core=folder/'lowered.vive'
+  for unit in units:
+   histories=[row for row in packet['behaviors'] if
+              (row.get('accepted')==unit['id'] if 'accepted' in packet else row['source']==unit['source'])]
+   if not histories:raise ValueError('unit has no behavior histories: '+unit['id'])
+   label=strategy+'-'+unit['id'];folder=O/label;folder.mkdir()
+   for destination,source in unit['files'].items():shutil.copyfile(P/source,folder/destination)
+   core=folder/'lowered.vive'
    run(label+'-emit',[sys.executable,'-B',R/'surface/vive','emit-core-export',folder/'source.vive','--entry','run','--calls',strategy,'--output',core])
    run(label+'-check',[C/'.lake/build/bin/vive','check',core])
    operands=[','.join(map(str,row['inputs']))+'/-1' for row in histories]
