@@ -85,7 +85,14 @@ class ByteModules(unittest.TestCase):
    with self.subTest(case=row['id']):
     with self.assertRaises(Diagnostic) as caught:
      with self.checked(files_for(self.cases),**kw):pass
-    self.assertEqual(caught.exception.code,row['proposed_code'])
+    # Exact frozen CONTROL program has an earlier existing window-parser fence.
+    expected='S_SYNTAX' if row['id']=='N13-raw-control-profile' else row['proposed_code']
+    if row['id']=='N13-raw-control-profile':self.assertEqual(row['proposed_code'],'S_UNSUPPORTED')
+    self.assertEqual(caught.exception.code,expected)
+ def test_informed_no_window_raw_count_view_reaches_existing_profile_fence(self):
+  source=(HERE/'informed/raw-no-window.vive').read_text()
+  with self.assertRaises(Diagnostic) as caught:Checked(source,source_profile=SourceProfile.CONTROL)
+  self.assertEqual(caught.exception.code,'S_UNSUPPORTED')
  def test_scalar_named_Bytes_import_preserves_lexical_value_identity(self):
   row=self.cases['legacy_scalar_shadow']
   for profile in [SourceProfile.CONTROL,SourceProfile.READONLY_BYTES]:

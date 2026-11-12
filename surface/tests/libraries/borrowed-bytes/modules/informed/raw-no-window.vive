@@ -1,0 +1,6 @@
+module raw_count_view;
+domain Count=0..9;
+pub run(view input:Bytes,n:Count)->Count {
+    for i in 0..n {}
+    return n;
+}
