@@ -2,7 +2,7 @@
   "schema_version": 2,
   "layer": "Surface",
   "owner": "Shahzad team",
-  "phase": "s2-private-scalar-records",
+  "phase": "s2-checked-host-scalar-fields",
   "implementation_status": "scalar-0-development-subset",
   "implemented_surface_features": [
     "bounded nonnegative nominal domains and Bool",
@@ -59,7 +59,8 @@
     "Private mixed named scalar/Bool/record payloads retain0..3 logical fields with bounded cumulative leaf intervals, snapshots and exact nominality (S-OUTCOME-010).",
     "Closed public mixed named-outcome Source contracts with canonical logical API/context closure and compound native S_ENTRY; existing scalar ABI/budgets retained (S-OUTCOME-011).",
     "Copyable record-valued Result errors with exact nominal full-fault ? forwarding across different success widths; private/closed public Source-only signatures and unchanged scalar-error ABI (S-OUTCOME-012).",
-    "Refutable Result/named copyable record payload bindings retain canonical types, snapshots, logical arity, terminal scope and actual mixed-using exclusions (S-OUTCOME-013)."
+    "Refutable Result/named copyable record payload bindings retain canonical types, snapshots, logical arity, terminal scope and actual mixed-using exclusions (S-OUTCOME-013).",
+    "Checked one-hop host word fields under immediate explicit numeric-domain conversion, exact Bool projections and original observable Rust Host callbacks (S-LIBRARY-006)."
   ],
   "entry_document": "surface/README.md",
   "plan": "surface/PLAN.md",
@@ -68,7 +69,7 @@
   "research_map": "surface/RESEARCH.md",
   "reviewed_core_revision": "48ee9ea173ce7321427f14081b182f074b37d02d",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Select closed Source module contracts for record-bearing outcomes, preserving private visibility, explicit public signatures and native scalar ABI.",
+  "next_milestone": "Qualify a Source-owned host policy using the checked one-hop field connector; preserve independent baseline and broader host/cost gates.",
   "milestones": [
     {
       "id": "S0",
@@ -225,8 +226,8 @@
     "new_evidence_scope": "Finite standalone and callable scalar reference/native conformance; no new theorem, agent-token or deployment-win claim"
   },
   "specifications": {
-    "edition": "0.1-draft.121",
-    "contract_revision": 132,
+    "edition": "0.1-draft.122",
+    "contract_revision": 133,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
@@ -603,10 +604,7 @@
     "published_checkpoint": "4b3d54d4fac326918f6f95aabc42b530490cfff5",
     "summary": "Closed copyable records, bindings and private/public Source record-outcome contracts pass independent Source and actual Core/Reference/native gates. Broader SF-007, resources/concurrency and full agent costs remain open.",
     "next_design": "surface/PLAN.md",
-    "next": [
-      "Coordinate #74 host-field assumptions with Core owner and freeze one-hop checked scalar/Bool projection contract",
-      "Keep explicit numeric domains, existing host ABI and authority; no physical load-count promise"
-    ],
+    "next": "Publish checked host scalar fields, then qualify a Source-owned policy using them.",
     "qualified_code_checkpoint": "2b1c6898e07a044fd93dc64ef34be2336d3194f0",
     "public_inspection_signature_context": {
       "command": "./surface/vive edit inspect FILE --entry NAME --core-library PROVIDER --context",
@@ -1185,10 +1183,27 @@
     "host_field_candidate": {
       "parent_issue": "https://github.com/vive-code-lang/vive/issues/74",
       "contract": "surface/tests/host-fields/CONTRACT.md",
-      "status": "selected; independent literal controls pending; no new implementation",
+      "status": "finite Source/Core/Reference/native gate passed; spec/checkpoint integration",
       "coordination": "Core-host design broadcast sent; no Core edit/ABI change or fresh owner acknowledgement implied",
       "scope": "Existing incoming whole roots, explicit numeric domain conversion for word leaf, exact Bool; no nesting/indices/strings/slices/mutation/resource mix/host intermediates",
-      "observer": "Lawful stable-return Host callback trace differs from physical load counts; Reference compares values only"
+      "observer": "Lawful stable-return Host callback trace differs from physical load counts; Reference compares values only",
+      "issue": "https://github.com/vive-code-lang/vive/issues/348",
+      "qualification": "0.1-draft.122",
+      "summary": "surface/tests/host-fields/README.md",
+      "counts": {
+        "new_methods": 8,
+        "host_methods_per_python_mode": 35,
+        "record_methods_normal": 98,
+        "unit_methods": 77,
+        "Reference": 70,
+        "native_static_safe": 140,
+        "native_static_raw": 140,
+        "native_dynamic_safe": 20,
+        "native_dynamic_raw": 20,
+        "serial_builds": 20
+      },
+      "cleanup": "40 owned native outputs removed;74613592 summed logical bytes; shared Core cache retained",
+      "retention": "Raw receipts preserved locally; milestone release retention pending"
     }
   },
   "history": {

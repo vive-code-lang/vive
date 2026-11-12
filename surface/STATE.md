@@ -106,11 +106,19 @@ The separate [effect actor](tests/records/patterns/actor/README.md) now passes6
 Reference/12 native observations with match/pattern8 and admitted duplicate9,
 one Reference allocation and empty heap after release. No profile/code change.
 The [pattern milestone](tests/records/PATTERNS-20261112.md) now retains954 verified
-release members and seven original/restored saved reports. Next coordinate one-hop
-checked host fields under
-#74. Numeric reads require explicit domains; Bool remains Bool. Runtime
-call-count generality, nested/owning/host/generic fields, native compound ABI and
-whole-agent minimum2x/full deployment gates remain open.
+release members and seven original/restored saved reports. #348 now implements checked one-hop host word/Bool reads under S-LIBRARY-006.
+Eight new component methods,35 affected host methods per Python mode,98 normal
+record methods and77 units pass. Accessor/direct-Core baselines precede candidate;
+aggregate70 Reference,140 static safe/140 raw native and20 dynamic safe/20 raw
+observations pass across20 serial O0/O3 builds. Eight selected API outputs match
+frozen closure/fingerprints; four informed loop/import cases have Core admission
+only. Public host ABI remains by-value, so original sentinel forecasts stay
+retained but inapplicable. Callback traces are not machine-load counts.
+Draft122/contract133 keeps Core source/build/ABI/review lock unchanged. All40
+owned native outputs were removed (74,613,592 logical bytes); no Cargo cache was
+created. See [host-field gate](tests/host-fields/README.md). Raw receipts await
+milestone release retention. #74 remains open for broader policies/traversal and
+complete costs. Next qualify a bounded Source policy using these field reads.
 
 ## Evidence and outstanding work
 

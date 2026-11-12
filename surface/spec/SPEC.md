@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.121 / contract 132.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.122 / contract 133.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This document defines **Surface S0**, a complete candidate for discussion and conformance work. The **scalar-0** development compiler implements the bounded subset below through checked Core; the broader grammar remains a candidate, not a production syntax freeze. The root numeric frontend remains a separate executable research control. Core's implemented profiles are specified in the [companion Core specification](../../core/spec/SPEC.md).
@@ -81,7 +81,8 @@ Three binding variants now pass 24 exact refusals with preserved products,
 eight Core admissions/eight snapshots and one separate direct-Core full-word
 Reference ordinary error; no Source runtime or native observation is added.
 Broader wrong-policy, backend-extension and complete cost gates remain open; four earlier admitted cases have admission-only evidence. Parsing or checking
-does not grant construction, field access or native target authority. The
+does not grant construction or native target authority; bounded direct fields
+require S-LIBRARY-006. The
 [frozen trial and baseline](../tests/host-ordering/README.md) remain distinct from
 this implementation and from the earlier Core-only runtime controls.
 
@@ -2861,8 +2862,10 @@ named `Record` and `host Record` remain distinct. Public functions and private
 helpers with authored parameter lists MUST declare every host parameter and its
 `view` access explicitly. S-CATALOG-001 separately permits private bodyless
 signatures derived from selected checked provider declarations.
-Call-site host-input inference, host construction, field projection, conversion, local storage,
-rebinding, returns and host payloads in outcomes are unsupported.
+Call-site host-input inference, host construction, local storage, rebinding,
+returns and host payloads in outcomes are unsupported. S-LIBRARY-006 separately
+admits bounded scalar and Bool field reads; other projections/conversions remain
+unsupported.
 
 Each function admits at most two whole incoming host roots. A call MUST name
 the incoming bindings directly and MUST NOT repeat one binding for two host
@@ -2878,8 +2881,8 @@ fields. Missing, false or malformed old-tool markers MUST NOT grant authority.
 Ordinary or opaque nominals do not become host records through structural
 matching. Supported fields are Core word, Bool, text, host records and read-only
 slices of text or host records. Field and provider declaration order are kept.
-Neither `constructible` nor the host marker grants Source packing or field
-access. Metadata validation does not authenticate an arbitrary forged reply.
+Neither `constructible` nor the host marker alone grants Source packing or
+field access; S-LIBRARY-006 requires an actual incoming binding and checked schema. Metadata validation does not authenticate an arbitrary forged reply.
 
 A private exact-name provider prototype may return a named scalar `Ok`/`Err`
 outcome with zero to three payloads on each exit. Host input names and exact
@@ -2918,6 +2921,50 @@ publication. Core's independent C host profiles are unchanged. Core checking,
 selected backend admission and real execution remain separate requirements;
 Source checking does not establish getter purity, snapshot stability, native
 correctness or a performance/token-efficiency result.
+
+**S-LIBRARY-006 - Checked one-hop host scalar reads.** An explicit incoming
+`view row:host Row` may project an immediate public Core word or Bool field from
+its checked S-LIBRARY-005 schema. A word projection MUST be the immediate operand
+of an explicit numeric domain conversion, as in `Count(row.value)`. The compiler
+checks the complete domain interval at the read site. A raw host word supplies no
+Source default, inferred range or length contract. A Bool projection, as in
+`row.ready`, has exact Bool type and follows existing Bool conversion rules.
+
+```vive
+pub domain Count = 2..17;
+pub domain Total = 0..63;
+pub read(view row:host Row)->Total {
+  value := Count(row.value);
+  if row.ready { return Total(value) + 1; }
+  return Total(value);
+}
+```
+
+Resolution MUST use the actual incoming binding, nominal host identity and fresh
+checked complete public schema. Source spelling or structural resemblance MUST
+NOT grant authority. Bare numeric projections, arithmetic before conversion,
+unknown/nonleaf members, nested or indexed host paths, host aliases/storage,
+mutation and resource/byte/word-span mixtures remain unsupported. Ordinary
+copyable Source records keep their separate rules.
+
+Both callable strategies emit existing Core `field` reads. Numeric reads are
+followed by explicit interval guards. Bool reads use a typed temporary,
+`bool-word` and immediate temporary clearing; they are not scalar-initialized.
+A skipped Source branch performs no field read. Repeated authored reads remain
+separate checked reads; prior domain admission does not guard a later read.
+Where the existing Rust Host mapping invokes callbacks, their order and effects
+remain observable. Neither a checked schema nor a read-only view implies getter
+purity or stable values. Callback counts are distinct from physical machine
+loads. Whole-root lifetime, helper forwarding, API closure and target restrictions
+remain those of S-LIBRARY-005.
+
+The existing `nativeC bind-rust` host entry returns a by-value status/result
+carrier. A failed entry has no Source result; the observed inactive zero word
+is not a published payload. The independent
+[host-field corpus](../tests/host-fields/README.md) separates static Reference
+values, safe Rust results and actual raw carriers from native-only dynamic
+callback histories. This adds no Core instruction/ABI, general host projection,
+native-refinement proof or efficiency guarantee.
 
 <a id="s-catalog-001"></a>
 **S-CATALOG-001 - Private checked host projection groups.** The bounded normal

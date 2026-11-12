@@ -79,3 +79,27 @@ def argument(checked, node, expected, scopes):
     if binding.type.root().name != expected:
         fail('S_TYPE', f'host argument requires exact {expected}', node.token)
     node.binding, node.type = binding, Type(expected)
+
+
+def field(checked, node, scopes):
+    """Resolve one incoming host leaf by actual binding and checked schema.
+
+    None leaves ordinary Source record projection with its existing checker.
+    This descriptor grants no raw numeric domain and no host purity fact.
+    """
+    if node.kind != 'field' or node.children[0].kind != 'name':
+        return None
+    base = node.children[0]
+    binding = checked.lookup(scopes, base)
+    kind = binding.type.root().name
+    if not isinstance(kind, HostType):
+        return None
+    schema = next((row for row in checked.host_schemas if row['name'] == kind.name), None)
+    if schema is None:
+        fail('S_TYPE', f'missing checked host schema for {kind.name}', base.token)
+    member = next((row for row in schema['fields'] if row['name'] == node.value), None)
+    if member is None:
+        fail('S_TYPE', f'unknown host field {kind.name}.{node.value}', node.token)
+    if member['type'] not in ({'kind': 'word'}, {'kind': 'bool'}):
+        fail('S_UNSUPPORTED', 'host fields admit direct word or Bool leaves only', node.token)
+    return binding, kind.name, node.value, member['type']['kind']

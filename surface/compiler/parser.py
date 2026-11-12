@@ -52,7 +52,7 @@ class Parser:
         self.experimental_byte_views = experimental_byte_views
         self.imports, self.public, self.declaration_tokens = [], set(), {}
         self.records = {}
-        self.record_syntax = any(token.text == 'record' for token in self.tokens)
+        self.record_syntax = any(token.text in ('record', 'host') for token in self.tokens)
         self.sums = {}
         self.sum_tokens = {}
         self.resources = {}

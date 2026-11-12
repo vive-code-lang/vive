@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.121 / contract 132.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.122 / contract 133.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -88,6 +88,18 @@ now records Source/Core/Reference/native, host, editor and counterexample gates
 separately from the earlier Core-only controls. The existing Core operation/ABI
 and proof boundaries remain unchanged; finite integration is not a new native
 refinement theorem or production syntax freeze.
+
+Surface S-LIBRARY-006 additionally translates one-hop checked word/Bool fields
+from explicit incoming roots into existing `field`, domain guards and typed Bool
+conversion/clearing operations. Source requires an immediate numeric domain
+conversion for raw words. Actual Rust Host callbacks retain their observable
+read order; read-only types grant no purity or stable-value assumption. The
+public host entry keeps its by-value status/result carrier, including inactive
+zero on failure rather than a caller-output sentinel. The
+[finite host-field gate](../../surface/tests/host-fields/README.md) separates
+Reference values from safe/raw native and dynamic callback observations. No Core
+source, ABI, admission or theorem changes; no native correctness or physical-load
+claim follows.
 
 Surface S-LIBRARY-005 selects one or two explicit synchronous host-record
 inputs from the checked public `hostView` schema catalogue. It emits existing

@@ -447,7 +447,8 @@ class Graph:
                     value.value = member(module, spelling, value.token, category)
                 elif value.kind == 'name' and '.' in value.value:
                     parts = value.value.split('.')
-                    if records and parts[0] not in module.imports:
+                    if (records or any(isinstance(kind, HostType) for fn in module.functions.values()
+                                       for kind in fn.annotations.values())) and parts[0] not in module.imports:
                         # An importer need not declare a record to project a
                         # local value. Preserve ordinary import-qualified names
                         # and calls; the type checker decides whether this local

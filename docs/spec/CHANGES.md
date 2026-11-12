@@ -1,5 +1,17 @@
 # Specification changes
 
+## Draft 122, contract 133 — checked one-hop host scalar reads
+
+S-LIBRARY-006 admits immediate explicit numeric-domain conversion of a checked
+host word field and exact Bool reads from incoming host roots. Fresh nominal
+schema authority, domain guards, callback order, typed Bool clearing and existing
+whole-root/target restrictions remain explicit. S-LIBRARY-005's blanket field
+exclusion is adopted only for this bounded slice. VC-001/002/005/012/013/018/019
+and SF-034/036 review requires no Core source/build/ABI/lock change. The public
+host ABI remains by-value: original caller-sentinel predictions are retained but
+inapplicable, not silently made passing. Static values and native-only callback
+controls are separate; no general lifetime/native theorem or efficiency claim.
+
 ## Draft 121, contract 132 — copyable record payload patterns
 
 S-OUTCOME-013 extends existing refutable binding syntax to exact copyable record

@@ -3,7 +3,7 @@
 This pass supplies missing private input facts; the ordinary semantic checker
 still checks every use, constructor, conflict and ownership obligation.
 """
-from .model import OutcomeType, RecordType, ResultType, Type, fail, unify
+from .model import HostType, OutcomeType, RecordType, ResultType, Type, fail, unify
 
 
 def infer_outcome_inputs(checked):
@@ -35,6 +35,10 @@ def infer_outcome_inputs(checked):
             return kind
         if node.kind == 'field':
             record = annotation(expression(node.children[0], scopes, depth=depth + 1).root().name)
+            if isinstance(record, HostType):
+                schema = next((row for row in checked.host_schemas if row['name'] == record.name), None)
+                member = next((row for row in schema['fields'] if row['name'] == node.value), None) if schema else None
+                return Type('Bool' if member is not None and member['type'] == {'kind': 'bool'} else None)
             return Type(annotation(dict(record.fields).get(node.value)) if isinstance(record, RecordType) else None)
         if node.kind == 'call':
             if isinstance(expected, OutcomeType) and expected.payloads(node.constructor_name) is not None:

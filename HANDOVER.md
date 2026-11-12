@@ -49,6 +49,15 @@ required independent tests and shared semantic checks.
   approved Golden Swing identity and Butter & Ink palette; no visual work is
   needed for the next feature.
 
+## Latest resume point — November 12, host fields
+
+#348 passes the finite Source/Core/Reference/native gate for S-LIBRARY-006.
+See [current state](surface/STATE.md) and [host-field corpus](surface/tests/host-fields/README.md).
+Paired draft122/contract133 retains Core source/build/ABI/review lock unchanged.
+Next qualify a Source-owned host policy using checked field reads; #74 and full
+language/agent-cost gates remain open. Historical sections below are retained
+context, not tasks to repeat. No pause is active.
+
 ## 4. Current state
 
 Count loops now compose with defining-module opaque resource retained-edit

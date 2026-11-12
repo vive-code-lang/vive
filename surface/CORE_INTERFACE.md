@@ -59,6 +59,16 @@ Rust ordering qualification remains pending. Source grammar, value snapshots, pa
 public host schemas and ABI remain compatible; no direct Surface field syntax
 or host purity/lifetime/native theorem follows.
 
+## Checked direct host scalar fields
+
+S-LIBRARY-006 now uses existing Core `field` reads from explicit incoming host
+roots. Word reads require immediate named-domain guards; Bool reads use typed
+temporaries and existing conversion/clearing. Fresh complete nominal schemas
+remain authoritative. The [finite field gate](tests/host-fields/README.md)
+separates static Reference values and safe/raw by-value native outputs from
+dynamic callback traces. Getter purity, stable values and physical load counts
+are not inferred. This Source extension changes no Core code/ABI/review lock.
+
 ## Boundary and entry paths
 
 Surface owns source-level syntax, name resolution, semantic domains, high-level visibility, inference, diagnostics and translation. Core owns the checked procedure/control-flow language, resource transitions, host admission, runtime and native lowering. Do not bypass Core checking by generating unchecked native code or constructing admission evidence outside its intended API.

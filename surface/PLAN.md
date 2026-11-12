@@ -34,14 +34,15 @@ and incomplete-transport controls. [Copyable record patterns](tests/records/patt
 now reduce match scaffolding under existing terminal/snapshot/scope rules.
 Separate Source-only and runtime cohorts remain explicit. The [vector effect discriminator](tests/records/patterns/actor/README.md) now passes
 6 Reference/12 native under existing admission. The [stable milestone](tests/records/PATTERNS-20261112.md)
-now restores954 members exactly. Next coordinate checked direct host scalar/Bool
-fields under #74, preserving
-explicit numeric boundaries and existing borrowed-host ABI. The selected
-[one-hop contract](tests/host-fields/CONTRACT.md) requires immediate named numeric
-conversion, exact Bool, checked public schema authority and original Host callback
-effects. No inferred range/default, nesting, mutation or resource mixture is added.
-Matched direct-Core/accessor/native Rust controls precede implementation. Native record transport, nested
-outcomes and owning/generic fields remain separate.
+now restores954 members exactly. [Checked one-hop host reads](tests/host-fields/README.md)
+now pass independent component/Core/Reference/native gates under #348/#74.
+Explicit numeric-domain guards, exact Bool and observable Host callbacks retain
+the existing by-value host ABI. Static, safe/raw and native-only dynamic cohorts
+remain separate. Nested/owning/generic/native compound transport and complete
+cost gates remain open. Next use this bounded connector in a Source-owned host
+policy with an independent behavior baseline, then select any broader traversal
+or collection extension against actual required operations. Do not infer ranges,
+getter purity or stable snapshots from host schemas.
 
 Keep implementation moving in small cohesive Conventional Commits. Use focused
 correctness/full-flow checks during work and batch broader evidence/audits at
