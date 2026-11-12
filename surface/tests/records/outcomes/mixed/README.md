@@ -20,7 +20,7 @@ plus77 unit tests. Actual inline/shared replay passes34 Reference/68 native
 observations at O0/O2. The [adoption and diagnostic review](ADOPTION.md) retains
 historical exclusions and the first N02 forecast mismatch; scalar match errors
 use the established S_MATCH category. No behavior value or original CASES changed.
-Core code/build/ABI/source lock are unchanged; raw receipts await the next batch.
+Core code/build/ABI/source lock are unchanged; [raw receipts](../../OUTCOMES-20261112.md) now restore exactly.
 
 ```sh
 .venv/bin/python -B -m unittest surface.tests.component.test_mixed_record_outcomes

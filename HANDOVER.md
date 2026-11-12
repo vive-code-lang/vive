@@ -123,8 +123,10 @@ methods,24Ref/48native reused rows and separate informed scalar Result8/16;
 its observer baseline passes6/12.40 normal/99 optimized/77 unit methods and
 draft117/contract128 pass. #343 private mixed fields now pass7 blind Source
 methods plus1 informed regression,34Ref/68native17manual rows,74 focused tests
-per mode and77units; draft118/contract129 passes without Core changes. Next retain
-batched #341–343 evidence then select public mixed Source contracts. Native
+per mode and77units; draft118/contract129 passes without Core changes. Batched
+#341–343 evidence restores729 members/seven saved reports exactly; see
+[saved outcome evidence](surface/tests/records/OUTCOMES-20261112.md). Next select
+public mixed Source contracts. Native
 record ABI, nested outcomes and resource fields remain separate. The earlier636-member record milestone is verified in release assets.
 [STATE.md](surface/STATE.md) is
 the concise current resume guide; earlier state remains in Git `0829b6938`.

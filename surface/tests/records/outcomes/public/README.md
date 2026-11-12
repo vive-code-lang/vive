@@ -22,8 +22,7 @@ Seven independent Source methods pass; focused checks pass40 normal,99 optimized
 and77 unit methods. Actual inline/shared Surface → Core → Reference/native replay
 passes24 Reference/48 native main observations at O0/O2. The separate informed
 scalar Result entry passes8/16; its no-record observer baseline passes6/12.
-Core code/build/ABI/source lock are unchanged. Raw development receipts are kept
-locally until the next stable evidence batch; these runs are finite development
+Core code/build/ABI/source lock are unchanged. [Raw development receipts](../../OUTCOMES-20261112.md) restore exactly; these are finite development
 checks, not an exact clean-source qualification.
 
 ```sh

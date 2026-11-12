@@ -596,12 +596,11 @@
       "Broader resource/concurrency/host/native and complete deployment guarantees remain separate gates.",
       "Normal public promotion must use owned Git per-body/interface observations, preserving exact-byte association and selected Git/runtime trust; no custom normal identity algorithm."
     ],
-    "status": "#343 private mixed copyable outcome payloads pass; publishing focused implementation",
-    "published_checkpoint": "eed33c68b019af8660a7125e4cb853117c29e9b4",
+    "status": "#343 published; record/outcome evidence retained; public mixed Source contract selected",
+    "published_checkpoint": "576112a996da3f1a20d04c786961432af4314054",
     "summary": "Closed copyable records, bindings and private/public Source record-outcome contracts pass independent Source and actual Core/Reference/native gates. Broader SF-007, resources/concurrency and full agent costs remain open.",
     "next_design": "surface/PLAN.md",
     "next": [
-      "Publish batched #341\u2013343 raw receipts at this stable value-composition milestone",
       "Select closed public mixed Source module contracts with transitive visibility and native S_ENTRY",
       "Continue broader SF-007/resource/concurrency integration and independent full-flow gates; minimum2x whole-agent costs remain open"
     ],
@@ -1136,6 +1135,11 @@
       "scope": "Private named0..3 logical fields, bounded cumulative scalar-leaf widths, snapshots/wholeassignment/helper inference. Public mixed remains excluded.",
       "review": "Original private N08 explicitly adopted; public N07 remains refused. N02 historical S_ARITY forecast preserved with S_MATCH scalar-control review.",
       "compatibility": "Core source/build/ABI/source lock unchanged. No raw-padding/native theorem/efficiency claim."
+    },
+    "record_outcome_retention": {
+      "summary": "surface/tests/records/OUTCOMES-20261112.md",
+      "retention": "record-outcome-milestone:729 members,1370775 raw bytes downloaded/byte/mode-compared; seven original/restored saved reports pass under optimized Python; altered Reference value refuses",
+      "scope": "#341\u2013343 development runs retain actual bases/dirty paths, first layout failure and diagnostic forecasts; no target rerun or clean-source qualification"
     }
   },
   "history": {

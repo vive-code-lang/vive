@@ -74,7 +74,9 @@ before expansion. Original private N08 adoption and N02 diagnostic review retain
 all frozen CASES; public N07 stays refused. Draft118/contract129 passes without
 Core source/build/ABI/source-lock changes. See [mixed payloads](tests/records/outcomes/mixed/README.md).
 
-Next retain batched #341–343 evidence, then select closed public mixed Source
+Batched [outcome evidence](tests/records/OUTCOMES-20261112.md) now restores729
+members exactly, with seven original/restored saved reports passing. Next select
+closed public mixed Source
 contracts. Native record ABI, record errors, nested outcomes and owning/generic
 fields remain separate.
 
@@ -83,7 +85,8 @@ fields remain separate.
 The [resource milestone](tests/resources/MILESTONE-20261112.md) retains #332–334
 with verified private release restoration. The [record milestone](tests/records/MILESTONE-20261112.md) retains636 verified
 release members for scalar/library/nested work with offline saved-row checks.
-New private-input inference receipts remain local for the next evidence batch. Native
+The [composition milestone](tests/records/COMPOSITION-20261112.md) retains969
+members for #338–340, and the outcome milestone retains #341–343. Native
 executables were retired; no Rust outputs were produced. Shared Core Lean cache
 is retained for active consumers. Historical capsules/custody tooling and earlier
 host/resource qualifications remain distinct; do not rerun them as prerequisites
