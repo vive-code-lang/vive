@@ -1,5 +1,15 @@
 # Specification changes
 
+## Draft 105, contract 116 — opaque-helper count composition
+
+Surface expands S-ITER-002 to defining-module retained-edit helpers for one
+S-MODULE-005 opaque resource family/provider. Complete linked declarations are
+revalidated; visibility, exact custody, endpoint capture and existing exclusions
+remain. VC-002/004/012 were reviewed together. Core uses the same operations,
+exit masks and ABI; its reviewed source lock is unchanged. Existing standalone
+programs retain their behavior. This expands admission, not Source grammar.
+
+
 ## Provider inspection signature context — no edition change
 
 Surface's opt-in `edit inspect --context --core-library FILE` exposes the existing

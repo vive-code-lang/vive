@@ -7,19 +7,24 @@ in `.local/`. Work on main with small Conventional Commits; preserve teammates'
 commits and qualification holds. Full earlier context remains in the immutable
 [history index](history/README.md).
 
-## User-requested pause — November 8, 2026
+## Active language checkpoint — November 12, 2026
 
-Shahzad's agents are paused until the user explicitly asks to continue. Read
-[HANDOVER.md](../HANDOVER.md) first. No active sub-agent or Discord watcher remains.
-Other teams follow their own owner's instructions; this is not a shared Git hold.
+The user resumed work. [#330](https://github.com/vive-code-lang/vive/issues/330)
+now composes count loops with defining-module opaque-resource retained-`edit`
+helpers. Complete linked module partitions are rechecked; public helpers stay
+Source-only. The [independent packet](tests/collections/counted/modules/README.md)
+retains its original freeze and the later diagnostic-precedence corrections.
+Both call strategies pass actual provider/Core checks, 16 Reference and 32
+native observations at `-O0`/`-O2`, covering zero trips, refusal/error zero, trap
+cleanup, captured endpoints and aliases. These are working-tree development
+checks, not timing/token measurements or a native correctness theorem.
 
-The latest implementation checkpoint is `b7fb1af52`. The next language feature,
-[#330](https://github.com/vive-code-lang/vive/issues/330), has only a frozen
-[counted opaque-helper packet](tests/collections/counted/modules/README.md) at
-`e82c65bd2`. Source/Reference/native and harness execution are UNRUN; implementation
-received no GO. Resume with independent fixture/diagnostic validation, then preserve
-complete parsed/linked module authority through count admission before lowering.
-The earlier standalone/private count work remains complete.
+Focused tests pass:15 new methods and106 affected regressions in normal/optimized
+Python, plus77 scalar/parser unit methods. Both draft105/contract116 editions
+generate and pass static checks. Finish focused publication. Core instruction/ABI/source-lock changes are unnecessary. Next
+continue useful bounded language composition; the unfinished public custody
+route below remains a separate tooling task, not a prerequisite to every
+language feature. Minimum 2× whole-agent efficiency remains open.
 
 ## Current work
 

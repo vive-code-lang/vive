@@ -70,8 +70,8 @@ class Checked:
             experimental_byte_views=source_profile is SourceProfile.READONLY_BYTES or
                                     (library is not None and library.experimental_byte_views))
         module, domains, functions = parser.parse()
-        from .count_iteration import parsed_group, preflight as preflight_counts
-        count_resources = preflight_counts([parsed_group(functions, domains, parser)], source_profile)
+        from .count_iteration import groups_for_parser, preflight as preflight_counts
+        count_resources = preflight_counts(groups_for_parser(module, domains, functions, parser), source_profile)
         from .projection_catalog import expand as expand_projections
         expand_projections(parser, functions, library)
         self._initialize_module(source, library, module, domains, functions, parser.sums,

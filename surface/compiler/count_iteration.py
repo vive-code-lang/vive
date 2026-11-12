@@ -24,15 +24,139 @@ class Group:
     public: frozenset | None = None
     imports: frozenset | None = None
     projections: tuple | None = None
+    module: str | None = None
+    aliases: tuple | None = None
 
 
-def parsed_group(functions, domains, parser):
+def parsed_group(functions, domains, parser, *, module=None, aliases=None):
     """Shared direct/graph projection; missing authority never grants R1."""
     return Group(functions, parser.sums, parser.resources,
         set(domains) | set(parser.sums) | set(parser.resources),
         frozenset(parser.public) if hasattr(parser, 'public') else None,
         frozenset(alias.text for _, alias in parser.imports) if hasattr(parser, 'imports') else None,
-        tuple(parser.core_projection_groups) if hasattr(parser, 'core_projection_groups') else None)
+        tuple(parser.core_projection_groups) if hasattr(parser, 'core_projection_groups') else None,
+        module, aliases if aliases is not None else tuple((alias.text, path.text)
+            for path, alias in parser.imports) if hasattr(parser, 'imports') else None)
+
+
+@dataclass(frozen=True)
+class ModulePartition:
+    """Declaration partitions only; actual functions/types are rebuilt on recheck."""
+    module: str
+    functions: frozenset
+    domains: frozenset
+    sums: frozenset
+    resources: frozenset
+    public: frozenset
+    aliases: tuple
+    projections: tuple
+
+
+def groups_for_parser(module, domains, functions, parser):
+    """Reconstruct complete current linked authority, never a cached approval."""
+    token = next((n.token for fn in functions.values() for n in nodes(fn.body)
+                  if n.kind == 'for'), None)
+    # Older manually constructed Linked objects have no declaration partition.
+    # With no count syntax, admission never consumes this new authority.
+    if token is None or not hasattr(parser, 'count_authority'):
+        return (parsed_group(functions, domains, parser, module=module),)
+    authority = parser.count_authority
+    def require(value):
+        if not value:
+            fail('S_RESOURCE', 'linked count authority must partition every current declaration', token)
+    require(type(authority) is tuple and authority and
+            all(type(part) is ModulePartition for part in authority))
+    modules = {part.module for part in authority}
+    require(len(modules) == len(authority) and module in modules and
+            all(type(name) is str and name for name in modules))
+    tables = dict(functions=functions, domains=domains, sums=parser.sums,
+                  resources=parser.resources)
+    for category, table in tables.items():
+        covered = set()
+        for part in authority:
+            names = getattr(part, category)
+            require(type(names) is frozenset and all(type(name) is str and name for name in names))
+            require(not (covered & names) and names <= table.keys())
+            if category != 'functions':
+                require(all(name.startswith(part.module + '.') for name in names))
+            else:
+                require(all(fn.name == name for name, fn in table.items() if name in names))
+                require(all('.' not in name if part.module == module else
+                            name.startswith(part.module + '.') for name in names))
+            covered.update(names)
+        require(covered == table.keys())
+    result = []
+    for part in authority:
+        local = part.functions | part.domains | part.sums | part.resources
+        require(type(part.public) is frozenset and part.public <= local)
+        require(type(part.aliases) is tuple and type(part.projections) is tuple)
+        require(all(type(pair) is tuple and len(pair) == 2 and
+                    all(type(x) is str and x for x in pair) and pair[1] in modules
+                    for pair in part.aliases))
+        require(len({pair[0] for pair in part.aliases}) == len(part.aliases))
+        result.append(Group({name: fn for name, fn in functions.items() if name in part.functions},
+            {name: ty for name, ty in parser.sums.items() if name in part.sums},
+            {name: terminal for name, terminal in parser.resources.items() if name in part.resources},
+            set(part.domains | part.sums | part.resources), part.public,
+            frozenset(name for name, _ in part.aliases), part.projections,
+            part.module, part.aliases))
+    return tuple(result)
+
+
+def _opaque_modules(groups, resource_groups, syntax, loop):
+    """One canonical opaque family; loops only in its retained-edit Source helpers."""
+    if len(resource_groups) != 1 or len(resource_groups[0].resources) != 1:
+        fail('S_RESOURCE', 'opaque count modules require one canonical resource family', loop.token)
+    if any(type(group.module) is not str or not group.module or
+           type(group.public) is not frozenset or type(group.imports) is not frozenset or
+           type(group.aliases) is not tuple or type(group.projections) is not tuple
+           for group in groups):
+        fail('S_RESOURCE', 'opaque count modules require complete parsed module authority', loop.token)
+    owner_group = resource_groups[0]
+    declared = {group.module + '.' + name if not name.startswith(group.module + '.') else name
+                for group in groups for name in group.declared}
+    def canonical(group, kind):
+        if not isinstance(kind, str) or kind == 'Bool':
+            return kind
+        if kind in declared:
+            return kind
+        if kind in group.declared:
+            return group.module + '.' + kind
+        if '.' in kind:
+            alias, member = kind.split('.', 1)
+            target = dict(group.aliases).get(alias)
+            if target is not None:
+                return target + '.' + member
+        return kind
+    owner_name, terminal = next(iter(owner_group.resources.items()))
+    owner = canonical(owner_group, owner_name)
+    if owner_name not in owner_group.public:
+        fail('S_RESOURCE', 'count modules require an opaque public resource family', loop.token)
+    finalizer = owner_group.functions.get(terminal.text)
+    if finalizer is None or finalizer.body is not None or finalizer.core_target is None:
+        fail('S_RESOURCE', 'opaque count modules require an explicit checked finalizer', loop.token)
+    if any(node.kind == 'failure_scope' for node in syntax):
+        fail('S_SCOPE', 'opaque count modules exclude failure scopes', loop.token)
+    owns = lambda group, kind: canonical(group, kind) == owner
+    for group in groups:
+        if any(_has(kind, lambda field: owns(group, field)) for kind in group.sums.values()):
+            fail('S_RESOURCE', 'opaque count modules exclude stored owning sums and transitions', loop.token)
+        for fn in group.functions.values():
+            roles = (*fn.annotations.values(), fn.result)
+            owner_role = any(_has(kind, lambda field: owns(group, field)) for kind in roles)
+            if fn.body is None and owner_role and group is not owner_group:
+                fail('S_VISIBILITY', f'only {owner_group.module} may bind Core operations for {owner}', fn.token)
+            if _has(fn.result, lambda field: owns(group, field)) and not (
+                    isinstance(fn.result, ResultType) and owns(group, fn.result.ok) and
+                    not owns(group, fn.result.err) and fn.body is None):
+                fail('S_RESOURCE', 'opaque count results require a defining ordinary acquisition prototype', fn.token)
+            if not any(node.kind == 'for' for node in nodes(fn.body)):
+                continue
+            inputs = [name for name, kind in fn.annotations.items() if owns(group, kind)]
+            if (group is not owner_group or fn.body is None or fn.core_target is not None or
+                    len(inputs) != 1 or fn.modes.get(inputs[0]) != 'edit'):
+                fail('S_RESOURCE', 'count loops require a defining-module retained-edit helper', loop.token)
+    return True
 
 
 def _annotations(group):
@@ -113,6 +237,9 @@ def preflight(groups, profile):
             fail('S_VIEW', 'owner/count composition excludes host and projection-group mixtures', loop.token)
     if not resource_groups:
         return False
+    if (len(groups) != 1 or any(group.imports for group in groups) or any(
+            group.public is not None and group.public & group.resources.keys() for group in groups)):
+        return _opaque_modules(groups, resource_groups, syntax, loop)
     if (len(groups) != 1 or len(resource_groups[0].resources) != 1 or any(
             group.public is None or group.imports is None or group.projections is None or group.imports
             for group in groups)):

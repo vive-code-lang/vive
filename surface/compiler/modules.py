@@ -91,6 +91,7 @@ class Linked:
     sums: dict
     resources: dict
     sum_tokens: dict
+    count_authority: tuple = ()
 
     def parse(self):
         return self.module, self.domains, self.functions
@@ -186,7 +187,8 @@ class Graph:
 
     def _check(self, entry, library=None):
         from .count_iteration import parsed_group, preflight as preflight_counts
-        count_resources = preflight_counts((parsed_group(module.functions, module.domains, module.parser)
+        count_resources = preflight_counts((parsed_group(module.functions, module.domains, module.parser, module=module.name,
+                            aliases=tuple((alias, child.name) for alias, child in module.imports.items()))
                           for module in self.modules.values()), self.source_profile)
         from .projection_catalog import expand as expand_projections
         for module in self.modules.values():
@@ -501,7 +503,20 @@ class Graph:
 
         for name in pending:
             resolve(name)
-        parsed = Linked(entry.name, domains, functions, sums, resources, sum_tokens)
+        from .count_iteration import ModulePartition
+        authority = []
+        for module in self.modules.values():
+            function_names = {name: fn.name for name, fn in module.functions.items()}
+            type_names = {name: module.name + '.' + name for name in
+                          (*module.domains, *module.parser.sums, *module.parser.resources)}
+            authority.append(ModulePartition(module.name, frozenset(function_names.values()),
+                frozenset(type_names[name] for name in module.domains),
+                frozenset(type_names[name] for name in module.parser.sums),
+                frozenset(type_names[name] for name in module.parser.resources),
+                frozenset({**type_names, **function_names}[name] for name in module.parser.public),
+                tuple((alias, child.name) for alias, child in module.imports.items()),
+                tuple(module.parser.core_projection_groups)))
+        parsed = Linked(entry.name, domains, functions, sums, resources, sum_tokens, tuple(authority))
         provider = ModuleLibrary(library, bindings, core_resources) if library is not None else None
         from .failure_scopes import check_parsed, walk
         if any(n.kind == 'failure_scope' for f in functions.values() for n in walk(f.body)):

@@ -286,6 +286,18 @@ General resource profiles, including SSH, remain required. Count comparisons
 still grant no host-storage validity, stability or purity fact. Follow with
 matched complete-source and held-out agent accounting; 2× remains a minimum.
 
+The [opaque-helper composition](tests/collections/counted/modules/README.md)
+now admits count loops in defining-module retained-edit helpers for one canonical
+resource family/provider. Complete original and linked declaration partitions
+are rechecked; public owner APIs remain Source-only. Four positive source shapes
+and six independent runtime histories cover captured endpoints, aliases,
+allocation refusal/error zero and trap cleanup. The separate module-authority
+controls preserve complete unused declarations and recheck changed helper modes.
+This removes a real composition restriction without new grammar or Core ABI.
+General imported owner/count loops, multiple families, scopes, operations and
+host/span mixtures remain excluded; broader admission needs its own behavioral
+contract, not removal of the profile preflight. Full task-cost gates remain open.
+
 The latest bounded [projection-group trial](tests/projection-catalog/accounting/README.md)
 is implemented and independently qualified. Fresh Source/explicit/Core controls
 pass 115 Reference/230 native observations over 23 histories. Group Source costs

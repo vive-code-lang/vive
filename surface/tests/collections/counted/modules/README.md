@@ -1,19 +1,33 @@
-# Paused count-loop/opaque-helper case packet
+# Counted opaque collection helpers
 
-Issue [#330](https://github.com/vive-code-lang/vive/issues/330) is paused at the
-user's request. The compiler change has not started and received no GO.
+Issue [#330](https://github.com/vive-code-lang/vive/issues/330) extends the
+existing count-loop and opaque-module features to ordinary retained-`edit`
+helpers defined by the resource module. One canonical resource family and
+checked provider remain required. Owning native exports remain excluded.
 
-The independent Source and case expectations are retained byte for byte. Only
-a prose STATE EOF blank line was normalized; MANIFEST records that adjustment. Read
-[CHECKPOINT.md](CHECKPOINT.md), [CONTRACT.md](CONTRACT.md) and
-[CASES.json](CASES.json) before resuming. Its original private-workspace wording
-is historical; the maintained copies here make the planned work recoverable
-from Git. All new Source/Core/Reference/native and harness execution is UNRUN.
-Root checked only JSON syntax and the ten sealed files' bytes during handover.
-MANIFEST records the author checks and the later publication-only adjustment.
+The independent Sources and [CASES.json](CASES.json) were frozen before
+implementation at `e82c65bd2`. [CONTRACT.md](CONTRACT.md),
+[CHECKPOINT.md](CHECKPOINT.md), [STATE.md](STATE.md) and [MANIFEST.json](MANIFEST.json)
+retain their original preparation-time status. The user resumed on November 12;
+those historical pause/UNRUN statements describe the freeze, not current work.
+See [RESULTS.md](RESULTS.md) for current checks and diagnostic corrections.
 
-Resume only after the user explicitly asks to continue. Then finish fixture and
-diagnostic validation, write independent tests, review the accepted module-
-authority design, and implement the bounded admission change. Preserve the
-existing allocator observer's limits and the original expected values. This
-packet is neither a language/spec change nor a successful feature qualification.
+Component checks use captured declaration metadata without launching a compiler:
+
+```sh
+.venv/bin/python -B -m unittest surface.tests.component.test_count_opaque_modules surface.tests.component.test_count_module_authority
+```
+
+Run the real integration separately, using Core's pinned Lake and built
+`vive`/`nativeC` tools. The output directory must not already exist:
+
+```sh
+.venv/bin/python -B surface/tests/collections/counted/modules/runtime.py /tmp/vive-count-opaque --lake /path/to/lake --cc /path/to/clang
+```
+
+This queries the actual vector provider and checks emitted Core, Reference
+execution and native `-O0`/`-O2` behavior in inline/shared modes. The existing
+allocator observer forces relocation, checks refusal/free/leak behavior and
+unpublished trap outputs. It emits no pointer IDs, per-push transcript or direct
+pretrap prefix. Finite correctness checks establish no token/performance result
+or native theorem. Broader resource/host/operation composition remains open.

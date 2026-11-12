@@ -74,6 +74,9 @@ may use one explicit checked Core provider behind public value wrappers.
 module-only acquisition/edit/take operations with defining-module-only Core
 bindings and finite Reference/native qualification. Resource-bearing host
 entries, imported owner transitions and generic imports remain unsupported.
+The [counted-helper composition](tests/collections/counted/modules/README.md)
+permits `for i in 0..count` inside defining-module retained-`edit` helpers for one
+opaque resource family/provider; callers reuse those helpers across modules.
 The root-only editor has no provider argument and fails closed for resource graphs.
 Pure graphs also support [static forwarding declarations](spec/SPEC.md#s-module-004):
 `pub run = policy.combine(success:0);` keeps the imported target's unbound names,

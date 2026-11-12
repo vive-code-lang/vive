@@ -1,13 +1,12 @@
 # HANDOVER — Vive Surface
 
-Written November 8, 2026. Vive is an agent-oriented research language with a
+Resumed November 12, 2026; original checkpoint written November 8. Vive is an agent-oriented research language with a
 higher-level Surface frontend and a Lean-checked systems Core. This document
 lets another agent resume the unfinished Surface work without this conversation.
 
 ## 1. What this is
 
-**PAUSED at the user's request. Do not resume development or monitoring until
-the user explicitly asks to continue.** This applies to Shahzad's agents; other
+**ACTIVE: the user explicitly said “Continue” on November 12, 2026.** This applies to Shahzad's agents; other
 teams follow their own owners. There is no shared Git qualification hold.
 
 The repository is `/home/shahzad/~~/vive`; the two literal tildes are part of the
@@ -21,7 +20,7 @@ The user specified: “2x token efficiency is minimum target, you are expected t
 go above and beyond that.” Independent behavior tests and actual Surface → Core
 → native tests are essential. Broad production-language completion remains open.
 
-The latest instruction supersedes earlier continuous-autonomy instructions:
+Historical pause instruction (superseded by the user’s November 12 “Continue”):
 
 > Our tokens are finishing so pause at the next clean checkpoint until I ask you to continue,  and use the clause /handover skill to update handover documents for future agents
 
@@ -31,8 +30,8 @@ required independent tests and shared semantic checks.
 
 ## 3. Hard constraints
 
-- Stay paused until explicit continuation; an older “continue autonomously”
-  instruction does not authorize resumption. Read this section first.
+- The user resumed on November12. Continue authorized development; a checkpoint
+  is a recovery point, not a stop instruction.
 - Use `main`, small Conventional Commits and ordinary pushes. Never force-push,
   rewrite published history or erase another contributor's changes. Verify with
   `git status --short --branch` and `git log -5 --oneline`.
@@ -52,24 +51,21 @@ required independent tests and shared semantic checks.
 
 ## 4. Current state
 
-VERIFIED means checked during this handover invocation. RECORDED means retained
-project evidence was read but the underlying campaign was not rerun.
+Count loops now compose with defining-module opaque resource retained-edit
+helpers in the working tree. The independently frozen packet remains at
+`e82c65bd2`; current checks and limits are in
+[surface/tests/collections/counted/modules/RESULTS.md](surface/tests/collections/counted/modules/RESULTS.md).
+Actual provider/Core admission, 16 Reference and 32 native observations pass for
+inline/shared lowering and `-O0`/`-O2`. 15 new and106 affected component methods pass in both Python modes;77 unit
+methods and paired draft105/contract116 static checks pass. Publication is next. Core code/ABI and its source lock are
+unchanged. Preserve original diagnostic predictions and reviewed corrections.
 
-| Workstream | State | Provenance |
-| --- | --- | --- |
-| Implementation checkpoint | `b7fb1af5244e62de4bea559049e8ae4617756ad7`, private historical capsules | VERIFIED in Git |
-| Next feature inputs | `e82c65bd2847c635c6aabcec45a7406554c59aa2`, frozen opaque-helper count cases | VERIFIED files/JSON/integrity; no language execution |
-| Focused regression group | 130 tests per Python mode, no skips | VERIFIED fresh handover runs |
-| Paired specifications | 20 contracts, 42 feature mappings, 24 resource profiles, 807 reviewed sources, 8 grammar examples | VERIFIED static check |
-| Capsule behavior | Original nine independent methods plus three post-review methods; 64 labeled records, including 56 refusals per mode | RECORDED guarded runs; current methods included in fresh regression |
-| Language coverage | 38 implemented/experimental Surface list entries; S0 complete, S1/S2 partial, S3–S7 acceptance gates open | VERIFIED ledger contents, not a percentage of language completion |
-| Scalar/native qualification | 391 cases and 782 native observations | RECORDED historical qualification, not rerun for handover |
-| Core cache | Approximately 2.0 GiB Lean build cache retained | VERIFIED disk measurement; shared cache, do not delete blindly |
-
-Expected final Git state is clean `main`, synchronized with `origin/main` after
-the handover documentation commit. That commit follows the implementation and
-case commits above; inspect Git for its hash rather than treating either as HEAD.
-No Core/native/proof rebuild or full-language performance study was run here.
+The preceding implementation `b7fb1af52` adds private historical inspection
+capsules. Its 130-test handover regression group and the prior 391-case scalar
+qualification remain historical; they were not rerun for the November12 resume.
+The roughly2GiB shared Core Lean cache stays available for current consumers.
+No Rust outputs were created. General resources, concurrency, public custody
+facts, whole-agent minimum2× costs and full deployment parity remain open.
 
 ## 5. What was just achieved
 
@@ -83,46 +79,29 @@ No Core/native/proof rebuild or full-language performance study was run here.
   under [#307](https://github.com/vive-code-lang/vive/issues/307).
 - [#330](https://github.com/vive-code-lang/vive/issues/330) selects the next
   language feature: count loops inside reusable opaque collection helpers.
-  Its inputs are saved; the compiler implementation has not started.
+  Its inputs are saved; private implementation and independent tests resumed.
 
 ## 6. In flight
 
-No active work remains on this team. Sub-agents completed or stopped; the
-read-only Discord watcher was stopped at the user's pause request. No recurring
-monitoring job was created. Session agent handles are not resume prerequisites.
-
-The frozen count packet is incomplete development work, not a running task:
-source/diagnostic validation, the test harness and all Core/Reference/native
-execution remain pending. No implementation GO was issued.
+CountOpaqueCompiler finished the private implementation and CountOpaqueTests
+finished independent behavior checks. Root integrates, runs final regressions,
+updates specs and publishes #330 on main. Root checks Discord periodically;
+there is no running continuous watcher or shared Git hold.
 
 ## 7. Next step and remaining roadmap
 
-**First: wait for the user's explicit continuation.** After it arrives, inspect
+**Continuation received.** First inspect
 Git and read `/home/shahzad/~~/vive/surface/tests/collections/counted/modules/CHECKPOINT.md`.
 Read relevant project-board history before touching shared interfaces.
 
-Then:
+Then finish #330's focused publication. The three compiler files now preserve
+complete module partitions and admit only defining-module count helpers. Native
+histories pass; final component/spec checks and source-only diagnostic corrections
+remain to finish. Keep source expectations independent and save the actual first
+failures. VC-002/004/012 and S-ITER-002/S-MODULE-005 were reviewed; contract116
+adds Surface admission without a Core ABI/source-lock change.
 
-1. Finish independent fixture/harness and diagnostic validation for #330.
-   Preserve the original Source and expected outcomes; document any genuine
-   fixture defect rather than adapting expectations to new compiler output.
-2. Implement the narrow admission extension in the count/module/checking code.
-   Existing count loops and opaque modules work separately. Permit the loop
-   initially only in an ordinary retained-edit helper defined by the sole opaque
-   resource module, using one checked provider. Preserve old standalone rules.
-3. Preserve complete parsed module authority through linking. The current Linked
-   object loses public/import information and Checked repeats preflight. Rebuild
-   groups from actual linked functions and qualified declarations, validate full
-   partitions without omissions, and rerun structural checks. A cached approval
-   boolean or deleting the first rejection is insufficient.
-4. Test actual Source → checked Core → Reference/native behavior: zero trips,
-   successful fill, refusal prefixes/error zero, modeled traps/cleanup and captured
-   endpoints. Preserve private-binding visibility, owner identity, immutable
-   indices, unused-body checks and existing profile exclusions.
-5. Review both specs and compatibility mappings for S-ITER-002/S-MODULE-005 and
-   VC-002/004/012. No Core instruction/ABI change is expected; do not refresh
-   the Core source lock without an actual reviewed interface change.
-6. Continue useful S1/S2 language composition. Later gates cover held-out token
+Continue useful S1/S2 language composition. Later gates cover held-out token
    cost, compiler budgets/invalidation, broader values/resources/concurrency,
    representation and complete application/deployment parity. The minimum
    whole-task 2× target is not passed.
@@ -228,8 +207,8 @@ while paused. Never embed credentials in commands or shared files.
 
 ## 12. Open decisions for the user
 
-**Blocking: explicit permission to resume after this pause.** Until then do no
-development, research, monitoring or automated continuation. No new technical
+**The pause was lifted by the user on November 12.** No new permission is
+needed for the selected work. No new technical
 question needs the user's answer before preparing the already selected #330 work
 after continuation. Production syntax/defaults, broader integrations and the
 application/cost gates remain open engineering decisions, not completed promises.

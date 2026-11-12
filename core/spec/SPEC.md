@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.104 / contract 115.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.105 / contract 116.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -436,6 +436,15 @@ All operand positions above have exact arity. A value operand is a word slot or 
 
 <a id="vc-004"></a>
 ### VC-004 - Custody survives every path
+
+Surface S-ITER-002 also composes ordinary count loops with one opaque resource
+module's retained-edit helper under S-MODULE-005. Surface rechecks complete
+module authority and exact continuing owner custody before emitting existing
+Core control flow and calls. Public helper visibility grants no private Core
+binding or native owning transport. This adds no Core instruction, ABI,
+implementation change or native correctness theorem; imported marked failure
+scopes remain outside this exception.
+
 
 Every allocation identity in the modeled history has one live holder or a release receipt. Calls, saved caller frames, running children and returned children all participate in that accounting. A move transfers identity; copying a descriptor does not mint ownership. The System executable boundary rejects either return with a live heap owner.
 

@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.104 / contract 115.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.105 / contract 116.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This document defines **Surface S0**, a complete candidate for discussion and conformance work. The **scalar-0** development compiler implements the bounded subset below through checked Core; the broader grammar remains a candidate, not a production syntax freeze. The root numeric frontend remains a separate executable research control. Core's implemented profiles are specified in the [companion Core specification](../../core/spec/SPEC.md).
@@ -348,7 +348,23 @@ uses an opaque nongeneric unanchored Core nominal. The R3 development extension
 also admits S-LIBRARY-002's closed explicit word-buffer or ordinary nominal
 instances; it does not add general Source generics or new owner transport.
 Zero or one Source owner may be live. Private `edit` helpers retain their exact
-input on either ordinary outcome; public boundaries remain scalar/copyable.
+input on either ordinary outcome. The standalone profile keeps public boundaries
+scalar/copyable; the following opaque-module composition is a separate exception.
+
+The bounded opaque-module composition additionally permits one canonical public
+resource family under S-MODULE-005 and one checked provider. Every count-bearing
+function MUST be an ordinary retained-`edit` helper defined by that resource's
+module, with exactly one explicit owner input. Public acquisition and consuming
+terminal declarations retain their existing module rules; resource-bearing
+helpers remain `surface_only`, never native owning entries. Aliases of the same
+module do not create a second resource family.
+
+Complete original and linked module declaration partitions MUST be revalidated;
+a cached approval flag, missing group or omitted unused body cannot grant this
+profile. Defining-module-only bindings, closed nominal identity and ordinary
+whole-graph checking remain mandatory. This exception does not admit failure
+scopes, private operation units, host/span/projection mixtures, owning sums or
+transitions, multiple resource families, or count loops in arbitrary importers.
 
 Continuing endpoint evaluation, fallthrough, backedges, break and continue MUST
 preserve the exact ordered tuple of entry Binding identities. Function returns
@@ -368,9 +384,9 @@ provider purity nor constrains all provider-internal allocation.
 Complete parsed authority MUST establish the profile before specialized dispatch.
 Pending/no-terminal/view duties and actual private
 operation units reject with `S_OPERATION`; owner/host, builtin span and currently
-host-only projection-group mixtures reject with `S_VIEW`. Imports, multiple
-resource nominals, public owner boundaries and owning stored sums/transitions
-reject with `S_RESOURCE`. A family with explicit owner targets MUST satisfy the
+host-only projection-group mixtures reject with `S_VIEW`. Imported/public-owner count shapes outside the bounded opaque-helper exception,
+multiple resource nominals and owning stored sums/transitions reject with
+`S_RESOURCE`. A family with explicit owner targets MUST satisfy the
 unchanged S-LIBRARY-002 binding rules: its terminal determines the exact closed
 Core owner type, every bodyless owner operation selects a matching public target,
 and both-exit occupancy and scalar snapshots remain checked. Private `edit`
@@ -2083,6 +2099,13 @@ owner-returning Surface bodies and no acquiring helper with a live caller owner.
 A public retained-owner helper obeys S-OWNER-004's ordinary and trap custody rules.
 Owner transitions, anchors, borrowed values, pending-operation finalizers and
 multiple providers remain outside this module profile.
+
+S-ITER-002 additionally admits count loops in ordinary retained-`edit` helpers
+defined by the sole canonical resource module. This narrower composition requires
+one checked provider and exactly one explicit owner input per count-bearing
+function. Importers may call those public helpers but may not define their own
+owner/count loops. Complete linked declaration partitions and ordinary custody,
+visibility and unused-body checks remain mandatory.
 
 The canonical source API lists public resources by qualified name and marks
 resource-bearing operations `surface_only: true`, retaining parameter access
