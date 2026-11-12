@@ -115,9 +115,6 @@ class Checked:
             kind = self.sums.get(kind, kind) if isinstance(kind, str) else kind
             if not self.record_outcome(kind):
                 return
-            if any(len(fields) > 1 and any(field in self.records for field in fields)
-                   for _, fields in kind.variants()):
-                fail('S_UNSUPPORTED', 'mixed record outcome contracts must remain private', token)
             if isinstance(kind, SumType) and kind.name not in self.public_sum_names:
                 fail('S_VISIBILITY', 'public signatures require a public outcome contract', token)
             if any(field != 'Bool' and field not in public_names

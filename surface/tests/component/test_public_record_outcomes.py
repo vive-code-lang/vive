@@ -152,6 +152,12 @@ class PublicRecordOutcomes(unittest.TestCase):
     def test_privacy_nominal_errors_and_core_profile_exclusions_are_preserved(self):
         for row in self.cases['refused']:
             files = fixture(row, self.cases)
+            if row['id'] == 'N07-mixed-record-arm':
+                # S-OUTCOME-011 adopts the closed public mixed declaration.
+                self.assertEqual(row['expected']['code'], 'S_UNSUPPORTED')
+                with self.checked(files, entry='packets.vive') as declared:
+                    self.assertTrue(any(name.endswith('Bad') for name in declared.api()['sums']))
+                continue
             with self.subTest(case=row['id']), self.assertRaises(Diagnostic) as caught:
                 with self.checked(files):
                     pass

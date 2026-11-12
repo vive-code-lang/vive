@@ -43,5 +43,6 @@ named payloads with stored snapshots, matching, forwarding and exact-error `?`.
 [Closed public Source outcome contracts](outcomes/public/README.md) share those
 values through imported helpers with transitive public schemas and native S_ENTRY.
 [Private mixed payloads](outcomes/mixed/README.md) combine records and scalar
-fields while keeping logical arity separate from flat storage. Public mixed and
-native record ABI remain separate. Derived word placement is rebuilt after inference, independently of logical type identity.
+fields while keeping logical arity separate from flat storage.
+[Closed public mixed contracts](outcomes/mixed/public/README.md) expose those
+logical schemas through Source helpers; native record ABI remains separate. Derived word placement is rebuilt after inference, independently of logical type identity.

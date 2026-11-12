@@ -126,6 +126,12 @@ class MixedRecordOutcomes(unittest.TestCase):
 
     def test_precise_arity_nominal_and_profile_refusals_remain(self):
         for row in self.cases['refused']:
+            if row['id'] == 'N07-public-mixed-deferred':
+                # S-OUTCOME-011 separately adopts this public Source contract.
+                self.assertEqual(row['expected']['code'], 'S_UNSUPPORTED')
+                with self.checked(fixture(row, self.cases)) as declared:
+                    self.assertTrue(any(name.rsplit('.', 1)[-1] == 'Reply' for name in declared.api()['sums']))
+                continue
             with self.subTest(case=row['id']), self.assertRaises(Diagnostic) as caught:
                 with self.checked(fixture(row, self.cases)):
                     pass
@@ -153,7 +159,7 @@ class MixedRecordOutcomes(unittest.TestCase):
         self.assertEqual(caught.exception.code, 'S_UNSUPPORTED')
         self.assertIn('copyable scalar or record arms', caught.exception.message)
 
-    def test_private_historical_exclusion_is_adopted_while_public_exclusion_stays(self):
+    def test_private_and_public_historical_adoptions_preserve_forecasts(self):
         private_packet = ROOT / 'surface/tests/records/outcomes'
         private = json.loads((private_packet / 'CASES.json').read_text())
         row = next(item for item in private['refused'] if item['id'] == 'N08-mixed-record-scalar-arm')
@@ -165,10 +171,10 @@ class MixedRecordOutcomes(unittest.TestCase):
         public = json.loads((public_packet / 'CASES.json').read_text())
         row = next(item for item in public['refused'] if item['id'] == 'N07-mixed-record-arm')
         self.assertEqual(row['expected']['code'], 'S_UNSUPPORTED')
-        with self.assertRaises(Diagnostic) as caught:
-            with self.checked(fixture(row, public, public_packet)):
-                pass
-        self.assertEqual(caught.exception.code, 'S_UNSUPPORTED')
+        with self.checked(fixture(row, public, public_packet)) as checked:
+            Emitter(checked).program_export('run')
+            emit_shared(checked, 'run')
+            self.assertTrue(any(name.endswith('Bad') for name in checked.sums))
 
     def test_informed_aggregate_width_guard_precedes_oversized_product_emission(self):
         limit = self.cases['informed_limit']

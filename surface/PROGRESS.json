@@ -56,7 +56,8 @@
     "Irrefutable copyable record bindings with exact scalar/child snapshots and guarded RHS evaluation; separate checked-provider vector actor distinguishes one effect from duplicated RHS (S-RECORD-003).",
     "Private record-bearing Result success and sole-record named alternatives with snapshots, exact errors and variable-width matching/propagation; derived entry layouts rebuilt after inference (S-OUTCOME-008).",
     "Closed public Source record-bearing outcome schemas/helpers with transitive public closure and native S_ENTRY; scalar Result entries in record graphs keep legacy transport (S-OUTCOME-009).",
-    "Private mixed named scalar/Bool/record payloads retain0..3 logical fields with bounded cumulative leaf intervals, snapshots and exact nominality (S-OUTCOME-010)."
+    "Private mixed named scalar/Bool/record payloads retain0..3 logical fields with bounded cumulative leaf intervals, snapshots and exact nominality (S-OUTCOME-010).",
+    "Closed public mixed named-outcome Source contracts with canonical logical API/context closure and compound native S_ENTRY; existing scalar ABI/budgets retained (S-OUTCOME-011)."
   ],
   "entry_document": "surface/README.md",
   "plan": "surface/PLAN.md",
@@ -222,8 +223,8 @@
     "new_evidence_scope": "Finite standalone and callable scalar reference/native conformance; no new theorem, agent-token or deployment-win claim"
   },
   "specifications": {
-    "edition": "0.1-draft.118",
-    "contract_revision": 129,
+    "edition": "0.1-draft.119",
+    "contract_revision": 130,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
@@ -596,13 +597,14 @@
       "Broader resource/concurrency/host/native and complete deployment guarantees remain separate gates.",
       "Normal public promotion must use owned Git per-body/interface observations, preserving exact-byte association and selected Git/runtime trust; no custom normal identity algorithm."
     ],
-    "status": "#343 published; record/outcome evidence retained; public mixed Source contract selected",
-    "published_checkpoint": "576112a996da3f1a20d04c786961432af4314054",
+    "status": "#344 closed public mixed Source contracts pass; publishing focused implementation",
+    "published_checkpoint": "09350546dd1dc83e7b34818641e9c34c7777e41f",
     "summary": "Closed copyable records, bindings and private/public Source record-outcome contracts pass independent Source and actual Core/Reference/native gates. Broader SF-007, resources/concurrency and full agent costs remain open.",
     "next_design": "surface/PLAN.md",
     "next": [
-      "Select closed public mixed Source module contracts with transitive visibility and native S_ENTRY",
-      "Continue broader SF-007/resource/concurrency integration and independent full-flow gates; minimum2x whole-agent costs remain open"
+      "Select copyable record-valued Result errors for private and closed public Source helpers with exact snapshot/error propagation",
+      "Preserve native compound refusal, budgets and independent full-flow tests; no nested/owning/host/generic payload widening",
+      "Batch future evidence at stable milestones; keep whole-agent minimum2x and complete deployment gates open"
     ],
     "qualified_code_checkpoint": "2b1c6898e07a044fd93dc64ef34be2336d3194f0",
     "public_inspection_signature_context": {
@@ -1140,6 +1142,14 @@
       "summary": "surface/tests/records/OUTCOMES-20261112.md",
       "retention": "record-outcome-milestone:729 members,1370775 raw bytes downloaded/byte/mode-compared; seven original/restored saved reports pass under optimized Python; altered Reference value refuses",
       "scope": "#341\u2013343 development runs retain actual bases/dirty paths, first layout failure and diagnostic forecasts; no target rerun or clean-source qualification"
+    },
+    "public_mixed_record_outcomes": {
+      "issue": "https://github.com/vive-code-lang/vive/issues/344",
+      "frozen_commit": "09350546d",
+      "packet": "surface/tests/records/outcomes/mixed/public/README.md",
+      "status": "7 reviewed Source methods;20 Reference/40 native reused10rows;81 focused methods per Python mode and77unit tests pass",
+      "review": "Original inlineS_LIMIT256/sharedsuccess retained; direct-forwarding fixture calibration removes redundantnestedcopy, values/CASE recipes/budgets unchanged. Declaring-module API scope review preserves scalar omission.",
+      "scope": "Closedpublicmixedlogicalschemas, distinctsame-shapedrecords, compoundinput/resultnativeS_ENTRY. No Core source/build/ABI/review-lock change."
     }
   },
   "history": {

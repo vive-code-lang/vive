@@ -1,5 +1,15 @@
 # Specification changes
 
+## Draft 119, contract 130 — public mixed Source outcome contracts
+
+S-OUTCOME-011 applies closed public dependency/visibility contracts to the tested
+mixed logical payload layouts. Compound inputs/results remain Source-only/native
+S_ENTRY, including input-only helpers. Canonical same-shaped records stay nominally
+distinct. Prior public N07 exclusions become explicit Source admission with old
+CASES retained. Scalar native/Result ABI, logical arity and budgets stay unchanged.
+VC-001/002/003/012/013/018/019 review requires no Core source/build/ABI/lock change.
+No qualified named-arm lookup, host record carrier, native theorem or token claim.
+
 ## Draft 118, contract 129 — private mixed copyable outcome fields
 
 S-OUTCOME-010 admits private named alternatives with zero-to-three logical

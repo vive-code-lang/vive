@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.118 / contract 129.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.119 / contract 130.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This document defines **Surface S0**, a complete candidate for discussion and conformance work. The **scalar-0** development compiler implements the bounded subset below through checked Core; the broader grammar remains a candidate, not a production syntax freeze. The root numeric frontend remains a separate executable research control. Core's implemented profiles are specified in the [companion Core specification](../../core/spec/SPEC.md).
@@ -640,8 +640,8 @@ scalar error. A private named sum MAY have an arm with one sole record payload;
 other arms retain their zero-to-three scalar or nullary payloads. Records may
 contain acyclic child records, but MUST NOT contain outcomes, owners, loans,
 host values or generic fields in this slice. Record-valued Result errors and
-nested outcomes reject S_UNSUPPORTED. S-OUTCOME-010 separately admits private
-mixed record/scalar arms; public mixed arms remain excluded.
+nested outcomes reject S_UNSUPPORTED. S-OUTCOME-010 admits private mixed fields;
+S-OUTCOME-011 extends them through closed public Source contracts.
 
 Construction, stored values, local copy/whole assignment, exhaustive matching,
 private helper arguments/results and direct forwarding preserve independent
@@ -697,8 +697,8 @@ Source importers MAY construct under an exact contextual contract, store/copy/
 assign, match, forward and propagate these values. Active records remain snapshots;
 `?` propagates the exact scalar error, including zero, without evaluating skipped
 success guards. Private types/constructors/helpers remain inaccessible. Core
-prototypes, record-valued Result errors, mixed record/scalar arms, nested outcomes
-and owning/host/generic payloads retain their separate exclusions.
+prototypes, record-valued Result errors, nested outcomes and owning/host/generic
+payloads retain their separate exclusions. S-OUTCOME-011 admits public mixed fields.
 
 Selected compound APIs MUST include ordered sum alternatives, record fields and
 transitive public domain dependencies, using existing structured Result API
@@ -734,8 +734,8 @@ is rebuilt after inference and remains outside logical type equality. Existing
 inactive-padding rules are unchanged; scalar observations do not inspect every
 private padding word.
 
-This gate admits private named sums only. Public mixed declarations/signatures
-reject S_UNSUPPORTED; S-OUTCOME-009's public sole-record contracts remain admitted.
+This gate admits private named sums. S-OUTCOME-011 separately admits closed public
+mixed declarations/signatures; S-OUTCOME-009's sole-record contracts stay admitted.
 Scalar native wrappers retain their existing ABI. Core compound prototypes,
 record-valued Result errors, nested outcomes, record-payload scalar patterns and
 owning/loan/host/generic payloads remain excluded. No native record ABI is added.
@@ -745,8 +745,32 @@ retains ordered logical fields and transitive record/domain definitions.
 The [mixed payload corpus](../tests/records/outcomes/mixed/README.md) retains
 independent values, exact refusals and the separately informed aggregate-width
 control. Earlier private N08 becomes an explicit admission adoption with its old
-CASES preserved; public N07 remains refused. These finite checks imply no native
+CASES preserved; public N07 is separately adopted by S-OUTCOME-011. These finite checks imply no native
 refinement, timing/size result or minimum whole-agent token gain.
+
+<a id="s-outcome-011"></a>
+**S-OUTCOME-011 - Public mixed Source outcome contracts.** S-OUTCOME-010's
+zero-to-three logical copyable fields MAY appear in public named alternatives
+under S-OUTCOME-009's complete public dependency closure. Every referenced record
+and numeric domain MUST be public, including dependencies of unused exported
+alternatives. Visibility checks apply to linked graphs and direct checked units.
+Same-shaped records retain distinct canonical nominal identities across modules.
+
+Public helper signatures remain explicit and Source-only when a compound outcome
+occurs on either input or result; native entry selection rejects S_ENTRY. API and
+context retain ordered logical payload names and transitive record/domain schemas.
+Selected scalar APIs omit body-only compound dependencies. Scalar and scalar
+Result native carriers are unchanged. Qualified record constructors and existing
+contextual named constructors suffice; no qualified named-arm lookup is added.
+Snapshots, cumulative leaf offsets, guards and layout budgets remain S-OUTCOME-010's.
+Core prototypes, record errors, nested outcomes, record-payload scalar patterns,
+owners/loans/host/generic fields and native record transport stay excluded.
+
+The [public mixed corpus](../tests/records/outcomes/mixed/public/README.md) replays
+previous status histories with distinct same-shaped Left/Right contracts. Earlier
+public N07 exclusions are deliberately adopted as closed Source positives with
+original CASES preserved; compound native entries remain rejected. Reused scalar
+observations establish no private-padding/native theorem or efficiency claim.
 
 <a id="s-infer-002"></a>
 **S-INFER-002 - Exact private copyable inputs.** A private Surface function with a

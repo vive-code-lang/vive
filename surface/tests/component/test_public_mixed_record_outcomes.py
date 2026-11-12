@@ -1,6 +1,6 @@
-"""Independent public mixed named-outcome controls; compiler execution unrun.
+"""Independent public mixed named-outcome controls; author did not inspect compiler.
 
-Frozen literal packet:09350546d. Private ROOT parents[4]; repoint ROOT at integration.
+Frozen literal packet:09350546d. Fixture/API review is documented separately.
 """
 from contextlib import contextmanager
 import hashlib

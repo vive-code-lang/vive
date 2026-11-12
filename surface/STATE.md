@@ -74,11 +74,20 @@ before expansion. Original private N08 adoption and N02 diagnostic review retain
 all frozen CASES; public N07 stays refused. Draft118/contract129 passes without
 Core source/build/ABI/source-lock changes. See [mixed payloads](tests/records/outcomes/mixed/README.md).
 
-Batched [outcome evidence](tests/records/OUTCOMES-20261112.md) now restores729
-members exactly, with seven original/restored saved reports passing. Next select
-closed public mixed Source
-contracts. Native record ABI, record errors, nested outcomes and owning/generic
-fields remain separate.
+#344 public mixed Source contracts now pass7 reviewed Source methods and20
+Reference/40 native observations from10 explicitly reused status rows.81 focused
+methods pass per Python mode plus77 unit tests. Public closure, distinct same-
+shaped record identities and input-only/result compound native S_ENTRY pass.
+The original inline fixture hit256slots while shared emitted; direct forwarding
+removes its redundant nested copy without changing values/CASE recipes/budgets.
+Original Sources, blind harness and first failures remain retained. Declaring-
+module API scope is reviewed separately. Draft119/contract130 passes without
+Core source/build/ABI/review-lock changes. See [public mixed contracts](tests/records/outcomes/mixed/public/README.md).
+
+Next select copyable record-valued Result errors for private and closed public
+Source helpers, preserving exact error snapshots and native compound refusal.
+Nested outcomes, owning/host/generic fields and complete performance/cost gates
+remain separate.
 
 ## Evidence and outstanding work
 

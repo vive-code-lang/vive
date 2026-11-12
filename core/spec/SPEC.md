@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.118 / contract 129.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.119 / contract 130.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -293,7 +293,9 @@ Surface module contracts may share these compound values through Source helpers
 while native record-bearing entry transport remains excluded. Scalar Result
 entries in record-bearing programs retain the existing word ABI. Private mixed
 record/scalar alternatives use cumulative checked leaf intervals under the same
-word budget; logical payload arity does not define storage offsets. These Source extensions add
+word budget; logical payload arity does not define storage offsets. Closed
+public Source module contracts may share these mixed values without native
+record-bearing entries. These Source extensions add
 no Core operation, schema or calling convention and establish no native-refinement
 theorem.
 

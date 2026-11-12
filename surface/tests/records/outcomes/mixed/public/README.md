@@ -7,4 +7,19 @@ explicit reuse, with eight privacy/nominal/arity/Core controls. Existing context
 named constructors and qualified record constructors are used; no new lookup form.
 Old #342/#343 N07 forecasts remain in original CASES with deliberate Source
 adoption. Core/native record ABI and broader nested/owning/generic payloads remain
-excluded. Execution is UNRUN at this freeze; no token/performance/native theorem.
+excluded. The original freeze preceded implementation; no token/performance/native theorem.
+
+Seven reviewed Source methods pass, plus81 focused record methods in both Python
+modes and77unit tests. Actual inline/shared Core/Reference/native replay passes20
+Reference/40 native reused observations at O0/O2. The [adoption/calibration review](ADOPTION.md)
+retains the original inline slot-limit failure and defining-API-scope correction.
+No CASE recipe/value, compiler budget or native ABI changed. Core source/build/
+ABI/review lock are unchanged. Raw development receipts remain local for the next
+stable evidence batch; they are not clean-source qualification.
+
+```sh
+.venv/bin/python -B -m unittest surface.tests.component.test_public_mixed_record_outcomes
+.venv/bin/python -B surface/tests/records/runtime.py /tmp/vive-public-mixed-outcomes \
+  --lake .local/spec-tools/lean-4.19.0-linux/bin/lake \
+  --packet surface/tests/records/outcomes/mixed/public
+```
