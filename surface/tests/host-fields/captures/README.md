@@ -60,6 +60,12 @@ working bases, Core/C/Rust/bindings/companion diffs, tapes and reports remain lo
 for the next stable evidence batch. There were no candidate repairs or oracle
 changes. This is finite development evidence, not clean-source/tool qualification.
 
+The [saved reader](review_saved.py) independently checks exact unit/row coverage,
+manual values, active/inactive return words and capture traces. It preserves the
+accessor controls' narrower trace scope. Original reports pass normal/optimized
+Python; five corruptions (value, missing row, trace, cohort, inactive word) refuse.
+This inspection executes no target and adds no fresh qualification.
+
 All 120 owned native outputs retired 225,603,776 summed logical bytes; allocated
 blocks were not measured. No Cargo cache/new Core build; shared Core Lean cache
 stays for active consumers. Core instructions/ABI/source-review lock are unchanged.
