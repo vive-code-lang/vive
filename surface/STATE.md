@@ -55,20 +55,19 @@ Counter diagnostics reduce authored policy529/538→204/206tokens;Coreprimary
 in that diagnostic; whole-agent minimum2× is still open. No callback/Err0/fullword
 parity follows. All20 owned outputs retired38,067,336 logical bytes.
 
-#354 leading host field captures now pass the [finite gate](tests/host-fields/captures/README.md).
-Contractc843da676, Sources523b38521, manual66ea846ad, diagnostics30c18eea3 and
-harnessf03f34921 precede code. New grammar binding/tenth example paired;Coreunchanged.
-The internal kind is not an incoming host argument/value. Return/trapLIFO,
-loopretention andcaller/calleeboundaries pass;Accessorcontrols stablevaluesONLY,
-Coremanual/candidate dynamiccapture traces only. No repairs/oraclechanges.
-Groupedfieldchain/slice.str Source-only. All120outputsretired225,603,776logicalbytes.
-Next use captured root fields in ordering composition with explicit callback/error
-limits;nested/interleaved/get/text/escaped captures staydeferred.
+#354 leading captures pass their [finite gate](tests/host-fields/captures/README.md)
+and [verified retention](tests/host-fields/captures/EVIDENCE-20261112.md).
+#355's [captured ordering policy](tests/host-ordering/captured/README.md) now passes
+180 Reference/360 safe native observations across ten serial builds on the exact
+36 old stable cases. Captures eagerly select both roots before guards, unlike
+uncaptured Source. API unchanged; callbacks/Err0/full-word parity stay open.
+Its 213/215 tokens add nine versus the direct-field policy, so no source-size
+win is claimed for explicit capture. All 20 outputs retired:38,058,920 logical bytes.
 
-The standalone [JSON probe](tests/host-fields/text/JSON-TRANSPORT.md) tracks #352:
-pinned Lean4.19.0 paired surrogate escapes decode incorrectly while direct UTF-8
-preserves the same emoji bytes. Retain first failures; input tapes use direct
-UTF-8 without changing frozen manual strings/bytes or Core/native code.
+Next select a bounded indexed initializer extension. Freeze partial-initialization
+histories before code: index/get failure must settle receiver temporaries then
+only earlier live captures; failed destinations remain vacant. Nested/interleaved,
+capture-from-capture, text and escaping handles stay separate.
 
 Keep implementation moving: frozen expectations → focused code → Source/full-flow
 checks → paired specs/checkpoint → reviewed commit → ordinary push and verified

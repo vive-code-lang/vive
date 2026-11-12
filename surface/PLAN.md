@@ -46,9 +46,9 @@ handles and callback order retain the existing host ABI; traversal/indexing
 remains separate. [Host slice scalar paths](tests/host-fields/slices/README.md)
 now cover checked lengths and one indexed record leaf, preserving receiver/index
 order and failure cleanup through actual baseline-first qualification. [Direct checked text comparison](tests/host-fields/text/README.md) now adds
-byte-exact equality/inequality with retained-left failure cleanup. Next qualify
-actual Source-owned ordering behavior without assuming getter purity or identical
-prefetch/callback histories; full traversal/ordering replacement remains separate. Select broader
+byte-exact equality/inequality with retained-left failure cleanup. Subsequent direct/captured Source ordering gates below qualify only stable
+values, without getter purity or identical prefetch/callback histories; full
+traversal/ordering replacement remains separate. Select broader
 collection extensions against actual required operations. Do not infer ranges,
 getter purity or stable snapshots from host schemas.
 
@@ -57,9 +57,12 @@ passes all36 exactly reused stable cases with the old public API, without new
 compiler semantics. Its source-count diagnostic improves primary authoring but
 shared setup/full-agent costs remain open. [Leading function captures](tests/host-fields/captures/README.md) now retain exact
 record/slice fields once with typed provenance and function-return/trap cleanup;
-outer captures survive loop exits/callee boundaries. Next qualify root-captured
-ordering behavior with matched callback/error scope before expanding captures to
-nested blocks or indexed/effectful initializers.
+outer captures survive loop exits/callee boundaries. The [captured-root ordering composition](tests/host-ordering/captured/README.md)
+now passes the exact36 stable cases through actual Core/Reference/native. Its
+prefetch schedule differs and source adds nine tokens; callback/error/fullword
+parity and minimum whole-agent costs remain open. Next independently freeze a
+bounded indexed initializer profile with precise partial-initialization cleanup;
+keep nested/interleaved and arbitrary effectful captures separate.
 Do not silently grant child actuals/storage/escape or scalar writeback.
 
 Keep implementation moving in small cohesive Conventional Commits. Use focused

@@ -5233,6 +5233,12 @@
       "controls": "14static+2native descriptor/deep-snapshot counterexamples;SourceaccessorstablevaluesONLY,nativetrace/dynamic baselineCoremanualONLY.Groupedfieldchain/slice.strSource-only.LIFOCore/mapsnotnativeclearcounter.",
       "limits": "No nested/interleaved/get/call/text/capturefromcapture,copy/rebind/actual/return/escape/resource/publictype/purity/native theorem/fullCoreparity/costclaim.",
       "companion_review": "Existing typed host field/clear/frame suffice;Core source/build/ABI/review lock unchanged.Newcandidategrammarbinding/tenthsyntaxexample paired."
+    },
+    "captured_root_ordering": {
+      "corpus": "surface/tests/host-ordering/captured/",
+      "status": "additive composition:180Reference/360safe native/10builds;36exactreusedstablecases",
+      "limits": "Prefetchschedule differs;source+9tokens vsdirectfields;no fullparity/costgate",
+      "companion_review": "ExistingS-LIBRARY-010;no grammar/semantic/Core/ABI/source-lock/edition change"
     }
   }
 }

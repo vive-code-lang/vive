@@ -2820,3 +2820,11 @@ Interface review at `86300788be069e6f296f1233f171f83c0b130e08`: Reviewed partial
 Interface review at `4388b2d6c1550d231bc3f4bbb15ed12282051cab`: Reviewed callback fault classification, guarded disposal inference, public and lexical declarations, the site and forwarding proofs, the expected public JSON, and native source and package controls. Surface preserves the metadata within its existing provider profile.
 
 Interface review at `48ee9ea173ce7321427f14081b182f074b37d02d`: Reviewed the combined #7 source at 48ee9ea173 with Shahzad: zero-reserve hash custody and refusal, checked UTF-8 edits and UTF-16 conversion, and shared vector comparison and settlement. The compaction selector and reference proof preserve vacancies across disjoint instructions on both call exits for every element type. The Surface provider boundary requires separate binding qualification.
+
+## Captured-root ordering composition — editorial evidence update
+
+Draft126/contract137 is unchanged. Existing S-LIBRARY-010 composes with the
+ordering policy over36 explicitly reused stable histories (180 Reference/360
+safe-native observations). Both selected APIs match. Eager prefetch differs and
+Source adds nine tokens; callback/error/fullword parity and whole-agent gates
+remain open. Core/ABI/source-review lock and language rules are unchanged.

@@ -604,11 +604,11 @@
       "Broader resource/concurrency/host/native and complete deployment guarantees remain separate gates.",
       "Normal public promotion must use owned Git per-body/interface observations, preserving exact-byte association and selected Git/runtime trust; no custom normal identity algorithm."
     ],
-    "status": "Leading host captures pass finite Source/Core/Reference/native checks; preparing publication",
-    "published_checkpoint": "30c18eea33b8bc2f0f8b33f71ebab8a8ee33db22",
-    "summary": "Leading host captures and direct-field ordering composition pass bounded full-flow gates; captured ordering composition and broader language/whole-agent gates remain open.",
+    "status": "Captured-root ordering composition passes finite Source/Core/Reference/native gate",
+    "published_checkpoint": "cf8ebce23b15b3d35f3c4834d3e047496aa12f6b",
+    "summary": "Leading host captures and captured ordering composition have finite full-flow evidence; broader scoped/indexed captures and whole-agent cost gates remain open.",
     "next_design": "surface/PLAN.md",
-    "next": "Publish bounded leading captures,then qualify a captured-root ordering policy andmeasure only matched semantics/scopes;blocklocal/getinitializers remain separate.",
+    "next": "Select bounded indexed initializer extension with independent partial-initialization expectations before code; preserve existing function/root/escape fences.",
     "qualified_code_checkpoint": "2b1c6898e07a044fd93dc64ef34be2336d3194f0",
     "public_inspection_signature_context": {
       "command": "./surface/vive edit inspect FILE --entry NAME --core-library PROVIDER --context",
@@ -1305,7 +1305,7 @@
     "host_capture_candidate": {
       "issue": "https://github.com/vive-code-lang/vive/issues/354",
       "contract": "c843da676",
-      "status": "finite Source/Core/Reference/nativegatepassed;pairedgrammar/specintegration",
+      "status": "implemented and published c92b295c7; finite runtime passed",
       "scope": "Leading function-root field-only hostrecord/slice capture from incomingroots,internaltype separateHostType;return/trap LIFO,loopretention/calleeboundaries",
       "limits": "No nested/interleaved/get/call/textinitializer,copy/rebind/actual/return/escape/resource/publictype;no deep snapshot/purity/fullCoreparity",
       "sources": "523b38521",
@@ -1322,7 +1322,17 @@
         "builds": 60
       },
       "cleanup": "120owned outputsretired225603776logicalbytes;noCargo/newCorebuild",
-      "retention": "Exactproducers/reports/savedaccessorschedules/workingpins retainedlocalfornextstablebatch"
+      "retention": "301 verified release members; surface/tests/host-fields/captures/EVIDENCE-20261112.md"
+    },
+    "captured_ordering": {
+      "issue": "https://github.com/vive-code-lang/vive/issues/355",
+      "inputs": "7ddff90dce7ca93d3e6f3b6140e2b4efef5ffd25",
+      "executed_at": "cf8ebce23b15b3d35f3c4834d3e047496aa12f6b",
+      "status": "180 Reference/360safe native/10serialbuilds;36exactreusedstablecases;no failures or repairs",
+      "summary": "surface/tests/host-ordering/captured/README.md",
+      "counts": "surface/tests/host-ordering/captured/results/source-counts.json",
+      "limits": "Capturedsource+9tokens vsdirectfields;no callback/error/fullword/native theorem/wholeagent2x claim",
+      "cleanup": "20owned outputsretired38058920logicalbytes"
     }
   },
   "history": {

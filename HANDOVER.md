@@ -49,7 +49,15 @@ required independent tests and shared semantic checks.
   approved Golden Swing identity and Butter & Ink palette; no visual work is
   needed for the next feature.
 
-## Latest resume point — November 12, leading host captures
+## Latest resume point — November 12, captured ordering
+
+#355 captured-root ordering now passes 180 Reference/360 safe native observations
+across ten serial builds on the exact36 stable original histories. No compiler/
+Core/ABI or edition change; source adds nine tokens and callback/error/fullword
+parity stays open. Read `surface/tests/host-ordering/captured/README.md` and the
+current `surface/STATE.md`. Next independently freeze indexed initializers and
+partial-initialization cleanup before implementation.
+
 
 #348 passes the finite Source/Core/Reference/native gate for S-LIBRARY-006.
 See [current state](surface/STATE.md) and [host-field corpus](surface/tests/host-fields/README.md).

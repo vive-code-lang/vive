@@ -6,6 +6,12 @@ The checked foundation for values, control flow and resource responsibility.
 > **Paired edition 0.1-draft.126 / contract 137.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
+The [captured-root ordering composition](../../surface/tests/host-ordering/captured/README.md) additionally replays those
+same36 stable histories using explicit leading captures:180 Reference/360 safe
+native observations. Public API is unchanged; eager root selection differs from
+uncaptured callbacks, and the Source adds nine tokens. This adds no rule, Core/ABI
+change, whole-agent efficiency result or edition increment.
+
 The additive [direct-field ordering composition](../../surface/tests/host-ordering/fields/README.md) replays all36
 original stable histories with the existing public Reply API. It changes no
 language rule or contract revision. Repeated callbacks, trap/ordinary-error and
