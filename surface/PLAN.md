@@ -2142,3 +2142,20 @@ tokens in two encodings, while complete source plus provider still misses the
 minimum 2× gate. Qualify its ordinary admission and original error-zero,
 consumed-owner and payload-guard histories before using it in an edit study.
 It adds no grammar and does not replace the current fault/tool priority.
+
+### Reusable byte libraries after CRC composition
+
+The [retained Core/Surface study](../benchmarks/results/2026-11-12-surface-core/README.md)
+at0aeafc5fd finds same-algorithm CRC parity on its M5 Max workloads, while
+optimized portable/accelerated library routes are materially faster than the
+bit recurrence. Source wrappers track their Core counterparts. Do not compare
+different algorithm/provider arms as language-wide wins, infer object savings
+from shorter emitted C, or interpret noise between identical products as a win.
+The exact-shift study supplies no measured reason for a new IR opcode.
+
+Next freeze [bounded Bytes module reuse](tests/libraries/borrowed-bytes/modules/CONTRACT.md):
+one client plus unchanged CRC library, exact nominal/visibility/provider and
+complete original/Linked authority, with raw/resource/host/Words/operation
+fences retained. Source/runtime/tool histories remain separate. This advances
+practical library composition and potential authoring reuse, not a completed
+whole-agent token/performance/deployment claim.
