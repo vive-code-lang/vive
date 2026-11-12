@@ -168,6 +168,12 @@ from becoming Source semantics. Internal threshold scratch is not a nominal
 Source value. Core source, operations, ABI and reviewed lock are unchanged;
 <a href="../../surface/tests/numeric/shifts/README.md">finite shift evidence</a> retains
 its compiler/native trust boundary.</p>
+<p>The <a href="../../surface/tests/algorithms/crc32/README.md">Surface CRC-32 composition</a>
+uses existing read-only byte procedures and the optimized Core CRC stdlib as a
+lawful control. Separate scripted provider refusals are not stdlib CRC parity.
+Actual typed C pointer/length inputs and two staged result pointers are checked
+in its finite native cohort. Core source, ABI, review lock and language semantics
+are unchanged by this example; provider/C/compiler trust boundaries remain.</p>
 <p>Surface S-NUMERIC-003 lowers eager numeric &amp;, | and ^ to the existing and/or/xor
 operations, preserving left-to-right operand work and checking the selected
 nominal result. Absorbing masks do not authorize removal of earlier Source

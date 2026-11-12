@@ -1,5 +1,14 @@
 # Specification changes
 
+## CRC program composition at draft131 / contract142
+
+A Source CRC-32 example composes existing Bytes/count/helper windows and checked
+bit operations. Both references link its independent checksum and separate
+provider-refusal cohorts, actual typed C result publication and precise route
+limits. This adds no language admission, builtin, Core source/API or ABI; the
+paired edition, contracts and reviewed-Core lock remain unchanged. Correctness
+receipts are not performance, deployment, general resources or whole-agent gains.
+
 ## Draft131, contract142 — checked shifts with independent counts
 
 S-NUMERIC-004 admits << and >> with independent numeric count contracts and

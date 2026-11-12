@@ -6,7 +6,27 @@ when present, and `active_work` in [PROGRESS.json](PROGRESS.json). Preserve peer
 coordinate overlapping Core work. Completed history is retained in Git and the
 [history index](history/README.md), rather than repeated as stale next steps here.
 
-## Current checkpoint — checked shifts
+## Current checkpoint — CRC byte-view program
+
+#362's original Source CRC program composes existing Bytes/count/helper windows,
+numeric domains and checked bit operations without compiler/Core changes. It
+passes independent optimized Core stdlib and separate provider-refusal controls:
+54 Reference/108 native observations across requested modes/O0/O3, 24 clients.
+Empty successful checksum0, ordinary Err and trap output activity remain distinct;
+inputs unchanged. Six Source methods pass in both Python modes,77units normally,
+and separate actual normal CLI check/API calls pass. Both specs stay D131/C142.
+
+Read the [CRC guide](tests/algorithms/crc32/README.md). All24 binaries retired
+431,160 logical bytes; active shared Core cache remains. Exact receipts are local
+pending stable retention. Initial relative-Lake transport failure is preserved,
+zero Reference/builds; no Source/data/oracle/candidate repair.
+
+Next share the published Source fixture with Jeff's Core workbench for matched
+CRC/ordering benchmarks, then continue practical library composition. No result
+here establishes a speed/size/deployment or whole-agent cost win. General modules,
+resource/concurrency and Fault adapters remain open. Earlier gates retain pins.
+
+## Previous checkpoint — checked shifts
 
 #361 implements << and >> with independently typed counts, internal direct-
 literal counts, count>=64 traps after ordered operands and actual-data loss
