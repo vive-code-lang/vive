@@ -1072,6 +1072,11 @@
       "packet": "surface/tests/records/nested/README.md",
       "status": "8 Source methods; 14 Reference/28 native original+reused observations; separate informed 2 Reference/4 native;31 focused normal/53 optimized/77 unit methods pass",
       "limits": "Scalar leaves/private same-module nesting; no outcome/owner/loan/host/generic fields or public record ABI. No Core code/source-lock change."
+    },
+    "record_milestone": {
+      "summary": "surface/tests/records/MILESTONE-20261112.md",
+      "retention": "record-milestone:636 files downloaded/byte-compared; five original/restored saved runtime reports pass offline, altered-value refusal checked",
+      "checks": "80 focused Source methods pass at b3bdbee79; earlier unit/optimized/runtime runs retain actual bases"
     }
   },
   "history": {
