@@ -197,5 +197,59 @@ class RecordOutcomes(unittest.TestCase):
         self.assertEqual(informed['behaviors'][0]['expected'], {'status': 'returned', 'value': 8, 'physical_output': 8})
 
 
+    def test_informed_status_offsets_keep_scalar_api_and_outcome_schema(self):
+        for name, named, key in (('result-status.vive', False, 'result_pass'),
+                                 ('named-status.vive', True, 'named_pass')):
+            text = (INFORMED / name).read_text()
+            with self.subTest(source=name), self.checked({'source.vive': text}) as checked:
+                self.assertEqual(checked.api('run'), scalar_api(named=named))
+                default = checked.api()
+                self.assertEqual(set(default['functions']), {'run'})
+                self.assertNotIn('Reply', default.get('sums', {}))
+                self.assertIsInstance(json.dumps(default), str)
+                view = context.describe(checked, 'pass')
+                expected = self.cases['context'][key]
+                self.assertEqual(view['functions']['pass']['parameters'], expected['parameters'])
+                self.assertEqual(view['functions']['pass']['result'], expected['result'])
+                self.assertEqual(view['records'], expected['records'])
+                self.assertEqual(view['domains'], expected['domains'])
+                if 'sums' in expected:
+                    self.assertEqual(view['sums'], expected['sums'])
+                Emitter(checked).program_export('run')
+                emit_shared(checked, 'run')
+        informed = json.loads((INFORMED / 'CASES.json').read_text())
+        result = [r['expected']['value'] for r in informed['behaviors']
+                  if r['accepted'] == 'A02-result-status-sensitive']
+        named = [r['expected']['value'] for r in informed['behaviors']
+                 if r['accepted'] == 'A03-named-status-sensitive']
+        self.assertEqual(result, [2, 2, 8, None])
+        self.assertEqual(named, [16, 9, 26, None, 2, 6, 3, 3])
+        # These scalar observers distinguish selected branches; they cannot
+        # directly inspect private inactive padding or prove native correctness.
+
+
+
+    def test_informed_typed_local_resolves_private_record_outcome_input(self):
+        source = (INFORMED / 'typed-local-input.vive').read_text()
+        with self.checked({'source.vive': source}) as checked:
+            self.assertEqual(str(checked.functions['project'].parameter_types[0].root().name),
+                             'Result[Pair,Code]')
+            self.assertEqual(str(checked.functions['pass'].parameter_types[0].root().name),
+                             'Result[Pair,Code]')
+            self.assertEqual(checked.api('run'), scalar_api())
+            view = context.describe(checked, 'project')
+            self.assertEqual(view['functions']['project']['parameters'], [['value', 'Result[Pair,Code]']])
+            self.assertEqual(view['functions']['project']['result'], 'Result[Wide,Code]')
+            self.assertEqual(view['records'], {'Pair': [['left', 'Count'], ['ready', 'Bool']]})
+            self.assertEqual(view['domains'], {'Wide': [0, 63], 'Count': [0, 17], 'Code': [0, 0]})
+            self.assertIsInstance(json.dumps(view), str)
+            Emitter(checked).program_export('run')
+            emit_shared(checked, 'run')
+        informed = json.loads((INFORMED / 'CASES.json').read_text())
+        self.assertEqual([row['expected']['value'] for row in informed['behaviors']
+                          if row['accepted'] == 'A04-typed-local-input'], [8, 0, None])
+
+
+
 if __name__ == '__main__':
     unittest.main()

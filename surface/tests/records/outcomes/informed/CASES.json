@@ -6,6 +6,25 @@
       "files": {
         "source.vive": "nested-payload.vive"
       }
+    },
+    {
+      "id": "A02-result-status-sensitive",
+      "files": {
+        "source.vive": "result-status.vive"
+      }
+    },
+    {
+      "id": "A03-named-status-sensitive",
+      "files": {
+        "source.vive": "named-status.vive"
+      }
+    },
+    {
+      "id": "A04-typed-local-input",
+      "files": {
+        "source.vive": "typed-local-input.vive"
+      },
+      "informed": "Root selected typed-local anchor before target execution; explicit project result and explicit pass input retained"
     }
   ],
   "behaviors": [
@@ -23,7 +42,242 @@
       },
       "manual_reasoning": "Pair7/true plus bonus1, all copied through Result[Bundle,Code]; snapshot resetting row cannot erase bonus. 7+1=8.",
       "reused_value_from": "P01-result-explicit-ready"
+    },
+    {
+      "id": "R01-error-zero",
+      "accepted": "A02-result-status-sensitive",
+      "inputs": [
+        7,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 2,
+        "physical_output": 2
+      },
+      "manual_reasoning": "Err(0) propagates; scalar wrapper error0+2 differs from accidental Ok(Pair0false)\u21920.",
+      "informed": "Root-selected status discriminator before execution; not original blind cohort"
+    },
+    {
+      "id": "R02-error-skips-guard",
+      "accepted": "A02-result-status-sensitive",
+      "inputs": [
+        18,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 2,
+        "physical_output": 2
+      },
+      "manual_reasoning": "Err path does not construct Count(18), error0+2.",
+      "informed": "Root-selected status discriminator before execution; not original blind cohort"
+    },
+    {
+      "id": "R03-success",
+      "accepted": "A02-result-status-sensitive",
+      "inputs": [
+        7,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 8,
+        "physical_output": 8
+      },
+      "manual_reasoning": "Original successful Pair7/true snapshot remains7+1.",
+      "informed": "Root-selected status discriminator before execution; not original blind cohort"
+    },
+    {
+      "id": "R04-success-guard",
+      "accepted": "A02-result-status-sensitive",
+      "inputs": [
+        18,
+        1
+      ],
+      "expected": {
+        "status": "trap",
+        "value": null,
+        "physical_output": 987654321
+      },
+      "manual_reasoning": "Chosen record guard traps before output publication.",
+      "informed": "Root-selected status discriminator before execution; not original blind cohort"
+    },
+    {
+      "id": "N01-have-seven",
+      "accepted": "A03-named-status-sensitive",
+      "inputs": [
+        7,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 16,
+        "physical_output": 16
+      },
+      "manual_reasoning": "Have(Pair7true):7+9.",
+      "informed": "Root-selected status discriminator before execution; not original blind cohort"
+    },
+    {
+      "id": "N02-have-zero",
+      "accepted": "A03-named-status-sensitive",
+      "inputs": [
+        0,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 9,
+        "physical_output": 9
+      },
+      "manual_reasoning": "Have(Pair0true):0+9, distinct from error/nullary.",
+      "informed": "Root-selected status discriminator before execution; not original blind cohort"
+    },
+    {
+      "id": "N03-have-boundary",
+      "accepted": "A03-named-status-sensitive",
+      "inputs": [
+        17,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 26,
+        "physical_output": 26
+      },
+      "manual_reasoning": "Have(Pair17true):17+9 remains withinWide.",
+      "informed": "Root-selected status discriminator before execution; not original blind cohort"
+    },
+    {
+      "id": "N04-have-guard",
+      "accepted": "A03-named-status-sensitive",
+      "inputs": [
+        18,
+        1
+      ],
+      "expected": {
+        "status": "trap",
+        "value": null,
+        "physical_output": 987654321
+      },
+      "manual_reasoning": "Have Count(18) guard traps before publication.",
+      "informed": "Root-selected status discriminator before execution; not original blind cohort"
+    },
+    {
+      "id": "N05-empty",
+      "accepted": "A03-named-status-sensitive",
+      "inputs": [
+        0,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 2,
+        "physical_output": 2
+      },
+      "manual_reasoning": "Empty selects constant2.",
+      "informed": "Root-selected status discriminator before execution; not original blind cohort"
+    },
+    {
+      "id": "N06-legacy",
+      "accepted": "A03-named-status-sensitive",
+      "inputs": [
+        1,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 6,
+        "physical_output": 6
+      },
+      "manual_reasoning": "Legacy(1,false,0):1+5.",
+      "informed": "Root-selected status discriminator before execution; not original blind cohort"
+    },
+    {
+      "id": "N07-refused-zero",
+      "accepted": "A03-named-status-sensitive",
+      "inputs": [
+        2,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 3,
+        "physical_output": 3
+      },
+      "manual_reasoning": "Refused(0):0+3, distinct fromEmpty2.",
+      "informed": "Root-selected status discriminator before execution; not original blind cohort"
+    },
+    {
+      "id": "N08-refused-skips-guard",
+      "accepted": "A03-named-status-sensitive",
+      "inputs": [
+        18,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 3,
+        "physical_output": 3
+      },
+      "manual_reasoning": "Refused(0) bypasses Count(18), then0+3.",
+      "informed": "Root-selected status discriminator before execution; not original blind cohort"
+    },
+    {
+      "id": "T01-ready",
+      "accepted": "A04-typed-local-input",
+      "inputs": [
+        7,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 8,
+        "physical_output": 8
+      },
+      "manual_reasoning": "Typed local exact supplies Result[Pair,Code]; normal successful Pair snapshot7/true yields8.",
+      "reused_from": "original Result explicit value table; separate informed input-anchor cohort"
+    },
+    {
+      "id": "T02-error-skips-record-guard",
+      "accepted": "A04-typed-local-input",
+      "inputs": [
+        18,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 0,
+        "physical_output": 0
+      },
+      "manual_reasoning": "Original wrapper returns Err0 as0; Count(18) is not constructed.",
+      "reused_from": "original Result explicit value table; separate informed input-anchor cohort"
+    },
+    {
+      "id": "T03-record-guard",
+      "accepted": "A04-typed-local-input",
+      "inputs": [
+        18,
+        1
+      ],
+      "expected": {
+        "status": "trap",
+        "value": null,
+        "physical_output": 987654321
+      },
+      "manual_reasoning": "Chosen successful record construction fails Count(18); output unchanged.",
+      "reused_from": "original Result explicit value table; separate informed input-anchor cohort"
     }
   ],
-  "meaning": "Bundle has three scalar leaves; avoids hardcoded two-word success payload; internal flattening details not a native ABI"
+  "meaning": "Bundle has three scalar leaves; avoids hardcoded two-word success payload; internal flattening details not a native ABI",
+  "status_controls": {
+    "authority": "Root adopted exact offsets and manual values before execution",
+    "result": "success unchanged; Err(code) wrapper offset2",
+    "named": "Have true+9/false+8; Refused+3; Empty2; Legacy true+6/false+5",
+    "limits": [
+      "separate informed cohorts; original thirteen observations and Sources unchanged",
+      "scalar observer observes active-branch values/traps only; private inactive padding not directly observed",
+      "no raw-carrier framework, native theorem or universal tag/padding proof"
+    ]
+  }
 }
