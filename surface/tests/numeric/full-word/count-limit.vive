@@ -1,0 +1,6 @@
+module full_word_count_fence;
+domain Word = 0..18446744073709551615;
+pub run(n:Word)->Word {
+    for i in 0..n { return 0; }
+    return 0;
+}

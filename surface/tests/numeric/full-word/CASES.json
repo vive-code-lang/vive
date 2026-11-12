@@ -1,0 +1,530 @@
+{
+  "schema": "full-word-domains/1",
+  "status": "independent manual freeze; new compiler/Core/native execution UNRUN",
+  "source_freeze": "482d812ae7f94df4fdbd1981d0cccb747816b4df",
+  "contract": {
+    "path": "CONTRACT.md",
+    "revision": "644ae151a"
+  },
+  "integer_convention": "All manual integer data follow selected exact wire: <=2^53-1 as JSON numbers, larger unsigned values as canonical decimal strings. Harness int(string) is exact decoding, not expected arithmetic recomputation. Semantic Emitter inputs remain exact Python ints.",
+  "entries": {"identity": ["n"], "add": ["a", "b"], "difference": ["a", "b"], "product": ["a", "b"], "lower": ["n"], "cancellation": ["a", "b"], "zero_after": ["a", "b"], "inferred": ["n"], "narrow": ["n"], "maximum": []},
+  "behaviors": [
+    {
+      "id": "A01-u32-upper",
+      "entry": "identity",
+      "inputs": [4294967295],
+      "expected": {"status": "ok", "value": 4294967295},
+      "expected_words": [4294967295],
+      "manual_reasoning": "old u32 maximum"
+    },
+    {
+      "id": "A02-above-u32",
+      "entry": "identity",
+      "inputs": [4294967296],
+      "expected": {"status": "ok", "value": 4294967296},
+      "expected_words": [4294967296],
+      "manual_reasoning": "u32+1 admitted ordinary numeric value"
+    },
+    {
+      "id": "A03-safe-json-upper",
+      "entry": "identity",
+      "inputs": [9007199254740991],
+      "expected": {"status": "ok", "value": 9007199254740991},
+      "expected_words": [9007199254740991],
+      "manual_reasoning": "2^53-1 remains JSON number"
+    },
+    {
+      "id": "A04-first-large-json",
+      "entry": "identity",
+      "inputs": ["9007199254740992"],
+      "expected": {"status": "ok", "value": "9007199254740992"},
+      "expected_words": ["9007199254740992"],
+      "manual_reasoning": "2^53 uses decimal wire string"
+    },
+    {
+      "id": "A05-next-large-json",
+      "entry": "identity",
+      "inputs": ["9007199254740993"],
+      "expected": {"status": "ok", "value": "9007199254740993"},
+      "expected_words": ["9007199254740993"],
+      "manual_reasoning": "2^53+1 retains low bit"
+    },
+    {
+      "id": "A06-before-sign-bit",
+      "entry": "identity",
+      "inputs": ["9223372036854775807"],
+      "expected": {"status": "ok", "value": "9223372036854775807"},
+      "expected_words": ["9223372036854775807"],
+      "manual_reasoning": "2^63-1"
+    },
+    {
+      "id": "A07-sign-bit",
+      "entry": "identity",
+      "inputs": ["9223372036854775808"],
+      "expected": {"status": "ok", "value": "9223372036854775808"},
+      "expected_words": ["9223372036854775808"],
+      "manual_reasoning": "2^63 is nonnegative unsigned"
+    },
+    {
+      "id": "A08-after-sign-bit",
+      "entry": "identity",
+      "inputs": ["9223372036854775809"],
+      "expected": {"status": "ok", "value": "9223372036854775809"},
+      "expected_words": ["9223372036854775809"],
+      "manual_reasoning": "2^63+1 retains low bit"
+    },
+    {
+      "id": "A09-before-word-upper",
+      "entry": "identity",
+      "inputs": ["18446744073709551614"],
+      "expected": {"status": "ok", "value": "18446744073709551614"},
+      "expected_words": ["18446744073709551614"],
+      "manual_reasoning": "U-1"
+    },
+    {
+      "id": "A10-word-upper",
+      "entry": "identity",
+      "inputs": ["18446744073709551615"],
+      "expected": {"status": "ok", "value": "18446744073709551615"},
+      "expected_words": ["18446744073709551615"],
+      "manual_reasoning": "U exactly"
+    },
+    {
+      "id": "A11-add-to-upper",
+      "entry": "add",
+      "inputs": ["18446744073709551614", 1],
+      "expected": {"status": "ok", "value": "18446744073709551615"},
+      "expected_words": ["18446744073709551615"],
+      "manual_reasoning": "(U-1)+1=U, no carry"
+    },
+    {
+      "id": "A12-add-zero-upper",
+      "entry": "add",
+      "inputs": ["18446744073709551615", 0],
+      "expected": {"status": "ok", "value": "18446744073709551615"},
+      "expected_words": ["18446744073709551615"],
+      "manual_reasoning": "U+0=U"
+    },
+    {
+      "id": "A13-add-carry",
+      "entry": "add",
+      "inputs": ["18446744073709551615", 1],
+      "expected": {"status": "trap"},
+      "expected_words": [],
+      "manual_reasoning": "U+1=2^64, wrapped0 is not a Source value"
+    },
+    {
+      "id": "A14-add-carry-zero",
+      "entry": "add",
+      "inputs": ["9223372036854775808", "9223372036854775808"],
+      "expected": {"status": "trap"},
+      "expected_words": [],
+      "manual_reasoning": "2^63+2^63=2^64; wrapped0 would pass domain alone"
+    },
+    {
+      "id": "A15-product-zero",
+      "entry": "product",
+      "inputs": ["18446744073709551615", 0],
+      "expected": {"status": "ok", "value": 0},
+      "expected_words": [0],
+      "manual_reasoning": "U*0=0 and highword0"
+    },
+    {
+      "id": "A16-product-one",
+      "entry": "product",
+      "inputs": ["18446744073709551615", 1],
+      "expected": {"status": "ok", "value": "18446744073709551615"},
+      "expected_words": ["18446744073709551615"],
+      "manual_reasoning": "U*1=U and highword0"
+    },
+    {
+      "id": "A17-product-high-low-zero",
+      "entry": "product",
+      "inputs": [4294967296, 4294967296],
+      "expected": {"status": "trap"},
+      "expected_words": [],
+      "manual_reasoning": "2^32 squared=2^64, high1 low0; low0 alone is insufficient"
+    },
+    {
+      "id": "A18-product-high-low-one",
+      "entry": "product",
+      "inputs": ["18446744073709551615", "18446744073709551615"],
+      "expected": {"status": "trap"},
+      "expected_words": [],
+      "manual_reasoning": "(2^64-1)^2 gives high(U-1), low1; low1 alone is insufficient"
+    },
+    {
+      "id": "A19-product-fitting-near-upper",
+      "entry": "product",
+      "inputs": [4294967295, 4294967295],
+      "expected": {"status": "ok", "value": "18446744065119617025"},
+      "expected_words": ["18446744065119617025"],
+      "manual_reasoning": "(2^32-1)^2=2^64-2^33+1, fits U"
+    },
+    {
+      "id": "A20-sub-underflow",
+      "entry": "difference",
+      "inputs": [0, 1],
+      "expected": {"status": "trap"},
+      "expected_words": [],
+      "manual_reasoning": "mathematical0-1 invalid, never wrapped U"
+    },
+    {
+      "id": "A21-sub-upper",
+      "entry": "difference",
+      "inputs": ["18446744073709551615", 1],
+      "expected": {"status": "ok", "value": "18446744073709551614"},
+      "expected_words": ["18446744073709551614"],
+      "manual_reasoning": "U-1 exact"
+    },
+    {
+      "id": "A22-nonzero-minimum-trap",
+      "entry": "lower",
+      "inputs": [2],
+      "expected": {"status": "trap"},
+      "expected_words": [],
+      "manual_reasoning": "Positive2..U:2-1 falls below declared minimum"
+    },
+    {
+      "id": "A23-nonzero-minimum-success",
+      "entry": "lower",
+      "inputs": [3],
+      "expected": {"status": "ok", "value": 2},
+      "expected_words": [2],
+      "manual_reasoning": "3-1 reaches Positive minimum2"
+    },
+    {
+      "id": "A24-cancellation-cannot-rescue",
+      "entry": "cancellation",
+      "inputs": ["18446744073709551615", 1],
+      "expected": {"status": "trap"},
+      "expected_words": [],
+      "manual_reasoning": "first U+1 overflows even though later subtraction would recover U"
+    },
+    {
+      "id": "A25-cancellation-fitting",
+      "entry": "cancellation",
+      "inputs": ["18446744073709551614", 1],
+      "expected": {"status": "ok", "value": "18446744073709551614"},
+      "expected_words": ["18446744073709551614"],
+      "manual_reasoning": "intermediate U fits; subtract1 returns U-1"
+    },
+    {
+      "id": "A26-zero-cannot-rescue",
+      "entry": "zero_after",
+      "inputs": ["9223372036854775808", 2],
+      "expected": {"status": "trap"},
+      "expected_words": [],
+      "manual_reasoning": "first product2^64 traps before later multiplication by zero"
+    },
+    {
+      "id": "A27-zero-after-fitting",
+      "entry": "zero_after",
+      "inputs": ["18446744073709551615", 1],
+      "expected": {"status": "ok", "value": 0},
+      "expected_words": [0],
+      "manual_reasoning": "first U fits, then U*0=0"
+    },
+    {
+      "id": "A28-inferred-private-success",
+      "entry": "inferred",
+      "inputs": ["18446744073709551614"],
+      "expected": {"status": "ok", "value": "18446744073709551615"},
+      "expected_words": ["18446744073709551615"],
+      "manual_reasoning": "call anchors private bump input Word; U-1+1=U"
+    },
+    {
+      "id": "A29-inferred-private-carry",
+      "entry": "inferred",
+      "inputs": ["18446744073709551615"],
+      "expected": {"status": "trap"},
+      "expected_words": [],
+      "manual_reasoning": "same inferred helper must guard U+1"
+    },
+    {
+      "id": "A30-narrow-below-lower",
+      "entry": "narrow",
+      "inputs": [9007199254740991],
+      "expected": {"status": "trap"},
+      "expected_words": [],
+      "manual_reasoning": "Bridge lower is2^53, no lower-bound loss"
+    },
+    {
+      "id": "A31-narrow-lower",
+      "entry": "narrow",
+      "inputs": ["9007199254740992"],
+      "expected": {"status": "ok", "value": "9007199254740992"},
+      "expected_words": ["9007199254740992"],
+      "manual_reasoning": "exact2^53 lower accepted"
+    },
+    {
+      "id": "A32-narrow-upper",
+      "entry": "narrow",
+      "inputs": ["9223372036854775808"],
+      "expected": {"status": "ok", "value": "9223372036854775808"},
+      "expected_words": ["9223372036854775808"],
+      "manual_reasoning": "exact2^63 upper accepted"
+    },
+    {
+      "id": "A33-narrow-above-upper",
+      "entry": "narrow",
+      "inputs": ["9223372036854775809"],
+      "expected": {"status": "trap"},
+      "expected_words": [],
+      "manual_reasoning": "Bridge upper2^63 rejects upper+1"
+    },
+    {
+      "id": "A34-maximum-constant",
+      "entry": "maximum",
+      "inputs": [],
+      "expected": {"status": "ok", "value": "18446744073709551615"},
+      "expected_words": ["18446744073709551615"],
+      "manual_reasoning": "contextual U literal accepted exactly"
+    }
+  ],
+  "refused": [
+    {
+      "id": "N01-domain-over-word",
+      "source_text": "module reject; domain N=0..18446744073709551616;",
+      "proposed_code": "S_UNSUPPORTED",
+      "reason": "domain endpoint above U"
+    },
+    {
+      "id": "N02-negative-domain",
+      "source_text": "module reject; domain N=-1..10;",
+      "proposed_code": "S_UNSUPPORTED",
+      "reason": "existing negative-domain exclusion remains"
+    },
+    {
+      "id": "N03-reversed-domain",
+      "source_text": "module reject; domain N=10..2;",
+      "proposed_code": "S_DOMAIN",
+      "reason": "reversed endpoints retain category"
+    },
+    {
+      "id": "N04-contextual-literal-over-word",
+      "source_text": "module reject; domain N=0..18446744073709551615; pub run()->N{return 18446744073709551616;}",
+      "proposed_code": "S_UNSUPPORTED",
+      "reason": "literal above physical word ceiling"
+    },
+    {
+      "id": "N05-constant-intermediate-add",
+      "source_text": "module reject; domain N=0..18446744073709551615; pub run()->N{return (18446744073709551615 + 1) - 1;}",
+      "proposed_code": "S_CONSTANT",
+      "reason": "constant exact arithmetic preserves first intermediate overflow"
+    },
+    {
+      "id": "N06-constant-zero-after-overflow",
+      "source_text": "module reject; domain N=0..18446744073709551615; pub run()->N{return (18446744073709551615 * 18446744073709551615) * 0;}",
+      "proposed_code": "S_CONSTANT",
+      "reason": "laterzero cannot erase constant overflow"
+    },
+    {
+      "id": "N07-unanchored-local",
+      "source_text": "module reject; domain N=0..18446744073709551615; pub run(n:N)->N{unused := 1; return n;}",
+      "proposed_code": "S_INFERENCE",
+      "reason": "new ceiling does not choose default type"
+    },
+    {
+      "id": "N08-bool-not-word",
+      "source_text": "module reject; domain N=0..18446744073709551615; pub run(n:N)->N{return n + true;}",
+      "proposed_code": "S_TYPE",
+      "reason": "Bool remains distinct"
+    },
+    {
+      "id": "N09-equal-layout-nominal",
+      "source_text": "module reject; domain A=0..18446744073709551615; domain B=0..18446744073709551615; pub run(n:A)->B{return n;}",
+      "proposed_code": "S_TYPE",
+      "reason": "same full layout does not equate nominal domains"
+    }
+  ],
+  "api_identity_literal": {
+    "profile": "scalar-0",
+    "module": "full_word",
+    "domains": {"Word": [0, "18446744073709551615"]},
+    "functions": {
+      "identity": {
+        "parameters": [["n", "Word"]],
+        "result": "Word"
+      }
+    },
+    "fingerprint": "4617bcd4ed7cfbde356cbee6ea326f8cb073074e40a6e9c2480ac1a6622ee9d0"
+  },
+  "context_contract": {
+    "identity": {
+      "domains": {"Word": [0, "18446744073709551615"]},
+      "parameters": [["n", "Word"]],
+      "result": "Word"
+    },
+    "inferred": {
+      "domains": {"Word": [0, "18446744073709551615"]},
+      "functions": [
+        "inferred",
+        "bump"
+      ],
+      "bump_parameters": [["n", "Word"]]
+    },
+    "narrow": {
+      "domains": {"Word": [0, "18446744073709551615"], "Bridge": ["9007199254740992", "9223372036854775808"]}
+    },
+    "wire": "public context CLI and editor reply metadata preserve these exact string endpoints, recursively; body Source remains ordinary text"
+  },
+  "cli_identity": [
+    {
+      "id": "J01-safe-number",
+      "inputs_json": "[9007199254740991]",
+      "expected": {"status": "ok", "value": 9007199254740991}
+    },
+    {
+      "id": "J02-large-exact-string",
+      "inputs_json": "[\"9007199254740992\"]",
+      "expected": {"status": "ok", "value": "9007199254740992"}
+    },
+    {
+      "id": "J03-large-odd-string",
+      "inputs_json": "[\"9007199254740993\"]",
+      "expected": {"status": "ok", "value": "9007199254740993"}
+    },
+    {
+      "id": "J04-word-upper-string",
+      "inputs_json": "[\"18446744073709551615\"]",
+      "expected": {"status": "ok", "value": "18446744073709551615"}
+    },
+    {
+      "id": "J05-unsafe-bare-number",
+      "inputs_json": "[9007199254740992]",
+      "expected": {"diagnostic": "S_INPUT", "exit": 2}
+    },
+    {
+      "id": "J06-unsafe-bare-odd",
+      "inputs_json": "[9007199254740993]",
+      "expected": {"diagnostic": "S_INPUT", "exit": 2}
+    },
+    {
+      "id": "J07-unsafe-bare-upper",
+      "inputs_json": "[18446744073709551615]",
+      "expected": {"diagnostic": "S_INPUT", "exit": 2}
+    },
+    {
+      "id": "J08-small-string",
+      "inputs_json": "[\"42\"]",
+      "expected": {"diagnostic": "S_INPUT", "exit": 2}
+    },
+    {
+      "id": "J09-safe-upper-string",
+      "inputs_json": "[\"9007199254740991\"]",
+      "expected": {"diagnostic": "S_INPUT", "exit": 2}
+    },
+    {
+      "id": "J10-leading-zero",
+      "inputs_json": "[\"09007199254740992\"]",
+      "expected": {"diagnostic": "S_INPUT", "exit": 2}
+    },
+    {
+      "id": "J11-leading-plus",
+      "inputs_json": "[\"+9007199254740992\"]",
+      "expected": {"diagnostic": "S_INPUT", "exit": 2}
+    },
+    {
+      "id": "J12-negative-string",
+      "inputs_json": "[\"-9007199254740992\"]",
+      "expected": {"diagnostic": "S_INPUT", "exit": 2}
+    },
+    {
+      "id": "J13-exponent-string",
+      "inputs_json": "[\"9.007199254740992e15\"]",
+      "expected": {"diagnostic": "S_INPUT", "exit": 2}
+    },
+    {
+      "id": "J14-decimal-string",
+      "inputs_json": "[\"9007199254740992.0\"]",
+      "expected": {"diagnostic": "S_INPUT", "exit": 2}
+    },
+    {
+      "id": "J15-inner-whitespace",
+      "inputs_json": "[\" 9007199254740992\"]",
+      "expected": {"diagnostic": "S_INPUT", "exit": 2}
+    },
+    {
+      "id": "J16-over-word-string",
+      "inputs_json": "[\"18446744073709551616\"]",
+      "expected": {"diagnostic": "S_INPUT", "exit": 2}
+    },
+    {
+      "id": "J17-float-number",
+      "inputs_json": "[1.0]",
+      "expected": {"diagnostic": "S_INPUT", "exit": 2}
+    },
+    {
+      "id": "J18-Bool-not-input-word",
+      "inputs_json": "[true]",
+      "expected": {"diagnostic": "S_INPUT", "exit": 2}
+    },
+    {
+      "id": "J19-unicode-digits",
+      "inputs_json": "[\"９００７１９９２５４７４０９９２\"]",
+      "expected": {"diagnostic": "S_INPUT", "exit": 2}
+    }
+  ],
+  "semantic_inputs": {
+    "accepted_exact_python": [9007199254740991, "9007199254740992", "18446744073709551615"],
+    "refused_exact_python": [-1, "18446744073709551616", true, 1.0],
+    "diagnostic": "S_INPUT",
+    "note": "Convert canonical positive strings in this manual packet to exact int before semantic Emitter calls; semantic API does NOT gain arbitrary string coercion."
+  },
+  "editor_contract": {
+    "entry": "identity",
+    "replacement_body": " return n + 0; ",
+    "expected": "real editor operation preserves exact selected API/fingerprint after body edit and emits exact-string domain endpoints; file remains valid, no no-op substitute",
+    "scope": "existing editor protocol only; do not invent fields"
+  },
+  "javascript_contract": {
+    "runtime": "real Node JSON.parse, BigInt and SHA256; no Number(value) coercion",
+    "known_api_endpoint": "18446744073709551615",
+    "known_context_bridge": [
+      "9007199254740992",
+      "9223372036854775808"
+    ],
+    "fingerprint": "4617bcd4ed7cfbde356cbee6ea326f8cb073074e40a6e9c2480ac1a6622ee9d0",
+    "reject": "any non-safe integer Number in recursive public Surface data; string exactness checked at declared numeric endpoint/result paths"
+  },
+  "captured_cleanup": {
+    "source": "captured.vive",
+    "core": "captured-core.vive",
+    "provider": {
+      "path": "surface/tests/host-fields/captures/provider.vive",
+      "revision": "523b3852140814f6ad93ff44f2398ec025409272"
+    },
+    "root": "Store",
+    "entry": "run",
+    "rows": [{"id": "C01-captured-no-carry", "n": "18446744073709551614", "rows_nonempty": true, "expected": {"status": "ok", "value": "18446744073709551615"}, "expected_trace": ["Store.rows"]}, {"id": "C02-captured-add-carry", "n": "18446744073709551615", "rows_nonempty": true, "expected": {"status": "trap"}, "expected_trace": ["Store.rows"]}, {"id": "C03-captured-small", "n": 0, "rows_nonempty": true, "expected": {"status": "ok", "value": 1}, "expected_trace": ["Store.rows"]}, {"id": "C04-get-before-add", "n": "18446744073709551615", "rows_nonempty": false, "expected": {"status": "trap"}, "expected_trace": ["Store.rows"]}],
+    "scope": "Original borrowed Store/Row indexed capture; Core admission/source/maps establish cleanup obligations, Hostcallbacks do not count clears. No resource/host permission expansion."
+  },
+  "historical_adoptions": [
+    {"test": "surface/tests/component/test_scalar_pipeline.py", "original": "domain Big=0..4294967296", "old_code": "S_UNSUPPORTED", "new": "admitted named numeric domain, separate explicit positive; old forecast retained in ledger"},
+    {"test": "surface/tests/component/test_scalar_pipeline.py", "original": "domain N=0..10; return 0+4294967296", "old_code": "S_UNSUPPORTED", "new_code": "S_CONSTANT", "reason": "literal now physically representable, contextual N domain still too small"}
+  ],
+  "preserved_limits": {
+    "count_loop": {"source": "count-limit.vive", "expected": "refused, full-word endpoint domain does not enlarge existing u32 count admissibility", "code_status": "Root adopts exact existing count-profile diagnosis before implementation"},
+    "raw_operation_literal": {
+      "test": "surface/tests/component/test_operation_lexical_review.py",
+      "limit": 4294967295,
+      "beyond": 4294967296,
+      "code": "S_LEX_WORD"
+    },
+    "collection_capacity": "existing actual providers/collection checks remain unchanged, no giant allocation experiment",
+    "narrow_control": "narrow-control.vive each entry both lowerers capture baseline bytes before code, compare exact generated Core after code"
+  },
+  "native_plan": {
+    "entries": "authored Core counterpart core_ENTRY, candidate both inline/shared, O0/O3",
+    "portable_product": "separately compile -U__SIZEOF_INT128__, verify preprocessed product fallback actually selected, retain evidence; flags on ordinary build alone are insufficient",
+    "output": "public entry success/status and actual output activity; trap output is unpublished/inactive according to reviewed actual ABI",
+    "raw_core_protocol": "standalone generated Core executable observation JSON remains existing raw integer protocol, not a JS-safe Surface JSON guarantee"
+  },
+  "limits": [
+    "34 original manually frozen arithmetic rows plus4separate existingcapture composition rows; no target-derived expected values",
+    "No new numeric default, signed/exact-unbounded/float arithmetic, modular Source arithmetic, loop/adapter/capacity widening",
+    "Public Surface tool JSON wire is exact, raw Core/native executable observation protocol unchanged",
+    "No end-to-end native theorem, speed/binary/deployment/whole-agent2x claim"
+  ]
+}
