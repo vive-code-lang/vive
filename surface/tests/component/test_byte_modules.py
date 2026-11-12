@@ -45,7 +45,7 @@ class ByteModules(unittest.TestCase):
    if capture:
     seen={}
     def receiver(*args,**kwargs):
-     seen['parsed']=deepcopy(kwargs['parsed']);seen['library']=args[1] if len(args)>1 else kwargs.get('core_library');return Checked(*args,**kwargs)
+     seen['parsed']=deepcopy(kwargs['parsed']);seen['library']=args[1] if len(args)>1 else kwargs.get('library');return Checked(*args,**kwargs)
     with patch('surface.compiler.modules.Checked',side_effect=receiver):value=load(root/'source.vive',library,source_profile=profile)
     yield value,seen['parsed'],seen['library']
    else:yield load(root/'source.vive',library,source_profile=profile)
@@ -83,11 +83,13 @@ class ByteModules(unittest.TestCase):
     self.assertEqual(caught.exception.code,reviewed.get(row['id'],row['proposed_code']))
  def test_informed_isolated_nominal_closed_resource_and_lexical_Bytes_controls(self):
   packet=json.loads((HERE/'informed/CASES.json').read_text())
-  for row in packet['cases']:
+  rows=[*packet['cases'],json.loads((HERE/'informed/public-shadow.json').read_text())]
+  for row in rows:
    with self.subTest(case=row['id']):
     with self.assertRaises(Diagnostic) as caught:
      with self.checked(files_for(self.cases,row)):pass
-    self.assertEqual(caught.exception.code,row['proposed_code'])
+    expected='S_VISIBILITY' if row['id']=='I03-shadow-Bytes-after-import' else row['proposed_code']
+    self.assertEqual(caught.exception.code,expected)
  def test_raw_profile_and_missing_provider_cannot_acquire_authority(self):
   for row in self.cases['profile_refusals']:
    kw={'profile':SourceProfile.CONTROL} if row.get('profile')=='CONTROL' else {'provider':False}

@@ -38,3 +38,14 @@ The first Linked harness passed the bare provider into a reconstructed Checked
 object, losing the loader's canonical private-binding map. The corrected harness
 captures the actual ModuleLibrary passed by Graph with its original unelaborated
 Linked snapshot. This is transport/authority fixture repair, not new admission.
+
+The first informed run is retained at
+`/tmp/vive-byte-modules-reviewed-1112.stderr`. I01 and I02 reach their intended
+S_TYPE/S_VIEW barriers. I03 still introduces a private Bytes domain used in public
+signatures, so its reviewed barrier is S_VISIBILITY; its S_TYPE forecast remains
+unchanged. Separate `public-shadow.json` I04 makes that domain public before
+execution to isolate the intended scalar-view type mismatch.
+
+The actual Checked call carries its ModuleLibrary in keyword `library`, not
+`core_library`. The replay capture now preserves that actual object rather than
+None. The original capture attempt and failure remain retained.

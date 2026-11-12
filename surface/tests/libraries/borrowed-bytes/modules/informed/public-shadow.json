@@ -1,0 +1,12 @@
+{
+  "id": "I04-public-shadow-Bytes-after-import",
+  "file": "source.vive",
+  "replace_once": [
+    [
+      "import crc32_bytes as crc;",
+      "import crc32_bytes as crc;\npub domain Bytes=0..9;"
+    ]
+  ],
+  "proposed_code": "S_TYPE",
+  "chronology": "separate post-I03-review public-signature control, expected chosen before execution"
+}
