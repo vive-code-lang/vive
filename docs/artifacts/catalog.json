@@ -1393,5 +1393,14 @@
       "inventory": "docs/artifacts/inventories/crc32-composition-20261112.json",
       "restore_format": "evidence-cache-v1"
     }
+  ],
+  "derived-byte-folds": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "derived-byte-folds-20261112.tar.gz",
+      "bytes": 71913,
+      "directory": "benchmarks/results/2026-11-12-derived-folds",
+      "source_revision": "14fd885b258290328697970328004ef6d382115a"
+    }
   ]
 }
