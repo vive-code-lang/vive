@@ -1,0 +1,6 @@
+module host_capture_example;
+pub domain Count = 0..63;
+pub run(view store:host Store)->Count {
+  view rows := store.rows;
+  return Count(rows.len);
+}

@@ -8,25 +8,26 @@ coordinate overlapping Core work. Completed history is retained in Git and the
 
 ## Current checkpoint — November 12, 2026
 
-S-LIBRARY-009 now adds direct checked host text ==/!= after published slice
-feature `8db2765a4`. No public Text value is introduced. It uses exact UTF-8,
-left-before-right path reads and combined failure cleanup. It follows delivered one-hop host reads (#348)
-and nested paths (#349). Inputs/diagnostics precede implementation; baseline
-runtime completes before the candidate. Original fixture forecasts and first
-failures remain retained with explicit reviews.
+S-LIBRARY-010 adds leading function-scoped host field captures after the
+qualified direct-field ordering composition (#353). `view rows := store.rows;`
+selects an exact descriptor once, with an internal type distinct from incoming
+host roots. Checked paths retain it through loops; returns and modeled traps
+settle only the current function's captures in reverse order. Independent inputs,
+manual expectations and diagnostics precede implementation; baseline execution
+precedes candidate execution.
 
 | Current evidence | Result |
 | --- | --- |
-| Affected host methods, normal / optimized Python | 59 /59 |
+| Affected host methods, normal / optimized Python | 67 /67 |
 | Bytes compatibility / record methods normal / unit methods | 23 /98 /77 |
-| Text runtime | 70 Reference;140 static +20 dynamic each safe/raw native |
-| Serial O0/O3 builds | 30 |
-| Paired reference | draft125 /contract136 |
+| Capture runtime | 70 Reference;140 static +12 dynamic each safe/raw native |
+| Serial O0/O3 builds | 60 |
+| Paired reference | draft126 /contract137 |
 
-The [text guide](tests/host-fields/text/README.md) records actual inputs,
-callback/cleanup behavior, disclosed accessor adapters and correction history.
-Literal-max/corrected-loop controls are Source/emission-only. Handwritten Core
-uses the same path accessors; it is not a direct typed-host cost baseline.
+The [capture guide](tests/host-fields/captures/README.md) separates exact
+Core-manual capture traces from stable-value Source accessor controls. Two native
+histories distinguish captured selection from later root selection and changing
+leaf getters. Grouped field-chain and slice.str controls remain Source-only.
 Core source/build/ABI/review lock are unchanged by this work. The reviewed
 interface remains `48ee9ea173ce7321427f14081b182f074b37d02d` (807 sources).
 
@@ -54,13 +55,15 @@ Counter diagnostics reduce authored policy529/538→204/206tokens;Coreprimary
 in that diagnostic; whole-agent minimum2× is still open. No callback/Err0/fullword
 parity follows. All20 owned outputs retired38,067,336 logical bytes.
 
-#354 [capture contract](tests/host-fields/captures/CONTRACT.md) `c843da676` now
-selects a smaller leading function-prefix field-only record/slice capture slice.
-Independent lifecycle inputs precede implementation; nested/interleaved/get/call/
-text initializers, copies/escape/actuals/resources are deferred. Cleanup covers
-function return/trap and keeps outer captures through loops/callee boundaries. Existing incoming Host
-roots and a local captured view must have distinct types and escape permissions.
-Do not implement it as a raw alias or infer getter purity from readonly data.
+#354 leading host field captures now pass the [finite gate](tests/host-fields/captures/README.md).
+Contractc843da676, Sources523b38521, manual66ea846ad, diagnostics30c18eea3 and
+harnessf03f34921 precede code. New grammar binding/tenth example paired;Coreunchanged.
+The internal kind is not an incoming host argument/value. Return/trapLIFO,
+loopretention andcaller/calleeboundaries pass;Accessorcontrols stablevaluesONLY,
+Coremanual/candidate dynamiccapture traces only. No repairs/oraclechanges.
+Groupedfieldchain/slice.str Source-only. All120outputsretired225,603,776logicalbytes.
+Next use captured root fields in ordering composition with explicit callback/error
+limits;nested/interleaved/get/text/escaped captures staydeferred.
 
 The standalone [JSON probe](tests/host-fields/text/JSON-TRANSPORT.md) tracks #352:
 pinned Lean4.19.0 paired surrogate escapes decode incorrectly while direct UTF-8
@@ -90,7 +93,7 @@ rerun completed historical qualifications merely because old notes say “next�
   input UTF-8 regions without executing targets. Bases/working changes and exact
   pre-portability producers remain distinct from clean-source qualification.
 
-All 60 text native outputs were retired:113,298,136 summed logical bytes;
+All 120 capture native outputs were retired:225,603,776 summed logical bytes;
 allocated blocks were not measured. No Cargo cache/new Core build was created.
 The shared roughly2 GiB Core Lean cache remains for active consumers. Do not
 remove another agent's active outputs or toolchains.

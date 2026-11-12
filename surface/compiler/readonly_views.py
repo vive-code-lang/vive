@@ -1,5 +1,5 @@
 """Source identity and exact Core carriers for synchronous incoming views."""
-from .model import HostType, Type, fail
+from .model import HostCaptureType, HostType, Type, fail
 from .profiles import SourceProfile
 
 
@@ -17,6 +17,8 @@ def is_word_span_type(checked, kind):
 
 
 def readonly_core_kind(checked, kind):
+    if isinstance(kind, HostCaptureType):
+        return kind.core
     if isinstance(kind, HostType):
         return kind.name
     if is_byte_type(checked, kind):

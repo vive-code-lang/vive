@@ -3,7 +3,7 @@ from dataclasses import replace
 import hashlib
 import json
 
-from .model import (Binding, HostType, MAX_DOMAIN, OutcomeType, PROFILE, ResultType,
+from .model import (Binding, HostCaptureType, HostType, MAX_DOMAIN, OutcomeType, PROFILE, ResultType,
                     RecordType, SumType, Token, Type, fail, unify)
 from .core_calls import OwnerCall
 from .parser import Parser
@@ -558,7 +558,7 @@ class Checked:
                 if physical == 'word':
                     fail('S_UNSUPPORTED', 'host word fields require an immediate explicit domain conversion', node.token)
                 node.binding = binding
-                if len(steps[0]) == 4:
+                if isinstance(binding.type.root().name, HostCaptureType) or len(steps[0]) == 4:
                     node.kind, node.value = 'host_bool_slice', steps
                 elif len(steps) == 1:
                     host, member, _ = steps[0]
@@ -640,7 +640,7 @@ class Checked:
                     # A fused read has a post-guard domain, never a raw operand
                     # unified with that domain by deferred conversion inference.
                     domain, node.binding = node.value, binding
-                    if len(steps[0]) == 4:
+                    if isinstance(binding.type.root().name, HostCaptureType) or len(steps[0]) == 4:
                         node.kind, node.value = 'host_word_slice', (domain, steps)
                     elif len(steps) == 1:
                         host, member, _ = steps[0]
@@ -668,6 +668,8 @@ class Checked:
         if len(node.children) != len(fn.params):
             fail('S_ARITY', f'{node.value} expects {len(fn.params)} arguments', node.token)
         for arg, kind in zip(node.children, fn.parameter_types):
+            if arg.kind == 'name' and isinstance(self.lookup(scopes, arg).type.root().name, HostCaptureType):
+                fail('S_VIEW', 'captured host views cannot be helper actuals', arg.token)
             expected = kind.root().name
             if isinstance(expected, HostType):
                 from .host_views import argument
@@ -712,6 +714,8 @@ class Checked:
         if node.kind == 'name':
             node.binding = self.lookup(scopes, node)
             kind = node.binding.type.root().name
+            if isinstance(kind, HostCaptureType):
+                fail('S_VIEW', 'captured host views are not outcome values', node.token)
         elif node.kind == 'call' and expected is not None and expected.payloads(node.constructor_name) is not None:
             if self.owns(expected) and expected in self.variant_types:
                 fail('S_RESOURCE', 'owning alternatives are constructed by their declaring Core provider', node.token)
@@ -758,11 +762,26 @@ class Checked:
 
     def statements(self, statements, scopes, loop_depth, reuse_scope=False):
         scopes = scopes if reuse_scope else scopes + [{}]
+        prefix = statements is self.current.body
+        for statement in statements:
+            if statement.kind == 'host_capture':
+                if not prefix:
+                    fail('S_UNSUPPORTED', 'host captures require a leading function declaration prefix', statement.token)
+            else:
+                prefix = False
         terminal = False
         for node in statements:
             if terminal:
                 fail('S_UNSUPPORTED', 'unreachable statements are outside scalar-0', node.token)
-            if node.kind == 'record_bind':
+            if node.kind == 'host_capture':
+                if node.token.text in scopes[-1]:
+                    fail('S_DUPLICATE', 'duplicate host capture binding', node.token)
+                from .host_views import capture
+                kind, descriptor = capture(self, node.children[0], scopes)
+                node.value, node.binding = descriptor, Binding(node.token.text, node.token, Type(kind))
+                scopes[-1][node.token.text] = node.binding
+                self.current.bindings.append(node.binding)
+            elif node.kind == 'record_bind':
                 value = node.children[0]
                 if self.is_result_value(value, scopes):
                     fail('S_TYPE', 'record bindings require a copyable record value', value.token)

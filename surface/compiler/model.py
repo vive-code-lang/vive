@@ -42,6 +42,27 @@ class HostType:
         return f'host {self.name}'
 
 
+@dataclass(frozen=True)
+class HostCaptureType:
+    """Internal function-local descriptor, never an incoming host argument."""
+    kind: str
+    name: str
+    root: str
+
+    @property
+    def core(self):
+        return self.name if self.kind == 'host-record' else 'slice.' + self.name
+
+    def shape(self):
+        if self.kind == 'host-record':
+            return {'kind': self.kind, 'name': self.name}
+        element = {'kind': 'str'} if self.name == 'str' else {'kind': 'host-record', 'name': self.name}
+        return {'kind': self.kind, 'element': element}
+
+    def __str__(self):
+        return 'view ' + self.core
+
+
 class Type:
     def __init__(self, name=None):
         self.parent = self

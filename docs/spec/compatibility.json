@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.125",
+  "edition": "0.1-draft.126",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 136,
+  "contract_revision": 137,
   "core_reviewed_commit": "48ee9ea173ce7321427f14081b182f074b37d02d",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -5211,6 +5211,28 @@
       "status": "additive composition on unchanged compiler;all36exactlyreused stable histories,180Reference/360safe-native/10builds;selectedAPIunchanged",
       "limits": "No newgrammar/semantics/edition;callback/gettrap-vsordinaryErr/fullword differences preserved;sourcecountsdiagnosticnotwholeagent gate.",
       "companion_review": "CoreA reused directly with existing two-word Reply;no Core/ABI/source-lock change."
+    },
+    "host_field_captures": {
+      "rule": "S-LIBRARY-010",
+      "features": [
+        "SF-002",
+        "SF-034",
+        "SF-036"
+      ],
+      "corpus": "surface/tests/host-fields/captures/",
+      "status": "implemented;8new/67host methods perPythonmode,23Bytes,98recordnormal,77units;actualbaseline-first Core/Reference/nativegatepassed",
+      "counts": {
+        "reference": 70,
+        "native_static_safe": 140,
+        "native_static_raw": 140,
+        "native_dynamic_safe": 12,
+        "native_dynamic_raw": 12,
+        "builds": 60
+      },
+      "scope": "Leadingfunction field-only record/slice captures fromincomingroots,internaltypedkindnotHostType;pathrootonly,once-initialization,fnreturn/trapLIFO,loopretention andcallee separation.",
+      "controls": "14static+2native descriptor/deep-snapshot counterexamples;SourceaccessorstablevaluesONLY,nativetrace/dynamic baselineCoremanualONLY.Groupedfieldchain/slice.strSource-only.LIFOCore/mapsnotnativeclearcounter.",
+      "limits": "No nested/interleaved/get/call/text/capturefromcapture,copy/rebind/actual/return/escape/resource/publictype/purity/native theorem/fullCoreparity/costclaim.",
+      "companion_review": "Existing typed host field/clear/frame suffice;Core source/build/ABI/review lock unchanged.Newcandidategrammarbinding/tenthsyntaxexample paired."
     }
   }
 }

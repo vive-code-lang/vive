@@ -393,6 +393,10 @@ class Parser:
 
     def statement(self):
         token = self.token
+        if self.accept('view'):
+            name = self.name(); self.take(':=')
+            value = self.expression(); self.take(';')
+            return Node('host_capture', name, children=[value])
         if self.accept('('):
             names = [self.name()]
             if not self.accept(','):

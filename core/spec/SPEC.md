@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.125 / contract 136.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.126 / contract 137.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 The additive [direct-field ordering composition](../../surface/tests/host-ordering/fields/README.md) replays all36
@@ -138,6 +138,16 @@ adds no Core/parser/ABI/source-lock or theorem change. Its retained JSON surroga
 input counterexample is a pinned-tool interoperability issue, not native text
 semantics or an upstream fix. Host backing and native correspondence retain
 their existing trust boundaries.
+
+Surface S-LIBRARY-010 captures exact host-record/slice field descriptors in a
+leading function prefix. Existing typed fields/clear/local frames suffice; Source
+uses a distinct internal capture kind and no public/escaping host value. Its
+persistent roots survive expression and loop cleanup. Normal callee return clears
+only its own captures; traps settle LIFO before the caller continuation. The
+[finite capture gate](../../surface/tests/host-fields/captures/README.md) separates
+Core-manual dynamic traces from accessor stable-value controls. No Core source,
+ABI, source-review lock or theorem changes; backing validity/native rendering
+retain their existing trusted boundaries.
 
 Surface S-LIBRARY-005 selects one or two explicit synchronous host-record
 inputs from the checked public `hostView` schema catalogue. It emits existing

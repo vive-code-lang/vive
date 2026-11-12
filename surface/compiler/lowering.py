@@ -6,7 +6,7 @@ from .readonly_views import is_readonly_type, is_word_span_type, readonly_core_k
 from .core_calls import OutcomeCall, OwnerCall, VariantCall
 from .byte_adapters import ByteAdapters
 from . import variant_values
-from .model import HostType, OutcomeType, RecordType, PROFILE, Token, fail
+from .model import HostCaptureType, HostType, OutcomeType, RecordType, PROFILE, Token, fail
 
 MAX_WORD = 2**64 - 1
 EXPORT_ENTRY = 'surface_export'
@@ -781,6 +781,7 @@ class Emitter:
         env = {binding: variant_values.Stored(self.slot(plan.storage),plan) if (plan := self.checked.variant_bindings.get(binding))
                else parameters[binding] if binding in parameters and (binding.type.root().name in self.checked.resources or is_readonly_type(self.checked,binding.type.root().name))
                else tuple(self.slot() for _ in range(binding.type.root().name.width)) if isinstance(binding.type.root().name, (OutcomeType, RecordType))
+               else self.slot(binding.type.root().name.core) if isinstance(binding.type.root().name, HostCaptureType)
                else self.slot(binding.type.root().name if binding.type.root().name in self.checked.resources else 'word') for binding in fn.bindings}
         for binding, value in zip(fn.bindings, args):
             if binding.type.root().name in self.checked.resources or is_readonly_type(self.checked,binding.type.root().name):
@@ -792,12 +793,43 @@ class Emitter:
             else:
                 self.emit(f'set {env[binding]} {value}', binding.token)
                 self.guard(env[binding], binding.type.root().name, binding.token)
+        captures, body = [], fn.body
+        for node in fn.body:
+            if node.kind != 'host_capture':
+                break
+            root, steps = node.value
+            source, prefix = env[root], []
+            for index, (_, host, member, core) in enumerate(steps):
+                destination = env[node.binding] if index == len(steps) - 1 else self.slot(core)
+                self.emit(f'field {destination} {source} {host}.{member}', node.token)
+                if index != len(steps) - 1:
+                    prefix.append(destination)
+                source = destination
+            for temporary in reversed(prefix):
+                self.emit(f'clear {temporary}', node.token)
+            captures.append(env[node.binding])
+        body = fn.body[len(captures):]
+        outer = self.trap
+        if captures:
+            cleanup, ready = self.label(), self.label()
+            self.emit(f'jump {ready}', fn.token)
+            self.mark(cleanup)
+            for capture in reversed(captures):
+                self.emit(f'clear {capture}', fn.token)
+            self.emit(f'jump {outer}', fn.token)
+            self.mark(ready)
+            self.trap = cleanup
         returned = self.label()
-        # Nested inline calls must propagate to their own continuation.
+        # Inline normal return settles this callee only; its caller retains
+        # separate live captures and supplies the prior failure continuation.
         self.returns.append((result, returned))
-        self.statements(fn.body, env, result, returned)
+        self.statements(body, env, result, returned)
         self.returns.pop()
         self.mark(returned)
+        if captures:
+            for capture in reversed(captures):
+                self.emit(f'clear {capture}', fn.token)
+            self.trap = outer
 
     def guard_outcome_inputs(self, fn, arguments):
         """Validate the complete canonical word contract at an exported boundary."""

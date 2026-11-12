@@ -92,6 +92,14 @@ normalization and unequal-false vs trap are distinct. The
 f4 marshal review and the separate JSON transport issue. No public Text type,
 parser/Core/ABI/source-lock change or getter purity/cache promise is introduced.
 
+S-LIBRARY-010 retains selected exact record/slice fields in a leading function
+prefix, using typed Core locals and LIFO clear. Its internal capture kind is not
+incomingHostType and cannot gain public/call/escape authority. Caller captures
+survive callee normal return; modeled traps settle callee then caller. The
+[capture gate](tests/host-fields/captures/README.md) separates actual dynamic Core/
+native capture behavior from accessor stable-value-only controls. Core/ABI/source
+lock remain unchanged; lexical/get/text capture expansion is not implied.
+
 ## Boundary and entry paths
 
 Surface owns source-level syntax, name resolution, semantic domains, high-level visibility, inference, diagnostics and translation. Core owns the checked procedure/control-flow language, resource transitions, host admission, runtime and native lowering. Do not bypass Core checking by generating unchecked native code or constructing admission evidence outside its intended API.

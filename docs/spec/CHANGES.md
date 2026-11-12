@@ -1,5 +1,16 @@
 # Specification changes
 
+## Draft126, contract137 — leading function-scoped host field captures
+
+S-LIBRARY-010 adds a leading view-binding prefix with exact internal record/slice
+handles distinct from incomingHostType. Initializers are incoming-root field-only;
+no computed/get/text/public/escaped values. Persistent roots survive temporary
+cleanup and loop exits; normal returns/traps settle functioncaptures LIFO with
+inline/shared caller separation. Canonical EBNF gains host-capture/tenth example.
+VC-001/002/005/007/012/013/018/019 and SF-002/034/036 review needs no Core source/
+ABI/lock change. Sourceaccessor baselines cover stablevalues only; Coremanual
+qualifies capturetraces. No purity/deepsnapshot/generalview/native theorem/cost claim.
+
 ## Additive ordering composition at draft125 /contract136
 
 The existing host length/index/text/count rules compose into a21-line ordering

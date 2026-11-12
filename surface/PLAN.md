@@ -55,9 +55,11 @@ getter purity or stable snapshots from host schemas.
 The [direct-field ordering composition](tests/host-ordering/fields/README.md) now
 passes all36 exactly reused stable cases with the old public API, without new
 compiler semantics. Its source-count diagnostic improves primary authoring but
-shared setup/full-agent costs remain open. Next freeze explicit scoped host view
-capture separately: retain exact prefix reads deliberately, with typed alias
-provenance and cleanup at initializer failure, block/loop exits and returns.
+shared setup/full-agent costs remain open. [Leading function captures](tests/host-fields/captures/README.md) now retain exact
+record/slice fields once with typed provenance and function-return/trap cleanup;
+outer captures survive loop exits/callee boundaries. Next qualify root-captured
+ordering behavior with matched callback/error scope before expanding captures to
+nested blocks or indexed/effectful initializers.
 Do not silently grant child actuals/storage/escape or scalar writeback.
 
 Keep implementation moving in small cohesive Conventional Commits. Use focused

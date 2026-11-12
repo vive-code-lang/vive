@@ -1,5 +1,5 @@
 """Bounded explicit incoming host identities and their checked schema closure."""
-from .model import HostType, OutcomeType, Token, Type, fail
+from .model import HostCaptureType, HostType, OutcomeType, Token, Type, fail
 from .profiles import SourceProfile
 
 
@@ -76,6 +76,8 @@ def argument(checked, node, expected, scopes):
     binding = checked.lookup(scopes, node)
     if binding.type.root().name is None:
         fail('S_SIGNATURE', 'host helper inputs require explicit host annotations', node.token)
+    if isinstance(binding.type.root().name, HostCaptureType):
+        fail('S_VIEW', 'captured host views cannot be helper actuals', node.token)
     if binding.type.root().name != expected:
         fail('S_TYPE', f'host argument requires exact {expected}', node.token)
     node.binding, node.type = binding, Type(expected)
@@ -91,7 +93,7 @@ def field(checked, node, scopes):
     return binding, host, member, physical
 
 
-def resolve_path(checked, node, scopes, *, depth=0, text=False):
+def resolve_path(checked, node, scopes, *, depth=0, text=False, capture=False):
     """Read current typed shapes without checking or changing index syntax."""
     base, count = node, 0
     while base.kind in ('field', 'host_index'):
@@ -103,15 +105,16 @@ def resolve_path(checked, node, scopes, *, depth=0, text=False):
         return None
     binding = checked.lookup(scopes, base)
     kind = binding.type.root().name
-    if not isinstance(kind, HostType):
+    if not isinstance(kind, (HostType, HostCaptureType)):
         return None
     # Count before allocating a descriptor; closure itself is already complete.
     spine, cursor = [], node
     while cursor.kind in ('field', 'host_index'):
         spine.append(cursor); cursor = cursor.children[0]
     schemas = {row['name']: row for row in checked.host_schemas}
-    ty, steps, indices = {'kind': 'host-record', 'name': kind.name}, [], 0
-    text_indices, indexed, complex_path = 0, [], False
+    ty = kind.shape() if isinstance(kind, HostCaptureType) else {'kind': 'host-record', 'name': kind.name}
+    steps, indices = [], 0
+    text_indices, indexed, complex_path = 0, [], isinstance(kind, HostCaptureType)
     for offset, item in enumerate(reversed(spine)):
         if item.kind == 'host_index':
             element = ty.get('element') if ty.get('kind') == 'host-slice' else None
@@ -149,7 +152,10 @@ def resolve_path(checked, node, scopes, *, depth=0, text=False):
             core = ('slice.' + ('str' if ty['element']['kind'] == 'str' else ty['element']['name'])
                     if ty.get('kind') == 'host-slice' else ty.get('name', ty['kind']))
             steps.append(('field', host, item.value, core))
-    if ty not in ({'kind': 'word'}, {'kind': 'bool'}) and not (text and ty == {'kind': 'str'}):
+    if capture:
+        if ty.get('kind') not in ('host-record', 'host-slice'):
+            fail('S_UNSUPPORTED', 'host captures require record or slice field leaves', node.token)
+    elif ty not in ({'kind': 'word'}, {'kind': 'bool'}) and not (text and ty == {'kind': 'str'}):
         fail('S_UNSUPPORTED', 'host paths require a word, Bool or slice length leaf', node.token)
     return binding, tuple(steps), ty['kind'], tuple(indexed), complex_path
 
@@ -198,3 +204,20 @@ def text_comparison(checked, node, scopes, *, depth=0):
     for item in descriptors:
         validate_indices(checked, item, scopes)
     return tuple((item[0], item[1]) for item in descriptors)
+
+
+def capture(checked, node, scopes):
+    """Check a leading field-only initializer, publishing no Source host value."""
+    base, count = node, 0
+    while base.kind == 'field':
+        count += 1; base = base.children[0]
+    if not count or base.kind != 'name':
+        fail('S_UNSUPPORTED', 'host capture initializers require incoming field chains', node.token)
+    root = checked.lookup(scopes, base)
+    if not isinstance(root.type.root().name, HostType):
+        fail('S_UNSUPPORTED', 'host capture initializers require an incoming root', base.token)
+    descriptor = resolve_path(checked, node, scopes, capture=True)
+    _, steps, kind, _, _ = descriptor
+    core = steps[-1][3]
+    name = core if kind == 'host-record' else core.removeprefix('slice.')
+    return HostCaptureType(kind, name, root.type.root().name.name), (root, steps)

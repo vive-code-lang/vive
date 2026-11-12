@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.125 / contract 136.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.126 / contract 137.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 The additive [direct-field ordering composition](../tests/host-ordering/fields/README.md) replays all36
@@ -178,12 +178,13 @@ constant = "const", IDENT, ":", type, "=", expression, ";" ;
 interface-decl = "interface", IDENT, [ parameters ], "{", { function }, "}" ;
 implementation = "impl", type, "for", type, "{", { function }, "}" ;
 block = "{", { statement }, "}" ;
-statement = failure-binding | outcome-binding | record-binding | binding | assignment | return | conditional | loop | count-iteration | iteration | match | scope
+statement = host-capture | failure-binding | outcome-binding | record-binding | binding | assignment | return | conditional | loop | count-iteration | iteration | match | scope
           | "break", ";" | "continue", ";" | "unsafe", block | expression, ";" ;
 outcome-binding = IDENT, [ "(", pattern-binding, { ",", pattern-binding }, ")" ], ":=", expression, "else", block ;
 record-binding = "(", pattern-binding, ",", [ pattern-binding, { ",", pattern-binding }, [ "," ] ], ")", ":=", expression, ";" ;
 failure-binding = "using", ( "keep" | "replace" ), IDENT, ":=", expression, ";" ;
 binding = [ "using" ], IDENT, [ ":", type ], ":=", expression, ";" ;
+host-capture = "view", IDENT, ":=", expression, ";" ;
 assignment = place, "=", expression, ";" ;
 place = IDENT, { ".", IDENT | "[", expression, "]" } ;
 return = "return", [ expression ], ";" ;
@@ -2869,9 +2870,10 @@ named `Record` and `host Record` remain distinct. Public functions and private
 helpers with authored parameter lists MUST declare every host parameter and its
 `view` access explicitly. S-CATALOG-001 separately permits private bodyless
 signatures derived from selected checked provider declarations.
-Call-site host-input inference, host construction, local storage, rebinding,
+Call-site host-input inference, host construction, ordinary local storage, rebinding,
 returns and host payloads in outcomes are unsupported. S-LIBRARY-006 through S-LIBRARY-008 separately
-admit bounded scalar and Bool field reads; other projections/conversions remain
+admit bounded scalar and Bool field reads;S-LIBRARY-010 adds explicit internal
+function captures; other projections/conversions remain
 unsupported.
 
 Each function admits at most two whole incoming host roots. A call MUST name
@@ -2980,9 +2982,9 @@ word or Bool leaf: `Count(row.primary.value)` or `row.primary.ready`. Every
 intermediate MUST have exact nominal host-record type in the complete checked
 schema closure. A scalar in intermediate position is a type error. Word leaves
 retain the immediate explicit-domain conversion and full interval guards from
-S-LIBRARY-006; Bool leaves retain exact Bool. Host-record intermediates are not
+S-LIBRARY-006; Bool leaves retain exact Bool. Host-record intermediates are not ordinary
 Source values and MUST NOT be stored, returned, rebound, packed or passed as
-helper actuals. The whole-root call rule remains unchanged.
+helper actuals. S-LIBRARY-010 separately admits bounded internal capture bindings. The whole-root call rule remains unchanged.
 
 ```vive
 pub domain Count = 2..17;
@@ -3039,7 +3041,8 @@ The pseudo-member `len` applies only to a checked host-slice kind, including a
 slice of strings without reading its elements. On a host record, `len` remains
 ordinary exact schema lookup. Every record edge and indexed element MUST retain
 its exact public nominal schema authority. Intermediate elements/slices MUST NOT
-become Source values, locals, results or helper actuals. More than one host-record index in a single path, mutation, aliases,
+become ordinary Source values/locals, results or helper actuals. S-LIBRARY-010
+separately admits leading field-only internal capture bindings. More than one host-record index in a single path, mutation, aliases,
 storage/escape and resource/Bytes/Words-root mixtures remain unsupported.
 S-LIBRARY-009 separately admits terminal text reads only within direct equality
 comparisons; ordinary scalar text-element extraction remains unsupported.
@@ -3127,6 +3130,61 @@ is a separate pinned-tool input-route issue; direct UTF-8 tapes preserve the
 frozen bytes without a Core change. This rule changes no parser, Core source,
 ABI, visibility or public numeric default and establishes no general text/native
 proof, cached-slice/full ordering equivalence or minimum whole-agent cost result.
+
+**S-LIBRARY-010 - Leading function-scoped host field capture.** A function's
+outer block may start with declarations of the form `view name := field_path;`.
+They MUST form a leading prefix before any ordinary statement. Each initializer
+MUST start from an actual explicit incoming read-only host root and contain one
+or more checked host-record field steps, ending in an exact host record or host
+slice (including slice.str). Parentheses do not change that expression. These
+field operations have no modeled refusal; native callback exceptions remain
+outside this rule. No annotation, bare-name copy, indexed/call/computed initializer,
+capture-from-capture or scalar/Bool/text capture is admitted in this profile.
+
+```vive
+pub domain Count = 0..63;
+pub count(view store:host Store)->Count {
+  view rows := store.rows;
+  return Count(rows.len);
+}
+```
+
+The internal captured-handle kind MUST remain distinct from incoming HostType and
+ordinary copyable values. It retains exact record/slice shape and incoming-root
+schema provenance, but grants no public type, construction, copying, assignment,
+helper actual, return, packing or escape. Captures may only root the existing
+checked field/length/index/scalar/direct-text paths. Their public signature stays
+unchanged; internal context displays the descriptor without inventing public API.
+Duplicate/shadow/unreachable-statement rules remain in force. Nested/interleaved
+capture declarations, resources and builtin Bytes/Words mixtures remain excluded.
+
+Evaluate initializers once in declaration order and retain each selected descriptor
+until this function returns or traps. Clear intermediate initializer handles after
+the final handle is selected. Capturing does not copy backing data, freeze leaf
+getter results or make future Root callbacks pure: a later uncaptured getter may
+select other valid backing while the capture retains its original selection.
+Existing UTF-8, domain, path index and semantic/slot/token/line budgets still apply.
+
+Captured slots MUST be typed host locals, initially vacant, without numeric
+initialization. Expression cleanup MUST NOT clear its persistent capture root.
+After the nonrefusing leading prefix, modeled traps clear all this function's
+captures in reverse declaration order before the enclosing failure continuation.
+Normal return evaluates/guards the scalar or copyable result first, then clears
+its own captures LIFO before returning. A trap during that evaluation uses the
+same cleanup. Root inputs and backing remain retained.
+
+Outer captures survive loop zero/back/break/continue edges. Inline normal callee
+return clears only callee captures and restores the caller continuation; a callee
+trap settles its captures before caller cleanup. Shared procedures retain those
+boundaries through existing checked frames. Clearing a local descriptor ends its
+local use, not the host backing lifetime.
+
+The [independent capture gate](../tests/host-fields/captures/README.md) separates
+Core-manual capture/lifetime/trace controls from Source accessor stable-value-only
+controls. Handle clearing is checked in Core/maps/admission, not a native disposer
+counter. Grouped field-chain/slice.str examples are Source-only. This adds no Core
+instruction/ABI, resource default, native theorem, general lexical/indexed capture,
+full ordering parity or minimum whole-agent cost claim.
 
 <a id="s-catalog-001"></a>
 **S-CATALOG-001 - Private checked host projection groups.** The bounded normal

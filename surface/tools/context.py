@@ -9,7 +9,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 from surface.compiler.frontend import Diagnostic, Node, OutcomeType, SumType, PROFILE
-from surface.compiler.model import HostType, RecordType
+from surface.compiler.model import HostCaptureType, HostType, RecordType
 from surface.compiler.core_interface import CoreSourceRejected
 from surface.tools.edit import EditError, body_span, read_source, source_graph, source_revision, revision_scope, span_offsets
 
@@ -75,7 +75,9 @@ def describe(checked, entry, expand=(), dependencies=False):
             if kind is None or kind in types:
                 continue
             types.add(kind)
-            if isinstance(kind, RecordType):
+            if isinstance(kind, HostCaptureType):
+                pending_types.append(HostType(kind.root))
+            elif isinstance(kind, RecordType):
                 products[kind.name] = [[name, field] for name, field in kind.fields]
                 pending_types.extend(field for _, field in reversed(kind.fields))
             elif isinstance(kind, str) and kind in checked.records:

@@ -49,7 +49,7 @@ required independent tests and shared semantic checks.
   approved Golden Swing identity and Butter & Ink palette; no visual work is
   needed for the next feature.
 
-## Latest resume point — November 12, host text
+## Latest resume point — November 12, leading host captures
 
 #348 passes the finite Source/Core/Reference/native gate for S-LIBRARY-006.
 See [current state](surface/STATE.md) and [host-field corpus](surface/tests/host-fields/README.md).
@@ -61,7 +61,10 @@ ABI/review lock unchanged; see surface/tests/host-fields/paths/README.md.
 surface/tests/host-fields/slices/README.md. Core unchanged. Continue remaining
 S-LIBRARY-009 text comparison now passes its finite gate under draft125/contract136;
 see surface/tests/host-fields/text/README.md. No public Text or Core/ABI change.
-Continue Source ordering policy qualification; #74 and full
+S-LIBRARY-010 leading field captures now pass their finite gate under
+paired draft126/contract137;see surface/tests/host-fields/captures/README.md.
+No Core/ABI change,general lexical/get/escaped view notimplemented. Continue
+captured-root ordering composition; #74 and full
 language/agent-cost gates remain open. Historical sections below are retained
 context, not tasks to repeat. No pause is active.
 

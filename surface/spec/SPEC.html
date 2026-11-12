@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html" aria-current="page">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li><a href="#reading-this-specification">Reading this specification</a></li><li><a href="#implemented-scalar-development-profile">Implemented scalar development profile</a></li><li><a href="#a-complete-source-example">A complete source example</a></li><li><a href="#source-text-and-grammar">Source text and grammar</a></li><li><a href="#values-domains-and-representation">Values, domains and representation</a></li><li><a href="#bindings-expressions-and-control-flow">Bindings, expressions and control flow</a></li><li><a href="#functions-outcomes-and-failure">Functions, outcomes and failure</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#access-dependencies-and-validity">Access, dependencies and validity</a></li><li><a href="#records-sums-and-generic-code">Records, sums and generic code</a></li><li><a href="#tasks-observations-and-results">Tasks, observations and results</a></li><li><a href="#cancellation-and-quiescence">Cancellation and quiescence</a></li><li><a href="#communication-and-synchronization">Communication and synchronization</a></li><li><a href="#libraries-and-resource-protocols">Libraries and resource protocols</a></li><li><a href="#modules-effects-and-interfaces">Modules, effects and interfaces</a></li><li><a href="#host-data-and-foreign-calls">Host data and foreign calls</a></li><li><a href="#traversal-and-parallel-work">Traversal and parallel work</a></li><li><a href="#elaboration-and-admission">Elaboration and admission</a></li><li><a href="#optimization-and-observable-behavior">Optimization and observable behavior</a></li><li><a href="#deployment-and-implementation-limits">Deployment and implementation limits</a></li><li><a href="#diagnostics-and-tooling">Diagnostics and tooling</a></li><li><a href="#compilation-budgets-and-agent-cost">Compilation budgets and agent cost</a></li><li><a href="#compatibility-and-editions">Compatibility and editions</a></li><li><a href="#resource-coverage-appendix">Resource coverage appendix</a></li><li><a href="#recovered-feature-coverage-appendix">Recovered-feature coverage appendix</a></li><li><a href="#conformance-and-open-boundaries">Conformance and open boundaries</a></li></ol>
 <div class="rail-bottom"><a href="SPEC.md" download>Markdown source</a><a href="../../core/spec/SPEC.html">Companion Core spec</a><a href="../../docs/spec/README.md">Maintenance and checks</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.125 / contract 136<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/48ee9ea173ce7321427f14081b182f074b37d02d">48ee9ea</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.126 / contract 137<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/48ee9ea173ce7321427f14081b182f074b37d02d">48ee9ea</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>The additive <a href="../tests/host-ordering/fields/README.md">direct-field ordering composition</a> replays all36
 original stable histories with the existing public Reply API. It changes no
 language rule or contract revision. Repeated callbacks, trap/ordinary-error and
@@ -154,12 +154,13 @@ constant = &quot;const&quot;, IDENT, &quot;:&quot;, type, &quot;=&quot;, express
 interface-decl = &quot;interface&quot;, IDENT, [ parameters ], &quot;{&quot;, { function }, &quot;}&quot; ;
 implementation = &quot;impl&quot;, type, &quot;for&quot;, type, &quot;{&quot;, { function }, &quot;}&quot; ;
 block = &quot;{&quot;, { statement }, &quot;}&quot; ;
-statement = failure-binding | outcome-binding | record-binding | binding | assignment | return | conditional | loop | count-iteration | iteration | match | scope
+statement = host-capture | failure-binding | outcome-binding | record-binding | binding | assignment | return | conditional | loop | count-iteration | iteration | match | scope
           | &quot;break&quot;, &quot;;&quot; | &quot;continue&quot;, &quot;;&quot; | &quot;unsafe&quot;, block | expression, &quot;;&quot; ;
 outcome-binding = IDENT, [ &quot;(&quot;, pattern-binding, { &quot;,&quot;, pattern-binding }, &quot;)&quot; ], &quot;:=&quot;, expression, &quot;else&quot;, block ;
 record-binding = &quot;(&quot;, pattern-binding, &quot;,&quot;, [ pattern-binding, { &quot;,&quot;, pattern-binding }, [ &quot;,&quot; ] ], &quot;)&quot;, &quot;:=&quot;, expression, &quot;;&quot; ;
 failure-binding = &quot;using&quot;, ( &quot;keep&quot; | &quot;replace&quot; ), IDENT, &quot;:=&quot;, expression, &quot;;&quot; ;
 binding = [ &quot;using&quot; ], IDENT, [ &quot;:&quot;, type ], &quot;:=&quot;, expression, &quot;;&quot; ;
+host-capture = &quot;view&quot;, IDENT, &quot;:=&quot;, expression, &quot;;&quot; ;
 assignment = place, &quot;=&quot;, expression, &quot;;&quot; ;
 place = IDENT, { &quot;.&quot;, IDENT | &quot;[&quot;, expression, &quot;]&quot; } ;
 return = &quot;return&quot;, [ expression ], &quot;;&quot; ;
@@ -2380,9 +2381,10 @@ named <code>Record</code> and <code>host Record</code> remain distinct. Public f
 helpers with authored parameter lists MUST declare every host parameter and its
 <code>view</code> access explicitly. S-CATALOG-001 separately permits private bodyless
 signatures derived from selected checked provider declarations.
-Call-site host-input inference, host construction, local storage, rebinding,
+Call-site host-input inference, host construction, ordinary local storage, rebinding,
 returns and host payloads in outcomes are unsupported. S-LIBRARY-006 through S-LIBRARY-008 separately
-admit bounded scalar and Bool field reads; other projections/conversions remain
+admit bounded scalar and Bool field reads;S-LIBRARY-010 adds explicit internal
+function captures; other projections/conversions remain
 unsupported.</p>
 <p>Each function admits at most two whole incoming host roots. A call MUST name
 the incoming bindings directly and MUST NOT repeat one binding for two host
@@ -2477,9 +2479,9 @@ word or Bool leaf: <code>Count(row.primary.value)</code> or <code>row.primary.re
 intermediate MUST have exact nominal host-record type in the complete checked
 schema closure. A scalar in intermediate position is a type error. Word leaves
 retain the immediate explicit-domain conversion and full interval guards from
-S-LIBRARY-006; Bool leaves retain exact Bool. Host-record intermediates are not
+S-LIBRARY-006; Bool leaves retain exact Bool. Host-record intermediates are not ordinary
 Source values and MUST NOT be stored, returned, rebound, packed or passed as
-helper actuals. The whole-root call rule remains unchanged.</p>
+helper actuals. S-LIBRARY-010 separately admits bounded internal capture bindings. The whole-root call rule remains unchanged.</p>
 <pre><code class="language-vive">pub domain Count = 2..17;
 pub domain Wide = 0..63;
 pub read(view row:host Root)-&gt;Wide {
@@ -2526,7 +2528,8 @@ Item(store.rows[position(n)].value)
 slice of strings without reading its elements. On a host record, <code>len</code> remains
 ordinary exact schema lookup. Every record edge and indexed element MUST retain
 its exact public nominal schema authority. Intermediate elements/slices MUST NOT
-become Source values, locals, results or helper actuals. More than one host-record index in a single path, mutation, aliases,
+become ordinary Source values/locals, results or helper actuals. S-LIBRARY-010
+separately admits leading field-only internal capture bindings. More than one host-record index in a single path, mutation, aliases,
 storage/escape and resource/Bytes/Words-root mixtures remain unsupported.
 S-LIBRARY-009 separately admits terminal text reads only within direct equality
 comparisons; ordinary scalar text-element extraction remains unsupported.</p>
@@ -2602,6 +2605,53 @@ is a separate pinned-tool input-route issue; direct UTF-8 tapes preserve the
 frozen bytes without a Core change. This rule changes no parser, Core source,
 ABI, visibility or public numeric default and establishes no general text/native
 proof, cached-slice/full ordering equivalence or minimum whole-agent cost result.</p>
+<p><strong>S-LIBRARY-010 - Leading function-scoped host field capture.</strong> A function's
+outer block may start with declarations of the form <code>view name := field_path;</code>.
+They MUST form a leading prefix before any ordinary statement. Each initializer
+MUST start from an actual explicit incoming read-only host root and contain one
+or more checked host-record field steps, ending in an exact host record or host
+slice (including slice.str). Parentheses do not change that expression. These
+field operations have no modeled refusal; native callback exceptions remain
+outside this rule. No annotation, bare-name copy, indexed/call/computed initializer,
+capture-from-capture or scalar/Bool/text capture is admitted in this profile.</p>
+<pre><code class="language-vive">pub domain Count = 0..63;
+pub count(view store:host Store)-&gt;Count {
+  view rows := store.rows;
+  return Count(rows.len);
+}
+</code></pre>
+<p>The internal captured-handle kind MUST remain distinct from incoming HostType and
+ordinary copyable values. It retains exact record/slice shape and incoming-root
+schema provenance, but grants no public type, construction, copying, assignment,
+helper actual, return, packing or escape. Captures may only root the existing
+checked field/length/index/scalar/direct-text paths. Their public signature stays
+unchanged; internal context displays the descriptor without inventing public API.
+Duplicate/shadow/unreachable-statement rules remain in force. Nested/interleaved
+capture declarations, resources and builtin Bytes/Words mixtures remain excluded.</p>
+<p>Evaluate initializers once in declaration order and retain each selected descriptor
+until this function returns or traps. Clear intermediate initializer handles after
+the final handle is selected. Capturing does not copy backing data, freeze leaf
+getter results or make future Root callbacks pure: a later uncaptured getter may
+select other valid backing while the capture retains its original selection.
+Existing UTF-8, domain, path index and semantic/slot/token/line budgets still apply.</p>
+<p>Captured slots MUST be typed host locals, initially vacant, without numeric
+initialization. Expression cleanup MUST NOT clear its persistent capture root.
+After the nonrefusing leading prefix, modeled traps clear all this function's
+captures in reverse declaration order before the enclosing failure continuation.
+Normal return evaluates/guards the scalar or copyable result first, then clears
+its own captures LIFO before returning. A trap during that evaluation uses the
+same cleanup. Root inputs and backing remain retained.</p>
+<p>Outer captures survive loop zero/back/break/continue edges. Inline normal callee
+return clears only callee captures and restores the caller continuation; a callee
+trap settles its captures before caller cleanup. Shared procedures retain those
+boundaries through existing checked frames. Clearing a local descriptor ends its
+local use, not the host backing lifetime.</p>
+<p>The <a href="../tests/host-fields/captures/README.md">independent capture gate</a> separates
+Core-manual capture/lifetime/trace controls from Source accessor stable-value-only
+controls. Handle clearing is checked in Core/maps/admission, not a native disposer
+counter. Grouped field-chain/slice.str examples are Source-only. This adds no Core
+instruction/ABI, resource default, native theorem, general lexical/indexed capture,
+full ordering parity or minimum whole-agent cost claim.</p>
 <p><a id="s-catalog-001"></a>
 <strong>S-CATALOG-001 - Private checked host projection groups.</strong> The bounded normal
 Source trial admits a private group of exact provider procedure names and an
