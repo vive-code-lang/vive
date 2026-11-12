@@ -1,0 +1,16 @@
+module full_word;
+pub domain Word = 0..18446744073709551615;
+pub domain Positive = 2..18446744073709551615;
+pub domain Bridge = 9007199254740992..9223372036854775808;
+
+pub identity(n:Word)->Word { return n; }
+pub add(a:Word,b:Word)->Word { return a + b; }
+pub difference(a:Word,b:Word)->Word { return a - b; }
+pub product(a:Word,b:Word)->Word { return a * b; }
+pub lower(n:Positive)->Positive { return n - 1; }
+pub cancellation(a:Word,b:Word)->Word { return (a + b) - b; }
+pub zero_after(a:Word,b:Word)->Word { return (a * b) * 0; }
+bump(n)->Word { return n + 1; }
+pub inferred(n:Word)->Word { return bump(n); }
+pub narrow(n:Word)->Bridge { return Bridge(n); }
+pub maximum()->Word { return 18446744073709551615; }

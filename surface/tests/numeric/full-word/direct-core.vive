@@ -1,0 +1,92 @@
+proc core_identity in val n:word result?:word ok = result err =
+  set result n
+  return ok
+end
+
+proc core_add in val a:word val b:word result?:word ok = result err =
+  locals sum:word
+  add sum a b
+  le a sum else trap
+  set result sum
+  return ok
+trap:
+  return err
+end
+
+proc core_difference in val a:word val b:word result?:word ok = result err =
+  le b a else trap
+  sub result a b
+  return ok
+trap:
+  return err
+end
+
+proc core_product in val a:word val b:word result?:word ok = result err =
+  locals high:word low:word
+  mulhi high a b
+  eq high 0 else trap
+  mul low a b
+  set result low
+  return ok
+trap:
+  return err
+end
+
+proc core_lower in val n:word result?:word ok = result err =
+  locals value:word
+  le 2 n else trap
+  sub value n 1
+  le 2 value else trap
+  set result value
+  return ok
+trap:
+  return err
+end
+
+proc core_cancellation in val a:word val b:word result?:word ok = result err =
+  locals sum:word value:word
+  add sum a b
+  le a sum else trap
+  le b sum else trap
+  sub value sum b
+  set result value
+  return ok
+trap:
+  return err
+end
+
+proc core_zero_after in val a:word val b:word result?:word ok = result err =
+  locals high:word product:word value:word
+  mulhi high a b
+  eq high 0 else trap
+  mul product a b
+  mul value product 0
+  set result value
+  return ok
+trap:
+  return err
+end
+
+proc core_inferred in val n:word result?:word ok = result err =
+  locals value:word
+  add value n 1
+  le n value else trap
+  set result value
+  return ok
+trap:
+  return err
+end
+
+proc core_narrow in val n:word result?:word ok = result err =
+  le 9007199254740992 n else trap
+  le n 9223372036854775808 else trap
+  set result n
+  return ok
+trap:
+  return err
+end
+
+proc core_maximum in result?:word ok = result err =
+  set result 18446744073709551615
+  return ok
+end

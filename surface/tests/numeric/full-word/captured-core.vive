@@ -1,0 +1,19 @@
+import ../../host-fields/captures/provider.vive
+
+proc core_captured in val store:Store val n:word result?:word ok = result err =
+  locals receiver:slice.Row row:Row value:word
+  field receiver store Store.rows
+  get row receiver 0 else receiver_trap
+  clear receiver
+  add value n 1
+  le n value else row_trap
+  clear row
+  set result value
+  return ok
+row_trap:
+  clear row
+  return err
+receiver_trap:
+  clear receiver
+  return err
+end
