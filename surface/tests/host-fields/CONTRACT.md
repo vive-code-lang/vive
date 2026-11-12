@@ -80,8 +80,9 @@ rendering, Rust/C compilers, FFI and observers remain trusted boundaries.
    diagnostic codes are adopted before implementation, not guessed from output.
 3. Both emitters must pass ordinary Core admission. Compare generated/Core types,
    API/context closure and maps at each distinct authored read. A selected domain
-   trap leaves every caller output sentinel unchanged; skipped invalid data may
-   return successfully without its conversion. Valid false/zero, domain trap,
+   trap publishes no meaningful result at the existing by-value host ABI; the
+   original caller-sentinel forecast is inapplicable there, as reviewed in
+   ABI-REVIEW.md. Skipped invalid data may return without its conversion. Valid false/zero, domain trap,
    Source refusal and host ABI rejection stay separately reported.
 4. Reuse the original-object Rust flow: construct genuine Rust host records, bind
    directly to their members/accessors, call the generated worker and compare

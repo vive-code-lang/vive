@@ -1,0 +1,11 @@
+{
+  "status": "Root-reviewed before any C/Rust runtime build",
+  "frozen_cases": "0c1107573",
+  "public_boundary": "nativeC bind-rust public same-symbol by-value {ok:bool,payload:u64}",
+  "caller_output_pointer": false,
+  "original_physical_output_preserved": true,
+  "success": "Compare actual status=true and meaningful payload with frozen expected.value",
+  "failure": "Compare actual status=false and safe None; inspect inactive raw payload zero separately, never call it a Source result",
+  "sentinel_gate": "not applicable at this public by-value boundary; original untouched-storage forecast retained and unqualified",
+  "observer": "Same public entry and legal generated host_api marshaling; no worker/ABI modification or private worker substitution"
+}
