@@ -1,0 +1,82 @@
+import provider.vive
+
+# Idiomatic handwritten same-path-accessor Core control; no hidden classification.
+proc core_run in val order:Order val n:word result?:word ok = result err =
+  locals length:word bit:word
+  le n 63 else trap
+  eq n 63 -> skipped selected
+selected:
+  call path_length order n length else trap
+  le length 2 else trap
+  call path_desc order n bit else trap
+  le bit 1 else trap
+  eq bit 1 -> yes no
+yes:
+  add result length 4
+  return ok
+no:
+  set result length
+  return ok
+skipped:
+  set result 0
+  return ok
+trap:
+  return err
+end
+
+proc core_count in val order:Order val n:word result?:word ok = result err =
+  locals length:word
+  le n 63 else trap
+  call order_count order length else trap
+  le length 2 else trap
+  set result length
+  return ok
+trap:
+  return err
+end
+
+proc core_words in val store:Store val n:word result?:word ok = result err =
+  locals first:word bit:word
+  le n 63 else trap
+  call row_value store n first else trap
+  le 2 first else trap
+  le first 17 else trap
+  call row_ready store n bit else trap
+  le bit 1 else trap
+  add result first bit
+  return ok
+trap:
+  return err
+end
+
+proc core_mirror in val store:Store val n:word result?:word ok = result err =
+  locals first:word bit:word
+  le n 63 else trap
+  call mirror_value store n first else trap
+  le 2 first else trap
+  le first 17 else trap
+  call mirror_ready store n bit else trap
+  le bit 1 else trap
+  add result first bit
+  return ok
+trap:
+  return err
+end
+
+proc core_repeated in val store:Store val n:word result?:word ok = result err =
+  locals first:word second:word bit:word total:word
+  le n 63 else trap
+  call row_value store n first else trap
+  le 2 first else trap
+  le first 17 else trap
+  call row_value store n second else trap
+  le 2 second else trap
+  le second 17 else trap
+  call row_ready store n bit else trap
+  le bit 1 else trap
+  add total first second
+  add result total bit
+  return ok
+trap:
+  return err
+end

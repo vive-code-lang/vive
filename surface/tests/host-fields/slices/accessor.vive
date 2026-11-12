@@ -1,0 +1,91 @@
+module host_slice_accessors;
+pub domain Wide = 0..63;
+domain Length = 0..2;
+domain Item = 2..17;
+domain Nonzero = 1..1;
+sum LengthRead { Err, Ok(Length) }
+sum ItemRead { Err, Ok(Item) }
+sum BitRead { Err, Ok(Bool) }
+order_count(view order:host Order)->LengthRead;
+path_length(view order:host Order,n:Wide)->LengthRead;
+path_desc(view order:host Order,n:Wide)->BitRead;
+row_value(view store:host Store,n:Wide)->ItemRead;
+row_ready(view store:host Store,n:Wide)->BitRead;
+mirror_value(view store:host Store,n:Wide)->ItemRead;
+mirror_ready(view store:host Store,n:Wide)->BitRead;
+
+fail(n:Wide)->Wide { return Wide(Nonzero(n - n)); }
+
+pub run(view order:host Order,n:Wide)->Wide {
+    if n == 63 { return 0; }
+    length:Wide := 0;
+    match path_length(order,n) {
+        Ok(value) => { length = Wide(value); }
+        Err => { return fail(n); }
+    }
+    ready := false;
+    match path_desc(order,n) {
+        Ok(value) => { ready = value; }
+        Err => { return fail(n); }
+    }
+    if ready { return length + 4; }
+    return length;
+}
+
+pub count(view order:host Order,n:Wide)->Wide {
+    match order_count(order) {
+        Ok(value) => { return Wide(value); }
+        Err => { return fail(n); }
+    }
+}
+
+pub words(view store:host Store,n:Wide)->Wide {
+    first:Wide := 0;
+    match row_value(store,n) {
+        Ok(value) => { first = Wide(value); }
+        Err => { return fail(n); }
+    }
+    ready := false;
+    match row_ready(store,n) {
+        Ok(value) => { ready = value; }
+        Err => { return fail(n); }
+    }
+    if ready { return first + 1; }
+    return first;
+}
+
+pub mirror(view store:host Store,n:Wide)->Wide {
+    first:Wide := 0;
+    match mirror_value(store,n) {
+        Ok(value) => { first = Wide(value); }
+        Err => { return fail(n); }
+    }
+    ready := false;
+    match mirror_ready(store,n) {
+        Ok(value) => { ready = value; }
+        Err => { return fail(n); }
+    }
+    if ready { return first + 1; }
+    return first;
+}
+
+pub repeated(view store:host Store,n:Wide)->Wide {
+    first:Wide := 0;
+    match row_value(store,n) {
+        Ok(value) => { first = Wide(value); }
+        Err => { return fail(n); }
+    }
+    second:Wide := 0;
+    match row_value(store,n) {
+        Ok(value) => { second = Wide(value); }
+        Err => { return fail(n); }
+    }
+    ready := false;
+    match row_ready(store,n) {
+        Ok(value) => { ready = value; }
+        Err => { return fail(n); }
+    }
+    total:Wide := first + second;
+    if ready { return total + 1; }
+    return total;
+}

@@ -1,0 +1,38 @@
+module host_slice_paths;
+pub domain Wide = 0..63;
+domain Length = 0..2;
+domain Item = 2..17;
+domain Pos = 0..3;
+
+position(n:Wide)->Pos { return Pos(n); }
+
+pub run(view order:host Order,n:Wide)->Wide {
+    if n == 63 { return 0; }
+    length := Length(order.conditions[position(n)].fields.len);
+    if order.conditions[position(n)].desc { return Wide(length) + 4; }
+    return Wide(length);
+}
+
+pub count(view order:host Order,n:Wide)->Wide {
+    return Wide(Length(order.conditions.len));
+}
+
+pub words(view store:host Store,n:Wide)->Wide {
+    first := Item(store.rows[position(n)].value);
+    if store.rows[position(n)].ready { return Wide(first) + 1; }
+    return Wide(first);
+}
+
+pub mirror(view store:host Store,n:Wide)->Wide {
+    first := Item(store.mirrors[position(n)].value);
+    if store.mirrors[position(n)].ready { return Wide(first) + 1; }
+    return Wide(first);
+}
+
+pub repeated(view store:host Store,n:Wide)->Wide {
+    first := Item(store.rows[position(n)].value);
+    second := Item(store.rows[position(n)].value);
+    total:Wide := Wide(first) + Wide(second);
+    if store.rows[position(n)].ready { return total + 1; }
+    return total;
+}

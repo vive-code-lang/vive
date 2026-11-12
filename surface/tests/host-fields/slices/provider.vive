@@ -1,0 +1,106 @@
+import ../../../../core/bench/defradb-ordering/host.vive
+
+host Store rows:slice.Row mirrors:slice.Twin
+host Row value:word ready:bool
+host Twin value:word ready:bool
+
+proc order_count in val order:Order result?:word ok = result err =
+  locals items:slice.Condition
+  field items order Order.conditions
+  len result items
+  clear items
+  return ok
+end
+
+# The disclosed Pos0..3 control guard occurs AFTER the receiver callback.
+proc path_length in val order:Order val n:word result?:word ok = result err =
+  locals items:slice.Condition selected:Condition names:slice.str
+  field items order Order.conditions
+  le n 3 else bad_index
+  get selected items n else bad_index
+  field names selected Condition.fields
+  len result names
+  clear names
+  clear selected
+  clear items
+  return ok
+bad_index:
+  clear items
+  return err
+end
+
+proc path_desc in val order:Order val n:word result?:word ok = result err =
+  locals items:slice.Condition selected:Condition bit:bool
+  field items order Order.conditions
+  le n 3 else bad_index
+  get selected items n else bad_index
+  field bit selected Condition.desc
+  bool-word result bit
+  clear bit
+  clear selected
+  clear items
+  return ok
+bad_index:
+  clear items
+  return err
+end
+
+proc row_value in val store:Store val n:word result?:word ok = result err =
+  locals items:slice.Row selected:Row
+  field items store Store.rows
+  le n 3 else bad_index
+  get selected items n else bad_index
+  field result selected Row.value
+  clear selected
+  clear items
+  return ok
+bad_index:
+  clear items
+  return err
+end
+
+proc row_ready in val store:Store val n:word result?:word ok = result err =
+  locals items:slice.Row selected:Row bit:bool
+  field items store Store.rows
+  le n 3 else bad_index
+  get selected items n else bad_index
+  field bit selected Row.ready
+  bool-word result bit
+  clear bit
+  clear selected
+  clear items
+  return ok
+bad_index:
+  clear items
+  return err
+end
+
+proc mirror_value in val store:Store val n:word result?:word ok = result err =
+  locals items:slice.Twin selected:Twin
+  field items store Store.mirrors
+  le n 3 else bad_index
+  get selected items n else bad_index
+  field result selected Twin.value
+  clear selected
+  clear items
+  return ok
+bad_index:
+  clear items
+  return err
+end
+
+proc mirror_ready in val store:Store val n:word result?:word ok = result err =
+  locals items:slice.Twin selected:Twin bit:bool
+  field items store Store.mirrors
+  le n 3 else bad_index
+  get selected items n else bad_index
+  field bit selected Twin.ready
+  bool-word result bit
+  clear bit
+  clear selected
+  clear items
+  return ok
+bad_index:
+  clear items
+  return err
+end
