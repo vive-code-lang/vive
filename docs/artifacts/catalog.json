@@ -1226,5 +1226,15 @@
       "restore_format": "evidence-cache-v1",
       "tag": "evidence-2026-11-05"
     }
+  ],
+  "record-pattern-milestone": [
+    {
+      "asset": "surface-record-pattern-milestone-20261112.tar.gz",
+      "bytes": 1657093,
+      "directory": ".research-cache/evidence/pattern-in-scope/record-pattern-milestone-20261112",
+      "inventory": "docs/artifacts/inventories/record-pattern-milestone-20261112.json",
+      "restore_format": "evidence-cache-v1",
+      "tag": "evidence-2026-11-05"
+    }
   ]
 }

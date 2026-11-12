@@ -18,8 +18,7 @@ controls pass12 Reference/24 native before and after. The [adoption/control note
 retains original exclusions and the informed incomplete transport loss50vs63.
 A preexisting qualified-pattern diagnostic mismatch was reviewed separately from
 the unchanged parser; no production syntax was admitted. Paired draft120/contract131
-passes; Core source/build/ABI/review lock unchanged. Raw receipts remain local for
-the next stable batch, with actual bases/dirty paths and no clean-source qualification.
+passes; Core source/build/ABI/review lock unchanged. Raw receipts are retained with actual bases/dirty paths and no clean-source qualification.
 
 ```sh
 .venv/bin/python -B -m unittest surface.tests.component.test_record_result_errors
@@ -27,3 +26,5 @@ the next stable batch, with actual bases/dirty paths and no clean-source qualifi
   --lake .local/spec-tools/lean-4.19.0-linux/bin/lake \
   --packet surface/tests/records/outcomes/errors
 ```
+
+[Retained milestone](../../PATTERNS-20261112.md) restores the raw development receipts exactly.

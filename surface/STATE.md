@@ -105,7 +105,9 @@ unchanged. See [record patterns](tests/records/patterns/README.md).
 The separate [effect actor](tests/records/patterns/actor/README.md) now passes6
 Reference/12 native observations with match/pattern8 and admitted duplicate9,
 one Reference allocation and empty heap after release. No profile/code change.
-Next retain #344–347 raw receipts and coordinate one-hop checked host fields under
+The [pattern milestone](tests/records/PATTERNS-20261112.md) now retains954 verified
+release members and seven original/restored saved reports. Next coordinate one-hop
+checked host fields under
 #74. Numeric reads require explicit domains; Bool remains Bool. Runtime
 call-count generality, nested/owning/host/generic fields, native compound ABI and
 whole-agent minimum2x/full deployment gates remain open.

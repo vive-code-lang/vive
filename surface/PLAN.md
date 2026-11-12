@@ -33,8 +33,9 @@ complete faults through both success-width directions, with separate legacy Err0
 and incomplete-transport controls. [Copyable record patterns](tests/records/patterns/README.md)
 now reduce match scaffolding under existing terminal/snapshot/scope rules.
 Separate Source-only and runtime cohorts remain explicit. The [vector effect discriminator](tests/records/patterns/actor/README.md) now passes
-6 Reference/12 native under existing admission. Next retain the stable milestone
-and coordinate checked direct host scalar/Bool fields under #74, preserving
+6 Reference/12 native under existing admission. The [stable milestone](tests/records/PATTERNS-20261112.md)
+now restores954 members exactly. Next coordinate checked direct host scalar/Bool
+fields under #74, preserving
 explicit numeric boundaries and existing borrowed-host ABI. Native record transport, nested
 outcomes and owning/generic fields remain separate.
 

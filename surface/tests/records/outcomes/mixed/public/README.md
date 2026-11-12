@@ -14,8 +14,7 @@ modes and77unit tests. Actual inline/shared Core/Reference/native replay passes2
 Reference/40 native reused observations at O0/O2. The [adoption/calibration review](ADOPTION.md)
 retains the original inline slot-limit failure and defining-API-scope correction.
 No CASE recipe/value, compiler budget or native ABI changed. Core source/build/
-ABI/review lock are unchanged. Raw development receipts remain local for the next
-stable evidence batch; they are not clean-source qualification.
+ABI/review lock are unchanged. Raw development receipts are retained; they are not clean-source qualification.
 
 ```sh
 .venv/bin/python -B -m unittest surface.tests.component.test_public_mixed_record_outcomes
@@ -23,3 +22,5 @@ stable evidence batch; they are not clean-source qualification.
   --lake .local/spec-tools/lean-4.19.0-linux/bin/lake \
   --packet surface/tests/records/outcomes/mixed/public
 ```
+
+[Retained milestone](../../../PATTERNS-20261112.md) restores the raw development receipts exactly.

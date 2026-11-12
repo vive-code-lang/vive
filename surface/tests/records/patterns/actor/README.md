@@ -16,10 +16,12 @@ Reference/12 native observations at O0/O2. Match/pattern return8, admitted dupli
 policy9. Reference records one allocation and no held elements after release.
 No compiler, provider, ABI, resource profile or Core change was needed. Actual
 compiled provider queries were used; the catalogued old capture is historical.
-Raw receipts remain local for the stable milestone batch.
+Raw receipts are retained in the linked verified milestone.
 
 ```sh
 .venv/bin/python -B surface/tests/records/runtime.py /tmp/vive-pattern-effects \
   --lake .local/spec-tools/lean-4.19.0-linux/bin/lake \
   --packet surface/tests/records/patterns/actor
 ```
+
+[Retained milestone](../../PATTERNS-20261112.md) restores the raw development receipts exactly.

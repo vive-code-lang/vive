@@ -18,8 +18,7 @@ records preserve scalar admission, while actual record patterns reject S_SCOPE.
 The explicit/inferred private helper pair emits identical Core text. Historical
 pattern exclusions are adopted explicitly; no original CASE/value changes.
 Core source/build/ABI/review lock remain unchanged; paired draft121/contract132
-passes. Pure outcomes are not runtime call-count evidence. Raw development
-receipts remain local for the next stable batch with actual bases/dirty paths.
+passes. Pure outcomes are not runtime call-count evidence. Raw development receipts are retained with actual bases/dirty paths.
 
 ```sh
 .venv/bin/python -B -m unittest surface.tests.component.test_record_patterns
@@ -27,3 +26,5 @@ receipts remain local for the next stable batch with actual bases/dirty paths.
   --lake .local/spec-tools/lean-4.19.0-linux/bin/lake \
   --packet surface/tests/records/patterns
 ```
+
+[Retained milestone](../PATTERNS-20261112.md) restores the raw development receipts exactly.
