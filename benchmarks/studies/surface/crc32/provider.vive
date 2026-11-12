@@ -1,0 +1,9 @@
+import ../../../../core/std/crc32.vive
+
+proc checksum in input:bytes value?:word ok input value err input
+  locals crc:word
+  set crc 0xffffffff
+  call crc32_ieee_update input crc ?
+  xor value crc 0xffffffff
+  return ok
+end

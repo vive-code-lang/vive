@@ -39,3 +39,16 @@ The original experiments distinguish an implemented source form from a spelling 
 The source authoring study also recounts every file in the original opaque-resource and reusable-collection inventories with both tokenizers. The tag-only outcome study compares the same DefraDB document-stream policy at the two original Surface revisions. It caches the pinned Core compiler modules on first use. Run `./benchmarks/bench study surface-nullary-artifacts` for the Core and C sizes, or add `--original` on Linux for the Clang and GCC optimized text comparison. [Field-level replay results](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/benchmarks/results/2026-11-02-history/evidence/surface/frontend-fields.json.gz)
 
 The four settlement source accounts cover positional, named, canonical-row and provider-scoped clients. The terminal-drop study rebuilds two physical failure-policy clients with both original issuers and measures their emitted Core, C, machine text and ELF. [Commands and measured results](../../results/2026-11-02-history/surface-settlement-terminal.md)
+
+`./benchmarks/bench study surface-crc32` uses the three existing CRC sizes with
+the IEEE whole-message initial and final XOR. Its independent bitwise oracle
+checks each implementation before timing. The portable bit-step arm matches
+the authored Surface algorithm. The stdlib and native arms time complete
+Surface bindings and direct Core entries with the same read-only data. Supply
+a different Surface file or `--built DIR` to reuse prepared CRC controls.
+
+`./benchmarks/bench study surface-ordering-decisions` replays the qualified
+36-row host corpus, then times decisions over its already constructed inputs.
+It accepts existing reviewed-tuple directories to skip rebuilding the observers.
+The dynamic getter semantics have separate qualification in
+[surface/tests/host-fields/captures](../../../surface/tests/host-fields/captures/README.md).

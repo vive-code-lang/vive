@@ -1,0 +1,5 @@
+module crc_client;
+pub domain Crc = 0..0xffffffff;
+pub sum Reply { Err, Ok(Crc) }
+checksum(view input:Bytes)->Reply;
+pub whole(view input:Bytes)->Reply { return checksum(input); }

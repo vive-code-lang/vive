@@ -7,6 +7,7 @@ import random
 import statistics
 import subprocess
 import time
+import tempfile
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
@@ -20,12 +21,16 @@ def run(*args, stdout=subprocess.PIPE):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('output', type=Path)
+    parser.add_argument('output', type=Path, nargs='?')
     parser.add_argument('--pairs', type=int, default=31)
     parser.add_argument('--entry', choices=['left', 'keep'], default='left')
     args = parser.parse_args()
-    out = args.output.resolve()
-    out.mkdir(parents=True)
+    if args.output:
+        out = args.output.resolve()
+        out.mkdir(parents=True)
+    else:
+        out = Path(tempfile.mkdtemp(prefix='vive-shift-'))
+    print(f'Shift artifacts in {out}', flush=True)
     inline = out/'inline.vive'
     run(ROOT/'surface/vive', 'emit-core-export', SOURCE, '--entry', args.entry, '--output', inline)
     native = ROOT/'benchmarks/native'

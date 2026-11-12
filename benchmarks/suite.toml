@@ -209,3 +209,24 @@ id = "defradb-natural-rest"
 purpose = "Compare durable natural-ID patches on Vive, Go and Rust and measure grouped journal writes."
 cwd = "."
 argv = ["python3", "benchmarks/studies/defradb/run.py", "natural-rest"]
+
+[[study]]
+id = "core-exact-shift"
+area = "core"
+purpose = "Compare compiler clocks and native calls for inline and library checked shifts."
+cwd = "."
+argv = ["python3", "benchmarks/studies/core/word_guards/study.py"]
+
+[[study]]
+id = "surface-crc32"
+area = "surface"
+purpose = "Compare whole-message CRC across checked Surface, portable Core and native providers."
+cwd = "."
+argv = ["python3", "benchmarks/studies/surface/crc32/compare.py"]
+
+[[study]]
+id = "surface-ordering-decisions"
+area = "surface"
+purpose = "Time the same 36 stable decisions through accessor, direct-field and captured host bindings."
+cwd = "."
+argv = ["python3", "benchmarks/studies/surface/ordering_clock/run.py"]
