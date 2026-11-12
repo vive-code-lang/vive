@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 from surface.compiler.core_calls import CoreLibrary
+from surface.compiler.json_wire import encode
 from surface.compiler.failure_scopes import _Parser
 from surface.compiler.frontend import Diagnostic, Token, PROFILE
 from surface.compiler.modules import Graph, Module
@@ -102,7 +103,7 @@ def _finish_inspection(observation, *, lake=None, recheck='checked', core_query=
     observation.provider.require_current(lake=lake, mode=recheck, engine=core_query)
     if not observation.graph.unchanged():
         raise edit.EditError('E_STALE', 'Surface source changed during inspection')
-    return observation.reply
+    return encode(observation.reply)
 
 
 def apply(path, entry, expected, body, provider, *, lake=None, recheck='checked', core_query='interpreted'):

@@ -1,4 +1,5 @@
 """Independent full-word Source contracts; actual tools/runtime replay is separate."""
+from contextlib import contextmanager
 from copy import deepcopy
 import hashlib
 import json
@@ -14,6 +15,7 @@ from surface.compiler.modules import load
 from surface.compiler.operation_lexical_source import parse as parse_operation
 from surface.compiler.profiles import SourceProfile
 from surface.compiler.shared import emit_shared
+from surface.tools import context
 
 ROOT=Path(__file__).resolve().parents[3]
 HERE=ROOT/'surface/tests/numeric/full-word'
@@ -72,7 +74,10 @@ class FullWordDomains(unittest.TestCase):
             with self.subTest(number=number):
                 core,mapping,api=compile_source(self.source,'identity',[number])
                 self.assertIn(str(number),core);self.assertTrue(mapping)
-                self.assertEqual(api,self.cases['api_identity_literal'])
+                self.assertEqual(set(api['functions']),set(self.cases['entries']))
+                self.assertEqual(api['functions']['identity'],self.cases['api_identity_literal']['functions']['identity'])
+                self.assertEqual(api['domains'],{'Word':[0,str(U)],'Positive':[2,str(U)],
+                    'Bridge':['9007199254740992','9223372036854775808']})
         for invalid in [-1,U+1,True,1.0,str(U),'42']:
             with self.subTest(invalid=invalid),self.assertRaises(Diagnostic) as caught:
                 compile_source(self.source,'identity',[invalid])
@@ -96,7 +101,7 @@ class FullWordDomains(unittest.TestCase):
             self.assertEqual(caught.exception.code,row['proposed_code'])
 
     def test_count_loop_and_raw_operation_literal_fences_do_not_follow_new_domain_ceiling(self):
-        with self.assertRaises(Diagnostic) as caught:Checked((HERE/'count-limit.vive').read_text())
+        with self.assertRaises(Diagnostic) as caught:Checked((HERE/'count-limit.vive').read_text(),source_profile=SourceProfile.READONLY_BYTES)
         self.assertEqual(caught.exception.code,'S_TYPE')
         source=(ROOT/'surface/tests/operations/whole_read/lexical/source/selector.vive').read_text()
         self.assertEqual(parse_operation(source.replace('value:0','value:4294967295')).literals,{'value':4294967295})

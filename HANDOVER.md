@@ -49,21 +49,23 @@ required independent tests and shared semantic checks.
   approved Golden Swing identity and Butter & Ink palette; no visual work is
   needed for the next feature.
 
-## Latest resume point — November 12, indexed leading captures
+## Latest resume point — November 12, full-word checked numerics
 
-#356 passes the bounded S-LIBRARY-011 gate:80 Reference/160 static+12 dynamic
-observations per safe/raw native route,30serialbuilds;76host methods per Python
-mode,30Bytes/count,98recordsnormal and77units. Paired draft127/contract138;
-Core source/ABI/lock unchanged. First test-filter failure is preserved; no runtime
-repair. See `surface/tests/host-fields/captures/indexed/README.md` and current STATE.
-Next inspect full-word domains with explicit overflow guards and independent
-boundary expectations before code; do not raise numeric/count/capacity limits together.
+#357 passes the bounded S-NUMERIC-001/S-TOOL-001 gates. Named nonnegative domains
+span the existing unsigned word transport; carry/mulhi guards preserve checked
+intermediate failures and exact large tool JSON precedes API hashing. Small API/
+Core bytes, raw Core protocol, ABI and count/adapter/capacity limits stay unchanged.
+Runtime126Ref/456pureCnative plus24capture eachsafe/raw; publictools38CLIinput/
+56Node/2physicaledits plus1CoreprotocolCbuild pass. Paired draft128/contract139.
+Sourcechecks45normal/31optimized;76host30Bytes98record77unitnormal. First
+observer/harness repairs retained; no arithmetic production/value repair. Recorded
+runtime164outputs retired22,992,824logicalbytes plusCLIartifact17,760bytes.
+See `surface/tests/numeric/full-word/README.md` and current STATE.
 
-
-Earlier host milestones #348–355 remain delivered, with guides under
-`surface/tests/host-fields/` and `surface/tests/host-ordering/`. Current STATE
-supersedes historical next steps below; do not rerun completed qualifications.
-No pause is active.
+Continue with independently frozen division/remainder semantics over existing
+Core operations, keeping internal modulo quotients out of Source result-domain
+checks. No pause is active. Earlier checkpoints below are historical context,
+not unfinished qualifications to repeat.
 
 ## 4. Earlier checkpoint (historical)
 

@@ -8,6 +8,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
+from surface.compiler.json_wire import encode
 from surface.compiler.core_interface import CoreSourceRejected
 from surface.compiler.frontend import Diagnostic
 from surface.tools import edit, resource_edit
@@ -49,7 +50,7 @@ def main(argv=None):
                 raise edit.EditError('E_LIMIT', 'replacement body exceeds 64 KiB')
             result = implementation.apply(args.source, args.entry, args.expect,
                                           data.decode('utf-8'), **extra)
-        print(json.dumps(result, separators=(',', ':'), ensure_ascii=False))
+        print(json.dumps(encode(result), separators=(',', ':'), ensure_ascii=False))
         return 0
     except CoreSourceRejected as error:
         result = dict(status='rejected', diagnostic=error.record())
@@ -61,7 +62,7 @@ def main(argv=None):
         print(json.dumps(dict(status='tool-error', message=str(error)),
                          separators=(',', ':'), ensure_ascii=False), file=sys.stderr)
         return 3
-    print(json.dumps(result, separators=(',', ':'), ensure_ascii=False), file=sys.stderr)
+    print(json.dumps(encode(result), separators=(',', ':'), ensure_ascii=False), file=sys.stderr)
     return 2
 
 

@@ -74,15 +74,20 @@ correctness/full-flow checks during work and batch broader evidence/audits at
 stable milestones. Minimum 2× whole-agent efficiency and full deployment parity
 remain open; syntax savings alone do not satisfy them.
 
-## Next numeric slice
+## Numeric continuation
 
-The [full-word candidate contract](tests/numeric/full-word/CONTRACT.md) selects
-nonnegative named domains through the existing unsigned Core transport, with
-explicit carry/high-product checks and exact agent-tool JSON. Keep proven narrow
-lowering unchanged and retain current count/adapter/capacity limits. Freeze
-independent boundary values and lossless JavaScript/API/context/editor/CLI controls
-before code. [Source review and rationale](../docs/research/full-word-checked-arithmetic.md)
-identify existing Core machinery; no wider admission or performance claim follows.
+The [full-word gate](tests/numeric/full-word/README.md) now passes independent
+math, native/portable, exact JSON/API/context/editor/CLI and narrow compatibility
+checks. Current count/adapter/capacity limits remain unchanged. The [prior source
+review](../docs/research/full-word-checked-arithmetic.md) is retained with its limits.
+
+Next select `/` and `%` in the already proposed grammar, using existing Core
+arithmetic and independently frozen zero/intermediate/final-domain controls.
+Modulo must not guard its internal quotient as a Source value: a nonzero-minimum
+domain can admit a remainder although that quotient is below its lower bound.
+Preserve operand order, zero refusal, traps/capture cleanup and full-word exact
+wire behavior; no new runtime or ABI should be needed. Separate count/capacity,
+signed/exact integer and broader lexical-resource changes remain deferred.
 
 ## Retained qualification history
 

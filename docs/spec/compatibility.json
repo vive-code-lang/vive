@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.127",
+  "edition": "0.1-draft.128",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 138,
+  "contract_revision": 139,
   "core_reviewed_commit": "48ee9ea173ce7321427f14081b182f074b37d02d",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -5260,6 +5260,39 @@
       "scope": "One incoming-root record index per leading capture; exact finalrecord/slice; temporaryprefix then priorlivecaptures LIFO on initfailure; faileddestinationvacant",
       "limits": "Source-only earliercapture scalarindex/trailingslice; no nativeclearcounter, generallexical/capturedreceiver, fullparity or cost claim",
       "companion_review": "ExistingCoreget/field/clear/frame; no Core/ABI/lock/parserproduction change; new11thgrammar example"
+    },
+    "full_word_numeric": {
+      "rules": [
+        "S-NUMERIC-001",
+        "S-TOOL-001"
+      ],
+      "features": [
+        "SF-010",
+        "SF-036",
+        "SF-037"
+      ],
+      "corpus": "surface/tests/numeric/full-word/",
+      "status": "implemented bounded full-word checked arithmetic and exact public Surface tool JSON",
+      "counts": {
+        "math_reference": 102,
+        "narrow_reference": 12,
+        "math_native": 408,
+        "narrow_native": 48,
+        "capture_reference": 12,
+        "capture_safe": 24,
+        "capture_raw": 24,
+        "native_clients": 14,
+        "object_compiles": 150
+      },
+      "public_tool_counts": {
+        "cli_inputs": 38,
+        "javascript": 56,
+        "edits": 2,
+        "native_builds": 1
+      },
+      "controls": "34 original math/6informed narrow/4capture rows separate;all6narrowCore/APIbytesunchanged;int128+exercisedportableproduct;publicCpointer sentinel vsRustinactivecarriers",
+      "limits": "Count/rawadapter/capacitylimitsunchanged;rawCoreartifactJSONunchanged;finiteguards/toolsmathnotnative theorem/default/cost/performance claim",
+      "companion_review": "ExistingCoreword/mul/mulhi/unsignedcompare/frame;no Core/ABI/source-lock change, no grammarproductionchange;12thsyntaxexample"
     }
   }
 }

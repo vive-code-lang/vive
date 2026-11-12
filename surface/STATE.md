@@ -8,28 +8,33 @@ coordinate overlapping Core work. Completed history is retained in Git and the
 
 ## Current checkpoint — November 12, 2026
 
-S-LIBRARY-011 extends leading host captures with one checked incoming-root
-record index. Failure clears current receiver temporaries then only previously
-initialized captures LIFO; the failed destination stays vacant. Body/callee/loop
-boundaries preserve the earlier capture contract. Independent contract, Sources,
-manual Core and diagnostic adoption precede implementation; actual baseline
-execution precedes the candidate. Read the [indexed guide](tests/host-fields/captures/indexed/README.md).
+S-NUMERIC-001 now admits ordinary named nonnegative domains through the full
+unsigned word transport with checked carry/high-product guards. Existing narrow
+Core/API bytes stay unchanged. S-TOOL-001 encodes large Surface tool integers as
+canonical decimal strings before fingerprinting; CLI input keeps S_INPUT/exit2.
+Raw Core artifact JSON/ABI and count/rawadapter/capacity limits stay unchanged.
+Read the [numeric guide](tests/numeric/full-word/README.md).
 
 | Current evidence | Result |
 | --- | --- |
-| Affected host methods, normal / optimized Python | 76 / 76 |
-| Bytes/count compatibility / record methods normal / unit methods | 30 / 98 / 77 |
-| Indexed runtime | 80 Reference;160 static +12 dynamic each safe/raw native |
-| Serial O0/O3 builds | 30 |
-| Paired reference | draft127 /contract138 |
+| Numeric/scalar/literal/operation methods | 45 normal /31 optimized |
+| Host /Bytes-count /records /unit methods, normal | 76 /30 /98 /77 |
+| Runtime Reference | 102 math +12 informed narrow +12 capture |
+| Public C native | 408 math +48 informed narrow |
+| Captured Rust native | 24 each safe/raw |
+| Runtime clients /object compiles | 14 /150 |
+| Public CLI/JS/editor | 38 input actors /56 Node checks /2 edits |
+| Separate raw Core CLI build | 1 |
+| Paired reference | draft128 /contract139 |
 
-Source accessor baselines compare stable values only; manual Core/candidate
-compare exact capture traces. Earlier-capture scalar indices/trailing string-slice
-examples remain Source-only. The initial handle test incorrectly included scalar
-word destinations; its type-based correction changes no oracle or production code.
-First failures and the uncompleted broad component sweep remain explicit.
-Core source/ABI/review lock remains `48ee9ea173ce7321427f14081b182f074b37d02d`
-(807 sources). No new Core build or theorem follows.
+The 34 original arithmetic, six informed narrow and four capture rows remain
+separate. Actual int128 and portable-product routes pass. Pure C trap pointers
+retain sentinels; Rust by-value inactive carriers remain distinct. Narrow
+comparison is exact bytes, not a new runtime replay. Fourteen operation-body
+evidence methods deliberately require assertions and are excluded from optimized
+counts. First observer symbol-prefix and Source test-scope/profile/function
+repairs remain retained; no arithmetic Source/value/production repair was needed.
+Core source/ABI/lock remains48ee9ea (807 sources); no new Core/native theorem.
 
 The broader scalar-0 frontend includes bounded domains/Bool, local/control/call
 inference, modules, copyable records/outcomes/patterns and separately bounded
@@ -64,12 +69,12 @@ uncaptured Source. API unchanged; callbacks/Err0/full-word parity stay open.
 Its 213/215 tokens add nine versus the direct-field policy, so no source-size
 win is claimed for explicit capture. All 20 outputs retired:38,058,920 logical bytes.
 
-#356 indexed initializers now pass the finite gate above. Next evaluate full-word
-named numeric domains and literals, preserving mathematical checked arithmetic
-and intermediate failures. The current u32 bound prevents physical add/multiply
-wrap; raising a constant alone is unsound. Distinguish numeric range from count,
-collection capacity and host/ABI constraints. Freeze independent boundary controls
-before any extension. Broader lexical captures remain separate.
+#356 indexed captures and #357 full-word numerics pass their finite gates.
+Next select bounded division/remainder over existing Core arithmetic. Freeze
+zero, quotient/remainder, nonzero-minimum and capture-cleanup behavior before
+code. Internal modulo quotient must not acquire the Source result domain guard:
+Positive2..U allows2%3=2 although its internal quotient is0. Count/capacity
+expansion, signed/exact integers and broader lexical views stay separate.
 
 Keep implementation moving: frozen expectations → focused code → Source/full-flow
 checks → paired specs/checkpoint → reviewed commit → ordinary push and verified
@@ -94,7 +99,8 @@ rerun completed historical qualifications merely because old notes say “next�
   input UTF-8 regions without executing targets. Bases/working changes and exact
   pre-portability producers remain distinct from clean-source qualification.
 
-All 60 indexed-capture native outputs were retired:112,827,760 summed logical bytes;
+All 164 numeric runtime outputs plus one published CLI artifact were retired:
+22,992,824 +17,760 summed logical bytes;
 allocated blocks were not measured. No Cargo cache/new Core build was created.
 The shared roughly2 GiB Core Lean cache remains for active consumers. Do not
 remove another agent's active outputs or toolchains.

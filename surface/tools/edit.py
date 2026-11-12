@@ -13,6 +13,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
+from surface.compiler.json_wire import encode
 from surface.compiler.frontend import Diagnostic, Parser, Token, PROFILE
 from surface.compiler.modules import Graph
 from surface.compiler.profiles import DEFAULT_SOURCE_PROFILE, SourceProfile
@@ -114,7 +115,7 @@ def inspect(path, entry):
         result['validation'] = 'surface-check-passed'
     except Diagnostic as error:
         result.update(validation='surface-check-failed', diagnostic=error.record())
-    return result
+    return encode(result)
 
 
 @contextmanager
@@ -203,7 +204,7 @@ def main(argv=None):
             with args.body_file.open('rb') as stream:
                 body = stream.read(65537).decode('utf-8')
             result = apply(args.source, args.entry, args.expect, body)
-        print(json.dumps(result, separators=(',', ':')))
+        print(json.dumps(encode(result), separators=(',', ':')))
         return 0
     except Diagnostic as error:
         print(json.dumps({'status':'rejected', 'diagnostic':error.record()}), file=sys.stderr)

@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.127 / contract 138.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.128 / contract 139.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 The [captured-root ordering composition](../tests/host-ordering/captured/README.md) additionally replays those
@@ -47,7 +47,7 @@ The language reference describes observable behavior and accepted contracts. Opt
 
 ## Implemented scalar development profile
 
-**scalar-0** uses `./surface/vive` from the repository root. It supports declared modules, bounded value imports in S-MODULE-001/S-MODULE-002 and private resource modules in S-MODULE-003, static forwarding in S-MODULE-004 and opaque resource interfaces in S-MODULE-005, nonnegative nominal integer domains within `0..4294967295`, `Bool`, explicit public contracts, monomorphic private-parameter inference, domain-directed local inference, lexical bindings/shadowing, assignment, `if`/`else`, `while`, checked serial count iteration under S-ITER-001, `break`/`continue`, returns, acyclic calls, explicit domain conversion, `+`, `-`, `*`, comparisons and short-circuit boolean operations. Checked arithmetic preserves intermediate failures. Multiplication fits the unsigned Core transport before the declared result guard because both numeric operands are limited to the admitted range. Numeric operation literals beyond that limit are unsupported.
+**scalar-0** uses `./surface/vive` from the repository root. It supports declared modules, bounded value imports in S-MODULE-001/S-MODULE-002 and private resource modules in S-MODULE-003, static forwarding in S-MODULE-004 and opaque resource interfaces in S-MODULE-005, nonnegative nominal integer domains within `0..18446744073709551615`, `Bool`, explicit public contracts, monomorphic private-parameter inference, domain-directed local inference, lexical bindings/shadowing, assignment, `if`/`else`, `while`, checked serial count iteration under S-ITER-001, `break`/`continue`, returns, acyclic calls, explicit domain conversion, `+`, `-`, `*`, comparisons and short-circuit boolean operations. Checked arithmetic preserves intermediate failures. Possible physical carry and nonzero high products trap before the declared result guard; proven narrow operand bounds omit only these additional checks. Numeric operation literals beyond the admitted unsigned transport are unsupported. S-NUMERIC-001 and S-TOOL-001 define the implemented range and exact public tool JSON.
 
 Calls use bounded inlining by default; recursion is unsupported. A standalone generated Core `main` binds the supplied inputs, checks domain contracts and uses Core's public executable admission. A private terminal `err` path transports a scalar trap; Surface has no recovery handler for it. The native development executable reports Core observation JSON, including `status: err` for a trap, and exits zero after a completed observation. The Surface `run` command maps this to `status: trap` and exit 1. Host transport errors, tool failures and timeouts are distinct from language traps.
 
@@ -248,6 +248,70 @@ S0's required numeric family is declared bounded integers. Exact runtime integer
 Core admits `or dst a b` on unsigned 64-bit words. This adds no Surface operator or automatic lowering rule and does not change checked Surface arithmetic. Existing Surface programs retain their source contracts and admission obligations. [Core VC-001](../../core/spec/SPEC.md#vc-001)
 
 Core's typed-storage target now has explicit `f32`/`f64` values and `fp.*` operations with a separate native floating-environment boundary. This adds no Surface numeric syntax or precision inference: scalar-0 still lowers bounded integers and Bool through word-only Core exports. A future Surface floating extension must specify its arithmetic, representation and host-control obligations and justify its connector. See [Core VC-007](../../core/spec/SPEC.md#vc-007) and [VC-013](../../core/spec/SPEC.md#vc-013).
+
+<a id="s-numeric-001"></a>
+**S-NUMERIC-001 - Full-word bounded development arithmetic.** Ordinary scalar-0
+nominal domains and contextual integer operation literals admit values through
+18446744073709551615. Bounds MUST be nonnegative and ordered. This development
+ceiling follows the existing unsigned Core transport; it introduces no built-in
+width-named type, implicit numeric default, signed interpretation, modular Source
+arithmetic or allocating bigint. Unanchored runtime values remain inference errors.
+
+```vive
+pub domain Tick = 0..18446744073709551615;
+pub next(n:Tick)->Tick { return n + 1; }
+```
+
+Evaluate arithmetic operands once, left-to-right, preserving their guards and
+observable work. Keep the result internal until transport-overflow and declared
+lower/upper domain checks succeed. For possible addition carry, require left <=
+the physical sum; for possible multiplication overflow, require the high product
+to be zero. Core's adjacent mul/mulhi operations supply the low/high product.
+Subtraction retains right <= left before computing its result. Only omit these
+new overflow checks when declared operand upper bounds prove L+R or L*R fits the
+unsigned transport. This MUST NOT omit operand evaluation, intermediate failures
+or target-domain checks. Constant evaluation remains mathematical and rejects
+out-of-domain constant intermediates. Later cancellation, multiplication by zero
+or conversion cannot repair an earlier failed operation.
+
+Existing narrow-domain emitted Core/API bytes remain unchanged. This extension
+MUST NOT widen count-loop endpoint, raw operation-adapter literal, collection
+capacity, allocation extent, byte/window or resource limits. S-ITER-001 still has
+its zero-based u32 ceiling; a wider named count domain is not admitted there.
+Existing capture/resource trap continuations retain their specific cleanup rules;
+no general cleanup or native refinement theorem is added.
+
+<a id="s-tool-001"></a>
+**S-TOOL-001 - Exact integer data in public Surface tool JSON.** Encode JSON
+integer data within -(2^53-1)..(2^53-1) as numbers. Encode integers outside that
+interval as canonical decimal strings: no exponent, decimal point, plus sign or
+leading zero. Preserve Bool, null and ordinary text; do not infer numeric types
+from text. Apply this representation before computing canonical public API
+fingerprints, and consistently to API/Core-query presentation, context/editor
+metadata, Surface CLI run results and existing source-map data. Previously safe
+APIs/fingerprints remain byte-identical. Semantic checker values and native ABI
+stay exact integer words; this is a tool wire rule, not Source text coercion.
+
+CLI --inputs retains safe integer-number/Bool behavior. Large unsigned input
+values MUST be canonical decimal strings, outside the safe interval and no greater
+than the word ceiling. Bare unsafe JSON numbers, small numeric strings, floats,
+noncanonical strings and over-word values refuse S_INPUT/exit2. Decode before
+nominal input checks. The internal semantic Emitter may accept exact Python
+integers directly; it does not gain general string coercion.
+
+Generated standalone observation executables retain the **Core** observation
+protocol, including raw numeric word payloads. Surface CLI run parses that exactly
+then emits Surface tool JSON. This rule changes neither Core's protocol nor its
+C/Rust ABI and makes no JavaScript-safe claim for raw Core executable output.
+Source maps retain their existing fields; no input field is invented.
+
+The [independent full-word gate](../tests/numeric/full-word/README.md) separates
+34 original arithmetic rows, six informed narrow rows and four capture rows.
+Native integer-product and confirmed portable split-word paths, actual trap output
+activity, selected API/hash, real JavaScript JSON/BigInt, CLI and physical editor
+composition are finite evidence. First fixture/observer repairs remain retained;
+no new numeric default, count/capacity admission, native theorem, speed/size win or
+whole-agent minimum 2x result follows.
 
 ## Bindings, expressions and control flow
 

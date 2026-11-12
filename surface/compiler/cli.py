@@ -18,7 +18,8 @@ def main(argv=None):
         sys.path.insert(0, str(ROOT))
         from surface.tools.edit_command import main as edit_main
         return edit_main(arguments[1:])
-    from .model import Diagnostic, PROFILE
+    from .model import Diagnostic, PROFILE, Token
+    from .json_wire import decode_inputs, encode
     from .core_interface import CoreSourceRejected
     parser = argparse.ArgumentParser(description='Vive Surface scalar-0 development frontend',
                                      epilog="For grouped pure exports, use 'emit-core-exports --help'. For body edits, use 'edit inspect' or 'edit apply'.")
@@ -66,19 +67,21 @@ def main(argv=None):
         from .modules import load
         checked = load(args.source, library=library)
         if args.command == 'api':
-            print(json.dumps(checked.api(args.entry), sort_keys=True)); return 0
+            print(json.dumps(encode(checked.api(args.entry)), sort_keys=True)); return 0
         if args.command == 'check':
             result = {'status': 'checked', 'profile': checked.interface_profile(checked.functions.values()),
                       'functions': len(checked.functions), 'core_admission': 'not-run'}
             if hasattr(checked, 'operation_profile'):
                 result['private_unit_profile'] = checked.operation_profile
-            print(json.dumps(result)); return 0
+            print(json.dumps(encode(result))); return 0
         from .lowering import Emitter
         from .shared import emit_shared
         args.entry = args.entry or 'main'
         inputs = json.loads(args.inputs)
         if not isinstance(inputs, list):
             raise ValueError('--inputs must be a JSON array')
+        token = checked.functions[args.entry].token if args.entry in checked.functions else Token(args.entry, 1, 1)
+        inputs = decode_inputs(inputs, token)
         if args.command == 'emit-core-unit':
             if inputs:
                 raise ValueError('emit-core-unit binds typed inputs at runtime; omit --inputs')
@@ -92,8 +95,8 @@ def main(argv=None):
         else:
             generated, mapping = Emitter(checked).program(args.entry, inputs)
         if args.source_map:
-            args.source_map.write_text(json.dumps({'source': args.source.name,
-                'mappings': mapping}, indent=2) + '\n')
+            args.source_map.write_text(json.dumps(encode({'source': args.source.name,
+                'mappings': mapping}), indent=2) + '\n')
         if args.command in ('emit-core', 'emit-core-export', 'emit-core-unit'):
             if args.output:
                 args.output.write_text(generated)
@@ -103,10 +106,10 @@ def main(argv=None):
         from .native_driver import execute
         return execute(args, generated, checked.functions[args.entry].result)
     except (Diagnostic, CoreSourceRejected) as error:
-        print(json.dumps({'status': 'rejected', 'diagnostic': error.record()}), file=sys.stderr)
+        print(json.dumps(encode({'status': 'rejected', 'diagnostic': error.record()})), file=sys.stderr)
         return 2
     except (OSError, UnicodeError, ValueError, RuntimeError, subprocess.TimeoutExpired) as error:
-        print(json.dumps({'status': 'tool-error', 'message': str(error)}), file=sys.stderr)
+        print(json.dumps(encode({'status': 'tool-error', 'message': str(error)})), file=sys.stderr)
         return 3
 
 

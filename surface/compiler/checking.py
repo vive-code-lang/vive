@@ -3,7 +3,7 @@ from dataclasses import replace
 import hashlib
 import json
 
-from .model import (Binding, HostCaptureType, HostType, MAX_DOMAIN, OutcomeType, PROFILE, ResultType,
+from .model import (Binding, HostCaptureType, HostType, MAX_NUMERIC, OutcomeType, PROFILE, ResultType,
                     RecordType, SumType, Token, Type, fail, unify)
 from .core_calls import OwnerCall
 from .parser import Parser
@@ -408,7 +408,7 @@ class Checked:
                 fail('S_INFERENCE', 'unresolved numeric contract; add an annotation', node.token)
             if node.kind == 'int' and name == 'Bool':
                 fail('S_TYPE', 'integer is not Bool', node.token)
-            if node.kind == 'int' and node.value > MAX_DOMAIN:
+            if node.kind == 'int' and node.value > MAX_NUMERIC:
                 fail('S_UNSUPPORTED', 'operation literal exceeds the scalar-0 arithmetic budget', node.token)
             if node.kind == 'binary' and node.value in ('+', '-', '*', '<', '<=', '>', '>='):
                 if node.children[0].type.root().name == 'Bool':
@@ -1053,5 +1053,7 @@ class Checked:
         if roots:
             from .host_schemas import build_host_schemas
             contract['hosts'] = build_host_schemas(self.library.provider.interface, roots)
+        from .json_wire import encode
+        contract = encode(contract)
         fingerprint = hashlib.sha256(json.dumps(contract, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
         return {**contract, 'fingerprint': fingerprint}

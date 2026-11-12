@@ -2,7 +2,7 @@
   "schema_version": 2,
   "layer": "Surface",
   "owner": "Shahzad team",
-  "phase": "s2-indexed-leading-host-captures",
+  "phase": "s2-full-word-checked-numerics",
   "implementation_status": "scalar-0-development-subset",
   "implemented_surface_features": [
     "bounded nonnegative nominal domains and Bool",
@@ -65,7 +65,8 @@
     "Checked host-slice lengths and one indexed host-record scalar leaf per path,receiver-before-index evaluation and exact typed failure cleanup,contextual u64 literal positions(S-LIBRARY-008).",
     "Direct ==/!= between checked host text paths with exact UTF8,left-before-right callbacks,combined failure cleanup and no publicText values(S-LIBRARY-009).",
     "Leading function-scoped exact hostrecord/slice field captures with separate internaltypes,LIFOreturn/trap settlement,loopretention andcaller/callee boundaries(S-LIBRARY-010).",
-    "One checked hostrecord index per leading incoming-root capture with exact partial-initialization settlement and vacant failed destinations(S-LIBRARY-011)."
+    "One checked hostrecord index per leading incoming-root capture with exact partial-initialization settlement and vacant failed destinations(S-LIBRARY-011).",
+    "Named nonnegative full-word domains with checked carry/mulhi overflow and exact large Surface tool JSON/API fingerprints;count/adapter/capacitylimits remain separate(S-NUMERIC-001/S-TOOL-001)."
   ],
   "entry_document": "surface/README.md",
   "plan": "surface/PLAN.md",
@@ -74,7 +75,7 @@
   "research_map": "surface/RESEARCH.md",
   "reviewed_core_revision": "48ee9ea173ce7321427f14081b182f074b37d02d",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Select checked full-word arithmetic/domain extension before broader lexical captures; preserve overflow/trap semantics with independent boundary controls.",
+  "next_milestone": "Select bounded division/remainder extension using existing Core arithmetic, independent zero/quotient/remainder and cleanup controls before code; preserve count/capacity limits.",
   "milestones": [
     {
       "id": "S0",
@@ -231,8 +232,8 @@
     "new_evidence_scope": "Finite standalone and callable scalar reference/native conformance; no new theorem, agent-token or deployment-win claim"
   },
   "specifications": {
-    "edition": "0.1-draft.127",
-    "contract_revision": 138,
+    "edition": "0.1-draft.128",
+    "contract_revision": 139,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
@@ -605,11 +606,11 @@
       "Broader resource/concurrency/host/native and complete deployment guarantees remain separate gates.",
       "Normal public promotion must use owned Git per-body/interface observations, preserving exact-byte association and selected Git/runtime trust; no custom normal identity algorithm."
     ],
-    "status": "Indexed leading captures pass finite Source/Core/Reference/native gates",
-    "published_checkpoint": "fb143cbd60aa7d5c27d1c7492792fd832c88962b",
+    "status": "Full-word numerics pass finite Source/Core/Reference/native/portable/public-tool gates",
+    "published_checkpoint": "fe21599acd437530a161f2723d620969964e6cb6",
     "summary": "Leading host captures and captured ordering composition have finite full-flow evidence; broader scoped/indexed captures and whole-agent cost gates remain open.",
     "next_design": "surface/PLAN.md",
-    "next": "Select checked full-word arithmetic/domain extension before broader lexical captures; preserve overflow/trap semantics with independent boundary controls.",
+    "next": "Select bounded division/remainder extension using existing Core arithmetic, independent zero/quotient/remainder and cleanup controls before code; preserve count/capacity limits.",
     "qualified_code_checkpoint": "2b1c6898e07a044fd93dc64ef34be2336d3194f0",
     "public_inspection_signature_context": {
       "command": "./surface/vive edit inspect FILE --entry NAME --core-library PROVIDER --context",
@@ -1362,6 +1363,47 @@
       "summary": "surface/tests/host-fields/captures/indexed/README.md",
       "runtime_helper": "37cb66204",
       "cleanup": "60ownoutputsretired112827760logicalbytes;shared2GiBCoreLean cache retained"
+    },
+    "full_word_numeric": {
+      "rules": [
+        "S-NUMERIC-001",
+        "S-TOOL-001"
+      ],
+      "features": [
+        "SF-010",
+        "SF-036",
+        "SF-037"
+      ],
+      "corpus": "surface/tests/numeric/full-word/",
+      "status": "implemented bounded full-word checked arithmetic and exact public Surface tool JSON",
+      "counts": {
+        "math_reference": 102,
+        "narrow_reference": 12,
+        "math_native": 408,
+        "narrow_native": 48,
+        "capture_reference": 12,
+        "capture_safe": 24,
+        "capture_raw": 24,
+        "native_clients": 14,
+        "object_compiles": 150
+      },
+      "public_tool_counts": {
+        "cli_inputs": 38,
+        "javascript": 56,
+        "edits": 2,
+        "native_builds": 1
+      },
+      "controls": "34 original math/6informed narrow/4capture rows separate;all6narrowCore/APIbytesunchanged;int128+exercisedportableproduct;publicCpointer sentinel vsRustinactivecarriers",
+      "limits": "Count/rawadapter/capacitylimitsunchanged;rawCoreartifactJSONunchanged;finiteguards/toolsmathnotnative theorem/default/cost/performance claim",
+      "companion_review": "ExistingCoreword/mul/mulhi/unsignedcompare/frame;no Core/ABI/source-lock change, no grammarproductionchange;12thsyntaxexample",
+      "source_freeze": "482d812ae7f94df4fdbd1981d0cccb747816b4df",
+      "manual_freeze": "1428cc0a3a7b152c3618aada2f1e19b0e2f9a8af",
+      "narrow_freeze": "fe21599acd437530a161f2723d620969964e6cb6",
+      "issue": "https://github.com/vive-code-lang/vive/issues/357",
+      "summary": "surface/tests/numeric/full-word/README.md",
+      "cleanup": "164runtimeoutputs22992824logicalbytes +1publishedCLIartifact17760bytes retired;sharedCorecacheactive",
+      "first_failures": "symbolprefix atzero-build;SourceharnessAPI-scope/profile/missingfunction;optimizedoperationaudit refuses-O bydesign;immutableoldbudgetforecasts explicitlyadopted",
+      "runtime_helper": "d0fff793c"
     }
   },
   "history": {

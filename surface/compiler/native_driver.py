@@ -7,6 +7,7 @@ import subprocess
 import tempfile
 
 from .model import PROFILE
+from .json_wire import encode
 
 CORE = Path(__file__).resolve().parents[2] / 'core'
 
@@ -37,7 +38,7 @@ def observe(text, result_type):
         raise RuntimeError('unexpected Core result shape')
     if result_type == 'Bool' and values[0] not in (0, 1):
         raise RuntimeError('invalid Bool result from Core')
-    return {'status': 'ok', 'value': bool(values[0]) if result_type == 'Bool' else values[0]}
+    return encode({'status': 'ok', 'value': bool(values[0]) if result_type == 'Bool' else values[0]})
 
 
 def execute(args, generated, result_type):

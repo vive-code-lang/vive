@@ -722,3 +722,10 @@ S-LIBRARY-011 initializes leading captures through one checked record index.
 Failure clears temporary receiver handles before only previously initialized
 captures; the failed destination stays vacant. Existing typed Core operations/
 frames suffice, with no ABI/source lock change. See the [independent gate](tests/host-fields/captures/indexed/README.md).
+
+S-NUMERIC-001 uses existing unsigned Core word operations and explicit carry/high
+product guards for ordinary full-word named domains. S-TOOL-001 changes only large
+Surface tool JSON presentation/fingerprints, leaving raw Core observation JSON and
+ABI intact. Count/rawadapter/capacity limits stay separate. The [full-word gate](tests/numeric/full-word/README.md)
+qualifies actual pointer/by-value transports separately and confirms portable
+product selection; Core source/review lock and native proof boundary are unchanged.

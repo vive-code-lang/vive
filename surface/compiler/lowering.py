@@ -250,6 +250,14 @@ class Emitter:
                     if op == '-':
                         self.emit(f'le {right} {left} else {self.trap}', token)
                     self.emit(f'{ {"+":"add", "-":"sub", "*":"mul"}[op]} {result} {left} {right}', token)
+                    upper_left = self.checked.domains[node.children[0].type.root().name][1]
+                    upper_right = self.checked.domains[node.children[1].type.root().name][1]
+                    if op == '+' and upper_left + upper_right > MAX_WORD:
+                        self.emit(f'le {left} {result} else {self.trap}', token)
+                    elif op == '*' and upper_left * upper_right > MAX_WORD:
+                        high = self.slot()
+                        self.emit(f'mulhi {high} {left} {right}', token)
+                        self.emit(f'eq {high} 0 else {self.trap}', token)
                     self.guard(result, node.type.root().name, token)
                 else:
                     yes, no, done = self.label(), self.label(), self.label()

@@ -45,7 +45,7 @@ class SourceContracts(unittest.TestCase):
     def test_full_word_candidate_promotes_the_old_domain_budget_case(self):
         # The original literal is retained as an explicit positive promotion;
         # its earlier unsupported-budget forecast is recorded in the ledger.
-        checked = Checked(PREFIX + 'domain Big = 0..4294967296;')
+        checked = Checked(PREFIX + 'domain Big = 0..4294967296; pub f(n:N)->N { return n; }')
         self.assertEqual(checked.domains['Big'], (0, 4294967296))
 
     def test_source_location(self):

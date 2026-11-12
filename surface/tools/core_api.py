@@ -1,5 +1,6 @@
 """Display a fresh Core declaration query, optionally restricted by name."""
 import json
+from surface.compiler.json_wire import encode
 
 
 def run(args):
@@ -11,5 +12,5 @@ def run(args):
                       engine=args.core_query or 'interpreted')
     if args.select is not None:
         interface = select_declarations(interface, args.select)
-    print(json.dumps(interface))
+    print(json.dumps(encode(interface)))
     return 0

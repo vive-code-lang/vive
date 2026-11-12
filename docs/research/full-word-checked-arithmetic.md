@@ -34,3 +34,9 @@ Keep named numeric range separate from count-loop, adapter and storage budgets.
 Full-word domains do not establish valid physical extents or purity. Broader
 lexical host views, signed/exact integers, default representation and complete
 agent-task costs remain separate design work.
+
+The later [bounded qualification](../../surface/tests/numeric/full-word/README.md)
+now passes actual Source/Core/Reference/native/portable and public tool gates.
+This is evidence for the stated finite corpus, not a new native theorem or
+performance result. The original numeric/transport and profile-limit distinctions
+remain in force.

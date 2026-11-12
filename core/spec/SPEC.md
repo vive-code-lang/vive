@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.127 / contract 138.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.128 / contract 139.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 The [captured-root ordering composition](../../surface/tests/host-ordering/captured/README.md) additionally replays those
@@ -163,6 +163,16 @@ get/field/clear/frame admission suffices. The [indexed gate](../../surface/tests
 keeps exact Core-manual traces separate from accessor stable values; Source-only
 trailing-slice/scalar-index controls add no native claim. No Core source, ABI,
 review lock or theorem changes; native rendering/backing retain their trust boundary.
+
+Surface S-NUMERIC-001 now checks ordinary named nonnegative domains through the
+existing full unsigned word transport. Carry and high-product guards precede
+publication/domain checks; existing mul/mulhi/unsigned comparisons suffice and
+proven narrow lowering stays unchanged. The [finite numeric gate](../../surface/tests/numeric/full-word/README.md)
+separates pure public C result-pointer observations from captured Rust by-value
+carriers and confirms both integer-product runtime paths. S-TOOL-001 encodes large
+Surface tool values as decimal strings before API hashing; raw Core observation
+JSON, C/Rust ABI, source and review lock remain unchanged. No new Core/native theorem
+or wider count/capacity/resource permission follows.
 
 Surface S-LIBRARY-005 selects one or two explicit synchronous host-record
 inputs from the checked public `hostView` schema catalogue. It emits existing

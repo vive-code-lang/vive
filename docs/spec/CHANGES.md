@@ -2839,3 +2839,14 @@ Row-as-slice recipe now refuses S_TYPE; frozen inputs/forecast remain unchanged.
 Both specs review existing Core get/field/clear/frame behavior; Core source/ABI/
 review lock and parser grammar productions are unchanged. Actual finite Source/
 Reference/native gates and their limits are linked from the indexed corpus.
+
+## Draft128 / contract139 — full-word numeric domains and exact tool JSON
+
+S-NUMERIC-001 admits ordinary named nonnegative domains/literals through the
+unsigned word ceiling, preserving checked carry/high-product/intermediate failures
+and narrow Core/API bytes. S-TOOL-001 uses decimal strings outside the interoperable
+JSON integer interval before API hashing; CLI input preserves S_INPUT/exit2.
+Raw Core observation JSON, ABI, count/rawadapter/capacity limits and reviewed
+Core source remain unchanged. Old u32 budget forecasts are explicitly adopted
+without altering frozen original fixtures. Both specs review existing Core
+arithmetic/frames; no new source-lock, default type or native proof.

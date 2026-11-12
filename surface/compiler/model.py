@@ -1,7 +1,8 @@
 """Shared source locations, diagnostics, syntax nodes and Surface types."""
 from dataclasses import dataclass, field
 
-MAX_DOMAIN = 2**32 - 1
+MAX_DOMAIN = 2**32 - 1  # Existing count/raw-adapter profile limit.
+MAX_NUMERIC = 2**64 - 1  # Ordinary declared nonnegative numeric domains.
 PROFILE = 'scalar-0'
 
 

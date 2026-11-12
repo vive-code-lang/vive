@@ -1,7 +1,7 @@
 """Parse Surface source into declarations and located syntax nodes."""
 import re
 
-from .model import (CoreTarget, Diagnostic, Forwarding, Function, HostType, MAX_DOMAIN, Node,
+from .model import (CoreTarget, Diagnostic, Forwarding, Function, HostType, MAX_NUMERIC, Node,
                     RecordType, ResultType, SumType, Token, fail)
 
 
@@ -193,8 +193,8 @@ class Parser:
                 self.take(';')
                 if low > high:
                     fail('S_DOMAIN', 'domain lower bound exceeds upper bound', name)
-                if low < 0 or high > MAX_DOMAIN:
-                    fail('S_UNSUPPORTED', 'scalar-0 admits domains within 0..4294967295', name)
+                if low < 0 or high > MAX_NUMERIC:
+                    fail('S_UNSUPPORTED', 'scalar-0 admits domains within 0..18446744073709551615', name)
                 obj = (low, high)
                 target = domains
             elif self.accept('resource'):

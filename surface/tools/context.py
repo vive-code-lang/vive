@@ -11,6 +11,7 @@ sys.path.insert(0, str(ROOT))
 from surface.compiler.frontend import Diagnostic, Node, OutcomeType, SumType, PROFILE
 from surface.compiler.model import HostCaptureType, HostType, RecordType
 from surface.compiler.core_interface import CoreSourceRejected
+from surface.compiler.json_wire import encode
 from surface.tools.edit import EditError, body_span, read_source, source_graph, source_revision, revision_scope, span_offsets
 
 
@@ -25,7 +26,7 @@ def nodes(value):
             yield from nodes(item)
 
 
-def describe(checked, entry, expand=(), dependencies=False):
+def _describe(checked, entry, expand=(), dependencies=False):
     """Close types/signatures, not behavior or flow-sensitive resource duties."""
     bodies = {entry, *expand}
     if hasattr(checked, 'operation_unit_names'):
@@ -172,8 +173,13 @@ def describe(checked, entry, expand=(), dependencies=False):
     return result
 
 
+def describe(checked, entry, expand=(), dependencies=False):
+    """Return lossless public JSON after closing internal semantic types."""
+    return encode(_describe(checked, entry, expand, dependencies))
+
+
 def serialized(value):
-    return json.dumps(value, separators=(',', ':'), ensure_ascii=False)
+    return json.dumps(encode(value), separators=(',', ':'), ensure_ascii=False)
 
 
 def inspect(path, entry, expand=(), library=None, dependencies=False, output_format='structured', *,
@@ -252,7 +258,7 @@ def main(argv=None):
         result = dict(status='rejected', code=error.code, message=str(error))
     except (OSError, UnicodeError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
         result = dict(status='tool-error', message=str(error))
-    print(json.dumps(result, separators=(',', ':')), file=sys.stderr)
+    print(json.dumps(encode(result), separators=(',', ':')), file=sys.stderr)
     return 2
 
 
