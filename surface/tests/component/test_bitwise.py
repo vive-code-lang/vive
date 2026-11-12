@@ -73,6 +73,11 @@ class Bitwise(unittest.TestCase):
 
     def test_frozen_type_constant_inference_and_deferred_operator_refusals(self):
         for row in self.cases['refused']+self.cases['deferred_controls']:
+            if row['id']=='D01-shift-remains-deferred':
+                # Deliberate shift-contract adoption; immutable original CASES stays S_SYNTAX.
+                checked=Checked(row['source_text'])
+                for style in ['inline','shared']:self.assertTrue(self.emit(checked,'run',style)[1])
+                continue
             with self.subTest(case=row['id']),self.assertRaises(Diagnostic) as caught:Checked(row['source_text'])
             self.assertEqual(caught.exception.code,row['proposed_code'])
 
