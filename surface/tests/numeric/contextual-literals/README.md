@@ -52,3 +52,5 @@ were not measured. No Cargo/new Core build; shared Core Lean cache remains activ
 This corrects existing S-NUMERIC-001 within draft129/contract140. Core source/ABI,
 wire/default/count/capacity and grammar are unchanged. No universal Source/native
 proof, performance/deployment win or whole-agent minimum2× follows.
+
+[Verified release retention](EVIDENCE-20261112.md) preserves these exact producing runs.

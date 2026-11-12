@@ -79,3 +79,5 @@ informed CLI binaries retired353,792 bytes. Allocated blocks were not measured.
 No Cargo/new Core build; shared roughly2GiB Lean cache stays for active consumers.
 Core source/ABI/review lock is unchanged. Native refinement, broader resources,
 performance/deployment parity and whole-agent minimum2× remain open.
+
+[Verified release retention](EVIDENCE-20261112.md) preserves these exact producing runs.
