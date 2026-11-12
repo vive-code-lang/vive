@@ -1,0 +1,4 @@
+module leaf;
+pub domain Count=2..17; pub domain Wide=0..63;
+pub value(view row:host Row)->Wide { return Wide(Count(row.value)); }
+pub ready(view row:host Row)->Bool { return row.ready; }

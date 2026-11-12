@@ -1,0 +1,6 @@
+module imported_host;
+import leaf as item;
+pub run(view row:host Row,gate:Bool)->item.Wide {
+    if gate && item.ready(row) { return item.value(row); }
+    return 0;
+}
