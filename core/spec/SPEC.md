@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.129 / contract 140.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.130 / contract 141.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 The [captured-root ordering composition](../../surface/tests/host-ordering/captured/README.md) additionally replays those
@@ -173,6 +173,14 @@ carriers and confirms both integer-product runtime paths. S-TOOL-001 encodes lar
 Surface tool values as decimal strings before API hashing; raw Core observation
 JSON, C/Rust ABI, source and review lock remain unchanged. No new Core/native theorem
 or wider count/capacity/resource permission follows.
+
+Surface S-NUMERIC-003 lowers eager numeric &, | and ^ to the existing and/or/xor
+operations, preserving left-to-right operand work and checking the selected
+nominal result. Absorbing masks do not authorize removal of earlier Source
+failures. Core source, word semantics, ABI and review lock remain unchanged;
+Core's modulo64 shift policy does not select a Surface shift policy. The
+[bounded bitwise gate](../../surface/tests/numeric/bitwise/README.md) provides
+finite translation evidence, not a native refinement theorem.
 
 Surface S-NUMERIC-002 uses existing divmod with fresh distinct vacant words and
 routes zero refusal through the current trap. Only the selected quotient or

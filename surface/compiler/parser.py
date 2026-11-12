@@ -8,7 +8,7 @@ from .model import (CoreTarget, Diagnostic, Forwarding, Function, HostType, MAX_
 def lex(source):
     if len(source.encode()) > 65536:
         fail('S_LIMIT', 'source exceeds the 64 KiB development budget', Token('', 1, 1))
-    pattern = re.compile(r'\s+|//[^\n]*|/\*[\s\S]*?\*/|0x[0-9a-fA-F](?:_?[0-9a-fA-F])*|[0-9](?:_?[0-9])*|[A-Za-z_][A-Za-z_0-9]*|:=|->|=>|\.\.|==|!=|<=|>=|&&|\|\||[{}();,:.+*<>=!?/%\[\]-]')
+    pattern = re.compile(r'\s+|//[^\n]*|/\*[\s\S]*?\*/|0x[0-9a-fA-F](?:_?[0-9a-fA-F])*|[0-9](?:_?[0-9])*|[A-Za-z_][A-Za-z_0-9]*|:=|->|=>|\.\.|==|!=|<=|>=|&&|\|\||[{}();,:.+*<>=!?/%&|^\[\]-]')
     tokens, offset, line, column = [], 0, 1, 1
     while offset < len(source):
         match = pattern.match(source, offset)
@@ -31,8 +31,10 @@ def lex(source):
 
 DECLARATION_HEADS = {'module', 'import', 'pub', 'domain', 'sum', 'resource'}
 RESERVED = DECLARATION_HEADS | set('type record interface impl const view edit take using return if else while for parallel in match scope break continue unsafe spawn await true false'.split())
+# '..' remains a contextual range/window separator, not an expression value.
 PRECEDENCE = {'||': 1, '&&': 2, '==': 3, '!=': 3, '<': 4, '<=': 4,
-              '>': 4, '>=': 4, '+': 5, '-': 5, '*': 6, '/': 6, '%': 6}
+              '>': 4, '>=': 4, '|': 6, '^': 7, '&': 8,
+              '+': 9, '-': 9, '*': 10, '/': 10, '%': 10}
 
 
 class Parser:
@@ -470,7 +472,7 @@ class Parser:
             fail('S_LIMIT', 'expression nesting budget exceeded', self.token)
         token = self.token
         if self.accept('!'):
-            left = Node('not', token, children=[self.expression(7, depth + 1)])
+            left = Node('not', token, children=[self.expression(max(PRECEDENCE.values()) + 1, depth + 1)])
         elif token.text == '-':
             fail('S_UNSUPPORTED', 'signed unary operations are outside scalar-0', token)
         elif self.accept('('):

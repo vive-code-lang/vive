@@ -1,0 +1,3 @@
+module masks;
+domain Bits = 0..255;
+pub masked(n:Bits)->Bits { return n & 15 | 1; }

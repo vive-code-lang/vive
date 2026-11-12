@@ -92,10 +92,11 @@ nominal interval. Keep actual literal bounds distinct from stored-value facts in
 future analyses; [the review](../docs/research/operation-constants-and-value-bounds.md)
 retains the real pre-fix failures and independently specified correction.
 
-Next select eager numeric &,|,^ over same nominal domains, with ordinary selected
-bounds and no transport overflow. Freeze precedence so masks compose predictably
-with arithmetic/ranges/comparisons; preserve Bool/&&/|| distinctions and operand
-work even with absorbing0/U masks. Use existing Core word operations. Shifts stay
+Eager numeric &,|,^ now pass the [finite bitwise gate](tests/numeric/bitwise/README.md)
+with same-nominal selected bounds and no transport overflow. Fixed precedence
+preserves arithmetic/comparisons and contextual count/Bytes separators; Bool
+logical short circuiting remains distinct from eager0/U masks. Existing Core
+word operations suffice. Shifts stay
 separate until count typing, modulo64 divergence and discarded-bit failure are
 explicitly designed; do not import a machine default accidentally.
 

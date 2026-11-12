@@ -410,7 +410,7 @@ class Checked:
                 fail('S_TYPE', 'integer is not Bool', node.token)
             if node.kind == 'int' and node.value > MAX_NUMERIC:
                 fail('S_UNSUPPORTED', 'operation literal exceeds the scalar-0 arithmetic budget', node.token)
-            if node.kind == 'binary' and node.value in ('+', '-', '*', '/', '%', '<', '<=', '>', '>='):
+            if node.kind == 'binary' and node.value in ('+', '-', '*', '/', '%', '&', '|', '^', '<', '<=', '>', '>='):
                 if node.children[0].type.root().name == 'Bool':
                     fail('S_TYPE', 'numeric operation on Bool', node.token)
         from .count_iteration import validate as validate_counts
@@ -613,7 +613,7 @@ class Checked:
             unify(left.type, right.type, node.token)
             if node.value in ('&&', '||'):
                 unify(left.type, Type('Bool'), node.token)
-            if node.value in ('+', '-', '*', '/', '%'):
+            if node.value in ('+', '-', '*', '/', '%', '&', '|', '^'):
                 unify(node.type, left.type, node.token)
             else:
                 unify(node.type, Type('Bool'), node.token)
@@ -939,6 +939,7 @@ class Checked:
                     fail('S_CONSTANT', 'constant division/remainder requires a nonzero divisor', node.token)
                 operations = {'+': lambda: a+b, '-': lambda: a-b, '*': lambda: a*b,
                               '/': lambda: a//b, '%': lambda: a%b,
+                              '&': lambda: a&b, '|': lambda: a|b, '^': lambda: a^b,
                               '<': lambda: a<b, '<=': lambda: a<=b, '>': lambda: a>b,
                               '>=': lambda: a>=b, '==': lambda: a==b, '!=': lambda: a!=b,
                               '&&': lambda: a and b, '||': lambda: a or b}

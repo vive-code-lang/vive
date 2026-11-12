@@ -2,13 +2,13 @@
   "schema_version": 2,
   "layer": "Surface",
   "owner": "Shahzad team",
-  "phase": "s2-checked-division-remainder",
+  "phase": "s2-eager-numeric-bitwise",
   "implementation_status": "scalar-0-development-subset",
   "implemented_surface_features": [
     "bounded nonnegative nominal domains and Bool",
     "domain-directed local inference and explicit scalar signatures",
     "lexical bindings, assignment, branches, loops, break/continue",
-    "checked +,-,* and conversion; comparisons and short-circuit booleans",
+    "checked +,-,*,/,% and eager numeric &,^,| with conversion; comparisons and short-circuit booleans",
     "bounded acyclic call inlining",
     "generated System Core with public admission/reference/native C",
     "source diagnostics/maps and public contract fingerprints",
@@ -233,8 +233,8 @@
     "new_evidence_scope": "Finite standalone and callable scalar reference/native conformance; no new theorem, agent-token or deployment-win claim"
   },
   "specifications": {
-    "edition": "0.1-draft.129",
-    "contract_revision": 140,
+    "edition": "0.1-draft.130",
+    "contract_revision": 141,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
@@ -1449,6 +1449,29 @@
       "summary": "surface/tests/numeric/contextual-literals/README.md",
       "cleanup": "44recordedoutputsretired128816logicalbytes",
       "limits": "All priorfinitereceipts unchanged;new10 informedpostmodelcases separate, no universaltheorem"
+    },
+    "checked_bitwise": {
+      "issue": 360,
+      "status": "finite Source/Core/Reference/native gates pass; publication next",
+      "contract": "9b54024a4",
+      "source_freeze": "43f0cefec",
+      "manual_freeze": "cb52e1f08",
+      "source_harness": "9c8d069bf",
+      "corpus": "surface/tests/numeric/bitwise/",
+      "baseline": "30mathRef+6hostRef/60mathnative+12host eachsafe/raw passed",
+      "core_compatibility": "Existing and/or/xor; no Core/ABI/wire/source-lock change",
+      "counts": {
+        "math_reference": 90,
+        "host_reference": 18,
+        "math_native": 180,
+        "host_safe": 36,
+        "host_raw": 36,
+        "native_clients": 28,
+        "object_compiles": 144
+      },
+      "checks": "42numeric normal/optimized,40host normal,77unit normal; paired D130/C141/14grammar",
+      "summary": "surface/tests/numeric/bitwise/README.md",
+      "cleanup": "172 own outputs retired90466600 logical bytes; active Core2GiB retained"
     }
   },
   "history": {

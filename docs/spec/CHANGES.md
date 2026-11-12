@@ -1,5 +1,17 @@
 # Specification changes
 
+## Draft130, contract141 — eager numeric bitwise operations
+
+S-NUMERIC-003 admits &, ^ and | with nominal selected-result guards, exact
+operation constants and eager once-only left-to-right evaluation. Intermediate
+failures remain observable, including absorbing masks; logical short circuiting
+is unchanged. S-EXPR-001 fixes the three tiers between addition and contextual
+ranges/comparisons. Canonical EBNF and its syntax probe gain the tokens and one
+example. Shifts/complement remain deferred. VC-001/002/012 and SF-010/036 review
+requires no Core source, operation, ABI, JSON or review-lock change; existing
+and/or/xor suffice. The obsolete division exclusion is removed. No native
+theorem, storage/default/count expansion or whole-agent token claim follows.
+
 ## Draft126, contract137 — leading function-scoped host field captures
 
 S-LIBRARY-010 adds a leading view-binding prefix with exact internal record/slice

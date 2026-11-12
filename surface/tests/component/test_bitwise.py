@@ -121,7 +121,7 @@ class Bitwise(unittest.TestCase):
         source='module prefix; pub f(a:Bool,b:Bool)->Bool{return !a & b;}'
         node=Parser(source).parse()[2]['f'].body[0].children[0]
         self.assertEqual(node.value,'&')
-        self.assertEqual(node.children[0].value,'!')
+        self.assertEqual(node.children[0].kind,'not')
         self.assertEqual(node.children[0].children[0].value,'a')
 
 

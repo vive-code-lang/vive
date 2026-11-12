@@ -6,6 +6,28 @@ when present, and `active_work` in [PROGRESS.json](PROGRESS.json). Preserve peer
 coordinate overlapping Core work. Completed history is retained in Git and the
 [history index](history/README.md), rather than repeated as stale next steps here.
 
+## Current checkpoint — eager numeric bitwise
+
+#360 adds &, ^ and | over the same nominal numeric domain, with selected-result
+guards, eager ordered operands and preserved intermediate failures. Core source,
+ABI, exact tool JSON and reviewed lock are unchanged. Shifts/complement remain
+separate. Read the [bitwise guide](tests/numeric/bitwise/README.md).
+
+Independent Sources43f0cefec/manualcb52e1f08 precede implementation; original30
+numeric/six static host histories pass actual Core then inline/shared Source at
+O0/O3:108 Reference,180 numeric native and36 each host safe/raw. Six prior no-bit
+Core/API byte pairs stay exact.42 focused numeric methods pass in both Python
+modes;40 host/77unit methods pass normally. The informed prefix AST harness had
+one value-vs-kind assertion corrected; original behavior oracles stayed fixed.
+D130/C141 checks20VC/42features/24resources/807sources/14grammarexamples pass.
+All172 owned outputs retired90,466,600 logical bytes; active Core Lean cache
+remains. Exact raw receipts are local pending the next stable retention batch.
+
+Next finish that compact retention batch and choose a separately specified shift
+count/lost-bit policy before any shift implementation. Broader Surface resources,
+concurrency, public custody facts, whole-agent costs and deployment parity stay
+open. Historical gates below retain their exact producing scopes.
+
 ## Latest correction — contextual operation literals
 
 #359 fixes the confirmed carry/high-product omission for unstored operation
@@ -17,7 +39,7 @@ Core positive10Ref/20native and fixed Source20Ref/40native pass. Pre-fix Source
 Focused Source59normal/45optimized and77unit methods pass; four separate CLI
 probes preserve traps/zero products. All44 outputs retired128,816logicalbytes.
 The proof-premise clarification stays within D129/C140 and existing S-NUMERIC-001;
-Core/ABI/wire/count/default/grammar remain unchanged. Next resume bitwise design.
+Core/ABI/wire/count/default/grammar remain unchanged. The later bitwise checkpoint above preserves this correction.
 
 ## Current checkpoint — November 12, 2026
 

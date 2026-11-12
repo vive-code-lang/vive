@@ -246,7 +246,10 @@ class Emitter:
                 self.mark(done)
             else:
                 right = self.expression(node.children[1], env)
-                if op in ('/', '%'):
+                if op in ('&', '|', '^'):
+                    self.emit(f'{ {"&":"and", "|":"or", "^":"xor"}[op]} {result} {left} {right}', token)
+                    self.guard(result, node.type.root().name, token)
+                elif op in ('/', '%'):
                     quotient, remainder = self.slot(), self.slot()
                     # Fresh primitive outputs stay separate from persistent
                     # scratch, including on zero refusal. clear also permits
