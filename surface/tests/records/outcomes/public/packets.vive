@@ -1,0 +1,30 @@
+module packets;
+pub domain Wide = 0..63;
+pub domain Count = 0..17;
+pub domain Code = 0..0;
+pub record Pair { left:Count; ready:Bool; }
+pub sum Reply { Have(Pair), Refused(Code), Empty, Legacy(Count,Bool,Code) }
+
+pub make_result(n:Wide,flag:Bool)->Result[Pair,Code] {
+    if flag { return Ok(Pair(Count(n),true)); }
+    return Err(0);
+}
+pub copy_result(value:Result[Pair,Code])->Result[Pair,Code] {
+    saved := value;
+    value = Err(0);
+    return saved;
+}
+pub forward_result(n:Wide,flag:Bool)->Result[Pair,Code] { return copy_result(make_result(n,flag)); }
+pub make_reply(n:Wide,flag:Bool)->Reply {
+    if flag { return Have(Pair(Count(n),true)); }
+    if n == 0 { return Empty(); }
+    if n == 1 { return Legacy(1,false,0); }
+    return Refused(0);
+}
+pub copy_reply(value:Reply)->Reply {
+    saved := value;
+    value = Empty();
+    return saved;
+}
+pub forward_reply(n:Wide,flag:Bool)->Reply { return copy_reply(make_reply(n,flag)); }
+hidden_result(value:Result[Pair,Code])->Result[Pair,Code] { return value; }

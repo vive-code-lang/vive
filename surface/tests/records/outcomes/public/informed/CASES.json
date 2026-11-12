@@ -1,0 +1,139 @@
+{
+  "status": "SEPARATE informed NEW admission: records plus public scalar Result, unchanged legacy2wordABI; all execution UNRUN",
+  "entry": "run",
+  "accepted": [
+    {
+      "id": "A01-native-scalar-result-composition",
+      "files": {
+        "source.vive": "scalar-result.vive",
+        "packets.vive": "../packet/packets.vive"
+      }
+    }
+  ],
+  "abi": {
+    "word_inputs": 2,
+    "word_outputs": 2,
+    "sentinels": [
+      987654321,
+      987654321
+    ]
+  },
+  "observer": "Root-provided scalar-result.c two-output observer",
+  "behaviors": [
+    {
+      "id": "S01-ok",
+      "accepted": "A01-native-scalar-result-composition",
+      "inputs": [
+        7,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "value": [
+          0,
+          8
+        ],
+        "physical_output": [
+          0,
+          8
+        ]
+      },
+      "expected_reference": {
+        "status": "returned",
+        "words": [
+          0,
+          8
+        ],
+        "allocation_attempts": 0,
+        "elements_held": 0,
+        "fault": null
+      }
+    },
+    {
+      "id": "S02-err0",
+      "accepted": "A01-native-scalar-result-composition",
+      "inputs": [
+        7,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "value": [
+          1,
+          0
+        ],
+        "physical_output": [
+          1,
+          0
+        ]
+      },
+      "expected_reference": {
+        "status": "returned",
+        "words": [
+          1,
+          0
+        ],
+        "allocation_attempts": 0,
+        "elements_held": 0,
+        "fault": null
+      }
+    },
+    {
+      "id": "S03-err-skips-guard",
+      "accepted": "A01-native-scalar-result-composition",
+      "inputs": [
+        18,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "value": [
+          1,
+          0
+        ],
+        "physical_output": [
+          1,
+          0
+        ]
+      },
+      "expected_reference": {
+        "status": "returned",
+        "words": [
+          1,
+          0
+        ],
+        "allocation_attempts": 0,
+        "elements_held": 0,
+        "fault": null
+      }
+    },
+    {
+      "id": "S04-record-trap",
+      "accepted": "A01-native-scalar-result-composition",
+      "inputs": [
+        18,
+        1
+      ],
+      "expected": {
+        "status": "trap",
+        "value": null,
+        "physical_output": [
+          987654321,
+          987654321
+        ]
+      },
+      "expected_reference": {
+        "status": "trap",
+        "words": [],
+        "allocation_attempts": 0,
+        "elements_held": 0,
+        "fault": null
+      }
+    }
+  ],
+  "limits": [
+    "lifting old blanket records+publicScalarResult refusal is NEWcomposition, not a previously admitted claim",
+    "public record-bearing helpers remain Source-only; only scalar Result root uses old[tag,payload] ABI",
+    "manual rows not target-derived; no native-recordABI/rawcarrier/padding theorem"
+  ]
+}

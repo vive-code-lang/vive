@@ -1,0 +1,9 @@
+module scalar_bridge;
+import packets as pk;
+pub run(n:pk.Wide,flag:Bool)->Result[pk.Wide,pk.Code] {
+    row := pk.forward_result(n,flag)?;
+    saved := row;
+    row = pk.Pair(0,false);
+    if saved.ready { return Ok(pk.Wide(saved.left) + 1); }
+    return Ok(pk.Wide(saved.left));
+}

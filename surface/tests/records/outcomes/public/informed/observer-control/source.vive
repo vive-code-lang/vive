@@ -1,0 +1,7 @@
+module scalar_result_control;
+domain Wide = 0..63;
+domain Code = 0..0;
+pub run(n:Wide,flag:Bool)->Result[Wide,Code] {
+    if flag { return Ok(n); }
+    return Err(0);
+}

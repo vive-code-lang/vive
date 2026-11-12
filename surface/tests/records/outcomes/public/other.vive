@@ -1,0 +1,6 @@
+module other;
+import packets as pk;
+pub domain OtherCode = 0..0;
+pub record Pair { left:pk.Count; ready:Bool; }
+pub sum Reply { Have(pk.Pair), Refused(pk.Code), Empty, Legacy(pk.Count,Bool,pk.Code) }
+pub make(value:pk.Pair)->Reply { return Have(value); }

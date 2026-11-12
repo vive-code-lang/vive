@@ -1,0 +1,21 @@
+module application;
+import packets as pk;
+pub run(n:pk.Wide,flag:Bool)->pk.Wide {
+    original:pk.Reply := pk.forward_reply(n,flag);
+    stored := original;
+    original = Refused(0);
+    match pk.copy_reply(stored) {
+        Have(row) => {
+            saved := row;
+            row = pk.Pair(0,false);
+            if saved.ready { return pk.Wide(saved.left) + 9; }
+            return pk.Wide(saved.left) + 8;
+        }
+        Refused(code) => { return pk.Wide(code) + 3; }
+        Empty => { return 2; }
+        Legacy(value,ready,code) => {
+            if ready { return pk.Wide(value) + 6; }
+            return pk.Wide(value) + 5;
+        }
+    }
+}

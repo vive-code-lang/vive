@@ -1,0 +1,94 @@
+{
+  "status": "manual observer baseline before new public compound implementation",
+  "accepted": [
+    {
+      "id": "scalar-result-control",
+      "files": {
+        "source.vive": "source.vive"
+      }
+    }
+  ],
+  "behaviors": [
+    {
+      "id": "ok",
+      "accepted": "scalar-result-control",
+      "inputs": [
+        7,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "value": [
+          0,
+          7
+        ],
+        "physical_output": [
+          0,
+          7
+        ]
+      },
+      "expected_reference": {
+        "status": "returned",
+        "words": [
+          0,
+          7
+        ],
+        "allocation_attempts": 0,
+        "elements_held": 0,
+        "fault": null
+      }
+    },
+    {
+      "id": "err-zero",
+      "accepted": "scalar-result-control",
+      "inputs": [
+        7,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "value": [
+          1,
+          0
+        ],
+        "physical_output": [
+          1,
+          0
+        ]
+      },
+      "expected_reference": {
+        "status": "returned",
+        "words": [
+          1,
+          0
+        ],
+        "allocation_attempts": 0,
+        "elements_held": 0,
+        "fault": null
+      }
+    },
+    {
+      "id": "input-trap",
+      "accepted": "scalar-result-control",
+      "inputs": [
+        64,
+        1
+      ],
+      "expected": {
+        "status": "trap",
+        "value": null,
+        "physical_output": [
+          987654321,
+          987654321
+        ]
+      },
+      "expected_reference": {
+        "status": "trap",
+        "words": [],
+        "allocation_attempts": 0,
+        "elements_held": 0,
+        "fault": null
+      }
+    }
+  ]
+}

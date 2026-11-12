@@ -1,0 +1,405 @@
+{
+  "schema": "public-record-outcomes-cases/1",
+  "status": "Root-adopted public Source-only gate; all execution UNRUN; exact scopes pending Root review",
+  "entry": "run",
+  "accepted": [
+    {
+      "id": "P01-public-result-source-contract",
+      "files": {
+        "source.vive": "result-client.vive",
+        "packets.vive": "packets.vive"
+      }
+    },
+    {
+      "id": "P02-public-named-source-contract",
+      "files": {
+        "source.vive": "named-client.vive",
+        "packets.vive": "packets.vive"
+      }
+    }
+  ],
+  "refused": [
+    {
+      "id": "N01-private-record-payload",
+      "positive": "P01-public-result-source-contract",
+      "file": "packets.vive",
+      "append": "\nrecord Hidden { left:Count; ready:Bool; }\npub sum Invalid { HaveHidden(Hidden), NoHidden }\n",
+      "expected": {
+        "code": "S_VISIBILITY",
+        "reason": "unused public record-bearing sum must not expose private payload type"
+      }
+    },
+    {
+      "id": "N02-private-error-domain",
+      "positive": "P01-public-result-source-contract",
+      "file": "packets.vive",
+      "append": "\ndomain Secret = 0..0;\npub bad(value:Result[Pair,Secret])->Result[Pair,Secret] { return value; }\n",
+      "expected": {
+        "code": "S_VISIBILITY"
+      }
+    },
+    {
+      "id": "N03-private-helper-access",
+      "positive": "P01-public-result-source-contract",
+      "file": "source.vive",
+      "replace_once": [
+        [
+          "pk.copy_result(value)",
+          "pk.hidden_result(value)"
+        ]
+      ],
+      "expected": {
+        "code": "S_VISIBILITY"
+      }
+    },
+    {
+      "id": "N04-foreign-record-nominal",
+      "positive": "P01-public-result-source-contract",
+      "file": "source.vive",
+      "extra_files": {
+        "other.vive": "other.vive"
+      },
+      "replace_once": [
+        [
+          "import packets as pk;",
+          "import packets as pk;\nimport other as peer;"
+        ],
+        [
+          "    original:Result[pk.Pair,pk.Code] := pk.forward_result(n,flag);",
+          "    original:Result[pk.Pair,pk.Code] := Ok(peer.Pair(pk.Count(n),flag));"
+        ]
+      ],
+      "expected": {
+        "code": "S_TYPE"
+      }
+    },
+    {
+      "id": "N05-foreign-named-nominal",
+      "positive": "P02-public-named-source-contract",
+      "file": "source.vive",
+      "extra_files": {
+        "other.vive": "other.vive"
+      },
+      "replace_once": [
+        [
+          "import packets as pk;",
+          "import packets as pk;\nimport other as peer;"
+        ],
+        [
+          "    original:pk.Reply := pk.forward_reply(n,flag);",
+          "    original:pk.Reply := peer.make(pk.Pair(pk.Count(n),flag));"
+        ]
+      ],
+      "expected": {
+        "code": "S_TYPE"
+      }
+    },
+    {
+      "id": "N06-question-error-nominal",
+      "positive": "P01-public-result-source-contract",
+      "file": "source.vive",
+      "extra_files": {
+        "other.vive": "other.vive"
+      },
+      "replace_once": [
+        [
+          "import packets as pk;",
+          "import packets as pk;\nimport other as peer;"
+        ],
+        [
+          "project(value:Result[pk.Pair,pk.Code])->Result[pk.Wide,pk.Code]",
+          "project(value:Result[pk.Pair,pk.Code])->Result[pk.Wide,peer.OtherCode]"
+        ]
+      ],
+      "expected": {
+        "code": "S_TYPE"
+      }
+    },
+    {
+      "id": "N07-mixed-record-arm",
+      "positive": "P01-public-result-source-contract",
+      "file": "packets.vive",
+      "append": "\npub sum Bad { Both(Pair,Count) }\n",
+      "expected": {
+        "code": "S_UNSUPPORTED"
+      }
+    },
+    {
+      "id": "N08-core-compound-prototype",
+      "positive": "P01-public-result-source-contract",
+      "file": "packets.vive",
+      "append": "\nbound(n:Wide)->Result[Pair,Code];\n",
+      "expected": {
+        "code": "S_UNSUPPORTED"
+      }
+    }
+  ],
+  "behaviors": [
+    {
+      "id": "P01-public-result-source-contract-R01-error-zero",
+      "accepted": "P01-public-result-source-contract",
+      "inputs": [
+        7,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 2,
+        "physical_output": 2
+      },
+      "manual_reasoning": "Err(0) propagates; scalar wrapper error0+2 differs from accidental Ok(Pair0false)\u21920.",
+      "informed": "Root-selected status discriminator before execution; not original blind cohort",
+      "reused_from": "surface/tests/records/outcomes/informed/CASES.json#R01-error-zero"
+    },
+    {
+      "id": "P01-public-result-source-contract-R02-error-skips-guard",
+      "accepted": "P01-public-result-source-contract",
+      "inputs": [
+        18,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 2,
+        "physical_output": 2
+      },
+      "manual_reasoning": "Err path does not construct Count(18), error0+2.",
+      "informed": "Root-selected status discriminator before execution; not original blind cohort",
+      "reused_from": "surface/tests/records/outcomes/informed/CASES.json#R02-error-skips-guard"
+    },
+    {
+      "id": "P01-public-result-source-contract-R03-success",
+      "accepted": "P01-public-result-source-contract",
+      "inputs": [
+        7,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 8,
+        "physical_output": 8
+      },
+      "manual_reasoning": "Original successful Pair7/true snapshot remains7+1.",
+      "informed": "Root-selected status discriminator before execution; not original blind cohort",
+      "reused_from": "surface/tests/records/outcomes/informed/CASES.json#R03-success"
+    },
+    {
+      "id": "P01-public-result-source-contract-R04-success-guard",
+      "accepted": "P01-public-result-source-contract",
+      "inputs": [
+        18,
+        1
+      ],
+      "expected": {
+        "status": "trap",
+        "value": null,
+        "physical_output": 987654321
+      },
+      "manual_reasoning": "Chosen record guard traps before output publication.",
+      "informed": "Root-selected status discriminator before execution; not original blind cohort",
+      "reused_from": "surface/tests/records/outcomes/informed/CASES.json#R04-success-guard"
+    },
+    {
+      "id": "P02-public-named-source-contract-N01-have-seven",
+      "accepted": "P02-public-named-source-contract",
+      "inputs": [
+        7,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 16,
+        "physical_output": 16
+      },
+      "manual_reasoning": "Have(Pair7true):7+9.",
+      "informed": "Root-selected status discriminator before execution; not original blind cohort",
+      "reused_from": "surface/tests/records/outcomes/informed/CASES.json#N01-have-seven"
+    },
+    {
+      "id": "P02-public-named-source-contract-N02-have-zero",
+      "accepted": "P02-public-named-source-contract",
+      "inputs": [
+        0,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 9,
+        "physical_output": 9
+      },
+      "manual_reasoning": "Have(Pair0true):0+9, distinct from error/nullary.",
+      "informed": "Root-selected status discriminator before execution; not original blind cohort",
+      "reused_from": "surface/tests/records/outcomes/informed/CASES.json#N02-have-zero"
+    },
+    {
+      "id": "P02-public-named-source-contract-N03-have-boundary",
+      "accepted": "P02-public-named-source-contract",
+      "inputs": [
+        17,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 26,
+        "physical_output": 26
+      },
+      "manual_reasoning": "Have(Pair17true):17+9 remains withinWide.",
+      "informed": "Root-selected status discriminator before execution; not original blind cohort",
+      "reused_from": "surface/tests/records/outcomes/informed/CASES.json#N03-have-boundary"
+    },
+    {
+      "id": "P02-public-named-source-contract-N04-have-guard",
+      "accepted": "P02-public-named-source-contract",
+      "inputs": [
+        18,
+        1
+      ],
+      "expected": {
+        "status": "trap",
+        "value": null,
+        "physical_output": 987654321
+      },
+      "manual_reasoning": "Have Count(18) guard traps before publication.",
+      "informed": "Root-selected status discriminator before execution; not original blind cohort",
+      "reused_from": "surface/tests/records/outcomes/informed/CASES.json#N04-have-guard"
+    },
+    {
+      "id": "P02-public-named-source-contract-N05-empty",
+      "accepted": "P02-public-named-source-contract",
+      "inputs": [
+        0,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 2,
+        "physical_output": 2
+      },
+      "manual_reasoning": "Empty selects constant2.",
+      "informed": "Root-selected status discriminator before execution; not original blind cohort",
+      "reused_from": "surface/tests/records/outcomes/informed/CASES.json#N05-empty"
+    },
+    {
+      "id": "P02-public-named-source-contract-N06-legacy",
+      "accepted": "P02-public-named-source-contract",
+      "inputs": [
+        1,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 6,
+        "physical_output": 6
+      },
+      "manual_reasoning": "Legacy(1,false,0):1+5.",
+      "informed": "Root-selected status discriminator before execution; not original blind cohort",
+      "reused_from": "surface/tests/records/outcomes/informed/CASES.json#N06-legacy"
+    },
+    {
+      "id": "P02-public-named-source-contract-N07-refused-zero",
+      "accepted": "P02-public-named-source-contract",
+      "inputs": [
+        2,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 3,
+        "physical_output": 3
+      },
+      "manual_reasoning": "Refused(0):0+3, distinct fromEmpty2.",
+      "informed": "Root-selected status discriminator before execution; not original blind cohort",
+      "reused_from": "surface/tests/records/outcomes/informed/CASES.json#N07-refused-zero"
+    },
+    {
+      "id": "P02-public-named-source-contract-N08-refused-skips-guard",
+      "accepted": "P02-public-named-source-contract",
+      "inputs": [
+        18,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 3,
+        "physical_output": 3
+      },
+      "manual_reasoning": "Refused(0) bypasses Count(18), then0+3.",
+      "informed": "Root-selected status discriminator before execution; not original blind cohort",
+      "reused_from": "surface/tests/records/outcomes/informed/CASES.json#N08-refused-skips-guard"
+    }
+  ],
+  "observer": "surface/tests/records/observer.c",
+  "abi": {
+    "word_inputs": 2,
+    "word_outputs": 1,
+    "sentinel": 987654321
+  },
+  "native_entry_refusals": {
+    "entry": "packets.vive",
+    "functions": [
+      "make_result",
+      "copy_result",
+      "forward_result",
+      "make_reply",
+      "copy_reply",
+      "forward_reply"
+    ],
+    "code": "S_ENTRY"
+  },
+  "closed_records": {
+    "packets.Pair": [
+      [
+        "left",
+        "packets.Count"
+      ],
+      [
+        "ready",
+        "Bool"
+      ]
+    ]
+  },
+  "closed_sums": {
+    "packets.Reply": [
+      [
+        "Have",
+        [
+          "packets.Pair"
+        ]
+      ],
+      [
+        "Refused",
+        [
+          "packets.Code"
+        ]
+      ],
+      [
+        "Empty",
+        []
+      ],
+      [
+        "Legacy",
+        [
+          "packets.Count",
+          "Bool",
+          "packets.Code"
+        ]
+      ]
+    ]
+  },
+  "adoptions": {
+    "prior_cases": "surface/tests/records/outcomes/CASES.json",
+    "ids": [
+      "N03-public-record-outcome-helper",
+      "N04-public-record-outcome-declaration"
+    ],
+    "old_code": "S_UNSUPPORTED",
+    "new": "closed public Source admission; helper surface_only and nativeS_ENTRY; originalCASESpreserved"
+  },
+  "limits": [
+    "signature-only Source classification; scalar bodies may consume record outcomes without native record ABI",
+    "same closure checked for unused public declarations and direct Checked path",
+    "no mixed/nested/record-error/owner/host/loan/generic/Core payload widening",
+    "twelve main rows are explicit #341 informed status replays, not new blind histories",
+    "private inactive padding is not directly observed by scalar outputs; no native theorem"
+  ]
+}

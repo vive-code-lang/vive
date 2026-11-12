@@ -1,0 +1,18 @@
+module application;
+import packets as pk;
+project(value:Result[pk.Pair,pk.Code])->Result[pk.Wide,pk.Code] {
+    row := pk.copy_result(value)?;
+    saved := row;
+    row = pk.Pair(0,false);
+    if saved.ready { return Ok(pk.Wide(saved.left) + 1); }
+    return Ok(pk.Wide(saved.left));
+}
+pub run(n:pk.Wide,flag:Bool)->pk.Wide {
+    original:Result[pk.Pair,pk.Code] := pk.forward_result(n,flag);
+    stored := original;
+    original = Err(0);
+    match project(stored) {
+        Ok(value) => { return value; }
+        Err(code) => { return pk.Wide(code) + 2; }
+    }
+}
