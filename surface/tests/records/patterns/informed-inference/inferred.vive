@@ -1,0 +1,22 @@
+module pattern_ok;
+domain Wide=0..255;
+domain Count=0..17;
+domain Code=0..0;
+record Pair { left:Count; ready:Bool; }
+make(n:Wide,flag:Bool)->Result[Pair,Code] {
+    if flag { return Ok(Pair(Count(n),true)); }
+    return Err(0);
+}
+pub run(n:Wide,flag:Bool)->Wide {
+    original := make(n,flag);
+    stored := original;
+    original = Err(0);
+    Ok(row) := stored else { return 50; }
+    stored = Err(0);
+    saved := row;
+    row = Pair(0,false);
+    if saved.ready { return read(saved) + 1; }
+    return read(saved);
+}
+
+read(value)->Wide { return Wide(value.left); }
