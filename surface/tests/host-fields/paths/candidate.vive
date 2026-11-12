@@ -1,0 +1,44 @@
+module nested_host_fields;
+pub domain Count = 2..17;
+pub domain Wide = 0..63;
+
+pub run(view row:host Root,gate:Bool)->Wide {
+    if gate {
+        first := Count(row.primary.value);
+        if row.primary.ready { return Wide(first) + 1; }
+        return Wide(first);
+    }
+    return 0;
+}
+
+pub repeated(view row:host Root,gate:Bool)->Wide {
+    if gate {
+        first := Count(row.primary.value);
+        second := Count(row.primary.value);
+        total:Wide := Wide(first) + Wide(second);
+        if row.primary.ready { return total + 1; }
+        return total;
+    }
+    return 0;
+}
+
+pub two(view row:host Root,gate:Bool)->Wide {
+    if gate {
+        first := Count(row.primary.value);
+        second := Count(row.mirror.value);
+        total:Wide := Wide(first) + Wide(second) + Wide(second);
+        if row.primary.ready { total = total + 1; }
+        if row.mirror.ready { total = total + 4; }
+        return total;
+    }
+    return 0;
+}
+
+pub deep(view outer:host Envelope,gate:Bool)->Wide {
+    if gate {
+        first := Count(outer.root.primary.value);
+        if outer.root.primary.ready { return Wide(first) + 1; }
+        return Wide(first);
+    }
+    return 0;
+}

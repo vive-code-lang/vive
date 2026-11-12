@@ -1,0 +1,407 @@
+{
+  "schema": "nested-host-paths/1",
+  "status": "independent Source/manual input freeze; candidate/compiler/Core/runtime checks UNRUN",
+  "contract": "CONTRACT.md at54aab7247",
+  "provider": "provider.vive",
+  "entries": {
+    "run": {
+      "root": "Root",
+      "core": "core_run"
+    },
+    "repeated": {
+      "root": "Root",
+      "core": "core_repeated"
+    },
+    "two": {
+      "root": "Root",
+      "core": "core_two"
+    },
+    "deep": {
+      "root": "Envelope",
+      "core": "core_deep"
+    }
+  },
+  "domains": {
+    "Count": [
+      2,
+      17
+    ],
+    "Wide": [
+      0,
+      63
+    ]
+  },
+  "host_schema": [
+    {
+      "name": "Root",
+      "fields": [{"name": "primary", "type": {"kind": "host-record", "name": "Child"}}, {"name": "mirror", "type": {"kind": "host-record", "name": "Twin"}}],
+      "hostView": true
+    },
+    {
+      "name": "Child",
+      "fields": [{"name": "value", "type": {"kind": "word"}}, {"name": "ready", "type": {"kind": "bool"}}],
+      "hostView": true
+    },
+    {
+      "name": "Twin",
+      "fields": [{"name": "value", "type": {"kind": "word"}}, {"name": "ready", "type": {"kind": "bool"}}],
+      "hostView": true
+    },
+    {
+      "name": "Envelope",
+      "fields": [{"name": "root", "type": {"kind": "host-record", "name": "Root"}}],
+      "hostView": true
+    }
+  ],
+  "behaviors": [
+    {
+      "id": "H01-lower-false",
+      "entry": "run",
+      "host": {"primary": {"value": 2, "ready": false}, "mirror": {"value": 2, "ready": false}},
+      "inputs": [1],
+      "expected": {"status": "returned", "value": 2, "physical_output": 2},
+      "expected_reference": {"status": "returned", "outputs": [2]},
+      "expected_native_callback_trace": ["Root.primary", "Child.value", "Root.primary", "Child.ready"],
+      "reuse": {"cases": "surface/tests/host-fields/CASES.json", "revision": "0c1107573", "case": "H01-lower-false", "status": "explicitly reused one-hop scalar/domain history; callback prefixes newly predicted"},
+      "expected_public_by_value": {"safe": {"ok": true, "value": 2}, "raw": {"ok": true, "word": 2}}
+    },
+    {
+      "id": "H02-lower-true",
+      "entry": "run",
+      "host": {"primary": {"value": 2, "ready": true}, "mirror": {"value": 2, "ready": false}},
+      "inputs": [1],
+      "expected": {"status": "returned", "value": 3, "physical_output": 3},
+      "expected_reference": {"status": "returned", "outputs": [3]},
+      "expected_native_callback_trace": ["Root.primary", "Child.value", "Root.primary", "Child.ready"],
+      "reuse": {"cases": "surface/tests/host-fields/CASES.json", "revision": "0c1107573", "case": "H02-lower-true", "status": "explicitly reused one-hop scalar/domain history; callback prefixes newly predicted"},
+      "expected_public_by_value": {"safe": {"ok": true, "value": 3}, "raw": {"ok": true, "word": 3}}
+    },
+    {
+      "id": "H03-upper-false",
+      "entry": "run",
+      "host": {"primary": {"value": 17, "ready": false}, "mirror": {"value": 2, "ready": false}},
+      "inputs": [1],
+      "expected": {"status": "returned", "value": 17, "physical_output": 17},
+      "expected_reference": {"status": "returned", "outputs": [17]},
+      "expected_native_callback_trace": ["Root.primary", "Child.value", "Root.primary", "Child.ready"],
+      "reuse": {"cases": "surface/tests/host-fields/CASES.json", "revision": "0c1107573", "case": "H03-upper-false", "status": "explicitly reused one-hop scalar/domain history; callback prefixes newly predicted"},
+      "expected_public_by_value": {"safe": {"ok": true, "value": 17}, "raw": {"ok": true, "word": 17}}
+    },
+    {
+      "id": "H04-upper-true",
+      "entry": "run",
+      "host": {"primary": {"value": 17, "ready": true}, "mirror": {"value": 2, "ready": false}},
+      "inputs": [1],
+      "expected": {"status": "returned", "value": 18, "physical_output": 18},
+      "expected_reference": {"status": "returned", "outputs": [18]},
+      "expected_native_callback_trace": ["Root.primary", "Child.value", "Root.primary", "Child.ready"],
+      "reuse": {"cases": "surface/tests/host-fields/CASES.json", "revision": "0c1107573", "case": "H04-upper-true", "status": "explicitly reused one-hop scalar/domain history; callback prefixes newly predicted"},
+      "expected_public_by_value": {"safe": {"ok": true, "value": 18}, "raw": {"ok": true, "word": 18}}
+    },
+    {
+      "id": "H05-below-lower",
+      "entry": "run",
+      "host": {"primary": {"value": 1, "ready": true}, "mirror": {"value": 2, "ready": false}},
+      "inputs": [1],
+      "expected": {"status": "trap", "value": null, "physical_output": 987654321},
+      "expected_reference": {"status": "refused", "outputs": []},
+      "expected_native_callback_trace": ["Root.primary", "Child.value"],
+      "reuse": {"cases": "surface/tests/host-fields/CASES.json", "revision": "0c1107573", "case": "H05-below-lower", "status": "explicitly reused one-hop scalar/domain history; callback prefixes newly predicted"},
+      "expected_public_by_value": {"safe": {"ok": false, "value": null}, "raw": {"ok": false, "word": 0}}
+    },
+    {
+      "id": "H06-above-upper",
+      "entry": "run",
+      "host": {"primary": {"value": 18, "ready": true}, "mirror": {"value": 2, "ready": false}},
+      "inputs": [1],
+      "expected": {"status": "trap", "value": null, "physical_output": 987654321},
+      "expected_reference": {"status": "refused", "outputs": []},
+      "expected_native_callback_trace": ["Root.primary", "Child.value"],
+      "reuse": {"cases": "surface/tests/host-fields/CASES.json", "revision": "0c1107573", "case": "H06-above-upper", "status": "explicitly reused one-hop scalar/domain history; callback prefixes newly predicted"},
+      "expected_public_by_value": {"safe": {"ok": false, "value": null}, "raw": {"ok": false, "word": 0}}
+    },
+    {
+      "id": "H07-full-word",
+      "entry": "run",
+      "host": {"primary": {"value": 18446744073709551615, "ready": false}, "mirror": {"value": 2, "ready": false}},
+      "inputs": [1],
+      "expected": {"status": "trap", "value": null, "physical_output": 987654321},
+      "expected_reference": {"status": "refused", "outputs": []},
+      "expected_native_callback_trace": ["Root.primary", "Child.value"],
+      "reuse": {"cases": "surface/tests/host-fields/CASES.json", "revision": "0c1107573", "case": "H07-full-word", "status": "explicitly reused one-hop scalar/domain history; callback prefixes newly predicted"},
+      "expected_public_by_value": {"safe": {"ok": false, "value": null}, "raw": {"ok": false, "word": 0}}
+    },
+    {
+      "id": "H08-skip-zero",
+      "entry": "run",
+      "host": {"primary": {"value": 0, "ready": true}, "mirror": {"value": 2, "ready": false}},
+      "inputs": [0],
+      "expected": {"status": "returned", "value": 0, "physical_output": 0},
+      "expected_reference": {"status": "returned", "outputs": [0]},
+      "expected_native_callback_trace": [],
+      "reuse": {"cases": "surface/tests/host-fields/CASES.json", "revision": "0c1107573", "case": "H08-skip-zero", "status": "explicitly reused one-hop scalar/domain history; callback prefixes newly predicted"},
+      "expected_public_by_value": {"safe": {"ok": true, "value": 0}, "raw": {"ok": true, "word": 0}}
+    },
+    {
+      "id": "H09-skip-full-word",
+      "entry": "run",
+      "host": {"primary": {"value": 18446744073709551615, "ready": true}, "mirror": {"value": 2, "ready": false}},
+      "inputs": [0],
+      "expected": {"status": "returned", "value": 0, "physical_output": 0},
+      "expected_reference": {"status": "returned", "outputs": [0]},
+      "expected_native_callback_trace": [],
+      "reuse": {"cases": "surface/tests/host-fields/CASES.json", "revision": "0c1107573", "case": "H09-skip-full-word", "status": "explicitly reused one-hop scalar/domain history; callback prefixes newly predicted"},
+      "expected_public_by_value": {"safe": {"ok": true, "value": 0}, "raw": {"ok": true, "word": 0}}
+    },
+    {
+      "id": "H10-repeat-lower-false",
+      "entry": "repeated",
+      "host": {"primary": {"value": 2, "ready": false}, "mirror": {"value": 2, "ready": false}},
+      "inputs": [1],
+      "expected": {"status": "returned", "value": 4, "physical_output": 4},
+      "expected_reference": {"status": "returned", "outputs": [4]},
+      "expected_native_callback_trace": ["Root.primary", "Child.value", "Root.primary", "Child.value", "Root.primary", "Child.ready"],
+      "reuse": {"cases": "surface/tests/host-fields/CASES.json", "revision": "0c1107573", "case": "H10-repeat-lower-false", "status": "explicitly reused one-hop scalar/domain history; callback prefixes newly predicted"},
+      "expected_public_by_value": {"safe": {"ok": true, "value": 4}, "raw": {"ok": true, "word": 4}}
+    },
+    {
+      "id": "H11-repeat-middle-true",
+      "entry": "repeated",
+      "host": {"primary": {"value": 7, "ready": true}, "mirror": {"value": 2, "ready": false}},
+      "inputs": [1],
+      "expected": {"status": "returned", "value": 15, "physical_output": 15},
+      "expected_reference": {"status": "returned", "outputs": [15]},
+      "expected_native_callback_trace": ["Root.primary", "Child.value", "Root.primary", "Child.value", "Root.primary", "Child.ready"],
+      "reuse": {"cases": "surface/tests/host-fields/CASES.json", "revision": "0c1107573", "case": "H11-repeat-middle-true", "status": "explicitly reused one-hop scalar/domain history; callback prefixes newly predicted"},
+      "expected_public_by_value": {"safe": {"ok": true, "value": 15}, "raw": {"ok": true, "word": 15}}
+    },
+    {
+      "id": "H12-repeat-upper-true",
+      "entry": "repeated",
+      "host": {"primary": {"value": 17, "ready": true}, "mirror": {"value": 2, "ready": false}},
+      "inputs": [1],
+      "expected": {"status": "returned", "value": 35, "physical_output": 35},
+      "expected_reference": {"status": "returned", "outputs": [35]},
+      "expected_native_callback_trace": ["Root.primary", "Child.value", "Root.primary", "Child.value", "Root.primary", "Child.ready"],
+      "reuse": {"cases": "surface/tests/host-fields/CASES.json", "revision": "0c1107573", "case": "H12-repeat-upper-true", "status": "explicitly reused one-hop scalar/domain history; callback prefixes newly predicted"},
+      "expected_public_by_value": {"safe": {"ok": true, "value": 35}, "raw": {"ok": true, "word": 35}}
+    },
+    {
+      "id": "H13-repeat-first-guard",
+      "entry": "repeated",
+      "host": {"primary": {"value": 18, "ready": true}, "mirror": {"value": 2, "ready": false}},
+      "inputs": [1],
+      "expected": {"status": "trap", "value": null, "physical_output": 987654321},
+      "expected_reference": {"status": "refused", "outputs": []},
+      "expected_native_callback_trace": ["Root.primary", "Child.value"],
+      "reuse": {"cases": "surface/tests/host-fields/CASES.json", "revision": "0c1107573", "case": "H13-repeat-first-guard", "status": "explicitly reused one-hop scalar/domain history; callback prefixes newly predicted"},
+      "expected_public_by_value": {"safe": {"ok": false, "value": null}, "raw": {"ok": false, "word": 0}}
+    },
+    {
+      "id": "H14-repeat-skipped",
+      "entry": "repeated",
+      "host": {"primary": {"value": 18446744073709551615, "ready": true}, "mirror": {"value": 2, "ready": false}},
+      "inputs": [0],
+      "expected": {"status": "returned", "value": 0, "physical_output": 0},
+      "expected_reference": {"status": "returned", "outputs": [0]},
+      "expected_native_callback_trace": [],
+      "reuse": {"cases": "surface/tests/host-fields/CASES.json", "revision": "0c1107573", "case": "H14-repeat-skipped", "status": "explicitly reused one-hop scalar/domain history; callback prefixes newly predicted"},
+      "expected_public_by_value": {"safe": {"ok": true, "value": 0}, "raw": {"ok": true, "word": 0}}
+    },
+    {
+      "id": "P15-asymmetric-primary-child",
+      "entry": "two",
+      "host": {"primary": {"value": 2, "ready": true}, "mirror": {"value": 7, "ready": false}},
+      "inputs": [1],
+      "expected": {"status": "returned", "value": 17},
+      "expected_reference": {"status": "returned", "outputs": [17]},
+      "expected_public_by_value": {"safe": {"ok": true, "value": 17}, "raw": {"ok": true, "word": 17}},
+      "expected_native_callback_trace": ["Root.primary", "Child.value", "Root.mirror", "Twin.value", "Root.primary", "Child.ready", "Root.mirror", "Twin.ready"],
+      "manual_reasoning": "2+7+7+1=17; differently nominal same-shaped children, independent snapshots"
+    },
+    {
+      "id": "P16-asymmetric-mirror-child",
+      "entry": "two",
+      "host": {"primary": {"value": 7, "ready": false}, "mirror": {"value": 2, "ready": true}},
+      "inputs": [1],
+      "expected": {"status": "returned", "value": 15},
+      "expected_reference": {"status": "returned", "outputs": [15]},
+      "expected_public_by_value": {"safe": {"ok": true, "value": 15}, "raw": {"ok": true, "word": 15}},
+      "expected_native_callback_trace": ["Root.primary", "Child.value", "Root.mirror", "Twin.value", "Root.primary", "Child.ready", "Root.mirror", "Twin.ready"],
+      "manual_reasoning": "7+2+2+4=15; both values and Bool roles differ from prior row"
+    },
+    {
+      "id": "P17-second-child-guard",
+      "entry": "two",
+      "host": {"primary": {"value": 2, "ready": true}, "mirror": {"value": 18, "ready": true}},
+      "inputs": [1],
+      "expected": {"status": "trap", "value": null},
+      "expected_reference": {"status": "refused", "outputs": []},
+      "expected_public_by_value": {"safe": {"ok": false, "value": null}, "raw": {"ok": false, "word": 0}},
+      "expected_native_callback_trace": ["Root.primary", "Child.value", "Root.mirror", "Twin.value"],
+      "manual_reasoning": "first Count succeeds; second Count18 traps before either Bool path"
+    },
+    {
+      "id": "P18-three-step-path",
+      "entry": "deep",
+      "host": {"root": {"primary": {"value": 17, "ready": true}, "mirror": {"value": 2, "ready": false}}},
+      "inputs": [1],
+      "expected": {"status": "returned", "value": 18},
+      "expected_reference": {"status": "returned", "outputs": [18]},
+      "expected_public_by_value": {"safe": {"ok": true, "value": 18}, "raw": {"ok": true, "word": 18}},
+      "expected_native_callback_trace": ["Envelope.root", "Root.primary", "Child.value", "Envelope.root", "Root.primary", "Child.ready"],
+      "manual_reasoning": "three steps per occurrence:17+1=18; every prefix re-evaluated"
+    }
+  ],
+  "native_only_effect_controls": [
+    {
+      "id": "T01-changing-safe-callback",
+      "entry": "repeated",
+      "host": {"primary": {"value_sequence": [2, 7], "ready": true}, "mirror": {"value": 2, "ready": false}},
+      "inputs": [1],
+      "expected": {"status": "returned", "value": 10, "physical_output": 10},
+      "expected_callback_trace": ["Root.primary", "Child.value=2", "Root.primary", "Child.value=7", "Root.primary", "Child.ready=true"],
+      "manual_reasoning": "separate private unprojected Cell cursor feeds exact safe Host callbacks;2+7+1=10; Reference static-host mechanism does not simulate callback effects",
+      "reuse": {"cases": "surface/tests/host-fields/CASES.json", "revision": "0c1107573", "case": "T01-changing-safe-callback", "status": "explicitly reused native leaf-effect scalar values; nested callbacks newly predicted"},
+      "expected_public_by_value": {"safe": {"ok": true, "value": 10}, "raw": {"ok": true, "word": 10}}
+    },
+    {
+      "id": "T02-second-read-domain-trap",
+      "entry": "repeated",
+      "host": {"primary": {"value_sequence": [2, 18], "ready": true}, "mirror": {"value": 2, "ready": false}},
+      "inputs": [1],
+      "expected": {"status": "trap", "value": null, "physical_output": 987654321},
+      "expected_callback_trace": ["Root.primary", "Child.value=2", "Root.primary", "Child.value=18"],
+      "manual_reasoning": "second value is valid Core word but outside Count; trap before Bool callback/publication",
+      "reuse": {"cases": "surface/tests/host-fields/CASES.json", "revision": "0c1107573", "case": "T02-second-read-domain-trap", "status": "explicitly reused native leaf-effect scalar values; nested callbacks newly predicted"},
+      "expected_public_by_value": {"safe": {"ok": false, "value": null}, "raw": {"ok": false, "word": 0}}
+    }
+  ],
+  "refused": [
+    {
+      "id": "N01-bare-word",
+      "source": "candidate.vive",
+      "replace_once": [["pub run(view row:host Root,gate:Bool)->Wide {\n    if gate {\n        first := Count(row.primary.value);", "pub run(view row:host Root,gate:Bool)->Wide {\n    if gate {\n        first := row.primary.value;"]],
+      "proposed_code": "S_UNSUPPORTED",
+      "diagnostic_status": "proposal for Root adoption before implementation; no compiler feedback"
+    },
+    {
+      "id": "N02-not-immediate",
+      "source": "candidate.vive",
+      "replace_once": [["pub run(view row:host Root,gate:Bool)->Wide {\n    if gate {\n        first := Count(row.primary.value);", "pub run(view row:host Root,gate:Bool)->Wide {\n    if gate {\n        first := Count(row.primary.value + 0);"]],
+      "proposed_code": "S_UNSUPPORTED",
+      "diagnostic_status": "proposal for Root adoption before implementation; no compiler feedback"
+    },
+    {
+      "id": "N03-unknown-intermediate",
+      "source": "candidate.vive",
+      "replace_once": [["pub run(view row:host Root,gate:Bool)->Wide {\n    if gate {\n        first := Count(row.primary.value);", "pub run(view row:host Root,gate:Bool)->Wide {\n    if gate {\n        first := Count(row.absent.value);"]],
+      "proposed_code": "S_TYPE",
+      "diagnostic_status": "proposal for Root adoption before implementation; no compiler feedback"
+    },
+    {
+      "id": "N04-scalar-intermediate",
+      "source": "candidate.vive",
+      "replace_once": [["pub run(view row:host Root,gate:Bool)->Wide {\n    if gate {\n        first := Count(row.primary.value);", "pub run(view row:host Root,gate:Bool)->Wide {\n    if gate {\n        first := Count(row.primary.ready.value);"]],
+      "proposed_code": "S_TYPE",
+      "diagnostic_status": "proposal for Root adoption before implementation; no compiler feedback"
+    },
+    {
+      "id": "N05-unknown-leaf",
+      "source": "candidate.vive",
+      "replace_once": [["pub run(view row:host Root,gate:Bool)->Wide {\n    if gate {\n        first := Count(row.primary.value);", "pub run(view row:host Root,gate:Bool)->Wide {\n    if gate {\n        first := Count(row.primary.missing);"]],
+      "proposed_code": "S_TYPE",
+      "diagnostic_status": "proposal for Root adoption before implementation; no compiler feedback"
+    },
+    {
+      "id": "N06-Bool-as-word",
+      "source": "candidate.vive",
+      "replace_once": [["pub run(view row:host Root,gate:Bool)->Wide {\n    if gate {\n        first := Count(row.primary.value);", "pub run(view row:host Root,gate:Bool)->Wide {\n    if gate {\n        first := Count(row.primary.ready);"]],
+      "proposed_code": "S_TYPE",
+      "diagnostic_status": "proposal for Root adoption before implementation; no compiler feedback"
+    },
+    {
+      "id": "N07-store-child",
+      "source": "candidate.vive",
+      "replace_once": [["pub run(view row:host Root,gate:Bool)->Wide {\n    if gate {\n        first := Count(row.primary.value);", "pub run(view row:host Root,gate:Bool)->Wide {\n    if gate {\n        child := row.primary;\n        first := Count(row.primary.value);"]],
+      "proposed_code": "S_VIEW",
+      "diagnostic_status": "proposal for Root adoption before implementation; no compiler feedback"
+    },
+    {
+      "id": "N08-forward-child",
+      "source": "candidate.vive",
+      "replace_once": [["pub run(view row:host Root,gate:Bool)->Wide {\n    if gate {\n        first := Count(row.primary.value);", "pub run(view row:host Root,gate:Bool)->Wide {\n    if gate {\n        extra := child_value(row.primary);\n        first := Count(row.primary.value);"]],
+      "proposed_code": "S_VIEW",
+      "diagnostic_status": "proposal for Root adoption before implementation; no compiler feedback",
+      "append": "\nchild_value(view item:host Child)->Wide { return Wide(Count(item.value)); }\n"
+    },
+    {
+      "id": "N09-return-child",
+      "source": "candidate.vive",
+      "append": "\nescape(view row:host Root)->host Child { return row.primary; }\n",
+      "proposed_code": "S_UNSUPPORTED",
+      "diagnostic_status": "proposal for Root adoption before implementation"
+    },
+    {
+      "id": "N10-distinct-child-nominals",
+      "source": "candidate.vive",
+      "append": "\nneed_child(view item:host Child)->Wide { return Wide(Count(item.value)); }\nwrong(view item:host Twin)->Wide { return need_child(item); }\n",
+      "proposed_code": "S_TYPE",
+      "diagnostic_status": "unused whole-root helper proves canonical nominal mismatch; no derived-child fence masks cause"
+    }
+  ],
+  "authority_controls": [
+    {
+      "id": "A01-missing-Child",
+      "source": "candidate.vive",
+      "mutation": "omit Child declaration from main checked fixture",
+      "proposed_code": "S_TYPE"
+    },
+    {
+      "id": "A02-malformed-Child-marker",
+      "source": "candidate.vive",
+      "mutation": "Child.hostView=1",
+      "proposed_code": "S_TYPE"
+    },
+    {
+      "id": "A03-complete-cyclic-authority",
+      "source": "cycle.vive",
+      "provider": "recursive-provider.vive",
+      "expected": "admitted Source-only",
+      "reason": "exact finite path over complete self-referential borrowed schema; no finite cyclic Reference input is claimed"
+    },
+    {
+      "id": "A04-incomplete-cyclic-authority",
+      "source": "cycle.vive",
+      "provider": "recursive-provider.vive",
+      "mutation": "Loop.next nominal changed to unavailable Missing",
+      "proposed_code": "S_TYPE"
+    }
+  ],
+  "informed_bounds": [
+    {
+      "id": "D01-deeper-than-two",
+      "source": "deeper.vive",
+      "provider": "recursive-provider.vive",
+      "field_steps": 8,
+      "expected": "admitted Source-only, both emitters; no Reference cyclic-input claim"
+    },
+    {
+      "id": "D02-over-depth",
+      "source": "depth-limit.vive",
+      "provider": "recursive-provider.vive",
+      "field_steps": 65,
+      "proposed_code": "S_LIMIT",
+      "reason": "strictly above64 independently of surrounding resolver entry depth; no borderline64 claim"
+    }
+  ],
+  "abi_adoption": "../ABI-ADOPTION.json: public by-value success payload; false raw word0 inactive, not Source payload; original reused physical_output forecasts stay retained/inapplicable",
+  "limits": [
+    "one whole incoming root and scalar Bool gate per runtime entry; no intermediate storage/forward/return/native-owner authority",
+    "Count2..17 explicit conversions; complete child callbacks per occurrence; exact reverse clears before guard remain Core admission gate",
+    "fourteen explicitly reused static histories plus four new manual rows, not eighteen new blind histories",
+    "two native leaf-effect controls explicitly reused with newly predicted nested callback prefixes; not physical load counters",
+    "recursive/depth cases Source authority only, no finite cyclic HostInput/runtime claim",
+    "loops and broad editor/cost qualification deferred; no token/performance/deployment guarantee"
+  ]
+}

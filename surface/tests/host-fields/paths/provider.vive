@@ -1,0 +1,62 @@
+host Root primary:Child mirror:Twin
+host Child value:word ready:bool
+host Twin value:word ready:bool
+host Envelope root:Root
+
+proc primary_value in val row:Root result?:word ok = result err =
+  locals child:Child
+  field child row Root.primary
+  field result child Child.value
+  clear child
+  return ok
+end
+
+proc primary_ready in val row:Root result?:word ok = result err =
+  locals child:Child bit:bool
+  field child row Root.primary
+  field bit child Child.ready
+  bool-word result bit
+  clear bit
+  clear child
+  return ok
+end
+
+proc mirror_value in val row:Root result?:word ok = result err =
+  locals child:Twin
+  field child row Root.mirror
+  field result child Twin.value
+  clear child
+  return ok
+end
+
+proc mirror_ready in val row:Root result?:word ok = result err =
+  locals child:Twin bit:bool
+  field child row Root.mirror
+  field bit child Twin.ready
+  bool-word result bit
+  clear bit
+  clear child
+  return ok
+end
+
+proc deep_value in val outer:Envelope result?:word ok = result err =
+  locals row:Root child:Child
+  field row outer Envelope.root
+  field child row Root.primary
+  field result child Child.value
+  clear child
+  clear row
+  return ok
+end
+
+proc deep_ready in val outer:Envelope result?:word ok = result err =
+  locals row:Root child:Child bit:bool
+  field row outer Envelope.root
+  field child row Root.primary
+  field bit child Child.ready
+  bool-word result bit
+  clear bit
+  clear child
+  clear row
+  return ok
+end

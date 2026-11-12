@@ -1,0 +1,121 @@
+import provider.vive
+
+proc core_run in val row:Root val gate:word result?:word ok = result err =
+  locals child:Child first:word ready:bool bit:word
+  le gate 1 else trap
+  eq gate 1 -> selected skipped
+selected:
+  field child row Root.primary
+  field first child Child.value
+  clear child
+  le 2 first else trap
+  le first 17 else trap
+  field child row Root.primary
+  field ready child Child.ready
+  bool-word bit ready
+  clear ready
+  clear child
+  add result first bit
+  return ok
+skipped:
+  set result 0
+  return ok
+trap:
+  return err
+end
+
+proc core_repeated in val row:Root val gate:word result?:word ok = result err =
+  locals child:Child first:word second:word ready:bool bit:word total:word
+  le gate 1 else trap
+  eq gate 1 -> selected skipped
+selected:
+  field child row Root.primary
+  field first child Child.value
+  clear child
+  le 2 first else trap
+  le first 17 else trap
+  field child row Root.primary
+  field second child Child.value
+  clear child
+  le 2 second else trap
+  le second 17 else trap
+  field child row Root.primary
+  field ready child Child.ready
+  bool-word bit ready
+  clear ready
+  clear child
+  add total first second
+  add result total bit
+  return ok
+skipped:
+  set result 0
+  return ok
+trap:
+  return err
+end
+
+proc core_two in val row:Root val gate:word result?:word ok = result err =
+  locals child:Child mirror:Twin first:word second:word ready:bool a:word b:word total:word bonus:word
+  le gate 1 else trap
+  eq gate 1 -> selected skipped
+selected:
+  field child row Root.primary
+  field first child Child.value
+  clear child
+  le 2 first else trap
+  le first 17 else trap
+  field mirror row Root.mirror
+  field second mirror Twin.value
+  clear mirror
+  le 2 second else trap
+  le second 17 else trap
+  field child row Root.primary
+  field ready child Child.ready
+  bool-word a ready
+  clear ready
+  clear child
+  field mirror row Root.mirror
+  field ready mirror Twin.ready
+  bool-word b ready
+  clear ready
+  clear mirror
+  add total first second
+  add total total second
+  add total total a
+  mul bonus b 4
+  add result total bonus
+  return ok
+skipped:
+  set result 0
+  return ok
+trap:
+  return err
+end
+
+proc core_deep in val outer:Envelope val gate:word result?:word ok = result err =
+  locals row:Root child:Child first:word ready:bool bit:word
+  le gate 1 else trap
+  eq gate 1 -> selected skipped
+selected:
+  field row outer Envelope.root
+  field child row Root.primary
+  field first child Child.value
+  clear child
+  clear row
+  le 2 first else trap
+  le first 17 else trap
+  field row outer Envelope.root
+  field child row Root.primary
+  field ready child Child.ready
+  bool-word bit ready
+  clear ready
+  clear child
+  clear row
+  add result first bit
+  return ok
+skipped:
+  set result 0
+  return ok
+trap:
+  return err
+end

@@ -1,0 +1,101 @@
+module nested_host_accessors;
+pub domain Count = 2..17;
+pub domain Wide = 0..63;
+sum CountRead { Err, Ok(Count) }
+sum BitRead { Err, Ok(Bool) }
+primary_value(view row:host Root)->CountRead;
+primary_ready(view row:host Root)->BitRead;
+mirror_value(view row:host Root)->CountRead;
+mirror_ready(view row:host Root)->BitRead;
+deep_value(view outer:host Envelope)->CountRead;
+deep_ready(view outer:host Envelope)->BitRead;
+
+pub run(view row:host Root,gate:Bool)->Wide {
+    if gate {
+        first:Wide := 0;
+        match primary_value(row) {
+            Ok(value) => { first = Wide(value); }
+            Err => { return 0; }
+        }
+        ready := false;
+        match primary_ready(row) {
+            Ok(value) => { ready = value; }
+            Err => { return 0; }
+        }
+        if ready { return first + 1; }
+        return first;
+    }
+    return 0;
+}
+
+pub repeated(view row:host Root,gate:Bool)->Wide {
+    if gate {
+        first:Wide := 0;
+        match primary_value(row) {
+            Ok(value) => { first = Wide(value); }
+            Err => { return 0; }
+        }
+        second:Wide := 0;
+        match primary_value(row) {
+            Ok(value) => { second = Wide(value); }
+            Err => { return 0; }
+        }
+        ready := false;
+        match primary_ready(row) {
+            Ok(value) => { ready = value; }
+            Err => { return 0; }
+        }
+        total:Wide := first + second;
+        if ready { return total + 1; }
+        return total;
+    }
+    return 0;
+}
+
+pub two(view row:host Root,gate:Bool)->Wide {
+    if gate {
+        first:Wide := 0;
+        match primary_value(row) {
+            Ok(value) => { first = Wide(value); }
+            Err => { return 0; }
+        }
+        second:Wide := 0;
+        match mirror_value(row) {
+            Ok(value) => { second = Wide(value); }
+            Err => { return 0; }
+        }
+        a := false;
+        match primary_ready(row) {
+            Ok(value) => { a = value; }
+            Err => { return 0; }
+        }
+        b := false;
+        match mirror_ready(row) {
+            Ok(value) => { b = value; }
+            Err => { return 0; }
+        }
+        total:Wide := first + second + second;
+        if a { total = total + 1; }
+        if b { total = total + 4; }
+        return total;
+    }
+    return 0;
+}
+
+pub deep(view outer:host Envelope,gate:Bool)->Wide {
+    if gate {
+        first:Wide := 0;
+        match deep_value(outer) {
+            Ok(value) => { first = Wide(value); }
+            Err => { return 0; }
+        }
+        ready := false;
+        match deep_ready(outer) {
+            Ok(value) => { ready = value; }
+            Err => { return 0; }
+        }
+        if ready { return first + 1; }
+        return first;
+    }
+    return 0;
+}
