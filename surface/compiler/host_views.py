@@ -207,9 +207,9 @@ def text_comparison(checked, node, scopes, *, depth=0):
 
 
 def capture(checked, node, scopes):
-    """Check a leading field-only initializer, publishing no Source host value."""
+    """Check a leading incoming-root initializer, publishing no Source host value."""
     base, count = node, 0
-    while base.kind == 'field':
+    while base.kind in ('field', 'host_index'):
         count += 1; base = base.children[0]
     if not count or base.kind != 'name':
         fail('S_UNSUPPORTED', 'host capture initializers require incoming field chains', node.token)
@@ -217,7 +217,8 @@ def capture(checked, node, scopes):
     if not isinstance(root.type.root().name, HostType):
         fail('S_UNSUPPORTED', 'host capture initializers require an incoming root', base.token)
     descriptor = resolve_path(checked, node, scopes, capture=True)
+    validate_indices(checked, descriptor, scopes)
     _, steps, kind, _, _ = descriptor
-    core = steps[-1][3]
+    core = steps[-1][1] if steps[-1][0] == 'index' else steps[-1][3]
     name = core if kind == 'host-record' else core.removeprefix('slice.')
     return HostCaptureType(kind, name, root.type.root().name.name), (root, steps)

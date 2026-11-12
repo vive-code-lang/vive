@@ -94,7 +94,10 @@ class IndexedHostCaptures(unittest.TestCase):
         with self.checked((HERE/'candidate.vive').read_text()) as checked:
             for style in ['inline','shared']:
                 core,_=self.emit(checked,'pair',style)
-                captures=re.findall(r'(?m)^\s*(?:field|get)\s+(\S+)\s+.*$',core)
+                destinations=re.findall(r'(?m)^\s*(?:field|get)\s+(\S+)\s+.*$',core)
+                declarations=' '.join(re.findall(r'(?m)^\s*locals\s+(.+)$',core))
+                types=dict(re.findall(r'(\S+):(\S+)',declarations))
+                captures=[slot for slot in destinations if slot in types and types[slot]!='word']
                 self.assertGreaterEqual(len(captures),5)
                 self.assertIn('clear ',core)
                 # Every continuation is checked separately by real Core, not by this text test.

@@ -2828,3 +2828,14 @@ ordering policy over36 explicitly reused stable histories (180 Reference/360
 safe-native observations). Both selected APIs match. Eager prefetch differs and
 Source adds nine tokens; callback/error/fullword parity and whole-agent gates
 remain open. Core/ABI/source-review lock and language rules are unchanged.
+
+## Draft127 / contract138 — indexed host capture initialization
+
+S-LIBRARY-011 admits one incoming-root record selection inside a leading capture.
+Index/get traps settle current receiver temporaries then only prior live captures;
+failed destinations remain vacant. Existing scope/escape fences persist. The old
+indexed initializer refusal is deliberately promoted while its complete malformed
+Row-as-slice recipe now refuses S_TYPE; frozen inputs/forecast remain unchanged.
+Both specs review existing Core get/field/clear/frame behavior; Core source/ABI/
+review lock and parser grammar productions are unchanged. Actual finite Source/
+Reference/native gates and their limits are linked from the indexed corpus.

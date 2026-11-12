@@ -8,28 +8,28 @@ coordinate overlapping Core work. Completed history is retained in Git and the
 
 ## Current checkpoint — November 12, 2026
 
-S-LIBRARY-010 adds leading function-scoped host field captures after the
-qualified direct-field ordering composition (#353). `view rows := store.rows;`
-selects an exact descriptor once, with an internal type distinct from incoming
-host roots. Checked paths retain it through loops; returns and modeled traps
-settle only the current function's captures in reverse order. Independent inputs,
-manual expectations and diagnostics precede implementation; baseline execution
-precedes candidate execution.
+S-LIBRARY-011 extends leading host captures with one checked incoming-root
+record index. Failure clears current receiver temporaries then only previously
+initialized captures LIFO; the failed destination stays vacant. Body/callee/loop
+boundaries preserve the earlier capture contract. Independent contract, Sources,
+manual Core and diagnostic adoption precede implementation; actual baseline
+execution precedes the candidate. Read the [indexed guide](tests/host-fields/captures/indexed/README.md).
 
 | Current evidence | Result |
 | --- | --- |
-| Affected host methods, normal / optimized Python | 67 /67 |
-| Bytes compatibility / record methods normal / unit methods | 23 /98 /77 |
-| Capture runtime | 70 Reference;140 static +12 dynamic each safe/raw native |
-| Serial O0/O3 builds | 60 |
-| Paired reference | draft126 /contract137 |
+| Affected host methods, normal / optimized Python | 76 / 76 |
+| Bytes/count compatibility / record methods normal / unit methods | 30 / 98 / 77 |
+| Indexed runtime | 80 Reference;160 static +12 dynamic each safe/raw native |
+| Serial O0/O3 builds | 30 |
+| Paired reference | draft127 /contract138 |
 
-The [capture guide](tests/host-fields/captures/README.md) separates exact
-Core-manual capture traces from stable-value Source accessor controls. Two native
-histories distinguish captured selection from later root selection and changing
-leaf getters. Grouped field-chain and slice.str controls remain Source-only.
-Core source/build/ABI/review lock are unchanged by this work. The reviewed
-interface remains `48ee9ea173ce7321427f14081b182f074b37d02d` (807 sources).
+Source accessor baselines compare stable values only; manual Core/candidate
+compare exact capture traces. Earlier-capture scalar indices/trailing string-slice
+examples remain Source-only. The initial handle test incorrectly included scalar
+word destinations; its type-based correction changes no oracle or production code.
+First failures and the uncompleted broad component sweep remain explicit.
+Core source/ABI/review lock remains `48ee9ea173ce7321427f14081b182f074b37d02d`
+(807 sources). No new Core build or theorem follows.
 
 The broader scalar-0 frontend includes bounded domains/Bool, local/control/call
 inference, modules, copyable records/outcomes/patterns and separately bounded
@@ -64,10 +64,12 @@ uncaptured Source. API unchanged; callbacks/Err0/full-word parity stay open.
 Its 213/215 tokens add nine versus the direct-field policy, so no source-size
 win is claimed for explicit capture. All 20 outputs retired:38,058,920 logical bytes.
 
-Next select a bounded indexed initializer extension. Freeze partial-initialization
-histories before code: index/get failure must settle receiver temporaries then
-only earlier live captures; failed destinations remain vacant. Nested/interleaved,
-capture-from-capture, text and escaping handles stay separate.
+#356 indexed initializers now pass the finite gate above. Next evaluate full-word
+named numeric domains and literals, preserving mathematical checked arithmetic
+and intermediate failures. The current u32 bound prevents physical add/multiply
+wrap; raising a constant alone is unsound. Distinguish numeric range from count,
+collection capacity and host/ABI constraints. Freeze independent boundary controls
+before any extension. Broader lexical captures remain separate.
 
 Keep implementation moving: frozen expectations → focused code → Source/full-flow
 checks → paired specs/checkpoint → reviewed commit → ordinary push and verified
@@ -92,7 +94,7 @@ rerun completed historical qualifications merely because old notes say “next�
   input UTF-8 regions without executing targets. Bases/working changes and exact
   pre-portability producers remain distinct from clean-source qualification.
 
-All 120 capture native outputs were retired:225,603,776 summed logical bytes;
+All 60 indexed-capture native outputs were retired:112,827,760 summed logical bytes;
 allocated blocks were not measured. No Cargo cache/new Core build was created.
 The shared roughly2 GiB Core Lean cache remains for active consumers. Do not
 remove another agent's active outputs or toolchains.

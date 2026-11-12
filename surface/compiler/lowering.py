@@ -101,12 +101,13 @@ class Emitter:
             self.emit(f'le {low} {value} else {self.trap}', token)
         self.emit(f'le {value} {high} else {self.trap}', token)
 
-    def host_path_value(self, binding, steps, env, token, *, retained=()):
+    def host_path_value(self, binding, steps, env, token, *, retained=(), final_destination=None):
         source, borrowed = env[binding], list(retained)
-        for step in steps:
+        for position, step in enumerate(steps):
+            final = final_destination if position == len(steps) - 1 else None
             if step[0] == 'field':
                 _, host, member, core = step
-                destination = self.slot(core)
+                destination = final if final is not None else self.slot(core)
                 self.emit(f'field {destination} {source} {host}.{member}', token)
                 if core != 'word':
                     borrowed.append(destination)
@@ -123,7 +124,7 @@ class Emitter:
                 if index.kind != 'host_position':
                     self.guard(snapshot, index.type.root().name, index.token)
                 self.trap = outer
-                destination = self.slot(child)
+                destination = final if final is not None else self.slot(child)
                 self.emit(f'get {destination} {source} {snapshot} else {cleanup}', index.token)
                 self.emit(f'jump {ready}', index.token)
                 self.mark(cleanup)
@@ -793,32 +794,27 @@ class Emitter:
             else:
                 self.emit(f'set {env[binding]} {value}', binding.token)
                 self.guard(env[binding], binding.type.root().name, binding.token)
-        captures, body = [], fn.body
+        captures, outer = [], self.trap
         for node in fn.body:
             if node.kind != 'host_capture':
                 break
             root, steps = node.value
-            source, prefix = env[root], []
-            for index, (_, host, member, core) in enumerate(steps):
-                destination = env[node.binding] if index == len(steps) - 1 else self.slot(core)
-                self.emit(f'field {destination} {source} {host}.{member}', node.token)
-                if index != len(steps) - 1:
-                    prefix.append(destination)
-                source = destination
+            selected, prefix = self.host_path_value(root, steps, env, node.token,
+                                                   final_destination=env[node.binding])
+            # Only initializer temporaries settle here. Earlier persistent
+            # captures belong to the prior failure chain; selected is now live.
             for temporary in reversed(prefix):
-                self.emit(f'clear {temporary}', node.token)
-            captures.append(env[node.binding])
-        body = fn.body[len(captures):]
-        outer = self.trap
-        if captures:
-            cleanup, ready = self.label(), self.label()
-            self.emit(f'jump {ready}', fn.token)
+                if temporary != selected:
+                    self.emit(f'clear {temporary}', node.token)
+            captures.append(selected)
+            previous, cleanup, ready = self.trap, self.label(), self.label()
+            self.emit(f'jump {ready}', node.token)
             self.mark(cleanup)
-            for capture in reversed(captures):
-                self.emit(f'clear {capture}', fn.token)
-            self.emit(f'jump {outer}', fn.token)
+            self.emit(f'clear {selected}', node.token)
+            self.emit(f'jump {previous}', node.token)
             self.mark(ready)
             self.trap = cleanup
+        body = fn.body[len(captures):]
         returned = self.label()
         # Inline normal return settles this callee only; its caller retains
         # separate live captures and supplies the prior failure continuation.

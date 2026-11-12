@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.126 / contract 137.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.127 / contract 138.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 The [captured-root ordering composition](../../surface/tests/host-ordering/captured/README.md) additionally replays those
@@ -154,6 +154,15 @@ only its own captures; traps settle LIFO before the caller continuation. The
 Core-manual dynamic traces from accessor stable-value controls. No Core source,
 ABI, source-review lock or theorem changes; backing validity/native rendering
 retain their existing trusted boundaries.
+
+Surface S-LIBRARY-011 extends leading capture initialization with one checked
+host-record selection. Each successful initializer installs its own failure
+settlement, so later index/get failure clears current temporary receivers before
+earlier captures LIFO, without clearing the vacant destination. Existing typed
+get/field/clear/frame admission suffices. The [indexed gate](../../surface/tests/host-fields/captures/indexed/README.md)
+keeps exact Core-manual traces separate from accessor stable values; Source-only
+trailing-slice/scalar-index controls add no native claim. No Core source, ABI,
+review lock or theorem changes; native rendering/backing retain their trust boundary.
 
 Surface S-LIBRARY-005 selects one or two explicit synchronous host-record
 inputs from the checked public `hostView` schema catalogue. It emits existing

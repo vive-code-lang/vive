@@ -717,3 +717,8 @@ Surface numeric, host-validity, resource or performance guarantee.
 ## Nominal variant results
 
 The normal provider query describes visible alternatives with their payload types. A Source sum binds by case name and payload, including closed generic Core types. The executable B-tree caller stores the actual replacement result and matches it later. The ticket caller keeps an owning variant across a domain guard. Its failure path settles the active resource before returning to the host. Both inline and shared exports exercise these paths. [Sources and replay](tests/libraries/variant-results/)
+
+S-LIBRARY-011 initializes leading captures through one checked record index.
+Failure clears temporary receiver handles before only previously initialized
+captures; the failed destination stays vacant. Existing typed Core operations/
+frames suffice, with no ABI/source lock change. See the [independent gate](tests/host-fields/captures/indexed/README.md).

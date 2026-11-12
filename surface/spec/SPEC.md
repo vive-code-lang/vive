@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.126 / contract 137.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.127 / contract 138.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 The [captured-root ordering composition](../tests/host-ordering/captured/README.md) additionally replays those
@@ -3144,7 +3144,9 @@ MUST start from an actual explicit incoming read-only host root and contain one
 or more checked host-record field steps, ending in an exact host record or host
 slice (including slice.str). Parentheses do not change that expression. These
 field operations have no modeled refusal; native callback exceptions remain
-outside this rule. No annotation, bare-name copy, indexed/call/computed initializer,
+outside this rule. S-LIBRARY-011 separately extends this field-only profile with one checked record
+index and partial-initialization settlement. No annotation, bare-name copy,
+call/computed initializer,
 capture-from-capture or scalar/Bool/text capture is admitted in this profile.
 
 ```vive
@@ -3191,6 +3193,52 @@ controls. Handle clearing is checked in Core/maps/admission, not a native dispos
 counter. Grouped field-chain/slice.str examples are Source-only. This adds no Core
 instruction/ABI, resource default, native theorem, general lexical/indexed capture,
 full ordering parity or minimum whole-agent cost claim.
+
+**S-LIBRARY-011 - Indexed leading capture and partial initialization.** The
+function-leading capture prefix may additionally select one host-record element
+in an initializer, with checked field steps before or after that selection:
+
+```vive
+view row := store.rows[position(n)];
+view names := order.conditions[position(n)].fields;
+```
+
+The borrowed receiver MUST start at an actual explicit incoming HostType. Final
+kind MUST be an exact host record or host slice, including slice.str. A second
+record index, text element/capture, capture-rooted receiver, bare copy, nested or
+interleaved declaration remains unsupported. An ordinary scalar index may read
+an earlier capture through existing scalar paths; this grants no borrowed-root,
+helper-actual or escape authority. Validate each index once after resolving exact
+schema shapes. Existing contextual u64 literal, numeric-domain index, depth,
+slot, line and token budgets continue to apply.
+
+Receiver field callbacks run before index evaluation, calls and guards. A failed
+index expression, numeric guard or get traps without an ordinary error payload.
+No later initializer runs. At initializer k, only captures 1..k-1 are already
+published. Failure clears current live receiver temporaries, then those earlier
+captures LIFO before the enclosing failure continuation. The failed get destination
+remains vacant and MUST NOT be cleared. A field after successful get has no
+modeled refusal; clear unused intermediate handles after selecting the final
+capture. Publish the new capture only on success.
+
+Subsequent body traps settle the completed prefix LIFO. Normal return checks its
+result before settling this function's captures. Callee initialization failure
+settles its live receiver/prefix before caller failure cleanup; normal callee
+return retains caller captures. Loops retain function captures. Captured slots
+remain exact typed locals without numeric initialization. Existing construction,
+copy/rebind, actual/return/packing/escape, mutation and resource-mixing fences
+continue to apply. Capturing is descriptor selection, not a deep snapshot or
+getter-purity law; original backing must remain valid for the synchronous call.
+Native callback unwind and invalid backing remain outside modeled cleanup.
+
+The [independent indexed capture gate](../tests/host-fields/captures/indexed/README.md)
+separates Core-manual exact partial-initialization traces from accessor stable
+values. Typed Core admission/maps carry occupancy/cleanup facts, not a native
+clear counter. Earlier-capture scalar indices and trailing string-slice examples
+are Source/emission-only. The original indexed-refusal fixture remains frozen:
+its initializer is promoted, while later Row-as-slice misuse now refuses S_TYPE.
+This adds no parser production, Core instruction/ABI, source-review lock, general
+lexical/indexed-from-captured view, native theorem or minimum whole-agent result.
 
 <a id="s-catalog-001"></a>
 **S-CATALOG-001 - Private checked host projection groups.** The bounded normal

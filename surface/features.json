@@ -53,7 +53,8 @@
       "evidence": [
         "core/Vive/Memory.lean",
         "core/Vive/Frame.lean",
-        "surface/tests/host-fields/captures/README.md"
+        "surface/tests/host-fields/captures/README.md",
+        "surface/tests/host-fields/captures/indexed/README.md"
       ],
       "acceptance": "Keep roots live; reject conflicting access and preserve caller frames.",
       "limits": "Backing identity and foreign access contracts remain assumptions. S-LIBRARY-010 separately qualifies leading internal host field captures;general scopes/escape/resource views remain open."
@@ -804,7 +805,8 @@
         "surface/tests/host-fields/paths/README.md",
         "surface/tests/host-fields/slices/README.md",
         "surface/tests/host-fields/text/README.md",
-        "surface/tests/host-fields/captures/README.md"
+        "surface/tests/host-fields/captures/README.md",
+        "surface/tests/host-fields/captures/indexed/README.md"
       ],
       "acceptance": "Emit the checked graph through nativeRust export with read-only host inputs and preserve the declared exits.",
       "limits": "Surface must supply host bindings and preserve their lifetimes. General preservation for arbitrary host projections remains open. S-LIBRARY-006 has finite one-hop word/Bool Source/Reference/native evidence; general projections, escaping/owning/mutable hosts and broader joint integration remain open. S-LIBRARY-007 separately qualifies finite nested host-record paths to word/Bool leaves; child values and indexing remain excluded. S-LIBRARY-008 separately qualifies checked slice lengths/one indexed scalar leaf;full text/traversal and complete costs remain open. S-LIBRARY-009 separately qualifies direct host text equality;public text/traversal and full ordering costs remain open. S-LIBRARY-010 separately qualifies leading internal host field captures;general scopes/escape/resource views remain open."
@@ -857,7 +859,8 @@
         "surface/tests/host-fields/paths/README.md",
         "surface/tests/host-fields/slices/README.md",
         "surface/tests/host-fields/text/README.md",
-        "surface/tests/host-fields/captures/README.md"
+        "surface/tests/host-fields/captures/README.md",
+        "surface/tests/host-fields/captures/indexed/README.md"
       ],
       "acceptance": "Reject overlapping edits, read-only mutation and escaping loans; exercise ordering and K-means integration.",
       "limits": "Core acceptance alone is not proof of Surface meaning preservation. S-LIBRARY-006 has finite one-hop word/Bool Source/Reference/native evidence; general projections, escaping/owning/mutable hosts and broader joint integration remain open. S-LIBRARY-007 separately qualifies finite nested host-record paths to word/Bool leaves; child values and indexing remain excluded. S-LIBRARY-008 separately qualifies checked slice lengths/one indexed scalar leaf;full text/traversal and complete costs remain open. S-LIBRARY-009 separately qualifies direct host text equality;public text/traversal and full ordering costs remain open. S-LIBRARY-010 separately qualifies leading internal host field captures;general scopes/escape/resource views remain open."

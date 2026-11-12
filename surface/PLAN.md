@@ -60,9 +60,13 @@ record/slice fields once with typed provenance and function-return/trap cleanup;
 outer captures survive loop exits/callee boundaries. The [captured-root ordering composition](tests/host-ordering/captured/README.md)
 now passes the exact36 stable cases through actual Core/Reference/native. Its
 prefetch schedule differs and source adds nine tokens; callback/error/fullword
-parity and minimum whole-agent costs remain open. Next independently freeze a
-bounded indexed initializer profile with precise partial-initialization cleanup;
-keep nested/interleaved and arbitrary effectful captures separate.
+parity and minimum whole-agent costs remain open. [Indexed initializers](tests/host-fields/captures/indexed/README.md) now pass their
+independent partial-initialization gate:80 Reference/160 static+12 dynamic per
+safe/raw route. Keep nested/interleaved/captured-receiver captures separate.
+Next investigate full-word named numeric domains before expanding lexical views.
+The existing u32 range prevents physical add/multiply wrap; preserve checked
+mathematical and intermediate-failure semantics with independent boundary controls.
+Separate range limits from count/capacity/ABI budgets; do not simply raise a constant.
 Do not silently grant child actuals/storage/escape or scalar writeback.
 
 Keep implementation moving in small cohesive Conventional Commits. Use focused

@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.126",
+  "edition": "0.1-draft.127",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 137,
+  "contract_revision": 138,
   "core_reviewed_commit": "48ee9ea173ce7321427f14081b182f074b37d02d",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -5239,6 +5239,27 @@
       "status": "additive composition:180Reference/360safe native/10builds;36exactreusedstablecases",
       "limits": "Prefetchschedule differs;source+9tokens vsdirectfields;no fullparity/costgate",
       "companion_review": "ExistingS-LIBRARY-010;no grammar/semantic/Core/ABI/source-lock/edition change"
+    },
+    "indexed_host_captures": {
+      "rule": "S-LIBRARY-011",
+      "features": [
+        "SF-002",
+        "SF-034",
+        "SF-036"
+      ],
+      "corpus": "surface/tests/host-fields/captures/indexed/",
+      "status": "implemented finite gate;9new/76host Source methods eachPythonmode",
+      "counts": {
+        "reference": 80,
+        "native_static_safe": 160,
+        "native_static_raw": 160,
+        "native_dynamic_safe": 12,
+        "native_dynamic_raw": 12,
+        "builds": 30
+      },
+      "scope": "One incoming-root record index per leading capture; exact finalrecord/slice; temporaryprefix then priorlivecaptures LIFO on initfailure; faileddestinationvacant",
+      "limits": "Source-only earliercapture scalarindex/trailingslice; no nativeclearcounter, generallexical/capturedreceiver, fullparity or cost claim",
+      "companion_review": "ExistingCoreget/field/clear/frame; no Core/ABI/lock/parserproduction change; new11thgrammar example"
     }
   }
 }

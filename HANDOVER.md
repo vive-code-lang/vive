@@ -49,34 +49,23 @@ required independent tests and shared semantic checks.
   approved Golden Swing identity and Butter & Ink palette; no visual work is
   needed for the next feature.
 
-## Latest resume point — November 12, captured ordering
+## Latest resume point — November 12, indexed leading captures
 
-#355 captured-root ordering now passes 180 Reference/360 safe native observations
-across ten serial builds on the exact36 stable original histories. No compiler/
-Core/ABI or edition change; source adds nine tokens and callback/error/fullword
-parity stays open. Read `surface/tests/host-ordering/captured/README.md` and the
-current `surface/STATE.md`. Next independently freeze indexed initializers and
-partial-initialization cleanup before implementation.
+#356 passes the bounded S-LIBRARY-011 gate:80 Reference/160 static+12 dynamic
+observations per safe/raw native route,30serialbuilds;76host methods per Python
+mode,30Bytes/count,98recordsnormal and77units. Paired draft127/contract138;
+Core source/ABI/lock unchanged. First test-filter failure is preserved; no runtime
+repair. See `surface/tests/host-fields/captures/indexed/README.md` and current STATE.
+Next inspect full-word domains with explicit overflow guards and independent
+boundary expectations before code; do not raise numeric/count/capacity limits together.
 
 
-#348 passes the finite Source/Core/Reference/native gate for S-LIBRARY-006.
-See [current state](surface/STATE.md) and [host-field corpus](surface/tests/host-fields/README.md).
-The direction consumer passes20Ref/40safe+40raw native. #349 nested paths now
-pass the finite gate under paired draft123/contract134, with Core source/build/
-ABI/review lock unchanged; see surface/tests/host-fields/paths/README.md.
-#350 host slice paths now pass70Ref/140static+20dynamic each safe/raw native,
-51host methods per Python mode and paired draft124/contract135;see
-surface/tests/host-fields/slices/README.md. Core unchanged. Continue remaining
-S-LIBRARY-009 text comparison now passes its finite gate under draft125/contract136;
-see surface/tests/host-fields/text/README.md. No public Text or Core/ABI change.
-S-LIBRARY-010 leading field captures now pass their finite gate under
-paired draft126/contract137;see surface/tests/host-fields/captures/README.md.
-No Core/ABI change,general lexical/get/escaped view notimplemented. Continue
-captured-root ordering composition; #74 and full
-language/agent-cost gates remain open. Historical sections below are retained
-context, not tasks to repeat. No pause is active.
+Earlier host milestones #348–355 remain delivered, with guides under
+`surface/tests/host-fields/` and `surface/tests/host-ordering/`. Current STATE
+supersedes historical next steps below; do not rerun completed qualifications.
+No pause is active.
 
-## 4. Current state
+## 4. Earlier checkpoint (historical)
 
 Count loops now compose with defining-module opaque resource retained-edit
 helpers in the working tree. The independently frozen packet remains at

@@ -1,0 +1,6 @@
+module indexed_capture_example;
+pub domain Count = 0..63;
+pub first(view store:host Store,n:Count)->Count {
+  view row := store.rows[n];
+  return Count(row.value);
+}
