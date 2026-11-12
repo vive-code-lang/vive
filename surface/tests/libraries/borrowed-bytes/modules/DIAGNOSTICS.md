@@ -49,3 +49,10 @@ execution to isolate the intended scalar-view type mismatch.
 The actual Checked call carries its ModuleLibrary in keyword `library`, not
 `core_library`. The replay capture now preserves that actual object rather than
 None. The original capture attempt and failure remain retained.
+
+I04's first observation is retained at
+`/tmp/vive-byte-modules-reviewed-second-1112.stderr`. The public domain named
+Bytes remains scalar; its view annotation reaches the existing opaque-owner
+access-mode barrier: S_RESOURCE, "access modes require an opaque owner input".
+The reviewed test adopts that existing code. I04's original S_TYPE forecast and
+Source remain unchanged; no new fixture or compiler admission is needed.
