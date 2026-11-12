@@ -82,40 +82,39 @@ facts, whole-agent minimum2× costs and full deployment parity remain open.
   language feature: count loops inside reusable opaque collection helpers.
   Its inputs are saved; private implementation and independent tests resumed.
 
-## 6. In flight
+## 6. Current checkpoint
 
-#331 follows #330: importer-defined retained-edit count helpers over the same
-sole opaque family/provider. Independent inputs are frozen at `1d29ac8c6`.
-12 new methods pass in both Python modes,121 existing methods pass normally and
-combined 133 pass optimized. Actual provider/Core/Reference/native checks pass 20
-Reference/40 native observations, reusing the six literal histories explicitly.
-Published at `9fc49c822`; draft 106 / contract 117 passes. All 283 raw evidence
-files download/restore exactly; saved observations match the frozen packet.
-Next review independent strictly sequential two-family examples without widening
-the existing one-live-owner bound. No new admission change is selected. Core
-implementation/ABI/source lock are unchanged. Root checks Discord periodically;
-no continuous watcher or shared Git hold is running.
+#330 and #331 are published and closed. The latest evidence checkpoint is
+`0e6fa471c`: importer-defined retained-edit count helpers, draft 106 / contract
+117, 12 new methods per Python mode, 121 prior methods normally / 133 combined
+optimized, and actual 20 Reference / 40 native development observations. All
+283 evidence files restore exactly; saved rows match the frozen packet. Earlier
+#330 results remain separate. No Core implementation/ABI/source-lock change.
+
+All delegated agents finished their assigned private work. Root checks Discord
+periodically during active work; no continuous watcher or shared Git hold runs.
 
 ## 7. Next step and remaining roadmap
 
-**Continuation received.** First inspect
-Git and read `/home/shahzad/~~/vive/surface/tests/collections/counted/modules/CHECKPOINT.md`.
-Read relevant project-board history before touching shared interfaces.
+Review [the independent sequential-family proposal](surface/tests/collections/counted/sequential/README.md).
+Its two positive Sources, six misuse recipes and seven behavioral forecasts are
+saved, with all execution UNRUN and no admission change selected. It asks whether
+several canonical declarations can compose strictly sequentially under the
+existing ONE-live-Source-owner bound. Preserve equal-layout nominal distinctions.
 
-The #330 focused implementation is published at `d36dad45a`. The three compiler files now preserve
-complete module partitions and admit only defining-module count helpers. Native
-histories and final component/spec checks pass; diagnostic-precedence corrections
-and first failures are preserved in its evidence release. Keep source expectations independent and save the actual first
-failures. VC-002/004/012 and S-ITER-002/S-MODULE-005 were reviewed; contract116
-adds Surface admission without a Core ABI/source-lock change.
+First validate the ordinary while control. The caller has five scalar inputs and
+Result[Total,Failure]; the existing four-input Report observer cannot be reused
+unchanged. Select its already documented Result tag/payload transport and adapt
+an independent observer before any native claim. Error-only returns do not
+expose the exact drained prefix; retain that observation limit. If adopted,
+review old two-family profile refusals explicitly instead of rewriting frozen
+history. Keep Core code/ABI and its reviewed source lock unchanged absent a real
+interface change. Continue independent Source/Core/Reference/native checks.
 
-Continue useful S1/S2 language composition. Later gates cover held-out token
-   cost, compiler budgets/invalidation, broader values/resources/concurrency,
-   representation and complete application/deployment parity. The minimum
-   whole-task 2× target is not passed.
-
-The full effort is complete only when the agreed language, integration,
-correctness, agent-cost and application-parity acceptance gates are met.
+The broader roadmap still requires resource/concurrency/host coverage, held-out
+agent cost below the minimum 0.50 Surface/Core ratio, compiler/runtime/deployment
+measurements and full application parity. These two composition features do not
+pass those gates or complete the language.
 
 ## 8. Where everything lives
 

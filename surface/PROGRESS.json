@@ -1019,6 +1019,12 @@
       "packet": "surface/tests/collections/counted/imported/README.md",
       "status": "published 9fc49c822;12 new methods per Python mode;121 affected normal/combined133 optimized;20 Reference/40 native pass",
       "retention": "count-imported group:283 files downloaded/byte-compared; saved20 Reference/40 native rows match frozen packet"
+    },
+    "sequential_family_proposal": {
+      "packet": "surface/tests/collections/counted/sequential/README.md",
+      "status": "independent Source/case proposal saved; all execution UNRUN; no admission selected",
+      "next": "Check explicit-while baseline and documented five-input scalar-Result ABI, then select independent observer/runtime coverage before any compiler widening",
+      "limits": "One live Source owner remains mandatory; no simultaneous owners/new providers/scopes/host/operation widening. Preserve old two-family profile refusals as historical when reviewing any adoption."
     }
   },
   "history": {

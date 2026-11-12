@@ -1,0 +1,318 @@
+{
+  "schema": "sequential-families-proposal/1",
+  "status": "source-reasoned proposal only; all execution UNRUN; not implementation approval",
+  "entry": "run",
+  "provider": "existing vector[word] declarations only",
+  "input_order": [
+    "first:alpha.Count",
+    "second:beta.Count",
+    "seed:alpha.Item",
+    "capacity:alpha.Count",
+    "guard:Bool"
+  ],
+  "canonical_source_families": [
+    "alpha.Numbers",
+    "beta.Numbers"
+  ],
+  "representation_note": "both map to the same buffer<word> representation; that fact is never Source nominal equality",
+  "accepted": [
+    {
+      "id": "P01-sequential-public-count-helpers",
+      "files": {
+        "alpha.vive": "alpha.vive",
+        "beta.vive": "beta.vive",
+        "source.vive": "source.vive"
+      },
+      "expected": "admit proposed candidate; at most one live Source owner; canonical families remain alpha.Numbers and beta.Numbers"
+    },
+    {
+      "id": "P02-sequential-explicit-while-control",
+      "files": {
+        "alpha.vive": "alpha-while.vive",
+        "beta.vive": "beta-while.vive",
+        "source.vive": "source.vive"
+      },
+      "expected": "admit existing ordinary-while neighbor; numeric behavior unchanged"
+    }
+  ],
+  "refused": [
+    {
+      "id": "N01-while-wrong-nominal",
+      "positive": "P02-sequential-explicit-while-control",
+      "file": "alpha.vive",
+      "replace_once": [
+        [
+          "module alpha;",
+          "module alpha;\nimport beta as b;"
+        ],
+        [
+          "match push(numbers,seed)",
+          "match b.push(numbers,b.Item(seed))"
+        ]
+      ],
+      "expected": {
+        "code": "S_TYPE",
+        "message_contains": "beta.Numbers",
+        "reason": "equal provider/layout cannot identify distinct canonical Source nominals; no count syntax masks this obligation"
+      }
+    },
+    {
+      "id": "N02-second-acquisition-before-first-release",
+      "positive": "P01-sequential-public-count-helpers",
+      "file": "source.vive",
+      "replace_once": [
+        [
+          "            closed := a.release(left);",
+          "            match b.acquire(b.Count(capacity)) {\n                Err(_) => {}\n                Ok(extra) => { settled := b.release(extra); }\n            }\n            closed := a.release(left);"
+        ]
+      ],
+      "expected": {
+        "code": "S_RESOURCE",
+        "reason": "second acquisition occurs while left is still live, even though extra would be promptly released; remains outside selected profile"
+      }
+    },
+    {
+      "id": "N03-consume-before-continue",
+      "positive": "P01-sequential-public-count-helpers",
+      "file": "alpha.vive",
+      "replace_once": [
+        [
+          "            Ok(_) => {}",
+          "            Ok(_) => { closed := release(numbers); continue; }"
+        ],
+        [
+          "        if guard { checked := Tiny(i); }\n",
+          ""
+        ]
+      ],
+      "expected": {
+        "code": "S_RESOURCE",
+        "token": "continue",
+        "message_contains": "loop control must preserve entry owner custody",
+        "reason": "continuing edge must retain the exact entry owner; no unreachable-tail precedence ambiguity"
+      }
+    },
+    {
+      "id": "N04-foreign-provider-binding",
+      "positive": "P01-sequential-public-count-helpers",
+      "file": "source.vive",
+      "append": "\nforge(edit left:a.Numbers,item:a.Item)->Result[a.Done,a.Refused] = vector_push[word];\n",
+      "expected": {
+        "code": "S_VISIBILITY",
+        "message_contains": "only alpha may bind",
+        "reason": "same Core provider does not authorize application to bind alpha operations"
+      }
+    },
+    {
+      "id": "N05-unused-invalid-second-module-body",
+      "positive": "P01-sequential-public-count-helpers",
+      "file": "beta.vive",
+      "append": "\nunused()->Done { return missing_code; }\n",
+      "expected": {
+        "code": "S_NAME",
+        "message_contains": "unbound name missing_code",
+        "reason": "loading all modules includes checking uncalled bodies"
+      }
+    },
+    {
+      "id": "N06-use-after-first-release",
+      "positive": "P01-sequential-public-count-helpers",
+      "file": "source.vive",
+      "replace_once": [
+        [
+          "            closed := a.release(left);",
+          "            closed := a.release(left);\n            match a.pop(left) {\n                Ok(_) => {}\n                Err(_) => {}\n            }"
+        ]
+      ],
+      "expected": {
+        "code": "S_RESOURCE",
+        "reason": "explicit release consumes first owner; its slot cannot be reborrowed or resurrected"
+      }
+    }
+  ],
+  "histories": [
+    {
+      "id": "H01-zero-both",
+      "inputs": [
+        0,
+        0,
+        7,
+        0,
+        1
+      ],
+      "deny_allocation": -1,
+      "expected": {
+        "status": "returned",
+        "result": [
+          "Ok",
+          0
+        ],
+        "requests": [],
+        "successful_allocations": 0,
+        "released_blocks": 0,
+        "live_blocks": 0
+      },
+      "semantic": "both empty owners consumed; no elements inserted; no second live owner overlaps first"
+    },
+    {
+      "id": "H02-sequential-total",
+      "inputs": [
+        2,
+        3,
+        7,
+        0,
+        0
+      ],
+      "deny_allocation": -1,
+      "expected": {
+        "status": "returned",
+        "result": [
+          "Ok",
+          35
+        ],
+        "requests": [
+          32,
+          32
+        ],
+        "successful_allocations": 2,
+        "released_blocks": 2,
+        "live_blocks": 0
+      },
+      "semantic": "first contributes 14 and releases before second contributes 21; maximum live allocation one"
+    },
+    {
+      "id": "H03-second-growth-refusal",
+      "inputs": [
+        2,
+        3,
+        7,
+        0,
+        0
+      ],
+      "deny_allocation": 1,
+      "expected": {
+        "status": "returned",
+        "result": [
+          "Err",
+          4
+        ],
+        "requests": [
+          32,
+          32
+        ],
+        "successful_allocations": 1,
+        "released_blocks": 1,
+        "live_blocks": 0
+      },
+      "semantic": "first family completed/released; empty second owner retained on failed first push and explicitly released; no retry"
+    },
+    {
+      "id": "H04-first-growth-refusal",
+      "inputs": [
+        3,
+        3,
+        7,
+        1,
+        0
+      ],
+      "deny_allocation": 1,
+      "expected": {
+        "status": "returned",
+        "result": [
+          "Err",
+          1
+        ],
+        "requests": [
+          8,
+          16
+        ],
+        "successful_allocations": 1,
+        "released_blocks": 1,
+        "live_blocks": 0
+      },
+      "semantic": "first retained prefix [7] is drained/released; second acquire is not reached"
+    },
+    {
+      "id": "H05-first-acquire-refusal",
+      "inputs": [
+        2,
+        3,
+        7,
+        1,
+        0
+      ],
+      "deny_allocation": 0,
+      "expected": {
+        "status": "returned",
+        "result": [
+          "Err",
+          0
+        ],
+        "requests": [
+          8
+        ],
+        "successful_allocations": 0,
+        "released_blocks": 0,
+        "live_blocks": 0
+      },
+      "semantic": "no owner created; second acquire is not reached"
+    },
+    {
+      "id": "H06-second-trap-after-first-consumed",
+      "inputs": [
+        2,
+        3,
+        7,
+        0,
+        1
+      ],
+      "deny_allocation": -1,
+      "expected": {
+        "status": "trap",
+        "result": null,
+        "requests": [
+          32,
+          32
+        ],
+        "successful_allocations": 2,
+        "released_blocks": 2,
+        "live_blocks": 0
+      },
+      "semantic": "first contributes 14 and is consumed; second inserts [7,7] before beta.Tiny(i) traps at i=1; only second live owner needs trap cleanup; no public result is written",
+      "observation_limit": "prefix and exact owner ordering need a future transcript observer; existing allocator observer alone does not establish them"
+    },
+    {
+      "id": "H07-second-acquire-refusal",
+      "inputs": [
+        1,
+        1,
+        7,
+        1,
+        0
+      ],
+      "deny_allocation": 1,
+      "expected": {
+        "status": "returned",
+        "result": [
+          "Err",
+          3
+        ],
+        "requests": [
+          8,
+          8
+        ],
+        "successful_allocations": 1,
+        "released_blocks": 1,
+        "live_blocks": 0
+      },
+      "semantic": "first completes/releases; second owner never created"
+    }
+  ],
+  "limits": [
+    "at most one live Source owner in every admitted execution and helper",
+    "no new provider, simultaneous owners, scope/host/operation profile or ordinary owning result",
+    "built-in acquire remains existing provider operation; no new Source constructor/export",
+    "allocator counts are source-reasoned using existing vector controls, not observed results",
+    "no native ABI output shape, observer implementation or token/performance claim is frozen by this proposal"
+  ]
+}

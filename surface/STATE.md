@@ -39,8 +39,8 @@ preserve reused histories, the first map-assertion failure and exact corrected
 source origins. Published at `9fc49c822`; draft 106 / contract 117 passes, and
 all 283 evidence files download/restore exactly with saved observations rechecked.
 No Core implementation/source-lock change or token/performance claim. Next
-review an independent proposal for strictly sequential use of two resource
-families under the existing one-live-owner limit; no broader admission is selected.
+review the [independent proposal](tests/collections/counted/sequential/README.md)
+for strictly sequential use of two resource families under the existing one-live-owner limit; no broader admission is selected.
 
 ## Current work
 
