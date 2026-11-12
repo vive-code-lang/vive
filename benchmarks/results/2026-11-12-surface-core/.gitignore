@@ -1,0 +1,29 @@
+# evidence-2026-11-05/core-workbench-20261112.tar.gz
+/LICENSE
+/NOTICE
+/captured-baseline.json
+/captured-candidate.json
+/conditions.json
+/core-stdlib-check.json
+/crc-direct-core-oracles.json
+/crc-oracles.json
+/crc32-blockstore-frame.json
+/crc32-short.json
+/crc32-stream.json
+/fields-baseline.json
+/fields-candidate.json
+/getters-baseline.json
+/getters-candidate.json
+/guard-join.json
+/guard-png.json
+/guard-scan.json
+/ordering-clock-prebuilt.json
+/ordering-clock.json
+/png-paeth.json
+/shift-keep.json
+/shift-left.json
+/shift-oracles.json
+/swscale-planar-yuv420-rgb0.json
+/swscale-rerun.json
+/word-facts.json
+# end

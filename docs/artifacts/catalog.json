@@ -1374,5 +1374,14 @@
       "inventory": "docs/artifacts/inventories/shifts-tools-20261112.json",
       "restore_format": "evidence-cache-v1"
     }
+  ],
+  "core-workbench": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "core-workbench-20261112.tar.gz",
+      "directory": "benchmarks/results/2026-11-12-surface-core",
+      "bytes": 702967,
+      "source_revision": "49f754f3f5bbd2837acf11bd6312435734b5266a"
+    }
   ]
 }
