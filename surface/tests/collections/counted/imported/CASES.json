@@ -1,0 +1,511 @@
+{
+  "schema": "count-imported-helper-independent-cases/1",
+  "status": "frozen source-reasoned; all execution UNRUN",
+  "entry": "run",
+  "reused_histories": "H01..H06 are exact existing numeric/allocator/semantic histories, not six new independent behavior histories",
+  "accepted": [
+    {
+      "id": "P01-private-root-count",
+      "client": "source-private.vive",
+      "bag": "bag.vive",
+      "files": {
+        "bag.vive": "bag.vive",
+        "source.vive": "source-private.vive"
+      }
+    },
+    {
+      "id": "P02-private-root-while",
+      "client": "source-private-while.vive",
+      "bag": "bag.vive",
+      "files": {
+        "bag.vive": "bag.vive",
+        "source.vive": "source-private-while.vive"
+      }
+    },
+    {
+      "id": "P03-public-policy-count",
+      "client": "source-policy.vive",
+      "policy": "policy.vive",
+      "bag": "bag.vive",
+      "files": {
+        "bag.vive": "bag.vive",
+        "source.vive": "source-policy.vive",
+        "policy.vive": "policy.vive"
+      }
+    },
+    {
+      "id": "P04-public-policy-while",
+      "client": "source-policy.vive",
+      "policy": "policy-while.vive",
+      "bag": "bag.vive",
+      "files": {
+        "bag.vive": "bag.vive",
+        "source.vive": "source-policy.vive",
+        "policy.vive": "policy-while.vive"
+      }
+    },
+    {
+      "id": "P05-policy-captured-endpoint",
+      "client": "source-policy.vive",
+      "policy": "policy-captured.vive",
+      "bag": "bag.vive",
+      "files": {
+        "bag.vive": "bag.vive",
+        "source.vive": "source-policy.vive",
+        "policy.vive": "policy-captured.vive"
+      }
+    },
+    {
+      "id": "P06-two-aliases-one-family",
+      "client": "source-policy.vive",
+      "policy": "policy-alias.vive",
+      "bag": "bag.vive",
+      "files": {
+        "bag.vive": "bag.vive",
+        "source.vive": "source-policy.vive",
+        "policy.vive": "policy-alias.vive"
+      }
+    }
+  ],
+  "refused": [
+    {
+      "id": "N01-consuming-continue",
+      "accepted": "P03-public-policy-count",
+      "file": "policy.vive",
+      "replace": [
+        [
+          "            Ok(_) => {}",
+          "            Ok(_) => { closed := b.release(numbers); continue; }"
+        ],
+        [
+          "        if guard { checked := Tiny(i); }\n",
+          ""
+        ]
+      ],
+      "anchor": "closed := b.release(numbers); continue;",
+      "token": "continue",
+      "expected": {
+        "code": "S_RESOURCE",
+        "message_contains": "loop control must preserve entry owner custody"
+      }
+    },
+    {
+      "id": "N02-count-index-write",
+      "accepted": "P03-public-policy-count",
+      "file": "policy.vive",
+      "replace": [
+        [
+          "    for i in 0..count {\n",
+          "    for i in 0..count {\n        i = 0;\n"
+        ]
+      ],
+      "anchor": "        i = 0;",
+      "token": "i",
+      "expected": {
+        "code": "S_CONTROL",
+        "message": "count iteration indices cannot be assigned"
+      }
+    },
+    {
+      "id": "N03-private-discard-access",
+      "accepted": "P03-public-policy-count",
+      "file": "policy.vive",
+      "replace": [
+        [
+          "b.push(numbers,seed)",
+          "b.discard(numbers)"
+        ]
+      ],
+      "anchor": "b.discard(numbers)",
+      "token": "b.discard",
+      "expected": {
+        "code": "S_VISIBILITY",
+        "message_contains": "private"
+      }
+    },
+    {
+      "id": "N04-foreign-operation-binding",
+      "accepted": "P03-public-policy-count",
+      "file": "policy.vive",
+      "append": "\nforge(edit numbers:b.Numbers,item:b.Item)->Result[b.Done,b.Refused] = vector_push[word];\n",
+      "anchor": "forge(edit numbers:",
+      "token": "forge",
+      "expected": {
+        "code": "S_VISIBILITY",
+        "message_contains": "only bag may bind"
+      }
+    },
+    {
+      "id": "N05-unused-invalid-imported-body",
+      "accepted": "P03-public-policy-count",
+      "file": "policy.vive",
+      "append": "\nunused()->b.Done { return missing_code; }\n",
+      "anchor": "return missing_code;",
+      "token": "missing_code",
+      "expected": {
+        "code": "S_NAME",
+        "message_contains": "unbound name missing_code"
+      }
+    },
+    {
+      "id": "N06-while-nominal-neighbor",
+      "accepted": "P04-public-policy-while",
+      "file": "policy.vive",
+      "extra": "other.vive",
+      "replace": [
+        [
+          "import bag as b;",
+          "import bag as b;\nimport other;"
+        ]
+      ],
+      "append": "\nunused_mismatch(edit owner:b.Numbers,value:b.Item)->Result[other.Done,other.Refused] {\n    return other.push(owner,other.Item(value));\n}\n",
+      "anchor": "other.push(owner,other.Item(value))",
+      "token": "owner",
+      "expected": {
+        "code": "S_TYPE",
+        "message_contains": "other.Numbers"
+      }
+    }
+  ],
+  "runtime": [
+    {
+      "id": "H01-zero-trips",
+      "accepted": "P03-public-policy-count",
+      "inputs": [
+        0,
+        7,
+        0,
+        1
+      ],
+      "deny_allocation": -1,
+      "semantic": {
+        "helper_result": [
+          "Ok",
+          0
+        ],
+        "pushed_prefix": [],
+        "drained": [],
+        "owner": "retained through helper then consumed by explicit release"
+      },
+      "reference": {
+        "status": "returned",
+        "words": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "allocation_attempts": 0,
+        "elements_held": 0,
+        "fault": null
+      },
+      "native": {
+        "status": "returned",
+        "words": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "allocation_attempts": 0,
+        "requested_bytes": [],
+        "successful_allocations": 0,
+        "released_blocks": 0,
+        "live_blocks": 0
+      },
+      "reused_history_from": "surface/tests/collections/counted/modules/CASES.json#H01-zero-trips"
+    },
+    {
+      "id": "H02-three-sevens",
+      "accepted": "P03-public-policy-count",
+      "inputs": [
+        3,
+        7,
+        0,
+        0
+      ],
+      "deny_allocation": -1,
+      "semantic": {
+        "helper_result": [
+          "Ok",
+          0
+        ],
+        "pushed_prefix": [
+          7,
+          7,
+          7
+        ],
+        "drained": [
+          7,
+          7,
+          7
+        ],
+        "owner": "retained through helper then consumed by explicit release"
+      },
+      "reference": {
+        "status": "returned",
+        "words": [
+          0,
+          21,
+          7,
+          3
+        ],
+        "allocation_attempts": 1,
+        "elements_held": 0,
+        "fault": null
+      },
+      "native": {
+        "status": "returned",
+        "words": [
+          0,
+          21,
+          7,
+          3
+        ],
+        "allocation_attempts": 1,
+        "requested_bytes": [
+          32
+        ],
+        "successful_allocations": 1,
+        "released_blocks": 1,
+        "live_blocks": 0
+      },
+      "reused_history_from": "surface/tests/collections/counted/modules/CASES.json#H02-three-sevens"
+    },
+    {
+      "id": "H03-growth-refusal-retains-prefix-error-zero",
+      "accepted": "P03-public-policy-count",
+      "inputs": [
+        3,
+        7,
+        1,
+        0
+      ],
+      "deny_allocation": 1,
+      "semantic": {
+        "helper_result": [
+          "Err",
+          0
+        ],
+        "pushed_prefix": [
+          7
+        ],
+        "drained": [
+          7
+        ],
+        "owner": "same owner and original allocation survive refused growth, consumed once by explicit release",
+        "no_retry": true
+      },
+      "reference": {
+        "status": "returned",
+        "words": [
+          2,
+          7,
+          7,
+          1
+        ],
+        "allocation_attempts": 2,
+        "elements_held": 0,
+        "fault": null
+      },
+      "native": {
+        "status": "returned",
+        "words": [
+          2,
+          7,
+          7,
+          1
+        ],
+        "allocation_attempts": 2,
+        "requested_bytes": [
+          8,
+          16
+        ],
+        "successful_allocations": 1,
+        "released_blocks": 1,
+        "live_blocks": 0
+      },
+      "reused_history_from": "surface/tests/collections/counted/modules/CASES.json#H03-growth-refusal-retains-prefix-error-zero"
+    },
+    {
+      "id": "H04-first-growth-refusal-error-zero",
+      "accepted": "P03-public-policy-count",
+      "inputs": [
+        3,
+        7,
+        0,
+        0
+      ],
+      "deny_allocation": 0,
+      "semantic": {
+        "helper_result": [
+          "Err",
+          0
+        ],
+        "pushed_prefix": [],
+        "drained": [],
+        "owner": "empty owner retained through helper then consumed by explicit release",
+        "no_retry": true
+      },
+      "reference": {
+        "status": "returned",
+        "words": [
+          2,
+          0,
+          0,
+          0
+        ],
+        "allocation_attempts": 1,
+        "elements_held": 0,
+        "fault": null
+      },
+      "native": {
+        "status": "returned",
+        "words": [
+          2,
+          0,
+          0,
+          0
+        ],
+        "allocation_attempts": 1,
+        "requested_bytes": [
+          32
+        ],
+        "successful_allocations": 0,
+        "released_blocks": 0,
+        "live_blocks": 0
+      },
+      "reused_history_from": "surface/tests/collections/counted/modules/CASES.json#H04-first-growth-refusal-error-zero"
+    },
+    {
+      "id": "H05-trap-after-partial-insertion",
+      "accepted": "P03-public-policy-count",
+      "inputs": [
+        3,
+        7,
+        0,
+        1
+      ],
+      "deny_allocation": -1,
+      "semantic": {
+        "helper_result": null,
+        "prefix_before_trap": [
+          7,
+          7
+        ],
+        "drained": null,
+        "owner": "caller trap cleanup consumes owner via private discard",
+        "trap_site": "Tiny(i) at i=1",
+        "prefix_telemetry": "not directly emitted by existing observer"
+      },
+      "reference": {
+        "status": "trap",
+        "words": [],
+        "allocation_attempts": 1,
+        "elements_held": 0,
+        "fault": null
+      },
+      "native": {
+        "status": "trap",
+        "words": [],
+        "allocation_attempts": 1,
+        "requested_bytes": [
+          32
+        ],
+        "successful_allocations": 1,
+        "released_blocks": 1,
+        "live_blocks": 0
+      },
+      "physical_outputs": [
+        987654321,
+        987654322,
+        987654323,
+        987654324
+      ],
+      "reused_history_from": "surface/tests/collections/counted/modules/CASES.json#H05-trap-after-partial-insertion"
+    },
+    {
+      "id": "H06-endpoint-captured-before-body-write",
+      "accepted": "P05-policy-captured-endpoint",
+      "inputs": [
+        3,
+        7,
+        0,
+        0
+      ],
+      "deny_allocation": -1,
+      "semantic": {
+        "helper_result": [
+          "Ok",
+          0
+        ],
+        "pushed_prefix": [
+          7,
+          7,
+          7
+        ],
+        "drained": [
+          7,
+          7,
+          7
+        ],
+        "count_parameter_after_first_body_write": 0,
+        "owner": "retained through helper then consumed by explicit release"
+      },
+      "reference": {
+        "status": "returned",
+        "words": [
+          0,
+          21,
+          7,
+          3
+        ],
+        "allocation_attempts": 1,
+        "elements_held": 0,
+        "fault": null
+      },
+      "native": {
+        "status": "returned",
+        "words": [
+          0,
+          21,
+          7,
+          3
+        ],
+        "allocation_attempts": 1,
+        "requested_bytes": [
+          32
+        ],
+        "successful_allocations": 1,
+        "released_blocks": 1,
+        "live_blocks": 0
+      },
+      "explicit_control": {
+        "accepted": "P04-public-policy-while",
+        "file": "policy.vive",
+        "replace_once": [
+          "    while i < bound {\n",
+          "    while i < bound {\n        count = 0;\n"
+        ]
+      },
+      "reused_history_from": "surface/tests/collections/counted/modules/CASES.json#H06-endpoint-captured-before-body-write"
+    }
+  ],
+  "output_sentinel": [
+    987654321,
+    987654322,
+    987654323,
+    987654324
+  ],
+  "limits": [
+    "sole opaque Numbers family and vector word provider in admitted count graphs",
+    "one retained-edit owner in count helper; public operations only",
+    "no native owning export, caller-owned loop, scopes/hosts/operations, owning results or multiple count families/providers",
+    "captured X3 declaration metadata is historical; no real-provider/runtime/native claim from component tests",
+    "existing bag while helper intentionally retained unchanged; only importing helper adds new count syntax"
+  ],
+  "reference": "surface/tests/collections/vector/Reference.lean",
+  "reference_blob": "feb0219f49073015a38a17113385f517eb8a93a1",
+  "observer": "surface/tests/collections/vector/observer.c",
+  "observer_blob": "31e72c22b7bc07acd89eeb94f4cfa1252c05d97b"
+}

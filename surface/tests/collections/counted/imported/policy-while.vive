@@ -1,0 +1,17 @@
+module policy;
+import bag as b;
+domain Tiny = 0..0;
+
+pub fill(edit numbers:b.Numbers, count:b.Count, seed:b.Item, guard:Bool) -> Result[b.Done,b.Refused] {
+    bound:b.Count := count;
+    i:b.Count := 0;
+    while i < bound {
+        match b.push(numbers,seed) {
+            Ok(_) => {}
+            Err(code) => { return Err(code); }
+        }
+        if guard { checked := Tiny(i); }
+        i = i + 1;
+    }
+    return Ok(0);
+}
