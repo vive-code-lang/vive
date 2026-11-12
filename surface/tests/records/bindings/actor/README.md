@@ -30,3 +30,11 @@ The actor measures a concrete vector-side-effect discriminator once its ordinary
 baseline is verified. It is not a universal call-count theorem and must not be
 credited from the pure scalar rows. No compiler implementation read/run, Core
 build, shared write or commit; only literal replacement/JSON checks ran.
+
+A03 is a separately frozen, admitted wrong-policy control. duplicate-rhs.vive
+explicitly invokes tick twice, retains first.left and second.ready, drains two
+items and releases the owner. Its manual result is9 and Reference words[9],
+one allocation (both pushes fit the first four-word capacity), empty heap/no
+fault. The payload distinction8 versus9 was predicted before execution; it
+demonstrates this concrete repeated-effect discriminator, not a native call-count
+theorem. Original baseline/variant Sources and the15pure histories are unchanged.

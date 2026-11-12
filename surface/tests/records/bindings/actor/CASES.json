@@ -34,6 +34,14 @@
       },
       "qualification_order": 2,
       "requires": "A01 actual Source/Core/Reference/native baseline must pass first"
+    },
+    {
+      "id": "A03-admitted-wrong-duplicate-policy",
+      "files": {
+        "source.vive": "duplicate-rhs.vive"
+      },
+      "qualification_order": 3,
+      "requires": "baseline qualification first; valid Source control intentionally repeats effect"
     }
   ],
   "behaviors": [
@@ -80,6 +88,29 @@
         "elements_held": 0,
         "fault": null
       }
+    },
+    {
+      "id": "A03-two-pushes-observable",
+      "accepted": "A03-admitted-wrong-duplicate-policy",
+      "inputs": [
+        7,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 9,
+        "physical_output": 9
+      },
+      "expected_reference": {
+        "status": "returned",
+        "words": [
+          9
+        ],
+        "allocation_attempts": 1,
+        "elements_held": 0,
+        "fault": null
+      },
+      "interpretation": "positive admission/runtime control for wrong policy, not a refused program; observed payload differs from one-evaluation8"
     }
   ],
   "manual_reasoning": {
