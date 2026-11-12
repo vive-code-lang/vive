@@ -96,7 +96,10 @@ class HostCaptures(unittest.TestCase):
         for row in self.cases['refused']:
             with self.subTest(case=row['id']),self.assertRaises(Diagnostic) as caught:
                 with self.checked(source_for(row)):pass
-            self.assertEqual(caught.exception.code,row['proposed_code'])
+            # Indexed initialization is promoted separately; this original full
+            # recipe still indexes its selected Row as a slice afterwards.
+            expected = 'S_TYPE' if row['id'] == 'N03-indexed-initializer' else row['proposed_code']
+            self.assertEqual(caught.exception.code,expected)
 
     def test_missing_or_malformed_schema_cannot_initialize_a_capture(self):
         for row in self.cases['authority_controls']:
