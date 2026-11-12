@@ -1,0 +1,144 @@
+{
+  "status": "POST-FREEZE ADDITIVE; source-reasoned; all execution UNRUN",
+  "source": "owner-prefix.vive",
+  "constraint": "existing two-owner ordinary caller budget only; transfer consumes newer/innermost owner and preserves older caller custody",
+  "runtime": [
+    {
+      "id": "A01-prefix-success",
+      "inputs": [
+        1,
+        7,
+        1,
+        0
+      ],
+      "deny_allocation": -1,
+      "replace_once": [],
+      "reference": {
+        "status": "returned",
+        "words": [
+          0,
+          14,
+          0,
+          0
+        ],
+        "allocation_attempts": 2,
+        "elements_held": 0,
+        "fault": null
+      },
+      "native": {
+        "status": "returned",
+        "words": [
+          0,
+          14,
+          0,
+          0
+        ],
+        "allocation_attempts": 2,
+        "requested_bytes": [
+          8,
+          8
+        ],
+        "successful_allocations": 2,
+        "released_blocks": 2,
+        "live_blocks": 0
+      }
+    },
+    {
+      "id": "A02-prefix-helper-error-zero",
+      "inputs": [
+        1,
+        7,
+        1,
+        1
+      ],
+      "deny_allocation": -1,
+      "replace_once": [],
+      "reference": {
+        "status": "returned",
+        "words": [
+          2,
+          7,
+          0,
+          0
+        ],
+        "allocation_attempts": 2,
+        "elements_held": 0,
+        "fault": null
+      },
+      "native": {
+        "status": "returned",
+        "words": [
+          2,
+          7,
+          0,
+          0
+        ],
+        "allocation_attempts": 2,
+        "requested_bytes": [
+          8,
+          8
+        ],
+        "successful_allocations": 2,
+        "released_blocks": 2,
+        "live_blocks": 0
+      }
+    },
+    {
+      "id": "A03-prefix-helper-preterminal-trap",
+      "inputs": [
+        1,
+        7,
+        1,
+        0
+      ],
+      "deny_allocation": -1,
+      "replace_once": [
+        [
+          "    value:Item := 0;",
+          "    checked := Tiny(seed);\n    value:Item := 0;"
+        ]
+      ],
+      "reference": {
+        "status": "trap",
+        "words": [],
+        "allocation_attempts": 2,
+        "elements_held": 0,
+        "fault": null
+      },
+      "native": {
+        "status": "trap",
+        "words": [],
+        "allocation_attempts": 2,
+        "requested_bytes": [
+          8,
+          8
+        ],
+        "successful_allocations": 2,
+        "released_blocks": 2,
+        "live_blocks": 0
+      },
+      "physical_outputs": [
+        987654321,
+        987654322,
+        987654323,
+        987654324
+      ]
+    }
+  ],
+  "public_body_negative": {
+    "source": "import-public-take.vive",
+    "files": [
+      "ownerlib.vive"
+    ],
+    "expected": {
+      "code": "S_RESOURCE",
+      "origin": "ownerlib.vive"
+    },
+    "reason": "public resource and public signature types are valid; ordinary Source take body remains private-only even across Graph linking"
+  },
+  "limits": [
+    "input count=1 is a fixed observer-compatible cohort input; this caller pushes one value per owner without count iteration",
+    "no new live-owner budget, providers, anchored loans, pending views or owning results",
+    "allocator totals alone do not prove which cleanup actor ran or reveal complete intermediate transcript"
+  ]
+}

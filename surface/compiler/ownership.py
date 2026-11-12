@@ -125,9 +125,16 @@ def check_ownership(checked, *, failure_site=None, entry_observer=None, single_o
                     profile(live, node, produced=owner_duties(node.type.root().name), helper=bool(live))
                 callee = checked.functions.get(node.value)
                 if callee is not None and callee.body is not None:
-                    for arg, kind in zip(node.children, callee.parameter_types):
-                        if kind.root().name in checked.resources and arg.binding not in live:
+                    for arg, kind, (param, _) in zip(node.children, callee.parameter_types, callee.params):
+                        if kind.root().name not in checked.resources:
+                            continue
+                        if arg.binding not in live:
                             error('helper owner is unavailable or already consumed', arg)
+                        if (callee.name not in checked.operation_functions and
+                                callee.modes.get(param.text) == 'take'):
+                            if arg.binding != live[-1]:
+                                error('consume the innermost live owner first', arg)
+                            live = live[:-1]
         if node.kind == 'propagate' and live != expected_exit:
             if failure_site is None or not failure_site(fn, node, live, expected_exit):
                 error('propagation can abandon a live owner; finalize explicitly first', node)
@@ -225,7 +232,8 @@ def check_ownership(checked, *, failure_site=None, entry_observer=None, single_o
             if operation_body:
                 bindings = {b.name: b for b in entry}
                 entry = tuple(bindings[n] for n in checked.operation_parameters[fn.name])
-            expected_exit = tuple(b for b in entry if b.type.root().name in checked.operation_roots) if operation_body else entry
+            expected_exit = (tuple(b for b in entry if b.type.root().name in checked.operation_roots) if operation_body
+                             else tuple(b for b in entry if fn.modes.get(b.name) != 'take'))
             profile(entry, fn)
             statements(fn.body, entry)
     if profile_violations:

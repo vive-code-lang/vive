@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.107 / contract 118.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.108 / contract 119.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This document defines **Surface S0**, a complete candidate for discussion and conformance work. The **scalar-0** development compiler implements the bounded subset below through checked Core; the broader grammar remains a candidate, not a production syntax freeze. The root numeric frontend remains a separate executable research control. Core's implemented profiles are specified in the [companion Core specification](../../core/spec/SPEC.md).
@@ -58,7 +58,7 @@ The bounded Result extension admits `Result[A,B]` results when both payloads are
 
 The named-outcome extension implements closed nominal `sum` declarations whose alternatives carry zero to three scalar payloads. It supports contextual construction, exact-contract forwarding, independent local copies, whole-value assignment and exhaustive matching under S-OUTCOME-001 through S-OUTCOME-004. Both callable strategies publish a declaration-order tag followed by enough words for the largest alternative; inactive words are zero. Scalar standalone clients may consume an outcome helper, while standalone entries with outcome inputs or results remain unsupported. Explicit public copyable inputs follow S-OUTCOME-006. Private copyable outcome parameters follow S-OUTCOME-005, with exact inference under S-INFER-002. A helper MUST NOT share an alternative name of its own outcome return type, including `Ok` or `Err` for a Result; rename such a helper. Existing scalar helper names and domain conversions keep their contextual meaning.
 
-Signed/wider domains, division/remainder, general generics, inferred or unit results, recursion, general resource/concurrency constructs, general host views, traversal, Wasm and general module linking are unsupported in this profile. S-MODULE-001 and S-MODULE-002 admit bounded domain/scalar/copyable-outcome imports; S-MODULE-003 adds private resource bindings through one explicit checked Core provider, with public resource interfaces separately admitted by S-MODULE-005; imported owner transitions remain excluded. S-LIBRARY-001 separately admits an experimental explicit Core word-library binding for callable emission. S-OWNER-001 extends that path with one opaque synchronous owner, explicit ordinary finalization and generated modeled-trap cleanup. S-OWNER-002 adds immediately matched private calls that consume an owner and return one on both exits; S-OWNER-003 additionally supports a retained input on refusal. S-OWNER-004 permits one explicitly retained owner in private Surface helper bodies; S-OWNER-005 permits loops whose continuing edges retain entry custody. S-OWNER-012 permits bounded failure bindings with explicit error precedence in private resource modules. S-LIBRARY-002
+Signed/wider domains, division/remainder, general generics, inferred or unit results, recursion, general resource/concurrency constructs, general host views, traversal, Wasm and general module linking are unsupported in this profile. S-MODULE-001 and S-MODULE-002 admit bounded domain/scalar/copyable-outcome imports; S-MODULE-003 adds private resource bindings through one explicit checked Core provider, with public resource interfaces separately admitted by S-MODULE-005; imported owner transitions remain excluded. S-LIBRARY-001 separately admits an experimental explicit Core word-library binding for callable emission. S-OWNER-001 extends that path with one opaque synchronous owner, explicit ordinary finalization and generated modeled-trap cleanup. S-OWNER-002 adds immediately matched private calls that consume an owner and return one on both exits; S-OWNER-003 additionally supports a retained input on refusal. S-OWNER-004 permits one explicit retained or consumed owner in private Surface helper bodies; S-OWNER-005 permits loops whose continuing edges retain entry custody. S-OWNER-012 permits bounded failure bindings with explicit error precedence in private resource modules. S-LIBRARY-002
 adds explicit private word instances with finalizer-derived buffer or opaque
 nominal storage; general Surface generics remain unsupported. A checked scalar subset does not claim all S0 contracts. Bounds are implementation limits, not new source types: 64 KiB source, 8,192 lexical tokens, 32 nested blocks, 48 recursive expression-parser levels, 64 semantic expression levels, 64 private-outcome discovery passes, 12 call levels, 128 inline expansions, 256 generated slots and 8,192 generated body lines. Oversized literals also reject. The Core reference step budget and external process timeouts remain separate limits.
 
@@ -893,7 +893,7 @@ matches unless a binding selects S-OWNER-012. All continuing branches MUST agree
 may consume and return while another branch retains its own live path. A live
 owner cannot leave its acquisition arm, be assigned, be passed to an unrestricted
 Surface function, or survive an ordinary caller return or `?` propagation.
-S-OWNER-004 separately permits private retained-owner helpers. A consuming call may
+S-OWNER-004 separately permits private retained/consuming owner helpers. A consuming call may
 precede such a return. Short-circuit paths cannot disagree about consumption.
 S-OWNER-005 permits loops that retain entry custody. Direct acquisition inside a
 loop and helper calls hiding an acquisition while a caller owner is live remain
@@ -1012,17 +1012,36 @@ from later returned-payload guard holdouts. No Core instruction or public ABI ch
 A later [combined retained-input replay](../../docs/spec/results/surface-retained-core-43d8.json) used the exact `8c8a9d89` Surface/Core source composition with the existing qualified `43d8fa02` Core tools. GCC 13 passed 60 reference and 180 native observations across the base and returned-payload guard corpora, both emission strategies and O0/O2/sanitizers, with source/authority refusals and edit controls retained. This postimplementation check supplements the original source-pinned evidence; it adds no compiler build, general native proof or timing claim.
 
 <a id="s-owner-004"></a>
-**S-OWNER-004 - Private helpers retain an explicit owner.** A private Surface
-body may declare exactly one opaque owner parameter with `edit`. Its nominal
+**S-OWNER-004 - Private helpers declare explicit owner custody.** A private Surface
+body may declare exactly one opaque owner parameter with `edit` or `take`. Its nominal
 MUST satisfy the existing ordinary, nongeneric, opaque and unanchored conditions.
-The source binding MUST remain available on every ordinary return. The helper
+For `edit`, the source binding MUST remain available on every ordinary return. The helper
 may invoke admitted retained Core operations and other private `edit` helpers,
 but MUST NOT consume, copy, assign, replace or return the owner, nor acquire a
 second simultaneous owner. S-MODULE-005 separately admits public module-only retained-owner helpers.
-Inferred owner parameters, private `take` bodies, owner-valued returns and
-general loans remain unsupported. Inference MUST NOT introduce an owner input
+Inferred owner parameters, owner-valued returns and general loans remain
+unsupported. Inference MUST NOT introduce an owner input
 after these explicit access and helper-arity checks.
 Loops with a retained owner follow S-OWNER-005.
+
+A private ordinary `take` body MUST settle its one input on every ordinary exit,
+including `Err(0)`. All argument expressions, snapshots and contract guards run
+before transfer; an argument trap leaves responsibility with the caller. After
+transfer the helper owns modeled-trap cleanup. A trap before explicit settlement
+invokes that input's selected finalizer once; a trap after settlement MUST NOT
+invoke it again. The caller MUST NOT reuse the transferred binding on either
+ordinary outcome. Only the innermost live owner may be transferred; older caller
+custody remains with the caller. Existing acquiring-helper restrictions remain.
+
+This extension admits only ordinary synchronous unanchored resource inputs and
+copyable nonowner inputs/results. It grants no pending/view-duty contract, owning
+return, public consuming Source body or native owner transport. Complete lexical
+visibility MUST remain available after linking; erasing public flags cannot grant
+private admission. Existing bodyless public provider operations remain valid.
+Shared lowering consumes the take-owner formal on both ordinary and private-trap
+exits while retaining scalar inputs. Its selected finalizer stays authoritative;
+no Core operation or public word ABI changes. The [take-helper corpus](../tests/resources/take-helpers/README.md)
+records finite Source/Reference/native evidence and its observation limits.
 
 ```vive
 relay(edit h:ExitResource) -> Result[Value,Code] {
@@ -1035,10 +1054,10 @@ evaluation and independent snapshots. The owner actual MUST name an available
 owner binding; it is not copied into a word slot. Its position may differ from
 the scalar and outcome parameters. Existing acyclic-call and compiler budgets
 apply. Ordinary errors, including `Err(0)`, remain outcome data. Exact-error `?`
-inside the helper may return its ordinary error while retaining the input owner;
+inside an `edit` helper may return its ordinary error while retaining the input owner;
 it does not grant propagation past an owning caller's unfinished responsibility.
 
-Shared lowering uses a typed Core formal live on both normal and private trap
+For `edit`, shared lowering uses a typed Core formal live on both normal and private trap
 exits. A modeled Surface trap propagates with custody retained; the owning
 caller invokes its selected terminal handler once and publishes no public
 outputs. The helper MUST NOT finalize that input on its trap edge. Inline
@@ -1046,7 +1065,7 @@ lowering aliases the same owner slot and reaches the equivalent caller cleanup.
 An argument trap occurs before entering the callee. A returned ordinary outcome
 leaves finalization and error combination to the caller's explicit source.
 
-The source ban on consuming or replacing an input is stronger than a signature
+For `edit`, the source ban on consuming or replacing an input is stronger than a signature
 merely reporting a live nominal on both exits. Query occupancy alone does not
 prove physical identity or unchanged contents inside a provider operation.
 The [helper corpus](../tests/resources/helpers/README.md) reuses the thirteen

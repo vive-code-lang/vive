@@ -71,7 +71,22 @@ class Checked:
                                     (library is not None and library.experimental_byte_views))
         module, domains, functions = parser.parse()
         from .count_iteration import groups_for_parser, preflight as preflight_counts
-        count_resources = preflight_counts(groups_for_parser(module, domains, functions, parser), source_profile)
+        # A new consuming body needs original source visibility even after the
+        # linker has hidden module-only/public owner signatures from host APIs.
+        taking = [fn for fn in functions.values() if fn.body is not None and any(
+            fn.modes.get(name) == 'take' and isinstance(kind, str) and kind in parser.resources and
+            parser.resources[kind] is not None for name, kind in fn.annotations.items())]
+        groups = groups_for_parser(module, domains, functions, parser,
+            required_token=taking[0].token if taking else None)
+        if taking:
+            taking_names = {fn.name for fn in taking}
+            for group in groups:
+                if group.public is None:
+                    fail('S_RESOURCE', 'consuming helpers require complete parsed visibility', taking[0].token)
+                for fn in group.functions.values():
+                    if fn.name in taking_names and fn.name in group.public:
+                        fail('S_RESOURCE', 'ordinary consuming helper bodies must remain private', fn.token)
+        count_resources = preflight_counts(groups, source_profile)
         from .projection_catalog import expand as expand_projections
         expand_projections(parser, functions, library)
         self._initialize_module(source, library, module, domains, functions, parser.sums,
@@ -161,8 +176,8 @@ class Checked:
                     elif kind.text in self.pending_resources:
                         if fn.public or mode != 'take':
                             fail('S_OPERATION', 'a pending duty requires private explicit take access', param)
-                    elif fn.public or mode not in ('edit', 'take') or (fn.body is not None and mode != 'edit'):
-                        fail('S_RESOURCE', 'private owner inputs require edit/take; Surface bodies support edit only', param)
+                    elif fn.public or (fn.body is not None and fn.module_only and mode == 'take') or mode not in ('edit', 'take'):
+                        fail('S_RESOURCE', 'private owner inputs require edit/take', param)
                     owners.append((param.text, kind.text, mode))
                     fn.parameter_types.append(Type(kind.text))
                 else:
@@ -177,8 +192,12 @@ class Checked:
                     fn.parameter_types.append(self.scalar_type(kind.text, kind) if kind else Type())
             if fn.body is not None:
                 from .operation_units import signature
-                if not signature(self, fn, owners) and len(owners) > 1:
-                    fail('S_RESOURCE', 'a Surface helper supports at most one retained owner', fn.token)
+                if not signature(self, fn, owners):
+                    if len(owners) > 1:
+                        fail('S_RESOURCE', 'a Surface helper supports at most one ordinary owner', fn.token)
+                    if any(mode == 'take' for _, _, mode in owners) and any(
+                            is_readonly_type(self, kind.root().name) for kind in fn.parameter_types):
+                        fail('S_RESOURCE', 'ordinary consuming helpers require copyable nonowner inputs', fn.token)
             if fn.body is None:
                 if fn.name in self.operation_sinks:
                     self.externals[fn.name] = self.operation_sinks[fn.name]

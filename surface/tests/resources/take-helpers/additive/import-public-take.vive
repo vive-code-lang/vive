@@ -1,0 +1,8 @@
+module client;
+import ownerlib as o;
+pub run(count:o.Count,seed:o.Item,capacity:o.Count,guard:Bool)->Result[o.Item,o.Code] {
+    match o.acquire(capacity) {
+        Err(code) => { return Err(code); }
+        Ok(numbers) => { return o.finish(numbers,seed,guard); }
+    }
+}

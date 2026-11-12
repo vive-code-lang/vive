@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.107",
+  "edition": "0.1-draft.108",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 118,
+  "contract_revision": 119,
   "core_reviewed_commit": "48ee9ea173ce7321427f14081b182f074b37d02d",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -4980,6 +4980,14 @@
           "migration": "Historical N05 two-family S_RESOURCE profile refusal now reaches the preexisting N07 S_TYPE nominal obligation; original CASES unchanged."
         }
       }
+    },
+    "private_consuming_helpers": {
+      "rule": "S-OWNER-004",
+      "status": "implemented; focused Source and actual runtime checks passed",
+      "corpus": "surface/tests/resources/take-helpers/",
+      "scope": "One private ordinary synchronous take-owner body; copyable nonowner inputs/results; arguments guarded before transfer, helper cleanup afterward; existing public prototypes/edit/scalar/operation-unit contracts unchanged.",
+      "validation": "12 independent methods including separately post-freeze older-owner/public-body controls;8 original histories pass16 Reference/32 native;3 post-freeze prefix histories pass6 Reference/12 native.",
+      "limits": "No owning result/public consuming Source body/native owner transport/pending-view-duty widening; finite development checks, not native theorem or token/size/performance acceptance."
     }
   }
 }

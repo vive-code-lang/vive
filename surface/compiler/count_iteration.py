@@ -52,10 +52,10 @@ class ModulePartition:
     projections: tuple
 
 
-def groups_for_parser(module, domains, functions, parser):
+def groups_for_parser(module, domains, functions, parser, *, required_token=None):
     """Reconstruct complete current linked authority, never a cached approval."""
     token = next((n.token for fn in functions.values() for n in nodes(fn.body)
-                  if n.kind == 'for'), None)
+                  if n.kind == 'for'), required_token)
     # Older manually constructed Linked objects have no declaration partition.
     # With no count syntax, admission never consumes this new authority.
     if token is None or not hasattr(parser, 'count_authority'):

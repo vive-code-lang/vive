@@ -2,7 +2,7 @@
   "schema_version": 2,
   "layer": "Surface",
   "owner": "Shahzad team",
-  "phase": "s2-sequential-resource-families",
+  "phase": "s2-private-consuming-helpers",
   "implementation_status": "scalar-0-development-subset",
   "implemented_surface_features": [
     "bounded nonnegative nominal domains and Bool",
@@ -45,7 +45,8 @@
     "one scalar Result pattern inside a root-defined private resource scope, fresh final ordinary custody and shared8192 budgets (bounded Source/Core/Reference/native qualification)",
     "Count loops in defining-module opaque resource retained-edit helpers, with one canonical family/provider and revalidated complete linked declaration partitions (S-ITER-002 / S-MODULE-005).",
     "Ordinary retained-edit count helpers in importing modules over one canonical opaque resource family/provider; public operations and source-only owning APIs remain checked (S-ITER-002 / S-MODULE-005).",
-    "Sequential opaque resource families in count graphs under one provider and unchanged one-live-Source-owner limit, with per-family canonical binding authority (S-ITER-002 / S-MODULE-005)."
+    "Sequential opaque resource families in count graphs under one provider and unchanged one-live-Source-owner limit, with per-family canonical binding authority (S-ITER-002 / S-MODULE-005).",
+    "Private ordinary take-owner Source bodies with guarded pre-transfer argument evaluation, callee trap settlement, caller custody transfer and consumed shared Core exit masks (S-OWNER-004)."
   ],
   "entry_document": "surface/README.md",
   "plan": "surface/PLAN.md",
@@ -211,8 +212,8 @@
     "new_evidence_scope": "Finite standalone and callable scalar reference/native conformance; no new theorem, agent-token or deployment-win claim"
   },
   "specifications": {
-    "edition": "0.1-draft.107",
-    "contract_revision": 118,
+    "edition": "0.1-draft.108",
+    "contract_revision": 119,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
@@ -585,7 +586,7 @@
       "Broader resource/concurrency/host/native and complete deployment guarantees remain separate gates.",
       "Normal public promotion must use owned Git per-body/interface observations, preserving exact-byte association and selected Git/runtime trust; no custom normal identity algorithm."
     ],
-    "status": "#332 behavior/spec checks pass; private ordinary take-helper cases frozen privately; implementation next",
+    "status": "#333 consuming-helper implementation and focused checks pass; publishing",
     "published_checkpoint": "9fc49c822cf92b6b670654bf3198bb2b3cf294e1",
     "summary": "Real four-call inspection join and136-file retention are complete. Immutable evidence and bounded historical capsule code pass component controls: original9 pre-code methods plus3 post-review durability methods,56 refusal records and130 focused methods per Python mode. Storage/sync/reopen controls remain simulated. Real storage, actual inspection-to-capsule, public installation/CLI and full agent costs remain open.",
     "next_design": "surface/PLAN.md",
@@ -1027,6 +1028,13 @@
       "next": "Finish optimized regressions, paired draft107/contract118 and focused publication",
       "limits": "One live Source owner remains mandatory; no simultaneous owners/new providers/scopes/host/operation widening. Historical N05 profile diagnostic explicitly adopted as nominal S_TYPE; original CASES retained.",
       "baseline": "separate pre-change P02:14 Reference/28 native at c89b3687e"
+    },
+    "private_consuming_helpers": {
+      "issue": "https://github.com/vive-code-lang/vive/issues/333",
+      "packet": "surface/tests/resources/take-helpers/README.md",
+      "frozen_commit": "b9e3fba8a801059ae68a829ae08772591025450c",
+      "status": "12 Source methods, original16 Reference/32 native and additive6 Reference/12 native pass;183 existing operation tests pass; prior158-method regression failure fixed by preserving signature priority",
+      "next": "Publish cohesive feature, then continue module-level consuming policies; batch broad audits/evidence at stable milestones"
     }
   },
   "history": {

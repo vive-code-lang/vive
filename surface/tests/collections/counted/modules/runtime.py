@@ -35,7 +35,9 @@ try:
    ident=item['id'];
    if args.baseline and ident!='P02-explicit-while-control':continue
    folder=O/(strategy+'-'+ident);folder.mkdir()
-   files=item.get('files', {'bag.vive':item['bag'],'source.vive':item['client']})
+   if 'files' in item:files=item['files']
+   elif 'source' in item:files={'source.vive':item['source']}
+   else:files={'bag.vive':item['bag'],'source.vive':item['client']}
    for name, source in files.items():
     shutil.copyfile(P/source,folder/name)
    histories=[h for h in packet['runtime'] if h['accepted']==ident]

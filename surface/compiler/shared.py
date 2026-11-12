@@ -15,33 +15,42 @@ class ProcedureEmitter(Emitter):
     def call(self, node, env, result):
         if node.value in self.checked.externals:
             return super().call(node, env, result)
-        actuals = []
+        actuals, arguments = [], []
         # Distinct snapshots preserve left-to-right order and Core's alias rules.
         for child in node.children:
             if is_byte_type(self.checked,child.type.root().name):
                 from .byte_calls import actual
-                actuals.append(actual(self,child,env));continue
+                value = actual(self,child,env)
+                actuals.append(value); arguments.append(value); continue
             if is_word_span_type(self.checked, child.type.root().name) or isinstance(child.type.root().name, HostType):
-                actuals.append(env[child.binding]); continue
+                actuals.append(env[child.binding]); arguments.append(env[child.binding]); continue
             if child.type.root().name in self.checked.resources:
-                actuals.append(env[child.binding]); continue
+                actuals.append(env[child.binding]); arguments.append(env[child.binding]); continue
             if isinstance(child.type.root().name, OutcomeType):
                 values = self.result_value(child, env)
                 snapshots = tuple(self.slot() for _ in values)
                 self.copy_result(snapshots, values, child.token)
-                actuals.extend(snapshots); continue
+                actuals.extend(snapshots); arguments.append(snapshots); continue
             value = self.expression(child, env)
             snapshot = self.slot()
             self.emit(f'set {snapshot} {value}', child.token)
-            actuals.append(snapshot)
+            actuals.append(snapshot); arguments.append(snapshot)
+        fn = self.checked.functions[node.value]
+        taken = self.taken_owner(fn, arguments)
+        failure = self.trap
+        if taken is not None:
+            self.guard_call_inputs(fn, arguments)
+            failure = self.owner_traps[taken[0]][1]
         done = self.label()
         outputs = result if isinstance(result, tuple) else (result,)
         if self.lazy_locals:
             # Preserve the existing live-output helper ABI after argument snapshots.
             for slot in outputs:
                 self.emit(f'set {slot} 0', node.token)
-        self.emit(f'call {self.names[node.value]} {" ".join([*actuals, *outputs])} -> {done} {self.trap}', node.token)
+        self.emit(f'call {self.names[node.value]} {" ".join([*actuals, *outputs])} -> {done} {failure}', node.token)
         self.mark(done)
+        if taken is not None:
+            self.trap = failure
 
     def procedure(self, fn, entry, private=False):
         outputs = (self.result, *(self.slot() for _ in range(fn.result.width - 1))) if isinstance(fn.result, OutcomeType) else (self.result,)
@@ -51,6 +60,15 @@ class ProcedureEmitter(Emitter):
                                (kind.root().name if kind.root().name in self.checked.resources else 'word'))
                      for kind in fn.parameter_types]
         values = [slot for arg in arguments for slot in (arg if isinstance(arg, tuple) else (arg,))]
+        taken = self.taken_owner(fn, arguments)
+        if taken is not None:
+            owner, nominal = taken
+            cleanup, ready, outer = self.label(), self.label(), self.trap
+            self.emit(f'jump {ready}', fn.token)
+            self.owner_cleanup(owner, nominal, cleanup, outer, fn.token)
+            self.mark(ready)
+            self.owner_traps[owner] = (cleanup, outer)
+            self.trap = cleanup
         if entry:
             self.guard_outcome_inputs(fn, arguments)
         self.function(fn, arguments, outputs if isinstance(fn.result, OutcomeType) else self.result)
@@ -70,8 +88,9 @@ class ProcedureEmitter(Emitter):
                       if isinstance(kind.root().name, HostType)}
         formal = [*[f'{"val " if slot in host_slots else ""}{slot}:{self.slot_types[slot]}' for slot in values],
                   *[f'{slot}{"?" if entry else ""}:word' for slot in outputs]]
-        success = ' '.join([*values, *outputs])
-        failure = ' '.join(values if entry else [*values, *outputs]) or '-'
+        retained = [value for value in values if taken is None or value != taken[0]]
+        success = ' '.join([*retained, *outputs])
+        failure = ' '.join(retained if entry else [*retained, *outputs]) or '-'
         visibility = 'private ' if private else ''
         prefix = [f'{visibility}proc {self.names[fn.name]} in {" ".join(formal)} ok {success} err {failure}']
         if scratch:

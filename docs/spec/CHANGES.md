@@ -1,5 +1,18 @@
 # Specification changes
 
+## Draft 108, contract 119 — private consuming helpers
+
+S-OWNER-004 admits private ordinary take-owner bodies with one synchronous owner
+and copyable nonowner inputs/results. Argument evaluation/guards precede transfer;
+the helper settles its owner on normal/refused returns and modeled traps. Older
+caller custody remains separate. Linked lexical visibility remains checked.
+Existing edit helpers, public provider prototypes and pending/view-duty paths
+retain their contracts. Core consumed-input exit masks already support this;
+VC-002/004/012/018 review requires no Core code/schema/ABI/source-lock change.
+Public consuming Source bodies, owning results and native owner exports remain
+excluded. Existing source remains compatible; bodyless public release operations
+and prior public-private-signature diagnostic priority are preserved.
+
 ## Draft 107, contract 118 — sequential opaque families
 
 S-ITER-002/S-MODULE-005 now permit several canonical opaque resource families

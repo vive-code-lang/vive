@@ -1,14 +1,23 @@
-# Private consuming helper contract
+# Private consuming Source helpers
 
-Independent Source/cases frozen before implementation. The private `finish`
-helper takes one ordinary synchronous owner, settles it, then returns scalar
-success or legitimate error zero. Existing private edit/prototype behavior and
-native owning exports remain unchanged. No count/scopes/host/pending-duty or
-owning-result widening is proposed.
+A private ordinary helper can take one synchronous owner, explicitly settle it,
+and return a scalar/copyable outcome. Success and legitimate error zero both
+consume the input. Argument traps precede transfer; afterward the helper owns
+modeled-trap cleanup. Calls transfer only the innermost owner, preserving older
+caller custody. Public consuming Source bodies and native owner exports remain
+excluded; existing edit and provider-prototype behavior is unchanged.
 
-The four literal Sources, five misuse recipes and eight manual histories cover
-normal/refused settlement, return without settlement, duplicate settlement,
-caller use after transfer, nominal identity, unused invalid bodies, argument
-traps before transfer and helper traps before/after terminal settlement. Inputs
-and four-word Report preserve the existing observer shape; actual runtime
-compatibility remains to be tested by Root. All execution is UNRUN at this freeze.
+Four Sources, five refusal recipes and eight manual histories were frozen before
+implementation at b9e3fba8a. The [additive](additive/) caller-prefix/public-body
+controls are post-freeze. [RESULTS.md](RESULTS.md) records actual behavior and the
+[standalone metadata correction](STANDALONE-ADDENDUM.md).
+
+```sh
+.venv/bin/python -B -m unittest surface.tests.component.test_take_helpers
+.venv/bin/python -B surface/tests/collections/counted/modules/runtime.py /tmp/vive-take --packet surface/tests/resources/take-helpers --lake /path/to/lake
+```
+
+This uses the existing four-input/four-output allocator observer. Run with a fresh
+output directory. The Source/Reference/native checks cover settlement, transfer,
+traps before/after terminal operations and caller use after consuming calls;
+allocator totals do not establish exact cleanup actors or pointer identity.

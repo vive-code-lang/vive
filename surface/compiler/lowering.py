@@ -163,6 +163,24 @@ class Emitter:
                     self.mark(done)
         return result
 
+    def taken_owner(self, fn, arguments):
+        """An admitted ordinary body transfers one explicit unanchored input."""
+        if fn.body is None or fn.name in self.checked.operation_functions:
+            return None
+        for (parameter, _), kind, value in zip(fn.params, fn.parameter_types, arguments):
+            if kind.root().name in self.checked.resources and fn.modes.get(parameter.text) == 'take':
+                return value, kind.root().name
+        return None
+
+    def guard_call_inputs(self, fn, arguments):
+        # All expression snapshots already exist; a trap here still belongs to
+        # the caller. Private consuming helpers receive ownership only afterward.
+        self.guard_outcome_inputs(fn, arguments)
+        for (token, _), kind, value in zip(fn.params, fn.parameter_types, arguments):
+            name = kind.root().name
+            if name not in self.checked.resources and not isinstance(name, OutcomeType):
+                self.guard(value, name, token)
+
     def call(self, node, env, result):
         args = []
         for child in node.children:

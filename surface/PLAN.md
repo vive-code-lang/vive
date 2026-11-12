@@ -312,6 +312,15 @@ S_TYPE obligation; old predictions remain unchanged. No full agent-cost gain is
 claimed. Next execute the already planned private consuming-helper slice so
 resource clients can factor complete drain/finalize policies using `take`.
 
+The [private consuming-helper slice](tests/resources/take-helpers/README.md)
+now factors complete ordinary drain/finalize policy using existing `take` syntax.
+Argument guards precede transfer; the helper owns settlement afterward. Existing
+edit/prototype/operation-unit paths remain distinct. Frozen and post-freeze
+caller-prefix histories pass separately through actual Core/Reference/native
+execution. Public consuming bodies and owning-result helper transport remain
+unimplemented. Compare complete helper/client/provider costs against equally
+factored Core before any compression claim.
+
 The latest bounded [projection-group trial](tests/projection-catalog/accounting/README.md)
 is implemented and independently qualified. Fresh Source/explicit/Core controls
 pass 115 Reference/230 native observations over 23 histories. Group Source costs

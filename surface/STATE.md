@@ -58,6 +58,19 @@ syntax. Independent cases are being prepared before implementation. Preserve
 argument-trap-before-transfer ordering, exactly-once helper cleanup, consumed
 Core formals on both exits and unchanged pending/view-duty profiles.
 
+## Private consuming helpers — #333
+
+Private ordinary `take` bodies now transfer one owner after argument guards,
+consume it on all ordinary returns and own their modeled-trap cleanup. Shared
+Core masks consume only the taking formal. The eight frozen histories pass
+16 Reference/32 native; three post-freeze caller-prefix histories pass6/12.
+Twelve Source methods pass, including imported-public-body refusal. Existing
+public release prototypes and diagnostic priority are preserved after two
+regressions were found/fixed. [Results](tests/resources/take-helpers/RESULTS.md).
+Paired draft108/contract119 passes without Core code/schema/ABI/source-lock change.
+Keep implementing with focused checks; batch broad audits/evidence at stable
+milestones. All cases/code remain recoverable through small Conventional Commits.
+
 ## Current work
 
 The public custody inspection route is unfinished. The

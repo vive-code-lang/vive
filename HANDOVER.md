@@ -84,29 +84,27 @@ facts, whole-agent minimum2× costs and full deployment parity remain open.
 
 ## 6. Current checkpoint
 
-#332 implementation is ready: sequential opaque families under one live Source
-owner, complete linked authority and distinct nominal/finalizer identities.
-Thirteen independent Source methods and133 prior methods pass per Python mode.
-Count runtime passes14 Reference/28 native observations; its pre-change while
-control separately passes14/28. Read the [results](surface/tests/collections/counted/sequential/RESULTS.md).
-Paired draft107/contract118 passes, with no Core code/ABI/source-lock change.
-Raw receipts are retained locally for a batched stable-checkpoint publication.
+#332 sequential families are published at `aedf4b043`, with no Core code/ABI
+change. #333's independent take-helper packet is frozen at `b9e3fba8a`.
+The implementation now passes12 Source methods,16 Reference/32 native original
+observations, and separate6 Reference/12 native older-caller observations.
+183 prior operation-unit methods pass. Existing public release prototypes and
+private-signature diagnostic priority were preserved after two regressions.
+Paired draft108/contract119 passes; Core source lock remains unchanged.
+Read [take-helper results](surface/tests/resources/take-helpers/RESULTS.md).
 
 ## 7. Active next step
 
-Implement private ordinary consuming Source helper bodies with existing `take`.
-The independent packet is being frozen privately; preserve its cases in Git
-before implementation. One synchronous ordinary owner, existing copyable inputs
-and scalar/Result outputs, no owning returns/public native owner transport or
-pending/view-duty widening. Argument traps occur before transfer; after transfer
-the helper owns cleanup. Test early unsettled return, duplicate settlement,
-caller use after take, before/after-terminal traps and legitimate error zero.
-Shared Core exit masks must consume the owner on both ordinary exits while
-retaining edit/scalar inputs. Leave existing acquiring-helper restrictions intact.
+Publish the private ordinary take-helper feature with mandatory tests/specs in
+one cohesive Conventional Commit. Keep public consuming bodies, owning returns,
+pending/view-duty and native owner transport outside the implemented contract.
+Then continue the planned reusable resource/module work from independent cases.
 
-Keep small Conventional Commits. Run focused correctness/full-flow checks during
-implementation; batch broader audits and raw evidence publication at stable
-milestones, per the owner's latest instruction. Continue across checkpoints.
+The owner directs implementation first, focused correctness checks as code
+changes, and broader audits/evidence publication in batches at stable milestones.
+Persistent ignored receipts are under the machine-local resource-helper checkpoint;
+source, tests and state remain in Git. Do not replay completed historical audits.
+Continue across checkpoints; no user pause or further permission is required.
 
 ## 8. Where everything lives
 
