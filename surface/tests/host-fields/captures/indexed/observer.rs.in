@@ -1,0 +1,51 @@
+#![allow(dead_code)]
+#![deny(unsafe_op_in_unsafe_fn)]
+use std::{cell::Cell,rc::Rc};
+mod generated{include!("generated-observed.rs");}
+#[derive(Clone,Copy)]struct Event{kind:u8,value:u64}
+struct Trace{events:Cell<[Event;6]>,count:Cell<usize>,mode:u8}
+impl Trace{
+ fn reset(&self){self.events.set([Event{kind:0,value:0};6]);self.count.set(0);}
+ fn record(&self,kind:u8,value:u64){let n=self.count.get();assert!(n<6,"trace overflow");let mut e=self.events.get();e[n]=Event{kind,value};self.events.set(e);self.count.set(n+1);}
+ fn json(&self)->String{let mut out=Vec::new();for e in self.events.get().into_iter().take(self.count.get()){
+  let name=match e.kind{1=>"Store.rows",2=>"Store.mirrors",3=>"Store.child",4=>"Row.value",5=>"Row.ready",6=>"Twin.value",7=>"Twin.ready",_=>panic!("event")};
+  let text=if self.mode==1&&e.kind==1{format!("{}={}",name,if e.value==0{"A"}else{"B"})}else if self.mode!=0&&e.kind==4{format!("{}={}",name,e.value)}else if self.mode==2&&e.kind==5{format!("{}={}",name,e.value==1)}else{name.to_owned()};
+  out.push(format!("\"{}\"",text));
+ }format!("[{}]",out.join(","))}
+}
+#[derive(Clone,Copy)]struct LeafData{value:u64,ready:bool,dynamic:bool,sequence:[u64;2]}
+struct Row{data:LeafData,cursor:Cell<usize>,trace:Rc<Trace>}
+struct Twin{data:LeafData,trace:Rc<Trace>}
+struct Store{rows:Vec<Row>,alternate_rows:Vec<Row>,mirrors:Vec<Twin>,child:Row,rows_calls:Cell<usize>,trace:Rc<Trace>}
+struct Binding;
+impl generated::Host for Binding{
+ type Store=Store;
+ fn store_rows<'call>(x:&'call Store)->&'call[Row]{
+  if x.trace.mode==1{let n=x.rows_calls.get();assert!(n<2,"Root rows selection exhausted");x.rows_calls.set(n+1);x.trace.record(1,n as u64);if n==0{&x.rows}else{&x.alternate_rows}}
+  else{x.trace.record(1,0);&x.rows}
+ }
+ fn store_mirrors<'call>(x:&'call Store)->&'call[Twin]{x.trace.record(2,0);&x.mirrors}
+ fn store_child<'call>(x:&'call Store)->&'call Row{x.trace.record(3,0);&x.child}
+ type Row=Row;
+ fn row_value<'call>(x:&'call Row)->u64{let v=if x.data.dynamic{let n=x.cursor.get();assert!(n<2,"leaf sequence exhausted");x.cursor.set(n+1);x.data.sequence[n]}else{x.data.value};x.trace.record(4,v);v}
+ fn row_ready<'call>(x:&'call Row)->bool{x.trace.record(5,u64::from(x.data.ready));x.data.ready}
+ type Twin=Twin;
+ fn twin_value<'call>(x:&'call Twin)->u64{x.trace.record(6,x.data.value);x.data.value}
+ fn twin_ready<'call>(x:&'call Twin)->bool{x.trace.record(7,u64::from(x.data.ready));x.data.ready}
+}
+struct Case{n:u64,mode:u8,rows:&'static[LeafData],alternates:&'static[LeafData],mirrors:&'static[LeafData],child:LeafData}
+const CASES:&[Case]=&[
+@CASES@
+];
+fn make_row(d:LeafData,t:&Rc<Trace>)->Row{Row{data:d,cursor:Cell::new(0),trace:t.clone()}}
+fn same(a:&LeafData,b:&LeafData)->bool{a.value==b.value&&a.ready==b.ready&&a.sequence==b.sequence}
+fn main(){
+ let i:usize=std::env::args().nth(1).expect("index").parse().expect("numeric index");let c=&CASES[i];let trace=Rc::new(Trace{events:Cell::new([Event{kind:0,value:0};6]),count:Cell::new(0),mode:c.mode});
+ let store=Store{rows:c.rows.iter().map(|d|make_row(*d,&trace)).collect(),alternate_rows:c.alternates.iter().map(|d|make_row(*d,&trace)).collect(),mirrors:c.mirrors.iter().map(|d|Twin{data:*d,trace:trace.clone()}).collect(),child:make_row(c.child,&trace),rows_calls:Cell::new(0),trace:trace.clone()};
+ let reset=||{trace.reset();store.rows_calls.set(0);for r in store.rows.iter().chain(store.alternate_rows.iter()){r.cursor.set(0);}store.child.cursor.set(0);};
+ reset();let safe=generated::evaluate::<Binding>(&store,c.n);let safe_trace=trace.json();
+ reset();let(ok,word)=generated::observe_raw::<Binding>(&store,c.n);let raw_trace=trace.json();
+ let unchanged=store.rows.len()==c.rows.len()&&store.rows.iter().zip(c.rows).all(|(a,b)|same(&a.data,b))&&store.alternate_rows.len()==c.alternates.len()&&store.alternate_rows.iter().zip(c.alternates).all(|(a,b)|same(&a.data,b))&&store.mirrors.len()==c.mirrors.len()&&store.mirrors.iter().zip(c.mirrors).all(|(a,b)|same(&a.data,b))&&same(&store.child.data,&c.child);
+ let value=match safe{Some(v)=>v.to_string(),None=>"null".to_owned()};
+ println!("{{\"safe\":{{\"ok\":{},\"value\":{}}},\"raw\":{{\"ok\":{},\"word\":{}}},\"safe_trace\":{},\"raw_trace\":{},\"unchanged_projected_input\":{}}}",safe.is_some(),value,ok,word,safe_trace,raw_trace,unchanged);
+}
