@@ -1,0 +1,272 @@
+{
+  "schema": "public-source-record-proposal/1",
+  "status": "proposal; Root contract adoption pending; all execution UNRUN",
+  "entry": "run",
+  "accepted": [
+    {
+      "id": "P01-public-source-records",
+      "files": {
+        "source.vive": "source.vive",
+        "shapes.vive": "shapes.vive"
+      }
+    }
+  ],
+  "refused": [
+    {
+      "id": "N01-export-private-domain",
+      "file": "shapes.vive",
+      "append": "\ndomain Secret = 0..17;\npub record Invalid { value:Secret; }\n",
+      "expected": {
+        "code": "S_VISIBILITY",
+        "reason": "unused public record exposes private numeric field contract"
+      }
+    },
+    {
+      "id": "N02-export-private-child",
+      "file": "shapes.vive",
+      "append": "\npub record Invalid { child:Hidden; }\n",
+      "expected": {
+        "code": "S_VISIBILITY",
+        "reason": "unused public record exposes private nested record contract"
+      }
+    },
+    {
+      "id": "N03-foreign-same-shape-nominal",
+      "file": "source.vive",
+      "extra_files": {
+        "other.vive": "other.vive"
+      },
+      "replace_once": [
+        [
+          "import shapes as sh;",
+          "import shapes as sh;\nimport other as peer;"
+        ],
+        [
+          "    saved:sh.Pair := sh.copy(original);",
+          "    foreign := peer.Pair(sh.Count(n),flag);\n    saved:sh.Pair := sh.copy(foreign);"
+        ]
+      ],
+      "expected": {
+        "code": "S_TYPE",
+        "reason": "other.Pair is not shapes.Pair although both fields have identical canonical shapes.Count/Bool contracts"
+      }
+    },
+    {
+      "id": "N04-private-helper-stays-private",
+      "file": "source.vive",
+      "replace_once": [
+        [
+          "sh.copy(original)",
+          "sh.hidden(original)"
+        ]
+      ],
+      "expected": {
+        "code": "S_VISIBILITY",
+        "reason": "public record values do not grant access to a private helper with an otherwise matching signature"
+      }
+    },
+    {
+      "id": "N05-private-constructor-stays-private",
+      "file": "source.vive",
+      "replace_once": [
+        [
+          "    original := sh.Pair(sh.Count(n),flag);",
+          "    original := sh.Hidden(0);"
+        ]
+      ],
+      "expected": {
+        "code": "S_VISIBILITY",
+        "reason": "new pub record access does not expose private Hidden constructor"
+      }
+    },
+    {
+      "id": "N06-private-public-function-contract",
+      "file": "shapes.vive",
+      "append": "\npub expose(value:Hidden)->Pair { return Pair(0,false); }\n",
+      "expected": {
+        "code": "S_VISIBILITY",
+        "reason": "public Source record helper inputs must themselves be public; no private record export"
+      }
+    }
+  ],
+  "behaviors": [
+    {
+      "id": "B01-empty-values",
+      "source": "source.vive",
+      "inputs": [
+        0,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 0,
+        "physical_output": 0
+      },
+      "accepted": "P01-public-source-records",
+      "reused_from": "surface/tests/records/CASES.json#B01-empty-values"
+    },
+    {
+      "id": "B02-snapshot-ready",
+      "source": "source.vive",
+      "inputs": [
+        7,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 8,
+        "physical_output": 8
+      },
+      "accepted": "P01-public-source-records",
+      "reused_from": "surface/tests/records/CASES.json#B02-snapshot-ready"
+    },
+    {
+      "id": "B03-snapshot-not-ready",
+      "source": "source.vive",
+      "inputs": [
+        7,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 7,
+        "physical_output": 7
+      },
+      "accepted": "P01-public-source-records",
+      "reused_from": "surface/tests/records/CASES.json#B03-snapshot-not-ready"
+    },
+    {
+      "id": "B04-count-boundary",
+      "source": "source.vive",
+      "inputs": [
+        17,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 18,
+        "physical_output": 18
+      },
+      "accepted": "P01-public-source-records",
+      "reused_from": "surface/tests/records/CASES.json#B04-count-boundary"
+    },
+    {
+      "id": "B05-constructor-narrowing-trap",
+      "source": "source.vive",
+      "inputs": [
+        18,
+        0
+      ],
+      "expected": {
+        "status": "trap",
+        "value": null,
+        "physical_output": 987654321
+      },
+      "first_failure": "argument1 Count(n) in run",
+      "ordering_observation": "requires first-failing-site Source/Core observation; native failure alone insufficient",
+      "accepted": "P01-public-source-records",
+      "reused_from": "surface/tests/records/CASES.json#B05-constructor-narrowing-trap"
+    }
+  ],
+  "observer": "surface/tests/records/observer.c",
+  "abi": {
+    "inputs": [
+      "shapes.Wide",
+      "Bool"
+    ],
+    "word_outputs": 1,
+    "sentinel": 987654321
+  },
+  "selected_source_api": {
+    "copy": {
+      "parameters": [
+        [
+          "value",
+          "shapes.Pair"
+        ]
+      ],
+      "result": "shapes.Pair",
+      "surface_only": true,
+      "records": {
+        "shapes.Pair": [
+          [
+            "left",
+            "shapes.Count"
+          ],
+          [
+            "ready",
+            "Bool"
+          ]
+        ]
+      },
+      "domains": {
+        "shapes.Count": [
+          0,
+          17
+        ]
+      }
+    },
+    "wrap": {
+      "parameters": [
+        [
+          "value",
+          "shapes.Pair"
+        ]
+      ],
+      "result": "shapes.Bundle",
+      "surface_only": true,
+      "records": {
+        "shapes.Pair": [
+          [
+            "left",
+            "shapes.Count"
+          ],
+          [
+            "ready",
+            "Bool"
+          ]
+        ],
+        "shapes.Bundle": [
+          [
+            "item",
+            "shapes.Pair"
+          ],
+          [
+            "bonus",
+            "shapes.Count"
+          ]
+        ]
+      },
+      "domains": {
+        "shapes.Count": [
+          0,
+          17
+        ]
+      }
+    }
+  },
+  "native_record_entry_refusals": {
+    "module": "shapes.vive",
+    "functions": [
+      "make",
+      "copy",
+      "wrap",
+      "unwrap"
+    ],
+    "code": "S_ENTRY",
+    "reason": "record inputs/results remain Source-only; existing scalar caller ABI is unchanged"
+  },
+  "compatibility_review": {
+    "old_case": "surface/tests/records/CASES.json#N06-public-record-input",
+    "preserve_old_code": "S_UNSUPPORTED",
+    "proposed_new_code": "S_VISIBILITY",
+    "admission": "still refused: private Pair cannot enter public helper signature; deliberate diagnostic adoption required"
+  },
+  "limits": [
+    "private helpers/records unchanged; all public Source record inputs/results explicit",
+    "public fields Bool/publicnumeric or same-module public acyclicrecord only; no foreign record-valued field",
+    "five original scalar behavior rows explicitly reused, not new independent histories",
+    "no native record ABI/Corerecordprototype/outcome/owner/loan/host/generic/fieldmutation widening",
+    "proposed diagnostic/API conventions require Root adoption before harness/implementation; no compiler-derived expectations"
+  ]
+}
