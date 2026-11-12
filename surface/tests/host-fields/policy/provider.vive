@@ -1,0 +1,15 @@
+import ../../../../core/bench/defradb-ordering/host.vive
+
+proc read_condition_desc in val condition:Condition result?:word ok = result err =
+  locals desc:bool
+  field desc condition Condition.desc
+  bool-word result desc
+  return ok
+end
+
+proc read_index_desc in val indexed:IndexField result?:word ok = result err =
+  locals desc:bool
+  field desc indexed IndexField.desc
+  bool-word result desc
+  return ok
+end

@@ -1,0 +1,20 @@
+module host_direction_accessors;
+pub domain Direction = 1..2;
+sum BitRead { Err, Ok(Bool) }
+read_condition_desc(view condition:host Condition)->BitRead;
+read_index_desc(view indexed:host IndexField)->BitRead;
+
+pub run(view condition:host Condition,view indexed:host IndexField)->Direction {
+    first := false;
+    match read_condition_desc(condition) {
+        Ok(value) => { first = value; }
+        Err => { return 1; }
+    }
+    second := false;
+    match read_index_desc(indexed) {
+        Ok(value) => { second = value; }
+        Err => { return 1; }
+    }
+    if first != second { return 2; }
+    return 1;
+}

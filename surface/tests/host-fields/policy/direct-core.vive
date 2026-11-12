@@ -1,0 +1,11 @@
+import provider.vive
+
+proc core_run in val condition:Condition val indexed:IndexField result?:word ok = result err =
+  locals first:bool second:bool delta:bool bit:word
+  field first condition Condition.desc
+  field second indexed IndexField.desc
+  bool-xor delta first second
+  bool-word bit delta
+  add result bit 1
+  return ok
+end

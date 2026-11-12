@@ -1,0 +1,9 @@
+module host_direction;
+pub domain Direction = 1..2;
+
+pub run(view condition:host Condition,view indexed:host IndexField)->Direction {
+    first := condition.desc;
+    second := indexed.desc;
+    if first != second { return 2; }
+    return 1;
+}

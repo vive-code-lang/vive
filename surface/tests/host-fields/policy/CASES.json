@@ -1,0 +1,380 @@
+{
+  "schema": "host-direction-policy/1",
+  "status": "independent input freeze; all new Source/Core/runtime checks UNRUN",
+  "entry": "run",
+  "core_entry": "core_run",
+  "provider": "provider.vive",
+  "source_origins": {
+    "behavior": {
+      "path": "surface/tests/host-ordering/behavior.json",
+      "revision": "4dcb3af2d02ac2090bcb9884f1c1d957494a746a"
+    },
+    "host": {
+      "path": "core/bench/defradb-ordering/host.vive",
+      "reviewed_existing_pin": "062c7bfb846537c8f4d7c13666584d65e45c7fb6"
+    },
+    "source_policy": {
+      "path": "surface/tests/host-ordering/algorithm/source.vive",
+      "revision": "871d511da16cdbb4324d32387585447828d2b322"
+    }
+  },
+  "api": {
+    "profile": "scalar-0-readonly-host",
+    "domains": {
+      "Direction": [
+        1,
+        2
+      ]
+    },
+    "functions": {
+      "run": {
+        "parameters": [
+          [
+            "condition",
+            {
+              "host": "Condition"
+            }
+          ],
+          [
+            "indexed",
+            {
+              "host": "IndexField"
+            }
+          ]
+        ],
+        "result": "Direction",
+        "access": {
+          "condition": "view",
+          "indexed": "view"
+        }
+      }
+    }
+  },
+  "host_schema": [
+    {
+      "name": "Condition",
+      "fields": [
+        {
+          "name": "fields",
+          "type": {
+            "kind": "host-slice",
+            "element": {
+              "kind": "str"
+            }
+          }
+        },
+        {
+          "name": "desc",
+          "type": {
+            "kind": "bool"
+          }
+        }
+      ],
+      "hostView": true
+    },
+    {
+      "name": "IndexField",
+      "fields": [
+        {
+          "name": "name",
+          "type": {
+            "kind": "str"
+          }
+        },
+        {
+          "name": "desc",
+          "type": {
+            "kind": "bool"
+          }
+        }
+      ],
+      "hostView": true
+    }
+  ],
+  "behaviors": [
+    {
+      "id": "one-ascending-forward",
+      "reuse": {
+        "path": "surface/tests/host-ordering/behavior.json",
+        "revision": "4dcb3af2d02ac2090bcb9884f1c1d957494a746a",
+        "case": "one-ascending-forward",
+        "status": "explicitly reused original direction history, not a new independent blind value"
+      },
+      "original_order": {
+        "conditions": [
+          {
+            "fields": [
+              "a"
+            ],
+            "desc": false
+          }
+        ]
+      },
+      "original_index": {
+        "fields": [
+          {
+            "name": "a",
+            "desc": false
+          }
+        ]
+      },
+      "condition": {
+        "fields": [
+          "a"
+        ],
+        "desc": false
+      },
+      "indexed": {
+        "name": "a",
+        "desc": false
+      },
+      "expected": {
+        "status": "returned",
+        "value": 1
+      },
+      "expected_reference": {
+        "ok": true,
+        "words": [
+          1
+        ]
+      },
+      "expected_native": {
+        "safe": {
+          "ok": true,
+          "value": 1
+        },
+        "raw": {
+          "ok": true,
+          "word": 1
+        }
+      },
+      "expected_callback_trace": [
+        "Condition.desc",
+        "IndexField.desc"
+      ]
+    },
+    {
+      "id": "ascending-request-descending-index",
+      "reuse": {
+        "path": "surface/tests/host-ordering/behavior.json",
+        "revision": "4dcb3af2d02ac2090bcb9884f1c1d957494a746a",
+        "case": "ascending-request-descending-index",
+        "status": "explicitly reused original direction history, not a new independent blind value"
+      },
+      "original_order": {
+        "conditions": [
+          {
+            "fields": [
+              "a"
+            ],
+            "desc": false
+          }
+        ]
+      },
+      "original_index": {
+        "fields": [
+          {
+            "name": "a",
+            "desc": true
+          }
+        ]
+      },
+      "condition": {
+        "fields": [
+          "a"
+        ],
+        "desc": false
+      },
+      "indexed": {
+        "name": "a",
+        "desc": true
+      },
+      "expected": {
+        "status": "returned",
+        "value": 2
+      },
+      "expected_reference": {
+        "ok": true,
+        "words": [
+          2
+        ]
+      },
+      "expected_native": {
+        "safe": {
+          "ok": true,
+          "value": 2
+        },
+        "raw": {
+          "ok": true,
+          "word": 2
+        }
+      },
+      "expected_callback_trace": [
+        "Condition.desc",
+        "IndexField.desc"
+      ]
+    },
+    {
+      "id": "one-descending-forward",
+      "reuse": {
+        "path": "surface/tests/host-ordering/behavior.json",
+        "revision": "4dcb3af2d02ac2090bcb9884f1c1d957494a746a",
+        "case": "one-descending-forward",
+        "status": "explicitly reused original direction history, not a new independent blind value"
+      },
+      "original_order": {
+        "conditions": [
+          {
+            "fields": [
+              "a"
+            ],
+            "desc": true
+          }
+        ]
+      },
+      "original_index": {
+        "fields": [
+          {
+            "name": "a",
+            "desc": true
+          }
+        ]
+      },
+      "condition": {
+        "fields": [
+          "a"
+        ],
+        "desc": true
+      },
+      "indexed": {
+        "name": "a",
+        "desc": true
+      },
+      "expected": {
+        "status": "returned",
+        "value": 1
+      },
+      "expected_reference": {
+        "ok": true,
+        "words": [
+          1
+        ]
+      },
+      "expected_native": {
+        "safe": {
+          "ok": true,
+          "value": 1
+        },
+        "raw": {
+          "ok": true,
+          "word": 1
+        }
+      },
+      "expected_callback_trace": [
+        "Condition.desc",
+        "IndexField.desc"
+      ]
+    },
+    {
+      "id": "descending-request-ascending-index",
+      "reuse": {
+        "path": "surface/tests/host-ordering/behavior.json",
+        "revision": "4dcb3af2d02ac2090bcb9884f1c1d957494a746a",
+        "case": "descending-request-ascending-index",
+        "status": "explicitly reused original direction history, not a new independent blind value"
+      },
+      "original_order": {
+        "conditions": [
+          {
+            "fields": [
+              "a"
+            ],
+            "desc": true
+          }
+        ]
+      },
+      "original_index": {
+        "fields": [
+          {
+            "name": "a",
+            "desc": false
+          }
+        ]
+      },
+      "condition": {
+        "fields": [
+          "a"
+        ],
+        "desc": true
+      },
+      "indexed": {
+        "name": "a",
+        "desc": false
+      },
+      "expected": {
+        "status": "returned",
+        "value": 2
+      },
+      "expected_reference": {
+        "ok": true,
+        "words": [
+          2
+        ]
+      },
+      "expected_native": {
+        "safe": {
+          "ok": true,
+          "value": 2
+        },
+        "raw": {
+          "ok": true,
+          "word": 2
+        }
+      },
+      "expected_callback_trace": [
+        "Condition.desc",
+        "IndexField.desc"
+      ]
+    }
+  ],
+  "proposal_only_wrong_policy": {
+    "status": "authored unexecuted informed control, Root selects qualification separately",
+    "source": "candidate.vive",
+    "replace_once": [
+      [
+        "    first := condition.desc;",
+        "    first := condition.desc;\n    if !first { return 1; }"
+      ]
+    ],
+    "expected_values_in_behavior_order": [
+      1,
+      1,
+      1,
+      2
+    ],
+    "expected_traces_in_behavior_order": [
+      [
+        "Condition.desc"
+      ],
+      [
+        "Condition.desc"
+      ],
+      [
+        "Condition.desc",
+        "IndexField.desc"
+      ],
+      [
+        "Condition.desc",
+        "IndexField.desc"
+      ]
+    ],
+    "discriminator": "false/true asymmetric original row expects2 but this admitted wrong policy predicts1 and skips IndexField.desc callback"
+  },
+  "constraints": [
+    "actual imported public nominal schemas, no substitute host shapes",
+    "two incoming roots only; no Source derived-child argument authority",
+    "two correct-policy callbacks in declaration order; no correct-policy skipped reads",
+    "no Core/compiler ABI or scope widening",
+    "Source/Core/native qualification and exact costs unrun"
+  ]
+}
