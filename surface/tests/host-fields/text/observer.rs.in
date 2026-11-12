@@ -1,0 +1,56 @@
+#![allow(dead_code)]
+#![deny(unsafe_op_in_unsafe_fn)]
+use std::{cell::Cell,rc::Rc};
+mod generated{include!("generated-observed.rs");}
+#[derive(Clone,Copy)]struct Event{kind:u8,choice:usize}
+struct Trace{events:Cell<[Event;4]>,count:Cell<usize>,dynamic:bool}
+impl Trace{
+ fn reset(&self){self.events.set([Event{kind:0,choice:0};4]);self.count.set(0);}
+ fn record(&self,kind:u8,choice:usize){let n=self.count.get();assert!(n<4,"trace overflow");let mut e=self.events.get();e[n]=Event{kind,choice};self.events.set(e);self.count.set(n+1);}
+ fn json(&self,names:&[String])->String{let mut out=Vec::new();for e in self.events.get().into_iter().take(self.count.get()){
+  let label=match e.kind{1=>"Order.conditions",2=>"Condition.fields",3=>"Index.fields",4=>"IndexField.name",5=>"Condition.desc",6=>"IndexField.desc",_=>panic!("event")};
+  let text=if self.dynamic&&e.kind==4{format!("{}={}",label,names[e.choice])}else{label.to_owned()};out.push(format!("\"{}\"",text));
+ }format!("[{}]",out.join(","))}
+}
+struct Condition{fields:Vec<String>,desc:bool,trace:Rc<Trace>}
+struct Order{conditions:Vec<Condition>,trace:Rc<Trace>}
+struct IndexField{name:String,desc:bool,alternates:Vec<String>,cursor:Cell<usize>,trace:Rc<Trace>}
+struct Index{fields:Vec<IndexField>,trace:Rc<Trace>}
+struct Binding;
+impl generated::Host for Binding{
+ type Order=Order;
+ fn order_conditions<'call>(x:&'call Order)->&'call[Condition]{x.trace.record(1,0);&x.conditions}
+ type Condition=Condition;
+ fn condition_fields<'call>(x:&'call Condition)->&'call[String]{x.trace.record(2,0);&x.fields}
+ fn condition_desc<'call>(x:&'call Condition)->bool{x.trace.record(5,0);x.desc}
+ type Index=Index;
+ fn index_fields<'call>(x:&'call Index)->&'call[IndexField]{x.trace.record(3,0);&x.fields}
+ type IndexField=IndexField;
+ fn indexfield_name<'call>(x:&'call IndexField)->&'call str{
+  if x.trace.dynamic{let n=x.cursor.get();assert!(n<x.alternates.len(),"name sequence exhausted");x.cursor.set(n+1);x.trace.record(4,n);&x.alternates[n]}
+  else{x.trace.record(4,0);&x.name}
+ }
+ fn indexfield_desc<'call>(x:&'call IndexField)->bool{x.trace.record(6,0);x.desc}
+}
+#[derive(Clone,Copy)]struct ConditionData{fields:&'static[&'static[u8]],desc:bool}
+#[derive(Clone,Copy)]struct FieldData{name:&'static[u8],desc:bool,alternates:&'static[&'static[u8]]}
+struct Case{i:u64,j:u64,conditions:&'static[ConditionData],fields:&'static[FieldData],dynamic:bool}
+const CASES:&[Case]=&[
+@CASES@
+];
+fn text(bytes:&[u8])->String{String::from_utf8(bytes.to_vec()).expect("manual valid UTF8 bytes")}
+fn main(){
+ let selected:usize=std::env::args().nth(1).expect("index").parse().expect("numeric index");let c=&CASES[selected];
+ let trace=Rc::new(Trace{events:Cell::new([Event{kind:0,choice:0};4]),count:Cell::new(0),dynamic:c.dynamic});
+ let order=Order{conditions:c.conditions.iter().map(|d|Condition{fields:d.fields.iter().map(|b|text(b)).collect(),desc:d.desc,trace:trace.clone()}).collect(),trace:trace.clone()};
+ let index=Index{fields:c.fields.iter().map(|d|IndexField{name:text(d.name),desc:d.desc,alternates:d.alternates.iter().map(|b|text(b)).collect(),cursor:Cell::new(0),trace:trace.clone()}).collect(),trace:trace.clone()};
+ let choices=if c.dynamic{&index.fields[0].alternates[..]}else{&[]};
+ trace.reset();for x in &index.fields{x.cursor.set(0);}
+ let safe=generated::evaluate::<Binding>(&order,&index,c.i,c.j);let safe_trace=trace.json(choices);
+ trace.reset();for x in &index.fields{x.cursor.set(0);}
+ let(ok,word)=generated::observe_raw::<Binding>(&order,&index,c.i,c.j);let raw_trace=trace.json(choices);
+ let unchanged=order.conditions.len()==c.conditions.len()&&order.conditions.iter().zip(c.conditions).all(|(a,b)|a.desc==b.desc&&a.fields.iter().map(|s|s.as_bytes()).eq(b.fields.iter().copied()))
+  &&index.fields.len()==c.fields.len()&&index.fields.iter().zip(c.fields).all(|(a,b)|a.name.as_bytes()==b.name&&a.desc==b.desc&&a.alternates.iter().map(|s|s.as_bytes()).eq(b.alternates.iter().copied()));
+ let value=match safe{Some(n)=>n.to_string(),None=>"null".to_owned()};
+ println!("{{\"safe\":{{\"ok\":{},\"value\":{}}},\"raw\":{{\"ok\":{},\"word\":{}}},\"safe_trace\":{},\"raw_trace\":{},\"unchanged_projected_input\":{}}}",safe.is_some(),value,ok,word,safe_trace,raw_trace,unchanged);
+}
