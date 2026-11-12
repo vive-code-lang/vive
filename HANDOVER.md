@@ -84,27 +84,33 @@ facts, whole-agent minimum2× costs and full deployment parity remain open.
 
 ## 6. Current checkpoint
 
-#332 sequential families are published at `aedf4b043`, with no Core code/ABI
-change. #333's independent take-helper packet is frozen at `b9e3fba8a`.
-The implementation now passes12 Source methods,16 Reference/32 native original
-observations, and separate6 Reference/12 native older-caller observations.
-183 prior operation-unit methods pass. Existing public release prototypes and
-private-signature diagnostic priority were preserved after two regressions.
-Paired draft108/contract119 passes; Core source lock remains unchanged.
-Read [take-helper results](surface/tests/resources/take-helpers/RESULTS.md).
+#332/#333/#334 are pushed and behavior gates pass. Latest code bdeb32766 exposes
+public Source-only consuming policies under closed contracts; S_ENTRY still
+rejects native owner transport. Specs draft109/contract120 pass without Core code,
+build, schema, ABI or source-lock changes. The [resource milestone](surface/tests/resources/MILESTONE-20261112.md)
+retains batched raw evidence:511 files restored/compared and saved rows checked.
+77 unit/166 focused resource methods pass; earlier183 operation tests remain
+separate. No broad historical audit or native theorem is claimed.
 
 ## 7. Active next step
 
-Publish the private ordinary take-helper feature with mandatory tests/specs in
-one cohesive Conventional Commit. Keep public consuming bodies, owning returns,
-pending/view-duty and native owner transport outside the implemented contract.
-Then continue the planned reusable resource/module work from independent cases.
+Integrate closed PRIVATE SCALAR RECORDS (SX-08/SF-007) from the independently
+frozen [Source contract/cases](surface/tests/records/README.md). Compiler agent
+works in private copies; test agent authors independent focused tests. Root owns
+integration/specs/actual Source→Core→Reference/native. No Core changes/builds.
 
-The owner directs implementation first, focused correctness checks as code
-changes, and broader audits/evidence publication in batches at stable milestones.
-Persistent ignored receipts are under the machine-local resource-helper checkpoint;
-source, tests and state remain in Git. Do not replay completed historical audits.
-Continue across checkpoints; no user pause or further permission is required.
+Numeric/Bool closed nominal products, positional declaration-order constructor
+as a development convention, read-only projection, local copy/wholeassignment,
+explicit private helper parameter/result snapshots. Scalar public entries keep
+existing ABI. No arbitrary permanent3fieldceiling; four-field discriminator uses
+existing budgets. Record imports, nested/owner/host/loan fields, generics, field
+assignment and public record transport remain deferred. Preserve record-free
+programs and complete context dependencies. First-failing guard-site evidence
+is separate; native failure/sentinel alone does not prove evaluation order.
+
+Keep small Conventional Commits. The owner directs implementation-first progress,
+focused correctness/full-flow checks, broad audits/evidence batched at stable
+milestones, and continuous work across checkpoints. No user pause is active.
 
 ## 8. Where everything lives
 

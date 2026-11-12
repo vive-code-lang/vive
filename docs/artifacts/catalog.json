@@ -1186,5 +1186,15 @@
       "source_revision": "1d29ac8c663d9852a787e3dd45d5ca4c239c1d41",
       "tag": "evidence-2026-11-05"
     }
+  ],
+  "resource-milestone": [
+    {
+      "asset": "surface-resource-milestone-20261112.tar.gz",
+      "bytes": 1097697,
+      "directory": ".research-cache/evidence/pattern-in-scope/resource-milestone-20261112",
+      "inventory": "docs/artifacts/inventories/resource-milestone-20261112.json",
+      "restore_format": "evidence-cache-v1",
+      "tag": "evidence-2026-11-05"
+    }
   ]
 }

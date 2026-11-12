@@ -81,6 +81,19 @@ methods pass optimized. [Guide](tests/resources/module-take/README.md).
 Draft109/contract120 passes without Core/ownership/emitter/ABI changes. Historical
 private-only refusal data is preserved with an explicit Source admission adoption.
 
+## Active scalar records
+
+Resource phases #332/#333/#334 are pushed. The [stable milestone](tests/resources/MILESTONE-20261112.md)
+retains one batched511-file release and77 unit/166 focused passes, with no target
+replay for archive checks. Broader historical audits were not rerun.
+
+[Scalar-record contract/cases](tests/records/README.md) are frozen before code:
+private nominal numeric/Bool fields, constructors/projections, local copies and
+whole assignment, explicit private helper snapshots. Compiler implementation is
+isolated; Root owns integration. No production syntax/layout/public record ABI
+freeze; first-failing guard-site qualification is explicitly separate. Existing
+imports/resources/host/pending graphs must retain their record-free behavior.
+
 ## Current work
 
 The public custody inspection route is unfinished. The
