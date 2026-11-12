@@ -1175,5 +1175,16 @@
       "source_revision": "c2f6ae7c970e93dd6b30d94112d42a7da6678215",
       "tag": "evidence-2026-11-05"
     }
+  ],
+  "count-imported": [
+    {
+      "asset": "surface-count-imported-20261112.tar.gz",
+      "bytes": 559784,
+      "directory": ".research-cache/evidence/pattern-in-scope/count-imported-20261112",
+      "inventory": "docs/artifacts/inventories/count-imported-20261112.json",
+      "restore_format": "evidence-cache-v1",
+      "source_revision": "1d29ac8c663d9852a787e3dd45d5ca4c239c1d41",
+      "tag": "evidence-2026-11-05"
+    }
   ]
 }

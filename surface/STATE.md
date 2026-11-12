@@ -36,8 +36,11 @@ pass normally and the combined 133 pass optimized. The actual provider/Core/
 Reference/native run passes20 Reference/40 native observations across both call
 strategies and O0/O2. [Results](tests/collections/counted/imported/RESULTS.md)
 preserve reused histories, the first map-assertion failure and exact corrected
-source origins. Finish draft 106 / contract 117 publication and retain raw receipts.
-No Core implementation/source-lock change or token/performance claim.
+source origins. Published at `9fc49c822`; draft 106 / contract 117 passes, and
+all 283 evidence files download/restore exactly with saved observations rechecked.
+No Core implementation/source-lock change or token/performance claim. Next
+review an independent proposal for strictly sequential use of two resource
+families under the existing one-live-owner limit; no broader admission is selected.
 
 ## Current work
 

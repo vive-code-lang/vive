@@ -302,6 +302,15 @@ Count-bearing owning callers, multiple families, scopes, operations and
 host/span mixtures remain excluded; broader admission needs its own behavioral
 contract, not removal of the profile preflight. Full task-cost gates remain open.
 
+Next investigate strictly sequential use of two distinct canonical families under
+the existing one-live-owner count limit. The global single-family restriction
+currently excludes even this composition. Freeze independent equal-layout
+nominal separation, first/second acquisition refusal, retained-edit refusal and
+trap-finalization histories before selecting an admission change. Keep multiple
+simultaneous owners, new providers, scopes and host/operation mixtures outside
+that proposal. This is broader resource composition, not a special SSH rule;
+no new support or performance result follows from this plan.
+
 The latest bounded [projection-group trial](tests/projection-catalog/accounting/README.md)
 is implemented and independently qualified. Fresh Source/explicit/Core controls
 pass 115 Reference/230 native observations over 23 histories. Group Source costs

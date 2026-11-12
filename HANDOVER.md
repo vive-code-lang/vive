@@ -89,7 +89,10 @@ sole opaque family/provider. Independent inputs are frozen at `1d29ac8c6`.
 12 new methods pass in both Python modes,121 existing methods pass normally and
 combined 133 pass optimized. Actual provider/Core/Reference/native checks pass 20
 Reference/40 native observations, reusing the six literal histories explicitly.
-Finish paired draft 106 / contract 117 publication and retained evidence. Core
+Published at `9fc49c822`; draft 106 / contract 117 passes. All 283 raw evidence
+files download/restore exactly; saved observations match the frozen packet.
+Next review independent strictly sequential two-family examples without widening
+the existing one-live-owner bound. No new admission change is selected. Core
 implementation/ABI/source lock are unchanged. Root checks Discord periodically;
 no continuous watcher or shared Git hold is running.
 
