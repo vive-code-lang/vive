@@ -1,0 +1,200 @@
+{
+  "schema": "module-take-independent-cases/1",
+  "status": "source-reasoned module-composition extension; all execution UNRUN",
+  "entry": "run",
+  "input_order": [
+    "count:ownerlib.Count",
+    "seed:ownerlib.Item",
+    "capacity:ownerlib.Count",
+    "guard:Bool"
+  ],
+  "accepted": [
+    {
+      "id": "P01-public-source-take-helper",
+      "files": {
+        "ownerlib.vive": "ownerlib.vive",
+        "source.vive": "source.vive"
+      }
+    },
+    {
+      "id": "P02-public-helper-preterminal-trap",
+      "files": {
+        "ownerlib.vive": "ownerlib-trap.vive",
+        "source.vive": "source.vive"
+      }
+    }
+  ],
+  "refused": [
+    {
+      "id": "N01-private-result-contract",
+      "positive": "P01-public-source-take-helper",
+      "file": "ownerlib.vive",
+      "replace_once": [
+        [
+          "domain Tiny = 0..0;",
+          "domain Tiny = 0..0;\ndomain Secret = 0..0;"
+        ],
+        [
+          "pub finish(take owner:Numbers,seed:Item,guard:Bool)->Result[Item,Code]",
+          "pub finish(take owner:Numbers,seed:Item,guard:Bool)->Result[Item,Secret]"
+        ]
+      ],
+      "expected": {
+        "code": "S_VISIBILITY",
+        "reason": "ordinary public consuming helper signature must expose only public contracts; resource remains public"
+      }
+    },
+    {
+      "id": "N02-foreign-provider-binding",
+      "positive": "P01-public-source-take-helper",
+      "file": "source.vive",
+      "append": "\nforge(take owner:o.Numbers)->Result[o.Done,o.Done] = vector_drop[word];\n",
+      "expected": {
+        "code": "S_VISIBILITY",
+        "message_contains": "only ownerlib may bind",
+        "reason": "public Source body grants invocation, not authority to bind foreign resource provider operations"
+      }
+    }
+  ],
+  "runtime": [
+    {
+      "id": "H02-three-values-success",
+      "accepted": "P01-public-source-take-helper",
+      "inputs": [
+        3,
+        7,
+        0,
+        0
+      ],
+      "deny_allocation": -1,
+      "semantic": "Helper pops first 7, terminal consumes remaining [7,7]; caller cannot reuse owner.",
+      "reference": {
+        "status": "returned",
+        "words": [
+          0,
+          7,
+          0,
+          0
+        ],
+        "allocation_attempts": 1,
+        "elements_held": 0,
+        "fault": null
+      },
+      "native": {
+        "status": "returned",
+        "words": [
+          0,
+          7,
+          0,
+          0
+        ],
+        "allocation_attempts": 1,
+        "requested_bytes": [
+          32
+        ],
+        "successful_allocations": 1,
+        "released_blocks": 1,
+        "live_blocks": 0
+      },
+      "reused_from": "surface/tests/resources/take-helpers/CASES.json#H02-three-values-success"
+    },
+    {
+      "id": "H03-helper-ordinary-error-zero",
+      "accepted": "P01-public-source-take-helper",
+      "inputs": [
+        3,
+        7,
+        0,
+        1
+      ],
+      "deny_allocation": -1,
+      "semantic": "Helper consumes owner before returning Err(0); refusal is terminal for caller custody.",
+      "reference": {
+        "status": "returned",
+        "words": [
+          2,
+          0,
+          0,
+          0
+        ],
+        "allocation_attempts": 1,
+        "elements_held": 0,
+        "fault": null
+      },
+      "native": {
+        "status": "returned",
+        "words": [
+          2,
+          0,
+          0,
+          0
+        ],
+        "allocation_attempts": 1,
+        "requested_bytes": [
+          32
+        ],
+        "successful_allocations": 1,
+        "released_blocks": 1,
+        "live_blocks": 0
+      },
+      "reused_from": "surface/tests/resources/take-helpers/CASES.json#H03-helper-ordinary-error-zero"
+    },
+    {
+      "id": "H06-helper-trap-before-terminal",
+      "accepted": "P02-public-helper-preterminal-trap",
+      "inputs": [
+        3,
+        7,
+        0,
+        0
+      ],
+      "deny_allocation": -1,
+      "semantic": "Helper entered with custody; Tiny(seed) traps before terminal release; selected discard consumes owner exactly once.",
+      "reference": {
+        "status": "trap",
+        "words": [],
+        "allocation_attempts": 1,
+        "elements_held": 0,
+        "fault": null
+      },
+      "native": {
+        "status": "trap",
+        "words": [],
+        "allocation_attempts": 1,
+        "requested_bytes": [
+          32
+        ],
+        "successful_allocations": 1,
+        "released_blocks": 1,
+        "live_blocks": 0
+      },
+      "physical_outputs": [
+        987654321,
+        987654322,
+        987654323,
+        987654324
+      ],
+      "reused_from": "surface/tests/resources/take-helpers/CASES.json#H06-helper-trap-before-terminal"
+    }
+  ],
+  "observer": "surface/tests/collections/vector/observer.c",
+  "reference": "surface/tests/collections/vector/Reference.lean",
+  "output_sentinel": [
+    987654321,
+    987654322,
+    987654323,
+    987654324
+  ],
+  "adoption": {
+    "old_cases": "surface/tests/resources/take-helpers/additive/CASES.json",
+    "old_key": "public_body_negative",
+    "old_expected": "S_RESOURCE",
+    "new_expected": "Source admission; public SOURCE-ONLY consuming helper with public resource/signature; native owner export remains S_ENTRY"
+  },
+  "limits": [
+    "three runtime rows reuse #333 behavior histories; they are not new independent behavior histories",
+    "no native/public owner ABI, owning return, pending view, scope/host/operation profile or count-bearing consuming helper",
+    "bodyless public provider prototypes and defining-module binding authority unchanged",
+    "historical X3 declaration metadata is not current provider/runtime approval"
+  ]
+}

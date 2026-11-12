@@ -1,0 +1,30 @@
+module application;
+import ownerlib as o;
+pub sum Report {
+    Complete(o.Item,o.Done,o.Done), OpenRefused,
+    Refused(o.Item,o.Done,o.Done), ReleaseRefused(o.Item,o.Done,o.Done)
+}
+
+pub run(count:o.Count,seed:o.Item,capacity:o.Count,guard:Bool)->Report {
+    match o.acquire(capacity) {
+        Err(_) => { return OpenRefused(); }
+        Ok(numbers) => {
+            failed := false;
+            i:o.Count := 0;
+            while i < count {
+                match o.push(numbers,seed) {
+                    Ok(_) => {}
+                    Err(_) => { failed = true; break; }
+                }
+                i = i + 1;
+            }
+            match o.finish(numbers,seed,guard) {
+                Ok(value) => {
+                    if failed { return Refused(value,0,0); }
+                    return Complete(value,0,0);
+                }
+                Err(code) => { return Refused(o.Item(code),0,0); }
+            }
+        }
+    }
+}
