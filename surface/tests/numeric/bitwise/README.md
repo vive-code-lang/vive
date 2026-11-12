@@ -40,10 +40,9 @@ Original30/six manual expectations and runtime Sources were unchanged.
 
 Both generated specs pass draft130/contract141,20 VC contracts,42 recovered
 features,24 resource profiles,807 reviewed paths and14 grammar examples.
-Runtime reports and exact producers are under `/tmp/vive-bitwise-runtime-1112`
-for the next stable evidence batch. Qualification guards retain input HEAD
-`9c8d069bf` and the exact working patch; no saved-inspection or fresh archive
-qualification is claimed here. All172 owned outputs retired90,466,600 summed
+Runtime reports and exact producers are retained in the
+[verified release](EVIDENCE-20261112.md). Qualification guards retain input HEAD
+`9c8d069bf` and the exact working patch; saved inspection adds no target rerun. All172 owned outputs retired90,466,600 summed
 logical bytes; allocated blocks were not measured. No Cargo/new Core build;
 the roughly2GiB shared active Core Lean cache remains available.
 

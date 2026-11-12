@@ -21,10 +21,10 @@ modes;40 host/77unit methods pass normally. The informed prefix AST harness had
 one value-vs-kind assertion corrected; original behavior oracles stayed fixed.
 D130/C141 checks20VC/42features/24resources/807sources/14grammarexamples pass.
 All172 owned outputs retired90,466,600 logical bytes; active Core Lean cache
-remains. Exact raw receipts are local pending the next stable retention batch.
+remains. Exact raw receipts download/restore as the387-member bitwise-numeric release.
 
-Next finish that compact retention batch and choose a separately specified shift
-count/lost-bit policy before any shift implementation. Broader Surface resources,
+Next execute checked shifts under contract2349a79f9/#361 after independent
+input freeze; the direct literal role and count/loss policies are now selected. Broader Surface resources,
 concurrency, public custody facts, whole-agent costs and deployment parity stay
 open. Historical gates below retain their exact producing scopes.
 

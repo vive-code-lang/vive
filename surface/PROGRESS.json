@@ -1472,7 +1472,9 @@
       "checks": "42numeric normal/optimized,40host normal,77unit normal; paired D130/C141/14grammar",
       "summary": "surface/tests/numeric/bitwise/README.md",
       "cleanup": "172 own outputs retired90466600 logical bytes; active Core2GiB retained",
-      "implementation_revision": "72fe6c7a2751482f64e83811af1ae69bd8e1f987"
+      "implementation_revision": "72fe6c7a2751482f64e83811af1ae69bd8e1f987",
+      "restore_group": "bitwise-numeric",
+      "retention": "387 members,1820587 raw/152835 compressed bytes; exact fresh download/restore and saved inspection"
     }
   },
   "history": {
