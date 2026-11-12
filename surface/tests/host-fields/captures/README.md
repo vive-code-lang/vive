@@ -56,8 +56,8 @@ paired; the tenth grammar example is syntax evidence, not a provider/runtime run
 
 The maintained [runtime](runtime.py) and [observer](observer.rs.in) have only
 portable Lake/output paths changed after qualification. Exact producers/templates,
-working bases, Core/C/Rust/bindings/companion diffs, tapes and reports remain local
-for the next stable evidence batch. There were no candidate repairs or oracle
+working bases, Core/C/Rust/bindings/companion diffs, tapes and reports are in the
+[verified release packet](EVIDENCE-20261112.md). There were no candidate repairs or oracle
 changes. This is finite development evidence, not clean-source/tool qualification.
 
 The [saved reader](review_saved.py) independently checks exact unit/row coverage,
