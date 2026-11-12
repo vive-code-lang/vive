@@ -1,0 +1,475 @@
+{
+  "schema": "private-record-outcomes-independent-cases/1",
+  "status": "Root-adopted private bounded composition; all execution UNRUN; exact negative recipes pending final Root review",
+  "entry": "run",
+  "accepted": [
+    {
+      "id": "P01-result-explicit",
+      "files": {
+        "source.vive": "result-explicit.vive"
+      }
+    },
+    {
+      "id": "P02-result-inferred-input",
+      "files": {
+        "source.vive": "result-inferred.vive"
+      }
+    },
+    {
+      "id": "P03-named-record-payload",
+      "files": {
+        "source.vive": "named.vive"
+      }
+    }
+  ],
+  "explicit_inferred_pair": [
+    "P01-result-explicit",
+    "P02-result-inferred-input"
+  ],
+  "behaviors": [
+    {
+      "id": "P01-result-explicit-ready",
+      "accepted": "P01-result-explicit",
+      "inputs": [
+        7,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 8,
+        "physical_output": 8
+      },
+      "manual_reasoning": "Ok(Pair(7,true)); local/outcome/helper/record snapshots survive resets; ? extracts Pair; 7+1.",
+      "reused_value_from": "surface/tests/records/CASES.json#B02-snapshot-ready"
+    },
+    {
+      "id": "P01-result-explicit-error-zero",
+      "accepted": "P01-result-explicit",
+      "inputs": [
+        7,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 0,
+        "physical_output": 0
+      },
+      "manual_reasoning": "Err(0) propagates through forward/pass/? as an error; wrapper returns exact error0."
+    },
+    {
+      "id": "P01-result-explicit-skip-record-guard",
+      "accepted": "P01-result-explicit",
+      "inputs": [
+        18,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 0,
+        "physical_output": 0
+      },
+      "manual_reasoning": "Err branch never constructs Pair/Count(18); no inactive record guard may run."
+    },
+    {
+      "id": "P01-result-explicit-record-trap",
+      "accepted": "P01-result-explicit",
+      "inputs": [
+        18,
+        1
+      ],
+      "expected": {
+        "status": "trap",
+        "value": null,
+        "physical_output": 987654321
+      },
+      "manual_reasoning": "Chosen Ok record construction fails Count(18) before outcome/caller output publication."
+    },
+    {
+      "id": "P02-result-inferred-input-ready",
+      "accepted": "P02-result-inferred-input",
+      "inputs": [
+        7,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 8,
+        "physical_output": 8
+      },
+      "manual_reasoning": "Ok(Pair(7,true)); local/outcome/helper/record snapshots survive resets; ? extracts Pair; 7+1.",
+      "reused_value_from": "surface/tests/records/CASES.json#B02-snapshot-ready"
+    },
+    {
+      "id": "P02-result-inferred-input-error-zero",
+      "accepted": "P02-result-inferred-input",
+      "inputs": [
+        7,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 0,
+        "physical_output": 0
+      },
+      "manual_reasoning": "Err(0) propagates through forward/pass/? as an error; wrapper returns exact error0."
+    },
+    {
+      "id": "P02-result-inferred-input-skip-record-guard",
+      "accepted": "P02-result-inferred-input",
+      "inputs": [
+        18,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 0,
+        "physical_output": 0
+      },
+      "manual_reasoning": "Err branch never constructs Pair/Count(18); no inactive record guard may run."
+    },
+    {
+      "id": "P02-result-inferred-input-record-trap",
+      "accepted": "P02-result-inferred-input",
+      "inputs": [
+        18,
+        1
+      ],
+      "expected": {
+        "status": "trap",
+        "value": null,
+        "physical_output": 987654321
+      },
+      "manual_reasoning": "Chosen Ok record construction fails Count(18) before outcome/caller output publication."
+    },
+    {
+      "id": "named-ready",
+      "accepted": "P03-named-record-payload",
+      "inputs": [
+        7,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 8,
+        "physical_output": 8
+      },
+      "manual_reasoning": "Have record snapshot survives outcome+parameter+row mutation.",
+      "reused_value_from": "surface/tests/records/CASES.json#B02-snapshot-ready"
+    },
+    {
+      "id": "named-error-zero",
+      "accepted": "P03-named-record-payload",
+      "inputs": [
+        7,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 0,
+        "physical_output": 0
+      },
+      "manual_reasoning": "Refused(0) remains its own variant, not absence/success."
+    },
+    {
+      "id": "named-nullary",
+      "accepted": "P03-named-record-payload",
+      "inputs": [
+        0,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 0,
+        "physical_output": 0
+      },
+      "manual_reasoning": "Empty selected with no payload construction."
+    },
+    {
+      "id": "named-three-scalars",
+      "accepted": "P03-named-record-payload",
+      "inputs": [
+        1,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 1,
+        "physical_output": 1
+      },
+      "manual_reasoning": "Legacy(Count1,false,Code0) preserves existing three-scalar arm."
+    },
+    {
+      "id": "named-record-trap",
+      "accepted": "P03-named-record-payload",
+      "inputs": [
+        18,
+        1
+      ],
+      "expected": {
+        "status": "trap",
+        "value": null,
+        "physical_output": 987654321
+      },
+      "manual_reasoning": "Have record payload guard traps before complete outcome/publication."
+    }
+  ],
+  "refused": [
+    {
+      "id": "N01-wrong-success-record",
+      "positive": "P01-result-explicit",
+      "file": "source.vive",
+      "replace_once": [
+        [
+          "return Ok(Pair(Count(n),true));",
+          "return Ok(Twin(Count(n),true));"
+        ]
+      ],
+      "append": "\nrecord Twin { left:Count; ready:Bool; }\n",
+      "expected": {
+        "code": "S_TYPE"
+      }
+    },
+    {
+      "id": "N02-question-error-nominal",
+      "positive": "P01-result-explicit",
+      "file": "source.vive",
+      "replace_once": [
+        [
+          "project(value:Result[Pair,Code])->Result[Wide,Code]",
+          "project(value:Result[Pair,Code])->Result[Wide,OtherCode]"
+        ]
+      ],
+      "append": "\ndomain OtherCode = 0..0;\n",
+      "expected": {
+        "code": "S_TYPE"
+      }
+    },
+    {
+      "id": "N03-public-record-outcome-helper",
+      "positive": "P01-result-explicit",
+      "file": "source.vive",
+      "replace_once": [
+        [
+          "domain Wide =",
+          "pub domain Wide ="
+        ],
+        [
+          "domain Count =",
+          "pub domain Count ="
+        ],
+        [
+          "domain Code =",
+          "pub domain Code ="
+        ],
+        [
+          "record Pair {",
+          "pub record Pair {"
+        ],
+        [
+          "make(n:Wide,flag:Bool)",
+          "pub make(n:Wide,flag:Bool)"
+        ]
+      ],
+      "expected": {
+        "code": "S_UNSUPPORTED",
+        "reason": "closed public underlying contracts; record-bearing outcome helper boundary still excluded"
+      }
+    },
+    {
+      "id": "N04-public-record-outcome-declaration",
+      "positive": "P03-named-record-payload",
+      "file": "source.vive",
+      "replace_once": [
+        [
+          "domain Wide =",
+          "pub domain Wide ="
+        ],
+        [
+          "domain Count =",
+          "pub domain Count ="
+        ],
+        [
+          "domain Code =",
+          "pub domain Code ="
+        ],
+        [
+          "record Pair {",
+          "pub record Pair {"
+        ],
+        [
+          "sum Reply {",
+          "pub sum Reply {"
+        ]
+      ],
+      "expected": {
+        "code": "S_UNSUPPORTED",
+        "reason": "underlying record/domains public, so private visibility cannot mask excluded public outcome declaration"
+      }
+    },
+    {
+      "id": "N05-core-record-outcome-prototype",
+      "positive": "P01-result-explicit",
+      "file": "source.vive",
+      "append": "\nbound(n:Wide)->Result[Pair,Code];\n",
+      "expected": {
+        "code": "S_UNSUPPORTED"
+      }
+    },
+    {
+      "id": "N06-record-payload-scalar-pattern",
+      "positive": "P01-result-explicit",
+      "file": "source.vive",
+      "replace_once": [
+        [
+          "    match project(stored) {\n        Ok(value) => { return value; }\n        Err(code) => { return Wide(code); }\n    }",
+          "    Ok(row) := pass(stored) else { return 0; }\n    return Wide(row.left);"
+        ]
+      ],
+      "expected": {
+        "code": "S_UNSUPPORTED"
+      }
+    },
+    {
+      "id": "N07-record-error-excluded",
+      "positive": "P01-result-explicit",
+      "file": "source.vive",
+      "append": "\nbad()->Result[Count,Pair] { return Ok(0); }\n",
+      "expected": {
+        "code": "S_UNSUPPORTED"
+      }
+    },
+    {
+      "id": "N08-mixed-record-scalar-arm",
+      "positive": "P03-named-record-payload",
+      "file": "source.vive",
+      "append": "\nsum Bad { Both(Pair,Count) }\n",
+      "expected": {
+        "code": "S_UNSUPPORTED"
+      }
+    },
+    {
+      "id": "N09-nested-outcome-payload",
+      "positive": "P03-named-record-payload",
+      "file": "source.vive",
+      "append": "\nsum Nested { Again(Reply) }\n",
+      "expected": {
+        "code": "S_UNSUPPORTED"
+      }
+    },
+    {
+      "id": "N10-outcome-in-record-field",
+      "positive": "P03-named-record-payload",
+      "file": "source.vive",
+      "append": "\nrecord Bad { value:Reply; }\n",
+      "expected": {
+        "code": "S_UNSUPPORTED"
+      }
+    }
+  ],
+  "observer": "surface/tests/records/observer.c",
+  "abi": {
+    "word_inputs": 2,
+    "word_outputs": 1,
+    "sentinel": 987654321
+  },
+  "context": {
+    "result_pass": {
+      "parameters": [
+        [
+          "value",
+          "Result[Pair,Code]"
+        ]
+      ],
+      "result": "Result[Pair,Code]",
+      "records": {
+        "Pair": [
+          [
+            "left",
+            "Count"
+          ],
+          [
+            "ready",
+            "Bool"
+          ]
+        ]
+      },
+      "domains": {
+        "Count": [
+          0,
+          17
+        ],
+        "Code": [
+          0,
+          0
+        ]
+      }
+    },
+    "named_pass": {
+      "parameters": [
+        [
+          "value",
+          "Reply"
+        ]
+      ],
+      "result": "Reply",
+      "sums": {
+        "Reply": [
+          [
+            "Have",
+            [
+              "Pair"
+            ]
+          ],
+          [
+            "Refused",
+            [
+              "Code"
+            ]
+          ],
+          [
+            "Empty",
+            []
+          ],
+          [
+            "Legacy",
+            [
+              "Count",
+              "Bool",
+              "Code"
+            ]
+          ]
+        ]
+      },
+      "records": {
+        "Pair": [
+          [
+            "left",
+            "Count"
+          ],
+          [
+            "ready",
+            "Bool"
+          ]
+        ]
+      },
+      "domains": {
+        "Count": [
+          0,
+          17
+        ],
+        "Code": [
+          0,
+          0
+        ]
+      }
+    }
+  },
+  "limits": [
+    "private copyable record success payload or one sole named-arm record only; no public/Core record-bearing outcome boundary",
+    "record errors/nested outcomes/owners/outcome fields/host/generics/mixed record+scalar arms excluded",
+    "scalar record-payload pattern binding remains excluded; ordinary exhaustive match and ? only",
+    "explicit helper results unchanged; one exact anchored private input annotation removed only",
+    "manual outcomes/guards/sentinels independent of target; reused scalar8 is marked without claiming identical old histories",
+    "legacy native scalar Result/named-outcome ABI/tag/padding gates remain separate unchanged controls"
+  ]
+}

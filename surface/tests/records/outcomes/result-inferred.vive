@@ -1,0 +1,32 @@
+module record_result;
+domain Wide = 0..63;
+domain Count = 0..17;
+domain Code = 0..0;
+record Pair { left:Count; ready:Bool; }
+
+make(n:Wide,flag:Bool)->Result[Pair,Code] {
+    if flag { return Ok(Pair(Count(n),true)); }
+    return Err(0);
+}
+pass(value)->Result[Pair,Code] {
+    saved := value;
+    value = Err(0);
+    return saved;
+}
+forward(n:Wide,flag:Bool)->Result[Pair,Code] { return pass(make(n,flag)); }
+project(value:Result[Pair,Code])->Result[Wide,Code] {
+    row := pass(value)?;
+    saved := row;
+    row = Pair(0,false);
+    if saved.ready { return Ok(Wide(saved.left) + 1); }
+    return Ok(Wide(saved.left));
+}
+pub run(n:Wide,flag:Bool)->Wide {
+    original := forward(n,flag);
+    stored := original;
+    original = Err(0);
+    match project(stored) {
+        Ok(value) => { return value; }
+        Err(code) => { return Wide(code); }
+    }
+}

@@ -1,0 +1,29 @@
+{
+  "status": "SEPARATE informed nested-record success payload; execution UNRUN; original13histories unchanged",
+  "accepted": [
+    {
+      "id": "A01-three-scalar-word-record-payload",
+      "files": {
+        "source.vive": "nested-payload.vive"
+      }
+    }
+  ],
+  "behaviors": [
+    {
+      "id": "A01-ready",
+      "accepted": "A01-three-scalar-word-record-payload",
+      "inputs": [
+        7,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 8,
+        "physical_output": 8
+      },
+      "manual_reasoning": "Pair7/true plus bonus1, all copied through Result[Bundle,Code]; snapshot resetting row cannot erase bonus. 7+1=8.",
+      "reused_value_from": "P01-result-explicit-ready"
+    }
+  ],
+  "meaning": "Bundle has three scalar leaves; avoids hardcoded two-word success payload; internal flattening details not a native ABI"
+}

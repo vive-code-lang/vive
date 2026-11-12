@@ -1,0 +1,38 @@
+module record_named;
+domain Wide = 0..63;
+domain Count = 0..17;
+domain Code = 0..0;
+record Pair { left:Count; ready:Bool; }
+sum Reply { Have(Pair), Refused(Code), Empty, Legacy(Count,Bool,Code) }
+
+make(n:Wide,flag:Bool)->Reply {
+    if flag { return Have(Pair(Count(n),true)); }
+    if n == 0 { return Empty(); }
+    if n == 1 { return Legacy(1,false,0); }
+    return Refused(0);
+}
+pass(value:Reply)->Reply {
+    saved := value;
+    value = Empty();
+    return saved;
+}
+forward(n:Wide,flag:Bool)->Reply { return pass(make(n,flag)); }
+pub run(n:Wide,flag:Bool)->Wide {
+    original := forward(n,flag);
+    stored := original;
+    original = Refused(0);
+    match pass(stored) {
+        Have(row) => {
+            saved := row;
+            row = Pair(0,false);
+            if saved.ready { return Wide(saved.left) + 1; }
+            return Wide(saved.left);
+        }
+        Refused(code) => { return Wide(code); }
+        Empty => { return 0; }
+        Legacy(value,ready,code) => {
+            if ready { return Wide(value) + 1; }
+            return Wide(value);
+        }
+    }
+}
