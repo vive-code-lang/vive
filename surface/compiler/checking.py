@@ -77,8 +77,10 @@ class Checked:
         taking = [fn for fn in functions.values() if fn.body is not None and any(
             fn.modes.get(name) == 'take' and isinstance(kind, str) and kind in parser.resources and
             parser.resources[kind] is not None for name, kind in fn.annotations.items())]
+        records = getattr(parser, 'records', {})
+        record_token = (next(iter(functions.values())).token if records and functions else None)
         groups = groups_for_parser(module, domains, functions, parser,
-            required_token=taking[0].token if taking else None)
+            required_token=taking[0].token if taking else record_token)
         if taking:
             for group in groups:
                 if group.public is None:
@@ -91,7 +93,7 @@ class Checked:
         self.count_resource_profile = bool(count_resources)
         self.records = dict(getattr(parser, 'records', {}))
         for name, record in self.records.items():
-            token = parser.declaration_tokens[name]
+            token = getattr(parser, 'declaration_tokens', {}).get(name, record_token)
             for _, kind in record.fields:
                 if isinstance(kind, (HostType, OutcomeType)) or kind in self.records or kind in self.resources:
                     fail('S_UNSUPPORTED', 'record fields require scalar numeric domains or Bool', token)

@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.110 / contract 121.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.111 / contract 122.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -273,8 +273,10 @@ In typed storage, `mulhi dst a b` reads both unsigned 64-bit word operands and w
 Surface S-RECORD-001's private scalar products use existing word slots and private
 multiword calls, without a sum tag, heap object or native record ABI. Source
 nominal identity and snapshot semantics are checked before lowering; equal Core
-word shapes do not authorize Source conversion. Public scalar entries remain
-unchanged. Core typed record storage is a separate capability, not implicitly
+word shapes do not authorize Source conversion. Imported libraries may use
+private products behind scalar wrappers; Source qualification, visibility and
+complete declaration partitions are checked before Core admission. Public scalar
+entries remain unchanged. Core typed record storage is a separate capability, not implicitly
 selected by this private product connector. No Core operation/schema change or
 native-refinement theorem follows from the bounded Source implementation.
 

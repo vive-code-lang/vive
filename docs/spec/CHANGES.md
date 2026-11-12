@@ -1,5 +1,18 @@
 # Specification changes
 
+## Draft 111, contract 122 — private records in scalar libraries
+
+S-RECORD-001 admits imported libraries' private scalar records behind closed
+public scalar wrappers. Qualified record and field-domain identities, private
+constructor/type/helper visibility, complete linked declaration partitions and
+whole-module source revision freshness remain required. Public record declarations,
+record signatures/ABI and nested/owner/loan/host/generic fields remain excluded.
+VC-001/002/012/013/018/019 review preserves the existing Core operations, schema,
+word ABI and source lock. Core's companion describes the unchanged lowering
+boundary; no native theorem, token or performance claim follows. The independent
+module packet explicitly reuses earlier numeric histories, and guard-site trace
+qualification remains separate.
+
 ## Draft 110, contract 121 — private scalar records
 
 S-RECORD-001 implements a standalone private product slice of SX-08/SF-007:

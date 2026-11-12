@@ -476,9 +476,7 @@ class Parser:
                 self.take(')'); left = Node('call', name, value=name.text, children=args)
             else:
                 left = Node('name', name, value=name.text)
-            if self.record_syntax and not self.imports and '.' in name.text:
-                if left.kind == 'call':
-                    fail('S_UNSUPPORTED', 'scalar records have no methods', name)
+            if self.record_syntax and left.kind == 'name' and '.' in name.text:
                 parts = name.text.split('.')
                 root = Token(parts[0], name.line, name.column, name.source)
                 left = Node('name', root, value=parts[0])

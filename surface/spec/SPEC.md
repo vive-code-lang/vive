@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.110 / contract 121.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.111 / contract 122.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This document defines **Surface S0**, a complete candidate for discussion and conformance work. The **scalar-0** development compiler implements the bounded subset below through checked Core; the broader grammar remains a candidate, not a production syntax freeze. The root numeric frontend remains a separate executable research control. Core's implemented profiles are specified in the [companion Core specification](../../core/spec/SPEC.md).
@@ -531,10 +531,15 @@ returns are independent copyable snapshots. `pair.left` reads a scalar snapshot;
 field assignment, record arithmetic and implicit structural/scalar conversion
 are unsupported. Private record parameters/results MUST be explicit.
 
-The initial graph is standalone; record-bearing imports/public record declarations
-and record-valued public signatures are rejected. Public entries remain scalar
-and retain the existing word ABI. Context retrieval MUST include the nominal
-record, ordered fields and their domain dependencies. Private products lower to
+Private records MAY belong to imported libraries behind closed public scalar
+wrappers. Record identity and field-domain names are qualified by the defining
+module; identical local spellings in different modules MUST remain distinct.
+An importer MUST NOT name a private record type or constructor, or call its
+private helpers. Public record declarations and record-valued public signatures
+remain rejected. Public entries retain the scalar word ABI. Context retrieval
+MUST include each selected nominal record, its ordered fields and domain
+dependencies. Complete linked declaration partitions and whole-module source
+revisions MUST retain private records even when selected context omits them. Private products lower to
 word slots/private calls with no sum tag or implicit heap allocation; this does
 not select a public native record representation or permit owner/loan transport.
 
@@ -543,6 +548,9 @@ helper snapshots, assignment, projection, guards, nominal/arity/refusal controls
 and four-field transport in Core/Reference/native output. Native failure and
 unchanged sentinels do not independently establish the first failing guard site;
 that trace qualification remains separate from these finite behavior checks.
+The [module corpus](../tests/records/modules/README.md) separately checks private
+library composition, qualified nominal collisions, privacy and unused-declaration
+freshness behind unchanged public scalar interfaces.
 
 **S-INFER-001 - Private scalar parameters.** In scalar-0, a private parameter may omit `: Type`; ordinary public function declarations still require explicit parameter and result contracts. S-MODULE-004 separately derives a complete signature from an explicitly selected imported public contract, without body inference. The compiler solves one contract per private parameter across the module's bodies and calls. Different nominal domains or Bool/numeric uses conflict; this is monomorphic inference, not automatic generic specialization. An unconstrained parameter rejects even when its function is unused. Conversion contexts are resolved after call/body constraints, so declaration order cannot choose an operand's domain. Multiple incompatible contexts for an otherwise unresolved conversion operand require an annotation. These rules use the existing finite source/checking budgets and add no runtime metadata.
 

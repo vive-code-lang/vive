@@ -94,17 +94,19 @@ pass; Core operation/schema/source lock remain unchanged. SF-007 remains partial
 
 ## 7. Active next step
 
-Publish the scalar-record feature with its required tests/specs as a cohesive
-Conventional Commit, then extend planned products/modules from independent cases.
-The frozen Source packet is51142a5fb; code is Root-integrated from private copies.
-Public/imported/generic/nested/owner/loan/host record support remains deferred.
-First-failing guard-site trace qualification is separate and not inferred from
-nativefalse/sentinels. Preserve record-free programs and complete context types.
+Private scalar records are published at `2d7e11794`. The module extension #336
+is now integrated behind public scalar wrappers: six independent Source methods,
+two informed partition controls, 24 Reference/48 native reused observations,
+37 focused methods, 23 optimized methods and 77 unit methods pass. Its input
+freeze is `d129a0a03`. Private nominal types, constructor/helper privacy, complete
+linked declarations and whole-module revision freshness remain checked.
+Core code/ABI/source lock are unchanged. Next explore nested private copyable
+records from independent snapshot/nominality/cycle contracts; public record ABI,
+owning fields, generics and first-failing guard traces stay separate.
 
-Owner wants sustained implementation, focused correctness/full-flow checks and
-small sensible commits. Batch broader audits/evidence at stable milestones;
-no user pause or extra permission is required. Existing raw record runtime is
-persistently retained in the local qualification folder for the next batch.
+Owner wants sustained implementation and small Conventional Commits. Batch broad
+audits/evidence at stable milestones; no pause or extra permission is needed.
+Scalar and module runtime raw evidence is retained locally for the next batch.
 
 ## 8. Where everything lives
 

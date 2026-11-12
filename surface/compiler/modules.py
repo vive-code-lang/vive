@@ -1,11 +1,11 @@
 """Bounded lexical modules with closed values and private provider bindings."""
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 import errno
 import os
 from pathlib import Path
 import stat
 
-from .model import HostType, Node, OutcomeType, ResultType, SumType, Token, fail
+from .model import HostType, Node, OutcomeType, RecordType, ResultType, SumType, Token, fail
 from .parser import Parser
 from .checking import Checked
 from .profiles import DEFAULT_SOURCE_PROFILE, SourceProfile
@@ -92,6 +92,8 @@ class Linked:
     resources: dict
     sum_tokens: dict
     count_authority: tuple = ()
+    records: dict = field(default_factory=dict)
+    declaration_tokens: dict = field(default_factory=dict)
 
     def parse(self):
         return self.module, self.domains, self.functions
@@ -186,11 +188,6 @@ class Graph:
         return checked
 
     def _check(self, entry, library=None):
-        product_modules = [module for module in self.modules.values() if module.parser.records]
-        if product_modules and (len(self.modules) != 1 or entry.parser.imports):
-            module = product_modules[0]
-            name = next(iter(module.parser.records))
-            fail('S_UNSUPPORTED', 'scalar record graphs must remain standalone', module.parser.declaration_tokens[name])
         from .count_iteration import parsed_group, preflight as preflight_counts
         count_resources = preflight_counts((parsed_group(module.functions, module.domains, module.parser, module=module.name,
                             aliases=tuple((alias, child.name) for alias, child in module.imports.items()))
@@ -200,7 +197,7 @@ class Graph:
             expand_projections(module.parser, module.functions, library)
         from .host_views import preflight
         preflight(((module.functions, module.parser.sums, module.parser.resources,
-                    set(module.domains) | set(module.parser.sums) | set(module.parser.resources))
+                    set(module.domains) | set(module.parser.sums) | set(module.parser.resources) | set(module.parser.records))
                    for module in self.modules.values()), self.source_profile)
         # A cached dependency still contributes its full depth to every importer.
         # Checking only recursive read calls makes the bound depend on import order.
@@ -290,7 +287,7 @@ class Graph:
 
     def link(self, entry, library=None):
         domains, functions, origins, visibility, visible = {}, {}, {}, {}, set()
-        sums, sum_tokens = {}, {}
+        sums, sum_tokens, records, record_tokens = {}, {}, {}, {}
         resources, core_resources, bindings = {}, {}, {}
         forwarding = [fn for module in self.modules.values() for fn in module.functions.values()
                       if fn.forwarding is not None]
@@ -338,8 +335,9 @@ class Graph:
                 target, name = module.imports[parts[0]], parts[1]
                 if name not in target.parser.public:
                     fail('S_VISIBILITY', 'imported member is private or unavailable', token)
-            table = ({**target.domains, **target.parser.sums, **target.parser.resources} if category == 'type'
-                     else target.domains if category == 'domain' else target.functions)
+            table = ({**target.domains, **target.parser.sums, **target.parser.resources, **target.parser.records} if category == 'type'
+                     else target.domains if category == 'domain' else target.parser.records if category == 'record'
+                     else target.functions)
             if name not in table:
                 fail('S_TYPE' if category in ('domain', 'type') else 'S_NAME', f'unknown {category} {spelling}', token)
             return (name if category == 'function' and target is entry else target.name + '.' + name)
@@ -351,11 +349,19 @@ class Graph:
                 return value
             if (value in ('Bytes', 'Words') and self.source_profile is SourceProfile.READONLY_BYTES and
                     value not in module.domains and value not in module.parser.sums and
-                    value not in module.parser.resources):
+                    value not in module.parser.resources and value not in module.parser.records):
                 return value
             if isinstance(value, ResultType):
                 return ResultType(kind(module, value.ok, token), kind(module, value.err, token))
             return member(module, value, token, 'type')
+
+        for module in self.modules.values():
+            for name, record in module.parser.records.items():
+                canonical = module.name + '.' + name
+                token = module.parser.declaration_tokens[name]
+                record_tokens[canonical] = token
+                records[canonical] = RecordType(canonical, tuple(
+                    (field, kind(module, field_type, token)) for field, field_type in record.fields))
 
         for module in self.modules.values():
             for name, outcome in module.parser.sums.items():
@@ -400,7 +406,7 @@ class Graph:
                     target, name = module, spelling
                     if spelling in constructors:
                         value.constructor = spelling
-                        if spelling not in module.domains and spelling not in module.functions:
+                        if spelling not in module.domains and spelling not in module.functions and spelling not in module.parser.records:
                             # This remains a possible contextual constructor, but
                             # must never capture a same-spelled root declaration.
                             value.value = module.name + '.' + spelling
@@ -410,10 +416,26 @@ class Graph:
                         if len(parts) != 2 or parts[0] not in module.imports:
                             fail('S_IMPORT', 'unknown import qualifier', value.token)
                         target, name = module.imports[parts[0]], parts[1]
-                    category = 'domain' if name in target.domains else 'function'
+                    category = 'domain' if name in target.domains else 'record' if name in target.parser.records else 'function'
                     value.value = member(module, spelling, value.token, category)
                 elif value.kind == 'name' and '.' in value.value:
-                    fail('S_UNSUPPORTED', 'imported members are types or direct calls in this profile', value.token)
+                    parts = value.value.split('.')
+                    if records and parts[0] not in module.imports:
+                        # An importer need not declare a record to project a
+                        # local value. Preserve ordinary import-qualified names
+                        # and calls; the type checker decides whether this local
+                        # actually has the requested scalar record field.
+                        token = value.token
+                        projected = Node('name', replace(token, text=parts[0]), value=parts[0])
+                        offset = len(parts[0])
+                        for field_name in parts[1:]:
+                            field_token = replace(token, text=field_name, column=token.column + offset + 1)
+                            projected = Node('field', field_token, value=field_name, children=[projected])
+                            offset += len(field_name) + 1
+                        value.kind, value.token, value.value, value.children = (
+                            projected.kind, projected.token, projected.value, projected.children)
+                    else:
+                        fail('S_UNSUPPORTED', 'imported members are types or direct calls in this profile', value.token)
 
         pending = {}
         for module in self.modules.values():
@@ -513,15 +535,17 @@ class Graph:
         for module in self.modules.values():
             function_names = {name: fn.name for name, fn in module.functions.items()}
             type_names = {name: module.name + '.' + name for name in
-                          (*module.domains, *module.parser.sums, *module.parser.resources)}
+                          (*module.domains, *module.parser.sums, *module.parser.resources, *module.parser.records)}
             authority.append(ModulePartition(module.name, frozenset(function_names.values()),
                 frozenset(type_names[name] for name in module.domains),
                 frozenset(type_names[name] for name in module.parser.sums),
                 frozenset(type_names[name] for name in module.parser.resources),
                 frozenset({**type_names, **function_names}[name] for name in module.parser.public),
                 tuple((alias, child.name) for alias, child in module.imports.items()),
-                tuple(module.parser.core_projection_groups)))
-        parsed = Linked(entry.name, domains, functions, sums, resources, sum_tokens, tuple(authority))
+                tuple(module.parser.core_projection_groups),
+                frozenset(type_names[name] for name in module.parser.records)))
+        parsed = Linked(entry.name, domains, functions, sums, resources, sum_tokens, tuple(authority),
+                        records=records, declaration_tokens=record_tokens)
         provider = ModuleLibrary(library, bindings, core_resources) if library is not None else None
         from .failure_scopes import check_parsed, walk
         if any(n.kind == 'failure_scope' for f in functions.values() for n in walk(f.body)):

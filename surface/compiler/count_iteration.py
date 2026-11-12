@@ -50,6 +50,7 @@ class ModulePartition:
     public: frozenset
     aliases: tuple
     projections: tuple
+    records: frozenset = frozenset()
 
 
 def groups_for_parser(module, domains, functions, parser, *, required_token=None):
@@ -70,7 +71,7 @@ def groups_for_parser(module, domains, functions, parser, *, required_token=None
     require(len(modules) == len(authority) and module in modules and
             all(type(name) is str and name for name in modules))
     tables = dict(functions=functions, domains=domains, sums=parser.sums,
-                  resources=parser.resources)
+                  resources=parser.resources, records=getattr(parser, 'records', {}))
     for category, table in tables.items():
         covered = set()
         for part in authority:
@@ -83,11 +84,14 @@ def groups_for_parser(module, domains, functions, parser, *, required_token=None
                 require(all(fn.name == name for name, fn in table.items() if name in names))
                 require(all('.' not in name if part.module == module else
                             name.startswith(part.module + '.') for name in names))
+            if category == 'records':
+                from .model import RecordType
+                require(all(isinstance(table[name], RecordType) and table[name].name == name for name in names))
             covered.update(names)
         require(covered == table.keys())
     result = []
     for part in authority:
-        local = part.functions | part.domains | part.sums | part.resources
+        local = part.functions | part.domains | part.sums | part.resources | part.records
         require(type(part.public) is frozenset and part.public <= local)
         require(type(part.aliases) is tuple and type(part.projections) is tuple)
         require(all(type(pair) is tuple and len(pair) == 2 and
@@ -97,7 +101,7 @@ def groups_for_parser(module, domains, functions, parser, *, required_token=None
         result.append(Group({name: fn for name, fn in functions.items() if name in part.functions},
             {name: ty for name, ty in parser.sums.items() if name in part.sums},
             {name: terminal for name, terminal in parser.resources.items() if name in part.resources},
-            set(part.domains | part.sums | part.resources), part.public,
+            set(part.domains | part.sums | part.resources | part.records), part.public,
             frozenset(name for name, _ in part.aliases), part.projections,
             part.module, part.aliases))
     return tuple(result)

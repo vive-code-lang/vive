@@ -260,3 +260,16 @@ resource guarantees and full application/deployment parity remain separate gates
 Root `./vive` remains the distinct numeric control. Detailed completed fields
 are preserved exactly at `2b1c6898e07a044fd93dc64ef34be2336d3194f0`; retrieve
 `surface/STATE.md` or `surface/PROGRESS.json` there when resuming an old campaign.
+
+
+## Private record libraries — #336
+
+Private scalar records now compose inside imported libraries behind public scalar
+wrappers. Canonical names distinguish same-spelled private records; constructor,
+type and helper privacy and complete linked declaration rechecking remain required.
+The [frozen packet](tests/records/modules/README.md) passes six independent methods
+plus two informed partition controls, 24 Reference/48 native reused observations,
+37 focused methods, 23 optimized focused methods and 77 unit methods. The scalar
+projection diagnostic defect and Git-helper harness correction remain documented.
+Core code/ABI/source lock are unchanged. Next select nested copyable products
+from independent snapshot/nominality/cycle contracts. No token or speed claim.

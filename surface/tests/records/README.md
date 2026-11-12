@@ -19,8 +19,10 @@ forecasts stay separate: nativefalse/sentinels alone are not order evidence.
 .venv/bin/python -B surface/tests/records/runtime.py /tmp/vive-records --lake /path/to/lake
 ```
 
-Record imports/public signatures, generic/nested/owner/loan/host fields and field
-mutation remain deferred. Existing budgets apply without a fixed3fieldlimit.
+[Private library records](modules/README.md) now compose behind public scalar
+wrappers with canonical identities and private constructor/type/helper visibility.
+Public record signatures, generic/nested/owner/loan/host fields and field mutation
+remain deferred. Existing budgets apply without a fixed3fieldlimit.
 Public scalar entries keep the existing two-input/one-output ABI. Private helper
 context includes ordered record fields and numeric dependencies. No minimum2x,
 size/speed, full-language or native theorem claim follows.

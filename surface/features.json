@@ -167,7 +167,8 @@
       "evidence": [
         "core/Vive/Core/IR.lean",
         "core/Vive/Builder.lean",
-        "surface/tests/records/README.md"
+        "surface/tests/records/README.md",
+        "surface/tests/records/modules/README.md"
       ],
       "acceptance": "Fields and selected variants retain duties; generic wrapping cannot erase dependencies.",
       "limits": "Private scalar records/copy snapshots/context are implemented; owner/nested/generic wrappers and duty-preserving record fields remain separate unimplemented Surface gates."

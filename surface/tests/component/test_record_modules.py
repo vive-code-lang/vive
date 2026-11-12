@@ -3,6 +3,7 @@
 No provider/Core/native calls belong in these Source-only tests.
 """
 from contextlib import contextmanager
+from dataclasses import replace
 import hashlib
 import json
 from pathlib import Path
@@ -51,10 +52,18 @@ class RecordModules(unittest.TestCase):
         cls.cases = json.loads((PACKET / 'CASES.json').read_text())
 
     def setUp(self):
-        for name in ('Popen', 'run', 'check_output'):
-            guard = patch.object(subprocess, name, side_effect=AssertionError('Source-only test launched a process'))
-            guard.start()
-            self.addCleanup(guard.stop)
+        original_popen = subprocess.Popen
+
+        def source_process(argv, *args, **kwargs):
+            # Public source revisions use Git's ordinary blob identity. Permit
+            # that exact read-only helper; Core/provider/native tools stay banned.
+            if argv != ['git', 'hash-object', '--no-filters', '--stdin']:
+                raise AssertionError('Source-only test launched a non-Git process')
+            return original_popen(argv, *args, **kwargs)
+
+        guard = patch.object(subprocess, 'Popen', side_effect=source_process)
+        guard.start()
+        self.addCleanup(guard.stop)
 
     @contextmanager
     def checked(self, files):
@@ -184,6 +193,44 @@ class RecordModules(unittest.TestCase):
             self.assertEqual(fresh.api(), old.api())
             self.assertEqual(before['records'], after['records'])
             self.assertEqual(before['domains'], after['domains'])
+
+
+class RecordModuleAuthority(unittest.TestCase):
+    """Informed recheck controls, separate from the frozen behavior packet."""
+
+    def linked(self):
+        from surface.compiler.checking import Checked
+        cases = json.loads((PACKET / 'CASES.json').read_text())
+        files = fixture(cases['accepted'][0], cases)
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for name, text in files.items():
+                (root / name).write_text(text)
+            with patch('surface.compiler.modules.Checked', wraps=Checked) as checking:
+                load(root / 'source.vive')
+            return files['source.vive'], checking.call_args.kwargs['parsed']
+
+    def test_complete_partition_retains_unused_private_records(self):
+        source, parsed = self.linked()
+        self.assertEqual(set(parsed.records), {'alpha.Pair', 'alpha.Unused'})
+        declared = set().union(*(part.records for part in parsed.count_authority))
+        self.assertEqual(declared, set(parsed.records))
+        self.assertEqual(set(parsed.declaration_tokens), set(parsed.records))
+
+    def test_omitted_or_wrong_nominal_record_cannot_reuse_linked_approval(self):
+        from surface.compiler.checking import Checked
+        for intervention in ('omitted', 'wrong-nominal'):
+            with self.subTest(intervention=intervention):
+                source, parsed = self.linked()
+                if intervention == 'omitted':
+                    parsed.count_authority = tuple(replace(part,
+                        records=part.records - {'alpha.Unused'}) for part in parsed.count_authority)
+                else:
+                    parsed.records['alpha.Unused'] = parsed.records['alpha.Pair']
+                with self.assertRaises(Diagnostic) as caught:
+                    Checked(source, parsed=parsed)
+                self.assertEqual(caught.exception.code, 'S_RESOURCE')
+                self.assertIn('partition every current declaration', caught.exception.message)
 
 
 if __name__ == '__main__':

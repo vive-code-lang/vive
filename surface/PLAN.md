@@ -1532,9 +1532,13 @@ The bounded [private record slice](tests/records/README.md) implements part of
 SX-08/SF-007 with a separate nominal RecordType and untagged word-slot lowering.
 Construction/projection/copy/wholeassignment and private helper snapshots pass
 independent Source/context and actual Core/Reference/native checks. No permanent
-three-field ceiling or native public layout is selected. Owner/loan/host/nested
-fields, record imports/public transport and generic wrappers remain separate
-work. First-failing guard traces remain explicitly unqualified. Measure matched
+three-field ceiling or native public layout is selected. The
+[private library extension](tests/records/modules/README.md) now preserves qualified
+record/field-domain identities, private visibility and complete source revisions
+behind public scalar wrappers; 24 Reference/48 native reused observations pass.
+Owner/loan/host/nested fields, public record transport and generic wrappers remain
+separate work. Next explore closed nested copyable products from independent
+snapshot/nominality/cycle cases before implementation. First-failing guard traces remain explicitly unqualified. Measure matched
 helper/client costs against equally factored Core before a compression claim.
 
 ## Qualified resource encapsulation and next experiment

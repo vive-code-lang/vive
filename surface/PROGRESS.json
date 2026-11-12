@@ -48,7 +48,8 @@
     "Sequential opaque resource families in count graphs under one provider and unchanged one-live-Source-owner limit, with per-family canonical binding authority (S-ITER-002 / S-MODULE-005).",
     "Private ordinary take-owner Source bodies with guarded pre-transfer argument evaluation, callee trap settlement, caller custody transfer and consumed shared Core exit masks (S-OWNER-004).",
     "Public Source-only consuming resource policy bodies under closed module contracts; existing transfer/cleanup with S_ENTRY native owner rejection (S-MODULE-005).",
-    "Closed private scalar records with readonlyprojection, localcopy/wholeassignment, explicitprivatehelper snapshots and complete context dependencies, lowered to untagged word slots (S-RECORD-001 / SF-007)."
+    "Closed private scalar records with readonlyprojection, localcopy/wholeassignment, explicitprivatehelper snapshots and complete context dependencies, lowered to untagged word slots (S-RECORD-001 / SF-007).",
+    "Private scalar record libraries behind public scalar wrappers with canonical nominal/context identities, complete linked declaration partitions and whole-module freshness (S-RECORD-001)."
   ],
   "entry_document": "surface/README.md",
   "plan": "surface/PLAN.md",
@@ -57,7 +58,7 @@
   "research_map": "surface/RESEARCH.md",
   "reviewed_core_revision": "48ee9ea173ce7321427f14081b182f074b37d02d",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Closed private scalar records and explicit private helper composition (SX-08/SF-007), with independent Source/Core/native checks.",
+  "next_milestone": "Closed nested private copyable record composition (SX-08/SF-007), after independent snapshots, nominality and cycle contracts.",
   "milestones": [
     {
       "id": "S0",
@@ -214,8 +215,8 @@
     "new_evidence_scope": "Finite standalone and callable scalar reference/native conformance; no new theorem, agent-token or deployment-win claim"
   },
   "specifications": {
-    "edition": "0.1-draft.110",
-    "contract_revision": 121,
+    "edition": "0.1-draft.111",
+    "contract_revision": 122,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
@@ -1055,7 +1056,14 @@
       "frozen_commit": "51142a5fb",
       "packet": "surface/tests/records/README.md",
       "status": "10methods pass;22Reference/44native pass;61focusedprevious/context/resource and77unitmethods pass",
-      "open": "first-failing-guard trace qualification; public/imported/nested/owned record support"
+      "open": "first-failing-guard trace qualification; public/nested/owned record support"
+    },
+    "private_record_modules": {
+      "issue": "https://github.com/vive-code-lang/vive/issues/336",
+      "frozen_commit": "d129a0a03",
+      "packet": "surface/tests/records/modules/README.md",
+      "status": "6 independent methods plus 2 informed partition controls pass; 24 Reference/48 native explicitly reused observations; 37 focused/23 optimized/77 unit methods pass",
+      "scope": "Private record libraries behind public scalar wrappers; no Core code/ABI/source-lock change"
     }
   },
   "history": {
