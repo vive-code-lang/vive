@@ -141,6 +141,10 @@ emitted C and JSON report in a fresh directory. Use `--out-dir DIR` to choose it
 parent. The report includes the input and independent expected observation.
 `firstMismatch` identifies the first observed disagreement (Reference or native).
 Agreement between the executors alone cannot find incorrect Surface lowering.
+With `--line N`, the mapped instructions also carry their guard decision and
+operand bounds for comparisons in the selected export worker. To trace where
+a bound came from, use the reported snapshot and guard PC with
+`./dev opt replay SNAPSHOT --through guards --at PC`.
 `surfaceExportProcessNs` includes frontend launch and loading. Core loading/admission, optimization/export,
 Clang compile/link and native calls have separate clocks. Use `--benchmark CASE`
 for calibrated runtime measurements. Use the reported snapshot with `opt replay`

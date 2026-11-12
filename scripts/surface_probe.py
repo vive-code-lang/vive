@@ -9,11 +9,10 @@ import time
 
 def probe(root, binary, lake, args, env, flags):
     source = Path(args.file).resolve()
-    directory = args.out_dir.resolve() if args.out_dir else Path(tempfile.mkdtemp(prefix='vive-probe-'))
-    directory.mkdir(parents=True, exist_ok=True)
-    # Each run owns its files, including partially completed runs.
-    if args.out_dir:
-        directory = Path(tempfile.mkdtemp(prefix='probe-', dir=directory))
+    parent = args.out_dir.resolve() if args.out_dir else None
+    if parent:
+        parent.mkdir(parents=True, exist_ok=True)
+    directory = Path(tempfile.mkdtemp(prefix='vive-probe-', dir=parent))
     print(f'Probe artifacts in {directory}', file=sys.stderr)
     core = directory/'entry.vive'
     mapping = directory/'source-map.json'
@@ -49,6 +48,21 @@ def probe(root, binary, lake, args, env, flags):
         report['stage'] = 'core-admission'
         subprocess.run([binary, 'opt', 'repro', core, 'surface_export', '--out', snapshot],
                        env=env, check=True, stdout=sys.stderr)
+        if args.line is not None:
+            # PCs identify operations in the admitted worker, while the source map
+            # identifies lines in the generated file. Join by the original location.
+            report['stage'] = 'guard-inspection'
+            inspected = subprocess.check_output(
+                [binary, 'opt', 'inspect', core, 'surface_export', '--through', 'guards', '--json', *flags],
+                env=env, text=True)
+            facts = json.loads(inspected)['solver']
+            by_location = {row['location']: row for row in facts['guards']}
+            report['boundsAvailableInProduction'] = facts['boundsAvailableInProduction']
+            for row in report['mappedInstructions']:
+                guard = by_location.get(f"{core}:{row['core_line']}")
+                if guard:
+                    row['guard'] = {'pc': guard['pc'], 'decision': guard['decision'],
+                                    'leftUpper': guard['left']['upper'], 'rightUpper': guard['right']['upper']}
         report['stage'] = 'core-probe'
         result = subprocess.run([binary, 'opt', 'probe', core, 'surface_export', '--save-c', c_file, *flags,
                                  '--', *args.words], env=env, stdout=subprocess.PIPE, text=True)
