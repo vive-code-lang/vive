@@ -1,0 +1,412 @@
+{
+  "schema": "checked-word-division/1",
+  "status": "independent complete manual input freeze, compiler/Core/native execution UNRUN",
+  "contract": {
+    "path": "CONTRACT.md",
+    "revision": "0a0c70dba"
+  },
+  "source_partial_freeze": "218d799f8cd7cb59e8ccb033cd13aa8773abcea5",
+  "final_source_policy": "full CASES commit includes host.vive inlined-operand refinement; original partial Source commit remains preserved",
+  "entries": {"quotient": ["a", "b"], "remainder": ["a", "b"], "positive_quotient": ["a", "b"], "positive_remainder": ["a", "b"], "literal_quotient": ["a"], "literal_remainder": ["a"], "intermediate": ["a", "b"], "skipped": ["a", "b"], "shorted": ["n"]},
+  "integer_convention": "Unchanged exact Surface wire: integer magnitudes above2^53-1 canonical decimal strings; semantic/native/Core inputs decoded to exact integers. Native/Core raw observation JSON is unchanged and not advertised JS-safe. Bool shorted logicalTrue maps physical word1.",
+  "behaviors": [
+    {
+      "id": "D01-zero-dividend-quotient",
+      "entry": "quotient",
+      "inputs": [0, 1],
+      "expected": {"status": "ok", "value": 0},
+      "expected_words": [0],
+      "manual_reasoning": "0/1=0"
+    },
+    {
+      "id": "D02-zero-dividend-remainder",
+      "entry": "remainder",
+      "inputs": [0, 1],
+      "expected": {"status": "ok", "value": 0},
+      "expected_words": [0],
+      "manual_reasoning": "0%1=0"
+    },
+    {
+      "id": "D03-upper-over-one",
+      "entry": "quotient",
+      "inputs": ["18446744073709551615", 1],
+      "expected": {"status": "ok", "value": "18446744073709551615"},
+      "expected_words": ["18446744073709551615"],
+      "manual_reasoning": "U/1=U"
+    },
+    {
+      "id": "D04-upper-mod-one",
+      "entry": "remainder",
+      "inputs": ["18446744073709551615", 1],
+      "expected": {"status": "ok", "value": 0},
+      "expected_words": [0],
+      "manual_reasoning": "U%1=0"
+    },
+    {
+      "id": "D05-upper-over-itself",
+      "entry": "quotient",
+      "inputs": ["18446744073709551615", "18446744073709551615"],
+      "expected": {"status": "ok", "value": 1},
+      "expected_words": [1],
+      "manual_reasoning": "U/U=1"
+    },
+    {
+      "id": "D06-upper-mod-itself",
+      "entry": "remainder",
+      "inputs": ["18446744073709551615", "18446744073709551615"],
+      "expected": {"status": "ok", "value": 0},
+      "expected_words": [0],
+      "manual_reasoning": "U%U=0"
+    },
+    {
+      "id": "D07-upper-over-two",
+      "entry": "quotient",
+      "inputs": ["18446744073709551615", 2],
+      "expected": {"status": "ok", "value": "9223372036854775807"},
+      "expected_words": ["9223372036854775807"],
+      "manual_reasoning": "(2^64-1)/2 floors to2^63-1"
+    },
+    {
+      "id": "D08-upper-mod-two",
+      "entry": "remainder",
+      "inputs": ["18446744073709551615", 2],
+      "expected": {"status": "ok", "value": 1},
+      "expected_words": [1],
+      "manual_reasoning": "U is odd"
+    },
+    {
+      "id": "D09-truncating-quotient",
+      "entry": "quotient",
+      "inputs": [7, 3],
+      "expected": {"status": "ok", "value": 2},
+      "expected_words": [2],
+      "manual_reasoning": "7=2*3+1"
+    },
+    {
+      "id": "D10-truncating-remainder",
+      "entry": "remainder",
+      "inputs": [7, 3],
+      "expected": {"status": "ok", "value": 1},
+      "expected_words": [1],
+      "manual_reasoning": "7=2*3+1"
+    },
+    {
+      "id": "D11-divisor-larger-quotient",
+      "entry": "quotient",
+      "inputs": [2, 3],
+      "expected": {"status": "ok", "value": 0},
+      "expected_words": [0],
+      "manual_reasoning": "2<3 so quotient0"
+    },
+    {
+      "id": "D12-divisor-larger-remainder",
+      "entry": "remainder",
+      "inputs": [2, 3],
+      "expected": {"status": "ok", "value": 2},
+      "expected_words": [2],
+      "manual_reasoning": "2<3 so remainder2"
+    },
+    {
+      "id": "D13-dynamic-zero-quotient",
+      "entry": "quotient",
+      "inputs": [7, 0],
+      "expected": {"status": "trap"},
+      "expected_words": [],
+      "manual_reasoning": "both operands evaluated, zero-divisor trap publishes no result"
+    },
+    {
+      "id": "D14-dynamic-zero-remainder",
+      "entry": "remainder",
+      "inputs": [7, 0],
+      "expected": {"status": "trap"},
+      "expected_words": [],
+      "manual_reasoning": "zero refusal is trap, not ordinary remainder0"
+    },
+    {
+      "id": "D15-positive-unused-quotient-zero",
+      "entry": "positive_remainder",
+      "inputs": [2, 3],
+      "expected": {"status": "ok", "value": 2},
+      "expected_words": [2],
+      "manual_reasoning": "selected remainder2 meets Positive min2; unused quotient0 is not a Source value"
+    },
+    {
+      "id": "D16-positive-unused-remainder-zero",
+      "entry": "positive_quotient",
+      "inputs": [8, 2],
+      "expected": {"status": "ok", "value": 4},
+      "expected_words": [4],
+      "manual_reasoning": "selected quotient4 valid; unused remainder0 must not receive Positive guard"
+    },
+    {
+      "id": "D17-positive-selected-quotient-zero",
+      "entry": "positive_quotient",
+      "inputs": [2, 3],
+      "expected": {"status": "trap"},
+      "expected_words": [],
+      "manual_reasoning": "selected quotient0 fails Positive lower bound2"
+    },
+    {
+      "id": "D18-positive-selected-remainder-zero",
+      "entry": "positive_remainder",
+      "inputs": [8, 2],
+      "expected": {"status": "trap"},
+      "expected_words": [],
+      "manual_reasoning": "selected remainder0 fails Positive lower bound2"
+    },
+    {
+      "id": "D19-known-zero-dynamic-left-quotient",
+      "entry": "literal_quotient",
+      "inputs": [7],
+      "expected": {"status": "trap"},
+      "expected_words": [],
+      "manual_reasoning": "nonconstant lhs with literal0 rhs is admitted; runtime trap after lhs evaluation"
+    },
+    {
+      "id": "D20-known-zero-dynamic-left-remainder",
+      "entry": "literal_remainder",
+      "inputs": [7],
+      "expected": {"status": "trap"},
+      "expected_words": [],
+      "manual_reasoning": "same policy for remainder, not a new static purity rule"
+    },
+    {
+      "id": "D21-above-safe-json-quotient",
+      "entry": "quotient",
+      "inputs": ["9007199254740993", 2],
+      "expected": {"status": "ok", "value": 4503599627370496},
+      "expected_words": [4503599627370496],
+      "manual_reasoning": "(2^53+1)/2 floors to2^52"
+    },
+    {
+      "id": "D22-above-safe-json-remainder",
+      "entry": "remainder",
+      "inputs": ["9007199254740993", 2],
+      "expected": {"status": "ok", "value": 1},
+      "expected_words": [1],
+      "manual_reasoning": "2^53+1 is odd; preserve low bit"
+    },
+    {
+      "id": "D23-sign-bit-over-three",
+      "entry": "quotient",
+      "inputs": ["9223372036854775808", 3],
+      "expected": {"status": "ok", "value": "3074457345618258602"},
+      "expected_words": ["3074457345618258602"],
+      "manual_reasoning": "2^63=3*3074457345618258602+2"
+    },
+    {
+      "id": "D24-sign-bit-mod-three",
+      "entry": "remainder",
+      "inputs": ["9223372036854775808", 3],
+      "expected": {"status": "ok", "value": 2},
+      "expected_words": [2],
+      "manual_reasoning": "same exact equation, remainder2"
+    },
+    {
+      "id": "D25-overflow-before-division",
+      "entry": "intermediate",
+      "inputs": ["18446744073709551615", 1],
+      "expected": {"status": "trap"},
+      "expected_words": [],
+      "manual_reasoning": "first U+1 overflows before division can consume it"
+    },
+    {
+      "id": "D26-fitting-before-division",
+      "entry": "intermediate",
+      "inputs": ["18446744073709551614", 2],
+      "expected": {"status": "ok", "value": "9223372036854775807"},
+      "expected_words": ["9223372036854775807"],
+      "manual_reasoning": "U-1+1=U, then floorU/2=2^63-1"
+    },
+    {
+      "id": "D27-branch-skips-zero",
+      "entry": "skipped",
+      "inputs": ["18446744073709551615", 0],
+      "expected": {"status": "ok", "value": "18446744073709551615"},
+      "expected_words": ["18446744073709551615"],
+      "manual_reasoning": "branch returns a before the zero division"
+    },
+    {
+      "id": "D28-short-circuit-skips-zero",
+      "entry": "shorted",
+      "inputs": [0],
+      "expected": {"status": "ok", "value": true},
+      "expected_words": [1],
+      "manual_reasoning": "true lhs skips1/0; logical Bool result uses physical word1"
+    }
+  ],
+  "refused": [
+    {
+      "id": "N01-both-constant-zero-quotient",
+      "source_text": "module rejected; domain Word=0..18446744073709551615; pub run()->Word{return 7 / 0;}",
+      "proposed_code": "S_CONSTANT",
+      "reason": "bothconstant zero refuses before host arithmetic"
+    },
+    {
+      "id": "N02-both-constant-zero-remainder",
+      "source_text": "module rejected; domain Word=0..18446744073709551615; pub run()->Word{return 7 % 0;}",
+      "proposed_code": "S_CONSTANT",
+      "reason": "bothconstant zero policy same for remainder"
+    },
+    {
+      "id": "N03-Bool-operand",
+      "source_text": "module rejected; domain Word=0..18446744073709551615; pub run(n:Word,b:Bool)->Word{return n / b;}",
+      "proposed_code": "S_TYPE",
+      "reason": "Bool never a numeric domain"
+    },
+    {
+      "id": "N04-nominal-mismatch",
+      "source_text": "module rejected; domain A=0..18446744073709551615; domain B=0..18446744073709551615; pub run(a:A,b:B)->A{return a % b;}",
+      "proposed_code": "S_TYPE",
+      "reason": "equal Core layout does not unify distinct domain nominals"
+    },
+    {
+      "id": "N05-unanchored-result",
+      "source_text": "module rejected; domain Word=0..18446744073709551615; pub run(n:Word)->Word{spare := 1 / 1; return n;}",
+      "proposed_code": "S_INFERENCE",
+      "reason": "operator does not create a numeric default"
+    },
+    {
+      "id": "N06-constant-invalid-quotient-before-add",
+      "source_text": "module rejected; domain Positive=2..18446744073709551615; pub run()->Positive{return (2 / 3) + 2;}",
+      "proposed_code": "S_CONSTANT",
+      "reason": "selected quotient0 invalid before later+2 could make final2 valid"
+    },
+    {
+      "id": "N07-constant-invalid-remainder-before-add",
+      "source_text": "module rejected; domain Positive=2..18446744073709551615; pub run()->Positive{return (8 % 2) + 2;}",
+      "proposed_code": "S_CONSTANT",
+      "reason": "selected remainder0 invalid before later+2"
+    },
+    {
+      "id": "N08-constant-carry-before-division",
+      "source_text": "module rejected; domain Word=0..18446744073709551615; pub run()->Word{return (18446744073709551615 + 1) / 18446744073709551615;}",
+      "proposed_code": "S_CONSTANT",
+      "reason": "division does not erase earlier constant addition overflow"
+    }
+  ],
+  "source_only_constants": [
+    {
+      "id": "P01-constant-selected-remainder",
+      "source_text": "module positive; domain Positive=2..18446744073709551615; pub run()->Positive{return 2 % 3;}",
+      "expected_constant": 2,
+      "reason": "unused quotient0 is not subject to Positive lowerbound even in constant folding"
+    },
+    {
+      "id": "P02-constant-selected-quotient",
+      "source_text": "module positive; domain Positive=2..18446744073709551615; pub run()->Positive{return 8 / 2;}",
+      "expected_constant": 4,
+      "reason": "unused remainder0 remains scratch"
+    }
+  ],
+  "api_quotient_literal": {
+    "profile": "scalar-0",
+    "module": "division_word",
+    "domains": {"Word": [0, "18446744073709551615"]},
+    "functions": {
+      "quotient": {
+        "parameters": [["a", "Word"], ["b", "Word"]],
+        "result": "Word"
+      }
+    },
+    "fingerprint": "80ce9d69cd7f1002386ed909b71afc2fd3d55f7675790e48eb5bd75c5282f272"
+  },
+  "private_inference": {
+    "function": "divide",
+    "parameter_types": ["Word", "Word"],
+    "explicit_variant": "divide(a:Word,b:Word)->Word",
+    "expected": "canonical params/API/emitted Core equal, source positions may differ"
+  },
+  "host_composition": {
+    "source": "host.vive",
+    "core": "host-core.vive",
+    "provider": {
+      "path": "surface/tests/host-fields/captures/provider.vive",
+      "revision": "523b3852140814f6ad93ff44f2398ec025409272",
+      "schema_host": {
+        "path": "core/bench/defradb-ordering/host.vive",
+        "revision": "062c7bfb846537c8f4d7c13666584d65e45c7fb6"
+      }
+    },
+    "entries": {"run": {"result": "Word"}, "selected": {"result": "Positive"}},
+    "rows": [
+      {
+        "id": "H01-ordered-once",
+        "entry": "run",
+        "inputs": ["18446744073709551615"],
+        "host": {"rows": [{"value": 8, "ready": true}], "mirrors": [{"value": 2, "ready": false}], "child": {"value": 7, "ready": true}},
+        "expected": {"status": "ok", "value": 4},
+        "expected_trace": ["Store.child", "Store.rows", "Row.value", "Store.mirrors", "Twin.value"],
+        "manual_reasoning": "saved capture first; each inline numeric operand reads its original host leaf exactlyonce, left thenright;8/2=4"
+      },
+      {
+        "id": "H02-left-trap-skips-right",
+        "entry": "run",
+        "inputs": [0],
+        "host": {"rows": [{"value": 18, "ready": true}], "mirrors": [{"value": 2, "ready": false}], "child": {"value": 7, "ready": true}},
+        "expected": {"status": "trap"},
+        "expected_trace": ["Store.child", "Store.rows", "Row.value"],
+        "manual_reasoning": "Left18 exceeds17; right Root/leaf must not execute; settle saved capture"
+      },
+      {
+        "id": "H03-right-trap-after-left",
+        "entry": "run",
+        "inputs": [0],
+        "host": {"rows": [{"value": 8, "ready": true}], "mirrors": [{"value": 18, "ready": false}], "child": {"value": 7, "ready": true}},
+        "expected": {"status": "trap"},
+        "expected_trace": ["Store.child", "Store.rows", "Row.value", "Store.mirrors", "Twin.value"],
+        "manual_reasoning": "Left8 passes before Right18 exceeds17; zero/result execution neverreached; settle saved capture"
+      },
+      {
+        "id": "H04-zero-after-both",
+        "entry": "run",
+        "inputs": [0],
+        "host": {"rows": [{"value": 8, "ready": true}], "mirrors": [{"value": 0, "ready": false}], "child": {"value": 7, "ready": true}},
+        "expected": {"status": "trap"},
+        "expected_trace": ["Store.child", "Store.rows", "Row.value", "Store.mirrors", "Twin.value"],
+        "manual_reasoning": "Right0 valid Rightdomain0..17; division zero traps after both inline operands and clears saved capture"
+      },
+      {
+        "id": "H05-selected-rem-keeps-unused-zero",
+        "entry": "selected",
+        "inputs": [0],
+        "host": {"rows": [{"value": 2, "ready": true}], "mirrors": [{"value": 3, "ready": false}], "child": {"value": 7, "ready": true}},
+        "expected": {"status": "ok", "value": 2},
+        "expected_trace": ["Store.child", "Store.rows", "Row.value", "Store.mirrors", "Twin.value"],
+        "manual_reasoning": "Positive2%3 returns2, unused quotient0 remains scratch despite retained capture"
+      },
+      {
+        "id": "H06-selected-rem-lower-trap",
+        "entry": "selected",
+        "inputs": [0],
+        "host": {"rows": [{"value": 8, "ready": true}], "mirrors": [{"value": 2, "ready": false}], "child": {"value": 7, "ready": true}},
+        "expected": {"status": "trap"},
+        "expected_trace": ["Store.child", "Store.rows", "Row.value", "Store.mirrors", "Twin.value"],
+        "manual_reasoning": "selected remainder0 violates Positive lowerbound after both operands, capture settles"
+      }
+    ],
+    "observer": "OriginalStore/Row/Twin stable backing with lawful field callbacks. Both operands remain INLINE within each binary expression; staticcallback trace differentiates reordering/duplicate visits. No getter purity or physical load-count claim.",
+    "cleanup": "saved Row initialized before operands; expression-local receivers clear before saved capture on left/right/domain/divisor failure. Hostcallbacks do not observe descriptor clear order; authored checked Core/maps carry that obligation."
+  },
+  "historical_adoption": {
+    "path": "surface/tests/component/test_scalar_pipeline.py",
+    "original": "pub f(n:N)->N { return n / 2; } in N0..10",
+    "old_code": "S_UNSUPPORTED",
+    "new_expectation": "admitted typed division; preserve original forecast separately, Root owns adoption"
+  },
+  "unchanged_controls": [
+    "Existing full-word arithmetic, exact JSON/API wire and Core bytes for Sources without newoperators remain unchanged.",
+    "No count/adapter/capacity/resource/host authority widening. Root owns broader protocol compatibility and prior evidence."
+  ],
+  "runtime_plan": {
+    "baseline": "authored Core all28math +6host before Source integration; direct public C pointer/sentinel math and original-object Rust safe/raw host reviewed separately",
+    "candidate": "both inline/shared Source lowerers and O0/O3, exactly same manual values/traces; only selected quotient/remainder guard",
+    "portable": "division uses existing Coredivmod; no new multiplication fallback rerun or Coreinstruction/ABI change required"
+  },
+  "limits": [
+    "28 new independent math histories plus6 separately frozen host/capture histories, not recomputed from compiler outputs",
+    "No recoverable Result error for dividebyzero; no wrapped or unpublished result used as Source value",
+    "No generalized effect/purity/path-refinement/default/signed/float/modular semantics",
+    "No physical load/handle-clear counters, native theorem, full language/performance/deployment/whole-agent2x claim"
+  ]
+}

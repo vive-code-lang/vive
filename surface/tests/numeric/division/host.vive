@@ -5,13 +5,9 @@ domain Left = 2..17;
 domain Right = 0..17;
 pub run(view store:host Store,n:Word)->Word {
     view saved := store.child;
-    left := Left(store.rows[0].value);
-    right := Right(store.mirrors[0].value);
-    return Word(left) / Word(right);
+    return Word(Left(store.rows[0].value)) / Word(Right(store.mirrors[0].value));
 }
 pub selected(view store:host Store,n:Word)->Positive {
     view saved := store.child;
-    left := Positive(store.rows[0].value);
-    right := Positive(store.mirrors[0].value);
-    return left % right;
+    return Positive(store.rows[0].value) % Positive(store.mirrors[0].value);
 }
