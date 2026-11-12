@@ -1,0 +1,42 @@
+module tick_actor;
+domain Wide = 0..63;
+domain Item = 0..17;
+domain Length = 0..17;
+domain Done = 0..0;
+domain Code = 0..0;
+domain Empty = 0..0;
+record Pair { left:Item; ready:Bool; }
+resource Numbers using discard;
+acquire(cap:Length)->Result[Numbers,Code] = vector_init[word];
+push(edit owner:Numbers,item:Item)->Result[Done,Code] = vector_push[word];
+pop(edit owner:Numbers)->Result[Item,Empty] = vector_pop[word];
+release(take owner:Numbers)->Result[Done,Done] = vector_drop[word];
+discard(take owner:Numbers)->Result[Done,Done] = vector_drop[word];
+
+tick(edit owner:Numbers,item:Item,flag:Bool)->Pair {
+    match push(owner,item) {
+        Ok(_) => { return Pair(item,flag); }
+        Err(_) => { return Pair(0,false); }
+    }
+}
+
+pub run(n:Wide,flag:Bool)->Wide {
+    match acquire(0) {
+        Err(_) => { return 0; }
+        Ok(owner) => {
+            saved := tick(owner,Item(n),flag);
+            left := saved.left;
+            ready := saved.ready;
+            length:Length := 0;
+            while true {
+                match pop(owner) {
+                    Ok(_) => { length = length + 1; }
+                    Err(_) => { break; }
+                }
+            }
+            closed := release(owner);
+            if ready { return Wide(left) + Wide(length); }
+            return Wide(left);
+        }
+    }
+}

@@ -1,0 +1,97 @@
+{
+  "schema": "record-bindings-effect-actor/1",
+  "status": "SEPARATE informed composition proposal; baseline admission/provider/runtime all UNRUN; not part of pure corpus",
+  "entry": "run",
+  "core_library": "core/std/owned_vector.vive",
+  "captured_interface": "docs/research/results/surface-count-resource/prerequisites.json.gz#X3-provider-snapshot",
+  "procedures": [
+    "vector_init[word]",
+    "vector_push[word]",
+    "vector_pop[word]",
+    "vector_drop[word]"
+  ],
+  "abi": {
+    "inputs": [
+      "n:Wide",
+      "flag:Bool"
+    ],
+    "word_outputs": 1,
+    "sentinel": 987654321
+  },
+  "observer": "surface/tests/records/observer.c",
+  "accepted": [
+    {
+      "id": "A01-ordinary-temp-baseline",
+      "files": {
+        "source.vive": "baseline.vive"
+      },
+      "qualification_order": 1
+    },
+    {
+      "id": "A02-record-bindings-actor",
+      "files": {
+        "source.vive": "bindings.vive"
+      },
+      "qualification_order": 2,
+      "requires": "A01 actual Source/Core/Reference/native baseline must pass first"
+    }
+  ],
+  "behaviors": [
+    {
+      "id": "A01-one-push",
+      "accepted": "A01-ordinary-temp-baseline",
+      "inputs": [
+        7,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 8,
+        "physical_output": 8
+      },
+      "expected_reference": {
+        "status": "returned",
+        "words": [
+          8
+        ],
+        "allocation_attempts": 1,
+        "elements_held": 0,
+        "fault": null
+      }
+    },
+    {
+      "id": "A02-one-rhs-evaluation",
+      "accepted": "A02-record-bindings-actor",
+      "inputs": [
+        7,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 8,
+        "physical_output": 8
+      },
+      "expected_reference": {
+        "status": "returned",
+        "words": [
+          8
+        ],
+        "allocation_attempts": 1,
+        "elements_held": 0,
+        "fault": null
+      }
+    }
+  ],
+  "manual_reasoning": {
+    "one_tick": "push7 once; record fields7/true; drain length1; explicit release; scalar7+1=8",
+    "duplicated_tick_fault": "evaluating tick separately for each field pushes7 twice; drain length2; scalar7+2=9",
+    "allocation_forecast": "empty acquire requests no allocation; first push uses existing vector growth to4words/32bytes, one allocation; drain/release leave Reference heap empty"
+  },
+  "limits": [
+    "ordinary edit helper returning copyable Pair plus vector ownership is a separate composition gate, not assumed admitted by pure record bindings",
+    "all values/heap predictions are manual before execution, not derived from target output",
+    "native record observer reports scalar/output only; does not instrument allocator frees or pointers",
+    "actual vector effects can distinguish duplicate RHS fault after baseline qualifies; pure outputs alone are not a general call-count theorem",
+    "no new provider/recordABI/owner field/scope/host/loan/outcome/generic feature; exactly one ordinary live owner"
+  ]
+}

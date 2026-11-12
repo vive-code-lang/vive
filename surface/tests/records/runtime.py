@@ -10,6 +10,8 @@ packet=json.loads((P/'CASES.json').read_text());report={'status':'running','base
 units = packet.get('accepted') or [
  {'id':Path(source).stem,'source':source,'files':{'source.vive':source}}
  for source in dict.fromkeys(row['source'] for row in packet['behaviors'])]
+library_args = (['--core-library',R/packet['core_library'],'--lake',lake,'--core-query','compiled']
+                if packet.get('core_library') else [])
 def save():(O/'report.json').write_text(json.dumps(report,indent=2)+'\n')
 def run(label,argv,stdin=None):
  p=subprocess.run(list(map(str,argv)),cwd=C,env=env,input=stdin,text=True,capture_output=True,timeout=180)
@@ -26,11 +28,11 @@ try:
    label=strategy+'-'+unit['id'];folder=O/label;folder.mkdir()
    for destination,source in unit['files'].items():shutil.copyfile(P/source,folder/destination)
    core=folder/'lowered.vive'
-   run(label+'-emit',[sys.executable,'-B',R/'surface/vive','emit-core-export',folder/'source.vive','--entry','run','--calls',strategy,'--output',core])
+   run(label+'-emit',[sys.executable,'-B',R/'surface/vive','emit-core-export',folder/'source.vive','--entry','run','--calls',strategy,'--output',core,*library_args])
    run(label+'-check',[C/'.lake/build/bin/vive','check',core])
    operands=[','.join(map(str,row['inputs']))+'/-1' for row in histories]
    observed=[json.loads(s) for s in run(label+'-reference',[lake,'env','lean','--run',R/'surface/tests/collections/vector/Reference.lean',core,*operands]).splitlines()]
-   expected=[{'status':row['expected']['status'],'words':[] if row['expected']['value'] is None else [row['expected']['value']],'allocation_attempts':0,'elements_held':0,'fault':None} for row in histories]
+   expected=[row.get('expected_reference',{'status':row['expected']['status'],'words':[] if row['expected']['value'] is None else [row['expected']['value']],'allocation_attempts':0,'elements_held':0,'fault':None}) for row in histories]
    if observed!=expected:raise RuntimeError(label+' Reference mismatch '+repr(observed))
    report['observations'].append({'label':label,'target':'Reference','count':len(observed),'passed':True});save()
    (folder/'unit.c').write_text(run(label+'-export',[C/'.lake/build/bin/nativeC','export',core,'surface_export','vive_records']))
