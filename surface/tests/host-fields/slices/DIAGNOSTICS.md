@@ -12,3 +12,13 @@ positives only. No maximum-index or loop native qualification follows from them.
 The handwritten Core control uses the same disclosed path accessors; it is not
 a direct typed-host cost baseline. Its index-domain adapter and Source dynamic
 Err-to-trap normalization remain charged, not hidden semantic equivalence.
+
+## Informed loop spelling correction
+
+L03's frozen loop.vive uses reserved local `sum`. The unchanged pre-feature
+parser rejects S_SYNTAX at6:5; Root's original red harness and the private
+producer's first failure retain that observation. Preserve CASES and the original
+file/proposal. The separately informed loop-total.vive changes only the four
+intended local occurrences to `total`; no keyword relaxation, value/callback
+oracle change or native loop observation follows. Source tests retain the old
+refusal and separately check both emissions of the corrected example.

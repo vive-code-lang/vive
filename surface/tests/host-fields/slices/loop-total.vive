@@ -1,0 +1,13 @@
+module host_slice_loop;
+pub domain Wide = 0..63;
+domain Item = 2..17;
+domain Step = 0..2;
+pub run(view store:host Store)->Wide {
+    total:Wide := 0;
+    i:Step := 0;
+    while i < 2 {
+        total = total + Wide(Item(store.rows[i].value));
+        i = i + 1;
+    }
+    return total;
+}
