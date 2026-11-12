@@ -1,0 +1,64 @@
+module application;
+import mixed_packets as mx;
+score(value:mx.Reply)->mx.Wide {
+    match value {
+        Empty => { return 1; }
+        Refused(code) => { return mx.Wide(code) + 10; }
+        Scalar(item) => { value = Empty(); return mx.Wide(item) + 20; }
+        Legacy(item,ready,mark) => {
+            value = Empty();
+            total:mx.Wide := 30 + mx.Wide(item) + mx.Wide(item) + mx.Wide(mark);
+            if ready { total = total + 4; }
+            return total;
+        }
+        Single(pair) => {
+            value = Empty();
+            saved := pair;
+            pair = mx.Left(0,false);
+            total:mx.Wide := 50 + mx.Wide(saved.left) + mx.Wide(saved.left);
+            if saved.ready { total = total + 3; }
+            return total;
+        }
+        Produced(prefix,pair,tail) => {
+            value = Empty();
+            saved := pair;
+            pair = mx.Left(0,false);
+            total:mx.Wide := 70 + mx.Wide(prefix) + mx.Wide(prefix) + mx.Wide(prefix) + mx.Wide(prefix)
+                + mx.Wide(saved.left) + mx.Wide(saved.left);
+            if saved.ready { total = total + 1; }
+            if tail { total = total + 8; }
+            return total;
+        }
+        Compared(first,second) => {
+            value = Empty();
+            a := first;
+            b := second;
+            first = mx.Left(0,false);
+            second = mx.Right(0,false);
+            total:mx.Wide := 110 + mx.Wide(a.left) + mx.Wide(a.left) + mx.Wide(a.left)
+                + mx.Wide(b.left) + mx.Wide(b.left);
+            if a.ready { total = total + 1; }
+            if b.ready { total = total + 4; }
+            return total;
+        }
+        Trio(first,mark,second) => {
+            value = Empty();
+            a := first;
+            b := second;
+            first = mx.Left(0,false);
+            second = mx.Right(0,false);
+            total:mx.Wide := 150 + mx.Wide(a.left) + mx.Wide(a.left)
+                + mx.Wide(mark) + mx.Wide(mark) + mx.Wide(mark) + mx.Wide(b.left);
+            if a.ready { total = total + 2; }
+            if b.ready { total = total + 1; }
+            return total;
+        }
+    }
+}
+pub run(n:mx.Wide,flag:Bool)->mx.Wide {
+    original:mx.Reply := mx.make(n,flag);
+    stored := original;
+    original = Refused(0);
+    forwarded := mx.forward(stored);
+    return score(mx.copy(forwarded));
+}

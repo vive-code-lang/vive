@@ -1,0 +1,391 @@
+{
+  "schema": "public-mixed-record-outcomes/1",
+  "status": "Root-adopted public Source gate; literals/replays frozen before feedback; all execution UNRUN",
+  "entry": "run",
+  "accepted": [
+    {
+      "id": "P01-public-mixed-source",
+      "files": {
+        "source.vive": "source.vive",
+        "mixed_packets.vive": "mixed_packets.vive"
+      }
+    }
+  ],
+  "refused": [
+    {
+      "id": "N01-private-record-export",
+      "file": "mixed_packets.vive",
+      "append": "\nrecord Hidden { left:Small; ready:Bool; }\npub sum Bad { More(Hidden,Mark) }\n",
+      "expected": {
+        "code": "S_VISIBILITY"
+      },
+      "positive": "P01-public-mixed-source"
+    },
+    {
+      "id": "N02-private-domain-export",
+      "file": "mixed_packets.vive",
+      "append": "\ndomain Secret = 0..3;\npub sum Bad { More(Left,Secret) }\n",
+      "expected": {
+        "code": "S_VISIBILITY"
+      },
+      "positive": "P01-public-mixed-source"
+    },
+    {
+      "id": "N03-private-helper-access",
+      "file": "source.vive",
+      "replace_once": [
+        [
+          "mx.copy(forwarded)",
+          "mx.hidden(forwarded)"
+        ]
+      ],
+      "expected": {
+        "code": "S_VISIBILITY"
+      },
+      "positive": "P01-public-mixed-source"
+    },
+    {
+      "id": "N04-swapped-record-nominals",
+      "file": "source.vive",
+      "replace_once": [
+        [
+          "    original:mx.Reply := mx.make(n,flag);",
+          "    original:mx.Reply := Compared(mx.Right(1,true),mx.Left(4,flag));"
+        ]
+      ],
+      "expected": {
+        "code": "S_TYPE"
+      },
+      "positive": "P01-public-mixed-source"
+    },
+    {
+      "id": "N05-constructor-logical-arity",
+      "file": "source.vive",
+      "replace_once": [
+        [
+          "    original:mx.Reply := mx.make(n,flag);",
+          "    original:mx.Reply := Compared(mx.Left(1,true));"
+        ]
+      ],
+      "expected": {
+        "code": "S_ARITY"
+      },
+      "positive": "P01-public-mixed-source"
+    },
+    {
+      "id": "N06-match-logical-arity",
+      "file": "source.vive",
+      "replace_once": [
+        [
+          "Compared(first,second) =>",
+          "Compared(first) =>"
+        ]
+      ],
+      "expected": {
+        "code": "S_MATCH"
+      },
+      "positive": "P01-public-mixed-source"
+    },
+    {
+      "id": "N07-four-logical-fields",
+      "file": "mixed_packets.vive",
+      "append": "\npub sum Bad { More(Left,Mark,Right,Bool) }\n",
+      "expected": {
+        "code": "S_UNSUPPORTED"
+      },
+      "positive": "P01-public-mixed-source"
+    },
+    {
+      "id": "N08-core-mixed-prototype",
+      "file": "mixed_packets.vive",
+      "append": "\nbound(value:Reply)->Reply;\n",
+      "expected": {
+        "code": "S_UNSUPPORTED"
+      },
+      "positive": "P01-public-mixed-source"
+    }
+  ],
+  "behaviors": [
+    {
+      "id": "H01-empty",
+      "accepted": "P01-public-mixed-source",
+      "inputs": [
+        0,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 1,
+        "physical_output": 1
+      },
+      "independence": "explicit public-module replay of earlier manual status; not a new blind history",
+      "reused_from": "surface/tests/records/outcomes/mixed/CASES.json#H01-empty"
+    },
+    {
+      "id": "H02-error-zero",
+      "accepted": "P01-public-mixed-source",
+      "inputs": [
+        1,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 10,
+        "physical_output": 10
+      },
+      "independence": "explicit public-module replay of earlier manual status; not a new blind history",
+      "reused_from": "surface/tests/records/outcomes/mixed/CASES.json#H02-error-zero"
+    },
+    {
+      "id": "H08-scalar-record-scalar-false",
+      "accepted": "P01-public-mixed-source",
+      "inputs": [
+        5,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 88,
+        "physical_output": 88
+      },
+      "independence": "explicit public-module replay of earlier manual status; not a new blind history",
+      "reused_from": "surface/tests/records/outcomes/mixed/CASES.json#H08-scalar-record-scalar-false"
+    },
+    {
+      "id": "H09-scalar-record-scalar-true",
+      "accepted": "P01-public-mixed-source",
+      "inputs": [
+        5,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 89,
+        "physical_output": 89
+      },
+      "independence": "explicit public-module replay of earlier manual status; not a new blind history",
+      "reused_from": "surface/tests/records/outcomes/mixed/CASES.json#H09-scalar-record-scalar-true"
+    },
+    {
+      "id": "H10-two-records-false",
+      "accepted": "P01-public-mixed-source",
+      "inputs": [
+        6,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 122,
+        "physical_output": 122
+      },
+      "independence": "explicit public-module replay of earlier manual status; not a new blind history",
+      "reused_from": "surface/tests/records/outcomes/mixed/CASES.json#H10-two-records-false"
+    },
+    {
+      "id": "H11-two-records-true",
+      "accepted": "P01-public-mixed-source",
+      "inputs": [
+        6,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 126,
+        "physical_output": 126
+      },
+      "independence": "explicit public-module replay of earlier manual status; not a new blind history",
+      "reused_from": "surface/tests/records/outcomes/mixed/CASES.json#H11-two-records-true"
+    },
+    {
+      "id": "H12-record-scalar-record-false",
+      "accepted": "P01-public-mixed-source",
+      "inputs": [
+        7,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 163,
+        "physical_output": 163
+      },
+      "independence": "explicit public-module replay of earlier manual status; not a new blind history",
+      "reused_from": "surface/tests/records/outcomes/mixed/CASES.json#H12-record-scalar-record-false"
+    },
+    {
+      "id": "H13-record-scalar-record-true",
+      "accepted": "P01-public-mixed-source",
+      "inputs": [
+        7,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 165,
+        "physical_output": 165
+      },
+      "independence": "explicit public-module replay of earlier manual status; not a new blind history",
+      "reused_from": "surface/tests/records/outcomes/mixed/CASES.json#H13-record-scalar-record-true"
+    },
+    {
+      "id": "H14-skip-small-guard",
+      "accepted": "P01-public-mixed-source",
+      "inputs": [
+        8,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 10,
+        "physical_output": 10
+      },
+      "independence": "explicit public-module replay of earlier manual status; not a new blind history",
+      "reused_from": "surface/tests/records/outcomes/mixed/CASES.json#H14-skip-small-guard"
+    },
+    {
+      "id": "H15-small-guard-trap",
+      "accepted": "P01-public-mixed-source",
+      "inputs": [
+        8,
+        1
+      ],
+      "expected": {
+        "status": "trap",
+        "value": null,
+        "physical_output": 987654321
+      },
+      "independence": "explicit public-module replay of earlier manual status; not a new blind history",
+      "reused_from": "surface/tests/records/outcomes/mixed/CASES.json#H15-small-guard-trap"
+    }
+  ],
+  "observer": "surface/tests/records/observer.c",
+  "abi": {
+    "word_inputs": 2,
+    "word_outputs": 1,
+    "sentinel": 987654321
+  },
+  "closed_records": {
+    "mixed_packets.Left": [
+      [
+        "left",
+        "mixed_packets.Small"
+      ],
+      [
+        "ready",
+        "Bool"
+      ]
+    ],
+    "mixed_packets.Right": [
+      [
+        "left",
+        "mixed_packets.Small"
+      ],
+      [
+        "ready",
+        "Bool"
+      ]
+    ]
+  },
+  "closed_sums": {
+    "mixed_packets.Reply": [
+      [
+        "Empty",
+        []
+      ],
+      [
+        "Refused",
+        [
+          "mixed_packets.Code"
+        ]
+      ],
+      [
+        "Scalar",
+        [
+          "mixed_packets.Small"
+        ]
+      ],
+      [
+        "Legacy",
+        [
+          "mixed_packets.Small",
+          "Bool",
+          "mixed_packets.Mark"
+        ]
+      ],
+      [
+        "Single",
+        [
+          "mixed_packets.Left"
+        ]
+      ],
+      [
+        "Produced",
+        [
+          "mixed_packets.Mark",
+          "mixed_packets.Left",
+          "Bool"
+        ]
+      ],
+      [
+        "Compared",
+        [
+          "mixed_packets.Left",
+          "mixed_packets.Right"
+        ]
+      ],
+      [
+        "Trio",
+        [
+          "mixed_packets.Left",
+          "mixed_packets.Mark",
+          "mixed_packets.Right"
+        ]
+      ]
+    ]
+  },
+  "copy_domains": {
+    "mixed_packets.Small": [
+      0,
+      7
+    ],
+    "mixed_packets.Mark": [
+      0,
+      3
+    ],
+    "mixed_packets.Code": [
+      0,
+      0
+    ]
+  },
+  "native_entry_refusals": {
+    "entry": "mixed_packets.vive",
+    "functions": [
+      "make",
+      "copy",
+      "forward",
+      "inspect"
+    ],
+    "code": "S_ENTRY"
+  },
+  "adoptions": [
+    {
+      "cases": "surface/tests/records/outcomes/public/CASES.json",
+      "id": "N07-mixed-record-arm",
+      "old_code": "S_UNSUPPORTED",
+      "new": "closed public Source admission; native compound remains refused"
+    },
+    {
+      "cases": "surface/tests/records/outcomes/mixed/CASES.json",
+      "id": "N07-public-mixed-deferred",
+      "old_code": "S_UNSUPPORTED",
+      "new": "closed public Source admission; native compound remains refused"
+    }
+  ],
+  "limits": [
+    "logical0..3 fields; distinct Left/Right nominals share exact Small/Bool field contracts",
+    "public helper metadata Source-only from signature, never new native compound ABI",
+    "selected scalar APIs omit body-only dependencies; closed public default/context schemas serialize",
+    "ten replay rows reuse #343 values, not new blind cases",
+    "no Core/nested/record-error/owner/loan/host/generic/fieldmutation widening; private helpers stay private",
+    "private inactive padding not directly measured by scalar observer; no native theorem"
+  ]
+}

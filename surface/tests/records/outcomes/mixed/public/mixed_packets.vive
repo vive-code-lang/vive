@@ -1,0 +1,41 @@
+module mixed_packets;
+pub domain Wide = 0..255;
+pub domain Small = 0..7;
+pub domain Mark = 0..3;
+pub domain Code = 0..0;
+pub record Left { left:Small; ready:Bool; }
+pub record Right { left:Small; ready:Bool; }
+pub sum Reply {
+    Empty, Refused(Code), Scalar(Small), Legacy(Small,Bool,Mark), Single(Left),
+    Produced(Mark,Left,Bool), Compared(Left,Right), Trio(Left,Mark,Right)
+}
+narrow_small(value:Wide)->Small { return Small(value); }
+narrow_mark(value:Wide)->Mark { return Mark(value); }
+pub make(n:Wide,flag:Bool)->Reply {
+    if n == 0 { return Empty(); }
+    if n == 1 { return Refused(0); }
+    if n == 2 { return Scalar(2); }
+    if n == 3 { return Legacy(3,flag,1); }
+    if n == 4 { return Single(Left(2,flag)); }
+    if n == 5 { return Produced(1,Left(3,flag),true); }
+    if n == 6 { return Compared(Left(1,true),Right(4,flag)); }
+    if n == 7 { return Trio(Left(2,flag),1,Right(5,true)); }
+    if n == 8 {
+        if flag { return Produced(2,Left(narrow_small(n),true),false); }
+        return Refused(0);
+    }
+    if n == 9 {
+        if flag { return Trio(Left(2,true),narrow_mark(n),Right(5,true)); }
+        return Empty();
+    }
+    return Empty();
+}
+pub copy(value:Reply)->Reply {
+    saved := value;
+    value = Refused(0);
+    value = Empty();
+    return saved;
+}
+pub forward(value:Reply)->Reply { return copy(value); }
+pub inspect(value:Reply)->Wide { return 0; }
+hidden(value:Reply)->Reply { return value; }
