@@ -475,8 +475,6 @@ class Checked:
     def normalize_outcome(self, kind, token):
         if not self.record_outcome(kind):
             return replace(kind, layouts=()) if getattr(kind, 'layouts', ()) else kind
-        if isinstance(kind, ResultType) and kind.err in self.records:
-            fail('S_UNSUPPORTED', 'record-valued Result errors are outside this profile', token)
         layouts = []
         for _, fields in kind.variants():
             if len(fields) > 3:

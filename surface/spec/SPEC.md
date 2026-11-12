@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.119 / contract 130.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.120 / contract 131.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This document defines **Surface S0**, a complete candidate for discussion and conformance work. The **scalar-0** development compiler implements the bounded subset below through checked Core; the broader grammar remains a candidate, not a production syntax freeze. The root numeric frontend remains a separate executable research control. Core's implemented profiles are specified in the [companion Core specification](../../core/spec/SPEC.md).
@@ -639,8 +639,8 @@ source/slot/inference budgets and resource-field exclusions remain unchanged.
 scalar error. A private named sum MAY have an arm with one sole record payload;
 other arms retain their zero-to-three scalar or nullary payloads. Records may
 contain acyclic child records, but MUST NOT contain outcomes, owners, loans,
-host values or generic fields in this slice. Record-valued Result errors and
-nested outcomes reject S_UNSUPPORTED. S-OUTCOME-010 admits private mixed fields;
+host values or generic fields in this slice. S-OUTCOME-012 separately admits record-valued Result errors. Nested outcomes
+reject S_UNSUPPORTED. S-OUTCOME-010 admits private mixed fields;
 S-OUTCOME-011 extends them through closed public Source contracts.
 
 Construction, stored values, local copy/whole assignment, exhaustive matching,
@@ -697,8 +697,8 @@ Source importers MAY construct under an exact contextual contract, store/copy/
 assign, match, forward and propagate these values. Active records remain snapshots;
 `?` propagates the exact scalar error, including zero, without evaluating skipped
 success guards. Private types/constructors/helpers remain inaccessible. Core
-prototypes, record-valued Result errors, nested outcomes and owning/host/generic
-payloads retain their separate exclusions. S-OUTCOME-011 admits public mixed fields.
+prototypes, nested outcomes and owning/host/generic payloads retain their
+exclusions. S-OUTCOME-011 admits public mixed fields; S-OUTCOME-012 admits record errors.
 
 Selected compound APIs MUST include ordered sum alternatives, record fields and
 transitive public domain dependencies, using existing structured Result API
@@ -737,7 +737,7 @@ private padding word.
 This gate admits private named sums. S-OUTCOME-011 separately admits closed public
 mixed declarations/signatures; S-OUTCOME-009's sole-record contracts stay admitted.
 Scalar native wrappers retain their existing ABI. Core compound prototypes,
-record-valued Result errors, nested outcomes, record-payload scalar patterns and
+nested outcomes, record-payload scalar patterns and
 owning/loan/host/generic payloads remain excluded. No native record ABI is added.
 Private mixed sums remain omitted from default exported sum tables; context
 retains ordered logical fields and transitive record/domain definitions.
@@ -763,7 +763,8 @@ Selected scalar APIs omit body-only compound dependencies. Scalar and scalar
 Result native carriers are unchanged. Qualified record constructors and existing
 contextual named constructors suffice; no qualified named-arm lookup is added.
 Snapshots, cumulative leaf offsets, guards and layout budgets remain S-OUTCOME-010's.
-Core prototypes, record errors, nested outcomes, record-payload scalar patterns,
+S-OUTCOME-012 separately admits record errors. Core prototypes, nested outcomes,
+record-payload scalar patterns,
 owners/loans/host/generic fields and native record transport stay excluded.
 
 The [public mixed corpus](../tests/records/outcomes/mixed/public/README.md) replays
@@ -771,6 +772,40 @@ previous status histories with distinct same-shaped Left/Right contracts. Earlie
 public N07 exclusions are deliberately adopted as closed Source positives with
 original CASES preserved; compound native entries remain rejected. Reused scalar
 observations establish no private-padding/native theorem or efficiency claim.
+
+<a id="s-outcome-012"></a>
+**S-OUTCOME-012 - Copyable record-valued Result errors.** `Result[S,Fault]` MAY
+use a closed scalar-leaf record as its error type in private and closed public
+Source helpers. S retains the admitted scalar/record choices. Fault is ordinary
+copyable data, with no new exception mechanism or owning obligation. Constructor,
+copy, whole assignment, helper transport and exhaustive match preserve complete
+fault snapshots. An all-zero fault remains Err, distinct from Ok and trap.
+
+For `?`, the exact canonical error nominal MUST match the enclosing Result's
+error contract. Same-shaped foreign faults are incompatible. On Err, copy every
+active fault leaf unchanged and initialize any remaining destination padding.
+The source or destination maximum carrier width MUST NOT substitute for the
+active fault width. The caller MAY have a different success type/width; both
+narrowing and widening carriers preserve the same fault. On Ok, only the admitted
+success snapshot continues. Selected error constructors complete their guards;
+a failing error-field conversion is a trap with unpublished caller outputs.
+Skipped error arms do not evaluate those guards.
+
+Existing bounded layout, exact private input inference and post-inference
+placement rules apply to both arms. Public fault records and their dependencies
+MUST close publicly, including unused helper contracts and direct checked units.
+Any record on either arm keeps the signature Source-only/native S_ENTRY on input
+or result. API Result descriptors close their record/domain tables; context keeps
+its separate string signatures. Selected scalar APIs omit body-only fault schemas.
+Scalar-error Result transport and Err0 are unchanged. Core prototypes, nested
+outcomes, outcome-in-record, record-payload scalar patterns and owning/loan/host/
+generic payloads remain excluded; no native compound carrier is introduced.
+
+The [record-error corpus](../tests/records/outcomes/errors/README.md) separates
+manual fault histories, old exclusion adoptions, a deliberately incomplete
+transport control and legacy scalar controls. It observes fault data through
+scalar wrappers, without directly certifying every inactive padding word or
+native refinement. No whole-agent token or performance claim follows.
 
 <a id="s-infer-002"></a>
 **S-INFER-002 - Exact private copyable inputs.** A private Surface function with a

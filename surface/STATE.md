@@ -84,10 +84,18 @@ Original Sources, blind harness and first failures remain retained. Declaring-
 module API scope is reviewed separately. Draft119/contract130 passes without
 Core source/build/ABI/review-lock changes. See [public mixed contracts](tests/records/outcomes/mixed/public/README.md).
 
-Next select copyable record-valued Result errors for private and closed public
-Source helpers, preserving exact error snapshots and native compound refusal.
-Nested outcomes, owning/host/generic fields and complete performance/cost gates
-remain separate.
+#345 copyable record-valued Result errors now pass8 new methods,89 record plus40
+Result/pattern methods per Python mode and77 units. Fourteen manual rows pass28
+Reference/56 native observations across both5→4/4→5 fault propagation directions.
+A deliberate incomplete-transport control returns50 instead of63, retaining the
+fault-field-loss failure. Separate legacy direct/scalar-? controls pass12Ref/24native
+before and after. Public closure/native compound S_ENTRY remain; original record-
+error exclusions are explicitly adopted. Paired draft120/contract131 passes with
+Core source/build/ABI/review lock unchanged. See [record errors](tests/records/outcomes/errors/README.md).
+
+Next select copyable record-payload refutable bindings, preserving terminal else,
+exact snapshots and existing profile exclusions. Nested/owning/host/generic record
+fields, native compound ABI and complete performance/cost gates remain separate.
 
 ## Evidence and outstanding work
 

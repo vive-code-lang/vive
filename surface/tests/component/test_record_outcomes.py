@@ -176,6 +176,14 @@ class RecordOutcomes(unittest.TestCase):
                     self.assertEqual(kind.width, 4)
                     self.assertFalse(any(name.endswith('Bad') for name in checked.api().get('sums', {})))
                 continue
+            if row['id'] == 'N07-record-error-excluded':
+                # S-OUTCOME-012 explicitly adopts this copyable error contract.
+                self.assertEqual(row['expected']['code'], 'S_UNSUPPORTED')
+                with self.checked(fixture(row, self.cases)) as declared:
+                    result = declared.functions['bad'].result
+                    self.assertIn(result.err, declared.records)
+                    self.assertEqual(result.width, 3)
+                continue
             with self.subTest(case=row['id']), self.assertRaises(Diagnostic) as caught:
                 with self.checked(fixture(row, self.cases)):
                     pass

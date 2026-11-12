@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.119",
+  "edition": "0.1-draft.120",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 130,
+  "contract_revision": 131,
   "core_reviewed_commit": "48ee9ea173ce7321427f14081b182f074b37d02d",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -5058,7 +5058,7 @@
       "status": "implemented;11 Source methods,26 Reference/52 native original manual-or-reused observations; separate informed32 Reference/64 native",
       "scope": "Private Result record-success/scalar-error and private named sole-record arms; snapshots/store/assignment/match/forwarding/exact-error propagation and anchored private input inference; logical arity distinct from bounded flatword layout.",
       "layout_fix": "Typed-local anchor originally inferred correct logical type but stale width; retained actual Reference7 vs expected8 before correction. Outcome parameter placement now rebuilt from current declarations after inference.",
-      "limits": "Original private slice excludes public compound boundaries; S-OUTCOME-009 separately admits closed public Source contracts. S-OUTCOME-010 separately admits private mixed arms. Core prototypes/record errors/public mixed arms/nested outcomes/record payload scalar patterns remain excluded; inactive private padding not directly observed; scoped-origin record profiles unavailable; no native ABI/proof/efficiency claim."
+      "limits": "Later S-OUTCOME-009/010/011/012 extend public, mixed and record-error contracts. Core compound prototypes, nested outcomes, outcome-in-record, record-payload scalar patterns and owning/loan/host/generic fields remain excluded; no native compound ABI, padding/native theorem or efficiency claim."
     },
     "public_record_outcomes": {
       "rule": "S-OUTCOME-009",
@@ -5068,7 +5068,7 @@
       "scope": "Closed public Source record-bearing Result/named outcomes, canonical importer matching/forwarding and transitive public API schemas; compound signatures remain Source-only/native S_ENTRY.",
       "scalar_Result": "Separate informed record-program admission passes8 Reference/16 native; existing two-output observer first passed no-record baseline6 Reference/12 native.",
       "migration": "Private-slice N03/N04 deliberately become closed Source positives; original CASES retained with adoption review.",
-      "limits": "S-OUTCOME-011 separately admits public mixed fields. No Core compound prototypes, record errors, nested outcomes, owning/host/generic fields or native record ABI; no padding/native theorem/efficiency claim.",
+      "limits": "S-OUTCOME-011/012 extend mixed and record-error contracts. Core compound prototypes, nested outcomes, outcome-in-record, record-payload scalar patterns and owning/loan/host/generic fields remain excluded; no native compound ABI, padding/native theorem or efficiency claim.",
       "companion_review": "Existing checked word slots/calls/branches and legacy scalar Result ABI suffice; Core source/build/ABI/review lock unchanged."
     },
     "private_mixed_record_outcomes": {
@@ -5079,7 +5079,7 @@
       "scope": "Private named alternatives with0..3 logical scalar/Bool/record fields; cumulative bounded scalar-leaf layouts, exact snapshots and helper inference, unchanged lowering primitives.",
       "validation": "74 focused methods per Python mode and77 unit tests pass.17 manual behavior rows were frozen before implementation; harness authored blind afterward.",
       "migration": "Original private N08 becomes explicit admission; public N07 remains refused. Original N02 match-arity S_ARITY forecast retained with reviewed existing S_MATCH/scalar control.",
-      "limits": "S-OUTCOME-011 now admits closed public mixed Source contracts. Core compound prototypes, record errors/nested outcomes/owner/loan/host/generic payloads/native record ABI excluded; no padding/native theorem/token claim.",
+      "limits": "S-OUTCOME-011/012 admit closed public mixed contracts and record-valued Result errors. Core compound prototypes, nested outcomes, outcome-in-record, record-payload scalar patterns and owning/loan/host/generic fields remain excluded; no native compound ABI, padding/native theorem or efficiency claim.",
       "companion_review": "Existing checked word operations/calls suffice; no Core source/build/ABI/review-lock change."
     },
     "public_mixed_record_outcomes": {
@@ -5090,8 +5090,19 @@
       "scope": "Closed public0..3 logical scalar/Bool/record named fields, exact canonical same-shaped record identities, transitive API/context closure and Source-only compound inputs/results.",
       "review": "Original fixture shared emission succeeded but inline exceeded256slots. Direct forwarding removes redundant nested copy without changing CASE recipes/values or budgets. Historical library schema checked in defining API scope. Original Sources/harness/failures retained.",
       "migration": "#342/#343 N07 public exclusions deliberately become closed Source admission; original CASES/forecasts preserved.",
-      "limits": "No Core prototypes, record errors/nested outcomes, record scalar patterns, owner/loan/host/generic fields, qualified named-arm lookup or native record ABI; no padding/native theorem/efficiency claim.",
+      "limits": "S-OUTCOME-012 admits copyable record-valued Result errors; qualified named-arm lookup stays excluded. Core compound prototypes, nested outcomes, outcome-in-record, record-payload scalar patterns and owning/loan/host/generic fields remain excluded; no native compound ABI, padding/native theorem or efficiency claim.",
       "companion_review": "Existing checked word operations/calls and scalar ABI suffice; Core source/build/ABI/review lock unchanged."
+    },
+    "record_result_errors": {
+      "rule": "S-OUTCOME-012",
+      "feature": "SF-007",
+      "corpus": "surface/tests/records/outcomes/errors/",
+      "status": "implemented;8 new methods,89 record and40 Result/pattern methods per Python mode,77 units;28 Reference/56 native observations pass",
+      "scope": "Copyable record errors in private/closed public Source Results, complete exact nominal fault ? forwarding across5\u21924/4\u21925 carriers, snapshots and unchanged public native S_ENTRY.",
+      "controls": "Deliberate admission-only scalar transport loses fields:50 instead of manual63. Separate direct/propagated scalar controls pass12 Reference/24 native before and after.",
+      "migration": "#341 N07/#343 N06 old record-error exclusions explicitly become Source admission; original CASES retained. Unrelated qualified-pattern S_SYNTAX forecast reviewed against unchanged parser S_UNSUPPORTED separately.",
+      "limits": "No Core prototypes, nested/outcome-in-record/record scalar patterns/owning/loan/host/generic or native compound carrier; scalar observations do not certify all private padding/native refinement.",
+      "companion_review": "Existing checked word operations/calls suffice; Core source/build/ABI/review lock unchanged."
     }
   }
 }

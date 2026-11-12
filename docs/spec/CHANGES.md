@@ -1,5 +1,16 @@
 # Specification changes
 
+## Draft 120, contract 131 — copyable structured Result errors
+
+S-OUTCOME-012 admits record-valued errors in private/closed public Source Results.
+Exact nominal `?` propagation copies the full active fault and pads the destination
+across different success widths. Snapshots, public closure, native compound
+S_ENTRY and existing budgets remain. Old private record-error exclusions are
+explicitly adopted with CASES unchanged. Separate scalar Err0/direct/propagation
+controls and an incomplete-transport discriminator retain their own counts.
+VC-001/002/003/012/013/018/019 review requires no Core operation/build/ABI/source-lock
+change. No owning/nested/host/generic/native compound widening or theorem claim.
+
 ## Draft 119, contract 130 — public mixed Source outcome contracts
 
 S-OUTCOME-011 applies closed public dependency/visibility contracts to the tested

@@ -129,8 +129,11 @@ per mode and77units; draft118/contract129 passes without Core changes. Batched
 public mixed Source contracts. #344 now passes7 reviewed methods,20Ref/40native
 reused rows,81 focused methods per mode and77units; draft119/contract130 passes.
 Original inline256slot failure/sharedsuccess and informed direct-forwarding
-calibration retain CASE values/budgets. Next select copyable record-valued Result
-errors across private/public Source helpers. Native record ABI, nested outcomes
+calibration retain CASE values/budgets. #345 record errors now pass8 new methods,
+89record+40Result/pattern methods per mode,77units and28Ref/56native manual rows.
+Separate legacy12/24 passes before/after; incomplete fault transport deliberately
+returns50 vs63. Draft120/contract131 passes without Core changes. Next select
+copyable record-payload refutable bindings. Native record ABI, nested outcomes
 and resource fields remain separate. The earlier636-member record milestone is verified in release assets.
 [STATE.md](surface/STATE.md) is
 the concise current resume guide; earlier state remains in Git `0829b6938`.

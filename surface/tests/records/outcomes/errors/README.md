@@ -7,5 +7,23 @@ leaf fault cross5→4 and4→5 word carriers in separate scalar importers. Fourt
 manual rows and eight refusal recipes precede target execution. Scalar Err0/native
 Result remains a separate legacy control. Historical record-error exclusions
 retain their forecasts with deliberate Source admission adoption. No nested/
-owning/host/generic/Core/native compound widening. Execution UNRUN at this freeze;
+owning/host/generic/Core/native compound widening. The original freeze preceded implementation;
 no private-padding/native theorem or efficiency claim.
+
+Eight new Source methods pass.89 record and40 Result/pattern methods pass per
+Python mode plus77 units. Actual inline/shared replay passes28 Reference/56
+native manual observations at O0/O2. Both width directions, snapshots, selected/
+skipped error guards and trap sentinels pass. Separate legacy direct/scalar-?
+controls pass12 Reference/24 native before and after. The [adoption/control note](ADOPTION.md)
+retains original exclusions and the informed incomplete transport loss50vs63.
+A preexisting qualified-pattern diagnostic mismatch was reviewed separately from
+the unchanged parser; no production syntax was admitted. Paired draft120/contract131
+passes; Core source/build/ABI/review lock unchanged. Raw receipts remain local for
+the next stable batch, with actual bases/dirty paths and no clean-source qualification.
+
+```sh
+.venv/bin/python -B -m unittest surface.tests.component.test_record_result_errors
+.venv/bin/python -B surface/tests/records/runtime.py /tmp/vive-record-errors \
+  --lake .local/spec-tools/lean-4.19.0-linux/bin/lake \
+  --packet surface/tests/records/outcomes/errors
+```

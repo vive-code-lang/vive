@@ -46,3 +46,8 @@ values through imported helpers with transitive public schemas and native S_ENTR
 fields while keeping logical arity separate from flat storage.
 [Closed public mixed contracts](outcomes/mixed/public/README.md) expose those
 logical schemas through Source helpers; native record ABI remains separate. Derived word placement is rebuilt after inference, independently of logical type identity.
+
+[Structured Result errors](outcomes/errors/README.md) retain copyable fault
+snapshots through exact `?` forwarding, including different success widths.
+Fault records stay Source-only on either boundary; scalar Err0 transport stays
+unchanged. Native record ABI and resource-bearing fields remain separate.

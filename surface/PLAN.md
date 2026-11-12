@@ -27,10 +27,12 @@ now preserve logical arity and cumulative bounded leaf intervals through actual
 Reference/native tests. The [outcome evidence batch](tests/records/OUTCOMES-20261112.md)
 now restores729 members exactly. [Public mixed contracts](tests/records/outcomes/mixed/public/README.md)
 now pass privacy/nominal/API/native gates. Its original inline slot-limit failure
-and informed direct-forwarding calibration remain explicit. Next select copyable
-record-valued Result errors with exact snapshot/propagation behavior across private
-and closed public Source helpers. Native record transport, nested outcomes and
-owning/generic fields remain separate.
+and informed direct-forwarding calibration remain explicit.
+[Record-valued Result errors](tests/records/outcomes/errors/README.md) now preserve
+complete faults through both success-width directions, with separate legacy Err0
+and incomplete-transport controls. Next select copyable record-payload refutable
+bindings under the existing terminal-else/snapshot/profile rules. Native record
+transport, nested outcomes and owning/generic fields remain separate.
 
 Keep implementation moving in small cohesive Conventional Commits. Use focused
 correctness/full-flow checks during work and batch broader evidence/audits at

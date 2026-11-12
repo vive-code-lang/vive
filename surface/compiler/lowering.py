@@ -482,7 +482,10 @@ class Emitter:
         self.emit(f'eq {values[0]} 0 -> {success} {failure}', node.token)
         self.mark(failure)
         outputs, returned = self.returns[-1]
-        self.copy_result(outputs, ('1', values[1], *('0' for _ in outputs[2:])), node.token)
+        error_width = self.checked.records[kind.err].width if kind.err in self.checked.records else 1
+        # Copy only the exact active fault, then pad the destination carrier.
+        self.copy_result(outputs, ('1', *values[1:1 + error_width],
+                                   *('0' for _ in outputs[1 + error_width:])), node.token)
         self.emit(f'jump {returned}', node.token)
         self.mark(success)
         width = self.checked.records[kind.ok].width if kind.ok in self.checked.records else 1

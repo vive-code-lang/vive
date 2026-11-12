@@ -132,6 +132,14 @@ class MixedRecordOutcomes(unittest.TestCase):
                 with self.checked(fixture(row, self.cases)) as declared:
                     self.assertTrue(any(name.rsplit('.', 1)[-1] == 'Reply' for name in declared.api()['sums']))
                 continue
+            if row['id'] == 'N06-record-error':
+                # S-OUTCOME-012 explicitly adopts this copyable error contract.
+                self.assertEqual(row['expected']['code'], 'S_UNSUPPORTED')
+                with self.checked(fixture(row, self.cases)) as declared:
+                    result = declared.functions['bad'].result
+                    self.assertIn(result.err, declared.records)
+                    self.assertEqual(result.width, 3)
+                continue
             with self.subTest(case=row['id']), self.assertRaises(Diagnostic) as caught:
                 with self.checked(fixture(row, self.cases)):
                     pass
