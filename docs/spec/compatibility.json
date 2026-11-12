@@ -5199,6 +5199,18 @@
       "reviews": "Pinned Lean4.19.0 surrogate-pair JSON parse counterexample isolated atcfada8621/#352;firsttape/producer/report retained,ensure_ascii=False changes inputtransportonly,same frozenstrings/bytes. NativeMarshalroot+root+word+word returnsbyvaluef4.",
       "limits": "No publicText/literals/storage/actuals/aliases/escape/resources,orderedcomparison/normalization/purity/cache assumptions,fullorderingparity/native theorem/performance/wholeagentgain.",
       "companion_review": "Existing typed host field/get/str-eq/clear and ABI suffice;Core source/build/ABI/parser/review lock unchanged."
+    },
+    "host_ordering_field_composition": {
+      "corpus": "surface/tests/host-ordering/fields/README.md",
+      "rules": [
+        "S-LIBRARY-005",
+        "S-LIBRARY-008",
+        "S-LIBRARY-009",
+        "S-ITER-002"
+      ],
+      "status": "additive composition on unchanged compiler;all36exactlyreused stable histories,180Reference/360safe-native/10builds;selectedAPIunchanged",
+      "limits": "No newgrammar/semantics/edition;callback/gettrap-vsordinaryErr/fullword differences preserved;sourcecountsdiagnosticnotwholeagent gate.",
+      "companion_review": "CoreA reused directly with existing two-word Reply;no Core/ABI/source-lock change."
     }
   }
 }

@@ -6,6 +6,13 @@ The source language for expressing intent, values and responsibility.
 > **Paired edition 0.1-draft.125 / contract 136.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
+The additive [direct-field ordering composition](../tests/host-ordering/fields/README.md) replays all36
+original stable histories with the existing public Reply API. It changes no
+language rule or contract revision. Repeated callbacks, trap/ordinary-error and
+full-word limits remain distinct; this is not full ordering/native parity or a
+minimum whole-agent cost result.
+
+
 This document defines **Surface S0**, a complete candidate for discussion and conformance work. The **scalar-0** development compiler implements the bounded subset below through checked Core; the broader grammar remains a candidate, not a production syntax freeze. The root numeric frontend remains a separate executable research control. Core's implemented profiles are specified in the [companion Core specification](../../core/spec/SPEC.md).
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.

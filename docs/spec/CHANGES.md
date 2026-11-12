@@ -1,5 +1,14 @@
 # Specification changes
 
+## Additive ordering composition at draft125 /contract136
+
+The existing host length/index/text/count rules compose into a21-line ordering
+policy. All36 original stable histories and selected public API match through
+actual Source/Core/Reference/safe native. CoreA already has the required Reply
+transport and is reused directly. No grammar/semantic/interface contract changes;
+paired edition/revision stay125/136. Broader callbacks/Err0/fullword and complete
+cost gates remain open. Source-count prefix comparisons are diagnostic only.
+
 ## Draft 125, contract 136 — direct checked host text comparison
 
 S-LIBRARY-009 admits ==/!= between two internal checked host text paths with one

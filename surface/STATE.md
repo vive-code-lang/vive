@@ -45,11 +45,19 @@ Static and dynamic counts are recorded in that guide. A same-path getter can
 return alpha/beta, so spelling is not an identity/purity/cache fact. Unequal is
 successful false; right-path failure settles the retained left handles.
 
-Next qualify the [frozen direct-field ordering policy](tests/host-ordering/fields/CONTRACT.md)
-at `fa3af7ef2` using the delivered primitives,
-with independent outcomes and explicit callback/error semantics. Do not equate
-repeated Source paths with Core prefetched slices or assume getter purity. Full
-ordering replacement, public Text and broad traversal remain separate.
+#353's [21-line direct-field ordering policy](tests/host-ordering/fields/README.md)
+now matches all36 exactly reused stable histories and the old selected public
+API. Unchanged CoreA/old Source baselines precede candidate:180 Reference and360
+safe-native observations across10 serial builds. No compiler/grammar/ABI change.
+Counter diagnostics reduce authored policy529/538→204/206tokens;Coreprimary
+423/427 is not separately standalone-qualified. Shared setup leaves only~1.19×
+in that diagnostic; whole-agent minimum2× is still open. No callback/Err0/fullword
+parity follows. All20 owned outputs retired38,067,336 logical bytes.
+
+Next assess explicit lexical view capture as a separate language feature with
+independent initializer/block/loop/return/trap cleanup. Existing incoming Host
+roots and a local captured view must have distinct types and escape permissions.
+Do not implement it as a raw alias or infer getter purity from readonly data.
 
 The standalone [JSON probe](tests/host-fields/text/JSON-TRANSPORT.md) tracks #352:
 pinned Lean4.19.0 paired surrogate escapes decode incorrectly while direct UTF-8

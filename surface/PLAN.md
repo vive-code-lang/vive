@@ -52,6 +52,14 @@ prefetch/callback histories; full traversal/ordering replacement remains separat
 collection extensions against actual required operations. Do not infer ranges,
 getter purity or stable snapshots from host schemas.
 
+The [direct-field ordering composition](tests/host-ordering/fields/README.md) now
+passes all36 exactly reused stable cases with the old public API, without new
+compiler semantics. Its source-count diagnostic improves primary authoring but
+shared setup/full-agent costs remain open. Next freeze explicit scoped host view
+capture separately: retain exact prefix reads deliberately, with typed alias
+provenance and cleanup at initializer failure, block/loop exits and returns.
+Do not silently grant child actuals/storage/escape or scalar writeback.
+
 Keep implementation moving in small cohesive Conventional Commits. Use focused
 correctness/full-flow checks during work and batch broader evidence/audits at
 stable milestones. Minimum 2× whole-agent efficiency and full deployment parity

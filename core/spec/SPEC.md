@@ -6,6 +6,13 @@ The checked foundation for values, control flow and resource responsibility.
 > **Paired edition 0.1-draft.125 / contract 136.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
+The additive [direct-field ordering composition](../../surface/tests/host-ordering/fields/README.md) replays all36
+original stable histories with the existing public Reply API. It changes no
+language rule or contract revision. Repeated callbacks, trap/ordinary-error and
+full-word limits remain distinct; this is not full ordering/native parity or a
+minimum whole-agent cost result.
+
+
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
 
 The scalar-0 connector uses existing public `check-exe`, reference execution and `nativeC` entrypoints without changing Core implementation or semantics. It binds inputs in a generated standalone entry, emits checked domain guards and transports a Surface scalar trap through a private terminal failure path. Its native correctness tests use Core observation JSON; they do not establish a dynamic library ABI, resource admission, an end-to-end proof or compact production deployment. Read the [implemented profile](../../surface/spec/SPEC.md#implemented-scalar-development-profile) and [independent integration evidence](../../docs/spec/results/surface-scalar.json).
