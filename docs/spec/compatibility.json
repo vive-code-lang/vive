@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.128",
+  "edition": "0.1-draft.129",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 139,
+  "contract_revision": 140,
   "core_reviewed_commit": "48ee9ea173ce7321427f14081b182f074b37d02d",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -5293,6 +5293,32 @@
       "controls": "34 original math/6informed narrow/4capture rows separate;all6narrowCore/APIbytesunchanged;int128+exercisedportableproduct;publicCpointer sentinel vsRustinactivecarriers",
       "limits": "Count/rawadapter/capacitylimitsunchanged;rawCoreartifactJSONunchanged;finiteguards/toolsmathnotnative theorem/default/cost/performance claim",
       "companion_review": "ExistingCoreword/mul/mulhi/unsignedcompare/frame;no Core/ABI/source-lock change, no grammarproductionchange;12thsyntaxexample"
+    },
+    "checked_division": {
+      "rule": "S-NUMERIC-002",
+      "features": [
+        "SF-010",
+        "SF-036"
+      ],
+      "corpus": "surface/tests/numeric/division/",
+      "status": "implemented checked division/remainder;only selected domain result guarded",
+      "counts": {
+        "math_reference": 84,
+        "math_native": 168,
+        "host_reference": 18,
+        "host_safe": 36,
+        "host_raw": 36,
+        "native_clients": 16,
+        "object_compiles": 66
+      },
+      "separate_informed_loops": {
+        "reference_cli": 16,
+        "native": 16,
+        "builds": 16
+      },
+      "controls": "28math/6host original, separate16postmodel loopCLI/native;existing6arithmeticCore/APIbytepairsunchanged;54normal40optimizedSource76host30Bytes98record77unitnormal",
+      "limits": "Constantzero onlybothconstant S_CONSTANT;dynamicleft/literalzero runtime. No float/signed/wire/count/capacity/Core/ABI/theorem/cost promotion",
+      "companion_review": "ExistingCoredivmod/tempword vacancy+clear;no Core/source-lock/parserproductionchange,13thgrammar example"
     }
   }
 }

@@ -81,13 +81,17 @@ math, native/portable, exact JSON/API/context/editor/CLI and narrow compatibilit
 checks. Current count/adapter/capacity limits remain unchanged. The [prior source
 review](../docs/research/full-word-checked-arithmetic.md) is retained with its limits.
 
-Next select `/` and `%` in the already proposed grammar, using existing Core
-arithmetic and independently frozen zero/intermediate/final-domain controls.
-Modulo must not guard its internal quotient as a Source value: a nonzero-minimum
-domain can admit a remainder although that quotient is below its lower bound.
-Preserve operand order, zero refusal, traps/capture cleanup and full-word exact
-wire behavior; no new runtime or ABI should be needed. Separate count/capacity,
-signed/exact integer and broader lexical-resource changes remain deferred.
+[Division/remainder](tests/numeric/division/README.md) now passes original28/six
+runtime and separate informed16 loop composition. Only the selected Source result
+is guarded; unused internal0 is not a domain value. Core/ABI and exact tool wire
+stay unchanged.
+
+Next select eager numeric &,|,^ over same nominal domains, with ordinary selected
+bounds and no transport overflow. Freeze precedence so masks compose predictably
+with arithmetic/ranges/comparisons; preserve Bool/&&/|| distinctions and operand
+work even with absorbing0/U masks. Use existing Core word operations. Shifts stay
+separate until count typing, modulo64 divergence and discarded-bit failure are
+explicitly designed; do not import a machine default accidentally.
 
 ## Retained qualification history
 

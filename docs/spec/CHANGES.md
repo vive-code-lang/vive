@@ -2850,3 +2850,14 @@ Raw Core observation JSON, ABI, count/rawadapter/capacity limits and reviewed
 Core source remain unchanged. Old u32 budget forecasts are explicitly adopted
 without altering frozen original fixtures. Both specs review existing Core
 arithmetic/frames; no new source-lock, default type or native proof.
+
+## Draft129 / contract140 — checked division and remainder
+
+S-NUMERIC-002 admits proposed /,% syntax with floor/remainder semantics for
+nonnegative named domains, using existing divmod. Fresh temporary outputs stay
+vacant on refusal; only selected Source result receives its domain guard. Both
+constant operands with zero divisor refuse S_CONSTANT; dynamic-left/literal-zero
+traps after evaluation. Old division forecasts are explicitly adopted without
+altering frozen corpus bytes. Core source/ABI/wire/review lock and count/capacity
+limits remain unchanged; both specs record finite original and informed evidence
+separately, not a native theorem.

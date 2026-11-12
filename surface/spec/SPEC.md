@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.128 / contract 139.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.129 / contract 140.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 The [captured-root ordering composition](../tests/host-ordering/captured/README.md) additionally replays those
@@ -47,7 +47,7 @@ The language reference describes observable behavior and accepted contracts. Opt
 
 ## Implemented scalar development profile
 
-**scalar-0** uses `./surface/vive` from the repository root. It supports declared modules, bounded value imports in S-MODULE-001/S-MODULE-002 and private resource modules in S-MODULE-003, static forwarding in S-MODULE-004 and opaque resource interfaces in S-MODULE-005, nonnegative nominal integer domains within `0..18446744073709551615`, `Bool`, explicit public contracts, monomorphic private-parameter inference, domain-directed local inference, lexical bindings/shadowing, assignment, `if`/`else`, `while`, checked serial count iteration under S-ITER-001, `break`/`continue`, returns, acyclic calls, explicit domain conversion, `+`, `-`, `*`, comparisons and short-circuit boolean operations. Checked arithmetic preserves intermediate failures. Possible physical carry and nonzero high products trap before the declared result guard; proven narrow operand bounds omit only these additional checks. Numeric operation literals beyond the admitted unsigned transport are unsupported. S-NUMERIC-001 and S-TOOL-001 define the implemented range and exact public tool JSON.
+**scalar-0** uses `./surface/vive` from the repository root. It supports declared modules, bounded value imports in S-MODULE-001/S-MODULE-002 and private resource modules in S-MODULE-003, static forwarding in S-MODULE-004 and opaque resource interfaces in S-MODULE-005, nonnegative nominal integer domains within `0..18446744073709551615`, `Bool`, explicit public contracts, monomorphic private-parameter inference, domain-directed local inference, lexical bindings/shadowing, assignment, `if`/`else`, `while`, checked serial count iteration under S-ITER-001, `break`/`continue`, returns, acyclic calls, explicit domain conversion, `+`, `-`, `*`, `/`, `%`, comparisons and short-circuit boolean operations. Checked arithmetic preserves intermediate failures. Possible physical carry and nonzero high products trap before the declared result guard; proven narrow operand bounds omit only these additional checks. Numeric operation literals beyond the admitted unsigned transport are unsupported. S-NUMERIC-001 and S-TOOL-001 define the implemented range and exact public tool JSON.
 
 Calls use bounded inlining by default; recursion is unsupported. A standalone generated Core `main` binds the supplied inputs, checks domain contracts and uses Core's public executable admission. A private terminal `err` path transports a scalar trap; Surface has no recovery handler for it. The native development executable reports Core observation JSON, including `status: err` for a trap, and exits zero after a completed observation. The Surface `run` command maps this to `status: trap` and exit 1. Host transport errors, tool failures and timeouts are distinct from language traps.
 
@@ -312,6 +312,49 @@ activity, selected API/hash, real JavaScript JSON/BigInt, CLI and physical edito
 composition are finite evidence. First fixture/observer repairs remain retained;
 no new numeric default, count/capacity admission, native theorem, speed/size win or
 whole-agent minimum 2x result follows.
+
+<a id="s-numeric-002"></a>
+**S-NUMERIC-002 - Checked nonnegative division and remainder.** Scalar-0 admits
+`/` and `%` at multiplicative precedence for ordinary named nonnegative domains.
+Retain nominal operand unification/inference and reject Bool/views/mismatched
+domains. Evaluate left then right once, preserving operand work and guards.
+For b>0, a/b is floor(a/b), and a%b is r where a=q*b+r and 0<=r<b.
+Zero divisor traps after operand evaluation, with no ordinary error payload.
+Short-circuit/branch behavior and earlier intermediate failures remain visible.
+
+Only the selected Source result receives its declared domain guard. The unused
+physical quotient/remainder is not a value of that Source domain. Here U denotes
+the admitted unsigned transport maximum:
+
+| Domain 2..U | Selected result | Unused physical result | Outcome |
+| --- | ---: | ---: | --- |
+| 2 % 3 | remainder2 | quotient0 | succeeds |
+| 8 / 2 | quotient4 | remainder0 | succeeds |
+| 2 / 3 | quotient0 | remainder2 | traps below minimum |
+| 8 % 2 | remainder0 | quotient4 | traps below minimum |
+
+Use existing Core divmod with distinct fresh quotient/remainder words, initially
+vacant, and take the current trap on refusal. Snapshot the selected result on
+success, settle both internal words, then guard only that selected Source value.
+Do not expand remainder into Source a-(a/b)*b, repeat operand evaluation or apply
+a Source domain guard to the internal quotient. Existing temporary-word handling
+must keep failure outputs vacant and avoid a live-word drop on those vacancies.
+Enclosing capture/owner cleanup keeps its existing specific obligations.
+
+When BOTH operands are compile-time constants, fold exactly and reject zero with
+S_CONSTANT before host arithmetic. Keep constant intermediate-domain refusals,
+even if later operations cancel them. A nonconstant left operand with known-zero
+divisor remains admitted under ordinary operand rules and traps after evaluation;
+this adds no new path refinement or purity assumption. Stored/passed values retain
+their existing domain checks. No float, signed or modular arithmetic is added.
+
+The [independent division gate](../tests/numeric/division/README.md) retains
+28 arithmetic and six host/capture histories, with a separate informed16 loop
+composition. Original unsupported forecasts remain frozen with explicit adoption.
+Old +,-,* Core/API bytes, exact tool JSON, count/adapter/capacity limits and Core
+source/ABI/review lock stay unchanged. Native pointer and by-value carrier
+observations remain separate; no native theorem, broad resource guarantee,
+performance/deployment win or whole-agent minimum2x result follows.
 
 ## Bindings, expressions and control flow
 

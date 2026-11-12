@@ -729,3 +729,9 @@ Surface tool JSON presentation/fingerprints, leaving raw Core observation JSON a
 ABI intact. Count/rawadapter/capacity limits stay separate. The [full-word gate](tests/numeric/full-word/README.md)
 qualifies actual pointer/by-value transports separately and confirms portable
 product selection; Core source/review lock and native proof boundary are unchanged.
+
+S-NUMERIC-002 lowers /,% through existing divmod with two fresh vacant temporary
+words. Only the selected result gets a Source domain guard; scratch settlement
+keeps zero refusal compatible with existing trap cleanup. The [division gate](tests/numeric/division/README.md)
+separates original math/host histories and informed loop composition. Core/wire/
+ABI/review lock and count/capacity permissions are unchanged.

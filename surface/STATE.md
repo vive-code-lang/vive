@@ -8,33 +8,30 @@ coordinate overlapping Core work. Completed history is retained in Git and the
 
 ## Current checkpoint — November 12, 2026
 
-S-NUMERIC-001 now admits ordinary named nonnegative domains through the full
-unsigned word transport with checked carry/high-product guards. Existing narrow
-Core/API bytes stay unchanged. S-TOOL-001 encodes large Surface tool integers as
-canonical decimal strings before fingerprinting; CLI input keeps S_INPUT/exit2.
-Raw Core artifact JSON/ABI and count/rawadapter/capacity limits stay unchanged.
-Read the [numeric guide](tests/numeric/full-word/README.md).
+S-NUMERIC-002 now adds checked nonnegative /,% using existing Core divmod.
+Only the selected quotient/remainder receives a Source domain guard; unused
+physical0 must not invalidate a valid Positive-domain result. Fresh temporary
+outputs remain vacant on zero refusal and excluded from live-word trap drops.
+Both-constant zero refuses S_CONSTANT; dynamic-left/literal-zero traps after
+operand evaluation. Read the [division guide](tests/numeric/division/README.md).
 
 | Current evidence | Result |
 | --- | --- |
-| Numeric/scalar/literal/operation methods | 45 normal /31 optimized |
+| Numeric/scalar/literal/operation methods | 54 normal /40 optimized |
 | Host /Bytes-count /records /unit methods, normal | 76 /30 /98 /77 |
-| Runtime Reference | 102 math +12 informed narrow +12 capture |
-| Public C native | 408 math +48 informed narrow |
-| Captured Rust native | 24 each safe/raw |
-| Runtime clients /object compiles | 14 /150 |
-| Public CLI/JS/editor | 38 input actors /56 Node checks /2 edits |
-| Separate raw Core CLI build | 1 |
-| Paired reference | draft128 /contract139 |
+| Original28 math/six host Reference | 84 +18 |
+| Original arithmetic C native | 168 |
+| Original host Rust native | 36 each safe/raw |
+| Original runtime clients /object compiles | 16 /66 |
+| Separate informed16 loops | 16 CLI Reference /16 O0 native |
+| Paired reference | draft129 /contract140 |
 
-The 34 original arithmetic, six informed narrow and four capture rows remain
-separate. Actual int128 and portable-product routes pass. Pure C trap pointers
-retain sentinels; Rust by-value inactive carriers remain distinct. Narrow
-comparison is exact bytes, not a new runtime replay. Fourteen operation-body
-evidence methods deliberately require assertions and are excluded from optimized
-counts. First observer symbol-prefix and Source test-scope/profile/function
-repairs remain retained; no arithmetic Source/value/production repair was needed.
-Core source/ABI/lock remains48ee9ea (807 sources); no new Core/native theorem.
+Six old +,-,* Core/API byte pairs stay exact. Original28/six and informed16
+remain separate. Preserve the first zero-build bytes/JSON comparison-helper
+error and wrong-module test invocation. No production/math/trace repair was
+needed. Count-study old division refusals are explicitly promoted; original
+JSON/forecasts remain unchanged. Core/ABI/lock remains48ee9ea (807 sources),
+with unchanged exact Surface tool JSON and count/adapter/capacity limits.
 
 The broader scalar-0 frontend includes bounded domains/Bool, local/control/call
 inference, modules, copyable records/outcomes/patterns and separately bounded
@@ -69,12 +66,13 @@ uncaptured Source. API unchanged; callbacks/Err0/full-word parity stay open.
 Its 213/215 tokens add nine versus the direct-field policy, so no source-size
 win is claimed for explicit capture. All 20 outputs retired:38,058,920 logical bytes.
 
-#356 indexed captures and #357 full-word numerics pass their finite gates.
-Next select bounded division/remainder over existing Core arithmetic. Freeze
-zero, quotient/remainder, nonzero-minimum and capture-cleanup behavior before
-code. Internal modulo quotient must not acquire the Source result domain guard:
-Positive2..U allows2%3=2 although its internal quotient is0. Count/capacity
-expansion, signed/exact integers and broader lexical views stay separate.
+#356 indexed captures, #357 full-word numerics and #358 division pass their
+finite gates. Next select binary &,|,^ with eager numeric operand evaluation,
+same nominal domain and selected-result bounds. Freeze precedence relative to
+arithmetic/range/comparisons and independent mask/lower-bound/order/trap controls
+before code. Shift counts/left-shift overflow need separate policy; do not inherit
+Core's modulo64 shift semantics by accident. Broader resources/count expansion,
+native refinement and whole-agent minimum2× remain open.
 
 Keep implementation moving: frozen expectations → focused code → Source/full-flow
 checks → paired specs/checkpoint → reviewed commit → ordinary push and verified
@@ -99,8 +97,8 @@ rerun completed historical qualifications merely because old notes say “next�
   input UTF-8 regions without executing targets. Bases/working changes and exact
   pre-portability producers remain distinct from clean-source qualification.
 
-All 164 numeric runtime outputs plus one published CLI artifact were retired:
-22,992,824 +17,760 summed logical bytes;
+All 82 division runtime outputs plus16 informed CLI artifacts were retired:
+45,289,128 +353,792 summed logical bytes;
 allocated blocks were not measured. No Cargo cache/new Core build was created.
 The shared roughly2 GiB Core Lean cache remains for active consumers. Do not
 remove another agent's active outputs or toolchains.

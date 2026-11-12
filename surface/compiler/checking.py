@@ -410,7 +410,7 @@ class Checked:
                 fail('S_TYPE', 'integer is not Bool', node.token)
             if node.kind == 'int' and node.value > MAX_NUMERIC:
                 fail('S_UNSUPPORTED', 'operation literal exceeds the scalar-0 arithmetic budget', node.token)
-            if node.kind == 'binary' and node.value in ('+', '-', '*', '<', '<=', '>', '>='):
+            if node.kind == 'binary' and node.value in ('+', '-', '*', '/', '%', '<', '<=', '>', '>='):
                 if node.children[0].type.root().name == 'Bool':
                     fail('S_TYPE', 'numeric operation on Bool', node.token)
         from .count_iteration import validate as validate_counts
@@ -606,8 +606,6 @@ class Checked:
                     node.kind, node.value = 'host_text_compare', (node.value, descriptors)
                     unify(node.type, Type('Bool'), node.token)
                     return
-            if node.value in ('/', '%'):
-                fail('S_UNSUPPORTED', 'division/remainder are outside scalar-0', node.token)
             left, right = node.children
             self.expression(left, scopes, depth + 1); self.expression(right, scopes, depth + 1)
             if any(isinstance(value.type.root().name, RecordType) for value in (left, right)):
@@ -615,7 +613,7 @@ class Checked:
             unify(left.type, right.type, node.token)
             if node.value in ('&&', '||'):
                 unify(left.type, Type('Bool'), node.token)
-            if node.value in ('+', '-', '*'):
+            if node.value in ('+', '-', '*', '/', '%'):
                 unify(node.type, left.type, node.token)
             else:
                 unify(node.type, Type('Bool'), node.token)
@@ -937,7 +935,10 @@ class Checked:
         elif node.kind == 'binary':
             a, b = (c.constant for c in node.children)
             if a is not None and b is not None:
+                if node.value in ('/', '%') and b == 0:
+                    fail('S_CONSTANT', 'constant division/remainder requires a nonzero divisor', node.token)
                 operations = {'+': lambda: a+b, '-': lambda: a-b, '*': lambda: a*b,
+                              '/': lambda: a//b, '%': lambda: a%b,
                               '<': lambda: a<b, '<=': lambda: a<=b, '>': lambda: a>b,
                               '>=': lambda: a>=b, '==': lambda: a==b, '!=': lambda: a!=b,
                               '&&': lambda: a and b, '||': lambda: a or b}

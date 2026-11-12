@@ -49,23 +49,21 @@ required independent tests and shared semantic checks.
   approved Golden Swing identity and Butter & Ink palette; no visual work is
   needed for the next feature.
 
-## Latest resume point — November 12, full-word checked numerics
+## Latest resume point — November 12, checked division/remainder
 
-#357 passes the bounded S-NUMERIC-001/S-TOOL-001 gates. Named nonnegative domains
-span the existing unsigned word transport; carry/mulhi guards preserve checked
-intermediate failures and exact large tool JSON precedes API hashing. Small API/
-Core bytes, raw Core protocol, ABI and count/adapter/capacity limits stay unchanged.
-Runtime126Ref/456pureCnative plus24capture eachsafe/raw; publictools38CLIinput/
-56Node/2physicaledits plus1CoreprotocolCbuild pass. Paired draft128/contract139.
-Sourcechecks45normal/31optimized;76host30Bytes98record77unitnormal. First
-observer/harness repairs retained; no arithmetic production/value repair. Recorded
-runtime164outputs retired22,992,824logicalbytes plusCLIartifact17,760bytes.
-See `surface/tests/numeric/full-word/README.md` and current STATE.
+#358 passes S-NUMERIC-002:only selected quotient/remainder is domain-checked;
+fresh temporary outputs stay vacant on refusal. Original102Reference/168math
+native/36host eachsafe/raw pass; separate informed16CLIReference/16O0native
+loops pass. Source54normal/40optimized;76host30Bytes98record77unitnormal.
+Paired draft129/contract140,13grammar examples; Core/ABI/lock/wire unchanged.
+Original82outputs retired45,289,128logicalbytes and16loop artifacts353,792bytes.
+First zero-build bytes-helper error retained, no Source/math/production repair.
+See `surface/tests/numeric/division/README.md` and current STATE.
 
-Continue with independently frozen division/remainder semantics over existing
-Core operations, keeping internal modulo quotients out of Source result-domain
-checks. No pause is active. Earlier checkpoints below are historical context,
-not unfinished qualifications to repeat.
+Next independently freeze eager numeric &,|,^ semantics/precedence and mask/
+lower-bound/order/cleanup controls before code. Shifts need separate count and
+lost-bit policy. No pause is active; historical qualifications below are not
+unfinished prerequisites to repeat.
 
 ## 4. Earlier checkpoint (historical)
 

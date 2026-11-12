@@ -246,7 +246,21 @@ class Emitter:
                 self.mark(done)
             else:
                 right = self.expression(node.children[1], env)
-                if op in ('+', '-', '*'):
+                if op in ('/', '%'):
+                    quotient, remainder = self.slot(), self.slot()
+                    # Fresh primitive outputs stay separate from persistent
+                    # scratch, including on zero refusal. clear also permits
+                    # loop reentry/standalone initialization without a live drop.
+                    self.temporary_words.update((quotient, remainder))
+                    self.emit(f'clear {quotient}', token)
+                    self.emit(f'clear {remainder}', token)
+                    self.emit(f'divmod {quotient} {remainder} {left} {right} else {self.trap}', token)
+                    selected = quotient if op == '/' else remainder
+                    self.emit(f'set {result} {selected}', token)
+                    self.emit(f'clear {quotient}', token)
+                    self.emit(f'clear {remainder}', token)
+                    self.guard(result, node.type.root().name, token)
+                elif op in ('+', '-', '*'):
                     if op == '-':
                         self.emit(f'le {right} {left} else {self.trap}', token)
                     self.emit(f'{ {"+":"add", "-":"sub", "*":"mul"}[op]} {result} {left} {right}', token)

@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.128 / contract 139.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.129 / contract 140.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 The [captured-root ordering composition](../../surface/tests/host-ordering/captured/README.md) additionally replays those
@@ -173,6 +173,15 @@ carriers and confirms both integer-product runtime paths. S-TOOL-001 encodes lar
 Surface tool values as decimal strings before API hashing; raw Core observation
 JSON, C/Rust ABI, source and review lock remain unchanged. No new Core/native theorem
 or wider count/capacity/resource permission follows.
+
+Surface S-NUMERIC-002 uses existing divmod with fresh distinct vacant words and
+routes zero refusal through the current trap. Only the selected quotient or
+remainder receives the Source domain check; unused scratch is settled without a
+Source-value guard. The [finite division gate](../../surface/tests/numeric/division/README.md)
+separates original28/six host histories from informed loop composition and public
+C pointer from Rust by-value observations. Core semantics, source, ABI and review
+lock are unchanged; model/C/native trust boundaries and other resource permissions
+retain their existing limits.
 
 Surface S-LIBRARY-005 selects one or two explicit synchronous host-record
 inputs from the checked public `hostView` schema catalogue. It emits existing
