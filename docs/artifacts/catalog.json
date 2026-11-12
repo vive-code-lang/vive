@@ -1276,5 +1276,15 @@
       "restore_format": "evidence-cache-v1",
       "tag": "evidence-2026-11-05"
     }
+  ],
+  "ordering-fields": [
+    {
+      "asset": "surface-ordering-fields-20261112.tar.gz",
+      "bytes": 1975124,
+      "directory": ".research-cache/evidence/pattern-in-scope/ordering-fields-20261112",
+      "inventory": "docs/artifacts/inventories/ordering-fields-20261112.json",
+      "restore_format": "evidence-cache-v1",
+      "tag": "evidence-2026-11-05"
+    }
   ]
 }

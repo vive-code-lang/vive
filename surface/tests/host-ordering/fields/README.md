@@ -35,8 +35,8 @@ report remain retained. Only the guard's reviewed spelling changed.
 
 The maintained [runtime helper](runtime.py) has required Lake/output paths; its
 post-qualification edit changes portability only. Exact producers, first failure,
-generated inputs/Core/C/Rust, outputs and reports remain local for the next
-stable evidence batch. All20 owned outputs were retired:38,067,336 summed logical
+generated inputs/Core/C/Rust, outputs and reports are in the
+[verified release packet](EVIDENCE-20261112.md). All20 owned outputs were retired:38,067,336 summed logical
 bytes; allocated blocks were not measured. No Cargo cache/new Core build was
 created. Shared Core Lean outputs remain for active consumers.
 

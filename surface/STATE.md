@@ -54,8 +54,11 @@ Counter diagnostics reduce authored policy529/538→204/206tokens;Coreprimary
 in that diagnostic; whole-agent minimum2× is still open. No callback/Err0/fullword
 parity follows. All20 owned outputs retired38,067,336 logical bytes.
 
-Next assess explicit lexical view capture as a separate language feature with
-independent initializer/block/loop/return/trap cleanup. Existing incoming Host
+#354 [capture contract](tests/host-fields/captures/CONTRACT.md) `c843da676` now
+selects a smaller leading function-prefix field-only record/slice capture slice.
+Independent lifecycle inputs precede implementation; nested/interleaved/get/call/
+text initializers, copies/escape/actuals/resources are deferred. Cleanup covers
+function return/trap and keeps outer captures through loops/callee boundaries. Existing incoming Host
 roots and a local captured view must have distinct types and escape permissions.
 Do not implement it as a raw alias or infer getter purity from readonly data.
 
@@ -77,6 +80,8 @@ rerun completed historical qualifications merely because old notes say “next�
   exact download/restore and saved inspection verified.
 - [Direction/nested-path packet](tests/host-fields/paths/EVIDENCE-20261112.md):410
   verified members; original/restored saved inspection and corruption refusal.
+- [Ordering composition packet](tests/host-ordering/fields/EVIDENCE-20261112.md):72
+  verified members; original/restored manual-row inspection and tag corruption refusal.
 - [Text packet](tests/host-fields/text/EVIDENCE-20261112.md):182 verified members;
   saved manual-row inspection preserves successful false versus trap.
 - [Slice packet](tests/host-fields/slices/EVIDENCE-20261112.md):270 verified
