@@ -1,0 +1,305 @@
+{
+  "schema": "readonly-byte-modules/1",
+  "status": "independent Source/API/refusal expectations before compiler change; no new runtime holdouts",
+  "contract_revision": "a0efff040",
+  "source_freeze": "00952ececff6bae28016aec012e625e4b8092e83",
+  "accepted": [
+    {
+      "id": "P01-crc-module",
+      "files": {
+        "source.vive": "packet/source.vive",
+        "crc32_bytes.vive": "packet/crc32_bytes.vive"
+      },
+      "provider": "packet/provider.vive",
+      "entries": [
+        "whole",
+        "window"
+      ]
+    }
+  ],
+  "exact_reuse": {
+    "library": {
+      "from_revision": "31f9e46f6",
+      "from_path": "surface/tests/algorithms/crc32/candidate.vive",
+      "copied_path": "packet/crc32_bytes.vive"
+    },
+    "provider": {
+      "from_revision": "31f9e46f6",
+      "from_path": "surface/tests/libraries/borrowed-bytes/helpers/provider.vive",
+      "copied_path": "packet/provider.vive"
+    },
+    "runtime": {
+      "packet_revision": "b95eb3f44253dfbe06e0dbb3b76208f60c6dc659",
+      "packet": "surface/tests/algorithms/crc32/CASES.json",
+      "main_rows": "lawful_window_cases: all16 unchanged",
+      "separate_rows": "scripted_provider_refusals: all2 unchanged",
+      "classification": "explicit reuse, not independent new holdout values; runtime/tool/edit gates not yet run"
+    }
+  },
+  "api_literals": {
+    "whole": {
+      "profile": "scalar-0-readonly-bytes",
+      "module": "crc_client",
+      "domains": {
+        "crc32_bytes.Crc": [
+          0,
+          4294967295
+        ]
+      },
+      "sums": {
+        "crc32_bytes.Reply": [
+          [
+            "Err",
+            []
+          ],
+          [
+            "Ok",
+            [
+              "crc32_bytes.Crc"
+            ]
+          ]
+        ]
+      },
+      "functions": {
+        "whole": {
+          "parameters": [
+            [
+              "input",
+              "Bytes"
+            ]
+          ],
+          "result": "crc32_bytes.Reply",
+          "access": {
+            "input": "view"
+          }
+        }
+      },
+      "fingerprint": "ac2a4d52d7bfb05ad90fae3d92e330bc301419450827d7cbb3d81c9a789261a6"
+    },
+    "window": {
+      "profile": "scalar-0-readonly-bytes",
+      "module": "crc_client",
+      "domains": {
+        "crc32_bytes.Crc": [
+          0,
+          4294967295
+        ],
+        "crc32_bytes.Count": [
+          0,
+          4294967295
+        ]
+      },
+      "sums": {
+        "crc32_bytes.Reply": [
+          [
+            "Err",
+            []
+          ],
+          [
+            "Ok",
+            [
+              "crc32_bytes.Crc"
+            ]
+          ]
+        ]
+      },
+      "functions": {
+        "window": {
+          "parameters": [
+            [
+              "input",
+              "Bytes"
+            ],
+            [
+              "first",
+              "crc32_bytes.Count"
+            ],
+            [
+              "last",
+              "crc32_bytes.Count"
+            ]
+          ],
+          "result": "crc32_bytes.Reply",
+          "access": {
+            "input": "view"
+          }
+        }
+      },
+      "fingerprint": "a2441e55119dfe5997ef69518a8cdb63b73db057bbe6e0de83ace4e617fe60b5"
+    }
+  },
+  "refused": [
+    {
+      "id": "N01-same-shaped-local-Count",
+      "file": "source.vive",
+      "proposed_code": "S_TYPE",
+      "reason": "local Count does not become canonical crc32_bytes.Count",
+      "replace_once": [
+        [
+          "pub window(view input:Bytes,first:crc.Count,last:crc.Count)",
+          "domain Count=0..4294967295;\npub window(view input:Bytes,first:Count,last:Count)"
+        ]
+      ]
+    },
+    {
+      "id": "N02-private-checksum",
+      "file": "source.vive",
+      "proposed_code": "S_VISIBILITY",
+      "reason": "implementation helper remains private",
+      "replace_once": [
+        [
+          "return crc.whole(input);",
+          "return crc.checksum(input);"
+        ]
+      ]
+    },
+    {
+      "id": "N03-private-read-prototype",
+      "file": "source.vive",
+      "proposed_code": "S_VISIBILITY",
+      "reason": "private Core prototype not imported authority",
+      "replace_once": [
+        [
+          "return crc.whole(input);",
+          "return crc.read_size(input);"
+        ]
+      ]
+    },
+    {
+      "id": "N04-private-Byte-domain",
+      "file": "source.vive",
+      "proposed_code": "S_VISIBILITY",
+      "reason": "same module private domain hidden",
+      "replace_once": [
+        [
+          "first:crc.Count",
+          "first:crc.Byte"
+        ]
+      ]
+    },
+    {
+      "id": "N05-unused-resource",
+      "file": "crc32_bytes.vive",
+      "proposed_code": "S_VIEW",
+      "reason": "entire graph excludes resource declarations, even unused",
+      "append": "\nresource Spare;\n"
+    },
+    {
+      "id": "N06-unused-host",
+      "file": "crc32_bytes.vive",
+      "proposed_code": "S_VIEW",
+      "reason": "complete graph excludes host signatures before provider lookup",
+      "append": "\nunused(view row:host Row)->Bool{return true;}\n"
+    },
+    {
+      "id": "N07-unused-Words",
+      "file": "crc32_bytes.vive",
+      "proposed_code": "S_VIEW",
+      "reason": "no Words admission from byte graph",
+      "append": "\nunused(view words:Words)->Bool{return true;}\n"
+    },
+    {
+      "id": "N08-unused-projection",
+      "file": "crc32_bytes.vive",
+      "proposed_code": "S_VIEW",
+      "reason": "projection groups excluded before provider lookup",
+      "append": "\ncore {missing}->Bool;\n"
+    },
+    {
+      "id": "N09-unused-operation",
+      "file": "crc32_bytes.vive",
+      "proposed_code": "S_OPERATION",
+      "reason": "operation units remain outside this profile",
+      "append": "\nunused = core.target_first(value:0) {\n  ok { return (); }\n  err { return (); }\n}\n"
+    },
+    {
+      "id": "N10-transitive-import",
+      "file": "crc32_bytes.vive",
+      "proposed_code": "S_VIEW",
+      "reason": "library cannot add a third/transitive module",
+      "replace_once": [
+        [
+          "module crc32_bytes;",
+          "module crc32_bytes; import other as nested;"
+        ]
+      ],
+      "extra_files": {
+        "other.vive": "module other; pub domain N=0..3;\n"
+      }
+    },
+    {
+      "id": "N11-additional-client-import",
+      "file": "source.vive",
+      "proposed_code": "S_VIEW",
+      "reason": "two-module slice only even if added import unused",
+      "replace_once": [
+        [
+          "import crc32_bytes as crc;",
+          "import crc32_bytes as crc; import other as unused;"
+        ]
+      ],
+      "extra_files": {
+        "other.vive": "module other; pub domain N=0..3;\n"
+      }
+    },
+    {
+      "id": "N12-shadowed-Bytes-is-scalar",
+      "file": "source.vive",
+      "proposed_code": "S_TYPE",
+      "reason": "view annotation cannot turn lexically declared scalar domain into builtin byte root",
+      "replace_once": [
+        [
+          "module crc_client;",
+          "module crc_client; domain Bytes=0..9;"
+        ]
+      ]
+    }
+  ],
+  "authority": {
+    "original_complete_groups": "accept only complete exact two-module original declaration graph",
+    "original_missing_field_code": "S_VIEW",
+    "linked_complete_partitions": "accept only partition covering every current declaration with canonical module and alias identity",
+    "linked_incomplete_code": "S_RESOURCE",
+    "variants": [
+      "empty",
+      "missing-module",
+      "omitted-function",
+      "overlap",
+      "unknown-alias-target"
+    ],
+    "no_boolean_shortcut": true,
+    "boundary": "Authority is relative to actual Graph-parsed groups and current Linked declaration tables/public membership/aliases; arbitrary forged Python objects are not a cryptographically authenticated Source interface."
+  },
+  "profile_refusals": [
+    {
+      "id": "N13-raw-control-profile",
+      "profile": "CONTROL",
+      "proposed_code": "S_UNSUPPORTED"
+    },
+    {
+      "id": "N14-missing-provider",
+      "provider": null,
+      "proposed_code": "S_LIBRARY"
+    }
+  ],
+  "legacy_scalar_shadow": {
+    "files": {
+      "source.vive": "module scalar_client; import scalar as s; pub identity(n:s.Bytes)->s.Bytes{return s.identity(n);}\n",
+      "scalar.vive": "module scalar; pub domain Bytes=0..9; pub identity(n:Bytes)->Bytes{return n;}\n"
+    },
+    "profile": "scalar-0",
+    "domains": {
+      "scalar.Bytes": [
+        0,
+        9
+      ]
+    }
+  },
+  "limits": [
+    "No public/private widening except selected two-module byte calls; private prototypes map only through supplied checked provider",
+    "No Source/compiler/Core/native execution before input freeze; complete original/Linked authority checks not bypassed",
+    "Runtime explicitly reuses CRC16+2; normal API/context/imported-edit freshness histories separate and unqualified",
+    "No new byte root, resource/host/Words/projection/operation/transitive/additional-import admission",
+    "No cost/performance/size/minimum2x/native-theorem claim"
+  ]
+}
