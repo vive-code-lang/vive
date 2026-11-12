@@ -9,7 +9,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 from surface.compiler.frontend import Diagnostic, Node, OutcomeType, SumType, PROFILE
-from surface.compiler.model import HostType
+from surface.compiler.model import HostType, RecordType
 from surface.compiler.core_interface import CoreSourceRejected
 from surface.tools.edit import EditError, body_span, read_source, source_graph, source_revision, revision_scope, span_offsets
 
@@ -66,13 +66,19 @@ def describe(checked, entry, expand=(), dependencies=False):
     functions = set(bodies)
     for name in bodies:
         functions.update(checked.calls[name])
-    types, domains, sums, resources = set(), {}, {}, {}
+    types, domains, sums, resources, products = set(), {}, {}, {}, {}
 
     def use(kind):
         if kind is None or kind in types:
             return
         types.add(kind)
-        if isinstance(kind, OutcomeType):
+        if isinstance(kind, RecordType):
+            products[kind.name] = [[name, field] for name, field in kind.fields]
+            for _, field in kind.fields:
+                use(field)
+        elif isinstance(kind, str) and kind in checked.records:
+            use(checked.records[kind])
+        elif isinstance(kind, OutcomeType):
             if isinstance(kind, SumType):
                 sums[kind.name] = [[tag, list(fields)] for tag, fields in kind.variants()]
             for _, fields in kind.variants():
@@ -154,6 +160,8 @@ def describe(checked, entry, expand=(), dependencies=False):
         omitted_functions=len(checked.functions.keys() - functions),
         boundaries=dict(signatures='not behavior summaries', custody='no flow-sensitive obligation map',
                         core_admission='not-run', revision='source bytes only; compiler and libraries unbound'))
+    if products:
+        result['records'] = dict(sorted(products.items()))
     hosts = [kind.name for kind in types if isinstance(kind, HostType)]
     if hosts:
         from surface.compiler.host_schemas import build_host_schemas

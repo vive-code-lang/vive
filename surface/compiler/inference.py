@@ -3,7 +3,7 @@
 This pass supplies missing private input facts; the ordinary semantic checker
 still checks every use, constructor, conflict and ownership obligation.
 """
-from .model import OutcomeType, ResultType, Type, fail, unify
+from .model import OutcomeType, RecordType, ResultType, Type, fail, unify
 
 
 def infer_outcome_inputs(checked):
@@ -19,7 +19,7 @@ def infer_outcome_inputs(checked):
             unify(target, Type(kind), token)
 
     def annotation(kind):
-        return checked.sums.get(kind, kind) if isinstance(kind, str) else kind
+        return checked.records.get(kind, checked.sums.get(kind, kind)) if isinstance(kind, str) else kind
 
     def lookup(scopes, name):
         return next((scope[name] for scope in reversed(scopes) if name in scope), Type())
@@ -32,11 +32,19 @@ def infer_outcome_inputs(checked):
             kind = lookup(scopes, node.value)
             learn(kind, expected, node.token)
             return kind
+        if node.kind == 'field':
+            record = expression(node.children[0], scopes, depth=depth + 1).root().name
+            return Type(dict(record.fields).get(node.value) if isinstance(record, RecordType) else None)
         if node.kind == 'call':
             if isinstance(expected, OutcomeType) and expected.payloads(node.constructor_name) is not None:
                 for arg, kind in zip(node.children, expected.payloads(node.constructor_name)):
                     expression(arg, scopes, kind, depth=depth + 1)
                 return Type(expected)
+            if node.value in checked.records:
+                record = checked.records[node.value]
+                for arg, (_, kind) in zip(node.children, record.fields):
+                    expression(arg, scopes, kind, depth=depth + 1)
+                return Type(record)
             if node.value in checked.domains:
                 for arg in node.children: expression(arg, scopes, defer_untyped_tag=False, depth=depth + 1)
                 return Type(node.value)

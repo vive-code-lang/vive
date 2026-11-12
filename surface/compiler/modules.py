@@ -186,6 +186,11 @@ class Graph:
         return checked
 
     def _check(self, entry, library=None):
+        product_modules = [module for module in self.modules.values() if module.parser.records]
+        if product_modules and (len(self.modules) != 1 or entry.parser.imports):
+            module = product_modules[0]
+            name = next(iter(module.parser.records))
+            fail('S_UNSUPPORTED', 'scalar record graphs must remain standalone', module.parser.declaration_tokens[name])
         from .count_iteration import parsed_group, preflight as preflight_counts
         count_resources = preflight_counts((parsed_group(module.functions, module.domains, module.parser, module=module.name,
                             aliases=tuple((alias, child.name) for alias, child in module.imports.items()))

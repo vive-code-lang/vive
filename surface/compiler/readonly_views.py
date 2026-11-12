@@ -7,13 +7,13 @@ def is_byte_type(checked, kind):
     if kind != 'Bytes':
         return False
     if checked.source_profile is SourceProfile.READONLY_BYTES:
-        return not any(kind in table for table in (checked.domains, checked.sums, checked.resources))
+        return not any(kind in table for table in (checked.domains, checked.sums, checked.resources, getattr(checked, 'records', {})))
     return checked.library is not None and checked.library.experimental_byte_views
 
 
 def is_word_span_type(checked, kind):
     return (kind == 'Words' and checked.source_profile is SourceProfile.READONLY_BYTES and
-            not any(kind in table for table in (checked.domains, checked.sums, checked.resources)))
+            not any(kind in table for table in (checked.domains, checked.sums, checked.resources, getattr(checked, 'records', {}))))
 
 
 def readonly_core_kind(checked, kind):

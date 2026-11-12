@@ -94,6 +94,17 @@ isolated; Root owns integration. No production syntax/layout/public record ABI
 freeze; first-failing guard-site qualification is explicitly separate. Existing
 imports/resources/host/pending graphs must retain their record-free behavior.
 
+## Private scalar records — #335
+
+[Record products](tests/records/README.md) now construct/project/copy/assign and
+cross explicit private helper boundaries with snapshot semantics. Ten independent
+Source/context methods and22 Reference/44 native observations pass, including a
+four-field discriminator.61 focused and77 unit methods pass; first failing guard
+site remains a separate unqualified trace gate. SF-007 is partial, not complete:
+owned/nested/generic products, record imports/public transport remain open.
+Paired draft110/contract121 uses existing Core words/private calls; no tag/heap,
+Core operation/schema/ABI change or source-lock refresh. Publishing code next.
+
 ## Current work
 
 The public custody inspection route is unfinished. The

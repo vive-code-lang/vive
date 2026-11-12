@@ -31,7 +31,7 @@ class Group:
 def parsed_group(functions, domains, parser, *, module=None, aliases=None):
     """Shared direct/graph projection; missing authority never grants R1."""
     return Group(functions, parser.sums, parser.resources,
-        set(domains) | set(parser.sums) | set(parser.resources),
+        set(domains) | set(parser.sums) | set(parser.resources) | set(getattr(parser, 'records', {})),
         frozenset(parser.public) if hasattr(parser, 'public') else None,
         frozenset(alias.text for _, alias in parser.imports) if hasattr(parser, 'imports') else None,
         tuple(parser.core_projection_groups) if hasattr(parser, 'core_projection_groups') else None,

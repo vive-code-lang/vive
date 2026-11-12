@@ -6,7 +6,7 @@ from .readonly_views import is_readonly_type, is_word_span_type, readonly_core_k
 from .core_calls import OutcomeCall, OwnerCall, VariantCall
 from .byte_adapters import ByteAdapters
 from . import variant_values
-from .model import HostType, OutcomeType, PROFILE, Token, fail
+from .model import HostType, OutcomeType, RecordType, PROFILE, Token, fail
 
 MAX_WORD = 2**64 - 1
 EXPORT_ENTRY = 'surface_export'
@@ -103,6 +103,15 @@ class Emitter:
 
     def expression(self, node, env):
         token = node.token
+        if isinstance(node.type.root().name, RecordType):
+            return self.record_value(node, env)
+        if node.kind == 'field':
+            record = node.children[0].type.root().name
+            values = self.record_value(node.children[0], env)
+            result = self.slot()
+            index = [name for name, _ in record.fields].index(node.value)
+            self.emit(f'set {result} {values[index]}', token)
+            return result
         if node.kind in ('int', 'bool'):
             return str(int(node.value))
         if node.kind == 'name':
@@ -178,7 +187,9 @@ class Emitter:
         self.guard_outcome_inputs(fn, arguments)
         for (token, _), kind, value in zip(fn.params, fn.parameter_types, arguments):
             name = kind.root().name
-            if name not in self.checked.resources and not isinstance(name, OutcomeType):
+            if isinstance(name, RecordType):
+                self.guard_record(value, name, token)
+            elif name not in self.checked.resources and not isinstance(name, OutcomeType):
                 self.guard(value, name, token)
 
     def call(self, node, env, result):
@@ -189,7 +200,7 @@ class Emitter:
                 args.append(actual(self,child,env));continue
             if is_word_span_type(self.checked, child.type.root().name) or isinstance(child.type.root().name, HostType):
                 args.append(env[child.binding]); continue
-            if isinstance(child.type.root().name, OutcomeType):
+            if isinstance(child.type.root().name, (OutcomeType, RecordType)):
                 values = self.result_value(child, env)
                 snapshots = tuple(self.slot() for _ in values)
                 self.copy_result(snapshots, values, child.token)
@@ -420,7 +431,33 @@ class Emitter:
     def import_prefix(self):
         return [f'import {self.checked.library.import_path}', ''] if self.checked.externals or self.checked.host_schemas else []
 
+    def record_value(self, node, env, outputs=None):
+        if node.kind == 'name':
+            return env[node.binding]
+        record = node.type.root().name
+        outputs = outputs or tuple(self.slot() for _ in record.fields)
+        if node.kind == 'record':
+            snapshots = []
+            # Complete and guard each argument before evaluating its successor;
+            # publish no replacement field until every snapshot is ready.
+            for child, (_, kind) in zip(node.children, record.fields):
+                value = self.expression(child, env)
+                saved = self.slot()
+                self.emit(f'set {saved} {value}', child.token)
+                self.guard(saved, kind, child.token)
+                snapshots.append(saved)
+            self.copy_result(outputs, snapshots, node.token)
+        else:
+            self.call(node, env, outputs)
+        return outputs
+
+    def guard_record(self, values, record, token):
+        for value, (_, kind) in zip(values, record.fields):
+            self.guard(value, kind, token)
+
     def result_value(self, node, env, outputs=None):
+        if isinstance(node.type.root().name, RecordType):
+            return self.record_value(node, env, outputs)
         if node.kind == 'name':
             value = env[node.binding]
             if isinstance(value, variant_values.Stored):
@@ -453,7 +490,7 @@ class Emitter:
                 if isinstance(env[node.binding], variant_values.Stored):
                     variant_values.bind(self, env[node.binding], node.children[0], env)
                     continue
-                if isinstance(node.binding.type.root().name, OutcomeType):
+                if isinstance(node.binding.type.root().name, (OutcomeType, RecordType)):
                     outputs = env[node.binding]
                     values = self.result_value(node.children[0], env, outputs)
                     if values != outputs:
@@ -583,13 +620,15 @@ class Emitter:
         parameters = dict(zip(fn.bindings, args))
         env = {binding: variant_values.Stored(self.slot(plan.storage),plan) if (plan := self.checked.variant_bindings.get(binding))
                else parameters[binding] if binding in parameters and (binding.type.root().name in self.checked.resources or is_readonly_type(self.checked,binding.type.root().name))
-               else tuple(self.slot() for _ in range(binding.type.root().name.width)) if isinstance(binding.type.root().name, OutcomeType)
+               else tuple(self.slot() for _ in range(binding.type.root().name.width)) if isinstance(binding.type.root().name, (OutcomeType, RecordType))
                else self.slot(binding.type.root().name if binding.type.root().name in self.checked.resources else 'word') for binding in fn.bindings}
         for binding, value in zip(fn.bindings, args):
             if binding.type.root().name in self.checked.resources or is_readonly_type(self.checked,binding.type.root().name):
                 continue
-            elif isinstance(binding.type.root().name, OutcomeType):
+            elif isinstance(binding.type.root().name, (OutcomeType, RecordType)):
                 self.copy_result(env[binding], value, binding.token)
+                if isinstance(binding.type.root().name, RecordType):
+                    self.guard_record(env[binding], binding.type.root().name, binding.token)
             else:
                 self.emit(f'set {env[binding]} {value}', binding.token)
                 self.guard(env[binding], binding.type.root().name, binding.token)

@@ -155,7 +155,7 @@
       "source_kind": "recovered",
       "source_section": "values-outcomes-and-responsibility",
       "evidence_status": "recovered-design-and-partial-evidence",
-      "surface_status": "planned",
+      "surface_status": "partial-private-scalar-records",
       "milestones": [
         "S1",
         "S5"
@@ -166,10 +166,11 @@
       ],
       "evidence": [
         "core/Vive/Core/IR.lean",
-        "core/Vive/Builder.lean"
+        "core/Vive/Builder.lean",
+        "surface/tests/records/README.md"
       ],
       "acceptance": "Fields and selected variants retain duties; generic wrapping cannot erase dependencies.",
-      "limits": "Current typed values and concurrent resource programs are separate slices."
+      "limits": "Private scalar records/copy snapshots/context are implemented; owner/nested/generic wrappers and duty-preserving record fields remain separate unimplemented Surface gates."
     },
     {
       "id": "SF-008",

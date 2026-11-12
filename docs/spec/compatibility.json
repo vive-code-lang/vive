@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.109",
+  "edition": "0.1-draft.110",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 120,
+  "contract_revision": 121,
   "core_reviewed_commit": "48ee9ea173ce7321427f14081b182f074b37d02d",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -1484,7 +1484,12 @@
       "VC-003"
     ],
     "SF-007": [
-      "VC-007"
+      "VC-007",
+      "VC-002",
+      "VC-012",
+      "VC-013",
+      "VC-018",
+      "VC-019"
     ],
     "SF-008": [
       "VC-004"
@@ -4995,6 +5000,14 @@
         "scope": "Public Source-only consuming bodies under closed public resource/signature contracts; private binding/finalizer visibility and S_ENTRY native owner rejection unchanged.",
         "migration": "Earlier post-freeze private-only S_RESOURCE fixture explicitly adopted as Source acceptance; original CASES retained."
       }
+    },
+    "private_scalar_records": {
+      "rule": "S-RECORD-001",
+      "feature": "SF-007",
+      "status": "implemented;10 Source/context methods and22 Reference/44 native observations pass",
+      "corpus": "surface/tests/records/",
+      "scope": "Standalone private closed nominal numeric/Bool products, declaration-order constructor, readonlyprojection, copies/wholeassignment/explicitprivatehelper snapshots; no tag/heap/publicrecordABI.",
+      "limits": "No imported/public/generic/nested/owner/loan/hostrecord fields or fieldassignment; first-failing-guard trace qualification separate; no minimum2x/runtime/size/proof claim."
     }
   }
 }

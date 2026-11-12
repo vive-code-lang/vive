@@ -1,5 +1,5 @@
 """Experimental sharing of acyclic scalar helper bodies through typed Core calls."""
-from .model import PROFILE, HostType, OutcomeType, fail
+from .model import PROFILE, HostType, OutcomeType, RecordType, fail
 from .checking import is_byte_type
 from .readonly_views import is_word_span_type, readonly_core_kind
 from .lowering import Emitter, export_target
@@ -26,7 +26,7 @@ class ProcedureEmitter(Emitter):
                 actuals.append(env[child.binding]); arguments.append(env[child.binding]); continue
             if child.type.root().name in self.checked.resources:
                 actuals.append(env[child.binding]); arguments.append(env[child.binding]); continue
-            if isinstance(child.type.root().name, OutcomeType):
+            if isinstance(child.type.root().name, (OutcomeType, RecordType)):
                 values = self.result_value(child, env)
                 snapshots = tuple(self.slot() for _ in values)
                 self.copy_result(snapshots, values, child.token)
@@ -53,9 +53,9 @@ class ProcedureEmitter(Emitter):
             self.trap = failure
 
     def procedure(self, fn, entry, private=False):
-        outputs = (self.result, *(self.slot() for _ in range(fn.result.width - 1))) if isinstance(fn.result, OutcomeType) else (self.result,)
+        outputs = (self.result, *(self.slot() for _ in range(fn.result.width - 1))) if isinstance(fn.result, (OutcomeType, RecordType)) else (self.result,)
         arguments = [tuple(self.slot() for _ in range(kind.root().name.width))
-                     if isinstance(kind.root().name, OutcomeType) else
+                     if isinstance(kind.root().name, (OutcomeType, RecordType)) else
                      self.slot(readonly_core_kind(self.checked,kind.root().name) or
                                (kind.root().name if kind.root().name in self.checked.resources else 'word'))
                      for kind in fn.parameter_types]
@@ -71,7 +71,7 @@ class ProcedureEmitter(Emitter):
             self.trap = cleanup
         if entry:
             self.guard_outcome_inputs(fn, arguments)
-        self.function(fn, arguments, outputs if isinstance(fn.result, OutcomeType) else self.result)
+        self.function(fn, arguments, outputs if isinstance(fn.result, (OutcomeType, RecordType)) else self.result)
         scratch = [slot for slot in self.slots if slot not in (*values, *outputs)]
         for slot in scratch:
             if not self.lazy_locals and self.persistent_word(slot):

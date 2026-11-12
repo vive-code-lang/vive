@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.109 / contract 120.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.110 / contract 121.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -269,6 +269,14 @@ In typed storage, `mulhi dst a b` reads both unsigned 64-bit word operands and w
 
 <a id="vc-002"></a>
 ### VC-002 - Evaluation and control
+
+Surface S-RECORD-001's private scalar products use existing word slots and private
+multiword calls, without a sum tag, heap object or native record ABI. Source
+nominal identity and snapshot semantics are checked before lowering; equal Core
+word shapes do not authorize Source conversion. Public scalar entries remain
+unchanged. Core typed record storage is a separate capability, not implicitly
+selected by this private product connector. No Core operation/schema change or
+native-refinement theorem follows from the bounded Source implementation.
 
 A program is a finite procedure table. Each procedure declares an entry context, success context and failure context. Its instructions form a finite graph with labeled successors. Calls and loops may recurse without a static language depth limit; actual execution is subject to storage and tool limits.
 

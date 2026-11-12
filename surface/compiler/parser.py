@@ -2,7 +2,7 @@
 import re
 
 from .model import (CoreTarget, Diagnostic, Forwarding, Function, HostType, MAX_DOMAIN, Node,
-                    ResultType, SumType, Token, fail)
+                    RecordType, ResultType, SumType, Token, fail)
 
 
 def lex(source):
@@ -51,6 +51,8 @@ class Parser:
         self.experimental_lexical = experimental_lexical
         self.experimental_byte_views = experimental_byte_views
         self.imports, self.public, self.declaration_tokens = [], set(), {}
+        self.records = {}
+        self.record_syntax = any(token.text == 'record' for token in self.tokens)
         self.sums = {}
         self.sum_tokens = {}
         self.resources = {}
@@ -200,6 +202,22 @@ class Parser:
                 finalizer = self.name() if self.accept('using') else None
                 self.take(';')
                 obj = finalizer; target = self.resources
+            elif self.accept('record'):
+                name = self.name()
+                if public or self.token.text == '[':
+                    fail('S_UNSUPPORTED', 'scalar records require private monomorphic declarations', name)
+                self.take('{'); fields = []
+                while self.token.text != '}':
+                    if self.token.text == 'pub':
+                        fail('S_UNSUPPORTED', 'scalar record fields are private', self.token)
+                    field = self.name(); self.take(':'); kind = self.type_name(); self.take(';')
+                    if any(previous == field.text for previous, _ in fields):
+                        fail('S_DUPLICATE', 'duplicate record field', field)
+                    fields.append((field.text, kind))
+                self.take('}')
+                if not fields:
+                    fail('S_UNSUPPORTED', 'empty scalar records are outside this slice', name)
+                obj = RecordType(name.text, tuple(fields)); target = self.records
             elif self.accept('sum'):
                 name = self.name()
                 self.sum_tokens[name.text] = name
@@ -411,6 +429,8 @@ class Parser:
         if token.text in RESERVED or token.text == '{':
             fail('S_UNSUPPORTED', 'statement is outside scalar-0', token)
         name = self.name(); annotation = None
+        if self.record_syntax and self.token.text == '.':
+            fail('S_UNSUPPORTED', 'record fields cannot be assigned', self.token)
         if self.token.text == '(':
             payloads = self.pattern_payloads()
             self.take(':=')
@@ -456,6 +476,18 @@ class Parser:
                 self.take(')'); left = Node('call', name, value=name.text, children=args)
             else:
                 left = Node('name', name, value=name.text)
+            if self.record_syntax and not self.imports and '.' in name.text:
+                if left.kind == 'call':
+                    fail('S_UNSUPPORTED', 'scalar records have no methods', name)
+                parts = name.text.split('.')
+                root = Token(parts[0], name.line, name.column, name.source)
+                left = Node('name', root, value=parts[0])
+                for field in parts[1:]:
+                    token = Token(field, name.line, name.column, name.source)
+                    left = Node('field', token, value=field, children=[left])
+        while self.record_syntax and self.accept('.'):
+            field = self.name()
+            left = Node('field', field, value=field.text, children=[left])
         if self.experimental_byte_views and self.accept('['):
             first=self.expression(0,depth+1);self.take('..')
             last=self.expression(0,depth+1);self.take(']')

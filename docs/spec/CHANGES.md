@@ -1,5 +1,18 @@
 # Specification changes
 
+## Draft 110, contract 121 — private scalar records
+
+S-RECORD-001 implements a standalone private product slice of SX-08/SF-007:
+nominal numeric/Bool fields, development positional constructors, readonly
+projection, local copy/wholeassignment and explicit private helper snapshots.
+There is no permanent three-field ceiling. Context includes record fields and
+domain dependencies; public entries retain their scalar ABI. Record-bearing
+imports/public signatures, nested/owner/loan/host/generic fields and field mutation
+remain excluded. VC-001/002/012/013/018/019 review requires no Core operation,
+schema, ABI or source-lock change. First-failing-guard trace qualification remains
+open and is not inferred from native trap/sentinel outcomes. This is not a
+production syntax/layout freeze or token/performance/native theorem claim.
+
 ## Draft 109, contract 120 — module-only consuming policies
 
 S-MODULE-005 admits public Source consuming helper bodies with closed public

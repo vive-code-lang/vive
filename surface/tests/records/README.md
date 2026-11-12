@@ -1,15 +1,26 @@
-# Closed scalar record development packet
+# Closed private scalar records
 
-Independent contract/3Sources/11behaviors/6misuse recipes frozen before compiler
-implementation. The selected development convention uses declaration-order
-positional constructors and read-only projection for closed private nominal
-numeric/Bool products. Private helper inputs/results and local copies are
-snapshots; public scalar entries retain the existing two-input/one-output ABI.
+`record Pair { left:Count; ready:Bool; }` declares a nominal scalar product.
+`Pair(n,true)` constructs it in declaration order; `pair.left` reads a field.
+Locals/copies/whole assignment and explicit private helper parameters/results
+are snapshots. No sum tag, heap allocation or public native record ABI is needed.
+The positional constructor is a development convention, not production freeze.
 
-There is no arbitrary three-field ceiling; a separate four-field discriminator
-uses existing budgets. Generics, nested/owner/loan/host fields, field assignment,
-record imports and public record transport are deferred. This is no production
-syntax freeze, physical layout commitment or token/performance/proof result.
-First-failing constructor guard-site qualification remains separate: native
-failure/sentinel checks alone cannot establish evaluation order. All compiler/
-Reference/native execution is UNRUN at this freeze. See CONTRACT.md and CASES.json.
+Sources and eleven manual behaviors were frozen at51142a5fb. Ten Source/context
+methods pass; actual22 Reference/44 native observations pass across inline/shared
+and O0/O2. Constructor guards, copies, assignment, private parameter mutation,
+returned snapshots, nominal/arity/field errors and a four-field discriminator
+are covered. Parser-stage filename assertions were corrected separately; original
+Sources, values and diagnostic codes remain unchanged. First-failing guard-site
+forecasts stay separate: nativefalse/sentinels alone are not order evidence.
+
+```sh
+.venv/bin/python -B -m unittest surface.tests.component.test_scalar_records
+.venv/bin/python -B surface/tests/records/runtime.py /tmp/vive-records --lake /path/to/lake
+```
+
+Record imports/public signatures, generic/nested/owner/loan/host fields and field
+mutation remain deferred. Existing budgets apply without a fixed3fieldlimit.
+Public scalar entries keep the existing two-input/one-output ABI. Private helper
+context includes ordered record fields and numeric dependencies. No minimum2x,
+size/speed, full-language or native theorem claim follows.

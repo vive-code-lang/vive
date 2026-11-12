@@ -84,33 +84,27 @@ facts, whole-agent minimum2× costs and full deployment parity remain open.
 
 ## 6. Current checkpoint
 
-#332/#333/#334 are pushed and behavior gates pass. Latest code bdeb32766 exposes
-public Source-only consuming policies under closed contracts; S_ENTRY still
-rejects native owner transport. Specs draft109/contract120 pass without Core code,
-build, schema, ABI or source-lock changes. The [resource milestone](surface/tests/resources/MILESTONE-20261112.md)
-retains batched raw evidence:511 files restored/compared and saved rows checked.
-77 unit/166 focused resource methods pass; earlier183 operation tests remain
-separate. No broad historical audit or native theorem is claimed.
+Resource #332/#333/#334 are published; the batched milestone511 raw members
+restore exactly and77 unit/166 focused tests pass. #335 private scalar records
+now pass10 independent Source/context methods,22 Reference/44 native observations,
+61 existing focused and77 unit methods. Parser-stage filename test metadata was
+corrected; no Source/value/refusal-code oracle changed. Records use no sum tag or
+heap, existing scalar public ABI and private word calls. Specs draft110/contract121
+pass; Core operation/schema/source lock remain unchanged. SF-007 remains partial.
 
 ## 7. Active next step
 
-Integrate closed PRIVATE SCALAR RECORDS (SX-08/SF-007) from the independently
-frozen [Source contract/cases](surface/tests/records/README.md). Compiler agent
-works in private copies; test agent authors independent focused tests. Root owns
-integration/specs/actual Source→Core→Reference/native. No Core changes/builds.
+Publish the scalar-record feature with its required tests/specs as a cohesive
+Conventional Commit, then extend planned products/modules from independent cases.
+The frozen Source packet is51142a5fb; code is Root-integrated from private copies.
+Public/imported/generic/nested/owner/loan/host record support remains deferred.
+First-failing guard-site trace qualification is separate and not inferred from
+nativefalse/sentinels. Preserve record-free programs and complete context types.
 
-Numeric/Bool closed nominal products, positional declaration-order constructor
-as a development convention, read-only projection, local copy/wholeassignment,
-explicit private helper parameter/result snapshots. Scalar public entries keep
-existing ABI. No arbitrary permanent3fieldceiling; four-field discriminator uses
-existing budgets. Record imports, nested/owner/host/loan fields, generics, field
-assignment and public record transport remain deferred. Preserve record-free
-programs and complete context dependencies. First-failing guard-site evidence
-is separate; native failure/sentinel alone does not prove evaluation order.
-
-Keep small Conventional Commits. The owner directs implementation-first progress,
-focused correctness/full-flow checks, broad audits/evidence batched at stable
-milestones, and continuous work across checkpoints. No user pause is active.
+Owner wants sustained implementation, focused correctness/full-flow checks and
+small sensible commits. Batch broader audits/evidence at stable milestones;
+no user pause or extra permission is required. Existing raw record runtime is
+persistently retained in the local qualification folder for the next batch.
 
 ## 8. Where everything lives
 

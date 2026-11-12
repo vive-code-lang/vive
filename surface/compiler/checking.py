@@ -4,7 +4,7 @@ import hashlib
 import json
 
 from .model import (Binding, HostType, MAX_DOMAIN, OutcomeType, PROFILE, ResultType,
-                    SumType, Token, Type, fail, unify)
+                    RecordType, SumType, Token, Type, fail, unify)
 from .core_calls import OwnerCall
 from .parser import Parser
 from .profiles import SourceProfile
@@ -55,6 +55,7 @@ class Checked:
         self.source, self.library, self.module = source, library, module
         self.domains, self.functions = domains, functions
         self.sums, self.resources = sums, resources
+        self.records = {}
         self.source_profile = source_profile
         self.count_resource_profile = False
         self.single_owner_functions = ()
@@ -88,6 +89,13 @@ class Checked:
         self._initialize_module(source, library, module, domains, functions, parser.sums,
                                 parser.resources, source_profile)
         self.count_resource_profile = bool(count_resources)
+        self.records = dict(getattr(parser, 'records', {}))
+        for name, record in self.records.items():
+            token = parser.declaration_tokens[name]
+            for _, kind in record.fields:
+                if isinstance(kind, (HostType, OutcomeType)) or kind in self.records or kind in self.resources:
+                    fail('S_UNSUPPORTED', 'record fields require scalar numeric domains or Bool', token)
+                self.scalar_type(kind, token)
         self.core_instances, self.resource_core_types = {}, {}
         from .host_views import prepare as prepare_hosts
         prepare_hosts(self, parser)
@@ -133,6 +141,10 @@ class Checked:
                     if payload not in self.resources:
                         self.scalar_type(payload, parser.sum_tokens[kind.name])
         for fn in self.functions.values():
+            if isinstance(fn.result, str) and fn.result in self.records and (fn.public or fn.body is None):
+                fail('S_UNSUPPORTED', 'record results require an explicit private Surface helper', fn.token)
+            if self.records and fn.public and isinstance(fn.result, OutcomeType):
+                fail('S_UNSUPPORTED', 'record programs require scalar public entries', fn.token)
             owner_result = isinstance(fn.result, ResultType) and fn.result.ok in self.resources
             owner_sum = self.sums.get(fn.result) if isinstance(fn.result, str) else None
             transition = owner_sum is not None and self.owns(owner_sum) and fn.name not in self.variant_providers
@@ -158,6 +170,10 @@ class Checked:
                     if mode != 'view':
                         fail('S_VIEW','read-only roots require explicit view access',param)
                     fn.parameter_types.append(Type(annotation))
+                elif isinstance(annotation, str) and annotation in self.records:
+                    if fn.public or fn.body is None or mode:
+                        fail('S_UNSUPPORTED', 'record inputs require explicit private value helpers', param)
+                    fn.parameter_types.append(Type(self.records[annotation]))
                 elif isinstance(annotation, OutcomeType) or annotation in self.sums:
                     if fn.body is None or mode:
                         fail('S_UNSUPPORTED', 'copyable outcome inputs require a Surface body and value access', param)
@@ -318,6 +334,8 @@ class Checked:
             for (token, _), kind in zip(fn.params, fn.parameter_types):
                 if kind.root().name is None:
                     fail('S_INFERENCE', 'unresolved private parameter contract; add an annotation', token)
+                if isinstance(kind.root().name, RecordType) and fn.annotations.get(token.text) != kind.root().name.name:
+                    fail('S_SIGNATURE', 'record helper inputs require explicit record annotations', token)
                 if isinstance(kind.root().name, HostType) and (
                         fn.annotations.get(token.text) != kind.root().name or fn.modes.get(token.text) != 'view'):
                     fail('S_SIGNATURE', 'host inputs require an explicit host type and view signature', token)
@@ -359,6 +377,10 @@ class Checked:
         return isinstance(kind, OutcomeType) and any(p in self.resources for _, fields in kind.variants() for p in fields)
 
     def named_type(self, name, token):
+        if isinstance(name, RecordType):
+            return Type(name)
+        if isinstance(name, str) and name in self.records:
+            return Type(self.records[name])
         resolved = self.sums.get(name, name) if isinstance(name, str) else name
         if self.owns(resolved) and resolved not in self.variant_types:
             fail('S_RESOURCE', 'owner outcomes require a direct match of a private Core transition', token)
@@ -374,6 +396,8 @@ class Checked:
     def scalar_type(self, name, token):
         if isinstance(name, str) and name in self.resources:
             fail('S_RESOURCE', 'opaque owners are not copyable scalar values', token)
+        if isinstance(name, RecordType) or name in self.records:
+            fail('S_UNSUPPORTED', 'nested record payloads require a separate profile', token)
         if isinstance(name, OutcomeType) or name in self.sums:
             fail('S_UNSUPPORTED', 'outcome parameters and nested payloads are outside scalar-0', token)
         if name != 'Bool' and name not in self.domains:
@@ -399,6 +423,13 @@ class Checked:
             if isinstance(node.binding.type.root().name, OutcomeType):
                 fail('S_TYPE', 'Result value requires a Result binding, return or match', node.token)
             unify(node.type, node.binding.type, node.token)
+        elif node.kind == 'field':
+            value = node.children[0]
+            self.expression(value, scopes, depth + 1)
+            record = value.type.root().name
+            if not isinstance(record, RecordType) or node.value not in dict(record.fields):
+                fail('S_TYPE', f'unknown record field {node.value}', node.token)
+            unify(node.type, Type(dict(record.fields)[node.value]), node.token)
         elif node.kind == 'bool':
             unify(node.type, Type('Bool'), node.token)
         elif node.kind=='byte_window':
@@ -423,6 +454,8 @@ class Checked:
                 fail('S_UNSUPPORTED', 'division/remainder are outside scalar-0', node.token)
             left, right = node.children
             self.expression(left, scopes, depth + 1); self.expression(right, scopes, depth + 1)
+            if any(isinstance(value.type.root().name, RecordType) for value in (left, right)):
+                fail('S_TYPE', 'record values require scalar field projection', node.token)
             unify(left.type, right.type, node.token)
             if node.value in ('&&', '||'):
                 unify(left.type, Type('Bool'), node.token)
@@ -431,10 +464,22 @@ class Checked:
             else:
                 unify(node.type, Type('Bool'), node.token)
         elif node.kind == 'call':
-            if node.value in self.domains:
+            if node.value in self.records:
+                record = self.records[node.value]
+                if len(node.children) != record.width:
+                    fail('S_ARITY', f'{record.name} expects {record.width} fields', node.token)
+                for child, (_, kind) in zip(node.children, record.fields):
+                    self.expression(child, scopes, depth + 1)
+                    unify(child.type, Type(kind), child.token)
+                    self.stored.append(child)
+                node.kind = 'record'
+                unify(node.type, Type(record), node.token)
+            elif node.value in self.domains:
                 if len(node.children) != 1:
                     fail('S_ARITY', 'domain conversion expects one argument', node.token)
                 self.expression(node.children[0], scopes, depth + 1)
+                if isinstance(node.children[0].type.root().name, RecordType):
+                    fail('S_TYPE', 'record values cannot convert to scalar domains', node.token)
                 node.kind = 'convert'
                 unify(node.type, Type(node.value), node.token)
                 self.conversions.append(node)

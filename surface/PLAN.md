@@ -1526,6 +1526,17 @@ wrappers and private owner bindings; lexical finalizers, nominal identity and
 provider grants are preserved. This enables correct reuse, not a token-gate pass.
 Evaluate linear multi-outcome policy composition separately before changing source or result ABI.
 
+## Closed scalar products checkpoint
+
+The bounded [private record slice](tests/records/README.md) implements part of
+SX-08/SF-007 with a separate nominal RecordType and untagged word-slot lowering.
+Construction/projection/copy/wholeassignment and private helper snapshots pass
+independent Source/context and actual Core/Reference/native checks. No permanent
+three-field ceiling or native public layout is selected. Owner/loan/host/nested
+fields, record imports/public transport and generic wrappers remain separate
+work. First-failing guard traces remain explicitly unqualified. Measure matched
+helper/client costs against equally factored Core before a compression claim.
+
 ## Qualified resource encapsulation and next experiment
 
 The [resource-module corpus](tests/modules/resources/README.md) passes both

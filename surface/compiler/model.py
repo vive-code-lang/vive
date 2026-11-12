@@ -94,6 +94,23 @@ class Binding:
     type: Type
 
 
+@dataclass(frozen=True)
+class RecordType:
+    """A closed nominal scalar product; no tag or independent identity."""
+    name: str
+    fields: tuple
+
+    @property
+    def width(self):
+        return len(self.fields)
+
+    def __str__(self):
+        return self.name
+
+    def api(self):
+        return self.name
+
+
 class OutcomeType:
     @property
     def width(self):
@@ -154,7 +171,7 @@ class Function:
     token: Token
     public: bool
     params: list
-    result: str | OutcomeType | HostType | None
+    result: str | OutcomeType | RecordType | HostType | None
     body: list | None
     bindings: list = field(default_factory=list)
     parameter_types: list = field(default_factory=list)

@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.109 / contract 120.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.110 / contract 121.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This document defines **Surface S0**, a complete candidate for discussion and conformance work. The **scalar-0** development compiler implements the bounded subset below through checked Core; the broader grammar remains a candidate, not a production syntax freeze. The root numeric frontend remains a separate executable research control. Core's implemented profiles are specified in the [companion Core specification](../../core/spec/SPEC.md).
@@ -512,6 +512,37 @@ outcome. A Surface call that exports a named result must still publish the
 matching Core value on its declared outcome. [Core call rule](../../core/spec/SPEC.md#vc-003)
 
 Function declarations omit an introductory `fn` keyword in S0. Public parameters and results MUST be closed; private signatures MAY be inferred within a bounded, deterministic inference region. An omitted result denotes unit and is not a request for unrestricted whole-program inference. Bodyless functions are permitted only as interface requirements, declared host bindings or explicit checked-library bindings under S-LIBRARY-001, never as missing implementations.
+
+<a id="s-record-001"></a>
+**S-RECORD-001 - Closed private scalar products.** The scalar-0 development
+slice admits private monomorphic declarations such as
+`record Pair { left:Count; ready:Bool; }`. Each field MUST name a numeric domain
+or Bool; field names are unique and declaration order is fixed. Records are
+nominal: equal fields/layout do not make distinct declarations interchangeable.
+The development constructor `Pair(n,true)` supplies exactly one argument per
+field in declaration order. This positional convention is not a production
+syntax freeze. Empty, nested, generic, owner, loan and host fields are excluded.
+Existing source/node/slot budgets apply, without a permanent three-field ceiling.
+
+Constructor expressions evaluate once, left to right, with field guards before
+later evaluation. A replacement evaluates/guards all new values before replacing
+any field. Locals, whole assignment, explicit private helper parameters and
+returns are independent copyable snapshots. `pair.left` reads a scalar snapshot;
+field assignment, record arithmetic and implicit structural/scalar conversion
+are unsupported. Private record parameters/results MUST be explicit.
+
+The initial graph is standalone; record-bearing imports/public record declarations
+and record-valued public signatures are rejected. Public entries remain scalar
+and retain the existing word ABI. Context retrieval MUST include the nominal
+record, ordered fields and their domain dependencies. Private products lower to
+word slots/private calls with no sum tag or implicit heap allocation; this does
+not select a public native record representation or permit owner/loan transport.
+
+The [independent record corpus](../tests/records/README.md) exercises local and
+helper snapshots, assignment, projection, guards, nominal/arity/refusal controls
+and four-field transport in Core/Reference/native output. Native failure and
+unchanged sentinels do not independently establish the first failing guard site;
+that trace qualification remains separate from these finite behavior checks.
 
 **S-INFER-001 - Private scalar parameters.** In scalar-0, a private parameter may omit `: Type`; ordinary public function declarations still require explicit parameter and result contracts. S-MODULE-004 separately derives a complete signature from an explicitly selected imported public contract, without body inference. The compiler solves one contract per private parameter across the module's bodies and calls. Different nominal domains or Bool/numeric uses conflict; this is monomorphic inference, not automatic generic specialization. An unconstrained parameter rejects even when its function is unused. Conversion contexts are resolved after call/body constraints, so declaration order cannot choose an operand's domain. Multiple incompatible contexts for an otherwise unresolved conversion operand require an annotation. These rules use the existing finite source/checking budgets and add no runtime metadata.
 
@@ -2986,7 +3017,7 @@ The following map preserves all 42 entries of the [feature ledger](../FEATURES.m
 | SF-004 - Representation, relocation, pinning and ABI facts | [VC-001](#vc-001), [VC-013](#vc-013) | [recovered-design-and-partial-evidence](../FEATURES.md) |
 | SF-005 - Transfer, sharing and suspension are separate mobility permissions | [VC-005](#vc-005), [VC-008](#vc-008), [VC-009](#vc-009) | [recovered-design-and-partial-evidence](../FEATURES.md) |
 | SF-006 - Values, owners and effects on every outcome | [VC-003](#vc-003) | [core-model-and-subset-tests](../FEATURES.md) |
-| SF-007 - Compositional products, selected sum arms and generic wrappers | [VC-007](#vc-007) | [recovered-design-and-partial-evidence](../FEATURES.md) |
+| SF-007 - Compositional products, selected sum arms and generic wrappers | [VC-007](#vc-007), [VC-002](#vc-002), [VC-012](#vc-012), [VC-013](#vc-013), [VC-018](#vc-018), [VC-019](#vc-019) | [recovered-design-and-partial-evidence](../FEATURES.md) |
 | SF-008 - Unique ownership with explicit sharing; resource completion separate from reclamation | [VC-004](#vc-004) | [recovered-design-and-partial-evidence](../FEATURES.md) |
 | SF-009 - Applied, refused and unknown results carry different responsibility | [VC-003](#vc-003) | [core-model-and-subset-tests](../FEATURES.md) |
 | SF-010 - Numeric domains and arithmetic policy separate from representation | [VC-001](#vc-001) | [numeric-prototype](../FEATURES.md) |

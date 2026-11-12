@@ -61,6 +61,12 @@ exercise bindings alongside module reuse. Complete paired source costs still
 exceed the compact Core control; observable call counts, broader tool edits and
 whole-agent gates remain open. Try [the small example](spec/examples/pattern-bindings.vive).
 
+Closed private [scalar records](tests/records/README.md) support nominal products,
+read-only fields, independent local copies/assignment and explicit private helper
+snapshots. They lower to word slots without a sum tag or heap object; public
+entries retain scalar transport. Record imports/owned fields/public record ABI
+remain outside this development slice.
+
 Private [consuming helpers](tests/resources/take-helpers/README.md) use
 `finish(take owner:Numbers,...)` to factor complete drain/finalize policies.
 They consume one ordinary input on success/error and settle modeled traps;
