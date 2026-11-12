@@ -1,0 +1,12 @@
+# Interface-only Source declarations, not the executable CRC implementation.
+module crc32_bytes;
+pub domain Crc = 0..4294967295;
+pub domain Count = 0..4294967295;
+domain Byte = 0..255;
+pub sum Reply { Err, Ok(Crc) }
+sum Size { Err, Ok(Count) }
+sum Octet { Err, Ok(Byte) }
+read_size(view input:Bytes)->Size;
+read_first(view input:Bytes)->Octet;
+pub whole(view input:Bytes)->Reply;
+pub window(view input:Bytes,first:Count,last:Count)->Reply;

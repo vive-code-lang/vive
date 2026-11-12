@@ -1,0 +1,32 @@
+import ../../../../core/std/crc32.vive
+
+# Continue the optimized stdlib's unfinalized state, then apply the final XOR.
+proc core_whole in input:bytes tag?:word value?:word ok input tag value err input
+  locals length:word state:word
+  bytes.len length input
+  le length 4294967295 else trap
+  set state 0xffffffff
+  call crc32_ieee_update input state else trap
+  xor value state 0xffffffff
+  set tag 1
+  return ok
+trap:
+  return err
+end
+
+proc core_window in input:bytes val first:word val last:word tag?:word value?:word ok input first last tag value err input first last
+  locals length:word span:word state:word
+  le first 4294967295 else trap
+  le last 4294967295 else trap
+  bytes.len length input
+  le first last else trap
+  le last length else trap
+  sub span last first
+  set state 0xffffffff
+  call crc32_ieee_update input[first,span] state else trap
+  xor value state 0xffffffff
+  set tag 1
+  return ok
+trap:
+  return err
+end

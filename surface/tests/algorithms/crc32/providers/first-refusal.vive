@@ -1,0 +1,8 @@
+# Real length succeeds; every byte-read attempt ordinarily refuses.
+proc read_size in input:bytes value?:word ok input value err input
+  bytes.len value input
+  return ok
+end
+proc read_first in input:bytes value?:word ok input value err input
+  return err
+end

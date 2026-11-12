@@ -1,0 +1,22 @@
+import providers/first-refusal.vive
+
+# This control establishes only the scripted refusal path, never CRC parity.
+proc core_refusal in input:bytes tag?:word value?:word ok input tag value err input
+  locals length?:word octet?:word
+  call read_size input length -> sized size_refused
+size_refused:
+  return err
+sized:
+  eq length 1 else unexpected_size
+  call read_first input[0,1] octet -> got_byte expected
+got_byte:
+  drop octet
+unexpected_size:
+  drop length
+  return err
+expected:
+  drop length
+  set tag 0
+  set value 0
+  return ok
+end
