@@ -49,21 +49,21 @@ required independent tests and shared semantic checks.
   approved Golden Swing identity and Butter & Ink palette; no visual work is
   needed for the next feature.
 
-## Latest resume point — November 12, checked division/remainder
+## Latest resume point — November 12, contextual literal correction
 
-#358 passes S-NUMERIC-002:only selected quotient/remainder is domain-checked;
-fresh temporary outputs stay vacant on refusal. Original102Reference/168math
-native/36host eachsafe/raw pass; separate informed16CLIReference/16O0native
-loops pass. Source54normal/40optimized;76host30Bytes98record77unitnormal.
-Paired draft129/contract140,13grammar examples; Core/ABI/lock/wire unchanged.
-Original82outputs retired45,289,128logicalbytes and16loop artifacts353,792bytes.
-First zero-build bytes-helper error retained, no Source/math/production repair.
-See `surface/tests/numeric/division/README.md` and current STATE.
+#359 corrects Source overflow-elision bounds to include actual operation constants
+on both sides. Contextual type is not stored-value validity for a literal. The
+informed ten-case gate preserves Core positive10Ref/20native; pre-fix Source
+NEGATIVE20Ref/40native (12/24manualmismatches); fixed Source positive20Ref/40native.
+Fitting-constant Core/API bytes stay exact, valid zero products stay admitted.
+Source59normal/45optimized and77units pass; four separate CLI probes pass.
+No Core/ABI/wire/default/count/grammar or edition change (D129/C140);44outputs
+retired128,816logicalbytes. Read `surface/tests/numeric/contextual-literals/README.md`.
+Prior #358 division and informed loop gates remain at their exact pins.
 
-Next independently freeze eager numeric &,|,^ semantics/precedence and mask/
-lower-bound/order/cleanup controls before code. Shifts need separate count and
-lost-bit policy. No pause is active; historical qualifications below are not
-unfinished prerequisites to repeat.
+Continue independent eager &,|,^ bitwise design/precedence, preserving this
+operation-literal distinction and prior operand effects. No pause is active;
+historical qualification notes below are not prerequisites to repeat.
 
 ## 4. Earlier checkpoint (historical)
 

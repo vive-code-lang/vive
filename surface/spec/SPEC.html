@@ -226,8 +226,10 @@ lower/upper domain checks succeed. For possible addition carry, require left &lt
 the physical sum; for possible multiplication overflow, require the high product
 to be zero. Core's adjacent mul/mulhi operations supply the low/high product.
 Subtraction retains right &lt;= left before computing its result. Only omit these
-new overflow checks when declared operand upper bounds prove L+R or L*R fits the
-unsigned transport. This MUST NOT omit operand evaluation, intermediate failures
+new overflow checks when sound operand upper bounds prove L+R or L*R fits the
+unsigned transport. Those bounds MUST cover actual operation constants as well
+as declared runtime values: a contextual nominal type alone does not bound an
+unstored literal. This MUST NOT omit operand evaluation, intermediate failures
 or target-domain checks. Constant evaluation remains mathematical and rejects
 out-of-domain constant intermediates. Later cancellation, multiplication by zero
 or conversion cannot repair an earlier failed operation.</p>

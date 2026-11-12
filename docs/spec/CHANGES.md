@@ -2861,3 +2861,13 @@ traps after evaluation. Old division forecasts are explicitly adopted without
 altering frozen corpus bytes. Core source/ABI/wire/review lock and count/capacity
 limits remain unchanged; both specs record finite original and informed evidence
 separately, not a native theorem.
+
+## Correction within draft129 / contract140 — operation-constant bounds
+
+A contextual nominal operand type does not bound an unstored operation constant.
+S-NUMERIC-001 already requires checked mathematical arithmetic; implementation
+overflow-elision proofs now conservatively cover actual integer constants on both
+sides. Old fitting-constant Core/API bytes and zero-product validity remain.
+Both specs clarify this proof premise and preserve the pre-fix wrong results and
+separate informed regression. No grammar, contract/default, Core/ABI/wire/source-
+review or count/capacity change is introduced; the paired edition is retained.

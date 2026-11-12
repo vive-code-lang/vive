@@ -5319,6 +5319,35 @@
       "controls": "28math/6host original, separate16postmodel loopCLI/native;existing6arithmeticCore/APIbytepairsunchanged;54normal40optimizedSource76host30Bytes98record77unitnormal",
       "limits": "Constantzero onlybothconstant S_CONSTANT;dynamicleft/literalzero runtime. No float/signed/wire/count/capacity/Core/ABI/theorem/cost promotion",
       "companion_review": "ExistingCoredivmod/tempword vacancy+clear;no Core/source-lock/parserproductionchange,13thgrammar example"
+    },
+    "contextual_operation_literal_bounds": {
+      "rule": "S-NUMERIC-001",
+      "features": [
+        "SF-010",
+        "SF-036"
+      ],
+      "corpus": "surface/tests/numeric/contextual-literals/",
+      "status": "existing guarantee corrected: conservative bounds cover actual operation constants, not only contextual nominal intervals",
+      "authored_core_positive": {
+        "reference": 10,
+        "native": 20,
+        "status": "all10 manual cases conform"
+      },
+      "pre_fix_source_negative": {
+        "reference_recorded": 20,
+        "native_recorded": 40,
+        "reference_manual_mismatches": 12,
+        "native_manual_mismatches": 24,
+        "status": "defects reproduced, not conformance passes"
+      },
+      "fixed_source_positive": {
+        "reference": 20,
+        "native": 40,
+        "reference_manual_mismatches": 0,
+        "native_manual_mismatches": 0,
+        "status": "passed"
+      },
+      "limits": "10informedpostmodelcases;negativeobservationsnotconformance. FittingconstantCore/APIbytes preserved;no Core/ABI/wire/default/count/capacity/edition/theorem/cost change"
     }
   }
 }

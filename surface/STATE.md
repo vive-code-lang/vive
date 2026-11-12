@@ -6,16 +6,18 @@ when present, and `active_work` in [PROGRESS.json](PROGRESS.json). Preserve peer
 coordinate overlapping Core work. Completed history is retained in Git and the
 [history index](history/README.md), rather than repeated as stale next steps here.
 
-## Priority correctness correction
+## Latest correction — contextual operation literals
 
-A contextual-literal overflow defect is confirmed in current lowering: Small0..10
-`n+U` with n=1 and `n*2^63` with n=2 wrongly return success0. Both must trap.
-Operation constants can exceed their contextual domain; inferred operand type
-alone does not bound such constants. Fix this before bitwise implementation.
-The informed regression freeze is `e2675b235` under
-[contextual-literals](tests/numeric/contextual-literals/CONTRACT.md). Preserve
-pre-fix wrong observations and independently authored controls. Existing finite
-qualification below remains historical evidence, not coverage of this new defect.
+#359 fixes the confirmed carry/high-product omission for unstored operation
+constants outside their contextual domain. Bounds now cover actual constants
+on both sides; valid zero products and all fitting-constant Core/API bytes stay
+unchanged. See the [ten informed regressions](tests/numeric/contextual-literals/README.md).
+Core positive10Ref/20native and fixed Source20Ref/40native pass. Pre-fix Source
+20Ref/40native remains NEGATIVE data with12/24 mismatches, not conformance passes.
+Focused Source59normal/45optimized and77unit methods pass; four separate CLI
+probes preserve traps/zero products. All44 outputs retired128,816logicalbytes.
+The proof-premise clarification stays within D129/C140 and existing S-NUMERIC-001;
+Core/ABI/wire/count/default/grammar remain unchanged. Next resume bitwise design.
 
 ## Current checkpoint — November 12, 2026
 

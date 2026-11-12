@@ -266,6 +266,12 @@ class Emitter:
                     self.emit(f'{ {"+":"add", "-":"sub", "*":"mul"}[op]} {result} {left} {right}', token)
                     upper_left = self.checked.domains[node.children[0].type.root().name][1]
                     upper_right = self.checked.domains[node.children[1].type.root().name][1]
+                    # Operation literals need not be stored domain values: their
+                    # contextual type alone does not bound their actual integer.
+                    if type(node.children[0].constant) is int:
+                        upper_left = max(upper_left, node.children[0].constant)
+                    if type(node.children[1].constant) is int:
+                        upper_right = max(upper_right, node.children[1].constant)
                     if op == '+' and upper_left + upper_right > MAX_WORD:
                         self.emit(f'le {left} {result} else {self.trap}', token)
                     elif op == '*' and upper_left * upper_right > MAX_WORD:

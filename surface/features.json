@@ -252,7 +252,8 @@
         "docs/vive/18-domain-frontend.md",
         "docs/vive/17-first-principles.md",
         "surface/tests/numeric/full-word/README.md",
-        "surface/tests/numeric/division/README.md"
+        "surface/tests/numeric/division/README.md",
+        "surface/tests/numeric/contextual-literals/README.md"
       ],
       "acceptance": "Preserve signed/word differences, intermediate failures and explicit conversions.",
       "limits": "No final Surface default, automatic narrow storage or implicit bigint runtime."
@@ -864,7 +865,8 @@
         "surface/tests/host-fields/captures/README.md",
         "surface/tests/host-fields/captures/indexed/README.md",
         "surface/tests/numeric/full-word/README.md",
-        "surface/tests/numeric/division/README.md"
+        "surface/tests/numeric/division/README.md",
+        "surface/tests/numeric/contextual-literals/README.md"
       ],
       "acceptance": "Reject overlapping edits, read-only mutation and escaping loans; exercise ordering and K-means integration.",
       "limits": "Core acceptance alone is not proof of Surface meaning preservation. S-LIBRARY-006 has finite one-hop word/Bool Source/Reference/native evidence; general projections, escaping/owning/mutable hosts and broader joint integration remain open. S-LIBRARY-007 separately qualifies finite nested host-record paths to word/Bool leaves; child values and indexing remain excluded. S-LIBRARY-008 separately qualifies checked slice lengths/one indexed scalar leaf;full text/traversal and complete costs remain open. S-LIBRARY-009 separately qualifies direct host text equality;public text/traversal and full ordering costs remain open. S-LIBRARY-010 separately qualifies leading internal host field captures;general scopes/escape/resource views remain open."

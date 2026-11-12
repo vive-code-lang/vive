@@ -183,6 +183,13 @@ C pointer from Rust by-value observations. Core semantics, source, ABI and revie
 lock are unchanged; model/C/native trust boundaries and other resource permissions
 retain their existing limits.
 
+The [contextual operation-constant correction](../../surface/tests/numeric/contextual-literals/README.md)
+fixes Source overflow-check selection: bounds must cover actual literals, not only
+their contextual nominal type. Core's wrapping arithmetic and both executors
+faithfully reproduced the pre-fix erroneous graph. Core source/ABI/review lock and
+existing arithmetic semantics are unchanged; independent Source expectations are
+required. This is a correction within S-NUMERIC-001, not a new Core guarantee.
+
 Surface S-LIBRARY-005 selects one or two explicit synchronous host-record
 inputs from the checked public `hostView` schema catalogue. It emits existing
 Core host-record types and retained `val` inputs, including in shared helpers;

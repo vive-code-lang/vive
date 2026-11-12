@@ -86,6 +86,12 @@ runtime and separate informed16 loop composition. Only the selected Source resul
 is guarded; unused internal0 is not a domain value. Core/ABI and exact tool wire
 stay unchanged.
 
+The [contextual operation-literal correction](tests/numeric/contextual-literals/README.md)
+now preserves checked arithmetic when an unstored constant exceeds its inferred
+nominal interval. Keep actual literal bounds distinct from stored-value facts in
+future analyses; [the review](../docs/research/operation-constants-and-value-bounds.md)
+retains the real pre-fix failures and independently specified correction.
+
 Next select eager numeric &,|,^ over same nominal domains, with ordinary selected
 bounds and no transport overflow. Freeze precedence so masks compose predictably
 with arithmetic/ranges/comparisons; preserve Bool/&&/|| distinctions and operand
