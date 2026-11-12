@@ -104,7 +104,7 @@ def groups_for_parser(module, domains, functions, parser):
 
 
 def _opaque_modules(groups, resource_groups, syntax, loop):
-    """One canonical opaque family; loops only in its retained-edit Source helpers."""
+    """One canonical opaque family; loops in ordinary retained-edit Source helpers."""
     if len(resource_groups) != 1 or len(resource_groups[0].resources) != 1:
         fail('S_RESOURCE', 'opaque count modules require one canonical resource family', loop.token)
     if any(type(group.module) is not str or not group.module or
@@ -153,9 +153,9 @@ def _opaque_modules(groups, resource_groups, syntax, loop):
             if not any(node.kind == 'for' for node in nodes(fn.body)):
                 continue
             inputs = [name for name, kind in fn.annotations.items() if owns(group, kind)]
-            if (group is not owner_group or fn.body is None or fn.core_target is not None or
+            if (fn.body is None or fn.core_target is not None or
                     len(inputs) != 1 or fn.modes.get(inputs[0]) != 'edit'):
-                fail('S_RESOURCE', 'count loops require a defining-module retained-edit helper', loop.token)
+                fail('S_RESOURCE', 'count loops require an ordinary retained-edit helper', loop.token)
     return True
 
 

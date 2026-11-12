@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.105",
+  "edition": "0.1-draft.106",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 116,
+  "contract_revision": 117,
   "core_reviewed_commit": "48ee9ea173ce7321427f14081b182f074b37d02d",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -4966,7 +4966,12 @@
         "status": "implemented; bounded Source/Core/Reference/native checks passed",
         "rule": "S-MODULE-005",
         "corpus": "surface/tests/collections/counted/modules/",
-        "scope": "One canonical opaque resource family/provider; count loops in defining-module ordinary retained-edit helpers; linked declaration authority revalidated; native owning exports and other existing exclusions unchanged."
+        "scope": "One canonical opaque resource family/provider; count loops in defining-module ordinary retained-edit helpers; linked declaration authority revalidated; native owning exports and other existing exclusions unchanged.",
+        "importing_helpers": {
+          "status": "implemented;12 independent Source methods and20 Reference/40 native observations pass",
+          "corpus": "surface/tests/collections/counted/imported/",
+          "scope": "Ordinary retained-edit count helpers in importing modules; one explicit canonical-family owner, public operations only; private binding/finalizer visibility and native owning exclusions unchanged."
+        }
       }
     }
   }

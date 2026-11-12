@@ -2,7 +2,7 @@
   "schema_version": 2,
   "layer": "Surface",
   "owner": "Shahzad team",
-  "phase": "s2-counted-opaque-composition",
+  "phase": "s2-importing-count-helper-composition",
   "implementation_status": "scalar-0-development-subset",
   "implemented_surface_features": [
     "bounded nonnegative nominal domains and Bool",
@@ -43,7 +43,8 @@
     "checked nominal Core variant results with direct matching, stored values, case-specific custody and trap settlement",
     "Bounded count loops compose with existing private closed Core word instances, preserving exact custody, scalar snapshots and acquisition restrictions; explicit-family scopes remain excluded (S-ITER-002 / S-LIBRARY-002).",
     "one scalar Result pattern inside a root-defined private resource scope, fresh final ordinary custody and shared8192 budgets (bounded Source/Core/Reference/native qualification)",
-    "Count loops in defining-module opaque resource retained-edit helpers, with one canonical family/provider and revalidated complete linked declaration partitions (S-ITER-002 / S-MODULE-005)."
+    "Count loops in defining-module opaque resource retained-edit helpers, with one canonical family/provider and revalidated complete linked declaration partitions (S-ITER-002 / S-MODULE-005).",
+    "Ordinary retained-edit count helpers in importing modules over one canonical opaque resource family/provider; public operations and source-only owning APIs remain checked (S-ITER-002 / S-MODULE-005)."
   ],
   "entry_document": "surface/README.md",
   "plan": "surface/PLAN.md",
@@ -209,8 +210,8 @@
     "new_evidence_scope": "Finite standalone and callable scalar reference/native conformance; no new theorem, agent-token or deployment-win claim"
   },
   "specifications": {
-    "edition": "0.1-draft.105",
-    "contract_revision": 116,
+    "edition": "0.1-draft.106",
+    "contract_revision": 117,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
@@ -583,7 +584,7 @@
       "Broader resource/concurrency/host/native and complete deployment guarantees remain separate gates.",
       "Normal public promotion must use owned Git per-body/interface observations, preserving exact-byte association and selected Git/runtime trust; no custom normal identity algorithm."
     ],
-    "status": "#330 published; finite opaque-helper count integration complete; continuing S1/S2 language composition.",
+    "status": "#331 implementation and bounded source/native gates pass; publishing importing-module count helpers",
     "published_checkpoint": "d36dad45a0efd048d2ae73be5e4b3329484d8a13",
     "summary": "Real four-call inspection join and136-file retention are complete. Immutable evidence and bounded historical capsule code pass component controls: original9 pre-code methods plus3 post-review durability methods,56 refusal records and130 focused methods per Python mode. Storage/sync/reopen controls remain simulated. Real storage, actual inspection-to-capsule, public installation/CLI and full agent costs remain open.",
     "next_design": "surface/PLAN.md",
@@ -1011,6 +1012,12 @@
       "execution": "15 new methods and106 affected regressions per normal/optimized Python;77 unit methods;16 Reference/32 native observations;paired specs pass",
       "roles": "CountOpaqueCompiler and CountOpaqueTests completed private work; Root integrates; periodic board checks",
       "retention": "count-opaque catalog group:246 files downloaded and byte-compared; saved16 Reference/32 native observations match frozen expectations"
+    },
+    "count_imported": {
+      "issue": "https://github.com/vive-code-lang/vive/issues/331",
+      "frozen_inputs": "1d29ac8c6",
+      "packet": "surface/tests/collections/counted/imported/README.md",
+      "status": "12 new methods per Python mode;121 existing affected methods normal/combined133 optimized;20 Reference/40 native observations pass"
     }
   },
   "history": {

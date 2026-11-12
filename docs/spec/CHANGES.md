@@ -1,5 +1,15 @@
 # Specification changes
 
+## Draft 106, contract 117 — importing-module count helpers
+
+S-ITER-002/S-MODULE-005 no longer require a count-bearing retained-edit helper
+to belong to the resource-defining module. An importing module may retain one
+explicit owner and call visible public operations. One family/provider, full
+linked authority, private binding/finalizer visibility and existing exclusions
+remain. VC-002/004/012 were reviewed: Core instructions, custody checks, ABI and
+source lock are unchanged. Draft105 programs remain compatible. This expands
+admission without changing grammar or granting new provider capabilities.
+
 ## Draft 105, contract 116 — opaque-helper count composition
 
 Surface expands S-ITER-002 to defining-module retained-edit helpers for one

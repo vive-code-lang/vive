@@ -30,7 +30,7 @@ required independent tests and shared semantic checks.
 
 ## 3. Hard constraints
 
-- The user resumed on November12. Continue authorized development; a checkpoint
+- The user resumed on November 12. Continue authorized development; a checkpoint
   is a recovery point, not a stop instruction.
 - Use `main`, small Conventional Commits and ordinary pushes. Never force-push,
   rewrite published history or erase another contributor's changes. Verify with
@@ -56,15 +56,15 @@ helpers in the working tree. The independently frozen packet remains at
 `e82c65bd2`; current checks and limits are in
 [surface/tests/collections/counted/modules/RESULTS.md](surface/tests/collections/counted/modules/RESULTS.md).
 Actual provider/Core admission, 16 Reference and 32 native observations pass for
-inline/shared lowering and `-O0`/`-O2`. 15 new and106 affected component methods pass in both Python modes;77 unit
-methods and paired draft105/contract116 static checks pass. Published at
+inline/shared lowering and `-O0`/`-O2`. 15 new and 106 affected component methods pass in both Python modes;77 unit
+methods and paired draft 105 / contract 116 static checks pass. Published at
 `d36dad45a`;246 raw evidence files download/restore exactly and saved rows pass. Core code/ABI and its source lock are
 unchanged. Preserve original diagnostic predictions and reviewed corrections.
 
 The preceding implementation `b7fb1af52` adds private historical inspection
 capsules. Its 130-test handover regression group and the prior 391-case scalar
-qualification remain historical; they were not rerun for the November12 resume.
-The roughly2GiB shared Core Lean cache stays available for current consumers.
+qualification remain historical; they were not rerun for the November 12 resume.
+The roughly 2 GiB shared Core Lean cache stays available for current consumers.
 No Rust outputs were created. General resources, concurrency, public custody
 facts, whole-agent minimum2× costs and full deployment parity remain open.
 
@@ -84,11 +84,14 @@ facts, whole-agent minimum2× costs and full deployment parity remain open.
 
 ## 6. In flight
 
-CountOpaqueCompiler finished the private implementation and CountOpaqueTests
-finished independent behavior checks. Root integrates, runs final regressions,
-published #330 on main and verified its evidence restore. Continue the next
-useful S1/S2 composition gap from the existing plan. Root checks Discord periodically;
-there is no running continuous watcher or shared Git hold.
+#331 follows #330: importer-defined retained-edit count helpers over the same
+sole opaque family/provider. Independent inputs are frozen at `1d29ac8c6`.
+12 new methods pass in both Python modes,121 existing methods pass normally and
+combined 133 pass optimized. Actual provider/Core/Reference/native checks pass 20
+Reference/40 native observations, reusing the six literal histories explicitly.
+Finish paired draft 106 / contract 117 publication and retained evidence. Core
+implementation/ABI/source lock are unchanged. Root checks Discord periodically;
+no continuous watcher or shared Git hold is running.
 
 ## 7. Next step and remaining roadmap
 

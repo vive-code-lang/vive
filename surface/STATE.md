@@ -19,13 +19,25 @@ native observations at `-O0`/`-O2`, covering zero trips, refusal/error zero, tra
 cleanup, captured endpoints and aliases. These are working-tree development
 checks, not timing/token measurements or a native correctness theorem.
 
-Focused tests pass:15 new methods and106 affected regressions in normal/optimized
-Python, plus77 scalar/parser unit methods. Both draft105/contract116 editions
-generate and pass static checks. Published at `d36dad45a`; all246 raw evidence
+Focused tests pass:15 new methods and 106 affected regressions in normal/optimized
+Python, plus77 scalar/parser unit methods. Both draft 105 / contract 116 editions
+generate and pass static checks. Published at `d36dad45a`; all 246 raw evidence
 files download/restore exactly and saved observations match the frozen packet. Core instruction/ABI/source-lock changes are unnecessary. Next
 continue useful bounded language composition; the unfinished public custody
 route below remains a separate tooling task, not a prerequisite to every
 language feature. Minimum 2× whole-agent efficiency remains open.
+
+## Importing-helper composition — #331
+
+The independent packet is frozen at `1d29ac8c6`. Count helpers now may belong to
+an importing module while retaining exactly one opaque owner and calling visible
+operations.12 new methods pass per Python mode; 121 existing affected methods
+pass normally and the combined 133 pass optimized. The actual provider/Core/
+Reference/native run passes20 Reference/40 native observations across both call
+strategies and O0/O2. [Results](tests/collections/counted/imported/RESULTS.md)
+preserve reused histories, the first map-assertion failure and exact corrected
+source origins. Finish draft 106 / contract 117 publication and retain raw receipts.
+No Core implementation/source-lock change or token/performance claim.
 
 ## Current work
 

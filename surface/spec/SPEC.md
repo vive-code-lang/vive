@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.105 / contract 116.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.106 / contract 117.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This document defines **Surface S0**, a complete candidate for discussion and conformance work. The **scalar-0** development compiler implements the bounded subset below through checked Core; the broader grammar remains a candidate, not a production syntax freeze. The root numeric frontend remains a separate executable research control. Core's implemented profiles are specified in the [companion Core specification](../../core/spec/SPEC.md).
@@ -353,8 +353,10 @@ scalar/copyable; the following opaque-module composition is a separate exception
 
 The bounded opaque-module composition additionally permits one canonical public
 resource family under S-MODULE-005 and one checked provider. Every count-bearing
-function MUST be an ordinary retained-`edit` helper defined by that resource's
-module, with exactly one explicit owner input. Public acquisition and consuming
+function MUST be an ordinary retained-`edit` helper with exactly one explicit
+owner input of that family. It MAY belong to the defining module or an importer;
+an importer may call only operations visible through the ordinary module rules.
+Public acquisition and consuming
 terminal declarations retain their existing module rules; resource-bearing
 helpers remain `surface_only`, never native owning entries. Aliases of the same
 module do not create a second resource family.
@@ -364,7 +366,8 @@ a cached approval flag, missing group or omitted unused body cannot grant this
 profile. Defining-module-only bindings, closed nominal identity and ordinary
 whole-graph checking remain mandatory. This exception does not admit failure
 scopes, private operation units, host/span/projection mixtures, owning sums or
-transitions, multiple resource families, or count loops in arbitrary importers.
+transitions, multiple resource families, or count-bearing functions without
+that explicit retained-edit contract.
 
 Continuing endpoint evaluation, fallthrough, backedges, break and continue MUST
 preserve the exact ordered tuple of entry Binding identities. Function returns
@@ -2101,10 +2104,12 @@ Owner transitions, anchors, borrowed values, pending-operation finalizers and
 multiple providers remain outside this module profile.
 
 S-ITER-002 additionally admits count loops in ordinary retained-`edit` helpers
-defined by the sole canonical resource module. This narrower composition requires
+over the sole canonical resource family, including helpers in importing modules.
+This narrower composition requires
 one checked provider and exactly one explicit owner input per count-bearing
-function. Importers may call those public helpers but may not define their own
-owner/count loops. Complete linked declaration partitions and ordinary custody,
+function. Importers MAY define those helpers and call the family's public
+operations; naming its type does not grant access to private bindings or cleanup.
+Complete linked declaration partitions and ordinary custody,
 visibility and unused-body checks remain mandatory.
 
 The canonical source API lists public resources by qualified name and marks

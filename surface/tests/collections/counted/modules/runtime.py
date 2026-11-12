@@ -10,11 +10,12 @@ cli=argparse.ArgumentParser(description=__doc__)
 cli.add_argument('output', type=Path)
 cli.add_argument('--lake', default=shutil.which('lake'))
 cli.add_argument('--cc', default=shutil.which('clang'))
+cli.add_argument('--packet', type=Path, default=Path(__file__).resolve().parent, help='independent case packet directory')
 cli.add_argument('--baseline', action='store_true', help='run only the explicit while control')
 args=cli.parse_args()
 if not args.lake or not args.cc:
  cli.error('provide --lake and --cc when the tools are absent from PATH')
-R=Path(__file__).resolve().parents[5];C=R/'core';P=Path(__file__).resolve().parent
+R=Path(__file__).resolve().parents[5];C=R/'core';P=args.packet.resolve()
 O=args.output.resolve();O.mkdir(exist_ok=False)
 lake=Path(args.lake).resolve();cc=Path(args.cc).resolve()
 env={**os.environ,'PATH':str(lake.parent)+os.pathsep+os.environ['PATH']}
@@ -34,7 +35,9 @@ try:
    ident=item['id'];
    if args.baseline and ident!='P02-explicit-while-control':continue
    folder=O/(strategy+'-'+ident);folder.mkdir()
-   shutil.copyfile(P/item['bag'],folder/'bag.vive');shutil.copyfile(P/item['client'],folder/'source.vive')
+   files=item.get('files', {'bag.vive':item['bag'],'source.vive':item['client']})
+   for name, source in files.items():
+    shutil.copyfile(P/source,folder/name)
    histories=[h for h in packet['runtime'] if h['accepted']==ident]
    if not histories:histories=[packet['runtime'][1]]
    label=strategy+'-'+ident;core=folder/'lowered.vive'
@@ -54,6 +57,7 @@ try:
     if rows!=[h['native'] for h in histories]:raise RuntimeError(label+' Native mismatch '+repr(rows))
     report['observations'].append({'label':label,'target':opt,'count':len(rows),'passed':True});binary.unlink()
    save()
+ if not report['observations']:raise ValueError('no selected runtime histories')
  report['status']='passed';save()
 except BaseException as e:
  report.update(status='failed',first_failure=repr(e));save();raise
