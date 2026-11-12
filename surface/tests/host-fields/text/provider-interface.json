@@ -1,0 +1,15 @@
+{
+  "procedures": [
+    {"params":[],"orderParams":[],"name":"compare_text","keyParams":[],"formals":[{"valueInput":true,"ty":{"name":"Order","kind":"host-record"},"ok":true,"name":"order","loanFrom":null,"err":true,"entry":true},{"valueInput":true,"ty":{"name":"Index","kind":"host-record"},"ok":true,"name":"index","loanFrom":null,"err":true,"entry":true},{"valueInput":true,"ty":{"kind":"word"},"ok":true,"name":"i","loanFrom":null,"err":true,"entry":true},{"valueInput":true,"ty":{"kind":"word"},"ok":true,"name":"j","loanFrom":null,"err":true,"entry":true},{"ty":{"kind":"word"},"ok":true,"name":"result","loanFrom":null,"err":false,"entry":false}]},
+    {"params":[],"orderParams":[],"name":"same_text","keyParams":[],"formals":[{"valueInput":true,"ty":{"name":"Index","kind":"host-record"},"ok":true,"name":"index","loanFrom":null,"err":true,"entry":true},{"valueInput":true,"ty":{"kind":"word"},"ok":true,"name":"j","loanFrom":null,"err":true,"entry":true},{"ty":{"kind":"word"},"ok":true,"name":"result","loanFrom":null,"err":false,"entry":false}]},
+    {"params":[],"orderParams":[],"name":"ordering_host","keyParams":[],"formals":[{"valueInput":true,"ty":{"name":"Order","kind":"host-record"},"ok":true,"name":"order","loanFrom":null,"err":true,"entry":true},{"valueInput":true,"ty":{"name":"Index","kind":"host-record"},"ok":true,"name":"index","loanFrom":null,"err":true,"entry":true},{"ty":{"kind":"word"},"ok":true,"name":"result","loanFrom":null,"err":true,"entry":false}]}
+  ],
+  "nominals": [
+    {"resource":false,"params":[],"name":"Forest","hostView":true,"hostOwned":false,"fields":[{"ty":{"kind":"host-slice","element":{"name":"Grouped","kind":"host-record"}},"name":"groups"}],"constructible":true,"anchor":null},
+    {"resource":false,"params":[],"name":"Grouped","hostView":true,"hostOwned":false,"fields":[{"ty":{"kind":"host-slice","element":{"name":"IndexField","kind":"host-record"}},"name":"members"}],"constructible":true,"anchor":null},
+    {"resource":false,"params":[],"name":"Order","hostView":true,"hostOwned":false,"fields":[{"ty":{"kind":"host-slice","element":{"name":"Condition","kind":"host-record"}},"name":"conditions"}],"constructible":true,"anchor":null},
+    {"resource":false,"params":[],"name":"Condition","hostView":true,"hostOwned":false,"fields":[{"ty":{"kind":"host-slice","element":{"kind":"str"}},"name":"fields"},{"ty":{"kind":"bool"},"name":"desc"}],"constructible":true,"anchor":null},
+    {"resource":false,"params":[],"name":"Index","hostView":true,"hostOwned":false,"fields":[{"ty":{"kind":"host-slice","element":{"name":"IndexField","kind":"host-record"}},"name":"fields"}],"constructible":true,"anchor":null},
+    {"resource":false,"params":[],"name":"IndexField","hostView":true,"hostOwned":false,"fields":[{"ty":{"kind":"str"},"name":"name"},{"ty":{"kind":"bool"},"name":"desc"}],"constructible":true,"anchor":null}
+  ]
+}

@@ -1,0 +1,133 @@
+"""Frozen host-text controls; no provider/compiler processes in Source tests."""
+from contextlib import contextmanager
+from copy import deepcopy
+import json
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from surface.compiler.core_calls import CoreLibrary
+from surface.compiler.frontend import Diagnostic, Emitter
+from surface.compiler.modules import load
+from surface.compiler.profiles import SourceProfile
+from surface.compiler.shared import emit_shared
+from surface.tools import context
+
+ROOT=Path(__file__).resolve().parents[3]
+HERE=ROOT/'surface/tests/host-fields/text'
+
+
+def source_for(row):
+    value=(HERE/row['source']).read_text()
+    for old,new in row.get('replace_once',[]):
+        if value.count(old)!=1:raise ValueError('literal replacement must match once')
+        value=value.replace(old,new)
+    return value+row.get('append','')
+
+
+class HostText(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.cases=json.loads((HERE/'CASES.json').read_text())
+        cls.interface=json.loads((HERE/'provider-interface.json').read_text())
+
+    def setUp(self):
+        for name in ('Popen','run','check_output'):
+            guard=patch.object(subprocess,name,side_effect=AssertionError('Source-only test launched process'))
+            guard.start();self.addCleanup(guard.stop)
+        guard=patch('surface.compiler.core_interface.read_projection',side_effect=AssertionError('Source-only test queried provider'))
+        guard.start();self.addCleanup(guard.stop)
+
+    @contextmanager
+    def checked(self,text,metadata=None):
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory);(root/'source.vive').write_text(text)
+            library=CoreLibrary.for_source(HERE/'provider.vive',deepcopy(self.interface if metadata is None else metadata),root)
+            yield load(root/'source.vive',library,source_profile=SourceProfile.READONLY_BYTES)
+
+    def test_frozen_values_keep_false_distinct_from_trap(self):
+        self.assertEqual([r['expected']['value'] for r in self.cases['behaviors']],
+                         [1,1,0,1,0,0,1,None,None,None,0,1,0,1])
+        self.assertEqual(len(self.cases['native_only_effect_controls']),2)
+        self.assertEqual(len(self.cases['refused']),10)
+        self.assertEqual(len(self.cases['authority_controls']),3)
+        regions=[r['expected_reference']['byte_regions'] for r in self.cases['behaviors']]
+        self.assertTrue(any([97,0,98] in row for row in regions))
+        self.assertTrue(any([195,169] in row and [101,204,129] in row for row in regions))
+
+    def test_public_bool_api_and_context_keep_both_complete_host_roots(self):
+        for source in ['candidate.vive','accessor.vive']:
+            with self.subTest(source=source),self.checked((HERE/source).read_text()) as checked:
+                for entry in ['run','different','same']:
+                    api=checked.api(entry)
+                    self.assertEqual(api['domains'],{'Wide':[0,63]})
+                    self.assertEqual(api['functions'][entry]['result'],'Bool')
+                    self.assertEqual(api['functions'][entry]['parameters'],[
+                        ['order',{'host':'Order'}],['index',{'host':'Index'}],['i','Wide'],['j','Wide']])
+                    self.assertEqual([r['name'] for r in api['hosts']],['Order','Condition','Index','IndexField'])
+                    view=context.describe(checked,entry,dependencies=True)
+                    self.assertEqual([r['name'] for r in view['hosts']],['Order','Condition','Index','IndexField'])
+                    self.assertIsInstance(json.dumps(view),str)
+
+    def test_both_emitters_keep_text_comparison_and_source_maps(self):
+        for source in ['candidate.vive','accessor.vive']:
+            with self.checked((HERE/source).read_text()) as checked:
+                for entry in ['run','different','same']:
+                    for style in ['inline','shared']:
+                        with self.subTest(source=source,entry=entry,style=style):
+                            core,mapping=Emitter(checked).program_export(entry) if style=='inline' else emit_shared(checked,entry)
+                            self.assertTrue(mapping)
+                            self.assertTrue(all(1<=r['core_line']<=len(core.splitlines()) for r in mapping))
+                            if source=='candidate.vive':
+                                self.assertIn('str-eq ',core)
+                                self.assertIn(':str',core)
+                                self.assertIn('clear ',core)
+
+    def test_index_calls_are_registered_once_per_authored_occurrence(self):
+        with self.checked((HERE/'candidate.vive').read_text()) as checked:
+            calls=[node for node in checked.nodes if node.kind=='call' and str(node.value).endswith('position')]
+            self.assertEqual(len(calls),6)
+            self.assertEqual(len(calls),len({id(node) for node in calls}))
+
+    def test_frozen_refusals_keep_adopted_codes(self):
+        for row in self.cases['refused']:
+            with self.subTest(case=row['id']),self.assertRaises(Diagnostic) as caught:
+                with self.checked(source_for(row)):pass
+            self.assertEqual(caught.exception.code,row['proposed_code'])
+
+    def test_complete_exact_public_schema_is_required(self):
+        for row in self.cases['authority_controls']:
+            data=deepcopy(self.interface)
+            # CASES discloses exact authority mutations; no structural shape grant.
+            identity=row['id']
+            target='Condition' if identity.startswith('A02') else 'IndexField'
+            nominal=next(n for n in data['nominals'] if n['name']==target)
+            if identity.startswith('A02'):nominal['hostView']=1
+            elif identity.startswith('A03'):
+                member=next(f for f in nominal['fields'] if f['name']=='name')
+                member['ty']={'kind':'word'}
+            else:data['nominals'].remove(nominal)
+            with self.subTest(case=identity),self.assertRaises(Diagnostic) as caught:
+                with self.checked((HERE/row['source']).read_text(),data):pass
+            self.assertEqual(caught.exception.code,row['proposed_code'])
+
+    def test_ordinary_scalar_and_bool_comparisons_keep_their_existing_types(self):
+        text=(HERE/'candidate.vive').read_text()+'\npub scalar(n:Wide)->Bool { return (n == 0) || (true != false); }\n'
+        with self.checked(text) as checked:
+            self.assertEqual(checked.api('scalar')['functions']['scalar']['result'],'Bool')
+            core,_=Emitter(checked).program_export('scalar')
+            self.assertNotIn('str-eq ',core)
+        text=(HERE/'candidate.vive').read_text()+'\nbad(n:Wide)->Bool { return n == true; }\n'
+        with self.assertRaises(Diagnostic) as caught:
+            with self.checked(text):pass
+        self.assertEqual(caught.exception.code,'S_TYPE')
+
+    def test_standalone_word_transport_does_not_grant_host_inputs(self):
+        with self.checked((HERE/'candidate.vive').read_text()) as checked:
+            with self.assertRaises(Diagnostic) as caught:Emitter(checked).program('run',[])
+            self.assertEqual(caught.exception.code,'S_VIEW')
+
+
+if __name__=='__main__':unittest.main()
