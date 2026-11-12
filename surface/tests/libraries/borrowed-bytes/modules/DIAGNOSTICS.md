@@ -56,3 +56,19 @@ Bytes remains scalar; its view annotation reaches the existing opaque-owner
 access-mode barrier: S_RESOURCE, "access modes require an opaque owner input".
 The reviewed test adopts that existing code. I04's original S_TYPE forecast and
 Source remain unchanged; no new fixture or compiler admission is needed.
+
+## Narrowed two-module admission
+
+The unchanged unit corpus caught a genuine scope regression: importing an unused
+scalar-only module alongside a byte/count client became admitted. The original
+35-case refusal oracle and `/tmp/vive-byte-modules-unit-1112.log` are preserved.
+The implementation now requires public defined builtin-byte APIs in both client
+and library for this selected two-module gate; no existing scalar-module or
+standalone-byte admission is widened.
+
+After that narrowing, I03/I04 deliberately stop at S_VIEW: their scalar Bytes
+shadow means the client does not have the required builtin-byte API. The current
+regression expects that gate. Original S_TYPE forecasts and intermediate
+S_VISIBILITY/S_RESOURCE observations remain preserved in their frozen files,
+earlier ledger entries and retained logs. These are still refused programs;
+no Source fixture or runtime oracle changes to accommodate the narrower gate.

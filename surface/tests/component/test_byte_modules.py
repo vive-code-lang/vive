@@ -88,7 +88,7 @@ class ByteModules(unittest.TestCase):
    with self.subTest(case=row['id']):
     with self.assertRaises(Diagnostic) as caught:
      with self.checked(files_for(self.cases,row)):pass
-    reviewed={'I03-shadow-Bytes-after-import':'S_VISIBILITY','I04-public-shadow-Bytes-after-import':'S_RESOURCE'}
+    reviewed={'I03-shadow-Bytes-after-import':'S_VIEW','I04-public-shadow-Bytes-after-import':'S_VIEW'}
     expected=reviewed.get(row['id'],row['proposed_code'])
     self.assertEqual(caught.exception.code,expected)
  def test_raw_profile_and_missing_provider_cannot_acquire_authority(self):
