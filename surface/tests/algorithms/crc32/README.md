@@ -68,3 +68,10 @@ This is a qualified example program, not a language builtin. General modules,
 resources, Fault adapters, deployment/performance and whole-agent minimum 2×
 cost gates remain open. Both specs retain draft 131 / contract 142: existing
 contracts compose without a new language admission or reviewed-Core lock change.
+
+The native qualification guarded input HEAD `aa2996388` with the exact saved
+candidate; implementation is committed at `31f9e46f6`. The later merge of Core's
+exact-shift/guard/probe work preserves those receipts. Post-merge Source tests
+and static specs pass; the new Core optimizer is not retroactively qualified by
+the earlier native run. The CRC stdlib/provider source used by the controls is
+unchanged in that merge.

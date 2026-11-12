@@ -1504,7 +1504,7 @@
     },
     "crc32_composition": {
       "issue": 362,
-      "status": "finite runtime/Source/normal-tool gates pass; publication next",
+      "status": "finite Source/Core runtime and normal-tool gates pass at captured tools",
       "input_freeze": "b95eb3f44",
       "harness": "aa2996388",
       "source": "surface/tests/algorithms/crc32/candidate.vive",
@@ -1516,7 +1516,9 @@
       },
       "checks": "6 Source methods per Python mode,77units; separate actual normal CLI check/api",
       "cleanup": "24 owned binaries retired431160 logical bytes; activeCore cache retained",
-      "limits": "16lawful/window and2separate refusals;no newgrammar/CoreAPI/ABI/edition/lock or cost claim"
+      "limits": "16lawful/window and2separate refusals;no newgrammar/CoreAPI/ABI/edition/lock or cost claim",
+      "implementation_revision": "31f9e46f6",
+      "post_merge": "Core exact-shift/guard/probe integration preserves published history;23focused Source tests andstatic specs pass, notfresh nativequalification ofnewoptimizer"
     }
   },
   "history": {
