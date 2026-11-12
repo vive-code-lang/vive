@@ -32,9 +32,9 @@ def review(root, packet):
                 suffix = '-reference' if target == 'Reference' else '-' + target
                 observed = [json.loads(line) for line in
                             (root / (label + suffix + '.stdout')).read_text().splitlines()]
-                expected = ([{'status': row['expected']['status'],
+                expected = ([row.get('expected_reference', {'status': row['expected']['status'],
                               'words': [] if row['expected']['value'] is None else [row['expected']['value']],
-                              'allocation_attempts': 0, 'elements_held': 0, 'fault': None}
+                              'allocation_attempts': 0, 'elements_held': 0, 'fault': None})
                              for row in rows] if target == 'Reference'
                             else [row['expected'] for row in rows])
                 require(observed == expected, label + ': ' + target + ' saved rows differ')

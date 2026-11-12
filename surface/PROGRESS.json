@@ -1103,6 +1103,11 @@
       "status": "6 Source methods;30 Reference/60 native reused observations;48 focused normal/91 optimized/77 unit methods pass",
       "actor": "pre-change ordinary baseline2Ref/4native; separate post-change baseline/binding/duplicate-positive6Ref/12native, expected8/8/9 and empty Reference heap",
       "limits": "No native allocator/call-count theorem or field-shape inference; traced origin profile unavailable for new shape; Core code/ABI/source lock unchanged"
+    },
+    "record_composition_retention": {
+      "summary": "surface/tests/records/COMPOSITION-20261112.md",
+      "retention": "record-composition release group969 downloaded members byte-compared; six original/restored saved runtime reports pass offline; altered Reference allocation refuses",
+      "scope": "Batched #338/#339/#340 development evidence, preserving actual bases/dirty paths and original/reused/informed/actor cohorts; no target rerun/source qualification"
     }
   },
   "history": {
