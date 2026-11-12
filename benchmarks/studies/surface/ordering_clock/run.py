@@ -45,6 +45,7 @@ def main():
     print(f'Ordering artifacts in {output}', flush=True)
     if not args.units:
         lake = lake_for(ROOT/'core', None)
+        subprocess.run([lake, 'build', 'vive', 'nativeC', 'declarations'], cwd=ROOT/'core', check=True)
         for style in ('fields', 'captured'):
             for phase in ('baseline', 'candidate'):
                 subprocess.run([sys.executable, ROOT/f'surface/tests/host-ordering/{style}/runtime.py',
