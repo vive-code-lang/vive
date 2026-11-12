@@ -1,0 +1,468 @@
+{
+  "schema": "copyable-record-patterns/1",
+  "status": "Root-adopted existing grammar payload extension; literals/manual values before feedback; execution UNRUN",
+  "entry": "run",
+  "accepted": [
+    {
+      "id": "ok-binding",
+      "files": {
+        "source.vive": "ok-binding.vive"
+      }
+    },
+    {
+      "id": "ok-match",
+      "files": {
+        "source.vive": "ok-match.vive"
+      }
+    },
+    {
+      "id": "error-binding",
+      "files": {
+        "source.vive": "error-binding.vive"
+      }
+    },
+    {
+      "id": "error-match",
+      "files": {
+        "source.vive": "error-match.vive"
+      }
+    },
+    {
+      "id": "named-binding",
+      "files": {
+        "source.vive": "named-binding.vive"
+      }
+    },
+    {
+      "id": "named-match",
+      "files": {
+        "source.vive": "named-match.vive"
+      }
+    }
+  ],
+  "behaviors": [
+    {
+      "id": "ok-binding-record",
+      "accepted": "ok-binding",
+      "inputs": [
+        7,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 8,
+        "physical_output": 8
+      },
+      "manual_reasoning": "record snapshot7/true survives resetting outcome and row"
+    },
+    {
+      "id": "ok-binding-skip-guard",
+      "accepted": "ok-binding",
+      "inputs": [
+        18,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 50,
+        "physical_output": 50
+      },
+      "manual_reasoning": "Err0 fallback skips Count(18) record construction"
+    },
+    {
+      "id": "ok-binding-guard",
+      "accepted": "ok-binding",
+      "inputs": [
+        18,
+        1
+      ],
+      "expected": {
+        "status": "trap",
+        "value": null,
+        "physical_output": 987654321
+      },
+      "manual_reasoning": "chosen record Count(18) traps before publication"
+    },
+    {
+      "id": "ok-match-record",
+      "accepted": "ok-match",
+      "inputs": [
+        7,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 8,
+        "physical_output": 8
+      },
+      "manual_reasoning": "record snapshot7/true survives resetting outcome and row"
+    },
+    {
+      "id": "ok-match-skip-guard",
+      "accepted": "ok-match",
+      "inputs": [
+        18,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 50,
+        "physical_output": 50
+      },
+      "manual_reasoning": "Err0 fallback skips Count(18) record construction"
+    },
+    {
+      "id": "ok-match-guard",
+      "accepted": "ok-match",
+      "inputs": [
+        18,
+        1
+      ],
+      "expected": {
+        "status": "trap",
+        "value": null,
+        "physical_output": 987654321
+      },
+      "manual_reasoning": "chosen record Count(18) traps before publication"
+    },
+    {
+      "id": "error-binding-zero-fault",
+      "accepted": "error-binding",
+      "inputs": [
+        0,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 60,
+        "physical_output": 60
+      },
+      "manual_reasoning": "allzero fault is selected ordinary Err, score60"
+    },
+    {
+      "id": "error-binding-fault",
+      "accepted": "error-binding",
+      "inputs": [
+        2,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 73,
+        "physical_output": 73
+      },
+      "manual_reasoning": "fault0/At2/true survives container/record reset,60+6+7"
+    },
+    {
+      "id": "error-match-zero-fault",
+      "accepted": "error-match",
+      "inputs": [
+        0,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 60,
+        "physical_output": 60
+      },
+      "manual_reasoning": "allzero fault is selected ordinary Err, score60"
+    },
+    {
+      "id": "error-match-fault",
+      "accepted": "error-match",
+      "inputs": [
+        2,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 73,
+        "physical_output": 73
+      },
+      "manual_reasoning": "fault0/At2/true survives container/record reset,60+6+7"
+    },
+    {
+      "id": "error-binding-skip-error-guard",
+      "accepted": "error-binding",
+      "inputs": [
+        4,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 20,
+        "physical_output": 20
+      },
+      "manual_reasoning": "Ok4 fallback does not evaluate unselected At(4)"
+    },
+    {
+      "id": "error-binding-error-guard",
+      "accepted": "error-binding",
+      "inputs": [
+        4,
+        1
+      ],
+      "expected": {
+        "status": "trap",
+        "value": null,
+        "physical_output": 987654321
+      },
+      "manual_reasoning": "selected At(4) error-record construction traps"
+    },
+    {
+      "id": "named-binding-mixed",
+      "accepted": "named-binding",
+      "inputs": [
+        3,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 81,
+        "physical_output": 81
+      },
+      "manual_reasoning": "Produced1/Left3true/false:70+4+6+1"
+    },
+    {
+      "id": "named-binding-two-records",
+      "accepted": "named-binding",
+      "inputs": [
+        3,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 140,
+        "physical_output": 140
+      },
+      "manual_reasoning": "ComparedLeft1true/Right3false:130+3+6+1"
+    },
+    {
+      "id": "named-match-mixed",
+      "accepted": "named-match",
+      "inputs": [
+        3,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 81,
+        "physical_output": 81
+      },
+      "manual_reasoning": "Produced1/Left3true/false:70+4+6+1"
+    },
+    {
+      "id": "named-match-two-records",
+      "accepted": "named-match",
+      "inputs": [
+        3,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 140,
+        "physical_output": 140
+      },
+      "manual_reasoning": "ComparedLeft1true/Right3false:130+3+6+1"
+    }
+  ],
+  "refused": [
+    {
+      "id": "N01-nonterminal-else",
+      "positive": "ok-binding",
+      "file": "source.vive",
+      "replace_once": [
+        [
+          "else { return 50; }",
+          "else { ignored:Wide := 0; }"
+        ]
+      ],
+      "expected": {
+        "code": "S_CONTROL"
+      }
+    },
+    {
+      "id": "N02-fallback-binding-scope",
+      "positive": "ok-binding",
+      "file": "source.vive",
+      "replace_once": [
+        [
+          "else { return 50; }",
+          "else { return Wide(row.left); }"
+        ]
+      ],
+      "expected": {
+        "code": "S_NAME"
+      }
+    },
+    {
+      "id": "N03-rhs-binding-scope",
+      "positive": "ok-binding",
+      "file": "source.vive",
+      "replace_once": [
+        [
+          "Ok(row) := stored",
+          "Ok(row) := make(Wide(row.left),flag)"
+        ]
+      ],
+      "expected": {
+        "code": "S_NAME"
+      }
+    },
+    {
+      "id": "N04-duplicate-pattern-name",
+      "positive": "named-binding",
+      "file": "source.vive",
+      "replace_once": [
+        [
+          "Produced(prefix,row,tail) :=",
+          "Produced(prefix,row,row) :="
+        ]
+      ],
+      "expected": {
+        "code": "S_DUPLICATE"
+      }
+    },
+    {
+      "id": "N05-current-scope-duplicate",
+      "positive": "ok-binding",
+      "file": "source.vive",
+      "replace_once": [
+        [
+          "    Ok(row) := stored",
+          "    row:Pair := Pair(0,false);\n    Ok(row) := stored"
+        ]
+      ],
+      "expected": {
+        "code": "S_DUPLICATE"
+      }
+    },
+    {
+      "id": "N06-logical-pattern-arity",
+      "positive": "named-binding",
+      "file": "source.vive",
+      "replace_once": [
+        [
+          "Produced(prefix,row,tail) :=",
+          "Produced(prefix,row) :="
+        ]
+      ],
+      "expected": {
+        "code": "S_MATCH"
+      }
+    },
+    {
+      "id": "N07-success-block-scope",
+      "positive": "ok-binding",
+      "file": "source.vive",
+      "replace_once": [
+        [
+          "    Ok(row) := stored else { return 50; }\n    stored = Err(0);\n    saved := row;\n    row = Pair(0,false);\n    if saved.ready { return Wide(saved.left) + 1; }\n    return Wide(saved.left);\n",
+          "    if flag { Ok(row) := stored else { return 50; } }\n    return Wide(row.left);\n"
+        ]
+      ],
+      "expected": {
+        "code": "S_NAME"
+      }
+    },
+    {
+      "id": "N08-child-record-nominal",
+      "positive": "named-binding",
+      "file": "source.vive",
+      "replace_once": [
+        [
+          "    a := first;",
+          "    wrong := need_right(first);\n    a := first;"
+        ]
+      ],
+      "append": "\nneed_right(value:Right)->Wide { return Wide(value.left); }\n",
+      "expected": {
+        "code": "S_TYPE"
+      }
+    },
+    {
+      "id": "N09-qualified-pattern-excluded",
+      "positive": "named-binding",
+      "file": "source.vive",
+      "replace_once": [
+        [
+          "Produced(prefix,row,tail) :=",
+          "alias.Produced(prefix,row,tail) :="
+        ]
+      ],
+      "expected": {
+        "code": "S_UNSUPPORTED",
+        "reason": "existing reviewed dotted-field parser guard; no qualified pattern lookup added"
+      }
+    },
+    {
+      "id": "N10-scalar-rhs",
+      "positive": "ok-binding",
+      "file": "source.vive",
+      "replace_once": [
+        [
+          "Ok(row) := stored",
+          "Ok(row) := n"
+        ]
+      ],
+      "expected": {
+        "code": "S_MATCH"
+      }
+    }
+  ],
+  "pairs": [
+    [
+      "ok-binding",
+      "ok-match"
+    ],
+    [
+      "error-binding",
+      "error-match"
+    ],
+    [
+      "named-binding",
+      "named-match"
+    ]
+  ],
+  "source_controls": [
+    {
+      "id": "loop-exits",
+      "files": {
+        "source.vive": "loop-exits.vive"
+      },
+      "scope": "admission/emission only, existing terminal break/continue rules"
+    },
+    {
+      "id": "copyable-discards",
+      "files": {
+        "source.vive": "discards.vive"
+      },
+      "scope": "admission/emission only, repeated record/scalar discards are not duplicate names"
+    }
+  ],
+  "observer": "surface/tests/records/observer.c",
+  "abi": {
+    "word_inputs": 2,
+    "word_outputs": 1,
+    "sentinel": 987654321
+  },
+  "adoptions": [
+    {
+      "cases": "surface/tests/records/outcomes/CASES.json",
+      "id": "N06-record-payload-scalar-pattern",
+      "old_code": "S_UNSUPPORTED"
+    },
+    {
+      "cases": "surface/tests/records/outcomes/mixed/CASES.json",
+      "id": "N09-mixed-record-scalar-pattern",
+      "old_code": "S_UNSUPPORTED"
+    }
+  ],
+  "limits": [
+    "exact logical record/scalar payloads only; no new grammar/qualified lookup/owner/host/generic/using composition",
+    "RHS-once normative; pure values and maps are not actual runtime call counters",
+    "sixteen rows include explicit ordinary-match controls; paired rows are corresponding value policies, not independent new histories",
+    "private padding not directly observed; native interface unchanged",
+    "ten negative codes use existing scalar pattern scope/arity conventions and reviewed qualified-pattern refusal"
+  ]
+}

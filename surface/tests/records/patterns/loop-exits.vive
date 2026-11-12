@@ -1,0 +1,25 @@
+module pattern_ok;
+domain Wide=0..255;
+domain Count=0..17;
+domain Code=0..0;
+record Pair { left:Count; ready:Bool; }
+make(n:Wide,flag:Bool)->Result[Pair,Code] {
+    if flag { return Ok(Pair(Count(n),true)); }
+    return Err(0);
+}
+pub run(n:Wide,flag:Bool)->Wide {
+    while true {
+        Ok(row) := make(n,flag) else { break; }
+        return Wide(row.left) + 1;
+    }
+    return 50;
+}
+continue_control(n:Wide,flag:Bool)->Wide {
+    i:Count := 0;
+    while i < 1 {
+        i = i + 1;
+        Ok(row) := make(n,flag) else { continue; }
+        return Wide(row.left) + 1;
+    }
+    return 50;
+}

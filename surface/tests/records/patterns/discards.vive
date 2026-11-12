@@ -1,0 +1,21 @@
+module pattern_named;
+domain Wide=0..255;
+domain Count=0..17;
+domain Mark=0..3;
+domain Code=0..0;
+record Left { left:Count; ready:Bool; }
+record Right { left:Count; ready:Bool; }
+sum Reply { Produced(Mark,Left,Bool), Compared(Left,Right), Refused(Code) }
+make(n:Wide,flag:Bool)->Reply {
+    if n == 0 { return Refused(0); }
+    if flag { return Produced(1,Left(Count(n),true),false); }
+    return Compared(Left(1,true),Right(Count(n),false));
+}
+pub run(n:Wide,flag:Bool)->Wide {
+    Compared(_,_) := make(n,false) else { return 110; }
+    return 1;
+}
+scalar_discards(n:Wide,flag:Bool)->Wide {
+    Produced(_,row,_) := make(n,true) else { return 100; }
+    return Wide(row.left);
+}

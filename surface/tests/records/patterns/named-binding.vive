@@ -1,0 +1,37 @@
+module pattern_named;
+domain Wide=0..255;
+domain Count=0..17;
+domain Mark=0..3;
+domain Code=0..0;
+record Left { left:Count; ready:Bool; }
+record Right { left:Count; ready:Bool; }
+sum Reply { Produced(Mark,Left,Bool), Compared(Left,Right), Refused(Code) }
+make(n:Wide,flag:Bool)->Reply {
+    if n == 0 { return Refused(0); }
+    if flag { return Produced(1,Left(Count(n),true),false); }
+    return Compared(Left(1,true),Right(Count(n),false));
+}
+pub run(n:Wide,flag:Bool)->Wide {
+    stored := make(n,flag);
+    if flag {
+        Produced(prefix,row,tail) := stored else { return 100; }
+        stored = Refused(0);
+        saved := row;
+        row = Left(0,false);
+        total:Wide := 70 + Wide(prefix) + Wide(prefix) + Wide(prefix) + Wide(prefix)
+            + Wide(saved.left) + Wide(saved.left);
+        if saved.ready { total = total + 1; }
+        if tail { total = total + 8; }
+        return total;
+    }
+    Compared(first,second) := stored else { return 110; }
+    stored = Refused(0);
+    a := first;
+    b := second;
+    first = Left(0,false);
+    second = Right(0,false);
+    total:Wide := 130 + Wide(a.left) + Wide(a.left) + Wide(a.left) + Wide(b.left) + Wide(b.left);
+    if a.ready { total = total + 1; }
+    if b.ready { total = total + 4; }
+    return total;
+}

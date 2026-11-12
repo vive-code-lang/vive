@@ -1,0 +1,25 @@
+module pattern_error;
+domain Wide=0..255;
+domain Count=0..17;
+domain At=0..3;
+domain Code=0..0;
+record Fault { code:Code; at:At; retry:Bool; }
+make(n:Wide,flag:Bool)->Result[Count,Fault] {
+    if flag {
+        if n == 0 { return Err(Fault(0,0,false)); }
+        return Err(Fault(0,At(n),true));
+    }
+    return Ok(Count(n));
+}
+pub run(n:Wide,flag:Bool)->Wide {
+    original := make(n,flag);
+    stored := original;
+    original = Err(Fault(0,0,false));
+    Err(problem) := stored else { return 20; }
+    stored = Ok(0);
+    saved := problem;
+    problem = Fault(0,0,false);
+    total:Wide := 60 + Wide(saved.code) + Wide(saved.at) + Wide(saved.at) + Wide(saved.at);
+    if saved.retry { total = total + 7; }
+    return total;
+}
