@@ -1,0 +1,438 @@
+{
+  "schema": "copyable-record-result-errors/1",
+  "status": "Root-selected private+closed-public Source gate; all execution UNRUN; exact recipes pending Root freeze review",
+  "entry": "run",
+  "accepted": [
+    {
+      "id": "P01-error-transport-down",
+      "files": {
+        "source.vive": "down.vive",
+        "failures.vive": "failures.vive"
+      }
+    },
+    {
+      "id": "P02-error-transport-up",
+      "files": {
+        "source.vive": "up.vive",
+        "failures.vive": "failures.vive"
+      }
+    }
+  ],
+  "behaviors": [
+    {
+      "id": "P01-error-transport-down-zero-success",
+      "accepted": "P01-error-transport-down",
+      "inputs": [
+        0,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 14,
+        "physical_output": 14
+      },
+      "manual_reasoning": "success Four fields:2*n+base; guard/error record unchosen",
+      "independence": "manual before target execution; not compiler-derived"
+    },
+    {
+      "id": "P01-error-transport-down-skip-error-guard",
+      "accepted": "P01-error-transport-down",
+      "inputs": [
+        7,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 28,
+        "physical_output": 28
+      },
+      "manual_reasoning": "success7 bypasses invalid unselected At(7) error guard",
+      "independence": "manual before target execution; not compiler-derived"
+    },
+    {
+      "id": "P01-error-transport-down-success-boundary",
+      "accepted": "P01-error-transport-down",
+      "inputs": [
+        17,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 48,
+        "physical_output": 48
+      },
+      "manual_reasoning": "Count(17) valid, larger success fields copied completely",
+      "independence": "manual before target execution; not compiler-derived"
+    },
+    {
+      "id": "P01-error-transport-down-all-zero-fault",
+      "accepted": "P01-error-transport-down",
+      "inputs": [
+        0,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 50,
+        "physical_output": 50
+      },
+      "manual_reasoning": "Err(Fault0,0,false) remains ordinary error, distinct from default success/trap",
+      "independence": "manual before target execution; not compiler-derived"
+    },
+    {
+      "id": "P01-error-transport-down-fault-snapshot",
+      "accepted": "P01-error-transport-down",
+      "inputs": [
+        2,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 63,
+        "physical_output": 63
+      },
+      "manual_reasoning": "Fault code0/At2/retrytrue survives copies/resets:50+3*2+7",
+      "independence": "manual before target execution; not compiler-derived"
+    },
+    {
+      "id": "P01-error-transport-down-error-guard-trap",
+      "accepted": "P01-error-transport-down",
+      "inputs": [
+        4,
+        0
+      ],
+      "expected": {
+        "status": "trap",
+        "value": null,
+        "physical_output": 987654321
+      },
+      "manual_reasoning": "selected error At(4) guard traps, no partial error/public output",
+      "independence": "manual before target execution; not compiler-derived"
+    },
+    {
+      "id": "P01-error-transport-down-success-guard-trap",
+      "accepted": "P01-error-transport-down",
+      "inputs": [
+        18,
+        1
+      ],
+      "expected": {
+        "status": "trap",
+        "value": null,
+        "physical_output": 987654321
+      },
+      "manual_reasoning": "selected success Count(18) guard traps",
+      "independence": "manual before target execution; not compiler-derived"
+    },
+    {
+      "id": "P02-error-transport-up-zero-success",
+      "accepted": "P02-error-transport-up",
+      "inputs": [
+        0,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 24,
+        "physical_output": 24
+      },
+      "manual_reasoning": "success Four fields:2*n+base; guard/error record unchosen",
+      "independence": "manual before target execution; not compiler-derived"
+    },
+    {
+      "id": "P02-error-transport-up-skip-error-guard",
+      "accepted": "P02-error-transport-up",
+      "inputs": [
+        7,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 38,
+        "physical_output": 38
+      },
+      "manual_reasoning": "success7 bypasses invalid unselected At(7) error guard",
+      "independence": "manual before target execution; not compiler-derived"
+    },
+    {
+      "id": "P02-error-transport-up-success-boundary",
+      "accepted": "P02-error-transport-up",
+      "inputs": [
+        17,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 58,
+        "physical_output": 58
+      },
+      "manual_reasoning": "Count(17) valid, larger success fields copied completely",
+      "independence": "manual before target execution; not compiler-derived"
+    },
+    {
+      "id": "P02-error-transport-up-all-zero-fault",
+      "accepted": "P02-error-transport-up",
+      "inputs": [
+        0,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 50,
+        "physical_output": 50
+      },
+      "manual_reasoning": "Err(Fault0,0,false) remains ordinary error, distinct from default success/trap",
+      "independence": "manual before target execution; not compiler-derived"
+    },
+    {
+      "id": "P02-error-transport-up-fault-snapshot",
+      "accepted": "P02-error-transport-up",
+      "inputs": [
+        2,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 63,
+        "physical_output": 63
+      },
+      "manual_reasoning": "Fault code0/At2/retrytrue survives copies/resets:50+3*2+7",
+      "independence": "manual before target execution; not compiler-derived"
+    },
+    {
+      "id": "P02-error-transport-up-error-guard-trap",
+      "accepted": "P02-error-transport-up",
+      "inputs": [
+        4,
+        0
+      ],
+      "expected": {
+        "status": "trap",
+        "value": null,
+        "physical_output": 987654321
+      },
+      "manual_reasoning": "selected error At(4) guard traps, no partial error/public output",
+      "independence": "manual before target execution; not compiler-derived"
+    },
+    {
+      "id": "P02-error-transport-up-success-guard-trap",
+      "accepted": "P02-error-transport-up",
+      "inputs": [
+        18,
+        1
+      ],
+      "expected": {
+        "status": "trap",
+        "value": null,
+        "physical_output": 987654321
+      },
+      "manual_reasoning": "selected success Count(18) guard traps",
+      "independence": "manual before target execution; not compiler-derived"
+    }
+  ],
+  "refused": [
+    {
+      "id": "N01-foreign-error-construction",
+      "positive": "P01-error-transport-down",
+      "file": "source.vive",
+      "extra_files": {
+        "other.vive": "other.vive"
+      },
+      "replace_once": [
+        [
+          "import failures as f;",
+          "import failures as f;\nimport other as peer;"
+        ],
+        [
+          "    value = Err(f.Fault(0,0,false));",
+          "    value = Err(peer.Fault(0,0,false));"
+        ]
+      ],
+      "expected": {
+        "code": "S_TYPE"
+      }
+    },
+    {
+      "id": "N02-question-error-nominal",
+      "positive": "P01-error-transport-down",
+      "file": "source.vive",
+      "extra_files": {
+        "other.vive": "other.vive"
+      },
+      "replace_once": [
+        [
+          "import failures as f;",
+          "import failures as f;\nimport other as peer;"
+        ],
+        [
+          "convert(value)->Result[f.Wide,f.Fault]",
+          "convert(value)->Result[f.Wide,peer.Fault]"
+        ]
+      ],
+      "expected": {
+        "code": "S_TYPE"
+      }
+    },
+    {
+      "id": "N03-private-error-record-exposure",
+      "positive": "P01-error-transport-down",
+      "file": "failures.vive",
+      "append": "\nrecord HiddenFault { code:Code; at:At; retry:Bool; }\npub bad(n:Wide)->Result[Count,HiddenFault] { return Ok(0); }\n",
+      "expected": {
+        "code": "S_VISIBILITY"
+      }
+    },
+    {
+      "id": "N04-private-fault-field-domain",
+      "positive": "P01-error-transport-down",
+      "file": "failures.vive",
+      "append": "\ndomain Secret = 0..3;\npub record BadFault { code:Code; at:Secret; retry:Bool; }\npub bad(n:Wide)->Result[Count,BadFault] { return Ok(0); }\n",
+      "expected": {
+        "code": "S_VISIBILITY"
+      }
+    },
+    {
+      "id": "N05-private-helper-access",
+      "positive": "P01-error-transport-down",
+      "file": "source.vive",
+      "replace_once": [
+        [
+          "f.make_wide(n,ok)",
+          "f.hidden(f.make_wide(n,ok))"
+        ]
+      ],
+      "expected": {
+        "code": "S_VISIBILITY"
+      }
+    },
+    {
+      "id": "N06-core-record-error-prototype",
+      "positive": "P01-error-transport-down",
+      "file": "failures.vive",
+      "append": "\nbound(n:Wide)->Result[Count,Fault];\n",
+      "expected": {
+        "code": "S_UNSUPPORTED"
+      }
+    },
+    {
+      "id": "N07-nested-error-outcome",
+      "positive": "P01-error-transport-down",
+      "file": "failures.vive",
+      "append": "\nsum ErrorBox { Bad(Fault) }\nbad()->Result[Count,ErrorBox] { return Ok(0); }\n",
+      "expected": {
+        "code": "S_UNSUPPORTED"
+      }
+    },
+    {
+      "id": "N08-outcome-in-record",
+      "positive": "P01-error-transport-down",
+      "file": "failures.vive",
+      "append": "\nrecord Bad { value:Result[Count,Fault]; }\n",
+      "expected": {
+        "code": "S_UNSUPPORTED"
+      }
+    }
+  ],
+  "observer": "surface/tests/records/observer.c",
+  "abi": {
+    "word_inputs": 2,
+    "word_outputs": 1,
+    "sentinel": 987654321
+  },
+  "closed_records": {
+    "failures.Four": [
+      [
+        "a",
+        "failures.Count"
+      ],
+      [
+        "b",
+        "Bool"
+      ],
+      [
+        "c",
+        "failures.Count"
+      ],
+      [
+        "d",
+        "Bool"
+      ]
+    ],
+    "failures.Fault": [
+      [
+        "code",
+        "failures.Code"
+      ],
+      [
+        "at",
+        "failures.At"
+      ],
+      [
+        "retry",
+        "Bool"
+      ]
+    ]
+  },
+  "widths": {
+    "Four": 4,
+    "Fault": 3,
+    "down": {
+      "source_result_words": 5,
+      "destination_result_words": 4
+    },
+    "up": {
+      "source_result_words": 4,
+      "destination_result_words": 5
+    },
+    "scope": "private Source transport reasoning, not native record ABI"
+  },
+  "private_input_inference": {
+    "source": "down.vive",
+    "function": "convert",
+    "expected": "Result[failures.Four,failures.Fault]",
+    "anchor": "explicit exact local and concrete call; no new solver or sole-anchor claim"
+  },
+  "native_entry_refusals": {
+    "entry": "failures.vive",
+    "functions": [
+      "make_wide",
+      "make_narrow",
+      "inspect"
+    ],
+    "code": "S_ENTRY",
+    "meaning": "make_narrow isolates record-valued error on output; inspect isolates compound input with scalar result"
+  },
+  "scalar_error_control": {
+    "source": "scalar-error-control.vive",
+    "meaning": "separate legacy scalar Err0/native Result two-word gate, not main record-error histories",
+    "expected_result_descriptor": {
+      "Result": [
+        "Count",
+        "Code"
+      ]
+    },
+    "expected_source_only": false,
+    "native_words": 2
+  },
+  "adoptions": [
+    {
+      "cases": "surface/tests/records/outcomes/CASES.json",
+      "id": "N07-record-error-excluded",
+      "old_code": "S_UNSUPPORTED",
+      "new": "private record-error Source admission reuse"
+    },
+    {
+      "cases": "surface/tests/records/outcomes/mixed/CASES.json",
+      "id": "N06-record-error",
+      "old_code": "S_UNSUPPORTED",
+      "new": "private record-error Source admission reuse"
+    }
+  ],
+  "limits": [
+    "one copyable record error type per Result, exact canonical nominal ? propagation across success widths",
+    "public signatures explicit and closed; record on either arm makes Source-only/nativeS_ENTRY",
+    "all14values manually reasoned, not target-derived; ordinary allzero fault distinct from success/trap",
+    "no Core/nativecompoundABI/nestedoutcome/outcome-in-record/owner/host/loan/generic widening",
+    "private inactive padding not directly observed by scalar observer; no rawcarrier framework/native theorem"
+  ]
+}

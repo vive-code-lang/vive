@@ -1,0 +1,19 @@
+module failures;
+pub domain Wide = 0..255;
+pub domain Count = 0..17;
+pub domain At = 0..3;
+pub domain Code = 0..0;
+pub record Four { a:Count; b:Bool; c:Count; d:Bool; }
+pub record Fault { code:Code; at:At; retry:Bool; }
+pub make_wide(n:Wide,ok:Bool)->Result[Four,Fault] {
+    if ok { return Ok(Four(Count(n),true,1,false)); }
+    if n == 0 { return Err(Fault(0,0,false)); }
+    return Err(Fault(0,At(n),true));
+}
+pub make_narrow(n:Wide,ok:Bool)->Result[Count,Fault] {
+    if ok { return Ok(Count(n)); }
+    if n == 0 { return Err(Fault(0,0,false)); }
+    return Err(Fault(0,At(n),true));
+}
+pub inspect(value:Result[Count,Fault])->Wide { return 0; }
+hidden(value:Result[Four,Fault])->Result[Four,Fault] { return value; }

@@ -1,0 +1,36 @@
+module application;
+import failures as f;
+convert(value:Result[f.Count,f.Fault])->Result[f.Four,f.Fault] {
+    keep := value;
+    value = Err(f.Fault(0,0,false));
+    item := keep?;
+    return Ok(f.Four(item,true,1,false));
+}
+fault_score(value:f.Fault)->f.Wide {
+    saved := value;
+    value = f.Fault(0,0,false);
+    total:f.Wide := 50 + f.Wide(saved.code) + f.Wide(saved.at)
+        + f.Wide(saved.at) + f.Wide(saved.at);
+    if saved.retry { total = total + 7; }
+    return total;
+}
+pub run(n:f.Wide,ok:Bool)->f.Wide {
+    original:Result[f.Count,f.Fault] := f.make_narrow(n,ok);
+    stored := original;
+    original = Err(f.Fault(0,0,false));
+    match convert(stored) {
+        Ok(row) => {
+            saved := row;
+            row = f.Four(0,false,0,false);
+            total:f.Wide := 20 + f.Wide(saved.a) + f.Wide(saved.a) + f.Wide(saved.c);
+            if saved.b { total = total + 3; }
+            if saved.d { total = total + 5; }
+            return total;
+        }
+        Err(problem) => {
+            saved := problem;
+            problem = f.Fault(0,0,false);
+            return fault_score(saved);
+        }
+    }
+}

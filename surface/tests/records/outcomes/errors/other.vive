@@ -1,0 +1,3 @@
+module other;
+import failures as f;
+pub record Fault { code:f.Code; at:f.At; retry:Bool; }

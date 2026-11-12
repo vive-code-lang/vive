@@ -1,0 +1,7 @@
+module legacy_scalar_error;
+domain Count = 0..17;
+domain Code = 0..0;
+pub run(n:Count,ok:Bool)->Result[Count,Code] {
+    if ok { return Ok(n); }
+    return Err(0);
+}
