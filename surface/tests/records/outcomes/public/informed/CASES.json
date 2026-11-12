@@ -6,7 +6,7 @@
       "id": "A01-native-scalar-result-composition",
       "files": {
         "source.vive": "scalar-result.vive",
-        "packets.vive": "../packet/packets.vive"
+        "packets.vive": "../packets.vive"
       }
     }
   ],
@@ -18,7 +18,7 @@
       987654321
     ]
   },
-  "observer": "Root-provided scalar-result.c two-output observer",
+  "observer": "observer.c",
   "behaviors": [
     {
       "id": "S01-ok",
