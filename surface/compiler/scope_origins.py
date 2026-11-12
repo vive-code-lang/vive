@@ -149,6 +149,7 @@ class Builder:
         if (not isinstance(self.source_name, str) or not self.source_name
                 or getattr(parsed, 'imports', ()) or len(parsed.resources) != 1
                 or parsed.public.intersection(parsed.resources)
+                or getattr(parsed, 'records', {})
                 or any(value is None for value in parsed.resources.values())
                 or getattr(parsed, 'core_projection_groups', ())):
             return False

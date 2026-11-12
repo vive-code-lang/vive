@@ -102,6 +102,16 @@ class Checked:
                 if kind != 'Bool' and kind not in public_names:
                     token = getattr(parser, 'declaration_tokens', {}).get(name, record_token)
                     fail('S_VISIBILITY', 'public record fields must expose public type contracts', token)
+        # Private compound outcomes cannot reach legacy host/provider transport.
+        for name, outcome in self.sums.items():
+            if name in public_names and self.record_outcome(outcome):
+                fail('S_UNSUPPORTED', 'record-bearing outcomes must remain private', parser.sum_tokens[name])
+        for fn in self.functions.values():
+            if (fn.body is None or fn.name in public_names) and any(
+                    self.record_outcome(kind) for kind in (*fn.annotations.values(), fn.result)):
+                fail('S_UNSUPPORTED', 'record-bearing outcomes require private Source helpers', fn.token)
+        self.sums = {name: self.normalize_outcome(kind, parser.sum_tokens[name])
+                     for name, kind in self.sums.items()}
         self.core_instances, self.resource_core_types = {}, {}
         from .host_views import prepare as prepare_hosts
         prepare_hosts(self, parser)
@@ -144,7 +154,7 @@ class Checked:
             for tag, payloads in kind.variants():
                 self.constructor_names.add(tag)
                 for payload in payloads:
-                    if payload not in self.resources:
+                    if payload not in self.resources and payload not in self.records:
                         self.scalar_type(payload, parser.sum_tokens[kind.name])
         for fn in self.functions.values():
             if isinstance(fn.result, str) and fn.result in self.records:
@@ -313,6 +323,14 @@ class Checked:
                 fail('S_RESOURCE', 'trap finalizer must consume only this owner on both exits', token)
         from .inference import infer_outcome_inputs
         infer_outcome_inputs(self)
+        # Inference learns logical contracts, including parsed typed-local
+        # anchors. Rebuild their derived placement from the current records
+        # before any body binding or transport can consume a parameter width.
+        for fn in self.functions.values():
+            for (token, _), kind in zip(fn.params, fn.parameter_types):
+                root = kind.root()
+                if isinstance(root.name, OutcomeType):
+                    root.name = self.normalize_outcome(root.name, token)
         # Retain the exact entry facts learned before ordinary body checking.
         # A later assignment cannot invent a record parameter's entry type.
         record_inputs = {(fn.name, token.text): kind.root().name
@@ -437,6 +455,34 @@ class Checked:
     def owns(self, kind):
         return isinstance(kind, OutcomeType) and any(p in self.resources for _, fields in kind.variants() for p in fields)
 
+    def record_outcome(self, kind):
+        kind = self.sums.get(kind, kind) if isinstance(kind, str) else kind
+        return isinstance(kind, OutcomeType) and any(
+            field in self.records for _, fields in kind.variants() for field in fields)
+
+    def normalize_outcome(self, kind, token):
+        if not self.record_outcome(kind):
+            return replace(kind, layouts=()) if getattr(kind, 'layouts', ()) else kind
+        if isinstance(kind, ResultType) and kind.err in self.records:
+            fail('S_UNSUPPORTED', 'record-valued Result errors are outside this profile', token)
+        layouts = []
+        for _, fields in kind.variants():
+            records = [field for field in fields if field in self.records]
+            if records:
+                if len(fields) != 1:
+                    fail('S_UNSUPPORTED', 'a record must be the sole outcome payload', token)
+                leaves = self.records[records[0]].leaf_types
+            else:
+                for field in fields:
+                    if isinstance(field, (HostType, OutcomeType)) or field in self.resources or field in self.sums:
+                        fail('S_UNSUPPORTED', 'record outcomes require copyable scalar or sole record arms', token)
+                    self.scalar_type(field, token)
+                leaves = fields
+            if 1 + len(leaves) > 256:
+                fail('S_LIMIT', 'outcome layout exceeds the generated slot budget', token)
+            layouts.append(tuple(leaves))
+        return replace(kind, layouts=tuple(layouts))
+
     def named_type(self, name, token):
         if isinstance(name, RecordType):
             return Type(name)
@@ -446,10 +492,12 @@ class Checked:
         if self.owns(resolved) and resolved not in self.variant_types:
             fail('S_RESOURCE', 'owner outcomes require a direct match of a private Core transition', token)
         if isinstance(name, ResultType):
+            if self.record_outcome(name):
+                return Type(self.normalize_outcome(name, token))
             self.scalar_type(name.ok, token); self.scalar_type(name.err, token)
-            return Type(name)
+            return Type(self.normalize_outcome(name, token))
         if isinstance(name, SumType):
-            return Type(name)
+            return Type(self.normalize_outcome(name, token))
         if name in self.sums:
             return Type(self.sums[name])
         return self.scalar_type(name, token)
@@ -507,7 +555,7 @@ class Checked:
                 fail('S_RESULT', 'propagation requires a Result operand', node.token)
             if kind.err != self.current.result.err:
                 fail('S_TYPE', 'propagated error contracts must match exactly', node.token)
-            unify(node.type, Type(kind.ok), node.token)
+            unify(node.type, self.named_type(kind.ok, node.token), node.token)
         elif node.kind == 'not':
             self.expression(node.children[0], scopes, depth + 1)
             unify(node.children[0].type, Type('Bool'), node.token)
@@ -611,7 +659,7 @@ class Checked:
                 fail('S_ARITY', f'{node.value} expects {len(payloads)} payloads', node.token)
             for payload, kind in zip(node.children, payloads):
                 self.expression(payload, scopes)
-                unify(payload.type, Type(kind), payload.token)
+                unify(payload.type, self.named_type(kind, payload.token) if kind in self.records else Type(kind), payload.token)
                 self.stored.append(payload)
             node.value = node.constructor_name
             node.kind = 'result'; kind = expected
@@ -762,7 +810,7 @@ class Checked:
                         if token.text != '_':
                             if token.text in local:
                                 fail('S_DUPLICATE', 'duplicate pattern binding', token)
-                            binding = Binding(token.text, token, Type(kind))
+                            binding = Binding(token.text, token, Type(self.records[kind]) if kind in self.records else Type(kind))
                             local[token.text] = binding
                             self.current.bindings.append(binding)
                         arm.binding.append(binding)
@@ -851,7 +899,7 @@ class Checked:
         if hasattr(self, 'api_domain_names'):
             domains = {name: bounds for name, bounds in domains.items() if name in self.api_domain_names}
         record_roots = set(getattr(self, 'api_record_names', self.public_record_names))
-        sums = self.sums
+        sums = {name: kind for name, kind in self.sums.items() if not self.record_outcome(kind)}
         if hasattr(self, 'api_sum_names'):
             sums = {name: kind for name, kind in sums.items() if name in self.api_sum_names}
         if entry is not None:

@@ -1,6 +1,6 @@
 """Independent private copyable record-outcome checks; execution unrun by author.
 
-ROOT parents[3], PACKET/INFORMED sibling private folders; repoint at integration.
+Original Sources and independent values precede implementation; informed controls stay separate.
 """
 from contextlib import contextmanager
 import hashlib
@@ -248,6 +248,28 @@ class RecordOutcomes(unittest.TestCase):
         informed = json.loads((INFORMED / 'CASES.json').read_text())
         self.assertEqual([row['expected']['value'] for row in informed['behaviors']
                           if row['accepted'] == 'A04-typed-local-input'], [8, 0, None])
+
+
+
+    def test_reviewed_informed_assignment_refuses_before_entry_inference(self):
+        baseline = fixture(self.case('P01-result-explicit'), self.cases)
+        altered = dict(baseline)
+        altered['source.vive'] += (
+            '\nassignment_only(value)->Wide { value = make(0,true); return 0; }\n')
+        with self.assertRaises(Diagnostic) as caught:
+            with self.checked(altered):
+                pass
+        # Post-review adoption: the established Result assignment guard rejects
+        # the unknown target earlier; it does not learn a new entry contract.
+        self.assertEqual(caught.exception.code, 'S_TYPE')
+        self.assertEqual(caught.exception.message, 'cannot assign a Result to a scalar binding')
+        # The existing inferred pass has real call/return anchors, so its
+        # parameter reassignment and saved outcome snapshot remain valid.
+        with self.checked(fixture(self.case('P02-result-inferred-input'), self.cases)) as checked:
+            self.assertEqual(str(checked.functions['pass'].parameter_types[0].root().name),
+                             'Result[Pair,Code]')
+            Emitter(checked).program_export('run')
+            emit_shared(checked, 'run')
 
 
 

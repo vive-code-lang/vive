@@ -48,9 +48,17 @@ heap. Canonical EBNF/ninth syntax example and draft115/contract126 pass. Ordinar
 RHS custody/trap effects remain checked; origin tracing declines the new shape.
 No Core code/ABI/source-lock change or native call-count theorem follows.
 
-Next review bounded copyable record/outcome composition from independent cases,
-preserving legacy scalar outcomes, public/private contracts and native ABI limits.
-Owner/outcome/host fields inside records and general generics remain separate.
+#341 private record-bearing outcomes now pass11 Source methods,26 Reference/52
+native original observations and separate informed32/64 replays. A real stale
+inferred-layout bug returned7 instead of8; derived entry placement is rebuilt after
+inference without changing logical equality.43 normal/118 optimized/77 unit methods
+pass; the old vector actor separately passes6/12. Assignment-stage diagnostic
+review preserves its original forecast and earlier legitimate refusal. Paired
+ draft116/contract127 passes with Core code/ABI/source lock unchanged.
+
+Next select closed Source module contracts for record-bearing outcomes, retaining
+explicit public signatures, private visibility and scalar native ABI. Wider payload
+products, owner/outcome/host fields inside records and generics remain separate.
 
 ## Evidence and outstanding work
 

@@ -36,3 +36,10 @@ size/speed, full-language or native theorem claim follows.
 (or `(only,)` for a one-field record), preserving exact snapshot types and guarded
 RHS evaluation. The separate checked-provider vector actor distinguishes one RHS
 effect from a deliberately duplicated policy; pure and actor histories stay distinct.
+
+
+[Private record-bearing outcomes](outcomes/README.md) compose record success/
+named payloads with stored snapshots, matching, forwarding and exact-error `?`.
+Public compound outcomes/native record ABI and wider payload products remain
+separate. Derived word placement is rebuilt after inference, independently of
+logical type identity.

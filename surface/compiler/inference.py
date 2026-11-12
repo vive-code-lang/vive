@@ -63,7 +63,7 @@ def infer_outcome_inputs(checked):
             return Type()
         if node.kind == 'propagate':
             kind = expression(node.children[0], scopes, defer_untyped_tag=False, depth=depth + 1).root().name
-            return Type(kind.ok if isinstance(kind, ResultType) else None)
+            return Type(annotation(kind.ok) if isinstance(kind, ResultType) else None)
         for child in node.children:
             # Arithmetic, comparisons and boolean operators require scalar
             # operands, not an unresolved contextual outcome constructor.
@@ -123,7 +123,7 @@ def infer_outcome_inputs(checked):
                 kind = expression(node.children[0], scopes, defer_untyped_tag=False).root().name
                 for arm in node.value:
                     fields = kind.payloads(arm.token.text) if isinstance(kind, OutcomeType) else None
-                    local = {token.text:Type(field) for token, field in zip(arm.value, fields or ())
+                    local = {token.text:Type(annotation(field)) for token, field in zip(arm.value, fields or ())
                              if token.text != '_'}
                     block(arm.children, scopes + [local], result, nested=False)
 

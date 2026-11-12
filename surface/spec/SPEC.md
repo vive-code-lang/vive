@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.115 / contract 126.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.116 / contract 127.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This document defines **Surface S0**, a complete candidate for discussion and conformance work. The **scalar-0** development compiler implements the bounded subset below through checked Core; the broader grammar remains a candidate, not a production syntax freeze. The root numeric frontend remains a separate executable research control. Core's implemented profiles are specified in the [companion Core specification](../../core/spec/SPEC.md).
@@ -632,6 +632,48 @@ This is finite effect discrimination, not a general native call-count theorem. E
 source/slot/inference budgets and resource-field exclusions remain unchanged.
 
 **S-INFER-001 - Private scalar parameters.** In scalar-0, a private parameter may omit `: Type`; ordinary public function declarations still require explicit parameter and result contracts. S-MODULE-004 separately derives a complete signature from an explicitly selected imported public contract, without body inference. The compiler solves one contract per private parameter across the module's bodies and calls. Different nominal domains or Bool/numeric uses conflict; this is monomorphic inference, not automatic generic specialization. An unconstrained parameter rejects even when its function is unused. Conversion contexts are resolved after call/body constraints, so declaration order cannot choose an operand's domain. Multiple incompatible contexts for an otherwise unresolved conversion operand require an annotation. These rules use the existing finite source/checking budgets and add no runtime metadata.
+
+<a id="s-outcome-008"></a>
+**S-OUTCOME-008 - Private record-bearing copyable outcomes.** A private
+`Result[Pair,Code]` MAY carry one closed scalar-leaf record on success and one
+scalar error. A private named sum MAY have an arm with one sole record payload;
+other arms retain their zero-to-three scalar or nullary payloads. Records may
+contain acyclic child records, but MUST NOT contain outcomes, owners, loans,
+host values or generic fields in this slice. Record-valued Result errors, mixed
+record/scalar arms and nested outcomes reject S_UNSUPPORTED.
+
+Construction, stored values, local copy/whole assignment, exhaustive matching,
+private helper arguments/results and direct forwarding preserve independent
+snapshots and exact nominal types. Matching binds a record payload as a fresh
+whole-record snapshot; later reassignment cannot change its source. Existing
+exact private input inference MAY learn an anchored whole outcome contract under
+S-INFER-002. Results remain explicit. Context signatures retain their existing
+strings and MUST close outcome, record and numeric dependencies.
+
+For `?`, the success value is the complete record snapshot. The caller's error
+contract MUST match exactly; an error with payload zero remains an ordinary
+error. The compiler MUST NOT evaluate success-only record guards on an error
+path. Checked construction and calls preserve the existing declaration-order
+tag, active payload guards and zero inactive words in the private word carrier.
+Logical payload arity remains one even when a record spans several words.
+
+Derived placement is rebuilt from current checked record declarations after
+inference, before body checking or transport. Placement summaries MUST NOT choose
+source type identity or serve as cached admission authority. Existing finite
+source/slot budgets apply, including the bounded tag-plus-payload layout.
+
+Public record-bearing outcome declarations/helpers and Core prototypes remain
+excluded with S_UNSUPPORTED. New private compound sums are omitted from default
+exported scalar sum tables; selected scalar APIs and legacy scalar-outcome ABI
+remain unchanged. Record-payload scalar pattern bindings remain excluded; use
+exhaustive match first. Internal scoped-origin tracing declines record profiles
+until separately qualified; this adds no public custody facts or native ABI.
+
+The [independent corpus](../tests/records/outcomes/README.md) separates the
+original value/trap histories, informed nested/status-sensitive controls and the
+typed-local layout regression. Scalar observations do not directly inspect
+private inactive padding or establish native refinement. Record-bearing public
+transport, broader payload products and resource fields require separate gates.
 
 <a id="s-infer-002"></a>
 **S-INFER-002 - Exact private copyable inputs.** A private Surface function with a

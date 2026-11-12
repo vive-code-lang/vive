@@ -16,9 +16,12 @@ Source contracts while record-valued helpers remain Source-only and scalar nativ
 wrappers keep their ABI. [Irrefutable bindings](tests/records/bindings/README.md) now avoid repeated
 projections/helper evaluation while preserving snapshots. The separate vector
 actor distinguishes one effect from an admitted duplicated policy after an old
-syntax baseline. Next review a bounded record/outcome composition contract from
-independent cases; public native record ABI and owning/generic fields remain
-separate. No new composition is admitted until its contract/boundary is selected.
+syntax baseline. [Private record/outcome composition](tests/records/outcomes/README.md) now
+passes its independent Source/runtime gates; typed-local layout regression,
+original/informed/status cohorts and reviewed diagnostics remain separate.
+Next select closed Source module contracts for compound outcomes, preserving
+explicit public signatures/private visibility and scalar native ABI. Broader
+payload products, native record transport and owning/generic fields remain separate.
 
 Keep implementation moving in small cohesive Conventional Commits. Use focused
 correctness/full-flow checks during work and batch broader evidence/audits at

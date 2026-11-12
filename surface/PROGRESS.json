@@ -53,7 +53,8 @@
     "Acyclic nested private copyable record fields with scalar leaves, recursive snapshots and transitive context; cycles/oversized layouts reject before expansion (S-RECORD-001).",
     "Exact private copyable record input inference from calls/typed locals/explicit returns under the existing bounded fixed point, preserving entry facts, public signatures and runtime transport (S-INFER-002).",
     "Closed public copyable records with canonical Source APIs, imported construction/projection, explicit Source-only record helper signatures and unchanged native scalar wrappers (S-RECORD-002).",
-    "Irrefutable copyable record bindings with exact scalar/child snapshots and guarded RHS evaluation; separate checked-provider vector actor distinguishes one effect from duplicated RHS (S-RECORD-003)."
+    "Irrefutable copyable record bindings with exact scalar/child snapshots and guarded RHS evaluation; separate checked-provider vector actor distinguishes one effect from duplicated RHS (S-RECORD-003).",
+    "Private record-bearing Result success and sole-record named alternatives with snapshots, exact errors and variable-width matching/propagation; derived entry layouts rebuilt after inference (S-OUTCOME-008)."
   ],
   "entry_document": "surface/README.md",
   "plan": "surface/PLAN.md",
@@ -62,7 +63,7 @@
   "research_map": "surface/RESEARCH.md",
   "reviewed_core_revision": "48ee9ea173ce7321427f14081b182f074b37d02d",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Review a bounded copyable record/outcome composition contract from independent cases, preserving legacy scalar outcomes, privacy and native ABI boundaries.",
+  "next_milestone": "Select closed Source module contracts for record-bearing outcomes, preserving private visibility, explicit public signatures and native scalar ABI.",
   "milestones": [
     {
       "id": "S0",
@@ -219,8 +220,8 @@
     "new_evidence_scope": "Finite standalone and callable scalar reference/native conformance; no new theorem, agent-token or deployment-win claim"
   },
   "specifications": {
-    "edition": "0.1-draft.115",
-    "contract_revision": 126,
+    "edition": "0.1-draft.116",
+    "contract_revision": 127,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
@@ -1108,6 +1109,14 @@
       "summary": "surface/tests/records/COMPOSITION-20261112.md",
       "retention": "record-composition release group969 downloaded members byte-compared; six original/restored saved runtime reports pass offline; altered Reference allocation refuses",
       "scope": "Batched #338/#339/#340 development evidence, preserving actual bases/dirty paths and original/reused/informed/actor cohorts; no target rerun/source qualification"
+    },
+    "private_record_outcomes": {
+      "issue": "https://github.com/vive-code-lang/vive/issues/341",
+      "frozen_commit": "e4be671d2",
+      "packet": "surface/tests/records/outcomes/README.md",
+      "status": "11 Source methods;26Ref/52native original13 rows; separate32Ref/64native informed16 rows;43 focused normal/118 optimized/77 unit methods pass",
+      "regression": "Retained pre-fix typed-local Reference7 instead of8; fixed phase-boundary derived layout normalization. Reviewed assignment proposal retains earlier existing S_TYPE, not a new blind failure or production fix.",
+      "compatibility": "Separate old vector actor6Ref/12native still passes; Core code/build/ABI/source lock unchanged; record origin tracing unavailable, no raw padding/native theorem claim."
     }
   },
   "history": {

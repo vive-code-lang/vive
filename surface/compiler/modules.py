@@ -188,6 +188,32 @@ class Graph:
         return checked
 
     def _check(self, entry, library=None):
+        def record_outcome(module, kind):
+            if isinstance(kind, str):
+                if '.' in kind:
+                    alias, name = kind.split('.', 1)
+                    if alias in module.imports:
+                        return record_outcome(module.imports[alias], name)
+                kind = module.parser.sums.get(kind, kind)
+            if not isinstance(kind, OutcomeType):
+                return False
+            for _, fields in kind.variants():
+                for field in fields:
+                    if isinstance(field, str) and field in module.parser.records:
+                        return True
+                    if isinstance(field, str) and '.' in field:
+                        alias, name = field.split('.', 1)
+                        if alias in module.imports and name in module.imports[alias].parser.records:
+                            return True
+            return False
+        for module in self.modules.values():
+            for name, kind in module.parser.sums.items():
+                if name in module.parser.public and record_outcome(module, kind):
+                    fail('S_UNSUPPORTED', 'record-bearing outcomes must remain private', module.parser.sum_tokens[name])
+            for name, fn in module.functions.items():
+                if (fn.body is None or name in module.parser.public) and any(
+                        record_outcome(module, kind) for kind in (*fn.annotations.values(), fn.result)):
+                    fail('S_UNSUPPORTED', 'record-bearing outcomes require private Source helpers', fn.token)
         from .count_iteration import parsed_group, preflight as preflight_counts
         count_resources = preflight_counts((parsed_group(module.functions, module.domains, module.parser, module=module.name,
                             aliases=tuple((alias, child.name) for alias, child in module.imports.items()))

@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html" aria-current="page">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li><a href="#reading-this-specification">Reading this specification</a></li><li><a href="#implemented-scalar-development-profile">Implemented scalar development profile</a></li><li><a href="#a-complete-source-example">A complete source example</a></li><li><a href="#source-text-and-grammar">Source text and grammar</a></li><li><a href="#values-domains-and-representation">Values, domains and representation</a></li><li><a href="#bindings-expressions-and-control-flow">Bindings, expressions and control flow</a></li><li><a href="#functions-outcomes-and-failure">Functions, outcomes and failure</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#access-dependencies-and-validity">Access, dependencies and validity</a></li><li><a href="#records-sums-and-generic-code">Records, sums and generic code</a></li><li><a href="#tasks-observations-and-results">Tasks, observations and results</a></li><li><a href="#cancellation-and-quiescence">Cancellation and quiescence</a></li><li><a href="#communication-and-synchronization">Communication and synchronization</a></li><li><a href="#libraries-and-resource-protocols">Libraries and resource protocols</a></li><li><a href="#modules-effects-and-interfaces">Modules, effects and interfaces</a></li><li><a href="#host-data-and-foreign-calls">Host data and foreign calls</a></li><li><a href="#traversal-and-parallel-work">Traversal and parallel work</a></li><li><a href="#elaboration-and-admission">Elaboration and admission</a></li><li><a href="#optimization-and-observable-behavior">Optimization and observable behavior</a></li><li><a href="#deployment-and-implementation-limits">Deployment and implementation limits</a></li><li><a href="#diagnostics-and-tooling">Diagnostics and tooling</a></li><li><a href="#compilation-budgets-and-agent-cost">Compilation budgets and agent cost</a></li><li><a href="#compatibility-and-editions">Compatibility and editions</a></li><li><a href="#resource-coverage-appendix">Resource coverage appendix</a></li><li><a href="#recovered-feature-coverage-appendix">Recovered-feature coverage appendix</a></li><li><a href="#conformance-and-open-boundaries">Conformance and open boundaries</a></li></ol>
 <div class="rail-bottom"><a href="SPEC.md" download>Markdown source</a><a href="../../core/spec/SPEC.html">Companion Core spec</a><a href="../../docs/spec/README.md">Maintenance and checks</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.115 / contract 126<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/48ee9ea173ce7321427f14081b182f074b37d02d">48ee9ea</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.116 / contract 127<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/48ee9ea173ce7321427f14081b182f074b37d02d">48ee9ea</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>This document defines <strong>Surface S0</strong>, a complete candidate for discussion and conformance work. The <strong>scalar-0</strong> development compiler implements the bounded subset below through checked Core; the broader grammar remains a candidate, not a production syntax freeze. The root numeric frontend remains a separate executable research control. Core's implemented profiles are specified in the <a href="../../core/spec/SPEC.html">companion Core specification</a>.</p>
 <p>Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.</p>
 <span class="diagram-scroll" tabindex="0" role="region" aria-label="Scrollable language diagram"><svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 338" role="img" aria-labelledby="layers-svg-title layers-svg-desc">
@@ -547,6 +547,42 @@ one evaluation returns8, while the deliberately duplicated policy returns9.
 This is finite effect discrimination, not a general native call-count theorem. Existing
 source/slot/inference budgets and resource-field exclusions remain unchanged.</p>
 <p><strong>S-INFER-001 - Private scalar parameters.</strong> In scalar-0, a private parameter may omit <code>: Type</code>; ordinary public function declarations still require explicit parameter and result contracts. S-MODULE-004 separately derives a complete signature from an explicitly selected imported public contract, without body inference. The compiler solves one contract per private parameter across the module's bodies and calls. Different nominal domains or Bool/numeric uses conflict; this is monomorphic inference, not automatic generic specialization. An unconstrained parameter rejects even when its function is unused. Conversion contexts are resolved after call/body constraints, so declaration order cannot choose an operand's domain. Multiple incompatible contexts for an otherwise unresolved conversion operand require an annotation. These rules use the existing finite source/checking budgets and add no runtime metadata.</p>
+<p><a id="s-outcome-008"></a>
+<strong>S-OUTCOME-008 - Private record-bearing copyable outcomes.</strong> A private
+<code>Result[Pair,Code]</code> MAY carry one closed scalar-leaf record on success and one
+scalar error. A private named sum MAY have an arm with one sole record payload;
+other arms retain their zero-to-three scalar or nullary payloads. Records may
+contain acyclic child records, but MUST NOT contain outcomes, owners, loans,
+host values or generic fields in this slice. Record-valued Result errors, mixed
+record/scalar arms and nested outcomes reject S_UNSUPPORTED.</p>
+<p>Construction, stored values, local copy/whole assignment, exhaustive matching,
+private helper arguments/results and direct forwarding preserve independent
+snapshots and exact nominal types. Matching binds a record payload as a fresh
+whole-record snapshot; later reassignment cannot change its source. Existing
+exact private input inference MAY learn an anchored whole outcome contract under
+S-INFER-002. Results remain explicit. Context signatures retain their existing
+strings and MUST close outcome, record and numeric dependencies.</p>
+<p>For <code>?</code>, the success value is the complete record snapshot. The caller's error
+contract MUST match exactly; an error with payload zero remains an ordinary
+error. The compiler MUST NOT evaluate success-only record guards on an error
+path. Checked construction and calls preserve the existing declaration-order
+tag, active payload guards and zero inactive words in the private word carrier.
+Logical payload arity remains one even when a record spans several words.</p>
+<p>Derived placement is rebuilt from current checked record declarations after
+inference, before body checking or transport. Placement summaries MUST NOT choose
+source type identity or serve as cached admission authority. Existing finite
+source/slot budgets apply, including the bounded tag-plus-payload layout.</p>
+<p>Public record-bearing outcome declarations/helpers and Core prototypes remain
+excluded with S_UNSUPPORTED. New private compound sums are omitted from default
+exported scalar sum tables; selected scalar APIs and legacy scalar-outcome ABI
+remain unchanged. Record-payload scalar pattern bindings remain excluded; use
+exhaustive match first. Internal scoped-origin tracing declines record profiles
+until separately qualified; this adds no public custody facts or native ABI.</p>
+<p>The <a href="../tests/records/outcomes/README.md">independent corpus</a> separates the
+original value/trap histories, informed nested/status-sensitive controls and the
+typed-local layout regression. Scalar observations do not directly inspect
+private inactive padding or establish native refinement. Record-bearing public
+transport, broader payload products and resource fields require separate gates.</p>
 <p><a id="s-infer-002"></a>
 <strong>S-INFER-002 - Exact private copyable inputs.</strong> A private Surface function with a
 body MAY omit a copyable Result, named-outcome or closed record input annotation

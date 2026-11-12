@@ -172,10 +172,11 @@
         "surface/tests/records/nested/README.md",
         "surface/tests/records/inference/README.md",
         "surface/tests/records/public/README.md",
-        "surface/tests/records/bindings/README.md"
+        "surface/tests/records/bindings/README.md",
+        "surface/tests/records/outcomes/README.md"
       ],
       "acceptance": "Fields and selected variants retain duties; generic wrapping cannot erase dependencies.",
-      "limits": "Closed private/public copyable scalar-leaf records, nested snapshots and Source module APIs are implemented; native record ABI and outcome/owner/loan/host/generic duty-preserving fields remain separate Surface gates."
+      "limits": "Closed scalar-leaf records, Source module APIs and private record-bearing copyable outcomes are implemented; public compound outcome transport, native record ABI, broader outcome/owner/loan/host/generic fields and duty-preserving wrappers remain separate gates."
     },
     {
       "id": "SF-008",

@@ -113,9 +113,13 @@ Public record helpers stay Source-only; native S_ENTRY and private visibility ar
 preserved. #340 record bindings now pass6 Source methods,30 Reference/60 native
 reused observations and a separate ordinary-baseline/vector-effects cohort
 (pre-change2/4; post-change6/12, scalar8/8/9).48 normal/91 optimized/77 unit methods
-and draft115/contract126 pass. No Core code/ABI/source-lock change. Next review
-bounded copyable record/outcome composition from independent contracts; native
-record ABI and resource-field widening remain separate. The earlier636-member record milestone is verified in release assets.
+and draft115/contract126 pass. #341 private record-bearing outcomes now pass11
+Source methods,26Ref/52native original rows and separate32Ref/64native informed
+rows;43 normal/118 optimized/77 unit methods pass. Actual typed-local failure7vs8
+was fixed by rebuilding derived entry layouts after inference, with logical
+identity unchanged. Old vector actor separately passes6/12. Draft116/contract127
+passes; no Core code/ABI/source-lock change. Next select closed Source module
+contracts for compound outcomes; native record ABI/resource fields remain separate. The earlier636-member record milestone is verified in release assets.
 [STATE.md](surface/STATE.md) is
 the concise current resume guide; earlier state remains in Git `0829b6938`.
 

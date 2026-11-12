@@ -118,15 +118,8 @@ class Emitter:
         if node.kind == 'call':
             self.call(node, env, result)
         elif node.kind == 'propagate':
-            tag, payload = self.result_value(node.children[0], env)
-            success, failure = self.label(), self.label()
-            self.emit(f'eq {tag} 0 -> {success} {failure}', token)
-            self.mark(failure)
-            outputs, returned = self.returns[-1]
-            self.copy_result(outputs, ('1', payload), token)
-            self.emit(f'jump {returned}', token)
-            self.mark(success)
-            self.emit(f'set {result} {payload}', token)
+            payload = self.propagated_words(node, env)
+            self.emit(f'set {result} {payload[0]}', token)
         elif node.kind == 'convert':
             value = self.expression(node.children[0], env)
             self.emit(f'set {result} {value}', token)
@@ -219,10 +212,18 @@ class Emitter:
             if not occupancy[0] and name not in actuals:
                 actuals[name] = self.output_word(token, call_local=name not in ignored)
 
+    def payload_types(self, fields):
+        leaves = []
+        for field in fields:
+            record = self.checked.records.get(field)
+            leaves.extend(record.leaf_types if record is not None else (field,))
+        return tuple(leaves)
+
     def guard_payload(self, values, fields, token):
-        for value, field in zip(values, fields):
+        leaves = self.payload_types(fields)
+        for value, field in zip(values, leaves):
             self.guard(value, field, token)
-        for value in values[len(fields):]:
+        for value in values[len(leaves):]:
             self.emit(f'eq {value} 0 else {self.trap}', token)
 
     def library_call(self, fn, args, result, token, *, windowed=False):
@@ -436,6 +437,8 @@ class Emitter:
         outputs = outputs or tuple(self.slot() for _ in range(record.width))
         if node.kind == 'field':
             self.copy_result(outputs, self.record_projection(node, env), node.token)
+        elif node.kind == 'propagate':
+            self.copy_result(outputs, self.propagated_words(node, env), node.token)
         elif node.kind == 'record':
             snapshots = []
             # Complete and guard each argument before evaluating its successor;
@@ -472,6 +475,19 @@ class Emitter:
         for value, kind in zip(values, record.leaf_types):
             self.guard(value, kind, token)
 
+    def propagated_words(self, node, env):
+        kind = node.children[0].type.root().name
+        values = self.result_value(node.children[0], env)
+        success, failure = self.label(), self.label()
+        self.emit(f'eq {values[0]} 0 -> {success} {failure}', node.token)
+        self.mark(failure)
+        outputs, returned = self.returns[-1]
+        self.copy_result(outputs, ('1', values[1], *('0' for _ in outputs[2:])), node.token)
+        self.emit(f'jump {returned}', node.token)
+        self.mark(success)
+        width = self.checked.records[kind.ok].width if kind.ok in self.checked.records else 1
+        return values[1:1 + width]
+
     def result_value(self, node, env, outputs=None):
         if isinstance(node.type.root().name, RecordType):
             return self.record_value(node, env, outputs)
@@ -486,8 +502,13 @@ class Emitter:
             values = []
             for child in node.children:
                 value = self.expression(child, env)
-                self.guard(value, child.type.root().name, child.token)
-                values.append(value)
+                child_type = child.type.root().name
+                if isinstance(child_type, RecordType):
+                    self.guard_record(value, child_type, child.token)
+                    values.extend(value)
+                else:
+                    self.guard(value, child_type, child.token)
+                    values.append(value)
             tag = [name for name, _ in kind.variants()].index(node.value)
             self.emit(f'set {outputs[0]} {tag}', node.token)
             for output, value in zip(outputs[1:], values + ['0'] * (kind.width - 1 - len(values))):
@@ -586,9 +607,16 @@ class Emitter:
                 for arm in node.value:
                     self.trap = before
                     self.mark(labels[arm.token.text])
-                    for binding, payload in zip(arm.binding, values[1:]):
+                    offset = 1
+                    for binding, field in zip(arm.binding, node.children[0].type.root().name.payloads(arm.token.text)):
+                        record = self.checked.records.get(field)
+                        width = record.width if record is not None else 1
                         if binding is not None:
-                            self.emit(f'set {env[binding]} {payload}', binding.token)
+                            if record is not None:
+                                self.copy_result(env[binding], values[offset:offset + width], binding.token)
+                            else:
+                                self.emit(f'set {env[binding]} {values[offset]}', binding.token)
+                        offset += width
                     if self.statements(arm.children, env, result, returned, loop):
                         after = self.trap
                         self.emit(f'jump {done}')

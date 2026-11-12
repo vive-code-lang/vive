@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.115",
+  "edition": "0.1-draft.116",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 126,
+  "contract_revision": 127,
   "core_reviewed_commit": "48ee9ea173ce7321427f14081b182f074b37d02d",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -5050,6 +5050,15 @@
         "limits": "One finite effect history, not native allocator instrumentation or a general call-count theorem."
       },
       "limits": "No nested/typed/refutable patterns, field-shape inference, owner/outcome/host fields or native record ABI; internal origin tracing declines unqualified record_bind shape."
+    },
+    "private_record_outcomes": {
+      "rule": "S-OUTCOME-008",
+      "feature": "SF-007",
+      "corpus": "surface/tests/records/outcomes/",
+      "status": "implemented;11 Source methods,26 Reference/52 native original manual-or-reused observations; separate informed32 Reference/64 native",
+      "scope": "Private Result record-success/scalar-error and private named sole-record arms; snapshots/store/assignment/match/forwarding/exact-error propagation and anchored private input inference; logical arity distinct from bounded flatword layout.",
+      "layout_fix": "Typed-local anchor originally inferred correct logical type but stale width; retained actual Reference7 vs expected8 before correction. Outcome parameter placement now rebuilt from current declarations after inference.",
+      "limits": "Public compound boundaries/Core prototypes/record errors/mixed arms/nested outcomes/record payload scalar patterns remain excluded; inactive private padding not directly observed; scoped-origin record profiles unavailable; no native ABI/proof/efficiency claim."
     }
   }
 }

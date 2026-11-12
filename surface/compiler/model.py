@@ -115,7 +115,8 @@ class RecordType:
 class OutcomeType:
     @property
     def width(self):
-        return 1 + max(len(types) for _, types in self.variants())
+        layouts = getattr(self, 'layouts', ())
+        return 1 + max(map(len, layouts)) if layouts else 1 + max(len(types) for _, types in self.variants())
 
     def payloads(self, tag):
         return dict(self.variants()).get(tag)
@@ -125,6 +126,7 @@ class OutcomeType:
 class ResultType(OutcomeType):
     ok: str
     err: str
+    layouts: tuple = field(default=(), compare=False, repr=False)
 
     def api(self):
         return {'Result': [self.ok, self.err]}
@@ -140,6 +142,7 @@ class ResultType(OutcomeType):
 class SumType(OutcomeType):
     name: str
     alternatives: tuple
+    layouts: tuple = field(default=(), compare=False, repr=False)
 
     def variants(self):
         return self.alternatives

@@ -1,5 +1,22 @@
 # Specification changes
 
+## Draft 116, contract 127 — private record-bearing outcomes
+
+S-OUTCOME-008 admits private Result record-success/scalar-error payloads and
+private named arms with one sole closed record. Snapshots, matching, forwarding,
+exact private input inference and exact-error propagation preserve logical arity
+separately from bounded tag/word layout. Rebuild derived parameter placement after
+inference from current declarations; placement is not type identity or admission
+cache authority. A typed-local anchor exposed/fixed stale width with observed
+Reference7 instead of expected8; before/after receipts remain distinct.
+Public compound outcomes/helpers, Core prototypes, record errors, mixed arms,
+scalar-pattern record payloads and nested/owning/host/generic fields stay excluded.
+New private compounds are not exported as legacy scalar schemas. VC-001/002/003/
+012/013/018/019 review requires no Core operation/schema/ABI/source-lock change.
+Source origin tracing declines unqualified record profiles. Original/informed
+histories and diagnostic review stay distinct; private padding is not directly
+observed by the scalar observer. No native theorem or efficiency claim follows.
+
 ## Draft 115, contract 126 — irrefutable copyable record bindings
 
 S-RECORD-003 adds `(left,ready) := expression;`, singleton `(only,)` and optional
