@@ -653,7 +653,37 @@ class Checked:
         for node in statements:
             if terminal:
                 fail('S_UNSUPPORTED', 'unreachable statements are outside scalar-0', node.token)
-            if node.kind in ('bind', 'assign'):
+            if node.kind == 'record_bind':
+                value = node.children[0]
+                if self.is_result_value(value, scopes):
+                    fail('S_TYPE', 'record bindings require a copyable record value', value.token)
+                self.expression(value, scopes)
+                record = value.type.root().name
+                if record is None:
+                    code = 'S_INFERENCE' if value.kind == 'name' else 'S_TYPE'
+                    fail(code, 'record binding requires an exact RHS record contract', value.token)
+                if not isinstance(record, RecordType):
+                    fail('S_TYPE', 'record bindings require a copyable record value', value.token)
+                if len(node.value) != len(record.fields):
+                    fail('S_ARITY', f'{record.name} has {len(record.fields)} fields', node.token)
+                bindings, names = [], set()
+                for token, (_, kind) in zip(node.value, record.fields):
+                    if token.text == '_':
+                        bindings.append(None)
+                        continue
+                    if token.text in names or token.text in scopes[-1]:
+                        fail('S_DUPLICATE', 'duplicate local record binding', token)
+                    names.add(token.text)
+                    bindings.append(Binding(token.text, token, self.named_type(kind, token)))
+                # RHS sees the complete old scope. Publish all new names only
+                # after its exact nominal type and the complete pattern pass.
+                node.binding = bindings
+                self.stored.append(value)
+                for binding in bindings:
+                    if binding is not None:
+                        scopes[-1][binding.name] = binding
+                        self.current.bindings.append(binding)
+            elif node.kind in ('bind', 'assign'):
                 value = node.children[0]
                 if node.kind == 'bind':
                     if node.token.text in scopes[-1]:

@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.114 / contract 125.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.115 / contract 126.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This document defines **Surface S0**, a complete candidate for discussion and conformance work. The **scalar-0** development compiler implements the bounded subset below through checked Core; the broader grammar remains a candidate, not a production syntax freeze. The root numeric frontend remains a separate executable research control. Core's implemented profiles are specified in the [companion Core specification](../../core/spec/SPEC.md).
@@ -170,9 +170,10 @@ constant = "const", IDENT, ":", type, "=", expression, ";" ;
 interface-decl = "interface", IDENT, [ parameters ], "{", { function }, "}" ;
 implementation = "impl", type, "for", type, "{", { function }, "}" ;
 block = "{", { statement }, "}" ;
-statement = failure-binding | outcome-binding | binding | assignment | return | conditional | loop | count-iteration | iteration | match | scope
+statement = failure-binding | outcome-binding | record-binding | binding | assignment | return | conditional | loop | count-iteration | iteration | match | scope
           | "break", ";" | "continue", ";" | "unsafe", block | expression, ";" ;
 outcome-binding = IDENT, [ "(", pattern-binding, { ",", pattern-binding }, ")" ], ":=", expression, "else", block ;
+record-binding = "(", pattern-binding, ",", [ pattern-binding, { ",", pattern-binding }, [ "," ] ], ")", ":=", expression, ";" ;
 failure-binding = "using", ( "keep" | "replace" ), IDENT, ":=", expression, ";" ;
 binding = [ "using" ], IDENT, [ ":", type ], ":=", expression, ";" ;
 assignment = place, "=", expression, ";" ;
@@ -600,6 +601,35 @@ The earlier private-Pair public signature remains refused; its historical
 S_UNSUPPORTED profile diagnostic is explicitly adopted as S_VISIBILITY under
 this visibility contract. Owner/outcome/loan/host/generic fields, field mutation,
 foreign nested record fields and native record ABI remain outside the slice.
+
+<a id="s-record-003"></a>
+**S-RECORD-003 - Irrefutable copyable record bindings.**
+`(left,ready) := expression;` opens an exact closed copyable record in declaration
+field order. A one-field record uses `(only,)`; a multi-field pattern MAY have a
+trailing comma. Empty patterns, grouped-single `(only)`, bare/nominal/nested/typed
+patterns and `else` are outside this development grammar and reject S_SYNTAX.
+Ordinary `name := expression;` still binds the whole record.
+
+The RHS MUST evaluate once, completely, in the old lexical scope before any new
+binding is published. Guards and ordinary call custody/trap effects remain in
+force even when all fields are discarded. A pattern cannot select a nominal
+record from its arity or names: unresolved RHS rejects S_INFERENCE and a nonrecord
+RHS rejects S_TYPE. Field arity MUST match exactly or reject S_ARITY.
+
+Each bound scalar or child record is an independent snapshot with the field's
+exact canonical nominal type. Later whole-value assignment cannot change it.
+`_` discards a copyable field, counts toward arity and MAY repeat without declaring
+a name. Other names follow ordinary same-scope duplicate and lexical lifetime
+rules. Nested child records may be opened in a later binding statement; no implicit
+nominal conversion or recursive binding pattern is introduced.
+
+The [independent corpus](../tests/records/bindings/README.md) reuses the earlier
+scalar/nested/public values and trap observations. Pure outputs and emitted text
+do not independently establish runtime RHS call counts. The separate vector
+actor qualifies one observable history after its ordinary-syntax baseline:
+one evaluation returns8, while the deliberately duplicated policy returns9.
+This is finite effect discrimination, not a general native call-count theorem. Existing
+source/slot/inference budgets and resource-field exclusions remain unchanged.
 
 **S-INFER-001 - Private scalar parameters.** In scalar-0, a private parameter may omit `: Type`; ordinary public function declarations still require explicit parameter and result contracts. S-MODULE-004 separately derives a complete signature from an explicitly selected imported public contract, without body inference. The compiler solves one contract per private parameter across the module's bodies and calls. Different nominal domains or Bool/numeric uses conflict; this is monomorphic inference, not automatic generic specialization. An unconstrained parameter rejects even when its function is unused. Conversion contexts are resolved after call/body constraints, so declaration order cannot choose an operand's domain. Multiple incompatible contexts for an otherwise unresolved conversion operand require an annotation. These rules use the existing finite source/checking budgets and add no runtime metadata.
 

@@ -393,6 +393,17 @@ class Parser:
 
     def statement(self):
         token = self.token
+        if self.accept('('):
+            names = [self.name()]
+            if not self.accept(','):
+                fail('S_SYNTAX', 'record bindings require a comma, including a singleton', self.token)
+            while self.token.text != ')':
+                names.append(self.name())
+                if not self.accept(','):
+                    break
+            self.take(')'); self.take(':=')
+            value = self.expression(); self.take(';')
+            return Node('record_bind', token, value=names, children=[value])
         if self.accept('return'):
             value = self.expression(); self.take(';')
             return Node('return', token, children=[value])

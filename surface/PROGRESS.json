@@ -52,7 +52,8 @@
     "Private scalar record libraries behind public scalar wrappers with canonical nominal/context identities, complete linked declaration partitions and whole-module freshness (S-RECORD-001).",
     "Acyclic nested private copyable record fields with scalar leaves, recursive snapshots and transitive context; cycles/oversized layouts reject before expansion (S-RECORD-001).",
     "Exact private copyable record input inference from calls/typed locals/explicit returns under the existing bounded fixed point, preserving entry facts, public signatures and runtime transport (S-INFER-002).",
-    "Closed public copyable records with canonical Source APIs, imported construction/projection, explicit Source-only record helper signatures and unchanged native scalar wrappers (S-RECORD-002)."
+    "Closed public copyable records with canonical Source APIs, imported construction/projection, explicit Source-only record helper signatures and unchanged native scalar wrappers (S-RECORD-002).",
+    "Irrefutable copyable record bindings with exact scalar/child snapshots and guarded RHS evaluation; separate checked-provider vector actor distinguishes one effect from duplicated RHS (S-RECORD-003)."
   ],
   "entry_document": "surface/README.md",
   "plan": "surface/PLAN.md",
@@ -61,7 +62,7 @@
   "research_map": "surface/RESEARCH.md",
   "reviewed_core_revision": "48ee9ea173ce7321427f14081b182f074b37d02d",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Select irrefutable copyable record binding patterns that evaluate once, preserving nominal field types, snapshots and source budgets.",
+  "next_milestone": "Review a bounded copyable record/outcome composition contract from independent cases, preserving legacy scalar outcomes, privacy and native ABI boundaries.",
   "milestones": [
     {
       "id": "S0",
@@ -218,8 +219,8 @@
     "new_evidence_scope": "Finite standalone and callable scalar reference/native conformance; no new theorem, agent-token or deployment-win claim"
   },
   "specifications": {
-    "edition": "0.1-draft.114",
-    "contract_revision": 125,
+    "edition": "0.1-draft.115",
+    "contract_revision": 126,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
@@ -1094,6 +1095,14 @@
       "status": "7 Source methods;10 Reference/20 native reused histories; separate informed direct/grouped4 Reference/8 native;66 focused methods per Python mode and77 unit methods pass",
       "scope": "Public Source record types/helpers; native record entries reject S_ENTRY, no Core code/ABI/source-lock change",
       "migration": "Original private-Pair public signature stays invalid with explicit S_VISIBILITY adoption; old CASES preserved"
+    },
+    "record_bindings": {
+      "issue": "https://github.com/vive-code-lang/vive/issues/340",
+      "frozen_commit": "dadf02f60",
+      "packet": "surface/tests/records/bindings/README.md",
+      "status": "6 Source methods;30 Reference/60 native reused observations;48 focused normal/91 optimized/77 unit methods pass",
+      "actor": "pre-change ordinary baseline2Ref/4native; separate post-change baseline/binding/duplicate-positive6Ref/12native, expected8/8/9 and empty Reference heap",
+      "limits": "No native allocator/call-count theorem or field-shape inference; traced origin profile unavailable for new shape; Core code/ABI/source lock unchanged"
     }
   },
   "history": {

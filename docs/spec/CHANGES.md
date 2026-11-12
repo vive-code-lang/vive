@@ -1,5 +1,20 @@
 # Specification changes
 
+## Draft 115, contract 126 — irrefutable copyable record bindings
+
+S-RECORD-003 adds `(left,ready) := expression;`, singleton `(only,)` and optional
+multi-field trailing commas. RHS evaluation completes once in the old scope before
+binding exact declaration-order scalar/child snapshots. Discards preserve guards;
+name lifetime/duplicates, arity and nominal types stay checked. No field-shape
+inference, nested/typed/refutable pattern or owner/outcome/host fields are added.
+The canonical EBNF and a ninth syntax example include the form. VC-001/002/004/
+012/013/018/019 review preserves ordinary call custody/traps and requires no Core
+operation/schema/ABI/source-lock change. Pure value and emitted-text checks do
+not establish runtime call counts. The separate actor first qualifies the old
+ordinary temporary baseline, then distinguishes one vector effect from an
+admitted duplicated-RHS policy (8 versus9); no general native theorem follows.
+This remains a development syntax choice, without an efficiency/native theorem claim.
+
 ## Draft 114, contract 125 — public copyable Source records
 
 S-RECORD-002 admits closed public records with public numeric/Bool leaves and

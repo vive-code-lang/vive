@@ -110,8 +110,12 @@ Public Source record contracts under #339 now passes7 Source
 methods,10 Reference/20 native reused observations and separate informed4/8 replay;
 66 focused methods per mode and77 unit methods pass. Draft114/contract125 passes.
 Public record helpers stay Source-only; native S_ENTRY and private visibility are
-preserved. Next select one-evaluation copyable record binding patterns; no native
-record ABI or resource-field widening. The earlier636-member record milestone is verified in release assets.
+preserved. #340 record bindings now pass6 Source methods,30 Reference/60 native
+reused observations and a separate ordinary-baseline/vector-effects cohort
+(pre-change2/4; post-change6/12, scalar8/8/9).48 normal/91 optimized/77 unit methods
+and draft115/contract126 pass. No Core code/ABI/source-lock change. Next review
+bounded copyable record/outcome composition from independent contracts; native
+record ABI and resource-field widening remain separate. The earlier636-member record milestone is verified in release assets.
 [STATE.md](surface/STATE.md) is
 the concise current resume guide; earlier state remains in Git `0829b6938`.
 

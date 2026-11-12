@@ -1,6 +1,6 @@
 """Independent irrefutable copyable record-binding checks; author execution unrun.
 
-ROOT parents[3], PACKET sibling private folder; repoint at integration.
+Sources and reused values were frozen before implementation.
 """
 from contextlib import contextmanager
 import hashlib

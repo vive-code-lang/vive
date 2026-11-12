@@ -74,7 +74,13 @@ def infer_outcome_inputs(checked):
     def block(statements, scopes, result, nested=True):
         if nested: scopes = scopes + [{}]
         for node in statements:
-            if node.kind == 'bind':
+            if node.kind == 'record_bind':
+                kind = expression(node.children[0], scopes, defer_untyped_tag=False).root().name
+                fields = kind.fields if isinstance(kind, RecordType) else ()
+                for token, (_, field) in zip(node.value, fields):
+                    if token.text != '_':
+                        scopes[-1][token.text] = Type(annotation(field))
+            elif node.kind == 'bind':
                 kind = annotation(node.value)
                 # With no annotation, the ordinary checker uses a known callee's
                 # declared result. This is a definite value context even when

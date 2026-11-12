@@ -160,7 +160,7 @@ class Builder:
             nodes = tuple(walk(fn.body))
             markers = [n for n in nodes if n.kind == 'failure_scope']
             patterns = [n for n in nodes if n.kind == 'pattern_bind']
-            if any(n.kind in ('for', 'while') for n in nodes):
+            if any(n.kind in ('for', 'while', 'record_bind') for n in nodes):
                 return False
             if markers:
                 marked = True

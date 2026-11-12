@@ -38,3 +38,12 @@ one allocation (both pushes fit the first four-word capacity), empty heap/no
 fault. The payload distinction8 versus9 was predicted before execution; it
 demonstrates this concrete repeated-effect discriminator, not a native call-count
 theorem. Original baseline/variant Sources and the15pure histories are unchanged.
+
+
+Qualification now passes: the ordinary baseline ran before applying binding code
+(2 Reference/4 native). The post-change baseline, binding and admitted wrong-policy
+cohort separately passes6 Reference/12 native across both call strategies/O0/O2.
+Actual scalar results are8,8,9 and Reference allocation attempts1 with no held
+elements or fault. The native observer has no allocator/free/pointer counters;
+these observations establish this finite effects distinction only. Core provider
+queries were real compiled declaration queries; no Core rebuild/change was needed.

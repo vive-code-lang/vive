@@ -40,11 +40,17 @@ close ordered numeric/Bool/same-module record contracts; private access stays
 refused. Public record helpers are Source-only and native entries reject S_ENTRY.
 Paired draft114/contract125 passes without Core code/ABI/source-lock changes.
 
-Next select irrefutable copyable record bindings to avoid repeated projections
-and helper evaluation. RHS evaluation must occur once; field order/types, exact
-nominality, snapshots and source budgets remain checked. Independent contract
-proposal precedes implementation; resource-bearing fields and native record ABI
-remain separate.
+#340 irrefutable record bindings now pass6 Source methods,30 Reference/60 native
+reused observations,48 focused normal/91 optimized/77 unit methods. The separate
+old-syntax vector baseline passes2Ref/4native before code; the later baseline/
+binding/duplicate-policy cohort passes6/12 with scalar8/8/9 and empty Reference
+heap. Canonical EBNF/ninth syntax example and draft115/contract126 pass. Ordinary
+RHS custody/trap effects remain checked; origin tracing declines the new shape.
+No Core code/ABI/source-lock change or native call-count theorem follows.
+
+Next review bounded copyable record/outcome composition from independent cases,
+preserving legacy scalar outcomes, public/private contracts and native ABI limits.
+Owner/outcome/host fields inside records and general generics remain separate.
 
 ## Evidence and outstanding work
 

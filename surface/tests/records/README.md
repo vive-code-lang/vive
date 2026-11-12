@@ -30,3 +30,9 @@ loan/host fields and field mutation remain deferred. Existing budgets apply with
 Public scalar entries keep the existing two-input/one-output ABI. Private helper
 context includes ordered record fields and numeric dependencies. No minimum2x,
 size/speed, full-language or native theorem claim follows.
+
+
+[Irrefutable field bindings](bindings/README.md) use `(left,ready) := value;`
+(or `(only,)` for a one-field record), preserving exact snapshot types and guarded
+RHS evaluation. The separate checked-provider vector actor distinguishes one RHS
+effect from a deliberately duplicated policy; pure and actor histories stay distinct.

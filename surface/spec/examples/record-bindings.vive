@@ -1,0 +1,8 @@
+module record_binding;
+domain Value = 0..3;
+record Entry { value:Value; ready:Bool; }
+pub run(n:Value)->Value {
+    entry := Entry(n,true);
+    (value,_) := entry;
+    return value;
+}

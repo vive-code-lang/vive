@@ -13,10 +13,12 @@ exact nominal facts from calls and closed contexts without field-name guessing,
 public inference or ownership exemptions; explicit/inferred pairs emit identical
 Core text and14 Reference/28 native reused observations pass. [Public copyable records](tests/records/public/README.md) now expose closed
 Source contracts while record-valued helpers remain Source-only and scalar native
-wrappers keep their ABI. Next select irrefutable record binding patterns to avoid
-repeated projections/helper evaluation; public native record ABI and owning/generic
-fields remain separate. Independent cases precede
-implementation.
+wrappers keep their ABI. [Irrefutable bindings](tests/records/bindings/README.md) now avoid repeated
+projections/helper evaluation while preserving snapshots. The separate vector
+actor distinguishes one effect from an admitted duplicated policy after an old
+syntax baseline. Next review a bounded record/outcome composition contract from
+independent cases; public native record ABI and owning/generic fields remain
+separate. No new composition is admitted until its contract/boundary is selected.
 
 Keep implementation moving in small cohesive Conventional Commits. Use focused
 correctness/full-flow checks during work and batch broader evidence/audits at

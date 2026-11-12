@@ -503,7 +503,21 @@ class Emitter:
     def statements(self, statements, env, result, returned, loop=None):
         for node in statements:
             token = node.token
-            if node.kind in ('bind', 'assign'):
+            if node.kind == 'record_bind':
+                value = node.children[0]
+                record = value.type.root().name
+                values = self.record_value(value, env)
+                offset = 0
+                for binding, (_, kind) in zip(node.binding, record.fields):
+                    nested = self.checked.records.get(kind)
+                    width = nested.width if nested is not None else 1
+                    if binding is not None:
+                        if nested is not None:
+                            self.copy_result(env[binding], values[offset:offset + width], binding.token)
+                        else:
+                            self.emit(f'set {env[binding]} {values[offset]}', binding.token)
+                    offset += width
+            elif node.kind in ('bind', 'assign'):
                 if isinstance(env[node.binding], variant_values.Stored):
                     variant_values.bind(self, env[node.binding], node.children[0], env)
                     continue
