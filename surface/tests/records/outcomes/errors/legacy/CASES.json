@@ -1,0 +1,183 @@
+{
+  "schema": "record-error-legacy-controls/1",
+  "status": "Root-authored manual legacy ABI/propagation control before new implementation; separate from main14 histories",
+  "accepted": [
+    {
+      "id": "L01-direct",
+      "files": {
+        "source.vive": "../scalar-error-control.vive"
+      }
+    },
+    {
+      "id": "L02-propagation",
+      "files": {
+        "source.vive": "propagate.vive"
+      }
+    }
+  ],
+  "behaviors": [
+    {
+      "id": "L01-direct-success",
+      "accepted": "L01-direct",
+      "inputs": [
+        7,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "value": [
+          0,
+          7
+        ],
+        "physical_output": [
+          0,
+          7
+        ]
+      },
+      "expected_reference": {
+        "status": "returned",
+        "words": [
+          0,
+          7
+        ],
+        "allocation_attempts": 0,
+        "elements_held": 0,
+        "fault": null
+      }
+    },
+    {
+      "id": "L01-direct-error-zero",
+      "accepted": "L01-direct",
+      "inputs": [
+        7,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "value": [
+          1,
+          0
+        ],
+        "physical_output": [
+          1,
+          0
+        ]
+      },
+      "expected_reference": {
+        "status": "returned",
+        "words": [
+          1,
+          0
+        ],
+        "allocation_attempts": 0,
+        "elements_held": 0,
+        "fault": null
+      }
+    },
+    {
+      "id": "L01-direct-input-trap",
+      "accepted": "L01-direct",
+      "inputs": [
+        18,
+        1
+      ],
+      "expected": {
+        "status": "trap",
+        "value": null,
+        "physical_output": [
+          987654321,
+          987654321
+        ]
+      },
+      "expected_reference": {
+        "status": "trap",
+        "words": [],
+        "allocation_attempts": 0,
+        "elements_held": 0,
+        "fault": null
+      }
+    },
+    {
+      "id": "L02-propagation-success",
+      "accepted": "L02-propagation",
+      "inputs": [
+        7,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "value": [
+          0,
+          7
+        ],
+        "physical_output": [
+          0,
+          7
+        ]
+      },
+      "expected_reference": {
+        "status": "returned",
+        "words": [
+          0,
+          7
+        ],
+        "allocation_attempts": 0,
+        "elements_held": 0,
+        "fault": null
+      }
+    },
+    {
+      "id": "L02-propagation-error-zero",
+      "accepted": "L02-propagation",
+      "inputs": [
+        7,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "value": [
+          1,
+          0
+        ],
+        "physical_output": [
+          1,
+          0
+        ]
+      },
+      "expected_reference": {
+        "status": "returned",
+        "words": [
+          1,
+          0
+        ],
+        "allocation_attempts": 0,
+        "elements_held": 0,
+        "fault": null
+      }
+    },
+    {
+      "id": "L02-propagation-input-trap",
+      "accepted": "L02-propagation",
+      "inputs": [
+        18,
+        1
+      ],
+      "expected": {
+        "status": "trap",
+        "value": null,
+        "physical_output": [
+          987654321,
+          987654321
+        ]
+      },
+      "expected_reference": {
+        "status": "trap",
+        "words": [],
+        "allocation_attempts": 0,
+        "elements_held": 0,
+        "fault": null
+      }
+    }
+  ],
+  "observer": "surface/tests/records/outcomes/public/informed/observer.c"
+}

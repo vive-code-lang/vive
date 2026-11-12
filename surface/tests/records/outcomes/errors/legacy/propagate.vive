@@ -1,0 +1,11 @@
+module legacy_scalar_propagation;
+domain Count=0..17;
+domain Code=0..0;
+make(n:Count,ok:Bool)->Result[Count,Code] {
+    if ok { return Ok(n); }
+    return Err(0);
+}
+pub run(n:Count,ok:Bool)->Result[Count,Code] {
+    item := make(n,ok)?;
+    return Ok(item);
+}
