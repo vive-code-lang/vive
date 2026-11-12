@@ -4,6 +4,21 @@ This is the active Surface plan consolidated from the original brief, later owne
 
 ## Current checkpoint and immediate priority
 
+November 12: private scalar records, private library composition and acyclic
+nested copyable products now lower through actual Core/Reference/native paths.
+The [record guide](tests/records/README.md) separates original and reused histories,
+privacy/context checks and informed layout limits. Core code and public scalar
+ABI remain unchanged. Private record input inference is the next bounded candidate:
+reuse exact nominal facts from calls and closed contexts without field-name guessing,
+public inference or ownership exemptions. Independent cases precede implementation.
+
+Keep implementation moving in small cohesive Conventional Commits. Use focused
+correctness/full-flow checks during work and batch broader evidence/audits at
+stable milestones. Minimum 2× whole-agent efficiency and full deployment parity
+remain open; syntax savings alone do not satisfy them.
+
+## Retained qualification history
+
 The [registered E05 maintenance diagnostic](authoring/resources/maintenance/results/STUDY-01.md)
 now passes all four first submissions with complete comparable meters. Full
 Source/Core costs 3,010/3,118 provider tokens; focused Source/Core costs
@@ -1536,9 +1551,12 @@ three-field ceiling or native public layout is selected. The
 [private library extension](tests/records/modules/README.md) now preserves qualified
 record/field-domain identities, private visibility and complete source revisions
 behind public scalar wrappers; 24 Reference/48 native reused observations pass.
-Owner/loan/host/nested fields, public record transport and generic wrappers remain
-separate work. Next explore closed nested copyable products from independent
-snapshot/nominality/cycle cases before implementation. First-failing guard traces remain explicitly unqualified. Measure matched
+The [nested extension](tests/records/nested/README.md) now supports acyclic
+same-module private products, recursive snapshots and transitive context.
+Its original/reused runtime passes14 Reference/28 native; the separate informed
+four-level replay passes2/4. Owner/loan/host/outcome fields, public record transport
+and generic wrappers remain separate work. Next select exact private record input
+inference from independent contracts, preserving explicit public/Core/owner types. First-failing guard traces remain explicitly unqualified. Measure matched
 helper/client costs against equally factored Core before a compression claim.
 
 ## Qualified resource encapsulation and next experiment

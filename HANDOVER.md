@@ -94,19 +94,22 @@ pass; Core operation/schema/source lock remain unchanged. SF-007 remains partial
 
 ## 7. Active next step
 
-Private scalar records are published at `2d7e11794`. The module extension #336
-is now integrated behind public scalar wrappers: six independent Source methods,
-two informed partition controls, 24 Reference/48 native reused observations,
-37 focused methods, 23 optimized methods and 77 unit methods pass. Its input
-freeze is `d129a0a03`. Private nominal types, constructor/helper privacy, complete
-linked declarations and whole-module revision freshness remain checked.
-Core code/ABI/source lock are unchanged. Next explore nested private copyable
-records from independent snapshot/nominality/cycle contracts; public record ABI,
-owning fields, generics and first-failing guard traces stay separate.
+Private scalar/library records are published at `2d7e11794` / `0829b6938`.
+#337 nested private products now pass eight Source methods,14 Reference/28 native
+original+reused observations and separate informed four-level2/4 replay. Forward
+declarations, snapshots and transitive context work; unused cycles and oversized
+layouts reject before expansion.31 focused normal/53 optimized/77 unit methods
+pass. Paired draft112/contract123 passes without Core code/ABI/source-lock change.
+Input freeze `e4856cd36` precedes implementation; informed limits are separate.
+
+Next select exact private record input inference from independent cases, retaining
+explicit results and public/Core/owner/host boundaries. No field-name guessing,
+resource exemption or efficiency claim follows. [STATE.md](surface/STATE.md) is
+the concise current resume guide; earlier state remains in Git `0829b6938`.
 
 Owner wants sustained implementation and small Conventional Commits. Batch broad
 audits/evidence at stable milestones; no pause or extra permission is needed.
-Scalar and module runtime raw evidence is retained locally for the next batch.
+Current record raw receipts are retained locally for the next evidence batch.
 
 ## 8. Where everything lives
 
