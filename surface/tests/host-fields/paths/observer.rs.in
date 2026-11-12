@@ -1,0 +1,54 @@
+#![allow(dead_code)]
+#![deny(unsafe_op_in_unsafe_fn)]
+use std::{cell::Cell,rc::Rc};
+mod generated {include!("generated-observed.rs");}
+#[derive(Clone,Copy)] struct Event {kind:u8,value:u64}
+struct Trace {events:Cell<[Event;8]>,count:Cell<usize>,dynamic:bool}
+impl Trace {
+ fn reset(&self){self.events.set([Event{kind:0,value:0};8]);self.count.set(0);}
+ fn record(&self,kind:u8,value:u64){let n=self.count.get();assert!(n<8,"trace overflow");let mut e=self.events.get();e[n]=Event{kind,value};self.events.set(e);self.count.set(n+1);}
+ fn json(&self)->String{
+  let mut result=Vec::new();
+  for e in self.events.get().into_iter().take(self.count.get()){
+   let name=match e.kind{1=>"Root.primary",2=>"Child.value",3=>"Child.ready",4=>"Root.mirror",5=>"Twin.value",6=>"Twin.ready",7=>"Envelope.root",_=>panic!("bad event")};
+   let text=if self.dynamic&&e.kind==2{format!("{}={}",name,e.value)}else if self.dynamic&&e.kind==3{format!("{}={}",name,e.value==1)}else{name.to_owned()};
+   result.push(format!("\"{}\"",text));
+  }format!("[{}]",result.join(","))
+ }
+}
+struct Child{value:u64,ready:bool,sequence:[u64;2],cursor:Cell<usize>,trace:Rc<Trace>}
+struct Twin{value:u64,ready:bool,trace:Rc<Trace>}
+struct Root{primary:Child,mirror:Twin,trace:Rc<Trace>}
+struct Envelope{root:Root,trace:Rc<Trace>}
+struct Binding;
+impl generated::Host for Binding{
+ type Root=Root;
+ fn root_primary<'call>(x:&'call Root)->&'call Child{x.trace.record(1,0);&x.primary}
+ fn root_mirror<'call>(x:&'call Root)->&'call Twin{x.trace.record(4,0);&x.mirror}
+ type Child=Child;
+ fn child_value<'call>(x:&'call Child)->u64{
+  let value=if x.trace.dynamic{let n=x.cursor.get();assert!(n<2,"value sequence exhausted");x.cursor.set(n+1);x.sequence[n]}else{x.value};
+  x.trace.record(2,value);value
+ }
+ fn child_ready<'call>(x:&'call Child)->bool{x.trace.record(3,u64::from(x.ready));x.ready}
+ type Twin=Twin;
+ fn twin_value<'call>(x:&'call Twin)->u64{x.trace.record(5,x.value);x.value}
+ fn twin_ready<'call>(x:&'call Twin)->bool{x.trace.record(6,u64::from(x.ready));x.ready}
+ @ENVELOPE@
+}
+#[derive(Clone,Copy)] struct Case{a:u64,ar:bool,b:u64,br:bool,gate:u64,dynamic:bool,sequence:[u64;2]}
+const CASES:&[Case]=&[
+@CASES@
+];
+fn main(){
+ let i:usize=std::env::args().nth(1).expect("index").parse().expect("number");let c=CASES[i];
+ let trace=Rc::new(Trace{events:Cell::new([Event{kind:0,value:0};8]),count:Cell::new(0),dynamic:c.dynamic});
+ let outer=Envelope{root:Root{primary:Child{value:c.a,ready:c.ar,sequence:c.sequence,cursor:Cell::new(0),trace:trace.clone()},mirror:Twin{value:c.b,ready:c.br,trace:trace.clone()},trace:trace.clone()},trace:trace.clone()};
+ trace.reset();outer.root.primary.cursor.set(0);
+ let safe=generated::evaluate::<Binding>(@ARG@,c.gate);let safe_trace=trace.json();
+ trace.reset();outer.root.primary.cursor.set(0);
+ let (raw_ok,word)=generated::observe_raw::<Binding>(@ARG@,c.gate);let raw_trace=trace.json();
+ let same=outer.root.primary.value==c.a&&outer.root.primary.ready==c.ar&&outer.root.mirror.value==c.b&&outer.root.mirror.ready==c.br&&outer.root.primary.sequence==c.sequence;
+ let value=match safe{Some(n)=>n.to_string(),None=>"null".to_owned()};
+ println!("{{\"safe\":{{\"ok\":{},\"value\":{}}},\"raw\":{{\"ok\":{},\"word\":{}}},\"safe_trace\":{},\"raw_trace\":{},\"unchanged_projected_input\":{}}}",safe.is_some(),value,raw_ok,word,safe_trace,raw_trace,same);
+}
