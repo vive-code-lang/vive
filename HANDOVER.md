@@ -57,7 +57,8 @@ helpers in the working tree. The independently frozen packet remains at
 [surface/tests/collections/counted/modules/RESULTS.md](surface/tests/collections/counted/modules/RESULTS.md).
 Actual provider/Core admission, 16 Reference and 32 native observations pass for
 inline/shared lowering and `-O0`/`-O2`. 15 new and106 affected component methods pass in both Python modes;77 unit
-methods and paired draft105/contract116 static checks pass. Publication is next. Core code/ABI and its source lock are
+methods and paired draft105/contract116 static checks pass. Published at
+`d36dad45a`;246 raw evidence files download/restore exactly and saved rows pass. Core code/ABI and its source lock are
 unchanged. Preserve original diagnostic predictions and reviewed corrections.
 
 The preceding implementation `b7fb1af52` adds private historical inspection
@@ -85,7 +86,8 @@ facts, whole-agent minimum2× costs and full deployment parity remain open.
 
 CountOpaqueCompiler finished the private implementation and CountOpaqueTests
 finished independent behavior checks. Root integrates, runs final regressions,
-updates specs and publishes #330 on main. Root checks Discord periodically;
+published #330 on main and verified its evidence restore. Continue the next
+useful S1/S2 composition gap from the existing plan. Root checks Discord periodically;
 there is no running continuous watcher or shared Git hold.
 
 ## 7. Next step and remaining roadmap
@@ -94,10 +96,10 @@ there is no running continuous watcher or shared Git hold.
 Git and read `/home/shahzad/~~/vive/surface/tests/collections/counted/modules/CHECKPOINT.md`.
 Read relevant project-board history before touching shared interfaces.
 
-Then finish #330's focused publication. The three compiler files now preserve
+The #330 focused implementation is published at `d36dad45a`. The three compiler files now preserve
 complete module partitions and admit only defining-module count helpers. Native
-histories pass; final component/spec checks and source-only diagnostic corrections
-remain to finish. Keep source expectations independent and save the actual first
+histories and final component/spec checks pass; diagnostic-precedence corrections
+and first failures are preserved in its evidence release. Keep source expectations independent and save the actual first
 failures. VC-002/004/012 and S-ITER-002/S-MODULE-005 were reviewed; contract116
 adds Surface admission without a Core ABI/source-lock change.
 

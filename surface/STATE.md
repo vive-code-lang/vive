@@ -21,7 +21,8 @@ checks, not timing/token measurements or a native correctness theorem.
 
 Focused tests pass:15 new methods and106 affected regressions in normal/optimized
 Python, plus77 scalar/parser unit methods. Both draft105/contract116 editions
-generate and pass static checks. Finish focused publication. Core instruction/ABI/source-lock changes are unnecessary. Next
+generate and pass static checks. Published at `d36dad45a`; all246 raw evidence
+files download/restore exactly and saved observations match the frozen packet. Core instruction/ABI/source-lock changes are unnecessary. Next
 continue useful bounded language composition; the unfinished public custody
 route below remains a separate tooling task, not a prerequisite to every
 language feature. Minimum 2× whole-agent efficiency remains open.

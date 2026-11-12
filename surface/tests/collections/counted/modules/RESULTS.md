@@ -51,3 +51,21 @@ The feature does not admit importer-defined owner/count loops, several resource
 families/providers, failure scopes, private operation units, host/span/projection
 mixtures, stored owning outcomes or owner-returning Surface bodies. It establishes
 no native theorem, performance/size win or minimum2× whole-agent result.
+
+Raw receipts, original harness versions and first failures are in the private
+[evidence release](https://github.com/vive-code-lang/vive/releases/download/evidence-2026-11-05/surface-count-opaque-20261112.tar.gz).
+The catalog's `count-opaque` group restores all246 files; downloaded bytes were
+compared with the originals and its saved16 Reference/32 native rows were checked
+again against the frozen expectations, without re-executing targets:
+
+```sh
+python3 scripts/artifacts.py restore count-opaque --from release
+```
+
+The implementation and maintained checks are published at
+[`d36dad45a`](https://github.com/vive-code-lang/vive/commit/d36dad45a0efd048d2ae73be5e4b3329484d8a13).
+This release contains the original development-run compiler patch and the later
+priority-only regression fix separately; it does not relabel the dirty run as a
+new execution at that commit. No Rust build outputs were created; all own native
+replay binaries were retired. The shared2GiB Core Lean cache is deliberately
+retained for current development.

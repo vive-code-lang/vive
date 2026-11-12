@@ -1164,5 +1164,16 @@
       "source_revision": "9b3d24229e0d39a2ba6425022acca397ff1d819a",
       "tag": "evidence-2026-11-05"
     }
+  ],
+  "count-opaque": [
+    {
+      "asset": "surface-count-opaque-20261112.tar.gz",
+      "bytes": 562005,
+      "directory": ".research-cache/evidence/pattern-in-scope/count-opaque-20261112",
+      "inventory": "docs/artifacts/inventories/count-opaque-20261112.json",
+      "restore_format": "evidence-cache-v1",
+      "source_revision": "c2f6ae7c970e93dd6b30d94112d42a7da6678215",
+      "tag": "evidence-2026-11-05"
+    }
   ]
 }

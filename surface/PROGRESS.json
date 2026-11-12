@@ -583,12 +583,12 @@
       "Broader resource/concurrency/host/native and complete deployment guarantees remain separate gates.",
       "Normal public promotion must use owned Git per-body/interface observations, preserving exact-byte association and selected Git/runtime trust; no custom normal identity algorithm."
     ],
-    "status": "#330 implementation and bounded behavior gates pass; publishing focused language change.",
-    "published_checkpoint": "b7fb1af5244e62de4bea559049e8ae4617756ad7",
+    "status": "#330 published; finite opaque-helper count integration complete; continuing S1/S2 language composition.",
+    "published_checkpoint": "d36dad45a0efd048d2ae73be5e4b3329484d8a13",
     "summary": "Real four-call inspection join and136-file retention are complete. Immutable evidence and bounded historical capsule code pass component controls: original9 pre-code methods plus3 post-review durability methods,56 refusal records and130 focused methods per Python mode. Storage/sync/reopen controls remain simulated. Real storage, actual inspection-to-capsule, public installation/CLI and full agent costs remain open.",
     "next_design": "surface/PLAN.md",
     "next": [
-      "Finish #330 regressions and paired draft105/contract116, then publish a focused language change",
+      "Select the next useful S1/S2 composition gap with independent cases before implementation",
       "Continue useful bounded S1/S2 language composition; preserve independent behavior and full Surface/Core/native gates",
       "Keep #307 real storage/inspection/public installation/cost gates open; do not repeat completed earlier cohorts"
     ],
@@ -1007,9 +1007,10 @@
       "issue": "https://github.com/vive-code-lang/vive/issues/330",
       "case_commit": "e82c65bd2847c635c6aabcec45a7406554c59aa2",
       "packet": "surface/tests/collections/counted/modules/README.md",
-      "implementation": "implemented in working tree; complete linked partitions revalidated",
+      "implementation": "published d36dad45a; complete linked partitions revalidated",
       "execution": "15 new methods and106 affected regressions per normal/optimized Python;77 unit methods;16 Reference/32 native observations;paired specs pass",
-      "roles": "CountOpaqueCompiler and CountOpaqueTests completed private work; Root integrates; periodic board checks"
+      "roles": "CountOpaqueCompiler and CountOpaqueTests completed private work; Root integrates; periodic board checks",
+      "retention": "count-opaque catalog group:246 files downloaded and byte-compared; saved16 Reference/32 native observations match frozen expectations"
     }
   },
   "history": {
