@@ -1,0 +1,15 @@
+import ../../../../core/std/checked_word.vive
+
+proc left in val data:word val count:word result?:word ok = result err =
+  call word_shift_left_exact data count result ?
+  return ok
+end
+
+proc keep in val data:word result?:word ok = result err =
+  locals count:word
+  le 2 data ?
+  le data 17 ?
+  set count 0
+  call word_shift_left_exact data count result ?
+  return ok
+end

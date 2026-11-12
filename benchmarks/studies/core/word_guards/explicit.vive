@@ -1,0 +1,7 @@
+module word_client;
+pub domain Word=0..18446744073709551615;
+pub sum Reply { Err, Ok(Word) }
+word_shift_left_exact(data:Word,count:Word)->Reply;
+pub safe(data:Word,count:Word)->Reply {
+  return word_shift_left_exact(data,count);
+}

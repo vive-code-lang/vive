@@ -12,6 +12,11 @@ Resource libraries use named imports. `channel` supplies FIFO endpoints, `public
 
 Packed byte-string keys store eight bytes per word. Their structural order matches lexicographic byte order, including proper prefixes with zero trailers. Construction accepts a borrowed byte subrange. Indexing and prefix checks can inspect a resident key through a scoped reference. [API and prefix scans](../bench/packed-bytes/README.md)
 
+`word_shift_left_exact(data, count, result)` returns the exact unsigned left shift
+or refuses without publishing a result. Counts of 64 or more refuse even for
+zero data. The caller can apply its own domain limits after success.
+[Core procedure](checked_word.vive)
+
 `word_round_mask` computes `(value + mask) & ~mask` for two unsigned words and refuses sums above `UINT64_MAX`. An alignment of 5 uses mask 4, so input 7 produces 11. Both FFmpeg’s sample and frame layouts use this mask rule. [Source](word_align.vive) · [128-bit reference](../bench/word-align/check.c)
 
 `i64_to_f64` interprets all 64 bits of a word as a two’s-complement integer and returns the nearest binary64 value, with ties going to the even significand. Integer zero produces +0. Modular subtraction gives the exact magnitude even for `INT64_MIN`. A caller with a narrower signed input first sign-extends it to 64 bits. Native calls use the existing IEEE export and floating-point environment requirements. [Source](int_float.vive) · [Bit-exact checks](../bench/ieee/signed64/check.py) · [IEEE execution profile](../design/ieee/README.md)
