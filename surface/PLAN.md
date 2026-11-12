@@ -74,6 +74,16 @@ correctness/full-flow checks during work and batch broader evidence/audits at
 stable milestones. Minimum 2× whole-agent efficiency and full deployment parity
 remain open; syntax savings alone do not satisfy them.
 
+## Next numeric slice
+
+The [full-word candidate contract](tests/numeric/full-word/CONTRACT.md) selects
+nonnegative named domains through the existing unsigned Core transport, with
+explicit carry/high-product checks and exact agent-tool JSON. Keep proven narrow
+lowering unchanged and retain current count/adapter/capacity limits. Freeze
+independent boundary values and lossless JavaScript/API/context/editor/CLI controls
+before code. [Source review and rationale](../docs/research/full-word-checked-arithmetic.md)
+identify existing Core machinery; no wider admission or performance claim follows.
+
 ## Retained qualification history
 
 The [registered E05 maintenance diagnostic](authoring/resources/maintenance/results/STUDY-01.md)
