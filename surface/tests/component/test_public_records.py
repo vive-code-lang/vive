@@ -18,6 +18,7 @@ from surface.tools import context
 
 ROOT = Path(__file__).resolve().parents[3]
 PACKET = ROOT / 'surface/tests/records/public'
+INFORMED = PACKET / 'informed'
 
 
 def fixture(row, cases):
@@ -167,6 +168,21 @@ class PublicRecords(unittest.TestCase):
             self.assertNotIn('shapes.Hidden', view['records'])
             self.assertNotIn('shapes.hidden', view['functions'])
             self.assertIsInstance(json.dumps(view), str)
+
+
+    def test_informed_direct_public_helper_result_projections_remain_scalar(self):
+        files = fixture(self.cases['accepted'][0], self.cases)
+        files['source.vive'] = (INFORMED / 'direct-projections.vive').read_text()
+        self.assertNotIn('record ', files['source.vive'])
+        with self.checked(files) as checked:
+            self.assertEqual(checked.api('run'), scalar_api())
+            for emit in (lambda: Emitter(checked).program_export('run'), lambda: emit_shared(checked, 'run')):
+                core, mapping = emit()
+                self.assertTrue(core)
+                self.assertTrue(mapping)
+                self.assertEqual({row['source'] for row in mapping if row.get('source')},
+                                 {'source.vive', 'shapes.vive'})
+
 
 
 if __name__ == '__main__':

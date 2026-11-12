@@ -1,0 +1,10 @@
+module application;
+import shapes as sh;
+pub run(n:sh.Wide,flag:Bool)->sh.Wide {
+    value := sh.make(n,flag);
+    first := sh.copy(value).left;
+    second := sh.wrap(value).item.left;
+    if first != second { return 0; }
+    if flag { return sh.Wide(first) + 1; }
+    return sh.Wide(second);
+}

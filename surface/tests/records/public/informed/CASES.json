@@ -1,0 +1,22 @@
+{
+  "status": "separate informed Source control selected by Root before implementation feedback; execution UNRUN",
+  "files": {
+    "source.vive": "direct-projections.vive",
+    "shapes.vive": "../packet/shapes.vive"
+  },
+  "reused_from": "surface/tests/records/CASES.json#B02-snapshot-ready",
+  "inputs": [
+    7,
+    1
+  ],
+  "expected": {
+    "status": "returned",
+    "value": 8,
+    "physical_output": 8
+  },
+  "meaning": "both imported helper-result scalar projections execute; any differing count reports0; otherwise existing n+flag policy",
+  "limits": [
+    "ordinary readonly expression projection only; no method/host/record declaration in importer",
+    "one existing B02 value replay, not new independent numeric history"
+  ]
+}
