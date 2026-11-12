@@ -63,8 +63,8 @@ No runtime failures, production repairs or oracle changes were needed.
 [Runtime](runtime.py), [observer](observer.rs.in) and [saved reader](review_saved.py)
 keep execution distinct from retained-data inspection. Portable path edits after
 the original run add no fresh qualification. Exact working implementation/harness
-diff, per-phase producers, inputs, Core/C/Rust and reports remain local for the
-next stable evidence batch. Saved reports pass normal/optimized Python; altered
+diff, per-phase producers, inputs, Core/C/Rust and reports are retained in the
+[verified release packet](EVIDENCE-20261112.md). Saved reports pass normal/optimized Python; altered
 values, partial-init traces and missing rows refuse in both modes.
 
 All 60 owned native outputs were retired: 112,827,760 summed logical bytes;

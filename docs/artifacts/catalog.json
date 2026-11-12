@@ -1306,5 +1306,15 @@
       "restore_format": "evidence-cache-v1",
       "tag": "evidence-2026-11-05"
     }
+  ],
+  "indexed-captures": [
+    {
+      "asset": "surface-indexed-captures-20261112.tar.gz",
+      "bytes": 3030668,
+      "directory": ".research-cache/evidence/pattern-in-scope/indexed-captures-20261112",
+      "inventory": "docs/artifacts/inventories/indexed-captures-20261112.json",
+      "restore_format": "evidence-cache-v1",
+      "tag": "evidence-2026-11-05"
+    }
   ]
 }
