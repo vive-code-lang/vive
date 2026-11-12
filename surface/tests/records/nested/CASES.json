@@ -1,0 +1,289 @@
+{
+  "schema": "nested-private-record-proposal/1",
+  "status": "source-reasoned proposal; Root adoption pending; all execution UNRUN",
+  "entry": "run",
+  "accepted": [
+    {
+      "id": "P01-nested-snapshots",
+      "files": {
+        "source.vive": "nestedlib.vive"
+      }
+    },
+    {
+      "id": "P02-acyclic-forward-reference",
+      "files": {
+        "source.vive": "forward.vive"
+      }
+    },
+    {
+      "id": "P03-public-scalar-module-wrapper",
+      "files": {
+        "source.vive": "client.vive",
+        "nestedlib.vive": "nestedlib.vive"
+      }
+    }
+  ],
+  "behaviors": [
+    {
+      "id": "B01-zero",
+      "accepted": "P01-nested-snapshots",
+      "inputs": [
+        0,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 1,
+        "physical_output": 1
+      }
+    },
+    {
+      "id": "B02-ready-snapshots",
+      "accepted": "P01-nested-snapshots",
+      "inputs": [
+        7,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 16,
+        "physical_output": 16
+      }
+    },
+    {
+      "id": "B03-not-ready-snapshots",
+      "accepted": "P01-nested-snapshots",
+      "inputs": [
+        7,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 15,
+        "physical_output": 15
+      }
+    },
+    {
+      "id": "B04-upper-bound",
+      "accepted": "P01-nested-snapshots",
+      "inputs": [
+        17,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 36,
+        "physical_output": 36
+      }
+    },
+    {
+      "id": "B05-nested-construction-trap",
+      "accepted": "P01-nested-snapshots",
+      "inputs": [
+        18,
+        0
+      ],
+      "expected": {
+        "status": "trap",
+        "value": null,
+        "physical_output": 987654321
+      }
+    },
+    {
+      "id": "R01-forward-ready",
+      "accepted": "P02-acyclic-forward-reference",
+      "inputs": [
+        7,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 16,
+        "physical_output": 16
+      },
+      "reused_from": "B02-ready-snapshots; not a new independent value history"
+    },
+    {
+      "id": "R02-module-ready",
+      "accepted": "P03-public-scalar-module-wrapper",
+      "inputs": [
+        7,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 16,
+        "physical_output": 16
+      },
+      "reused_from": "B02-ready-snapshots; not a new independent value history"
+    }
+  ],
+  "refused": [
+    {
+      "id": "N01-wrong-child-nominal",
+      "positive": "P01-nested-snapshots",
+      "file": "source.vive",
+      "replace_once": [
+        [
+          "record Unused { mark:Bool; }",
+          "record Unused { mark:Bool; }\nrecord Twin { value:Count; ready:Bool; }"
+        ],
+        [
+          "    original := Bundle(leaf,1);",
+          "    original := Bundle(Twin(Count(n),flag),1);"
+        ]
+      ],
+      "expected": {
+        "code": "S_TYPE",
+        "reason": "equal-shape Twin cannot replace Leaf in Bundle"
+      }
+    },
+    {
+      "id": "N02-unused-direct-cycle",
+      "positive": "P01-nested-snapshots",
+      "file": "source.vive",
+      "append": "\nrecord Loop { next:Loop; }\n",
+      "expected": {
+        "code": "S_TYPE",
+        "reason": "recursive by-value record has no finite layout even when unused"
+      }
+    },
+    {
+      "id": "N03-unused-mutual-cycle",
+      "positive": "P01-nested-snapshots",
+      "file": "source.vive",
+      "append": "\nrecord First { next:Second; }\nrecord Second { next:First; }\n",
+      "expected": {
+        "code": "S_TYPE",
+        "reason": "closed nominal dependency graph must be acyclic; forward positive controls name resolution"
+      }
+    },
+    {
+      "id": "N04-nested-field-mutation",
+      "positive": "P01-nested-snapshots",
+      "file": "source.vive",
+      "replace_once": [
+        [
+          "    returned := snapshot(copied);",
+          "    returned := snapshot(copied);\n    returned.item.value = 0;"
+        ]
+      ],
+      "expected": {
+        "code": "S_UNSUPPORTED",
+        "reason": "nested projections are read-only; whole-record assignment remains available"
+      }
+    },
+    {
+      "id": "N05-unknown-nested-projection",
+      "positive": "P01-nested-snapshots",
+      "file": "source.vive",
+      "replace_once": [
+        [
+          "    if returned.item.ready { return total + 1; }",
+          "    if returned.item.absent { return total + 1; }"
+        ]
+      ],
+      "expected": {
+        "code": "S_TYPE",
+        "reason": "Leaf has no absent field"
+      }
+    },
+    {
+      "id": "N06-outcome-field-excluded",
+      "positive": "P01-nested-snapshots",
+      "file": "source.vive",
+      "append": "\nrecord OutcomeBox { value:Result[Count,Count]; }\n",
+      "expected": {
+        "code": "S_UNSUPPORTED",
+        "reason": "nested records do not admit outcome-valued fields in this scalar-only slice"
+      }
+    }
+  ],
+  "observer": "surface/tests/records/observer.c",
+  "abi": {
+    "inputs": [
+      "Wide",
+      "Bool"
+    ],
+    "word_outputs": 1,
+    "sentinel": 987654321
+  },
+  "context": {
+    "snapshot": {
+      "records": {
+        "Bundle": [
+          [
+            "item",
+            "Leaf"
+          ],
+          [
+            "bonus",
+            "Count"
+          ]
+        ],
+        "Leaf": [
+          [
+            "value",
+            "Count"
+          ],
+          [
+            "ready",
+            "Bool"
+          ]
+        ]
+      },
+      "domains": {
+        "Count": [
+          0,
+          17
+        ]
+      }
+    },
+    "expanded_run": {
+      "records": {
+        "Bundle": [
+          [
+            "item",
+            "Leaf"
+          ],
+          [
+            "bonus",
+            "Count"
+          ]
+        ],
+        "Leaf": [
+          [
+            "value",
+            "Count"
+          ],
+          [
+            "ready",
+            "Bool"
+          ]
+        ]
+      },
+      "domains": {
+        "Wide": [
+          0,
+          63
+        ],
+        "Count": [
+          0,
+          17
+        ]
+      },
+      "functions": [
+        "run",
+        "snapshot",
+        "extract"
+      ]
+    }
+  },
+  "limits": [
+    "closed acyclic private numeric/Bool/record products only; no permanent two-level cap",
+    "no outcomes/owners/loans/host/generic fields, field assignment or public record ABI",
+    "all proposed diagnostics pending Root adoption; values independent of implementation",
+    "module wrapper invokes existing public scalar interface; caller never names or transports private records",
+    "manual trap/sentinel does not establish constructor first-failing-site order"
+  ]
+}
