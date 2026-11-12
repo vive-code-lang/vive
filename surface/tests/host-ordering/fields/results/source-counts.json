@@ -1,0 +1,68 @@
+{
+  "schema": "ordering-fields-source-diagnostic/1",
+  "tokenizer": "0.12.0",
+  "pins": {
+    "candidate": {
+      "revision": "fa3af7ef2",
+      "path": "surface/tests/host-ordering/fields/candidate.vive"
+    },
+    "old_source": {
+      "revision": "871d511da16cdbb4324d32387585447828d2b322",
+      "path": "surface/tests/host-ordering/algorithm/source.vive"
+    },
+    "core_a": {
+      "revision": "7f190c8f6694c46f9f2cbb379a006c71e2e168bb",
+      "path": "surface/tests/host-ordering/algorithm/core-accessor-control.vive"
+    },
+    "provider": {
+      "revision": "c642f77a8de9e3138e9112d0a645eae759f83959",
+      "path": "surface/tests/host-ordering/algorithm/provider.vive"
+    },
+    "host": {
+      "revision": "062c7bfb846537c8f4d7c13666584d65e45c7fb6",
+      "path": "core/bench/defradb-ordering/host.vive"
+    }
+  },
+  "scope": "Exact per-file UTF8 token counts;Coreprimary prefix includes its import/comment/whole first procedure,not separately qualified standalone;fullCorefile has extraentry so loadedtotals unequal. Commonprovider+host charged once to both. No generatedCore baseline.",
+  "encodings": {
+    "cl100k_base": {
+      "counts": {
+        "candidate": 204,
+        "old_source": 529,
+        "core_a": 530,
+        "provider": 489,
+        "host": 447,
+        "core_primary_diagnostic": 423
+      },
+      "common": 936,
+      "candidate_plus_common": 1140,
+      "old_source_plus_common": 1465,
+      "core_full_plus_common_unequal_scope": 1466,
+      "core_primary_plus_common_diagnostic": 1359,
+      "primary_diagnostic_core_over_candidate": [
+        423,
+        204
+      ]
+    },
+    "o200k_base": {
+      "counts": {
+        "candidate": 206,
+        "old_source": 538,
+        "core_a": 534,
+        "provider": 490,
+        "host": 447,
+        "core_primary_diagnostic": 427
+      },
+      "common": 937,
+      "candidate_plus_common": 1143,
+      "old_source_plus_common": 1475,
+      "core_full_plus_common_unequal_scope": 1471,
+      "core_primary_plus_common_diagnostic": 1364,
+      "primary_diagnostic_core_over_candidate": [
+        427,
+        206
+      ]
+    }
+  },
+  "limits": "No minimum2x gate,whole-agent setup/teaching/tools/replies/repairs/failures,time,size ormodelsavings claim."
+}
