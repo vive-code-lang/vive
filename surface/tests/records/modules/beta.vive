@@ -1,0 +1,22 @@
+module beta;
+pub domain Wide = 0..63;
+domain Span = 0..17;
+domain Tiny = 0..0;
+record Pair { amount:Span; flip:Bool; }
+
+echo(value:Pair)->Pair {
+    saved := value;
+    value = Pair(0,false);
+    return saved;
+}
+
+pub run(n:Wide,flag:Bool)->Wide {
+    original := Pair(Span(n),flag);
+    copied := original;
+    original = Pair(0,false);
+    returned := echo(copied);
+    if returned.flip { return Wide(returned.amount) + 1; }
+    return Wide(returned.amount);
+}
+
+record Unused { mark:Bool; }

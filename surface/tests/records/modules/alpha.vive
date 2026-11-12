@@ -1,0 +1,22 @@
+module alpha;
+pub domain Wide = 0..63;
+domain Count = 0..17;
+domain Tiny = 0..0;
+record Pair { left:Count; ready:Bool; }
+
+echo(value:Pair)->Pair {
+    saved := value;
+    value = Pair(0,false);
+    return saved;
+}
+
+pub run(n:Wide,flag:Bool)->Wide {
+    original := Pair(Count(n),flag);
+    copied := original;
+    original = Pair(0,false);
+    returned := echo(copied);
+    if returned.ready { return Wide(returned.left) + 1; }
+    return Wide(returned.left);
+}
+
+record Unused { mark:Bool; }

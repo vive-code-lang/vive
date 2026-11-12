@@ -1,0 +1,352 @@
+{
+  "schema": "private-record-module-cases/1",
+  "status": "source-reasoned module proposal; execution UNRUN; runtime values explicitly reused",
+  "entry": "run",
+  "accepted": [
+    {
+      "id": "P01-private-record-library",
+      "files": {
+        "source.vive": "source.vive",
+        "alpha.vive": "alpha.vive"
+      }
+    },
+    {
+      "id": "P02-guard-library",
+      "files": {
+        "source.vive": "source.vive",
+        "alpha.vive": "alpha-guard.vive"
+      }
+    },
+    {
+      "id": "P03-four-field-library",
+      "files": {
+        "source.vive": "source.vive",
+        "alpha.vive": "alpha-four.vive"
+      }
+    },
+    {
+      "id": "P04-three-module-private-pair-collision",
+      "files": {
+        "source.vive": "source-collision.vive",
+        "alpha.vive": "alpha.vive",
+        "beta.vive": "beta.vive"
+      }
+    }
+  ],
+  "refused": [
+    {
+      "id": "N01-private-constructor",
+      "positive": "P01-private-record-library",
+      "file": "source.vive",
+      "replace_once": [
+        [
+          "{ return a.run(n,flag); }",
+          "{ hidden := a.Pair(0,false); return a.run(n,flag); }"
+        ]
+      ],
+      "expected": {
+        "code": "S_VISIBILITY",
+        "reason": "private constructor belongs to alpha"
+      }
+    },
+    {
+      "id": "N02-private-type-signature",
+      "positive": "P01-private-record-library",
+      "file": "source.vive",
+      "append": "\nprobe(value:a.Pair)->a.Wide { return 0; }\n",
+      "expected": {
+        "code": "S_VISIBILITY",
+        "reason": "importer cannot name alpha private record even in private signature"
+      }
+    },
+    {
+      "id": "N03-private-helper",
+      "positive": "P01-private-record-library",
+      "file": "source.vive",
+      "replace_once": [
+        [
+          "{ return a.run(n,flag); }",
+          "{ hidden := a.echo(); return a.run(n,flag); }"
+        ]
+      ],
+      "expected": {
+        "code": "S_VISIBILITY",
+        "reason": "private helper must be inaccessible before argument checking"
+      }
+    },
+    {
+      "id": "N04-scalar-has-no-record-field",
+      "positive": "P01-private-record-library",
+      "file": "source.vive",
+      "replace_once": [
+        [
+          "{ return a.run(n,flag); }",
+          "{ value := a.run(n,flag); return value.left; }"
+        ]
+      ],
+      "expected": {
+        "code": "S_TYPE",
+        "reason": "public wrapper returns scalar, not hidden record"
+      }
+    }
+  ],
+  "behaviors": [
+    {
+      "id": "B01-empty-values",
+      "source": "source.vive",
+      "inputs": [
+        0,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 0,
+        "physical_output": 0
+      },
+      "accepted": "P01-private-record-library",
+      "reused_from": "surface/tests/records/CASES.json#B01-empty-values"
+    },
+    {
+      "id": "B02-snapshot-ready",
+      "source": "source.vive",
+      "inputs": [
+        7,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 8,
+        "physical_output": 8
+      },
+      "accepted": "P01-private-record-library",
+      "reused_from": "surface/tests/records/CASES.json#B02-snapshot-ready"
+    },
+    {
+      "id": "B03-snapshot-not-ready",
+      "source": "source.vive",
+      "inputs": [
+        7,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 7,
+        "physical_output": 7
+      },
+      "accepted": "P01-private-record-library",
+      "reused_from": "surface/tests/records/CASES.json#B03-snapshot-not-ready"
+    },
+    {
+      "id": "B04-count-boundary",
+      "source": "source.vive",
+      "inputs": [
+        17,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 18,
+        "physical_output": 18
+      },
+      "accepted": "P01-private-record-library",
+      "reused_from": "surface/tests/records/CASES.json#B04-count-boundary"
+    },
+    {
+      "id": "B05-constructor-narrowing-trap",
+      "source": "source.vive",
+      "inputs": [
+        18,
+        0
+      ],
+      "expected": {
+        "status": "trap",
+        "value": null,
+        "physical_output": 987654321
+      },
+      "first_failure": "argument1 Count(n) in run",
+      "ordering_observation": "requires first-failing-site Source/Core observation; native failure alone insufficient",
+      "accepted": "P01-private-record-library",
+      "reused_from": "surface/tests/records/CASES.json#B05-constructor-narrowing-trap"
+    },
+    {
+      "id": "B06-first-argument-precedes-second-guard",
+      "source": "argument-order.vive",
+      "inputs": [
+        18,
+        1
+      ],
+      "expected": {
+        "status": "trap",
+        "value": null,
+        "physical_output": 987654321
+      },
+      "first_failure": "argument1 Count(n) in run; checked_ready must not begin",
+      "ordering_observation": "requires first-failing-site Source/Core observation; native failure alone insufficient",
+      "accepted": "P02-guard-library",
+      "reused_from": "surface/tests/records/CASES.json#B06-first-argument-precedes-second-guard"
+    },
+    {
+      "id": "B07-second-argument-guard",
+      "source": "argument-order.vive",
+      "inputs": [
+        3,
+        1
+      ],
+      "expected": {
+        "status": "trap",
+        "value": null,
+        "physical_output": 987654321
+      },
+      "first_failure": "argument2 checked_ready -> Tiny(n), after successful Count(n)",
+      "ordering_observation": "requires first-failing-site Source/Core observation; native failure alone insufficient",
+      "accepted": "P02-guard-library",
+      "reused_from": "surface/tests/records/CASES.json#B07-second-argument-guard"
+    },
+    {
+      "id": "B08-both-constructor-guards-pass",
+      "source": "argument-order.vive",
+      "inputs": [
+        0,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 1,
+        "physical_output": 1
+      },
+      "accepted": "P02-guard-library",
+      "reused_from": "surface/tests/records/CASES.json#B08-both-constructor-guards-pass"
+    },
+    {
+      "id": "B09-four-fields-false",
+      "source": "four-fields.vive",
+      "inputs": [
+        7,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 10,
+        "physical_output": 10
+      },
+      "accepted": "P03-four-field-library",
+      "reused_from": "surface/tests/records/CASES.json#B09-four-fields-false"
+    },
+    {
+      "id": "B10-four-fields-true",
+      "source": "four-fields.vive",
+      "inputs": [
+        7,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 12,
+        "physical_output": 12
+      },
+      "accepted": "P03-four-field-library",
+      "reused_from": "surface/tests/records/CASES.json#B10-four-fields-true"
+    },
+    {
+      "id": "B11-four-fields-boundary",
+      "source": "four-fields.vive",
+      "inputs": [
+        17,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 22,
+        "physical_output": 22
+      },
+      "accepted": "P03-four-field-library",
+      "reused_from": "surface/tests/records/CASES.json#B11-four-fields-boundary"
+    },
+    {
+      "id": "M01-collision-reused-ready",
+      "source": "source.vive",
+      "inputs": [
+        7,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 8,
+        "physical_output": 8
+      },
+      "accepted": "P04-three-module-private-pair-collision",
+      "reused_from": "surface/tests/records/CASES.json#B02-snapshot-ready"
+    }
+  ],
+  "abi": {
+    "inputs": [
+      "n:Wide",
+      "flag:Bool"
+    ],
+    "outputs": [
+      "Wide"
+    ],
+    "word_outputs": 1,
+    "sentinel": 987654321,
+    "trap": "no output publication"
+  },
+  "observer": "surface/tests/records/observer.c",
+  "context": {
+    "alpha.echo": {
+      "records": {
+        "alpha.Pair": [
+          [
+            "left",
+            "alpha.Count"
+          ],
+          [
+            "ready",
+            "Bool"
+          ]
+        ]
+      },
+      "domains": {
+        "alpha.Count": [
+          0,
+          17
+        ]
+      }
+    },
+    "beta.echo": {
+      "records": {
+        "beta.Pair": [
+          [
+            "amount",
+            "beta.Span"
+          ],
+          [
+            "flip",
+            "Bool"
+          ]
+        ]
+      },
+      "domains": {
+        "beta.Span": [
+          0,
+          17
+        ]
+      }
+    }
+  },
+  "revision_edit": {
+    "file": "alpha.vive",
+    "replace_once": [
+      "record Unused { mark:Bool; }",
+      "record Unused { changed:Bool; }"
+    ],
+    "expected": "whole-module source/context revision changes; public scalar API and selected record dependency closure unchanged"
+  },
+  "limits": [
+    "private records/constructors/helpers only, public scalar wrappers; no public record signatures/ABI",
+    "two-module primary plus one three-module collision graph; no local-shadow/import ambiguity feature",
+    "no owners/loans/host/nested/generic/field mutation/imported record transport",
+    "eleven original histories plus one explicitly reused collision row, no new independent numeric histories",
+    "first-failing-guard qualification remains open; native false/sentinel not order proof",
+    "proposed diagnostic codes require Root contract adoption before implementation"
+  ]
+}

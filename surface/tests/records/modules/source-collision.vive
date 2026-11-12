@@ -1,0 +1,9 @@
+module application;
+import alpha as a;
+import beta as b;
+pub run(n:a.Wide,flag:Bool)->a.Wide {
+    first := a.run(n,flag);
+    second := b.run(b.Wide(n),flag);
+    if first == a.Wide(second) { return first; }
+    return 0;
+}
