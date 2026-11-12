@@ -1,0 +1,34 @@
+{
+  "schema": "record-patterns-informed-using/1",
+  "chronology": "Separate Root-selected admission controls before implementation feedback; not original sixteen runtime rows or ten refusals. UNRUN by independent author.",
+  "provider": {
+    "core_library": "surface/tests/pattern-in-scope/provider.vive",
+    "capture": "docs/research/results/surface-count-resource/prerequisites.json.gz",
+    "command_label": "legacy-provider-snapshot",
+    "json_field": "interface",
+    "fresh_provider_admission": false
+  },
+  "cases": [
+    {
+      "id": "scalar-pattern-unrelated-record",
+      "source": "scalar-unrelated-record.vive",
+      "provider": true,
+      "expected": "admitted",
+      "reason": "Exact existing scalar Result pattern and retained Reader lifecycle; unrelated private Pair declaration must not change payload profile."
+    },
+    {
+      "id": "record-pattern-in-using",
+      "source": "record-payload-in-using.vive",
+      "provider": true,
+      "expected": {
+        "code": "S_SCOPE"
+      },
+      "reason": "One actual Result[Pair,Code] pattern while Reader owned in mixed using function. Pure helper avoids altering provider declarations or introducing extra pattern statements."
+    }
+  ],
+  "limits": [
+    "Source admission only; no new runtime or resource/helper transport claim",
+    "Reader metadata is retained capture, not fresh provider execution",
+    "No using/resource composition widening is authorized"
+  ]
+}
