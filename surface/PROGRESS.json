@@ -603,9 +603,9 @@
       "Broader resource/concurrency/host/native and complete deployment guarantees remain separate gates.",
       "Normal public promotion must use owned Git per-body/interface observations, preserving exact-byte association and selected Git/runtime trust; no custom normal identity algorithm."
     ],
-    "status": "Checked host slice paths published;host text comparison inputs in progress",
-    "published_checkpoint": "8db2765a4cd531c6864d7b9c64d8fe0a90cce3f1",
-    "summary": "Bounded one-hop/nested/indexed host scalar paths,copyable values and earlier resource/collection connectors have finite Source/Core/Reference/native evidence;broader language/cost gates remain open.",
+    "status": "Checked host text published;actual ordering field composition inputs in progress",
+    "published_checkpoint": "c7db4d1a6e1a5f8f25ab07ccc5d684c59dfec1c6",
+    "summary": "Bounded host scalar/text paths and earlier copyable/resource/collection connectors have finite full-flow evidence;actual ordering policy composition and broader language/whole-agent gates remain open.",
     "next_design": "surface/PLAN.md",
     "next": "Publish checked host text comparison,then qualify an actual Source-owned ordering policy with explicit callback/error boundaries and matched independent behavior.",
     "qualified_code_checkpoint": "2b1c6898e07a044fd93dc64ef34be2336d3194f0",
@@ -1263,7 +1263,7 @@
     "host_text_candidate": {
       "issue": "https://github.com/vive-code-lang/vive/issues/351",
       "contract": "053acda42",
-      "status": "finite Source/Core/Reference/native gate passed;paired spec integration",
+      "status": "implemented/publishedc7db4d1a6;Core unchanged",
       "scope": "Direct ==/!= two checked host text paths;one host-record index plus optional terminal text index peroperand only;left before right and combined cleanup;exactUTF8 no normalization",
       "limits": "No publicText/literals/storage/aliases/childactuals/escape/resources,purity/cache/default/ABI/fullorderingparityclaim",
       "sources": "922fefd10",
@@ -1280,7 +1280,15 @@
         "builds": 30
       },
       "transport_issue": "https://github.com/vive-code-lang/vive/issues/352;pairedescapes vsdirectUTF8 probe retainedcfada8621;inputtapeonly workaround",
-      "retention": "Exact producers/first surrogate failure/native bindings/reports retained locally for nextstablebatch"
+      "retention": "surface/tests/host-fields/text/EVIDENCE-20261112.md:182 release members/archive/download/restore bytes+modes verified;original/restored-Oinspection passes;Boolfalse-to-trap corruption refuses",
+      "cleanup": "60 owned native outputs removed;113298136 logical bytes"
+    },
+    "ordering_field_candidate": {
+      "contract": "surface/tests/host-ordering/fields/CONTRACT.md",
+      "source_freeze": "fa3af7ef2",
+      "status": "Sources/contract frozen;original36 stable behavior mapping pending;no execution",
+      "scope": "Same publicReplyCode/roots and exact original stable36expectations,plainSourcefieldpaths/Countloop,noCoregetterprototypes",
+      "limits": "Repeatedcallbacks vsCoreprefetch,directget/domaintrap vsoldordinaryErr0/controlledprovider distinctions retained;no fullparity/sourcecost/wholeagentclaim"
     }
   },
   "history": {

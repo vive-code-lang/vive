@@ -60,7 +60,7 @@ separate empty input regions. No emoji/byte assertion was removed.
 The maintained [runtime](runtime.py) and [observer](observer.rs.in) have path-only
 portability edits after qualification. Exact producers/templates, first failure,
 working bases, generated Core/C/Rust, companions/diffs, tapes/outputs and reports
-remain local for the next stable evidence batch. This is finite development
+are retained in the [verified release packet](EVIDENCE-20261112.md). This is finite development
 evidence, not fresh clean-source/tool qualification.
 
 All 60 owned native outputs were retired: 113,298,136 summed logical file bytes;

@@ -45,7 +45,8 @@ Static and dynamic counts are recorded in that guide. A same-path getter can
 return alpha/beta, so spelling is not an identity/purity/cache fact. Unequal is
 successful false; right-path failure settles the retained left handles.
 
-Next qualify an actual Source-owned ordering policy using the delivered primitives,
+Next qualify the [frozen direct-field ordering policy](tests/host-ordering/fields/CONTRACT.md)
+at `fa3af7ef2` using the delivered primitives,
 with independent outcomes and explicit callback/error semantics. Do not equate
 repeated Source paths with Core prefetched slices or assume getter purity. Full
 ordering replacement, public Text and broad traversal remain separate.
@@ -68,6 +69,8 @@ rerun completed historical qualifications merely because old notes say â€œnextâ€
   exact download/restore and saved inspection verified.
 - [Direction/nested-path packet](tests/host-fields/paths/EVIDENCE-20261112.md):410
   verified members; original/restored saved inspection and corruption refusal.
+- [Text packet](tests/host-fields/text/EVIDENCE-20261112.md):182 verified members;
+  saved manual-row inspection preserves successful false versus trap.
 - [Slice packet](tests/host-fields/slices/EVIDENCE-20261112.md):270 verified
   members and saved manual-row inspection/corruption refusal. Its
   [saved reader](tests/host-fields/slices/review_saved.py) checks manual values and
