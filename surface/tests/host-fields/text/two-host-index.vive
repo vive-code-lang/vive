@@ -1,0 +1,4 @@
+module text_two_host_indices;
+pub run(view forest:host Forest)->Bool {
+    return forest.groups[0].members[0].name == forest.groups[0].members[0].name;
+}

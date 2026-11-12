@@ -80,3 +80,7 @@ bad_left:
   clear left_fields
   return err
 end
+
+# Actual unused schemas for rejecting two host-record indices in text context.
+host Forest groups:slice.Grouped
+host Grouped members:slice.IndexField

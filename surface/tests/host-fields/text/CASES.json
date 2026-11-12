@@ -1,0 +1,349 @@
+{
+  "schema": "host-text-comparisons/1",
+  "status": "independent manual input freeze; new Sources/Core/native execution UNRUN",
+  "contract": "CONTRACT.md at053acda42",
+  "main_source_freeze": "922fefd10",
+  "provider": "provider.vive",
+  "entries": {
+    "run": {
+      "roots": ["Order", "Index"],
+      "parameters": ["order", "index", "i", "j"],
+      "core": "core_run"
+    },
+    "different": {
+      "roots": ["Order", "Index"],
+      "parameters": ["order", "index", "i", "j"],
+      "core": "core_different"
+    },
+    "same": {
+      "roots": ["Order", "Index"],
+      "parameters": ["order", "index", "i", "j"],
+      "core": "core_same"
+    }
+  },
+  "domains": {
+    "Wide": [
+      0,
+      63
+    ],
+    "Pos": [
+      0,
+      3
+    ],
+    "Nonzero": [
+      1,
+      1
+    ]
+  },
+  "api": {
+    "profile": "scalar-0-readonly-host",
+    "parameters": [
+      ["order", {"host": "Order"}],
+      ["index", {"host": "Index"}],
+      ["i", "Wide"],
+      ["j", "Wide"]
+    ],
+    "result": "Bool",
+    "access": {
+      "order": "view",
+      "index": "view"
+    },
+    "selected_domains": {
+      "Wide": [0, 63]
+    },
+    "selected_host_closure": [
+      "Order",
+      "Condition",
+      "Index",
+      "IndexField"
+    ]
+  },
+  "abi": "two whole host roots+two word inputs, one word Bool carrier (meaningful0/1); review actual public rawmarshal/output field index before observer. Some(0)/rawtrue0 is unequal success; None/rawfalse inactive0 is Trap. Caller-pointer sentinel inapplicable.",
+  "control_boundary": {
+    "Core": "handwritten same-comparison-accessor Core, not optimal direct-typed cost control",
+    "index": "specific disclosed Pos3 checks follow each receiver callback; not generic Source index-expression equivalence",
+    "error": "real accessor Err normalized by evaluated Nonzero(n-n) local thenreturnfalse; unused local guard must remain; no numeric-to-Bool conversion or successful fallback",
+    "comparison": "primitive exact str-eq only; no hidden eligibility algorithm; private decisionbit thencommonreversecleanup before publication"
+  },
+  "behaviors": [
+    {
+      "id": "T01-empty-equal",
+      "entry": "run",
+      "order": {"conditions": [{"fields": [""], "desc": false}]},
+      "index": {"fields": [{"name": "", "desc": false}]},
+      "inputs": [0, 0],
+      "expected": {"status": "returned", "value": 1},
+      "expected_reference": {"ok": true, "words": [1], "byte_regions": [[], []]},
+      "expected_callback_trace": ["Order.conditions", "Condition.fields", "Index.fields", "IndexField.name"],
+      "manual_reasoning": "both selected strings have zero bytes: true"
+    },
+    {
+      "id": "T02-ascii-equal",
+      "entry": "run",
+      "order": {"conditions": [{"fields": ["alpha"], "desc": false}]},
+      "index": {"fields": [{"name": "alpha", "desc": false}]},
+      "inputs": [0, 0],
+      "expected": {"status": "returned", "value": 1},
+      "expected_reference": {"ok": true, "words": [1], "byte_regions": [[97, 108, 112, 104, 97], [97, 108, 112, 104, 97]]},
+      "expected_callback_trace": ["Order.conditions", "Condition.fields", "Index.fields", "IndexField.name"],
+      "manual_reasoning": "identical five UTF8 bytes: true"
+    },
+    {
+      "id": "T03-prefix-different-length",
+      "entry": "run",
+      "order": {"conditions": [{"fields": ["alpha"], "desc": false}]},
+      "index": {"fields": [{"name": "alphabet", "desc": false}]},
+      "inputs": [0, 0],
+      "expected": {"status": "returned", "value": 0},
+      "expected_reference": {"ok": true, "words": [0], "byte_regions": [[97, 108, 112, 104, 97], [97, 108, 112, 104, 97, 98, 101, 116]]},
+      "expected_callback_trace": ["Order.conditions", "Condition.fields", "Index.fields", "IndexField.name"],
+      "manual_reasoning": "matching prefix is insufficient; successful false, not Trap"
+    },
+    {
+      "id": "T04-NUL-equal",
+      "entry": "run",
+      "order": {"conditions": [{"fields": ["a\u0000b"], "desc": false}]},
+      "index": {"fields": [{"name": "a\u0000b", "desc": false}]},
+      "inputs": [0, 0],
+      "expected": {"status": "returned", "value": 1},
+      "expected_reference": {"ok": true, "words": [1], "byte_regions": [[97, 0, 98], [97, 0, 98]]},
+      "expected_callback_trace": ["Order.conditions", "Condition.fields", "Index.fields", "IndexField.name"],
+      "manual_reasoning": "length-delimited equal bytes97,0,98: true"
+    },
+    {
+      "id": "T05-NUL-different-tail",
+      "entry": "run",
+      "order": {"conditions": [{"fields": ["a\u0000b"], "desc": false}]},
+      "index": {"fields": [{"name": "a\u0000c", "desc": false}]},
+      "inputs": [0, 0],
+      "expected": {"status": "returned", "value": 0},
+      "expected_reference": {"ok": true, "words": [0], "byte_regions": [[97, 0, 98], [97, 0, 99]]},
+      "expected_callback_trace": ["Order.conditions", "Condition.fields", "Index.fields", "IndexField.name"],
+      "manual_reasoning": "bytes after embeddedNUL differ98vs99: successful false"
+    },
+    {
+      "id": "T06-no-normalization",
+      "entry": "run",
+      "order": {"conditions": [{"fields": ["é"], "desc": false}]},
+      "index": {"fields": [{"name": "é", "desc": false}]},
+      "inputs": [0, 0],
+      "expected": {"status": "returned", "value": 0},
+      "expected_reference": {"ok": true, "words": [0], "byte_regions": [[195, 169], [101, 204, 129]]},
+      "expected_callback_trace": ["Order.conditions", "Condition.fields", "Index.fields", "IndexField.name"],
+      "manual_reasoning": "NFC c3a9 and NFD65cc81 differ; no Unicode normalization"
+    },
+    {
+      "id": "T07-Unicode-equal",
+      "entry": "run",
+      "order": {"conditions": [{"fields": ["🍋"], "desc": false}]},
+      "index": {"fields": [{"name": "🍋", "desc": false}]},
+      "inputs": [0, 0],
+      "expected": {"status": "returned", "value": 1},
+      "expected_reference": {"ok": true, "words": [1], "byte_regions": [[240, 159, 141, 139], [240, 159, 141, 139]]},
+      "expected_callback_trace": ["Order.conditions", "Condition.fields", "Index.fields", "IndexField.name"],
+      "manual_reasoning": "identical four-byte UTF8 lemon f09f8d8b: true"
+    },
+    {
+      "id": "T08-left-text-get-OOB",
+      "entry": "run",
+      "order": {"conditions": [{"fields": [], "desc": false}]},
+      "index": {"fields": [{"name": "x", "desc": false}]},
+      "inputs": [0, 0],
+      "expected": {"status": "trap", "value": null},
+      "expected_reference": {"ok": false, "words": [], "byte_regions": [[120]]},
+      "expected_callback_trace": ["Order.conditions", "Condition.fields"],
+      "manual_reasoning": "left hostget succeeds but terminal textget0 on empty path refuses; no right callback"
+    },
+    {
+      "id": "T09-right-host-get-OOB",
+      "entry": "run",
+      "order": {"conditions": [{"fields": ["a"], "desc": false}]},
+      "index": {"fields": []},
+      "inputs": [0, 0],
+      "expected": {"status": "trap", "value": null},
+      "expected_reference": {"ok": false, "words": [], "byte_regions": [[97]]},
+      "expected_callback_trace": ["Order.conditions", "Condition.fields", "Index.fields"],
+      "manual_reasoning": "completed left text must remain then settle when right get0 refuses"
+    },
+    {
+      "id": "T10-right-helper-trap",
+      "entry": "run",
+      "order": {"conditions": [{"fields": ["a"], "desc": false}]},
+      "index": {"fields": [{"name": "a", "desc": false}, {"name": "a", "desc": false}, {"name": "a", "desc": false}, {"name": "a", "desc": false}, {"name": "a", "desc": false}]},
+      "inputs": [0, 4],
+      "expected": {"status": "trap", "value": null},
+      "expected_reference": {"ok": false, "words": [], "byte_regions": [[97], [97], [97], [97], [97], [97]]},
+      "expected_callback_trace": ["Order.conditions", "Condition.fields", "Index.fields"],
+      "manual_reasoning": "left completes; right receiver callback occurs; Pos4 traps although get4 would be in bounds for five fields"
+    },
+    {
+      "id": "T11-skipped-comparison",
+      "entry": "run",
+      "order": {"conditions": []},
+      "index": {"fields": []},
+      "inputs": [63, 4],
+      "expected": {"status": "returned", "value": 0},
+      "expected_reference": {"ok": true, "words": [0], "byte_regions": []},
+      "expected_callback_trace": [],
+      "manual_reasoning": "selected skip returns successful false without any path/indexhelper reads"
+    },
+    {
+      "id": "T12-asymmetric-root-indices",
+      "entry": "run",
+      "order": {"conditions": [{"fields": ["wrong"], "desc": false}, {"fields": ["target"], "desc": false}]},
+      "index": {"fields": [{"name": "target", "desc": false}, {"name": "other", "desc": false}]},
+      "inputs": [1, 0],
+      "expected": {"status": "returned", "value": 1},
+      "expected_reference": {"ok": true, "words": [1], "byte_regions": [[119, 114, 111, 110, 103], [116, 97, 114, 103, 101, 116], [116, 97, 114, 103, 101, 116], [111, 116, 104, 101, 114]]},
+      "expected_callback_trace": ["Order.conditions", "Condition.fields", "Index.fields", "IndexField.name"],
+      "manual_reasoning": "left1/right0 equals target; either index-role swap produces unequal"
+    },
+    {
+      "id": "T13-not-equal-inverts-match",
+      "entry": "different",
+      "order": {"conditions": [{"fields": ["alpha"], "desc": false}]},
+      "index": {"fields": [{"name": "alpha", "desc": false}]},
+      "inputs": [0, 0],
+      "expected": {"status": "returned", "value": 0},
+      "expected_reference": {"ok": true, "words": [0], "byte_regions": [[97, 108, 112, 104, 97], [97, 108, 112, 104, 97]]},
+      "expected_callback_trace": ["Order.conditions", "Condition.fields", "Index.fields", "IndexField.name"],
+      "manual_reasoning": "same successful comparison asT02, != yields false"
+    },
+    {
+      "id": "T14-not-equal-inverts-NUL-miss",
+      "entry": "different",
+      "order": {"conditions": [{"fields": ["a\u0000b"], "desc": false}]},
+      "index": {"fields": [{"name": "a\u0000c", "desc": false}]},
+      "inputs": [0, 0],
+      "expected": {"status": "returned", "value": 1},
+      "expected_reference": {"ok": true, "words": [1], "byte_regions": [[97, 0, 98], [97, 0, 99]]},
+      "expected_callback_trace": ["Order.conditions", "Condition.fields", "Index.fields", "IndexField.name"],
+      "manual_reasoning": "same selected unequal bytes asT05, != yields true"
+    }
+  ],
+  "native_only_effect_controls": [
+    {
+      "id": "D01-no-reflexive-CSE",
+      "entry": "same",
+      "order": {"conditions": []},
+      "index": {"fields": [{"name": "alpha", "desc": false, "name_sequence": ["alpha", "beta"]}]},
+      "inputs": [0, 0],
+      "expected": {"status": "returned", "value": 0},
+      "expected_callback_trace": ["Index.fields", "IndexField.name=alpha", "Index.fields", "IndexField.name=beta"],
+      "manual_reasoning": "identical authored path must evaluate twice; two different retained stable backingstrings compare false. No Source/backend purity or identity equality assumption."
+    },
+    {
+      "id": "D02-retained-left-right-helper-trap",
+      "entry": "run",
+      "order": {"conditions": [{"fields": ["a"], "desc": false}]},
+      "index": {"fields": [{"name": "a", "desc": false}, {"name": "a", "desc": false}, {"name": "a", "desc": false}, {"name": "a", "desc": false}, {"name": "a", "desc": false}]},
+      "inputs": [0, 4],
+      "expected": {"status": "trap", "value": null},
+      "expected_reference": {"ok": false, "words": [], "byte_regions": [[97], [97], [97], [97], [97], [97]]},
+      "expected_callback_trace": ["Order.conditions", "Condition.fields", "Index.fields"],
+      "manual_reasoning": "left completes; right receiver callback occurs; Pos4 traps although get4 would be in bounds for five fields",
+      "replay": {"case": "T10-right-helper-trap", "scope": "same manual status/value, separate lawful native callback-history observation; not new independent semantic input"}
+    }
+  ],
+  "refused": [
+    {
+      "id": "N01-store-text",
+      "source": "candidate.vive",
+      "replace_once": [["    return order.conditions[position(i)].fields[0] == index.fields[position(j)].name;", "    text := order.conditions[position(i)].fields[0];\n    return false;"]],
+      "proposed_code": "S_UNSUPPORTED",
+      "status": "proposed diagnosis for Root adoption before implementation; author has not run compiler/Core"
+    },
+    {
+      "id": "N02-mixed-text-word",
+      "source": "candidate.vive",
+      "replace_once": [["    return order.conditions[position(i)].fields[0] == index.fields[position(j)].name;", "    return order.conditions[position(i)].fields[0] == j;"]],
+      "proposed_code": "S_TYPE",
+      "status": "proposed diagnosis for Root adoption before implementation; author has not run compiler/Core"
+    },
+    {
+      "id": "N03-Source-string-literal",
+      "source": "candidate.vive",
+      "replace_once": [["    return order.conditions[position(i)].fields[0] == index.fields[position(j)].name;", "    return order.conditions[position(i)].fields[0] == \"a\";"]],
+      "proposed_code": "S_SYNTAX",
+      "status": "proposed diagnosis for Root adoption before implementation; author has not run compiler/Core"
+    },
+    {
+      "id": "N04-ordered-text",
+      "source": "candidate.vive",
+      "replace_once": [["    return order.conditions[position(i)].fields[0] == index.fields[position(j)].name;", "    return order.conditions[position(i)].fields[0] < index.fields[position(j)].name;"]],
+      "proposed_code": "S_UNSUPPORTED",
+      "status": "proposed diagnosis for Root adoption before implementation; author has not run compiler/Core"
+    },
+    {
+      "id": "N05-scalar-text-index-fence",
+      "source": "candidate.vive",
+      "append": "\nscalar_text(view condition:host Condition)->Wide { return Wide(condition.fields[0]); }\n",
+      "proposed_code": "S_UNSUPPORTED",
+      "reason": "comparison-only profile must not weaken the prior scalar text-index exclusion",
+      "status": "proposed diagnosis for Root adoption before implementation; author has not run compiler/Core"
+    },
+    {
+      "id": "N06-two-host-indices",
+      "source": "two-host-index.vive",
+      "proposed_code": "S_UNSUPPORTED",
+      "reason": "both indexed elements are actual host records ending text; terminal-text allowance cannot legalize two host-record indices",
+      "status": "proposed diagnosis for Root adoption before implementation; author has not run compiler/Core"
+    },
+    {
+      "id": "N07-second-text-index",
+      "source": "candidate.vive",
+      "replace_once": [["    return order.conditions[position(i)].fields[0] == index.fields[position(j)].name;", "    return order.conditions[position(i)].fields[0][0] == index.fields[position(j)].name;"]],
+      "proposed_code": "S_UNSUPPORTED",
+      "status": "proposed diagnosis for Root adoption before implementation; author has not run compiler/Core"
+    },
+    {
+      "id": "N08-Bool-index",
+      "source": "candidate.vive",
+      "replace_once": [["    return order.conditions[position(i)].fields[0] == index.fields[position(j)].name;", "    return order.conditions[true].fields[0] == index.fields[position(j)].name;"]],
+      "proposed_code": "S_TYPE",
+      "status": "proposed diagnosis for Root adoption before implementation; author has not run compiler/Core"
+    },
+    {
+      "id": "N09-unanchored-index",
+      "source": "candidate.vive",
+      "append": "\nunresolved(view order:host Order,view index:host Index,k)->Bool { return order.conditions[k].fields[0] == index.fields[0].name; }\n",
+      "proposed_code": "S_INFERENCE",
+      "status": "proposed diagnosis for Root adoption before implementation; author has not run compiler/Core"
+    },
+    {
+      "id": "N10-overlarge-text-position",
+      "source": "candidate.vive",
+      "replace_once": [["    return order.conditions[position(i)].fields[0] == index.fields[position(j)].name;", "    return order.conditions[position(i)].fields[18446744073709551616] == index.fields[position(j)].name;"]],
+      "proposed_code": "S_CONSTANT",
+      "status": "proposed diagnosis for Root adoption before implementation; author has not run compiler/Core"
+    }
+  ],
+  "authority_controls": [
+    {
+      "id": "A01-missing-IndexField",
+      "source": "candidate.vive",
+      "mutation": "omit actual checked IndexField definition",
+      "proposed_code": "S_TYPE"
+    },
+    {
+      "id": "A02-malformed-Condition-marker",
+      "source": "candidate.vive",
+      "mutation": "Condition.hostView=1",
+      "proposed_code": "S_TYPE"
+    },
+    {
+      "id": "A03-wrong-leaf-kind",
+      "source": "candidate.vive",
+      "mutation": "IndexField.name kind becomes word; cannot guess text contract",
+      "proposed_code": "S_TYPE"
+    }
+  ],
+  "limits": [
+    "14manual decisions and2native callback cohorts;D02 explicitly replays T10 status/value with timing focus",
+    "byte_regions are independently encoded input UTF8 transcripts, not target-derived comparison decisions; empty strings forecast empty regions asdistinct entries",
+    "NUL Rust observer transport must use explicit UTF8 bytes→String or correct Rust escapes; JSON\\uXXXX is not valid Rust literal syntax",
+    "unchanged stored Rust fields do not imply stable callback returns;D01 chooses two different stable backingstrings through private Cell state",
+    "actual imported complete nominal host schemas; no Source Text type/literals/storage/alias/escape/resources or structural substitution",
+    "callback events/source sites are not physical native-load counts; no whole ordering/cost/speed/deployment/native theorem"
+  ]
+}
