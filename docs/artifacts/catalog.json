@@ -1296,5 +1296,15 @@
       "restore_format": "evidence-cache-v1",
       "tag": "evidence-2026-11-05"
     }
+  ],
+  "ordering-captured": [
+    {
+      "asset": "surface-ordering-captured-20261112.tar.gz",
+      "bytes": 3753264,
+      "directory": ".research-cache/evidence/pattern-in-scope/ordering-captured-20261112",
+      "inventory": "docs/artifacts/inventories/ordering-captured-20261112.json",
+      "restore_format": "evidence-cache-v1",
+      "tag": "evidence-2026-11-05"
+    }
   ]
 }

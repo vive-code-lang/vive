@@ -50,7 +50,7 @@ schedules differ. None of these counts establishes a matched whole-agent minimum
 
 [Runtime](runtime.py) and [saved inspection](review_saved.py) retain separate
 execution and offline checks. Exact per-phase producers, inputs, emitted Core,
-C/Rust, tapes and reports remain local pending the next stable retention batch.
+C/Rust, tapes and reports are in the [verified release packet](EVIDENCE-20261112.md).
 Maintaining a portable helper adds no fresh target qualification.
 
 All 20 owned native outputs were retired: 38,058,920 summed logical bytes;
