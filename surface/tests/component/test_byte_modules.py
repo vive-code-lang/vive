@@ -45,9 +45,9 @@ class ByteModules(unittest.TestCase):
    if capture:
     seen={}
     def receiver(*args,**kwargs):
-     seen['parsed']=deepcopy(kwargs['parsed']);return Checked(*args,**kwargs)
+     seen['parsed']=deepcopy(kwargs['parsed']);seen['library']=args[1] if len(args)>1 else kwargs.get('core_library');return Checked(*args,**kwargs)
     with patch('surface.compiler.modules.Checked',side_effect=receiver):value=load(root/'source.vive',library,source_profile=profile)
-    yield value,seen['parsed'],library
+    yield value,seen['parsed'],seen['library']
    else:yield load(root/'source.vive',library,source_profile=profile)
  def emit(self,value,entry,style):return Emitter(value).program_export(entry) if style=='inline' else emit_shared(value,entry)
  def test_exact_algorithm_provider_reuse_and_runtime_history_labels(self):
@@ -75,6 +75,15 @@ class ByteModules(unittest.TestCase):
       self.assertTrue(all(1<=r['core_line']<=len(core.splitlines()) for r in mapping))
  def test_frozen_nominal_visibility_and_whole_graph_refusals(self):
   for row in self.cases['refused']:
+   with self.subTest(case=row['id']):
+    with self.assertRaises(Diagnostic) as caught:
+     with self.checked(files_for(self.cases,row)):pass
+    reviewed={'N01-same-shaped-local-Count':'S_VISIBILITY','N05-unused-resource':'S_OPERATION',
+              'N09-unused-operation':'S_BODY_SCOPE','N12-shadowed-Bytes-is-scalar':'S_IMPORT'}
+    self.assertEqual(caught.exception.code,reviewed.get(row['id'],row['proposed_code']))
+ def test_informed_isolated_nominal_closed_resource_and_lexical_Bytes_controls(self):
+  packet=json.loads((HERE/'informed/CASES.json').read_text())
+  for row in packet['cases']:
    with self.subTest(case=row['id']):
     with self.assertRaises(Diagnostic) as caught:
      with self.checked(files_for(self.cases,row)):pass

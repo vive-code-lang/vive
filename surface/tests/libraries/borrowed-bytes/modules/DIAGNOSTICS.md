@@ -17,3 +17,24 @@ Original declaration authority tests use actual Graph-parsed groups; Linked
 rechecks compare partitions with current declaration tables and aliases. These
 checks do not authenticate arbitrary fabricated Python objects or claim that
 a freely truncated group list carries cryptographic provenance.
+
+## First post-patch review
+
+`/tmp/vive-byte-modules-postpatch-first-1112.log` retains four earlier diagnostic
+barriers. N01's local Count was private in a public signature (S_VISIBILITY).
+N05's resource without a finalizer declares pending duties (S_OPERATION).
+N09's proposed operation body fails its existing scope parser (S_BODY_SCOPE).
+N12 placed a domain declaration before an import (S_IMPORT). All original
+Sources and forecasts stay in CASES unchanged; reviewed tests preserve these
+earlier refusals rather than changing implementation traversal to fit forecasts.
+
+Separate informed recipes are frozen before their execution: public local Count
+for genuine nominal mismatch, a closed unused resource with a finalizer, and the
+shadowing Bytes declaration after imports. Their codes are S_TYPE/S_VIEW/S_TYPE.
+No additional operation Source form is invented for this gate; existing synthetic
+lexical-unit tests cover their own S_OPERATION fence separately.
+
+The first Linked harness passed the bare provider into a reconstructed Checked
+object, losing the loader's canonical private-binding map. The corrected harness
+captures the actual ModuleLibrary passed by Graph with its original unelaborated
+Linked snapshot. This is transport/authority fixture repair, not new admission.

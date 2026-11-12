@@ -1,0 +1,35 @@
+{
+  "status": "post-review independent isolated controls; expected codes chosen before these variants execute",
+  "originals_unchanged": "../CASES.json N01/N05/N09/N12 and /tmp/vive-byte-modules-postpatch-first-1112.log",
+  "cases": [
+    {
+      "id": "I01-public-local-Count-nominal-mismatch",
+      "file": "source.vive",
+      "replace_once": [
+        [
+          "pub window(view input:Bytes,first:crc.Count,last:crc.Count)",
+          "pub domain Count=0..4294967295;\npub window(view input:Bytes,first:Count,last:Count)"
+        ]
+      ],
+      "proposed_code": "S_TYPE"
+    },
+    {
+      "id": "I02-closed-unused-resource-family",
+      "file": "crc32_bytes.vive",
+      "append": "\ndomain Done=0..0;\nresource Spare using close;\nclose(take value:Spare)->Done;\n",
+      "proposed_code": "S_VIEW"
+    },
+    {
+      "id": "I03-shadow-Bytes-after-import",
+      "file": "source.vive",
+      "replace_once": [
+        [
+          "import crc32_bytes as crc;",
+          "import crc32_bytes as crc;\ndomain Bytes=0..9;"
+        ]
+      ],
+      "proposed_code": "S_TYPE"
+    }
+  ],
+  "operation_limit": "No extra operation Source variant is invented; original N09 is rejected at the existing S_BODY_SCOPE parser barrier. Existing synthetic lexical-unit exclusion tests retain S_OPERATION separately."
+}
