@@ -23,8 +23,10 @@ forecasts stay separate: nativefalse/sentinels alone are not order evidence.
 wrappers with canonical identities and private constructor/type/helper visibility.
 [Nested private products](nested/README.md) now compose acyclic same-module
 records with recursive snapshot/projection/helper semantics and bounded layouts.
-Public record signatures, generic/outcome/owner/loan/host fields and field mutation
-remain deferred. Existing budgets apply without a fixed3fieldlimit.
+[Public copyable Source records](public/README.md) now expose closed field
+contracts, imported constructors and explicit Source-only record helpers. Selected
+scalar native wrappers retain their ABI. Native record ABI, generic/outcome/owner/
+loan/host fields and field mutation remain deferred. Existing budgets apply without a fixed3fieldlimit.
 Public scalar entries keep the existing two-input/one-output ABI. Private helper
 context includes ordered record fields and numeric dependencies. No minimum2x,
 size/speed, full-language or native theorem claim follows.

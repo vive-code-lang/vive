@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.113 / contract 124.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.114 / contract 125.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This document defines **Surface S0**, a complete candidate for discussion and conformance work. The **scalar-0** development compiler implements the bounded subset below through checked Core; the broader grammar remains a candidate, not a production syntax freeze. The root numeric frontend remains a separate executable research control. Core's implemented profiles are specified in the [companion Core specification](../../core/spec/SPEC.md).
@@ -562,6 +562,44 @@ freshness behind unchanged public scalar interfaces. The
 [nested corpus](../tests/records/nested/README.md) checks recursive snapshots,
 forward declarations, cycles and transitive context. Its four-level and bounded
 layout controls are separate informed additions.
+
+<a id="s-record-002"></a>
+**S-RECORD-002 - Public copyable Source contracts.** `pub record` exposes a
+closed nominal product contract. Every field MUST name Bool, a public numeric
+domain or a public acyclic record declared in the same module. Imported public
+numeric domains retain their canonical identities; foreign record-valued fields
+remain excluded. Private domain/child exposure MUST reject S_VISIBILITY, even
+for unused public declarations. Private records, constructors and helpers retain
+their module boundary. Equal public layouts MUST NOT equate nominal types.
+
+A Source importer MAY name and construct a public record, project its fields,
+and pass snapshots through explicitly typed public helper parameters/results.
+Direct projections of imported helper results and grouped record expressions
+have the same read-only semantics, for example `sh.copy(value).left`,
+`sh.wrap(value).item.left` and `(value).left`. No method call, host access or
+mutable field authority is implied. Nonrecord projections still reject; previously
+invalid call/group projections may now reach S_TYPE instead of a syntax refusal.
+
+Record-valued public helpers are Source-only: API metadata MUST mark
+`surface_only: true`, and selecting them as native entries MUST reject S_ENTRY
+for either record inputs or results. The existing scalar wrapper ABI is unchanged.
+No Core-record prototype or native/public record representation is selected.
+Results and public inputs remain explicit; private input inference does not
+supply public signature facts.
+
+Selected Source record APIs MUST serialize nominal type strings plus an ordered
+`records` field table and transitive public record/domain dependencies. Default
+module APIs retain exported record contracts; a selected scalar API MUST NOT
+acquire record dependencies merely from private body use. Standalone public-record
+modules use the same canonical module identities as imported ones. Context and
+whole-source revision rules retain complete declarations and selected dependencies.
+
+The [public record corpus](../tests/records/public/README.md) retains the
+independent privacy/nominality/API cases and reused scalar wrapper histories.
+The earlier private-Pair public signature remains refused; its historical
+S_UNSUPPORTED profile diagnostic is explicitly adopted as S_VISIBILITY under
+this visibility contract. Owner/outcome/loan/host/generic fields, field mutation,
+foreign nested record fields and native record ABI remain outside the slice.
 
 **S-INFER-001 - Private scalar parameters.** In scalar-0, a private parameter may omit `: Type`; ordinary public function declarations still require explicit parameter and result contracts. S-MODULE-004 separately derives a complete signature from an explicitly selected imported public contract, without body inference. The compiler solves one contract per private parameter across the module's bodies and calls. Different nominal domains or Bool/numeric uses conflict; this is monomorphic inference, not automatic generic specialization. An unconstrained parameter rejects even when its function is unused. Conversion contexts are resolved after call/body constraints, so declaration order cannot choose an operand's domain. Multiple incompatible contexts for an otherwise unresolved conversion operand require an annotation. These rules use the existing finite source/checking budgets and add no runtime metadata.
 

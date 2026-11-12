@@ -171,17 +171,22 @@ class PublicRecords(unittest.TestCase):
 
 
     def test_informed_direct_public_helper_result_projections_remain_scalar(self):
-        files = fixture(self.cases['accepted'][0], self.cases)
-        files['source.vive'] = (INFORMED / 'direct-projections.vive').read_text()
-        self.assertNotIn('record ', files['source.vive'])
-        with self.checked(files) as checked:
-            self.assertEqual(checked.api('run'), scalar_api())
-            for emit in (lambda: Emitter(checked).program_export('run'), lambda: emit_shared(checked, 'run')):
-                core, mapping = emit()
-                self.assertTrue(core)
-                self.assertTrue(mapping)
-                self.assertEqual({row['source'] for row in mapping if row.get('source')},
-                                 {'source.vive', 'shapes.vive'})
+        direct = (INFORMED / 'direct-projections.vive').read_text()
+        fragment = 'first := sh.copy(value).left;'
+        self.assertEqual(direct.count(fragment), 1)
+        grouped = direct.replace(fragment, 'first := (value).left;')
+        for name, text in (('direct', direct), ('grouped', grouped)):
+            files = fixture(self.cases['accepted'][0], self.cases)
+            files['source.vive'] = text
+            self.assertNotIn('record ', text)
+            with self.subTest(form=name), self.checked(files) as checked:
+                self.assertEqual(checked.api('run'), scalar_api())
+                for emit in (lambda: Emitter(checked).program_export('run'), lambda: emit_shared(checked, 'run')):
+                    core, mapping = emit()
+                    self.assertTrue(core)
+                    self.assertTrue(mapping)
+                    self.assertEqual({row['source'] for row in mapping if row.get('source')},
+                                     {'source.vive', 'shapes.vive'})
 
 
 

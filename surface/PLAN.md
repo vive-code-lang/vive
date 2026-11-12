@@ -11,9 +11,11 @@ privacy/context checks and informed layout limits. Core code and public scalar
 ABI remain unchanged. [Private record input inference](tests/records/inference/README.md) now reuses
 exact nominal facts from calls and closed contexts without field-name guessing,
 public inference or ownership exemptions; explicit/inferred pairs emit identical
-Core text and14 Reference/28 native reused observations pass. Next select closed
-public copyable record contracts for Source module reuse, while public record
-native ABI and owning/generic fields remain separate. Independent cases precede
+Core text and14 Reference/28 native reused observations pass. [Public copyable records](tests/records/public/README.md) now expose closed
+Source contracts while record-valued helpers remain Source-only and scalar native
+wrappers keep their ABI. Next select irrefutable record binding patterns to avoid
+repeated projections/helper evaluation; public native record ABI and owning/generic
+fields remain separate. Independent cases precede
 implementation.
 
 Keep implementation moving in small cohesive Conventional Commits. Use focused
@@ -1560,8 +1562,9 @@ same-module private products, recursive snapshots and transitive context.
 Its original/reused runtime passes14 Reference/28 native; the separate informed
 four-level replay passes2/4. Owner/loan/host/outcome fields, public record transport
 and generic wrappers remain separate work. Exact private record input inference now passes its separate Source/runtime
-checks; explicit public/Core/owner types remain required. Next evaluate closed
-public copyable record contracts for Source reuse without selecting native record ABI. First-failing guard traces remain explicitly unqualified. Measure matched
+checks; explicit public/Core/owner types remain required. Closed public record Source contracts now pass the separate privacy/API and
+scalar-wrapper runtime gates; no native record ABI is selected. Next evaluate
+copyable irrefutable record bindings with exact nominal fields and one RHS evaluation. First-failing guard traces remain explicitly unqualified. Measure matched
 helper/client costs against equally factored Core before a compression claim.
 
 ## Qualified resource encapsulation and next experiment

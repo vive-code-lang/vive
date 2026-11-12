@@ -1,5 +1,20 @@
 # Specification changes
 
+## Draft 114, contract 125 — public copyable Source records
+
+S-RECORD-002 admits closed public records with public numeric/Bool leaves and
+same-module public record children. Imported construction/projection and explicit
+Source-only record helper signatures preserve nominal snapshots. Ordered API
+record tables close transitive fields/domains; selected scalar APIs remain small.
+Native record entries reject S_ENTRY; no host representation or Core prototype
+is selected. Private fields/types/helpers remain protected; the earlier private
+Pair public signature stays rejected with explicit S_UNSUPPORTED→S_VISIBILITY
+adoption. Ordinary call/group record projections work without local declarations;
+invalid nonrecord forms may now reach S_TYPE instead of a syntax diagnostic.
+VC-001/002/012/013/018/019 review preserves Core operations/schema/ABI/source lock.
+Outcome/owner/loan/host/generic and foreign record-valued fields remain excluded.
+This Source reuse adds no native theorem, production ABI or efficiency claim.
+
 ## Draft 113, contract 124 — exact private record input inference
 
 S-INFER-002 also admits closed private copyable record inputs from exact calls,

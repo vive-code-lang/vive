@@ -2,7 +2,7 @@
   "status": "separate informed Source control selected by Root before implementation feedback; execution UNRUN",
   "files": {
     "source.vive": "direct-projections.vive",
-    "shapes.vive": "../packet/shapes.vive"
+    "shapes.vive": "../shapes.vive"
   },
   "reused_from": "surface/tests/records/CASES.json#B02-snapshot-ready",
   "inputs": [
@@ -18,5 +18,13 @@
   "limits": [
     "ordinary readonly expression projection only; no method/host/record declaration in importer",
     "one existing B02 value replay, not new independent numeric history"
-  ]
+  ],
+  "grouping_neighbor": {
+    "replace_once": [
+      "first := sh.copy(value).left;",
+      "first := (value).left;"
+    ],
+    "authority": "Root selected grouping invariance before implementation feedback",
+    "expected": "same scalar API and both emitter admission; same reused B02 numeric policy, no new oracle"
+  }
 }

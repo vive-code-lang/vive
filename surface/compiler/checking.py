@@ -56,6 +56,7 @@ class Checked:
         self.domains, self.functions = domains, functions
         self.sums, self.resources = sums, resources
         self.records = {}
+        self.public_record_names = set()
         self.source_profile = source_profile
         self.count_resource_profile = False
         self.single_owner_functions = ()
@@ -93,6 +94,14 @@ class Checked:
         self.count_resource_profile = bool(count_resources)
         self.records = dict(getattr(parser, 'records', {}))
         self.prepare_records(getattr(parser, 'declaration_tokens', {}), record_token)
+        public_names = {name for group in groups for name in (group.public or ())}
+        self.public_record_names = self.records.keys() & public_names
+        for name in self.public_record_names:
+            record = self.records[name]
+            for _, kind in record.fields:
+                if kind != 'Bool' and kind not in public_names:
+                    token = getattr(parser, 'declaration_tokens', {}).get(name, record_token)
+                    fail('S_VISIBILITY', 'public record fields must expose public type contracts', token)
         self.core_instances, self.resource_core_types = {}, {}
         from .host_views import prepare as prepare_hosts
         prepare_hosts(self, parser)
@@ -138,8 +147,11 @@ class Checked:
                     if payload not in self.resources:
                         self.scalar_type(payload, parser.sum_tokens[kind.name])
         for fn in self.functions.values():
-            if isinstance(fn.result, str) and fn.result in self.records and (fn.public or fn.body is None):
-                fail('S_UNSUPPORTED', 'record results require an explicit private Surface helper', fn.token)
+            if isinstance(fn.result, str) and fn.result in self.records:
+                if fn.body is None:
+                    fail('S_UNSUPPORTED', 'record results require a Surface helper', fn.token)
+                if fn.name in public_names and fn.result not in self.public_record_names:
+                    fail('S_VISIBILITY', 'public signatures cannot expose private records', fn.token)
             if self.records and fn.public and isinstance(fn.result, OutcomeType):
                 fail('S_UNSUPPORTED', 'record programs require scalar public entries', fn.token)
             owner_result = isinstance(fn.result, ResultType) and fn.result.ok in self.resources
@@ -168,8 +180,10 @@ class Checked:
                         fail('S_VIEW','read-only roots require explicit view access',param)
                     fn.parameter_types.append(Type(annotation))
                 elif isinstance(annotation, str) and annotation in self.records:
-                    if fn.public or fn.body is None or mode:
-                        fail('S_UNSUPPORTED', 'record inputs require explicit private value helpers', param)
+                    if fn.body is None or mode:
+                        fail('S_UNSUPPORTED', 'record inputs require explicit Source value helpers', param)
+                    if fn.name in public_names and annotation not in self.public_record_names:
+                        fail('S_VISIBILITY', 'public signatures cannot expose private records', param)
                     fn.parameter_types.append(Type(self.records[annotation]))
                 elif isinstance(annotation, OutcomeType) or annotation in self.sums:
                     if fn.body is None or mode:
@@ -782,8 +796,9 @@ class Checked:
 
     def host_entry(self, entry):
         fn = self.functions.get(entry)
-        if fn is not None and fn.module_only:
-            fail('S_ENTRY', f'{entry} carries an opaque resource; native entries require closed values', fn.token)
+        if fn is not None and (fn.module_only or isinstance(fn.result, RecordType) or any(
+                isinstance(kind.root().name, RecordType) for kind in fn.parameter_types)):
+            fail('S_ENTRY', f'{entry} has a Source-only signature; native entries cannot carry records or opaque resources', fn.token)
         if fn is None or not fn.public:
             fail('S_ENTRY', 'entry must name a public function', Token(entry, 1, 1))
         return fn
@@ -805,6 +820,7 @@ class Checked:
         domains = self.domains
         if hasattr(self, 'api_domain_names'):
             domains = {name: bounds for name, bounds in domains.items() if name in self.api_domain_names}
+        record_roots = set(getattr(self, 'api_record_names', self.public_record_names))
         sums = self.sums
         if hasattr(self, 'api_sum_names'):
             sums = {name: kind for name, kind in sums.items() if name in self.api_sum_names}
@@ -813,9 +829,11 @@ class Checked:
                 fail('S_ENTRY', 'API selection must name a public function', Token(entry, 1, 1))
             functions = {entry: functions[entry]}
             fn = functions[entry]
-            used, sums = set(), {}
+            used, sums, record_roots = set(), {}, set()
             for kind in [fn.result, *(kind.root().name for kind in fn.parameter_types)]:
-                if isinstance(kind, OutcomeType):
+                if isinstance(kind, RecordType):
+                    record_roots.add(kind.name)
+                elif isinstance(kind, OutcomeType):
                     used.update(field for _, fields in kind.variants() for field in fields)
                     if isinstance(kind, SumType):
                         sums[kind.name] = kind
@@ -823,16 +841,33 @@ class Checked:
                     used.add(kind)
             domains = {name: bounds for name, bounds in domains.items() if name in used}
             resources = resources & used
+        public_records, record_domains = {}, set()
+        pending_records = list(record_roots)
+        while pending_records:
+            name = pending_records.pop()
+            if name in public_records:
+                continue
+            record = self.records[name]
+            public_records[name] = [[field, kind] for field, kind in record.fields]
+            for _, kind in record.fields:
+                if kind in self.records:
+                    pending_records.append(kind)
+                elif kind in self.domains:
+                    record_domains.add(kind)
+        domains = {**domains, **{name: self.domains[name] for name in record_domains}}
         contract = {'profile': self.interface_profile(functions.values()), 'module': self.module,
                     'domains': {n: list(v) for n, v in sorted(domains.items())},
-                    'functions': {n: {'parameters': [[t.text, k.root().name.api() if isinstance(k.root().name, (OutcomeType, HostType)) else k.root().name]
+                    'functions': {n: {'parameters': [[t.text, k.root().name.api() if isinstance(k.root().name, (OutcomeType, HostType, RecordType)) else k.root().name]
                                                       for (t, _), k in zip(f.params, f.parameter_types)],
-                                      'result': f.result.api() if isinstance(f.result, OutcomeType) else f.result}
+                                      'result': f.result.api() if isinstance(f.result, (OutcomeType, RecordType)) else f.result}
                                   for n, f in sorted(functions.items())}}
+        if public_records:
+            contract['records'] = dict(sorted(public_records.items()))
         if resources:
             contract['resources'] = sorted(resources)
         for name, fn in functions.items():
-            if fn.module_only:
+            if fn.module_only or isinstance(fn.result, RecordType) or any(
+                    isinstance(kind.root().name, RecordType) for kind in fn.parameter_types):
                 contract['functions'][name]['surface_only'] = True
                 if fn.modes:
                     contract['functions'][name]['access'] = dict(fn.modes)

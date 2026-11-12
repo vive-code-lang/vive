@@ -262,7 +262,8 @@ class Graph:
             if not self.unchanged():
                 fail('S_STALE', 'source changed during checking', entry.parser.token)
             return checked
-        if not entry.parser.imports and entry.parser.public.isdisjoint(entry.parser.resources):
+        if not entry.parser.imports and entry.parser.public.isdisjoint(
+                entry.parser.resources.keys() | entry.parser.records.keys()):
             for fn in entry.functions.values():
                 if fn.forwarding is not None:
                     fail('S_FORWARD', 'forwarding requires an imported public function', fn.token)
@@ -323,6 +324,9 @@ class Graph:
                 constructors.update(tag for tag, _ in outcome.variants())
                 if name in module.parser.public:
                     visible.add(canonical)
+            for name in module.parser.records:
+                if name in module.parser.public:
+                    visible.add(module.name + '.' + name)
         if not entry.functions:
             fail('S_ENTRY', 'entry module has no function', entry.parser.token)
 
@@ -480,8 +484,9 @@ class Graph:
                 if fn.body is None:
                     bindings[fn.name] = name
                 local_export = public and module is entry
-                fn.public = local_export and not owners
-                fn.module_only = local_export and bool(owners)
+                source_only = bool(owners) or any(ty in records for ty in (*annotations.values(), fn.result))
+                fn.public = local_export and not source_only
+                fn.module_only = local_export and source_only
                 functions[fn.name] = fn
 
         active, work = set(), 0
@@ -564,10 +569,13 @@ class Graph:
         checked.module_graph = self
         used = {entry.name + '.' + name for name in entry.domains if name in entry.parser.public}
         public_sums = {entry.name + '.' + name for name in entry.parser.sums if name in entry.parser.public}
+        public_records = {entry.name + '.' + name for name in entry.parser.records if name in entry.parser.public}
         for fn in checked.functions.values():
             if fn.public or fn.module_only:
                 for kind in [fn.result, *(kind.root().name for kind in fn.parameter_types)]:
-                    if isinstance(kind, OutcomeType):
+                    if isinstance(kind, RecordType):
+                        public_records.add(kind.name)
+                    elif isinstance(kind, OutcomeType):
                         used.update(field for _, fields in kind.variants() for field in fields)
                         if isinstance(kind, SumType):
                             public_sums.add(kind.name)
@@ -579,6 +587,7 @@ class Graph:
         checked.api_resource_names = {entry.name + '.' + name for name in entry.parser.resources
                                       if name in entry.parser.public} | (used & resources.keys())
         checked.api_sum_names = public_sums
+        checked.api_record_names = public_records
         if not self.unchanged():
             fail('S_STALE', 'module source changed during checking', entry.parser.token)
         return checked

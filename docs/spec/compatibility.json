@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.113",
+  "edition": "0.1-draft.114",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 124,
+  "contract_revision": 125,
   "core_reviewed_commit": "48ee9ea173ce7321427f14081b182f074b37d02d",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -5007,7 +5007,7 @@
       "status": "implemented;10 Source/context methods and22 Reference/44 native observations pass",
       "corpus": "surface/tests/records/",
       "scope": "Standalone private closed nominal numeric/Bool products, declaration-order constructor, readonlyprojection, copies/wholeassignment/explicitprivatehelper snapshots; no tag/heap/publicrecordABI.",
-      "limits": "No public/generic/owner/loan/hostrecord fields or fieldassignment; first-failing-guard trace qualification separate; no minimum2x/runtime/size/proof claim.",
+      "limits": "No native record ABI/generic/owner/loan/host/outcome fields or field assignment; first-failing-guard trace qualification separate; no minimum2x/runtime/size/proof claim.",
       "module_extension": {
         "corpus": "surface/tests/records/modules/",
         "status": "implemented; 6 independent Source methods, 2 informed recheck controls and 24 Reference/48 native reused observations pass",
@@ -5027,6 +5027,15 @@
         "scope": "Exact private copyable record input facts from calls, annotated locals or explicit returns; original scalar/nested/module pairs emit identical Core text.",
         "limits": "Results and public/Core/owner/host boundaries remain explicit; no field-name guessing, structural choice or assignment-invented entry facts. No runtime inference metadata or token/performance claim."
       }
+    },
+    "public_copyable_records": {
+      "rule": "S-RECORD-002",
+      "feature": "SF-007",
+      "corpus": "surface/tests/records/public/",
+      "status": "implemented;7 Source methods and10 Reference/20 native reused observations; separate informed direct/grouped replay4 Reference/8 native",
+      "scope": "Closed public numeric/Bool and same-module public record fields; canonical imported construction/projection and explicit Source-only record helper signatures, selected record API closure and scalar native wrappers.",
+      "limits": "No native record ABI/Core-record prototypes, outcome/owner/loan/host/generic or foreign record-valued fields; private input inference never closes public signatures.",
+      "migration": "Earlier N06 private-Pair public signature remains rejected; original CASES S_UNSUPPORTED retained, explicit S_VISIBILITY adoption documented."
     }
   }
 }

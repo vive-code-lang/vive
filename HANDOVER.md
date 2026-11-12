@@ -105,9 +105,14 @@ Input freeze `e4856cd36` precedes implementation; informed limits are separate.
 #338 exact private record input inference now passes9 Source methods,14 Reference/
 28 native reused observations,45 focused normal/65 optimized methods; paired
 draft113/contract124 passes. Results and public/Core/owner/host boundaries stay
-explicit; no field-name guessing or assignment-invented entry contract. Next
-select closed public copyable record contracts for Source reuse, without native
-record ABI. The earlier636-member record milestone is verified in release assets. [STATE.md](surface/STATE.md) is
+explicit; no field-name guessing or assignment-invented entry contract.
+Public Source record contracts under #339 now passes7 Source
+methods,10 Reference/20 native reused observations and separate informed4/8 replay;
+66 focused methods per mode and77 unit methods pass. Draft114/contract125 passes.
+Public record helpers stay Source-only; native S_ENTRY and private visibility are
+preserved. Next select one-evaluation copyable record binding patterns; no native
+record ABI or resource-field widening. The earlier636-member record milestone is verified in release assets.
+[STATE.md](surface/STATE.md) is
 the concise current resume guide; earlier state remains in Git `0829b6938`.
 
 Owner wants sustained implementation and small Conventional Commits. Batch broad

@@ -155,7 +155,7 @@
       "source_kind": "recovered",
       "source_section": "values-outcomes-and-responsibility",
       "evidence_status": "recovered-design-and-partial-evidence",
-      "surface_status": "partial-private-scalar-records",
+      "surface_status": "partial-copyable-records",
       "milestones": [
         "S1",
         "S5"
@@ -170,10 +170,11 @@
         "surface/tests/records/README.md",
         "surface/tests/records/modules/README.md",
         "surface/tests/records/nested/README.md",
-        "surface/tests/records/inference/README.md"
+        "surface/tests/records/inference/README.md",
+        "surface/tests/records/public/README.md"
       ],
       "acceptance": "Fields and selected variants retain duties; generic wrapping cannot erase dependencies.",
-      "limits": "Private acyclic scalar-leaf records, recursive snapshots and context are implemented; outcome/owner/loan/host/generic wrappers and duty-preserving record fields remain separate Surface gates."
+      "limits": "Closed private/public copyable scalar-leaf records, nested snapshots and Source module APIs are implemented; native record ABI and outcome/owner/loan/host/generic duty-preserving fields remain separate Surface gates."
     },
     {
       "id": "SF-008",

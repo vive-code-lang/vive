@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.113 / contract 124.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.114 / contract 125.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -280,7 +280,10 @@ complete declaration partitions are checked before Core admission. Public scalar
 entries remain unchanged. Surface may infer exact private record input types
 before ordinary checking from calls or closed contexts; that adds no Core
 inference, transport change or public signature inference. Core typed record
-storage is a separate capability, not implicitly selected by this private product connector. No Core operation/schema change or
+storage is a separate capability, not implicitly selected by this product connector. Public Source copyable record contracts may
+share these internal word calls across Surface modules; their record-valued
+helpers remain Source-only and native entry selection rejects S_ENTRY. Closed
+Source record metadata does not select a public Core/native record ABI. No Core operation/schema change or
 native-refinement theorem follows from the bounded Source implementation.
 
 A program is a finite procedure table. Each procedure declares an entry context, success context and failure context. Its instructions form a finite graph with labeled successors. Calls and loops may recurse without a static language depth limit; actual execution is subject to storage and tool limits.

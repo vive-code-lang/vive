@@ -33,10 +33,18 @@ projections or assignment-only entry guesses reject; public/Core/owner/host type
 and helper results stay explicit. Paired draft113/contract124 passes without
 Core/backend/ABI changes.
 
-Next select closed public copyable record contracts for Source module reuse,
-with private visibility and scalar native ABI preserved. Public record values
-would stay Source-only pending separate host representation/admission work.
-Independent contract proposal comes before implementation.
+#339 public copyable Source records now pass7 Source methods,10 Reference/20
+native reused observations and separate informed direct/grouped4/8 replays.
+Sixty-six focused methods pass per Python mode plus77 unit methods. Public fields
+close ordered numeric/Bool/same-module record contracts; private access stays
+refused. Public record helpers are Source-only and native entries reject S_ENTRY.
+Paired draft114/contract125 passes without Core code/ABI/source-lock changes.
+
+Next select irrefutable copyable record bindings to avoid repeated projections
+and helper evaluation. RHS evaluation must occur once; field order/types, exact
+nominality, snapshots and source budgets remain checked. Independent contract
+proposal precedes implementation; resource-bearing fields and native record ABI
+remain separate.
 
 ## Evidence and outstanding work
 

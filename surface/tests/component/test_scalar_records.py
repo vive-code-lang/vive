@@ -65,6 +65,10 @@ class ScalarRecords(unittest.TestCase):
     def assert_refused(self, identity):
         row = next(r for r in self.cases['refused'] if r['id'] == identity)
         expected = self.cases['diagnostic_code_adoption']['codes'][identity]
+        if identity == 'N06-public-record-input':
+            # Public Source records adopt the ordinary privacy diagnosis;
+            # the original private Pair still rejects. Keep old CASES intact.
+            expected = 'S_VISIBILITY'
         with self.assertRaises(Diagnostic) as caught:
             with self.checked(fixture(row)):
                 pass

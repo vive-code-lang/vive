@@ -204,12 +204,12 @@ class Parser:
                 obj = finalizer; target = self.resources
             elif self.accept('record'):
                 name = self.name()
-                if public or self.token.text == '[':
-                    fail('S_UNSUPPORTED', 'scalar records require private monomorphic declarations', name)
+                if self.token.text == '[':
+                    fail('S_UNSUPPORTED', 'scalar records require monomorphic declarations', name)
                 self.take('{'); fields = []
                 while self.token.text != '}':
                     if self.token.text == 'pub':
-                        fail('S_UNSUPPORTED', 'scalar record fields are private', self.token)
+                        fail('S_UNSUPPORTED', 'explicit field visibility is outside this record profile', self.token)
                     field = self.name(); self.take(':'); kind = self.type_name(); self.take(';')
                     if any(previous == field.text for previous, _ in fields):
                         fail('S_DUPLICATE', 'duplicate record field', field)
@@ -429,7 +429,7 @@ class Parser:
         if token.text in RESERVED or token.text == '{':
             fail('S_UNSUPPORTED', 'statement is outside scalar-0', token)
         name = self.name(); annotation = None
-        if self.record_syntax and self.token.text == '.':
+        if self.token.text == '.':
             fail('S_UNSUPPORTED', 'record fields cannot be assigned', self.token)
         if self.token.text == '(':
             payloads = self.pattern_payloads()
@@ -483,7 +483,7 @@ class Parser:
                 for field in parts[1:]:
                     token = Token(field, name.line, name.column, name.source)
                     left = Node('field', token, value=field, children=[left])
-        while self.record_syntax and self.accept('.'):
+        while self.accept('.'):
             field = self.name()
             left = Node('field', field, value=field.text, children=[left])
         if self.experimental_byte_views and self.accept('['):
