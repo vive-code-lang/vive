@@ -1,0 +1,30 @@
+{
+  "status": "POST-FREEZE INFORMED controls; all execution UNRUN; not original five numeric histories",
+  "deeper": {
+    "source": "deeper.vive",
+    "record_levels": [
+      "Crate",
+      "Shell",
+      "Bundle",
+      "Leaf"
+    ],
+    "inputs": [
+      7,
+      1
+    ],
+    "expected": {
+      "status": "returned",
+      "value": 16,
+      "physical_output": 16
+    },
+    "reused_from": "B02-ready-snapshots"
+  },
+  "limit": {
+    "source": "layout-limit.vive",
+    "expected_code": "S_LIMIT",
+    "leaf_width": 512,
+    "existing_generated_slot_budget": 256,
+    "stage": "checked width or emission must refuse before oversized product expansion/allocation; both strategies",
+    "scope": "current producer budgets, not a permanent language nesting cap; no runtime or new numeric oracle"
+  }
+}

@@ -1,0 +1,28 @@
+module layout_limit;
+domain Wide = 0..63;
+record R0 { bit:Bool; }
+record R1 { left:R0; right:R0; }
+record R2 { left:R1; right:R1; }
+record R3 { left:R2; right:R2; }
+record R4 { left:R3; right:R3; }
+record R5 { left:R4; right:R4; }
+record R6 { left:R5; right:R5; }
+record R7 { left:R6; right:R6; }
+record R8 { left:R7; right:R7; }
+record R9 { left:R8; right:R8; }
+copy(value:R9)->R9 { return value; }
+pub run(n:Wide,flag:Bool)->Wide {
+    r0 := R0(flag);
+    r1 := R1(r0,r0);
+    r2 := R2(r1,r1);
+    r3 := R3(r2,r2);
+    r4 := R4(r3,r3);
+    r5 := R5(r4,r4);
+    r6 := R6(r5,r5);
+    r7 := R7(r6,r6);
+    r8 := R8(r7,r7);
+    r9 := R9(r8,r8);
+    value := copy(r9);
+    if value.left.left.left.left.left.left.left.left.left.bit { return n; }
+    return 0;
+}

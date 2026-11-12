@@ -1,0 +1,34 @@
+module nestedlib;
+pub domain Wide = 0..63;
+domain Count = 0..17;
+domain Unrelated = 0..99;
+record Leaf { value:Count; ready:Bool; }
+record Bundle { item:Leaf; bonus:Count; }
+record Unused { mark:Bool; }
+record Shell { data:Bundle; }
+record Crate { shell:Shell; }
+
+snapshot(value:Bundle)->Bundle {
+    saved := value;
+    value = Bundle(Leaf(0,false),0);
+    return saved;
+}
+extract(value:Bundle)->Leaf { return value.item; }
+
+pub run(n:Wide,flag:Bool)->Wide {
+    leaf := Leaf(Count(n),flag);
+    original := Bundle(leaf,1);
+    projected := original.item;
+    leaf = Leaf(0,false);
+    copied := original;
+    original = Bundle(Leaf(0,false),0);
+    crate := deep_snapshot(Crate(Shell(snapshot(copied))));
+    returned := crate.shell.data;
+    copied = Bundle(Leaf(0,false),0);
+    child := extract(returned);
+    total:Wide := Wide(projected.value) + Wide(child.value) + Wide(returned.bonus);
+    if returned.item.ready { return total + 1; }
+    return total;
+}
+
+deep_snapshot(value:Crate)->Crate { return value; }
