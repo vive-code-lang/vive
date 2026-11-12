@@ -17,21 +17,7 @@ private def joins (p : CheckedProc) : Option (Array Nat) := do
       if yes == no || refuses p no then [yes] else if refuses p yes then [no] else [yes,no]
     | .step _ yes _ => [yes]
     | .ret _ | .fault => []
-  let layout ← ControlFlow.reversePostorder? edges
-  let exit := p.code.size
-  let mut parent := Array.replicate exit exit
-  for pc in layout.order.reverse do
-    let next := edges[pc]!
-    guard (next.all fun dst => layout.position pc < layout.position dst)
-    let a :: rest := next | continue
-    let mut common := a
-    for dst in rest do
-      let mut other := dst
-      while common != other do
-        if other == exit || (common != exit && layout.position common < layout.position other)
-        then common := parent[common]! else other := parent[other]!
-    parent := parent.set! pc common
-  return parent
+  ControlFlow.acyclicJoins? edges
 
 /-- Both arms of a dynamic branch may be evaluated before selecting a
     result. Arithmetic that touches the FP environment and payload accesses
