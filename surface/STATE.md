@@ -56,9 +56,18 @@ pass; the old vector actor separately passes6/12. Assignment-stage diagnostic
 review preserves its original forecast and earlier legitimate refusal. Paired
  draft116/contract127 passes with Core code/ABI/source lock unchanged.
 
-Next select closed Source module contracts for record-bearing outcomes, retaining
-explicit public signatures, private visibility and scalar native ABI. Wider payload
-products, owner/outcome/host fields inside records and generics remain separate.
+#342 closed public Source record-outcome contracts now pass7 independent Source
+methods and24 Reference/48 native reused observations. Separate informed scalar
+Result entry passes8/16 through the existing two-output ABI; its observer first
+passes a no-record baseline6/12.40 normal/99 optimized/77 unit methods pass.
+Public compound helpers remain Source-only/native S_ENTRY, public schemas close
+transitively and private types remain inaccessible. Draft117/contract128 passes
+with Core code/build/ABI/source lock unchanged. Original N03/N04 exclusions retain
+an explicit adoption review. See [public outcomes](tests/records/outcomes/public/README.md).
+
+Next select bounded private named mixed record/scalar payloads under existing
+logical-arity and flat-layout budgets. Public mixed arms, native record transport,
+record errors and owning/generic fields remain separate.
 
 ## Evidence and outstanding work
 

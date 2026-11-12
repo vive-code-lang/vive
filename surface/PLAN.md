@@ -19,9 +19,12 @@ actor distinguishes one effect from an admitted duplicated policy after an old
 syntax baseline. [Private record/outcome composition](tests/records/outcomes/README.md) now
 passes its independent Source/runtime gates; typed-local layout regression,
 original/informed/status cohorts and reviewed diagnostics remain separate.
-Next select closed Source module contracts for compound outcomes, preserving
-explicit public signatures/private visibility and scalar native ABI. Broader
-payload products, native record transport and owning/generic fields remain separate.
+[Public Source record-outcome contracts](tests/records/outcomes/public/README.md)
+now pass independent metadata/privacy/nominal and actual Reference/native gates.
+Compound helpers stay Source-only; scalar Result entries in record graphs retain
+the legacy ABI. Next select bounded private named mixed record/scalar payloads
+under existing logical-arity and flat-layout budgets. Public mixed arms, native
+record transport, record errors and owning/generic fields remain separate.
 
 Keep implementation moving in small cohesive Conventional Commits. Use focused
 correctness/full-flow checks during work and batch broader evidence/audits at

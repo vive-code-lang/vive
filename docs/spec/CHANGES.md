@@ -1,5 +1,19 @@
 # Specification changes
 
+## Draft 117, contract 128 — closed public Source compound outcomes
+
+S-OUTCOME-009 admits public record-bearing outcomes with transitive public
+record/sum/domain closure and explicit Source-only helper signatures. API/context
+formats retain their separate structured/string conventions. Indirect compound
+signatures mark surface_only and native entry selection rejects S_ENTRY; selected
+scalar schemas stay small. Scalar Result entries in record-bearing graphs gain
+new composition admission through the unchanged legacy word ABI. Earlier N03/N04
+private-only exclusions are deliberately adopted as Source positives with their
+historical CASES preserved. Privacy, nominal/error identity and Core prototype/
+payload exclusions remain checked. VC-001/002/003/012/013/018/019 review requires
+no Core operation/schema/ABI/source-lock change. No host record decoder, raw-padding
+observation, native theorem or efficiency claim follows.
+
 ## Draft 116, contract 127 — private record-bearing outcomes
 
 S-OUTCOME-008 admits private Result record-success/scalar-error payloads and

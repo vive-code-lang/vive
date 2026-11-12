@@ -118,8 +118,11 @@ Source methods,26Ref/52native original rows and separate32Ref/64native informed
 rows;43 normal/118 optimized/77 unit methods pass. Actual typed-local failure7vs8
 was fixed by rebuilding derived entry layouts after inference, with logical
 identity unchanged. Old vector actor separately passes6/12. Draft116/contract127
-passes; no Core code/ABI/source-lock change. Next select closed Source module
-contracts for compound outcomes; native record ABI/resource fields remain separate. The earlier636-member record milestone is verified in release assets.
+passes; no Core code/ABI/source-lock change. Closed public Source record-outcome contracts under #342 now pass7 Source
+methods,24Ref/48native reused rows and separate informed scalar Result8/16;
+its observer baseline passes6/12.40 normal/99 optimized/77 unit methods and
+draft117/contract128 pass. Next select private mixed record/scalar named payloads;
+public mixed/native ABI/resource fields remain separate. The earlier636-member record milestone is verified in release assets.
 [STATE.md](surface/STATE.md) is
 the concise current resume guide; earlier state remains in Git `0829b6938`.
 

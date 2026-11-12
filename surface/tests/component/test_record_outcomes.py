@@ -157,6 +157,16 @@ class RecordOutcomes(unittest.TestCase):
 
     def test_nominal_error_and_explicit_profile_exclusions_refuse(self):
         for row in self.cases['refused']:
+            if row['id'] in {'N03-public-record-outcome-helper', 'N04-public-record-outcome-declaration'}:
+                # S-OUTCOME-009 explicitly adopts these closed Source contracts;
+                # preserve their original private-only exclusion predictions.
+                self.assertEqual(row['expected']['code'], 'S_UNSUPPORTED')
+                with self.subTest(adopted=row['id']), self.checked(fixture(row, self.cases)) as checked:
+                    if row['id'] == 'N03-public-record-outcome-helper':
+                        self.assertTrue(checked.api('make')['functions']['make']['surface_only'])
+                    else:
+                        self.assertTrue(any(name.endswith('Reply') for name in checked.api()['sums']))
+                continue
             with self.subTest(case=row['id']), self.assertRaises(Diagnostic) as caught:
                 with self.checked(fixture(row, self.cases)):
                     pass

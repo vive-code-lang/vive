@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.116 / contract 127.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.117 / contract 128.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This document defines **Surface S0**, a complete candidate for discussion and conformance work. The **scalar-0** development compiler implements the bounded subset below through checked Core; the broader grammar remains a candidate, not a production syntax freeze. The root numeric frontend remains a separate executable research control. Core's implemented profiles are specified in the [companion Core specification](../../core/spec/SPEC.md).
@@ -662,8 +662,9 @@ inference, before body checking or transport. Placement summaries MUST NOT choos
 source type identity or serve as cached admission authority. Existing finite
 source/slot budgets apply, including the bounded tag-plus-payload layout.
 
-Public record-bearing outcome declarations/helpers and Core prototypes remain
-excluded with S_UNSUPPORTED. New private compound sums are omitted from default
+S-OUTCOME-009 separately admits closed public Source contracts. Core prototypes
+for record-bearing outcomes remain excluded with S_UNSUPPORTED. New private
+compound sums are omitted from default
 exported scalar sum tables; selected scalar APIs and legacy scalar-outcome ABI
 remain unchanged. Record-payload scalar pattern bindings remain excluded; use
 exhaustive match first. Internal scoped-origin tracing declines record profiles
@@ -672,8 +673,43 @@ until separately qualified; this adds no public custody facts or native ABI.
 The [independent corpus](../tests/records/outcomes/README.md) separates the
 original value/trap histories, informed nested/status-sensitive controls and the
 typed-local layout regression. Scalar observations do not directly inspect
-private inactive padding or establish native refinement. Record-bearing public
+private inactive padding or establish native refinement. Native record-bearing
 transport, broader payload products and resource fields require separate gates.
+
+<a id="s-outcome-009"></a>
+**S-OUTCOME-009 - Public Source record-outcome contracts.** Public Result and
+named-sum contracts MAY carry S-OUTCOME-008's copyable record payloads when all
+referenced records, sums and numeric domains are public. This closure is checked
+transitively, including unused exported declarations; private exposure rejects
+S_VISIBILITY. Imported record/sum/error domains retain their exact canonical
+identity even when layouts or numeric bounds coincide.
+
+Public helper inputs/results MUST be explicit. A record-bearing outcome anywhere
+in the signature makes the helper Source-only: API metadata marks `surface_only`,
+and native entry selection rejects S_ENTRY. This applies to both direct Result
+and named-sum contracts. It selects no host decoder or native record ABI.
+Ordinary scalar wrappers and scalar Result/named-outcome entries keep the existing
+native word carrier; their use in record-bearing programs is newly admitted
+composition, not a new ABI.
+
+Source importers MAY construct under an exact contextual contract, store/copy/
+assign, match, forward and propagate these values. Active records remain snapshots;
+`?` propagates the exact scalar error, including zero, without evaluating skipped
+success guards. Private types/constructors/helpers remain inaccessible. Core
+prototypes, record-valued Result errors, mixed record/scalar arms, nested outcomes
+and owning/host/generic payloads retain their separate exclusions.
+
+Selected compound APIs MUST include ordered sum alternatives, record fields and
+transitive public domain dependencies, using existing structured Result API
+syntax. Context retains its separate string signature convention. Default module
+APIs include exported compound declarations; private compounds retain their
+omission policy. Selected scalar APIs MUST NOT include body-only compound schemas.
+
+The [public module corpus](../tests/records/outcomes/public/README.md) separates
+status-sensitive replays, privacy/nominal/native refusals and informed scalar
+Result entry coverage. The earlier private-only N03/N04 exclusions are deliberately
+adopted as Source admission with native S_ENTRY; their original CASES remain
+historical. Scalar observations establish no raw private-padding or native theorem.
 
 <a id="s-infer-002"></a>
 **S-INFER-002 - Exact private copyable inputs.** A private Surface function with a

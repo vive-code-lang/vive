@@ -207,13 +207,10 @@ class Graph:
                             return True
             return False
         for module in self.modules.values():
-            for name, kind in module.parser.sums.items():
-                if name in module.parser.public and record_outcome(module, kind):
-                    fail('S_UNSUPPORTED', 'record-bearing outcomes must remain private', module.parser.sum_tokens[name])
             for name, fn in module.functions.items():
-                if (fn.body is None or name in module.parser.public) and any(
+                if fn.body is None and any(
                         record_outcome(module, kind) for kind in (*fn.annotations.values(), fn.result)):
-                    fail('S_UNSUPPORTED', 'record-bearing outcomes require private Source helpers', fn.token)
+                    fail('S_UNSUPPORTED', 'record-bearing outcomes require Source helper bodies', fn.token)
         from .count_iteration import parsed_group, preflight as preflight_counts
         count_resources = preflight_counts((parsed_group(module.functions, module.domains, module.parser, module=module.name,
                             aliases=tuple((alias, child.name) for alias, child in module.imports.items()))
@@ -467,6 +464,12 @@ class Graph:
                     else:
                         fail('S_UNSUPPORTED', 'imported members are types or direct calls in this profile', value.token)
 
+        def contains_record(kind):
+            kind = sums.get(kind, kind) if isinstance(kind, str) else kind
+            return (isinstance(kind, str) and kind in records) or (
+                isinstance(kind, OutcomeType) and any(
+                    field in records for _, fields in kind.variants() for field in fields))
+
         pending = {}
         for module in self.modules.values():
             for name, fn in module.functions.items():
@@ -510,7 +513,7 @@ class Graph:
                 if fn.body is None:
                     bindings[fn.name] = name
                 local_export = public and module is entry
-                source_only = bool(owners) or any(ty in records for ty in (*annotations.values(), fn.result))
+                source_only = bool(owners) or any(contains_record(ty) for ty in (*annotations.values(), fn.result))
                 fn.public = local_export and not source_only
                 fn.module_only = local_export and source_only
                 functions[fn.name] = fn

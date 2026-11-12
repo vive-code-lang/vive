@@ -173,10 +173,11 @@
         "surface/tests/records/inference/README.md",
         "surface/tests/records/public/README.md",
         "surface/tests/records/bindings/README.md",
-        "surface/tests/records/outcomes/README.md"
+        "surface/tests/records/outcomes/README.md",
+        "surface/tests/records/outcomes/public/README.md"
       ],
       "acceptance": "Fields and selected variants retain duties; generic wrapping cannot erase dependencies.",
-      "limits": "Closed scalar-leaf records, Source module APIs and private record-bearing copyable outcomes are implemented; public compound outcome transport, native record ABI, broader outcome/owner/loan/host/generic fields and duty-preserving wrappers remain separate gates."
+      "limits": "Closed scalar-leaf records, public Source module APIs and private/public record-bearing copyable outcomes are implemented; native record ABI, mixed arms, broader outcome/owner/loan/host/generic fields and duty-preserving wrappers remain separate gates."
     },
     {
       "id": "SF-008",

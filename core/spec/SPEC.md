@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.116 / contract 127.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.117 / contract 128.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -288,8 +288,10 @@ Irrefutable Surface record bindings evaluate their RHS once and copy the selecte
 scalar/child snapshots through existing word operations, preserving ordinary
 call custody and trap behavior. Private Surface outcomes may carry a single
 copyable record payload through the existing guarded tag/word carrier; matching
-and propagation retain complete snapshots and exact scalar errors. Public native
-record-bearing outcome transport remains excluded. These Source extensions add
+and propagation retain complete snapshots and exact scalar errors. Closed public
+Surface module contracts may share these compound values through Source helpers
+while native record-bearing entry transport remains excluded. Scalar Result
+entries in record-bearing programs retain the existing word ABI. These Source extensions add
 no Core operation, schema or calling convention and establish no native-refinement
 theorem.
 
