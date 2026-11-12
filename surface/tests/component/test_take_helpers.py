@@ -187,18 +187,15 @@ class TakeHelpers(unittest.TestCase):
         self.assertEqual([row['native']['words'] for row in cases['runtime']],
                          [[0, 14, 0, 0], [2, 7, 0, 0], []])
 
-    def test_post_freeze_imported_public_take_body_refuses_with_public_resource(self):
+    def test_public_body_adoption_preserves_historical_refusal_data(self):
+        historical = json.loads((ADDITIVE / 'CASES.json').read_text())['public_body_negative']
+        self.assertEqual(historical['expected']['code'], 'S_RESOURCE')
         files = {'source.vive': (ADDITIVE / 'import-public-take.vive').read_text(),
                  'ownerlib.vive': (ADDITIVE / 'ownerlib.vive').read_text()}
-        self.assertIn('pub resource Numbers using discard;', files['ownerlib.vive'])
-        self.assertIn('pub domain Code =', files['ownerlib.vive'])
-        self.assertIn('pub finish(take owner:Numbers', files['ownerlib.vive'])
-        with self.assertRaises(Diagnostic) as caught:
-            with self.checked(files):
-                pass
-        self.assertEqual(caught.exception.code, 'S_RESOURCE')
-        self.assertIsNotNone(caught.exception.token.source)
-        self.assertEqual(Path(caught.exception.token.source).name, 'ownerlib.vive')
+        with self.checked(files) as (checked, _):
+            self.assertEqual(checked.functions['ownerlib.finish'].modes, {'owner': 'take'})
+            Emitter(checked).program_export('run')
+            emit_shared(checked, 'run')
 
 
 

@@ -79,13 +79,9 @@ class Checked:
         groups = groups_for_parser(module, domains, functions, parser,
             required_token=taking[0].token if taking else None)
         if taking:
-            taking_names = {fn.name for fn in taking}
             for group in groups:
                 if group.public is None:
                     fail('S_RESOURCE', 'consuming helpers require complete parsed visibility', taking[0].token)
-                for fn in group.functions.values():
-                    if fn.name in taking_names and fn.name in group.public:
-                        fail('S_RESOURCE', 'ordinary consuming helper bodies must remain private', fn.token)
         count_resources = preflight_counts(groups, source_profile)
         from .projection_catalog import expand as expand_projections
         expand_projections(parser, functions, library)
@@ -176,7 +172,7 @@ class Checked:
                     elif kind.text in self.pending_resources:
                         if fn.public or mode != 'take':
                             fail('S_OPERATION', 'a pending duty requires private explicit take access', param)
-                    elif fn.public or (fn.body is not None and fn.module_only and mode == 'take') or mode not in ('edit', 'take'):
+                    elif fn.public or mode not in ('edit', 'take'):
                         fail('S_RESOURCE', 'private owner inputs require edit/take', param)
                     owners.append((param.text, kind.text, mode))
                     fn.parameter_types.append(Type(kind.text))

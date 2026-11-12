@@ -25,4 +25,3 @@ pub finish(take owner:Numbers,seed:Item,guard:Bool)->Result[Item,Code] {
     if guard { return Err(0); }
     return Ok(value);
 }
-

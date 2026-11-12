@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.108 / contract 119.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.109 / contract 120.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This document defines **Surface S0**, a complete candidate for discussion and conformance work. The **scalar-0** development compiler implements the bounded subset below through checked Core; the broader grammar remains a candidate, not a production syntax freeze. The root numeric frontend remains a separate executable research control. Core's implemented profiles are specified in the [companion Core specification](../../core/spec/SPEC.md).
@@ -1024,7 +1024,7 @@ unsupported. Inference MUST NOT introduce an owner input
 after these explicit access and helper-arity checks.
 Loops with a retained owner follow S-OWNER-005.
 
-A private ordinary `take` body MUST settle its one input on every ordinary exit,
+An ordinary `take` body MUST settle its one input on every ordinary exit,
 including `Err(0)`. All argument expressions, snapshots and contract guards run
 before transfer; an argument trap leaves responsibility with the caller. After
 transfer the helper owns modeled-trap cleanup. A trap before explicit settlement
@@ -1035,9 +1035,10 @@ custody remains with the caller. Existing acquiring-helper restrictions remain.
 
 This extension admits only ordinary synchronous unanchored resource inputs and
 copyable nonowner inputs/results. It grants no pending/view-duty contract, owning
-return, public consuming Source body or native owner transport. Complete lexical
+return or native owner transport. S-MODULE-005 separately admits public module-only
+consuming bodies under closed public contracts. Complete lexical
 visibility MUST remain available after linking; erasing public flags cannot grant
-private admission. Existing bodyless public provider operations remain valid.
+host-facing admission. Existing bodyless public provider operations remain valid.
 Shared lowering consumes the take-owner formal on both ordinary and private-trap
 exits while retaining scalar inputs. Its selected finalizer stays authoritative;
 no Core operation or public word ABI changes. The [take-helper corpus](../tests/resources/take-helpers/README.md)
@@ -2134,6 +2135,14 @@ the ordinary module-only two-owner allowance does not extend to count graphs. Im
 operations; naming its type does not grant access to private bindings or cleanup.
 Complete linked declaration partitions and ordinary custody,
 visibility and unused-body checks remain mandatory.
+
+Public module-only `take` bodies MAY factor complete consuming policies using
+S-OWNER-004's transfer/settlement rules. Their resource and all signature types
+MUST be public through ordinary closed-contract checking. An importer may call
+the helper, but gains no private provider binding or finalizer access. Helper
+source visibility MUST NOT grant a native owning entry. The earlier private-only
+body refusal is superseded for this module profile; pending/view-duty, owning
+result and count-bearing take-body exclusions remain unchanged.
 
 The canonical source API lists public resources by qualified name and marks
 resource-bearing operations `surface_only: true`, retaining parameter access

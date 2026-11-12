@@ -65,7 +65,9 @@ Private [consuming helpers](tests/resources/take-helpers/README.md) use
 `finish(take owner:Numbers,...)` to factor complete drain/finalize policies.
 They consume one ordinary input on success/error and settle modeled traps;
 argument evaluation finishes before transfer. Existing `edit` helpers retain
-their input. Public taking bodies and native owner transport remain excluded.
+their input. The [module-only extension](tests/resources/module-take/README.md) exposes
+consuming policies under closed public Source contracts; native owner transport
+remains excluded.
 
 Private owner transitions can consume a live resource and return a held resource on either ordinary exit. Match it immediately and handle its terminal duty explicitly; see the [transition guide](tests/transitions/outcomes/README.md). A refused call can also bind its retained input to a fresh arm name; see the [retained-input guide](tests/transitions/retained/README.md). Owning outcomes are not copyable helper values or public parameters.
 

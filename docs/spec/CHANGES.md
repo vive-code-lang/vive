@@ -1,5 +1,16 @@
 # Specification changes
 
+## Draft 109, contract 120 — module-only consuming policies
+
+S-MODULE-005 admits public Source consuming helper bodies with closed public
+resource/signature types, using S-OWNER-004 transfer/settlement. They remain
+surface_only and native owner entry selection still rejects S_ENTRY. The prior
+private-only valid-signature fixture is explicitly adopted without changing its
+historical CASES. Private type exposure and foreign provider bindings remain
+refused. Pending/view duties, owning returns and count-bearing take bodies are
+unchanged. VC-002/004/012/018 review adds no Core/ownership/emitter/schema/ABI
+change; the reviewed Core source lock stays fixed.
+
 ## Draft 108, contract 119 — private consuming helpers
 
 S-OWNER-004 admits private ordinary take-owner bodies with one synchronous owner

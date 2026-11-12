@@ -71,6 +71,16 @@ Paired draft108/contract119 passes without Core code/schema/ABI/source-lock chan
 Keep implementing with focused checks; batch broad audits/evidence at stable
 milestones. All cases/code remain recoverable through small Conventional Commits.
 
+## Source module consuming policies — #334
+
+Public Source-only take bodies now reuse the private helper transfer/cleanup
+contract across resource libraries. Closed public signatures and private binding
+permissions remain checked; selecting a native owning entry still fails S_ENTRY.
+Six independent methods and6 Reference/12 native reused histories pass;33 focused
+methods pass optimized. [Guide](tests/resources/module-take/README.md).
+Draft109/contract120 passes without Core/ownership/emitter/ABI changes. Historical
+private-only refusal data is preserved with an explicit Source admission adoption.
+
 ## Current work
 
 The public custody inspection route is unfinished. The

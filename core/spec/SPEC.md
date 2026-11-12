@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.108 / contract 119.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.109 / contract 120.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -437,12 +437,13 @@ All operand positions above have exact arity. A value operand is a word slot or 
 <a id="vc-004"></a>
 ### VC-004 - Custody survives every path
 
-Surface S-OWNER-004's private ordinary consuming helpers use existing Core consumed
+Surface S-OWNER-004's ordinary consuming helpers use existing Core consumed
 input occupancy: the take-owner formal is live at entry and vacant on both
 ordinary and private-trap exits. Scalar/edit formals keep their retained masks.
 Argument guards precede transfer; a callee trap settles its transferred input,
-then the caller settles its remaining older custody. Source visibility remains
-private even when module linking rewrites host-export flags. This changes no
+then the caller settles its remaining older custody. S-MODULE-005 may expose
+that helper to Source callers under closed public contracts; it remains distinct
+from native owner export, including after linking rewrites host-export flags. This changes no
 Core operation, checked declaration schema, public ABI or native-proof boundary.
 
 Surface S-ITER-002 also composes ordinary count loops with retained-edit helpers

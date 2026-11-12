@@ -447,10 +447,6 @@ class Graph:
                     params.append((param, replace(token, text=str(annotation)) if token else None))
                 if public:
                     closed(fn.result, fn.token)
-                if public and fn.body is not None and any(
-                        fn.modes.get(name) == 'take' and ty in resources
-                        for name, ty in annotations.items()):
-                    fail('S_RESOURCE', 'ordinary consuming helper bodies must remain private', fn.token)
                 fn.params, fn.annotations = params, annotations
                 walk(module, fn.body)
                 fn.name = member(module, name, fn.token, 'function')
