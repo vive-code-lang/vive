@@ -40,10 +40,20 @@ Its original30/six histories pass108 Reference,180 numeric native and36 host
 observations per safe/raw route.42 numeric methods pass in both Python modes;
 40 host/77 unit methods pass normally. D130/C141/14 grammar examples pass. All172
 owned outputs retired90,466,600 logical bytes. Raw receipts are at
-`/tmp/vive-bitwise-runtime-1112` pending the next stable retention batch.
+`/tmp/vive-bitwise-runtime-1112`; verified release group `bitwise-numeric`
+restores its387members exactly.
 
-Next freeze checked-shift count/lost-bit policies before implementing shifts;
-Core count modulo64 must not silently become a Surface rule.
+Checked shifts #361 are published at `1dc9e1d53`: independent count domains,
+internal literal counts, count>=64 traps and actual-data left-loss guards.
+Its original24/six histories pass90 Reference/144 numeric native/36 host per
+safe/raw route,50numeric methods per Python mode and77units. Separate4CLI+4API/
+context calls pass; D131/C142/15examples. All124 outputs retired67,860,128 logical
+bytes. Exact receipts `/tmp/vive-shifts-runtime-1112` await stable retention.
+
+Next use the existing Bytes/count/helper-window interface and bit operations
+in a CRC-32 composition kernel, comparing independent answers with the existing
+optimized Core stdlib control. No new Core API or language syntax is implied;
+actual algorithm admission/runtime gates remain open.
 
 Root owns integration/specs/GitHub/publishing. Compiler and test roles work in
 parallel with separate scopes; do not move shared HEAD during an announced

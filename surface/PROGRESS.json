@@ -1478,7 +1478,7 @@
     },
     "checked_shifts": {
       "issue": 361,
-      "status": "finite Source/Core/Reference/native and separate public tool gates pass; publication next",
+      "status": "published; finite independent runtime and separate tool gates pass",
       "contract": "2349a79f9",
       "source_freeze": "b8e308f60",
       "manual_freeze": "9182ab689",
@@ -1497,7 +1497,8 @@
       },
       "checks": "50 numeric per Python mode,77unit normal; separate4CLIReference+4API/context; D131/C142/15examples",
       "summary": "surface/tests/numeric/shifts/README.md",
-      "cleanup": "124 own outputs retired67860128 logical bytes; active Corecache retained"
+      "cleanup": "124 own outputs retired67860128 logical bytes; active Corecache retained",
+      "implementation_revision": "1dc9e1d5381cf37d43557235532dd1b85c0ae469"
     }
   },
   "history": {
