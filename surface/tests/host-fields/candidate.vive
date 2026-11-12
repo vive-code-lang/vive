@@ -1,0 +1,27 @@
+module field_reads;
+pub domain Count = 2..17;
+pub domain Wide = 0..63;
+
+pub run(view row:host Row,gate:Bool)->Wide {
+    if gate {
+        value := Count(row.value);
+        if row.ready { return Wide(value) + 1; }
+        return Wide(value);
+    }
+    return 0;
+}
+
+pub repeated(view row:host Row,gate:Bool)->Wide {
+    if gate {
+        first := Count(row.value);
+        second := Count(row.value);
+        total:Wide := Wide(first) + Wide(second);
+        if row.ready { return total + 1; }
+        return total;
+    }
+    return 0;
+}
+
+neighbor_value(view item:host Neighbor)->Wide {
+    return Wide(Count(item.value));
+}

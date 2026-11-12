@@ -1,0 +1,49 @@
+module field_accessors;
+pub domain Count = 2..17;
+pub domain Wide = 0..63;
+sum CountRead { Err, Ok(Count) }
+sum BitRead { Err, Ok(Bool) }
+read_value(view row:host Row)->CountRead;
+read_ready(view row:host Row)->BitRead;
+
+pub run(view row:host Row,gate:Bool)->Wide {
+    if gate {
+        match read_value(row) {
+            Err => { return 0; }
+            Ok(value) => {
+                match read_ready(row) {
+                    Err => { return 0; }
+                    Ok(ready) => {
+                        if ready { return Wide(value) + 1; }
+                        return Wide(value);
+                    }
+                }
+            }
+        }
+    }
+    return 0;
+}
+
+pub repeated(view row:host Row,gate:Bool)->Wide {
+    if gate {
+        match read_value(row) {
+            Err => { return 0; }
+            Ok(first) => {
+                match read_value(row) {
+                    Err => { return 0; }
+                    Ok(second) => {
+                        match read_ready(row) {
+                            Err => { return 0; }
+                            Ok(ready) => {
+                                total:Wide := Wide(first) + Wide(second);
+                                if ready { return total + 1; }
+                                return total;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    return 0;
+}

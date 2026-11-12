@@ -1,0 +1,43 @@
+import provider.vive
+
+proc core_run in val row:Row val gate:word out?:word ok = out err =
+  locals value:word ready:bool bit:word
+  le gate 1 else trap
+  eq gate 1 -> selected skipped
+selected:
+  field value row Row.value
+  le 2 value else trap
+  le value 17 else trap
+  field ready row Row.ready
+  bool-word bit ready
+  add out value bit
+  return ok
+skipped:
+  set out 0
+  return ok
+trap:
+  return err
+end
+
+proc core_repeated in val row:Row val gate:word out?:word ok = out err =
+  locals first:word second:word ready:bool bit:word total:word
+  le gate 1 else trap
+  eq gate 1 -> selected skipped
+selected:
+  field first row Row.value
+  le 2 first else trap
+  le first 17 else trap
+  field second row Row.value
+  le 2 second else trap
+  le second 17 else trap
+  field ready row Row.ready
+  bool-word bit ready
+  add total first second
+  add out total bit
+  return ok
+skipped:
+  set out 0
+  return ok
+trap:
+  return err
+end

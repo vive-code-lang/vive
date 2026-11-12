@@ -1,0 +1,14 @@
+host Row value:word ready:bool
+host Neighbor value:word ready:bool
+
+proc read_value in val row:Row out?:word ok = out err =
+  field out row Row.value
+  return ok
+end
+
+proc read_ready in val row:Row out?:word ok = out err =
+  locals bit:bool
+  field bit row Row.ready
+  bool-word out bit
+  return ok
+end

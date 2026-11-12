@@ -1,0 +1,680 @@
+{
+  "schema": "host-field-projections/1",
+  "status": "Root-frozen Sources/manual expectations before implementation; diagnostics adopted from selected contract and existing host protocol; all new execution UNRUN",
+  "review_base": "2da90cf83c0a156486ab072972fbb4e33a05a998",
+  "source_pin_policy": "Root freezes these complete Sources in Git before implementation; then fresh complete checked provider snapshot is required. No retained metadata is a fresh provider admission.",
+  "provider": "provider.vive",
+  "candidates": [
+    {
+      "id": "direct",
+      "source": "candidate.vive",
+      "entries": [
+        "run",
+        "repeated"
+      ]
+    },
+    {
+      "id": "accessor",
+      "source": "accessor.vive",
+      "entries": [
+        "run",
+        "repeated"
+      ]
+    },
+    {
+      "id": "direct-core",
+      "source": "direct-core.vive",
+      "entries": [
+        "core_run",
+        "core_repeated"
+      ]
+    }
+  ],
+  "host_schema": [
+    {
+      "name": "Row",
+      "fields": [
+        {
+          "name": "value",
+          "type": {
+            "kind": "word"
+          }
+        },
+        {
+          "name": "ready",
+          "type": {
+            "kind": "bool"
+          }
+        }
+      ],
+      "hostView": true
+    },
+    {
+      "name": "Neighbor",
+      "fields": [
+        {
+          "name": "value",
+          "type": {
+            "kind": "word"
+          }
+        },
+        {
+          "name": "ready",
+          "type": {
+            "kind": "bool"
+          }
+        }
+      ],
+      "hostView": true
+    }
+  ],
+  "domains": {
+    "Count": [
+      2,
+      17
+    ],
+    "Wide": [
+      0,
+      63
+    ]
+  },
+  "api": {
+    "profile": "scalar-0-readonly-host",
+    "selected_function": {
+      "parameters": [
+        [
+          "row",
+          {
+            "host": "Row"
+          }
+        ],
+        [
+          "gate",
+          "Bool"
+        ]
+      ],
+      "result": "Wide",
+      "access": {
+        "row": "view"
+      }
+    },
+    "selected_domains": {
+      "Wide": [
+        0,
+        63
+      ]
+    },
+    "selected_hosts": [
+      "Row"
+    ],
+    "default_public_functions": [
+      "run",
+      "repeated"
+    ],
+    "note": "Count is body-only and cannot be inferred from Core word metadata; selected schema closure follows signature, complete provider catalogue still retains Neighbor. Modules differ intentionally direct/accessor."
+  },
+  "behaviors": [
+    {
+      "id": "H01-lower-false",
+      "entry": "run",
+      "host": {
+        "value": 2,
+        "ready": false
+      },
+      "inputs": [
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 2,
+        "physical_output": 2
+      },
+      "expected_reference": {
+        "status": "returned",
+        "outputs": [
+          2
+        ]
+      },
+      "expected_native_callback_trace": [
+        "Row.value",
+        "Row.ready"
+      ]
+    },
+    {
+      "id": "H02-lower-true",
+      "entry": "run",
+      "host": {
+        "value": 2,
+        "ready": true
+      },
+      "inputs": [
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 3,
+        "physical_output": 3
+      },
+      "expected_reference": {
+        "status": "returned",
+        "outputs": [
+          3
+        ]
+      },
+      "expected_native_callback_trace": [
+        "Row.value",
+        "Row.ready"
+      ]
+    },
+    {
+      "id": "H03-upper-false",
+      "entry": "run",
+      "host": {
+        "value": 17,
+        "ready": false
+      },
+      "inputs": [
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 17,
+        "physical_output": 17
+      },
+      "expected_reference": {
+        "status": "returned",
+        "outputs": [
+          17
+        ]
+      },
+      "expected_native_callback_trace": [
+        "Row.value",
+        "Row.ready"
+      ]
+    },
+    {
+      "id": "H04-upper-true",
+      "entry": "run",
+      "host": {
+        "value": 17,
+        "ready": true
+      },
+      "inputs": [
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 18,
+        "physical_output": 18
+      },
+      "expected_reference": {
+        "status": "returned",
+        "outputs": [
+          18
+        ]
+      },
+      "expected_native_callback_trace": [
+        "Row.value",
+        "Row.ready"
+      ]
+    },
+    {
+      "id": "H05-below-lower",
+      "entry": "run",
+      "host": {
+        "value": 1,
+        "ready": true
+      },
+      "inputs": [
+        1
+      ],
+      "expected": {
+        "status": "trap",
+        "value": null,
+        "physical_output": 987654321
+      },
+      "expected_reference": {
+        "status": "refused",
+        "outputs": []
+      },
+      "expected_native_callback_trace": [
+        "Row.value"
+      ]
+    },
+    {
+      "id": "H06-above-upper",
+      "entry": "run",
+      "host": {
+        "value": 18,
+        "ready": true
+      },
+      "inputs": [
+        1
+      ],
+      "expected": {
+        "status": "trap",
+        "value": null,
+        "physical_output": 987654321
+      },
+      "expected_reference": {
+        "status": "refused",
+        "outputs": []
+      },
+      "expected_native_callback_trace": [
+        "Row.value"
+      ]
+    },
+    {
+      "id": "H07-full-word",
+      "entry": "run",
+      "host": {
+        "value": 18446744073709551615,
+        "ready": false
+      },
+      "inputs": [
+        1
+      ],
+      "expected": {
+        "status": "trap",
+        "value": null,
+        "physical_output": 987654321
+      },
+      "expected_reference": {
+        "status": "refused",
+        "outputs": []
+      },
+      "expected_native_callback_trace": [
+        "Row.value"
+      ]
+    },
+    {
+      "id": "H08-skip-zero",
+      "entry": "run",
+      "host": {
+        "value": 0,
+        "ready": true
+      },
+      "inputs": [
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 0,
+        "physical_output": 0
+      },
+      "expected_reference": {
+        "status": "returned",
+        "outputs": [
+          0
+        ]
+      },
+      "expected_native_callback_trace": []
+    },
+    {
+      "id": "H09-skip-full-word",
+      "entry": "run",
+      "host": {
+        "value": 18446744073709551615,
+        "ready": true
+      },
+      "inputs": [
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 0,
+        "physical_output": 0
+      },
+      "expected_reference": {
+        "status": "returned",
+        "outputs": [
+          0
+        ]
+      },
+      "expected_native_callback_trace": []
+    },
+    {
+      "id": "H10-repeat-lower-false",
+      "entry": "repeated",
+      "host": {
+        "value": 2,
+        "ready": false
+      },
+      "inputs": [
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 4,
+        "physical_output": 4
+      },
+      "expected_reference": {
+        "status": "returned",
+        "outputs": [
+          4
+        ]
+      },
+      "expected_native_callback_trace": [
+        "Row.value",
+        "Row.value",
+        "Row.ready"
+      ]
+    },
+    {
+      "id": "H11-repeat-middle-true",
+      "entry": "repeated",
+      "host": {
+        "value": 7,
+        "ready": true
+      },
+      "inputs": [
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 15,
+        "physical_output": 15
+      },
+      "expected_reference": {
+        "status": "returned",
+        "outputs": [
+          15
+        ]
+      },
+      "expected_native_callback_trace": [
+        "Row.value",
+        "Row.value",
+        "Row.ready"
+      ]
+    },
+    {
+      "id": "H12-repeat-upper-true",
+      "entry": "repeated",
+      "host": {
+        "value": 17,
+        "ready": true
+      },
+      "inputs": [
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 35,
+        "physical_output": 35
+      },
+      "expected_reference": {
+        "status": "returned",
+        "outputs": [
+          35
+        ]
+      },
+      "expected_native_callback_trace": [
+        "Row.value",
+        "Row.value",
+        "Row.ready"
+      ]
+    },
+    {
+      "id": "H13-repeat-first-guard",
+      "entry": "repeated",
+      "host": {
+        "value": 18,
+        "ready": true
+      },
+      "inputs": [
+        1
+      ],
+      "expected": {
+        "status": "trap",
+        "value": null,
+        "physical_output": 987654321
+      },
+      "expected_reference": {
+        "status": "refused",
+        "outputs": []
+      },
+      "expected_native_callback_trace": [
+        "Row.value"
+      ]
+    },
+    {
+      "id": "H14-repeat-skipped",
+      "entry": "repeated",
+      "host": {
+        "value": 18446744073709551615,
+        "ready": true
+      },
+      "inputs": [
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 0,
+        "physical_output": 0
+      },
+      "expected_reference": {
+        "status": "returned",
+        "outputs": [
+          0
+        ]
+      },
+      "expected_native_callback_trace": []
+    }
+  ],
+  "refused": [
+    {
+      "id": "N01-raw-word-binding",
+      "replace_once": [
+        [
+          "value := Count(row.value);",
+          "value := row.value;"
+        ]
+      ],
+      "proposed_code": "S_UNSUPPORTED",
+      "reason": "Source word fields require immediate explicit numeric conversion",
+      "source": "candidate.vive",
+      "diagnostic_status": "Root-adopted before new implementation; original proposed_code retained",
+      "expected_code": "S_UNSUPPORTED"
+    },
+    {
+      "id": "N02-conversion-around-arithmetic",
+      "replace_once": [
+        [
+          "value := Count(row.value);",
+          "value := Count(row.value + 0);"
+        ]
+      ],
+      "proposed_code": "S_UNSUPPORTED",
+      "reason": "raw host word cannot be arithmetic operand before conversion",
+      "source": "candidate.vive",
+      "diagnostic_status": "Root-adopted before new implementation; original proposed_code retained",
+      "expected_code": "S_UNSUPPORTED"
+    },
+    {
+      "id": "N03-unknown-field",
+      "replace_once": [
+        [
+          "value := Count(row.value);",
+          "value := Count(row.missing);"
+        ]
+      ],
+      "proposed_code": "S_TYPE",
+      "reason": "exact checked Row has no missing field",
+      "source": "candidate.vive",
+      "diagnostic_status": "Root-adopted before new implementation; original proposed_code retained",
+      "expected_code": "S_TYPE"
+    },
+    {
+      "id": "N04-bool-as-numeric-field",
+      "replace_once": [
+        [
+          "value := Count(row.value);",
+          "value := Count(row.ready);"
+        ]
+      ],
+      "proposed_code": "S_TYPE",
+      "reason": "Bool leaf is not a raw Core word projection",
+      "source": "candidate.vive",
+      "diagnostic_status": "Root-adopted before new implementation; original proposed_code retained",
+      "expected_code": "S_TYPE"
+    },
+    {
+      "id": "N05-word-as-bool",
+      "replace_once": [
+        [
+          "if row.ready { return Wide(value) + 1; }",
+          "if row.value { return Wide(value) + 1; }"
+        ]
+      ],
+      "proposed_code": "S_UNSUPPORTED",
+      "reason": "word does not become Bool from current bits",
+      "source": "candidate.vive",
+      "diagnostic_status": "Root-adopted before new implementation; original proposed_code retained",
+      "expected_code": "S_UNSUPPORTED"
+    },
+    {
+      "id": "N06-foreign-nominal-root",
+      "replace_once": [
+        [
+          "value := Count(row.value);",
+          "wrong := neighbor_value(row);\n        value := Count(row.value);"
+        ]
+      ],
+      "proposed_code": "S_TYPE",
+      "reason": "Row and Neighbor have identical fields but distinct checked host identities",
+      "source": "candidate.vive",
+      "diagnostic_status": "Root-adopted before new implementation; original proposed_code retained",
+      "expected_code": "S_TYPE"
+    },
+    {
+      "id": "N07-stored-host-alias",
+      "replace_once": [
+        [
+          "value := Count(row.value);",
+          "alias := row;\n        value := Count(row.value);"
+        ]
+      ],
+      "proposed_code": "S_UNSUPPORTED",
+      "reason": "whole host root cannot become a stored Source value",
+      "source": "candidate.vive",
+      "diagnostic_status": "Root-adopted before new implementation; original proposed_code retained",
+      "expected_code": "S_VIEW"
+    },
+    {
+      "id": "N08-field-mutation",
+      "replace_once": [
+        [
+          "value := Count(row.value);",
+          "row.value = 2;\n        value := Count(row.value);"
+        ]
+      ],
+      "proposed_code": "S_UNSUPPORTED",
+      "reason": "no Source host mutation",
+      "source": "candidate.vive",
+      "diagnostic_status": "Root-adopted before new implementation; original proposed_code retained",
+      "expected_code": "S_UNSUPPORTED"
+    },
+    {
+      "id": "N09-resource-mixture",
+      "append": "\nresource Handle using finish;\n",
+      "proposed_code": "S_UNSUPPORTED",
+      "reason": "existing all-graph host/resource exclusion remains",
+      "source": "candidate.vive",
+      "diagnostic_status": "Root-adopted before new implementation; original proposed_code retained",
+      "expected_code": "S_VIEW"
+    }
+  ],
+  "authority_controls": [
+    {
+      "id": "A01-missing-host-marker",
+      "mutation": "remove Row.hostView",
+      "proposed_code": "S_LIBRARY",
+      "expected_code": "S_TYPE"
+    },
+    {
+      "id": "A02-false-host-marker",
+      "mutation": "Row.hostView=false",
+      "proposed_code": "S_LIBRARY",
+      "expected_code": "S_TYPE"
+    },
+    {
+      "id": "A03-nonboolean-host-marker",
+      "mutation": "Row.hostView=1",
+      "proposed_code": "S_LIBRARY",
+      "expected_code": "S_TYPE"
+    },
+    {
+      "id": "A04-unavailable-root-schema",
+      "mutation": "remove Row public declaration",
+      "proposed_code": "S_LIBRARY",
+      "expected_code": "S_TYPE"
+    },
+    {
+      "id": "A05-ordinary-nominal-lookalike",
+      "mutation": "replace Row with ordinary same-layout declaration lacking hostView",
+      "proposed_code": "S_LIBRARY",
+      "expected_code": "S_TYPE"
+    }
+  ],
+  "native_only_effect_controls": [
+    {
+      "id": "T01-changing-safe-callback",
+      "entry": "repeated",
+      "host": {
+        "value_sequence": [
+          2,
+          7
+        ],
+        "ready": true
+      },
+      "inputs": [
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 10,
+        "physical_output": 10
+      },
+      "expected_callback_trace": [
+        "Row.value=2",
+        "Row.value=7",
+        "Row.ready=true"
+      ],
+      "manual_reasoning": "separate private unprojected Cell cursor feeds exact safe Host callbacks;2+7+1=10; Reference static-host mechanism does not simulate callback effects"
+    },
+    {
+      "id": "T02-second-read-domain-trap",
+      "entry": "repeated",
+      "host": {
+        "value_sequence": [
+          2,
+          18
+        ],
+        "ready": true
+      },
+      "inputs": [
+        1
+      ],
+      "expected": {
+        "status": "trap",
+        "value": null,
+        "physical_output": 987654321
+      },
+      "expected_callback_trace": [
+        "Row.value=2",
+        "Row.value=18"
+      ],
+      "manual_reasoning": "second value is valid Core word but outside Count; trap before Bool callback/publication"
+    }
+  ],
+  "observer_limits": [
+    "Native Host methods may lawfully have bounded Cell effects at checked read calls; Cell trace/cursor are private unprojected state, not fields or invented getter-return refusals.",
+    "Reference compares static host values only; dynamic callback rows are separate native-only informed controls.",
+    "Callback event counts are not physical native memory-load counts. Member mapping/plain field optimization may coalesce physical loads under lawful semantics.",
+    "Use unmapped Host callbacks for event cohort, original Rust records/member flow for plain-field cohort; do not promise generated Rust byte identity across adapters.",
+    "Safe Rust None establishes no payload publication through that API, not untouched raw result memory. Physical sentinel predictions require an actual raw-output observer; otherwise retain as separate unqualified gate.",
+    "No volatile/atomic/I/O fields, invalid pointers, forged Bool or host lifetimes beyond invocation.",
+    "Accessor provider always succeeds for valid field reads. Named Err fallback is existing transport ceremony, never an ordinary field-refusal test.",
+    "No nesting/indexing/text/slices/mutation/stored-or-returned host intermediates/resource mixture/new native ABI or whole-agent efficiency claim."
+  ]
+}
