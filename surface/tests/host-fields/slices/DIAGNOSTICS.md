@@ -22,3 +22,9 @@ file/proposal. The separately informed loop-total.vive changes only the four
 intended local occurrences to `total`; no keyword relaxation, value/callback
 oracle change or native loop observation follows. Source tests retain the old
 refusal and separately check both emissions of the corrected example.
+
+The Root-authored synthetic record-`len` control initially omitted the required
+module header and therefore stopped at S_SYNTAX before member lookup. Original
+harness/first failure are retained. Adding only `module record_len;` restores
+the intended Source-only test; its S_TYPE/schema-field expectations and frozen
+CASES/manual values are unchanged. No production change makes it pass.

@@ -119,7 +119,7 @@ class HostSlices(unittest.TestCase):
             self.assertEqual(caught.exception.code,row['proposed_code'])
 
     def test_len_on_a_record_is_schema_lookup_not_implicit_slice_length(self):
-        text='pub domain N = 0..63; pub run(view row:host Row)->N { return N(row.len); }'
+        text='module record_len; pub domain N = 0..63; pub run(view row:host Row)->N { return N(row.len); }'
         with self.assertRaises(Diagnostic) as caught:
             with self.checked(text):pass
         self.assertEqual(caught.exception.code,'S_TYPE')
