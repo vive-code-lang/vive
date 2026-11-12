@@ -46,7 +46,7 @@ path-only portability integration. Preserve exact producer/reports/bindings/
 observer diffs/tapes/raw outputs when replaying; do not label new runs as the old
 qualification. Baseline passed before the production patch; the later development
 run records actual bases/working changes and is not clean-source qualification.
-Raw policy/path receipts remain local for the next stable release evidence batch.
+Raw policy/path receipts are in the [verified release packet](EVIDENCE-20261112.md).
 
 All80 owned native outputs were retired after consumers completed:149,573,320
 summed logical file bytes; allocated blocks were not measured. No Cargo cache or

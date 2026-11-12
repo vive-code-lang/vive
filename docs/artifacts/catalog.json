@@ -1246,5 +1246,15 @@
       "restore_format": "evidence-cache-v1",
       "tag": "evidence-2026-11-05"
     }
+  ],
+  "host-paths": [
+    {
+      "asset": "surface-host-paths-20261112.tar.gz",
+      "bytes": 1658861,
+      "directory": ".research-cache/evidence/pattern-in-scope/host-paths-20261112",
+      "inventory": "docs/artifacts/inventories/host-paths-20261112.json",
+      "restore_format": "evidence-cache-v1",
+      "tag": "evidence-2026-11-05"
+    }
   ]
 }

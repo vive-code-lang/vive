@@ -133,7 +133,14 @@ nominal schema/typed-temporary/guard ordering and child escape fences remain.
 Complete recursive schema/8step emission and65step refusal are Source-only.
 Draft123/contract134 keeps Core source/build/ABI/source lock unchanged. No indexed/
 slice/text/alias/resource expansion, native theorem or whole-agent cost claim.
-Continue broader Source policies/traversal from actual required operations.
+The [path/policy evidence packet](tests/host-fields/paths/EVIDENCE-20261112.md)
+restores410 verified members; original/restored saved inspection passes, altered
+nested callback refuses. No target rebuild or clean-source qualification follows.
+Next #350 selects [host-slice scalar paths](tests/host-fields/slices/CONTRACT.md),
+contract7b0f7f2b4 before independent fixtures/code. It adds lengths and at most one
+indexed host-record element ending in word/Bool, with receiver-before-index order
+and failure-prefix cleanup. Existing Bytes windows and contextual u64 literal
+positions remain. No implementation yet; continue after input freeze.
 
 ## Evidence and outstanding work
 

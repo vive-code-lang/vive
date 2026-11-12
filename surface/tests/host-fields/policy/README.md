@@ -29,8 +29,8 @@ The wrong early-return recipe remains proposal-only, not an executed mutation.
 
 All20 owned native outputs were removed after synchronous consumers completed:
 37,233,528 summed logical file bytes. No Cargo cache was used. Raw reports,
-Sources/bindings/companions/tapes/outputs/first producers remain local for the next
-evidence batch. This was a development run with recorded working changes, not
+Sources/bindings/companions/tapes/outputs/first producers are in the
+[verified path/policy release packet](../paths/EVIDENCE-20261112.md). This was a development run with recorded working changes, not
 clean-source qualification. No timing, physical-load, speed/size, full ordering
 replacement or minimum2x whole-agent claim follows. Indexed child selection is
 still outside Source; see [the frozen boundary](CONTRACT.md).

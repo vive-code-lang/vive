@@ -70,7 +70,7 @@
   "research_map": "surface/RESEARCH.md",
   "reviewed_core_revision": "48ee9ea173ce7321427f14081b182f074b37d02d",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Publish nested path feature;continue broader Source-owned policies and required bounded host traversal design without weakening authority/lifetimes.",
+  "next_milestone": "Freeze independent host-slice inputs and baselines, then implement bounded paths and qualify through actual Core/Reference/native.",
   "milestones": [
     {
       "id": "S0",
@@ -605,7 +605,7 @@
     "published_checkpoint": "4b3d54d4fac326918f6f95aabc42b530490cfff5",
     "summary": "Closed copyable records, bindings and private/public Source record-outcome contracts pass independent Source and actual Core/Reference/native gates. Broader SF-007, resources/concurrency and full agent costs remain open.",
     "next_design": "surface/PLAN.md",
-    "next": "Publish nested path feature;continue broader Source-owned policies and required bounded host traversal design without weakening authority/lifetimes.",
+    "next": "Freeze independent host-slice inputs and baselines, then implement bounded paths and qualify through actual Core/Reference/native.",
     "qualified_code_checkpoint": "2b1c6898e07a044fd93dc64ef34be2336d3194f0",
     "public_inspection_signature_context": {
       "command": "./surface/vive edit inspect FILE --entry NAME --core-library PROVIDER --context",
@@ -1220,7 +1220,7 @@
       "inputs": "b53b6d78c",
       "diagnostics": "c5b9833f2",
       "source_harness": "11d977cd7",
-      "status": "finite Source/Core/Reference/native gate passed;paired spec integration",
+      "status": "implemented/publishedbe07c5fd3;Core unchanged",
       "scope": "Bounded incoming-root nested host-record path with explicit-domain word/exact Bool terminal leaf; reverse-clear typed intermediates before guards; depth64 inclusive of surrounding expressions",
       "limits": "No indexing/slices/text/mutation/alias/storage/escape/child actuals/resources; recursive authority controls are Source-only",
       "counts": {
@@ -1231,7 +1231,16 @@
         "native_dynamic_raw": 20,
         "builds": 40
       },
-      "summary": "surface/tests/host-fields/paths/README.md"
+      "summary": "surface/tests/host-fields/paths/README.md",
+      "retention": "surface/tests/host-fields/paths/EVIDENCE-20261112.md:410 verified release members with policy;original/restored nested saved inspection passes-O,altered callback refuses",
+      "cleanup": "80 owned outputs removed;149573320 logical bytes"
+    },
+    "host_slice_candidate": {
+      "issue": "https://github.com/vive-code-lang/vive/issues/350",
+      "contract": "7b0f7f2b4",
+      "status": "contract frozen;independent inputs pending;no implementation",
+      "scope": "Checked host-slice length and <=one indexed record element ending scalar;receiver before index,cleanup on indextrap/getrefusal;contextual u64 literal positions,determined numeric expression indices",
+      "limits": "No multiple indexing/textcomparison/child values/aliases/storage/actuals/escape/mutation/resources;no Core/ABI/default change implied"
     }
   },
   "history": {
