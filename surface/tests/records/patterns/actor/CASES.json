@@ -1,0 +1,130 @@
+{
+  "schema": "record-pattern-effects/1",
+  "status": "Separate informed composition proposal; literal Sources only, author has not run admission or target. Stop and report if Source admission requires widening.",
+  "entry": "run",
+  "core_library": "core/std/owned_vector.vive",
+  "captured_interface": "docs/research/results/surface-count-resource/prerequisites.json.gz#X3-provider-snapshot",
+  "procedures": [
+    "vector_init[word]",
+    "vector_push[word]",
+    "vector_pop[word]",
+    "vector_drop[word]"
+  ],
+  "observer": "surface/tests/records/observer.c",
+  "abi": {
+    "inputs": [
+      "n:Wide",
+      "flag:Bool"
+    ],
+    "word_outputs": 1,
+    "sentinel": 987654321
+  },
+  "accepted": [
+    {
+      "id": "E01-match",
+      "files": {
+        "source.vive": "match.vive"
+      },
+      "qualification_order": 1
+    },
+    {
+      "id": "E02-pattern",
+      "files": {
+        "source.vive": "pattern.vive"
+      },
+      "qualification_order": 2,
+      "requires": "existing Source admission only; no widening"
+    },
+    {
+      "id": "E03-duplicate-policy",
+      "files": {
+        "source.vive": "duplicate-rhs.vive"
+      },
+      "qualification_order": 3,
+      "requires": "positive admission control intentionally evaluates twice"
+    }
+  ],
+  "behaviors": [
+    {
+      "id": "E01-match-reused-effect-score",
+      "accepted": "E01-match",
+      "inputs": [
+        7,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 8,
+        "physical_output": 8
+      },
+      "expected_reference": {
+        "status": "returned",
+        "words": [
+          8
+        ],
+        "allocation_attempts": 1,
+        "elements_held": 0,
+        "fault": null
+      },
+      "reuse": "Exact old actor inputs, scalar score and Reference heap expectations"
+    },
+    {
+      "id": "E02-pattern-reused-effect-score",
+      "accepted": "E02-pattern",
+      "inputs": [
+        7,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 8,
+        "physical_output": 8
+      },
+      "expected_reference": {
+        "status": "returned",
+        "words": [
+          8
+        ],
+        "allocation_attempts": 1,
+        "elements_held": 0,
+        "fault": null
+      },
+      "reuse": "Exact old actor inputs, scalar score and Reference heap expectations"
+    },
+    {
+      "id": "E03-duplicate-policy-reused-effect-score",
+      "accepted": "E03-duplicate-policy",
+      "inputs": [
+        7,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "value": 9,
+        "physical_output": 9
+      },
+      "expected_reference": {
+        "status": "returned",
+        "words": [
+          9
+        ],
+        "allocation_attempts": 1,
+        "elements_held": 0,
+        "fault": null
+      },
+      "interpretation": "positive admission/runtime control for wrong policy, not a refused program; observed payload differs from one-evaluation8",
+      "reuse": "Exact old actor inputs, scalar score and Reference heap expectations"
+    }
+  ],
+  "reuse": {
+    "from": "surface/tests/records/bindings/actor/CASES.json",
+    "cohort": "Prior separately admitted vector effect actor; 8/8/9 and Reference rows explicitly reused, not three new independent blind histories."
+  },
+  "limits": [
+    "Exactly one ordinary owner, same owned_vector provider; no using marker or new resource profile.",
+    "tick_result returns Ok(tick(...)); prior tick push-refusal Pair(0,false) policy is preserved rather than invented as a new Result refusal.",
+    "Result fallback release is Source admission coverage, not a runtime Err branch observation in these three success rows.",
+    "Finite vector length discriminator; no universal call-count or raw native allocator/finalizer count theorem.",
+    "No compiler or target output read, compiler execution, builds, shared edits or commits by independent author."
+  ]
+}
