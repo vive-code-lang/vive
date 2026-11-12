@@ -118,7 +118,18 @@ Draft122/contract133 keeps Core source/build/ABI/review lock unchanged. All40
 owned native outputs were removed (74,613,592 logical bytes); no Cargo cache was
 created. See [host-field gate](tests/host-fields/README.md). The [host release packet](tests/host-fields/EVIDENCE-20261112.md) restores150
 verified members and saved inspection passes. #74 remains open for broader policies/traversal and
-complete costs. Next qualify a bounded Source policy using these field reads.
+complete costs. The [real direction consumer](tests/host-fields/policy/README.md)
+now passes20 Reference/40 safe+40 raw native on four explicitly reused histories;
+10 serial O0/O3 builds,20 owned outputs removed (37,233,528 logical bytes).
+No profile/Core change. First harness transport/region/symbol failures retained.
+
+Next #349 selects bounded nested host-record paths. Contract54aab7247, independent
+inputs b53b6d78c and diagnostic adoption c5b9833f2 precede private code. Eight
+Source methods and actual Core-only schema fixtures are committed11d977cd7;
+old-compiler red results are retained. Actual accessor/direct-Core baseline must
+pass before the prepared private patch is integrated. Existing64 semantic depth,
+nominal schema/typed-temporary/guard ordering and child escape fences remain.
+No indexed/slice/text/alias/resource expansion. Continue after each checkpoint.
 
 ## Evidence and outstanding work
 

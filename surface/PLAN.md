@@ -39,9 +39,11 @@ now pass independent component/Core/Reference/native gates under #348/#74.
 Explicit numeric-domain guards, exact Bool and observable Host callbacks retain
 the existing by-value host ABI. Static, safe/raw and native-only dynamic cohorts
 remain separate. Nested/owning/generic/native compound transport and complete
-cost gates remain open. Next use this bounded connector in a Source-owned host
-policy with an independent behavior baseline, then select any broader traversal
-or collection extension against actual required operations. Do not infer ranges,
+cost gates remain open. The [real direction policy](tests/host-fields/policy/README.md) now passes20
+Reference/40 safe+40 raw native using four explicitly reused histories. Next #349
+implements [bounded nested host paths](tests/host-fields/paths/CONTRACT.md) after
+independent inputs/baselines; traversal/indexing remains separate. Select broader
+collection extensions against actual required operations. Do not infer ranges,
 getter purity or stable snapshots from host schemas.
 
 Keep implementation moving in small cohesive Conventional Commits. Use focused
