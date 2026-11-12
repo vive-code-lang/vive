@@ -271,6 +271,8 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
   | .joinStart => e.joined (← Parallel.site e.proc pc)
   | .cmp f x y =>
     if let some take := e.bitDemand.branches[pc]? then return go (if take then yes else no)
+    if e.wordGuards && e.storedWords.isSome then
+      if let some take := e.storedWords.comparison? pc f x y then return go (if take then yes else no)
     let test := C.compare f (a x) (a y)
     if let some choice := LiteralBranches.find? e.proc yes no then
       unless e.discardedDivResults.contains choice.onTrue.dst do

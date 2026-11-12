@@ -3,6 +3,18 @@ import Vive.Core.RangeHistory
 import Vive.Core.CopyBytes.Writes
 import Vive.Core.CopyBytes.Fields
 
+namespace Vive.Core.IR
+theorem Cmp.onIntervals_sound {cmp : Cmp} {alo ahi blo bhi a b : UInt64} {take : Bool}
+    (al : alo ≤ a) (ah : a ≤ ahi) (bl : blo ≤ b) (bh : b ≤ bhi)
+    (hit : cmp.onIntervals alo ahi blo bhi = some take) : cmp.eval a b = take := by
+  cases cmp <;> simp only [Cmp.onIntervals, Cmp.eval] at *
+  all_goals split at hit <;> (try split at hit) <;>
+    simp_all [UInt64.le_iff_toNat_le, UInt64.lt_iff_toNat_lt, ← UInt64.toNat_inj] <;> try omega
+  have ha : a = alo := UInt64.toNat_inj.mp (by omega)
+  have hb : b = blo := UInt64.toNat_inj.mp (by omega)
+  simpa [ha, hb] using hit
+end Vive.Core.IR
+
 namespace Vive.Core.StoredWord
 open Reference
 
@@ -374,6 +386,33 @@ theorem Plan.upper_bound (plan : Plan proc) (reach : Reachable prog policy root 
     cases value
     exact Nat.le_of_eq (Option.some.inj hit)
   | reg j => exact register_bound plan reach hit value
+
+private theorem minimum_le {s : Slots} (read : readArg s a = .ok w) : minimum a ≤ w := by
+  cases a with
+  | reg => exact UInt64.zero_le
+  | lit n =>
+    change Except.ok n = Except.ok w at read
+    cases read
+    exact UInt64.le_refl _
+
+private theorem le_ceiling (h : w.toNat ≤ n) : w ≤ ceiling n := by
+  apply UInt64.le_iff_toNat_le.mpr
+  have fits : min n wordMax < 2^64 := Nat.lt_of_le_of_lt (Nat.min_le_right ..) (by decide)
+  simpa [ceiling, Nat.mod_eq_of_lt fits] using
+    (Nat.le_min.mpr ⟨h,full w⟩ : w.toNat ≤ min n wordMax)
+
+theorem Plan.comparison_sound (plan : Plan proc) (reach : Reachable prog policy root args initial proc pc s)
+    (decided : plan.comparison? pc cmp x y = some take)
+    (left : readArg s x = .ok a) (right : readArg s y = .ok b) : cmp.eval a b = take := by
+  cases hx : plan.upper? pc x with
+  | none => simp [Plan.comparison?,hx] at decided
+  | some m =>
+    cases hy : plan.upper? pc y with
+    | none => simp [Plan.comparison?,hx,hy] at decided
+    | some n =>
+      apply cmp.onIntervals_sound (minimum_le left) (le_ceiling (plan.upper_bound reach hx left))
+        (minimum_le right) (le_ceiling (plan.upper_bound reach hy right))
+      simpa [Plan.comparison?,hx,hy] using decided
 
 theorem Plan.value_fits (plan : Plan proc) (reach : Reachable prog policy root args initial proc pc s)
     (hit : plan.admits pc arg layout = true) (value : readArg s arg = .ok w) : w ≤ layout.maxValue := by
