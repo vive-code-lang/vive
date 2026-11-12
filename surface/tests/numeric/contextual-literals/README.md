@@ -44,7 +44,7 @@ with no baseline rerun, Source/value/production repair or oracle change.
 [Runtime](runtime.py) and [saved inspection](review_saved.py) retain positive Core,
 negative pre-fix Source and positive fixed Source separately. Exact original
 producers, defects, working files, Core/C/output reports and compatibility data
-remain local pending the next stable evidence batch. Post-qualification helper
+are retained in the verified release linked below. Post-qualification helper
 portability edits add no target replay claim.
 
 All 44 recorded outputs retired 128,816 summed logical bytes; allocated blocks

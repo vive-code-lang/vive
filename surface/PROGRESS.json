@@ -1452,7 +1452,7 @@
     },
     "checked_bitwise": {
       "issue": 360,
-      "status": "finite Source/Core/Reference/native gates pass; publication next",
+      "status": "published; finite Source/Core/Reference/native gates pass",
       "contract": "9b54024a4",
       "source_freeze": "43f0cefec",
       "manual_freeze": "cb52e1f08",
@@ -1471,7 +1471,8 @@
       },
       "checks": "42numeric normal/optimized,40host normal,77unit normal; paired D130/C141/14grammar",
       "summary": "surface/tests/numeric/bitwise/README.md",
-      "cleanup": "172 own outputs retired90466600 logical bytes; active Core2GiB retained"
+      "cleanup": "172 own outputs retired90466600 logical bytes; active Core2GiB retained",
+      "implementation_revision": "72fe6c7a2751482f64e83811af1ae69bd8e1f987"
     }
   },
   "history": {

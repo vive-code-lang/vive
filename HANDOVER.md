@@ -1,269 +1,96 @@
-# HANDOVER — Vive Surface
+# Vive Surface handover
 
-Resumed November 12, 2026; original checkpoint written November 8. Vive is an agent-oriented research language with a
-higher-level Surface frontend and a Lean-checked systems Core. This document
-lets another agent resume the unfinished Surface work without this conversation.
+**Active — November 12, 2026.** The owner resumed autonomous implementation;
+no pause is active. Work on `main` with small Conventional Commits. Read root
+`AGENTS.md`, `.local/LOCAL_AGENTS.md` when present, and `surface/STATE.md` first.
+The checkout is `/home/shahzad/~~/vive`; the literal tildes are part of its path.
 
-## 1. What this is
+## Goal and boundaries
 
-**ACTIVE: the user explicitly said “Continue” on November 12, 2026.** This applies to Shahzad's agents; other
-teams follow their own owners. There is no shared Git qualification hold.
+Build an agent-oriented language with compact authoring, fast compilation and
+execution, and smaller complete deployments while preserving behavior and
+resource/concurrency guarantees. Minimum whole-agent token improvement is2×;
+it remains an open measured gate, not a completed consequence of syntax changes.
+Surface is Shahzad's higher-level layer; Core primarily belongs to Jeff's team.
+Coordinate overlapping files and shared contracts. Small necessary Core fixes
+are authorized; do not rewrite shared history or erase another contributor's work.
 
-The repository is `/home/shahzad/~~/vive`; the two literal tildes are part of the
-directory name. Use this root as the working directory for commands below.
+Root `./vive` is the older numeric control. `./surface/vive` is the bounded
+Surface frontend connected to checked Core and native C. Full S0, general
+resources/concurrency, richer host APIs, production correctness/performance and
+full application parity remain open. See `surface/PLAN.md` and paired specs.
 
-## 2. Goal and governing instructions
+## Current checkpoint
 
-The user wants a compact language for agents, fast compilation/execution and
-smaller complete deployments without lost features or safety guarantees.
-The user specified: “2x token efficiency is minimum target, you are expected to
-go above and beyond that.” Independent behavior tests and actual Surface → Core
-→ native tests are essential. Broad production-language completion remains open.
+The concise recovery record is `surface/STATE.md`, with machine state in
+`surface/PROGRESS.json`. The contextual operation-constant correction #359 is
+published at `54d9d911c`: literal values beyond their contextual interval must
+contribute to overflow-elision bounds. Ten informed cases preserve authored Core
+positive, pre-fix Source negative and corrected Source positive separately.
+Division #358 remains qualified at its own pins. Their verified release restore
+groups are `division-numeric` and `contextual-literals`; use their packet guides.
 
-Historical pause instruction (superseded by the user’s November 12 “Continue”):
+Eager numeric bitwise #360 is published at `72fe6c7a2`. Contract `9b54024a4`, Source
+`43f0cefec`, complete manual packet `cb52e1f08` precede implementation. Admit
+&, ^ and | with nominal selected-result guards, eager ordered operands and
+preserved intermediate failures. Shifts/complement are deferred. Existing Core
+operations suffice; `..` stays a contextual count/byte-window separator.
 
-> Our tokens are finishing so pause at the next clean checkpoint until I ask you to continue,  and use the clause /handover skill to update handover documents for future agents
+Its original30/six histories pass108 Reference,180 numeric native and36 host
+observations per safe/raw route.42 numeric methods pass in both Python modes;
+40 host/77 unit methods pass normally. D130/C141/14 grammar examples pass. All172
+owned outputs retired90,466,600 logical bytes. Raw receipts are at
+`/tmp/vive-bitwise-runtime-1112` pending the next stable retention batch.
 
-The user also questioned delays. Reduce serial research/audit/evidence overhead,
-batch routine documentation, and prioritize usable language features. Preserve
-required independent tests and shared semantic checks.
+Next freeze checked-shift count/lost-bit policies before implementing shifts;
+Core count modulo64 must not silently become a Surface rule.
 
-## 3. Hard constraints
+Root owns integration/specs/GitHub/publishing. Compiler and test roles work in
+parallel with separate scopes; do not move shared HEAD during an announced
+qualification guard. Private patch preparation is not published implementation.
 
-- The user resumed on November 12. Continue authorized development; a checkpoint
-  is a recovery point, not a stop instruction.
-- Use `main`, small Conventional Commits and ordinary pushes. Never force-push,
-  rewrite published history or erase another contributor's changes. Verify with
-  `git status --short --branch` and `git log -5 --oneline`.
-- Preserve private machine configuration and credentials. Never stage the
-  ignored local directory, connector settings or tokens. Follow
-  `/home/shahzad/~~/vive/AGENTS.md` and the machine-local instructions when present.
-- Surface belongs to Shahzad's team; Core primarily belongs to Jeff's team.
-  Coordinate shared files. Focused necessary Core fixes are permitted, but this
-  next feature is expected to need no Core change.
-- Preserve independent expected values. Do not rewrite them from compiler output
-  or count missing/skipped native stages as success.
-- Keep proposed, implemented, measured and unrun work distinct. Existing proofs
-  do not establish native compiler correctness or full application parity.
-- Preserve Apache-2.0 WITH LLVM-exception and third-party notices. Preserve the
-  approved Golden Swing identity and Butter & Ink palette; no visual work is
-  needed for the next feature.
+## Resume procedure
 
-## Latest resume point — November 12, contextual literal correction
+1. Inspect `git status --short --branch` and recent history. Read current state;
+   preserve any live peer changes. Fetch before landing and verify every outgoing
+   authored Conventional Commit. Publish normally to main; never force-push.
+2. Read relevant project-board history through the configured REST MCP. Use
+   `[Owner/Agent] action(workstream): summary`; broadcast meaningful decisions,
+   overlapping work and required push notifications. Confirm delivery by reading
+   the message back. Never publish tokens, credentials or private history.
+3. Run focused independent tests and actual Surface→Core→Reference/native gates.
+   Preserve first failures, manual answers and exact producing revisions. A skipped
+   native stage is not a pass. Batch broad audits/evidence at stable milestones.
+4. Update both affected specs and `docs/spec/compatibility.json`. Generate with
+   `.venv/bin/python scripts/specs.py --write`, then `--check`. No Core source-lock
+   refresh without an actual deliberate interface review. Reader changes require
+   browser checks; unchanged reader assets need no redesign campaign.
+5. Update state after material work; commit cohesive changes and continue.
 
-#359 corrects Source overflow-elision bounds to include actual operation constants
-on both sides. Contextual type is not stored-value validity for a literal. The
-informed ten-case gate preserves Core positive10Ref/20native; pre-fix Source
-NEGATIVE20Ref/40native (12/24manualmismatches); fixed Source positive20Ref/40native.
-Fitting-constant Core/API bytes stay exact, valid zero products stay admitted.
-Source59normal/45optimized and77units pass; four separate CLI probes pass.
-No Core/ABI/wire/default/count/grammar or edition change (D129/C140);44outputs
-retired128,816logicalbytes. Read `surface/tests/numeric/contextual-literals/README.md`.
-Prior #358 division and informed loop gates remain at their exact pins.
+## Tools, storage and cleanup
 
-Continue independent eager &,|,^ bitwise design/precedence, preserving this
-operation-literal distinction and prior operand effects. No pause is active;
-historical qualification notes below are not prerequisites to repeat.
+- GitHub wrapper `.local/github/gh` is authenticated. Search before filing or
+  claiming issues; keep unfinished work resumable. No new login is required.
+- `.local/vive-discord/publish-checkpoint.py --request-id SHORT_ID` verifies and
+  pushes a clean checkpoint and queues its mandatory board notification. Confirm
+  the actual push result, send/read the notification, mark only its matching row.
+- Core uses Lean4.19.0 via `.local/spec-tools/lean-4.19.0-linux/bin/lake`; existing
+  Core binaries are under `core/.lake/build/bin`. The separate proof project
+  uses Lean4.35.0. Do not substitute one for the other.
+- Shared Core review remains `48ee9ea173ce7321427f14081b182f074b37d02d`,807 paths.
+  About2GiB of active Core Lean outputs are retained for current consumers.
+- Build outputs are temporary. Inspect actual Cargo target configuration before
+  substantial builds; remove only owned inactive outputs after their consumers.
+  Preserve shared active caches, registries, toolchains, source and lockfiles.
+- Raw evidence belongs in private release assets with Git catalog/inventory and
+  restore instructions. Scratch and screenshots belong under `/tmp`; machine
+  configuration and secrets stay in ignored `.local/`.
 
-## 4. Earlier checkpoint (historical)
+## Durable references
 
-Count loops now compose with defining-module opaque resource retained-edit
-helpers in the working tree. The independently frozen packet remains at
-`e82c65bd2`; current checks and limits are in
-[surface/tests/collections/counted/modules/RESULTS.md](surface/tests/collections/counted/modules/RESULTS.md).
-Actual provider/Core admission, 16 Reference and 32 native observations pass for
-inline/shared lowering and `-O0`/`-O2`. 15 new and 106 affected component methods pass in both Python modes;77 unit
-methods and paired draft 105 / contract 116 static checks pass. Published at
-`d36dad45a`;246 raw evidence files download/restore exactly and saved rows pass. Core code/ABI and its source lock are
-unchanged. Preserve original diagnostic predictions and reviewed corrections.
-
-The preceding implementation `b7fb1af52` adds private historical inspection
-capsules. Its 130-test handover regression group and the prior 391-case scalar
-qualification remain historical; they were not rerun for the November 12 resume.
-The roughly 2 GiB shared Core Lean cache stays available for current consumers.
-No Rust outputs were created. General resources, concurrency, public custody
-facts, whole-agent minimum2× costs and full deployment parity remain open.
-
-## 5. What was just achieved
-
-- `6ca5960d0` retained immutable inspection objects, metadata and exact worker
-  output without changing public inspection or edit preconditions.
-- `6d8c69238` froze the private capsule contract; `d75cc0284` saved independent
-  byte expectations; `b7fb1af52` implemented the codec and necessary tests.
-- Capsules retain complete host evidence and exact worker frames with scoped
-  historical retrieval. Overflow and uncertain publication suppress success.
-  Real disk/producer/public installation and whole-agent cost gates remain open
-  under [#307](https://github.com/vive-code-lang/vive/issues/307).
-- [#330](https://github.com/vive-code-lang/vive/issues/330) selects the next
-  language feature: count loops inside reusable opaque collection helpers.
-  Its inputs are saved; private implementation and independent tests resumed.
-
-## 6. Current checkpoint
-
-Resource #332/#333/#334 are published; the batched milestone511 raw members
-restore exactly and77 unit/166 focused tests pass. #335 private scalar records
-now pass10 independent Source/context methods,22 Reference/44 native observations,
-61 existing focused and77 unit methods. Parser-stage filename test metadata was
-corrected; no Source/value/refusal-code oracle changed. Records use no sum tag or
-heap, existing scalar public ABI and private word calls. Specs draft110/contract121
-pass; Core operation/schema/source lock remain unchanged. SF-007 remains partial.
-
-## 7. Active next step
-
-Private scalar/library records are published at `2d7e11794` / `0829b6938`.
-#337 nested private products now pass eight Source methods,14 Reference/28 native
-original+reused observations and separate informed four-level2/4 replay. Forward
-declarations, snapshots and transitive context work; unused cycles and oversized
-layouts reject before expansion.31 focused normal/53 optimized/77 unit methods
-pass. Paired draft112/contract123 passes without Core code/ABI/source-lock change.
-Input freeze `e4856cd36` precedes implementation; informed limits are separate.
-
-#338 exact private record input inference now passes9 Source methods,14 Reference/
-28 native reused observations,45 focused normal/65 optimized methods; paired
-draft113/contract124 passes. Results and public/Core/owner/host boundaries stay
-explicit; no field-name guessing or assignment-invented entry contract.
-Public Source record contracts under #339 now passes7 Source
-methods,10 Reference/20 native reused observations and separate informed4/8 replay;
-66 focused methods per mode and77 unit methods pass. Draft114/contract125 passes.
-Public record helpers stay Source-only; native S_ENTRY and private visibility are
-preserved. #340 record bindings now pass6 Source methods,30 Reference/60 native
-reused observations and a separate ordinary-baseline/vector-effects cohort
-(pre-change2/4; post-change6/12, scalar8/8/9).48 normal/91 optimized/77 unit methods
-and draft115/contract126 pass. #341 private record-bearing outcomes now pass11
-Source methods,26Ref/52native original rows and separate32Ref/64native informed
-rows;43 normal/118 optimized/77 unit methods pass. Actual typed-local failure7vs8
-was fixed by rebuilding derived entry layouts after inference, with logical
-identity unchanged. Old vector actor separately passes6/12. Draft116/contract127
-passes; no Core code/ABI/source-lock change. Closed public Source record-outcome contracts under #342 now pass7 Source
-methods,24Ref/48native reused rows and separate informed scalar Result8/16;
-its observer baseline passes6/12.40 normal/99 optimized/77 unit methods and
-draft117/contract128 pass. #343 private mixed fields now pass7 blind Source
-methods plus1 informed regression,34Ref/68native17manual rows,74 focused tests
-per mode and77units; draft118/contract129 passes without Core changes. Batched
-#341–343 evidence restores729 members/seven saved reports exactly; see
-[saved outcome evidence](surface/tests/records/OUTCOMES-20261112.md). Next select
-public mixed Source contracts. #344 now passes7 reviewed methods,20Ref/40native
-reused rows,81 focused methods per mode and77units; draft119/contract130 passes.
-Original inline256slot failure/sharedsuccess and informed direct-forwarding
-calibration retain CASE values/budgets. #345 record errors now pass8 new methods,
-89record+40Result/pattern methods per mode,77units and28Ref/56native manual rows.
-Separate legacy12/24 passes before/after; incomplete fault transport deliberately
-returns50 vs63. Draft120/contract131 passes without Core changes. #346 record
-payload bindings pass8 blind methods+1 informed inference control,98 record/59
-pattern methods per mode,77units and32Ref/64native; pre-code matches separately
-pass14/28. Source-only loop/discard and captured-provider using controls remain
-separate. Draft121/contract132 passes. The separate vector effect actor now passes6Ref/12native
-with8/8/9 and empty Reference heap, without widening. Next milestone retention,
-then coordinated one-hop checked host fields under #74. The #344–347 milestone
-now restores954 members/seven saved reports exactly; see
-[pattern evidence](surface/tests/records/PATTERNS-20261112.md). Native record ABI/nested/resource fields remain separate. The earlier636-member record milestone is verified in release assets.
-[STATE.md](surface/STATE.md) is
-the concise current resume guide; earlier state remains in Git `0829b6938`.
-
-Owner wants sustained implementation and small Conventional Commits. Batch broad
-audits/evidence at stable milestones; no pause or extra permission is needed.
-Current record raw receipts are retained locally for the next evidence batch.
-
-## 8. Where everything lives
-
-All paths below are absolute and were checked during handover.
-
-| Purpose | Path |
-| --- | --- |
-| Agent rules | `/home/shahzad/~~/vive/AGENTS.md` |
-| Current Surface state | `/home/shahzad/~~/vive/surface/STATE.md` |
-| Machine-readable state | `/home/shahzad/~~/vive/surface/PROGRESS.json` |
-| Plan and decisions | `/home/shahzad/~~/vive/surface/PLAN.md`, `/home/shahzad/~~/vive/surface/DECISIONS.md` |
-| Surface/Core references | `/home/shahzad/~~/vive/surface/spec/SPEC.md`, `/home/shahzad/~~/vive/core/spec/SPEC.md` |
-| Spec maintenance | `/home/shahzad/~~/vive/docs/spec/README.md` |
-| New count-loop packet | `/home/shahzad/~~/vive/surface/tests/collections/counted/modules/` |
-| Count admission | `/home/shahzad/~~/vive/surface/compiler/count_iteration.py` |
-| Linking and repeated checking | `/home/shahzad/~~/vive/surface/compiler/modules.py`, `/home/shahzad/~~/vive/surface/compiler/checking.py` |
-| Capsule implementation/tests | `/home/shahzad/~~/vive/surface/tools/custody_capsule.py`, `/home/shahzad/~~/vive/surface/tests/component/test_custody_capsule.py` |
-| Capsule scope/results guide | `/home/shahzad/~~/vive/surface/tests/context/custody-capsule/README.md` |
-| Shared coordination | `/home/shahzad/~~/vive/docs/agent-coordination.md` |
-| Issue workflow | `/home/shahzad/~~/vive/docs/issue-management.md` |
-| Private machine context | `/home/shahzad/~~/vive/.local/LOCAL_AGENTS.md` |
-| Handover verification logs | `/tmp/vive-handover-20261108-01/` |
-
-Private memory may not load automatically in another harness. The tracked count
-packet is sufficient to recover its planned inputs without private files. Local
-scratch logs are optional and may disappear; do not treat them as a release asset.
-
-## 9. Methodology and rules
-
-Work in a short loop: independent expected behavior → focused implementation →
-appropriate component/integration checks → immediate contract docs → reviewed
-Conventional Commit → ordinary push and verified project-board notification.
-Stage intended paths only. Preserve other contributors and published history.
-
-Follow `/home/shahzad/~~/vive/surface/TESTING.md` and
-`/home/shahzad/~~/vive/docs/spec/README.md`. Keep required checks; batch routine
-evidence and documentation. Do not rerun completed historical cohorts simply
-because an old plan paragraph still says “next”. Build artifacts are temporary;
-clean only owned, inactive outputs after consumers finish. Preserve shared caches.
-
-## 10. Skills, tools and commands
-
-This handover used `/home/shahzad/.claude/skills/handover/SKILL.md`. On a later
-explicit resume, the complementary `/home/shahzad/.claude/skills/handover-pick/SKILL.md`
-can guide verification. Another harness can read these files manually. If absent,
-follow this document and the repository rules; no model-specific tool is required.
-
-Verified commands from `/home/shahzad/~~/vive`:
-
-```sh
-git status --short --branch
-git log -5 --oneline
-git rev-list --count '@{u}..HEAD'
-/home/shahzad/~~/vive/.venv/bin/python /home/shahzad/~~/vive/scripts/specs.py --check
-/home/shahzad/~~/vive/.venv/bin/python -B -m unittest \
-  surface.tests.component.test_custody_inspection \
-  surface.tests.component.test_custody_evidence \
-  surface.tests.component.test_custody_provider \
-  surface.tests.component.test_custody_dependencies \
-  surface.tests.component.test_custody_git_objects \
-  surface.tests.component.test_custody_observation \
-  surface.tests.component.test_custody_refusals \
-  surface.tests.component.test_custody_selection \
-  surface.tests.component.test_resource_edits \
-  surface.tests.component.test_context_command \
-  surface.tests.component.test_provider_edit_context \
-  surface.tests.component.test_custody_capsule
-```
-
-The same regression command with `-O` after `-B` also passed. New feature native
-commands are not ready: finish the independent harness after user continuation.
-Sub-agents are optional; work serially if unavailable. Project MCP is only a
-transport for authorized coordination; use the private machine instructions for
-a configured connector or fallback. Do not invent access or resume monitoring
-while paused. Never embed credentials in commands or shared files.
-
-## 11. Gotchas
-
-- Count preflight runs before linking and again in Checked. Preserve actual
-  linked declaration authority; fixing only one call is insufficient.
-- Source public retained-edit helpers remain `surface_only`; they do not grant
-  native owning exports or private Core constructor access.
-- The allocator observer checks movement/free/sentinel behavior but does not
-  print pointer IDs, call counts or intermediate prefixes. Do not claim them.
-- The new packet's expected diagnostics and histories are unrun. Its no-count
-  nominal S_TYPE neighbor is distinct from the count profile's two-family
-  S_RESOURCE refusal; preserve diagnostic precedence explicitly.
-- Existing feature-recovery ledger blanket “not-started/no token study” text is
-  stale. Use the current specification and implementation list for bounded
-  capabilities; do not turn the list into a completion percentage.
-- Normal regression discovery tests edited code. Exact source/helper pinning is
-  retained only in explicit qualification mode. Keep data oracles independent.
-- FileStore reports fsync uncertainty as error metadata, not always an exception
-  object. Published bytes can remain when no successful response is returned.
-- Root numeric frontend and Surface are separate entrypoints. Surface's bounded
-  connection to Core is real; it is not full-language integration.
-
-## 12. Open decisions for the user
-
-**The pause was lifted by the user on November 12.** No new permission is
-needed for the selected work. No new technical
-question needs the user's answer before preparing the already selected #330 work
-after continuation. Production syntax/defaults, broader integrations and the
-application/cost gates remain open engineering decisions, not completed promises.
+`surface/{README,PLAN,STATE,DECISIONS,CORE_INTERFACE,TESTING,TOKENS}.md`;
+`surface/spec/SPEC.md`, `core/spec/SPEC.md`, `docs/spec/README.md`;
+`docs/agent-coordination.md`, `docs/issue-management.md`, `docs/artifacts/README.md`.
+Historical checkpoints remain in Git and `surface/history/README.md`; avoid
+reviving their superseded next steps. Approved Golden Swing/Butter & Ink identity
+and concise README are unchanged. No visual work is needed for this feature.

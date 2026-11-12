@@ -69,8 +69,8 @@ caller result pointer.
 
 [Runtime](runtime.py), [observer](observer.rs.in) and [saved reader](review_saved.py)
 retain original-corpus scope. Exact producers, first failures, working code,
-Core/C/Rust, tapes/reports and separate informed sources remain local pending the
-next stable retention batch. Portable helper path edits add no new execution.
+Core/C/Rust, tapes/reports and separate informed sources are retained in the
+verified release linked below. Portable helper path edits add no new execution.
 Saved normal/optimized inspection passes; unused-result false traps, zero false
 success and reordered callbacks refuse in both modes.
 
