@@ -132,9 +132,12 @@ Original inline256slot failure/sharedsuccess and informed direct-forwarding
 calibration retain CASE values/budgets. #345 record errors now pass8 new methods,
 89record+40Result/pattern methods per mode,77units and28Ref/56native manual rows.
 Separate legacy12/24 passes before/after; incomplete fault transport deliberately
-returns50 vs63. Draft120/contract131 passes without Core changes. Next select
-copyable record-payload refutable bindings. Native record ABI, nested outcomes
-and resource fields remain separate. The earlier636-member record milestone is verified in release assets.
+returns50 vs63. Draft120/contract131 passes without Core changes. #346 record
+payload bindings pass8 blind methods+1 informed inference control,98 record/59
+pattern methods per mode,77units and32Ref/64native; pre-code matches separately
+pass14/28. Source-only loop/discard and captured-provider using controls remain
+separate. Draft121/contract132 passes. Next bounded vector effect discrimination,
+then milestone retention. Native record ABI/nested/resource fields remain separate. The earlier636-member record milestone is verified in release assets.
 [STATE.md](surface/STATE.md) is
 the concise current resume guide; earlier state remains in Git `0829b6938`.
 

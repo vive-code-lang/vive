@@ -104,7 +104,8 @@ class _MixedPatterns:
             selected = [arm for arm in pattern.value if arm.token.text == tag]
             if len(selected) != 1 or selected[0].children:
                 fail('S_SCOPE', 'mixed pattern continuation lost its checked syntax identity', pattern.token)
-            if not isinstance(pattern.children[0].type.root().name, ResultType):
+            kind = pattern.children[0].type.root().name
+            if not isinstance(kind, ResultType) or checked.record_outcome(kind):
                 fail('S_SCOPE', 'mixed patterns currently require scalar Result outcomes', pattern.token)
             for node in walk(checked.functions[name].body):
                 if node.kind == 'call' and node.value in targeted:

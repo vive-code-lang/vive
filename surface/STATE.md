@@ -93,9 +93,19 @@ before and after. Public closure/native compound S_ENTRY remain; original record
 error exclusions are explicitly adopted. Paired draft120/contract131 passes with
 Core source/build/ABI/review lock unchanged. See [record errors](tests/records/outcomes/errors/README.md).
 
-Next select copyable record-payload refutable bindings, preserving terminal else,
-exact snapshots and existing profile exclusions. Nested/owning/host/generic record
-fields, native compound ABI and complete performance/cost gates remain separate.
+#346 refutable copyable record payload bindings now pass8 blind methods plus1
+informed exact-input inference pair.98 record/59 pattern methods pass in both
+Python modes plus77 units. Sixteen manual/control rows pass32 Reference/64 native;
+pre-code ordinary matches separately pass14/28. Loop/discard controls remain
+Source admission/emission only. Captured-provider informed controls admit scalar
+patterns with unrelated records and reject actual record patterns in using with
+S_SCOPE. Paired draft121/contract132 passes with Core source/build/ABI/review lock
+unchanged. See [record patterns](tests/records/patterns/README.md).
+
+Next evaluate a bounded existing vector actor for finite RHS effect discrimination
+without widening resource profiles, then retain #344–346 raw receipts. Runtime
+call-count generality, nested/owning/host/generic fields, native compound ABI and
+whole-agent minimum2x/full deployment gates remain open.
 
 ## Evidence and outstanding work
 

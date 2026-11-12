@@ -51,3 +51,8 @@ logical schemas through Source helpers; native record ABI remains separate. Deri
 snapshots through exact `?` forwarding, including different success widths.
 Fault records stay Source-only on either boundary; scalar Err0 transport stays
 unchanged. Native record ABI and resource-bearing fields remain separate.
+
+[Refutable record payload bindings](patterns/README.md) capture exact record
+snapshots using existing Result/named pattern syntax and terminal fallback.
+Logical arity, scope and native boundaries stay checked; broader using/resource
+composition and general call-count evidence remain separate.

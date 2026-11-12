@@ -1,4 +1,4 @@
-"""Checked, bounded scalar pattern bindings; emitters consume ordinary matches."""
+"""Checked, bounded copyable pattern bindings; emitters consume ordinary matches."""
 from dataclasses import replace
 
 from .model import Binding, Node, Type, fail
@@ -69,8 +69,9 @@ def check(checked, node, scopes, loop_depth):
         fail('S_RESOURCE', 'scalar pattern bindings cannot discard resource alternatives', node.token)
     if kind in checked.variant_types:
         fail('S_UNSUPPORTED', 'scalar pattern bindings do not yet admit variant-backed outcomes', node.token)
-    if any(field != 'Bool' and field not in checked.domains for _, fields in kind.variants() for field in fields):
-        fail('S_UNSUPPORTED', 'pattern binding payloads require numeric domains or Bool', node.token)
+    if any(field != 'Bool' and field not in checked.domains and field not in checked.records
+           for _, fields in kind.variants() for field in fields):
+        fail('S_UNSUPPORTED', 'pattern binding payloads require numeric domains, Bool or copyable records', node.token)
     variants = kind.variants()
     if len(variants) < 2:
         fail('S_MATCH', 'refutable pattern bindings require at least two alternatives', node.token)
@@ -87,7 +88,7 @@ def check(checked, node, scopes, loop_depth):
                 fail('S_DUPLICATE', 'duplicate pattern binding', token)
             if token.text in scopes[-1]:
                 fail('S_DUPLICATE', 'duplicate local binding', token)
-            binding = Binding(token.text, token, Type(field))
+            binding = Binding(token.text, token, Type(checked.records[field]) if field in checked.records else Type(field))
             local[token.text] = binding
         bindings.append(binding)
     charge(checked, node.token)

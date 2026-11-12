@@ -30,9 +30,12 @@ now pass privacy/nominal/API/native gates. Its original inline slot-limit failur
 and informed direct-forwarding calibration remain explicit.
 [Record-valued Result errors](tests/records/outcomes/errors/README.md) now preserve
 complete faults through both success-width directions, with separate legacy Err0
-and incomplete-transport controls. Next select copyable record-payload refutable
-bindings under the existing terminal-else/snapshot/profile rules. Native record
-transport, nested outcomes and owning/generic fields remain separate.
+and incomplete-transport controls. [Copyable record patterns](tests/records/patterns/README.md)
+now reduce match scaffolding under existing terminal/snapshot/scope rules.
+Separate Source-only and runtime cohorts remain explicit. Next evaluate a bounded
+existing vector actor for finite RHS effect discrimination without resource
+widening, then retain the stable milestone. Native record transport, nested
+outcomes and owning/generic fields remain separate.
 
 Keep implementation moving in small cohesive Conventional Commits. Use focused
 correctness/full-flow checks during work and batch broader evidence/audits at

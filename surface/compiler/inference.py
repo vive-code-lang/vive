@@ -117,7 +117,7 @@ def infer_outcome_inputs(checked):
                 # cannot invent an outcome contract from its alternative name.
                 block(node.children[1], scopes, result)
                 fields = kind.payloads(node.token.text) if isinstance(kind, OutcomeType) else None
-                scopes[-1].update({token.text: Type(field) for token, field in zip(node.value, fields or ())
+                scopes[-1].update({token.text: Type(annotation(field)) for token, field in zip(node.value, fields or ())
                                    if token.text != '_'})
             elif node.kind == 'match':
                 kind = expression(node.children[0], scopes, defer_untyped_tag=False).root().name

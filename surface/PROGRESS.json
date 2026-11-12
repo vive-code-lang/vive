@@ -58,7 +58,8 @@
     "Closed public Source record-bearing outcome schemas/helpers with transitive public closure and native S_ENTRY; scalar Result entries in record graphs keep legacy transport (S-OUTCOME-009).",
     "Private mixed named scalar/Bool/record payloads retain0..3 logical fields with bounded cumulative leaf intervals, snapshots and exact nominality (S-OUTCOME-010).",
     "Closed public mixed named-outcome Source contracts with canonical logical API/context closure and compound native S_ENTRY; existing scalar ABI/budgets retained (S-OUTCOME-011).",
-    "Copyable record-valued Result errors with exact nominal full-fault ? forwarding across different success widths; private/closed public Source-only signatures and unchanged scalar-error ABI (S-OUTCOME-012)."
+    "Copyable record-valued Result errors with exact nominal full-fault ? forwarding across different success widths; private/closed public Source-only signatures and unchanged scalar-error ABI (S-OUTCOME-012).",
+    "Refutable Result/named copyable record payload bindings retain canonical types, snapshots, logical arity, terminal scope and actual mixed-using exclusions (S-OUTCOME-013)."
   ],
   "entry_document": "surface/README.md",
   "plan": "surface/PLAN.md",
@@ -224,8 +225,8 @@
     "new_evidence_scope": "Finite standalone and callable scalar reference/native conformance; no new theorem, agent-token or deployment-win claim"
   },
   "specifications": {
-    "edition": "0.1-draft.120",
-    "contract_revision": 131,
+    "edition": "0.1-draft.121",
+    "contract_revision": 132,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
@@ -598,14 +599,14 @@
       "Broader resource/concurrency/host/native and complete deployment guarantees remain separate gates.",
       "Normal public promotion must use owned Git per-body/interface observations, preserving exact-byte association and selected Git/runtime trust; no custom normal identity algorithm."
     ],
-    "status": "#345 structured Result errors pass; publishing focused implementation",
-    "published_checkpoint": "f1cbfca9c780663a2d87f430ab39016a5b17c62e",
+    "status": "#346 copyable record payload bindings pass; publishing focused implementation",
+    "published_checkpoint": "afd54098879d400eb901de03a537a27f2714d5be",
     "summary": "Closed copyable records, bindings and private/public Source record-outcome contracts pass independent Source and actual Core/Reference/native gates. Broader SF-007, resources/concurrency and full agent costs remain open.",
     "next_design": "surface/PLAN.md",
     "next": [
-      "Select copyable record-payload refutable bindings under existing terminal-else/snapshot/profile rules",
-      "Preserve qualified-pattern, owning/host/generic and broader using/resource restrictions until separate gates",
-      "Batch raw evidence at stable milestones and continue independent full-flow checks; whole-agent minimum2x remains open"
+      "Evaluate a bounded existing vector actor for finite RHS effect discrimination without widening resource admission",
+      "Retain #344\u2013346 raw receipts at this stable value/pattern milestone",
+      "Continue useful language integration; preserve whole-agent minimum2x, native correctness and complete deployment gates as open"
     ],
     "qualified_code_checkpoint": "2b1c6898e07a044fd93dc64ef34be2336d3194f0",
     "public_inspection_signature_context": {
@@ -1160,6 +1161,15 @@
       "legacy": "Separate6manual direct/scalar-? histories pass12 Reference/24 native before and after",
       "sensitivity": "Deliberate admission-only old scalar ? transport returns50 vs required63; retained as informed control, not previously supported-language bug.",
       "scope": "Private/closed public copyable fault records, both carrier widths, exact snapshots, public closure, Source-only/native S_ENTRY; no Core source/build/ABI/review-lock change."
+    },
+    "copyable_record_patterns": {
+      "issue": "https://github.com/vive-code-lang/vive/issues/346",
+      "frozen_commit": "afd540988",
+      "packet": "surface/tests/records/patterns/README.md",
+      "status": "8 blind methods+1 informed inference pair;98 record/59 pattern methods per Python mode;77 units;32 Reference/64 native16 manual/control rows pass",
+      "controls": "Pre-code ordinary matches14Ref/28native; two informed captured-provider admission controls and loop/discard Source-only controls separate; explicit/inferred helper pair emits identical Core",
+      "scope": "Canonical copyable record snapshots and terminal scope; actual using-pattern record contract rejects S_SCOPE, unrelated record declaration stays admitted. Core source/build/ABI/review lock unchanged.",
+      "limits": "Pure results do not prove runtime call counts; no qualified/owning/VariantCall/host/generic or broad using widening."
     }
   },
   "history": {

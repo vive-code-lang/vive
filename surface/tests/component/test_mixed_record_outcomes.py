@@ -140,6 +140,13 @@ class MixedRecordOutcomes(unittest.TestCase):
                     self.assertIn(result.err, declared.records)
                     self.assertEqual(result.width, 3)
                 continue
+            if row['id'] == 'N09-mixed-record-scalar-pattern':
+                # S-OUTCOME-013 adopts exact copyable record payload patterns.
+                self.assertEqual(row['expected']['code'], 'S_UNSUPPORTED')
+                with self.checked(fixture(row, self.cases)) as declared:
+                    Emitter(declared).program_export('run')
+                    emit_shared(declared, 'run')
+                continue
             with self.subTest(case=row['id']), self.assertRaises(Diagnostic) as caught:
                 with self.checked(fixture(row, self.cases)):
                     pass

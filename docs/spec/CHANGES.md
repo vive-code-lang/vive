@@ -1,5 +1,17 @@
 # Specification changes
 
+## Draft 121, contract 132 — copyable record payload patterns
+
+S-OUTCOME-013 extends existing refutable binding syntax to exact copyable record
+payloads. Canonical binding/inference types preserve snapshots and logical arity;
+terminal fallback, scope/discard rules and public ABI stay unchanged. Actual
+record-bearing patterns in mixed using functions reject S_SCOPE, while unrelated
+record declarations preserve old scalar admission. Ordinary match lowering is
+reused. Historical record-pattern exclusions are explicitly adopted with CASES
+preserved. VC-001/002/003/012/013/018/019 review needs no Core source/build/ABI/lock
+change. No new grammar, qualified/owning/VariantCall/host/generic pattern widening
+or general runtime call-count/native theorem/token claim follows.
+
 ## Draft 120, contract 131 — copyable structured Result errors
 
 S-OUTCOME-012 admits record-valued errors in private/closed public Source Results.

@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.120 / contract 131.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.121 / contract 132.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This document defines **Surface S0**, a complete candidate for discussion and conformance work. The **scalar-0** development compiler implements the bounded subset below through checked Core; the broader grammar remains a candidate, not a production syntax freeze. The root numeric frontend remains a separate executable research control. Core's implemented profiles are specified in the [companion Core specification](../../core/spec/SPEC.md).
@@ -667,8 +667,8 @@ S-OUTCOME-009 separately admits closed public Source contracts. Core prototypes
 for record-bearing outcomes remain excluded with S_UNSUPPORTED. New private
 compound sums are omitted from default
 exported scalar sum tables; selected scalar APIs and legacy scalar-outcome ABI
-remain unchanged. Record-payload scalar pattern bindings remain excluded; use
-exhaustive match first. Internal scoped-origin tracing declines record profiles
+remain unchanged. S-OUTCOME-013 separately admits copyable record-payload pattern bindings.
+Internal scoped-origin tracing declines record profiles
 until separately qualified; this adds no public custody facts or native ABI.
 
 The [independent corpus](../tests/records/outcomes/README.md) separates the
@@ -737,7 +737,7 @@ private padding word.
 This gate admits private named sums. S-OUTCOME-011 separately admits closed public
 mixed declarations/signatures; S-OUTCOME-009's sole-record contracts stay admitted.
 Scalar native wrappers retain their existing ABI. Core compound prototypes,
-nested outcomes, record-payload scalar patterns and
+nested outcomes and
 owning/loan/host/generic payloads remain excluded. No native record ABI is added.
 Private mixed sums remain omitted from default exported sum tables; context
 retains ordered logical fields and transitive record/domain definitions.
@@ -764,7 +764,6 @@ Result native carriers are unchanged. Qualified record constructors and existing
 contextual named constructors suffice; no qualified named-arm lookup is added.
 Snapshots, cumulative leaf offsets, guards and layout budgets remain S-OUTCOME-010's.
 S-OUTCOME-012 separately admits record errors. Core prototypes, nested outcomes,
-record-payload scalar patterns,
 owners/loans/host/generic fields and native record transport stay excluded.
 
 The [public mixed corpus](../tests/records/outcomes/mixed/public/README.md) replays
@@ -798,7 +797,7 @@ Any record on either arm keeps the signature Source-only/native S_ENTRY on input
 or result. API Result descriptors close their record/domain tables; context keeps
 its separate string signatures. Selected scalar APIs omit body-only fault schemas.
 Scalar-error Result transport and Err0 are unchanged. Core prototypes, nested
-outcomes, outcome-in-record, record-payload scalar patterns and owning/loan/host/
+outcomes, outcome-in-record and owning/loan/host/
 generic payloads remain excluded; no native compound carrier is introduced.
 
 The [record-error corpus](../tests/records/outcomes/errors/README.md) separates
@@ -806,6 +805,37 @@ manual fault histories, old exclusion adoptions, a deliberately incomplete
 transport control and legacy scalar controls. It observes fault data through
 scalar wrappers, without directly certifying every inactive padding word or
 native refinement. No whole-agent token or performance claim follows.
+
+<a id="s-outcome-013"></a>
+**S-OUTCOME-013 - Refutable copyable record payload bindings.** Existing
+`Ok(row) := expression else { ... }`, `Err(fault)` and contextual named patterns
+MAY capture closed copyable records alongside admitted scalar fields. Arity is
+logical, independent of leaf width. Each bound field has its exact canonical
+nominal type; inference MUST resolve record names to that contract rather than
+a scalar string approximation. No new grammar, nested pattern, qualified pattern
+lookup or implicit record-field destructuring is introduced.
+
+Evaluate the complete RHS once before publishing bindings. The selected tag
+supplies fresh scalar/record snapshots; reassignment cannot mutate another copy.
+Repeated `_` discards copyable fields without skipping producer/payload guards.
+All-zero record errors remain selected Err values. A producer guard trap does not
+run the fallback or publish caller output. Existing terminal fallback and scope
+rules remain: every path returns or leaves an enclosing loop; RHS/fallback see
+only prior names, and new names are visible only on success in the same block.
+Duplicate/current-scope bindings and escaped names remain errors.
+
+Owning/VariantCall/host/generic payloads remain excluded. In a function mixing
+patterns with `using`, an actual record-bearing pattern Result rejects S_SCOPE;
+an unrelated record declaration MUST NOT change existing scalar admission.
+Separate-function composition rules and public compound native S_ENTRY are
+unchanged. Internal traced-origin profiles continue to exclude record programs.
+
+The [record-pattern corpus](../tests/records/patterns/README.md) separates
+ordinary-match controls, binding histories, loop/discard Source-only controls,
+exact input-inference controls and captured-provider scope checks. Historical
+record-pattern exclusions are deliberately adopted with original CASES retained.
+Pure scalar observations/maps establish no general runtime call-count or native
+refinement theorem; whole-agent token gains remain a separate gate.
 
 <a id="s-infer-002"></a>
 **S-INFER-002 - Exact private copyable inputs.** A private Surface function with a
