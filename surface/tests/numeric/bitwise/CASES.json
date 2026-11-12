@@ -1,0 +1,463 @@
+{
+  "schema": "eager-word-bitwise/1",
+  "status": "independent input freeze, compiler/Core/native execution UNRUN",
+  "contract": {
+    "path": "CONTRACT.md",
+    "revision": "9b54024a4"
+  },
+  "source_partial_freeze": "43f0cefec132fd7f2e813ee5f42f87edba134b72",
+  "integer_convention": "Unchanged exact Surface JSON wire: integers above2^53-1 canonical decimal strings, semantic/native/Core inputs decodeexactly; Bool logical results have physical words0/1. RawCoreJSONunchanged/noJSsafeclaim.",
+  "entries": {"bits_and": ["a", "b"], "bits_or": ["a", "b"], "bits_xor": ["a", "b"], "const_or": [], "const_xor": [], "mask_equal": ["a", "b"], "small_or": ["a", "b"], "small_xor": ["a", "b"], "floor_and": ["a", "b"], "floor_or": ["a", "b"], "and_mask": ["n"], "or_mask": ["n"], "xor_recovery": ["n"], "and_recovery": ["n"], "eager_and": ["n"], "eager_or": ["n"], "logical_or": ["n"], "logical_and": ["n"], "arithmetic": ["n"], "tiers": ["n"]},
+  "behaviors": [
+    {
+      "id": "B01-pattern-and",
+      "entry": "bits_and",
+      "inputs": [165, 60],
+      "expected": {"status": "ok", "value": 36},
+      "expected_words": [36],
+      "manual_reasoning": "0xa5 &0x3c =0x24 =36"
+    },
+    {
+      "id": "B02-constant-pattern-or",
+      "entry": "const_or",
+      "inputs": [],
+      "expected": {"status": "ok", "value": 189},
+      "expected_words": [189],
+      "manual_reasoning": "0xa5 |0x3c =0xbd =189; hex digit case retained"
+    },
+    {
+      "id": "B03-constant-pattern-xor",
+      "entry": "const_xor",
+      "inputs": [],
+      "expected": {"status": "ok", "value": 153},
+      "expected_words": [153],
+      "manual_reasoning": "0xa5 ^0x3c =0x99 =153"
+    },
+    {
+      "id": "B04-and-zero-upper",
+      "entry": "bits_and",
+      "inputs": [0, "18446744073709551615"],
+      "expected": {"status": "ok", "value": 0},
+      "expected_words": [0],
+      "manual_reasoning": "allzero &allones =0"
+    },
+    {
+      "id": "B05-or-zero-upper",
+      "entry": "bits_or",
+      "inputs": [0, "18446744073709551615"],
+      "expected": {"status": "ok", "value": "18446744073709551615"},
+      "expected_words": ["18446744073709551615"],
+      "manual_reasoning": "allzero |allones =U"
+    },
+    {
+      "id": "B06-xor-upper-itself",
+      "entry": "bits_xor",
+      "inputs": ["18446744073709551615", "18446744073709551615"],
+      "expected": {"status": "ok", "value": 0},
+      "expected_words": [0],
+      "manual_reasoning": "allones xor itself =0"
+    },
+    {
+      "id": "B07-mask-before-comparison",
+      "entry": "mask_equal",
+      "inputs": [165, 60],
+      "expected": {"status": "ok", "value": false},
+      "expected_words": [0],
+      "manual_reasoning": "a&b=36, then36==0false; & binds before =="
+    },
+    {
+      "id": "B08-disjoint-word-halves",
+      "entry": "bits_and",
+      "inputs": ["9223372036854775807", "9223372036854775808"],
+      "expected": {"status": "ok", "value": 0},
+      "expected_words": [0],
+      "manual_reasoning": "low63 ones and onlyhighbit are disjoint"
+    },
+    {
+      "id": "B09-complete-word-halves",
+      "entry": "bits_or",
+      "inputs": ["9223372036854775807", "9223372036854775808"],
+      "expected": {"status": "ok", "value": "18446744073709551615"},
+      "expected_words": ["18446744073709551615"],
+      "manual_reasoning": "low63 ones unionhighbit givesU"
+    },
+    {
+      "id": "B10-xor-clears-high-bit",
+      "entry": "bits_xor",
+      "inputs": ["18446744073709551615", "9223372036854775808"],
+      "expected": {"status": "ok", "value": "9223372036854775807"},
+      "expected_words": ["9223372036854775807"],
+      "manual_reasoning": "allones xorhighbit leaves low63ones"
+    },
+    {
+      "id": "B11-small-or-exceeds-nonpower-upper",
+      "entry": "small_or",
+      "inputs": [8, 4],
+      "expected": {"status": "trap"},
+      "expected_words": [],
+      "manual_reasoning": "8|4=12 exceedsSmall10"
+    },
+    {
+      "id": "B12-small-or-at-upper",
+      "entry": "small_or",
+      "inputs": [8, 2],
+      "expected": {"status": "ok", "value": 10},
+      "expected_words": [10],
+      "manual_reasoning": "8|2=10 meetsSmallupper"
+    },
+    {
+      "id": "B13-small-xor-exceeds-upper",
+      "entry": "small_xor",
+      "inputs": [8, 4],
+      "expected": {"status": "trap"},
+      "expected_words": [],
+      "manual_reasoning": "8^4=12 exceedsSmall10"
+    },
+    {
+      "id": "B14-small-xor-at-upper",
+      "entry": "small_xor",
+      "inputs": [8, 2],
+      "expected": {"status": "ok", "value": 10},
+      "expected_words": [10],
+      "manual_reasoning": "8^2=10"
+    },
+    {
+      "id": "B15-floor-and-below-minimum",
+      "entry": "floor_and",
+      "inputs": [2, 4],
+      "expected": {"status": "trap"},
+      "expected_words": [],
+      "manual_reasoning": "2&4=0 belowFloor2"
+    },
+    {
+      "id": "B16-floor-and-at-minimum",
+      "entry": "floor_and",
+      "inputs": [3, 2],
+      "expected": {"status": "ok", "value": 2},
+      "expected_words": [2],
+      "manual_reasoning": "3&2=2"
+    },
+    {
+      "id": "B17-floor-or-above-upper",
+      "entry": "floor_or",
+      "inputs": [17, 2],
+      "expected": {"status": "trap"},
+      "expected_words": [],
+      "manual_reasoning": "17|2=19 exceedsFloor17"
+    },
+    {
+      "id": "B18-floor-or-inside",
+      "entry": "floor_or",
+      "inputs": [3, 4],
+      "expected": {"status": "ok", "value": 7},
+      "expected_words": [7],
+      "manual_reasoning": "3|4=7 withinFloor2..17"
+    },
+    {
+      "id": "B19-outside-context-and-mask",
+      "entry": "and_mask",
+      "inputs": [10],
+      "expected": {"status": "ok", "value": 10},
+      "expected_words": [10],
+      "manual_reasoning": "operation literalU retainsactualallones;10&U=10 despiteUoutsideSmall"
+    },
+    {
+      "id": "B20-outside-context-or-mask",
+      "entry": "or_mask",
+      "inputs": [0],
+      "expected": {"status": "trap"},
+      "expected_words": [],
+      "manual_reasoning": "0|U=U violatesSmall; do not silently mask/narrow"
+    },
+    {
+      "id": "B21-xor-intermediate-cannot-cancel",
+      "entry": "xor_recovery",
+      "inputs": [8],
+      "expected": {"status": "trap"},
+      "expected_words": [],
+      "manual_reasoning": "left-associated8^4=12 fails before12^4 could recover8"
+    },
+    {
+      "id": "B22-xor-intermediates-valid",
+      "entry": "xor_recovery",
+      "inputs": [2],
+      "expected": {"status": "ok", "value": 2},
+      "expected_words": [2],
+      "manual_reasoning": "2^4=6 then6^4=2, both withinSmall"
+    },
+    {
+      "id": "B23-and-intermediate-cannot-recover",
+      "entry": "and_recovery",
+      "inputs": [2],
+      "expected": {"status": "trap"},
+      "expected_words": [],
+      "manual_reasoning": "2&4=0 failsFloor before later0|2 could recover2"
+    },
+    {
+      "id": "B24-and-or-intermediates-valid",
+      "entry": "and_recovery",
+      "inputs": [6],
+      "expected": {"status": "ok", "value": 6},
+      "expected_words": [6],
+      "manual_reasoning": "6&4=4 then4|6=6; both withinFloor"
+    },
+    {
+      "id": "B25-zero-and-is-eager",
+      "entry": "eager_and",
+      "inputs": [7],
+      "expected": {"status": "trap"},
+      "expected_words": [],
+      "manual_reasoning": "0 & (n/0) still evaluates right andtraps"
+    },
+    {
+      "id": "B26-upper-or-is-eager",
+      "entry": "eager_or",
+      "inputs": [7],
+      "expected": {"status": "trap"},
+      "expected_words": [],
+      "manual_reasoning": "U | (n/0) still evaluates right andtraps"
+    },
+    {
+      "id": "B27-logical-or-short-circuit",
+      "entry": "logical_or",
+      "inputs": [7],
+      "expected": {"status": "ok", "value": true},
+      "expected_words": [1],
+      "manual_reasoning": "true || (n/0==0) skipsright, Booltrue/physical1"
+    },
+    {
+      "id": "B28-logical-and-short-circuit",
+      "entry": "logical_and",
+      "inputs": [7],
+      "expected": {"status": "ok", "value": false},
+      "expected_words": [0],
+      "manual_reasoning": "false && (n/0==0) skipsright, Boolfalse/physical0"
+    },
+    {
+      "id": "B29-arithmetic-before-mask",
+      "entry": "arithmetic",
+      "inputs": [3],
+      "expected": {"status": "ok", "value": 0},
+      "expected_words": [0],
+      "manual_reasoning": "(3+1)&3=0, distinct from3+(1&3)=4"
+    },
+    {
+      "id": "B30-three-bitwise-tiers",
+      "entry": "tiers",
+      "inputs": [4],
+      "expected": {"status": "ok", "value": 7},
+      "expected_words": [7],
+      "manual_reasoning": "4 | (2 ^ (3&1))=4|3=7; left-to-right grouping would1"
+    }
+  ],
+  "refused": [
+    {
+      "id": "N-Bool-and",
+      "source_text": "module rejected; pub run(a:Bool,b:Bool)->Bool{return a & b;}",
+      "proposed_code": "S_TYPE",
+      "reason": "numericbitwise never Booltruthiness/logicaloperator"
+    },
+    {
+      "id": "N-Bool-or",
+      "source_text": "module rejected; pub run(a:Bool,b:Bool)->Bool{return a | b;}",
+      "proposed_code": "S_TYPE",
+      "reason": "numericbitwise never Booltruthiness/logicaloperator"
+    },
+    {
+      "id": "N-Bool-xor",
+      "source_text": "module rejected; pub run(a:Bool,b:Bool)->Bool{return a ^ b;}",
+      "proposed_code": "S_TYPE",
+      "reason": "numericbitwise never Booltruthiness/logicaloperator"
+    },
+    {
+      "id": "N04-nominal-mismatch",
+      "source_text": "module rejected; domain A=0..18446744073709551615; domain B=0..18446744073709551615; pub run(a:A,b:B)->A{return a & b;}",
+      "proposed_code": "S_TYPE",
+      "reason": "equal transport does not unify distinct runtime nominal domains"
+    },
+    {
+      "id": "N05-unanchored",
+      "source_text": "module rejected; domain N=0..10; pub run(n:N)->N{spare := 1 & 1; return n;}",
+      "proposed_code": "S_INFERENCE",
+      "reason": "constant bitwise does not select a defaultdomain"
+    },
+    {
+      "id": "N06-constant-xor-intermediate",
+      "source_text": "module rejected; domain N=0..10; pub run()->N{return 8 ^ 4 ^ 4;}",
+      "proposed_code": "S_CONSTANT",
+      "reason": "leftassociatedfirst12 outsideN before cancellation"
+    },
+    {
+      "id": "N07-constant-and-intermediate",
+      "source_text": "module rejected; domain N=2..17; pub run()->N{return (2 & 4) | 2;}",
+      "proposed_code": "S_CONSTANT",
+      "reason": "first0 outsideN before recovery"
+    },
+    {
+      "id": "N08-left-associated-large-and",
+      "source_text": "module rejected; domain N=0..10; pub run(n:N)->N{return 18446744073709551615 & 18446744073709551615 & n;}",
+      "proposed_code": "S_CONSTANT",
+      "reason": "firstbothconstantU&U=U outsideN before finalmask could recovern"
+    },
+    {
+      "id": "N09-no-stored-operation-constant",
+      "source_text": "module rejected; domain N=0..10; pub run()->N{return N(18446744073709551615);}",
+      "proposed_code": "S_CONSTANT",
+      "reason": "operationconstant exception does not admit storing/convertingUasN"
+    }
+  ],
+  "deferred_controls": [
+    {
+      "id": "D01-shift-remains-deferred",
+      "source_text": "module deferred; domain N=0..18446744073709551615; pub run(n:N)->N{return n << 1;}",
+      "proposed_code": "S_SYNTAX",
+      "reason": "no accidental Core shift modulo64 semantics"
+    },
+    {
+      "id": "D02-complement-remains-deferred",
+      "source_text": "module deferred; domain N=0..18446744073709551615; pub run(n:N)->N{return ~n;}",
+      "proposed_code": "S_SYNTAX",
+      "reason": "complement typing/width policy is a separate gate"
+    }
+  ],
+  "source_only_controls": [
+    {
+      "id": "P01-constant-and",
+      "source_text": "module positive; domain N=0..18446744073709551615; pub run()->N{return 0xA5 & 0x3c;}",
+      "expected_constant": 36
+    },
+    {
+      "id": "P02-explicit-right-grouping",
+      "source_text": "module positive; domain N=0..10; pub run(n:N)->N{return 18446744073709551615 & (18446744073709551615 & n);}",
+      "expected": "admitted; inner resultn fits N then U&n stilln, distinct from refused left-associatedbothconstantU&U"
+    },
+    {
+      "id": "P03-range-endpoint",
+      "source": "range-source.vive",
+      "profile": "scalar-0-readonly-bytes",
+      "expected": "admitted normalchecked count profile; contextual separator0..endpoint, endpointn&3. No standalone range-value tier/newloopadmission."
+    },
+    {
+      "id": "P04-comparison-and-logical-tiers",
+      "source_text": "module positive; domain N=0..18446744073709551615; pub run(n:N)->Bool{return n & 1 == 0 && true || false;}",
+      "expected": "bitwise before comparison before logical operators; Boollogical remains distinct"
+    }
+  ],
+  "api_bits_and_literal": {
+    "profile": "scalar-0",
+    "module": "word_bits",
+    "domains": {"Word": [0, "18446744073709551615"]},
+    "functions": {
+      "bits_and": {
+        "parameters": [["a", "Word"], ["b", "Word"]],
+        "result": "Word"
+      }
+    },
+    "fingerprint": "c66d244a5ce59f0b87083db1d068b5242db466545f4c07bef9ce4c94f4e36a76"
+  },
+  "private_inference": {
+    "function": "mask",
+    "parameter_types": ["Word", "Word"],
+    "explicit_variant": "mask(a:Word,b:Word)->Word",
+    "expected": "canonicalparams/API/Core equal, independent source positions may differ"
+  },
+  "host_composition": {
+    "source": "host.vive",
+    "core": "host-core.vive",
+    "provider": {
+      "path": "surface/tests/host-fields/captures/provider.vive",
+      "revision": "523b3852140814f6ad93ff44f2398ec025409272",
+      "schema_host": {
+        "path": "core/bench/defradb-ordering/host.vive",
+        "revision": "062c7bfb846537c8f4d7c13666584d65e45c7fb6"
+      }
+    },
+    "entries": {"run": {"result": "Small"}, "selected": {"result": "Floor"}, "eager_or": {"result": "Word"}, "eager_and": {"result": "Word"}},
+    "rows": [
+      {
+        "id": "H01-inline-both-once",
+        "entry": "run",
+        "inputs": ["18446744073709551615"],
+        "host": {"rows": [{"value": 10, "ready": true}], "mirrors": [{"value": 3, "ready": false}], "child": {"value": 7, "ready": true}},
+        "expected": {"status": "ok", "value": 2},
+        "expected_trace": ["Store.child", "Store.rows", "Row.value", "Store.mirrors", "Twin.value"],
+        "manual_reasoning": "savedRow before inline left10/right3 once each, left-to-right;10&3=2"
+      },
+      {
+        "id": "H02-left-domain-trap-skips-right",
+        "entry": "run",
+        "inputs": [0],
+        "host": {"rows": [{"value": 18, "ready": true}], "mirrors": [{"value": 3, "ready": false}], "child": {"value": 7, "ready": true}},
+        "expected": {"status": "trap"},
+        "expected_trace": ["Store.child", "Store.rows", "Row.value"],
+        "manual_reasoning": "Small18 fails before mirrors prefix/leaf; savedRow settles"
+      },
+      {
+        "id": "H03-right-domain-trap-after-left",
+        "entry": "run",
+        "inputs": [0],
+        "host": {"rows": [{"value": 10, "ready": true}], "mirrors": [{"value": 18, "ready": false}], "child": {"value": 7, "ready": true}},
+        "expected": {"status": "trap"},
+        "expected_trace": ["Store.child", "Store.rows", "Row.value", "Store.mirrors", "Twin.value"],
+        "manual_reasoning": "left10valid, rightSmall18fails; savedRow settles"
+      },
+      {
+        "id": "H04-selected-floor-trap",
+        "entry": "selected",
+        "inputs": [0],
+        "host": {"rows": [{"value": 2, "ready": true}], "mirrors": [{"value": 4, "ready": false}], "child": {"value": 7, "ready": true}},
+        "expected": {"status": "trap"},
+        "expected_trace": ["Store.child", "Store.rows", "Row.value", "Store.mirrors", "Twin.value"],
+        "manual_reasoning": "bothFlooroperands valid, selectedAND0below2; capture settles"
+      },
+      {
+        "id": "H05-constant-upper-or-keeps-right-effect",
+        "entry": "eager_or",
+        "inputs": [0],
+        "host": {"rows": [{"value": 2, "ready": true}], "mirrors": [{"value": 18, "ready": false}], "child": {"value": 7, "ready": true}},
+        "expected": {"status": "trap"},
+        "expected_trace": ["Store.child", "Store.mirrors", "Twin.value"],
+        "manual_reasoning": "U constant does not absorb RHSguardSmall18 failure/effect"
+      },
+      {
+        "id": "H06-constant-zero-and-keeps-right-effect",
+        "entry": "eager_and",
+        "inputs": [0],
+        "host": {"rows": [{"value": 2, "ready": true}], "mirrors": [{"value": 18, "ready": false}], "child": {"value": 7, "ready": true}},
+        "expected": {"status": "trap"},
+        "expected_trace": ["Store.child", "Store.mirrors", "Twin.value"],
+        "manual_reasoning": "zero constant does not skip RHSguardSmall18 failure/effect"
+      }
+    ],
+    "scope": "Six static original-object callback histories; no separately introduced dynamiccohort. Callbacks may be effectful; traces establish finiteleft/right/once and retainedcapture cleanup paths, not getterpurity/physicalload/handleclear counts."
+  },
+  "precedence": {
+    "tiers": [
+      "*/%",
+      "+-",
+      "&",
+      "^",
+      "|",
+      "contextual .. separator",
+      "< <= > >=",
+      "== !=",
+      "&&",
+      "||"
+    ],
+    "association": "bitwiseleftassociative",
+    "range": ".. remains a contextual for separator, not a new generic expression/value operator",
+    "old_relative": "unchanged, longest&&/||tokens first, hex/decimal/underscore syntax preserved"
+  },
+  "runtime_plan": {
+    "baseline": "handwrittenCore all30math+6host before Sourceintegration; independentRootCode may not inspect oracles",
+    "candidate": "both Source styles/O0/O3, same fixedmanualvalues/traces; no carry/high-product guard forbitwise itself, selecteddomain remainschecked",
+    "compatibility": "reuse old no-bit +,-,* Core/API bytecontrols fromprior full-word qualification; exactwire/ABI/default/count/provider/resource unchanged"
+  },
+  "limits": [
+    "30 new manualmath and6 separate static host/capture histories, frozen before implementation/execution",
+    "No shifts/complement/implicitmasking/Boolcoercion/numericdefault or new Coreinstruction/representation",
+    "Eagerabsorbing numericmasks preserveRHSdivision/domaintraps; Boollogicaloperators shortcircuit",
+    "Intermediate Source domainfailures remain even if bit algebra wouldcancel; operationconstantsretainactualvalue",
+    "No native theorem/generalpurity/counter/wholelanguage/performance/deployment/whole-agent2x claim"
+  ]
+}
