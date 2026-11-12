@@ -36,7 +36,11 @@ Separate Source-only and runtime cohorts remain explicit. The [vector effect dis
 6 Reference/12 native under existing admission. The [stable milestone](tests/records/PATTERNS-20261112.md)
 now restores954 members exactly. Next coordinate checked direct host scalar/Bool
 fields under #74, preserving
-explicit numeric boundaries and existing borrowed-host ABI. Native record transport, nested
+explicit numeric boundaries and existing borrowed-host ABI. The selected
+[one-hop contract](tests/host-fields/CONTRACT.md) requires immediate named numeric
+conversion, exact Bool, checked public schema authority and original Host callback
+effects. No inferred range/default, nesting, mutation or resource mixture is added.
+Matched direct-Core/accessor/native Rust controls precede implementation. Native record transport, nested
 outcomes and owning/generic fields remain separate.
 
 Keep implementation moving in small cohesive Conventional Commits. Use focused

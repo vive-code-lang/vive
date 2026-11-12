@@ -599,8 +599,8 @@
       "Broader resource/concurrency/host/native and complete deployment guarantees remain separate gates.",
       "Normal public promotion must use owned Git per-body/interface observations, preserving exact-byte association and selected Git/runtime trust; no custom normal identity algorithm."
     ],
-    "status": "#344\u2013347 milestone retained; coordinating checked host field contract",
-    "published_checkpoint": "e7f93a576995b932e5466257dab45a3ef258dcd6",
+    "status": "Stable value/pattern milestone retained; one-hop host field candidate selected",
+    "published_checkpoint": "4b3d54d4fac326918f6f95aabc42b530490cfff5",
     "summary": "Closed copyable records, bindings and private/public Source record-outcome contracts pass independent Source and actual Core/Reference/native gates. Broader SF-007, resources/concurrency and full agent costs remain open.",
     "next_design": "surface/PLAN.md",
     "next": [
@@ -1181,6 +1181,14 @@
       "summary": "surface/tests/records/PATTERNS-20261112.md",
       "retention": "record-pattern-milestone:954 members/1657093 raw bytes match downloaded/restored bytes/modes; seven original/restored saved reports pass under-O; altered Reference heap observation refuses",
       "scope": "Development bases/dirty paths, original/reused/informed cohorts and first failures retained; no target rerun or source qualification"
+    },
+    "host_field_candidate": {
+      "parent_issue": "https://github.com/vive-code-lang/vive/issues/74",
+      "contract": "surface/tests/host-fields/CONTRACT.md",
+      "status": "selected; independent literal controls pending; no new implementation",
+      "coordination": "Core-host design broadcast sent; no Core edit/ABI change or fresh owner acknowledgement implied",
+      "scope": "Existing incoming whole roots, explicit numeric domain conversion for word leaf, exact Bool; no nesting/indices/strings/slices/mutation/resource mix/host intermediates",
+      "observer": "Lawful stable-return Host callback trace differs from physical load counts; Reference compares values only"
     }
   },
   "history": {
