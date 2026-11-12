@@ -36,6 +36,6 @@ pub copy(value:Reply)->Reply {
     value = Empty();
     return saved;
 }
-pub forward(value:Reply)->Reply { return copy(value); }
+pub forward(value:Reply)->Reply { return value; }
 pub inspect(value:Reply)->Wide { return 0; }
 hidden(value:Reply)->Reply { return value; }
