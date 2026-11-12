@@ -1,0 +1,20 @@
+module word_shifts;
+pub domain Word = 0..18446744073709551615;
+pub domain Count = 0..18446744073709551615;
+pub domain Small = 0..10;
+pub domain Positive = 2..17;
+shift(data,bits)->Word { return data >> bits; }
+pub left(data:Word,bits:Count)->Word { return data << bits; }
+pub right(data:Word,bits:Count)->Word { return data >> bits; }
+pub small_left(data:Small,bits:Count)->Small { return data << bits; }
+pub positive_right(data:Positive,bits:Count)->Positive { return data >> bits; }
+pub keep(data:Positive)->Positive { return data << (0); }
+pub literal_left(data:Word)->Word { return data << 64; }
+pub literal_right(data:Word)->Word { return data >> (64); }
+pub constant_right(bits:Count)->Small { return 0xffff_ffff_ffff_ffff >> bits; }
+pub constant_left(bits:Count)->Small { return 0x8000_0000_0000_0000 << bits; }
+pub inferred(data:Word,bits:Count)->Word { return shift(data,bits); }
+pub recovery(data:Word)->Word { return data << 1 >> 1; }
+pub right_recovery(data:Positive)->Positive { return data >> 1 << 1; }
+pub precedence(data:Word,bits:Count)->Word { return data + 1 << bits + 1 & 7; }
+pub logical(data:Word)->Bool { return true || data << 64 == 0; }

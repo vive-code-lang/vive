@@ -1,0 +1,93 @@
+import ../../host-fields/captures/provider.vive
+
+proc core_run in val store:Store val n:word result?:word ok = result err =
+  locals saved:Row rows:slice.Row row:Row data:word threshold:word value:word mirrors:slice.Twin twin:Twin bits:word
+  field saved store Store.child
+  field rows store Store.rows
+  get row rows 0 else rows_trap
+  field data row Row.value
+  clear row
+  clear rows
+  le 2 data else saved_trap
+  le data 17 else saved_trap
+  field mirrors store Store.mirrors
+  get twin mirrors 0 else mirrors_trap
+  field bits twin Twin.value
+  clear twin
+  clear mirrors
+  le bits 127 else saved_trap
+  lt bits 64 else saved_trap
+  shr threshold 18446744073709551615 bits
+  le data threshold else saved_trap
+  shl value data bits
+  clear saved
+  set result value
+  return ok
+rows_trap:
+  clear rows
+  clear saved
+  return err
+mirrors_trap:
+  clear mirrors
+saved_trap:
+  clear saved
+  return err
+end
+
+proc core_right in val store:Store val n:word result?:word ok = result err =
+  locals saved:Row rows:slice.Row row:Row data:word threshold:word value:word mirrors:slice.Twin twin:Twin bits:word
+  field saved store Store.child
+  field rows store Store.rows
+  get row rows 0 else rows_trap
+  field data row Row.value
+  clear row
+  clear rows
+  le 2 data else saved_trap
+  le data 17 else saved_trap
+  field mirrors store Store.mirrors
+  get twin mirrors 0 else mirrors_trap
+  field bits twin Twin.value
+  clear twin
+  clear mirrors
+  le bits 127 else saved_trap
+  lt bits 64 else saved_trap
+  shr value data bits
+  clear saved
+  set result value
+  return ok
+rows_trap:
+  clear rows
+  clear saved
+  return err
+mirrors_trap:
+  clear mirrors
+saved_trap:
+  clear saved
+  return err
+end
+
+proc core_literal in val store:Store val n:word result?:word ok = result err =
+  locals saved:Row rows:slice.Row row:Row data:word threshold:word value:word
+  field saved store Store.child
+  field rows store Store.rows
+  get row rows 0 else rows_trap
+  field data row Row.value
+  clear row
+  clear rows
+  le 2 data else saved_trap
+  le data 17 else saved_trap
+  lt 64 64 else saved_trap
+  shr threshold 18446744073709551615 64
+  le data threshold else saved_trap
+  shl value data 64
+  clear saved
+  set result value
+  return ok
+rows_trap:
+  clear rows
+  clear saved
+  return err
+saved_trap:
+  clear saved
+  return err
+end

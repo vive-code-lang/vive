@@ -1,0 +1,16 @@
+module host_shifts;
+pub domain Word = 0..18446744073709551615;
+domain Data = 2..17;
+domain Count = 0..127;
+pub run(view store:host Store,n:Word)->Word {
+    view saved := store.child;
+    return Word(Data(store.rows[0].value)) << Count(store.mirrors[0].value);
+}
+pub right(view store:host Store,n:Word)->Word {
+    view saved := store.child;
+    return Word(Data(store.rows[0].value)) >> Count(store.mirrors[0].value);
+}
+pub literal(view store:host Store,n:Word)->Word {
+    view saved := store.child;
+    return Word(Data(store.rows[0].value)) << 64;
+}

@@ -1,0 +1,173 @@
+proc core_left in val data:word val bits:word result?:word ok = result err =
+  locals value:word threshold:word
+  lt bits 64 else trap
+  shr threshold 18446744073709551615 bits
+  le data threshold else trap
+  shl value data bits
+  set result value
+  return ok
+trap:
+  return err
+end
+
+proc core_right in val data:word val bits:word result?:word ok = result err =
+  locals value:word
+  lt bits 64 else trap
+  shr value data bits
+  set result value
+  return ok
+trap:
+  return err
+end
+
+proc core_small_left in val data:word val bits:word result?:word ok = result err =
+  locals value:word threshold:word
+  le data 10 else trap
+  lt bits 64 else trap
+  shr threshold 18446744073709551615 bits
+  le data threshold else trap
+  shl value data bits
+  le value 10 else trap
+  set result value
+  return ok
+trap:
+  return err
+end
+
+proc core_positive_right in val data:word val bits:word result?:word ok = result err =
+  locals value:word
+  le 2 data else trap
+  le data 17 else trap
+  lt bits 64 else trap
+  shr value data bits
+  le 2 value else trap
+  le value 17 else trap
+  set result value
+  return ok
+trap:
+  return err
+end
+
+proc core_keep in val data:word result?:word ok = result err =
+  locals value:word threshold:word
+  le 2 data else trap
+  le data 17 else trap
+  lt 0 64 else trap
+  shr threshold 18446744073709551615 0
+  le data threshold else trap
+  shl value data 0
+  le 2 value else trap
+  le value 17 else trap
+  set result value
+  return ok
+trap:
+  return err
+end
+
+proc core_literal_left in val data:word result?:word ok = result err =
+  locals value:word threshold:word
+  lt 64 64 else trap
+  shr threshold 18446744073709551615 64
+  le data threshold else trap
+  shl value data 64
+  set result value
+  return ok
+trap:
+  return err
+end
+
+proc core_literal_right in val data:word result?:word ok = result err =
+  locals value:word
+  lt 64 64 else trap
+  shr value data 64
+  set result value
+  return ok
+trap:
+  return err
+end
+
+proc core_constant_right in val bits:word result?:word ok = result err =
+  locals value:word
+  lt bits 64 else trap
+  shr value 18446744073709551615 bits
+  le value 10 else trap
+  set result value
+  return ok
+trap:
+  return err
+end
+
+proc core_constant_left in val bits:word result?:word ok = result err =
+  locals value:word threshold:word
+  lt bits 64 else trap
+  shr threshold 18446744073709551615 bits
+  le 9223372036854775808 threshold else trap
+  shl value 9223372036854775808 bits
+  le value 10 else trap
+  set result value
+  return ok
+trap:
+  return err
+end
+
+proc core_inferred in val data:word val bits:word result?:word ok = result err =
+  locals value:word
+  lt bits 64 else trap
+  shr value data bits
+  set result value
+  return ok
+trap:
+  return err
+end
+
+proc core_recovery in val data:word result?:word ok = result err =
+  locals threshold:word first:word value:word
+  shr threshold 18446744073709551615 1
+  le data threshold else trap
+  shl first data 1
+  shr value first 1
+  set result value
+  return ok
+trap:
+  return err
+end
+
+proc core_right_recovery in val data:word result?:word ok = result err =
+  locals first:word threshold:word value:word
+  le 2 data else trap
+  le data 17 else trap
+  shr first data 1
+  le 2 first else trap
+  le first 17 else trap
+  shr threshold 18446744073709551615 1
+  le first threshold else trap
+  shl value first 1
+  le 2 value else trap
+  le value 17 else trap
+  set result value
+  return ok
+trap:
+  return err
+end
+
+proc core_precedence in val data:word val bits:word result?:word ok = result err =
+  locals added:word count:word threshold:word shifted:word value:word
+  add added data 1
+  le data added else trap
+  add count bits 1
+  le bits count else trap
+  lt count 64 else trap
+  shr threshold 18446744073709551615 count
+  le added threshold else trap
+  shl shifted added count
+  and value shifted 7
+  set result value
+  return ok
+trap:
+  return err
+end
+
+proc core_logical in val data:word result?:word ok = result err =
+  set result 1
+  return ok
+end
