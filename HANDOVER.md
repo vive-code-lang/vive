@@ -51,10 +51,19 @@ context calls pass; D131/C142/15examples. All124 outputs retired67,860,128 logic
 bytes. Exact runtime/separate tool receipts restore as297+20 members of
 `shifts-numeric`; no new target run is implied.
 
-Next use the existing Bytes/count/helper-window interface and bit operations
-in a CRC-32 composition kernel, comparing independent answers with the existing
-optimized Core stdlib control. No new Core API or language syntax is implied;
-actual algorithm admission/runtime gates remain open.
+CRC #362 is implemented at `31f9e46f6` without compiler/Core changes. The
+original 1.2KB Source program passes54 Reference/108 native observations,
+including separately labeled provider refusals;6Source methods per Python mode,
+77units and actual normal CLI check/API pass.24 binaries retired431,160logical
+bytes. Read `surface/tests/algorithms/crc32/README.md`; raw receipts are at
+`/tmp/vive-crc32-runtime-1112/resolved-lake`, with initial zero-build relative-Lake
+failure retained in its parent. Native qualification retains aa2996388 inputs
+and captured tool identities. Later merged Core guard/exact-shift/probe work is
+not fresh native evidence; post-merge23Source/static spec checks pass.
+
+Next hand the Source fixture to Jeff's Core workbench for matched CRC/ordering
+benchmarks, retain this compact evidence batch, and continue practical library
+composition. No size/speed/deployment or whole-agent gain follows yet.
 
 Root owns integration/specs/GitHub/publishing. Compiler and test roles work in
 parallel with separate scopes; do not move shared HEAD during an announced

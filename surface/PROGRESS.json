@@ -2,7 +2,7 @@
   "schema_version": 2,
   "layer": "Surface",
   "owner": "Shahzad team",
-  "phase": "s2-checked-numeric-shifts",
+  "phase": "s2-byte-algorithm-composition",
   "implementation_status": "scalar-0-development-subset",
   "implemented_surface_features": [
     "bounded nonnegative nominal domains and Bool",
@@ -1501,6 +1501,24 @@
       "implementation_revision": "1dc9e1d5381cf37d43557235532dd1b85c0ae469",
       "restore_group": "shifts-numeric",
       "retention": "297runtime+20 separate tool members; exact downloaded/restored bytes/modes and saved numeric inspection; no target reruns"
+    },
+    "crc32_composition": {
+      "issue": 362,
+      "status": "finite Source/Core runtime and normal-tool gates pass at captured tools",
+      "input_freeze": "b95eb3f44",
+      "harness": "aa2996388",
+      "source": "surface/tests/algorithms/crc32/candidate.vive",
+      "summary": "surface/tests/algorithms/crc32/README.md",
+      "counts": {
+        "reference": 54,
+        "native": 108,
+        "clients": 24
+      },
+      "checks": "6 Source methods per Python mode,77units; separate actual normal CLI check/api",
+      "cleanup": "24 owned binaries retired431160 logical bytes; activeCore cache retained",
+      "limits": "16lawful/window and2separate refusals;no newgrammar/CoreAPI/ABI/edition/lock or cost claim",
+      "implementation_revision": "31f9e46f6",
+      "post_merge": "Core exact-shift/guard/probe integration preserves published history;23focused Source tests andstatic specs pass, notfresh nativequalification ofnewoptimizer"
     }
   },
   "history": {

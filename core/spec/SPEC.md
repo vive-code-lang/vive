@@ -183,6 +183,14 @@ Source value. Core source, operations, ABI and reviewed lock are unchanged;
 [finite shift evidence](../../surface/tests/numeric/shifts/README.md) retains
 its compiler/native trust boundary.
 
+The [Surface CRC-32 composition](../../surface/tests/algorithms/crc32/README.md)
+uses existing read-only byte procedures and the optimized Core CRC stdlib as a
+lawful control. Separate scripted provider refusals are not stdlib CRC parity.
+Actual typed C pointer/length inputs and two staged result pointers are checked
+in its finite native cohort. Core source, ABI, review lock and language semantics
+are unchanged by this example; provider/C/compiler trust boundaries remain.
+
+
 Surface S-NUMERIC-003 lowers eager numeric &, | and ^ to the existing and/or/xor
 operations, preserving left-to-right operand work and checking the selected
 nominal result. Absorbing masks do not authorize removal of earlier Source

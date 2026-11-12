@@ -347,6 +347,13 @@ signed/arithmetic or modular shifts remain excluded. Core shl/shr's modulo64
 count policy does not define Surface behavior.
 [Independent shift gate](../tests/numeric/shifts/README.md)
 
+The [CRC-32 program](../tests/algorithms/crc32/README.md) composes these numeric
+rules with normal read-only Bytes, count loops and checked helper windows.
+Its finite Source/Core/native evidence adds no builtin, grammar or general
+resource capability. Both requested window routes share checked Core frames;
+independent checksum and scripted-refusal controls retain separate scopes.
+
+
 **S-NUMERIC-003 - Eager nonnegative bitwise operations.** Scalar-0 admits binary
 `&`, `^` and `|` between values of the same nominal numeric domain. The result
 retains that domain and MUST pass its lower and upper guards. Operation literals
