@@ -1,0 +1,4 @@
+module shifted;
+domain Bits = 0..255;
+domain Count = 0..64;
+pub shifted(n:Bits,k:Count)->Bits { return n >> k; }

@@ -74,6 +74,6 @@ primary = INT | FLOAT | STRING | "true" | "false" | path
         | "[", [ expression, { ",", expression } ], "]"
         | "spawn", IDENT, block ;
 binary-op = "||" | "&&" | "==" | "!=" | "<" | "<=" | ">" | ">="
-          | "+" | "-" | "*" | "/" | "%" | "&" | "^" | "|" | ".." ;
+          | "+" | "-" | "*" | "/" | "%" | "<<" | ">>" | "&" | "^" | "|" | ".." ;
 path = IDENT, { ".", IDENT } ;
 (* IDENT, INT, FLOAT and STRING are lexical classes defined by S-LEX-001. *)

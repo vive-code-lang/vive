@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.130 / contract 141.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.131 / contract 142.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 The [captured-root ordering composition](../../surface/tests/host-ordering/captured/README.md) additionally replays those
@@ -173,6 +173,15 @@ carriers and confirms both integer-product runtime paths. S-TOOL-001 encodes lar
 Surface tool values as decimal strings before API hashing; raw Core observation
 JSON, C/Rust ABI, source and review lock remain unchanged. No new Core/native theorem
 or wider count/capacity/resource permission follows.
+
+Surface S-NUMERIC-004 uses existing shl/shr after checking count<64, with
+independently typed count operands. Left shifts additionally check actual data
+against U>>count before emitting shl; selected Source result guards remain.
+These explicit guards prevent Core's modulo64 count policy and wrapping loss
+from becoming Source semantics. Internal threshold scratch is not a nominal
+Source value. Core source, operations, ABI and reviewed lock are unchanged;
+[finite shift evidence](../../surface/tests/numeric/shifts/README.md) retains
+its compiler/native trust boundary.
 
 Surface S-NUMERIC-003 lowers eager numeric &, | and ^ to the existing and/or/xor
 operations, preserving left-to-right operand work and checking the selected

@@ -209,7 +209,7 @@ class Emitter:
             result = self.slot()
             self.emit(f'set {result} {values[0]}', token)
             return result
-        if node.kind in ('int', 'bool'):
+        if node.kind in ('int', 'bool', 'shift_count'):
             return str(int(node.value))
         if node.kind == 'name':
             return env[node.binding]
@@ -246,7 +246,15 @@ class Emitter:
                 self.mark(done)
             else:
                 right = self.expression(node.children[1], env)
-                if op in ('&', '|', '^'):
+                if op in ('<<', '>>'):
+                    self.emit(f'le {right} 63 else {self.trap}', token)
+                    if op == '<<':
+                        threshold = self.slot()
+                        self.emit(f'shr {threshold} {MAX_WORD} {right}', token)
+                        self.emit(f'le {left} {threshold} else {self.trap}', token)
+                    self.emit(f'{"shl" if op == "<<" else "shr"} {result} {left} {right}', token)
+                    self.guard(result, node.type.root().name, token)
+                elif op in ('&', '|', '^'):
                     self.emit(f'{ {"&":"and", "|":"or", "^":"xor"}[op]} {result} {left} {right}', token)
                     self.guard(result, node.type.root().name, token)
                 elif op in ('/', '%'):

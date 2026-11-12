@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.130",
+  "edition": "0.1-draft.131",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 141,
+  "contract_revision": 142,
   "core_reviewed_commit": "48ee9ea173ce7321427f14081b182f074b37d02d",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -5369,6 +5369,31 @@
       },
       "controls": "30numeric/sixstatic-host manual histories; bothstyles/O0/O3; six previous no-bit Core/API byte pairs exact; separate informed prefix AST and Source-only count/Bytes endpoints",
       "limits": "Finite gates only; no shifts/complement/default/count/wire/ABI/native theorem/performance/whole-agent2x promotion"
+    },
+    "checked_shifts": {
+      "rule": "S-NUMERIC-004",
+      "features": [
+        "SF-010",
+        "SF-036"
+      ],
+      "corpus": "surface/tests/numeric/shifts/",
+      "status": "implemented; finite independent Source/Core/Reference/native gates pass",
+      "companion_review": "Existing Core shl/shr/unsigned guards, no Core/ABI/wire/lock change; Surface rejects modulo64 counts and left bit loss; internal literalcount/threshold roles introduce no public numeric default.",
+      "counts": {
+        "math_reference": 72,
+        "host_reference": 18,
+        "math_native": 144,
+        "host_safe": 36,
+        "host_raw": 36,
+        "native_clients": 22,
+        "object_compiles": 102
+      },
+      "separate_tools": {
+        "reference_cli": 4,
+        "api_context_calls": 4
+      },
+      "controls": "24math/six original static host histories; bothstyles/O0/O3, independent count domains/actualconstants/loss/eager effects; prior six no-shift Core/API byte pairs exact;50numeric methods per Python mode and77unit normal",
+      "limits": "Count/Bytes endpoints Source-only; no complement/rotates/default/count-capacity/ABI/wire/Core/native theorem/performance/whole-agent2x promotion"
     }
   }
 }

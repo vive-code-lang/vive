@@ -396,6 +396,12 @@ class Checked:
                 if (kind.root().name in self.resources and
                         fn.annotations.get(token.text) != kind.root().name):
                     fail('S_RESOURCE', 'owner inputs require an explicit resource type and access mode', token)
+        for count in getattr(self, 'shift_counts', ()):
+            actual = count.type.root().name
+            if actual is None:
+                fail('S_INFERENCE', 'shift count requires an independently determined numeric domain', count.token)
+            if actual not in self.domains:
+                fail('S_TYPE', 'shift count requires a nominal numeric domain', count.token)
         for index in getattr(self, 'host_indices', ()):
             actual = index.type.root().name
             if actual is None:
@@ -410,7 +416,7 @@ class Checked:
                 fail('S_TYPE', 'integer is not Bool', node.token)
             if node.kind == 'int' and node.value > MAX_NUMERIC:
                 fail('S_UNSUPPORTED', 'operation literal exceeds the scalar-0 arithmetic budget', node.token)
-            if node.kind == 'binary' and node.value in ('+', '-', '*', '/', '%', '&', '|', '^', '<', '<=', '>', '>='):
+            if node.kind == 'binary' and node.value in ('+', '-', '*', '/', '%', '&', '|', '^', '<<', '>>', '<', '<=', '>', '>='):
                 if node.children[0].type.root().name == 'Bool':
                     fail('S_TYPE', 'numeric operation on Bool', node.token)
         from .count_iteration import validate as validate_counts
@@ -607,7 +613,24 @@ class Checked:
                     unify(node.type, Type('Bool'), node.token)
                     return
             left, right = node.children
-            self.expression(left, scopes, depth + 1); self.expression(right, scopes, depth + 1)
+            self.expression(left, scopes, depth + 1)
+            if node.value in ('<<', '>>'):
+                if right.kind in ('int', 'shift_count'):
+                    if right.value > MAX_NUMERIC:
+                        fail('S_UNSUPPORTED', 'shift count literal exceeds unsigned word transport', right.token)
+                    # This exact contextual operand is not a stored/inferred
+                    # nominal value. In particular literal0 need not fit data.
+                    right.kind, right.constant = 'shift_count', right.value
+                else:
+                    self.expression(right, scopes, depth + 1)
+                    if not hasattr(self, 'shift_counts'):
+                        self.shift_counts = []
+                    self.shift_counts.append(right)
+                if isinstance(left.type.root().name, RecordType):
+                    fail('S_TYPE', 'shift data requires a nominal numeric domain', left.token)
+                unify(node.type, left.type, node.token)
+                return
+            self.expression(right, scopes, depth + 1)
             if any(isinstance(value.type.root().name, RecordType) for value in (left, right)):
                 fail('S_TYPE', 'record values require scalar field projection', node.token)
             unify(left.type, right.type, node.token)
@@ -935,11 +958,17 @@ class Checked:
         elif node.kind == 'binary':
             a, b = (c.constant for c in node.children)
             if a is not None and b is not None:
+                if node.value in ('<<', '>>'):
+                    if b >= 64:
+                        fail('S_CONSTANT', 'constant shift count must be within 0..63', node.token)
+                    if node.value == '<<' and a > MAX_NUMERIC >> b:
+                        fail('S_CONSTANT', 'constant left shift loses unsigned word bits', node.token)
                 if node.value in ('/', '%') and b == 0:
                     fail('S_CONSTANT', 'constant division/remainder requires a nonzero divisor', node.token)
                 operations = {'+': lambda: a+b, '-': lambda: a-b, '*': lambda: a*b,
                               '/': lambda: a//b, '%': lambda: a%b,
                               '&': lambda: a&b, '|': lambda: a|b, '^': lambda: a^b,
+                              '<<': lambda: a<<b, '>>': lambda: a>>b,
                               '<': lambda: a<b, '<=': lambda: a<=b, '>': lambda: a>b,
                               '>=': lambda: a>=b, '==': lambda: a==b, '!=': lambda: a!=b,
                               '&&': lambda: a and b, '||': lambda: a or b}

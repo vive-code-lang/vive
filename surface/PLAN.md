@@ -96,9 +96,17 @@ Eager numeric &,|,^ now pass the [finite bitwise gate](tests/numeric/bitwise/REA
 with same-nominal selected bounds and no transport overflow. Fixed precedence
 preserves arithmetic/comparisons and contextual count/Bytes separators; Bool
 logical short circuiting remains distinct from eager0/U masks. Existing Core
-word operations suffice. Shifts stay
-separate until count typing, modulo64 divergence and discarded-bit failure are
-explicitly designed; do not import a machine default accidentally.
+word operations suffice. [Checked shifts](tests/numeric/shifts/README.md) now pass
+independent count typing, modulo64 refusal and actual-data lost-bit gates through
+both Source routes, Reference and native O0/O3. Direct literal counts have no
+public numeric default; unanchored computed counts remain explicit limitations.
+
+Next compose Bytes/count/helper windows and checked bit operations in a small
+CRC-32 kernel. Freeze independent answers and compare with existing optimized
+Core stdlib CRC, preserving provider refusal/window trap/input immutability.
+Both requested helper routes may share checked Core frames; do not present them
+as independent algorithms. Correctness precedes performance/token claims; this
+composition adds no language syntax, runtime, Core API or edition by itself.
 
 ## Retained qualification history
 

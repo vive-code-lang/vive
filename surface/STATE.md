@@ -6,7 +6,30 @@ when present, and `active_work` in [PROGRESS.json](PROGRESS.json). Preserve peer
 coordinate overlapping Core work. Completed history is retained in Git and the
 [history index](history/README.md), rather than repeated as stale next steps here.
 
-## Current checkpoint — eager numeric bitwise
+## Current checkpoint — checked shifts
+
+#361 implements << and >> with independently typed counts, internal direct-
+literal counts, count>=64 traps after ordered operands and actual-data loss
+checks before left shifts. Selected nominal bounds remain; no public numeric
+default, Core/ABI/wire/source-lock or count-capacity change. See the
+[shift guide](tests/numeric/shifts/README.md).
+
+Original 24 numeric/six static host histories pass actual Core then both Source
+styles/O0/O3:90 Reference,144 numeric native and36 host observations per safe/raw
+route. Six prior no-shift Core/API bytes remain exact.50 focused numeric methods
+pass in both Python modes;77 units pass normally. Separate4CLIReference and
+4API/context calls pass. No runtime/oracle repairs; D131/C142/15grammar passes.
+All124 owned outputs retired67,860,128 logical bytes, with active Core cache kept.
+Exact runtime/tool receipts are local pending the next stable retention batch.
+
+Next exercise new bitwise/shifts with existing Bytes/count/helper windows in a
+small CRC-32 kernel, using independent answers and the existing optimized Core
+stdlib control. No additional Core API or language syntax is required by the
+read-only feasibility review; actual admission and runtime remain to be tested.
+Broader resources/concurrency, public custody facts, whole-agent costs and full
+deployment parity remain open. Earlier gates below retain their exact scopes.
+
+## Previous checkpoint — eager numeric bitwise
 
 #360 adds &, ^ and | over the same nominal numeric domain, with selected-result
 guards, eager ordered operands and preserved intermediate failures. Core source,
@@ -23,8 +46,7 @@ D130/C141 checks20VC/42features/24resources/807sources/14grammarexamples pass.
 All172 owned outputs retired90,466,600 logical bytes; active Core Lean cache
 remains. Exact raw receipts download/restore as the387-member bitwise-numeric release.
 
-Next execute checked shifts under contract2349a79f9/#361 after independent
-input freeze; the direct literal role and count/loss policies are now selected. Broader Surface resources,
+The checked-shift sequel is now completed in the current checkpoint above. Broader Surface resources,
 concurrency, public custody facts, whole-agent costs and deployment parity stay
 open. Historical gates below retain their exact producing scopes.
 
@@ -41,7 +63,7 @@ probes preserve traps/zero products. All44 outputs retired128,816logicalbytes.
 The proof-premise clarification stays within D129/C140 and existing S-NUMERIC-001;
 Core/ABI/wire/count/default/grammar remain unchanged. The later bitwise checkpoint above preserves this correction.
 
-## Current checkpoint — November 12, 2026
+## Earlier division checkpoint — November 12, 2026
 
 S-NUMERIC-002 now adds checked nonnegative /,% using existing Core divmod.
 Only the selected quotient/remainder receives a Source domain guard; unused

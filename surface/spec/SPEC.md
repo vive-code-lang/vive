@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.130 / contract 141.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.131 / contract 142.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 The [captured-root ordering composition](../tests/host-ordering/captured/README.md) additionally replays those
@@ -47,7 +47,7 @@ The language reference describes observable behavior and accepted contracts. Opt
 
 ## Implemented scalar development profile
 
-**scalar-0** uses `./surface/vive` from the repository root. It supports declared modules, bounded value imports in S-MODULE-001/S-MODULE-002 and private resource modules in S-MODULE-003, static forwarding in S-MODULE-004 and opaque resource interfaces in S-MODULE-005, nonnegative nominal integer domains within `0..18446744073709551615`, `Bool`, explicit public contracts, monomorphic private-parameter inference, domain-directed local inference, lexical bindings/shadowing, assignment, `if`/`else`, `while`, checked serial count iteration under S-ITER-001, `break`/`continue`, returns, acyclic calls, explicit domain conversion, `+`, `-`, `*`, `/`, `%`, numeric `&`, `|`, `^`, comparisons and short-circuit boolean operations. Checked arithmetic preserves intermediate failures. Possible physical carry and nonzero high products trap before the declared result guard; proven narrow operand bounds omit only these additional checks. Numeric operation literals beyond the admitted unsigned transport are unsupported. S-NUMERIC-001 and S-TOOL-001 define the implemented range and exact public tool JSON.
+**scalar-0** uses `./surface/vive` from the repository root. It supports declared modules, bounded value imports in S-MODULE-001/S-MODULE-002 and private resource modules in S-MODULE-003, static forwarding in S-MODULE-004 and opaque resource interfaces in S-MODULE-005, nonnegative nominal integer domains within `0..18446744073709551615`, `Bool`, explicit public contracts, monomorphic private-parameter inference, domain-directed local inference, lexical bindings/shadowing, assignment, `if`/`else`, `while`, checked serial count iteration under S-ITER-001, `break`/`continue`, returns, acyclic calls, explicit domain conversion, `+`, `-`, `*`, `/`, `%`, numeric `&`, `|`, `^`, checked `<<`/`>>`, comparisons and short-circuit boolean operations. Checked arithmetic preserves intermediate failures. Possible physical carry and nonzero high products trap before the declared result guard; proven narrow operand bounds omit only these additional checks. Numeric operation literals beyond the admitted unsigned transport are unsupported. S-NUMERIC-001 and S-TOOL-001 define the implemented range and exact public tool JSON.
 
 Calls use bounded inlining by default; recursion is unsupported. A standalone generated Core `main` binds the supplied inputs, checks domain contracts and uses Core's public executable admission. A private terminal `err` path transports a scalar trap; Surface has no recovery handler for it. The native development executable reports Core observation JSON, including `status: err` for a trap, and exits zero after a completed observation. The Surface `run` command maps this to `status: trap` and exit 1. Host transport errors, tool failures and timeouts are distinct from language traps.
 
@@ -213,14 +213,14 @@ primary = INT | FLOAT | STRING | "true" | "false" | path
         | "[", [ expression, { ",", expression } ], "]"
         | "spawn", IDENT, block ;
 binary-op = "||" | "&&" | "==" | "!=" | "<" | "<=" | ">" | ">="
-          | "+" | "-" | "*" | "/" | "%" | "&" | "^" | "|" | ".." ;
+          | "+" | "-" | "*" | "/" | "%" | "<<" | ">>" | "&" | "^" | "|" | ".." ;
 path = IDENT, { ".", IDENT } ;
 (* IDENT, INT, FLOAT and STRING are lexical classes defined by S-LEX-001. *)
 ```
 <!-- grammar:end -->
 
 <a id="s-expr-001"></a>
-**S-EXPR-001 - Precedence.** From tightest to loosest: postfix calls/member/index/`?`; prefix `!`, `-`, `await`; `* / %`; `+ -`; `&`; `^`; `|`; `..`; `< <= > >=`; `== !=`; `&&`; `||`. Arithmetic and numeric bitwise operators associate left. Operators within either comparison precedence level do not chain: `a < b < c` and `a == b == c` require explicit grouping. Range operators likewise do not chain. Assignment is a statement. Operands, callees and arguments evaluate left to right; boolean conjunction and disjunction short-circuit. Named call arguments MUST follow positional arguments and MUST NOT repeat a parameter.
+**S-EXPR-001 - Precedence.** From tightest to loosest: postfix calls/member/index/`?`; prefix `!`, `-`, `await`; `* / %`; `+ -`; `<< >>`; `&`; `^`; `|`; `..`; `< <= > >=`; `== !=`; `&&`; `||`. Arithmetic, numeric bitwise and shift operators associate left. Operators within either comparison precedence level do not chain: `a < b < c` and `a == b == c` require explicit grouping. Range operators likewise do not chain. Assignment is a statement. Operands, callees and arguments evaluate left to right; boolean conjunction and disjunction short-circuit. Named call arguments MUST follow positional arguments and MUST NOT repeat a parameter.
 
 A range `a..b` is half-open: it visits `a` through `b - 1`, or no elements if `b <= a`. Iteration MUST NOT wrap its index. A pair or larger tuple uses commas; `()` is unit and `(x)` is grouping. Array literals are homogeneous and require an inferred or explicit element contract. An uncontextualized empty array is an error.
 
@@ -316,6 +316,37 @@ no new numeric default, count/capacity admission, native theorem, speed/size win
 whole-agent minimum 2x result follows.
 
 <a id="s-numeric-002"></a>
+**S-NUMERIC-004 - Checked nonnegative shifts.** Scalar-0 admits `<<` and `>>`.
+The data and result share one resolved numeric domain. A nonliteral count MUST
+have its own determined numeric domain, independently of the data domain. Bool
+and nonnumeric operands are invalid. Ordinary call constraints may resolve a
+private count parameter; the shift itself MUST NOT invent a numeric default.
+
+A direct integer count, including a parenthesized literal, is an internal
+operand role with exact value within the existing unsigned transport. It is not
+a stored Source value, nominal type or public API type and need not fit the data
+domain. Initially an unanchored computed count such as `n << (1+2)` is invalid
+with S_INFERENCE; `n << Count(1+2)` or a count expression anchored by a typed value
+retains ordinary intermediate checks. Literals beyond the existing transport
+budget remain unsupported.
+
+Evaluate data then count exactly once. After both operands, count >=64 MUST
+trap, including when data is zero. For count within0..63, `>>` computes unsigned
+floor division by2^count. Before `<<`, establish `data <= (U >> count)`, where
+U=18446744073709551615; lost bits trap. This threshold is internal physical
+scratch, not a Source value of the data domain. The selected result then receives
+the ordinary lower/upper domain guards. Actual operation constants, including
+constants beyond their contextual interval, MUST contribute to loss checks.
+
+Both-constant invalid counts, lost bits and invalid selected results reject
+S_CONSTANT. Dynamic data with literal64 stays admitted and traps after operand
+evaluation. Earlier failures cannot be repaired by later shifts. S-EXPR-001 puts
+left-associative shifts below addition and above numeric `&`. Current capture/
+trap cleanup and output publication remain required. Rotations, complement,
+signed/arithmetic or modular shifts remain excluded. Core shl/shr's modulo64
+count policy does not define Surface behavior.
+[Independent shift gate](../tests/numeric/shifts/README.md)
+
 **S-NUMERIC-003 - Eager nonnegative bitwise operations.** Scalar-0 admits binary
 `&`, `^` and `|` between values of the same nominal numeric domain. The result
 retains that domain and MUST pass its lower and upper guards. Operation literals
@@ -332,7 +363,7 @@ selected result. Logical `&&` and `||` remain Bool-only and short-circuiting.
 
 Precedence follows S-EXPR-001. In the development parser, `..` remains the
 contextual separator for count loops and byte windows; it is not a general
-range-valued expression. Shifts and complement remain unsupported. Existing Core
+range-valued expression. Shifts follow S-NUMERIC-004; complement remains unsupported. Existing Core
 `and`, `or` and `xor` suffice without carry or high-product checks; no Core/ABI,
 JSON, count/capacity, default type or representation change is implied.
 [Independent bitwise gate](../tests/numeric/bitwise/README.md)

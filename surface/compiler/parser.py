@@ -8,7 +8,7 @@ from .model import (CoreTarget, Diagnostic, Forwarding, Function, HostType, MAX_
 def lex(source):
     if len(source.encode()) > 65536:
         fail('S_LIMIT', 'source exceeds the 64 KiB development budget', Token('', 1, 1))
-    pattern = re.compile(r'\s+|//[^\n]*|/\*[\s\S]*?\*/|0x[0-9a-fA-F](?:_?[0-9a-fA-F])*|[0-9](?:_?[0-9])*|[A-Za-z_][A-Za-z_0-9]*|:=|->|=>|\.\.|==|!=|<=|>=|&&|\|\||[{}();,:.+*<>=!?/%&|^\[\]-]')
+    pattern = re.compile(r'\s+|//[^\n]*|/\*[\s\S]*?\*/|0x[0-9a-fA-F](?:_?[0-9a-fA-F])*|[0-9](?:_?[0-9])*|[A-Za-z_][A-Za-z_0-9]*|:=|->|=>|\.\.|==|!=|<<|>>|<=|>=|&&|\|\||[{}();,:.+*<>=!?/%&|^\[\]-]')
     tokens, offset, line, column = [], 0, 1, 1
     while offset < len(source):
         match = pattern.match(source, offset)
@@ -34,7 +34,7 @@ RESERVED = DECLARATION_HEADS | set('type record interface impl const view edit t
 # '..' remains a contextual range/window separator, not an expression value.
 PRECEDENCE = {'||': 1, '&&': 2, '==': 3, '!=': 3, '<': 4, '<=': 4,
               '>': 4, '>=': 4, '|': 6, '^': 7, '&': 8,
-              '+': 9, '-': 9, '*': 10, '/': 10, '%': 10}
+              '<<': 9, '>>': 9, '+': 10, '-': 10, '*': 11, '/': 11, '%': 11}
 
 
 class Parser:

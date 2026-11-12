@@ -1,5 +1,17 @@
 # Specification changes
 
+## Draft131, contract142 — checked shifts with independent counts
+
+S-NUMERIC-004 admits << and >> with independent numeric count contracts and
+a direct-literal internal role, preserving no numeric default. Counts>=64 trap
+after data/count effects; left shifts guard actual-data bit loss before selected
+result bounds. Both-constant invalid operations reject; unanchored computed
+counts remain unresolved. S-EXPR-001/EBNF fix the shift tier, lexer longest tokens
+and fifteenth syntax example. VC-001/002/012 and SF-010/036 review requires no
+Core source, ABI, JSON or reviewed-lock change; existing shl/shr suffice only with
+the Source guards. No modulo64, signed/modular/rotate/complement extension,
+representation default, native theorem or whole-agent gain is selected.
+
 ## Draft130, contract141 — eager numeric bitwise operations
 
 S-NUMERIC-003 admits &, ^ and | with nominal selected-result guards, exact
