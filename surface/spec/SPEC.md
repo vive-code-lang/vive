@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.112 / contract 123.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.113 / contract 124.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This document defines **Surface S0**, a complete candidate for discussion and conformance work. The **scalar-0** development compiler implements the bounded subset below through checked Core; the broader grammar remains a candidate, not a production syntax freeze. The root numeric frontend remains a separate executable research control. Core's implemented profiles are specified in the [companion Core specification](../../core/spec/SPEC.md).
@@ -536,8 +536,8 @@ returns are independent copyable snapshots, recursively through nested fields.
 `pair.left` reads a scalar or child-record snapshot; projections compose, as in
 `bundle.item.ready`. Reassigning the original leaf or enclosing value MUST NOT
 change a previously projected child. Field assignment, record arithmetic and
-implicit structural/scalar conversion
-are unsupported. Private record parameters/results MUST be explicit.
+implicit structural/scalar conversion are unsupported. Private record results MUST be explicit. Inputs MAY omit an
+annotation only under S-INFER-002's exact private constraints.
 
 Private records MAY belong to imported libraries behind closed public scalar
 wrappers. Record identity and field-domain names are qualified by the defining
@@ -566,16 +566,19 @@ layout controls are separate informed additions.
 **S-INFER-001 - Private scalar parameters.** In scalar-0, a private parameter may omit `: Type`; ordinary public function declarations still require explicit parameter and result contracts. S-MODULE-004 separately derives a complete signature from an explicitly selected imported public contract, without body inference. The compiler solves one contract per private parameter across the module's bodies and calls. Different nominal domains or Bool/numeric uses conflict; this is monomorphic inference, not automatic generic specialization. An unconstrained parameter rejects even when its function is unused. Conversion contexts are resolved after call/body constraints, so declaration order cannot choose an operand's domain. Multiple incompatible contexts for an otherwise unresolved conversion operand require an annotation. These rules use the existing finite source/checking budgets and add no runtime metadata.
 
 <a id="s-infer-002"></a>
-**S-INFER-002 - Exact private outcome inputs.** A private Surface function with a
-body MAY omit a copyable Result or named-outcome input annotation when calls,
-explicitly typed local bindings or its explicit return contract determine the
+**S-INFER-002 - Exact private copyable inputs.** A private Surface function with a
+body MAY omit a copyable Result, named-outcome or closed record input annotation
+when calls, explicitly typed local bindings or its explicit return contract determine the
 complete nominal input contract. Direct forwarding and local aliases can carry
 that fact. All uses and calls MUST agree on the same contract, even when an input
 is otherwise unused. This is monomorphic inference, not generic specialization,
 structural matching, widening or an implicit conversion.
 
-A constructor requires an already determined complete context; its name or
-payload alone MUST NOT choose an outcome type. Matching alternatives likewise
+An outcome constructor requires an already determined complete context; its name
+or payload alone MUST NOT choose an outcome type. A record constructor names its
+exact declaration; projecting a field MUST NOT select a nominal type from its
+spelling or shape. An unanchored private projection rejects S_INFERENCE; a wrong
+field on a known record rejects S_TYPE. Matching alternatives likewise
 does not select among nominal types. A replacement assignment does not determine
 a missing parameter's entry contract. Conflicts and unresolved inputs reject;
 add an annotation when exact facts are insufficient. Existing scalar conversion
@@ -592,6 +595,12 @@ ordinary checker then validates every use, payload, return and custody obligatio
 It adds no runtime metadata and changes no tag/payload transport. The
 [independent inference corpus](../tests/inference/outcomes/README.md) retains the
 explicitly annotated control, source-order cases and historical refusal promotion.
+The [record inference corpus](../tests/records/inference/README.md) separately
+compares explicit/inferred scalar, nested and module record inputs, canonical
+context and emitted Core text. Public/Core signatures remain explicit. Facts MUST
+be established before body assignments; replacing an otherwise unknown input
+with a record cannot invent its entry contract. This changes neither public
+scalar ABI nor private word transport and adds no runtime inference metadata.
 
 
 For example, `inc(n) -> Tiny { return n + 1; }` resolves `n` to `Tiny`. A helper `narrow(n) -> Tiny { return Tiny(n); }` can instead receive a distinct declared source domain when its calls establish that domain. A second incompatible caller is an error; the compiler does not silently instantiate another helper.

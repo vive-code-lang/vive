@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html" aria-current="page">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li><a href="#reading-this-specification">Reading this specification</a></li><li><a href="#implemented-scalar-development-profile">Implemented scalar development profile</a></li><li><a href="#a-complete-source-example">A complete source example</a></li><li><a href="#source-text-and-grammar">Source text and grammar</a></li><li><a href="#values-domains-and-representation">Values, domains and representation</a></li><li><a href="#bindings-expressions-and-control-flow">Bindings, expressions and control flow</a></li><li><a href="#functions-outcomes-and-failure">Functions, outcomes and failure</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#access-dependencies-and-validity">Access, dependencies and validity</a></li><li><a href="#records-sums-and-generic-code">Records, sums and generic code</a></li><li><a href="#tasks-observations-and-results">Tasks, observations and results</a></li><li><a href="#cancellation-and-quiescence">Cancellation and quiescence</a></li><li><a href="#communication-and-synchronization">Communication and synchronization</a></li><li><a href="#libraries-and-resource-protocols">Libraries and resource protocols</a></li><li><a href="#modules-effects-and-interfaces">Modules, effects and interfaces</a></li><li><a href="#host-data-and-foreign-calls">Host data and foreign calls</a></li><li><a href="#traversal-and-parallel-work">Traversal and parallel work</a></li><li><a href="#elaboration-and-admission">Elaboration and admission</a></li><li><a href="#optimization-and-observable-behavior">Optimization and observable behavior</a></li><li><a href="#deployment-and-implementation-limits">Deployment and implementation limits</a></li><li><a href="#diagnostics-and-tooling">Diagnostics and tooling</a></li><li><a href="#compilation-budgets-and-agent-cost">Compilation budgets and agent cost</a></li><li><a href="#compatibility-and-editions">Compatibility and editions</a></li><li><a href="#resource-coverage-appendix">Resource coverage appendix</a></li><li><a href="#recovered-feature-coverage-appendix">Recovered-feature coverage appendix</a></li><li><a href="#conformance-and-open-boundaries">Conformance and open boundaries</a></li></ol>
 <div class="rail-bottom"><a href="SPEC.md" download>Markdown source</a><a href="../../core/spec/SPEC.html">Companion Core spec</a><a href="../../docs/spec/README.md">Maintenance and checks</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.112 / contract 123<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/48ee9ea173ce7321427f14081b182f074b37d02d">48ee9ea</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.113 / contract 124<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/48ee9ea173ce7321427f14081b182f074b37d02d">48ee9ea</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>This document defines <strong>Surface S0</strong>, a complete candidate for discussion and conformance work. The <strong>scalar-0</strong> development compiler implements the bounded subset below through checked Core; the broader grammar remains a candidate, not a production syntax freeze. The root numeric frontend remains a separate executable research control. Core's implemented profiles are specified in the <a href="../../core/spec/SPEC.html">companion Core specification</a>.</p>
 <p>Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.</p>
 <span class="diagram-scroll" tabindex="0" role="region" aria-label="Scrollable language diagram"><svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 338" role="img" aria-labelledby="layers-svg-title layers-svg-desc">
@@ -463,8 +463,8 @@ returns are independent copyable snapshots, recursively through nested fields.
 <code>pair.left</code> reads a scalar or child-record snapshot; projections compose, as in
 <code>bundle.item.ready</code>. Reassigning the original leaf or enclosing value MUST NOT
 change a previously projected child. Field assignment, record arithmetic and
-implicit structural/scalar conversion
-are unsupported. Private record parameters/results MUST be explicit.</p>
+implicit structural/scalar conversion are unsupported. Private record results MUST be explicit. Inputs MAY omit an
+annotation only under S-INFER-002's exact private constraints.</p>
 <p>Private records MAY belong to imported libraries behind closed public scalar
 wrappers. Record identity and field-domain names are qualified by the defining
 module; identical local spellings in different modules MUST remain distinct.
@@ -489,15 +489,18 @@ forward declarations, cycles and transitive context. Its four-level and bounded
 layout controls are separate informed additions.</p>
 <p><strong>S-INFER-001 - Private scalar parameters.</strong> In scalar-0, a private parameter may omit <code>: Type</code>; ordinary public function declarations still require explicit parameter and result contracts. S-MODULE-004 separately derives a complete signature from an explicitly selected imported public contract, without body inference. The compiler solves one contract per private parameter across the module's bodies and calls. Different nominal domains or Bool/numeric uses conflict; this is monomorphic inference, not automatic generic specialization. An unconstrained parameter rejects even when its function is unused. Conversion contexts are resolved after call/body constraints, so declaration order cannot choose an operand's domain. Multiple incompatible contexts for an otherwise unresolved conversion operand require an annotation. These rules use the existing finite source/checking budgets and add no runtime metadata.</p>
 <p><a id="s-infer-002"></a>
-<strong>S-INFER-002 - Exact private outcome inputs.</strong> A private Surface function with a
-body MAY omit a copyable Result or named-outcome input annotation when calls,
-explicitly typed local bindings or its explicit return contract determine the
+<strong>S-INFER-002 - Exact private copyable inputs.</strong> A private Surface function with a
+body MAY omit a copyable Result, named-outcome or closed record input annotation
+when calls, explicitly typed local bindings or its explicit return contract determine the
 complete nominal input contract. Direct forwarding and local aliases can carry
 that fact. All uses and calls MUST agree on the same contract, even when an input
 is otherwise unused. This is monomorphic inference, not generic specialization,
 structural matching, widening or an implicit conversion.</p>
-<p>A constructor requires an already determined complete context; its name or
-payload alone MUST NOT choose an outcome type. Matching alternatives likewise
+<p>An outcome constructor requires an already determined complete context; its name
+or payload alone MUST NOT choose an outcome type. A record constructor names its
+exact declaration; projecting a field MUST NOT select a nominal type from its
+spelling or shape. An unanchored private projection rejects S_INFERENCE; a wrong
+field on a known record rejects S_TYPE. Matching alternatives likewise
 does not select among nominal types. A replacement assignment does not determine
 a missing parameter's entry contract. Conflicts and unresolved inputs reject;
 add an annotation when exact facts are insufficient. Existing scalar conversion
@@ -510,7 +513,13 @@ constructor. Discovery reaches a fixed point under a hard 64-pass budget; the
 ordinary checker then validates every use, payload, return and custody obligation.
 It adds no runtime metadata and changes no tag/payload transport. The
 <a href="../tests/inference/outcomes/README.md">independent inference corpus</a> retains the
-explicitly annotated control, source-order cases and historical refusal promotion.</p>
+explicitly annotated control, source-order cases and historical refusal promotion.
+The <a href="../tests/records/inference/README.md">record inference corpus</a> separately
+compares explicit/inferred scalar, nested and module record inputs, canonical
+context and emitted Core text. Public/Core signatures remain explicit. Facts MUST
+be established before body assignments; replacing an otherwise unknown input
+with a record cannot invent its entry contract. This changes neither public
+scalar ABI nor private word transport and adds no runtime inference metadata.</p>
 <p>For example, <code>inc(n) -&gt; Tiny { return n + 1; }</code> resolves <code>n</code> to <code>Tiny</code>. A helper <code>narrow(n) -&gt; Tiny { return Tiny(n); }</code> can instead receive a distinct declared source domain when its calls establish that domain. A second incompatible caller is an error; the compiler does not silently instantiate another helper.</p>
 <p><code>view</code> grants read access without custody; <code>edit</code> grants exclusive mutation without an implicit ownership transfer; <code>take</code> transfers custody. An omitted mode is legal for copy values. A non-copy parameter requires a boundary mode. Ordinary call sites infer the declared mode and MUST NOT repeat a capture or state machine merely to restate a known signature.</p>
 <p>In a checked Core library procedure, <code>val name:word</code> lets the procedure change its own copy while the caller retains the original word on success or refusal. Surface calls continue to use the declared parameter modes and evaluate their arguments in source order. <a href="../../core/spec/SPEC.html#vc-007">Core word inputs</a></p>

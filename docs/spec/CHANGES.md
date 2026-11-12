@@ -1,5 +1,18 @@
 # Specification changes
 
+## Draft 113, contract 124 — exact private record input inference
+
+S-INFER-002 also admits closed private copyable record inputs from exact calls,
+annotated locals or explicit returns. Results and public/Core/owner/host boundaries
+remain explicit. Field names or equal layouts do not choose a nominal; unanchored
+projections/assignment-only entry guesses reject S_INFERENCE and exact nominal
+conflicts reject S_TYPE. Capture entry facts before ordinary body assignments and
+recheck every use. S-RECORD-001 retains its snapshots/layout/privacy rules. The
+existing bounded fixed point adds no runtime metadata. VC-001/002/012/013/018/019
+review requires no Core operation/schema/ABI/source-lock change; explicit/inferred
+Source pairs emit identical Core text in the retained cases. Reused runtime rows,
+finite tests and annotation reduction establish no whole-agent efficiency result.
+
 ## Draft 112, contract 123 — nested private copyable products
 
 S-RECORD-001 admits same-module acyclic private record fields with numeric/Bool

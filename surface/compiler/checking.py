@@ -299,6 +299,12 @@ class Checked:
                 fail('S_RESOURCE', 'trap finalizer must consume only this owner on both exits', token)
         from .inference import infer_outcome_inputs
         infer_outcome_inputs(self)
+        # Retain the exact entry facts learned before ordinary body checking.
+        # A later assignment cannot invent a record parameter's entry type.
+        record_inputs = {(fn.name, token.text): kind.root().name
+            for fn in self.functions.values() for (token, _), kind in zip(fn.params, fn.parameter_types)
+            if isinstance(kind.root().name, RecordType)}
+        source_public = {name for group in groups for name in (group.public or ())}
         for fn in self.functions.values():
             self.current = fn
             scope = {}
@@ -332,7 +338,10 @@ class Checked:
                 if kind.root().name is None:
                     fail('S_INFERENCE', 'unresolved private parameter contract; add an annotation', token)
                 if isinstance(kind.root().name, RecordType) and fn.annotations.get(token.text) != kind.root().name.name:
-                    fail('S_SIGNATURE', 'record helper inputs require explicit record annotations', token)
+                    if fn.name in source_public or fn.body is None or fn.modes.get(token.text):
+                        fail('S_SIGNATURE', 'record input inference requires a private value helper', token)
+                    if record_inputs.get((fn.name, token.text)) != kind.root().name:
+                        fail('S_INFERENCE', 'assignment cannot establish a record input contract', token)
                 if isinstance(kind.root().name, HostType) and (
                         fn.annotations.get(token.text) != kind.root().name or fn.modes.get(token.text) != 'view'):
                     fail('S_SIGNATURE', 'host inputs require an explicit host type and view signature', token)
@@ -465,6 +474,8 @@ class Checked:
             value = node.children[0]
             self.expression(value, scopes, depth + 1)
             record = value.type.root().name
+            if record is None:
+                fail('S_INFERENCE', 'record projection requires an exact input contract; add an annotation', value.token)
             if not isinstance(record, RecordType) or node.value not in dict(record.fields):
                 fail('S_TYPE', f'unknown record field {node.value}', node.token)
             unify(node.type, self.named_type(dict(record.fields)[node.value], node.token), node.token)

@@ -23,19 +23,27 @@ Eight new Source methods pass. Original/reused nested replay passes14 Reference/
 passes. These finite observations establish no native theorem, timing/size result
 or minimum2× whole-agent gain. Core code/ABI/source lock remain unchanged.
 
-## Next implementation
+## Current extension and next implementation
 
-Select exact private record INPUT inference from independent cases: learn one
-nominal contract from calls/annotated locals/closed returns, without guessing from
-field names. Keep explicit result annotations and public/Core/owner/host boundaries.
-The existing fixed-point outcome machinery is the candidate, not a new inference
-framework. Preserve all snapshot, nominality and diagnostic controls.
+#338 exact private record inputs now infer from calls/annotated locals/explicit
+returns using the existing bounded fixed point. Nine Source methods,14 Reference/
+28 native reused observations,45 focused normal and65 optimized methods pass.
+Explicit/inferred scalar/nested/module pairs emit identical Core text. Unanchored
+projections or assignment-only entry guesses reject; public/Core/owner/host types
+and helper results stay explicit. Paired draft113/contract124 passes without
+Core/backend/ABI changes.
+
+Next select closed public copyable record contracts for Source module reuse,
+with private visibility and scalar native ABI preserved. Public record values
+would stay Source-only pending separate host representation/admission work.
+Independent contract proposal comes before implementation.
 
 ## Evidence and outstanding work
 
 The [resource milestone](tests/resources/MILESTONE-20261112.md) retains #332–334
-with verified private release restoration. Current record development receipts
-and first failures remain local for the next batched evidence checkpoint. Native
+with verified private release restoration. The [record milestone](tests/records/MILESTONE-20261112.md) retains636 verified
+release members for scalar/library/nested work with offline saved-row checks.
+New private-input inference receipts remain local for the next evidence batch. Native
 executables were retired; no Rust outputs were produced. Shared Core Lean cache
 is retained for active consumers. Historical capsules/custody tooling and earlier
 host/resource qualifications remain distinct; do not rerun them as prerequisites

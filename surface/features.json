@@ -169,7 +169,8 @@
         "core/Vive/Builder.lean",
         "surface/tests/records/README.md",
         "surface/tests/records/modules/README.md",
-        "surface/tests/records/nested/README.md"
+        "surface/tests/records/nested/README.md",
+        "surface/tests/records/inference/README.md"
       ],
       "acceptance": "Fields and selected variants retain duties; generic wrapping cannot erase dependencies.",
       "limits": "Private acyclic scalar-leaf records, recursive snapshots and context are implemented; outcome/owner/loan/host/generic wrappers and duty-preserving record fields remain separate Surface gates."

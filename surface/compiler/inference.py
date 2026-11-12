@@ -1,4 +1,4 @@
-"""Bounded discovery of exact copyable outcome contracts before body checking.
+"""Bounded discovery of exact copyable outcome and record contracts before body checking.
 
 This pass supplies missing private input facts; the ordinary semantic checker
 still checks every use, constructor, conflict and ownership obligation.
@@ -12,10 +12,11 @@ def infer_outcome_inputs(checked):
         return
 
     def closed(kind):
-        return isinstance(kind, OutcomeType) and not checked.owns(kind)
+        return isinstance(kind, RecordType) or (isinstance(kind, OutcomeType) and not checked.owns(kind))
 
     def learn(target, kind, token):
-        if target.root().name is None and closed(kind):
+        if ((target.root().name is None and closed(kind)) or
+                (isinstance(target.root().name, RecordType) and isinstance(kind, RecordType))):
             unify(target, Type(kind), token)
 
     def annotation(kind):
@@ -121,7 +122,7 @@ def infer_outcome_inputs(checked):
                     block(arm.children, scopes + [local], result, nested=False)
 
     # Only unresolved input contracts can change, and each changes once to one
-    # exact outcome. Fixed-point discovery is capped independently of source size.
+    # exact closed type. Fixed-point discovery is capped independently of source size.
     for _ in range(64):
         before = tuple(kind.root().name for kind in parameters)
         for fn in checked.functions.values():

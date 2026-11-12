@@ -8,9 +8,13 @@ November 12: private scalar records, private library composition and acyclic
 nested copyable products now lower through actual Core/Reference/native paths.
 The [record guide](tests/records/README.md) separates original and reused histories,
 privacy/context checks and informed layout limits. Core code and public scalar
-ABI remain unchanged. Private record input inference is the next bounded candidate:
-reuse exact nominal facts from calls and closed contexts without field-name guessing,
-public inference or ownership exemptions. Independent cases precede implementation.
+ABI remain unchanged. [Private record input inference](tests/records/inference/README.md) now reuses
+exact nominal facts from calls and closed contexts without field-name guessing,
+public inference or ownership exemptions; explicit/inferred pairs emit identical
+Core text and14 Reference/28 native reused observations pass. Next select closed
+public copyable record contracts for Source module reuse, while public record
+native ABI and owning/generic fields remain separate. Independent cases precede
+implementation.
 
 Keep implementation moving in small cohesive Conventional Commits. Use focused
 correctness/full-flow checks during work and batch broader evidence/audits at
@@ -1555,8 +1559,9 @@ The [nested extension](tests/records/nested/README.md) now supports acyclic
 same-module private products, recursive snapshots and transitive context.
 Its original/reused runtime passes14 Reference/28 native; the separate informed
 four-level replay passes2/4. Owner/loan/host/outcome fields, public record transport
-and generic wrappers remain separate work. Next select exact private record input
-inference from independent contracts, preserving explicit public/Core/owner types. First-failing guard traces remain explicitly unqualified. Measure matched
+and generic wrappers remain separate work. Exact private record input inference now passes its separate Source/runtime
+checks; explicit public/Core/owner types remain required. Next evaluate closed
+public copyable record contracts for Source reuse without selecting native record ABI. First-failing guard traces remain explicitly unqualified. Measure matched
 helper/client costs against equally factored Core before a compression claim.
 
 ## Qualified resource encapsulation and next experiment
