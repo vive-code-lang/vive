@@ -1,0 +1,6 @@
+module host_slice_literal;
+pub domain Wide = 0..63;
+domain Item = 2..17;
+pub run(view store:host Store)->Wide {
+    return Wide(Item(store.rows[18446744073709551615].value));
+}

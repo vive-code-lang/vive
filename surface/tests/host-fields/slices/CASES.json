@@ -1,0 +1,342 @@
+{
+  "schema": "host-slice-paths/1",
+  "status": "independent input freeze; new Source/Core/native execution UNRUN",
+  "contract": "CONTRACT.md at7b0f7f2b4",
+  "provider": "provider.vive",
+  "source_controls_freeze": "971ff2dba (main four files); supplemental real Tree/Group and Source-only controls added with this packet",
+  "entries": {
+    "run": {
+      "root": "Order",
+      "parameter": "order",
+      "core": "core_run"
+    },
+    "count": {
+      "root": "Order",
+      "parameter": "order",
+      "core": "core_count"
+    },
+    "words": {
+      "root": "Store",
+      "parameter": "store",
+      "core": "core_words"
+    },
+    "mirror": {
+      "root": "Store",
+      "parameter": "store",
+      "core": "core_mirror"
+    },
+    "repeated": {
+      "root": "Store",
+      "parameter": "store",
+      "core": "core_repeated"
+    }
+  },
+  "domains": {
+    "Wide": [
+      0,
+      63
+    ],
+    "Length": [
+      0,
+      2
+    ],
+    "Item": [
+      2,
+      17
+    ],
+    "Pos": [
+      0,
+      3
+    ],
+    "Nonzero": [
+      1,
+      1
+    ]
+  },
+  "control_boundary": {
+    "Core": "handwritten same-path-accessor Core, not a direct-typed-host cost baseline",
+    "index": "accessor receives rawWide n; disclosed Pos0..3 check AFTER receiver callback, before get; not generic Source index-expression equivalence",
+    "refusal": "real accessor Err normalized by actual dynamic Nonzero(n-n) conversion trap; no constant-invalid literal/no successful fallback",
+    "range": "terminal Length/Item guards happen after Core path reader clears all borrowed temporaries"
+  },
+  "behaviors": [
+    {
+      "id": "S01-first-true",
+      "entry": "run",
+      "host": {"conditions": [{"fields": ["a"], "desc": true}]},
+      "inputs": [0],
+      "expected": {"status": "returned", "value": 5},
+      "expected_reference": {"ok": true, "words": [5], "byte_regions": [[97]]},
+      "expected_callback_trace": ["Order.conditions", "Condition.fields", "Order.conditions", "Condition.desc"],
+      "manual_reasoning": "selected path length1+true bonus4=5"
+    },
+    {
+      "id": "S02-last-false",
+      "entry": "run",
+      "host": {"conditions": [{"fields": ["a"], "desc": true}, {"fields": ["b", "c"], "desc": false}]},
+      "inputs": [1],
+      "expected": {"status": "returned", "value": 2},
+      "expected_reference": {"ok": true, "words": [2], "byte_regions": [[97], [98], [99]]},
+      "expected_callback_trace": ["Order.conditions", "Condition.fields", "Order.conditions", "Condition.desc"],
+      "manual_reasoning": "last valid element length2,false adds0"
+    },
+    {
+      "id": "S03-get-one-past",
+      "entry": "run",
+      "host": {"conditions": [{"fields": ["a"], "desc": false}]},
+      "inputs": [1],
+      "expected": {"status": "trap", "value": null},
+      "expected_reference": {"ok": false, "words": [], "byte_regions": [[97]]},
+      "expected_callback_trace": ["Order.conditions"],
+      "manual_reasoning": "Pos1valid; checked get1 against length1 refuses before field callbacks"
+    },
+    {
+      "id": "S04-index-helper-trap",
+      "entry": "run",
+      "host": {"conditions": [{"fields": [], "desc": false}, {"fields": [], "desc": false}, {"fields": [], "desc": false}, {"fields": [], "desc": false}, {"fields": [], "desc": false}]},
+      "inputs": [4],
+      "expected": {"status": "trap", "value": null},
+      "expected_reference": {"ok": false, "words": [], "byte_regions": []},
+      "expected_callback_trace": ["Order.conditions"],
+      "manual_reasoning": "receiver callback runs first; Pos4traps despite index4 being in bounds for the five-element slice"
+    },
+    {
+      "id": "S05-skipped-invalid",
+      "entry": "run",
+      "host": {"conditions": []},
+      "inputs": [63],
+      "expected": {"status": "returned", "value": 0},
+      "expected_reference": {"ok": true, "words": [0], "byte_regions": []},
+      "expected_callback_trace": [],
+      "manual_reasoning": "branch skips receiver/index helper/get; Pos63 and empty-slice get would otherwise fail"
+    },
+    {
+      "id": "S06-terminal-length-guard",
+      "entry": "run",
+      "host": {"conditions": [{"fields": ["a", "b", "c"], "desc": true}]},
+      "inputs": [0],
+      "expected": {"status": "trap", "value": null},
+      "expected_reference": {"ok": false, "words": [], "byte_regions": [[97], [98], [99]]},
+      "expected_callback_trace": ["Order.conditions", "Condition.fields"],
+      "manual_reasoning": "get0succeeds, raw selected path length3 exceeds Length0..2, suppresses later desc path"
+    },
+    {
+      "id": "S07-empty-count",
+      "entry": "count",
+      "host": {"conditions": []},
+      "inputs": [0],
+      "expected": {"status": "returned", "value": 0},
+      "expected_reference": {"ok": true, "words": [0], "byte_regions": []},
+      "expected_callback_trace": ["Order.conditions"],
+      "manual_reasoning": "empty whole-slice length0 is valid"
+    },
+    {
+      "id": "S08-count-upper",
+      "entry": "count",
+      "host": {"conditions": [{"fields": [], "desc": false}, {"fields": [], "desc": true}]},
+      "inputs": [0],
+      "expected": {"status": "returned", "value": 2},
+      "expected_reference": {"ok": true, "words": [2], "byte_regions": []},
+      "expected_callback_trace": ["Order.conditions"],
+      "manual_reasoning": "whole-slice length2 is valid upper bound"
+    },
+    {
+      "id": "S09-count-domain-trap",
+      "entry": "count",
+      "host": {"conditions": [{"fields": [], "desc": false}, {"fields": [], "desc": false}, {"fields": [], "desc": false}]},
+      "inputs": [0],
+      "expected": {"status": "trap", "value": null},
+      "expected_reference": {"ok": false, "words": [], "byte_regions": []},
+      "expected_callback_trace": ["Order.conditions"],
+      "manual_reasoning": "whole-slice raw length3 exceeds Length0..2"
+    },
+    {
+      "id": "S10-word-lower-false",
+      "entry": "words",
+      "host": {"rows": [{"value": 2, "ready": false}], "mirrors": [{"value": 17, "ready": true}]},
+      "inputs": [0],
+      "expected": {"status": "returned", "value": 2},
+      "expected_reference": {"ok": true, "words": [2], "byte_regions": []},
+      "expected_callback_trace": ["Store.rows", "Row.value", "Store.rows", "Row.ready"],
+      "manual_reasoning": "Item lower2 accepted; typed false contributes0"
+    },
+    {
+      "id": "S11-word-below-lower",
+      "entry": "words",
+      "host": {"rows": [{"value": 1, "ready": true}], "mirrors": [{"value": 17, "ready": true}]},
+      "inputs": [0],
+      "expected": {"status": "trap", "value": null},
+      "expected_reference": {"ok": false, "words": [], "byte_regions": []},
+      "expected_callback_trace": ["Store.rows", "Row.value"],
+      "manual_reasoning": "in-bounds row word1 violates Item lower2 before later ready path"
+    },
+    {
+      "id": "S12-full-word-trap",
+      "entry": "words",
+      "host": {"rows": [{"value": 18446744073709551615, "ready": true}], "mirrors": [{"value": 17, "ready": true}]},
+      "inputs": [0],
+      "expected": {"status": "trap", "value": null},
+      "expected_reference": {"ok": false, "words": [], "byte_regions": []},
+      "expected_callback_trace": ["Store.rows", "Row.value"],
+      "manual_reasoning": "valid raw u64max violates Item upper17, not index/host ABI"
+    },
+    {
+      "id": "S13-distinct-mirror-upper",
+      "entry": "mirror",
+      "host": {"rows": [{"value": 2, "ready": false}], "mirrors": [{"value": 17, "ready": true}]},
+      "inputs": [0],
+      "expected": {"status": "returned", "value": 18},
+      "expected_reference": {"ok": true, "words": [18], "byte_regions": []},
+      "expected_callback_trace": ["Store.mirrors", "Twin.value", "Store.mirrors", "Twin.ready"],
+      "manual_reasoning": "same-shaped nominal Twin differs from Row;17+true1=18, wrong rows path would yield2"
+    },
+    {
+      "id": "S14-repeated-snapshots",
+      "entry": "repeated",
+      "host": {"rows": [{"value": 2, "ready": true}], "mirrors": [{"value": 17, "ready": true}]},
+      "inputs": [0],
+      "expected": {"status": "returned", "value": 5},
+      "expected_reference": {"ok": true, "words": [5], "byte_regions": []},
+      "expected_callback_trace": ["Store.rows", "Row.value", "Store.rows", "Row.value", "Store.rows", "Row.ready"],
+      "manual_reasoning": "two complete occurrences read2and2;true adds1,result5"
+    }
+  ],
+  "native_only_effect_controls": [
+    {
+      "id": "T01-changing-safe-callback",
+      "entry": "repeated",
+      "host": {"rows": [{"value_sequence": [2, 7], "ready": true}], "mirrors": [{"value": 17, "ready": false}]},
+      "inputs": [0],
+      "expected": {"status": "returned", "value": 10},
+      "expected_callback_trace": ["Store.rows", "Row.value=2", "Store.rows", "Row.value=7", "Store.rows", "Row.ready=true"],
+      "reuse": {"path": "surface/tests/host-fields/CASES.json", "revision": "0c1107573", "case": "T01-changing-safe-callback", "scope": "explicit reused scalar/effect result10ortrap; new slice-prefix/get ordering forecasts, not new blind histories"}
+    },
+    {
+      "id": "T02-second-read-domain-trap",
+      "entry": "repeated",
+      "host": {"rows": [{"value_sequence": [2, 18], "ready": true}], "mirrors": [{"value": 17, "ready": false}]},
+      "inputs": [0],
+      "expected": {"status": "trap", "value": null},
+      "expected_callback_trace": ["Store.rows", "Row.value=2", "Store.rows", "Row.value=18"],
+      "reuse": {"path": "surface/tests/host-fields/CASES.json", "revision": "0c1107573", "case": "T02-second-read-domain-trap", "scope": "explicit reused scalar/effect result10ortrap; new slice-prefix/get ordering forecasts, not new blind histories"}
+    }
+  ],
+  "refused": [
+    {
+      "id": "N01-Bool-index",
+      "source": "candidate.vive",
+      "replace_once": [["pub run(view order:host Order,n:Wide)->Wide {\n    if n == 63 { return 0; }\n    length := Length(order.conditions[position(n)].fields.len);", "pub run(view order:host Order,n:Wide)->Wide {\n    if n == 63 { return 0; }\n    length := Length(order.conditions[true].fields.len);"]],
+      "proposed_code": "S_TYPE",
+      "status": "proposed code for Root adoption before implementation; no compiler feedback"
+    },
+    {
+      "id": "N02-unanchored-index",
+      "source": "candidate.vive",
+      "append": "\nunresolved(view order:host Order,i)->Wide { return Wide(Length(order.conditions[i].fields.len)); }\n",
+      "proposed_code": "S_INFERENCE",
+      "status": "proposed code for Root adoption before implementation; no compiler feedback"
+    },
+    {
+      "id": "N03-overlarge-literal",
+      "source": "literal-max.vive",
+      "replace_once": [["18446744073709551615", "18446744073709551616"]],
+      "proposed_code": "S_CONSTANT",
+      "status": "proposed code for Root adoption before implementation; no compiler feedback"
+    },
+    {
+      "id": "N04-text-element",
+      "source": "candidate.vive",
+      "append": "\ntext_element(view condition:host Condition,n:Wide)->Wide { return Wide(Length(condition.fields[position(n)].len)); }\n",
+      "proposed_code": "S_UNSUPPORTED",
+      "status": "proposed code for Root adoption before implementation; no compiler feedback"
+    },
+    {
+      "id": "N05-second-host-index",
+      "source": "two-index.vive",
+      "proposed_code": "S_UNSUPPORTED",
+      "reason": "actual complete Tree→slice.Group→Group.members→slice.Row; both indexed element kinds valid host nominals, so text-kind does not mask second-index fence",
+      "status": "proposed code for Root adoption before implementation; no compiler feedback"
+    },
+    {
+      "id": "N06-bare-length",
+      "source": "candidate.vive",
+      "replace_once": [["return Wide(Length(order.conditions.len));", "value := order.conditions.len;\n    return Wide(value);"]],
+      "proposed_code": "S_UNSUPPORTED",
+      "status": "proposed code for Root adoption before implementation; no compiler feedback"
+    },
+    {
+      "id": "N07-bare-word",
+      "source": "candidate.vive",
+      "replace_once": [["pub words(view store:host Store,n:Wide)->Wide {\n    first := Item(store.rows[position(n)].value);", "pub words(view store:host Store,n:Wide)->Wide {\n    first := store.rows[position(n)].value;"]],
+      "proposed_code": "S_UNSUPPORTED",
+      "status": "proposed code for Root adoption before implementation; no compiler feedback"
+    },
+    {
+      "id": "N08-store-element",
+      "source": "candidate.vive",
+      "replace_once": [["pub words(view store:host Store,n:Wide)->Wide {\n    first := Item(store.rows[position(n)].value);", "pub words(view store:host Store,n:Wide)->Wide {\n    element := store.rows[position(n)];\n    first := Item(store.rows[position(n)].value);"]],
+      "proposed_code": "S_UNSUPPORTED",
+      "status": "proposed code for Root adoption before implementation; no compiler feedback"
+    },
+    {
+      "id": "N09-unknown-leaf",
+      "source": "candidate.vive",
+      "replace_once": [["pub run(view order:host Order,n:Wide)->Wide {\n    if n == 63 { return 0; }\n    length := Length(order.conditions[position(n)].fields.len);", "pub run(view order:host Order,n:Wide)->Wide {\n    if n == 63 { return 0; }\n    length := Length(order.conditions[position(n)].missing.len);"]],
+      "proposed_code": "S_TYPE",
+      "status": "proposed code for Root adoption before implementation; no compiler feedback"
+    },
+    {
+      "id": "N10-element-nominal-identity",
+      "source": "candidate.vive",
+      "append": "\nneed_row(view row:host Row)->Wide { return Wide(Item(row.value)); }\nwrong(view twin:host Twin)->Wide { return need_row(twin); }\n",
+      "proposed_code": "S_TYPE",
+      "status": "proposed code for Root adoption before implementation; no compiler feedback"
+    }
+  ],
+  "source_controls": [
+    {
+      "id": "L01-grouped-zero",
+      "source": "literal-zero.vive",
+      "expected": "admitted Source/both emitters; literal contextual physical index0"
+    },
+    {
+      "id": "L02-max-u64",
+      "source": "literal-max.vive",
+      "expected": "admitted Source/both emitters; contextual physical indexmax; actual get always out of bounds for these small inputs, runtime qualification deferred"
+    },
+    {
+      "id": "L03-loop-reentry",
+      "source": "loop.vive",
+      "expected": "admitted Source/both emitters; each iteration re-evaluates complete slice receiver; no runtime claim in original14rows"
+    }
+  ],
+  "authority_controls": [
+    {
+      "id": "A01-missing-Row",
+      "mutation": "omit actual checked Row declaration",
+      "source": "candidate.vive",
+      "proposed_code": "S_TYPE"
+    },
+    {
+      "id": "A02-malformed-Row-marker",
+      "mutation": "Row.hostView=1",
+      "source": "candidate.vive",
+      "proposed_code": "S_TYPE"
+    },
+    {
+      "id": "A03-missing-Group",
+      "mutation": "omit actual Group declaration while Tree.groups still references it",
+      "source": "two-index.vive",
+      "proposed_code": "S_TYPE"
+    }
+  ],
+  "abi": "existing public host+word by-value bool/word carrier; false inactive0 is not Source result; caller-output-pointer sentinel inapplicable",
+  "limits": [
+    "14manual static rows plus2explicit reused native leaf effect results; no claim new blind corpus",
+    "Order/Condition/Index/IndexField actual imported schemas; Store Row Twin Tree Group are small actual public host declarations, not structural substitutions",
+    "Reference byte_regions derive original input strings even when a get/guard skips their reads; explicit forecasts retained per row",
+    "callback events are not physical memory loads; get is checked Core indexing, not a fabricated per-element Host callback",
+    "helper-narrowing trap and get refusal may share public false and prefix trace; frozen inputs/cause sites distinguish them, not trace alone",
+    "max literal/loop are Source-only initially; no source token/performance/fullordering/no-copy/native theorem"
+  ]
+}

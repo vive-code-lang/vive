@@ -104,3 +104,7 @@ bad_index:
   clear items
   return err
 end
+
+# Unused actual schemas for the Source-only two-host-index refusal.
+host Tree groups:slice.Group
+host Group members:slice.Row
