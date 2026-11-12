@@ -1,0 +1,53 @@
+import provider.vive
+
+# Handwritten same-comparison-accessor controls; not a direct-typed cost baseline.
+proc core_run in val order:Order val index:Index val i:word val j:word result?:word ok = result err =
+  locals bit:word
+  le i 63 else trap
+  le j 63 else trap
+  eq i 63 -> skipped selected
+selected:
+  call compare_text order index i j bit else trap
+  le bit 1 else trap
+  set result bit
+  return ok
+skipped:
+  set result 0
+  return ok
+trap:
+  return err
+end
+
+proc core_different in val order:Order val index:Index val i:word val j:word result?:word ok = result err =
+  locals bit:word
+  le i 63 else trap
+  le j 63 else trap
+  eq i 63 -> skipped selected
+selected:
+  call compare_text order index i j bit else trap
+  le bit 1 else trap
+  xor result bit 1
+  return ok
+skipped:
+  set result 0
+  return ok
+trap:
+  return err
+end
+
+proc core_same in val order:Order val index:Index val i:word val j:word result?:word ok = result err =
+  locals bit:word
+  le i 63 else trap
+  le j 63 else trap
+  eq i 63 -> skipped selected
+selected:
+  call same_text index j bit else trap
+  le bit 1 else trap
+  set result bit
+  return ok
+skipped:
+  set result 0
+  return ok
+trap:
+  return err
+end

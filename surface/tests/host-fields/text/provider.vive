@@ -1,0 +1,82 @@
+import ../../../../core/bench/defradb-ordering/host.vive
+
+# Exact comparison primitive; declared Pos3 guards follow their receiver callbacks.
+proc compare_text in val order:Order val index:Index val i:word val j:word result?:word ok = result err =
+  locals conditions:slice.Condition condition:Condition names:slice.str lhs:str fields:slice.IndexField indexed:IndexField rhs:str decision:word
+  field conditions order Order.conditions
+  le i 3 else bad_condition
+  get condition conditions i else bad_condition
+  field names condition Condition.fields
+  get lhs names 0 else bad_name
+  field fields index Index.fields
+  le j 3 else bad_index
+  get indexed fields j else bad_index
+  field rhs indexed IndexField.name
+  str-eq lhs rhs -> equal different
+equal:
+  set decision 1
+  jump settle
+different:
+  set decision 0
+settle:
+  clear rhs
+  clear indexed
+  clear fields
+  clear lhs
+  clear names
+  clear condition
+  clear conditions
+  set result decision
+  return ok
+bad_index:
+  clear fields
+  clear lhs
+  clear names
+  clear condition
+  clear conditions
+  return err
+bad_name:
+  clear names
+  clear condition
+  clear conditions
+  return err
+bad_condition:
+  clear conditions
+  return err
+end
+
+proc same_text in val index:Index val j:word result?:word ok = result err =
+  locals left_fields:slice.IndexField left:IndexField lhs:str right_fields:slice.IndexField right:IndexField rhs:str decision:word
+  field left_fields index Index.fields
+  le j 3 else bad_left
+  get left left_fields j else bad_left
+  field lhs left IndexField.name
+  field right_fields index Index.fields
+  le j 3 else bad_right
+  get right right_fields j else bad_right
+  field rhs right IndexField.name
+  str-eq lhs rhs -> equal different
+equal:
+  set decision 1
+  jump settle
+different:
+  set decision 0
+settle:
+  clear rhs
+  clear right
+  clear right_fields
+  clear lhs
+  clear left
+  clear left_fields
+  set result decision
+  return ok
+bad_right:
+  clear right_fields
+  clear lhs
+  clear left
+  clear left_fields
+  return err
+bad_left:
+  clear left_fields
+  return err
+end

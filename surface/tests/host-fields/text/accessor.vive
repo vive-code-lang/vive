@@ -1,0 +1,34 @@
+module host_text_accessors;
+pub domain Wide = 0..63;
+domain Nonzero = 1..1;
+sum BitRead { Err, Ok(Bool) }
+compare_text(view order:host Order,view index:host Index,i:Wide,j:Wide)->BitRead;
+same_text(view index:host Index,j:Wide)->BitRead;
+fail(n:Wide)->Bool {
+    rejected := Nonzero(n - n);
+    return false;
+}
+
+pub run(view order:host Order,view index:host Index,i:Wide,j:Wide)->Bool {
+    if i == 63 { return false; }
+    match compare_text(order,index,i,j) {
+        Ok(bit) => { return bit; }
+        Err => { return fail(i); }
+    }
+}
+
+pub different(view order:host Order,view index:host Index,i:Wide,j:Wide)->Bool {
+    if i == 63 { return false; }
+    match compare_text(order,index,i,j) {
+        Ok(bit) => { return !bit; }
+        Err => { return fail(i); }
+    }
+}
+
+pub same(view order:host Order,view index:host Index,i:Wide,j:Wide)->Bool {
+    if i == 63 { return false; }
+    match same_text(index,j) {
+        Ok(bit) => { return bit; }
+        Err => { return fail(i); }
+    }
+}

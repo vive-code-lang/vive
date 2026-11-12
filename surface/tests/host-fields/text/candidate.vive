@@ -1,0 +1,19 @@
+module host_text_paths;
+pub domain Wide = 0..63;
+domain Pos = 0..3;
+position(n:Wide)->Pos { return Pos(n); }
+
+pub run(view order:host Order,view index:host Index,i:Wide,j:Wide)->Bool {
+    if i == 63 { return false; }
+    return order.conditions[position(i)].fields[0] == index.fields[position(j)].name;
+}
+
+pub different(view order:host Order,view index:host Index,i:Wide,j:Wide)->Bool {
+    if i == 63 { return false; }
+    return order.conditions[position(i)].fields[0] != index.fields[position(j)].name;
+}
+
+pub same(view order:host Order,view index:host Index,i:Wide,j:Wide)->Bool {
+    if i == 63 { return false; }
+    return index.fields[position(j)].name == index.fields[position(j)].name;
+}
