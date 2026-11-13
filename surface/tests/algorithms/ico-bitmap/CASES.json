@@ -1,0 +1,14 @@
+[
+  {"name":"truecolor","depth":24,"height":6,"colors":0,"directory":0,"accepted":true,"palette":0,"stored":0,"offset":54,"out_height":3},
+  {"name":"zero-depth-default","depth":0,"height":1,"colors":0,"directory":0,"accepted":true,"palette":1,"stored":1,"offset":58,"out_height":0},
+  {"name":"four-bit-default","depth":4,"height":7,"colors":0,"directory":0,"accepted":true,"palette":16,"stored":16,"offset":118,"out_height":3},
+  {"name":"eight-bit-default","depth":8,"height":256,"colors":0,"directory":0,"accepted":true,"palette":256,"stored":256,"offset":1078,"out_height":128},
+  {"name":"directory-only","depth":4,"height":9,"colors":0,"directory":3,"accepted":true,"palette":3,"stored":0,"offset":66,"out_height":4},
+  {"name":"nonzero-DIB-wins","depth":8,"height":10,"colors":2,"directory":27,"accepted":true,"palette":2,"stored":2,"offset":62,"out_height":5},
+  {"name":"truecolor-explicit-palette","depth":32,"height":2,"colors":12,"directory":0,"accepted":true,"palette":12,"stored":12,"offset":102,"out_height":1},
+  {"name":"odd-unsigned-height","depth":16,"height":4294967295,"colors":0,"directory":1,"accepted":true,"palette":1,"stored":0,"offset":58,"out_height":2147483647},
+  {"name":"palette-original-limit","depth":9,"height":8,"colors":536870857,"directory":0,"accepted":true,"palette":536870857,"stored":536870857,"offset":2147483482,"out_height":4},
+  {"name":"palette-one-over","depth":4,"height":39,"colors":536870858,"directory":3,"accepted":false,"palette":536870858,"stored":536870858,"offset":0,"out_height":39},
+  {"name":"palette-high-bit","depth":13,"height":2,"colors":4294967295,"directory":4,"accepted":false,"palette":4294967295,"stored":4294967295,"offset":0,"out_height":2},
+  {"name":"depth-high-bit","depth":32769,"height":0,"colors":0,"directory":0,"accepted":true,"palette":0,"stored":0,"offset":54,"out_height":0}
+]
