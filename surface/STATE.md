@@ -6,7 +6,23 @@ when present, and `active_work` in [PROGRESS.json](PROGRESS.json). Preserve peer
 coordinate overlapping Core work. Completed history is retained in Git and the
 [history index](history/README.md), rather than repeated as stale next steps here.
 
-## Current implementation — whole-root Words forwarding
+## Active slice — static Words window-library aliases
+
+The whole-root slice is fully retained at18ec5cfa5; implementationc0c5e5dc3,
+toolsd3c8a483b, pairedD143/C154. Local atlas now serves D143 and passes916pages/
+160106links static checks. No pause or runtime guard.
+
+Contract7e2446d71 under word-spans/window-forwarding selects composition of static
+aliases and delivered two-module provider/helper windows. Root's implementation
+role Codex-Window-Aliases owns compiler/spec/runtime; its one child owns only
+independent fixture/APIs/exact historical adoption/Source tests. Input freeze
+precedes compiler edits. Preserve window argument ordering/cleanup, current
+original/Linked authority and old refused packets; no Core source/ABI is planned.
+Next finish independent inputs, then implement/check real Source/Core/Reference/
+native and normal tools at stable checkpoints. Existing whole-agent minimum2x,
+production correctness, broader resources/concurrency and deployment gates stay open.
+
+## Completed whole-root alias checkpoint
 
 #373 module evidence is retained:530 exact release members and optimized saved
 inspection pass. Implementationf3b830505 and normal toolsa527e35e7 remain the

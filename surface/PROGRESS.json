@@ -606,11 +606,11 @@
       "Broader resource/concurrency/host/native and complete deployment guarantees remain separate gates.",
       "Normal public promotion must use owned Git per-body/interface observations, preserving exact-byte association and selected Git/runtime trust; no custom normal identity algorithm."
     ],
-    "status": "Whole-root Words aliases, normal tools and verified retained evidence complete",
-    "published_checkpoint": "c0c5e5dc3b5baf6c13b50b452620d2cac144349b",
+    "status": "Whole-root aliases fully retained; next window-library alias composition input freeze active",
+    "published_checkpoint": "18ec5cfa51b5642dd25d5dce36490b840a9eed19",
     "summary": "Readonly helper frames preserve nested windows, argument order, parent reuse and copyable output widths without new Core operations.",
     "next_design": "surface/PLAN.md",
-    "next": "Refresh D143 local atlas and choose the next bounded S2/S5 implementation; keep minimum whole-agent2x, broader resources/concurrency and deployment parity open.",
+    "next": "Implement frozen window-forwarding contract7e2446d71 after independent APIs/reuse/adoption/authority inputs. Preserve old packets and exact window semantics; no new Core ABI.",
     "qualified_code_checkpoint": "c0c5e5dc3",
     "public_inspection_signature_context": {
       "command": "./surface/vive edit inspect FILE --entry NAME --core-library PROVIDER --context",
@@ -1838,6 +1838,12 @@
       },
       "restore_group": "whole-word-forwarding-effects",
       "restored_members": 1927
+    },
+    "window_word_forwarding": {
+      "contract": "7e2446d71",
+      "path": "surface/tests/libraries/word-spans/window-forwarding/CONTRACT.md",
+      "status": "candidate contract frozen; independent fixture agent preparing inputs, compiler unmodified",
+      "owner": "Shahzad/Codex-Window-Aliases"
     }
   },
   "history": {

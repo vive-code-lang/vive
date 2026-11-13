@@ -2203,6 +2203,8 @@ Normal module tools and530-member evidence now pass their separate gates.
 passes its alias/explicit runtime, Source/authority, normal tool and1927-member
 retention gates. Keep the original authority failures and additive scalar
 compatibility control separate. Window-bearing graphs stay excluded until a
-separate composition gate. Next choose the smallest useful remaining S2/S5 slice;
-complete whole-agent costs and broader resource/concurrency work remain open. Local source counts and reused
+separate composition gate. Next compose [static Words window-library aliases](tests/libraries/word-spans/window-forwarding/CONTRACT.md)
+under the same exact two-module authority and existing lowering. Freeze independent
+APIs and exact old-refusal adoption before compiler changes; keep old evidence
+separate. Complete whole-agent costs and broader resource/concurrency remain open. Local source counts and reused
 effects do not establish minimum whole-agent efficiency or deployment performance.
