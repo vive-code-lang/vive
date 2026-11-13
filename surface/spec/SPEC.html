@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html" aria-current="page">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li><a href="#reading-this-specification">Reading this specification</a></li><li><a href="#implemented-scalar-development-profile">Implemented scalar development profile</a></li><li><a href="#a-complete-source-example">A complete source example</a></li><li><a href="#source-text-and-grammar">Source text and grammar</a></li><li><a href="#values-domains-and-representation">Values, domains and representation</a></li><li><a href="#bindings-expressions-and-control-flow">Bindings, expressions and control flow</a></li><li><a href="#functions-outcomes-and-failure">Functions, outcomes and failure</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#access-dependencies-and-validity">Access, dependencies and validity</a></li><li><a href="#records-sums-and-generic-code">Records, sums and generic code</a></li><li><a href="#tasks-observations-and-results">Tasks, observations and results</a></li><li><a href="#cancellation-and-quiescence">Cancellation and quiescence</a></li><li><a href="#communication-and-synchronization">Communication and synchronization</a></li><li><a href="#libraries-and-resource-protocols">Libraries and resource protocols</a></li><li><a href="#modules-effects-and-interfaces">Modules, effects and interfaces</a></li><li><a href="#host-data-and-foreign-calls">Host data and foreign calls</a></li><li><a href="#traversal-and-parallel-work">Traversal and parallel work</a></li><li><a href="#elaboration-and-admission">Elaboration and admission</a></li><li><a href="#optimization-and-observable-behavior">Optimization and observable behavior</a></li><li><a href="#deployment-and-implementation-limits">Deployment and implementation limits</a></li><li><a href="#diagnostics-and-tooling">Diagnostics and tooling</a></li><li><a href="#compilation-budgets-and-agent-cost">Compilation budgets and agent cost</a></li><li><a href="#compatibility-and-editions">Compatibility and editions</a></li><li><a href="#resource-coverage-appendix">Resource coverage appendix</a></li><li><a href="#recovered-feature-coverage-appendix">Recovered-feature coverage appendix</a></li><li><a href="#conformance-and-open-boundaries">Conformance and open boundaries</a></li></ol>
 <div class="rail-bottom"><a href="SPEC.md" download>Markdown source</a><a href="../../core/spec/SPEC.html">Companion Core spec</a><a href="../../docs/spec/README.md">Maintenance and checks</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.148 / contract 159<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/48ee9ea173ce7321427f14081b182f074b37d02d">48ee9ea</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.149 / contract 160<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/48ee9ea173ce7321427f14081b182f074b37d02d">48ee9ea</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>The <a href="../tests/host-ordering/captured/README.md">captured-root ordering composition</a> additionally replays those
 same36 stable histories using explicit leading captures:180 Reference/360 safe
 native observations. Public API is unchanged; eager root selection differs from
@@ -427,7 +427,8 @@ and copied into fresh hidden storage before testing the first iteration. Body
 assignments to the original endpoint variable MUST NOT change the captured count.</p>
 <p>Endpoint and index share one exact nominal numeric domain. Ordinary body, call,
 return and delayed-conversion constraints resolve that domain before emission;
-it MUST have lower bound zero and upper bound at most <code>4294967295</code>. No anonymous
+it MUST have lower bound zero and upper bound at most <code>18446744073709551615</code>,
+the existing unsigned-word numeric transport maximum. No anonymous
 literal domain or machine-integer default is inferred. Unresolved contracts
 reject with <code>S_INFERENCE</code>; Bool, outcomes, host roots and nonzero-based domains
 reject with <code>S_TYPE</code>. Equal bounds do not equate distinct nominal domains. The
@@ -454,7 +455,14 @@ endpoint, expression, conversion and selected provider/finalizer guard remains.
 This rule does not apply to copied or shadowed values, arbitrary arithmetic or
 while loops. The <a href="../tests/count-iteration/latch/Bounds.lean">arithmetic lemmas</a>
 check the numeric implication; the frontend construction and native translation
-remain separate trusted obligations. No wider numeric domain is admitted.</p>
+remain separate trusted obligations. Full-word count domains use this same
+quantified latch bound; they introduce no wider numeric transport or default.</p>
+<p>The <a href="../tests/count-iteration/full-word/CONTRACT.md">full-word count extension</a>
+separately qualifies high-bound finite early exits and actual endpoint/body
+failures. Its seven Core last-word arithmetic probes are not Source iterations;
+no execution of 2^64 iterations or termination guarantee is claimed. Legacy raw,
+provider, allocation and capacity domains retain their separate limits. Existing
+32-bit entry domains still reject larger runtime arguments at their own guards.</p>
 <p>The <a href="../tests/count-iteration/latch/CONTRACT.md">independent latch corpus</a> freezes
 24 scalar and one real Core writeback history plus four Source refusals before
 this optimization. Its guarded baseline passes 50 Reference and 150 native

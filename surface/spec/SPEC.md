@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.148 / contract 159.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.149 / contract 160.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 The [captured-root ordering composition](../tests/host-ordering/captured/README.md) additionally replays those
@@ -471,7 +471,8 @@ assignments to the original endpoint variable MUST NOT change the captured count
 
 Endpoint and index share one exact nominal numeric domain. Ordinary body, call,
 return and delayed-conversion constraints resolve that domain before emission;
-it MUST have lower bound zero and upper bound at most `4294967295`. No anonymous
+it MUST have lower bound zero and upper bound at most `18446744073709551615`,
+the existing unsigned-word numeric transport maximum. No anonymous
 literal domain or machine-integer default is inferred. Unresolved contracts
 reject with `S_INFERENCE`; Bool, outcomes, host roots and nonzero-based domains
 reject with `S_TYPE`. Equal bounds do not equate distinct nominal domains. The
@@ -501,7 +502,15 @@ endpoint, expression, conversion and selected provider/finalizer guard remains.
 This rule does not apply to copied or shadowed values, arbitrary arithmetic or
 while loops. The [arithmetic lemmas](../tests/count-iteration/latch/Bounds.lean)
 check the numeric implication; the frontend construction and native translation
-remain separate trusted obligations. No wider numeric domain is admitted.
+remain separate trusted obligations. Full-word count domains use this same
+quantified latch bound; they introduce no wider numeric transport or default.
+
+The [full-word count extension](../tests/count-iteration/full-word/CONTRACT.md)
+separately qualifies high-bound finite early exits and actual endpoint/body
+failures. Its seven Core last-word arithmetic probes are not Source iterations;
+no execution of 2^64 iterations or termination guarantee is claimed. Legacy raw,
+provider, allocation and capacity domains retain their separate limits. Existing
+32-bit entry domains still reject larger runtime arguments at their own guards.
 
 The [independent latch corpus](../tests/count-iteration/latch/CONTRACT.md) freezes
 24 scalar and one real Core writeback history plus four Source refusals before

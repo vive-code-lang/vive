@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.148 / contract 159.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.149 / contract 160.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 The [captured-root ordering composition](../../surface/tests/host-ordering/captured/README.md) additionally replays those
@@ -173,6 +173,13 @@ existing `bytes.store`. Source snapshots and guards the index before evaluating
 the RHS, then directs the store failure edge to its modeled trap. This preserves
 Core's bounds/byte-width refusal and prior-write visibility; no Core operation,
 source, grammar, ABI, reviewed-lock or native theorem change is introduced.
+
+Surface S-ITER-001 also permits zero-based count domains through the existing
+unsigned-word maximum. Its immutable index, captured bound and strict header
+justify the existing unit latch without wrapping; body/endpoint guards remain.
+This changes Surface admission only. Core word arithmetic, source/ABI and
+reviewed lock are unchanged. High-bound early exits and separate Core last-word
+probes do not establish a full Source/native loop theorem or termination.
 
 The separate [word-search comparison](../../surface/tests/algorithms/word-search/README.md)
 uses the existing Core stdlib lower/upper-bound routines as its control. The

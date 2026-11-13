@@ -1,5 +1,16 @@
 # Specification changes
 
+## Draft149, contract160 — full-word count iteration
+
+S-ITER-001 now admits zero-based nominal count domains through 2^64-1, matching
+the existing normal numeric transport. Immutable index/captured bound and the
+strict header retain the quantified unit-latch proof; no unrelated guard is
+removed. Endpoint overflow, continue/capture, narrowing and partial writes retain
+their semantics. No new default, arbitrary start, unrolling or termination
+guarantee. Legacy raw/provider/allocator/capacity limits stay distinct. Core
+operations/source/ABI/review lock are unchanged. Separate last-word probes are
+arithmetic evidence, not a claim to execute 2^64 iterations.
+
 ## Draft148, contract159 — direct checked byte stores
 
 S-LIBRARY-020 implements indexed assignment on exact normal edit-Bytes roots.

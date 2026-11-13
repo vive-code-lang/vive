@@ -9,7 +9,7 @@ import unittest
 from surface.compiler import count_iteration as counts
 from surface.compiler.checking import Checked
 from surface.compiler.core_calls import CoreLibrary
-from surface.compiler.model import Binding, Diagnostic, HostType, MAX_DOMAIN, Node, SumType, Token, Type, fail, unify
+from surface.compiler.model import Binding, Diagnostic, HostType, MAX_NUMERIC, Node, SumType, Token, Type, fail, unify
 from surface.compiler.modules import load
 from surface.compiler.profiles import SourceProfile
 
@@ -135,7 +135,7 @@ class CountIteration(unittest.TestCase):
         counts.check(zero, loop(), [{'n': z}], 0); counts.validate(zero)
 
     def test_invalid_domains_and_zero_trip_body_are_checked(self):
-        for name, bounds in [('Positive', (1, 4)), ('Wide', (0, MAX_DOMAIN + 1)), ('Bad', (False, 4))]:
+        for name, bounds in [('Positive', (1, 4)), ('BeyondWord', (0, MAX_NUMERIC + 1)), ('Bad', (False, 4))]:
             checked = SmallChecker(); checked.domains[name] = bounds
             counts.check(checked, loop(), [{'n': Binding('n', token('n'), Type(name))}], 0)
             self.refused('S_TYPE', lambda: counts.validate(checked))

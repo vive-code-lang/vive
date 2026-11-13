@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.148",
+  "edition": "0.1-draft.149",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 159,
+  "contract_revision": 160,
   "core_reviewed_commit": "48ee9ea173ce7321427f14081b182f074b37d02d",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -5843,6 +5843,28 @@
       },
       "companion_review": "Existing Core comparison edges, scalar guards and checked frames; no Core source/ABI/review-lock or public contract/edition change.",
       "limits": "Generated text shrinks; actual speed, affine streams, successful-lap proofs, bulk-copy and whole-agent gates remain separate."
+    },
+    "full_word_count_iteration": {
+      "rule": "S-ITER-001",
+      "contract": "surface/tests/count-iteration/full-word/CONTRACT.md",
+      "corpus": "surface/tests/count-iteration/full-word/CASES.json",
+      "latch_probe": "surface/tests/count-iteration/full-word/LATCH.json",
+      "freeze": "a77043604baf1df53ce082c61160dd978f9cc080",
+      "status": "first actual runtime and reused quantified latch proofs pass; 14 focused normal/-O and81units pass",
+      "scope": "Normal zero-based nominal counts through existing unsigned-word maximum, immutable index and captured bound; all body/endpoint/graph guards remain.",
+      "companion_review": "Existing word arithmetic/strict bound and quantified latch lemmas; no Core source/operation/ABI/review-lock change.",
+      "limits": "High bounds run finite early exits/failures; separate latch probes are not Source iterations. No raw/provider/allocator widening, unrolling, termination/native theorem or performance/whole-agent gain.",
+      "guide": "surface/tests/count-iteration/full-word/README.md",
+      "counts": {
+        "manual_Source_histories": 25,
+        "Source_Reference": 50,
+        "Source_native": 100,
+        "separate_Core_latch_Reference": 7,
+        "separate_Core_latch_native": 14,
+        "commands": 155,
+        "normal_CLI_emissions": 18
+      },
+      "proof": "Rechecked unchanged unitLatchBound/unitLatchNoWrap; both depend on no axioms. No frontend/native theorem."
     }
   }
 }

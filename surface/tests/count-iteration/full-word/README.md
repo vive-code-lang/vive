@@ -1,0 +1,53 @@
+# Full-word count domains
+
+Normal `for i in 0..endpoint` now accepts a zero-based nominal domain through
+18446744073709551615, matching existing numeric transport. It keeps the captured
+endpoint, immutable index, nominal identity, dedicated continue latch and every
+unrelated entry/body/arithmetic guard. No implicit numeric default is added.
+
+```vive
+module counts;
+pub domain Count=0..18446744073709551615;
+pub first(n:Count)->Count {for i in 0..n {return i;}return 7;}
+```
+
+The [contract](CONTRACT.md), [25 manual Source histories](CASES.json),
+[Source](source.vive) and [seven separate Core latch cases](LATCH.json) were
+frozen at `a77043604` before implementation. The old Source check exits 2/S_TYPE
+at the former 32-bit ceiling. The Core arithmetic fixture already admits.
+The original 35-case count-refusal packet stays unchanged; the synthetic unit
+case beyond the old ceiling now tests beyond unsigned-word transport instead.
+The previously accepted 32-bit entry contracts keep their own runtime guards.
+
+The first actual runtime exits 0/report passes: 155 commands, 50 Reference /
+100 native Source observations across both routes and GCC O0/O3. These high-bound
+cases deliberately return/break or encounter finite checked failures. They test
+captured mutable endpoints, continue, zero/singleton, endpoint overflow before
+body, partial writes and real narrowing traps. They do not execute 2^64 laps.
+Normal tools and all eighteen CLI emissions pass.
+
+The separate Core probe adds seven Reference / fourteen native observations,
+including MAX-1→MAX, skipping at MAX and crossing the old 32-bit boundary. It is
+not Source iteration coverage. The unchanged quantified
+[Bounds.lean](../latch/Bounds.lean) checks with actual exit 0 under Core's pinned
+Lean: both `unitLatchBound` and `unitLatchNoWrap` depend on no axioms. Their
+arithmetic implication leaves binding isolation, frontend construction and
+native translation as separate obligations.
+
+Fourteen focused methods pass normal/optimized Python; 81 units pass normally.
+Every emitted Source product receives actual Core admission and independent
+Reference/C consumers checking all results, final bytes, canaries and trap
+sentinels. All 38 executables retired: 594,528 logical / 622,592 allocated bytes.
+No Rust outputs. The producing base is `a27a3d20e` plus captured compiler/test
+files, not a clean-commit run. First runtime passes; Source RED remains separate.
+Raw retention is pending; scratch paths are in `surface/PROGRESS.json`.
+
+```sh
+python3 surface/tests/count-iteration/full-word/runtime.py /tmp/vive-full-count \
+  --head "$(git rev-parse HEAD)"
+```
+
+Use an unused output directory and stable HEAD/compiler/tools. Paired D149/C160
+changes no Core operation/source/ABI/review lock. Raw/provider/allocator/capacity
+limits remain separate. No unrolling, termination, native loop theorem,
+performance or whole-agent token gain is claimed.

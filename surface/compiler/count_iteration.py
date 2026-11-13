@@ -1,7 +1,7 @@
 """Bounded serial count-loop admission and deferred nominal obligations."""
 from dataclasses import dataclass
 
-from .model import Binding, HostType, MAX_DOMAIN, OutcomeType, ResultType, fail
+from .model import Binding, HostType, MAX_NUMERIC, OutcomeType, ResultType, fail
 from .pattern_bindings import nodes
 from .profiles import SourceProfile
 
@@ -391,5 +391,5 @@ def validate(checked):
         if not isinstance(name, str) or name == 'Bool' or name not in checked.domains:
             fail('S_TYPE', 'count iteration requires a nominal numeric domain', node.children[0].token)
         low, high = checked.domains[name]
-        if type(low) is not int or type(high) is not int or low != 0 or not 0 <= high <= MAX_DOMAIN:
+        if type(low) is not int or type(high) is not int or low != 0 or not 0 <= high <= MAX_NUMERIC:
             fail('S_TYPE', 'count iteration requires a zero-based domain within scalar-0 bounds', node.children[0].token)
