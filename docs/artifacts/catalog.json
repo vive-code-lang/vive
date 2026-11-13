@@ -1808,5 +1808,16 @@
       "inventory": "docs/artifacts/inventories/stdlib-bytes-linux.json",
       "restore_format": "evidence-cache-v1"
     }
+  ],
+  "storage-uvarint-darwin": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "storage-uvarint-darwin-20261113.tar.gz",
+      "bytes": 235493,
+      "directory": ".research-cache/evidence/pattern-in-scope/storage-uvarint-darwin-20261113",
+      "inventory": "docs/artifacts/inventories/storage-uvarint-darwin-20261113.json",
+      "restore_format": "evidence-cache-v1",
+      "source_revision": "fb42b52e0f11c8909e917e6436a8a710132712c0"
+    }
   ]
 }
