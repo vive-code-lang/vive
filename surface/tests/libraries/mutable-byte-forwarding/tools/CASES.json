@@ -1,0 +1,55 @@
+{
+  "schema": "mutable-byte-forwarding-public-tools/1",
+  "classification": "post-implementation tool histories; separate from explicitly reused runtime histories",
+  "input_freeze": "../CASES.json and ../INPUTS.md",
+  "entry": "seeded",
+  "api_entries": ["whole", "windowed", "nested", "recover", "ordered", "nullary", "seeded"],
+  "api_literals": "../CASES.json api_literals",
+  "context": {
+    "functions": ["seeded", "byte_reborrow.whole", "byte_reborrow.read_value", "byte_reborrow.observe", "byte_reborrow.store_byte"],
+    "sources": ["source.vive", "byte_reborrow.vive"],
+    "declaration": "pub seeded = policy.whole(a:5);",
+    "bound_literals": [["a", 5]],
+    "parameters": [["input", "Bytes", "edit"], ["b", "byte_reborrow.Value"]],
+    "dependency_parameters": {
+      "byte_reborrow.whole": [["input", "Bytes", "edit"], ["a", "byte_reborrow.Value"], ["b", "byte_reborrow.Value"]],
+      "byte_reborrow.read_value": [["input", "Bytes", "view"]],
+      "byte_reborrow.observe": [["input", "Bytes", "view"]],
+      "byte_reborrow.store_byte": [["input", "Bytes", "edit"], ["index", "byte_reborrow.Index"], ["value", "byte_reborrow.Value"]]
+    }
+  },
+  "dependency_replace_once": [
+    "pub whole(edit input:Bytes,a:Value,b:Value)->Result[Word,Code] {\n    written_a:=store_byte(input,0,a)?;\n    sampled:=read_value(input)?;\n    written_b:=store_byte(input,0,b)?;\n    return Ok(Word(sampled)*100+Word(b));\n}",
+    "pub whole(edit input:Bytes,a:Value,b:Value)->Result[Word,Code] { return Err(0); }"
+  ],
+  "changed_context_functions": ["seeded", "byte_reborrow.whole"],
+  "attempted_static_body": "{ return policy.whole(input,5,b); }",
+  "events": [
+    {
+      "id": "T01-check-APIs-context",
+      "cli_calls": 9,
+      "expected": "normal check, seven exact canonical APIs, seeded authored declaration and a=5 binding, caller edit and readonly helper view, complete selected dependency closure; no file mutation"
+    },
+    {
+      "id": "T02-inspect-static-refusal",
+      "cli_calls": 1,
+      "exit": 2,
+      "code": "E_ENTRY",
+      "expected": "static declaration grants no authored block-body edit authority; all files unchanged"
+    },
+    {
+      "id": "T03-apply-static-refusal",
+      "cli_calls": 1,
+      "exit": 2,
+      "code": "E_ENTRY",
+      "expected": "apply with original context revision and a proposed wrapper body refuses; all files unchanged"
+    },
+    {
+      "id": "T04-physical-dependency-edit",
+      "cli_calls": 2,
+      "expected": "replace only imported whole body with Err(0); fresh context revision and body, exact contracted dependency closure, unchanged seeded API; root and both real provider files unchanged"
+    }
+  ],
+  "cli_calls": 13,
+  "limits": "Temporary copies only; no Reference/native program execution, program builds, post-edit runtime or whole-agent cost claim. Compiled queries may refresh/build the declaration host; raw command streams disclose that work separately."
+}
