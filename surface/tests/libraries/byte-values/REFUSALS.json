@@ -1,0 +1,72 @@
+{
+  "schema": "direct-byte-values-refusals/1",
+  "classification": "proposed independent admission contracts; unrun",
+  "template": "module bad; pub domain Index=0..18446744073709551615; pub domain Byte=0..255; pub run(view input:Bytes,index:Index)->Byte {return EXPRESSION;}",
+  "normal": [
+    {
+      "id": "F01-raw-index",
+      "expression": "input[index]",
+      "code": "S_UNSUPPORTED"
+    },
+    {
+      "id": "F02-raw-length",
+      "expression": "input.len",
+      "code": "S_VIEW"
+    },
+    {
+      "id": "F03-unknown-member",
+      "expression": "Byte(input.length)",
+      "code": "S_TYPE"
+    },
+    {
+      "id": "F04-nested-index",
+      "expression": "Byte(input[0][0])",
+      "code": "S_UNSUPPORTED"
+    },
+    {
+      "id": "F05-untyped-index",
+      "expression": "Byte(input[0+1])",
+      "code": "S_INFERENCE"
+    },
+    {
+      "id": "F06-position-overflow",
+      "expression": "Byte(input[18446744073709551616])",
+      "code": "S_CONSTANT"
+    },
+    {
+      "id": "F07-negative-position",
+      "expression": "Byte(input[-1])",
+      "code": "S_UNSUPPORTED"
+    },
+    {
+      "id": "F08-root-conversion",
+      "expression": "Byte(input)",
+      "code": "S_VIEW"
+    }
+  ],
+  "additional": [
+    {
+      "id": "F09-bool-position",
+      "expression": "Byte(input[index])",
+      "parameter": "index:Bool",
+      "code": "S_TYPE"
+    },
+    {
+      "id": "F10-nominal-shadow",
+      "expression": "Byte(input[index])",
+      "declaration": "pub domain Bytes=0..255;",
+      "parameter": "input:Bytes",
+      "code": "S_UNSUPPORTED"
+    },
+    {
+      "id": "F11-readonly-to-edit",
+      "description": "A view root cannot fill a helper edit Bytes formal",
+      "code": "S_VIEW"
+    },
+    {
+      "id": "F12-escape",
+      "description": "A raw incoming Bytes descriptor cannot be stored, returned or converted",
+      "code": "S_VIEW"
+    }
+  ]
+}

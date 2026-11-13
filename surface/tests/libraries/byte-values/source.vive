@@ -1,0 +1,22 @@
+module byte_values;
+pub domain Index=0..18446744073709551615;
+pub domain Byte=0..255;
+pub domain Nibble=0..15;
+pub domain Positive=1..255;
+pub domain Tiny=0..2;
+pub read(view input:Bytes,index:Index)->Byte {return Byte(input[index]);}
+pub narrow(view input:Bytes,index:Index)->Nibble {return Nibble(input[index]);}
+pub positive(view input:Bytes,index:Index)->Positive {return Positive(input[index]);}
+pub length(view input:Bytes)->Index {return Index(input.len);}
+pub tiny_length(view input:Bytes)->Tiny {return Tiny(input.len);}
+pub literal(view input:Bytes)->Byte {return Byte(input[1]);}
+pub window(view input:Bytes,first:Index,last:Index,index:Index)->Byte {
+  return read(input[first..last],index);
+}
+pub nested(view input:Bytes,first:Index,last:Index,inner_first:Index,inner_last:Index,index:Index)->Byte {
+  return window(input[first..last],inner_first,inner_last,index);
+}
+pub window_length(view input:Bytes,first:Index,last:Index)->Index {
+  return length(input[first..last]);
+}
+pub sum_pair(view input:Bytes)->Byte {return Byte(input[0])+Byte(input[1]);}

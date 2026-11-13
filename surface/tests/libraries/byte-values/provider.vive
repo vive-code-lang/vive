@@ -1,0 +1,10 @@
+import ../mutable-bytes/provider.vive
+
+proc write_zero_error in input:mutbytes val index:word val value:word result?:word ok input index value result err input index value result
+  bytes.store input index value else rejected
+  set result 0
+  return err
+rejected:
+  set result 7
+  return err
+end

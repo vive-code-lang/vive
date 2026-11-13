@@ -1,0 +1,69 @@
+{
+  "schema": "direct-byte-values/1",
+  "classification": "manual preimplementation literals; unrun",
+  "domains": {
+    "Index": [
+      0,
+      18446744073709551615
+    ],
+    "Byte": [
+      0,
+      255
+    ],
+    "Nibble": [
+      0,
+      15
+    ],
+    "Positive": [
+      1,
+      255
+    ],
+    "Tiny": [
+      0,
+      2
+    ],
+    "Number": [
+      0,
+      18446744073709551615
+    ],
+    "Code": [
+      0,
+      31
+    ]
+  },
+  "transport": "Scalars width1; Change named sum Refused0/Changed1 plus three active payloads width4; after_store builtin Result Ok0/Err1 width2. Modeled traps publish no words.",
+  "normal": [
+    {"id": "R01-zero", "entry": "read", "mutable": false, "bytes": [0], "inputs": [0], "expected": {"ok": true, "words": [0], "fault": null}, "final_bytes": [0]},
+    {"id": "R02-max-byte", "entry": "read", "mutable": false, "bytes": [255], "inputs": [0], "expected": {"ok": true, "words": [255], "fault": null}, "final_bytes": [255]},
+    {"id": "R03-empty", "entry": "read", "mutable": false, "bytes": [], "inputs": [0], "expected": {"ok": false, "words": [], "fault": null}, "final_bytes": []},
+    {"id": "R04-absent", "entry": "read", "mutable": false, "bytes": [7, 9], "inputs": [2], "expected": {"ok": false, "words": [], "fault": null}, "final_bytes": [7, 9]},
+    {"id": "R05-max-position", "entry": "read", "mutable": false, "bytes": [7], "inputs": [18446744073709551615], "expected": {"ok": false, "words": [], "fault": null}, "final_bytes": [7]},
+    {"id": "R06-unselected-wide", "entry": "narrow", "mutable": false, "bytes": [7, 16], "inputs": [0], "expected": {"ok": true, "words": [7], "fault": null}, "final_bytes": [7, 16]},
+    {"id": "R07-selected-wide", "entry": "narrow", "mutable": false, "bytes": [7, 16], "inputs": [1], "expected": {"ok": false, "words": [], "fault": null}, "final_bytes": [7, 16]},
+    {"id": "R08-positive-zero", "entry": "positive", "mutable": false, "bytes": [0], "inputs": [0], "expected": {"ok": false, "words": [], "fault": null}, "final_bytes": [0]},
+    {"id": "R09-positive-one", "entry": "positive", "mutable": false, "bytes": [1], "inputs": [0], "expected": {"ok": true, "words": [1], "fault": null}, "final_bytes": [1]},
+    {"id": "R10-count", "entry": "length", "mutable": false, "bytes": [200, 255], "inputs": [], "expected": {"ok": true, "words": [2], "fault": null}, "final_bytes": [200, 255]},
+    {"id": "R11-empty-count", "entry": "length", "mutable": false, "bytes": [], "inputs": [], "expected": {"ok": true, "words": [0], "fault": null}, "final_bytes": []},
+    {"id": "R12-tiny-count", "entry": "tiny_length", "mutable": false, "bytes": [1, 2, 3], "inputs": [], "expected": {"ok": false, "words": [], "fault": null}, "final_bytes": [1, 2, 3]},
+    {"id": "R13-literal", "entry": "literal", "mutable": false, "bytes": [7, 9], "inputs": [], "expected": {"ok": true, "words": [9], "fault": null}, "final_bytes": [7, 9]},
+    {"id": "R14-child-origin", "entry": "window", "mutable": false, "bytes": [99, 7, 9, 88], "inputs": [1, 3, 1], "expected": {"ok": true, "words": [9], "fault": null}, "final_bytes": [99, 7, 9, 88]},
+    {"id": "R15-child-bound", "entry": "window", "mutable": false, "bytes": [99, 7, 9, 88], "inputs": [1, 3, 2], "expected": {"ok": false, "words": [], "fault": null}, "final_bytes": [99, 7, 9, 88]},
+    {"id": "R16-nested", "entry": "nested", "mutable": false, "bytes": [99, 1, 2, 3, 4, 88], "inputs": [1, 5, 1, 3, 0], "expected": {"ok": true, "words": [2], "fault": null}, "final_bytes": [99, 1, 2, 3, 4, 88]},
+    {"id": "R17-empty-child", "entry": "window_length", "mutable": false, "bytes": [7, 9], "inputs": [2, 2], "expected": {"ok": true, "words": [0], "fault": null}, "final_bytes": [7, 9]},
+    {"id": "R18-invalid-child", "entry": "window_length", "mutable": false, "bytes": [7, 9], "inputs": [2, 3], "expected": {"ok": false, "words": [], "fault": null}, "final_bytes": [7, 9]},
+    {"id": "R19-later-arithmetic", "entry": "sum_pair", "mutable": false, "bytes": [255, 1], "inputs": [], "expected": {"ok": false, "words": [], "fault": null}, "final_bytes": [255, 1]},
+    {"id": "R20-pair", "entry": "sum_pair", "mutable": false, "bytes": [7, 9], "inputs": [], "expected": {"ok": true, "words": [16], "fault": null}, "final_bytes": [7, 9]},
+    {"id": "M01-read", "entry": "read", "mutable": true, "bytes": [255], "inputs": [0], "expected": {"ok": true, "words": [255], "fault": null}, "final_bytes": [255]},
+    {"id": "M02-empty-count", "entry": "length", "mutable": true, "bytes": [], "inputs": [], "expected": {"ok": true, "words": [0], "fault": null}, "final_bytes": []},
+    {"id": "M03-snapshot-write", "entry": "change", "mutable": true, "bytes": [7], "inputs": [0, 9], "expected": {"ok": true, "words": [1, 7, 9, 9], "fault": null}, "final_bytes": [9]},
+    {"id": "M04-refused-store", "entry": "change", "mutable": true, "bytes": [7], "inputs": [0, 256], "expected": {"ok": true, "words": [0, 7, 7, 7], "fault": null}, "final_bytes": [7]},
+    {"id": "M05-read-before-store", "entry": "change", "mutable": true, "bytes": [7], "inputs": [1, 9], "expected": {"ok": false, "words": [], "fault": null}, "final_bytes": [7]},
+    {"id": "M06-post-write-trap", "entry": "after_store", "mutable": true, "bytes": [7], "inputs": [0, 16], "expected": {"ok": false, "words": [], "fault": null}, "final_bytes": [16]},
+    {"id": "M07-post-write-error", "entry": "refusal", "mutable": true, "bytes": [7], "inputs": [0, 9], "expected": {"ok": true, "words": [0, 7, 9, 19], "fault": null}, "final_bytes": [9]},
+    {"id": "M08-error-zero", "entry": "zero_error", "mutable": true, "bytes": [7], "inputs": [0, 9], "expected": {"ok": true, "words": [0, 7, 9, 0], "fault": null}, "final_bytes": [9]},
+    {"id": "M09-readonly-child", "entry": "window", "mutable": true, "bytes": [99, 7, 9, 88], "inputs": [1, 3, 1], "expected": {"ok": true, "words": [9], "fault": null}, "final_bytes": [99, 7, 9, 88]},
+    {"id": "M10-child-trap", "entry": "window", "mutable": true, "bytes": [99, 7, 9, 88], "inputs": [1, 3, 2], "expected": {"ok": false, "words": [], "fault": null}, "final_bytes": [99, 7, 9, 88]},
+    {"id": "M11-whole-reborrow", "entry": "whole", "mutable": true, "bytes": [9], "inputs": [], "expected": {"ok": true, "words": [9], "fault": null}, "final_bytes": [9]},
+    {"id": "M12-positive-zero", "entry": "positive", "mutable": true, "bytes": [0], "inputs": [0], "expected": {"ok": false, "words": [], "fault": null}, "final_bytes": [0]}
+  ]
+}

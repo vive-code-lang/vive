@@ -1,0 +1,44 @@
+module mutable_byte_values;
+pub domain Index=0..18446744073709551615;
+pub domain Byte=0..255;
+pub domain Nibble=0..15;
+pub domain Positive=1..255;
+pub domain Number=0..18446744073709551615;
+pub domain Code=0..31;
+pub sum Change {Refused(Byte,Byte,Code),Changed(Byte,Byte,Byte)}
+store_byte(edit input:Bytes,index:Index,value:Number)->Result[Byte,Code];
+write_then_refuse(edit input:Bytes,index:Index,value:Number)->Result[Byte,Code];
+write_zero_error(edit input:Bytes,index:Index,value:Number)->Result[Byte,Code];
+pub read(edit input:Bytes,index:Index)->Byte {return Byte(input[index]);}
+pub length(edit input:Bytes)->Index {return Index(input.len);}
+pub positive(edit input:Bytes,index:Index)->Positive {return Positive(input[index]);}
+pub change(edit input:Bytes,index:Index,value:Number)->Change {
+  before:=Byte(input[index]);
+  match store_byte(input,index,value) {
+    Ok(n)=>{return Changed(before,Byte(input[index]),n);}
+    Err(e)=>{return Refused(before,Byte(input[index]),e);}
+  }
+}
+pub after_store(edit input:Bytes,index:Index,value:Number)->Result[Nibble,Code] {
+  stored:=store_byte(input,index,value)?;
+  return Ok(Nibble(input[index]));
+}
+pub refusal(edit input:Bytes,index:Index,value:Number)->Change {
+  before:=Byte(input[index]);
+  match write_then_refuse(input,index,value) {
+    Ok(n)=>{return Changed(before,Byte(input[index]),n);}
+    Err(e)=>{return Refused(before,Byte(input[index]),e);}
+  }
+}
+pub zero_error(edit input:Bytes,index:Index,value:Number)->Change {
+  before:=Byte(input[index]);
+  match write_zero_error(input,index,value) {
+    Ok(n)=>{return Changed(before,Byte(input[index]),n);}
+    Err(e)=>{return Refused(before,Byte(input[index]),e);}
+  }
+}
+borrowed(view input:Bytes,index:Index)->Byte {return Byte(input[index]);}
+pub window(edit input:Bytes,first:Index,last:Index,index:Index)->Byte {
+  return borrowed(input[first..last],index);
+}
+pub whole(edit input:Bytes)->Byte {return borrowed(input,Index(0));}
