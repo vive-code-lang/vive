@@ -1,0 +1,45 @@
+# Surface standard modules
+
+These are maintained ordinary Surface programs. They use the same checking,
+module visibility, capabilities and Core lowering as application code.
+
+| Module | Public contracts | Operations |
+| --- | --- | --- |
+| [std.bytes](bytes.vive) | `Count`, `Byte`, explicit `edit Bytes` | `fill`, `reverse` |
+
+`fill` replaces every selected byte and returns the selected length. `reverse`
+reverses the selected bytes and returns that length. Empty inputs return zero;
+a singleton reverse leaves its byte unchanged. Pass an existing half-open window
+to operate on part of the root. Source traps preserve prior effects and publish
+no result. The value for fill must satisfy Byte's 0..255 contract before writes.
+
+```vive
+module example;
+import std.bytes as bytes;
+pub paint(edit input:Bytes,value:bytes.Byte)->bytes.Count {
+  return bytes.fill(input,value);
+}
+pub flip(edit input:Bytes,first:bytes.Count,last:bytes.Count)->bytes.Count {
+  return bytes.reverse(input[first..last]);
+}
+```
+
+The current resolver starts at the entry file's directory. Explicitly copy
+`std/bytes.vive` under that directory and retain it with your project:
+
+```sh
+mkdir -p /path/to/project/std
+cp surface/std/bytes.vive /path/to/project/std/bytes.vive
+./surface/vive check /path/to/project/example.vive
+```
+
+This is a bounded development module, with explicit vendoring rather than an
+implicit search path or package manager. The current mutable module profile
+admits one client and one import-free library. Count uses the existing unsigned
+word transport; it is not a new default numeric type. Readonly arguments gain
+no edit authority. Include the module source in later authoring/deployment costs.
+
+[Independent qualification](../tests/stdlib/bytes/README.md) records the frozen
+answers, exact module bytes, normal tools and actual Core/Reference/native scope.
+Original project licensing applies; preserve the repository's LICENSE and NOTICE
+when redistributing these sources.

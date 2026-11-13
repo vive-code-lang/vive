@@ -5808,6 +5808,24 @@
         "normal_CLI_emissions": 18
       },
       "guide": "surface/tests/libraries/byte-stores/README.md"
+    },
+    "standard_byte_module": {
+      "rule": "Existing S-MODULE-007 / S-LIBRARY-019/020 composition; no new grammar or edition",
+      "source": "surface/std/bytes.vive",
+      "contract": "surface/tests/stdlib/bytes/CONTRACT.md",
+      "corpus": "surface/tests/stdlib/bytes/CASES.json",
+      "guide": "surface/std/README.md",
+      "freeze": "9461883d0",
+      "status": "implemented ordinary Source module; first actual normal two-module runtime passes",
+      "counts": {
+        "manual_histories": 16,
+        "Reference": 32,
+        "native": 64,
+        "commands": 67,
+        "normal_CLI_emissions": 8
+      },
+      "companion_review": "Existing bytes.len/load/store and checked helper windows, ordinary loops/scalar contracts. No Core source/operation/ABI/review-lock change.",
+      "limits": "Explicit entry-rooted vendoring and bounded two-module graph; no global search/package manager, performance/native theorem or whole-agent claim."
     }
   }
 }

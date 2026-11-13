@@ -38,6 +38,10 @@ Closed [copyable records](tests/records/README.md), field bindings and
 compose through checked Core. Compound helper signatures stay Source-only;
 scalar native wrappers retain their ABI. Resource/generic fields remain open.
 
+The first [standard Source byte module](std/README.md) provides checked fill
+and reverse operations, including existing call-local windows. Vendor its
+ordinary source explicitly; no implicit package search is required.
+
 ## Start here
 
 ```sh

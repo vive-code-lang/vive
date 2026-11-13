@@ -1,0 +1,26 @@
+module std.bytes;
+pub domain Count=0..18446744073709551615;
+pub domain Byte=0..255;
+
+pub fill(edit input:Bytes,value:Byte)->Count {
+  n:=Count(input.len);
+  i:Count:=0;
+  while i<n {input[i]=value;i=i+1;}
+  return n;
+}
+
+pub reverse(edit input:Bytes)->Count {
+  n:=Count(input.len);
+  first:Count:=0;
+  last:=n;
+  while first<last {
+    last=last-1;
+    if first<last {
+      saved:=Byte(input[first]);
+      input[first]=Byte(input[last]);
+      input[last]=saved;
+    }
+    first=first+1;
+  }
+  return n;
+}
