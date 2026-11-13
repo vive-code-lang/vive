@@ -1,0 +1,32 @@
+{
+  "schema": "byte-values-normal-tool-plan/1",
+  "classification": "Postimplementation normal tool expectations and separately informed dynamic-index controls; not new preimplementation numerical holdouts",
+  "implementation": "c451e4d64",
+  "api_literals": "../APIS.json",
+  "normal_CLI_commands": 30,
+  "contexts": {
+    "view/window": ["window", "read"],
+    "edit/change": ["change", "store_byte"]
+  },
+  "edit": {
+    "entry": "read",
+    "original_body": "{return Byte(input[index]);}",
+    "replacement_body": "{return Byte(input[0]);}",
+    "API": "edit/read",
+    "case": {"id":"edited-read", "mutable":true, "bytes":[7,9], "inputs":[1], "expected":{"ok":true,"words":[7],"fault":null}, "final_bytes":[7,9]},
+    "original_unedited_value": 9,
+    "stale_code": "E_STALE",
+    "invalid_source_code": "S_UNSUPPORTED"
+  },
+  "informed_dynamic_indices": {
+    "classification": "Two independently stated postimplementation controls from Root, bodies authored separately; original32 histories unchanged",
+    "source": "index-effects.vive",
+    "routes": ["inline", "shared"],
+    "native_profiles": ["O3"],
+    "cases": [
+      {"id":"I01-single-step-before-load", "entry":"step_read", "mutable":true, "bytes":[7], "inputs":[], "expected":{"ok":true,"words":[8],"fault":null}, "final_bytes":[8]},
+      {"id":"I02-step-before-narrow-trap", "entry":"step_narrow", "mutable":true, "bytes":[15], "inputs":[], "expected":{"ok":false,"words":[],"fault":null}, "final_bytes":[16]}
+    ]
+  },
+  "limits": "Normal provider queries may run their required declaration-host dependency build; actual requests and before/after binary identities are recorded. Exactly one edited mutable read replay and two separately informed index cases across both requested routes/O3; no rerun of original32 or new Core baseline/performance/whole-agent claim."
+}

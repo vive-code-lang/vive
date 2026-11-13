@@ -21,8 +21,12 @@ separate (legacy raw diagnostic priority, guessed frame symbol and accidental
 imported TestCase collection); no compiler/API/numerical repair. Captured old
 Core tools retain their own provenance despite later JSON-source merges.
 
-Codex-Byte-Projections owns normal CLI/API/context/edit next, one distinct
-informed edited Reference/native check, then immutable evidence retention. Keep
+Corrected normal tools pass30CLI/56total,20successful declaration-host requests
+with unchanged binary. Exacteditedread1Reference/1nativeO3 and separate informed
+index controls4Reference/4nativeO3 on2cases pass;32originalhistories notrerun.
+Firstproducerprefix31commands/statusrunning/exit1 has an unavailable attempted
+Reference result; cwd/exit-metadata fix is test-only. Five extra ELF retired
+78,040logical/81,920allocatedbytes. Immutable evidence retention is next. Keep
 named Change Refused0/Changed1 width4 and builtin Result Ok0/Err1 width2 distinct;
 edit reads are snapshots and traps do not imply rollback. Root's later provider-
 free CRC32 composition is separate, preserving its old lawful/refusal cohorts.

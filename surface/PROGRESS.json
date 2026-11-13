@@ -610,12 +610,12 @@
       "Broader resource/concurrency/host/native and complete deployment guarantees remain separate gates.",
       "Normal public promotion must use owned Git per-body/interface observations, preserving exact-byte association and selected Git/runtime trust; no custom normal identity algorithm."
     ],
-    "status": "Direct Bytes projections pass first runtime and focused Source/old Words compatibility; normal tools and retention next",
-    "published_checkpoint": "d8f639daff46d8421311a4ed175c3045d3d150b8",
+    "status": "Direct Bytes original runtime/Source/old Words parity and corrected normal tools/informed controls pass; retention next",
+    "published_checkpoint": "1e45a9b0ebf4bf1ff9cb84b1581ad6149bbf0fa1",
     "summary": "Source-owned bounds search composes direct Words projections, unsigned checked arithmetic, while loops, helpers and named outcomes without a provider.",
     "next_design": "surface/PLAN.md",
-    "next": "Qualify normal CLI/API/context/edit with one distinct informed edited Reference/native observation, then immutable release/fresh download/catalog restore and latest docs refresh.",
-    "qualified_code_checkpoint": "0534433a83757b9367205dc06d8c4828dffa35d1",
+    "next": "Retain original32/runtime plus exact old Words parity, first harness/producer failures, corrected30CLI and separate informed edited/index controls via immutable asset/fresh download/catalog restore.",
+    "qualified_code_checkpoint": "c451e4d64",
     "public_inspection_signature_context": {
       "command": "./surface/vive edit inspect FILE --entry NAME --core-library PROVIDER --context",
       "status": "implemented-signature-context-only",
@@ -1978,8 +1978,28 @@
         "Rust_outputs": 0
       },
       "first_failures": "Four test-only failures in first15method run: raw parser/type diagnostic priority, guessed Words-style frame symbol; imported oldTestCase added9methods. Corrected own6+oldWords7 passes; frozen APIs/numerical answers unchanged.",
-      "normal_tools": "next",
-      "retention": "next"
+      "normal_tools": {
+        "producing_base": "1e45a9b0e plus captured packet/producer",
+        "corrected_process_exit": 0,
+        "normal_CLI_commands": 30,
+        "total_commands": 56,
+        "manual_APIs": 19,
+        "expected_refusals": 2,
+        "declaration_host_requests": 20,
+        "declaration_host_exits": 0,
+        "declaration_binary_unchanged": true,
+        "edited_Reference": 1,
+        "edited_native_O3": 1,
+        "informed_dynamic_unique_cases": 2,
+        "informed_dynamic_Reference": 4,
+        "informed_dynamic_native_O3": 4,
+        "extra_retired_ELF": 5,
+        "extra_logical_bytes": 78040,
+        "extra_allocated_bytes": 81920,
+        "first_attempt": "actualexit1; complete30CLI+editedCorecheck prefix31commands; savedstatusrunning; attempted Reference result unavailable/unclassified after Path serialization failure. Producer cwd/int-exit repair only."
+      },
+      "retention": "next",
+      "implementation": "c451e4d64"
     }
   },
   "history": {

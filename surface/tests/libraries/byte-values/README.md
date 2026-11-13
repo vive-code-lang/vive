@@ -51,7 +51,12 @@ python3 surface/tests/libraries/byte-values/runtime.py /tmp/vive-byte-values \
   --head "$(git rev-parse HEAD)"
 ```
 
-Normal CLI/context/edit and immutable evidence retention follow separately.
+[Normal CLI/context/edit](tools/README.md) now passes 30 CLI /56 total commands,
+with 20 successful declaration-host requests and unchanged binary. One exact
+edited read passes Reference/native O3 separately from two informed index-effect
+cases (four Reference/four native O3 across both routes). The first producer
+receipt failure remains separate; no original32 runtime rerun. Immutable evidence
+retention follows.
 Paired D146/C157 records S-LIBRARY-019; existing bytes.load/bytes.len, carriers,
 host ABI, Core source and reviewed lock are unchanged. Captured prebuilt Core
 tools keep their actual identities; newer JSON-source changes do not relabel the

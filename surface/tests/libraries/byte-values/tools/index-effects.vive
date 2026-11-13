@@ -1,0 +1,16 @@
+module byte_index_effects;
+pub domain Index=0..18446744073709551615;
+pub domain Byte=0..255;
+pub domain Nibble=0..15;
+domain Number=0..18446744073709551615;
+domain Code=0..31;
+store_byte(edit input:Bytes,index:Index,value:Number)->Result[Byte,Code];
+step(edit input:Bytes)->Index {
+  before:=Byte(input[0]);
+  match store_byte(input,Index(0),Number(before+1)) {
+    Ok(value)=>{return 0;}
+    Err(code)=>{return 0;}
+  }
+}
+pub step_read(edit input:Bytes)->Byte {return Byte(input[step(input)]);}
+pub step_narrow(edit input:Bytes)->Nibble {return Nibble(input[step(input)]);}

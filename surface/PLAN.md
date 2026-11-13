@@ -14,7 +14,8 @@ frames suffice; no Core source/ABI/lock change is planned.
 
 The first generated Core/Reference/native gate now passes 64/128 over the 32
 manual histories, with exact old Words API/Core compatibility. Codex-Byte-
-Projections owns normal CLI/context/edit next, then immutable evidence retention. Keep exact named
+Projections has qualified normal CLI/context/edit and separate informed index-
+effect controls; immutable evidence retention is next. Keep exact named
 Change versus builtin Result tags separate; failed operations imply no rollback.
 The #377 provider-free search composition is fully retained on Linux and Darwin;
 its sorted-input promise and 16 independent histories remain explicit. Minimum2x
