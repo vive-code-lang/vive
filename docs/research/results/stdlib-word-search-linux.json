@@ -1,0 +1,112 @@
+{
+  "schema": "stdlib-word-search-linux-retained/1",
+  "issue": 395,
+  "input_freeze": "0db93fa4d732a34f15a254bd3a83824af828db56",
+  "implementation": "0f07c72dac055929e7ad658aaa87f88d694b80ee",
+  "producing_base": "0db93fa4d732a34f15a254bd3a83824af828db56 plus captured module/test files; not a clean-commit qualification",
+  "provenance": {
+    "captured_identities": 57,
+    "implementation_match": "All 57 original captured identities match implementation Git blobs, including search, producer, helper, compiler and Reference harness.",
+    "reused_packet": {
+      "path": "surface/tests/algorithms/word-search/CASES.json",
+      "revision": "c269f2a1382e64b73eafaf39dcb7816d66ac4e86",
+      "blob": "cfbcde6e5dcda6aa434ad9b09762d442d500614a",
+      "histories": 16,
+      "classification": "Original independent search literals reused for module integration; lower/upper projections of the same literal indices are additional routes, not new numerical holdouts."
+    },
+    "tools": "Two prebuilt Core tool digests captured; Lake/GCC paths and command argv retained. No fresh Core rebuild."
+  },
+  "invocation": "python3 surface/tests/stdlib/search/check.py /tmp/vive-stdlib-search-395-1113 --lake $VIVE_ROOT/.local/spec-tools/lean-4.19.0-linux/bin/lake --cc gcc",
+  "qualification": {
+    "actual_outer_exit": 0,
+    "saved_status": "passed",
+    "external_command_receipts": 57,
+    "all_command_exits": 0,
+    "normal_call_modes": [
+      "inline",
+      "shared"
+    ],
+    "normal_CLI_emissions": 8,
+    "Core_admissions": 8,
+    "Reference_processes": 8,
+    "native_exports": 8,
+    "GCC_shared_compilations": 16,
+    "Reference": 112,
+    "native_GCC_O0_O3": 224,
+    "reused_bounds": {
+      "underlying_literals": 16,
+      "Reference": 32,
+      "native": 64
+    },
+    "reused_lower_projection": {
+      "Reference": 32,
+      "native": 64
+    },
+    "reused_upper_projection": {
+      "Reference": 32,
+      "native": 64
+    },
+    "new_windows": {
+      "manual_literals": 8,
+      "Reference": 16,
+      "native": 32
+    },
+    "history_policy": "Sixteen pinned original literals reused for bounds and lower/upper scalar projections; eight new manual windows.24 underlying literal histories, not56 independent holdouts or new histories for each route.",
+    "native_evidence": "Every actual native observation is retained, including full raw output words, unchanged complete backing and surrounding canaries, with trap-result sentinels."
+  },
+  "observer_controls": {
+    "actual_exit": 0,
+    "methods": 4,
+    "cases": [
+      "correct literal accepted",
+      "wrong final output word rejected",
+      "write outside selected span rejected",
+      "trap output publication rejected"
+    ],
+    "source_snapshot": {
+      "source": "surface/tests/component/test_word_tape_observer.py",
+      "revision": "0f07c72dac055929e7ad658aaa87f88d694b80ee",
+      "sha256": "727d2de124e38403bf09d131dba4dc6dda80ffc5f1db880caddd8069252f7cf1",
+      "classification": "Separate four actual C controls passed; committed test source snapshot retained after the main run, not an original captured runtime input. TemporaryDirectory C shim sources/libraries were removed."
+    },
+    "cleanup": "TemporaryDirectory removed C shim sources/libraries automatically; no byte total recorded, separate from sixteen search shared libraries.",
+    "classification": "Consumer controls, not extra search histories or original runtime capture identities."
+  },
+  "specification_check": {
+    "actual_exit": 0,
+    "surface_edition": "D151 unchanged",
+    "contracts": 20,
+    "retained_features": 42,
+    "resource_profiles": 24,
+    "reviewed_sources": 807,
+    "candidate_grammar_examples": 15
+  },
+  "precondition": "Selected span sorted by unsigned word order, caller precondition; surrounding unselected words need not be sorted. No sortedness proof/validation scan.",
+  "cleanup": {
+    "status": "retired after producer exited",
+    "shared_libraries": 16,
+    "logical_bytes": 239168,
+    "allocated_bytes": 262144,
+    "Rust_outputs": 0,
+    "retained": "Active shared Core tools/cache; no compiled outputs bundled"
+  },
+  "limits": "Reused sixteen literals plus eight manual window histories; scalar projections/routes do not add independent numerical holdouts. No checked sortedness, new compiler/Core/ABI baseline, fresh Core build, sortedness/native theorem, application/deployment parity, performance/size or whole-agent token win.",
+  "retention": {
+    "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05",
+    "files": 113,
+    "bytes": 1009614,
+    "compressed_bytes": 184703,
+    "sha256": "8e4e2ea627e4979f742340a73d4efb8f4065e88a3322506ba46a55b810abf18b",
+    "asset": "stdlib-word-search-linux-20261113.tar.gz",
+    "tag": "evidence-2026-11-05",
+    "group": "stdlib-word-search-linux",
+    "restore_directory": ".research-cache/evidence/pattern-in-scope/stdlib-word-search-linux-20261113",
+    "upload_exit": 0,
+    "fresh_download_exit": 0,
+    "exact_inventory_verification_exit": 0,
+    "standard_restore_exit": 0,
+    "optimized_saved_reader_exit": 0,
+    "target_reruns": 0,
+    "standard_restore_conditions": "Actual shared checkout catalog restores all113files from release; optimized saved reader exit0, no target rerun."
+  }
+}

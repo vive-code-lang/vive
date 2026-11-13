@@ -2010,5 +2010,15 @@
       "inventory": "docs/artifacts/inventories/source-word-module-dag-linux.json",
       "restore_format": "evidence-cache-v1"
     }
+  ],
+  "stdlib-word-search-linux": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "stdlib-word-search-linux-20261113.tar.gz",
+      "bytes": 1009614,
+      "directory": ".research-cache/evidence/pattern-in-scope/stdlib-word-search-linux-20261113",
+      "inventory": "docs/artifacts/inventories/stdlib-word-search-linux.json",
+      "restore_format": "evidence-cache-v1"
+    }
   ]
 }

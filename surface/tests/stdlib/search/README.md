@@ -42,10 +42,24 @@ These controls are not additional search histories.
 All sixteen owned shared libraries retired after the producer exited:
 239,168 logical / 262,144 allocated bytes. No Rust outputs. Producing base
 `0db93fa4d` plus captured module/test files and prebuilt Core identities is not
-clean-commit or fresh-Core qualification. Raw packet:
-`/tmp/vive-stdlib-search-395-1113` with cleanup and sibling process receipts;
-observer controls use `/tmp/vive-stdlib-search-observer-395-1113.*`.
-Immutable retention is pending.
+clean-commit or fresh-Core qualification. The immutable
+[private release](https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05)
+retains `stdlib-word-search-linux-20261113.tar.gz`: 113 files / 1,009,614 bytes
+(184,703 compressed), SHA256
+`8e4e2ea627e4979f742340a73d4efb8f4065e88a3322506ba46a55b810abf18b`.
+All 57 captured inputs match implementation `0f07c72da`; the historical literals
+remain exact at their pinned Git blob. Full observations, original process/spec/
+observer receipts and cleanup survive. The separate committed observer-control
+test is included as a post-run snapshot, outside the original runtime capture.
+Fresh download, exact member bytes/modes/digests, catalog restore and optimized
+saved inspection exit 0; the saved reader executes no target.
+[Compact retention summary](../../../../docs/research/results/stdlib-word-search-linux.json).
+
+```sh
+python3 scripts/artifacts.py restore stdlib-word-search-linux --from release
+python3 -O .research-cache/evidence/pattern-in-scope/stdlib-word-search-linux-20261113/review_saved.py \
+  .research-cache/evidence/pattern-in-scope/stdlib-word-search-linux-20261113
+```
 
 ```sh
 python3 surface/tests/stdlib/search/check.py /tmp/vive-stdlib-search \
