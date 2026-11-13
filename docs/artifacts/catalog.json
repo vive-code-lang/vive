@@ -1916,5 +1916,16 @@
       "restore_format": "evidence-cache-v1",
       "source_revision": "964a7de40fedea78c6f5d39b721c72e2f7114e9f"
     }
+  ],
+  "be-linux-native-replay": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "be-linux-native-replay-20261113.tar.gz",
+      "bytes": 41736,
+      "directory": ".research-cache/evidence/pattern-in-scope/be-linux-native-replay-20261113",
+      "inventory": "docs/artifacts/inventories/be-linux-native-replay-20261113.json",
+      "restore_format": "evidence-cache-v1",
+      "source_revision": "6952c7f96561ab0174ae8b3a26bb41d18acecfd3"
+    }
   ]
 }

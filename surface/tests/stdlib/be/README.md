@@ -31,6 +31,11 @@ temporary directory and removes its native products on exit.
 python3 surface/tests/stdlib/be/check.py
 ```
 
+The same command passed on Linux x86-64 with a fresh Lean 4.19 Core build.
+Clang 18.1.3 and GCC 13.3 each produced 256 passing native observations from
+the same 64 field and FORM inputs, both Source call modes, and O0/O3. Each run
+also repeated the 128 Reference observations. [Linux build and compiler-specific receipts](https://github.com/vive-code-lang/vive/releases/download/evidence-2026-11-05/be-linux-native-replay-20261113.tar.gz)
+
 ## DefraDB storage
 
 The [storage client](keys.vive) owns key markers, short encodings and width
