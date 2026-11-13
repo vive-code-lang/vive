@@ -100,3 +100,7 @@ python3 -O "$base/backpointer-guard-effects-20261113/review_saved.py" "$base/bac
 
 [Direct-condition follow-up](DIRECT-CONDITIONS.md) compares the compiler change
 on FFmpeg and DefraDB, including the native fallback’s tail at period 64.
+
+The [ordered-copy follow-up](ORDERED-COPY.md) measures the subsequent Core
+transfer on the unchanged Surface program, including two Xeon C compilers,
+compile time, native size and a short-copy regression on Xeon/Clang.

@@ -1949,5 +1949,16 @@
       "restore_format": "evidence-cache-v1",
       "source_revision": "64e31974f85d70f043d9effc722b0f2593749241"
     }
+  ],
+  "guarded-ordered-copy": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "guarded-ordered-copy-20261113.tar.gz",
+      "bytes": 877759,
+      "directory": ".research-cache/evidence/pattern-in-scope/guarded-ordered-copy-20261113",
+      "inventory": "docs/artifacts/inventories/guarded-ordered-copy-20261113.json",
+      "restore_format": "evidence-cache-v1",
+      "source_revision": "8ae5664cb16a5e1e3fd06e8dc7832755a0caaabc"
+    }
   ]
 }

@@ -7,9 +7,9 @@ import Vive.Core.Optimize.Loops.Lanes.Frontier
 
 namespace Vive.Core.Loops.Lanes
 
-/-- A group enters at the source test and rejoins that same test with the
-last completed lap's values. Its span and predicate guards dominate the
-first write. A scalar tail executes the source test and the source body. -/
+/-- A lane plan enters at the source test and resumes it at the first
+    unprocessed iteration. Grouped stores validate their predicates before
+    committing. An ordered transfer leaves its last fitted lap to the source. -/
 structure Plan (p : CheckedProc) where
   private mk ::
   header : Nat
