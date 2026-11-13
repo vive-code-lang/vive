@@ -41,3 +41,6 @@ python3 surface/tests/algorithms/word-search/runtime.py source /tmp/vive-search-
 The receiver captures exact inputs, compiler sources and prebuilt tool identities
 and refuses changes during execution. This finite composition establishes no
 sortedness proof, native theorem, timing/binary-size win or whole-agent token gate.
+
+The [Darwin arm64 qualification](DARWIN.md) runs these same 16 inputs on the
+M5 Max with the local Reference machine and Apple Clang O0/O3.

@@ -1572,5 +1572,16 @@
       "restore_format": "evidence-cache-v1",
       "source_revision": "65f74ddd80ba39e10da1adb6a051922d7d691994"
     }
+  ],
+  "word-search-darwin": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "word-search-darwin-20261113.tar.gz",
+      "bytes": 125990,
+      "directory": ".research-cache/evidence/pattern-in-scope/word-search-darwin-20261113",
+      "inventory": "docs/artifacts/inventories/word-search-darwin-20261113.json",
+      "restore_format": "evidence-cache-v1",
+      "source_revision": "dd060675d4445532a41d7b214eb5137da0928387"
+    }
   ]
 }
