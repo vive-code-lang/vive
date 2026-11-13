@@ -1,0 +1,91 @@
+{
+  "schema": "source-word-module-dag-linux-retained/1",
+  "issue": 394,
+  "input_freeze": "e69ef6263b7c1981a37948b5a0ba3f351fbff365",
+  "refactor": "7e8433d25c649fb678e46b76831800080f6ef378",
+  "implementation": "59a6485a9570cbf7c55888a82d2d0523ef6f830b",
+  "producing_base": "622f88684409848ed3abab7ed83ff88b2d467edb plus captured compiler/test files; not a clean-commit qualification",
+  "provenance": {
+    "compiler_identities": 49,
+    "fixture_identities": 8,
+    "implementation_match": "All 57 captured compiler/fixture identities match implementation Git blobs. README was added after the run and is not among captured inputs.",
+    "reference_harness": {
+      "path": "surface/tests/libraries/word-spans/SpanReference.lean",
+      "sha256": "1853682e7b96ed7a7ed310a75b35905779d2fb79ee8ce2eb4a103b6603efa0ec",
+      "match": "Saved copied harness equals implementation Git bytes; its digest is not an original report input identity."
+    },
+    "tools": "Captured prebuilt Core tools, Lake and GCC identities; no fresh newer Core rebuild."
+  },
+  "invocation": "python3 surface/tests/libraries/word-spans/module-dag/runtime.py /tmp/vive-word-dag-runtime-394-1113 --head 622f88684409848ed3abab7ed83ff88b2d467edb",
+  "qualification": {
+    "actual_outer_exit": 0,
+    "saved_status": "passed",
+    "commands": 75,
+    "all_command_exits": 0,
+    "original_manual_histories": 14,
+    "Reference": 28,
+    "native_GCC_O0_O3": 56,
+    "normal_CLI_emissions": 8,
+    "normal_call_modes": [
+      "inline",
+      "shared"
+    ],
+    "capability": "One readonly Words root with existing checked relative-window frames; unchanged complete backing and trap-output sentinels."
+  },
+  "source_checks": {
+    "original_pre_freeze_reserved_name_exit": 2,
+    "original_pre_freeze_reserved_name_code": "S_SYNTAX",
+    "corrected_old_admission_exit": 2,
+    "corrected_old_admission_code": "S_VIEW",
+    "first_focused_suite_methods": 41,
+    "first_focused_suite_exit": 1,
+    "first_failure": "Malformed forwarding actor pub alias=cell.pick; omitted () and reached S_SYNTAX instead of intended S_VIEW. Corrected only that actor.",
+    "final_focused_methods_per_mode": 42,
+    "final_normal_exit": 0,
+    "final_optimized_exit": 0,
+    "method_limits": "Composite focused suites include earlier Bytes DAG/provider-window/Words-alias gates; do not call all 42 new independent word histories.",
+    "unit_methods": 81,
+    "unit_exit": 0
+  },
+  "specs": {
+    "first_write_exit": 1,
+    "diagnostic_exit": 1,
+    "first_failure": "Checkpoint specification edition disagreed with manifest; original write/diagnostic failures retained. Aligning checkpoint restored generation/check without weakening validation.",
+    "final_write_exit": 0,
+    "check_exit": 0,
+    "runtime_write_exit": 0,
+    "edition": "D151/C162",
+    "contracts": 20,
+    "retained_features": 42,
+    "resource_profiles": 24,
+    "reviewed_sources": 807,
+    "candidate_grammar_examples": 15,
+    "Core_source_lock_change": false
+  },
+  "cleanup": {
+    "retired_ELF": 16,
+    "logical_bytes": 252288,
+    "allocated_bytes": 262144,
+    "Rust_outputs": 0,
+    "retained": "Active shared Core tools/cache; no compiled output bundled"
+  },
+  "limits": "Finite readonly Source word-window module DAGs within existing budgets. Provider/forwarding topology separate; no count/Words, mutable/stored/escaping view, record/resource/host/Bytes mixture, package search, public edit qualification, fresh Core build, native theorem, performance/deployment or minimum whole-agent cost claim.",
+  "retention": {
+    "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05",
+    "files": 165,
+    "bytes": 928110,
+    "compressed_bytes": 187753,
+    "sha256": "d7b30a0a33c709fc73a53e7f9796e9bdde3e9bc66a960f2e132dc6f9e9210d02",
+    "asset": "source-word-module-dag-linux-20261113.tar.gz",
+    "tag": "evidence-2026-11-05",
+    "group": "source-word-module-dag-linux",
+    "restore_directory": ".research-cache/evidence/pattern-in-scope/source-word-module-dag-linux-20261113",
+    "upload_exit": 0,
+    "fresh_download_exit": 0,
+    "exact_inventory_verification_exit": 0,
+    "standard_restore_exit": 0,
+    "optimized_saved_reader_exit": 0,
+    "target_reruns": 0,
+    "standard_restore_conditions": "Actual shared checkout catalog restores all165files from release; optimized saved reader exit0, no target rerun."
+  }
+}

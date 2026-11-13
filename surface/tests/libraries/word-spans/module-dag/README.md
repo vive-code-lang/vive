@@ -45,9 +45,24 @@ python3 surface/tests/libraries/word-spans/module-dag/runtime.py /tmp/vive-word-
   --head "$(git rev-parse HEAD)"
 ```
 
-Use unused output and stable HEAD/compiler/inputs/tools. Raw packet:
-`/tmp/vive-word-dag-runtime-394-1113` plus sibling receipts; Source/spec checks
-use `/tmp/vive-word-dag-394-*`. Immutable retention is pending. Public edit
-qualification, broader integration, native refinement, performance/deployment
+Use unused output and stable HEAD/compiler/inputs/tools. The immutable
+[private release](https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05)
+retains `source-word-module-dag-linux-20261113.tar.gz`: 165 files / 928,110 bytes
+(187,753 compressed), SHA256
+`d7b30a0a33c709fc73a53e7f9796e9bdde3e9bc66a960f2e132dc6f9e9210d02`.
+All 49 compiler and eight fixture identities match feature `59a6485a9`; the
+copied Reference harness also matches its committed bytes. Frozen inputs remain
+exact. Original Source/spec failures, full outputs and cleanup receipts survive.
+Fresh download, exact member bytes/modes/digests, catalog restore and optimized
+saved inspection exit 0; the saved reader executes no target.
+[Compact retention summary](../../../../../docs/research/results/source-word-module-dag-linux.json).
+
+```sh
+python3 scripts/artifacts.py restore source-word-module-dag-linux --from release
+python3 -O .research-cache/evidence/pattern-in-scope/source-word-module-dag-linux-20261113/review_saved.py \
+  .research-cache/evidence/pattern-in-scope/source-word-module-dag-linux-20261113
+```
+
+Public edit qualification, broader integration, native refinement, performance/deployment
 and minimum whole-agent cost gates remain separate. Structural metadata checks
 do not authenticate source omitted from invented Python objects.
