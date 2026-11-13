@@ -5,7 +5,27 @@ Continue autonomously on `main`; no owner pause. Read root/Surface `AGENTS.md`,
 [PROGRESS.json](PROGRESS.json). Keep small Conventional Commits and real independent
 behavior/full-flow checks. Coordinate shared HEAD and overlapping paths.
 
-## Current checkpoint: counted readonly Words (#399)
+## Active work: Core UTF-8 connector (#401)
+
+Frozen `1e1b1e4b9`:33 independent RFC3629 whole-root and six window histories;
+Boolean projection explicitly reuses the33. Reuse actual Core utf8_validate,
+preserve success byte length and ordinary error prefix/continuation ordinal,
+including error0 truncation. No duplicate decoder/Core changes planned. Read
+`surface/tests/libraries/utf8/CONTRACT.md`; Source/Core/Reference/native runtime
+is next. Do not claim this new packet already executed.
+
+Completed #399 counted readonly Words (`a7cce20df`) and #400 ordinary std.words
+(`2cfcece40`) are pushed. Their separate release summaries retain191/181files,
+verified isolated restore/saved readers exit0 and all original failures. Native
+outputs retired:439920+358896logical/458752+393216allocated; no Rust builds or
+owned caches. Core shared.lake remains active. Wider Source suite first exits1
+on four independently reproduced stale expectations; after test-only correction
+`8779435bc`,1902 methods pass at exit0. Focused reconciliation26normal/-O passes.
+See component/RECONCILIATION-20261113.md. Site build/check exit0:991pages172987links;
+static paths/selected token contrast only. D154/C165 check passes; no new reader
+or native correctness claim. Continue autonomously, no pause or runtime guard.
+
+## Completed: counted readonly Words (#399)
 
 The normal Source profile now composes existing count loops with readonly Words
 in standalone modules and complete all-Source DAGs. One readonly root per

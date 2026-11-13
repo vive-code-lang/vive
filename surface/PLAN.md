@@ -4,6 +4,19 @@ This is the active Surface plan consolidated from the original brief, later owne
 
 ## Current checkpoint and immediate priority
 
+Next [existing Core UTF-8 validation](tests/libraries/utf8/CONTRACT.md) (#401)
+uses the established readonly byte-provider bridge, preserving ordinary error
+prefix and continuation ordinal, including zero. Freeze1e1b1e4b9 has33 manual
+whole-root/six window histories; Boolean projection reuses the33. Execute both
+normal routes through actual Core/Reference/native before any qualification claim.
+Avoid duplicating Core's decoder or widening string ownership/Unicode guarantees.
+
+[std.words](std/README.md) (#400) delivers ordinary checked total, equality count
+and first-match lookup;24 manual cases pass48Ref/96native in85commands. Distinct
+release retention is verified. Combined1902Source component methods now pass
+following explicit reconciliation of four pre-existing stale expectations; no
+production behavior rollback. Minimum whole-agent2x remains open.
+
 [Counted readonly Words](tests/count-iteration/words/README.md) (#399) now compose
 with complete all-Source standalone/helper-window graphs under S-ITER-003.
 Twenty manual histories pass40Reference/80native in98commands;57focused normal/-O
@@ -42,6 +55,24 @@ ABI are not granted by this record module rule. Broad resources/concurrency,
 native refinement, production compiler/deployment and complete minimum 2×
 whole-agent gate remain open. Check focused changes promptly and broaden at
 stable integrated checkpoints, preserving all original failures and source pins.
+
+### Current Core dependencies
+
+Core is ahead of Surface in several mechanisms; avoid treating all unfinished
+Surface features as Core blockers. Inspect and qualify the exact interface for
+each slice rather than assuming a model or library implies its native guarantee.
+
+| Can progress in Surface now | Needs joint Core/interface/runtime work |
+| --- | --- |
+| Syntax, local inference, diagnostics, editor context and complete agent-cost tests | Final runtime/linking/deployment size and matched application performance |
+| Existing generic collection operations and bounded Source instantiation | New layouts, calling-convention guarantees or specialization contracts |
+| More synchronous owner/duty/protocol profiles | General async operation states, cancellation and actual OS adapters |
+| Pure copyable record adapters and entry guards | Public native layout/ABI review and unsupported transport shapes |
+| Basic syntax/lowering against existing channels, workers and joins | Broader structured-concurrency semantics and runtime integration |
+| Existing Core byte/text algorithms, including the UTF-8 connector | Missing primitives or defects demonstrated by independent integration tests |
+
+These are work dependencies, not additional delivered Surface guarantees. Keep
+Surface implementation moving while specific joint requests are coordinated.
 
 ### Retained November 12 checkpoint
 

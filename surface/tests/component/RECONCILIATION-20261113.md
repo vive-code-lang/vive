@@ -19,6 +19,7 @@ counted-Word admission. Original frozen fixture files remain unchanged.
 The four updated modules pass26 methods in normal and optimized Python. Original
 broad/control failures are saved in `/tmp/vive-word-composition-stable-components.log`
 and `/tmp/vive-word-stale-baseline.log`; focused passes in
-`/tmp/vive-stale-test-reconciliation{,-optimized}.log`. The broader rerun is
-recorded separately. These are test maintenance, not new language admission,
+`/tmp/vive-stale-test-reconciliation{,-optimized}.log`. The broader rerun exits0 with all1902methods passing in239.936seconds;
+its separate log is `/tmp/vive-word-composition-stable-components-second.log`
+and its saved outer status is the adjacent `.exit` file. These are test maintenance, not new language admission,
 Core/native qualification or a new interpretation of old successful receipts.

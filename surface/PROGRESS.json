@@ -2,7 +2,7 @@
   "schema_version": 2,
   "layer": "Surface",
   "owner": "Shahzad team",
-  "phase": "s4-counted-readonly-word-spans",
+  "phase": "s4-existing-core-utf8-connector",
   "implementation_status": "scalar-0-development-subset",
   "implemented_surface_features": [
     "bounded nonnegative nominal domains and Bool",
@@ -616,11 +616,11 @@
       "Broader resource/concurrency/host/native and complete deployment guarantees remain separate gates.",
       "Normal public promotion must use owned Git per-body/interface observations, preserving exact-byte association and selected Git/runtime trust; no custom normal identity algorithm."
     ],
-    "status": "count/Words Source and first real runtime pass; retention pending; continue implementation",
+    "status": "Core UTF8 connector #401 frozen, runtime next;399/400 qualified and retained",
     "published_checkpoint": "867033063",
     "summary": "S-ITER-003 normal readonly word counts:20 manual histories40Reference80native98commands28retired;57focused normal/-O and81units;D154/C165, no Core/ABI change",
     "next_design": "surface/PLAN.md",
-    "next": "Retain raw receipts at stable checkpoint, then continue ordinary Source algorithms with independent tests and honest full-source costs",
+    "next": "Execute frozen readonly UTF8 provider bridge, preserve both ordinary payloads/error0 and trap nonpublication; no decoder duplication",
     "qualified_code_checkpoint": "dab143457",
     "public_inspection_signature_context": {
       "command": "./surface/vive edit inspect FILE --entry NAME --core-library PROVIDER --context",
@@ -1030,7 +1030,7 @@
       "post_review_methods_per_mode": 3,
       "maintained_methods_per_mode": 12
     },
-    "execution_status": "No active runtime guard; autonomous work authorized",
+    "execution_status": "No active guarded qualification; resume autonomously",
     "resume_authorization": "User Continue received November12",
     "count_opaque": {
       "issue": "https://github.com/vive-code-lang/vive/issues/330",
@@ -2439,8 +2439,51 @@
       "focused_normal": 57,
       "focused_optimized": 57,
       "units": 81,
-      "retention": "pending",
-      "limits": "Captured working compiler at fixture HEAD and existing Core tools; not clean-commit/fresh-Core qualification. Providers/forwarding/records/owners/host/Bytes excluded; no native theorem or whole-agent gain."
+      "retention": "55fff90f6:191releasefiles,isolatedrestore/savedreader0",
+      "limits": "Captured working compiler at fixture HEAD and existing Core tools; not clean-commit/fresh-Core qualification. Providers/forwarding/records/owners/host/Bytes excluded; no native theorem or whole-agent gain.",
+      "evidence": "docs/research/results/counted-readonly-words-linux.json"
+    },
+    "word_traversal_library": {
+      "issue": 400,
+      "implementation": "2cfcece40",
+      "freeze": "fb5a4c8a9",
+      "reference": 48,
+      "native": 96,
+      "commands": 85,
+      "manual_histories": 24,
+      "source_normal": 3,
+      "source_optimized": 3,
+      "retired": 24,
+      "retired_logical": 358896,
+      "retired_allocated": 393216,
+      "evidence": "docs/research/results/stdlib-words-linux.json",
+      "retention": "c865660b2:181files,isolatedrestore/read0",
+      "limits": "First bareMissing source failure preserved. No compiler/Core/ABI/edition/performance/whole-agent claim."
+    },
+    "utf8_connector": {
+      "issue": 401,
+      "freeze": "1e1b1e4b9",
+      "contract": "surface/tests/libraries/utf8/CONTRACT.md",
+      "status": "frozen;runtime unrun",
+      "manual_whole_root": 33,
+      "manual_windows": 6,
+      "reused_bool_projection": 33,
+      "provider": "core/std/utf8.vive:utf8_validate",
+      "provider_revision": "456c5f34233272603682a0841a7f4a7317a10857"
+    },
+    "latest_source_checkpoint": {
+      "first_component_exit": 1,
+      "first_component_tests": 1902,
+      "first_failures": 4,
+      "prior_compiler_control_failures": 4,
+      "corrected_component_exit": 0,
+      "corrected_component_tests": 1902,
+      "focused_reconciliation_normal": 26,
+      "focused_reconciliation_optimized": 26,
+      "site_build_exit": 0,
+      "site_check_exit": 0,
+      "site_pages": 991,
+      "site_links": 172987
     }
   },
   "history": {

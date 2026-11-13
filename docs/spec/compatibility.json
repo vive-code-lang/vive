@@ -4961,7 +4961,9 @@
         "companion_review": "Existing Core span operations, count lowering, checked frames and word ABI; no Core source or lock change.",
         "limits": "Source-only standalone or complete rooted DAG, one readonly root per function; no Bytes/record/resource/host/prototype/forwarding or stored/escaping carrier grant. No whole-agent cost or native theorem.",
         "guide": "surface/tests/count-iteration/words/README.md",
-        "adoption": "surface/tests/count-iteration/words/ADOPTION.json"
+        "adoption": "surface/tests/count-iteration/words/ADOPTION.json",
+        "evidence": "docs/research/results/counted-readonly-words-linux.json",
+        "retention": "191files;verified download/isolatedrestore/savedreader0;firstfailures retained"
       }
     },
     "resource_count_composition": {
