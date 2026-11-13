@@ -6,7 +6,18 @@ when present, and `active_work` in [PROGRESS.json](PROGRESS.json). Preserve peer
 coordinate overlapping Core work. Completed history is retained in Git and the
 [history index](history/README.md), rather than repeated as stale next steps here.
 
-## Current checkpoint — two-module Words windows
+## Next implementation — whole-root Words forwarding
+
+#373 module evidence is retained:530 exact release members and optimized saved
+inspection pass. Implementationf3b830505 and normal toolsa527e35e7 remain the
+qualified checkpoint; pairedD142/C153. #374 contract388facc09 and input freeze
+30c4e245e select existing static aliases to direct public defined Words/view
+functions, exact literal bindings/order and an unbound root. Exactly two modules,
+no windows anywhere; keep window-forwarding refusal unchanged. Root authors
+Source/explicit/negative bodies after the independent freeze, then compiler.
+All #374 target execution is unrun; no pause or runtime guard is active.
+
+## Completed module checkpoint
 
 #372 helper qualification is retained:955 release members restore with exact
 bytes/modes/digests and optimized saved inspection; see
@@ -19,8 +30,7 @@ the independent input/API/refusal freeze. The two-file authority change passes24
 reused tapes; no new numerical holdouts or Core baseline run. Held0d27992d9 plus
 the retained patch.36 executables retired586120 logical bytes. Eight Source methods pass normal/-O,64adjacent and81unit pass normally;
 pairedD142/C153 passes. Normal tools pass4histories/15CLI atf3b830505 without first failure or
-post-edit runtime. Implementationf3b830505 is published; evidence retention and
-local documentation refresh are next.
+post-edit runtime. Implementationf3b830505 is published; evidence retention is complete. Local documentation refresh is next.
 No pause or qualification guard is active. Continue implementation.
 
 ## Completed helper checkpoint

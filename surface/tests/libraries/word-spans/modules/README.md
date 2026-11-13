@@ -43,6 +43,7 @@ actors and original/current metadata defects. Sixty-four adjacent methods and
 eighty-one units pass normally. Paired draft142 / contract153 passes generation
 and static checks. [Normal tool/edit histories](tools/README.md) pass four cases/
 fifteen CLI calls at `f3b830505` with their saved packet/producer; no post-edit
-runtime. Durable evidence and whole-agent costs remain separate follow-ups.
+runtime. [Retained evidence](EVIDENCE.md) restores 530 exact members with saved
+inspection; whole-agent costs remain separate.
 Finite integration proves no Fault finalization,
 general lifetime/native theorem, deployment-size or performance improvement.

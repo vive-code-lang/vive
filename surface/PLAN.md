@@ -2198,6 +2198,9 @@ tool histories pass. Its955-member helper evidence is retained. The [two-module 
 now passes finite runtime and Source/spec gates using explicit wrappers, complete
 original/current authority and unchanged provider/helper lowering. Whole-root
 imports remain controls; no new numerical holdouts/Core baseline are claimed.
-Next qualify normal module tool/edit histories and retain receipts, then continue
-the remaining S2/S5 implementation plan. Local source counts and reused
+Normal module tools and530-member evidence now pass their separate gates.
+Next implement [whole-root Words forwarding](tests/libraries/word-spans/forwarding/CONTRACT.md)
+using existing static syntax, an unbound readonly root, exact target contracts and
+complete current authority. Window-bearing graphs stay excluded until a separate
+composition gate. Continue the remaining S2/S5 plan after this bounded slice. Local source counts and reused
 effects do not establish minimum whole-agent efficiency or deployment performance.

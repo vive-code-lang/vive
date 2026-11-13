@@ -606,11 +606,11 @@
       "Broader resource/concurrency/host/native and complete deployment guarantees remain separate gates.",
       "Normal public promotion must use owned Git per-body/interface observations, preserving exact-byte association and selected Git/runtime trust; no custom normal identity algorithm."
     ],
-    "status": "Two-module Words window implementation, runtime, Source/spec and normal editor gates pass",
+    "status": "Word windows/helpers/modules fully retained; whole-root Words forwarding inputs frozen",
     "published_checkpoint": "f3b8305052ae1a273e4941077028b6c83db3aa6d",
     "summary": "Readonly helper frames preserve nested windows, argument order, parent reuse and copyable output widths without new Core operations.",
     "next_design": "surface/PLAN.md",
-    "next": "Retain module qualification and refresh local docs, then advance bounded Words forwarding if the separate intake supports it.",
+    "next": "Author #374 alias/explicit/provider-free/nominal bodies and negative actors from frozen inputs, then implement guarded whole-root forwarding.",
     "qualified_code_checkpoint": "f3b830505",
     "public_inspection_signature_context": {
       "command": "./surface/vive edit inspect FILE --entry NAME --core-library PROVIDER --context",
@@ -1797,7 +1797,16 @@
         "cli_commands": 15,
         "post_edit_runtime": 0,
         "first_failure": null
-      }
+      },
+      "restore_group": "word-window-module-effects",
+      "restored_members": 530
+    },
+    "word_forwarding": {
+      "issue": 374,
+      "contract": "388facc09",
+      "input_freeze": "30c4e245e",
+      "status": "independent alias/signature/API/reuse/refusal policy frozen; Source algorithms and compiler unimplemented",
+      "limits": "Exactly two normal modules; no windows anywhere, root unbound, direct public defined target; existing window-forwarding refusal unchanged."
     }
   },
   "history": {
