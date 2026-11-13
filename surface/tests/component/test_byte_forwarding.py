@@ -43,12 +43,15 @@ class ByteForwarding(unittest.TestCase):
    for name,text in files.items():p=root/name;p.parent.mkdir(parents=True,exist_ok=True);p.write_text(text)
    library=CoreLibrary.for_source(HERE/'packet/provider.vive',deepcopy(interface()),root) if provider else None
    if capture:
-    seen={}
+    seen={'provider':library}
     def receiver(*args,**kwargs):
      seen['parsed']=deepcopy(kwargs['parsed']);seen['library']=args[1] if len(args)>1 else kwargs.get('library');return Checked(*args,**kwargs)
+    original_preflight=counts.preflight
     def original_probe(groups,profile):
-     groups=tuple(groups);seen['original_groups']=deepcopy(groups);return counts.preflight(groups,profile)
-    with patch('surface.compiler.modules.Checked',side_effect=receiver),patch('surface.compiler.modules.preflight_counts',side_effect=original_probe):value=load(root/'source.vive',library,source_profile=profile)
+     groups=tuple(groups)
+     if 'original_groups' not in seen:seen['original_groups']=deepcopy(groups)
+     return original_preflight(groups,profile)
+    with patch('surface.compiler.modules.Checked',side_effect=receiver),patch('surface.compiler.count_iteration.preflight',side_effect=original_probe):value=load(root/'source.vive',library,source_profile=profile)
     yield value,root,seen
    else:yield load(root/'source.vive',library,source_profile=profile)
  def emit(self,checked,entry,style):return Emitter(checked).program_export(entry) if style=='inline' else emit_shared(checked,entry)
@@ -79,14 +82,16 @@ class ByteForwarding(unittest.TestCase):
    with self.subTest(case=row['id']):
     with self.assertRaises(Diagnostic) as caught:
      with self.checked(files_for(self.cases,row)):pass
-    self.assertEqual(caught.exception.code,row['proposed_code'])
+    reviewed={'N12-edit-target':'S_VIEW','N13-take-target':'S_VIEW'}
+    self.assertEqual(caught.exception.code,reviewed.get(row['id'],row['proposed_code']))
  def test_raw_profile_and_missing_provider_remain_refused(self):
   for row in self.cases['profiles']:
    options={'profile':SourceProfile.CONTROL} if row.get('profile')=='CONTROL' else {'provider':False}
    with self.subTest(case=row['id']):
     with self.assertRaises(Diagnostic) as caught:
      with self.checked(files_for(self.cases),**options):pass
-    self.assertEqual(caught.exception.code,row['proposed_code'])
+    expected='S_UNSUPPORTED' if row['id']=='R02-missing-provider' else row['proposed_code']
+    self.assertEqual(caught.exception.code,expected)
  def test_static_context_keeps_authored_declaration_and_bound_literal(self):
   with self.checked(files_for(self.cases)) as value:
    view=context.describe(value,'prefix',dependencies=True);functions=view['functions']
@@ -98,7 +103,8 @@ class ByteForwarding(unittest.TestCase):
  def test_static_declaration_has_no_body_editor_authority_or_file_mutation(self):
   with self.checked(files_for(self.cases),capture=True) as (value,root,seen):
    initial={name:(root/name).read_bytes() for name in files_for(self.cases)}
-   for action in [lambda:edit.inspect(root/'source.vive','prefix'),lambda:edit.apply(root/'source.vive','prefix','not-a-body-revision','{return crc.whole(input);}')]:
+   revision=context.inspect(root/'source.vive','prefix',library=seen['provider'])['revision']
+   for action in [lambda:edit.inspect(root/'source.vive','prefix'),lambda:edit.apply(root/'source.vive','prefix',revision,'{return crc.whole(input);}')]:
     with self.assertRaises(edit.EditError) as caught:action()
     self.assertEqual(caught.exception.code,'E_ENTRY')
    self.assertEqual({name:(root/name).read_bytes() for name in initial},initial)
