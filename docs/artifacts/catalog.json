@@ -1691,5 +1691,16 @@
       "restore_format": "evidence-cache-v1",
       "source_revision": "ef26553f4d2dc9862e776600d718b6846a7180ac"
     }
+  ],
+  "grouped-views-darwin": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "grouped-views-darwin-20261113.tar.gz",
+      "bytes": 987704,
+      "directory": ".research-cache/evidence/pattern-in-scope/grouped-views-darwin-20261113",
+      "inventory": "docs/artifacts/inventories/grouped-views-darwin-20261113.json",
+      "restore_format": "evidence-cache-v1",
+      "source_revision": "a9d0c76e718520665ab43af43a8400b17844aea9"
+    }
   ]
 }
