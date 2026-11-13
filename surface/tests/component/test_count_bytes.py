@@ -246,7 +246,13 @@ class CountBytes(unittest.TestCase):
             row = next(row for row in original['cases'] if row['id'] == name)
             with self.subTest(historical=name):
                 self.assertEqual(row['expected'], {'status': 'rejected', 'code': 'S_VIEW'})
-                self.refused('S_VIEW', lambda: source_group(row['files']))
+                if name == 'builtin-Words-unused-helper':
+                    # #399 explicitly adopts this old normal-only refusal.
+                    source_group(row['files'])
+                    self.refused('S_UNSUPPORTED', lambda: source_group(
+                        row['files'], profile=SourceProfile.CONTROL))
+                else:
+                    self.refused('S_VIEW', lambda: source_group(row['files']))
 
     def test_existing_scalar_host_nominal_and_resource_profiles_remain(self):
         packet = json.loads((OLD / 'cases.json').read_text())

@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.153 / contract 164.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.154 / contract 165.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 The [captured-root ordering composition](../tests/host-ordering/captured/README.md) additionally replays those
@@ -531,7 +531,7 @@ The complete source graph, including unused imports/functions, is checked before
 special-profile dispatch or projection expansion. Failure scopes require the
 bounded standalone resource composition in S-ITER-002 and S-OWNER-012; a graph
 without a declared resource family rejects with `S_SCOPE`. Builtin Words
-remain excluded with `S_VIEW`. Builtin Bytes MAY compose with this statement
+compose only under S-ITER-003. Builtin Bytes MAY compose with this statement
 only in one standalone, completely parsed, owner-free Source module under
 S-LIBRARY-003. Its complete public/import/projection authority MUST be present;
 Source imports, resources, host roots and projection groups reject. Every
@@ -553,6 +553,34 @@ uses the explicitly recorded 16 MiB compiler-thread stack setting; default-stack
 compilation remains unqualified. Earlier receipts and failures retain their own
 pins. That historical receipt does not qualify the later owner/count extension.
 No token, speed, deployment-size or native-theorem claim follows.
+
+<a id="s-iter-003"></a>
+**S-ITER-003 - Counted readonly word spans.** The normal Source profile MAY
+combine S-ITER-001 with one explicit readonly builtin Words root per function,
+in a standalone module or the complete all-Source graph of S-MODULE-011.
+Every function MUST have an actual Source body. Original parsed authority and
+reconstructed Linked partitions MUST cover every declaration, including unused
+functions and type-only dependencies. Missing authority or cached approval flags
+MUST NOT grant admission. Forwarding, Core prototypes/targets, operation units,
+records, resources, host roots, Bytes mixtures and projection groups remain
+outside this intersection. Words MAY occur only as a bare incoming readonly
+parameter; returned, nested or stored carriers remain excluded.
+
+Count endpoints retain their exact zero-based nominal domain, captured value,
+immutable induction binding and dedicated latch. The body is checked even at
+zero. Reads retain explicit numeric conversion and checked index guards; no
+relationship between endpoint and span length is inferred. A too-large endpoint
+can trap on a reached read, while an earlier return or break can exit safely.
+Source helper windows retain checked half-open geometry, relative indices and
+parent restoration. No mutation, rollback, provider grant, automatic vectorization
+or endpoint-proportional unrolling is introduced.
+
+The [independent contract](../tests/count-iteration/words/CONTRACT.md) freezes
+literal success/failure histories before implementation. Its finite execution
+and earlier count/word-window qualifications remain distinct. Existing Core
+span operations, frame checks and word ABI suffice; the companion requires no
+Core source or reviewed-lock change. No full-range execution, termination,
+native-correctness theorem or whole-agent token gain follows.
 
 <a id="s-iter-002"></a>
 **S-ITER-002 - Count loops preserve synchronous owner custody.** The first
@@ -2854,7 +2882,7 @@ identities and private visibility. Structural validation does not authenticate
 source omitted from invented Python objects.
 
 Provider-bound and forwarding window profiles retain their separate topology.
-This rule adds no count/Words loops, mutable/stored/escaping word views,
+Count/Words composition requires S-ITER-003. This rule adds no mutable/stored/escaping word views,
 Bytes/host/record/resource mixture or implicit package search. Relative window
 coordinates, argument order, parent restoration, trap cleanup and unchanged
 backing memory use the existing checked Core frames. The

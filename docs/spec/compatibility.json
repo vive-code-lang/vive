@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.153",
+  "edition": "0.1-draft.154",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 164,
+  "contract_revision": 165,
   "core_reviewed_commit": "48ee9ea173ce7321427f14081b182f074b37d02d",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -4920,7 +4920,7 @@
       "correction": "surface/tests/count-iteration/corrections.json",
       "contract": "surface/tests/count-iteration/CONTRACT.md",
       "scope": "Normal scalar and read-only-host serial zero-based half-open count loops; captured guarded endpoint, deferred exact nominal zero-domain, immutable binding identity, dedicated continue latch; zero-trip bodies fully checked and conservative returns.",
-      "limits": "Initial scalar/host cohort retains its recorded exclusions and pins. Later owner/count and standalone owner-free Bytes intersections have separate contracts/evidence; Words, generic iterators, host-storage bound/purity, unrolling, parallelism and a native theorem remain excluded. Efficiency gates stay open.",
+      "limits": "Initial scalar/host cohort retains its recorded exclusions and pins. Later owner/count and standalone owner-free Bytes intersections have separate contracts/evidence; Provider-backed Words, generic iterators, host-storage bound/purity, unrolling, parallelism and a native theorem remain excluded. Efficiency gates stay open.",
       "companion_review": "Existing checked Core slots, branches, comparisons, word addition and domain guards suffice; no Core code, ABI or reviewed-source change.",
       "runtime_evidence": "docs/research/results/surface-count-iteration/summary.json",
       "runtime": "60 histories; 240 Reference/480 native observations;80 Rust builds;37 refusals;Source9c49a7393/actualCore0e10d74fa; explicit RUST_MIN_STACK=16777216. Earlier receipts/failures retain their own pins.",
@@ -4951,6 +4951,17 @@
           "scope": "Reused U02 history, actual edited path; separate from full runtime and its first diagnostic-placement failure.",
           "evidence": "surface/tests/count-iteration/bytes/normal-tools/results/summary.json"
         }
+      },
+      "word_composition": {
+        "rule": "S-ITER-003",
+        "contract": "surface/tests/count-iteration/words/CONTRACT.md",
+        "corpus": "surface/tests/count-iteration/words/CASES.json",
+        "freeze": "b6f0386d77c3693bccb376527536efb592316309",
+        "status": "First actual runtime exit0/reportpassed:20 literals,40Reference/80native,98commands,28retired; focused Source normal/-O gates",
+        "companion_review": "Existing Core span operations, count lowering, checked frames and word ABI; no Core source or lock change.",
+        "limits": "Source-only standalone or complete rooted DAG, one readonly root per function; no Bytes/record/resource/host/prototype/forwarding or stored/escaping carrier grant. No whole-agent cost or native theorem.",
+        "guide": "surface/tests/count-iteration/words/README.md",
+        "adoption": "surface/tests/count-iteration/words/ADOPTION.json"
       }
     },
     "resource_count_composition": {
@@ -5898,7 +5909,7 @@
       "freeze": "e69ef6263b7c1981a37948b5a0ba3f351fbff365",
       "status": "first actual runtime exit0/reportpassed;42focused normal/-O and81units pass",
       "companion_review": "Existing Core span frames/source/ABI/operations and review lock unchanged. Shared structural DAG validation; carrier/capability admission remains separate.",
-      "limits": "Source-only readonly single-root windows; no provider/forwarding graph widening, count/Words, mutable/stored view, mixed carrier/resource/record/host, package search, native theorem or cost grant.",
+      "limits": "Source-only readonly single-root windows; counted composition separately requires S-ITER-003; no provider/forwarding graph widening, mutable/stored view, mixed carrier/resource/record/host, package search, native theorem or cost grant.",
       "guide": "surface/tests/libraries/word-spans/module-dag/README.md",
       "counts": {
         "manual_histories": 14,

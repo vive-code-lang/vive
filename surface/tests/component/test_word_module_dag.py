@@ -52,7 +52,6 @@ class WordModuleDAG(unittest.TestCase):
             ('types.vive', 'unused(view input:Bytes)->Word {return Word(0);}'),
             ('types.vive', 'unused(view input:host Order)->Word {return Word(0);}'),
             ('types.vive', 'record Hidden {value:Word;}'),
-            ('types.vive', 'unused()->Word {for i in 0..Word(1) {} return Word(0);}'),
             ('left.vive', 'pub alias=cell.pick();'),
         ]
         for file, addition in additions:

@@ -1,5 +1,15 @@
 # Specification changes
 
+## Draft154, contract165 — counted readonly word spans
+
+S-ITER-003 composes existing counts and readonly Words in standalone or complete
+all-Source graphs. Complete original/Linked authority, captured limits, immutable
+indices, conversion/read guards and child-frame restoration remain. Explicitly
+adopt the earlier unused-Word/count refusals; preserve their original packets.
+Provider/forwarding, records/resources/host/Bytes and escaping carriers receive
+no new grant. Existing Core span operations/word ABI/review lock are unchanged;
+finite qualification is separate from native proof or whole-agent cost gains.
+
 ## Draft153, contract164 — Source record/byte module composition
 
 S-RECORD-005 extends Source-only record values and byte roots to complete bounded

@@ -1,0 +1,32 @@
+{
+  "issue": 399,
+  "adoptions": [
+    {
+      "packet": "surface/tests/count-iteration/rejections.json",
+      "id": "builtin-Words-unused-helper",
+      "historical": {
+        "status": "rejected",
+        "code": "S_VIEW"
+      },
+      "normal": {
+        "status": "checked"
+      },
+      "raw_CONTROL": {
+        "status": "rejected",
+        "code": "S_UNSUPPORTED"
+      }
+    },
+    {
+      "test": "surface/tests/component/test_word_module_dag.py",
+      "actor": "types.vive: unused()->Word {for i in 0..Word(1) {} return Word(0);}",
+      "historical": {
+        "status": "rejected",
+        "code": "S_VIEW"
+      },
+      "normal": {
+        "status": "checked"
+      }
+    }
+  ],
+  "limits": "Original packets and earlier qualification receipts remain immutable. This is an explicit Source-only admission change, not a new baseline success."
+}

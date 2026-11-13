@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.153 / contract 164.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.154 / contract 165.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 The [captured-root ordering composition](../../surface/tests/host-ordering/captured/README.md) additionally replays those
@@ -192,8 +192,12 @@ Surface S-MODULE-011 extends Source-only readonly Words helper-window compositio
 to complete rooted module graphs. Source revalidates original/Linked inventory,
 visibility, exact view modes and graph budgets. Existing span frames preserve
 relative windows, parent restoration and trap cleanup; Core source, operations,
-ABI and reviewed lock are unchanged. Bound-provider/forwarding profiles and the
-count/Words exclusion remain separate. This adds no native correspondence proof.
+ABI and reviewed lock are unchanged. Bound-provider/forwarding profiles retain
+their separate restrictions. Surface S-ITER-003 composes ordinary count loops with
+readonly Words only in complete owner-free all-Source graphs or standalone
+modules. The same span loads, exact conversions, guarded branches and child-frame
+restoration apply; counts do not imply a span-length bound. No Core source,
+operation, ABI or review-lock change and no native correspondence proof follow.
 
 Surface S-RECORD-004 composes standalone scalar/Bool-leaf record snapshots with
 explicit byte roots and existing Source-only record outcomes. Record words remain

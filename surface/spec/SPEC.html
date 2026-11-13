@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html" aria-current="page">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li><a href="#reading-this-specification">Reading this specification</a></li><li><a href="#implemented-scalar-development-profile">Implemented scalar development profile</a></li><li><a href="#a-complete-source-example">A complete source example</a></li><li><a href="#source-text-and-grammar">Source text and grammar</a></li><li><a href="#values-domains-and-representation">Values, domains and representation</a></li><li><a href="#bindings-expressions-and-control-flow">Bindings, expressions and control flow</a></li><li><a href="#functions-outcomes-and-failure">Functions, outcomes and failure</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#access-dependencies-and-validity">Access, dependencies and validity</a></li><li><a href="#records-sums-and-generic-code">Records, sums and generic code</a></li><li><a href="#tasks-observations-and-results">Tasks, observations and results</a></li><li><a href="#cancellation-and-quiescence">Cancellation and quiescence</a></li><li><a href="#communication-and-synchronization">Communication and synchronization</a></li><li><a href="#libraries-and-resource-protocols">Libraries and resource protocols</a></li><li><a href="#modules-effects-and-interfaces">Modules, effects and interfaces</a></li><li><a href="#host-data-and-foreign-calls">Host data and foreign calls</a></li><li><a href="#traversal-and-parallel-work">Traversal and parallel work</a></li><li><a href="#elaboration-and-admission">Elaboration and admission</a></li><li><a href="#optimization-and-observable-behavior">Optimization and observable behavior</a></li><li><a href="#deployment-and-implementation-limits">Deployment and implementation limits</a></li><li><a href="#diagnostics-and-tooling">Diagnostics and tooling</a></li><li><a href="#compilation-budgets-and-agent-cost">Compilation budgets and agent cost</a></li><li><a href="#compatibility-and-editions">Compatibility and editions</a></li><li><a href="#resource-coverage-appendix">Resource coverage appendix</a></li><li><a href="#recovered-feature-coverage-appendix">Recovered-feature coverage appendix</a></li><li><a href="#conformance-and-open-boundaries">Conformance and open boundaries</a></li></ol>
 <div class="rail-bottom"><a href="SPEC.md" download>Markdown source</a><a href="../../core/spec/SPEC.html">Companion Core spec</a><a href="../../docs/spec/README.md">Maintenance and checks</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.153 / contract 164<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/48ee9ea173ce7321427f14081b182f074b37d02d">48ee9ea</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.154 / contract 165<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/48ee9ea173ce7321427f14081b182f074b37d02d">48ee9ea</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>The <a href="../tests/host-ordering/captured/README.md">captured-root ordering composition</a> additionally replays those
 same36 stable histories using explicit leading captures:180 Reference/360 safe
 native observations. Public API is unchanged; eager root selection differs from
@@ -480,7 +480,7 @@ The complete source graph, including unused imports/functions, is checked before
 special-profile dispatch or projection expansion. Failure scopes require the
 bounded standalone resource composition in S-ITER-002 and S-OWNER-012; a graph
 without a declared resource family rejects with <code>S_SCOPE</code>. Builtin Words
-remain excluded with <code>S_VIEW</code>. Builtin Bytes MAY compose with this statement
+compose only under S-ITER-003. Builtin Bytes MAY compose with this statement
 only in one standalone, completely parsed, owner-free Source module under
 S-LIBRARY-003. Its complete public/import/projection authority MUST be present;
 Source imports, resources, host roots and projection groups reject. Every
@@ -502,6 +502,31 @@ uses the explicitly recorded 16 MiB compiler-thread stack setting; default-stack
 compilation remains unqualified. Earlier receipts and failures retain their own
 pins. That historical receipt does not qualify the later owner/count extension.
 No token, speed, deployment-size or native-theorem claim follows.</p>
+<p><a id="s-iter-003"></a>
+<strong>S-ITER-003 - Counted readonly word spans.</strong> The normal Source profile MAY
+combine S-ITER-001 with one explicit readonly builtin Words root per function,
+in a standalone module or the complete all-Source graph of S-MODULE-011.
+Every function MUST have an actual Source body. Original parsed authority and
+reconstructed Linked partitions MUST cover every declaration, including unused
+functions and type-only dependencies. Missing authority or cached approval flags
+MUST NOT grant admission. Forwarding, Core prototypes/targets, operation units,
+records, resources, host roots, Bytes mixtures and projection groups remain
+outside this intersection. Words MAY occur only as a bare incoming readonly
+parameter; returned, nested or stored carriers remain excluded.</p>
+<p>Count endpoints retain their exact zero-based nominal domain, captured value,
+immutable induction binding and dedicated latch. The body is checked even at
+zero. Reads retain explicit numeric conversion and checked index guards; no
+relationship between endpoint and span length is inferred. A too-large endpoint
+can trap on a reached read, while an earlier return or break can exit safely.
+Source helper windows retain checked half-open geometry, relative indices and
+parent restoration. No mutation, rollback, provider grant, automatic vectorization
+or endpoint-proportional unrolling is introduced.</p>
+<p>The <a href="../tests/count-iteration/words/CONTRACT.md">independent contract</a> freezes
+literal success/failure histories before implementation. Its finite execution
+and earlier count/word-window qualifications remain distinct. Existing Core
+span operations, frame checks and word ABI suffice; the companion requires no
+Core source or reviewed-lock change. No full-range execution, termination,
+native-correctness theorem or whole-agent token gain follows.</p>
 <p><a id="s-iter-002"></a>
 <strong>S-ITER-002 - Count loops preserve synchronous owner custody.</strong> The first
 composition profile permits one standalone module with at most one ordinary
@@ -2403,7 +2428,7 @@ including unused ones. Public API closure retains canonical defining-module
 identities and private visibility. Structural validation does not authenticate
 source omitted from invented Python objects.</p>
 <p>Provider-bound and forwarding window profiles retain their separate topology.
-This rule adds no count/Words loops, mutable/stored/escaping word views,
+Count/Words composition requires S-ITER-003. This rule adds no mutable/stored/escaping word views,
 Bytes/host/record/resource mixture or implicit package search. Relative window
 coordinates, argument order, parent restoration, trap cleanup and unchanged
 backing memory use the existing checked Core frames. The

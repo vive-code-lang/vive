@@ -288,6 +288,40 @@ def _byte_modules(groups, loop):
                 for group in groups))
 
 
+def _word_counts(groups, loop):
+    """Compose counts with actual readonly Source bodies, not provider grants."""
+    from .module_graph import source_bodies
+    from .readonly_views import _word_module_authority
+    message = 'count/Words composition requires complete owner-free readonly Source authority'
+
+    def require(value):
+        if not value:
+            fail('S_VIEW', message, loop.token)
+
+    require(source_bodies(groups))
+    if len(groups) > 1:
+        _word_module_authority(groups, loop.token, message, source_dag=True)
+    for group in groups:
+        require(type(group.public) is frozenset and type(group.imports) is frozenset and
+                type(group.projections) is tuple and type(group.aliases) is tuple)
+        if len(groups) == 1:
+            require(not group.imports and not group.aliases)
+        require(not group.resources and not group.projections)
+        require(not any(_carrier(kind, group.declared, ('Bytes',)) or
+                _has(kind, lambda ty: isinstance(ty, HostType)) for kind in _annotations(group)))
+        non_inputs = [fn.result for fn in group.functions.values()]
+        non_inputs.extend(kind for fn in group.functions.values() for kind in
+                          fn.annotations.values() if kind != 'Words')
+        non_inputs.extend(group.sums.values())
+        non_inputs.extend(node.value for fn in group.functions.values()
+                          for node in nodes(fn.body) if node.kind == 'bind')
+        require(not any(_carrier(kind, group.declared, ('Words',)) for kind in non_inputs))
+        for fn in group.functions.values():
+            roots = [formal for formal, kind in fn.annotations.items()
+                     if _carrier(kind, group.declared, ('Words',))]
+            require(len(roots) <= 1 and all(fn.modes.get(formal) == 'view' for formal in roots))
+
+
 def preflight(groups, profile):
     """Check complete lexical groups before expansion or profile dispatch.
 
@@ -312,10 +346,11 @@ def preflight(groups, profile):
             _carrier(kind, group.declared, ('Bytes',))
             for group in groups for kind in _annotations(group)):
         _byte_modules(groups, loop)
+    if any(_carrier(kind, group.declared, ('Words',))
+           for group in groups for kind in _annotations(group)):
+        _word_counts(groups, loop)
     for group in groups:
         annotations = _annotations(group)
-        if any(_carrier(kind, group.declared, ('Words',)) for kind in annotations):
-            fail('S_VIEW', 'count iteration excludes builtin Words across the Source graph', loop.token)
         if any(_carrier(kind, group.declared, ('Bytes',)) for kind in annotations):
             if len(groups) == 1 and (resource_groups or group.public is None or
                     group.imports is None or group.imports or group.projections is None or
