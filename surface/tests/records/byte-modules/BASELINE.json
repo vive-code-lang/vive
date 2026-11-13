@@ -1,0 +1,68 @@
+{
+  "schema": "record-byte-module-freeze-checks/1",
+  "revision": "ca1fe075269ce2aa8e224159a31c6c05d7fe2610",
+  "compiler": "Unmodified current compiler; same HEAD before/after actual Source checks. No proposed compiler patch inspected or admission bypass used.",
+  "checks": [
+    {
+      "label": "source",
+      "argv": [
+        "python3",
+        "surface/vive",
+        "check",
+        "surface/tests/records/byte-modules/source.vive"
+      ],
+      "actual_exit": 2,
+      "status": {
+        "status": "rejected",
+        "diagnostic": {
+          "code": "S_VIEW",
+          "message": "count/Bytes modules require complete two-module client/library authority",
+          "line": 6,
+          "column": 5,
+          "source": "source.vive"
+        }
+      }
+    },
+    {
+      "label": "policy",
+      "argv": [
+        "python3",
+        "surface/vive",
+        "check",
+        "surface/tests/records/byte-modules/policy.vive"
+      ],
+      "actual_exit": 0,
+      "status": {
+        "status": "checked",
+        "profile": "scalar-0",
+        "functions": 3,
+        "core_admission": "not-run"
+      }
+    },
+    {
+      "label": "vendor",
+      "argv": [
+        "python3",
+        "surface/vive",
+        "check",
+        "surface/tests/records/byte-modules/std/le.vive"
+      ],
+      "actual_exit": 0,
+      "status": {
+        "status": "checked",
+        "profile": "scalar-0-mutable-bytes",
+        "functions": 2,
+        "core_admission": "not-run"
+      }
+    }
+  ],
+  "syntax_calibration": {
+    "actual_process_exit": 0,
+    "files": 5,
+    "mode": "Existing Parser allow_imports=True, experimental_byte_views=True; syntax only, no semantic graph admission or execution.",
+    "corrections": []
+  },
+  "reused_normal_rows": 24,
+  "numerical_oracle": "Copied unchanged pinned standalone normal rows; no compiler-derived answers or runtime observations.",
+  "limits": "Root still S_VIEW. Pure policy and vendor checks plus parsing do not validate the full graph after admission; native guards/effects and complete integration remain unrun."
+}

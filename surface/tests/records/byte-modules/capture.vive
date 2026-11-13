@@ -1,0 +1,23 @@
+module capture;
+import types as t;
+import policy as p;
+import std.le as le;
+
+pub capture(view input:Bytes)->t.Header {
+  return t.Header(t.Byte(input[0]),t.Byte(input[1]));
+}
+pub frame(view input:Bytes,ready:Bool)->t.Frame {
+  return t.Frame(capture(input),ready);
+}
+pub small(view input:Bytes)->t.Small {
+  first:=p.narrow(t.Byte(input[0]));
+  return t.Small(first,t.Byte(input[1]));
+}
+pub inspect(view input:Bytes)->Result[t.Header,t.Byte] {
+  match le.read(input,le.Width(2)) {
+    Err(code)=>{return Err(t.Byte(code));}
+    Ok(value)=>{
+      return Ok(t.Header(t.Byte(value & le.Word(255)),t.Byte(value >> le.Word(8))));
+    }
+  }
+}

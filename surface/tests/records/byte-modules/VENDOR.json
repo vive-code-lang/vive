@@ -1,0 +1,12 @@
+{
+  "revision": "ca1fe075269ce2aa8e224159a31c6c05d7fe2610",
+  "files": [
+    {
+      "source": "surface/std/le.vive",
+      "fixture": "std/le.vive",
+      "blob": "ce94af9f170822bf1acc5a4d77fa9609d69b6ee7",
+      "sha256": "00157a2d25d21dd633412f5b5acac4cae73ebf7b8275a74f2df7c751787de3a9"
+    }
+  ],
+  "policy": "Exact Git-pinned std.le source copied without edits; no implicit package search or local replacement."
+}

@@ -1,0 +1,35 @@
+module record_byte_client;
+import types as t;
+import capture as c;
+import policy as p;
+
+pub snapshot(edit input:Bytes)->t.Word {
+  header:=c.capture(input);input[0]=99;return p.pack(header);
+}
+pub prefix(edit input:Bytes)->t.Word {input[0]=17;return p.pack(c.capture(input));}
+pub window(edit input:Bytes,first:t.Word,last:t.Word)->t.Word {
+  header:=c.capture(input[first..last]);input[0]=42;return p.pack(header);
+}
+pub argument(edit input:Bytes)->t.Word {
+  header:=c.capture(input);changed:=p.rewrite(header);input[0]=0;
+  return p.pack(header)+t.Word(changed);
+}
+pub counted(edit input:Bytes,count:t.Word)->t.Word {
+  header:=c.capture(input);for i in 0..count {input[i]=0;}return p.pack(header);
+}
+pub nested(edit input:Bytes,ready:Bool)->t.Word {
+  captured:=c.frame(input,ready);input[0]=44;
+  if captured.ready {return p.pack(captured.header);}return t.Word(0);
+}
+pub narrow(edit input:Bytes)->t.Word {
+  captured:=c.small(input);input[0]=42;
+  return t.Word(captured.first)*256+t.Word(captured.second);
+}
+pub inspect(view input:Bytes)->Result[t.Header,t.Byte] {return c.inspect(input);}
+pub decode(edit input:Bytes)->t.Word {
+  match inspect(input) {
+    Err(code)=>{return t.Word(code);}
+    Ok(header)=>{input[0]=99;return p.pack(header);}
+  }
+}
+pub leak(view input:Bytes)->t.Header {return c.capture(input);}

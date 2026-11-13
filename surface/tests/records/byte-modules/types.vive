@@ -1,0 +1,8 @@
+module types;
+pub domain Byte=0..255;
+pub domain Word=0..18446744073709551615;
+pub domain Tiny=0..15;
+pub record Header { first:Byte; second:Byte; }
+pub record Frame { header:Header; ready:Bool; }
+pub record Small { first:Tiny; second:Byte; }
+record Spare { value:Byte; }

@@ -1,0 +1,10 @@
+module policy;
+import types as t;
+
+pub pack(header:t.Header)->t.Word {
+  return t.Word(header.first)*256+t.Word(header.second);
+}
+pub rewrite(header:t.Header)->t.Byte {
+  header=t.Header(9,77);return header.first;
+}
+pub narrow(first:t.Byte)->t.Tiny {return t.Tiny(first);}
