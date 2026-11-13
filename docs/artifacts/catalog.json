@@ -1583,5 +1583,15 @@
       "restore_format": "evidence-cache-v1",
       "source_revision": "dd060675d4445532a41d7b214eb5137da0928387"
     }
+  ],
+  "word-search-linux": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "word-search-linux-20261113.tar.gz",
+      "bytes": 1486529,
+      "directory": ".research-cache/evidence/pattern-in-scope/word-search-linux-20261113",
+      "inventory": "docs/artifacts/inventories/word-search-linux.json",
+      "restore_format": "evidence-cache-v1"
+    }
   ]
 }

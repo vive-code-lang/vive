@@ -1,0 +1,62 @@
+{
+  "schema": "word-search-linux-raw-evidence/1",
+  "issue": 377,
+  "input_freeze": "4407ed186",
+  "implementation": "72a4306ed4b714ce36e9c783142c0dbe6fbd9ea2",
+  "recovery": "b9cb34150",
+  "published_integration": "dd060675d",
+  "producing_base": "65f74ddd80ba39e10da1adb6a051922d7d691994 plus captured new test files; no clean-commit claim",
+  "unique_manual_sorted_span_histories": 16,
+  "workload_precondition": "Selected span sorted by unsigned word order; no statically checked sortedness guarantee",
+  "Core_first": {
+    "first_process_exit": 0,
+    "saved_status": "passed",
+    "Reference": 16,
+    "native_GCC_O0_O3": 32,
+    "commands": 7,
+    "retired_ELF": 2,
+    "logical_bytes": 43952,
+    "allocated_bytes": 45056
+  },
+  "Source": {
+    "first_process_exit": 0,
+    "saved_status": "passed",
+    "Reference": 32,
+    "native_GCC_O0_O3": 64,
+    "commands": 17,
+    "normal_check_API_context_commands": 3,
+    "retired_ELF": 4,
+    "logical_bytes": 87680,
+    "allocated_bytes": 90112
+  },
+  "specification_checks": {
+    "write_and_check_reported_actual_exits_by_integration_owner": 0,
+    "raw_stdout_stderr_retained": true,
+    "standalone_exit_sidecars": false,
+    "scope": "Saved summary text checked; no invented exit receipt"
+  },
+  "cleanup": {
+    "retired_ELF": 6,
+    "logical_bytes": 131632,
+    "allocated_bytes": 135168,
+    "Rust_outputs": 0,
+    "active_shared_Core_Lean_tools_cache": "retained"
+  },
+  "retention_scope": "Complete frozen result triples, backing flags, actual command/status/cleanup records and per-phase input/compiler/tool snapshots; small saved-reader only; no target rerun, new corruption campaign or benchmark",
+  "limits": "The same16 independent answers remain16 despite Core/Source routes. No compiler/Core/ABI/edition change, sortedness proof, native theorem, timing/size/performance win or minimum whole-agent2x result.",
+  "retention": {
+    "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05",
+    "asset": "word-search-linux-20261113.tar.gz",
+    "group": "word-search-linux",
+    "members": 152,
+    "bytes": 1486529,
+    "compressed_bytes": 337096,
+    "SHA256": "cb3a4e0a6fe0d92d1fecb85a46d42e8ab7a96fa0ee01cea39f330a4f0fe1cce2",
+    "upload_exit": 0,
+    "fresh_download_exit": 0,
+    "exact_archive_member_verification_exit": 0,
+    "standard_restore_exit": 0,
+    "optimized_saved_reader_exit": 0,
+    "target_reruns": 0
+  }
+}
