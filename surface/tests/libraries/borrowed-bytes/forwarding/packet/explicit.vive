@@ -1,0 +1,9 @@
+module crc_forwarded;
+import crc32_bytes as crc;
+pub whole(view input:Bytes)->crc.Reply { return crc.whole(input); }
+pub window(view input:Bytes,first:crc.Count,last:crc.Count)->crc.Reply {
+    return crc.window(input,first,last);
+}
+pub prefix(view input:Bytes,last:crc.Count)->crc.Reply {
+    return crc.window(input,0,last);
+}

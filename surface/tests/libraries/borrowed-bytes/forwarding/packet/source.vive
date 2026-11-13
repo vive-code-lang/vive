@@ -1,0 +1,5 @@
+module crc_forwarded;
+import crc32_bytes as crc;
+pub whole = crc.whole();
+pub window = crc.window();
+pub prefix = crc.window(first:0);

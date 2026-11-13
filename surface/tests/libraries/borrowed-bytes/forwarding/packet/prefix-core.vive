@@ -1,0 +1,9 @@
+import ../../../algorithms/crc32/direct-core.vive
+
+# Fair adapter: same checked optimized-library window, bind only first=0.
+proc core_prefix in input:bytes val last:word tag?:word value?:word ok input last tag value err input last
+  call core_window input 0 last tag value else failure
+  return ok
+failure:
+  return err
+end
