@@ -1637,5 +1637,16 @@
       "restore_format": "evidence-cache-v1",
       "source_revision": "1e45a9b0ebf4bf1ff9cb84b1581ad6149bbf0fa1"
     }
+  ],
+  "crc32-direct-darwin": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "crc32-direct-darwin-20261113.tar.gz",
+      "bytes": 3184814,
+      "directory": ".research-cache/evidence/pattern-in-scope/crc32-direct-darwin-20261113",
+      "inventory": "docs/artifacts/inventories/crc32-direct-darwin-20261113.json",
+      "restore_format": "evidence-cache-v1",
+      "source_revision": "03f9f524480d0a6db56daa6be6e025549e55e026"
+    }
   ]
 }
