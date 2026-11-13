@@ -73,3 +73,6 @@ python3 scripts/artifacts.py restore surface-key-host-runtime --from release
 packet=.research-cache/evidence/pattern-in-scope/surface-key-host-runtime-20261113
 python3 -O "$packet/saved.py" "$packet"
 ```
+
+[Fixed-width field lowering](FIXED-FIELDS.md) isolates the public checked field
+call and compares its emitted instructions with portable and tuned C.

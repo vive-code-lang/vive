@@ -1927,5 +1927,16 @@
       "restore_format": "evidence-cache-v1",
       "source_revision": "6952c7f96561ab0174ae8b3a26bb41d18acecfd3"
     }
+  ],
+  "be-field-codegen": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "be-field-codegen-20261113.tar.gz",
+      "bytes": 795882,
+      "directory": ".research-cache/evidence/pattern-in-scope/be-field-codegen-20261113",
+      "inventory": "docs/artifacts/inventories/be-field-codegen-20261113.json",
+      "restore_format": "evidence-cache-v1",
+      "source_revision": "618c8105c610785e4b974473a5d73a0f83259890"
+    }
   ]
 }
