@@ -14,7 +14,8 @@ structure Options where
   wordGuards : Bool := true
   deriveFolds : Bool := true
   loopLowering : Bool := true
-  inspect : Bool := false
+  /-- Retain the bounds evidence for this worker at the planning boundary. -/
+  observeBounds : Option String := none
 
 def Options.disable (o : Options) : String → Result Options
   | "borrows" => pure {o with borrows := false}

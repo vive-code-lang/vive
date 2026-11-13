@@ -115,7 +115,7 @@ private def plan (graph : Checked) (procedures : Thunk (Std.HashMap String Check
   let loops := Loops.plan graph p analysis recipes effects storageProofs fun pc => bounds[pc]!.ordinary
   return {
     toWorker := w, wordDecisions, wordGuards := options.wordGuards, deriveFolds := options.deriveFolds, loopLowering := options.loopLowering,
-    inspection := if options.inspect then some ⟨p.code.mapIdx (fun pc ins => (Access.atInstr ins).elim .unknown (localProof pc)),gaps,analysis.entryBounds.toArray⟩ else none, caseDecisions := if options.variants then Variants.decisions graph.records p else #[], bitDemand,
+    inspection := if options.observeBounds == some p.decl.name then some ⟨p.code.mapIdx (fun pc ins => (Access.atInstr ins).elim .unknown (localProof pc)),gaps,analysis.entryBounds.toArray⟩ else none, caseDecisions := if options.variants then Variants.decisions graph.records p else #[], bitDemand,
     freshOwners := Initialization.select procedures p, bounds, checkedInputs, bytePrefix := BytePrefix.entry? p, narrowWords := if arity then narrow else [],
     lowCandidates := low, lowWords := storage, storedWords,
     loops,
@@ -128,13 +128,22 @@ structure Program extends CallPlan where
 def retainedInputs (graph : Checked) : InputPlan :=
   if graph.procs.any (fun q => q.code.any (fun i => i matches .step (.call ..) ..)) then InputPlan.analyze graph else {}
 
-def rewriteBorrows (q : CheckedProc) (inputs : InputPlan) (o : Options) :=
-  if o.borrows then Borrows.lower q inputs else q
+inductive RewriteStage where
+  | input | borrows | constants | accesses
+  deriving BEq
 
-def rewriteConstants (q : CheckedProc) (inputs : InputPlan) (o : Options) :=
-  if o.constants then constants q inputs else q
+def RewriteStage.parse? : String → Option RewriteStage
+  | "input" => some .input | "borrows" => some .borrows | "constants" => some .constants
+  | "accesses" => some .accesses | _ => none
 
-def rewriteAccesses (q : CheckedProc) (inputs : InputPlan) (o : Options) : Result (CheckedProc × Array Bool) := do
+/-- A probe stops at the same rewrite boundary used by ordinary compilation.
+    The default path retains only the current graph. -/
+def rewriteThrough (q : CheckedProc) (inputs : InputPlan) (o : Options) (stage := RewriteStage.accesses) : Result (CheckedProc × Array Bool) := do
+  if stage == .input then return (q,#[])
+  let q := if o.borrows then Borrows.lower q inputs else q
+  if stage == .borrows then return (q,#[])
+  let q := if o.constants then constants q inputs else q
+  if stage == .constants then return (q,#[])
   if o.accesses then simplifyAccesses q inputs else return (← prune q,#[])
 
 structure CallStage where
@@ -147,7 +156,7 @@ def throughCalls (graph : Checked) (root : String) (freshBanks : Bool) (options 
   let mut bounds : Std.HashMap String (Array Bool) := {}
   let mut procs := #[]
   for q in graph.procs do
-    let (p,b) ← rewriteAccesses (rewriteConstants (rewriteBorrows q retained options) retained options) retained options
+    let (p,b) ← rewriteThrough q retained options
     procs := procs.push p
     bounds := bounds.insert p.decl.name b
   let rewritten := {graph with procs := procs.toList}
