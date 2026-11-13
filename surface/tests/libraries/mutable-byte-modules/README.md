@@ -31,9 +31,11 @@ with unchanged captured tool identities and is not re-executed or recounted.
 | Native O0/O3 behavior | 48 |
 | Separate null-backed empty extent | 4 |
 
-Eight new Source methods pass normal/-O, including private visibility, nominal
-mismatch, capability, raw-profile and no-count original/Linked authority controls.
-Seventy-two adjacent methods and 81 units pass normally. A separate accepted
+The original eight-method Source pass claim was incorrect; see the
+[qualification erratum](ERRATUM.md). A corrected original-scope receiver now
+passes eight methods normal/-O against exact prior compiler `24a31f2b7`, covering
+visibility, nominal/capability/raw and actual byte original/Linked authority.
+The independently run 72 adjacent methods and 81 units passed normally. A separate accepted
 Source-only variant exposes a readonly Source helper and view/edit client calls;
 it adds no runtime rows or readonly Result provider prototype.
 

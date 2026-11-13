@@ -26,6 +26,12 @@ revision with unchanged API, and stale-root-edit refusal. No post-edit runtime i
 claimed. The deliberate declaration-host refresh and compiled query route remain
 separate from the captured runtime tools; no zero-host-build claim follows.
 
+**Source-test erratum:** the original eight-method pass summary was false. The
+immutable packet already retains failed reviewed Source logs; they are not
+passing Source evidence. A new corrected original-scope replay against exact
+`24a31f2b7` passes normal/-O separately. Read the [erratum](ERRATUM.md) before
+using this packet; runtime/tool and restored-byte checks remain valid.
+
 Preimplementation failure and the post-patch None-versus-False test assertion
 remain retained. The latter corrected a forecast of an unchanged helper return,
 not the language, compiler, input fixture, API or behavior oracle. Source-only
