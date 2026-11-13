@@ -40,7 +40,7 @@ def run(args, cwd=ROOT):
     return result.stdout
 
 
-def observe(library, entry, mode):
+def observe(library, entry, mode, *, report=None, save=None):
     byte, word = ctypes.c_uint8, ctypes.c_uint64
     byte_pointer = ctypes.POINTER(byte)
     function = ctypes.CDLL(str(library)).vive_byte_tape
@@ -58,11 +58,17 @@ def observe(library, entry, mode):
         actual = ok, tuple(value.value for value in outputs), bytes(backing)
         expected = (case.words is not None, case.words if case.words is not None else sentinels,
                     prefix + case.final + suffix)
+        if report is not None:
+            report['native'].append(dict(entry=entry.name, route=mode[0], optimization=mode[1],
+                id=case.name, ok=ok, raw_outputs=list(actual[1]), backing=list(actual[2]),
+                expected=dict(ok=expected[0], raw_outputs=list(expected[1]), backing=list(expected[2]))))
+            if save is not None:
+                save()
         if actual != expected:
             raise ValueError((entry.name, mode, case.name, actual, expected))
 
 
-def check(project, entries, work, *, lake, cc=None):
+def check(project, entries, work, *, lake, cc=None, report=None, save=None):
     """Run both normal Source call modes through Reference and O0/O3 C."""
     cc = cc or os.environ.get("CC", "clang")
     run([ROOT / "surface/vive", "check", project])
@@ -80,6 +86,11 @@ def check(project, entries, work, *, lake, cc=None):
             rows = json.loads(run([lake, "env", "lean", "--run", REFERENCE, program, "surface_export", tape], CORE))
             for case, actual in zip(entry.cases, rows, strict=True):
                 expected = case.reference()
+                if report is not None:
+                    report['reference'].append(dict(entry=entry.name, route=route, observed=actual,
+                                                    expected=expected))
+                    if save is not None:
+                        save()
                 if actual != expected:
                     raise ValueError((entry.name, route, case.name, actual, expected))
             unit = out / "export.c"
@@ -89,6 +100,6 @@ def check(project, entries, work, *, lake, cc=None):
                 library = out / (opt + (".dylib" if darwin else ".so"))
                 run([cc, "-std=c11", "-" + opt, "-fPIC", "-dynamiclib" if darwin else "-shared",
                      "-I", CORE / "runtime", unit, "-o", library])
-                observe(library, entry, (route, opt))
+                observe(library, entry, (route, opt), report=report, save=save)
         count = len(entry.cases)
         print(f"{entry.name}: {2 * count} Reference, {4 * count} native", flush=True)
