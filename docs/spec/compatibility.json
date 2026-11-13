@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.141",
+  "edition": "0.1-draft.142",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 152,
+  "contract_revision": 153,
   "core_reviewed_commit": "48ee9ea173ce7321427f14081b182f074b37d02d",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -5607,6 +5607,25 @@
       "scope": "12 normal histories; exact historical adoption, provider-free control and reused whole-root control separately labeled;1 additional Core-only open refusal.",
       "companion_review": "Existing span.open/ordinary helper call/drop; no Core source, grammar, ABI or reviewed-lock change.",
       "limits": "Actual shared frames for reachable helper windows, private output retention on both exits; ordinary cleanup not Fault finalization/native theorem or whole-agent result."
+    },
+    "word_window_modules": {
+      "rule": "S-LIBRARY-017",
+      "contract": "surface/tests/libraries/word-spans/modules/CONTRACT.md",
+      "corpus": "surface/tests/libraries/word-spans/modules/CASES.json",
+      "api_contracts": "surface/tests/libraries/word-spans/modules/APIS.json",
+      "refusals": "surface/tests/libraries/word-spans/modules/REFUSALS.json",
+      "guide": "surface/tests/libraries/word-spans/modules/README.md",
+      "freeze": "acdd3d2db inputs /9af9f0ff8 bodies /0d27992d9 refusal actors",
+      "status": "implemented; finite runtime, independent Source/authority regressions and paired specs pass; normal tools separate",
+      "scope": "Exactly two normal modules, one alias edge, public defined Words/view APIs; complete original/current Linked authority. Nine reused numerical histories plus three separate controls; no new Core baseline.",
+      "companion_review": "Existing provider/helper span.open/call/drop lowering unchanged; no Core source, grammar, ABI or reviewed-lock change.",
+      "limits": "Explicit wrappers only; no shorthand forwarding/count/extra edges/mixed profiles or general lifetime/Fault/native theorem/whole-agent claim.",
+      "counts": {
+        "source_reference": 24,
+        "source_native": 48,
+        "new_numerical_holdouts": 0,
+        "new_Core_baseline_runs": 0
+      }
     }
   }
 }

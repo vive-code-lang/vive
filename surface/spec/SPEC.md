@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.141 / contract 152.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.142 / contract 153.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 The [captured-root ordering composition](../tests/host-ordering/captured/README.md) additionally replays those
@@ -3091,12 +3091,14 @@ syntax or prove general native correctness, no-copy or efficiency. Core's
 existing span interfaces, ABI and proof boundaries are unchanged.
 
 <a id="s-library-015"></a>
-**S-LIBRARY-015 - Provider-only readonly word windows.** In one normal standalone
-Source graph, `input[first..last]` MAY fill an exact retained Core span provider's
+**S-LIBRARY-015 - Provider readonly word windows.** In one normal standalone
+Source graph, or the bounded module composition in S-LIBRARY-017,
+`input[first..last]` MAY fill an exact retained Core span provider's
 Words formal. Require the explicit incoming readonly builtin Words root, one per
 function. Existing whole-root helper admission and nominal Words identities stay.
 Source helper window actuals require S-LIBRARY-016. Stored/returned/rebound/mutable
-views, extra roots/imports and Bytes/resource/host mixtures remain excluded.
+views, extra roots, imports outside S-LIBRARY-017 and Bytes/resource/host mixtures
+remain excluded.
 
 Snapshot first, then last, with existing numeric-domain guards and contextual
 unsigned literals through 2^64-1. Check first <= last <= span.len(parent), in
@@ -3122,8 +3124,9 @@ Core source/ABI/default change, general lifetime/Fault-finalization/native theor
 or performance/whole-agent claim follows.
 
 <a id="s-library-016"></a>
-**S-LIBRARY-016 - Checked readonly word helper windows.** In the same standalone,
-single-root readonly Words graph, a window actual MAY fill an explicit view-Words
+**S-LIBRARY-016 - Checked readonly word helper windows.** In the same single-root
+readonly Words graph, with module boundaries governed by S-LIBRARY-017,
+a window actual MAY fill an explicit view-Words
 formal of an ordinary acyclic Source helper. Preserve S-LIBRARY-015 endpoint
 snapshots, geometry checks and argument order. Each nested window is relative
 to its immediate parent. Source-only helpers need no Core provider when their
@@ -3147,6 +3150,34 @@ keeps exact historical adoption, provider-free and reused whole-root controls
 separate from new histories. Core uses existing span.open/call/drop operations;
 no grammar, Core ABI or reviewed interface changes. Ordinary trap cleanup does
 not establish Fault finalization, general lifetimes or native refinement.
+
+<a id="s-library-017"></a>
+**S-LIBRARY-017 - Bounded readonly word libraries.** Words windows MAY compose
+through exactly two normal Source modules: one client importing an import-free
+library through one alias. Both modules MUST expose actual public defined
+functions with one explicit builtin Words/view input. Public Words prototypes,
+private-only APIs and shorthand forwarding MUST NOT satisfy this requirement.
+Existing imported whole-root calls remain governed by their earlier rules;
+an unused import alone does not grant window composition.
+
+Check original parsed groups before linking or projection expansion, then
+reconstruct current Linked partitions even without count loops. Require complete
+module, declared/public/function, import/alias and projection facts. Module names
+must be distinct; function keys match their names; public names belong to current
+declarations/functions; aliases name the other module and agree exactly with
+imports. Projections, extra edges, forwarding declarations, operation units and
+builtin Bytes/host/resource mixtures remain excluded. Count loops receive no new
+permission. Existing one-root, view-only and nonescape checks still apply.
+
+Public imported types preserve canonical module identities; a same-shaped local
+domain is not interchangeable. Nominal types spelled Words remain nominal.
+Private helper/provider/type members stay inaccessible to clients. Public wrappers
+MAY call private helpers and exact span providers through existing bindings.
+Provider/helper window lowering, relative geometry, ordinary outcomes, trap
+cleanup and physical host transport remain unchanged. The [module gate](../tests/libraries/word-spans/modules/README.md)
+labels reused numerical histories/Core baselines separately from new module
+integration observations. No Core operation, ABI, grammar, general lifetime or
+Fault/native-refinement theorem follows from this bounded composition.
 
 <a id="s-library-002"></a>
 **S-LIBRARY-002 - Explicit private Core instances.** A private, explicitly typed

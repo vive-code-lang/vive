@@ -756,3 +756,10 @@ follows them. Nested windows use immediate-parent coordinates. Affected inline
 requests use checked shared procedures. Core source/ABI/review lock remain
 unchanged; finite [helper controls](tests/libraries/word-spans/helpers/CORE.md)
 do not establish Fault-finalization or general native refinement.
+
+S-LIBRARY-017 admits exactly two explicit-wrapper Words window modules after
+complete original/current Linked authority checks. Canonical public contracts
+and exact provider names use existing bindings. No provider/helper lowering,
+Core operation, ABI, grammar or reviewed lock changes. The module gate explicitly
+reuses earlier numerical histories/Core baselines; new integration observations
+are not new holdouts or native/Fault theorems.

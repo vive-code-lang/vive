@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.141 / contract 152.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.142 / contract 153.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 The [captured-root ordering composition](../../surface/tests/host-ordering/captured/README.md) additionally replays those
@@ -123,6 +123,14 @@ The [helper gate](../../surface/tests/libraries/word-spans/helpers/README.md)
 separates historical adoption and provider-free/reused controls. Core source,
 grammar, ABI and reviewed lock remain unchanged; ordinary cleanup supplies no
 new Fault-finalization or native-refinement theorem.
+
+Surface S-LIBRARY-017 composes those Words windows through two explicit-wrapper
+Source modules. Complete original/current Linked authority and canonical public
+types are Surface admission obligations. Core still receives the same existing
+span operations and checked helper/provider frames, with no source/instruction,
+grammar, ABI or reviewed-lock change. The [module study](../../surface/tests/libraries/word-spans/modules/README.md)
+reuses the earlier numerical histories and Core baseline explicitly; new module
+integration observations establish no new native-refinement or Fault theorem.
 
 Surface S-LIBRARY-006 additionally translates one-hop checked word/Bool fields
 from explicit incoming roots into existing `field`, domain guards and typed Bool

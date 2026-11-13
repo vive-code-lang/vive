@@ -2194,6 +2194,10 @@ their separate full-flow and tool gates. The [helper slice](tests/libraries/word
 uses actual retained Core frames for readonly Words calls, preserving nested
 geometry, argument order and one-to-four-word copyable outputs. Its independent
 Core and both Source runtime routes, component/spec integration and normal
-tool histories pass. Retain durable receipts, then continue the remaining S2/S5
-implementation plan. Local source counts and reused
+tool histories pass. Its955-member helper evidence is retained. The [two-module Words slice](tests/libraries/word-spans/modules/README.md)
+now passes finite runtime and Source/spec gates using explicit wrappers, complete
+original/current authority and unchanged provider/helper lowering. Whole-root
+imports remain controls; no new numerical holdouts/Core baseline are claimed.
+Next qualify normal module tool/edit histories and retain receipts, then continue
+the remaining S2/S5 implementation plan. Local source counts and reused
 effects do not establish minimum whole-agent efficiency or deployment performance.

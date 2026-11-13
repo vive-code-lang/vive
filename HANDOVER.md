@@ -29,7 +29,10 @@ bytes/modes/digests and optimized saved inspection; see
 modules with complete original/Linked authority, one client edge and real public
 Words/view APIs. Whole-root imports already work; shorthand forwarding and new
 Core operations/ABI are excluded. Root authors Source bodies and compiler after
-the independent input/API/refusal freeze. All #373 target execution is unrun.
+the independent input/API/refusal freeze. The two-file authority change passes24 Reference/48 native over12 explicitly
+reused tapes; no new numerical holdouts or Core baseline run. Held0d27992d9 plus
+the retained patch.36 executables retired586120 logical bytes. Eight Source methods pass normal/-O,64adjacent and81unit pass normally;
+pairedD142/C153 passes. Normal tools/evidence remain separate.
 No pause or qualification guard is active. Continue implementation.
 
 ## Completed helper checkpoint

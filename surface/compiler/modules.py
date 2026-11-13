@@ -220,6 +220,8 @@ class Graph:
         groups = tuple(parsed_group(module.functions, module.domains, module.parser, module=module.name,
                             aliases=tuple((alias, child.name) for alias, child in module.imports.items()))
                           for module in self.modules.values())
+        from .readonly_views import preflight_word_windows
+        preflight_word_windows(groups)
         from .byte_calls import preflight as preflight_bytes
         preflight_bytes(((module.functions, module.parser, module.domains)
                          for module in self.modules.values()), self.source_profile, groups=groups)

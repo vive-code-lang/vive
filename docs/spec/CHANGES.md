@@ -1,5 +1,17 @@
 # Specification changes
 
+## Draft142, contract153 — bounded Words window libraries
+
+S-LIBRARY-017 adds exactly two normal explicit-wrapper modules with actual public
+Words/view bodies, one client import edge and complete original/current Linked
+authority even without count loops. Canonical public type/provider identities
+and private-member restrictions remain. Existing whole-root imports and all
+provider/helper lowering stay unchanged; shorthand forwarding, extra edges,
+projections, count loops and mixed views/resources/hosts receive no permission.
+Core's existing frames/operations suffice; no Core source, ABI, grammar or
+reviewed-lock refresh is required. Reused histories/Core baselines remain distinct
+from new module observations. No native/Fault theorem or whole-agent claim follows.
+
 ## Draft141, contract152 — checked Words helper windows
 
 S-LIBRARY-016 admits existing window actuals to explicit readonly Words Source

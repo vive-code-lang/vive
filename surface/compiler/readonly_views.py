@@ -46,22 +46,76 @@ def is_readonly_type(checked, kind):
     return readonly_core_kind(checked, kind) is not None
 
 
+def preflight_word_windows(groups):
+    """Require current lexical authority before a window graph is linked."""
+    from .pattern_bindings import nodes
+    groups = tuple(groups)
+    if not any('Words' not in group.declared and any(
+            kind == 'Words' for fn in group.functions.values() for kind in fn.annotations.values())
+            for group in groups):
+        return
+    window = next((node for group in groups for fn in group.functions.values()
+                   for node in nodes(fn.body) if node.kind == 'byte_window'), None)
+    if window is None:
+        return
+    if len(groups) == 1:
+        group, = groups
+        if (group.public is None or group.imports is None or group.imports or
+                group.projections is None or group.projections):
+            fail('S_VIEW', 'Words windows require complete standalone module authority', window.token)
+        return
+    _word_window_modules(groups, window.token)
+
+
+def _word_window_modules(groups, token):
+    from .count_iteration import _annotations, _carrier, _has
+
+    def require(value):
+        if not value:
+            fail('S_VIEW', 'Words windows require complete two-module explicit-wrapper authority', token)
+
+    require(len(groups) == 2)
+    require(all(type(group.module) is str and group.module and
+                type(group.declared) is set and type(group.public) is frozenset and
+                type(group.imports) is frozenset and type(group.aliases) is tuple and
+                type(group.projections) is tuple for group in groups))
+    modules = {group.module for group in groups}
+    require(len(modules) == 2)
+    for group in groups:
+        require(all(type(name) is str and name for name in
+                    (*group.declared, *group.public, *group.imports)))
+        require(group.public <= group.declared | group.functions.keys())
+        require(group.sums.keys() <= group.declared and group.resources.keys() <= group.declared)
+        require(all(name == fn.name for name, fn in group.functions.items()))
+        require(all(type(pair) is tuple and len(pair) == 2 and
+                    all(type(name) is str and name for name in pair) and
+                    pair[1] in modules and pair[1] != group.module for pair in group.aliases))
+        require(len({alias for alias, _ in group.aliases}) == len(group.aliases))
+        require(group.imports == frozenset(alias for alias, _ in group.aliases))
+        require(not group.resources and not group.projections)
+        require(not any(_carrier(kind, group.declared, ('Bytes',)) or
+                        _has(kind, lambda ty: isinstance(ty, HostType))
+                        for kind in _annotations(group)))
+        public_views = []
+        for name, fn in group.functions.items():
+            require(fn.forwarding is None and getattr(fn, 'lexical', None) is None)
+            roots = [formal for formal, kind in fn.annotations.items()
+                     if kind == 'Words' and 'Words' not in group.declared]
+            if name in group.public and roots:
+                require(fn.body is not None and len(roots) == 1 and fn.modes.get(roots[0]) == 'view')
+                public_views.append(name)
+        require(public_views)
+    clients = [group for group in groups if group.aliases]
+    require(len(clients) == 1 and len(clients[0].aliases) == 1)
+
+
 def prepare_word_spans(checked, parser, groups):
     kinds = {readonly_core_kind(checked, annotation)
              for fn in checked.functions.values() for annotation in fn.annotations.values()}
     checked.has_word_spans = 'span' in kinds
     if not checked.has_word_spans:
         return
-    from .pattern_bindings import nodes
-    window = next((node for fn in checked.functions.values() for node in nodes(fn.body)
-                   if node.kind == 'byte_window'), None)
-    if window is not None:
-        if len(groups) != 1:
-            fail('S_VIEW', 'Words windows require one standalone Source graph', window.token)
-        group, = groups
-        if (group.public is None or group.imports is None or group.imports or
-                group.projections is None or group.projections):
-            fail('S_VIEW', 'Words windows require complete standalone module authority', window.token)
+    preflight_word_windows(groups)
     token = next(param for fn in checked.functions.values() for param, _ in fn.params
                  if is_word_span_type(checked, fn.annotations.get(param.text)))
     if 'bytes' in kinds:
