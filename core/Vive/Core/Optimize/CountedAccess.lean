@@ -42,20 +42,9 @@ def Field.need (f : Field p ranges head body) : Need :=
   | .fixed cap _ => .extent f.view (cap+f.layout.bytes)
   | .strided slot _ stride .. => .cursor f.view slot stride.toNat
 
-structure Loop (p : CheckedProc) (ranges : StoredWord.Plan p) where
-  head : Nat
-  first : Nat
-  latch : Nat
-  exit : Nat
-  control : Nat
-  bound : Arg
-  body : List Nat
-  header : p.code[head]? = some (.step (.cmp .lt (.reg control) bound) first exit)
-  route : ∃ steps, body = steps ++ [latch] ∧ Loops.Route p latch first steps
-  back : p.code[latch]? = some (.jump head)
-  boundFrame : Loops.keepsArg p head body bound = true
-  counter : Loops.Advances p control head body 1
-  fields : List (Field p ranges head body)
+structure Loop (p : CheckedProc) (ranges : StoredWord.Plan p) extends Loops.Spine p where
+  trip : Loops.UnitTrip toSpine
+  fields : List (Field p ranges head toSpine.body)
   rows : Option IndexedRows.Plan := none
 
 private abbrev Cursors (p : CheckedProc) (head : Nat) (body : List Nat) :=
@@ -118,33 +107,13 @@ private def ordinaryFields? (p : CheckedProc) (ranges : StoredWord.Plan p) (head
   guard (worthwhile fields)
   return fields.reverse
 
-private def at? (p : CheckedProc) (ranges : StoredWord.Plan p) (region : Loops.Region) :
-    Option (Loop p ranges) := do
-  guard <| region.members.any fun pc => p.code[pc]! matches .step (.byteLoad ..) .. | .step (.byteStore ..) ..
-  let head := region.header
-  match test : p.code[head]? with
-  | some (.step (.cmp .lt (.reg control) bound) first exit) =>
-    let [latch] := region.latches.toList | none
-    let back ← (show Option { dst : Nat // p.code[latch]? = some (.jump dst) } from
-      match p.code[latch]? with
-      | some (.jump dst) => some ⟨dst,rfl⟩
-      | _ => none)
-    guard (region.contains first && !region.contains exit)
-    let path ← Loops.Route.read p latch first region.members.size
-    let body := path.val ++ [latch]
-    if closes : back.val = head then
-      if stable : Loops.keepsArg p head body bound = true then
-        let counter ← Loops.Advances.read? p control head body
-        if unit : counter.val = 1 then
-          let (fields,rows) ← match ordinaryFields? p ranges head body with
-            | some fields => some (fields,none)
-            | none => (IndexedRows.analyze p head control body).map fun row => ([],some row)
-          return ⟨head,first,latch,exit,control,bound,body,test,⟨_,rfl,path.property⟩,closes ▸ back.property,stable,
-            unit ▸ counter.property,fields,rows⟩
-    none
-  | _ => none
-
-def select (p : CheckedProc) (ranges : StoredWord.Plan p) (info : Loops.Info p) : List (Loop p ranges) :=
-  info.regions.toList.filterMap (at? p ranges)
+def Loop.ofSpine? (s : Loops.Spine p) (ranges : StoredWord.Plan p) (r : Loops.Region)
+    (unit : Thunk (Option (PLift (Loops.UnitTrip s)))) : Option (Loop p ranges) := do
+  guard (r.contains s.first && !r.contains s.finish)
+  guard <| r.members.any fun pc => p.code[pc]! matches .step (.byteLoad ..) .. | .step (.byteStore ..) ..
+  let trip ← unit.get
+  let body := s.body
+  if let some fields := ordinaryFields? p ranges s.head body then return ⟨s,trip.down,fields,none⟩
+  return ⟨s,trip.down,[],← IndexedRows.analyze p s.head s.index body⟩
 
 end Vive.Core.CountedAccess

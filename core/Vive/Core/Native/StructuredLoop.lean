@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.Instructions
 import Vive.Core.Optimize.StructuredLoop.Plan
+import Vive.Core.Optimize.CountedAccess
 
 open Vive.C (Statement)
 
@@ -10,22 +11,25 @@ open Instructions
 /-- Copy the successful checked spine in execution order. A side exit still
     names its original checked instruction and retains the current frame. -/
 private def Emitter.copyLap (e : Emitter) (cleanups : List (List Nat)) (mode : Optimizer.Body)
-    (loop : StructuredLoop.Loop e.proc) (name : Nat → String) (close : Statement) : Result Statement := do
-  let mut lines := []
-  for pc in loop.pcs do
+    (loop : Loops.Spine e.proc) (name : Nat → String) (close : Statement)
+    (redirect : Nat → Statement → Statement := fun _ s => s)
+    (reads narrow tests : Std.HashSet Nat := {}) : Result Statement := do
+  let steps ← loop.pcs.mapM fun pc => do
     let stmt ← match e.proc.code[pc]! with
       | .step op yes no => do
-        let stmt ← emitOp e cleanups pc op yes no mode
-        pure (stmt.retarget (label yes) (name yes))
+        if tests.contains pc then pure (Statement.jump (name yes))
+        else
+          let stmt ← emitOp e cleanups pc op yes no mode (reads.contains pc) (narrow.contains pc)
+          pure (stmt.retarget (label yes) (name yes))
       | .jump next => pure (Statement.jump (name next))
       | _ => throw "terminal instruction on a certified loop spine"
-    lines := (Statement.mark (name pc) ++ " " ++ stmt) :: lines
-  return Statement.join "\n" (lines.reverse ++ [Statement.mark (name loop.latch) ++ " " ++ close])
+    return Statement.mark (name pc) ++ " " ++ redirect pc stmt
+  return Statement.join "\n" (steps ++ [Statement.mark (name loop.latch) ++ " " ++ redirect loop.latch close])
 
 def Emitter.structuredLap (e : Emitter) (cleanups : List (List Nat)) (mode : Optimizer.Body)
     (loop : StructuredLoop.Loop e.proc) : Result Statement := do
   let name := fun pc => s!"{label pc}_lap_{loop.head}"
-  let body ← e.copyLap cleanups mode loop name "continue;"
+  let body ← e.copyLap cleanups mode loop.toSpine name "continue;"
   let active := e.place loop.index ++ " < " ++ e.arg loop.limit
   -- A source call can reset the counter. Keep the C controlling expression
   -- constant so that nontermination remains observable.
@@ -35,14 +39,49 @@ def Emitter.structuredLap (e : Emitter) (cleanups : List (List Nat)) (mode : Opt
 def Emitter.shortLap (e : Emitter) (cleanups : List (List Nat)) (mode : Optimizer.Body)
     (trip : StructuredLoop.ShortTrip e.proc) : Result Statement := do
   let index := e.place trip.index
-  let bound := e.place trip.bound
+  let bound := e.arg trip.limit
   let active := index ++ " < " ++ bound
   let name := fun (copy pc : Nat) => s!"{label pc}_short_{trip.head}_{copy}"
-  let first ← e.copyLap cleanups mode trip.toLoop (name 0)
+  let first ← e.copyLap cleanups mode trip.toSpine (name 0)
     ("if (" ++ active ++ ") " ++ Statement.jump (name 1 trip.first) ++ " " ++ go trip.finish)
-  let second ← e.copyLap cleanups mode trip.toLoop (name 1) (go trip.finish)
+  let second ← e.copyLap cleanups mode trip.toSpine (name 1) (go trip.finish)
   return Statement.join "\n" ["if (!(" ++ active ++ ")) " ++ go trip.finish,
     "if (" ++ bound ++ " - " ++ index ++ " > UINT64_C(2)) " ++ go trip.first,
     Statement.jump (name 0 trip.first), first, second]
+
+private def countedLabel (head pc : Nat) := label pc ++ "_bounded_" ++ toString head
+def countedScalar (head : Nat) := label head ++ "_bounded_scalar"
+
+def Emitter.countedGate (e : Emitter) (loop : CountedAccess.Loop e.proc e.storedWords)
+    (scalar : Statement) : Statement := Id.run do
+  let count := "(" ++ e.arg loop.limit ++ " - " ++ e.place loop.index ++ ")"
+  let active := e.place loop.index ++ " < " ++ e.arg loop.limit
+  let checks := ((loop.fields.map (·.need)).eraseDups).flatMap fun need =>
+    match need with
+    | .extent view bytes => [e.place view ++ ".len >= UINT64_C(" ++ toString bytes ++ ")"]
+    | .cursor view index stride =>
+      let len := e.place view ++ ".len"
+      let base := e.place index
+      [base ++ " <= " ++ len, count ++ " <= (" ++ len ++ " - " ++ base ++ ") / UINT64_C(" ++ toString stride ++ ")"]
+  let rows := loop.rows.toList.flatMap fun plan => plan.needs.map fun need =>
+    let cap := match need.capacity with
+      | .bytes view => e.place view ++ ".len"
+      | .word arg => e.arg arg
+    s!"{e.arg loop.limit} <= {cap} / UINT64_C({need.stride})"
+  return "if (" ++ String.intercalate " && " (active :: (checks ++ rows)) ++ ") " ++
+    Statement.jump (countedLabel loop.head loop.head) ++ "\n" ++ Statement.mark (countedScalar loop.head) ++ " " ++ scalar
+
+def Emitter.countedBody (e : Emitter) (plans : List (List Nat))
+    (mode : Optimizer.Body)
+    (redirect : Nat → Statement → Statement)
+    (loop : CountedAccess.Loop e.proc e.storedWords) : Result Statement := do
+  let fast := countedLabel loop.head
+  let test := "if (" ++ e.place loop.index ++ " < " ++ e.arg loop.limit ++ ") " ++
+    Statement.jump (fast loop.first) ++ " " ++ go loop.finish
+  let reads := Std.HashSet.ofList (loop.fields.map (·.pc) ++ loop.rows.toList.flatMap (·.reads))
+  let tests := Std.HashSet.ofList (loop.rows.toList.flatMap (·.tests))
+  let narrow := Std.HashSet.ofList (loop.rows.toList.flatMap (·.narrow))
+  let steps ← e.copyLap plans mode loop.toSpine fast (Statement.jump (fast loop.head)) redirect reads narrow tests
+  return Statement.mark (fast loop.head) ++ " " ++ redirect loop.head test ++ "\n" ++ steps
 
 end Vive.Core.Native

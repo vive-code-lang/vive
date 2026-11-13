@@ -6,7 +6,7 @@ namespace Vive.Core.CountedAccess
 open Reference
 
 def Loop.active (loop : Loop proc ranges) (s : Slots) := ∃ i n,
-  readArg s (.reg loop.control) = .ok i ∧ readArg s loop.bound = .ok n ∧ i < n
+  readArg s (.reg loop.index) = .ok i ∧ readArg s loop.limit = .ok n ∧ i < n
 
 /-- Completed original laps on the successful spine. Other outcomes transfer
     to their original checked continuations, outside this version. -/
@@ -32,17 +32,17 @@ private theorem Laps.kept {loop : Loop proc ranges} (laps : Laps loop policy ent
   | start => rfl
   | next _ _ ran ih => exact (ran.kept stable).trans ih
 
-private theorem Laps.limit (laps : Laps loop policy entry j s) : readArg s loop.bound = readArg entry loop.bound := by
+private theorem Laps.limit (laps : Laps loop policy entry j s) : readArg s loop.limit = readArg entry loop.limit := by
   induction laps with
   | start => rfl
-  | next _ _ ran ih => exact (ran.keptArg loop.boundFrame).trans ih
+  | next _ _ ran ih => exact (ran.keptArg loop.trip.stable).trans ih
 
 private theorem Laps.active_count {start stop : UInt64} (laps : Laps loop policy entry j s) (test : loop.active s)
-    (control : readArg entry (.reg loop.control) = .ok start) (limit : readArg entry loop.bound = .ok stop)
+    (control : readArg entry (.reg loop.index) = .ok start) (limit : readArg entry loop.limit = .ok stop)
     (begins : start.toNat ≤ stop.toNat) (within : j ≤ stop.toNat - start.toNat) :
     j < stop.toNat - start.toNat := by
   obtain ⟨i,n,atIndex,atLimit,less⟩ := test
-  rw [laps.word loop.counter control] at atIndex
+  rw [laps.word loop.trip.advances control] at atIndex
   rw [laps.limit,limit] at atLimit
   cases atIndex
   cases atLimit
@@ -52,7 +52,7 @@ private theorem Laps.active_count {start stop : UInt64} (laps : Laps loop policy
   omega
 
 private theorem Laps.count {start stop : UInt64} (laps : Laps loop policy entry j s)
-    (control : readArg entry (.reg loop.control) = .ok start) (limit : readArg entry loop.bound = .ok stop)
+    (control : readArg entry (.reg loop.index) = .ok start) (limit : readArg entry loop.limit = .ok stop)
     (begins : start.toNat ≤ stop.toNat) : j ≤ stop.toNat - start.toNat := by
   induction laps with
   | start => exact Nat.zero_le _
@@ -70,7 +70,7 @@ theorem Field.in_bounds (loop : Loop proc ranges) (field : Field proc ranges loo
     (reach : Reachable program policy root args initial proc field.pc s)
     (laps : Laps loop policy entry j current) (test : loop.active current)
     (before : Loops.Runs proc policy field.pc (loop.body.take field.ordinal) current s)
-    (control : readArg entry (.reg loop.control) = .ok start) (limit : readArg entry loop.bound = .ok stop)
+    (control : readArg entry (.reg loop.index) = .ok start) (limit : readArg entry loop.limit = .ok stop)
     (active : start.toNat < stop.toNat) (guard : field.need.Satisfied entry (stop.toNat-start.toNat))
     (address : readArg s field.index = .ok offset) : offset.toNat + field.layout.bytes ≤ Range.extent s field.view := by
   have stable := before.kept (Loops.keeps_take field.atPC field.stable)

@@ -23,51 +23,51 @@ inductive Kind where
   | finiteFma | linearFold | counterCycle | predicate | equalFields
   deriving BEq, Hashable, Repr, Inhabited
 
+inductive LapSchedule (p : CheckedProc) (stored : StoredWord.Plan p) where
+  | structured (plan : StructuredLoop.Loop p)
+  | peeled (plan : StructuredLoop.ShortTrip p)
+  | fitted (plan : CountedAccess.Loop p stored)
+
 /-- The recipe and its legality evidence belong to the checked worker being lowered. -/
 inductive Implementation (p : CheckedProc) (stored : StoredWord.Plan p) where
   | ordered (plan : Ordered.Plan p)
-  | span (plan : Ordered.Counted)
   | lanes (plan : Lanes.Plan p)
   | channels (plan : Channels.Plan)
   | affine (plan : Affine.Plan p)
-  | structured (plan : StructuredLoop.Loop p)
-  | short (plan : StructuredLoop.ShortTrip p)
-  | counted (plan : CountedAccess.Loop p stored)
+  | lap (plan : LapSchedule p stored)
   | strip (plan : StripLoop.Loop p)
   | version (plan : Optimizer.Version p)
   | copy (plan : BoundedCopy.Site p)
   | repeatStore {head : Nat} (plan : RepeatedStores.Loop p head)
   | move {head : Nat} (plan : ByteMoveRuns.Loop p head)
   | countShifts {head : Nat} (plan : ShiftRuns.Loop p head)
-  | byteRun (plan : BytePredicateRun.Plan)
+  | scan (plan : Optimizer.PrefixScan p)
   | finiteFma (plan : FiniteFma.Row)
   | counterCycle (plan : CounterCycles.Rewrite)
-  | predicate (plan : BytePredicates.Plan)
-  | equalFields {head : Nat} (plan : EqualFields.Prefix p head)
   | linearFold (plan : LinearByteFold.Plan)
   | record (words : List Nat) (plan : RecordValidation.Plan)
   deriving Inhabited
 
 def Implementation.kind : Implementation p stored → Kind
+  | .ordered (.shared ..) => .span
   | .ordered _ => .ordered
-  | .span _ => .span
   | .lanes _ => .lanes
   | .channels _ => .channels
   | .affine _ => .affine
-  | .structured _ => .structured
-  | .short _ => .short
-  | .counted _ => .counted
+  | .lap (.structured _) => .structured
+  | .lap (.peeled _) => .short
+  | .lap (.fitted _) => .counted
   | .strip _ => .strip
   | .version _ => .version
   | .copy _ => .copy
   | .repeatStore _ => .repeatStore
   | .move _ => .move
   | .countShifts _ => .countShifts
-  | .byteRun _ => .byteRun
+  | .scan (.masked _) => .byteRun
   | .finiteFma _ => .finiteFma
   | .counterCycle _ => .counterCycle
-  | .predicate _ => .predicate
-  | .equalFields _ => .equalFields
+  | .scan (.predicate _) => .predicate
+  | .scan (.equalFields _) => .equalFields
   | .linearFold _ => .linearFold
   | .record .. => .record
 

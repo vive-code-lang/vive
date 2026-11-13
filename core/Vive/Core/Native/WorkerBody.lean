@@ -22,11 +22,9 @@ import Vive.Core.Native.Assembly
 import Vive.Core.BytePrefix
 import Vive.Core.Check.CallAccess
 import Vive.Core.StoredWordPlan
-import Vive.Core.Optimize.CountedAccess
 import Vive.Core.StripLoop
 import Vive.Core.Optimize.ShiftRuns
 import Vive.Core.Optimize.ByteMoveRuns
-import Vive.Core.Optimize.BytePredicateRun
 import Vive.Core.SlotUse.DiscardedDivResults
 import Vive.Core.Optimize.CounterCycles
 import Vive.Core.CallBounds.Plan
@@ -71,9 +69,6 @@ private def Emitter.strip (e : Emitter) (loop : StripLoop.Loop e.proc) (fallback
     go loop.finish, "}", "}", .mark (label loop.header ++ "_scalar")]
   fast ++ "\n" ++ fallback
 
-/-- A certified sequential scan can use a snapshot move only in the matching
-    direction and only when every source and destination access will succeed.
-    Other cases execute the original CFG, including its partial refusal state. -/
 private def Emitter.countShifts (e : Emitter) (loop : ShiftRuns.Loop p head) : Statement :=
   let word := e.place loop.word
   let acc := e.place loop.accumulator
@@ -82,6 +77,9 @@ private def Emitter.countShifts (e : Emitter) (loop : ShiftRuns.Loop p head) : S
   "if (" ++ word ++ " != 0) { " ++ acc ++ " += " ++ count ++ " * " ++ step ++ "; " ++
     word ++ " = 0; } " ++ go loop.finish
 
+/-- A certified sequential scan can use a snapshot move only in the matching
+    direction and only when every source and destination access will succeed.
+    Other cases execute the original CFG, including its partial refusal state. -/
 private def Emitter.byteMove (e : Emitter) (scan : ByteMoveRuns.Loop p head) (scalar : Statement) : Statement := Id.run do
   let view := e.place scan.data
   let src := e.place scan.src
@@ -100,84 +98,6 @@ private def Emitter.byteMove (e : Emitter) (scan : ByteMoveRuns.Loop p head) (sc
     s!"memmove({view}.data + {firstDst}, {view}.data + {firstSrc}, (size_t){left});",
     s!"{src} {change} {left};", s!"{dst} {change} {left};", s!"{left} = 0;", go scan.finish]
   return "if (" ++ checks ++ ") { " ++ Statement.join " " work ++ " } " ++ scalar
-
-private def countedLabel (head pc : Nat) := label pc ++ "_bounded_" ++ toString head
-private def countedScalar (head : Nat) := label head ++ "_bounded_scalar"
-
-private def Emitter.countedGate (e : Emitter) (loop : CountedAccess.Loop e.proc e.storedWords)
-    (scalar : Statement) : Statement := Id.run do
-  let count := "(" ++ e.arg loop.bound ++ " - " ++ e.place loop.control ++ ")"
-  let active := e.place loop.control ++ " < " ++ e.arg loop.bound
-  let checks := ((loop.fields.map (·.need)).eraseDups).flatMap fun need =>
-    match need with
-    | .extent view bytes => [e.place view ++ ".len >= UINT64_C(" ++ toString bytes ++ ")"]
-    | .cursor view index stride =>
-      let len := e.place view ++ ".len"
-      let base := e.place index
-      [base ++ " <= " ++ len, count ++ " <= (" ++ len ++ " - " ++ base ++ ") / UINT64_C(" ++ toString stride ++ ")"]
-  let rows := loop.rows.toList.flatMap fun plan => plan.needs.map fun need =>
-    let cap := match need.capacity with
-      | .bytes view => e.place view ++ ".len"
-      | .word arg => e.arg arg
-    s!"{e.arg loop.bound} <= {cap} / UINT64_C({need.stride})"
-  return "if (" ++ String.intercalate " && " (active :: (checks ++ rows)) ++ ") " ++
-    Statement.jump (countedLabel loop.head loop.head) ++ "\n" ++ Statement.mark (countedScalar loop.head) ++ " " ++ scalar
-
-private def Emitter.countedBody (e : Emitter) (plans : List (List Nat))
-    (mode : Optimizer.Body)
-    (redirect : Nat → Statement → Statement)
-    (loop : CountedAccess.Loop e.proc e.storedWords) : Result Statement := do
-  let fast := countedLabel loop.head
-  let test := "if (" ++ e.place loop.control ++ " < " ++ e.arg loop.bound ++ ") " ++
-    Statement.jump (fast loop.first) ++ " " ++ go loop.exit
-  let reads := Std.HashSet.ofList (loop.fields.map (·.pc) ++ loop.rows.toList.flatMap (·.reads))
-  let tests := Std.HashSet.ofList (loop.rows.toList.flatMap (·.tests))
-  let narrow := Std.HashSet.ofList (loop.rows.toList.flatMap (·.narrow))
-  let steps ← loop.body.mapM fun pc => do
-    let stmt ← match e.proc.code[pc]! with
-      | .jump dst => pure (Statement.jump (fast dst))
-      | .step op yes no => do
-        if tests.contains pc then pure (Statement.jump (fast yes))
-        else
-          let step ← emitOp e plans pc op yes no mode (reads.contains pc) (narrow.contains pc)
-          pure (step.retarget (label yes) (fast yes))
-      | _ => throw "unexpected terminal in a counted byte loop"
-    return Statement.mark (fast pc) ++ " " ++ redirect pc stmt
-  return Statement.join "\n" ((Statement.mark (fast loop.head) ++ " " ++ redirect loop.head test) :: steps)
-
-private def Emitter.bytePredicateRun (e : Emitter) (p : BytePredicateRun.Plan) (original : Statement) : Statement := Id.run do
-  let index := e.place p.index
-  let view := e.place p.view
-  let bound := e.arg p.limit
-  let byte := e.place p.byte
-  let data := view ++ ".data[(size_t)" ++ index ++ "]"
-  let constant := fun (x : Nat) => "UINT64_C(" ++ toString x ++ ")"
-  let mask := p.mask.bits
-  let val := p.mask.value
-  let wide := fun b => constant (BytePredicateRun.broadcast b).toNat
-  -- Enter only from the accepting edge. One scalar iteration keeps a lone
-  -- accepted byte between two other classes off the wide path.
-  let target := label p.head ++ "_predicate"
-  let path := original.retarget (label p.head) target ++ "\n" ++ Statement.mark target ++ " {\n"
-  let path := path ++ "  if (" ++ index ++ " >= " ++ bound ++ " || " ++ index ++ " >= " ++ view ++ ".len) " ++ go p.head ++ "\n"
-  let path := path ++ "  " ++ byte ++ " = " ++ data ++ ";\n"
-  let advance : Statement := "  ++" ++ index ++ ";\n"
-  let path := if p.bumpFirst then path ++ advance else path
-  let path := path ++ "  if ((" ++ byte ++ " & " ++ constant mask.toNat ++ ") != " ++ constant val.toNat ++ ") " ++ go p.mismatch ++ "\n"
-  let path := if p.bumpFirst then path else path ++ advance
-  let mut path := path ++ "  const uint64_t stop = " ++ bound ++ " < " ++ view ++ ".len ? " ++ bound ++ " : " ++ view ++ ".len;\n"
-  for words in [8,1] do
-    let bytes := toString (8*words)
-    let mismatch := (List.range words).map fun i =>
-      "((q[" ++ toString i ++ "] & " ++ wide mask ++ ") ^ " ++ wide val ++ ")"
-    let loop := String.intercalate "\n" [
-      "  while (stop - " ++ index ++ " >= " ++ bytes ++ ") {",
-      "    uint64_t q[" ++ toString words ++ "]; (memcpy)(q, " ++ view ++ ".data + (size_t)" ++ index ++ ", sizeof q);",
-      "    if (" ++ String.intercalate " | " mismatch ++ ") break;",
-      "    " ++ index ++ " += " ++ bytes ++ "; " ++ byte ++ " = " ++ view ++ ".data[(size_t)" ++ index ++ " - 1];",
-      "  }"]
-    path := path ++ loop ++ "\n"
-  return path ++ "} " ++ go p.head
 
 private def Emitter.ordinaryReturn (e : Emitter) (ok : Bool) : Statement :=
   let publish := e.placeResults.filterMap fun i => do
@@ -222,8 +142,6 @@ private structure WorkerCode where
 
 private def entryGate (pc : Nat) := label pc ++ "_entry"
 
-private def spanFlag (pc : Nat) := s!"span_fit_{pc}"
-
 private def Emitter.bodyCode (e : Emitter) (code : List (Instr × Nat))
     (sites : List Parallel.Site) (plans : List (List Nat)) (mode : Optimizer.Body)
     (choice : Loops.Selection e.proc e.storedWords) : Result WorkerCode := do
@@ -236,15 +154,15 @@ private def Emitter.bodyCode (e : Emitter) (code : List (Instr × Nat))
   for o in choice.chosen do
     if o.entersFrom none then gates := gates.insert (label o.entry) (entryGate o.entry,o.entersFrom)
     match o.implementation with
-    | .span c =>
-      let flag := spanFlag o.entry
+    | .ordered (.shared _ c) =>
+      let flag := LoopOrdered.spanFlag o.entry
       declarations := declarations.push (Statement.text s!"  bool {flag} = false;")
       for access in c.spans do spanSites := spanSites.insert access.pc flag
     | .version v =>
       versions := versions.push v
       gates := gates.insert (label v.header) (label (versionGate v e.proc.code.size),
         fun source => source.all (fun pc => pc != v.header && !v.region.contains pc))
-    | .counted l =>
+    | .lap (.fitted l) =>
       counted := counted.push l
       latches := latches.insert l.latch o.implementation
     | .strip l => latches := latches.insert l.latch o.implementation
@@ -283,7 +201,6 @@ private def Emitter.bodyCode (e : Emitter) (code : List (Instr × Nat))
     let mut scalar := match implementation with
       | some (.strip loop) => e.strip loop stmt
       | some (.linearFold loop) => e.linearByteFold loop ++ "\n" ++ stmt
-      | some (.byteRun run) => e.bytePredicateRun run stmt
       | some (.copy site) => e.boundedCopy site stmt
       | some (.repeatStore loop) => e.repeatedStore loop stmt
       | some (.countShifts loop) => e.countShifts loop
@@ -295,14 +212,14 @@ private def Emitter.bodyCode (e : Emitter) (code : List (Instr × Nat))
           scalar ← e.fastLoads group scalar
           next := i + group.reads.length
     let text ← match implementation with
-      | some (.structured l) => e.structuredLap plans mode l
+      | some (.lap (.structured l)) => e.structuredLap plans mode l
       | _ => pure scalar
     let text := match latch with
-      | some (.counted l) => text.retarget (label l.head) (countedScalar l.head)
+      | some (.lap (.fitted l)) => text.retarget (label l.head) (countedScalar l.head)
       | some (.finiteFma row) => text.retarget (label row.head) (label row.head ++ "_scalar")
       | _ => text
     let text := match implementation with
-      | some (.counted l) => e.countedGate l text
+      | some (.lap (.fitted l)) => e.countedGate l text
       | some (.finiteFma row) => e.finiteLoop row text
       | _ => text
     let text := match ins with
@@ -313,14 +230,11 @@ private def Emitter.bodyCode (e : Emitter) (code : List (Instr × Nat))
     let text := match implementation with
       | some (.record words plan) =>
         Statement.text (e.recordGate words plan) ++ .mark (recordScalar i) ++ " " ++ text
-      | some (.equalFields s) => Statement.text (Scan.equalPrefix e s) ++ "\n" ++ text
-      | some (.predicate s) => Statement.text (Scan.predicate e s) ++ "\n" ++ text
+      | some (.scan scan) => Scan.render e scan text
       | _ => text
     let original := Statement.mark (label i) ++ " " ++ text
     let gate := Statement.mark (entryGate i) ++ " "
     let text ← match implementation with
-      | some (.span c) => do
-        pure (gate ++ LoopOrdered.preflight e c (spanFlag i) (choice.minimumTrips i) ++ "\n" ++ original)
       | some (.ordered plan) => do
         pure (gate ++ (← LoopOrdered.render e plans mode plan (choice.minimumTrips i)) ++ "\n" ++ original)
       | some (.lanes plan) => do
@@ -329,7 +243,7 @@ private def Emitter.bodyCode (e : Emitter) (code : List (Instr × Nat))
         pure (gate ++ ChannelLoop.render e plan ++ "\n" ++ original)
       | some (.affine plan) => do
         pure (gate ++ (← affineLoop e plan original plans))
-      | some (.short trip) => do
+      | some (.lap (.peeled trip)) => do
         pure (gate ++ (← e.shortLap plans mode trip) ++ "\n" ++ original)
       | _ => pure original
     body := body.push (redirect i text)
@@ -502,8 +416,8 @@ def WorkerBody.render (plan : SelectedWorkers) (inlineRoot : Option String)
       for (_,selection) in frame.targets do
         for o in selection.chosen do
           match o.implementation with
-          | .predicate p => if w.libraryScans && p.predicate.isAscii then scans := .ascii :: scans
-          | .equalFields p => if w.libraryScans && p.order?.isNone then scans := .equal :: scans
+          | .scan scan => if w.libraryScans then
+              if let some k := Scan.kernel? scan then scans := k :: scans
           | .affine p =>
             if emitted.contains p.entry then continue
             let some copy := p.transposeCopy? | continue

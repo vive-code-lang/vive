@@ -1,0 +1,52 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.IR
+
+namespace Vive.Core.ByteScan
+
+/-- Both scan strategies start at a bounded byte load. The latch strategy also
+    admits an equality stop and mutable views; a whole-prefix scan needs a
+    strict upper bound and a read-only view. -/
+structure Source where
+  head : Nat
+  cursor : Nat
+  limit : Arg
+  strict : Bool
+  finish : Nat
+  view : Nat
+  readOnly : Bool
+  value : Nat
+  next : Nat
+  short : Nat
+
+def Source.read? (p : CheckedProc) (head : Nat) : Option Source := do
+  let (cursor,limit,strict,read,finish) ← match p.code[head]? with
+    | some (.step (.cmp .lt (.reg i) limit) yes no) => some (i,limit,true,yes,no)
+    | some (.step (.cmp .eq (.reg i) limit) yes no) => some (i,limit,false,no,yes)
+    | _ => none
+  let .step (.byteLoad value view (.reg index) .u8) next short ← p.code[read]? | none
+  guard (index == cursor && value != cursor && limit != .reg cursor && limit != .reg value)
+  let slot ← p.decl.slots[view]?
+  guard (slot.ty == .bytes || slot.ty == .mutbytes)
+  return ⟨head,cursor,limit,strict,finish,view,slot.ty == .bytes,value,next,short⟩
+
+def bump? (p : CheckedProc) (cursor pc : Nat) : Option Nat := do
+  let .step (.bin .add dst (.reg src) (.lit 1)) next _ ← p.code[pc]? | none
+  guard (cursor == src && cursor == dst)
+  return next
+
+structure Test (α : Type) where
+  cmp : Cmp
+  bound : α
+  byteOnLeft : Bool
+  onTrue : Bool
+
+def Test.acceptsWord (t : Test α) (bound byte : UInt64) : Bool :=
+  (if t.byteOnLeft then t.cmp.eval byte bound else t.cmp.eval bound byte) == t.onTrue
+
+def testAt? (p : CheckedProc) (pc value : Nat) : Option (Test Arg × Nat × Nat) := do
+  let .step (.cmp cmp left right) yes no ← p.code[pc]? | none
+  if left == .reg value then return (⟨cmp,right,true,true⟩,yes,no)
+  if right == .reg value then return (⟨cmp,left,false,true⟩,yes,no)
+  none
+
+end Vive.Core.ByteScan

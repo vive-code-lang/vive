@@ -30,6 +30,22 @@ checked procedures after scalar, access and call specialization
 
 [Loop regions](../Vive/Core/Optimize/Loops/Info.lean) · [Recurrences and spans](../Vive/Core/Optimize/Loops/Facts.lean) · [Original-path entry bounds](../Vive/Core/Optimize/Loops/EntrySpan.lean) · [Call access summaries](../Vive/Core/Optimize/Loops/AccessSummary.lean) · [Typed recipes](../Vive/Core/Optimize/Loops/Implementation.lean) · [Plans](../Vive/Core/Optimize/Loops/Plan.lean) · [Selection](../Vive/Core/Optimize/Loops/Select.lean) · [C worker selection](../Vive/Core/Native/WorkerSelection.lean)
 
+## Which schedules share an implementation
+
+The 21 names in loop reports identify choices the cost model can price independently. Several use the same analysis and lowering.
+
+| Profile names | Shared work and reason for the alternatives |
+|---|---|
+| `structured`, `short`, `counted` | Discover the successful path from the header to its returning jump once. All three copy that path with the same C emitter and keep the original failure edges. A structured loop retests its counter after calls. Peeling and fitted accesses additionally prove a unit advance and a stable limit. Only fitted accesses may omit the checks covered by their entry guard. |
+| `ordered`, `span` | Both use an ordered trip and its checked access spans. The shared-body variant tests the spans on entry and sets a flag used by the original accesses. The copied variant can also move invariant work or replace a whole transfer. |
+| `predicate`, `byteRun`, `equalFields` | All skip a matching prefix. The first two share the bounded byte-load and comparison decoder. A predicate can have several rejection edges. A masked scan enters at the accepting latch and preserves whether the cursor advanced before a mismatch. Paired-field equality reads a second view and may dispatch directly on byte order. |
+| `copy`, `move`, `repeatStore` | Bulk memory operations share candidate discovery. A bounded copy can commit a partial prefix and has two ordered exits. A same-view move needs direction and overlap proofs. A repeated store must prove the element fits its layout. Each retains its own completion code. |
+| `lanes`, `channels`, `finiteFma` | Lanes and channels share the typed scalar expression body. Lane grouping needs dependence and replay checks. Channels prove independence across channels while carrying state between samples. Finite FMA relies on a guarded caller and a specialized worker. |
+| `version`, `strip`, `affine` | Versioning clones a region with stronger bounds facts. A strip fits an inclusive strided read loop. An affine schedule can reorder a nest and must prove that the new order respects dependencies. |
+| `counterCycle`, `countShifts`, `linearFold`, `record` | Each replaces repeated work with a summary. Their proofs cover a common counter exit, a closed-form shift count, a linear byte transition, and the words observable on record validation and refusal, respectively. |
+
+[Checked laps](../Vive/Core/Optimize/Loops/Lap.lean) · [Ordered schedules](../Vive/Core/Optimize/Loops/Ordered.lean) · [Byte-scan recognition](../Vive/Core/Optimize/ByteScan.lean) · [Lowering recipes](../Vive/Core/Optimize/Loops/Implementation.lean)
+
 ## What additional loop structure buys
 
 **Ordered execution.** A recurrence can support invariant motion or strength reduction even when the loop has an early exit. A proved trip and span can support counted iteration, bulk fills and copies. When a unit-stride loop calls a helper and only needs its range checks lifted, C can test the span on entry and keep one loop body. A short input then uses the original checks and call site. This lets the downstream compiler inline the helper on both paths. The planner derives element maps from checked operations. For example, a PCM mapper with a known zero capture can become a byte copy. When two views overlap, a forward byte loop can propagate an earlier write into a later read. The fitted ordered lowering preserves that behavior. [Motion](../Vive/Core/Optimize/Loops/Motion.lean) · [Ordered plans](../Vive/Core/Optimize/Loops/Ordered.lean) · [Element semantics](../Vive/Core/Optimize/Loops/ElementSemantics.lean)

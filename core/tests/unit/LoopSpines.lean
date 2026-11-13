@@ -20,7 +20,9 @@ private def row (comparison : Cmp) (bound : Arg) : CheckedProc :=
 
 private def fitted : Bool := Id.run do
   let p := row .lt (.reg 2)
-  let [selected] := CountedAccess.select p (StoredWord.analyze p) (Loops.discover p) | return false
+  let #[region] := (Loops.discover p).regions | return false
+  let some spine := Loops.Spine.read? p region | return false
+  let some selected := CountedAccess.Loop.ofSpine? spine (StoredWord.analyze p) region (Thunk.mk fun _ => spine.unitTrip?) | return false
   return selected.first == 3 && selected.latch == 4 && selected.body == [3,8,1,7,4] &&
     selected.fields.map (·.need) == [.cursor 0 3 1, .cursor 1 3 1]
 
@@ -31,8 +33,9 @@ private def stripped : Bool := Id.run do
 
 private def structured : Bool := Id.run do
   let p := row .lt (.lit 32)
-  let [selected] := StructuredLoop.select p (Loops.discover p) | return false
-  return selected.pcs == [3,8,1,7] && selected.first == 3 && selected.latch == 4
+  let #[region] := (Loops.discover p).regions | return false
+  let some spine := Loops.Spine.read? p region | return false
+  return (StructuredLoop.increment? spine).isSome && spine.pcs == [3,8,1,7] && spine.first == 3 && spine.latch == 4
 
 #guard fitted
 #guard stripped
