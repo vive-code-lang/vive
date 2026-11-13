@@ -40,6 +40,8 @@ Freeze manual valid/empty/null-empty/reversed/OOB/extreme cases, nonzero parent
 origins, success/error payload guards, exact Err0 and ordered endpoint/later-
 argument outcomes before implementation. Handwritten Core controls must pass
 real admission and Reference/native behavior before Source candidates. Preserve
-unchanged whole-root APIs/memory and all old refusal packets; explicitly adopt
-only the original provider window-on-Words case. No new generic lifetime,
+unchanged whole-root APIs/memory and all old refusal packets. The historical
+window-on-Words case calls a Source helper and MUST remain refused. A distinct
+provider-actual derivative is an informed new admission, not a relabeling or
+supersession of that old case. No new generic lifetime,
 Fault-finalization, native theorem, performance or whole-agent claim follows.
