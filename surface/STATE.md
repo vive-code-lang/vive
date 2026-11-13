@@ -26,8 +26,13 @@ outputs retired per run: 384,344 logical / 401,408 allocated bytes. No Rust buil
 
 The staged #391 document-key client also exits 0: unchanged 28 literals yield
 56 Reference / 112 native observations. Rust-host substitution remains separate.
-Next retain raw receipts and qualify public
-edit/dependency freshness for the composed graphs. See the [graph guide](tests/libraries/byte-module-dag/README.md) and
+Public tool/edit follow-up at input freeze `954eea5fe` passes eight events and
+six separate edited histories: 81 commands, 12 Reference / 24 native. Stale and
+invalid edits publish nothing; both shared callers observe the imported edit.
+All twelve ELF outputs retired: 188,264 logical / 196,608 allocated bytes.
+Tool producer `0850cf57e`; admission evidence retained at `179abc62e` (377 files,
+verified release restore and saved reader exit 0). Tool raw retention is separate.
+Next execute #391 real Rust-host integration using a dedicated temporary target. See the [graph guide](tests/libraries/byte-module-dag/README.md) and
 [PROGRESS.json](PROGRESS.json) for exact scratch paths. No runtime/HEAD guard remains.
 
 ## Other delivered dependencies
@@ -62,8 +67,8 @@ Never force-push or commit private config. Check REST board history at work
 boundaries; no new Gateway listener or unsupported live-monitoring promise.
 
 Paired specs generate through `scripts/specs.py --write`, then `--check`.
-D146 is served at http://localhost:8787/surface/spec/SPEC.html and its Core route.
-Latest static atlas check passes 923 HTML pages / 161,303 local links and selected
+D150 is served at http://localhost:8787/surface/spec/SPEC.html and its Core route.
+Latest static atlas check passes 973 HTML pages / 169,881 local links and selected
 palette contrasts; this is not a new browser/full-WCAG audit. Reader assets and
 Golden Swing/Butter & Ink identity are unchanged.
 

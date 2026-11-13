@@ -40,7 +40,9 @@ Reference/C consumers checking all results, final bytes, canaries and trap
 sentinels. All 38 executables retired: 594,528 logical / 622,592 allocated bytes.
 No Rust outputs. The producing base is `a27a3d20e` plus captured compiler/test
 files, not a clean-commit run. First runtime passes; Source RED remains separate.
-Raw retention is pending; scratch paths are in `surface/PROGRESS.json`.
+[Linux retention](EVIDENCE.md) preserves both original failures and completed
+receipts with verified private release restoration. Scratch paths remain in
+`surface/PROGRESS.json`.
 
 ```sh
 python3 surface/tests/count-iteration/full-word/runtime.py /tmp/vive-full-count \

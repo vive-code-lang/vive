@@ -27,8 +27,13 @@ outputs retired per run: 384,344 logical / 401,408 allocated bytes. No Rust buil
 
 The staged #391 document-key client also exits 0: unchanged 28 literals yield
 56 Reference / 112 native observations. Rust-host substitution remains separate.
-Next retain raw receipts and qualify public
-edit/dependency freshness for the composed graphs. See the graph guide and
+Public tool/edit follow-up at input freeze `954eea5fe` passes eight events and
+six separate edited histories: 81 commands, 12 Reference / 24 native. Stale and
+invalid edits publish nothing; both shared callers observe the imported edit.
+All twelve ELF outputs retired: 188,264 logical / 196,608 allocated bytes.
+Tool producer `0850cf57e`; admission evidence retained at `179abc62e` (377 files,
+verified release restore and saved reader exit 0). Tool raw retention is separate.
+Next execute #391 real Rust-host integration using a dedicated temporary target. See the graph guide and
 PROGRESS.json for exact scratch paths. No runtime/HEAD guard remains.
 
 ## Other delivered dependencies
@@ -51,8 +56,8 @@ bounded slices and retained histories stay linked from their owning guides.
 ## Ownership, coordination and recovery
 
 Root Shahzad/Codex owns the next Surface slice, paired specs and recovery files.
-The bounded Linux retention agent is idle after #389; Root will hand it #392
-with an explicit catalog landing window. No shared qualification guard remains. Core primarily belongs to Jeff;
+The bounded Linux retention agent finished #392 at `179abc62e` and is idle.
+Root owns the public tool packet and #391 Linux host integration. No shared qualification guard remains. Core primarily belongs to Jeff;
 small necessary integration fixes are authorized, with overlap coordination.
 
 Both teams publish to main. Stage intended paths only, review staged sizes/diff,
@@ -72,8 +77,8 @@ retire only owned inactive executables after their consumers finish.
 
 Use paired `scripts/specs.py --write` then `--check`; run affected real conformance
 rather than unrelated expensive baseline campaigns. Reader changes require real
-browser checks. Local D146 atlas is served at http://localhost:8787; static checks
-pass 923 HTML pages / 161,303 links and selected palette contrasts. Reader/CSS/JS/brand assets
+browser checks. Local D150 atlas is served at http://localhost:8787; static checks
+pass 973 HTML pages / 169,881 links and selected palette contrasts. Reader/CSS/JS/brand assets
 are unchanged; no new browser/full-WCAG claim. Do not rebuild site during browser
 checks. Current docs/progress must distinguish proposed, implemented and measured.
 

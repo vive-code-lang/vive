@@ -10,8 +10,10 @@ loader budgets. Nineteen frozen histories pass 38 Reference / 76 native
 observations; 24 focused methods pass normally and under optimized Python,
 and 81 units pass. Complete original/Linked authority, visibility, exact modes,
 cycles and module/depth budgets remain checked. Paired D150/C161 introduces no
-Core operation or ABI change. Retain this finite packet, then qualify public
-edit/dependency freshness and real application consumers separately.
+Core operation or ABI change. The separate [public edit gate](tests/libraries/byte-module-dag/tools/README.md)
+passes eight events and six edited histories (12 Reference / 24 native), including
+shared dependency changes and stale publication refusal. Retain its packet and
+continue real application consumers separately.
 
 The staged [document-index keys](tests/algorithms/storage-uvarint/document-index/README.md)
 (#391) already pass the unchanged 28 literals: 56 Reference / 112 native.

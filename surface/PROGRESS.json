@@ -81,7 +81,7 @@
   "research_map": "surface/RESEARCH.md",
   "reviewed_core_revision": "48ee9ea173ce7321427f14081b182f074b37d02d",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Qualify public edit/dependency freshness for composed Source byte modules, then replay real application consumers; preserve independent runtime and cost gates.",
+  "next_milestone": "Replay composed byte modules through real application hosts and extend useful Source library composition while preserving independent behavior/cost gates.",
   "milestones": [
     {
       "id": "S0",
@@ -2257,7 +2257,26 @@
         "Rust_host": "separate gate"
       },
       "additional_checks": "24methods normal/-O,81units. Linked longest-path limit and shared alias checks additive after initial pass; final runtime repeats original19 answers.",
-      "implementation": "004915250"
+      "implementation": "004915250",
+      "public_tools": {
+        "freeze": "954eea5fe57a110626bd0d69b75d9ac26f85221a",
+        "status": "first producer actual exit 0/report passed",
+        "events": 8,
+        "commands": 81,
+        "intentional_exit_2_refusals": 7,
+        "edited_histories": 6,
+        "Reference": 12,
+        "native": 24,
+        "retired_ELF": 12,
+        "logical_bytes_retired": 188264,
+        "allocated_bytes_retired": 196608,
+        "raw": "/tmp/vive-byte-dag-tools-392-1113",
+        "guide": "surface/tests/libraries/byte-module-dag/tools/README.md",
+        "limits": "Separate informed edits; unchanged compiler and captured prebuilt Core identities. No original nineteen rerun, native theorem or cost claim.",
+        "implementation": "0850cf57e"
+      },
+      "retention": "179abc62e",
+      "retention_summary": "docs/research/results/source-byte-module-dag-linux.json"
     }
   },
   "history": {
