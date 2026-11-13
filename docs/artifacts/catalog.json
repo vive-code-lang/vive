@@ -1593,5 +1593,16 @@
       "inventory": "docs/artifacts/inventories/word-search-linux.json",
       "restore_format": "evidence-cache-v1"
     }
+  ],
+  "portable-process-cleanup": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "portable-process-cleanup-20261113.tar.gz",
+      "bytes": 126799,
+      "directory": ".research-cache/evidence/pattern-in-scope/portable-process-cleanup-20261113",
+      "inventory": "docs/artifacts/inventories/portable-process-cleanup-20261113.json",
+      "restore_format": "evidence-cache-v1",
+      "source_revision": "9d04809c5e6130734ea4c82fc791d806acd52672"
+    }
   ]
 }
