@@ -2051,5 +2051,16 @@
       "inventory": "docs/artifacts/inventories/source-record-byte-modules-linux.json",
       "restore_format": "evidence-cache-v1"
     }
+  ],
+  "ico-record-module-cost": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "ico-record-module-cost-20261113.tar.gz",
+      "bytes": 44442,
+      "directory": ".research-cache/evidence/pattern-in-scope/ico-record-module-cost-20261113",
+      "inventory": "docs/artifacts/inventories/ico-record-module-cost-20261113.json",
+      "restore_format": "evidence-cache-v1",
+      "source_revision": "c7d047da57b0a74a20951aa93e9aa21d73b9dfb2"
+    }
   ]
 }

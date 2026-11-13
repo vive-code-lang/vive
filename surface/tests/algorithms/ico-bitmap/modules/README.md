@@ -55,3 +55,15 @@ python3 surface/tests/algorithms/ico-bitmap/check.py --source "$project/ico_bitm
 python3 surface/tests/algorithms/ico-bitmap/integration.py "$FFMPEG_SOURCE" "$FFMPEG_BUILD" \
   --source "$project/ico_bitmap.vive" --report /tmp/ico-module-observations.json
 ```
+
+The [Darwin comparison](https://github.com/vive-code-lang/vive/releases/download/evidence-2026-11-05/ico-record-module-cost-20261113.tar.gz)
+retains both observer reports, the frozen packet expectations, four source
+files, API replies, process exits and per-file counts. Inspect the saved runs
+with the standard library. Recounting the tokens also requires tiktoken 0.12.0.
+
+```sh
+python3 scripts/artifacts.py restore ico-record-module-cost --from release
+packet=.research-cache/evidence/pattern-in-scope/ico-record-module-cost-20261113
+python3 -O "$packet/saved.py" "$packet"
+python3 "$packet/recount.py"
+```
