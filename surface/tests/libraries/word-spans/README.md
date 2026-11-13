@@ -1,10 +1,15 @@
 # Read-only word inputs
 
-The normal development connector accepts **one whole read-only word span**:
+The base normal development connector accepts **one read-only word span**:
 `view input:Words`. It forwards existing Core storage synchronously, with
-unsigned 64-bit elements and an **element count**. Source scalar domains still
-stop at `2^32-1`. A selected scalar result must satisfy its declared domain;
+unsigned 64-bit elements and an **element count**. Source scalar domains follow their separately checked declarations, including
+the full-word numeric profile. A selected scalar result must satisfy its declared domain;
 there is no implicit input scan or narrower element promise.
+
+Later extensions add [checked helper windows](helpers/README.md),
+[window-library aliases](window-forwarding/README.md) and
+[provider-free scalar reads](values/README.md). Their qualifications remain
+separate from this original whole-root corpus.
 
 This bounded connector is qualified for [#303](https://github.com/vive-code-lang/vive/issues/303).
 Production syntax, generic collections, mutable/escaping views and broader
