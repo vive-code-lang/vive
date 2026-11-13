@@ -1,0 +1,20 @@
+// Interface-only mutable connector contract; implementation authored separately.
+module mutable_probe;
+pub domain Byte=0..255;
+pub domain Code=0..31;
+pub domain Count=0..4294967295;
+pub domain Index=0..4294967295;
+pub domain Value=0..511;
+pub domain Word=0..65535;
+pub domain Guard=0..15;
+domain Small=0..7;
+byte_length(edit input:Bytes)->Result[Count,Code];
+load_byte(edit input:Bytes,index:Index)->Result[Byte,Code];
+store_byte(edit input:Bytes,index:Index,value:Value)->Result[Byte,Code];
+write_then_refuse(edit input:Bytes,index:Index,value:Value)->Result[Byte,Code];
+pub length(edit input:Bytes)->Result[Count,Code];
+pub load(edit input:Bytes,index:Index)->Result[Byte,Code];
+pub store(edit input:Bytes,index:Index,value:Value)->Result[Byte,Code];
+pub ordered(edit input:Bytes,a:Value,b:Value)->Result[Word,Code];
+pub later(edit input:Bytes,index:Index,value:Value,guard:Guard)->Result[Word,Code];
+pub refuse(edit input:Bytes,index:Index,value:Value)->Result[Byte,Code];

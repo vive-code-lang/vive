@@ -1,0 +1,31 @@
+# Explicit ordinary refusal codes, with one retained mutable descriptor.
+proc byte_length in input:mutbytes result?:word ok input result err input result
+  bytes.len result input
+  return ok
+end
+
+proc load_byte in input:mutbytes val index:word result?:word ok input index result err input index result
+  bytes.load result input index else rejected
+  return ok
+rejected:
+  set result 11
+  return err
+end
+
+proc store_byte in input:mutbytes val index:word val value:word result?:word ok input index value result err input index value result
+  bytes.store input index value else rejected
+  set result value
+  return ok
+rejected:
+  set result 7
+  return err
+end
+
+proc write_then_refuse in input:mutbytes val index:word val value:word result?:word ok input index value result err input index value result
+  bytes.store input index value else rejected
+  set result 0
+  return err
+rejected:
+  set result 7
+  return err
+end
