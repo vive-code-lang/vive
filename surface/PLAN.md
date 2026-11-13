@@ -4,31 +4,30 @@ This is the active Surface plan consolidated from the original brief, later owne
 
 ## Current checkpoint and immediate priority
 
-[Standalone record/byte values](tests/records/byte-roots/README.md) (#396) now
-compose at `52ac124cb`, frozen `5a5bf724a`. The first 24-case gate passes
-48 Reference / 96 native observations in 133 commands, including two expected
-native record refusals. Sixty-one focused methods pass normal/-O, plus 81 units.
-All 32 executables retired. Paired D152/C163 changes no Core operation/source/ABI.
-Source-only snapshots do not carry a byte loan or owning resource. Modules,
-providers, borrowed fields, host/Words and automatic cleanup stay outside this
-extension. Retain original failures/adoptions and the actual packet; continue
-bounded composition and complete source-cost controls at stable checkpoints.
+[Source record/byte module graphs](tests/records/byte-modules/README.md) (#398)
+are implemented `9af5a2519`, fixture freeze `7c441f6a0`. Defining-record/value-only
+modules and pinned std.le share a complete checked Source DAG; scalar ABI and
+native record refusal remain. The first module gate passes 24 explicitly reused
+standalone answers, 48 Reference / 96 native observations, 133 commands including
+two expected S_ENTRY. Fifty-five focused normal/-O and 81 unit methods pass.
+All 32 executables retired. Paired D153/C164 changes no Core source/operation/ABI.
+Retain raw receipts and coordinate the independent real ICO library-adoption/
+complete-source-cost study; full authored/loaded/dependency source counts matter.
 
-[std.search](tests/stdlib/search/README.md) (#395), readonly word-window DAGs
+The earlier standalone record bridge (#396), std.search (#395), word-window DAGs
 (#394), byte DAGs/public edits (#392), std.le (#393), std.be (#390) and full-word
-counts (#389) are delivered and retained. Search's sixteen original literals
-and lower/upper projections stay reused; eight windows are new. Sortedness is
-a caller precondition. [Document keys](tests/algorithms/storage-uvarint/document-index/README.md)
-(#391) pass standalone and actual stock/Core/inline/shared Linux Rust routes.
-Do not recreate bounded prerequisites or combine repeated route histories.
+counts (#389) are delivered and retained. #397 real ICO behavior and Darwin
+#391 document-key routes are independently delivered; Linux #391 is retained.
+Do not recreate bounded prerequisites, combine repeated route histories or turn
+shorter wrappers into a whole-agent claim. Existing strongest Core controls and
+negative costs stay intact.
 
-Preserve independent behavior/failure controls and account for complete authored,
-retrieved and edited source before claiming the minimum 2× whole-agent gate.
-Native refinement, broad resources/concurrency, production compiler guarantees
-and complete application parity remain open. Core's
-[ordered-copy results](../benchmarks/results/2026-11-13-surface-backpointer/ORDERED-COPY.md)
-retain long-copy gains, code growth and short-copy regression. Keep checks
-focused; broaden only for affected changes or stable integrated checkpoints.
+Continue useful bounded composition and independent behavior/failure tests.
+Resource/host/Words/prototype/forwarding, borrowed record fields and native record
+ABI are not granted by this record module rule. Broad resources/concurrency,
+native refinement, production compiler/deployment and complete minimum 2×
+whole-agent gate remain open. Check focused changes promptly and broaden at
+stable integrated checkpoints, preserving all original failures and source pins.
 
 ### Retained November 12 checkpoint
 

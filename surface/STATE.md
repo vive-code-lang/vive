@@ -5,42 +5,52 @@ Continue autonomously on `main`; no owner pause. Read root/Surface `AGENTS.md`,
 [PROGRESS.json](PROGRESS.json). Keep small Conventional Commits and real independent
 behavior/full-flow checks. Coordinate shared HEAD and overlapping paths.
 
-## Current checkpoint: standalone record/byte composition (#396)
+## Current checkpoint: Source record/byte module graphs (#398)
 
-Implementation `52ac124cb`, frozen Source/24 manual histories `5a5bf724a`.
-Existing copyable scalar/Bool-leaf records now compose with explicit incoming
-Bytes roots in one all-Source standalone module. Header snapshots survive later
-backing writes and callee record-parameter replacement. Nested records, narrow
-and Bool guards, windows, count-prefix traps and Source-only record outcomes
-retain their contracts. Multi-module mutable records, prototypes/forwarding,
-operations, resources, host/Words and borrowed fields receive no new permission.
-Public record/native export still rejects S_ENTRY; scalar ABI is unchanged.
+Implementation `9af5a2519`, fixture freeze `7c441f6a0`, preserved with Jeff's
+application work at `cfc60d6e8`. Defining-record/value-only modules and exact
+std.le now compose with explicit byte roots in a complete all-Source DAG.
+Canonical public closure, nominal types, record snapshots and checked byte
+frames remain. Source-only record native entry stays S_ENTRY. Borrowed fields,
+resources/host/Words, Core prototypes/forwarding and foreign nested layouts
+receive no new grant. Core source/operations/ABI/review lock are unchanged.
 
-First actual runtime exits 0/report passes: 24 manual histories, 133 commands
-(131 zero and two intentional S_ENTRY refusals), 48 Reference / 96 native across
-both normal modes/GCC O0/O3. All 32 ELF retired: 502,496 logical / 524,288
-allocated bytes. No Rust. Sixty-one focused methods pass normal/-O; 81 units
-pass. Paired D152/C163 generation and check pass, no Core source/operation/ABI
-or reviewed-lock change. No qualification/HEAD guard remains.
+First actual runtime exits 0/report passes: 24 reused standalone histories,
+48 Reference / 96 native observations, 133 commands (131 zero and two expected
+S_ENTRY), both normal modes/GCC O0/O3. All 32 ELF retired: 510,880 logical /
+532,480 allocated bytes. No Rust outputs. Fifty-five focused methods pass
+normal/-O, 81 units pass. Paired D153/C164 generation/check pass.
 
-Preserve initial Source failures separately: the full raw fixture hit unsupported
-syntax before the capability check; a minimal raw actor now reaches S_VIEW.
-Historical S13 unused-record refusal is intentionally adopted for this extension.
-S09 import-only refusal was already stale, proven admitted at exact pre-change
-base `5a5bf724a`; its adoption belongs to earlier S-MODULE-010. Original CASES
-is unchanged. Baseline helper process exits 0 with explicit admitted/rejected
-records; original inline argv was not independently saved. No extra runtime
-history or constructor first-failing-field proof follows.
+Two original Source assertions initially fail because this rule deliberately
+adopts imported standalone helpers and valid unused scalar record leaves.
+Explicit ADOPTION.json preserves their references; older frozen packets are
+unchanged. No new numerical holdouts or constructor first-failure proof follows.
+The fixture role independently authored the Source graph and copied the 24
+original expectations without compiler-derived answers before production edits.
 
-Producing base `5a5bf724a` plus captured compiler/fixtures and prebuilt Core tools
-is not clean-commit or fresh-Core qualification. Runtime raw:
-`/tmp/vive-byte-records-runtime-396-1113`; Source/spec/baseline receipts use
-`/tmp/vive-byte-records-396-*`. Evidence retained at `4e77b359a`: 209 exact release members restore/inspect at
-exit 0. All 55 captured identities match implementation bytes; original failures
-and adoption/baseline limits remain. No target rerun or active delegate edits.
-Next continue bounded library/resource composition and complete source-cost
-controls. Broader native, production, deployment and whole-agent minimum 2×
-gates remain open; do not equate this value bridge with resource ownership.
+Producing base `cfc60d6e8` plus captured compiler/fixtures and prebuilt Core tools
+is not clean-commit/fresh-Core qualification. Runtime raw:
+`/tmp/vive-record-byte-modules-runtime-398-1113`; Source/spec receipts use
+`/tmp/vive-record-byte-modules-398-*`, original baseline directory ends
+`398-1113`. No active guard. Evidence role prepares only /tmp drafts; Root lands
+verified catalog/inventory/summary/guide without delaying implementation for a
+delegate commit window. Next complete retention and independent real-client/
+complete-source-cost handoff, then continue useful bounded composition.
+
+Jeff/Surface-Support owns independent ICO packet behavior and a separate std.le
+adoption/cost experiment. Include all authored, loaded and dependency source;
+never turn numerical reuse or shorter client text into a whole-agent win.
+Broader resources/concurrency/native refinement, production/deployment and
+minimum whole-agent 2× remain open.
+
+### Standalone record/byte capability (#396)
+
+Delivered `52ac124cb`, retained `4e77b359a`, D152/C163; 24 original histories pass
+48/96 in 133 commands. Sixty-one focused normal/-O plus 81 units pass, all 32 ELF
+retired. Release209 files restores/reads0, original failure/adoption/baseline
+limits retained. The later module rule is additive; the earlier standalone
+qualification is not relabeled as its evidence. #397 real ICO application was
+independently delivered by Jeff at `1dfdd5d81`, with Darwin document-key receipts.
 
 ### Ordinary std.search (#395)
 
@@ -98,8 +108,8 @@ Never force-push or commit private config. Check REST board history at work
 boundaries; no new Gateway listener or unsupported live-monitoring promise.
 
 Paired specs generate through `scripts/specs.py --write`, then `--check`.
-D152 is served at http://localhost:8787/surface/spec/SPEC.html and its Core route.
-Latest static atlas check passes 982 HTML pages / 171,428 local links and selected
+D153 is served (HTTP200/edition verified) at http://localhost:8787/surface/spec/SPEC.html and its Core route.
+Latest static atlas check passes 986 HTML pages / 172,120 local links and selected
 palette contrasts; this is not a new browser/full-WCAG audit. Reader assets and
 Golden Swing/Butter & Ink identity are unchanged.
 
