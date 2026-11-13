@@ -59,3 +59,20 @@ for arm in core inline shared; do
   python3 surface/tests/algorithms/av1-sized-header/runtime.py "$arm" /tmp/vive-av1-direct --lake "$LAKE"
 done
 ```
+
+## Saved observations
+
+The [Darwin evidence](https://github.com/vive-code-lang/vive/releases/download/evidence-2026-11-05/av1-sized-header-darwin-20261113.tar.gz)
+keeps the frozen inputs and API expectations, exact Source and observer, original
+Core control and license, generated Core and C, native rows, command receipts,
+first Source rejection and observer comparison. It was acquired at the input
+freeze plus the captured new sources, published at `741a4a892`. An independent
+reader decoded the original binary tape and checked each saved native word and
+byte after a standard 123-file restore. All 24 libraries from the original and
+prepared campaigns were retired after their consumers finished.
+
+```sh
+python3 scripts/artifacts.py restore av1-sized-header-darwin --from release
+root=.research-cache/evidence/pattern-in-scope/av1-sized-header-darwin-20261113
+python3 -O "$root/review_saved.py" "$root"
+```
