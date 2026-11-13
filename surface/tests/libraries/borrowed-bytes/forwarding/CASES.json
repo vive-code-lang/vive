@@ -1,0 +1,421 @@
+{
+  "schema": "readonly-byte-forwarding/1",
+  "status": "independent Source/API/refusal/prefix answers before implementation; runtime unrun",
+  "contract": "ef1d2032b",
+  "source_freeze": "fdf1d12d1a0e172df31114124e7a30908a0ed1a9",
+  "files": {
+    "source.vive": "packet/source.vive",
+    "crc32_bytes.vive": "packet/crc32_bytes.vive"
+  },
+  "explicit_client": "packet/explicit.vive",
+  "provider": "packet/provider.vive",
+  "reuse": {
+    "library_revision": "31f9e46f6",
+    "library_blob": "19498ad2ad58d0e99f19345a76d525c9df632f59",
+    "provider_blob": "6c90679f8d87cb08f9527a1038377a426b6949fb",
+    "runtime_packet": "surface/tests/algorithms/crc32/CASES.json",
+    "runtime_revision": "b95eb3f44",
+    "existing_rows": "all16 lawful/window plus2separate scripted provider refusals, unchanged explicit reuse; not new holdouts"
+  },
+  "api_literals": {
+    "whole": {
+      "profile": "scalar-0-readonly-bytes",
+      "module": "crc_forwarded",
+      "domains": {
+        "crc32_bytes.Crc": [
+          0,
+          4294967295
+        ]
+      },
+      "sums": {
+        "crc32_bytes.Reply": [
+          [
+            "Err",
+            []
+          ],
+          [
+            "Ok",
+            [
+              "crc32_bytes.Crc"
+            ]
+          ]
+        ]
+      },
+      "functions": {
+        "whole": {
+          "parameters": [
+            [
+              "input",
+              "Bytes"
+            ]
+          ],
+          "result": "crc32_bytes.Reply",
+          "access": {
+            "input": "view"
+          }
+        }
+      },
+      "fingerprint": "e20297d982cfe58215b02e0b9939e31efa820177b226af9f75f17859113f12a3"
+    },
+    "window": {
+      "profile": "scalar-0-readonly-bytes",
+      "module": "crc_forwarded",
+      "domains": {
+        "crc32_bytes.Crc": [
+          0,
+          4294967295
+        ],
+        "crc32_bytes.Count": [
+          0,
+          4294967295
+        ]
+      },
+      "sums": {
+        "crc32_bytes.Reply": [
+          [
+            "Err",
+            []
+          ],
+          [
+            "Ok",
+            [
+              "crc32_bytes.Crc"
+            ]
+          ]
+        ]
+      },
+      "functions": {
+        "window": {
+          "parameters": [
+            [
+              "input",
+              "Bytes"
+            ],
+            [
+              "first",
+              "crc32_bytes.Count"
+            ],
+            [
+              "last",
+              "crc32_bytes.Count"
+            ]
+          ],
+          "result": "crc32_bytes.Reply",
+          "access": {
+            "input": "view"
+          }
+        }
+      },
+      "fingerprint": "783195cd132186adb0092c772406f746c2ef9889750ac873f4b7cba1f9515156"
+    },
+    "prefix": {
+      "profile": "scalar-0-readonly-bytes",
+      "module": "crc_forwarded",
+      "domains": {
+        "crc32_bytes.Crc": [
+          0,
+          4294967295
+        ],
+        "crc32_bytes.Count": [
+          0,
+          4294967295
+        ]
+      },
+      "sums": {
+        "crc32_bytes.Reply": [
+          [
+            "Err",
+            []
+          ],
+          [
+            "Ok",
+            [
+              "crc32_bytes.Crc"
+            ]
+          ]
+        ]
+      },
+      "functions": {
+        "prefix": {
+          "parameters": [
+            [
+              "input",
+              "Bytes"
+            ],
+            [
+              "last",
+              "crc32_bytes.Count"
+            ]
+          ],
+          "result": "crc32_bytes.Reply",
+          "access": {
+            "input": "view"
+          }
+        }
+      },
+      "fingerprint": "37b6314648de54e1eec4bc83bc600fbfefdee975cccbe9740b0d78a4c2c2189d"
+    }
+  },
+  "prefix_oracle": {
+    "python": "3.12.7 (main, Oct  1 2024, 11:15:50) [GCC 14.2.1 20240910]",
+    "zlib_compile": "1.3.1",
+    "zlib_runtime": "1.3.1",
+    "function": "zlib.crc32(selected_bytes,0)",
+    "trap_rule": "last>len(input) traps; never derive from clamped Python slicing",
+    "source": "independent local library/control, not handwritten math or Vive-derived"
+  },
+  "prefix_rows": [
+    {
+      "id": "P01-empty",
+      "entry": "prefix",
+      "hex": "",
+      "inputs": [
+        0
+      ],
+      "expected": {
+        "status": "ok",
+        "reply": "Ok",
+        "value": 0
+      },
+      "expected_words": [
+        1,
+        0
+      ],
+      "oracle_selected_hex": "",
+      "origin": "separate prefix-entry oracle before implementation; local zlib value for valid input, manual0<=last<=len bound for traps"
+    },
+    {
+      "id": "P02-standard",
+      "entry": "prefix",
+      "hex": "313233343536373839",
+      "inputs": [
+        9
+      ],
+      "expected": {
+        "status": "ok",
+        "reply": "Ok",
+        "value": 3421780262
+      },
+      "expected_words": [
+        1,
+        3421780262
+      ],
+      "oracle_selected_hex": "313233343536373839",
+      "origin": "separate prefix-entry oracle before implementation; local zlib value for valid input, manual0<=last<=len bound for traps"
+    },
+    {
+      "id": "P03-asymmetric-prefix",
+      "entry": "prefix",
+      "hex": "00ff80017f42",
+      "inputs": [
+        4
+      ],
+      "expected": {
+        "status": "ok",
+        "reply": "Ok",
+        "value": 3545776940
+      },
+      "expected_words": [
+        1,
+        3545776940
+      ],
+      "oracle_selected_hex": "00ff8001",
+      "origin": "separate prefix-entry oracle before implementation; local zlib value for valid input, manual0<=last<=len bound for traps"
+    },
+    {
+      "id": "P04-empty-prefix",
+      "entry": "prefix",
+      "hex": "313233343536373839",
+      "inputs": [
+        0
+      ],
+      "expected": {
+        "status": "ok",
+        "reply": "Ok",
+        "value": 0
+      },
+      "expected_words": [
+        1,
+        0
+      ],
+      "oracle_selected_hex": "",
+      "origin": "separate prefix-entry oracle before implementation; local zlib value for valid input, manual0<=last<=len bound for traps"
+    },
+    {
+      "id": "P05-past-end",
+      "entry": "prefix",
+      "hex": "313233343536373839",
+      "inputs": [
+        10
+      ],
+      "expected": {
+        "status": "trap"
+      },
+      "expected_words": [],
+      "oracle_selected_hex": null,
+      "origin": "separate prefix-entry oracle before implementation; local zlib value for valid input, manual0<=last<=len bound for traps"
+    },
+    {
+      "id": "P06-count-upper-bound",
+      "entry": "prefix",
+      "hex": "00ff80017f42",
+      "inputs": [
+        4294967295
+      ],
+      "expected": {
+        "status": "trap"
+      },
+      "expected_words": [],
+      "oracle_selected_hex": null,
+      "origin": "separate prefix-entry oracle before implementation; local zlib value for valid input, manual0<=last<=len bound for traps"
+    }
+  ],
+  "refused": [
+    {
+      "id": "N01-private-target",
+      "file": "source.vive",
+      "append": "\npub bad=crc.checksum();\n",
+      "proposed_code": "S_VISIBILITY"
+    },
+    {
+      "id": "N02-missing-target",
+      "file": "source.vive",
+      "append": "\npub bad=crc.missing();\n",
+      "proposed_code": "S_VISIBILITY"
+    },
+    {
+      "id": "N03-private-prototype",
+      "file": "source.vive",
+      "append": "\npub bad=crc.read_size();\n",
+      "proposed_code": "S_VISIBILITY"
+    },
+    {
+      "id": "N04-bind-Bytes-literal",
+      "file": "source.vive",
+      "append": "\npub bad=crc.whole(input:0);\n",
+      "proposed_code": "S_FORWARD"
+    },
+    {
+      "id": "N05-unknown-bound-name",
+      "file": "source.vive",
+      "append": "\npub bad=crc.window(absent:0);\n",
+      "proposed_code": "S_FORWARD"
+    },
+    {
+      "id": "N06-duplicate-bound-name",
+      "file": "source.vive",
+      "append": "\npub bad=crc.window(first:0,first:1);\n",
+      "proposed_code": "S_DUPLICATE"
+    },
+    {
+      "id": "N07-Bool-for-Count",
+      "file": "source.vive",
+      "append": "\npub bad=crc.window(first:false);\n",
+      "proposed_code": "S_TYPE"
+    },
+    {
+      "id": "N08-outside-Count",
+      "file": "source.vive",
+      "append": "\npub bad=crc.window(first:4294967296);\n",
+      "proposed_code": "S_CONSTANT"
+    },
+    {
+      "id": "N09-nonliteral-binding",
+      "file": "source.vive",
+      "append": "\npub bad=crc.window(first:1+1);\n",
+      "proposed_code": "S_FORWARD"
+    },
+    {
+      "id": "N10-captured-name",
+      "file": "source.vive",
+      "append": "\npub bad=crc.window(first:prefix);\n",
+      "proposed_code": "S_FORWARD"
+    },
+    {
+      "id": "N11-local-nominal-argument",
+      "file": "source.vive",
+      "append": "\npub domain LocalCount=0..4294967295; pub bad(view input:Bytes,last:LocalCount)->crc.Reply{return prefix(input,last);}\n",
+      "proposed_code": "S_TYPE"
+    },
+    {
+      "id": "N12-edit-target",
+      "file": "crc32_bytes.vive",
+      "replace_once": [
+        [
+          "pub whole(view input:Bytes)",
+          "pub whole(edit input:Bytes)"
+        ]
+      ],
+      "proposed_code": "S_FORWARD",
+      "reason": "forwarding cannot copy non-view modes onto builtin Bytes"
+    },
+    {
+      "id": "N13-take-target",
+      "file": "crc32_bytes.vive",
+      "replace_once": [
+        [
+          "pub whole(view input:Bytes)",
+          "pub whole(take input:Bytes)"
+        ]
+      ],
+      "proposed_code": "S_FORWARD",
+      "reason": "forwarding cannot copy non-view modes onto builtin Bytes"
+    },
+    {
+      "id": "N14-extra-import",
+      "file": "source.vive",
+      "replace_once": [
+        [
+          "import crc32_bytes as crc;",
+          "import crc32_bytes as crc; import extra as unused;"
+        ]
+      ],
+      "extra_files": {
+        "extra.vive": "module extra; pub domain N=0..1;\n"
+      },
+      "proposed_code": "S_VIEW"
+    },
+    {
+      "id": "N15-closed-unused-resource",
+      "file": "crc32_bytes.vive",
+      "append": "\ndomain Done=0..0; resource Spare using close; close(take owner:Spare)->Done;\n",
+      "proposed_code": "S_VIEW"
+    },
+    {
+      "id": "N16-unused-Words",
+      "file": "crc32_bytes.vive",
+      "append": "\nunused(view values:Words)->Bool{return true;}\n",
+      "proposed_code": "S_VIEW"
+    }
+  ],
+  "profiles": [
+    {
+      "id": "R01-raw-control",
+      "profile": "CONTROL",
+      "proposed_code": "S_SYNTAX"
+    },
+    {
+      "id": "R02-missing-provider",
+      "provider": null,
+      "proposed_code": "S_LIBRARY"
+    }
+  ],
+  "static_editor": {
+    "inspect_code": "E_ENTRY",
+    "apply_code": "E_ENTRY",
+    "physical_files_unchanged": true,
+    "reason": "authored static declarations are not implicit editable function bodies"
+  },
+  "authority": {
+    "original": "actual complete parsed forwarding/target facts before count gate; no invented signatures or approval flag",
+    "linked_missing_partition_code": "S_RESOURCE",
+    "structural_scope": "relative to current parsed declarations, aliases and public membership; no authentication of arbitrary fabricated Python objects"
+  },
+  "limits": [
+    "Separate six prefix rows and explicitCRC16+2reuse; no runtime/Core/native execution before full freeze",
+    "Static editor boundary Source/tool-only; normal CLI/context/edits separately qualified later",
+    "Core prefix adapter is a fair one-call binding around actual optimized control; charge all library/provider setup, not a zero-cost complete algorithm comparison",
+    "Packet prefix Core import corrected by relative-path inspection before any Core execution; initial fdf file remains in history",
+    "No function values, closure, mode escalation, new defaults/ABI, performance/size/cost/minimum2x claim"
+  ]
+}
