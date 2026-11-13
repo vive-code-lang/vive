@@ -156,6 +156,10 @@ take the ordinary Source trap edge without publication. Existing helper frames
 retain child cleanup and parent restoration; no Core source, operation, grammar,
 ABI or reviewed-lock change or new native theorem follows.
 
+The separate [word-search comparison](../../surface/tests/algorithms/word-search/README.md)
+uses the existing Core stdlib lower/upper-bound routines as its control. The
+Source-owned policy adds no Core behavior; sortedness remains a workload premise.
+
 Surface S-LIBRARY-006 additionally translates one-hop checked word/Bool fields
 from explicit incoming roots into existing `field`, domain guards and typed Bool
 conversion/clearing operations. Source requires an immediate numeric domain

@@ -5705,6 +5705,24 @@
       "retention_group": "direct-word-values",
       "restored_members": 328,
       "evidence": "surface/tests/libraries/word-spans/values/EVIDENCE.md"
+    },
+    "word_search_policy": {
+      "rule": "S-LIBRARY-018 composition; no new rule or edition",
+      "contract": "surface/tests/algorithms/word-search/CONTRACT.md",
+      "corpus": "surface/tests/algorithms/word-search/CASES.json",
+      "guide": "surface/tests/algorithms/word-search/README.md",
+      "input_freeze": "4407ed1864d05533d204fd4c7fa597e2c2f707e8",
+      "status": "implemented Source-owned provider-free policy; finite Core-first and Source runtime plus normal CLI/API/context checks pass",
+      "producing_base": "65f74ddd80ba39e10da1adb6a051922d7d691994 plus captured new test files",
+      "counts": {
+        "original_manual_histories": 16,
+        "Core_Reference": 16,
+        "Core_native": 32,
+        "Source_Reference": 32,
+        "Source_native": 64
+      },
+      "companion_review": "Existing span reads/lengths, scalar guards/control flow and named outcomes; no compiler/Core/ABI/source-lock/edition change.",
+      "limits": "Unsigned sorted selected span is a workload precondition, not inferred or proved. Repeated routes are not independent answers; no native theorem, timing/size or whole-agent gate."
     }
   }
 }

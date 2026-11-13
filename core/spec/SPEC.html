@@ -144,6 +144,9 @@ that unselected elements fit the selected Source domain. Bounds/domain failures
 take the ordinary Source trap edge without publication. Existing helper frames
 retain child cleanup and parent restoration; no Core source, operation, grammar,
 ABI or reviewed-lock change or new native theorem follows.</p>
+<p>The separate <a href="../../surface/tests/algorithms/word-search/README.md">word-search comparison</a>
+uses the existing Core stdlib lower/upper-bound routines as its control. The
+Source-owned policy adds no Core behavior; sortedness remains a workload premise.</p>
 <p>Surface S-LIBRARY-006 additionally translates one-hop checked word/Bool fields
 from explicit incoming roots into existing <code>field</code>, domain guards and typed Bool
 conversion/clearing operations. Source requires an immediate numeric domain

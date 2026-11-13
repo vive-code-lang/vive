@@ -578,9 +578,7 @@
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
     "paths": [
-      "surface/compiler/",
-      "surface/tests/libraries/word-spans/values/",
-      "surface/tests/component/test_word_values.py",
+      "surface/tests/algorithms/word-search/",
       "surface/spec/",
       "core/spec/",
       "docs/spec/",
@@ -607,11 +605,11 @@
       "Broader resource/concurrency/host/native and complete deployment guarantees remain separate gates.",
       "Normal public promotion must use owned Git per-body/interface observations, preserving exact-byte association and selected Git/runtime trust; no custom normal identity algorithm."
     ],
-    "status": "Direct Words projections #376 complete; next provider-free search policy #377 has frozen independent controls",
+    "status": "Provider-free word search #377 passes Core-first and Source/Reference/native plus normal tool checks; retention next",
     "published_checkpoint": "d8f639daff46d8421311a4ed175c3045d3d150b8",
-    "summary": "Pure Words policies read elements/counts with explicit numeric-domain guards; completed runtime/tools/evidence remain linked to exact producing revisions.",
+    "summary": "Source-owned bounds search composes direct Words projections, unsigned checked arithmetic, while loops, helpers and named outcomes without a provider.",
     "next_design": "surface/PLAN.md",
-    "next": "Execute #377 frozen Core search control, then author and qualify the Source-owned policy; no compiler/Core/ABI/edition change planned.",
+    "next": "Retain #377 exact Core/Source receipts, update current docs and continue bounded direct Bytes scalar-read design using existing carriers.",
     "qualified_code_checkpoint": "0534433a83757b9367205dc06d8c4828dffa35d1",
     "public_inspection_signature_context": {
       "command": "./surface/vive edit inspect FILE --entry NAME --core-library PROVIDER --context",
@@ -1926,9 +1924,24 @@
       "freeze": "4407ed1864d05533d204fd4c7fa597e2c2f707e8",
       "contract": "surface/tests/algorithms/word-search/CONTRACT.md",
       "manual_histories": 16,
-      "status": "frozen before Source authoring; all targets unrun",
-      "next": "Run existing Core lower/upper-bound adapter before the Source-owned candidate",
-      "limits": "Selected root sorted by unsigned words is an external workload precondition, not inferred/proved from Words. No new semantics, performance or whole-agent gate."
+      "status": "implemented; actual Core16Reference/32native then Source32Reference/64native pass",
+      "next": "Retain exact raw receipts and publish focused implementation; continue practical checked data operations.",
+      "limits": "Selected root sorted by unsigned words is an external workload precondition, not inferred/proved from Words. No new semantics, performance or whole-agent gate.",
+      "producing_base": "65f74ddd80ba39e10da1adb6a051922d7d691994 plus captured new test files",
+      "Core_Reference": 16,
+      "Core_native": 32,
+      "Source_Reference": 32,
+      "Source_native": 64,
+      "first_attempt_exits": {
+        "Core": 0,
+        "Source": 0
+      },
+      "Core_commands": 7,
+      "Source_commands": 17,
+      "retired_executables": 6,
+      "retired_allocated_bytes": 135168,
+      "raw_Core": "/tmp/vive-word-search-core-1113",
+      "raw_Source": "/tmp/vive-word-search-source-1113"
     }
   },
   "history": {

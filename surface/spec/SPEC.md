@@ -3270,6 +3270,11 @@ and [literal histories](../tests/libraries/word-spans/values/CASES.json) disting
 finite executable evidence from performance, whole-agent and native-proof gates.
 Core source, ABI, grammar and reviewed interface remain compatible unchanged.
 
+The [provider-free search policy](../tests/algorithms/word-search/README.md)
+is a separate composition example using this rule, ordinary helpers/while loops
+and named outcomes. Its sorted-input precondition is a workload promise, not an
+additional type guarantee or admission rule.
+
 <a id="s-library-002"></a>
 **S-LIBRARY-002 - Explicit private Core instances.** A private, explicitly typed
 prototype MAY select a public procedure in the supplied checked provider:
