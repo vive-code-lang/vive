@@ -1,0 +1,78 @@
+{
+  "schema": "document-key-host-linux-retained/1",
+  "issue": 391,
+  "producing_revision": "f1bbed9f67a275f892c0b8f8ecd9c49f4c6446a1",
+  "guide_revision": "90a199d372e78b4580181cc276626ff580191137",
+  "upstream": {
+    "repository": "https://github.com/sourcenetwork/defradb.rs",
+    "revision": "76e33a06a85d4e5108a59f2aac92070df70e51de",
+    "Cargo_lock_blob": "46a9347c22d4a32417b398d3a8db392c7049f819"
+  },
+  "provenance": {
+    "recorded_input_hashes": 51,
+    "source_match": "All 51 recorded report input hashes equal Git source blobs at the producing revision; this does not establish a complete clean-commit or generated-artifact identity.",
+    "post_run_Core_tool_hashes": 3,
+    "earlier_tool_comparison": "All three post-run tool digests match source-byte-module-dag-linux-20261113.tar.gz/runtime-final/report.json; no during-run tool guard or fresh build follows.",
+    "source_storage": "Original host TemporaryDirectory source/generated copies were removed. Compact receipts and driver only; exact upstream pin plus committed host, fixtures, patch and lock source pins support reconstruction."
+  },
+  "invocation": "python3 DRIVER_DIRECTORY/driver.py (driver retains exact per-route argv and environment; adjust its local paths before a new run)",
+  "qualification": {
+    "actual_outer_exit": 0,
+    "saved_status": "passed",
+    "captured_driver_commands": 6,
+    "all_driver_command_exits": 0,
+    "routes": [
+      "stock",
+      "core",
+      "inline",
+      "shared"
+    ],
+    "same_Rust_tests_per_route": 26,
+    "cohorts_per_route": [
+      1,
+      2,
+      3,
+      11,
+      9
+    ],
+    "classification": "Four comparisons of the same test names, not 104 independent policies.",
+    "conditions": "Linux x86_64; Rust/Cargo 1.98.0; two jobs; CARGO_PROFILE_DEV_DEBUG=0 and CARGO_PROFILE_TEST_DEBUG=0; isolated owned CARGO_TARGET_DIR."
+  },
+  "separate_standalone": {
+    "actual_exit": 0,
+    "reused_literals": 28,
+    "Reference": 56,
+    "native": 112,
+    "retained": "Only original stdout/stderr/exit. TemporaryDirectory byte products were not retained; separate from the actual Rust-host routes."
+  },
+  "cleanup": {
+    "initial_exit": 101,
+    "initial_refusal": "Missing or invalid CACHEDIR.TAG; bytes unchanged and original failure retained.",
+    "repair": "Standard marker created only after exact owned target identity and inactive consumers verified.",
+    "final_exit": 0,
+    "logical_bytes_before": 1296108413,
+    "allocated_bytes_recovered": 1310523392,
+    "remaining_allocated_bytes": 0,
+    "command": "cargo clean --manifest-path PINNED_UPSTREAM/Cargo.toml --target-dir /tmp/vive-document-key-391-target",
+    "retained": "Shared Core/tool/registry caches, sources and installed tools preserved; evidence curator produced no Rust outputs."
+  },
+  "limits": "Compact receipts/driver/source pins only; original TemporaryDirectory upstream/generated sources are gone. No full generated-artifact, clean-commit, fresh-Core, native theorem, comparative timing, binary size, full-database parity or minimum whole-agent cost claim.",
+  "retention": {
+    "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05",
+    "files": 40,
+    "bytes": 70701,
+    "compressed_bytes": 24153,
+    "sha256": "49697130ce30b6052955da46ecb631e589ebc50b4112579f571819ce27d5fc1b",
+    "asset": "document-key-host-linux-20261113.tar.gz",
+    "tag": "evidence-2026-11-05",
+    "group": "document-key-host-linux",
+    "restore_directory": ".research-cache/evidence/pattern-in-scope/document-key-host-linux-20261113",
+    "upload_exit": 0,
+    "fresh_download_exit": 0,
+    "exact_inventory_verification_exit": 0,
+    "standard_restore_exit": 0,
+    "optimized_saved_reader_exit": 0,
+    "target_reruns": 0,
+    "standard_restore_conditions": "Actual shared checkout catalog restored all40 files from release; optimized saved reader exit0. No target rerun."
+  }
+}

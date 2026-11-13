@@ -1990,5 +1990,15 @@
       "inventory": "docs/artifacts/inventories/stdlib-little-endian-linux.json",
       "restore_format": "evidence-cache-v1"
     }
+  ],
+  "document-key-host-linux": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "document-key-host-linux-20261113.tar.gz",
+      "bytes": 70701,
+      "directory": ".research-cache/evidence/pattern-in-scope/document-key-host-linux-20261113",
+      "inventory": "docs/artifacts/inventories/document-key-host-linux.json",
+      "restore_format": "evidence-cache-v1"
+    }
   ]
 }

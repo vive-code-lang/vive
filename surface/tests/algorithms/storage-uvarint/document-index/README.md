@@ -77,5 +77,21 @@ cache marker (exit 101); its receipt remains. After checking exact ownership,
 recorded target identity and inactive consumers, the standard marker was repaired
 and `cargo clean --manifest-path ... --target-dir ...` exited 0 with no outputs
 remaining. Shared caches, installed tools and sources were preserved.
-Immutable receipt retention is pending; reproducing host sources uses the pinned
-Git revision, committed driver/fixtures and lockfile.
+The immutable [private release](https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05)
+retains `document-key-host-linux-20261113.tar.gz`: 40 files / 70,701 bytes
+(24,153 compressed), SHA256
+`49697130ce30b6052955da46ecb631e589ebc50b4112579f571819ce27d5fc1b`.
+It preserves compact route/standalone receipts, the driver, both cleanup attempts
+and exact Git source pins. All 51 recorded input hashes match producing revision
+`f1bbed9f6`; source reconstruction uses the pinned upstream, committed host,
+fixtures, patch and lockfile. Post-run Core digests match the earlier retained
+capture; no during-run tool guard or fresh build follows. Fresh download, exact
+member bytes/modes/digests, catalog restore and optimized saved inspection exit 0.
+The saved reader executes no target.
+[Compact retention summary](../../../../../docs/research/results/document-key-host-linux.json).
+
+```sh
+python3 scripts/artifacts.py restore document-key-host-linux --from release
+python3 -O .research-cache/evidence/pattern-in-scope/document-key-host-linux-20261113/review_saved.py \
+  .research-cache/evidence/pattern-in-scope/document-key-host-linux-20261113
+```
