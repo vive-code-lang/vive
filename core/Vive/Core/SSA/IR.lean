@@ -108,6 +108,10 @@ structure Formal where
   sharedReference : Bool := false
   deriving Repr, Inhabited
 
+/-- A refused window preflight leaves the call frame at its input occupancy. -/
+def Formal.occupied (f : Formal) : Exit → Bool
+  | .success => f.success | .refusal => f.refusal | .preflight => f.input
+
 abbrev Signatures := Std.HashMap String (Array Formal)
 
 def signature (d : Proc) (typeAt : Ty → Ty := id) : Array Formal :=

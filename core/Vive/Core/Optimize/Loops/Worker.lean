@@ -73,9 +73,9 @@ def select (w : Optimizer.Procedure) (extras : Array Offer) (goal : Goal)
     | .ordered | .span | .affine | .lanes | .channels => !banked
     | _ => true
 
-def folds (graph : Checked) (p : CheckedProc) (info : Info p)
+def folds (graph : Checked) (effects : EffectPlan) (p : CheckedProc) (info : Info p)
     (read : LinearByteFold.ReadTable) (prepared : LinearByteFold.PreparedKernels) (readFits : Nat → Bool) (derive : Bool) :=
   let live := LinearByteFold.Transition.liveness p readFits
-  info.regions.toList.filterMap fun r => LinearByteFold.planAt? graph read prepared p info r live derive
+  info.regions.toList.filterMap fun r => LinearByteFold.planAt? graph effects read prepared p info r live derive
 
 end Vive.Core.Loops.Worker

@@ -111,8 +111,12 @@ def EffectPlan.backings (effects : EffectPlan) (p : CheckedProc) (wanted : Array
       if let .step op .. := ins then
         let changed := effects.onEdge p pc exit
         if changed.external then out := Array.replicate selected.size none
-        else if changed.descriptors != 0 then
-          out := incoming.mapIdx fun j value => if changed.descriptors.testBit selected[j]! then none else value
+        else
+          let invalid := match op with
+            | .call name _ args ws => changed.descriptors ||| callVacancies p name args ws exit
+            | _ => changed.descriptors
+          if invalid != 0 then
+            out := incoming.mapIdx fun j value => if invalid.testBit selected[j]! then none else value
         if exit == .success then
           if let some (home,view) := generated? p slots pc get op then
             if let some j := indices[home]! then out := out.set! j (some view)

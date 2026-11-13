@@ -31,6 +31,55 @@ def Footprint.stableExtent (e : Footprint) (slot : Nat) : Bool :=
 
 private def bit (i : Nat) : Nat := 1 <<< i
 
+/-- A checked helper equivalent to one fallible load. Positions are formals,
+    so this fact travels with the worker interface independently of its body. -/
+structure ExactRead where
+  view : Nat
+  result : Nat
+  index : Arg
+  layout : ByteLayout
+  deriving BEq, Repr, Inhabited
+
+private def readSite? (p : CheckedProc) : Nat → Nat → Option Nat
+  | 0,_ => none
+  | fuel+1,pc => do
+    match ← p.code[pc]? with
+    | .step (.byteLoad ..) .. => return pc
+    | .step (.set dst _) next _ =>
+      guard (dst ≥ p.decl.args.length && (p.decl.locals[dst-p.decl.args.length]?).any
+        fun s => s.ty == .word && s.placeHome.isNone)
+      readSite? p fuel next
+    | .jump next => readSite? p fuel next
+    | _ => none
+
+def ExactRead.ofProc? (p : CheckedProc) : Option ExactRead := do
+  guard p.decl.nativeLeaf.isNone
+  let pc ← readSite? p (p.code.size+1) 0
+  let .step (.byteLoad dst src operand layout) yes no := p.graph.sites[pc]!.instruction | none
+  guard ((p.code[yes]? matches some (.ret true)) && (p.code[no]? matches some (.ret false)))
+  let result := dst.home
+  let view := src.home
+  let index ← (match operand with
+    | .literal n | .use (.literal n) => some (.lit n)
+    | .use (.input i) => some (.reg i)
+    | _ => none : Option Arg)
+  let args := p.decl.args.toArray
+  let dst ← args[result]?
+  let src ← args[view]?
+  guard (src.ty == .bytes && p.decl.isFreshSuccessResult dst && dst.ty == .word)
+  -- Every other argument keeps both its value and its occupancy.
+  guard (args.toList.zipIdx.all fun (s,i) => i == result ||
+    (s.live && p.decl.liveOnExit true s && p.decl.liveOnExit false s &&
+     (i == view || s.ty == .word)))
+  if let .reg i := index then guard (i != result && (args[i]?).any (·.ty == .word))
+  return ⟨view,result,index,layout⟩
+
+def ExactRead.apply (r : ExactRead) (args : List Nat) : Option Op := do
+  let index ← match r.index with
+    | .lit n => some (.lit n)
+    | .reg i => (fun j => .reg j) <$> args[i]?
+  return .byteLoad (← args[r.result]?) (← args[r.view]?) index r.layout
+
 /-- The effects accumulated up to an ordinary return include earlier writes
     even if the final operation refuses. Effects on a faulting or divergent
     prefix also appear in `during`. -/
@@ -40,6 +89,7 @@ structure CallSummary where
   during : Footprint := {}
   mayFault : Bool := false
   mayDiverge : Bool := false
+  exactRead : Option ExactRead := none
   deriving Inhabited, Repr, BEq
 
 def CallSummary.readOnly (s : CallSummary) : Bool :=
@@ -53,7 +103,7 @@ def CallSummary.total (s : CallSummary) : Bool :=
 def CallSummary.unknown (arity : Nat) : CallSummary :=
   let all := bit arity - 1
   let e : Footprint := ⟨all,all,all,true,true,true,true,true⟩
-  ⟨some e, some e, e, true, true⟩
+  ⟨some e, some e, e, true, true, none⟩
 
 /-- Updates to existing payload cells leave the receiver descriptor intact.
     Other operands of an exchange, for example, can receive new descriptors. -/
@@ -236,7 +286,7 @@ private def summarize (p : CheckedProc) (inputs : InputPlan) (lookup : Lookup) :
   return {result with
     success := if ends[0]!.testBit 0 then some (formal yes) else none
     refusal := if ends[0]!.testBit 1 then some (formal no) else none
-    during := formal result.during}
+    during := formal result.during, exactRead := ExactRead.ofProc? p}
 
 private abbrev Summaries := Std.HashMap String (Thunk CallSummary)
 
@@ -290,11 +340,30 @@ def EffectPlan.build (graph : Checked) (inputs : InputPlan)
 
 def EffectPlan.procedure? (plan : EffectPlan) (name : String) := plan.procedures.get[name]?
 
+/-- The local fast path needs only the entry load and its two returns.
+    Only separately linked workers can supply the equivalent published fact. -/
+def EffectPlan.exactRead? (plan : EffectPlan) (name : String) : Option ExactRead := do
+  let q ← plan.procedure? name
+  if q.decl.nativeLeaf matches some (.linked _) then
+    return ← (plan.imported name q.decl.args.length).exactRead
+  ExactRead.ofProc? q
+
 def EffectPlan.writtenActuals (plan : EffectPlan) (name : String) (args : List Nat) :=
   plan.inputs.writes name args
 
 def EffectPlan.summary (plan : EffectPlan) (name : String) (arity := 0) : CallSummary :=
   (plan.summaries.get[name]?).elim (plan.imported name arity) (·.get)
+
+/-- Any place absent on this call exit loses its backing even when its
+    payload was untouched. Window formals never replace their caller's place. -/
+def callVacancies (p : CheckedProc) (name : String) (args : List Nat)
+    (windows : List CallWindow) (exit : SSA.Exit) : Nat := Id.run do
+  let formals := p.graph.calls.get! name
+  let mut vacant := 0
+  for (actual,i) in args.zipIdx do
+    unless formals[i]!.occupied exit || windows.any (·.position == i) do
+      vacant := vacant ||| bit actual
+  return vacant
 
 def EffectPlan.onEdge (plan : EffectPlan) (p : CheckedProc) (pc : Nat) (exit : SSA.Exit) : Footprint :=
   match p.code[pc]? with

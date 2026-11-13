@@ -67,7 +67,7 @@ def WorkerPlan.uses (w : WorkerPlan) (kind : Loops.Kind) (head : Option Nat := n
     declarations, diagnostics and worker bodies consume the same choices. -/
 def Emitter.prepareWorker (e : Emitter) (read : LinearByteFold.ReadTable)
     (prepared : LinearByteFold.PreparedKernels) : WorkerPlan := Id.run do
-  let folds := Loops.Worker.folds e.graph e.proc e.loops.info read prepared (e.inBounds · .ordinary) e.deriveFolds
+  let folds := Loops.Worker.folds e.graph e.effects e.proc e.loops.info read prepared (e.inBounds · .ordinary) e.deriveFolds
   let mut bodies := []
   for variant in e.variants do
     let frame := variant.frame e

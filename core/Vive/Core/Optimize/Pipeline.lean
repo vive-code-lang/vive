@@ -122,6 +122,7 @@ private def plan (graph : Checked) (procedures : Thunk (Std.HashMap String Check
     cursors := if arity then cursors else [], vacancies := CursorVacancy.select p}
 
 structure Program extends CallPlan where
+  effects : Loops.EffectPlan
   inputs : InputPlan
   procedures : List Procedure
 
@@ -136,27 +137,43 @@ def RewriteStage.parse? : String → Option RewriteStage
   | "input" => some .input | "borrows" => some .borrows | "constants" => some .constants
   | "accesses" => some .accesses | _ => none
 
+private def lowerReads (q : CheckedProc) (inputs : InputPlan) (effects : Loops.EffectPlan) : CheckedProc := Id.run do
+  let some flow := q.graph.flow.get.toOption | return q
+  if flow.calls.isEmpty then return q
+  let mut code := q.code
+  let mut changed := false
+  for h : pc in [:q.code.size] do
+    let .step (.call name [] args []) yes no := q.code[pc] | continue
+    let some r := effects.exactRead? name | continue
+    let some op := r.apply args | continue
+    code := code.set! pc (.step op yes no)
+    changed := true
+  return if changed then q.withCode code (inputs.getD · []) else q
+
 /-- A probe stops at the same rewrite boundary used by ordinary compilation.
     The default path retains only the current graph. -/
-def rewriteThrough (q : CheckedProc) (inputs : InputPlan) (o : Options) (stage := RewriteStage.accesses) : Result (CheckedProc × Array Bool) := do
+def rewriteThrough (q : CheckedProc) (inputs : InputPlan) (effects : Loops.EffectPlan)
+    (o : Options) (stage := RewriteStage.accesses) : Result (CheckedProc × Array Bool) := do
   if stage == .input then return (q,#[])
   let q := if o.borrows then Borrows.lower q inputs else q
   if stage == .borrows then return (q,#[])
   let q := if o.constants then constants q inputs else q
   if stage == .constants then return (q,#[])
-  if o.accesses then simplifyAccesses q inputs else return (← prune q,#[])
+  if o.accesses then simplifyAccesses (lowerReads q inputs effects) inputs else return (← prune q,#[])
 
 structure CallStage where
   called : CallPlan
   choices : Std.HashMap String ContextCalls.Choice
   bounds : Std.HashMap String (Array Bool)
 
-def throughCalls (graph : Checked) (root : String) (freshBanks : Bool) (options : Options) : Result CallStage := do
+def throughCalls (graph : Checked) (root : String) (freshBanks : Bool) (options : Options)
+    (imported : String → Nat → Loops.CallSummary := fun _ => Loops.CallSummary.unknown) : Result CallStage := do
   let retained := retainedInputs graph
+  let effects := Loops.EffectPlan.build graph retained imported
   let mut bounds : Std.HashMap String (Array Bool) := {}
   let mut procs := #[]
   for q in graph.procs do
-    let (p,b) ← rewriteThrough q retained options
+    let (p,b) ← rewriteThrough q retained effects options
     procs := procs.push p
     bounds := bounds.insert p.decl.name b
   let rewritten := {graph with procs := procs.toList}
@@ -170,7 +187,7 @@ def throughCalls (graph : Checked) (root : String) (freshBanks : Bool) (options 
     target choices consume this result after the interprocedural facts close. -/
 def run (graph : Checked) (root : String) (freshBanks := true) (policy : Loops.PolicyFile := {}) (options : Options := {})
     (imported : String → Nat → Loops.CallSummary := fun _ => Loops.CallSummary.unknown) : Result Program := do
-  let ⟨called,choices,bounds⟩ ← throughCalls graph root freshBanks options
+  let ⟨called,choices,bounds⟩ ← throughCalls graph root freshBanks options imported
   let inputs := InputPlan.analyze called.graph
   let effects := Loops.EffectPlan.build called.graph inputs imported
   let workers := (CallBounds.plan called.graph).map fun w =>
@@ -189,6 +206,6 @@ def run (graph : Checked) (root : String) (freshBanks := true) (policy : Loops.P
   let procedures := if policy.isEmpty then procedures else procedures.map fun w =>
     let policy := policy.getD w.proc.decl.name {}
     {w with loops := {w.loops with policy}}
-  return ⟨called,inputs,procedures⟩
+  return ⟨called,effects,inputs,procedures⟩
 
 end Vive.Core.Optimizer

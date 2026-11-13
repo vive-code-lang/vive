@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Optimize.LinearByteFold.Formula
 import Vive.Core.Optimize.Loops.Info
+import Vive.Core.Optimize.Loops.Effects
 import Vive.Core.Optimize.LinearByteFold.Loop
 import Vive.Core.IR.Comparison
 
@@ -67,22 +68,18 @@ private def merge (f : Form) (a b : Frame) : Frame :=
 
 /-- A window call can stand for a byte read only if the actual callee is the
     transparent checked load, retaining the view and publishing one fresh word. -/
-private def readCall (g : Checked) (view : Nat) (frame : Frame)
+private def readCall (effects : Loops.EffectPlan) (view : Nat) (frame : Frame)
     (name : String) (args : List Nat) (windows : List CallWindow) : Option Nat := do
-  let [src,dst] := args | none
+  let r ← effects.exactRead? name
   let [w] := windows | none
-  guard (src == view && w.position == 0 && read frame w.start == some (.index 0) &&
+  guard (w.position == r.view && read frame w.start == some (.index 0) &&
     read frame w.count == some (.constant 1))
-  let p ← g.findProc? name
-  let [v,r] := p.decl.args | none
-  guard (p.decl.nativeLeaf.isNone && v.ty == .bytes && p.decl.liveOnExit true v &&
-    p.decl.liveOnExit false v && v.live && r.ty == .word && p.decl.isFreshSuccessResult r)
-  let .step (.byteLoad 1 0 (.lit 0) .u8) yes no ← p.code[0]? | none
-  guard ((p.code[yes]? matches some (.ret true)) && (p.code[no]? matches some (.ret false)))
+  let .byteLoad dst src (.lit 0) .u8 ← r.apply args | none
+  guard (src == view)
   return dst
 
 private structure Context where
-  graph : Checked
+  effects : Loops.EffectPlan
   proc : CheckedProc
   region : Loops.Region
   view : Nat
@@ -132,7 +129,7 @@ private partial def walk (c : Context) (pc stop : Nat) (s : Frame) : Walk Frame 
       guard (v == c.view && read s idx == some (.index 0))
       assign dst (some (.bits (Formula.input 32 8)))
     | .call name [] args windows =>
-      let dst ← lift? (readCall c.graph c.view s name args windows)
+      let dst ← lift? (readCall c.effects c.view s name args windows)
       assign dst (some (.bits (Formula.input 32 8)))
     | .drop dst | .clear dst =>
       guard ((c.proc.decl.slots[dst]?).any (·.ty == .word))
@@ -178,7 +175,7 @@ private def liveIn (p : CheckedProc) (readFits : Nat → Bool) : Array Nat := Id
     return reads[pc]! ||| after
 
 
-private def writes? (p : CheckedProc) (region : Loops.Region) (graph : Checked) : Option (Nat × Nat) := do
+private def writes? (p : CheckedProc) (region : Loops.Region) (effects : Loops.EffectPlan) : Option (Nat × Nat) := do
   let slots := p.decl.slots.toArray
   let mut written := 0
   let mut view := none
@@ -187,8 +184,9 @@ private def writes? (p : CheckedProc) (region : Loops.Region) (graph : Checked) 
     let (dst, src) ← match op with
       | .set d _ | .bin _ d .. | .len d _ | .clear d | .drop d => pure (some d,none)
       | .byteLoad d v _ .u8 => pure (some d,some v)
-      | .call name [] [v,d] [_] =>
-        guard ((graph.findProc? name).isSome)
+      | .call name [] args [_] =>
+        let r ← effects.exactRead? name
+        let .byteLoad d v (.lit 0) .u8 ← r.apply args | none
         pure (some d,some v)
       | .cmp .. => pure (none,none)
       | _ => none
@@ -207,20 +205,20 @@ private def writes? (p : CheckedProc) (region : Loops.Region) (graph : Checked) 
 structure Derived extends Loop where
   cap : UInt64
 
-def find? (g : Checked) (p : CheckedProc) (outer inner : Loops.Region) (live : Thunk (Array Nat)) : Option Derived := do
+def find? (effects : Loops.EffectPlan) (p : CheckedProc) (outer inner : Loops.Region) (live : Thunk (Array Nat)) : Option Derived := do
   let .step (.cmp cmp (.reg index) bound) yes no ← p.code[outer.header]? | none
   let body ← match cmp with | .lt => some yes | .eq => some no | _ => none
   let exit := if body == yes then no else yes
   guard (outer.contains body && !outer.contains exit)
   guard (inner.members.any fun pc => p.code[pc]! matches .step (.bin .xor ..) ..)
-  let (written,view) ← writes? p outer g
+  let (written,view) ← writes? p outer effects
   guard ((p.decl.slots[view]?).any fun s => s.ty == .bytes || s.ty == .mutbytes)
   if let .reg i := bound then guard (!written.testBit i)
   let visible := live.get[outer.header]! &&& written
   let states := (List.range p.decl.slots.length).filter fun i => i != index && visible.testBit i
   let [state] := states | none
   let joins ← joins? p inner
-  let context := {graph := g, proc := p, region := outer, view, joins : Context}
+  let context := {effects, proc := p, region := outer, view, joins : Context}
   let slots := Array.replicate p.decl.slots.length none
   let frame := (slots.set! state (some (.bits (Formula.input 0 32)))).set! index (some (.index 0))
   let (done,work) ← (walk context body outer.header frame).run {fuel := outer.members.size * 16}
