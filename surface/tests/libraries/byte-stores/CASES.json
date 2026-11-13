@@ -1,0 +1,556 @@
+{
+  "authority": "independent manual histories frozen before implementation; not compiler-derived",
+  "normal": [
+    {
+      "id": "put-first",
+      "entry": "put",
+      "bytes": [
+        1,
+        2
+      ],
+      "inputs": [
+        0,
+        7
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          7
+        ],
+        "fault": null
+      },
+      "final_bytes": [
+        7,
+        2
+      ]
+    },
+    {
+      "id": "put-last",
+      "entry": "put",
+      "bytes": [
+        1,
+        2
+      ],
+      "inputs": [
+        1,
+        255
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          255
+        ],
+        "fault": null
+      },
+      "final_bytes": [
+        1,
+        255
+      ]
+    },
+    {
+      "id": "put-empty",
+      "entry": "put",
+      "bytes": [],
+      "inputs": [
+        0,
+        7
+      ],
+      "expected": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "final_bytes": []
+    },
+    {
+      "id": "put-end",
+      "entry": "put",
+      "bytes": [
+        1,
+        2
+      ],
+      "inputs": [
+        2,
+        7
+      ],
+      "expected": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "final_bytes": [
+        1,
+        2
+      ]
+    },
+    {
+      "id": "put-word-end",
+      "entry": "put",
+      "bytes": [
+        1
+      ],
+      "inputs": [
+        18446744073709551615,
+        7
+      ],
+      "expected": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "final_bytes": [
+        1
+      ]
+    },
+    {
+      "id": "put-wide",
+      "entry": "put",
+      "bytes": [
+        1
+      ],
+      "inputs": [
+        0,
+        256
+      ],
+      "expected": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "final_bytes": [
+        1
+      ]
+    },
+    {
+      "id": "put-fullword",
+      "entry": "put",
+      "bytes": [
+        1
+      ],
+      "inputs": [
+        0,
+        18446744073709551615
+      ],
+      "expected": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "final_bytes": [
+        1
+      ]
+    },
+    {
+      "id": "literal",
+      "entry": "literal",
+      "bytes": [
+        1
+      ],
+      "inputs": [],
+      "expected": {
+        "ok": true,
+        "words": [
+          255
+        ],
+        "fault": null
+      },
+      "final_bytes": [
+        255
+      ]
+    },
+    {
+      "id": "literal-empty",
+      "entry": "literal",
+      "bytes": [],
+      "inputs": [],
+      "expected": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "final_bytes": []
+    },
+    {
+      "id": "snapshot",
+      "entry": "snapshot",
+      "bytes": [
+        42
+      ],
+      "inputs": [],
+      "expected": {
+        "ok": true,
+        "words": [
+          42
+        ],
+        "fault": null
+      },
+      "final_bytes": [
+        7
+      ]
+    },
+    {
+      "id": "partial-bounds",
+      "entry": "partial",
+      "bytes": [
+        1,
+        2
+      ],
+      "inputs": [
+        2,
+        5
+      ],
+      "expected": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "final_bytes": [
+        9,
+        2
+      ]
+    },
+    {
+      "id": "partial-width",
+      "entry": "partial",
+      "bytes": [
+        1,
+        2
+      ],
+      "inputs": [
+        1,
+        256
+      ],
+      "expected": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "final_bytes": [
+        9,
+        2
+      ]
+    },
+    {
+      "id": "narrow-ok",
+      "entry": "narrow",
+      "bytes": [
+        1
+      ],
+      "inputs": [
+        15
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          15
+        ],
+        "fault": null
+      },
+      "final_bytes": [
+        15
+      ]
+    },
+    {
+      "id": "narrow-trap",
+      "entry": "narrow",
+      "bytes": [
+        1
+      ],
+      "inputs": [
+        16
+      ],
+      "expected": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "final_bytes": [
+        16
+      ]
+    },
+    {
+      "id": "window-offset",
+      "entry": "window",
+      "bytes": [
+        4,
+        5,
+        6,
+        7
+      ],
+      "inputs": [
+        1,
+        3,
+        0,
+        9
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          9
+        ],
+        "fault": null
+      },
+      "final_bytes": [
+        4,
+        9,
+        6,
+        7
+      ]
+    },
+    {
+      "id": "window-escaped",
+      "entry": "window",
+      "bytes": [
+        4,
+        5,
+        6,
+        7
+      ],
+      "inputs": [
+        1,
+        3,
+        2,
+        9
+      ],
+      "expected": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "final_bytes": [
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "id": "window-reversed",
+      "entry": "window",
+      "bytes": [
+        4,
+        5,
+        6,
+        7
+      ],
+      "inputs": [
+        3,
+        1,
+        0,
+        9
+      ],
+      "expected": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "final_bytes": [
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "id": "ordered-once",
+      "entry": "ordered",
+      "bytes": [
+        4,
+        5,
+        6
+      ],
+      "inputs": [
+        0,
+        9
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          9
+        ],
+        "fault": null
+      },
+      "final_bytes": [
+        9,
+        10,
+        6
+      ]
+    },
+    {
+      "id": "ordered-bounds",
+      "entry": "ordered",
+      "bytes": [
+        4,
+        5,
+        6
+      ],
+      "inputs": [
+        3,
+        9
+      ],
+      "expected": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "final_bytes": [
+        5,
+        10,
+        6
+      ]
+    },
+    {
+      "id": "ordered-width",
+      "entry": "ordered",
+      "bytes": [
+        4,
+        5,
+        6
+      ],
+      "inputs": [
+        2,
+        256
+      ],
+      "expected": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "final_bytes": [
+        5,
+        10,
+        6
+      ]
+    },
+    {
+      "id": "index-guard-skips-rhs",
+      "entry": "index_guard",
+      "bytes": [
+        4,
+        100,
+        6
+      ],
+      "inputs": [
+        9
+      ],
+      "expected": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "final_bytes": [
+        3,
+        100,
+        6
+      ]
+    },
+    {
+      "id": "index-guard-success",
+      "entry": "index_guard",
+      "bytes": [
+        4,
+        1,
+        6
+      ],
+      "inputs": [
+        9
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          3
+        ],
+        "fault": null
+      },
+      "final_bytes": [
+        3,
+        9,
+        6
+      ]
+    },
+    {
+      "id": "fill-empty",
+      "entry": "fill",
+      "bytes": [],
+      "inputs": [
+        0,
+        256
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          0
+        ],
+        "fault": null
+      },
+      "final_bytes": []
+    },
+    {
+      "id": "fill-all",
+      "entry": "fill",
+      "bytes": [
+        1,
+        2,
+        3
+      ],
+      "inputs": [
+        3,
+        7
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          3
+        ],
+        "fault": null
+      },
+      "final_bytes": [
+        7,
+        7,
+        7
+      ]
+    },
+    {
+      "id": "fill-prefix",
+      "entry": "fill",
+      "bytes": [
+        1,
+        2
+      ],
+      "inputs": [
+        3,
+        7
+      ],
+      "expected": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "final_bytes": [
+        7,
+        7
+      ]
+    },
+    {
+      "id": "fill-width",
+      "entry": "fill",
+      "bytes": [
+        1,
+        2
+      ],
+      "inputs": [
+        2,
+        256
+      ],
+      "expected": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "final_bytes": [
+        1,
+        2
+      ]
+    }
+  ]
+}

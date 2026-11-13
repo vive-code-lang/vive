@@ -1,0 +1,34 @@
+module byte_stores;
+pub domain Index=0..18446744073709551615;
+pub domain Byte=0..255;
+pub domain Nibble=0..15;
+pub domain Wide=0..18446744073709551615;
+pub put(edit input:Bytes,index:Index,value:Wide)->Byte {
+  input[index]=value;
+  return Byte(input[index]);
+}
+pub literal(edit input:Bytes)->Byte {input[0]=255;return Byte(input[0]);}
+pub snapshot(edit input:Bytes)->Byte {
+  before:=Byte(input[0]);input[0]=7;return before;
+}
+pub partial(edit input:Bytes,index:Index,value:Wide)->Byte {
+  input[0]=9;input[index]=value;return Byte(input[0]);
+}
+pub narrow(edit input:Bytes,value:Wide)->Nibble {
+  input[0]=value;return Nibble(input[0]);
+}
+pub window(edit input:Bytes,first:Index,last:Index,index:Index,value:Wide)->Byte {
+  return put(input[first..last],index,value);
+}
+position(edit input:Bytes,index:Index)->Index {input[0]=Byte(input[0])+Byte(1);return index;}
+rhs(edit input:Bytes,value:Wide)->Wide {input[1]=Byte(input[0])+Byte(input[1]);return value;}
+pub ordered(edit input:Bytes,index:Index,value:Wide)->Byte {
+  input[position(input,index)]=rhs(input,value);return Byte(input[0]);
+}
+index_trap(edit input:Bytes)->Nibble {input[0]=3;return Nibble(input[1]);}
+pub index_guard(edit input:Bytes,value:Wide)->Byte {
+  input[index_trap(input)]=rhs(input,value);return Byte(input[0]);
+}
+pub fill(edit input:Bytes,count:Index,value:Wide)->Index {
+  i:Index:=0;while i<count {input[i]=value;i=i+1;}return i;
+}
