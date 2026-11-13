@@ -46,10 +46,11 @@ Eight original Source methods plus one informed no-count boundary method pass
 in normal/optimized Python;16 adjacent byte methods,
 48 scalar/resource forwarding/count methods and81 unit methods pass normally.
 The informed control admits its old explicit no-count byte wrapper and refuses
-the static declaration, preserving the bounded new profile. Both specs are D134/C145; source lock and grammar remain unchanged. Runtime
-receipts are under `/tmp/vive-byte-forwarding-runtime-1113/captured-tools-output-base`;
-a selected raw retention batch is being prepared. Public tools have their own
-[frozen histories](tools/CASES.json) and separate qualification.
+the static declaration, preserving the bounded new profile. Both specs are D134/C145; source lock and grammar remain unchanged. [Retained runtime evidence](EVIDENCE.md) restores292 verified release members.
+Separate [public-tool histories](tools/CASES.json) pass four events/nine CLI calls
+at `4a2646caf`, including all three APIs, complete prefix context, static body-edit
+refusals without mutation and imported-body freshness. These ran after a deliberate
+Lean/C declaration-host refresh; they add no native program observations.
 
 ## Source accounting
 

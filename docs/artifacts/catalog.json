@@ -1431,5 +1431,15 @@
       "inventory": "docs/artifacts/inventories/standalone-size-20261113.json",
       "restore_format": "evidence-cache-v1"
     }
+  ],
+  "byte-forwarding-runtime": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "byte-forwarding-runtime-20261113.tar.gz",
+      "bytes": 1745761,
+      "directory": ".research-cache/evidence/pattern-in-scope/byte-forwarding-runtime-20261113",
+      "inventory": "docs/artifacts/inventories/byte-forwarding-runtime-20261113.json",
+      "restore_format": "evidence-cache-v1"
+    }
   ]
 }
