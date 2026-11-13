@@ -1,0 +1,44 @@
+--- a/libavformat/icodec.c
++++ b/libavformat/icodec.c
+@@ -24,6 +24,7 @@
+  * Microsoft Windows ICO demuxer
+  */
+ 
++#include "ico_rewrite.h"
+ #include "libavutil/intreadwrite.h"
+ #include "libavutil/mem.h"
+ #include "libavcodec/bytestream.h"
+@@ -188,21 +189,18 @@
+             return ret < 0 ? ret : AVERROR_INVALIDDATA;
+         }
+ 
+-        st->codecpar->bits_per_coded_sample = AV_RL16(buf + 14);
+-
+-        if (AV_RL32(buf + 32))
+-            image->nb_pal = AV_RL32(buf + 32);
+-
+-        if (st->codecpar->bits_per_coded_sample <= 8 && !image->nb_pal) {
+-            image->nb_pal = 1 << st->codecpar->bits_per_coded_sample;
+-            AV_WL32(buf + 32, image->nb_pal);
+-        }
+-
+-        if (image->nb_pal > INT_MAX / 4 - 14 - 40U)
+-            return AVERROR_INVALIDDATA;
+-
+-        AV_WL32(buf - 4, 14 + 40 + image->nb_pal * 4);
+-        AV_WL32(buf + 8, AV_RL32(buf + 8) / 2);
++        uint64_t tag, depth, palette;
++        ++vive_ico_calls;
++        if (!vive_ico_rewrite(pkt->data, pkt->size, image->nb_pal, &tag, &depth, &palette)) {
++            ++vive_ico_traps;
++            return AVERROR_BUG;
++        }
++        st->codecpar->bits_per_coded_sample = depth;
++        image->nb_pal = (int32_t)(uint32_t)palette;
++        if (!tag) {
++            ++vive_ico_rejected;
++            return AVERROR_INVALIDDATA;
++        }
+     }
+ 
+     pkt->stream_index = ico->current_image++;

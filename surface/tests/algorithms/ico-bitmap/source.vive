@@ -1,0 +1,47 @@
+// ICO bitmap packet rewrite from FFmpeg n8.1.1 libavformat/icodec.c.
+// Copyright (c) 2011 Peter Ross. SPDX-License-Identifier: LGPL-2.1-or-later.
+module ico_bitmap;
+pub domain Word = 0..18446744073709551615;
+pub domain Depth = 0..65535;
+pub domain Palette = 0..4294967295;
+domain Byte = 0..255;
+record Header { height:Word; depth:Depth; colors:Palette; }
+pub sum Rewrite { Invalid(Depth,Palette), Ready(Depth,Palette) }
+
+little(view field:Bytes)->Word {
+    value:Word := 0;
+    for i in 0..Word(field.len) {
+        value = value | (Word(field[i]) << (8*i));
+    }
+    return value;
+}
+
+put(edit field:Bytes,value:Word)->Word {
+    remaining := value;
+    for i in 0..Word(field.len) {
+        field[i] = Byte(remaining & 255);
+        remaining = remaining >> 8;
+    }
+    return value;
+}
+
+capture(view dib:Bytes)->Header {
+    return Header(little(dib[8..12]),Depth(little(dib[14..16])),
+                  Palette(little(dib[32..36])));
+}
+
+pub rewrite(edit packet:Bytes,directory:Palette)->Rewrite {
+    header := capture(packet[14..54]);
+    colors := directory;
+    if header.colors != 0 { colors = header.colors; }
+    if header.depth <= 8 {
+        if colors == 0 {
+            colors = Palette(Word(1) << Word(header.depth));
+            stored := put(packet[46..50],Word(colors));
+        }
+    }
+    if colors > 536870857 { return Invalid(header.depth,colors); }
+    offset := put(packet[10..14],54+4*Word(colors));
+    half := put(packet[22..26],header.height >> 1);
+    return Ready(header.depth,colors);
+}
