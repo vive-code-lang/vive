@@ -33,35 +33,28 @@ def finite (graph : Checked) (workers : List Optimizer.Procedure) (inputs : Inpu
     call context. All other alternatives come directly from the checked body. -/
 structure Context (p : CheckedProc) where
   short : List (StructuredLoop.ShortTrip p)
-  records : Std.HashMap Nat RecordValidation.Plan
   finite : Option FiniteFma.Row
-  folds : List LinearByteFold.Plan
 
-def Context.offers (c : Context p) (info : Info p) : Array Offer := Id.run do
-  let offer := fun head kind (cost : Cost) => do
+def Context.offers (c : Context p) (info : Info p) (records : Array Offer)
+    (folds : List LinearByteFold.Plan) : Array Offer := Id.run do
+  let offer := fun head implementation (cost : Cost) => do
     let region ← info.regions.find? (·.header == head)
-    return (⟨head, kind, region.members, cost, 0⟩ : Offer)
-  let mut out := Observed.recordOffers info c.records
+    return (⟨head, implementation, region.members, cost⟩ : Offer)
+  let mut out := records
   for trip in c.short do
     let cost : Cost := {scalar := {branches := 1}, entry := {branches := 1}, addedInstructions := trip.pcs.length}
-    if let some o := offer trip.head .short cost then out := out.push o
+    if let some o := offer trip.head (.indexed .short) cost then out := out.push o
   for row in c.finite do
     let work : Work := {arithmetic := row.accumulators.length}
     let cost : Cost := {scalar := work + {branches := 1}, grouped := work, lanes := 8,
                         entry := {branches := 1}, addedInstructions := row.accumulators.length}
-    if let some o := offer row.head .finiteFma cost then out := out.push o
-  for fold in c.folds do
+    if let some o := offer row.head (.indexed .finiteFma) cost then out := out.push o
+  for fold in folds do
     let cost : Cost := {scalar := {loads := 1, arithmetic := 2, branches := 1}, grouped := {loads := 1, arithmetic := 2},
                         lanes := LinearByteFold.width, entry := {branches := 1}, addedInstructions := LinearByteFold.width,
                         constantBytes := fold.kernel.size * 4}
-    if let some o := offer fold.head .linearFold cost then out := out.push o
+    if let some o := offer fold.head (.linearFold fold) cost then out := out.push o
   return out
-
-def context (w : Optimizer.Procedure) (outputs : Optimizer.FrameOutputs) (recordFields : Bool)
-    (folds : List LinearByteFold.Plan) (finite : Option FiniteFma.Row) : Context w.proc :=
-  { short := w.loops.structuredLoops.filterMap (·.short?)
-    records := if recordFields then {} else Observed.records outputs w.proc w.loops.info
-    finite, folds }
 
 def select (w : Optimizer.Procedure) (extras : Array Offer) (goal : Goal)
     (mode : Optimizer.Body) (banked : Bool) : Selection :=

@@ -40,7 +40,7 @@ def Recipes.plan (p : CheckedProc) (info : Info p) (inputs : InputPlan)
     by each recipe. Unchanged scalar operations cancel from the comparison. -/
 def Recipes.alternatives (recipes : Recipes p stored) (info : Info p) : Array Offer := Id.run do
   let make := fun (pc : Nat) (kind : Kind) (cost : Cost) =>
-    ({entry := pc, kind, members := info.membersAt pc, cost} : Offer)
+    ({entry := pc, implementation := .indexed kind, members := info.membersAt pc, cost} : Offer)
   let mut offers := #[]
   for row in recipes.structuredLoops do
     if let .lit n := row.limit then
@@ -58,7 +58,7 @@ def Recipes.alternatives (recipes : Recipes p stored) (info : Info p) : Array Of
     let elided := row.region.pcs.countP row.unchecked
     let tests := match row.guard with | .iteration g => g.owners.length+1 | .entry _ => 2
     let cost : Cost := {scalar := {branches := elided}, entry := {branches := tests}, addedInstructions := row.region.pcs.size}
-    offers := offers.push {make row.header .version cost with members := row.region.pcs.push row.header, index}
+    offers := offers.push ⟨row.header,.indexed .version index,row.region.pcs.push row.header,cost⟩
   for row in recipes.boundedCopies do
     offers := offers.push (make row.head .copy
       {scalar := {loads := 1, stores := 1, branches := 2}, grouped := {loads := 1, stores := 1}
@@ -88,8 +88,8 @@ def Recipes.alternatives (recipes : Recipes p stored) (info : Info p) : Array Of
     for pc in [:p.code.size] do
       if let .step op yes no := p.code[pc]! then
         if (recipes.cycles.rewrite? pc op yes no).isSome then
-          offers := offers.push ⟨pc,.counterCycle,#[pc],
-            {scalar := {arithmetic := 1}, addedInstructions := -1},0⟩
+          offers := offers.push ⟨pc,.indexed .counterCycle,#[pc],
+            {scalar := {arithmetic := 1}, addedInstructions := -1}⟩
   return offers
 
 end Vive.Core.Loops

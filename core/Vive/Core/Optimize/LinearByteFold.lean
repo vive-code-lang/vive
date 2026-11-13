@@ -20,8 +20,6 @@ def reader (p : Checked) (materialize : ReadTable) : ReadTable :=
 
 def width := 16
 
-abbrev Kernel := Array UInt64
-
 def Kernel.ofWords? (words : Array UInt64) : Option Kernel := do
   guard (words.size == 256 && words.all (· ≤ 0xffffffff))
   let table : Table := fun byte => words[byte.toNat]!.toUInt32.toBitVec
@@ -72,10 +70,6 @@ private def Source.kernel? (p : Checked) (read : ReadTable) (prepared : Prepared
       let .step (.lookup 0 table) yes _ ← proc.code[0]? | none
       let .ret true ← proc.code[yes]? | none
       Kernel.ofWords? table.words
-
-structure Plan extends Loop where
-  kernel : Kernel
-  maxStop : UInt64 := 0xffffffffffffffff
 
 def planAt? (p : Checked) (effects : Loops.EffectPlan) (read : ReadTable) (prepared : PreparedKernels)
     (proc : CheckedProc) (info : Loops.Info proc) (region : Loops.Region) (live : Thunk (Array Nat)) (derive : Bool) : Option Plan := do

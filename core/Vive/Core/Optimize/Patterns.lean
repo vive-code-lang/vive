@@ -46,8 +46,4 @@ def Patterns.analyze (p : CheckedProc) (sites : Array Nat) : Patterns p := Id.ru
     | _ => pure ()
   return patterns
 
-/-- Frame lowering supplies the registers visible to the caller on each exit. -/
-structure FrameOutputs where
-  results : Bool → List Nat
-
 end Vive.Core.Optimizer

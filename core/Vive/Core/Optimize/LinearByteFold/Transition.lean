@@ -224,7 +224,7 @@ def find? (effects : Loops.EffectPlan) (p : CheckedProc) (outer inner : Loops.Re
   let (done,work) ← (walk context body outer.header frame).run {fuel := outer.members.size * 16}
   guard (done[index]! == some (.index 1))
   let words ← (← (← done[state]!).form?).table?
-  return ⟨⟨outer.header,view,index,state,bound,.literal ⟨.u32,words⟩,some exit⟩,work.cap⟩
+  return ⟨⟨outer.header,view,index,state,bound,.literal ⟨.u32,words⟩,.complete exit⟩,work.cap⟩
 
 def liveness (p : CheckedProc) (readFits : Nat → Bool) := Thunk.mk fun _ => liveIn p readFits
 

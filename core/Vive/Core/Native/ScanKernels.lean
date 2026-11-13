@@ -21,8 +21,8 @@ private def compileKernel (k : Kernel) : Result String := do
   let some proc := graph.procs.find? (·.decl.name == root) | throw s!"missing scan kernel '{root}'"
   let inputs := proc.decl.args.zipIdx.filterMap fun (s,i) => if s.live then some i else none
   let l ← Lowering.prepare graph root "vv_scan_body_" false (inputs := some (({} : InputPlan).insert root inputs))
-  let l := {l with emitters := l.emitters.map fun e => {e with libraryScans := false}}
-  let defs ← WorkerBody.render l none (PreparedTables.empty.words l.graph) (fun _ => none) (fun _ => pure [])
+  let l : Lowering := {l with emitters := l.emitters.map fun (e : Emitter) => {e with libraryScans := false}}
+  let defs ← WorkerBody.render (l.planWorkers (PreparedTables.empty.words l.graph) (fun _ => none)) none (fun _ => pure [])
   return String.intercalate "\n" (("#define vv_scan_body_entry " ++ l.toModule.symbol root) :: defs)
 
 /-- Compile a selected library worker once per compiler process, sharing its

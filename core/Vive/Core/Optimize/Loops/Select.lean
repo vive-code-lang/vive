@@ -1,4 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Optimize.LinearByteFold.Recipe
+import Vive.Core.Optimize.RecordValidation
 import Vive.Core.Optimize.Loops.Info
 import Vive.Core.Optimize.Loops.Affine.Tiling
 import Vive.Core.Optimize.Loops.Pricing
@@ -20,15 +22,24 @@ inductive Kind where
   | finiteFma | linearFold | counterCycle | predicate | equalFields
   deriving BEq, Hashable, Repr, Inhabited
 
-/-- The typed recipe owns its evidence. An offer describes the region it consumes
-    and the cost of emitting that recipe. The index selects its concrete payload. -/
+inductive Implementation where
+  | indexed (kind : Kind) (index : Nat := 0)
+  | linearFold (fold : LinearByteFold.Plan)
+  | record (words : List Nat) (plan : RecordValidation.Plan)
+  deriving Inhabited
+
 structure Offer where
   entry : Nat
-  kind : Kind
+  implementation : Implementation
   members : Array Nat
   cost : Cost
-  index : Nat := 0
-  deriving Repr, Inhabited
+  deriving Inhabited
+
+def Offer.kind (o : Offer) : Kind := match o.implementation with
+  | .indexed k _ => k | .linearFold _ => .linearFold | .record .. => .record
+
+def Offer.index (o : Offer) : Nat := match o.implementation with
+  | .indexed _ i => i | _ => 0
 
 /-- A whole-loop fast path tests its assumptions on an outside edge. Its
     scalar tail, a replay and all subsequent scalar backedges use the original
@@ -62,6 +73,8 @@ structure Selection where
   deriving Inhabited
 
 def Selection.offerAt? (s : Selection) (pc : Nat) := s.entries[pc]?
+def Selection.implementationAt? (s : Selection) (pc : Nat) := (s.offerAt? pc).map (·.implementation)
+
 /-- Zero means there is no additional trip guard (including when the
     original trip was known during selection). -/
 def Selection.minimumTrips (s : Selection) (entry : Nat) : Nat :=

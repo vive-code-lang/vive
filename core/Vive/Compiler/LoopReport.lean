@@ -41,11 +41,9 @@ private def views (program graph : Checked) (r : Request) (policy : PolicyFile) 
   let entry ← Native.prepareCallable graph r.root "vive_loop_entry" false false policy options
   let tables := PreparedTables.forExports program false
   let kernels := tables.mapSuccess LinearByteFold.Analysis.ofWords
-  let read := LinearByteFold.reader entry.lowering.graph (tables.words entry.lowering.graph)
-  let rows ← entry.lowering.emitters.mapM fun e => do
-    let selections ← e.loopSelections read kernels.find? r.goal
-    return selections.map fun (profile,s) => (⟨e.toProcedure,profile,s,e.admittedByteLoans,e.layout.runStores⟩ : View)
-  return rows.flatten
+  let plan := entry.lowering.planWorkers (tables.words entry.lowering.graph) kernels.find?
+  return plan.workers.flatMap fun w =>
+    (w.loopSelections r.goal).map fun (profile,s) => ⟨w.toProcedure,profile,s,w.admittedByteLoans,w.layout.runStores⟩
 
 private def describe (view : View) (o : Offer) : Report.Recipe := Id.run do
   let w := view.worker
@@ -57,6 +55,19 @@ private def describe (view : View) (o : Offer) : Report.Recipe := Id.run do
     let unit := if (w.proc.code[s.pc]?.bind Optimizer.Access.atInstr).any (·.kind == .words) then "word(s)" else "byte(s)"
     s!"{slot s.view} covers {s.width} {unit} per lap at ^{s.pc}"
   let recipe := fun label guards => ({label,guards} : Report.Recipe)
+  match o.implementation with
+  | .linearFold f =>
+    let exit := match f.exit with | .complete pc => s!"finish at ^{pc}" | .replay => "replay final scalar lap"
+    return recipe s!"linear byte fold ({exit}, writes {slot f.index} and {slot f.state})" (some
+      ([s!"{slot f.index} < {arg f.bound}", s!"{arg f.bound} <= extent({slot f.view})",
+        s!"{slot f.state} <= UINT32_MAX"] ++
+        (if f.maxStop < 0xffffffffffffffff then [s!"{arg f.bound} <= {f.maxStop}"] else []) ++
+        (if f.exit matches .replay then [s!"{arg f.bound} - {slot f.index} > {LinearByteFold.width}"] else [])))
+  | .record words r =>
+    let exit := match r.action with | .validate .. => "validate terminal exits" | .replay .. => "replay observable row"
+    return recipe s!"record validation ({exit}, writes {String.intercalate ", " (words.map slot)})"
+      (some [s!"extent({slot r.view}) <= INT64_MAX",s!"row needs {r.extent} bytes, stride {r.stride}"])
+  | .indexed .. => pure ()
   match o.kind with
   | .ordered =>
     let some ordered := w.loops.ordered[o.index]? | return recipe "ordered (payload unavailable)" none

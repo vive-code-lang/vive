@@ -65,7 +65,7 @@ private def orderedOffer (plan : Ordered.Plan p) (index : Nat) (trips : Option N
     | .motion _ m =>
       let work : Work := {arithmetic := m.items.size}
       {scalar := work, entry := work, trips, addedInstructions := m.items.size}
-  return ⟨r.header,.ordered,r.members,cost,index⟩
+  return ⟨r.header,.indexed .ordered index,r.members,cost⟩
 
 private def lanesOffer (plan : Lanes.Plan p) (r : Region) (index : Nat) (trips : Option Nat) : Offer := Id.run do
   let mut group : Work := {stores := if plan.body.store.isSome then 1 else 0,
@@ -92,7 +92,7 @@ private def lanesOffer (plan : Lanes.Plan p) (r : Region) (index : Nat) (trips :
                       entry := {branches := plan.spans.length+1, arithmetic := plan.spans.length*2}
                       recovery := if plan.body.tests.isEmpty then {} else scalar.times width
                       addedInstructions := group.units + plan.spans.length}
-  return ⟨r.header,.lanes,r.members,cost,index⟩
+  return ⟨r.header,.indexed .lanes index,r.members,cost⟩
 
 private def affineOffer (plan : Affine.Plan p) (index : Nat) : Offer :=
   let traffic := plan.stages.foldl (fun w s => s.accesses.foldl (fun w a =>
@@ -116,7 +116,7 @@ private def affineOffer (plan : Affine.Plan p) (index : Nat) : Offer :=
                       grouped := groupWork.times group + {branches := 1, loads := after},
                       lanes := group, entry := {branches := plan.disjoint.length+plan.constants.length+1}
                       trips := known, addedInstructions := plan.members.size}
-  ⟨plan.entry,.affine,plan.members,cost,index⟩
+  ⟨plan.entry,.indexed .affine index,plan.members,cost⟩
 
 /-- Price the checked layout operation we actually hand to the backend.
     Every eight-lane tile has eight reads, three stages of eight interleaves
@@ -187,7 +187,7 @@ def plan (graph : Checked) (p : CheckedProc) {stored : StoredWord.Plan p}
           -- body adds a fit predicate at each access and keeps one call site.
           let cost : Cost := {scalar := {branches := checks}, entry := preflightWork span,
                               trips := known, addedInstructions := 1 + (checks : Int)}
-          offers := offers.push ⟨r.header,.span,r.members,cost,sharedSpans.size⟩
+          offers := offers.push ⟨r.header,.indexed .span sharedSpans.size,r.members,cost⟩
           sharedSpans := sharedSpans.push span
         ordered := ordered.push candidate
       if let some candidate := Lanes.plan? effects p r f (inputWords r) then
@@ -205,7 +205,7 @@ def plan (graph : Checked) (p : CheckedProc) {stored : StoredWord.Plan p}
     let cost : Cost := {scalar := work + {calls := 1, branches := 2 + c.body.reads.size}, grouped := work + {branches := 1, conversions := c.body.reads.size + 1},
                         expandedInstructions := c.expandedInstructions, entry := {branches := 4 + c.body.reads.size}, lanes := count,
                         addedInstructions := 2 * work.units + 4}
-    offers := offers.push ⟨c.region.header,.channels,c.region.members,cost,i⟩
+    offers := offers.push ⟨c.region.header,.indexed .channels i,c.region.members,cost⟩
   let storagePlan := if !info.regions.isEmpty && p.code.any (fun i => i matches .step (.borrowCell ..) ..)
     then Storage.select storage.get p else {}
   return {

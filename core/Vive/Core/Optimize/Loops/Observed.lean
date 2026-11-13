@@ -1,5 +1,4 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Optimize.Patterns
 import Vive.Core.Optimize.Loops.Select
 import Vive.Core.Optimize.Loops.Sites
 import Vive.Core.Optimize.RecordValidation
@@ -7,22 +6,17 @@ import Vive.Core.Optimize.RecordValidation
 /-! Qualify loop exits against the words that the calling convention publishes. -/
 namespace Vive.Core.Loops.Observed
 
-def records (outputs : Optimizer.FrameOutputs) (p : CheckedProc) (info : Info p) :=
-  if !p.decl.slots.any (·.ty == .bytes) then {} else
-    Std.HashMap.ofList <| info.cyclicPCs.toList.filterMap fun pc =>
-      (RecordValidation.find? p outputs.results pc).map fun plan => (pc, plan)
-
-/-- A fitted record shortcut removes complete visits to the source body.
-    The setup includes the fitted span and, where observable, one replay. -/
-def recordOffers (info : Info p) (validation : Std.HashMap Nat RecordValidation.Plan)
-    : Array Offer := Id.run do
+/-- Keep the frame homes used to qualify a record exit with its replay recipe. -/
+def recordOffers (words : List Nat) (p : CheckedProc) (info : Info p) : Array Offer := Id.run do
+  unless p.decl.slots.any (·.ty == .bytes) do return #[]
   let mut offers := #[]
-  for (pc,r) in validation do
+  for pc in info.cyclicPCs do
+    let some r := RecordValidation.find? p (fun _ => words) pc | continue
     let members := info.membersAt pc
     let replay := if r.action.total then 0 else members.size
     let cost : Cost := {scalar := Work.region p members, entry := {branches := 1, calls := 1},
                         recovery := {arithmetic := replay}, addedInstructions := replay}
-    offers := offers.push ⟨pc,.record,members,cost,0⟩
+    offers := offers.push ⟨pc,.record words r,members,cost⟩
   return offers
 
 end Vive.Core.Loops.Observed

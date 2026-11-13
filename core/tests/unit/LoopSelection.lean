@@ -4,7 +4,7 @@ open Vive.Core.Loops
 
 private def offer (entry : Nat) (kind : Kind) (members : List Nat)
     (work : Nat) (growth : Int := 0) : Offer :=
-  ⟨entry,kind,members.toArray,{scalar := {arithmetic := work}, addedInstructions := growth},0⟩
+  ⟨entry,.indexed kind,members.toArray,{scalar := {arithmetic := work}, addedInstructions := growth}⟩
 
 -- Two cheaper child schedules together beat the more expensive outer choice.
 private def children := #[

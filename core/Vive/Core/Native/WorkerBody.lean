@@ -232,9 +232,6 @@ private def Emitter.bodyCode (e : Emitter) (code : List (Instr × Nat))
     (c : Loops.Worker.Context e.proc) (choice : Loops.Selection) : Result WorkerCode := do
   let r := e.loops
   let chosen := fun pc k => choice.kindAt? pc == some k
-  let recordWords := e.recordWords
-  let records := c.records.filter (fun pc _ => chosen pc .record)
-  let folds := c.folds.filter (fun x => chosen x.head .linearFold)
   let strips := r.strips.filter (fun x => chosen x.header .strip)
   let copies := r.boundedCopies.filter (fun x => chosen x.head .copy)
   let counted := r.counted.filter (fun x => chosen x.head .counted)
@@ -253,7 +250,6 @@ private def Emitter.bodyCode (e : Emitter) (code : List (Instr × Nat))
   let countedLatches := indexPC counted (·.latch)
   let structuredHeaders := indexPC structured (·.head)
   let shortHeaders := indexPC short (·.head)
-  let foldHeaders := indexPC folds (·.head)
   let mut gates : Std.HashMap String (String × (Option Nat → Bool)) := {}
   let mut spanSites : Std.HashMap Nat String := {}
   let mut declarations := #[]
@@ -291,8 +287,10 @@ private def Emitter.bodyCode (e : Emitter) (code : List (Instr × Nat))
         | some (.jump target) => pure (go target)
         | none => emitOp e plans i op yes no mode (spanFit := spanSites[i]?)
     let stmt := (stripHeaders[i]?).elim stmt fun loop => e.strip loop stmt
-    let stmt := (foldHeaders[i]?).elim stmt fun loop =>
-      e.linearByteFold loop ++ "\n" ++ stmt
+    let implementation := choice.implementationAt? i
+    let stmt := match implementation with
+      | some (.linearFold fold) => e.linearByteFold fold ++ "\n" ++ stmt
+      | _ => stmt
     let stmt := if chosen i .byteRun then (r.patterns.byteRuns[i]?).elim stmt (e.bytePredicateRun · stmt) else stmt
     let stmt := (copyLatches[i]?).elim stmt fun site =>
       .target Target.speed (stmt.retarget (label site.head) (label site.head ++ "_copy_scalar")) stmt
@@ -317,10 +315,14 @@ private def Emitter.bodyCode (e : Emitter) (code : List (Instr × Nat))
       else if row.back == i then text.retarget (label row.head) (label row.head ++ "_scalar")
       else text
     let text := match ins with
-      | .jump dst => if (records[dst]?).any (·.back == i) then text.retarget (label dst) (recordScalar dst) else text
+      | .jump dst => match choice.implementationAt? dst with
+        | some (.record _ plan) => if plan.back == i then text.retarget (label dst) (recordScalar dst) else text
+        | _ => text
       | _ => text
-    let text := (records[i]?).elim text fun plan =>
-      Statement.text (e.recordGate recordWords plan) ++ .mark (recordScalar i) ++ " " ++ text
+    let text := match implementation with
+      | some (.record words plan) =>
+        Statement.text (e.recordGate words plan) ++ .mark (recordScalar i) ++ " " ++ text
+      | _ => text
     let text := if chosen i .equalFields then
       (r.patterns.equalFields.get? i).elim text (fun s => Statement.text (Scan.equalPrefix e s) ++ "\n" ++ text)
       else if chosen i .predicate then
@@ -501,11 +503,9 @@ private def WorkerPlan.emit (w : WorkerPlan) (read : LinearByteFold.ReadTable)
   let body ← w.emitWorker read (if privateBanks.isSome then w.prototype .ordinary "_body" else prototype) code sites
   return privateBanks.elim body (e.activation prototype body)
 
-def WorkerBody.render (l : Lowering) (inlineRoot : Option String)
-    (tableWords : TableReader) (prepared : LinearByteFold.PreparedKernels)
+def WorkerBody.render (plan : SelectedWorkers) (inlineRoot : Option String)
     (scanDefinitions : List Scan.Kernel → Result (List String)) : Result (List String) := do
-  let read := LinearByteFold.reader l.graph tableWords
-  let workers := l.selectWorkers read prepared
+  let ⟨read,workers⟩ := plan
   let signatures := workerPrototypes workers inlineRoot
   let declarations := signatures.flatMap fun (e, prototype) =>
     [prototype ++ ";"] ++ (if e.bodies.any (fun f => f.variant == .full) then [e.prototype .full "_full" ++ ";"] else []) ++

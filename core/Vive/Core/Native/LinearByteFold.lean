@@ -15,14 +15,14 @@ def Emitter.linearByteFold (e : Emitter) (loop : LinearByteFold.Plan) : Statemen
   let terms := (List.range width).map fun i =>
     let byte := if i < 4 then "((q >> " ++ toString (8*i) ++ ") & 255)" else "p[" ++ toString i ++ "]"
     "table[" ++ toString (256*(width-1-i)) ++ " + " ++ byte ++ "]"
-  let scalarReplay := loop.finish.isNone
+  let scalarReplay := loop.exit matches .replay
   let enough := if scalarReplay then " && stop - at > " ++ stride else ""
   let another := if scalarReplay then ">" else ">="
-  let tail : Statement := match loop.finish with
-    | some exit => Statement.join "\n" [
+  let tail : Statement := match loop.exit with
+    | .complete exit => Statement.join "\n" [
         "  while (at < stop) {", "    acc = (acc >> 8) ^ table[((uint8_t)acc) ^ " ++ view ++ ".data[at++]];",
         "  }", index ++ " = at; " ++ state ++ " = acc;", Vive.C.go exit]
-    | none => Statement.text (index ++ " = at; " ++ state ++ " = acc;")
+    | .replay => Statement.text (index ++ " = at; " ++ state ++ " = acc;")
   return Statement.join "\n" [
     "{", "uint64_t at = " ++ index ++ "; const uint64_t stop = " ++ e.arg loop.bound ++ ";",
     "if (at < stop && " ++ fits ++ "stop <= " ++ view ++ ".len" ++ enough ++ " && " ++ state ++ " <= UINT32_MAX) {",

@@ -1,21 +1,9 @@
 import Vive.Core.SlotUse
+import Vive.Core.Optimize.LinearByteFold.Recipe
 
 /-! Recognition of checked byte-fold loops. -/
 
 namespace Vive.Core.LinearByteFold
-
-inductive Source where
-  | call (name : String)
-  | literal (table : WordTable)
-
-structure Loop where
-  head : Nat
-  view : Nat
-  index : Nat
-  state : Nat
-  bound : Arg
-  source : Source
-  finish : Option Nat
 
 private def lookup? : Op → Option (Nat × Source)
   | .call name [] [arg] [] => some (arg, .call name)
@@ -76,6 +64,6 @@ def find? (p : CheckedProc) (head : Nat) : Option Loop := do
       | _ => true
     if pc < test.finish then scratch.contains pc || silent
     else silent && (ins.mapEdges () fun _ _ => ()).all (fun edge => test.finish ≤ edge.1)
-  return ⟨head, view, index, state, bound, source, if isolated then some test.finish else none⟩
+  return ⟨head, view, index, state, bound, source, if isolated then .complete test.finish else .replay⟩
 
 end Vive.Core.LinearByteFold

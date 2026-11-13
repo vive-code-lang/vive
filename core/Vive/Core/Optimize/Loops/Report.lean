@@ -85,6 +85,34 @@ private def costJSON (c : Cost) (q : Quote) :=
     ("setup",encode q.setup),("growthBytes",encode q.growthBytes),("score",encode q.score),
     ("observedWork",encode (q.observedWork.map fun (scalar,planned) => [scalar,planned]))]
 
+private def exitJSON (slot : Nat → String) (words : List Nat) (exit : TerminalWords.Exit) :=
+  object [("returns",encode exit.ok), ("values",encode ((words.zip exit.words).map fun (i,a) =>
+    object [("home",encode (slot i)),("value",encode (argName slot a))]))]
+
+private def regionContract (slot : Nat → String) (o : Offer) : List (String × JsonOutput.Value) := Id.run do
+  let replay := fun pc => object [("mode",encode "scalar"),("entry",encode pc)]
+  match o.implementation with
+  | .linearFold f =>
+    let exit := match f.exit with
+      | .complete pc => object [("mode",encode "complete"),("target",encode pc)]
+      | .replay => replay o.entry
+    return [("readView",encode (slot f.view)),("publishes",encode [slot f.index,slot f.state]),
+      ("exit",exit),("fallback",replay o.entry)]
+  | .record words r =>
+    let terminal := exitJSON slot words
+    let complete := fun e => object [("mode",encode "complete"),("return",terminal e)]
+    let (exit,short) := match r.action with
+      | .validate e short => (complete e,short)
+      | .replay how short _ =>
+        (match how with
+          | .stable e => complete e
+          | .afterRow e => object [("mode",encode "after-row"),("return",terminal e)]
+          | .scalar => replay o.entry, short)
+    return [("readView",encode (slot r.view)),("publishes",encode (words.map slot)),
+      ("exit",exit),("shortRow",short.elim (replay o.entry) complete),
+      ("fallback",replay o.entry)]
+  | .indexed .. => return []
+
 private def offerJSON (p : CheckedProc) (slot : Nat → String) (selection : Selection) (describe : Offer → Recipe)
     (i : Nat) (o : Offer) : JsonOutput.Value :=
   let recipe := describe o
@@ -96,7 +124,7 @@ private def offerJSON (p : CheckedProc) (slot : Nat → String) (selection : Sel
     ("entry",encode o.entry), ("tripTest",encode test), ("sites",encode (spans.map fun span =>
       object (spanFields slot span ++ [("access",encode (spanAccess p span)),
         ("location",encode (location p span.pc)), ("edges",encode ((spanEdges p span).map (edgeJSON slot)))])))])
-  object (domain ++ preflight ++ tiling ++ [("entry", encode o.entry), ("location", encode (location p o.entry)),
+  object (regionContract slot o ++ domain ++ preflight ++ tiling ++ [("entry", encode o.entry), ("location", encode (location p o.entry)),
     ("kind", encode (name o.kind)), ("index", encode o.index), ("recipe", encode recipe.label),
     ("members", encode o.members),
     ("targets", encode (["c"] : List String)), ("disposition", encode (name (selection.dispositionAt i))),
