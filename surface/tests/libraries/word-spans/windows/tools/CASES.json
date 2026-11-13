@@ -1,0 +1,47 @@
+{
+  "schema": "provider-word-window-public-tools/1",
+  "classification": "post-implementation normal tool histories; runtime and costs separate",
+  "api_freeze": "8d5ede816",
+  "api_literals": "../APIS.json entries",
+  "entry": "read_window",
+  "api_entries": ["read_window", "error_window", "reuse_parent", "ordered", "extreme", "endpoint_order", "whole_control", "helper_control"],
+  "context": {
+    "profile": "scalar-0-readonly-words",
+    "parameters": [["input", "Words", "view"], ["first", "Index"], ["last", "Index"], ["index", "Index"]],
+    "result": "Read",
+    "domains": {"Index": [0, 4294967295], "Value": [0, 255]},
+    "sums": {"Read": [["Err", []], ["Ok", ["Value"]]]},
+    "functions": ["read_window", "read_at"],
+    "calls": ["read_at"],
+    "body": "{\n  return read_at(input[first..last],index);\n}",
+    "provider_parameters": [["words", "Words", "view"], ["index", "Index"]]
+  },
+  "replacement_body": "{ return Err(); }",
+  "edited_context_functions": ["read_window"],
+  "events": [
+    {
+      "id": "T01-check-eight-APIs",
+      "cli_calls": 9,
+      "expected": "normal checked readonly-Words profile; all eight APIs exactly match independent APIS.json; source/provider unchanged"
+    },
+    {
+      "id": "T02-context-inspect",
+      "cli_calls": 2,
+      "expected": "original read_window body, exact view-Words/scalar/domain/sum facts and read_at dependency; provider-bound inspect preserves body/context and its own revision scope; no mutation"
+    },
+    {
+      "id": "T03-valid-root-edit",
+      "cli_calls": 3,
+      "expected": "apply replacement using original inspected provider-bound revision; physical source changes only at selected body, provider unchanged; API unchanged, fresh source context/body and contracted dependency closure"
+    },
+    {
+      "id": "T04-stale-refusal",
+      "cli_calls": 1,
+      "exit": 2,
+      "code": "E_STALE",
+      "expected": "old inspected revision refuses another apply without any file mutation"
+    }
+  ],
+  "cli_calls": 15,
+  "limits": "Standalone Source and import-free provider copied to a dedicated temporary directory. No Reference/native program execution, program build, post-edit runtime or whole-agent claim. Normal compiled declaration queries can refresh/build the declaration host; retain raw streams and report that separately. Source context and provider-bound edit revisions have different scopes."
+}
