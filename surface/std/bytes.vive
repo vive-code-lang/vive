@@ -4,8 +4,7 @@ pub domain Byte=0..255;
 
 pub fill(edit input:Bytes,value:Byte)->Count {
   n:=Count(input.len);
-  i:Count:=0;
-  while i<n {input[i]=value;i=i+1;}
+  for i in 0..n {input[i]=value;}
   return n;
 }
 

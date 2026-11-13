@@ -51,3 +51,12 @@ Use an unused output directory and stable HEAD/compiler/tools. Paired D149/C160
 changes no Core operation/source/ABI/review lock. Raw/provider/allocator/capacity
 limits remain separate. No unrolling, termination, native loop theorem,
 performance or whole-agent token gain is claimed.
+
+Two independent Darwin clients with `Word` bounds checked interaction with
+byte access. At `2^32` and `2^64−1`, a nonempty readonly view returned its first
+byte and index zero immediately. A mutable two- or three-byte view wrote each
+valid index, then trapped on the next store. The earlier writes remained
+visible and the caller's output sentinel survived. Both exact sources had
+previously failed admission at the count-domain check. Ten small inputs in
+both call modes passed 20 Reference and 40 Apple Clang O0/O3 observations.
+[Exact sources, outputs and saved reader](https://github.com/vive-code-lang/vive/releases/download/evidence-2026-11-05/full-count-byte-boundaries-20261113.tar.gz)
