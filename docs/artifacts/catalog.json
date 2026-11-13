@@ -1905,5 +1905,16 @@
       "restore_format": "evidence-cache-v1",
       "source_revision": "1bc8b4982ecfc530e7686494617815999179fbd8"
     }
+  ],
+  "surface-cli-startup": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "surface-cli-startup-20261113.tar.gz",
+      "bytes": 36491,
+      "directory": ".research-cache/evidence/pattern-in-scope/surface-cli-startup-20261113",
+      "inventory": "docs/artifacts/inventories/surface-cli-startup-20261113.json",
+      "restore_format": "evidence-cache-v1",
+      "source_revision": "964a7de40fedea78c6f5d39b721c72e2f7114e9f"
+    }
   ]
 }

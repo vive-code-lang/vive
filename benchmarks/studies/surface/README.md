@@ -52,3 +52,6 @@ a different Surface file or `--built DIR` to reuse prepared CRC controls.
 It accepts existing reviewed-tuple directories to skip rebuilding the observers.
 The dynamic getter semantics have separate qualification in
 [surface/tests/host-fields/captures](../../../surface/tests/host-fields/captures/README.md).
+
+[Surface CLI startup and warm compiler clocks](../../results/2026-11-13-surface-cli-startup/README.md)
+show the effect of the Python environment on fresh-command measurements.
