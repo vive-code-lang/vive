@@ -218,15 +218,14 @@ def _operation(group):
 
 def _byte_modules(groups, loop):
     """Validate the bounded client-to-library graph from current parsed facts."""
-    source_dag = all(not group.records and all(fn.body is not None and
-        getattr(fn, 'forwarding', None) is None and getattr(fn, 'core_target', None) is None and
-        getattr(fn, 'lexical', None) is None for fn in group.functions.values()) for group in groups)
+    from .module_graph import source_bodies, source_root
+    source_dag = source_bodies(groups)
     def require(value):
         if not value:
             message = ('Source byte modules require complete rooted acyclic authority' if source_dag else
                        'count/Bytes modules require complete two-module client/library authority')
             fail('S_VIEW', message, loop.token)
-    from .modules import MAX_DEPTH, MAX_MODULES
+    from .modules import MAX_MODULES
     require(2 <= len(groups) <= MAX_MODULES if source_dag else len(groups) == 2)
     require(all(type(group.module) is str and group.module and
                 type(group.declared) is set and type(group.public) is frozenset and
@@ -253,25 +252,7 @@ def _byte_modules(groups, loop):
         require(not any(_carrier(kind, group.declared, ('Bytes',))
                         for kind in _byte_non_inputs(group)))
     if source_dag:
-        edges = {group.module: {target for _, target in group.aliases} for group in groups}
-        roots = modules - set().union(*edges.values())
-        require(len(roots) == 1)
-        seen, active, depths = set(), set(), {}
-        def visit(name):
-            require(name not in active)
-            if name in seen:
-                return depths[name]
-            active.add(name)
-            depth = max((1 + visit(target) for target in edges[name]), default=0)
-            require(depth <= MAX_DEPTH)
-            active.remove(name)
-            seen.add(name)
-            depths[name] = depth
-            return depth
-        root, = roots
-        visit(root)
-        require(seen == modules)
-        group = next(group for group in groups if group.module == root)
+        group = source_root(groups, require)
         require(any(name in group.public and any(
             _carrier(kind, group.declared, ('Bytes',)) and fn.modes.get(formal) in ('view', 'edit')
             for formal, kind in fn.annotations.items()) for name, fn in group.functions.items()))
