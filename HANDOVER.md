@@ -55,8 +55,8 @@ Current active work: mutable-window `bf1030f1c` is implemented and pushed,
 D136/C147.45Reference/90native behavior +6 separate null/empty native observations
 pass;6Source normal/-O,82 old regressions and81 units pass. Public tools4histories/
 16CLI at `72d28aae6` pass; no post-edit runtime claim.60binaries removed962176
-logicalbytes. Whole-root evidence restores858 verified members. Window packaging
-is active, no new runs; receipts `/tmp/vive-mutable-windows-corrected-1113`.
+logicalbytes. Whole-root evidence restores858 verified members. Window evidence
+restores1,070 verified members with no new runs; original receipts remain intact.
 
 No runtime guard/build. Root owns docs/integration/publishing. Evidence agent
 selects existing receipts. ByteReborrow intake reads existing contracts before

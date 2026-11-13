@@ -17,8 +17,8 @@ Six new Source methods normal/-O,82 old regressions and81 units pass.
 
 Separate public tools4histories/16CLI at `72d28aae6` pass9 APIs, helper context,
 physical editing and stale refusal.60 binaries retired962,176 logicalbytes.
-No runtime guard/build active. Selected evidence packaging is active; original
-receipts remain under `/tmp/vive-mutable-windows-corrected-1113`. Root integrates,
+No runtime guard/build active. Selected evidence restores1,070 verified `mutable-window-effects` members;
+original receipts remain under `/tmp/vive-mutable-windows-corrected-1113`. Root integrates,
 Tests agent retains evidence, ByteReborrow intake is read-only before selection.
 Next investigate call-local readonly loans from mutable roots without global type
 unification or writable grants. One standalone root/nonescape remains the boundary.
