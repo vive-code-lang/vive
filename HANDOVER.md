@@ -40,8 +40,9 @@ Runtime held eef5333df plus the retained compiler patch, not clean-commit eviden
 Initial label-reader failure had zero target commands; separate smoke metadata
 failure was corrected without target/policy changes. Preserve /tmp/vive-word-helper-
 {core,core-corrected,source,implementation,tests}-1113. No runtime guard or pause.
-Implementation1d3eb3e05 is committed. Next qualify public tools and durable
-retention as separate checkpoints. Provider-only windows ddea7b126/2ae0655b1 remain
+Implementation1d3eb3e05 is committed. Corrected tools at75bbe2617 pass4histories/16CLI, no post-edit runtime; the
+first overbroad inspect expectation failure is preserved. Next retain durable
+evidence, then advance remaining S2/S5 implementation. Provider-only windows ddea7b126/2ae0655b1 remain
 fully retained at ff29633cc with414 verified release members.
 
 Core7af188acd remains integrated; reviewed lock48ee9ea17 /807 paths is unchanged.

@@ -21,7 +21,8 @@ three separate historical/provider-free/reused controls and one Core-only failed
 open distinct. Runtime held eef5333df plus the retained Source compiler patch;
 no clean-commit qualification claim. Source smoke normal/-O passes11 APIs,
 22 products/maps and16 unchanged provider/whole-root comparisons. Twenty combined component methods pass normal/-O;43 adjacent and81 unit methods
-pass normally. PairedD141/C152 generation passes; public tools remain separate.
+pass normally. PairedD141/C152 passes. Corrected public tools pass4histories/16CLI at75bbe2617;
+first12-reply overbroad inspect failure preserved; no target change/post-edit runtime.
 
 All24 Core and44 Source executables retired:379800+720416 logical bytes. No Rust
 outputs or Core source/build/ABI/review-lock changes; shared active Lean cache
@@ -33,8 +34,8 @@ metadata failure separately. Raw receipts: /tmp/vive-word-helper-core-1113,
 Previous provider-window implementation ddea7b126 and tools2ae0655b1 are retained
 at ff29633cc:414 verified release members,15/30+2Core and28/56+4Source observations,
 4 tool histories/15CLI. Its historical helper refusal stays in its original
-packet; this slice deliberately adopts the exact source separately. Implementation1d3eb3e05 is committed. Next finish
-public helper tools and durable receipts, then advance the remaining S2/S5 plan.
+packet; this slice deliberately adopts the exact source separately. Implementation1d3eb3e05 is committed. Corrected tools at75bbe2617 pass4histories/16CLI; the first overbroad inspect
+expectation failure remains separate. Next finish durable receipts, then advance the remaining S2/S5 plan.
 No general Fault/native theorem, whole-agent minimum2x or deployment parity follows.
 
 ## Completed checkpoint — static byte forwarding

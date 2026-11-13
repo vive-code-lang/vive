@@ -2190,9 +2190,10 @@ now derives exact target modes and unbound canonical signatures. Complete curren
 original/Linked authority remains; no Core ABI, generic lifetime system or new
 readonly Result prototype is selected. Its normal tool/context/edit histories and durable receipts are retained.
 [Provider Words windows](tests/libraries/word-spans/windows/README.md) also pass
-their separate full-flow and tool gates. The next [helper slice](tests/libraries/word-spans/helpers/README.md)
+their separate full-flow and tool gates. The [helper slice](tests/libraries/word-spans/helpers/README.md)
 uses actual retained Core frames for readonly Words calls, preserving nested
 geometry, argument order and one-to-four-word copyable outputs. Its independent
-Core and both Source runtime routes pass; finish component/spec integration,
-normal tool histories and durable receipts, then continue the remaining S2/S5 plan. Local source counts and reused
+Core and both Source runtime routes, component/spec integration and normal
+tool histories pass. Retain durable receipts, then continue the remaining S2/S5
+implementation plan. Local source counts and reused
 effects do not establish minimum whole-agent efficiency or deployment performance.

@@ -1,0 +1,121 @@
+{
+  "schema": "source-helper-word-window-public-tools/1",
+  "classification": "post-implementation normal tool histories; runtime and costs separate",
+  "api_freeze": "cc34b4bdb",
+  "api_literals": "../APIS.json entries",
+  "entry": "read_window",
+  "api_entries": [
+    "bool_window",
+    "scalar_window",
+    "read_window",
+    "nested",
+    "reuse_parent",
+    "wide_window",
+    "guard_window",
+    "ordered",
+    "whole_control"
+  ],
+  "context": {
+    "profile": "scalar-0-readonly-words",
+    "parameters": [
+      [
+        "input",
+        "Words",
+        "view"
+      ],
+      [
+        "first",
+        "Index"
+      ],
+      [
+        "last",
+        "Index"
+      ],
+      [
+        "index",
+        "Index"
+      ]
+    ],
+    "result": "Read",
+    "domains": {
+      "Index": [
+        0,
+        4294967295
+      ],
+      "Value": [
+        0,
+        255
+      ]
+    },
+    "sums": {
+      "Read": [
+        [
+          "Err",
+          []
+        ],
+        [
+          "Ok",
+          [
+            "Value"
+          ]
+        ]
+      ]
+    },
+    "functions": [
+      "read_window",
+      "read_helper",
+      "read_at"
+    ],
+    "calls": [
+      "read_helper"
+    ],
+    "body": "{\n  return read_helper(input[first..last],index);\n}",
+    "provider_parameters": [
+      [
+        "words",
+        "Words",
+        "view"
+      ],
+      [
+        "index",
+        "Index"
+      ]
+    ]
+  },
+  "replacement_body": "{ return Err(); }",
+  "edited_context_functions": [
+    "read_window"
+  ],
+  "events": [
+    {
+      "id": "T01-check-nine-APIs",
+      "cli_calls": 10,
+      "expected": "normal checked readonly-Words profile; all nine APIs exactly match independent APIS.json; source/provider unchanged"
+    },
+    {
+      "id": "T02-context-inspect",
+      "cli_calls": 2,
+      "expected": "original helper-window body, exact view-Words/domain/sum facts, read_helper and read_at dependency closure; provider-bound inspect preserves body/context and its own revision scope; no mutation"
+    },
+    {
+      "id": "T03-valid-root-edit",
+      "cli_calls": 3,
+      "expected": "apply replacement using original inspected provider-bound revision; physical source changes only at selected body, provider unchanged; API unchanged, fresh source context/body and contracted dependency closure"
+    },
+    {
+      "id": "T04-stale-refusal",
+      "cli_calls": 1,
+      "exit": 2,
+      "code": "E_STALE",
+      "expected": "old inspected revision refuses another apply without any file mutation"
+    }
+  ],
+  "cli_calls": 16,
+  "limits": "Standalone Source and import-free provider copied to a dedicated temporary directory. No Reference/native program execution, program build, post-edit runtime or whole-agent claim. Normal compiled declaration queries can refresh/build the declaration host; retain raw streams and report that separately. Source context and provider-bound edit revisions have different scopes.",
+  "inspected_context_functions": [
+    "read_window",
+    "read_helper"
+  ],
+  "context_boundary": "--dependencies context expands reachable bodies; edit inspect --context intentionally calls describe without dependencies and shows the root plus direct callee signatures only.",
+  "correction": "First run had12successfulCLI calls but an informed harness expectation failure: it incorrectly required transitive read_at in signature-only inspect. Original packet/producer/report preserved separately; no target change."
+}

@@ -606,11 +606,11 @@
       "Broader resource/concurrency/host/native and complete deployment guarantees remain separate gates.",
       "Normal public promotion must use owned Git per-body/interface observations, preserving exact-byte association and selected Git/runtime trust; no custom normal identity algorithm."
     ],
-    "status": "Checked Words helper implementation, finite runtime, Source regression and paired specs pass; public tools next",
+    "status": "Checked Words helpers pass runtime, Source/spec and normal editor gates; durable evidence next",
     "published_checkpoint": "eef5333df1f41940961c2673ce9e1bc302c7ec0e",
     "summary": "Readonly helper frames preserve nested windows, argument order, parent reuse and copyable output widths without new Core operations.",
     "next_design": "surface/PLAN.md",
-    "next": "Qualify normal helper context/edit histories, retain exact receipts, then continue remaining S2/S5 plan.",
+    "next": "Retain exact helper qualification receipts, then continue remaining S2/S5 implementation.",
     "qualified_code_checkpoint": "1d3eb3e05",
     "public_inspection_signature_context": {
       "command": "./surface/vive edit inspect FILE --entry NAME --core-library PROVIDER --context",
@@ -1760,7 +1760,14 @@
       },
       "limits": "12 normal;3 separate controls;1 Core-only failed open. Actual eef5333df+patch; no Core source/ABI/lock change or Fault/native theorem/whole-agent claim.",
       "checks": "20combined Source methods normal/-O;43adjacent and81units normal;pairedD141/C152",
-      "implementation_revision": "1d3eb3e05"
+      "implementation_revision": "1d3eb3e05",
+      "public_tools": {
+        "head": "75bbe2617",
+        "histories": 4,
+        "cli_commands": 16,
+        "post_edit_runtime": 0,
+        "first_failure": "12successfulCLI but overbroad transitive inspect expectation; informed correction, no target change"
+      }
     }
   },
   "history": {

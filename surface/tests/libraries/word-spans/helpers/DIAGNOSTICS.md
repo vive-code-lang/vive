@@ -13,6 +13,14 @@ so it supplied no pass claim. The corrected reader uses `os.uname`; normal and
 optimized runs each exit0 with saved summaries. No compiler or Source algorithm
 change followed either reader failure.
 
+The first normal-tool run retained twelve successful CLI replies, then failed
+an overbroad inspect expectation. `context --dependencies` expands reachable
+bodies; existing `edit inspect --context` deliberately requests root/direct-callee
+signatures only. The corrected [tool packet](tools/README.md) records these
+separate closures and its informed correction. Four histories/sixteen CLI calls
+then pass, including the expected exit2 stale rejection. No target change or
+post-edit runtime followed; preserve the failed original packet/producer/replies.
+
 Runtime Core and Source reports retain each actual command status, full streams,
 frozen inputs, captured tools and native cleanup. These reader corrections are
 separate from target correctness and do not add independent behavior histories.

@@ -50,7 +50,10 @@ normally. Paired draft141 / contract152 passes static generation/checks.
 
 Both cohorts retire their owned native executables after observations. Shared
 active Lean caches remain for current consumers; no Rust outputs were created.
-Normal editor histories and durable release retention are separate follow-ups.
+[Normal editor histories](tools/README.md) pass four cases/sixteen CLI calls at
+`75bbe2617` with their saved producer/packet; no post-edit runtime. The original
+overbroad inspect expectation is retained as a failed, separately corrected run.
+Durable release retention remains the next checkpoint.
 This bounded single-root, standalone readonly profile adds no stored/escaping/
 mutable views, imports, generic lifetime system or host capability. Ordinary
 trap cleanup does not establish Fault finalization, native refinement, speed,
