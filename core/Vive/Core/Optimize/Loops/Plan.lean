@@ -37,6 +37,10 @@ private def orderedOffer {stored : StoredWord.Plan p} (plan : Ordered.Plan p) (i
     (proved : Nat → Bool) : Offer p stored := Id.run do
   let r := plan.region
   let cost : Cost := match plan with
+    | .shared _ span =>
+      -- Keep one call site by sharing the body and testing the fit flag at each access.
+      let checks := span.spans.size
+      {scalar := {branches := checks}, entry := preflightWork span, trips, addedInstructions := 1 + (checks : Int)}
     | .elements _ m =>
       let direct := m.identity || m.zeroIdentity
       let group := if direct then max 1 (16 / m.input.bytes) else 1
@@ -179,12 +183,7 @@ def plan (graph : Checked) (p : CheckedProc) {stored : StoredWord.Plan p}
       if let some candidate := Ordered.select graph effects p r f defs source then
         offers := offers.push (orderedOffer candidate orderedCount known proved)
         if let some span := candidate.sharedSpan? proved then
-          let checks := span.spans.size
-          -- Both versions test the same unresolved endpoints. A shared
-          -- body adds a fit predicate at each access and keeps one call site.
-          let cost : Cost := {scalar := {branches := checks}, entry := preflightWork span,
-                              trips := known, addedInstructions := 1 + (checks : Int)}
-          offers := offers.push ⟨r.header,.span span,r.members,cost,spanCount⟩
+          offers := offers.push (orderedOffer span spanCount known proved)
           spanCount := spanCount + 1
         orderedCount := orderedCount + 1
         views := candidate.appendViews views

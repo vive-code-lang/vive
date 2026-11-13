@@ -1,19 +1,12 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.IR
+import Vive.Core.Optimize.ByteScan
 
 namespace Vive.Core.BytePredicateRun
 
-/-- Evaluate the same immediate comparison and branch as the checked procedure. -/
-structure Test where
-  op : Cmp
-  literal : UInt64
-  literalLeft : Bool
-  takeTrue : Bool
+abbrev Test := ByteScan.Test UInt64
 
 def Test.accepts (t : Test) (byte : BitVec 8) : Bool :=
-  let x := byte.toNat.toUInt64
-  let ok := if t.literalLeft then t.op.eval t.literal x else t.op.eval x t.literal
-  ok == t.takeTrue
+  t.acceptsWord t.bound byte.toNat.toUInt64
 
 structure Mask where
   bits : BitVec 8
@@ -27,16 +20,16 @@ structure Certificate (t : Test) extends Mask where
 /-- Start with an accepted byte and flip each bit to propose the fixed bits.
     Check all 256 inputs before replacing the source comparison. -/
 def certify? (t : Test) : Option (Certificate t) := do
-  let base ← [0#8,255#8,BitVec.ofNat 8 t.literal.toNat].find? t.accepts
+  let base ← [0#8,255#8,BitVec.ofNat 8 t.bound.toNat].find? t.accepts
   let bits := (List.range 8).foldl (init := 0#8) fun mask i =>
     let bit := BitVec.twoPow 8 i
     if t.accepts (base ^^^ bit) then mask else mask ||| bit
   let m : Mask := ⟨bits,base &&& bits⟩
-  let bytes := List.finRange 256
-  if h : bytes.all (fun i => m.accepts (.ofNat 8 i.val) == t.accepts (.ofNat 8 i.val)) then
+  if h : Nat.all 256 (fun i _ => m.accepts (.ofNat 8 i) == t.accepts (.ofNat 8 i)) then
     return ⟨m, fun x => by
       let i : Fin 256 := ⟨x.toNat,x.isLt⟩
-      have mem : i ∈ bytes := List.mem_ofFn.mpr ⟨i,rfl⟩
+      rw [Nat.all_eq_finRange_all] at h
+      have mem : i ∈ List.finRange 256 := List.mem_ofFn.mpr ⟨i,rfl⟩
       simpa [i] using beq_iff_eq.mp (List.all_eq_true.mp h i mem)⟩
   else none
 
@@ -100,39 +93,25 @@ structure Plan where
   test : Test
   mask : Certificate test
 
-private def bump? (p : CheckedProc) (index pc : Nat) : Option Nat := do
-  let .step (.bin .add dst (.reg src) (.lit 1)) next _ ← p.code[pc]? | none
-  guard (index == src && index == dst)
-  return next
-
 private def test? (p : CheckedProc) (byte pc : Nat) (again : Nat → Bool) :
     Option (Test × Nat × Nat) := do
-  let .step (.cmp op a b) yes no ← p.code[pc]? | none
+  let (t,yes,no) ← ByteScan.testAt? p pc byte
+  let .lit k := t.bound | none
   let takeTrue := again yes
   guard (takeTrue != again no)
-  let (k,left) ← match a,b with
-    | .reg src,.lit k => guard (byte == src); pure (k,false)
-    | .lit k,.reg src => guard (byte == src); pure (k,true)
-    | _,_ => none
-  return (⟨op,k,left,takeTrue⟩, if takeTrue then yes else no, if takeTrue then no else yes)
+  return (⟨t.cmp,k,t.byteOnLeft,takeTrue⟩, if takeTrue then yes else no, if takeTrue then no else yes)
 
 /-- Only the cursor and the byte change on a successful lap. The original
     comparison, failing load, and multibyte or other exits stay reachable. -/
-def find? (p : CheckedProc) (head : Nat) : Option Plan := do
-  let (index,limit,read) ← match p.code[head]? with
-    | some (.step (.cmp .lt (.reg i) limit) yes _) => some (i,limit,yes)
-    | some (.step (.cmp .eq (.reg i) limit) _ no) => some (i,limit,no)
-    | _ => none
-  let .step (.byteLoad byte view (.reg cursor) .u8) next _ ← p.code[read]? | none
-  guard (index == cursor && [view,index,byte].Nodup && limit != .reg index && limit != .reg byte &&
-    (p.decl.slots[view]?).any (fun s => s.ty == .bytes || s.ty == .mutbytes))
-  let (test,latch,mismatch,bumpFirst) ← match bump? p index next with
+def plan? (p : CheckedProc) (s : ByteScan.Source) : Option Plan := do
+  guard (s.view != s.cursor && s.view != s.value)
+  let (test,latch,mismatch,bumpFirst) ← match ByteScan.bump? p s.cursor s.next with
     | some cond => do
-      let (test,_,miss) ← test? p byte cond (· == head)
+      let (test,_,miss) ← test? p s.value cond (· == s.head)
       pure (test,cond,miss,true)
     | none => do
-      let (test,bump,miss) ← test? p byte next (fun pc => bump? p index pc == some head)
+      let (test,bump,miss) ← test? p s.value s.next (fun pc => ByteScan.bump? p s.cursor pc == some s.head)
       pure (test,bump,miss,false)
-  return ⟨head,latch,mismatch,bumpFirst,view,index,byte,limit,test,← certify? test⟩
+  return ⟨s.head,latch,mismatch,bumpFirst,s.view,s.cursor,s.value,s.limit,test,← certify? test⟩
 
 end Vive.Core.BytePredicateRun

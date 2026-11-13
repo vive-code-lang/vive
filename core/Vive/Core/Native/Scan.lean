@@ -1,9 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.Operands
-import Vive.Core.Optimize.BytePredicates
-import Vive.Core.Optimize.EqualFields
+import Vive.Core.Optimize.Patterns
+import Vive.C.Statement
 
 namespace Vive.Core.Native.Scan
+
+open Vive.C (Statement label go)
 
 inductive Kernel where
   | ascii | equal | find | rfind | finite
@@ -41,7 +43,7 @@ private def accepts (e : Emitter) : BytePredicates.Predicate → String
 
 /-- Commit the last load as well as its cursor. The original checked step
     handles the first mismatch, the exhausted view and their distinct exits. -/
-def predicate (e : Emitter) (s : BytePredicates.Plan) : String := Id.run do
+private def predicate (e : Emitter) (s : BytePredicates.Plan) : String := Id.run do
   let pos := e.place s.cursor
   let view := e.place s.view
   let skip := match s.predicate with
@@ -60,7 +62,7 @@ def predicate (e : Emitter) (s : BytePredicates.Plan) : String := Id.run do
     s!"const uint8_t *data = {view}.data + {pos}; const size_t count = (size_t)(end-{pos});",skip,
     "if (n) { " ++ s!"{e.place s.value} = data[n-1]; {pos} += n;" ++ " }","}","}"]
 
-def equalPrefix (e : Emitter) (s : EqualFields.Prefix e.proc head) : String := Id.run do
+private def equalPrefix (e : Emitter) (s : EqualFields.Prefix e.proc head) : String := Id.run do
   let r := s.loop.reads
   let (a,b,pos) := (e.place r.left,e.place r.right,e.place r.index)
   if let some order := s.order? then
@@ -79,5 +81,52 @@ def equalPrefix (e : Emitter) (s : EqualFields.Prefix e.proc head) : String := I
   return String.intercalate "\n" <| ["{",s!"uint64_t end = {a}.len < {b}.len ? {a}.len : {b}.len;"] ++
     limits ++ [s!"if ({pos} < end) " ++ "{",s!"uint64_t n = 0; {Kernel.equal.symbol e.toModule}({left}, {right}, &n);",
     "if (n) { " ++ s!"{pos} += n; {e.place r.a} = {a}.data[{pos}-1]; {e.place r.b} = {e.place r.a};" ++ " }","}","}"]
+
+private def masked (e : Emitter) (p : BytePredicateRun.Plan) (original : Statement) : Statement := Id.run do
+  let index := e.place p.index
+  let view := e.place p.view
+  let bound := e.arg p.limit
+  let byte := e.place p.byte
+  let data := view ++ ".data[(size_t)" ++ index ++ "]"
+  let constant := fun (x : Nat) => "UINT64_C(" ++ toString x ++ ")"
+  let mask := p.mask.bits
+  let val := p.mask.value
+  let wide := fun b => constant (BytePredicateRun.broadcast b).toNat
+  -- Enter only from the accepting edge. One scalar iteration keeps a lone
+  -- accepted byte between two other classes off the wide path.
+  let target := label p.head ++ "_predicate"
+  let path := original.retarget (label p.head) target ++ "\n" ++ Statement.mark target ++ " {\n"
+  let path := path ++ "  if (" ++ index ++ " >= " ++ bound ++ " || " ++ index ++ " >= " ++ view ++ ".len) " ++ go p.head ++ "\n"
+  let path := path ++ "  " ++ byte ++ " = " ++ data ++ ";\n"
+  let advance : Statement := "  ++" ++ index ++ ";\n"
+  let path := if p.bumpFirst then path ++ advance else path
+  let path := path ++ "  if ((" ++ byte ++ " & " ++ constant mask.toNat ++ ") != " ++ constant val.toNat ++ ") " ++ go p.mismatch ++ "\n"
+  let path := if p.bumpFirst then path else path ++ advance
+  let mut path := path ++ "  const uint64_t stop = " ++ bound ++ " < " ++ view ++ ".len ? " ++ bound ++ " : " ++ view ++ ".len;\n"
+  for words in [8,1] do
+    let bytes := toString (8*words)
+    let mismatch := (List.range words).map fun i =>
+      "((q[" ++ toString i ++ "] & " ++ wide mask ++ ") ^ " ++ wide val ++ ")"
+    let loop := String.intercalate "\n" [
+      "  while (stop - " ++ index ++ " >= " ++ bytes ++ ") {",
+      "    uint64_t q[" ++ toString words ++ "]; (memcpy)(q, " ++ view ++ ".data + (size_t)" ++ index ++ ", sizeof q);",
+      "    if (" ++ String.intercalate " | " mismatch ++ ") break;",
+      "    " ++ index ++ " += " ++ bytes ++ "; " ++ byte ++ " = " ++ view ++ ".data[(size_t)" ++ index ++ " - 1];",
+      "  }"]
+    path := path ++ loop ++ "\n"
+  return path ++ "} " ++ go p.head
+
+/-- A prefix plan commits the matched bytes before executing the original step.
+    The masked plan instead redirects the accepting backedge. -/
+def render (e : Emitter) (scan : Optimizer.PrefixScan e.proc) (original : Statement) : Statement :=
+  match scan with
+  | .masked s => masked e s original
+  | .predicate s => Statement.text (predicate e s) ++ "\n" ++ original
+  | .equalFields s => Statement.text (equalPrefix e s) ++ "\n" ++ original
+
+def kernel? : Optimizer.PrefixScan p → Option Kernel
+  | .predicate s => if s.predicate.isAscii then some .ascii else none
+  | .equalFields s => if s.order?.isNone then some .equal else none
+  | .masked _ => none
 
 end Vive.Core.Native.Scan

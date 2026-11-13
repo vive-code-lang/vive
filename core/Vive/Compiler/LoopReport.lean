@@ -69,6 +69,9 @@ private def describe (view : View) (o : Offer view.worker.proc view.worker.store
       (some [s!"extent({slot r.view}) <= INT64_MAX",s!"row needs {r.extent} bytes, stride {r.stride}"])
   | .ordered ordered =>
     match ordered with
+    | .shared _ c =>
+      let guards := fixed c.guards ++ [s!"nonempty, nonwrapping trip at ^{c.trip.test} and all {c.spans.size} spans fit every lap"]
+      return { (recipe "shared-body span preflight" (some guards)) with preflight := some (c.trip.test,c.spans) }
     | .motion _ motion =>
       let sites := String.intercalate ", " (motion.items.toList.map fun item => s!"^{item.pc}")
       return recipe s!"ordered invariant motion at {sites}" (some [])
@@ -107,9 +110,6 @@ private def describe (view : View) (o : Offer view.worker.proc view.worker.store
           | none => "element-counted scalar loop"
         | _ => "element-counted scalar loop"
       return recipe label (some guards)
-  | .span c =>
-    let guards := fixed c.guards ++ [s!"nonempty, nonwrapping trip at ^{c.trip.test} and all {c.spans.size} spans fit every lap"]
-    return { (recipe "shared-body span preflight" (some guards)) with preflight := some (c.trip.test,c.spans) }
   | .lanes v =>
     let window := fun (s : Lanes.Span) => s!"{slot s.view}[{s.indexExpr arg (some "lane")}, {s.layout.bytes} byte(s)]"
     let fitted := v.fittedMap || v.fittedReduction
@@ -149,9 +149,9 @@ private def describe (view : View) (o : Offer view.worker.proc view.worker.store
         g.owners.map fun owner => s!"{slot g.index} < extent({slot owner})"))
     | .entry g => return recipe "entry bounds version" (some [
         s!"{slot g.index} <= {arg g.limit}", s!"{arg g.limit} < extent({slot g.owner})"])
-  | .counted v =>
-    let bound := arg v.bound
-    let remaining := s!"({bound} - {slot v.control})"
+  | .lap (.fitted v) =>
+    let bound := arg v.limit
+    let remaining := s!"({bound} - {slot v.index})"
     let needs := (v.fields.map (·.need)).eraseDups.flatMap fun need => match need with
       | .extent owner bytes => [s!"extent({slot owner}) >= {bytes}"]
       | .cursor owner i stride => [s!"{slot i} <= extent({slot owner})",
@@ -159,14 +159,14 @@ private def describe (view : View) (o : Offer view.worker.proc view.worker.store
     let rows := v.rows.toList.flatMap fun row => row.needs.map fun need =>
       let cap := match need.capacity with | .bytes i => s!"extent({slot i})" | .word a => arg a
       s!"{bound} <= {cap} / {need.stride}"
-    return recipe "counted accesses" (some (s!"{slot v.control} < {bound}" :: needs ++ rows))
+    return recipe "counted accesses" (some (s!"{slot v.index} < {bound}" :: needs ++ rows))
   | .strip v =>
     let last := slot v.limit
     return recipe "strided read loop" (some ([s!"{slot v.counter} <= {last}",s!"{last} <= wordMax - {v.stride}"] ++
       v.views.map fun owner => s!"extent({slot owner}) >= {v.stride} and {last} <= extent({slot owner}) - {v.stride}"))
-  | .short v =>
+  | .lap (.peeled v) =>
     return recipe "two-lap version" (some [s!"{slot v.index} < {arg v.limit}",s!"{arg v.limit} - {slot v.index} <= 2"])
-  | .structured _ | .counterCycle _ => return recipe (Report.name o.kind) (some [])
+  | .lap (.structured _) | .counterCycle _ => return recipe (Report.name o.kind) (some [])
   | _ => return recipe (Report.name o.kind) none
 
 private def factLookup (w : Optimizer.Procedure) : Nat → Facts w.proc :=

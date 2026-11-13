@@ -10,7 +10,7 @@ private def offer (entry : Nat) (recipe : Recipe) (members : List Nat)
 
 -- Two cheaper child schedules together beat the more expensive outer choice.
 private def children := #[
-  offer 0 (.span default) [0,1,2,3] 7,
+  offer 0 (.ordered (.shared default default)) [0,1,2,3] 7,
   offer 0 (.ordered default) [0,1] 4,
   offer 2 (.counterCycle (.jump 0)) [2,3] 4]
 private def picked := choose (Array.range 4) .speed children
@@ -19,20 +19,20 @@ private def picked := choose (Array.range 4) .speed children
 
 -- A fused candidate competes against its children; target and size choices use
 -- the same eligible operations with different costs and capabilities.
-private def fused := children.push (offer 0 (.span default) [0,1,2,3] 10 3)
+private def fused := children.push (offer 0 (.ordered (.shared default default)) [0,1,2,3] 10 3)
 #guard (choose (Array.range 4) .speed fused).kindAt? 0 == some .span
 #guard (choose (Array.range 4) .size fused).kindAt? 0 == some .ordered
 #guard (choose (Array.range 4) .speed fused (fun o => o.kind != .span)).dispositionAt 3 == .unavailable
 
 -- An oversized clone cannot displace a legal compact alternative at the same entry.
-private def expensive := #[offer 0 (.span default) [0,1] 100 9, offer 0 (.ordered default) [0,1] 5 1]
+private def expensive := #[offer 0 (.ordered (.shared default default)) [0,1] 100 9, offer 0 (.ordered default) [0,1] 5 1]
 #guard (choose (Array.range 2) .speed expensive (growthBudget := some 8)).dispositionAt 0 == .budget
 #guard (choose (Array.range 2) .speed expensive (growthBudget := some 8)).kindAt? 0 == some .ordered
 
 
 -- Independent clones share one procedure-wide budget. The best affordable
 -- combination can require the smaller alternative in the first region.
-private def choices := #[offer 0 (.span default) [0] 8 4, offer 0 (.counterCycle (.jump 0)) [0] 7 2,
+private def choices := #[offer 0 (.ordered (.shared default default)) [0] 8 4, offer 0 (.counterCycle (.jump 0)) [0] 7 2,
                          offer 1 (.ordered default) [1] 6 2]
 private def budgeted := choose (Array.range 2) .speed choices (growthBudget := some 16)
 #guard budgeted.kindAt? 0 == some .counterCycle && budgeted.kindAt? 1 == some .ordered

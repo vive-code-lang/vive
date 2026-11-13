@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Optimize.FixedGroups
+import Vive.Core.Optimize.Loops.Info
 
 namespace Vive.Core.Loops
 
@@ -24,6 +25,34 @@ def Route.read (p : CheckedProc) (stop : Nat) :
       let tail ← read p stop next fuel
       return ⟨pc::tail.val,.step source tail.property⟩
     | _ => none
+
+/-- One successful lap of a pre-tested loop. Side exits keep their original PCs. -/
+structure Spine (p : CheckedProc) where
+  head : Nat
+  first : Nat
+  finish : Nat
+  latch : Nat
+  index : Nat
+  limit : Arg
+  pcs : List Nat
+  header : p.code[head]? = some (.step (.cmp .lt (.reg index) limit) first finish)
+  back : p.code[latch]? = some (.jump head)
+  route : Route p latch first pcs
+
+def Spine.body (s : Spine p) := s.pcs ++ [s.latch]
+
+def Spine.read? (p : CheckedProc) (r : Region) : Option (Spine p) := do
+  match header : p.code[r.header]? with
+  | some (.step (.cmp .lt (.reg index) limit) first finish) =>
+    let [latch] := r.latches.toList | none
+    match back : p.code[latch]? with
+    | some (.jump dest) =>
+      if closes : dest = r.header then
+        let path ← Route.read p latch first r.members.size
+        return ⟨r.header,first,finish,latch,index,limit,path.val,header,closes ▸ back,path.property⟩
+      none
+    | _ => none
+  | _ => none
 
 private def preserves (p : CheckedProc) (index pc next : Nat) (delta : UInt64)
     (pair : Nat × Bool) : Bool :=
@@ -73,6 +102,18 @@ def keeps (p : CheckedProc) (slot stop : Nat) : List Nat → Bool
 def keepsArg (p : CheckedProc) (stop : Nat) (pcs : List Nat) : Arg → Bool
   | .lit _ => true
   | .reg slot => keeps p slot stop pcs
+
+/-- The extra facts required to predict subsequent trips or fit a whole byte range. -/
+structure UnitTrip (s : Spine p) : Prop where
+  stable : keepsArg p s.head s.body s.limit = true
+  advances : Advances p s.index s.head s.body 1
+
+def Spine.unitTrip? (s : Spine p) : Option (PLift (UnitTrip s)) := do
+  let body := s.body
+  if stable : keepsArg p s.head body s.limit = true then
+    let changes ← Advances.read? p s.index s.head body
+    if unit : changes.val = 1 then return ⟨⟨stable,unit ▸ changes.property⟩⟩
+  none
 
 private theorem head_take {pcs : List Nat} {i pc stop : Nat} (located : pcs[i]? = some pc) :
     (pcs.take i).head?.getD pc = pcs.head?.getD stop := by

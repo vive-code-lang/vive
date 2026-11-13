@@ -85,16 +85,17 @@ structure Counted where
 inductive Plan (p : CheckedProc) where
   | elements (region : Region) (map : Elements)
   | counted (region : Region) (variants : Array Counted)
+  | shared (region : Region) (preflight : Counted)
   | motion (region : Region) (scratch : Motion.Plan)
   deriving Inhabited
 
 def Plan.region : Plan p → Region
-  | .elements r _ | .counted r _ | .motion r _ => r
+  | .elements r _ | .counted r _ | .motion r _ | .shared r _ => r
 
 /-- An entry preflight can remove checks while retaining the original loop
     body. Keeping one call site lets the native compiler inline the same
     helper on fitted and short inputs. All external entries refresh the fit. -/
-def Plan.sharedSpan? (plan : Plan p) (proved : Nat → Bool) : Option Counted := do
+def Plan.sharedSpan? (plan : Plan p) (proved : Nat → Bool) : Option (Plan p) := do
   let .counted r #[c] := plan | none
   guard (c.trip.step.natAbs == 1 && c.bulk.isNone && c.motion.items.isEmpty)
   guard (r.entries.all (·.target == r.header) &&
@@ -103,7 +104,7 @@ def Plan.sharedSpan? (plan : Plan p) (proved : Nat → Bool) : Option Counted :=
   guard (!spans.isEmpty && spans.all fun s =>
     s.scale == 1 && s.offset == 0 &&
       (Optimizer.Access.atInstr p.code[s.pc]!).any (·.index == s.base))
-  return {c with spans, fit := {separate := spans}}
+  return .shared r {c with spans, fit := {separate := spans}}
 
 private def counted? (p : CheckedProc) (effects : EffectPlan) (r : Region) (f : Facts p) (defs : Definitions p) :
     Option Counted := do

@@ -52,8 +52,8 @@ def offers (info : Info p) (initial : Array (Offer p stored))
 def available (w : Optimizer.Procedure) (mode : Optimizer.Body) (banked : Bool)
     (o : Offer w.proc w.storedWords) : Bool :=
   match o.implementation with
-  | .counted l => l.rows.isSome || l.fields.any fun f => !w.inBounds f.pc mode
-  | .ordered _ | .span _ | .affine _ | .lanes _ | .channels _ => !banked
+  | .lap (.fitted l) => l.rows.isSome || l.fields.any fun f => !w.inBounds f.pc mode
+  | .ordered _ | .affine _ | .lanes _ | .channels _ => !banked
   | _ => true
 
 def folds (graph : Checked) (effects : EffectPlan) (p : CheckedProc) (info : Info p)

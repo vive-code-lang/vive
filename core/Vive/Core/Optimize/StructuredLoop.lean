@@ -30,10 +30,10 @@ theorem ShortTrip.completed (trip : ShortTrip p) (walk : trip.Returns policy ent
     (seen : readArg entry (.reg trip.index) = .ok i) (bound : readArg entry trip.limit = .ok stop) :
     readArg final (.reg trip.index) = .ok (UInt64.ofNat (i.toNat+1)) ∧
     readArg final trip.limit = .ok stop := by
-  have counter := trip.advances.follow walk seen
-  have frame := walk.kept trip.stable
+  have counter := trip.trip.advances.follow walk seen
+  have frame := walk.keptArg trip.trip.stable
   refine ⟨by simpa [UInt64.ofNat_add] using counter,?_⟩
-  simpa [trip.atBound,readArg,liveAt,frame] using bound
+  exact frame.trans bound
 
 /-- If the first copy continued, the second copy reaches the limit exactly,
     including when the limit is the maximum word. -/

@@ -169,7 +169,9 @@ private def countedGuard (e : Emitter) (c : Counted) (minimum : Nat) (needsCount
     count ++ c.fit.windows.toList.map (windowGuard e c.trip.limit) ++
     (c.fit.separate.toList.map (spanGuard e)).eraseDups
 
-def preflight (e : Emitter) (c : Counted) (flag : String) (minimum : Nat) : Statement :=
+def spanFlag (pc : Nat) := s!"span_fit_{pc}"
+
+private def preflight (e : Emitter) (c : Counted) (flag : String) (minimum : Nat) : Statement :=
   Statement.text ("{ uint64_t laps;\n" ++ flag ++ " = " ++ countedGuard e c minimum ++ ";\n}")
 
 private def emitCounted (e : Emitter) (cleanup : List (List Nat)) (mode : Optimizer.Body)
@@ -287,6 +289,7 @@ private def emitMotion (e : Emitter) (cleanup : List (List Nat)) (mode : Optimiz
 def render (e : Emitter) (cleanup : List (List Nat)) (mode : Optimizer.Body)
     (plan : Ordered.Plan e.proc) (minimum := 0) : Result Statement :=
   match plan with
+  | .shared region c => pure (preflight e c (spanFlag region.header) minimum)
   | .motion region scratch => emitMotion e cleanup mode region scratch
   | .elements region m => emitElements e cleanup mode region m minimum
   | .counted region variants => do

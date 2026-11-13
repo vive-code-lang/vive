@@ -1,17 +1,11 @@
-import Vive.Core.IR
+import Vive.Core.Optimize.ByteScan
 
 namespace Vive.Core.BytePredicates
 
-/-- One comparison between a byte and a loop-invariant word. -/
-structure Test where
-  cmp : Cmp
-  bound : Arg
-  byteOnLeft : Bool
-  onTrue : Bool
+abbrev Test := ByteScan.Test Arg
 
 def Test.accepts (t : Test) (bound : UInt64) (byte : UInt8) : Bool :=
-  let b := byte.toUInt64
-  (if t.byteOnLeft then t.cmp.eval b bound else t.cmp.eval bound b) == t.onTrue
+  t.acceptsWord bound byte.toUInt64
 
 def Test.isAscii (t : Test) : Bool :=
   match t.cmp with
@@ -22,7 +16,7 @@ theorem Test.ascii_accepts (t : Test) (ascii : t.isAscii = true) :
     t.accepts 128 byte = decide (byte.toUInt64 < 128) := by
   cases cmp : t.cmp <;> simp [isAscii,cmp] at ascii
   obtain ⟨⟨left,yes⟩,_⟩ := ascii
-  simp [accepts,cmp,left,yes,IR.Cmp.eval]
+  simp [accepts,ByteScan.Test.acceptsWord,cmp,left,yes,IR.Cmp.eval]
 
 def Test.flip (t : Test) : Test := {t with onTrue := !t.onTrue}
 
@@ -113,15 +107,8 @@ theorem Plan.keeps_operand (s : Plan) (operand : a ∈ s.limit :: s.predicate.bo
   · simpa using keeps.2
 
 private def advances (p : CheckedProc) (pc cursor head : Nat) : Bool := Id.run do
-  let some (.step (.bin .add dst (.reg src) (.lit 1)) back _) := p.code[pc]? | return false
-  return dst == cursor && src == cursor &&
-    (back == head || (p.code[back]?).any (fun | .jump target => target == head | _ => false))
-
-private def testAt? (p : CheckedProc) (pc value : Nat) : Option (Test × Nat × Nat) := do
-  let .step (.cmp cmp left right) yes no ← p.code[pc]? | none
-  if left == .reg value then return (⟨cmp,right,true,true⟩,yes,no)
-  if right == .reg value then return (⟨cmp,left,false,true⟩,yes,no)
-  none
+  let some back := ByteScan.bump? p cursor pc | return false
+  return back == head || (p.code[back]?).any (fun | .jump target => target == head | _ => false)
 
 private inductive Edge where
   | advance
@@ -130,7 +117,7 @@ private inductive Edge where
 
 private def edge (p : CheckedProc) (cursor value head pc : Nat) : Edge :=
   if advances p pc cursor head then .advance
-  else if (testAt? p pc value).isSome then .compare pc
+  else if (ByteScan.testAt? p pc value).isSome then .compare pc
   else .exit pc
 
 /-- One decision can accept or reject immediately and delegate its other
@@ -150,30 +137,20 @@ private def combine (test : Test) (yes no : Edge) (following : Nat → Option (P
 private def chain (p : CheckedProc) (cursor value head pc : Nat) : Nat → Option (Predicate × Rejections)
   | 0 => none
   | fuel+1 => do
-    let (test,yes,no) ← testAt? p pc value
+    let (test,yes,no) ← ByteScan.testAt? p pc value
     let left := edge p cursor value head yes
     let right := edge p cursor value head no
     let following := fun next => if pc < next then chain p cursor value head next fuel else none
-    combine test left right following <|> combine test.flip right left following
+    combine test left right following <|> combine (Test.flip test) right left following
 
 /-- Follow the original read, comparisons, and unit advance from the loop head.
     A read failure and a comparison failure can have different successors. -/
-def find? (p : CheckedProc) (head : Nat) : Option Plan := do
-  let .step (.cmp .lt (.reg cursor) limit) read finish ← p.code[head]? | none
-  let .step (.byteLoad value view (.reg index) .u8) compare short ← p.code[read]? | none
-  guard (index == cursor && value != cursor && (p.decl.slots[view]?).any (·.ty == .bytes))
-  let (predicate,rejections) ← chain p cursor value head compare p.code.size
-  if fixed : (limit :: predicate.bounds).all (fun a => a != .reg cursor && a != .reg value) = true then
-    return ⟨view,cursor,value,limit,predicate,finish,short,rejections,fixed⟩
-  else none
-
-/-- Inspect each candidate once across the exporter's possible structured layouts. -/
-def plans (p : CheckedProc) (sites : Array Nat) : Std.HashMap Nat Plan :=
-  if !p.decl.slots.any (·.ty == .bytes) then {} else
-    Std.HashMap.ofList <| sites.toList.filterMap fun pc => match p.code[pc]! with
-      | .step (.cmp .lt (.reg _) _) .. =>
-        (find? p pc).map (pc,·)
-      | _ => none
+def plan? (p : CheckedProc) (s : ByteScan.Source) : Option Plan := do
+  guard (s.strict && s.readOnly)
+  let (predicate,rejections) ← chain p s.cursor s.value s.head s.next p.code.size
+  if fixed : (s.limit :: predicate.bounds).all (fun a => a != .reg s.cursor && a != .reg s.value) = true then
+    return ⟨s.view,s.cursor,s.value,s.limit,predicate,s.finish,s.short,rejections,fixed⟩
+  none
 
 /-- When both failures return immediately and neither changed slot is visible,
     a slice predicate can refuse directly on a mismatch or a short view. -/
