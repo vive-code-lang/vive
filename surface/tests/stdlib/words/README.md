@@ -36,9 +36,25 @@ the frozen client in its fixture directory requires staging its std dependency;
 there is no implicit package resolver. It guards captured source, HEAD and Core
 tool identities. This qualification uses fixture HEAD plus captured working
 sources and prebuilt Core tools, not a clean implementation commit or fresh Core
-build. Original `/tmp/vive-words-library-runtime-400` failure and completed
-`/tmp/vive-words-library-runtime-400-second` reports remain separate; release
-retention is pending.
+build. The immutable
+[private release](https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05)
+retains `stdlib-words-linux-20261113.tar.gz`: 181 files / 1,518,325 bytes
+(327,008 compressed), SHA256
+`566bfe1279ef2fb84316549bae799119ed3eb4aedd6df4a53f6dc20f820d7272`.
+Both attempts retain all 57 captured identities; the successful capture matches
+implementation `2cfcece40`. Only the module's `Missing` to `Missing()` correction
+separates them. Frozen inputs, the first S_NAME failure, full observations and
+cleanup remain separate and exact. Outer process exits are Root-confirmed direct
+tool receipts rather than independently saved sidecars; reports/logs retain their
+own statuses. Fresh download, exact member bytes/modes/digests, catalog restore
+and optimized saved inspection exit 0; the saved reader executes no target.
+[Compact retention summary](../../../../docs/research/results/stdlib-words-linux.json).
+
+```sh
+python3 scripts/artifacts.py restore stdlib-words-linux --from release
+python3 -O .research-cache/evidence/pattern-in-scope/stdlib-words-linux-20261113/review_saved.py \
+  .research-cache/evidence/pattern-in-scope/stdlib-words-linux-20261113
+```
 
 Reviewed under existing S-ITER-003/S-MODULE-011 and Core span/word/outcome contracts
 in paired D154/C165. There is no compiler special case, grammar, Core source,

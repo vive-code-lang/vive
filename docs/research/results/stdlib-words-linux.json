@@ -1,0 +1,102 @@
+{
+  "schema": "stdlib-words-linux-retained/1",
+  "issue": 400,
+  "input_freeze": "fb5a4c8a95542b1b4356daf504926b08999fbfe1",
+  "implementation": "2cfcece4024432c14503f9d78fe524d231951f9e",
+  "producing_base": "fb5a4c8a95542b1b4356daf504926b08999fbfe1 plus captured working module/check.py and prebuilt Core tools; not a clean implementation commit or fresh-Core qualification",
+  "provenance": {
+    "captured_identities_per_attempt": 57,
+    "successful_implementation_match": "All 57 successful-capture input digests match implementation Git blobs; both attempts retain full input snapshots and tool digests.",
+    "frozen_files": 4,
+    "frozen_policy": "Four literal/contract/client/policy files frozen before implementation; std.words and check.py captured as working implementation bytes.",
+    "attempt_delta": {
+      "changed_input": "surface/std/words.vive",
+      "only_byte_replacement": [
+        "return Missing;",
+        "return Missing();"
+      ],
+      "compiler_or_fixture_changes": false
+    },
+    "tools": "Prebuilt Core vive/nativeC digests captured and equal across attempts; existing typed word_tape observer reused. No new consumer-control campaign or fresh Core build."
+  },
+  "invocation": "python3 surface/tests/stdlib/words/check.py OUTPUT --lake $VIVE_ROOT/.local/spec-tools/lean-4.19.0-linux/bin/lake --cc gcc",
+  "first_attempt": {
+    "owner_reported_outer_exit": 1,
+    "saved_status": "failed",
+    "captured_Source_check_exit": 2,
+    "code": "S_NAME",
+    "message": "unbound name Missing",
+    "Reference": 0,
+    "native": 0,
+    "classification": "First producer outer1(owner-reported), saved report failed, sole Source check command exits2/S_NAME for bare Missing. Missing() corrects existing zero-argument outcome constructor spelling; no compiler/grammar change."
+  },
+  "second_attempt": {
+    "owner_reported_outer_exit": 0,
+    "saved_status": "passed",
+    "captured_commands": 85,
+    "all_captured_command_exits": 0,
+    "original_manual_histories": 24,
+    "Reference": 48,
+    "native_GCC_O0_O3": 96,
+    "normal_call_modes": [
+      "inline",
+      "shared"
+    ],
+    "normal_CLI_emissions": 12,
+    "Core_admissions": 12,
+    "Reference_processes": 12,
+    "native_exports": 12,
+    "GCC_shared_compilations": 24,
+    "evidence": "Complete exact outputs, successful Missing versus trap, Found payloads, trap-output sentinels and unchanged full backing/canaries."
+  },
+  "Source_checks": {
+    "normal_methods": 3,
+    "optimized_methods": 3,
+    "saved_log_outcomes": "OK",
+    "owner_reported_outer_exits": 0
+  },
+  "outer_exit_provenance": {
+    "evidence": "Root supplied original direct tool outer process exits; not independently sidecar-saved in the selected packet. Saved command/report/log statuses are separate evidence.",
+    "owner_reported_exits": {
+      "first_runtime": 1,
+      "second_runtime": 0,
+      "source": 0,
+      "source_optimized": 0
+    }
+  },
+  "semantics": "Ordinary std.words total/count/find. Unsorted input accepted, successful Missing distinct from trap, Found payload index relative to selected view; no generic callback or owning traversal.",
+  "existing_contract_review": {
+    "edition": "D154/C165 unchanged",
+    "compiler_change": false,
+    "Core_source_operation_ABI_change": false,
+    "edition_change": false,
+    "qualification": "Ordinary library under existing rules; ongoing full-component and site receipts belong to a separate checkpoint and are excluded here."
+  },
+  "cleanup": {
+    "status": "owned shared libraries retired after successful producer exit",
+    "shared_libraries": 24,
+    "logical_bytes": 358896,
+    "allocated_bytes": 393216,
+    "Rust_outputs": 0,
+    "retained": "Active shared Core tools/cache untouched; no compiled outputs bundled"
+  },
+  "limits": "Unsorted readonly traversal with existing typed word_tape observer and previous separate consumer controls. No new compiler/Core/ABI/edition, generic callback, owning traversal, sortedness/native theorem, runtime performance, smaller binary or whole-agent token gain.",
+  "retention": {
+    "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05",
+    "files": 181,
+    "bytes": 1518325,
+    "compressed_bytes": 327008,
+    "sha256": "566bfe1279ef2fb84316549bae799119ed3eb4aedd6df4a53f6dc20f820d7272",
+    "asset": "stdlib-words-linux-20261113.tar.gz",
+    "tag": "evidence-2026-11-05",
+    "group": "stdlib-words-linux",
+    "restore_directory": ".research-cache/evidence/pattern-in-scope/stdlib-words-linux-20261113",
+    "upload_exit": 0,
+    "fresh_download_exit": 0,
+    "exact_inventory_verification_exit": 0,
+    "standard_restore_exit": 0,
+    "optimized_saved_reader_exit": 0,
+    "target_reruns": 0,
+    "standard_restore_conditions": "Isolated scratch checkout using byte-identical scripts/artifacts.py and proposed catalog/inventory; actual-checkout restore is for the integrating owner."
+  }
+}

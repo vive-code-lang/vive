@@ -2105,5 +2105,15 @@
       "inventory": "docs/artifacts/inventories/counted-readonly-words-linux.json",
       "restore_format": "evidence-cache-v1"
     }
+  ],
+  "stdlib-words-linux": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "stdlib-words-linux-20261113.tar.gz",
+      "bytes": 1518325,
+      "directory": ".research-cache/evidence/pattern-in-scope/stdlib-words-linux-20261113",
+      "inventory": "docs/artifacts/inventories/stdlib-words-linux.json",
+      "restore_format": "evidence-cache-v1"
+    }
   ]
 }
