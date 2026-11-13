@@ -66,3 +66,33 @@ From the restored packet, use `python3 -I -B -S study.py revised/portable.py OUT
 with a new scratch output directory to replay the real children. Run
 `faults.py` and `interrupt_cleanup.py` with the same candidate and an output
 JSON path to replay the modeled failures. Each tool runs in its own process.
+
+## Failure of the diagnostic callback
+
+Shahzad supplied two additional counterexamples after reviewing the first
+candidate. Throwing from the signal or wait event recorder masked the timeout,
+lost the captured streams, and skipped the final wait. In the latter case the
+group had already been signalled. Both counterexamples reproduced with his
+unchanged fake-only detector.
+
+The additive candidate records the first observer failure and retires that
+observer. The lifecycle owner still polls, signals when eligible, waits and
+settles the pipes. On natural exit, an observer failure reaches the caller
+after the child has been accounted for. When a deadline expires, the timeout
+carries the captured streams and the observer failure as a secondary error.
+Seven fake-only paths exercise failure at launch, poll, reap, signal and wait.
+All passed under ordinary and optimized Python on both hosts, including zero
+signals after natural reap. Both hosts also repeated the six real child cases
+and the previous cleanup and interruption controls.
+
+The [observer-failure packet](https://github.com/vive-code-lang/vive/releases/download/evidence-2026-11-05/portable-process-observer-20261113.tar.gz)
+contains the peer detector, its original counterexamples, the additive candidate
+and the new receipts. The first packet supplies the original six-case receiver
+and fixtures. Restore both groups for comparison.
+
+```sh
+python3 scripts/artifacts.py restore portable-process-cleanup portable-process-observer --from release
+base=.research-cache/evidence/pattern-in-scope
+python3 -O "$base/portable-process-observer-20261113/review_saved.py" \
+  "$base/portable-process-observer-20261113" "$base/portable-process-cleanup-20261113"
+```

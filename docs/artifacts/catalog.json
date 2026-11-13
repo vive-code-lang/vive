@@ -1604,5 +1604,16 @@
       "restore_format": "evidence-cache-v1",
       "source_revision": "9d04809c5e6130734ea4c82fc791d806acd52672"
     }
+  ],
+  "portable-process-observer": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "portable-process-observer-20261113.tar.gz",
+      "bytes": 70802,
+      "directory": ".research-cache/evidence/pattern-in-scope/portable-process-observer-20261113",
+      "inventory": "docs/artifacts/inventories/portable-process-observer-20261113.json",
+      "restore_format": "evidence-cache-v1",
+      "source_revision": "c732c221c07b8b1089daed68b2eaf64722529e32"
+    }
   ]
 }
