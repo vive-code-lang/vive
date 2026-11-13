@@ -76,4 +76,23 @@ def reversePostorder? (edges : Array (List Nat)) : Option (Layout edges) := do
           simpa using List.all_eq_true.mp inverse i (List.mem_range.mpr bound),List.all_eq_true.mp valid⟩
   none
 
+/-- Immediate postdominators of an acyclic projection, with a common synthetic
+    exit. Original node numbers are preserved. -/
+def acyclicJoins? (edges : Array (List Nat)) : Option (Array Nat) := do
+  let layout ← ControlFlow.reversePostorder? edges
+  let exit := edges.size
+  let mut parent := Array.replicate exit exit
+  for pc in layout.order.reverse do
+    let next := edges[pc]!
+    guard (next.all fun dst => layout.position pc < layout.position dst)
+    let a :: rest := next | continue
+    let mut common := a
+    for dst in rest do
+      let mut other := dst
+      while common != other do
+        if other == exit || (common != exit && layout.position common < layout.position other)
+        then common := parent[common]! else other := parent[other]!
+    parent := parent.set! pc common
+  return parent
+
 end Vive.ControlFlow

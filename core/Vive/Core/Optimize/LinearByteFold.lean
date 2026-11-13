@@ -1,5 +1,5 @@
 import Vive.Core.Optimize.LinearByteFold.Algebra
-import Vive.Core.Optimize.LinearByteFold.Loop
+import Vive.Core.Optimize.LinearByteFold.Transition
 
 namespace Vive.Core.LinearByteFold
 
@@ -75,10 +75,18 @@ private def Source.kernel? (p : Checked) (read : ReadTable) (prepared : Prepared
 
 structure Plan extends Loop where
   kernel : Kernel
+  maxStop : UInt64 := 0xffffffffffffffff
 
 def planAt? (p : Checked) (read : ReadTable) (prepared : PreparedKernels)
-    (proc : CheckedProc) (header : Nat) : Option Plan := do
-  let loop ← find? proc header
-  return ⟨loop, ← loop.source.kernel? p read prepared⟩
+    (proc : CheckedProc) (info : Loops.Info proc) (region : Loops.Region) (live : Thunk (Array Nat)) (derive : Bool) : Option Plan := do
+  let (loop,cap) ← match find? proc region.header with
+    | some loop => pure (loop,0xffffffffffffffff)
+    | none => do
+      guard derive
+      let #[child] := region.children | none
+      let inner ← info.regions.find? (·.header == child)
+      let derived ← Transition.find? p proc region inner live
+      pure (derived.toLoop,derived.cap)
+  return ⟨loop, ← loop.source.kernel? p read prepared, cap⟩
 
 end Vive.Core.LinearByteFold

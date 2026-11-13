@@ -154,12 +154,18 @@ def choose (rank : Array Nat) (goal : Goal) (offers : Array Offer)
   let mut reasons := Array.replicate offers.size Disposition.overlap
   let mut rows := #[]
   let mut quotes := #[]
+  let mut budgetQuotes := #[]
   for h : i in [:offers.size] do
     let o := offers[i]
     let known := if histories.isEmpty then none else
       histories[(o.entry,o.kind,o.index,some o.cost.lanes)]? <|> histories[(o.entry,o.kind,o.index,(none : Option Nat))]?
     let quote := known.elim (o.cost.quote prices) (o.cost.quoteHistory prices)
     quotes := quotes.push quote
+    -- The default is an instruction-expansion budget. Immutable data still
+    -- counts in the size objective and in any explicit deployment byte budget.
+    let charged := if growthBudget.isSome then quote else
+      {quote with growthBytes := quote.growthBytes - o.cost.constantBytes}
+    budgetQuotes := budgetQuotes.push charged
     let score := quote.rank goal
     if !available o then reasons := reasons.set! i .unavailable
     else if !score.better {} then reasons := reasons.set! i .cost
@@ -168,7 +174,7 @@ def choose (rank : Array Nat) (goal : Goal) (offers : Array Offer)
       let (first,last) := o.members.foldl (fun (a,b) pc =>
         let pos := rank[pc]!
         (min a pos, max b pos)) (atEntry,atEntry)
-      if quote.growthBytes > (budget : Int) then
+      if charged.growthBytes > (budget : Int) then
         reasons := reasons.set! i .budget
       else rows := rows.push (⟨i,first,last+1,score⟩ : Interval)
   rows := rows.qsort fun a b => a.stop < b.stop || (a.stop == b.stop && a.offer < b.offer)
@@ -190,10 +196,10 @@ def choose (rank : Array Nat) (goal : Goal) (offers : Array Offer)
     if let some pred := takeFrom[i]! then
       let id := rows[i]!.offer
       ids := id :: ids
-      bytes := bytes + quotes[id]!.growthBytes.toNat
+      bytes := bytes + budgetQuotes[id]!.growthBytes.toNat
       next := pred
     else next := i
-  if bytes > budget then ids := (withinBudget rows quotes budget).reverse
+  if bytes > budget then ids := (withinBudget rows budgetQuotes budget).reverse
   let mut chosen := #[]
   let mut entries := {}
   let mut coverage : Std.HashSet Nat := {}

@@ -1,0 +1,19 @@
+# evidence-2026-11-05/derived-byte-folds-20261112.tar.gz
+/LICENSE
+/NOTICE
+/assembly.json
+/audit.log
+/compile.json
+/conditions.json
+/crc-canonical-oracles.json
+/crc32-blockstore-frame-controls.json
+/crc32-blockstore-frame-paired.json
+/crc32-short-controls.json
+/crc32-short-paired.json
+/crc32-stream-controls.json
+/crc32-stream-paired.json
+/held-final.log
+/selection.json
+/spec.log
+/verification.json
+# end

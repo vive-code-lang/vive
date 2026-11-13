@@ -169,6 +169,7 @@ test-core-loop-integration:
 	$(PYTHON) core/tests/integration/loop_affine/check.py
 	CC="$(CC)" $(PYTHON) core/tests/integration/loop_affine/rank.py
 	$(PYTHON) core/tests/integration/loop_qualification/refusing_nest.py
+	$(PYTHON) core/tests/integration/loop_qualification/linear_fold.py
 	$(PYTHON) core/tests/integration/loop_qualification/overlap.py
 	CC="$(CC)" $(PYTHON) core/tests/integration/loop_plans/motion.py
 	$(PYTHON) core/tests/integration/ordered_loops.py

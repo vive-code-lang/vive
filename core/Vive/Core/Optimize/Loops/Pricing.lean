@@ -53,6 +53,7 @@ structure Cost where
   /-- Dispatch already paid when testing the trip guard. -/
   dispatch : Work := {}
   expandedInstructions : Nat := 0
+  constantBytes : Nat := 0
   deriving Inhabited, Repr
 
 /-- Counts from the same target and concrete offer. Scalar steps include
@@ -89,7 +90,7 @@ def Cost.quote (c : Cost) (p : Prices := {}) : Quote := Id.run do
     | some 0 => 0
     | some n => ((n / width : Nat) * saving - entry - c.dispatch.units p) * 1024 / (n : Int)
     | none => saving * 1024 / (width : Int)
-  return ⟨saving,breakEven,score,entry + c.dispatch.units p,c.recovery.units p,c.addedInstructions*p.instructionBytes,none⟩
+  return ⟨saving,breakEven,score,entry + c.dispatch.units p,c.recovery.units p,c.addedInstructions*p.instructionBytes + c.constantBytes,none⟩
 
 /-- Charge scalar work on the paths that actually ran. Common tail work
     cancels in the score. A failed group pays its speculation and actual

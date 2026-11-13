@@ -46,3 +46,11 @@ private def batch : Cost := {scalar := {loads := 1}, grouped := {loads := 1},
 private def checkedBatch : Cost := {batch with recovery := {loads := 4}, dispatch := {branches := 1}}
 #guard (checkedBatch.quoteHistory {} ⟨8,8,32,0,0,0⟩).observedWork == some (128,72)
 #guard (checkedBatch.quoteHistory {} ⟨8,8,0,8,8,0⟩).observedWork == some (8,56)
+
+-- A lookup table uses deployment bytes even if its compact loop fits the
+-- normal instruction expansion budget.
+private def tabular : Offer := { (offer 0 .linearFold [0] 4) with
+  cost := {scalar := {arithmetic := 4}, constantBytes := 1024} }
+#guard (choose #[0] .speed #[tabular]).kindAt? 0 == some .linearFold
+#guard (choose #[0] .size #[tabular]).kindAt? 0 == none
+#guard (choose #[0] .speed #[tabular] (growthBudget := some 1000)).dispositionAt 0 == .budget

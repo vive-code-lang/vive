@@ -47,6 +47,7 @@ structure Inspection (p : CheckedProc) where
 
 structure Procedure extends CallBounds.Worker where
   wordGuards : Bool := true
+  deriveFolds : Bool := true
   loopLowering : Bool := true
   inspection : Option (Inspection proc) := none
   caseDecisions : Array (Option Bool) := #[]
@@ -109,7 +110,7 @@ private def plan (graph : Checked) (procedures : Thunk (Std.HashMap String Check
   let recipes := Loops.Recipes.plan p analysis.info inputs (bounds.map (·.ordinary)) storedWords low
   let loops := Loops.plan graph p analysis recipes effects storageProofs fun pc => bounds[pc]!.ordinary
   return {
-    toWorker := w, wordGuards := options.wordGuards, loopLowering := options.loopLowering,
+    toWorker := w, wordGuards := options.wordGuards, deriveFolds := options.deriveFolds, loopLowering := options.loopLowering,
     inspection := if options.inspect then some ⟨p.code.mapIdx (fun pc ins => (Access.atInstr ins).elim .unknown (localProof pc)),gaps,analysis.entryBounds.toArray⟩ else none, caseDecisions := if options.variants then Variants.decisions graph.records p else #[], bitDemand := demands.getD p.decl.name {},
     freshOwners := Initialization.select procedures p, bounds, checkedInputs, bytePrefix := BytePrefix.entry? p, narrowWords := if arity then narrow else [],
     lowCandidates := low, lowWords := storage, storedWords,

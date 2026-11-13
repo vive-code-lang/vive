@@ -69,7 +69,8 @@ end
     for name, binding in build['products']['std_crc32_native']['arms'].items():
         if name in ('cpp', 'rust'):
             product['arms']['native-'+name] = binding
-    variants = [('surface', surface, 'update', []), ('bitwise-core', HERE/'bit_steps.vive', 'update_bits', []),
+    variants = [('surface', surface, 'update', []),
+                ('surface-scalar', surface, 'update', ['--without', 'derived-folds']), ('bitwise-core', HERE/'bit_steps.vive', 'update_bits', []),
                 ('surface-stdlib', library, 'update', []), ('surface-native', library, 'update', native_options)]
     for name, path, procedure, options in variants:
         unit = directory/(name+'.c')

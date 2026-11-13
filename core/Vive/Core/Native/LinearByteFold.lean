@@ -11,18 +11,27 @@ def Emitter.linearByteFold (e : Emitter) (loop : LinearByteFold.Plan) : Statemen
   let view := e.place loop.view
   let state := e.place loop.state
   let index := e.place loop.index
+  let fits := if loop.maxStop == 0xffffffffffffffff then "" else s!"stop <= UINT64_C({loop.maxStop}) && "
   let terms := (List.range width).map fun i =>
     let byte := if i < 4 then "((q >> " ++ toString (8*i) ++ ") & 255)" else "p[" ++ toString i ++ "]"
     "table[" ++ toString (256*(width-1-i)) ++ " + " ++ byte ++ "]"
-  return Statement.text (String.intercalate "\n" [
+  let scalarReplay := loop.finish.isNone
+  let enough := if scalarReplay then " && stop - at > " ++ stride else ""
+  let another := if scalarReplay then ">" else ">="
+  let tail : Statement := match loop.finish with
+    | some exit => Statement.join "\n" [
+        "  while (at < stop) {", "    acc = (acc >> 8) ^ table[((uint8_t)acc) ^ " ++ view ++ ".data[at++]];",
+        "  }", index ++ " = at; " ++ state ++ " = acc;", Vive.C.go exit]
+    | none => Statement.text (index ++ " = at; " ++ state ++ " = acc;")
+  return Statement.join "\n" [
     "{", "uint64_t at = " ++ index ++ "; const uint64_t stop = " ++ e.arg loop.bound ++ ";",
-    "if (at < stop && stop <= " ++ view ++ ".len && stop - at > " ++ stride ++ " && " ++ state ++ " <= UINT32_MAX) {",
+    "if (at < stop && " ++ fits ++ "stop <= " ++ view ++ ".len" ++ enough ++ " && " ++ state ++ " <= UINT32_MAX) {",
     Instructions.tableDeclaration loop.kernel .u32,
     "uint32_t acc = (uint32_t)" ++ state ++ ";",
-    "do {", "  const uint8_t *p = " ++ view ++ ".data + (size_t)at;",
+    "while (stop - at " ++ another ++ " " ++ stride ++ ") {",
+    "  const uint8_t *p = " ++ view ++ ".data + (size_t)at;",
     "  const uint32_t q = acc ^ ((uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24);",
     "  acc = " ++ String.intercalate " ^ " terms ++ ";", "  at += " ++ stride ++ ";",
-    "} while (stop - at > " ++ stride ++ ");",
-    index ++ " = at; " ++ state ++ " = acc;", "}", "}"])
+    "}", tail, "}", "}"]
 
 end Vive.Core.Native

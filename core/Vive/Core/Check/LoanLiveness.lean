@@ -107,26 +107,15 @@ private def close (parents : Array (Nat × Nat)) (seed : Nat) : Nat := Id.run do
   return bits
 
 private def liveBefore (canRefuse : Op → Bool) (code : Array Instr) (info : Array Uses)
-    (parents : Array (Nat × Nat)) : Array Nat := Id.run do
-  let mut preds := Array.replicate code.size []
-  for (ins,pc) in code.toList.zipIdx do
-    for dst in ins.successors do preds := preds.modify dst (pc :: ·)
-  let mut live := Array.replicate code.size 0
-  let mut work := (List.range code.size).reverse
-  while !work.isEmpty do
-    let pc := work.head!
-    work := work.tail!
+    (parents : Array (Nat × Nat)) : Array Nat :=
+  backwardBits code fun pc live => Id.run do
     let u := info[pc]!
     let next := match code[pc]! with
       | .step op yes no => without live[yes]! u.yes.written |||
           (if canRefuse op then without live[no]! u.no.written else 0)
       | .jump dst => live[dst]!
       | _ => 0
-    let incoming := close parents (u.read ||| next)
-    if incoming != live[pc]! then
-      live := live.set! pc incoming
-      work := preds[pc]! ++ work
-  return live
+    return close parents (u.read ||| next)
 
 /-- Insert edge-local lifetime ends in the executable graph. A dead reference
     has no destructor. The checker still verifies that every surviving child
