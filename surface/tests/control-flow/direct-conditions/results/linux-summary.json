@@ -1,0 +1,78 @@
+{
+  "schema": "direct-conditions-linux-retained/1",
+  "issue": 386,
+  "input_freeze": "30936c3df008994d1feb1529231e6a30de5d9b7c",
+  "implementation": "8a5a4a51a",
+  "recovery": "117751185",
+  "producing_base": "30936c3df plus captured local compiler/receiver files; not a clean-commit qualification",
+  "provenance": "53 captured identities; complete compiler bytes exact implementation; frozen contract/cases/Source unchanged",
+  "source": {
+    "initial_exit": 1,
+    "initial_methods": 15,
+    "initial_shape_failures": 12,
+    "correction": "Test jump-count bound only; Source/numerical/compiler unchanged after runtime starts",
+    "corrected_methods": 15,
+    "corrected_normal_exit": 0,
+    "optimized_exit": 0,
+    "unit_methods": 81,
+    "unit_exit": 0
+  },
+  "runtime": {
+    "first_actual_exit": 0,
+    "saved_status": "passed",
+    "commands": 163,
+    "original_manual_histories": 35,
+    "Reference": 70,
+    "native_GCC_O0_O3": 140,
+    "normal_CLI_emissions": 20,
+    "output_widths": [
+      1,
+      2
+    ],
+    "ordinary_Err_zero": "successful outcome words [1,0]; distinct from trap"
+  },
+  "products": {
+    "public_APIs_exact": 10,
+    "before_after_products": 20,
+    "before_bytes": 18078,
+    "after_bytes": 15784,
+    "before_lines": 1273,
+    "after_lines": 1053,
+    "maps_retained": true,
+    "classification": "Emitted Core text only, not native size/speed or a Core baseline rerun"
+  },
+  "specs": {
+    "write_exit": 0,
+    "check_exit": 0
+  },
+  "saved_reader_first": {
+    "exit": 1,
+    "cause": "Reader guessed API command entry equal; saved argv selects less",
+    "correction": "Use explicit saved entry argument; original reader and failure note retained, no target/fixture change"
+  },
+  "cleanup": {
+    "retired_ELF": 40,
+    "logical_bytes": 625936,
+    "allocated_bytes": 655360,
+    "Rust_outputs": 0,
+    "retained": "Active shared Core Lean tools/cache"
+  },
+  "limits": "Same 35 original histories repeated across routes/O0/O3. Before/after emitted Core products are not a native clock or optimization theorem. No target rerun, numerical change, new Core source/ABI/build/lock refresh, native correctness proof, performance/application parity or minimum whole-agent 2x claim.",
+  "retention": {
+    "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05",
+    "files": 319,
+    "bytes": 1180897,
+    "compressed_bytes": 209966,
+    "sha256": "ff4872436e7de49dc3ac94d28450f5221b5004ae91c76f681f008015ce6c54ee",
+    "asset": "direct-conditions-linux-20261113.tar.gz",
+    "tag": "evidence-2026-11-05",
+    "group": "direct-conditions-linux",
+    "restore_directory": ".research-cache/evidence/pattern-in-scope/direct-conditions-linux-20261113",
+    "upload_exit": 0,
+    "fresh_download_exit": 0,
+    "exact_inventory_verification_exit": 0,
+    "standard_restore_exit": 0,
+    "optimized_saved_reader_exit": 0,
+    "target_reruns": 0
+  }
+}

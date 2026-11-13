@@ -1820,6 +1820,16 @@
       "source_revision": "fb42b52e0f11c8909e917e6436a8a710132712c0"
     }
   ],
+  "direct-conditions-linux": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "direct-conditions-linux-20261113.tar.gz",
+      "bytes": 1180897,
+      "directory": ".research-cache/evidence/pattern-in-scope/direct-conditions-linux-20261113",
+      "inventory": "docs/artifacts/inventories/direct-conditions-linux.json",
+      "restore_format": "evidence-cache-v1"
+    }
+  ],
   "direct-conditions-clients": [
     {
       "tag": "evidence-2026-11-05",
