@@ -47,3 +47,8 @@ runtime. [Retained evidence](EVIDENCE.md) restores 530 exact members with saved
 inspection; whole-agent costs remain separate.
 Finite integration proves no Fault finalization,
 general lifetime/native theorem, deployment-size or performance improvement.
+
+The later [Source-only module graph](../module-dag/README.md) extends ordinary
+body-defined libraries to shared DAGs and domain-only leaves. This historical
+provider/forwarding qualification retains its original two-module scope and
+unchanged refusal/behavior packet.

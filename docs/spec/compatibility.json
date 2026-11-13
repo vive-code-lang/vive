@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.150",
+  "edition": "0.1-draft.151",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 161,
+  "contract_revision": 162,
   "core_reviewed_commit": "48ee9ea173ce7321427f14081b182f074b37d02d",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -5889,6 +5889,23 @@
         "Reference": 56,
         "native": 112,
         "host_Rust_gate": "separate"
+      }
+    },
+    "source_word_window_module_graphs": {
+      "rule": "S-MODULE-011",
+      "contract": "surface/tests/libraries/word-spans/module-dag/CONTRACT.md",
+      "corpus": "surface/tests/libraries/word-spans/module-dag/CASES.json",
+      "freeze": "e69ef6263b7c1981a37948b5a0ba3f351fbff365",
+      "status": "first actual runtime exit0/reportpassed;42focused normal/-O and81units pass",
+      "companion_review": "Existing Core span frames/source/ABI/operations and review lock unchanged. Shared structural DAG validation; carrier/capability admission remains separate.",
+      "limits": "Source-only readonly single-root windows; no provider/forwarding graph widening, count/Words, mutable/stored view, mixed carrier/resource/record/host, package search, native theorem or cost grant.",
+      "guide": "surface/tests/libraries/word-spans/module-dag/README.md",
+      "counts": {
+        "manual_histories": 14,
+        "Reference": 28,
+        "native": 56,
+        "commands": 75,
+        "normal_CLI_emissions": 8
       }
     }
   }

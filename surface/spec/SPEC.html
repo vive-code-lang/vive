@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html" aria-current="page">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li><a href="#reading-this-specification">Reading this specification</a></li><li><a href="#implemented-scalar-development-profile">Implemented scalar development profile</a></li><li><a href="#a-complete-source-example">A complete source example</a></li><li><a href="#source-text-and-grammar">Source text and grammar</a></li><li><a href="#values-domains-and-representation">Values, domains and representation</a></li><li><a href="#bindings-expressions-and-control-flow">Bindings, expressions and control flow</a></li><li><a href="#functions-outcomes-and-failure">Functions, outcomes and failure</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#access-dependencies-and-validity">Access, dependencies and validity</a></li><li><a href="#records-sums-and-generic-code">Records, sums and generic code</a></li><li><a href="#tasks-observations-and-results">Tasks, observations and results</a></li><li><a href="#cancellation-and-quiescence">Cancellation and quiescence</a></li><li><a href="#communication-and-synchronization">Communication and synchronization</a></li><li><a href="#libraries-and-resource-protocols">Libraries and resource protocols</a></li><li><a href="#modules-effects-and-interfaces">Modules, effects and interfaces</a></li><li><a href="#host-data-and-foreign-calls">Host data and foreign calls</a></li><li><a href="#traversal-and-parallel-work">Traversal and parallel work</a></li><li><a href="#elaboration-and-admission">Elaboration and admission</a></li><li><a href="#optimization-and-observable-behavior">Optimization and observable behavior</a></li><li><a href="#deployment-and-implementation-limits">Deployment and implementation limits</a></li><li><a href="#diagnostics-and-tooling">Diagnostics and tooling</a></li><li><a href="#compilation-budgets-and-agent-cost">Compilation budgets and agent cost</a></li><li><a href="#compatibility-and-editions">Compatibility and editions</a></li><li><a href="#resource-coverage-appendix">Resource coverage appendix</a></li><li><a href="#recovered-feature-coverage-appendix">Recovered-feature coverage appendix</a></li><li><a href="#conformance-and-open-boundaries">Conformance and open boundaries</a></li></ol>
 <div class="rail-bottom"><a href="SPEC.md" download>Markdown source</a><a href="../../core/spec/SPEC.html">Companion Core spec</a><a href="../../docs/spec/README.md">Maintenance and checks</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.150 / contract 161<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/48ee9ea173ce7321427f14081b182f074b37d02d">48ee9ea</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.151 / contract 162<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/48ee9ea173ce7321427f14081b182f074b37d02d">48ee9ea</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>The <a href="../tests/host-ordering/captured/README.md">captured-root ordering composition</a> additionally replays those
 same36 stable histories using explicit leading captures:180 Reference/360 safe
 native observations. Public API is unchanged; eager root selection differs from
@@ -2328,6 +2328,31 @@ separates nineteen sibling/diamond value/effect histories from Source/Linked
 refusals and later tool/edit or real-client gates. This extends Source admission
 without a new Core instruction, operation, grammar or ABI. It establishes no
 native theorem, full-language, token or performance result.</p>
+<p><a id="s-module-011"></a>
+<strong>S-MODULE-011 - Source-only readonly word window graphs.</strong> Ordinary normal
+Source-defined Words helper-window modules MAY compose as a rooted acyclic graph
+under the existing 32-module, depth-16 and source/call/slot budgets. Every function
+MUST have a Source body, with no forwarding, Core target or operation unit. The
+root MUST expose a public defined builtin Words view function; domain/value-only
+dependencies need no artificial view API. Each incoming Words formal is readonly;
+existing single-root, descriptor nonescape, explicit numeric conversion and
+checked half-open call-frame rules remain.</p>
+<p>Original parsed groups and reconstructed Linked partitions MUST retain complete
+current declarations, records, visibility and alias identities. One unique root
+reaches every module; shared diamonds are valid, while connected/disconnected
+cycles, duplicate aliases, omitted/overlapping partitions and unknown targets
+reject. A cached approval flag grants no authority. All declarations are checked,
+including unused ones. Public API closure retains canonical defining-module
+identities and private visibility. Structural validation does not authenticate
+source omitted from invented Python objects.</p>
+<p>Provider-bound and forwarding window profiles retain their separate topology.
+This rule adds no count/Words loops, mutable/stored/escaping word views,
+Bytes/host/record/resource mixture or implicit package search. Relative window
+coordinates, argument order, parent restoration, trap cleanup and unchanged
+backing memory use the existing checked Core frames. The
+<a href="../tests/libraries/word-spans/module-dag/CONTRACT.md">frozen diamond contract</a>
+separates fourteen literal histories from Source/Linked refusals. No new Core
+operation, grammar, ABI, native theorem or performance/whole-agent result follows.</p>
 <p><a id="s-module-008"></a>
 <strong>S-MODULE-008 - Whole-root readonly word aliases.</strong> Existing static syntax MAY
 select one direct public defined Source target with exactly one incoming builtin
@@ -2758,9 +2783,10 @@ separate from new histories. Core uses existing span.open/call/drop operations;
 no grammar, Core ABI or reviewed interface changes. Ordinary trap cleanup does
 not establish Fault finalization, general lifetimes or native refinement.</p>
 <p><a id="s-library-017"></a>
-<strong>S-LIBRARY-017 - Bounded readonly word libraries.</strong> Words windows MAY compose
-through exactly two normal Source modules: one client importing an import-free
-library through one alias. Both modules MUST expose actual public defined
+<strong>S-LIBRARY-017 - Bounded readonly word libraries.</strong> The bounded two-module
+profile admits Words windows through one client importing an import-free
+library through one alias. Source-only graphs MAY instead use S-MODULE-011.
+Both modules in this two-module profile MUST expose actual public defined
 functions with one explicit builtin Words/view input. Public Words prototypes,
 private-only APIs MUST NOT satisfy this requirement. Shorthand forwarding
 requires the separate actual-target validation of S-MODULE-009.
@@ -2771,7 +2797,8 @@ reconstruct current Linked partitions even without count loops. Require complete
 module, declared/public/function, import/alias and projection facts. Module names
 must be distinct; function keys match their names; public names belong to current
 declarations/functions; aliases name the other module and agree exactly with
-imports. Projections, extra edges, forwarding declarations outside S-MODULE-009,
+imports. Within this two-module profile, projections, extra edges, forwarding
+declarations outside S-MODULE-009,
 operation units and builtin Bytes/host/resource mixtures remain excluded. Count loops receive no new
 permission. Existing one-root, view-only and nonescape checks still apply.</p>
 <p>Public imported types preserve canonical module identities; a same-shaped local

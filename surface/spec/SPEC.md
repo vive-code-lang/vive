@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.150 / contract 161.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.151 / contract 162.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 The [captured-root ordering composition](../tests/host-ordering/captured/README.md) additionally replays those
@@ -2771,6 +2771,34 @@ refusals and later tool/edit or real-client gates. This extends Source admission
 without a new Core instruction, operation, grammar or ABI. It establishes no
 native theorem, full-language, token or performance result.
 
+<a id="s-module-011"></a>
+**S-MODULE-011 - Source-only readonly word window graphs.** Ordinary normal
+Source-defined Words helper-window modules MAY compose as a rooted acyclic graph
+under the existing 32-module, depth-16 and source/call/slot budgets. Every function
+MUST have a Source body, with no forwarding, Core target or operation unit. The
+root MUST expose a public defined builtin Words view function; domain/value-only
+dependencies need no artificial view API. Each incoming Words formal is readonly;
+existing single-root, descriptor nonescape, explicit numeric conversion and
+checked half-open call-frame rules remain.
+
+Original parsed groups and reconstructed Linked partitions MUST retain complete
+current declarations, records, visibility and alias identities. One unique root
+reaches every module; shared diamonds are valid, while connected/disconnected
+cycles, duplicate aliases, omitted/overlapping partitions and unknown targets
+reject. A cached approval flag grants no authority. All declarations are checked,
+including unused ones. Public API closure retains canonical defining-module
+identities and private visibility. Structural validation does not authenticate
+source omitted from invented Python objects.
+
+Provider-bound and forwarding window profiles retain their separate topology.
+This rule adds no count/Words loops, mutable/stored/escaping word views,
+Bytes/host/record/resource mixture or implicit package search. Relative window
+coordinates, argument order, parent restoration, trap cleanup and unchanged
+backing memory use the existing checked Core frames. The
+[frozen diamond contract](../tests/libraries/word-spans/module-dag/CONTRACT.md)
+separates fourteen literal histories from Source/Linked refusals. No new Core
+operation, grammar, ABI, native theorem or performance/whole-agent result follows.
+
 <a id="s-module-008"></a>
 **S-MODULE-008 - Whole-root readonly word aliases.** Existing static syntax MAY
 select one direct public defined Source target with exactly one incoming builtin
@@ -3262,9 +3290,10 @@ no grammar, Core ABI or reviewed interface changes. Ordinary trap cleanup does
 not establish Fault finalization, general lifetimes or native refinement.
 
 <a id="s-library-017"></a>
-**S-LIBRARY-017 - Bounded readonly word libraries.** Words windows MAY compose
-through exactly two normal Source modules: one client importing an import-free
-library through one alias. Both modules MUST expose actual public defined
+**S-LIBRARY-017 - Bounded readonly word libraries.** The bounded two-module
+profile admits Words windows through one client importing an import-free
+library through one alias. Source-only graphs MAY instead use S-MODULE-011.
+Both modules in this two-module profile MUST expose actual public defined
 functions with one explicit builtin Words/view input. Public Words prototypes,
 private-only APIs MUST NOT satisfy this requirement. Shorthand forwarding
 requires the separate actual-target validation of S-MODULE-009.
@@ -3276,7 +3305,8 @@ reconstruct current Linked partitions even without count loops. Require complete
 module, declared/public/function, import/alias and projection facts. Module names
 must be distinct; function keys match their names; public names belong to current
 declarations/functions; aliases name the other module and agree exactly with
-imports. Projections, extra edges, forwarding declarations outside S-MODULE-009,
+imports. Within this two-module profile, projections, extra edges, forwarding
+declarations outside S-MODULE-009,
 operation units and builtin Bytes/host/resource mixtures remain excluded. Count loops receive no new
 permission. Existing one-root, view-only and nonescape checks still apply.
 

@@ -67,20 +67,23 @@ def preflight_word_windows(groups):
     _word_window_modules(groups, window.token)
 
 
-def _word_module_authority(groups, token, message):
+def _word_module_authority(groups, token, message, *, source_dag=False):
     from .count_iteration import _annotations, _carrier, _has
+    from .module_graph import source_bodies, source_root
+    source_dag = source_dag and source_bodies(groups)
 
     def require(value):
         if not value:
             fail('S_VIEW', message, token)
 
-    require(len(groups) == 2)
+    if not source_dag:
+        require(len(groups) == 2)
     require(all(type(group.module) is str and group.module and
                 type(group.declared) is set and type(group.public) is frozenset and
                 type(group.imports) is frozenset and type(group.aliases) is tuple and
                 type(group.projections) is tuple for group in groups))
     modules = {group.module for group in groups}
-    require(len(modules) == 2)
+    require(len(modules) == len(groups))
     for group in groups:
         require(all(type(name) is str and name for name in
                     (*group.declared, *group.public, *group.imports)))
@@ -92,17 +95,29 @@ def _word_module_authority(groups, token, message):
                     pair[1] in modules and pair[1] != group.module for pair in group.aliases))
         require(len({alias for alias, _ in group.aliases}) == len(group.aliases))
         require(group.imports == frozenset(alias for alias, _ in group.aliases))
+        require(type(group.records) is frozenset and group.records <= group.declared)
         require(not group.resources and not group.projections)
         require(not any(_carrier(kind, group.declared, ('Bytes',)) or
                         _has(kind, lambda ty: isinstance(ty, HostType))
                         for kind in _annotations(group)))
+    if source_dag:
+        root = source_root(groups, require)
+        for group in groups:
+            for fn in group.functions.values():
+                require(all(fn.modes.get(formal) == 'view' for formal, kind in fn.annotations.items()
+                            if _carrier(kind, group.declared, ('Words',))))
+        require(any(name in root.public and any(
+            _carrier(kind, root.declared, ('Words',)) for kind in fn.annotations.values())
+            for name, fn in root.functions.items()))
+        return root
     clients = [group for group in groups if group.aliases]
     require(len(clients) == 1 and len(clients[0].aliases) == 1)
 
 
 def _word_window_modules(groups, token):
     message = 'Words windows require complete two-module Source authority'
-    _word_module_authority(groups, token, message)
+    if _word_module_authority(groups, token, message, source_dag=True) is not None:
+        return
     from .word_forwarding import preflight_word_forwarding
     forwarded = preflight_word_forwarding(groups) or frozenset()
 

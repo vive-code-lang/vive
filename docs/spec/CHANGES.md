@@ -1,5 +1,15 @@
 # Specification changes
 
+## Draft151, contract162 — Source-only readonly Words module graphs
+
+S-MODULE-011 extends Source-defined word-window helpers to bounded rooted DAGs,
+including shared dependencies and domain-only leaves. Complete original/Linked
+inventories, canonical visibility, readonly single-root capabilities and checked
+frames remain. Bytes and Words share only the structural rooted-DAG validator;
+carrier/authority checks retain their separate profiles. Existing provider and
+forwarding topology, count/Words refusal, grammar, Core operations/ABI and reviewed
+lock are unchanged. No implicit package manager, native proof or cost claim.
+
 ## Draft150, contract161 — Source-only byte module graphs
 
 S-MODULE-010 admits provider-free Source body graphs within the existing loader
