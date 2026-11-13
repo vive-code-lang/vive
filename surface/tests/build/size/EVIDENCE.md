@@ -22,7 +22,23 @@ all nine input-specialized fixtures preserve their expected results. The actual
 refusing compiler left the previous target unchanged, mode0751. All nine
 binaries were removed after consumers, retiring169,464 logical bytes.
 
-Darwin execution, throughput, full deployment and universal size savings remain
-unqualified. The source/Git and patch provenance does not authenticate a new
+The Linux packet covers the nine scalar observations. The source/Git and patch provenance does not authenticate a new
 Core build. License and notice files are included; machine caches are excluded.
 Original scratch receipts remain available locally.
+
+
+## Darwin arm64
+
+The [Darwin evidence archive](https://github.com/vive-code-lang/vive/releases/download/evidence-2026-11-05/standalone-size-darwin-20261113.tar.gz)
+contains the frozen case list, producer, build and execution receipts, Mach-O
+sizes and dynamic dependencies, failure-publication check, and a saved reader.
+The checkout was `65f74ddd8`, with existing Core tools from the `7af188acd`
+workstream. This was a separate run on Darwin 25.6, using Apple Clang 21.
+Replay the measurements from the repository root with the archive's
+`python3 size_study.py OUT` and the frozen Source fixtures at that revision.
+
+```sh
+python3 scripts/artifacts.py restore standalone-size-darwin --from release
+root=.research-cache/evidence/pattern-in-scope/standalone-size-darwin-20261113
+python3 -O "$root/review_saved.py" "$root"
+```
