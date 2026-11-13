@@ -2020,5 +2020,15 @@
       "inventory": "docs/artifacts/inventories/stdlib-word-search-linux.json",
       "restore_format": "evidence-cache-v1"
     }
+  ],
+  "standalone-record-byte-linux": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "standalone-record-byte-linux-20261113.tar.gz",
+      "bytes": 1256583,
+      "directory": ".research-cache/evidence/pattern-in-scope/standalone-record-byte-linux-20261113",
+      "inventory": "docs/artifacts/inventories/standalone-record-byte-linux.json",
+      "restore_format": "evidence-cache-v1"
+    }
   ]
 }

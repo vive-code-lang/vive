@@ -45,9 +45,26 @@ python3 surface/tests/records/byte-roots/runtime.py /tmp/vive-record-bytes \
   --head "$(git rev-parse HEAD)"
 ```
 
-Use unused output and stable HEAD/compiler/fixtures/tools. Raw runtime:
-`/tmp/vive-byte-records-runtime-396-1113`; Source/spec/baseline receipts use
-`/tmp/vive-byte-records-396-*`. Immutable release retention is pending.
+Use unused output and stable HEAD/compiler/fixtures/tools. The immutable
+[private release](https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05)
+retains `standalone-record-byte-linux-20261113.tar.gz`: 209 files / 1,256,583 bytes
+(205,030 compressed), SHA256
+`d675173bd99cbc89d9ae606491a117cfb4669180913a1cfd74d61ca27c2001e6`.
+All 55 captured inputs match feature `52ac124cb`; frozen inputs and the historical
+mutable-byte CASES file remain exact. Runtime outputs, all three first Source
+failures, corrected checks, adoptions and baseline helper outputs survive.
+The baseline's original inline argv was not independently saved; retained helper
+output does not establish a full baseline clean-commit qualification.
+Fresh download, exact member bytes/modes/digests, catalog restore and optimized
+saved inspection exit 0; the saved reader executes no target.
+[Compact retention summary](../../../../docs/research/results/standalone-record-byte-linux.json).
+
+```sh
+python3 scripts/artifacts.py restore standalone-record-byte-linux --from release
+python3 -O .research-cache/evidence/pattern-in-scope/standalone-record-byte-linux-20261113/review_saved.py \
+  .research-cache/evidence/pattern-in-scope/standalone-record-byte-linux-20261113
+```
+
 Public editing, broader record/borrow/resource composition, native refinement,
 performance/deployment and whole-agent token gates remain separate. A value
 snapshot does not add rollback, object identity or automatic finalization.
