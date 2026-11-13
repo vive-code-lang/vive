@@ -1,0 +1,211 @@
+{
+  "schema": "Words-window-alias-normal-tools/1",
+  "classification": "Independently frozen postimplementation command/context/edit expectations; no target runtime or cost claim",
+  "producer_base": "bd6f3e6c9",
+  "api_freeze": "cb98cf706",
+  "api_literals": "../APIS.json",
+  "entry": "read_one",
+  "main_entries": [
+    "scalar_window",
+    "read_window",
+    "nested",
+    "reuse_parent",
+    "guard_window",
+    "ordered",
+    "provider_window",
+    "whole_control",
+    "read_one"
+  ],
+  "contexts": {
+    "read_one": {
+      "declaration": "pub read_one = lib.read_window(first:1,last:3,index:0);",
+      "bound_literals": [
+        [
+          "first",
+          1
+        ],
+        [
+          "last",
+          3
+        ],
+        [
+          "index",
+          0
+        ]
+      ],
+      "parameters": [
+        [
+          "input",
+          "Words",
+          "view"
+        ]
+      ],
+      "result": "word_window_library.Read",
+      "functions": [
+        "read_one",
+        "word_window_library.read_window",
+        "word_window_library.read_helper",
+        "word_window_library.read_private",
+        "word_window_library.read_at"
+      ]
+    }
+  },
+  "control_contexts": {
+    "source_only": {
+      "declaration": "pub run = lib.window();",
+      "bound_literals": [],
+      "parameters": [
+        [
+          "input",
+          "Words",
+          "view"
+        ],
+        [
+          "first",
+          "word_window_flags.Index"
+        ],
+        [
+          "last",
+          "word_window_flags.Index"
+        ]
+      ],
+      "result": "Bool",
+      "functions": [
+        "run",
+        "word_window_flags.window",
+        "word_window_flags.always_false"
+      ],
+      "profile": "scalar-0-readonly-words"
+    }
+  },
+  "dependency_parameters": {
+    "word_window_library.read_window": [
+      [
+        "input",
+        "Words",
+        "view"
+      ],
+      [
+        "first",
+        "word_window_library.Index"
+      ],
+      [
+        "last",
+        "word_window_library.Index"
+      ],
+      [
+        "index",
+        "word_window_library.Index"
+      ]
+    ],
+    "word_window_library.read_helper": [
+      [
+        "words",
+        "Words",
+        "view"
+      ],
+      [
+        "index",
+        "word_window_library.Index"
+      ]
+    ],
+    "word_window_library.read_private": [
+      [
+        "words",
+        "Words",
+        "view"
+      ],
+      [
+        "index",
+        "word_window_library.Index"
+      ]
+    ],
+    "word_window_library.read_at": [
+      [
+        "words",
+        "Words",
+        "view"
+      ],
+      [
+        "index",
+        "word_window_library.Index"
+      ]
+    ],
+    "word_window_flags.window": [
+      [
+        "input",
+        "Words",
+        "view"
+      ],
+      [
+        "first",
+        "word_window_flags.Index"
+      ],
+      [
+        "last",
+        "word_window_flags.Index"
+      ]
+    ],
+    "word_window_flags.always_false": [
+      [
+        "words",
+        "Words",
+        "view"
+      ]
+    ]
+  },
+  "explicit": {
+    "original_body": "{ return lib.read_window(input,1,3,0); }",
+    "replacement_body": "{ return Err(); }",
+    "inspected_context_functions": [
+      "read_one",
+      "word_window_library.read_window"
+    ],
+    "edited_context_functions": [
+      "read_one"
+    ],
+    "unchanged": [
+      "word_window_library.vive",
+      "explicit/word_window_library.vive",
+      "provider.vive"
+    ],
+    "revision_scope": "surface-source-graph-and-core-provider-closure"
+  },
+  "static": {
+    "inspect_exit": 2,
+    "apply_exit": 2,
+    "code": "E_ENTRY",
+    "attempted_body": "{ return lib.read_window(input,1,3,0); }"
+  },
+  "events": [
+    {
+      "id": "T01-check-ten-APIs",
+      "cli_calls": 11,
+      "expected": "Main normal check and nine main plus provider-free APIs exactly match cb98 literals; no mutation"
+    },
+    {
+      "id": "T02-two-authored-contexts",
+      "cli_calls": 2,
+      "expected": "read_one retains exact declaration and three literal bindings with complete public wrapper/private helper/provider closure; provider-free alias retains window/helper closure; no mutation"
+    },
+    {
+      "id": "T03-static-no-block-editor",
+      "cli_calls": 2,
+      "expected": "read_one inspect/apply return E_ENTRY with no mutation"
+    },
+    {
+      "id": "T04-explicit-checked-body-edit",
+      "cli_calls": 5,
+      "expected": "Explicit read_one API, fresh provider-bound inspect, one exact physical body edit, unchanged API/library/provider and fresh contracted dependency context"
+    },
+    {
+      "id": "T05-explicit-stale-refusal",
+      "cli_calls": 1,
+      "expected": "Original explicit inspected revision refuses apply with E_STALE; no mutation",
+      "exit": 2,
+      "code": "E_STALE"
+    }
+  ],
+  "cli_calls": 21,
+  "limits": "Dedicated temporary Source copies only. No Reference/native target execution, program build, Core baseline rerun, post-edit runtime or whole-agent cost claim. The transparent private Lake shim records real lake build declarations argv/status/streams; declaration-host scope is separate. Before/after declaration binary digests and a private held snapshot are recorded. Context dependencies are transitive; inspect context is root plus direct callee signatures."
+}
