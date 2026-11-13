@@ -48,8 +48,27 @@ python3 surface/tests/libraries/byte-module-dag/runtime.py /tmp/vive-byte-dag \
   --head "$(git rev-parse HEAD)"
 ```
 
-Use an unused output path and stable HEAD/compiler/tools. Raw retention is
-pending; scratch paths are in surface/PROGRESS.json. Public edit/dependency
+Use an unused output path and stable HEAD/compiler/tools. The immutable
+[private release](https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05)
+retains both attempts, the malformed-record failure and all original check
+receipts: `source-byte-module-dag-linux-20261113.tar.gz`, 377 files /
+2,032,085 bytes (395,445 compressed), SHA256
+`04b9c0713a4c6734e97306c4d8f6af596c3a83ebd1cdfde82b9d02995d60ab24`.
+[Compact retention summary](../../../../../docs/research/results/source-byte-module-dag-linux.json).
+
+```sh
+python3 scripts/artifacts.py restore source-byte-module-dag-linux --from release
+python3 -O .research-cache/evidence/pattern-in-scope/source-byte-module-dag-linux-20261113/review_saved.py \
+  .research-cache/evidence/pattern-in-scope/source-byte-module-dag-linux-20261113
+```
+
+Fresh download, exact member bytes/modes/digests, catalog restore and optimized
+saved inspection exit 0. The saved reader executes no target. All 62 final
+captured inputs match implementation `004915250`; recovery is `ec851f838`.
+The separate document-key evidence here is its original exit/count receipt;
+its harness used TemporaryDirectory and captured no raw byte outputs. Repeated
+runtime attempts remain separate, and their nineteen histories are not added
+together. Public edit/dependency
 freshness, broad resources/native correspondence, performance and whole-agent
 token gates stay separate. Structural metadata checks do not authenticate source
 omitted from invented Python objects.

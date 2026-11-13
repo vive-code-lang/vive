@@ -1,0 +1,97 @@
+{
+  "schema": "source-byte-module-dag-linux-retained/1",
+  "issue": 392,
+  "input_freeze": "867033063b22f778bbb223a33f0f356e84ee69e4",
+  "implementation": "0049152504aebc624b79e5446febf6f9db1f62b6",
+  "recovery": "ec851f838c7663097ab0f292fbdbcd2d54bf371c",
+  "producing_base": "867033063b22f778bbb223a33f0f356e84ee69e4 plus captured compiler/test files; not a clean-commit qualification",
+  "provenance": "All 62 final captured identities match implementation Git files; frozen Source, nineteen manual answers and exact vendor pins retained. Prebuilt Core tool digests are captured; no fresh newer Core build.",
+  "runtime_attempts": [
+    {
+      "attempt": "first",
+      "actual_exit": 0,
+      "saved_status": "passed",
+      "commands": 102,
+      "original_manual_histories": 19,
+      "Reference": 38,
+      "native_GCC_O0_O3": 76,
+      "normal_CLI_emissions": 12,
+      "retired_ELF": 24,
+      "logical_bytes": 384344,
+      "allocated_bytes": 401408
+    },
+    {
+      "attempt": "final",
+      "actual_exit": 0,
+      "saved_status": "passed",
+      "commands": 102,
+      "original_manual_histories": 19,
+      "Reference": 38,
+      "native_GCC_O0_O3": 76,
+      "normal_CLI_emissions": 12,
+      "retired_ELF": 24,
+      "logical_bytes": 384344,
+      "allocated_bytes": 401408
+    }
+  ],
+  "repeated_history_policy": "Final run repeats the same nineteen answers after additive Linked longest-path/alias metadata checks; do not sum attempts as independent histories.",
+  "source_checks": {
+    "old_admission_exit": 0,
+    "old_admission_status": "expected-refusals",
+    "old_admission_codes": [
+      "S_VIEW",
+      "S_VIEW"
+    ],
+    "initial_methods_per_mode": 19,
+    "malformed_record_attempt_exit": 1,
+    "malformed_record_attempt": "Added record actor omitted its field semicolon: actual S_SYNTAX instead of expected S_VIEW. Corrected fixture, not the compiler or frozen histories.",
+    "corrected_methods_per_mode": 22,
+    "final_methods_per_mode": 24,
+    "final_normal_exit": 0,
+    "final_optimized_exit": 0,
+    "unit_methods": 81,
+    "unit_exit": 0,
+    "unit_argv": "Not independently retained; counts/actual exits preserved without claiming an exact invocation."
+  },
+  "separate_document_key": {
+    "actual_exit": 0,
+    "reused_literals": 28,
+    "Reference": 56,
+    "native": 112,
+    "retained": "Original exit/stdout/stderr receipt only. Harness uses TemporaryDirectory, so no raw byte outputs were captured; original application gate and Rust host substitution remain separate.",
+    "invocation": ".venv/bin/python surface/tests/algorithms/storage-uvarint/document-index/check.py --lake $VIVE_ROOT/.local/spec-tools/lean-4.19.0-linux/bin/lake --cc gcc"
+  },
+  "specs": {
+    "write_exit": 0,
+    "final_write_exit": 0,
+    "check_exit": 0,
+    "contracts": 20,
+    "retained_features": 42,
+    "resource_profiles": 24,
+    "reviewed_sources": 807,
+    "candidate_grammar_examples": 15
+  },
+  "cleanup": {
+    "Rust_outputs": 0,
+    "retained": "Active shared Core Lean tools/cache; no build outputs or executables bundled"
+  },
+  "limits": "Finite normal Source byte/value/domain module DAGs under existing loader budgets. No bound-Core/forwarding/record/resource/host/Words widening, package search, public edit/dependency freshness, fresh Core build/review-lock refresh, native theorem, performance, complete application parity or minimum whole-agent 2x claim.",
+  "retention": {
+    "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05",
+    "files": 377,
+    "bytes": 2032085,
+    "compressed_bytes": 395445,
+    "sha256": "04b9c0713a4c6734e97306c4d8f6af596c3a83ebd1cdfde82b9d02995d60ab24",
+    "asset": "source-byte-module-dag-linux-20261113.tar.gz",
+    "tag": "evidence-2026-11-05",
+    "group": "source-byte-module-dag-linux",
+    "restore_directory": ".research-cache/evidence/pattern-in-scope/source-byte-module-dag-linux-20261113",
+    "upload_exit": 0,
+    "fresh_download_exit": 0,
+    "exact_inventory_verification_exit": 0,
+    "standard_restore_exit": 0,
+    "optimized_saved_reader_exit": 0,
+    "target_reruns": 0,
+    "standard_restore_conditions": "Actual shared checkout: standard scripts/artifacts.py restored all 377 files from the private release; optimized restored reader exited 0. Isolated scratch restore also passed."
+  }
+}
