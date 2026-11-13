@@ -56,12 +56,16 @@ captured tool identity records match exactly. No new Core optimizer or peer-fold
 qualification is claimed.
 
 All 32 binaries retired 536,560 logical bytes after consumers; allocated blocks
-were not measured. No Cargo/Core build. Exact producers, working patches, first
-Source/unit/diagnostic failures and raw runtime reports are retained under
-`/tmp/vive-byte-modules-runtime-1112` and the named Source logs for the next
-stable retention batch. Baseline guard is `28f88f699`; candidate guard is
-`5c20e26e7` plus the saved narrowed working patch. D132/C143 reviews existing
-Core/ABI/window/frame compatibility without refreshing the Core lock.
+were not measured. The runtime cohort used existing captured Core tools. Baseline
+guard is `28f88f699`; candidate guard is `5c20e26e7` plus the saved narrowed
+working patch. D132/C143 reviewed existing Core/ABI/window/frame compatibility
+without refreshing the Core lock. The later normal-tool cohort rebuilt its
+declaration host, as disclosed above.
+
+[Retained evidence](EVIDENCE.md) includes the first failures, exact working
+patches, runtime reports and separate normal-tool histories. All 198 release
+members were freshly downloaded, restored and checked byte-for-byte; both saved
+readers pass without rerunning the compiler or programs.
 
  Explicitly reused CRC histories are compared through
 standalone and imported programs; they are not new holdouts. Requested helper

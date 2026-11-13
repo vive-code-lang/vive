@@ -1411,5 +1411,15 @@
       "directory": "benchmarks/results/2026-11-12-optimizer-interfaces",
       "source_revision": "b58de0af939140eaca9dbd990cce8a334c1a2637"
     }
+  ],
+  "byte-modules-tools": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "byte-modules-tools-20261112-v2.tar.gz",
+      "bytes": 993565,
+      "directory": ".research-cache/evidence/pattern-in-scope/byte-modules-tools-20261112",
+      "inventory": "docs/artifacts/inventories/byte-modules-tools-20261112.json",
+      "restore_format": "evidence-cache-v1"
+    }
   ]
 }
