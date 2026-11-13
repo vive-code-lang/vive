@@ -1,0 +1,103 @@
+{
+  "schema": "byte-values-linux-qualification/1",
+  "issue": 378,
+  "input_freeze": "3aad5a6be",
+  "implementation": "c451e4d64",
+  "tools": "b2b664f6e",
+  "runtime": {
+    "producing_base": "c732c221c plus captured compiler/test files; no clean-commit claim",
+    "first_actual_process_exit": 0,
+    "Reference": 64,
+    "native_GCC_O0_O3": 128,
+    "original_manual_histories": 32,
+    "manual_APIs": 19,
+    "normal_refusal_policies": 12,
+    "retired_ELF": 76,
+    "logical_bytes": 1197776,
+    "allocated_bytes": 1253376
+  },
+  "old_Words_compatibility": {
+    "prechange_capture_base": "2d97e0528",
+    "exact_APIs": 12,
+    "byte_identical_Core_texts": 24,
+    "result_receipt": "old-Words/Words-parity-result.json",
+    "qualification_process_exit_observed_by_owner": 0,
+    "standalone_exit_sidecar": false,
+    "new_numerical_Core_baseline_runs": 0
+  },
+  "Source_checks": {
+    "first_attempt_exit_observed_by_owner": 1,
+    "first_methods": 15,
+    "first_own_methods": 6,
+    "accidentally_imported_prior_methods": 9,
+    "first_failures": 4,
+    "resolution": "Raw-stage diagnostic and frame-symbol assumptions corrected only in test driver; imported TestCase replaced by module import. No compiler, API or numerical correction.",
+    "corrected_own_methods": 6,
+    "focused_normal_and_optimized_methods": 13,
+    "focused_process_exits_observed_by_owner": 0,
+    "adjacent_methods": 117,
+    "adjacent_exit": 0,
+    "unit_methods": 81,
+    "unit_exit": 0
+  },
+  "paired_specs": {
+    "edition": "0.1-draft.146",
+    "contract": 157,
+    "write_exit": 0,
+    "check_exit": 0,
+    "Core_review_lock_changed": false
+  },
+  "tools_first": {
+    "actual_process_exit": 1,
+    "last_saved_status": "running",
+    "complete_saved_commands": 31,
+    "normal_CLI_commands_completed": 30,
+    "retained_edited_Reference": 0,
+    "retained_native": 0,
+    "unrecorded_attempt": "Edited Reference result unavailable after the producer passed CORE as expected-exit instead of cwd and receipt serialization failed; no classification or success claim.",
+    "correction": "Producer-only cwd keyword and integer exit guard; no language/API/oracle change."
+  },
+  "tools_corrected": {
+    "producing_base": "1e45a9b0e plus captured packet/producer",
+    "actual_process_exit": 0,
+    "normal_CLI_commands": 30,
+    "total_commands": 56,
+    "declaration_host_requests": 20,
+    "host_request_exits": 0,
+    "declaration_binary_unchanged": true,
+    "exact_edited_Reference": 1,
+    "exact_edited_native_O3": 1,
+    "edited_value": 7,
+    "original_value": 9,
+    "informed_dynamic_unique_cases": 2,
+    "informed_dynamic_Reference": 4,
+    "informed_dynamic_native_O3": 4,
+    "dynamic_effects": "Single increment before load: [7] returns 8/final [8]; Nibble from [15] traps/final [16].",
+    "retired_ELF": 5,
+    "logical_bytes": 78040,
+    "allocated_bytes": 81920
+  },
+  "cleanup": {
+    "retired_ELF": 81,
+    "logical_bytes": 1275816,
+    "allocated_bytes": 1335296,
+    "Rust_outputs": 0,
+    "retained": "Shared active Core Lean tools/cache"
+  },
+  "limits": "Original 32, old Words compatibility, exact edited flow and two postimplementation informed index cases remain separate. No rollback, raw/internal widening, new Core source/ABI/lock, performance/application parity or minimum whole-agent 2x/native/Fault theorem claim.",
+  "retention": {
+    "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05",
+    "asset": "byte-values-linux-20261113.tar.gz",
+    "group": "byte-values-linux",
+    "members": 586,
+    "bytes": 2994625,
+    "compressed_bytes": 596785,
+    "SHA256": "3b2d940b7d43a67f4051e7bb7a9635a2b248fd9617404e75b8f15d7ee8f7dda8",
+    "upload_exit": 0,
+    "fresh_download_exit": 0,
+    "exact_archive_member_verification_exit": 0,
+    "standard_restore_exit": 0,
+    "optimized_saved_inspection_exit": 0,
+    "target_reruns": 0
+  }
+}

@@ -1648,5 +1648,15 @@
       "restore_format": "evidence-cache-v1",
       "source_revision": "03f9f524480d0a6db56daa6be6e025549e55e026"
     }
+  ],
+  "byte-values-linux": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "byte-values-linux-20261113.tar.gz",
+      "bytes": 2994625,
+      "directory": ".research-cache/evidence/pattern-in-scope/byte-values-linux-20261113",
+      "inventory": "docs/artifacts/inventories/byte-values-linux.json",
+      "restore_format": "evidence-cache-v1"
+    }
   ]
 }
