@@ -49,6 +49,10 @@ python3 surface/tests/libraries/word-spans/values/runtime.py /tmp/vive-word-valu
 
 The runtime uses captured prebuilt Core tools and the repository's Core Lean
 toolchain. Its guard requires unchanged compiler/input/tool identities and HEAD.
-Raw reports remain separate from maintained expectations; normal-tool and
-retention follow-ups have their own producing checkpoints. These finite checks
+The separate normal-tool flow at `d8f639daf` plus its captured producer passes
+15 commands, including stale/invalid edit refusals and one informed edited
+Reference/native O3 observation. The exact edited file returns4 instead of8;
+its API is unchanged. No provider/declaration-host build is needed. Its owned
+executable is retired. Raw reports remain separate from maintained expectations;
+retention has its own checkpoint. These finite checks
 establish no performance, full deployment, native-proof or whole-agent2× result.

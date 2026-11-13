@@ -607,12 +607,12 @@
       "Broader resource/concurrency/host/native and complete deployment guarantees remain separate gates.",
       "Normal public promotion must use owned Git per-body/interface observations, preserving exact-byte association and selected Git/runtime trust; no custom normal identity algorithm."
     ],
-    "status": "Direct checked Words scalar projections #376 pass finite Source/Reference/native gate; normal tools and retention next",
-    "published_checkpoint": "1dc8d107d",
+    "status": "Direct Words values #376 implementation and normal CLI/edit/full-flow gates pass; retention and local atlas next",
+    "published_checkpoint": "d8f639daff46d8421311a4ed175c3045d3d150b8",
     "summary": "Pure Words policies read elements/counts with explicit numeric-domain conversions and existing checked span operations; no provider wrapper.",
     "next_design": "surface/PLAN.md",
-    "next": "Commit focused implementation, qualify normal CLI/context/edit workflow, retain receipts and refresh local atlas; continue useful Surface composition.",
-    "qualified_code_checkpoint": "bd6f3e6c9",
+    "next": "Retain exact #376 runtime/Source/tool receipts, refresh D145 local atlas, then implement a provider-free policy composition using the new projections.",
+    "qualified_code_checkpoint": "0534433a83757b9367205dc06d8c4828dffa35d1",
     "public_inspection_signature_context": {
       "command": "./surface/vive edit inspect FILE --entry NAME --core-library PROVIDER --context",
       "status": "implemented-signature-context-only",
@@ -1904,7 +1904,18 @@
       "retired_allocated_bytes": 786432,
       "raw_runtime": "/tmp/vive-word-values-runtime-corrected-1113",
       "raw_source": "/tmp/vive-word-values-source-1113",
-      "failures": "Initial Source harness missing record semicolon and legacy nominal refusal priority; initial runtime schema expected numeric owners_released instead of list. Corrected observers/tests only; compiler, Source and numerical literals unchanged. First adjacent command had a nonexistent module name; corrected56 pass."
+      "failures": "Initial Source harness missing record semicolon and legacy nominal refusal priority; initial runtime schema expected numeric owners_released instead of list. Corrected observers/tests only; compiler, Source and numerical literals unchanged. First adjacent command had a nonexistent module name; corrected56 pass.",
+      "normal_tools": {
+        "producing_base": "d8f639daff46d8421311a4ed175c3045d3d150b8 plus captured tools.py",
+        "commands": 15,
+        "successful_commands": 13,
+        "expected_refusals": 2,
+        "declaration_host_builds": 0,
+        "edited_Reference": 1,
+        "edited_native_O3": 1,
+        "first_attempt_exit": 0,
+        "raw": "/tmp/vive-word-values-tools-1113"
+      }
     }
   },
   "history": {
