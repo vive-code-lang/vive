@@ -17,6 +17,14 @@ Raw/nominal/unknown-member/import-value refusals and module graph bounds remain.
 Both specifications already describe these projections and existing Core len
 operations; no new grammar, ABI or contract edition is introduced by this fix.
 
+The #386 statement-condition lowering emits existing Core comparison edges
+instead of a temporary Bool join and retest. Normal operand evaluation, all
+checks, propagation and cleanup remain; public contracts, ordinary Boolean
+values, Core source/ABI and the reviewed lock are unchanged. Both references
+already specify these outcomes, so this internal lowering change retains the
+paired edition. Its independent finite behavior gate and generated-text sizes
+are distinct from application performance and Core bulk-copy admission.
+
 ## Draft147, contract158 — normal readonly view export groups
 
 S-EXPORT-002 admits provider-free normal exact Bytes/view and Words/view graphs

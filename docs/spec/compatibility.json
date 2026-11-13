@@ -5826,6 +5826,23 @@
       },
       "companion_review": "Existing bytes.len/load/store and checked helper windows, ordinary loops/scalar contracts. No Core source/operation/ABI/review-lock change.",
       "limits": "Explicit entry-rooted vendoring and bounded two-module graph; no global search/package manager, performance/native theorem or whole-agent claim."
+    },
+    "direct_statement_conditions": {
+      "rule": "Existing Bool if/while and operand semantics; internal lowering only",
+      "contract": "surface/tests/control-flow/direct-conditions/CONTRACT.md",
+      "corpus": "surface/tests/control-flow/direct-conditions/CASES.json",
+      "guide": "surface/tests/control-flow/direct-conditions/README.md",
+      "freeze": "30936c3df008994d1feb1529231e6a30de5d9b7c",
+      "status": "first actual runtime passes; all guards retained",
+      "counts": {
+        "manual_histories": 35,
+        "Reference": 70,
+        "native": 140,
+        "commands": 163,
+        "normal_CLI_emissions": 20
+      },
+      "companion_review": "Existing Core comparison edges, scalar guards and checked frames; no Core source/ABI/review-lock or public contract/edition change.",
+      "limits": "Generated text shrinks; actual speed, affine streams, successful-lap proofs, bulk-copy and whole-agent gates remain separate."
     }
   }
 }

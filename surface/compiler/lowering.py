@@ -683,6 +683,23 @@ class Emitter:
         for output, value in zip(outputs, values):
             self.emit(f'set {output} {value}', token)
 
+    def condition(self, node, env, yes, no):
+        if node.kind == 'binary' and node.value in ('==', '!=', '<', '<=', '>', '>='):
+            # Keep operand evaluation and every check on the ordinary value
+            # path. Only the intermediate Boolean and its join disappear.
+            left = self.expression(node.children[0], env)
+            right = self.expression(node.children[1], env)
+            op = node.value
+            if op in ('>', '>='):
+                left, right = right, left
+            if op == '!=':
+                yes, no = no, yes
+            instruction = {'==':'eq', '!=':'eq', '<':'lt', '<=':'le', '>':'lt', '>=':'le'}[op]
+            self.emit(f'{instruction} {left} {right} -> {yes} {no}', node.token)
+        else:
+            value = self.expression(node, env)
+            self.emit(f'eq {value} 1 -> {yes} {no}', node.token)
+
     def statements(self, statements, env, result, returned, loop=None):
         for node in statements:
             token = node.token
@@ -731,9 +748,8 @@ class Emitter:
                 return False
             elif node.kind == 'if':
                 condition, yes_body, no_body = node.children
-                value = self.expression(condition, env)
                 yes, no, done = self.label(), self.label(), self.label()
-                self.emit(f'eq {value} 1 -> {yes} {no}', token)
+                self.condition(condition, env, yes, no)
                 before = self.trap
                 self.mark(yes); a = self.statements(yes_body, env, result, returned, loop)
                 after_yes = self.trap
@@ -793,8 +809,7 @@ class Emitter:
                 before = self.trap
                 header, body, done = self.label(), self.label(), self.label()
                 self.emit(f'jump {header}'); self.mark(header)
-                condition = self.expression(node.children[0], env)
-                self.emit(f'eq {condition} 1 -> {body} {done}', token)
+                self.condition(node.children[0], env, body, done)
                 self.mark(body)
                 if self.statements(node.children[1], env, result, returned, (done, header)):
                     self.emit(f'jump {header}')
