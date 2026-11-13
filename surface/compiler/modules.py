@@ -437,7 +437,7 @@ class Graph:
             if name in visible:
                 closed(name, sum_tokens[name])
 
-        def walk(module, value):
+        def walk(module, value, fn):
             for value in syntax_nodes(value):
                 if value.kind == 'bind' and value.value is not None:
                     value.value = kind(module, value.value, value.token)
@@ -460,7 +460,11 @@ class Graph:
                     value.value = member(module, spelling, value.token, category)
                 elif value.kind == 'name' and '.' in value.value:
                     parts = value.value.split('.')
-                    if (records or any(isinstance(kind, HostType) for fn in module.functions.values()
+                    view_length = (self.source_profile is SourceProfile.READONLY_BYTES and
+                        len(parts) == 2 and parts[1] == 'len' and
+                        fn.annotations.get(parts[0]) in ('Bytes', 'Words') and
+                        fn.modes.get(parts[0]) in ('view', 'edit'))
+                    if (records or view_length or any(isinstance(kind, HostType) for fn in module.functions.values()
                                        for kind in fn.annotations.values())) and parts[0] not in module.imports:
                         # An importer need not declare a record to project a
                         # local value. Preserve ordinary import-qualified names
@@ -522,7 +526,7 @@ class Graph:
                 if public:
                     closed(fn.result, fn.token)
                 fn.params, fn.annotations = params, annotations
-                walk(module, fn.body)
+                walk(module, fn.body, fn)
                 fn.name = member(module, name, fn.token, 'function')
                 if fn.body is None:
                     bindings[fn.name] = name

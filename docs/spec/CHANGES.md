@@ -9,6 +9,14 @@ visible and outputs unpublished. Literal byte destinations add no nominal defaul
 Readonly/Words/host/raw authority and existing provider Result policy stay intact.
 Core source, operations, grammar, ABI and reviewed lock are unchanged.
 
+The #385 library composition exposed a linker defect in the already specified
+S-LIBRARY-018/019 length projections: imported Source bodies treated input.len
+as an imported value. Linking now recognizes only exact normal explicit incoming
+Bytes/Words length members before the existing checker verifies the binding.
+Raw/nominal/unknown-member/import-value refusals and module graph bounds remain.
+Both specifications already describe these projections and existing Core len
+operations; no new grammar, ABI or contract edition is introduced by this fix.
+
 ## Draft147, contract158 — normal readonly view export groups
 
 S-EXPORT-002 admits provider-free normal exact Bytes/view and Words/view graphs
