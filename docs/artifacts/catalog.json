@@ -1451,5 +1451,15 @@
       "inventory": "docs/artifacts/inventories/byte-forwarding-tools-20261113.json",
       "restore_format": "evidence-cache-v1"
     }
+  ],
+  "mutable-byte-effects": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "mutable-byte-effects-20261113.tar.gz",
+      "bytes": 3821811,
+      "directory": ".research-cache/evidence/pattern-in-scope/mutable-byte-effects-20261113",
+      "inventory": "docs/artifacts/inventories/mutable-byte-effects-20261113.json",
+      "restore_format": "evidence-cache-v1"
+    }
   ]
 }
