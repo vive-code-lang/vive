@@ -1,7 +1,7 @@
 """Experimental sharing of acyclic scalar helper bodies through typed Core calls."""
 from .model import PROFILE, HostType, OutcomeType, RecordType, fail
 from .checking import is_byte_type
-from .readonly_views import is_word_span_type, readonly_core_kind
+from .readonly_views import is_word_span_type, readonly_core_kind, is_byte_view_type
 from .lowering import Emitter, export_target
 from .byte_adapters import ByteAdapters
 
@@ -18,7 +18,7 @@ class ProcedureEmitter(Emitter):
         actuals, arguments = [], []
         # Distinct snapshots preserve left-to-right order and Core's alias rules.
         for child in node.children:
-            if is_byte_type(self.checked,child.type.root().name):
+            if is_byte_view_type(self.checked,child.type.root().name):
                 from .byte_calls import actual
                 value = actual(self,child,env)
                 actuals.append(value); arguments.append(value); continue

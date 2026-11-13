@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html" aria-current="page">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li><a href="#reading-this-specification">Reading this specification</a></li><li><a href="#implemented-scalar-development-profile">Implemented scalar development profile</a></li><li><a href="#a-complete-source-example">A complete source example</a></li><li><a href="#source-text-and-grammar">Source text and grammar</a></li><li><a href="#values-domains-and-representation">Values, domains and representation</a></li><li><a href="#bindings-expressions-and-control-flow">Bindings, expressions and control flow</a></li><li><a href="#functions-outcomes-and-failure">Functions, outcomes and failure</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#access-dependencies-and-validity">Access, dependencies and validity</a></li><li><a href="#records-sums-and-generic-code">Records, sums and generic code</a></li><li><a href="#tasks-observations-and-results">Tasks, observations and results</a></li><li><a href="#cancellation-and-quiescence">Cancellation and quiescence</a></li><li><a href="#communication-and-synchronization">Communication and synchronization</a></li><li><a href="#libraries-and-resource-protocols">Libraries and resource protocols</a></li><li><a href="#modules-effects-and-interfaces">Modules, effects and interfaces</a></li><li><a href="#host-data-and-foreign-calls">Host data and foreign calls</a></li><li><a href="#traversal-and-parallel-work">Traversal and parallel work</a></li><li><a href="#elaboration-and-admission">Elaboration and admission</a></li><li><a href="#optimization-and-observable-behavior">Optimization and observable behavior</a></li><li><a href="#deployment-and-implementation-limits">Deployment and implementation limits</a></li><li><a href="#diagnostics-and-tooling">Diagnostics and tooling</a></li><li><a href="#compilation-budgets-and-agent-cost">Compilation budgets and agent cost</a></li><li><a href="#compatibility-and-editions">Compatibility and editions</a></li><li><a href="#resource-coverage-appendix">Resource coverage appendix</a></li><li><a href="#recovered-feature-coverage-appendix">Recovered-feature coverage appendix</a></li><li><a href="#conformance-and-open-boundaries">Conformance and open boundaries</a></li></ol>
 <div class="rail-bottom"><a href="SPEC.md" download>Markdown source</a><a href="../../core/spec/SPEC.html">Companion Core spec</a><a href="../../docs/spec/README.md">Maintenance and checks</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.134 / contract 145<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/48ee9ea173ce7321427f14081b182f074b37d02d">48ee9ea</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.135 / contract 146<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/48ee9ea173ce7321427f14081b182f074b37d02d">48ee9ea</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>The <a href="../tests/host-ordering/captured/README.md">captured-root ordering composition</a> additionally replays those
 same36 stable histories using explicit leading captures:180 Reference/360 safe
 native observations. Public API is unchanged; eager root selection differs from
@@ -2932,6 +2932,42 @@ are Source/emission-only. The original indexed-refusal fixture remains frozen:
 its initializer is promoted, while later Row-as-slice misuse now refuses S_TYPE.
 This adds no parser production, Core instruction/ABI, source-review lock, general
 lexical/indexed-from-captured view, native theorem or minimum whole-agent result.</p>
+<p><a id="s-library-012"></a>
+<strong>S-LIBRARY-012 - Whole-root mutable bytes.</strong> Normal Source MAY declare
+<code>edit input:Bytes</code> for one incoming writable descriptor. The implementation MUST
+keep a distinct mutable capability; a readonly Bytes value MUST NOT satisfy it.
+The selected API/context spells <code>Bytes</code> with <code>edit</code> access and reports
+<code>scalar-0-mutable-bytes</code>. Existing readonly types, APIs and fingerprints remain
+unchanged. An ordinary declared domain named Bytes remains an ordinary domain.</p>
+<p>This bounded profile admits one standalone module, scalar domains/Bool/copyable
+outcomes and acyclic helpers/control flow, including checked count iteration.
+Every byte formal MUST name its whole explicit edit root, at most one per
+function. Mutable windows, imports/forwarders, implicit readonly reborrows,
+multiple roots and host/Words/resource/record mixtures remain unsupported.
+Descriptors MUST NOT become locals, values, returned fields or escaping results.
+Both original graph admission and subsequent checking inspect unused declarations.
+Raw/internal controls receive no writable capability.</p>
+<p>Private Core leaves require one explicit checked provider and a closed Ok/Err
+scalar outcome contract. The actual formal MUST be exactly <code>mutbytes</code>, occupied
+and retained on both ordinary exits, with the declared scalar formals/results.
+A compatible-looking readonly carrier or incomplete retention contract MUST NOT
+bind. Ordinary Source bodies may return their existing scalar/copyable outcomes;
+this adds no function values, allocator, Core instruction or mandatory runtime.</p>
+<p>Calls preserve left-to-right evaluation, descriptor identity/extent and actual
+byte effects. A checked Core byte store validates index/value before writing;
+a provider that writes and then refuses still leaves that write visible. Later
+Source domain/arithmetic traps preserve earlier writes while publishing no result
+words. Ordinary Err is distinct from trap and retains its exact error, including
+zero. Builtin Result keeps its existing Ok0/Err1 transport; named sums retain
+their declaration-order tags. Neither ordinary refusal nor failed result
+publication implies rollback.</p>
+<p>Emission uses Core's existing mutable byte carrier and writable pointer/count
+export. Core's selected range/alias checks apply before effects; an empty extent
+may share storage where the host contract permits it. Native C, providers and the
+host/compiler boundary remain trusted. The <a href="../tests/libraries/mutable-bytes/README.md">finite mutable-byte gate</a>
+separates original/informed transport, byte behavior, native-only misuse and
+normal tool histories. It establishes no general resource/async/native proof,
+performance/deployment result or whole-agent token gate.</p>
 <p><a id="s-catalog-001"></a>
 <strong>S-CATALOG-001 - Private checked host projection groups.</strong> The bounded normal
 Source trial admits a private group of exact provider procedure names and an

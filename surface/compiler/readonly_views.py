@@ -1,5 +1,5 @@
 """Source identity and exact Core carriers for synchronous incoming views."""
-from .model import HostCaptureType, HostType, Type, fail
+from .model import HostCaptureType, HostType, MutableBytesType, Type, fail
 from .profiles import SourceProfile
 
 
@@ -11,12 +11,24 @@ def is_byte_type(checked, kind):
     return checked.library is not None and checked.library.experimental_byte_views
 
 
+def is_mutable_byte_type(checked, kind):
+    return (isinstance(kind, MutableBytesType) and
+            checked.source_profile is SourceProfile.READONLY_BYTES and is_byte_type(checked, 'Bytes'))
+
+
+def is_byte_view_type(checked, kind):
+    return is_byte_type(checked, kind) or is_mutable_byte_type(checked, kind)
+
+
 def is_word_span_type(checked, kind):
     return (kind == 'Words' and checked.source_profile is SourceProfile.READONLY_BYTES and
             not any(kind in table for table in (checked.domains, checked.sums, checked.resources, getattr(checked, 'records', {}))))
 
 
 def readonly_core_kind(checked, kind):
+    # Historical carrier helper: physical borrowing does not imply read access.
+    if is_mutable_byte_type(checked, kind):
+        return 'mutbytes'
     if isinstance(kind, HostCaptureType):
         return kind.core
     if isinstance(kind, HostType):

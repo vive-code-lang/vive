@@ -44,6 +44,16 @@ class HostType:
 
 
 @dataclass(frozen=True)
+class MutableBytesType:
+    """Whole incoming writable descriptor; never interchangeable with bytes."""
+    def api(self):
+        return 'Bytes'
+
+    def __str__(self):
+        return 'Bytes'
+
+
+@dataclass(frozen=True)
 class HostCaptureType:
     """Internal function-local descriptor, never an incoming host argument."""
     kind: str

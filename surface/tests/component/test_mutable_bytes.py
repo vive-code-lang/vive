@@ -53,7 +53,7 @@ class MutableBytes(unittest.TestCase):
   self.assertEqual(rows['F01-zero-count-skips-store']['inputs'],[0,256]);self.assertEqual(rows['F03-OOB-fill-retains-prefix']['final_hex'],'0909')
  def test_informed_Result_transport_uses_existing_Ok_then_Err_contract(self):
   transport=json.loads((HERE/'TRANSPORT.json').read_text());self.assertEqual(transport['tags'],{'Ok':0,'Err':1})
-  self.assertEqual([name for name,_ in ResultType('Byte','Code').variants],['Ok','Err'])
+  self.assertEqual([name for name,_ in ResultType('Byte','Code').variants()],['Ok','Err'])
   mapped={}
   for row in self.cases['original_rows']+self.cases['additive_fill_rows']:
    mapped[row['id']]=[] if row['expected']['status']=='trap' else [transport['tags'][row['expected']['reply']],row['expected']['value']]

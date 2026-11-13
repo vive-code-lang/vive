@@ -1,5 +1,18 @@
 # Specification changes
 
+## Draft135, contract146 — whole-root mutable byte capability
+
+S-LIBRARY-012 admits one explicit edit Bytes root with a distinct internal
+capability and exact checked retained mutbytes provider binding. Readonly views
+remain distinct; whole-graph exclusions, nonescape, ordered effects and existing
+Result publication remain. Failed stores, write-then-refuse and later Source
+traps retain their separate effects. The initial corpus transport forecast was
+corrected to the pre-existing Result Ok0/Err1 contract; originals and disqualified
+wrong-tag controls remain retained. Core already supplies these operations and
+host range guards; source, ABI, grammar and reviewed lock remain unchanged on the
+Core side. Runtime behavior, native-only interval cases and public tools stay
+separate; no broader traversal/async/proof/performance claim follows.
+
 ## Draft134, contract145 — static byte-library forwarding
 
 S-MODULE-004 extends existing declarations within the S-MODULE-006 Bytes/count

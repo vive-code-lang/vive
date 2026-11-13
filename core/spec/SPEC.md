@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.134 / contract 145.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.135 / contract 146.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 The [captured-root ordering composition](../../surface/tests/host-ordering/captured/README.md) additionally replays those
@@ -188,6 +188,16 @@ observation executables. Existing Core observation JSON, staged outcomes and
 ABI remain unchanged. Core's C size/speed selection and constant-data budget are
 separate compiler concerns; finite scalar artifact measurements do not qualify
 CRC table selection or full deployment. See the [size study](../../surface/tests/build/size/README.md).
+
+Surface S-LIBRARY-012 separately admits one explicit whole mutable byte root.
+Its distinct capability binds only an exact retained mutbytes formal and emits
+existing checked procedures/adapters. Mutable descriptors, scalar outcome guards,
+ordered effects and result staging use Core's existing semantics and host range
+checks. A write followed by refusal or a later Source trap is not rolled back.
+Builtin Result retains Ok0/Err1; Source syntax/profile admission and provider
+binding are separate obligations. This Source connector changes no Core source,
+ABI, reviewed lock or native theorem. Its [finite study](../../surface/tests/libraries/mutable-bytes/README.md)
+separates byte effects from native-only interval cases and normal tools.
 
 Surface S-MODULE-006 reuses existing checked byte helpers across a bounded
 Source client/library graph. Canonical domains/outcomes, private provider

@@ -252,6 +252,24 @@ class CoreLibrary:
             raise ValueError('structured word payloads require zero to three fields per exit')
         return self._bind_outcomes(proc, parameters, success_count, error_count, (view['name'],))
 
+    def bind_mutable_byte_outcome(self, name, parameters, mutable_input, success_count, error_count):
+        """An exact retained writable descriptor, never a readonly grant."""
+        if not self.source_byte_bindings:
+            raise ValueError('mutable bytes require normal Source provider bindings')
+        proc = self.procedure(name)
+        views = [formal for formal in proc['formals'] if formal['ty'] != {'kind': 'word'}]
+        if len(views) != 1:
+            raise ValueError(f'{name}: requires exactly one mutable byte input')
+        view, = views
+        if (view['name'] != mutable_input or view['ty'] != {'kind': 'mutbytes'} or borrowed(view) or
+                any(view[edge] is not True for edge in ('entry', 'ok', 'err'))):
+            raise ValueError(f'{name}: mutable byte input must retain its exact root on both exits')
+        if not all(type(n) is int and 0 <= n <= 3 for n in (success_count, error_count)):
+            raise ValueError('structured word payloads require zero to three fields per exit')
+        plan = self._bind_outcomes(proc, parameters, success_count, error_count, (view['name'],))
+        return replace(plan, readonly_types=((view['name'], 'mutbytes'),))
+
+
     def bind_word_span_outcome(self, name, parameters, readonly_input, success_count, error_count):
         """Bind one exact retained span; byte flags confer no span authority.
 

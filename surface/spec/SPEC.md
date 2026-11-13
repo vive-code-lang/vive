@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.134 / contract 145.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.135 / contract 146.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 The [captured-root ordering composition](../tests/host-ordering/captured/README.md) additionally replays those
@@ -3474,6 +3474,47 @@ are Source/emission-only. The original indexed-refusal fixture remains frozen:
 its initializer is promoted, while later Row-as-slice misuse now refuses S_TYPE.
 This adds no parser production, Core instruction/ABI, source-review lock, general
 lexical/indexed-from-captured view, native theorem or minimum whole-agent result.
+
+<a id="s-library-012"></a>
+**S-LIBRARY-012 - Whole-root mutable bytes.** Normal Source MAY declare
+`edit input:Bytes` for one incoming writable descriptor. The implementation MUST
+keep a distinct mutable capability; a readonly Bytes value MUST NOT satisfy it.
+The selected API/context spells `Bytes` with `edit` access and reports
+`scalar-0-mutable-bytes`. Existing readonly types, APIs and fingerprints remain
+unchanged. An ordinary declared domain named Bytes remains an ordinary domain.
+
+This bounded profile admits one standalone module, scalar domains/Bool/copyable
+outcomes and acyclic helpers/control flow, including checked count iteration.
+Every byte formal MUST name its whole explicit edit root, at most one per
+function. Mutable windows, imports/forwarders, implicit readonly reborrows,
+multiple roots and host/Words/resource/record mixtures remain unsupported.
+Descriptors MUST NOT become locals, values, returned fields or escaping results.
+Both original graph admission and subsequent checking inspect unused declarations.
+Raw/internal controls receive no writable capability.
+
+Private Core leaves require one explicit checked provider and a closed Ok/Err
+scalar outcome contract. The actual formal MUST be exactly `mutbytes`, occupied
+and retained on both ordinary exits, with the declared scalar formals/results.
+A compatible-looking readonly carrier or incomplete retention contract MUST NOT
+bind. Ordinary Source bodies may return their existing scalar/copyable outcomes;
+this adds no function values, allocator, Core instruction or mandatory runtime.
+
+Calls preserve left-to-right evaluation, descriptor identity/extent and actual
+byte effects. A checked Core byte store validates index/value before writing;
+a provider that writes and then refuses still leaves that write visible. Later
+Source domain/arithmetic traps preserve earlier writes while publishing no result
+words. Ordinary Err is distinct from trap and retains its exact error, including
+zero. Builtin Result keeps its existing Ok0/Err1 transport; named sums retain
+their declaration-order tags. Neither ordinary refusal nor failed result
+publication implies rollback.
+
+Emission uses Core's existing mutable byte carrier and writable pointer/count
+export. Core's selected range/alias checks apply before effects; an empty extent
+may share storage where the host contract permits it. Native C, providers and the
+host/compiler boundary remain trusted. The [finite mutable-byte gate](../tests/libraries/mutable-bytes/README.md)
+separates original/informed transport, byte behavior, native-only misuse and
+normal tool histories. It establishes no general resource/async/native proof,
+performance/deployment result or whole-agent token gate.
 
 <a id="s-catalog-001"></a>
 **S-CATALOG-001 - Private checked host projection groups.** The bounded normal

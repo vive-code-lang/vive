@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.134",
+  "edition": "0.1-draft.135",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 145,
+  "contract_revision": 146,
   "core_reviewed_commit": "48ee9ea173ce7321427f14081b182f074b37d02d",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -5463,6 +5463,25 @@
       },
       "checks": "8 original plus1 informed Source methods normal/-O;16 adjacent,48 old forwarding/count and81units normally",
       "runtime": "Explicit48/96, static48/96, separateCoreprefix6/12. CRC16+2 reuse and six prefix rows distinct. Captured tools; first host-refresh/cancellation and output-base failure retained."
+    },
+    "mutable_byte_inputs": {
+      "rule": "S-LIBRARY-012",
+      "contract": "surface/tests/libraries/mutable-bytes/CONTRACT.md",
+      "corpus": "surface/tests/libraries/mutable-bytes/CASES.json",
+      "transport": "surface/tests/libraries/mutable-bytes/TRANSPORT.json",
+      "guide": "surface/tests/libraries/mutable-bytes/README.md",
+      "freeze": "7338a80d0",
+      "transport_freeze": "6a6460b5d",
+      "status": "implemented; finite Source/Core/Reference/native pass; public tools separate",
+      "counts": {
+        "reference": 57,
+        "native_behavior": 114,
+        "native_only_intervals": 24,
+        "retired_binaries": 72
+      },
+      "controls": "Original16 effects/additivefill3; published Result0/1 transport, disqualified original wrong-tag campaign retained separately; no semantic answer or language ABI change",
+      "companion_review": "Existing Core mutbytes/retained calls/load/store/writable C pointer-count/result range guards; no Core source/ABI/grammar/review-lock change",
+      "limits": "One standalone whole root; no windows/imports/reborrows/host/Words/resources/records; no rollback/native theorem/performance/deployment/whole-agent claim"
     }
   }
 }

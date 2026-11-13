@@ -2,7 +2,7 @@
 import re
 
 from .checking import is_byte_type
-from .readonly_views import is_readonly_type, is_word_span_type, readonly_core_kind
+from .readonly_views import is_readonly_type, is_word_span_type, readonly_core_kind, is_byte_view_type
 from .core_calls import OutcomeCall, OwnerCall, VariantCall
 from .byte_adapters import ByteAdapters
 from . import variant_values
@@ -324,7 +324,7 @@ class Emitter:
     def call(self, node, env, result):
         args = []
         for child in node.children:
-            if is_byte_type(self.checked,child.type.root().name):
+            if is_byte_view_type(self.checked,child.type.root().name):
                 from .byte_calls import actual
                 args.append(actual(self,child,env));continue
             if is_word_span_type(self.checked, child.type.root().name) or isinstance(child.type.root().name, HostType):

@@ -3,13 +3,13 @@ from dataclasses import replace
 import hashlib
 import json
 
-from .model import (Binding, HostCaptureType, HostType, MAX_NUMERIC, OutcomeType, PROFILE, ResultType,
+from .model import (Binding, HostCaptureType, HostType, MAX_NUMERIC, MutableBytesType, OutcomeType, PROFILE, ResultType,
                     RecordType, SumType, Token, Type, fail, unify)
 from .core_calls import OwnerCall
 from .parser import Parser
 from .profiles import SourceProfile
 from .readonly_views import (is_byte_type, is_word_span_type, is_readonly_type,
-                             prepare_word_spans, word_span_argument)
+                             prepare_word_spans, word_span_argument, is_mutable_byte_type)
 
 
 class Checked:
@@ -87,6 +87,8 @@ class Checked:
             for group in groups:
                 if group.public is None:
                     fail('S_RESOURCE', 'consuming helpers require complete parsed visibility', taking[0].token)
+        from .byte_calls import preflight as preflight_bytes
+        preflight_bytes(((functions, parser, domains),), source_profile)
         count_resources = preflight_counts(groups, source_profile)
         from .projection_catalog import expand as expand_projections
         expand_projections(parser, functions, library)
@@ -197,7 +199,9 @@ class Checked:
             for param, kind in fn.params:
                 mode = fn.modes.get(param.text)
                 annotation = fn.annotations.get(param.text)
-                if is_readonly_type(self, annotation):
+                if is_byte_type(self, annotation) and mode == 'edit':
+                    fn.parameter_types.append(Type(MutableBytesType()))
+                elif is_readonly_type(self, annotation):
                     if mode != 'view':
                         fail('S_VIEW','read-only roots require explicit view access',param)
                     fn.parameter_types.append(Type(annotation))
@@ -255,6 +259,16 @@ class Checked:
                 try:
                     parameters = [token.text for token, _ in fn.params]
                     instance = self.core_instances.get(fn.name)
+                    mutable_inputs = [token.text for (token, _), kind in zip(fn.params, fn.parameter_types)
+                                      if is_mutable_byte_type(self, kind.root().name)]
+                    if mutable_inputs:
+                        if (owners or instance or len(mutable_inputs) != 1 or
+                                set(dict(fn.result.variants())) != {'Ok', 'Err'}):
+                            fail('S_LIBRARY', 'mutable byte bindings require an exact private scalar outcome', fn.token)
+                        counts = tuple(len(fn.result.payloads(tag)) for tag in ('Ok', 'Err'))
+                        self.externals[fn.name] = library.bind_mutable_byte_outcome(
+                            fn.name, parameters, mutable_inputs[0], *counts)
+                        continue
                     if fn.name in self.variant_providers:
                         if owners or any(is_readonly_type(self,k.root().name) for k in fn.parameter_types):
                             fail('S_LIBRARY', 'nominal variant calls take retained scalar inputs', fn.token)
@@ -389,6 +403,9 @@ class Checked:
                 if isinstance(kind.root().name, HostType) and (
                         fn.annotations.get(token.text) != kind.root().name or fn.modes.get(token.text) != 'view'):
                     fail('S_SIGNATURE', 'host inputs require an explicit host type and view signature', token)
+                if is_mutable_byte_type(self, kind.root().name) and (
+                        fn.annotations.get(token.text) != 'Bytes' or fn.modes.get(token.text) != 'edit'):
+                    fail('S_VIEW', 'mutable roots require an explicit Bytes/edit signature', token)
                 if is_byte_type(self,kind.root().name) and (fn.annotations.get(token.text)!='Bytes' or fn.modes.get(token.text)!='view'):
                     fail('S_VIEW','byte roots require an explicit Bytes/view signature',token)
                 if is_word_span_type(self,kind.root().name) and (fn.annotations.get(token.text)!='Words' or fn.modes.get(token.text)!='view'):
@@ -697,6 +714,9 @@ class Checked:
                 argument(self, arg, expected, scopes)
             elif isinstance(expected, OutcomeType):
                 self.result_value(arg, scopes, expected)
+            elif is_mutable_byte_type(self, expected):
+                from .byte_calls import argument
+                argument(self, arg, fn, scopes, mutable=True)
             elif is_byte_type(self,expected):
                 from .byte_calls import argument
                 argument(self,arg,fn,scopes)
@@ -998,6 +1018,8 @@ class Checked:
 
     def interface_profile(self, functions):
         functions = tuple(functions)
+        if any(is_mutable_byte_type(self, kind.root().name) for fn in functions for kind in fn.parameter_types):
+            return 'scalar-0-mutable-bytes'
         if any(isinstance(kind.root().name, HostType) for fn in functions for kind in fn.parameter_types):
             return 'scalar-0-readonly-host'
         if any(is_word_span_type(self, kind.root().name) for fn in functions for kind in fn.parameter_types):
@@ -1061,7 +1083,7 @@ class Checked:
         domains = {**domains, **{name: self.domains[name] for name in record_domains}}
         contract = {'profile': self.interface_profile(functions.values()), 'module': self.module,
                     'domains': {n: list(v) for n, v in sorted(domains.items())},
-                    'functions': {n: {'parameters': [[t.text, k.root().name.api() if isinstance(k.root().name, (OutcomeType, HostType, RecordType)) else k.root().name]
+                    'functions': {n: {'parameters': [[t.text, k.root().name.api() if isinstance(k.root().name, (OutcomeType, HostType, RecordType, MutableBytesType)) else k.root().name]
                                                       for (t, _), k in zip(f.params, f.parameter_types)],
                                       'result': f.result.api() if isinstance(f.result, (OutcomeType, RecordType)) else f.result}
                                   for n, f in sorted(functions.items())}}

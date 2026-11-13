@@ -211,6 +211,9 @@ class Graph:
                 if fn.body is None and any(
                         record_outcome(module, kind) for kind in (*fn.annotations.values(), fn.result)):
                     fail('S_UNSUPPORTED', 'record-bearing outcomes require Source helper bodies', fn.token)
+        from .byte_calls import preflight as preflight_bytes
+        preflight_bytes(((module.functions, module.parser, module.domains)
+                         for module in self.modules.values()), self.source_profile)
         from .count_iteration import parsed_group, preflight as preflight_counts
         count_resources = preflight_counts((parsed_group(module.functions, module.domains, module.parser, module=module.name,
                             aliases=tuple((alias, child.name) for alias, child in module.imports.items()))
