@@ -1,0 +1,110 @@
+{
+  "header": {
+    "profile": "scalar-0-readonly-bytes",
+    "module": "borrowed_header_candidate",
+    "domains": {
+      "Span": [
+        2,
+        2147483647
+      ],
+      "Payload": [
+        0,
+        2147483647
+      ],
+      "Kind": [
+        0,
+        15
+      ]
+    },
+    "functions": {
+      "header": {
+        "parameters": [
+          [
+            "input",
+            "Bytes"
+          ]
+        ],
+        "result": "Header",
+        "access": {
+          "input": "view"
+        }
+      }
+    },
+    "sums": {
+      "Header": [
+        [
+          "Err",
+          []
+        ],
+        [
+          "Ok",
+          [
+            "Span",
+            "Payload",
+            "Kind"
+          ]
+        ]
+      ]
+    }
+  },
+  "window": {
+    "profile": "scalar-0-readonly-bytes",
+    "module": "borrowed_header_candidate",
+    "domains": {
+      "Span": [
+        2,
+        2147483647
+      ],
+      "Payload": [
+        0,
+        2147483647
+      ],
+      "Kind": [
+        0,
+        15
+      ],
+      "Index": [
+        0,
+        4294967295
+      ]
+    },
+    "functions": {
+      "window": {
+        "parameters": [
+          [
+            "input",
+            "Bytes"
+          ],
+          [
+            "first",
+            "Index"
+          ],
+          [
+            "last",
+            "Index"
+          ]
+        ],
+        "result": "Header",
+        "access": {
+          "input": "view"
+        }
+      }
+    },
+    "sums": {
+      "Header": [
+        [
+          "Err",
+          []
+        ],
+        [
+          "Ok",
+          [
+            "Span",
+            "Payload",
+            "Kind"
+          ]
+        ]
+      ]
+    }
+  }
+}
