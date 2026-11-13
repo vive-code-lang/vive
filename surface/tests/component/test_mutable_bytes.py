@@ -6,6 +6,7 @@ from pathlib import Path
 from unittest.mock import patch
 from surface.compiler.core_calls import CoreLibrary
 from surface.compiler.frontend import Diagnostic,Emitter
+from surface.compiler.model import ResultType
 from surface.compiler.modules import load
 from surface.compiler.profiles import SourceProfile
 from surface.compiler.shared import emit_shared
@@ -42,6 +43,7 @@ class MutableBytes(unittest.TestCase):
    yield load(root/'source.vive',library,**options)
  def emit(self,value,entry,style):return Emitter(value).program_export(entry) if style=='inline' else emit_shared(value,entry)
  def test_independent_original_and_additive_effect_histories_stay_distinct(self):
+  # These original words preserve the initial, disqualified transport forecast.
   original=self.cases['original_rows'];fill=self.cases['additive_fill_rows'];self.assertEqual(len(original),16);self.assertEqual(len(fill),3);self.assertEqual(len(self.cases['native_only']),4)
   rows={r['id']:r for r in original+fill};self.assertEqual(len(rows),19)
   self.assertEqual(rows['M08-nested-write-order']['expected_words'],[1,507]);self.assertEqual(rows['M08-nested-write-order']['final_hex'],'07cc')
@@ -49,6 +51,14 @@ class MutableBytes(unittest.TestCase):
   for identity in ['M14-write-before-later-Source-trap','M16-write-before-invalid-read-payload']:
    self.assertEqual(rows[identity]['expected_words'],[]);self.assertEqual(rows[identity]['final_hex'],'0009')
   self.assertEqual(rows['F01-zero-count-skips-store']['inputs'],[0,256]);self.assertEqual(rows['F03-OOB-fill-retains-prefix']['final_hex'],'0909')
+ def test_informed_Result_transport_uses_existing_Ok_then_Err_contract(self):
+  transport=json.loads((HERE/'TRANSPORT.json').read_text());self.assertEqual(transport['tags'],{'Ok':0,'Err':1})
+  self.assertEqual([name for name,_ in ResultType('Byte','Code').variants],['Ok','Err'])
+  mapped={}
+  for row in self.cases['original_rows']+self.cases['additive_fill_rows']:
+   mapped[row['id']]=[] if row['expected']['status']=='trap' else [transport['tags'][row['expected']['reply']],row['expected']['value']]
+  self.assertEqual(mapped['M01-empty-length'],[0,0]);self.assertEqual(mapped['M12-write-then-Err0'],[1,0]);self.assertEqual(mapped['M11-write-then-Err19'],[1,19]);self.assertEqual(mapped['F03-OOB-fill-retains-prefix'],[1,7])
+  self.assertEqual(transport['native_empty_words'],[0,0])
  def test_normal_public_APIs_are_exact_and_have_edit_access(self):
   with self.checked() as value:
    self.assertFalse(value.resources)
@@ -89,7 +99,8 @@ class MutableBytes(unittest.TestCase):
  def test_raw_profile_grants_no_mutable_capability(self):
   with self.assertRaises(Diagnostic) as caught:
    with self.checked(profile=SourceProfile.CONTROL):pass
-  self.assertEqual(caught.exception.code,self.cases['raw_profile']['proposed_code'])
+  self.assertEqual(self.cases['raw_profile']['proposed_code'],'S_UNSUPPORTED')
+  self.assertEqual(caught.exception.code,'S_VIEW')
  def test_ordinary_Bytes_domain_and_old_readonly_API_remain_unchanged(self):
   row=self.cases['scalar_Bytes_control']
   with self.checked({'source.vive':row['source']}) as value:

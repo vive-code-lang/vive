@@ -1,0 +1,185 @@
+import provider.vive
+
+proc core_length in input:mutbytes  tag?:word payload?:word ok input tag payload err input
+  locals result:word
+  call byte_length input result else refused
+  le result 4294967295 else bad_result
+  set tag 0
+  move result payload
+  return ok
+refused:
+  le result 31 else bad_result
+  set tag 1
+  move result payload
+  return ok
+bad_result:
+  drop result
+trap:
+  return err
+end
+
+proc core_load in input:mutbytes val index:word tag?:word payload?:word ok input index tag payload err input index
+  locals result:word
+  le index 4294967295 else trap
+  call load_byte input index result else refused
+  le result 255 else bad_result
+  set tag 0
+  move result payload
+  return ok
+refused:
+  le result 31 else bad_result
+  set tag 1
+  move result payload
+  return ok
+bad_result:
+  drop result
+trap:
+  return err
+end
+
+proc core_store in input:mutbytes val index:word val value:word tag?:word payload?:word ok input index value tag payload err input index value
+  locals result:word
+  le index 4294967295 else trap
+  le value 511 else trap
+  call store_byte input index value result else refused
+  le result 255 else bad_result
+  set tag 0
+  move result payload
+  return ok
+refused:
+  le result 31 else bad_result
+  set tag 1
+  move result payload
+  return ok
+bad_result:
+  drop result
+trap:
+  return err
+end
+
+proc core_refuse in input:mutbytes val index:word val value:word tag?:word payload?:word ok input index value tag payload err input index value
+  locals result:word
+  le index 4294967295 else trap
+  le value 511 else trap
+  call write_then_refuse input index value result else refused
+  le result 255 else bad_result
+  set tag 0
+  move result payload
+  return ok
+refused:
+  le result 31 else bad_result
+  set tag 1
+  move result payload
+  return ok
+bad_result:
+  drop result
+trap:
+  return err
+end
+
+proc core_ordered in input:mutbytes val a:word val b:word tag?:word payload?:word ok input a b tag payload err input a b
+  locals left:word right:word
+  le a 511 else trap
+  le b 511 else trap
+  call store_byte input 0 a left else refused_left
+  le left 255 else bad_left
+  call store_byte input 0 b right else refused_right
+  le right 255 else bad_both
+  mul payload left 100
+  add payload payload right
+  drop left
+  drop right
+  set tag 0
+  return ok
+refused_right:
+  drop left
+  le right 31 else bad_right
+  set tag 1
+  move right payload
+  return ok
+refused_left:
+  le left 31 else bad_left
+  set tag 1
+  move left payload
+  return ok
+bad_both:
+  drop left
+bad_right:
+  drop right
+  jump trap
+bad_left:
+  drop left
+trap:
+  return err
+end
+
+proc core_later in input:mutbytes val index:word val value:word val guard:word tag?:word payload?:word ok input index value guard tag payload err input index value guard
+  locals stored:word loaded:word
+  le index 4294967295 else trap
+  le value 511 else trap
+  le guard 15 else trap
+  call store_byte input index value stored else refused_store
+  le stored 255 else bad_store
+  call load_byte input index loaded else refused_read
+  le loaded 255 else bad_both
+  le guard 7 else bad_both
+  mul payload stored 100
+  add payload payload loaded
+  add payload payload guard
+  drop stored
+  drop loaded
+  set tag 0
+  return ok
+refused_read:
+  drop stored
+  le loaded 31 else bad_read
+  set tag 1
+  move loaded payload
+  return ok
+refused_store:
+  le stored 31 else bad_store
+  set tag 1
+  move stored payload
+  return ok
+bad_both:
+  drop stored
+bad_read:
+  drop loaded
+  jump trap
+bad_store:
+  drop stored
+trap:
+  return err
+end
+
+# A separate additive loop control, without transactional length preflight.
+proc core_fill in input:mutbytes val count:word val value:word tag?:word payload?:word ok input count value tag payload err input count value
+  locals index:word result:word
+  le count 4294967295 else trap
+  le value 511 else trap
+  set index 0
+loop:
+  lt index count else done
+  call store_byte input index value result else refused
+  le result 255 else bad_result
+  drop result
+  add index index 1
+  jump loop
+done:
+  drop index
+  set tag 0
+  set payload count
+  return ok
+refused:
+  drop index
+  le result 31 else bad_result_only
+  set tag 1
+  move result payload
+  return ok
+bad_result:
+  drop index
+bad_result_only:
+  drop result
+trap:
+  return err
+end

@@ -1,0 +1,27 @@
+{
+  "schema": "mutable-bytes-result-transport/1",
+  "classification": "informed transport correction after first Source comparison; pre-existing Result ABI, no language change",
+  "original_freeze": "7338a80d0",
+  "original_controls": "b9f2e58e1:surface/tests/libraries/mutable-bytes/controls.vive",
+  "tags": {
+    "Ok": 0,
+    "Err": 1
+  },
+  "controls": "controls-result.vive",
+  "native_empty_words": [
+    0,
+    0
+  ],
+  "projection": "For ordinary rows set expected_words[0] from semantic expected.reply only; keep payload, final bytes and trap empty outputs unchanged. Original CASES stays byte-identical.",
+  "native_empty_ids": [
+    "N03-empty-view-shares-result-address",
+    "N04-empty-null-view"
+  ],
+  "citations": [
+    "surface/spec/SPEC.md:70",
+    "surface/tests/results/README.md:5",
+    "surface/tests/results/local_holdouts.json:4",
+    "surface/tests/results/local_holdouts.json:10"
+  ],
+  "disqualified": "Original Core19Ref/38native plus8native-only campaign matched wrong tags; not a positive Result ABI integration baseline. Preserve separately, never aggregate into corrected conformance."
+}
