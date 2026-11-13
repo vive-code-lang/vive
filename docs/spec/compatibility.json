@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.144",
+  "edition": "0.1-draft.145",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 155,
+  "contract_revision": 156,
   "core_reviewed_commit": "48ee9ea173ce7321427f14081b182f074b37d02d",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -5668,7 +5668,33 @@
         "unique_reused_helper_rows": 11,
         "new_Core_baseline_runs": 0,
         "new_numerical_holdouts": 0
-      }
+      },
+      "normal_tools": {
+        "histories": 5,
+        "CLI_commands": 21,
+        "declaration_host_requests": 19,
+        "target_replays": 0
+      },
+      "retention_group": "word-window-alias-effects",
+      "restored_members": 1167,
+      "evidence": "surface/tests/libraries/word-spans/window-forwarding/EVIDENCE.md"
+    },
+    "word_values": {
+      "rule": "S-LIBRARY-018",
+      "contract": "surface/tests/libraries/word-spans/values/CONTRACT.md",
+      "corpus": "surface/tests/libraries/word-spans/values/CASES.json",
+      "source": "surface/tests/libraries/word-spans/values/source.vive",
+      "freeze": "40aad2282e93c75a9c0011d88788877b7648bc6f",
+      "status": "implemented; finite Source and actual generated Core/Reference/native gate passes; normal tools/evidence next",
+      "scope": "Exact incoming builtin Words/view scalar projections with explicit numeric-domain conversions; direct literal or independently typed numeric positions; existing helper windows.",
+      "companion_review": "Existing span.load/span.len, scalar guards and checked helper frames; no Core source, grammar, ABI or reviewed-lock change.",
+      "limits": "24 original manual literal histories; no implicit numeric default, element-domain promise, mutable/escaping view, graph widening, performance/native theorem or whole-agent claim.",
+      "counts": {
+        "reference": 48,
+        "native": 96,
+        "original_manual_histories": 24
+      },
+      "runtime_base": "91cedb13be1e2a033954fc886186c227c1b20b06 plus captured compiler snapshot"
     }
   }
 }

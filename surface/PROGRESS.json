@@ -234,8 +234,8 @@
     "new_evidence_scope": "Finite standalone and callable scalar reference/native conformance; no new theorem, agent-token or deployment-win claim"
   },
   "specifications": {
-    "edition": "0.1-draft.144",
-    "contract_revision": 155,
+    "edition": "0.1-draft.145",
+    "contract_revision": 156,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
@@ -579,8 +579,8 @@
     "continue_after_checkpoint": true,
     "paths": [
       "surface/compiler/",
-      "surface/tests/libraries/word-spans/window-forwarding/",
-      "surface/tests/component/test_word_span_window_forwarding.py",
+      "surface/tests/libraries/word-spans/values/",
+      "surface/tests/component/test_word_values.py",
       "surface/spec/",
       "core/spec/",
       "docs/spec/",
@@ -607,11 +607,11 @@
       "Broader resource/concurrency/host/native and complete deployment guarantees remain separate gates.",
       "Normal public promotion must use owned Git per-body/interface observations, preserving exact-byte association and selected Git/runtime trust; no custom normal identity algorithm."
     ],
-    "status": "Words window aliases #375 fully retained; Root separately implements frozen direct Words values #376",
-    "published_checkpoint": "40aad2282e93c75a9c0011d88788877b7648bc6f",
-    "summary": "Readonly helper frames preserve nested windows, argument order, parent reuse and copyable output widths without new Core operations.",
+    "status": "Direct checked Words scalar projections #376 pass finite Source/Reference/native gate; normal tools and retention next",
+    "published_checkpoint": "1dc8d107d",
+    "summary": "Pure Words policies read elements/counts with explicit numeric-domain conversions and existing checked span operations; no provider wrapper.",
     "next_design": "surface/PLAN.md",
-    "next": "Refresh local atlas after #376 stable implementation. Root owns explicit direct Words values; preserve #375 immutable evidence and exact earlier adoption/reuse.",
+    "next": "Commit focused implementation, qualify normal CLI/context/edit workflow, retain receipts and refresh local atlas; continue useful Surface composition.",
     "qualified_code_checkpoint": "bd6f3e6c9",
     "public_inspection_signature_context": {
       "command": "./surface/vive edit inspect FILE --entry NAME --core-library PROVIDER --context",
@@ -1894,8 +1894,17 @@
       "freeze": "40aad2282",
       "contract": "surface/tests/libraries/word-spans/values/CONTRACT.md",
       "manual_literal_histories": 24,
-      "status": "candidate Source/inputs frozen unrun; Root owns independent next implementation",
-      "limits": "Explicit D(input[index])/D(input.len), exact incoming root and existing helpers only; no implicit domain or stored/escaping/mutable view grant"
+      "status": "implemented; 7 focused Source methods normal/-O,56 adjacent and81 unit normal pass;48 Reference/96 native O0/O3 pass",
+      "limits": "Explicit D(input[index])/D(input.len), exact incoming root and existing helpers only; no implicit domain or stored/escaping/mutable view grant",
+      "runtime_base": "91cedb13be1e2a033954fc886186c227c1b20b06 plus captured compiler snapshot",
+      "reference": 48,
+      "native": 96,
+      "retired_executables": 48,
+      "retired_logical_bytes": 754112,
+      "retired_allocated_bytes": 786432,
+      "raw_runtime": "/tmp/vive-word-values-runtime-corrected-1113",
+      "raw_source": "/tmp/vive-word-values-source-1113",
+      "failures": "Initial Source harness missing record semicolon and legacy nominal refusal priority; initial runtime schema expected numeric owners_released instead of list. Corrected observers/tests only; compiler, Source and numerical literals unchanged. First adjacent command had a nonexistent module name; corrected56 pass."
     }
   },
   "history": {

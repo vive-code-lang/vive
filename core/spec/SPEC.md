@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.144 / contract 155.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.145 / contract 156.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 The [captured-root ordering composition](../../surface/tests/host-ordering/captured/README.md) additionally replays those
@@ -147,6 +147,14 @@ provider/helper frames and span operations remain unchanged, including shared
 frames for affected inline requests, relative coordinates and ordinary cleanup.
 No Core source, grammar, operation, ABI or reviewed-lock change is needed; reused
 numerical histories add no Core baseline or native/Fault theorem.
+
+Surface S-LIBRARY-018 maps explicit
+numeric-domain projections of incoming Words to existing `span.load`/`span.len`
+and scalar guards. The element count remains in words; loading does not promise
+that unselected elements fit the selected Source domain. Bounds/domain failures
+take the ordinary Source trap edge without publication. Existing helper frames
+retain child cleanup and parent restoration; no Core source, operation, grammar,
+ABI or reviewed-lock change or new native theorem follows.
 
 Surface S-LIBRARY-006 additionally translates one-hop checked word/Bool fields
 from explicit incoming roots into existing `field`, domain guards and typed Bool

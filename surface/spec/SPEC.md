@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.144 / contract 155.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.145 / contract 156.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 The [captured-root ordering composition](../tests/host-ordering/captured/README.md) additionally replays those
@@ -3103,6 +3103,8 @@ pub run(view words:Words,index:Index)->Reply{return read_at(words,index);}
 Each function MUST have at most one incoming root, an explicit `Words` type and
 `view` access. An acyclic helper MAY forward the same whole root. Storing,
 returning, rebinding, mutating or converting the view to a scalar is forbidden.
+Explicit scalar element/count projections use S-LIBRARY-018; they do not convert
+the view itself or promise a domain for every element.
 Provider windows require S-LIBRARY-015 and Source helper windows S-LIBRARY-016.
 Resource mixtures, inferred view parameters and generic Source admission remain excluded. The first profile rejects
 both builtin Bytes and Words anywhere in the checked Source module graph,
@@ -3239,6 +3241,34 @@ cleanup and physical host transport remain unchanged. The [module gate](../tests
 labels reused numerical histories/Core baselines separately from new module
 integration observations. No Core operation, ABI, grammar, general lifetime or
 Fault/native-refinement theorem follows from this bounded composition.
+
+<a id="s-library-018"></a>
+**S-LIBRARY-018 - Direct checked word projections.** In the normal development
+profile, an exact incoming builtin Words/view binding MAY supply
+`Value(input[index])` or `Count(input.len)`, where Value and Count are declared
+numeric domains. The explicit conversion MUST guard the actual loaded word or
+element count against that domain. Raw projections are not standalone Source
+values. This introduces no default numeric domain, element scan, semantic-domain
+span, mutable access or permission to store/return a view. Shadowing nominal
+types named Words and other carriers MUST NOT select this rule.
+
+An index MUST be a direct nonnegative word literal or an independently typed
+numeric expression. Literals exceeding unsigned word transport MUST reject;
+literal positions introduce no public numeric default. Evaluate a dynamic index
+once, checking its own domain before the load. A failed bound check or selected
+domain guard is an ordinary modeled Source trap with unpublished outputs, not an
+ordinary Err payload. Unselected elements receive no narrower-domain promise.
+Maximal words MAY be read into an explicitly full-word domain.
+
+Lower to existing `span.load`/`span.len` and scalar guards, preserving ordinary
+operand order and preceding effects. Existing helper-window rules MAY supply
+a helper's incoming root; reads use coordinates relative to that root. Child
+cleanup and parent reuse remain governed by S-LIBRARY-016. Direct window values,
+chained indexing, arbitrary fields, extra roots/imports and escape receive no
+new permission. The [frozen contract](../tests/libraries/word-spans/values/CONTRACT.md)
+and [literal histories](../tests/libraries/word-spans/values/CASES.json) distinguish
+finite executable evidence from performance, whole-agent and native-proof gates.
+Core source, ABI, grammar and reviewed interface remain compatible unchanged.
 
 <a id="s-library-002"></a>
 **S-LIBRARY-002 - Explicit private Core instances.** A private, explicitly typed

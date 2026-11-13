@@ -1,5 +1,17 @@
 # Specification changes
 
+## Draft145, contract156 — direct checked Words scalar projections
+
+S-LIBRARY-018 adds explicit `Value(input[index])` and `Count(input.len)` for an
+exact incoming builtin Words/view root. Independently typed positions and actual
+selected results retain numeric checks, operand order, modeled trap publication
+and existing helper-window cleanup. Pure reads need no provider wrapper. Raw
+projections, implicit numeric defaults, semantic-domain spans, mutable/escaping
+views and new graph permissions remain excluded. Existing grammar and Core
+span operations suffice; Core source, ABI and reviewed lock stay unchanged.
+The 24 manual histories were frozen before implementation, with finite
+Source/Reference/native gates kept separate from whole-agent or performance claims.
+
 ## Draft144, contract155 — static Words window-library aliases
 
 S-MODULE-009 composes existing static aliases with S-LIBRARY-017 window libraries.
