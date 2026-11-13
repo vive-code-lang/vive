@@ -1,0 +1,20 @@
+# Exact existing read_at/count_words bodies from core/bench/read-span/host/entries.vive.
+proc read_at in words:span index:word value?:word ok = value err =
+  span.load value words index ?
+  return ok
+end
+
+proc count_words in words:span length?:word ok = length err =
+  span.len length words
+  return ok
+end
+
+# Exact existing report_error body from ../provider.vive; no new algorithm.
+proc report_error in words:span value?:word ok = value err = value
+  set value 0
+  span.load value words 0 -> present missing
+present:
+  return err
+missing:
+  return err
+end

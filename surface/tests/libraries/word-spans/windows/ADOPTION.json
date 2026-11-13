@@ -1,0 +1,32 @@
+{
+  "schema": "provider-word-window-adoption/1",
+  "classification": "explicit informed derivative; original helper case remains refused",
+  "original_path": "surface/tests/libraries/word-spans/source-cases.json",
+  "original_case": {
+    "id": "window-on-Words",
+    "files": {
+      "source.vive": "module word_window;keep(view words:Words)->Bool{return true;}pub run(view input:Words)->Bool{return keep(input[0..1]);}\n"
+    },
+    "entry": "run",
+    "provider": false,
+    "baseline": {
+      "status": "rejected"
+    },
+    "candidate": {
+      "status": "rejected",
+      "code": "S_VIEW"
+    },
+    "observation_ids": [],
+    "reason": "The existing window syntax remains specific to Bytes;Words is whole-root-only."
+  },
+  "unchanged_expected_code": "S_VIEW",
+  "original_case_is_source_helper": true,
+  "provider_derivative": {
+    "id": "P01-provider-window",
+    "source": "module word_provider_window;pub domain I=0..4294967295;pub domain V=0..255;pub sum Read {Err,Ok(V)} read_at(view words:Words,index:I)->Read;pub run(view input:Words)->Read{return read_at(input[0..1],0);}\n",
+    "entry": "run",
+    "provider": "provider.vive",
+    "proposed": "admitted",
+    "classification": "new informed provider-only admission, not replacement of original helper-window refusal"
+  }
+}

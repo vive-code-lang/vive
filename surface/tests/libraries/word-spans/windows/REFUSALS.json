@@ -1,0 +1,53 @@
+{
+  "schema": "provider-word-window-refusals/1",
+  "classification": "preimplementation diagnostic forecasts; exact original helper refusal retained separately",
+  "cases": [
+    {
+      "id": "F01-original-helper-window",
+      "original_case": "ADOPTION.json original_case",
+      "expected": "S_VIEW",
+      "classification": "unchanged original refusal"
+    },
+    {
+      "id": "F02-stored-window",
+      "source": "module word_window_refusal;pub domain I=0..4294967295;pub domain V=0..255;pub sum Read {Err,Ok(V)} read_at(view words:Words,index:I)->Read;pub run(view input:Words)->Read{saved:=input[0..1];return read_at(input,0);}\n",
+      "expected": "S_VIEW"
+    },
+    {
+      "id": "F03-scalar-root-window",
+      "source": "module word_window_refusal;pub domain I=0..4294967295;pub domain V=0..255;pub sum Read {Err,Ok(V)} read_at(view words:Words,index:I)->Read;pub run(view input:Words)->Read{other:I:=0;return read_at(other[0..1],0);}\n",
+      "expected": "S_VIEW"
+    },
+    {
+      "id": "F04-Bool-endpoint",
+      "source": "module word_window_refusal;pub domain I=0..4294967295;pub domain V=0..255;pub sum Read {Err,Ok(V)} read_at(view words:Words,index:I)->Read;pub run(view input:Words)->Read{return read_at(input[false..1],0);}\n",
+      "expected": "S_VIEW"
+    },
+    {
+      "id": "F05-endpoint-above-MAX64",
+      "source": "module word_window_refusal;pub domain I=0..4294967295;pub domain V=0..255;pub sum Read {Err,Ok(V)} read_at(view words:Words,index:I)->Read;pub run(view input:Words)->Read{return read_at(input[0..18446744073709551616],0);}\n",
+      "expected": "S_CONSTANT"
+    },
+    {
+      "id": "F06-extra-root",
+      "source": "module word_window_refusal;pub domain I=0..4294967295;pub domain V=0..255;pub sum Read {Err,Ok(V)} read_at(view words:Words,index:I)->Read;pub run(view input:Words,other:Words)->Read{return read_at(input[0..1],0);}\n",
+      "expected": "S_VIEW"
+    },
+    {
+      "id": "F07-window-import-graph",
+      "files": {
+        "source.vive": "module word_window_refusal;import extra as extra;pub domain I=0..4294967295;pub domain V=0..255;pub sum Read {Err,Ok(V)} read_at(view words:Words,index:I)->Read;pub run(view input:Words)->Read{return read_at(input[0..1],0);}\n",
+        "extra.vive": "module extra;pub domain N=0..1;\n"
+      },
+      "expected": "S_VIEW"
+    },
+    {
+      "id": "F08-unused-Bytes-mixture",
+      "source": "module word_window_refusal;pub domain I=0..4294967295;pub domain V=0..255;pub sum Read {Err,Ok(V)} read_at(view words:Words,index:I)->Read;unused(view input:Bytes)->Bool{return true;}pub run(view input:Words)->Read{return read_at(input[0..1],0);}\n",
+      "expected": "S_VIEW"
+    }
+  ],
+  "provider": "provider.vive",
+  "entry": "run",
+  "unrun": true
+}

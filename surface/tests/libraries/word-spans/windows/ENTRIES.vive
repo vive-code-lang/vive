@@ -1,0 +1,30 @@
+# Signature inventory only: Root authors Source bodies after the input freeze.
+# This declarations-only file is not a passing Source program or a provider.
+module word_windows;
+pub domain Index=0..4294967295;
+pub domain Value=0..255;
+pub domain Code=0..255;
+domain Small=0..1;
+pub sum Read { Err, Ok(Value) }
+pub sum Measure { Err, Ok(Index) }
+pub sum Report { Err(Code), Ok(Value) }
+read_at(view words:Words,index:Index)->Read;
+count_words(view words:Words)->Measure;
+report_error(view words:Words)->Report;
+
+pub read_window(view input:Words,first:Index,last:Index,index:Index)->Read;
+pub error_window(view input:Words,first:Index,last:Index)->Report;
+pub reuse_parent(view input:Words,first:Index,last:Index)->Result[Value,Code];
+pub ordered(view input:Words,first:Index,last:Index,mode:Code)->Result[Value,Code];
+pub extreme(view input:Words)->Read;
+pub endpoint_order(view input:Words)->Result[Value,Code];
+pub whole_control(view input:Words,index:Index)->Read;
+pub helper_control(view input:Words,index:Index)->Read;
+
+# Whole-root Source helper; windows to this helper remain excluded.
+keep(view words:Words,index:Index)->Read;
+# mode0 produces Err0; mode1 produces Ok0; mode2 traps at Small(mode).
+later(mode:Code)->Result[Index,Code];
+# First endpoint produces Err0, so the trapping second endpoint is not evaluated.
+first_endpoint()->Result[Index,Code];
+last_endpoint()->Result[Index,Code];
