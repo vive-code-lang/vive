@@ -56,3 +56,7 @@ python3 scripts/artifacts.py restore backpointer-darwin --from release
 root=.research-cache/evidence/pattern-in-scope/backpointer-darwin-20261113
 python3 -O "$root/review_saved.py" "$root"
 ```
+
+[Separate execution and compiler measurements](../../../../benchmarks/results/2026-11-13-surface-backpointer/README.md)
+compare the seven original FFmpeg copy shapes and isolate the checked loop form
+that prevents bulk ordered copying.

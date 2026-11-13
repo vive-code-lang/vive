@@ -1765,5 +1765,27 @@
       "inventory": "docs/artifacts/inventories/byte-stores-linux.json",
       "restore_format": "evidence-cache-v1"
     }
+  ],
+  "surface-backpointer-clocks": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "surface-backpointer-clocks-20261113.tar.gz",
+      "bytes": 464838,
+      "directory": ".research-cache/evidence/pattern-in-scope/surface-backpointer-clocks-20261113",
+      "inventory": "docs/artifacts/inventories/surface-backpointer-clocks-20261113.json",
+      "restore_format": "evidence-cache-v1",
+      "source_revision": "5703b67a1eda7c85bee126c50ea5b6ea9f6dcd50"
+    }
+  ],
+  "backpointer-guard-effects": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "backpointer-guard-effects-20261113.tar.gz",
+      "bytes": 122360,
+      "directory": ".research-cache/evidence/pattern-in-scope/backpointer-guard-effects-20261113",
+      "inventory": "docs/artifacts/inventories/backpointer-guard-effects-20261113.json",
+      "restore_format": "evidence-cache-v1",
+      "source_revision": "330afaeb10295677960664467868b5a169632113"
+    }
   ]
 }
