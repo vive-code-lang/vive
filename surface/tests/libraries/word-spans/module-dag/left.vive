@@ -1,0 +1,4 @@
+module left;
+import cell;
+import types as t;
+pub pick(view input:Words,index:t.Index)->t.Word {return cell.pick(input,index);}

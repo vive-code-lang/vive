@@ -1,0 +1,320 @@
+{
+  "schema": "source-word-window-dag/1",
+  "classification": "independent literal histories frozen before admission; shared diamond and type-only leaf",
+  "normal": [
+    {
+      "id": "pick-max",
+      "entry": "pick",
+      "backing": [
+        7,
+        18446744073709551615,
+        9
+      ],
+      "begin": 0,
+      "end": 3,
+      "inputs": [
+        1,
+        2,
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          18446744073709551615
+        ],
+        "fault": null
+      }
+    },
+    {
+      "id": "pick-offset",
+      "entry": "pick",
+      "backing": [
+        99,
+        7,
+        8,
+        9,
+        88
+      ],
+      "begin": 1,
+      "end": 4,
+      "inputs": [
+        1,
+        3,
+        1
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          9
+        ],
+        "fault": null
+      }
+    },
+    {
+      "id": "pick-missing",
+      "entry": "pick",
+      "backing": [
+        7,
+        8
+      ],
+      "begin": 0,
+      "end": 2,
+      "inputs": [
+        0,
+        1,
+        1
+      ],
+      "expected": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      }
+    },
+    {
+      "id": "pick-empty",
+      "entry": "pick",
+      "backing": [],
+      "begin": 0,
+      "end": 0,
+      "inputs": [
+        0,
+        0,
+        0
+      ],
+      "expected": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      }
+    },
+    {
+      "id": "pick-reversed",
+      "entry": "pick",
+      "backing": [
+        7,
+        8,
+        9
+      ],
+      "begin": 0,
+      "end": 3,
+      "inputs": [
+        2,
+        1,
+        0
+      ],
+      "expected": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      }
+    },
+    {
+      "id": "pick-outside",
+      "entry": "pick",
+      "backing": [
+        7,
+        8
+      ],
+      "begin": 0,
+      "end": 2,
+      "inputs": [
+        0,
+        3,
+        0
+      ],
+      "expected": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      }
+    },
+    {
+      "id": "sum",
+      "entry": "total",
+      "backing": [
+        1,
+        7,
+        8,
+        9
+      ],
+      "begin": 0,
+      "end": 4,
+      "inputs": [
+        1,
+        3
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          15
+        ],
+        "fault": null
+      }
+    },
+    {
+      "id": "sum-overflow",
+      "entry": "total",
+      "backing": [
+        18446744073709551615,
+        1
+      ],
+      "begin": 0,
+      "end": 2,
+      "inputs": [
+        0,
+        2
+      ],
+      "expected": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      }
+    },
+    {
+      "id": "sum-short-second",
+      "entry": "total",
+      "backing": [
+        7
+      ],
+      "begin": 0,
+      "end": 1,
+      "inputs": [
+        0,
+        1
+      ],
+      "expected": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      }
+    },
+    {
+      "id": "small-nested",
+      "entry": "small",
+      "backing": [
+        99,
+        7,
+        255,
+        9,
+        88
+      ],
+      "begin": 1,
+      "end": 4,
+      "inputs": [
+        0,
+        3,
+        1,
+        2
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          255
+        ],
+        "fault": null
+      }
+    },
+    {
+      "id": "small-domain",
+      "entry": "small",
+      "backing": [
+        7,
+        256,
+        9
+      ],
+      "begin": 0,
+      "end": 3,
+      "inputs": [
+        0,
+        3,
+        1,
+        2
+      ],
+      "expected": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      }
+    },
+    {
+      "id": "small-inner-outside",
+      "entry": "small",
+      "backing": [
+        7,
+        8,
+        9
+      ],
+      "begin": 0,
+      "end": 3,
+      "inputs": [
+        1,
+        2,
+        0,
+        2
+      ],
+      "expected": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      }
+    },
+    {
+      "id": "reuse-parent",
+      "entry": "reuse",
+      "backing": [
+        99,
+        7,
+        8,
+        9,
+        88
+      ],
+      "begin": 1,
+      "end": 4,
+      "inputs": [
+        1,
+        2
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          3
+        ],
+        "fault": null
+      }
+    },
+    {
+      "id": "reuse-empty-child",
+      "entry": "reuse",
+      "backing": [
+        7,
+        8
+      ],
+      "begin": 0,
+      "end": 2,
+      "inputs": [
+        1,
+        1
+      ],
+      "expected": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      }
+    }
+  ],
+  "refusal_policies": [
+    "normal profile only",
+    "private member and nominal domain mismatch",
+    "cycle and missing import",
+    "Source-only all bodies; no unused Core prototype or forwarding",
+    "no unused Bytes, host, record, resource or operation mixture",
+    "view-only Words; no edit or multiple roots",
+    "complete original and reconstructed Linked inventories even without count loops",
+    "unique local aliases and loaded targets",
+    "one entry root, complete reachability and no disconnected cycle",
+    "existing32 module/depth16 budgets",
+    "count/Words remains refused",
+    "bound-provider/forwarding profiles keep prior topology"
+  ],
+  "limits": "Fourteen bounded readonly histories; no native theorem, mutable/stored/escaping views, count extension, package search, performance or whole-agent cost claim."
+}

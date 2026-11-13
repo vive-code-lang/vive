@@ -1,0 +1,5 @@
+module right;
+import cell;
+import types as t;
+pub pick(view input:Words,index:t.Index)->t.Word {return cell.pick(input,index);}
+pub small(view input:Words,first:t.Index,last:t.Index)->t.Byte {return cell.small(input[first..last]);}

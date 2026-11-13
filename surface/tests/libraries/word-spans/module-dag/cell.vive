@@ -1,0 +1,4 @@
+module cell;
+import types as t;
+pub pick(view input:Words,index:t.Index)->t.Word {return t.Word(input[index]);}
+pub small(view input:Words)->t.Byte {return t.Byte(input[0]);}

@@ -1,0 +1,19 @@
+module word_diamond;
+import left;
+import right;
+import types as t;
+pub pick(view input:Words,first:t.Index,last:t.Index,index:t.Index)->t.Word {
+  return left.pick(input[first..last],index);
+}
+pub total(view input:Words,first:t.Index,last:t.Index)->t.Word {
+  a:=left.pick(input[first..last],0);
+  b:=right.pick(input[first..last],1);
+  return a+b;
+}
+pub small(view input:Words,first:t.Index,last:t.Index,inner_first:t.Index,inner_last:t.Index)->t.Byte {
+  return right.small(input[first..last],inner_first,inner_last);
+}
+pub reuse(view input:Words,first:t.Index,last:t.Index)->t.Index {
+  selected:=left.pick(input[first..last],0);
+  return t.Index(input.len);
+}

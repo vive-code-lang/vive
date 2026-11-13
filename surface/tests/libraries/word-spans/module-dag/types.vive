@@ -1,0 +1,5 @@
+module types;
+pub domain Index=0..18446744073709551615;
+pub domain Word=0..18446744073709551615;
+pub domain Byte=0..255;
+pub domain Unused=0..7;
