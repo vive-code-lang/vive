@@ -1680,5 +1680,16 @@
       "restore_format": "evidence-cache-v1",
       "source_revision": "741a4a89265eb7daffc91f3ff28f061573c81084"
     }
+  ],
+  "surface-reference-batches": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "surface-reference-batches-20261113.tar.gz",
+      "bytes": 201252,
+      "directory": ".research-cache/evidence/pattern-in-scope/surface-reference-batches-20261113",
+      "inventory": "docs/artifacts/inventories/surface-reference-batches-20261113.json",
+      "restore_format": "evidence-cache-v1",
+      "source_revision": "ef26553f4d2dc9862e776600d718b6846a7180ac"
+    }
   ]
 }

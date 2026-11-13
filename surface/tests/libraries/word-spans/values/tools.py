@@ -18,7 +18,7 @@ OUT.mkdir(parents=True, exist_ok=False)
 source = OUT / 'source.vive'
 shutil.copy2(HERE / 'source.vive', source)
 shutil.copy2(__file__, OUT / 'executed-tools.py')
-shutil.copy2(HERE.parent / 'forwarding/SpanReference.lean', OUT / 'SpanReference.lean')
+shutil.copy2(HERE.parent / 'SpanReference.lean', OUT / 'SpanReference.lean')
 original = source.read_bytes()
 cli = [sys.executable, str(ROOT / 'surface/vive')]
 head = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()

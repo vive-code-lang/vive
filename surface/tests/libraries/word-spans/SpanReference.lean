@@ -17,14 +17,13 @@ def main (args : List String) : IO UInt32 := do
     | _ => IO.eprintln "expected source, JSON row array and optional fault-sites"; return 2
   let program ← Vive.Compiler.load source
   let rows ← IO.ofExcept ((← IO.ofExcept (Json.parse (← IO.FS.readFile cases))).getArr?)
+  let mut cache : Std.HashMap String HostEntry := {}
   let mut observations : Array Json := #[]
   let mut sites : Array Json := #[]
-  let mut entries : Array String := #[]
   for row in rows do
     let id ← IO.ofExcept (row.getObjValAs? String "id")
     let procedure ← IO.ofExcept (row.getObjValAs? String "procedure")
-    if includeSites && !entries.contains procedure then
-      entries := entries.push procedure
+    if includeSites && !cache.contains procedure then
       let lowered ← IO.ofExcept (lowerKeys program procedure)
       for proc in lowered.procs do
         let originals := program.procs.filter fun original =>
@@ -47,10 +46,23 @@ def main (args : List String) : IO UInt32 := do
     -- Reject malformed host ranges instead of letting toSubarray clamp them.
     unless first ≤ last ∧ last ≤ backing.size do
       throw (IO.userError s!"{id}: invalid host subarray bounds")
+    let spanPosition ← match row.getObjVal? "span_position" with
+      | .ok value => IO.ofExcept (fromJson? value : Except String Nat)
+      | .error _ => pure 0
+    unless spanPosition ≤ words.length do
+      throw (IO.userError s!"{id}: span position exceeds scalar input count")
     let data := backing.map Nat.toUInt64
     let view := data.toSubarray first last
-    let inputs := HostInput.span view :: words.map (HostInput.word ∘ Nat.toUInt64)
-    let (result, regions) ← IO.ofExcept (runHostObserved program procedure inputs)
+    let scalarInputs := words.map (HostInput.word ∘ Nat.toUInt64)
+    let inputs := scalarInputs.take spanPosition ++ [HostInput.span view] ++
+      scalarInputs.drop spanPosition
+    let prepared ← match cache[procedure]? with
+      | some prepared => pure prepared
+      | none => do
+        let prepared ← IO.ofExcept (prepareHostEntry program procedure)
+        cache := cache.insert procedure prepared
+        pure prepared
+    let (result, regions) ← IO.ofExcept (prepared.runObserved inputs)
     observations := observations.push (Json.mkObj [
       ("id", toJson id),
       ("ok", toJson result.ok),

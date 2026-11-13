@@ -77,7 +77,7 @@ try:
     guard();(OUT/'compiler').mkdir()
     for name in ['word_forwarding.py','readonly_views.py','modules.py','checking.py']:shutil.copy2(ROOT/'surface/compiler'/name,OUT/'compiler'/name)
     shutil.copy2(__file__,OUT/'executed-producer.py');shutil.copy2(Path(__file__).with_name('observer.py'),OUT/'observer.py')
-    shutil.copy2(HERE.parent/'forwarding/SpanReference.lean',OUT/'SpanReference.lean')
+    shutil.copy2(HERE.parent/'SpanReference.lean',OUT/'SpanReference.lean')
     fixture=OUT/'fixture';shutil.copytree(HERE,fixture,ignore=shutil.ignore_patterns('__pycache__'))
     packet=json.loads((fixture/'CASES.json').read_text());apis=json.loads((fixture/'APIS.json').read_text())
     def frozen(path, revision):

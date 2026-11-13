@@ -95,7 +95,7 @@ try:
         shutil.copy2(ROOT / name, OUT / 'compiler' / Path(name).name)
     for name in inputs:
         shutil.copy2(ROOT / name, OUT / 'fixture' / Path(name).name)
-    shutil.copy2(HERE.parent / 'forwarding/SpanReference.lean', OUT / 'SpanReference.lean')
+    shutil.copy2(HERE.parent / 'SpanReference.lean', OUT / 'SpanReference.lean')
     report['working_diff'] = subprocess.check_output(
         ['git', 'diff', '--', 'surface/compiler'], cwd=ROOT, text=True)
     rows = json.loads((OUT / 'fixture/CASES.json').read_text())['normal']

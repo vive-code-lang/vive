@@ -9,6 +9,7 @@ def main (args : List String) : IO UInt32 := do
     | IO.eprintln "expected source, entry, JSON inputs"; return 2
   let program ← Vive.Compiler.load source
   let rows ← IO.ofExcept ((← IO.ofExcept (Json.parse (← IO.FS.readFile cases))).getArr?)
+  let prepared ← IO.ofExcept (prepareHostEntry program entry)
   let mut observations : Array Json := #[]
   for row in rows do
     let id ← IO.ofExcept (row.getObjValAs? String "id")
@@ -18,7 +19,7 @@ def main (args : List String) : IO UInt32 := do
       throw (IO.userError "invalid byte or word input")
     let data : ByteArray := ⟨octets.map Nat.toUInt8⟩
     let inputs := HostInput.bytes data :: words.map (HostInput.word ∘ Nat.toUInt64)
-    let (result, memory) ← IO.ofExcept (runHostObserved program entry inputs)
+    let (result, memory) ← IO.ofExcept (prepared.runObserved inputs)
     observations := observations.push (Json.mkObj [
       ("id",toJson id), ("ok",toJson result.ok),
       ("words",toJson (result.outputs.map (fun (_, value) => value.toNat))),

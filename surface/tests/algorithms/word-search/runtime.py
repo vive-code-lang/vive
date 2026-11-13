@@ -37,7 +37,7 @@ def head():
 
 
 paths = [*HERE.glob('*'), CORE / 'std/search.vive',
-         ROOT / 'surface/tests/libraries/word-spans/forwarding/SpanReference.lean',
+         ROOT / 'surface/tests/libraries/word-spans/SpanReference.lean',
          ROOT / 'surface/tests/libraries/word-spans/window-forwarding/observer.py',
          *(ROOT / 'surface/compiler').glob('*.py')]
 frozen = {str(path.relative_to(ROOT)): digest(path) for path in paths if path.is_file()}
@@ -114,7 +114,7 @@ try:
         target = OUT / 'captured' / name
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(ROOT / name, target)
-    shutil.copy2(ROOT / 'surface/tests/libraries/word-spans/forwarding/SpanReference.lean',
+    shutil.copy2(ROOT / 'surface/tests/libraries/word-spans/SpanReference.lean',
                  OUT / 'SpanReference.lean')
     spec = importlib.util.spec_from_file_location('search_observer',
         OUT / 'captured/surface/tests/libraries/word-spans/window-forwarding/observer.py')
