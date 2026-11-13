@@ -607,11 +607,11 @@
       "Broader resource/concurrency/host/native and complete deployment guarantees remain separate gates.",
       "Normal public promotion must use owned Git per-body/interface observations, preserving exact-byte association and selected Git/runtime trust; no custom normal identity algorithm."
     ],
-    "status": "Words window aliases implementation/runtime/normal tools complete; evidence retention next; direct Words values #376 frozen separately",
+    "status": "Words window aliases #375 fully retained; Root separately implements frozen direct Words values #376",
     "published_checkpoint": "40aad2282e93c75a9c0011d88788877b7648bc6f",
     "summary": "Readonly helper frames preserve nested windows, argument order, parent reuse and copyable output widths without new Core operations.",
     "next_design": "surface/PLAN.md",
-    "next": "Finish #375 immutable evidence release/fresh download/catalog restore; refresh atlas. Root separately implements #376 frozen explicit direct Words values.",
+    "next": "Refresh local atlas after #376 stable implementation. Root owns explicit direct Words values; preserve #375 immutable evidence and exact earlier adoption/reuse.",
     "qualified_code_checkpoint": "bd6f3e6c9",
     "public_inspection_signature_context": {
       "command": "./surface/vive edit inspect FILE --entry NAME --core-library PROVIDER --context",
@@ -1878,7 +1878,15 @@
         "first_attempt_exit": 0,
         "owned_held_snapshot_logical_bytes_retired": 37832840
       },
-      "retention": "next",
+      "retention": {
+        "group": "word-window-alias-effects",
+        "members": 1167,
+        "uncompressed_bytes": 3579970,
+        "asset": "word-window-alias-effects-20261113.tar.gz",
+        "SHA256": "6a913f3b4c398b67408b101787c69a05c2daa1d1baa7be42666aca1fad17140b",
+        "upload_fresh_download_exact_verification_standard_restore_optimized_reader_exits": 0,
+        "target_reruns": 0
+      },
       "implementation_revision": "bd6f3e6c9"
     },
     "next_word_values": {

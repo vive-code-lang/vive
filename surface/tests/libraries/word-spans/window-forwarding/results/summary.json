@@ -1,0 +1,95 @@
+{
+  "schema": "Words-window-alias-qualification-summary/1",
+  "issue": 375,
+  "input_freeze": "cb98cf706",
+  "implementation": "bd6f3e6c9",
+  "normal_tools": "c8dd38dc0",
+  "runtime": {
+    "exit": 0,
+    "producing_base": "cb98cf706 plus captured four-file compiler snapshot; two admission files changed",
+    "Reference": 52,
+    "native_GCC_O0_O3": 104,
+    "projected_tapes": 13,
+    "unique_reused_helper_rows": 11,
+    "new_numerical_holdouts": 0,
+    "new_Core_baseline_runs": 0
+  },
+  "Source": {
+    "new_methods_normal_and_optimized": 7,
+    "combined_methods_normal_and_optimized": 40,
+    "further_adjacent_methods": 48,
+    "unit_methods": 81,
+    "all_final_process_exits": 0
+  },
+  "normal_tools_result": {
+    "first_attempt_exit": 0,
+    "histories": 5,
+    "CLI_commands": 21,
+    "exact_APIs": 10,
+    "CLI_exit_0": 18,
+    "CLI_expected_exit_2": 3,
+    "E_ENTRY": 2,
+    "E_STALE": 1,
+    "declaration_host_requests": 19,
+    "all_host_exits": 0,
+    "declaration_binary_unchanged": true,
+    "target_replays": 0
+  },
+  "first_failures": [
+    {
+      "scope": "old harness expected-refusal adoption",
+      "exit": 1,
+      "failures": 3,
+      "errors": 1,
+      "resolution": "Explicit separate exact F13/R10 positive adoption; historical packets unchanged"
+    },
+    {
+      "scope": "child combined invocation",
+      "exit": 1,
+      "resolution": "Remove literal discover module argument; no Source/compiler/numerical change"
+    },
+    {
+      "scope": "saved reader harness",
+      "exit": 1,
+      "resolution": "Read CLI streams from their actual embedded report; original source/note/reproduced failure retained"
+    }
+  ],
+  "paired_specs": {
+    "edition": "0.1-draft.144",
+    "contract": 155,
+    "write_exit": 0,
+    "check_exit": 0,
+    "reviewed_Core_lock_unchanged": true,
+    "executable_conformance": "Actual new generated Core admission/Reference/native; no broad unchanged Core baseline rerun"
+  },
+  "cleanup": {
+    "runtime_ELF_retired": 80,
+    "runtime_logical_bytes": 1300112,
+    "runtime_allocated_bytes": 1343488,
+    "inactive_held_declaration_logical_bytes": 37832840,
+    "inactive_held_declaration_allocated_bytes": 37838848,
+    "total_allocated_bytes_recovered": 39182336,
+    "Rust_outputs": 0,
+    "retained": "Shared active Core Lean tools/cache"
+  },
+  "retention": {
+    "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05",
+    "asset": "word-window-alias-effects-20261113.tar.gz",
+    "group": "word-window-alias-effects",
+    "members": 1167,
+    "bytes": 3579970,
+    "compressed_bytes": 605646,
+    "SHA256": "6a913f3b4c398b67408b101787c69a05c2daa1d1baa7be42666aca1fad17140b",
+    "upload_exit": 0,
+    "fresh_download_exit": 0,
+    "exact_archive_and_member_verification_exit": 0,
+    "standard_restore_exit": 0,
+    "optimized_saved_inspection_exit": 0,
+    "saved_corruption_control_exits": [
+      1,
+      1
+    ],
+    "target_reruns": 0
+  },
+  "limits": "Bounded exact two-module Source admission; unchanged provider/helper lowering and Core source/ABI/lock. No stored/escaping view, count loop, mixed host/resource grant, general lifetime/Fault/native theorem, minimum whole-agent2x or deployment claim."
+}

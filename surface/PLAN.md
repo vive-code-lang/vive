@@ -7,8 +7,9 @@ This is the active Surface plan consolidated from the original brief, later owne
 November 13: bounded Words window-library aliases (#375) are implemented at
 `bd6f3e6c9` after independent freeze `cb98cf706`. Actual generated Core/Reference/
 native and focused Source gates pass; normal tools at `c8dd38dc0` pass five
-histories/21 CLI calls. Finish immutable evidence publication, fresh download and
-standard catalog restore, then refresh the local atlas. Preserve first harness
+histories/21 CLI calls. Immutable evidence restores 1,167 exact members after
+fresh download/byte-mode-digest comparison and optimized saved inspection. Refresh
+the local atlas after the active next-feature checkpoint. Preserve first harness
 failures and all earlier reused numerical/Core evidence classifications.
 
 Next, #376 freezes [direct checked Words values](tests/libraries/word-spans/values/CONTRACT.md)

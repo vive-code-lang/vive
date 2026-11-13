@@ -66,6 +66,7 @@ S-MODULE-009 and unchanged Core operations, ABI and reviewed lock. [Normal publi
 first attempt, including ten exact APIs and expected static/stale editor refusals.
 Nineteen real declaration-host requests exit0 with the binary unchanged and no
 target replay; the inactive held copy was retired (37,832,840 logical bytes).
-Durable raw-evidence retention follows separately. Whole-
+[Durable evidence](EVIDENCE.md) restores 1,167 exact members with fresh-download
+byte/mode/digest verification and optimized saved inspection; no target reruns. Whole-
 agent minimum2x, general views/resources/concurrency and deployment parity remain
 open.

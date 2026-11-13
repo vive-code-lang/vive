@@ -13,7 +13,8 @@ admission/runtime gate. Two Source admission files compose exact direct public
 Words/view static aliases with existing two-module provider/helper windows;
 root/literal/canonical contracts, complete original/current Linked authority and
 retained call validation remain checked. Core lowering/source/ABI/lock unchanged.
-Paired specsD144/C155. Normal tools pass atc8dd38dc0; durable evidence is next. No pause.
+Paired specsD144/C155. Normal tools pass atc8dd38dc0; all1167evidence members now restore and inspect.
+No pause.
 
 Actual runtime atcb98cf706 plus captured4-file compiler snapshot (2changed) passes
 52Reference/104native GCC O0/O3 over13tapes/11old helper rows. No new numerical
@@ -24,8 +25,9 @@ Source adoption and historical packets preserved. Raw /tmp/vive-word-window-alia
 Source /tmp/vive-word-window-alias-source-fixtures-1113; checks
 /tmp/vive-word-window-alias-intake-1113. Normal tools first run passes5histories/21CLI/10APIs, with19successful actual
 declaration-host requests and unchanged binary; no target replays. Owned held
-snapshot retired37832840logicalbytes. Next immutable release/catalog restore,
-then refresh local atlas. #376 direct checked Words values are frozen at40aad2282
+snapshot retired37832840logicalbytes. Immutable group word-window-alias-effects
+passes upload/freshdownload/exactbytes-modes-digests/standardrestore/optimizedreader;
+no targetreruns. Next refresh local atlas after the active #376 checkpoint. #376 direct checked Words values are frozen at40aad2282
 (24independent unrun literals); Root owns the separate implementation. Whole-agent2x, broader resource/
 concurrency, production correctness and deployment gates stay open.
 
