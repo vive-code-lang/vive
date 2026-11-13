@@ -548,7 +548,7 @@ class Graph:
             for formal,_ in target.params:
                 if formal.text in bound:
                     kind = target.annotations[formal.text]
-                    if isinstance(kind, OutcomeType) or kind in sums:
+                    if kind == 'Bytes' or isinstance(kind, OutcomeType) or kind in sums:
                         fail('S_FORWARD', 'forwarding literals require scalar parameter contracts', bound[formal.text].token)
                     args.append(bound[formal.text])
                 else:
@@ -556,6 +556,13 @@ class Graph:
                     kind = target.annotations[formal.text]
                     fn.params.append((token, replace(token, text=str(kind))))
                     fn.annotations[formal.text] = kind
+                    if kind == 'Bytes':
+                        if (self.source_profile is not SourceProfile.READONLY_BYTES or
+                                target.modes.get(formal.text) != 'view' or not any(
+                                    node.kind == 'for' for function in functions.values()
+                                    for node in syntax_nodes(function.body))):
+                            fail('S_VIEW', 'byte forwarding requires a checked count-library view contract', token)
+                        fn.modes[formal.text] = 'view'
                     args.append(Node('name', token, value=formal.text))
             fn.body = [Node('return', fn.token, children=[
                 Node('call', declaration.target, value=target_name, children=args)])]

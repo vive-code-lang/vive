@@ -247,10 +247,31 @@ def _byte_modules(groups, loop):
     require(len(clients) == 1 and len(clients[0].aliases) == 1)
     # With two distinct modules, that sole edge reaches the import-free library.
     require(clients[0].aliases[0][1] != clients[0].module)
-    require(all(any(name in group.public and fn.body is not None and any(
-                    _carrier(kind, group.declared, ('Bytes',))
-                    for kind in fn.annotations.values())
-                for name, fn in group.functions.items()) for group in groups))
+    def byte_api(group, name, fn):
+        if name not in group.public:
+            return False
+        if fn.body is None:
+            forwarding = getattr(fn, 'forwarding', None)
+            if forwarding is None or forwarding.branches is not None:
+                return False
+            parts = forwarding.target.text.split('.')
+            if len(parts) != 2:
+                return False
+            target_module = dict(group.aliases).get(parts[0])
+            target_group = next((g for g in groups if g.module == target_module), None)
+            if target_group is None or parts[1] not in target_group.public:
+                return False
+            target = target_group.functions.get(parts[1])
+            if target is None or target.body is None:
+                return False
+            bound = {formal.text for formal, _ in forwarding.bindings}
+            return any(_carrier(kind, target_group.declared, ('Bytes',)) and
+                       target.modes.get(formal) == 'view' and formal not in bound
+                       for formal, kind in target.annotations.items())
+        return any(_carrier(kind, group.declared, ('Bytes',))
+                   for kind in fn.annotations.values())
+    require(all(any(byte_api(group, name, fn) for name, fn in group.functions.items())
+                for group in groups))
 
 
 def preflight(groups, profile):

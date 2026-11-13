@@ -1,5 +1,16 @@
 # Specification changes
 
+## Draft134, contract145 — static byte-library forwarding
+
+S-MODULE-004 extends existing declarations within the S-MODULE-006 Bytes/count
+graph. Actual public defined targets supply exact unbound contracts and only
+readonly Bytes view access; scalar literal and nominal checks remain. Complete
+original and Linked module authority, visibility, nonescape and raw/resource/host
+fences remain. Core procedures, windows, staged outcomes, ABI, grammar and source
+review lock are unchanged. Static declarations still have no block-editor
+authority. Runtime reuse, new prefix rows, normal tools and local source costs
+are separately recorded; no whole-agent or general language gate follows.
+
 ## Draft133, contract144 — opt-in standalone size profile
 
 S-BUILD-001 admits build --opt s with -Os and platform dead stripping, preserving

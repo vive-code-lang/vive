@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.133 / contract 144.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.134 / contract 145.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 The [captured-root ordering composition](../tests/host-ordering/captured/README.md) additionally replays those
@@ -2513,7 +2513,9 @@ pub run = policy.combine(success:0);
 ```
 
 The target MUST have closed scalar, Bool or S-OUTCOME-006 copyable outcome inputs
-and a supported scalar, Result or copyable named-outcome result. It may itself be an imported forwarding
+and a supported scalar, Result or copyable named-outcome result. The bounded
+byte extension below additionally admits an incoming read-only Bytes view. A
+value-only target may itself be an imported forwarding
 declaration. Target lookup preserves qualified visibility and canonical nominal
 identity; private, missing, unqualified and non-function targets reject. This
 profile also admits private resource implementations under S-MODULE-003 when
@@ -2540,6 +2542,17 @@ including outcome tag, active domains and inactive padding. An outcome parameter
 MUST remain unbound; scalar literals cannot supply its complete contract.
 An ordinary trap publishes no output, including when a bound Bool selects a
 permanently refused ordinary Result.
+
+Within the normal S-MODULE-006 Bytes/count graph, an imported public defined
+byte function MAY be forwarded with the same syntax. Its builtin `Bytes` input
+MUST remain unbound and retain exactly `view` access. Scalar literal bindings,
+canonical nominal contracts, formal order and result checks remain unchanged.
+A literal cannot supply a byte root; edit/take/host/Words access is not inferred.
+The original preflight MUST derive eligibility from the actual public target in
+complete module facts, without mutating placeholder signatures. The reconstructed
+Linked graph MUST independently recheck its current declarations. The library
+remains import-free; this does not admit byte-forwarding chains, arbitrary
+module graphs or a no-count byte-forwarding profile.
 
 Elaboration creates an ordinary checked forwarding body, without a callable
 value, closure allocation or new Core operation. The total work budget is 8,192
@@ -2637,7 +2650,9 @@ refinement, general resource coverage or a measured token reduction.
 profile admits a two-module client-to-library graph through one supplied checked
 Core provider. The client has exactly one import edge to an import-free library;
 additional/transitive imports remain outside this slice. Both modules MUST
-provide a public defined function with an incoming builtin Bytes view; scalar-
+provide a public defined function with an incoming builtin Bytes view. The
+client MAY instead derive that API through S-MODULE-004 from its actual public
+defined library target; a bare unresolved placeholder is insufficient. Scalar-
 only sides and private prototypes alone do not qualify. Public domain/outcome
 identities remain canonical and nominal. Same-shaped local domains MUST NOT
 silently unify with imported domains. Private helpers, prototypes and domains

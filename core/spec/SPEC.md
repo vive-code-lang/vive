@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.133 / contract 144.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.134 / contract 145.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 The [captured-root ordering composition](../../surface/tests/host-ordering/captured/README.md) additionally replays those
@@ -1382,7 +1382,7 @@ checks. Anchored operations and asynchronous finalization remain excluded.
 are separate from Core proofs, external-provider obligations and native refinement.
 
 Surface's [S-MODULE-004](../../surface/spec/SPEC.md#s-module-004) derives a closed
-forwarding function from one imported public scalar-input contract and named
+forwarding function from one imported public value contract and named
 literal bindings. It emits ordinary calls or the existing bounded inlining path;
 there is no runtime closure, new Core instruction or changed word ABI. Correct
 formal/actual order, literal range checking, public contract derivation and
@@ -1390,7 +1390,7 @@ source freshness remain Surface obligations. All generated procedures still
 require Core admission. S-MODULE-003 private resource implementations may sit
 behind the forwarded public value contract when an explicit checked provider is
 supplied. Alias calls preserve acquisition summaries, lexical finalizers, LIFO
-consumption and exact declaring-module grants. Public owners and borrowed
+consumption and exact declaring-module grants. Public owners and general borrowed
 connectors remain excluded. The
 [qualified observations](../../docs/spec/results/surface-static-forwarding.json)
 include asymmetric argument-order holdouts and admitted mutations. Core's
@@ -1399,6 +1399,15 @@ reviewed source inventory and native trust boundary are unchanged. The
 also retains physical-owner traces, wrong-literal/owner controls and identical
 Core/C emission compared with explicit wrappers. No Core signature, primitive
 or word transport change is needed for this Surface elaboration.
+
+The bounded S-MODULE-006 Bytes/count graph additionally permits static
+forwarding of one unbound readonly byte input from a real public defined target.
+It emits the same ordinary checked byte procedures, call-local windows and staged
+outcomes as explicit wrappers; it adds no closure, operation, calling convention
+or Core authority. Scalar binding validation, original/Linked module completeness,
+context freshness and body-editor exclusions remain Surface obligations. Broader
+mutable/escaping/host/Words and no-count forwarding are not admitted by this slice.
+Core implementation, reviewed source lock and native trust boundary are unchanged.
 
 Named frames are elaboration-time storage descriptions. `frame Name fields...` declares physical fields; `expose` permits selected word fields as arguments; `state Name fields...` identifies a live subset. Two explicit state declarations of one frame MUST select different field memberships. `%Name` expands all declared fields; `%Name.state` selects a declared live state; `%Name.empty` selects none. An explicit full or empty state is permitted when its layout is unique among the explicit declarations. The physical frame still contains every slot.
 

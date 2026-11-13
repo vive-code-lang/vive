@@ -108,6 +108,19 @@ class ByteForwarding(unittest.TestCase):
     with self.assertRaises(edit.EditError) as caught:action()
     self.assertEqual(caught.exception.code,'E_ENTRY')
    self.assertEqual({name:(root/name).read_bytes() for name in initial},initial)
+ def test_no_count_forwarding_remains_outside_this_slice(self):
+  # Informed boundary control: a legal explicit byte wrapper need not contain
+  # count syntax; the new static profile deliberately still requires it.
+  files={'source.vive': 'module client; import crc32_bytes as crc; pub sized = crc.sized();',
+   'crc32_bytes.vive': ('module crc32_bytes; pub domain Count=0..4294967295; '
+    'pub sum Size {Err,Ok(Count)} read_size(view input:Bytes)->Size; '
+    'pub sized(view input:Bytes)->Size {return read_size(input);}')}
+  explicit=dict(files,**{'source.vive': 'module client; import crc32_bytes as crc; '
+   'pub sized(view input:Bytes)->crc.Size {return crc.sized(input);}'})
+  with self.checked(explicit):pass
+  with self.assertRaises(Diagnostic) as caught:
+   with self.checked(files):pass
+  self.assertEqual(caught.exception.code,'S_VIEW')
  def test_original_group_missing_facts_and_Linked_partition_omissions_refuse(self):
   with self.checked(files_for(self.cases),capture=True) as (value,root,seen):
    groups=seen['original_groups'];self.assertIs(counts.preflight(groups,SourceProfile.READONLY_BYTES),False)

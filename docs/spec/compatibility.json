@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.133",
+  "edition": "0.1-draft.134",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 144,
+  "contract_revision": 145,
   "core_reviewed_commit": "48ee9ea173ce7321427f14081b182f074b37d02d",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -5445,6 +5445,24 @@
       },
       "companion_review": "C/link policy only; Core/source semantics/raw JSON/ABI/defaults unchanged",
       "limits": "Input-specialized scalar observation executables only; Darwin actual/native CRC table/full deployment/cost unqualified"
+    },
+    "byte_static_forwarding": {
+      "rule": "S-MODULE-004",
+      "graph_rule": "S-MODULE-006",
+      "contract": "surface/tests/libraries/borrowed-bytes/forwarding/CONTRACT.md",
+      "corpus": "surface/tests/libraries/borrowed-bytes/forwarding/CASES.json",
+      "freeze": "10f7266da",
+      "status": "implemented; finite Source/runtime pass, public tools separate",
+      "companion_review": "Ordinary checked Core byte procedures/windows/staged outcomes unchanged; no Core/ABI/grammar/review-lock change",
+      "limits": "Only normal two-node Bytes/count graph; actual public defined target and unbound view; no owner/edit/host/Words or no-count widening; whole-agent gate remains open",
+      "guide": "surface/tests/libraries/borrowed-bytes/forwarding/README.md",
+      "counts": {
+        "reference": 102,
+        "native": 204,
+        "clients": 42
+      },
+      "checks": "8 original plus1 informed Source methods normal/-O;16 adjacent,48 old forwarding/count and81units normally",
+      "runtime": "Explicit48/96, static48/96, separateCoreprefix6/12. CRC16+2 reuse and six prefix rows distinct. Captured tools; first host-refresh/cancellation and output-base failure retained."
     }
   }
 }
