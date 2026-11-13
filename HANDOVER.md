@@ -59,9 +59,8 @@ gate57Reference/114native behavior +24 separate native-only intervals passes;
 histories/14CLI at `fa5ad89fa` pass; no post-edit runtime claim. D135/C146.
 72 positive-campaign binaries removed1,132,992logicalbytes; no new Rust cache.
 
-Root owns public tools/docs/publishing. Tests agent packages selected evidence
-from `/tmp/vive-mutable-bytes-result-1113` with prior failed/disqualified roots
-separate, no reruns. No runtime guard/build active. Compiler intake recommends
+Root owns public tools/docs/publishing. Selected evidence restores858 verified `mutable-byte-effects` members, with
+prior failed/disqualified roots separate and no reruns. No runtime guard/build active. Compiler intake recommends
 call-local mutable windows using existing endpoint checks/Core frames; no new
 Core implementation appears necessary. Freeze independent nested/restoration/
 invalid-bounds/effect cases before code. Scoped vector traversal remains later,

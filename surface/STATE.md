@@ -19,8 +19,8 @@ and corrected controls are separately frozen at `6a6460b5d`. Read the mutable
 Nine Source methods normal/-O,73 old readonly/forwarding methods and81 units
 pass. Separate public tools pass four histories/14CLI at `fa5ad89fa`; no post-edit
 runtime claim.72 positive-campaign binaries retired1,132,992 logicalbytes. No
-Rust outputs; active shared Core cache retained. Selected evidence packaging is
-in progress, originals stay intact. No runtime guard or build active.
+Rust outputs; active shared Core cache retained. Selected evidence restores858 verified members as `mutable-byte-effects`;
+originals stay intact. No runtime guard or build active.
 
 Next freeze call-local mutable windows against existing Core frames. Preserve
 one edit root/nonescape; restore immediate parent extent on both exits without
