@@ -1,4 +1,5 @@
 import Vive.Compiler.Opt.Inspect
+import Vive.JsonInput
 
 namespace Vive.Compiler.Opt
 open Core Lean
@@ -195,7 +196,7 @@ def Snapshot.edit (s : Snapshot) (r : Request) (replacement : String) : Result S
   return {s with frames := s.frames.modify i fun f => {f with blocks := f.blocks.modify pc fun b => {b with instruction := replacement}}}
 
 def readSnapshot (path : System.FilePath) : IO Snapshot := do
-  IO.ofExcept (Json.parse (← IO.FS.readFile path) >>= fromJson?)
+  IO.ofExcept (fromJson? (← JsonInput.readFile path))
 
 def writeSnapshot (s : Snapshot) (path : System.FilePath) :=
   IO.FS.writeFile path ((toJson s).pretty ++ "\n")

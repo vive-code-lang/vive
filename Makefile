@@ -122,7 +122,7 @@ test-core-source-forms:
 
 .PHONY: test-core-host-integration
 test-core-host-integration:
-	cd core && lake build nativeC
+	cd core && lake build nativeC Vive.JsonInput && lake env lean tests/integration/host_text/transport.lean
 	$(PYTHON) core/tests/integration/host_views.py
 	$(PYTHON) core/tests/integration/host_storage/check.py
 	$(PYTHON) core/tests/integration/host_text/check.py

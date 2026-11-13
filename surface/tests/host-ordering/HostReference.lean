@@ -1,5 +1,6 @@
 import Vive.Compiler.Load
 import Vive.Core.Run
+import Vive.JsonInput
 import Lean
 
 /-! Input-only transport into the actual checked Core host-value machine.
@@ -26,7 +27,7 @@ partial def decodeHostInput (input : Json) : Except String HostInput := do
 def main (args : List String) : IO UInt32 := do
   let [source,tape] := args | IO.eprintln "expected Core source and JSON input-row array"; return 2
   let program ← Vive.Compiler.load source
-  let rows ← IO.ofExcept ((← IO.ofExcept (Json.parse (← IO.FS.readFile tape))).getArr?)
+  let rows ← IO.ofExcept (← Vive.JsonInput.readFile tape).getArr?
   let mut observations : Array Json := #[]
   for row in rows do
     let id ← IO.ofExcept (row.getObjValAs? String "id")
