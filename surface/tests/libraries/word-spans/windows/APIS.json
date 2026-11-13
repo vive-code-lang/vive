@@ -1,0 +1,383 @@
+{
+  "schema": "provider-word-window-selected-APIs/1",
+  "classification": "independently authored exact signature closure and canonical fingerprint; before compiler Source execution",
+  "signature_freeze": "d7db3be62",
+  "entries": {
+    "read_window": {
+      "profile": "scalar-0-readonly-words",
+      "module": "word_windows",
+      "domains": {
+        "Index": [
+          0,
+          4294967295
+        ],
+        "Value": [
+          0,
+          255
+        ]
+      },
+      "functions": {
+        "read_window": {
+          "parameters": [
+            [
+              "input",
+              "Words"
+            ],
+            [
+              "first",
+              "Index"
+            ],
+            [
+              "last",
+              "Index"
+            ],
+            [
+              "index",
+              "Index"
+            ]
+          ],
+          "result": "Read",
+          "access": {
+            "input": "view"
+          }
+        }
+      },
+      "sums": {
+        "Read": [
+          [
+            "Err",
+            []
+          ],
+          [
+            "Ok",
+            [
+              "Value"
+            ]
+          ]
+        ]
+      },
+      "fingerprint": "b0524f1a9fd06c5718d6ef6d544d488ea90034bcb2c5c82e68c98ca436f35397"
+    },
+    "error_window": {
+      "profile": "scalar-0-readonly-words",
+      "module": "word_windows",
+      "domains": {
+        "Code": [
+          0,
+          255
+        ],
+        "Index": [
+          0,
+          4294967295
+        ],
+        "Value": [
+          0,
+          255
+        ]
+      },
+      "functions": {
+        "error_window": {
+          "parameters": [
+            [
+              "input",
+              "Words"
+            ],
+            [
+              "first",
+              "Index"
+            ],
+            [
+              "last",
+              "Index"
+            ]
+          ],
+          "result": "Report",
+          "access": {
+            "input": "view"
+          }
+        }
+      },
+      "sums": {
+        "Report": [
+          [
+            "Err",
+            [
+              "Code"
+            ]
+          ],
+          [
+            "Ok",
+            [
+              "Value"
+            ]
+          ]
+        ]
+      },
+      "fingerprint": "d1c756713ccaa2ebf295f78c24958e49c99f13edd9b390255b5387d54eceef96"
+    },
+    "reuse_parent": {
+      "profile": "scalar-0-readonly-words",
+      "module": "word_windows",
+      "domains": {
+        "Code": [
+          0,
+          255
+        ],
+        "Index": [
+          0,
+          4294967295
+        ],
+        "Value": [
+          0,
+          255
+        ]
+      },
+      "functions": {
+        "reuse_parent": {
+          "parameters": [
+            [
+              "input",
+              "Words"
+            ],
+            [
+              "first",
+              "Index"
+            ],
+            [
+              "last",
+              "Index"
+            ]
+          ],
+          "result": {
+            "Result": [
+              "Value",
+              "Code"
+            ]
+          },
+          "access": {
+            "input": "view"
+          }
+        }
+      },
+      "fingerprint": "e17db3e8eb3d32e56c9b3d556362766f5ab2aea3ea348d16fe9356f97d451e47"
+    },
+    "ordered": {
+      "profile": "scalar-0-readonly-words",
+      "module": "word_windows",
+      "domains": {
+        "Code": [
+          0,
+          255
+        ],
+        "Index": [
+          0,
+          4294967295
+        ],
+        "Value": [
+          0,
+          255
+        ]
+      },
+      "functions": {
+        "ordered": {
+          "parameters": [
+            [
+              "input",
+              "Words"
+            ],
+            [
+              "first",
+              "Index"
+            ],
+            [
+              "last",
+              "Index"
+            ],
+            [
+              "mode",
+              "Code"
+            ]
+          ],
+          "result": {
+            "Result": [
+              "Value",
+              "Code"
+            ]
+          },
+          "access": {
+            "input": "view"
+          }
+        }
+      },
+      "fingerprint": "1c03ec612000c54fbc95e31c90038270283e83ba3088714c476d431d4457c9c4"
+    },
+    "extreme": {
+      "profile": "scalar-0-readonly-words",
+      "module": "word_windows",
+      "domains": {
+        "Value": [
+          0,
+          255
+        ]
+      },
+      "functions": {
+        "extreme": {
+          "parameters": [
+            [
+              "input",
+              "Words"
+            ]
+          ],
+          "result": "Read",
+          "access": {
+            "input": "view"
+          }
+        }
+      },
+      "sums": {
+        "Read": [
+          [
+            "Err",
+            []
+          ],
+          [
+            "Ok",
+            [
+              "Value"
+            ]
+          ]
+        ]
+      },
+      "fingerprint": "95d042e888a49e7972ce204841d10a95c0e360ce9de1df8ca31ea13119e243cb"
+    },
+    "endpoint_order": {
+      "profile": "scalar-0-readonly-words",
+      "module": "word_windows",
+      "domains": {
+        "Code": [
+          0,
+          255
+        ],
+        "Value": [
+          0,
+          255
+        ]
+      },
+      "functions": {
+        "endpoint_order": {
+          "parameters": [
+            [
+              "input",
+              "Words"
+            ]
+          ],
+          "result": {
+            "Result": [
+              "Value",
+              "Code"
+            ]
+          },
+          "access": {
+            "input": "view"
+          }
+        }
+      },
+      "fingerprint": "e0c180be4b02d79b7579a5441a63ddd48abfeb76b2d3ba3c63eaf9e4eee2e95c"
+    },
+    "whole_control": {
+      "profile": "scalar-0-readonly-words",
+      "module": "word_windows",
+      "domains": {
+        "Index": [
+          0,
+          4294967295
+        ],
+        "Value": [
+          0,
+          255
+        ]
+      },
+      "functions": {
+        "whole_control": {
+          "parameters": [
+            [
+              "input",
+              "Words"
+            ],
+            [
+              "index",
+              "Index"
+            ]
+          ],
+          "result": "Read",
+          "access": {
+            "input": "view"
+          }
+        }
+      },
+      "sums": {
+        "Read": [
+          [
+            "Err",
+            []
+          ],
+          [
+            "Ok",
+            [
+              "Value"
+            ]
+          ]
+        ]
+      },
+      "fingerprint": "bd49e423f60b9088798a738d07279fc956d0f421d08834f810c92e707f31ba5b"
+    },
+    "helper_control": {
+      "profile": "scalar-0-readonly-words",
+      "module": "word_windows",
+      "domains": {
+        "Index": [
+          0,
+          4294967295
+        ],
+        "Value": [
+          0,
+          255
+        ]
+      },
+      "functions": {
+        "helper_control": {
+          "parameters": [
+            [
+              "input",
+              "Words"
+            ],
+            [
+              "index",
+              "Index"
+            ]
+          ],
+          "result": "Read",
+          "access": {
+            "input": "view"
+          }
+        }
+      },
+      "sums": {
+        "Read": [
+          [
+            "Err",
+            []
+          ],
+          [
+            "Ok",
+            [
+              "Value"
+            ]
+          ]
+        ]
+      },
+      "fingerprint": "53ecc6db2623c37fe004e999ee8ce46f670e9bc7473edbb2f51f0c09349b1051"
+    }
+  },
+  "scope": "Logical ABI contracts only. Body-only Measure/Small and geometry literals are absent from selected signatures; no target output used."
+}
