@@ -96,3 +96,7 @@ base=.research-cache/evidence/pattern-in-scope
 python3 -O "$base/portable-process-observer-20261113/review_saved.py" \
   "$base/portable-process-observer-20261113" "$base/portable-process-cleanup-20261113"
 ```
+
+The [isolated-supervisor admission study](ADMISSION.md) checks whether a
+dedicated process can own child waits while preserving the caller's SIGCHLD
+policy. It covers natural completion and explicit cancellation on both hosts.
