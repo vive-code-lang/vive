@@ -1,0 +1,64 @@
+{
+  "schema": "source-byte-module-dag-tools-linux-retained/1",
+  "issue": 392,
+  "input_freeze": "954eea5fe57a110626bd0d69b75d9ac26f85221a",
+  "producer": "0850cf57e9072fba72dc743ad5e1b9bbb60cde32",
+  "recovery": "f1bbed9f67a275f892c0b8f8ecd9c49f4c6446a1",
+  "compiler": "0049152504aebc624b79e5446febf6f9db1f62b6",
+  "producing_base": "954eea5fe57a110626bd0d69b75d9ac26f85221a plus captured producer; not a clean-commit run",
+  "provenance": {
+    "captured_identities": 88,
+    "producer_match": 87,
+    "exception": "Captured parent byte-module-dag/README.md exactly matches freeze954eea5fe; original-runtime retention179abc62e changed that documentation before producer commit. All executable compiler/tool/producer/test identities match producer0850cf57e.",
+    "tools": "Captured prebuilt Core tool digests, not a fresh newer Core build."
+  },
+  "invocation": "python3 surface/tests/libraries/byte-module-dag/tools/run.py /tmp/vive-byte-dag-tools-392-1113 --head 954eea5fe57a110626bd0d69b75d9ac26f85221a",
+  "runtime": {
+    "actual_outer_exit": 0,
+    "saved_status": "passed",
+    "commands": 81,
+    "successful_exit0": 74,
+    "intentional_refusal_exit2": 7,
+    "frozen_tool_events": 8,
+    "separate_edited_histories": 6,
+    "Reference": 12,
+    "native_GCC_O0_O3": 24,
+    "normal_CLI_emissions": 6
+  },
+  "tool_events": "Initial public check/API/context/body authority; physical imported-cell and std.bytes edits; unchanged root API but invalidated complete source revision; stale/qualified/invalid refusal without publication; selected and omitted unused domain freshness.",
+  "refusals": {
+    "T02-stale-root": "E_STALE",
+    "T06-stale-root": "E_STALE",
+    "qualified-import-inspect": "E_ENTRY",
+    "qualified-import-apply": "E_ENTRY",
+    "invalid-import-apply": "S_TYPE",
+    "T07-stale-root": "E_STALE",
+    "T08-stale-root": "E_STALE"
+  },
+  "cleanup": {
+    "retired_ELF": 12,
+    "logical_bytes": 188264,
+    "allocated_bytes": 196608,
+    "Rust_outputs": 0,
+    "retained": "Active shared Core tools/cache; no executables or build caches bundled"
+  },
+  "limits": "Separate post-implementation public-tools packet. No original nineteen-history rerun or addition, concurrency race, purity, transaction rollback, fresh Core build/review-lock refresh, native theorem, timing/performance, complete application parity or minimum whole-agent 2x claim.",
+  "retention": {
+    "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05",
+    "files": 149,
+    "bytes": 1097042,
+    "compressed_bytes": 240453,
+    "sha256": "e9d908327de13a1ec3def0a3e0d32f15b96ac8859e3f9ff46d9905af788c5f25",
+    "asset": "source-byte-module-dag-tools-linux-20261113.tar.gz",
+    "tag": "evidence-2026-11-05",
+    "group": "source-byte-module-dag-tools-linux",
+    "restore_directory": ".research-cache/evidence/pattern-in-scope/source-byte-module-dag-tools-linux-20261113",
+    "upload_exit": 0,
+    "fresh_download_exit": 0,
+    "exact_inventory_verification_exit": 0,
+    "standard_restore_exit": 0,
+    "optimized_saved_reader_exit": 0,
+    "target_reruns": 0,
+    "standard_restore_conditions": "Actual shared checkout: standard scripts/artifacts.py restored all 149 files from the private release; optimized restored reader exited 0. Isolated scratch restore also passed."
+  }
+}
