@@ -20,7 +20,19 @@ Surface frontend connected to checked Core and native C. Full S0, general
 resources/concurrency, richer host APIs, production correctness/performance and
 full application parity remain open. See `surface/PLAN.md` and paired specs.
 
-## Current checkpoint
+## Next implementation — two-module Words windows
+
+#372 helper qualification is retained:955 release members restore with exact
+bytes/modes/digests and optimized saved inspection; see
+[the evidence guide](surface/tests/libraries/word-spans/helpers/EVIDENCE.md).
+#373 contract51e628bb7 and input freeze acdd3d2db select exactly two explicit-wrapper
+modules with complete original/Linked authority, one client edge and real public
+Words/view APIs. Whole-root imports already work; shorthand forwarding and new
+Core operations/ABI are excluded. Root authors Source bodies and compiler after
+the independent input/API/refusal freeze. All #373 target execution is unrun.
+No pause or qualification guard is active. Continue implementation.
+
+## Completed helper checkpoint
 
 Checked Words helper windows (#372) are being finalized; paired draft141 /
 contract152 uses existing Core span.open/call/drop frames. Independent policy/API
@@ -41,8 +53,7 @@ Initial label-reader failure had zero target commands; separate smoke metadata
 failure was corrected without target/policy changes. Preserve /tmp/vive-word-helper-
 {core,core-corrected,source,implementation,tests}-1113. No runtime guard or pause.
 Implementation1d3eb3e05 is committed. Corrected tools at75bbe2617 pass4histories/16CLI, no post-edit runtime; the
-first overbroad inspect expectation failure is preserved. Next retain durable
-evidence, then advance remaining S2/S5 implementation. Provider-only windows ddea7b126/2ae0655b1 remain
+first overbroad inspect expectation failure is preserved. Durable evidence is retained; #373 is the next implementation. Provider-only windows ddea7b126/2ae0655b1 remain
 fully retained at ff29633cc with414 verified release members.
 
 Core7af188acd remains integrated; reviewed lock48ee9ea17 /807 paths is unchanged.

@@ -1511,5 +1511,15 @@
       "inventory": "docs/artifacts/inventories/word-window-effects-20261113.json",
       "restore_format": "evidence-cache-v1"
     }
+  ],
+  "helper-word-window-effects": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "helper-word-window-effects-20261113.tar.gz",
+      "bytes": 2265384,
+      "directory": ".research-cache/evidence/pattern-in-scope/helper-word-window-effects-20261113",
+      "inventory": "docs/artifacts/inventories/helper-word-window-effects-20261113.json",
+      "restore_format": "evidence-cache-v1"
+    }
   ]
 }

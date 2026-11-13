@@ -53,7 +53,8 @@ active Lean caches remain for current consumers; no Rust outputs were created.
 [Normal editor histories](tools/README.md) pass four cases/sixteen CLI calls at
 `75bbe2617` with their saved producer/packet; no post-edit runtime. The original
 overbroad inspect expectation is retained as a failed, separately corrected run.
-Durable release retention remains the next checkpoint.
+[Retained evidence](EVIDENCE.md) restores 955 verified members and passes saved
+inspection without rerunning target programs.
 This bounded single-root, standalone readonly profile adds no stored/escaping/
 mutable views, imports, generic lifetime system or host capability. Ordinary
 trap cleanup does not establish Fault finalization, native refinement, speed,

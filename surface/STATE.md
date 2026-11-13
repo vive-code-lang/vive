@@ -6,7 +6,19 @@ when present, and `active_work` in [PROGRESS.json](PROGRESS.json). Preserve peer
 coordinate overlapping Core work. Completed history is retained in Git and the
 [history index](history/README.md), rather than repeated as stale next steps here.
 
-## Current work — checked Words helper windows
+## Next implementation — two-module Words windows
+
+#372 helper qualification is retained:955 release members restore with exact
+bytes/modes/digests and optimized saved inspection; see
+[the evidence guide](tests/libraries/word-spans/helpers/EVIDENCE.md).
+#373 contract51e628bb7 and input freeze acdd3d2db select exactly two explicit-wrapper
+modules with complete original/Linked authority, one client edge and real public
+Words/view APIs. Whole-root imports already work; shorthand forwarding and new
+Core operations/ABI are excluded. Root authors Source bodies and compiler after
+the independent input/API/refusal freeze. All #373 target execution is unrun.
+No pause or qualification guard is active. Continue implementation.
+
+## Completed helper checkpoint
 
 #372 adds ordinary acyclic Source helper windows on the existing standalone,
 readonly Words graph. Actual private Core frames open children after arguments,
@@ -35,7 +47,7 @@ Previous provider-window implementation ddea7b126 and tools2ae0655b1 are retaine
 at ff29633cc:414 verified release members,15/30+2Core and28/56+4Source observations,
 4 tool histories/15CLI. Its historical helper refusal stays in its original
 packet; this slice deliberately adopts the exact source separately. Implementation1d3eb3e05 is committed. Corrected tools at75bbe2617 pass4histories/16CLI; the first overbroad inspect
-expectation failure remains separate. Next finish durable receipts, then advance the remaining S2/S5 plan.
+expectation failure remains separate. Durable receipts are retained; #373 is the next implementation.
 No general Fault/native theorem, whole-agent minimum2x or deployment parity follows.
 
 ## Completed checkpoint — static byte forwarding

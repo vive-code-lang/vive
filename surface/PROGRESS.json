@@ -606,11 +606,11 @@
       "Broader resource/concurrency/host/native and complete deployment guarantees remain separate gates.",
       "Normal public promotion must use owned Git per-body/interface observations, preserving exact-byte association and selected Git/runtime trust; no custom normal identity algorithm."
     ],
-    "status": "Checked Words helpers pass runtime, Source/spec and normal editor gates; durable evidence next",
-    "published_checkpoint": "eef5333df1f41940961c2673ce9e1bc302c7ec0e",
+    "status": "Words helpers fully retained; two-module Words window inputs frozen before implementation",
+    "published_checkpoint": "51e628bb7347471326d41cf53f7394e194571a43",
     "summary": "Readonly helper frames preserve nested windows, argument order, parent reuse and copyable output widths without new Core operations.",
     "next_design": "surface/PLAN.md",
-    "next": "Retain exact helper qualification receipts, then continue remaining S2/S5 implementation.",
+    "next": "Implement #373 bounded two-module Words window admission; preserve whole-root imports and existing lowering.",
     "qualified_code_checkpoint": "1d3eb3e05",
     "public_inspection_signature_context": {
       "command": "./surface/vive edit inspect FILE --entry NAME --core-library PROVIDER --context",
@@ -1767,7 +1767,16 @@
         "cli_commands": 16,
         "post_edit_runtime": 0,
         "first_failure": "12successfulCLI but overbroad transitive inspect expectation; informed correction, no target change"
-      }
+      },
+      "restore_group": "helper-word-window-effects",
+      "restored_members": 955
+    },
+    "word_window_modules": {
+      "issue": 373,
+      "contract": "51e628bb7",
+      "input_freeze": "acdd3d2db",
+      "status": "independent signatures/APIs/reused behavior/refusal policy frozen; implementation and execution unrun",
+      "guide": "surface/tests/libraries/word-spans/modules/CONTRACT.md"
     }
   },
   "history": {
