@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.131",
+  "edition": "0.1-draft.132",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 142,
+  "contract_revision": 143,
   "core_reviewed_commit": "48ee9ea173ce7321427f14081b182f074b37d02d",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -5411,6 +5411,21 @@
       "cohorts": "16 lawful/window cases vs existing optimized Core CRC;2 separate ordinary provider refusals; Source requested modes do not establish independent algorithms",
       "companion_review": "Existing checked Bytes/count/helper-window/numeric semantics and staged public C results; no Core/ABI/grammar/default/edition/source-lock change",
       "limits": "Fault adapters, module expansion, performance/deployment/whole-agent2x remain open"
+    },
+    "byte_module_imports": {
+      "rule": "S-MODULE-006",
+      "contract": "surface/tests/libraries/borrowed-bytes/modules/CONTRACT.md",
+      "corpus": "surface/tests/libraries/borrowed-bytes/modules/",
+      "status": "implemented; finite Source/runtime and basic normal tool gates pass",
+      "companion_review": "Existing Core checked frames/byte procedures/provider/ABI unchanged; Source parsed/Linked authority and canonical visibility/domain obligations remain",
+      "limits": "Two-node normal graph only; arbitraryPython metadata notauthenticated; edit/stale histories/Fault/generalmodules/cost/nativeoptimizer gates remain separate",
+      "counts": {
+        "reference": 72,
+        "native": 144,
+        "clients": 32
+      },
+      "checks": "11Source per Python mode/39adjacent normal/77units normal; actual normal CLIcheck/API/dependencycontext",
+      "controls": "CRC16+2 exactreuse; canonical APIs/bytes/outputs, bothsides publicdefinedincomingBytes; original35packet unusedscalar-side refusal preserved; forecasts+informed diagnostics separate"
     }
   }
 }

@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html" aria-current="page">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li><a href="#reading-this-specification">Reading this specification</a></li><li><a href="#implemented-scalar-development-profile">Implemented scalar development profile</a></li><li><a href="#a-complete-source-example">A complete source example</a></li><li><a href="#source-text-and-grammar">Source text and grammar</a></li><li><a href="#values-domains-and-representation">Values, domains and representation</a></li><li><a href="#bindings-expressions-and-control-flow">Bindings, expressions and control flow</a></li><li><a href="#functions-outcomes-and-failure">Functions, outcomes and failure</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#access-dependencies-and-validity">Access, dependencies and validity</a></li><li><a href="#records-sums-and-generic-code">Records, sums and generic code</a></li><li><a href="#tasks-observations-and-results">Tasks, observations and results</a></li><li><a href="#cancellation-and-quiescence">Cancellation and quiescence</a></li><li><a href="#communication-and-synchronization">Communication and synchronization</a></li><li><a href="#libraries-and-resource-protocols">Libraries and resource protocols</a></li><li><a href="#modules-effects-and-interfaces">Modules, effects and interfaces</a></li><li><a href="#host-data-and-foreign-calls">Host data and foreign calls</a></li><li><a href="#traversal-and-parallel-work">Traversal and parallel work</a></li><li><a href="#elaboration-and-admission">Elaboration and admission</a></li><li><a href="#optimization-and-observable-behavior">Optimization and observable behavior</a></li><li><a href="#deployment-and-implementation-limits">Deployment and implementation limits</a></li><li><a href="#diagnostics-and-tooling">Diagnostics and tooling</a></li><li><a href="#compilation-budgets-and-agent-cost">Compilation budgets and agent cost</a></li><li><a href="#compatibility-and-editions">Compatibility and editions</a></li><li><a href="#resource-coverage-appendix">Resource coverage appendix</a></li><li><a href="#recovered-feature-coverage-appendix">Recovered-feature coverage appendix</a></li><li><a href="#conformance-and-open-boundaries">Conformance and open boundaries</a></li></ol>
 <div class="rail-bottom"><a href="SPEC.md" download>Markdown source</a><a href="../../core/spec/SPEC.html">Companion Core spec</a><a href="../../docs/spec/README.md">Maintenance and checks</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.131 / contract 142<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/48ee9ea173ce7321427f14081b182f074b37d02d">48ee9ea</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.132 / contract 143<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/48ee9ea173ce7321427f14081b182f074b37d02d">48ee9ea</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>The <a href="../tests/host-ordering/captured/README.md">captured-root ordering composition</a> additionally replays those
 same36 stable histories using explicit leading captures:180 Reference/360 safe
 native observations. Public API is unchanged; eager root selection differs from
@@ -2190,7 +2190,37 @@ admitted wrong-physical-owner control. Existing Core operations, result transpor
 and review pins are unchanged. This is finite connector evidence, not native
 refinement, general resource coverage or a measured token reduction.</p>
 <p><a id="s-module-005"></a>
-<strong>S-MODULE-005 - Opaque resource interfaces.</strong> A module MAY publish
+<strong>S-MODULE-006 - Bounded read-only byte libraries.</strong> The normal Bytes/count
+profile admits a two-module client-to-library graph through one supplied checked
+Core provider. The client has exactly one import edge to an import-free library;
+additional/transitive imports remain outside this slice. Both modules MUST
+provide a public defined function with an incoming builtin Bytes view; scalar-
+only sides and private prototypes alone do not qualify. Public domain/outcome
+identities remain canonical and nominal. Same-shaped local domains MUST NOT
+silently unify with imported domains. Private helpers, prototypes and domains
+remain inaccessible to clients; private Core bindings remain owned by their
+Source defining module and map through the same provider.</p>
+<p>Every byte function has at most one incoming read-only builtin Bytes root under
+the existing S-LIBRARY-003 rules. Helper/window calls retain checked Core frames,
+read-only access, synchronous nonescape and staged outcomes. Bytes cannot be
+introduced in locals, results or other escaping positions. Builtin classification
+MUST respect lexical declarations; a shadowing ordinary domain is not a view.
+The complete graph, including unused declarations, excludes resources, host
+objects, Words views, projection groups and operation units. Raw/internal fences
+and ordinary scalar-only module behavior remain unchanged.</p>
+<p>The loader supplies all recursively parsed groups. Both original preflight and
+reconstructed Linked declaration partitions MUST retain required metadata,
+public/alias relationships and graph-wide exclusions. Linked completeness is
+checked against current declaration tables. These structural facts do not
+cryptographically authenticate arbitrary hand-built Python objects or source
+text omitted from an invented metadata set. No caller boolean substitutes for
+the actual loader/table authorities.</p>
+<p>Normal API/context revisions continue to close over imported Source. Source
+admission, runtime conformance, imported edit/stale-revision histories and whole-
+agent cost are separate gates; a passing runtime does not imply those tool gates.
+No new lowerer, Core operation, ABI or numeric default is introduced.
+<a href="../tests/libraries/borrowed-bytes/modules/README.md">Independent module gate</a></p>
+<p><strong>S-MODULE-005 - Opaque resource interfaces.</strong> A module MAY publish
 <code>pub resource Name using finalizer;</code> when its defining module supplies an
 explicit checked S-LIBRARY-002 terminal binding. That binding MUST consume the
 sole owner on both ordinary exits. A resource name or same-layout Core type

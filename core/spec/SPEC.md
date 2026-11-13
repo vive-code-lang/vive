@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.131 / contract 142.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.132 / contract 143.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 The [captured-root ordering composition](../../surface/tests/host-ordering/captured/README.md) additionally replays those
@@ -182,6 +182,14 @@ from becoming Source semantics. Internal threshold scratch is not a nominal
 Source value. Core source, operations, ABI and reviewed lock are unchanged;
 [finite shift evidence](../../surface/tests/numeric/shifts/README.md) retains
 its compiler/native trust boundary.
+
+Surface S-MODULE-006 reuses existing checked byte helpers across a bounded
+Source client/library graph. Canonical domains/outcomes, private provider
+binding and complete parsed/Linked authority remain Surface obligations. Core
+receives the ordinary admitted procedure/frame graph and retains its byte-window,
+refusal and staged-result semantics. No Core source, ABI, review-lock or native
+proof change follows. The [module study](../../surface/tests/libraries/borrowed-bytes/modules/README.md)
+separates reused runtime histories from Source and tool authority checks.
 
 The [Surface CRC-32 composition](../../surface/tests/algorithms/crc32/README.md)
 uses existing read-only byte procedures and the optimized Core CRC stdlib as a

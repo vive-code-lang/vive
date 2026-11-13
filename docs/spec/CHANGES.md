@@ -1,5 +1,16 @@
 # Specification changes
 
+## Draft132, contract143 — bounded read-only byte modules
+
+S-MODULE-006 admits one normal client importing an import-free byte/count library
+through the same checked provider. Canonical public domains/outcomes and private
+helper/prototype boundaries remain. Both parsed groups and reconstructed Linked
+partitions retain complete structural authority, global unused-declaration and
+raw/profile fences; this is not authentication of arbitrary Python facts. Existing
+Core frames/provider/ABI/window/outcome behavior and reviewed lock stay unchanged.
+Runtime reuse, Source admission, normal tools/edits and whole-agent costs are
+separate gates. Existing raw parser diagnostic precedence is preserved.
+
 ## CRC program composition at draft131 / contract142
 
 A Source CRC-32 example composes existing Bytes/count/helper windows and checked

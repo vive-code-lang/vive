@@ -214,6 +214,45 @@ def _operation(group):
     return False
 
 
+def _byte_modules(groups, loop):
+    """Validate the bounded client-to-library graph from current parsed facts."""
+    def require(value):
+        if not value:
+            fail('S_VIEW', 'count/Bytes modules require complete two-module client/library authority', loop.token)
+    require(len(groups) == 2)
+    require(all(type(group.module) is str and group.module and
+                type(group.declared) is set and type(group.public) is frozenset and
+                type(group.imports) is frozenset and type(group.aliases) is tuple and
+                type(group.projections) is tuple for group in groups))
+    modules = {group.module for group in groups}
+    require(len(modules) == 2)
+    for group in groups:
+        require(all(type(name) is str and name for name in
+                    (*group.declared, *group.public, *group.imports)))
+        require(group.public <= group.declared | group.functions.keys())
+        require(group.sums.keys() <= group.declared and group.resources.keys() <= group.declared)
+        require(all(name == fn.name for name, fn in group.functions.items()))
+        require(all(type(pair) is tuple and len(pair) == 2 and
+                    all(type(name) is str and name for name in pair) and
+                    pair[1] in modules and pair[1] != group.module for pair in group.aliases))
+        require(len({alias for alias, _ in group.aliases}) == len(group.aliases))
+        require(group.imports == frozenset(alias for alias, _ in group.aliases))
+        require(not group.resources and not group.projections)
+        require(not any(_carrier(kind, group.declared, ('Words',)) or
+                        _has(kind, lambda ty: isinstance(ty, HostType))
+                        for kind in _annotations(group)))
+        require(not any(_carrier(kind, group.declared, ('Bytes',))
+                        for kind in _byte_non_inputs(group)))
+    clients = [group for group in groups if group.aliases]
+    require(len(clients) == 1 and len(clients[0].aliases) == 1)
+    # With two distinct modules, that sole edge reaches the import-free library.
+    require(clients[0].aliases[0][1] != clients[0].module)
+    require(all(any(name in group.public and fn.body is not None and any(
+                    _carrier(kind, group.declared, ('Bytes',))
+                    for kind in fn.annotations.values())
+                for name, fn in group.functions.items()) for group in groups))
+
+
 def preflight(groups, profile):
     """Check complete lexical groups before expansion or profile dispatch.
 
@@ -234,12 +273,16 @@ def preflight(groups, profile):
     if any(terminal is None for group in resource_groups for terminal in group.resources.values()) or any(
             _operation(group) for group in groups):
         fail('S_OPERATION', 'count iteration excludes pending duties and private operation units', loop.token)
+    if len(groups) != 1 and any(
+            _carrier(kind, group.declared, ('Bytes',))
+            for group in groups for kind in _annotations(group)):
+        _byte_modules(groups, loop)
     for group in groups:
         annotations = _annotations(group)
         if any(_carrier(kind, group.declared, ('Words',)) for kind in annotations):
             fail('S_VIEW', 'count iteration excludes builtin Words across the Source graph', loop.token)
         if any(_carrier(kind, group.declared, ('Bytes',)) for kind in annotations):
-            if (len(groups) != 1 or resource_groups or group.public is None or
+            if len(groups) == 1 and (resource_groups or group.public is None or
                     group.imports is None or group.imports or group.projections is None or
                     group.projections or any(_has(kind, lambda ty: isinstance(ty, HostType))
                                              for kind in annotations)):

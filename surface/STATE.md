@@ -6,7 +6,28 @@ when present, and `active_work` in [PROGRESS.json](PROGRESS.json). Preserve peer
 coordinate overlapping Core work. Completed history is retained in Git and the
 [history index](history/README.md), rather than repeated as stale next steps here.
 
-## Current checkpoint — CRC byte-view program
+## Current checkpoint — bounded byte module reuse
+
+#363 admits one normal byte client importing an import-free byte library through
+one checked provider. Both sides expose a public defined incoming builtin Bytes
+API; canonical public types/private bindings and complete parsed/Linked structural
+facts remain. Resources/host/Words/projections/operation/extra-import/raw fences
+stay. The old scalar-client/unused-byte-import refusal caught a widening and is
+preserved by the narrowed gate. No Core/lowerer/ABI/default change.
+
+Explicitly reused CRC16+2 histories pass72 Reference/144 native,32 C clients,
+unchanged data/staged outputs.11 module methods per Python mode,39 adjacent
+normal and77 unchanged units pass. Actualnormalcheck/API/dependencycontext pass;
+imported edits/stale histories remain separate. D132/C143 static review keeps
+807Core paths/pin unchanged.32 binaries retired536,560 logicalbytes.
+
+Read [the module guide](tests/libraries/borrowed-bytes/modules/README.md) for
+first Source/unit failures, diagnostic provenance and exact tool/source limits.
+Next qualify normal dependency/edit histories and retain the compact raw batch.
+Peer derived-fold performance evidence stays separately pinned; no newoptimizer
+or size/speed/whole-agent claim follows from this Source admission.
+
+## Previous checkpoint — CRC byte-view program
 
 #362's original Source CRC program composes existing Bytes/count/helper windows,
 numeric domains and checked bit operations without compiler/Core changes. It

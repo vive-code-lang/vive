@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.131 / contract 142.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.132 / contract 143.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 The [captured-root ordering composition](../tests/host-ordering/captured/README.md) additionally replays those
@@ -2616,6 +2616,40 @@ and review pins are unchanged. This is finite connector evidence, not native
 refinement, general resource coverage or a measured token reduction.
 
 <a id="s-module-005"></a>
+**S-MODULE-006 - Bounded read-only byte libraries.** The normal Bytes/count
+profile admits a two-module client-to-library graph through one supplied checked
+Core provider. The client has exactly one import edge to an import-free library;
+additional/transitive imports remain outside this slice. Both modules MUST
+provide a public defined function with an incoming builtin Bytes view; scalar-
+only sides and private prototypes alone do not qualify. Public domain/outcome
+identities remain canonical and nominal. Same-shaped local domains MUST NOT
+silently unify with imported domains. Private helpers, prototypes and domains
+remain inaccessible to clients; private Core bindings remain owned by their
+Source defining module and map through the same provider.
+
+Every byte function has at most one incoming read-only builtin Bytes root under
+the existing S-LIBRARY-003 rules. Helper/window calls retain checked Core frames,
+read-only access, synchronous nonescape and staged outcomes. Bytes cannot be
+introduced in locals, results or other escaping positions. Builtin classification
+MUST respect lexical declarations; a shadowing ordinary domain is not a view.
+The complete graph, including unused declarations, excludes resources, host
+objects, Words views, projection groups and operation units. Raw/internal fences
+and ordinary scalar-only module behavior remain unchanged.
+
+The loader supplies all recursively parsed groups. Both original preflight and
+reconstructed Linked declaration partitions MUST retain required metadata,
+public/alias relationships and graph-wide exclusions. Linked completeness is
+checked against current declaration tables. These structural facts do not
+cryptographically authenticate arbitrary hand-built Python objects or source
+text omitted from an invented metadata set. No caller boolean substitutes for
+the actual loader/table authorities.
+
+Normal API/context revisions continue to close over imported Source. Source
+admission, runtime conformance, imported edit/stale-revision histories and whole-
+agent cost are separate gates; a passing runtime does not imply those tool gates.
+No new lowerer, Core operation, ABI or numeric default is introduced.
+[Independent module gate](../tests/libraries/borrowed-bytes/modules/README.md)
+
 **S-MODULE-005 - Opaque resource interfaces.** A module MAY publish
 `pub resource Name using finalizer;` when its defining module supplies an
 explicit checked S-LIBRARY-002 terminal binding. That binding MUST consume the

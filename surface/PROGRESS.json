@@ -233,8 +233,8 @@
     "new_evidence_scope": "Finite standalone and callable scalar reference/native conformance; no new theorem, agent-token or deployment-win claim"
   },
   "specifications": {
-    "edition": "0.1-draft.131",
-    "contract_revision": 142,
+    "edition": "0.1-draft.132",
+    "contract_revision": 143,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
@@ -1523,14 +1523,23 @@
       "retention": "129members/734872raw/176981compressed bytes; exact fresh download/restore and saved inspection, no reruns"
     },
     "byte_modules": {
-      "status": "independent Source/API/refusal freeze; private patch ready, baseline next",
+      "status": "finite runtime/Source/basic normal tools pass; publication next",
       "contract": "surface/tests/libraries/borrowed-bytes/modules/CONTRACT.md",
       "source_freeze": "00952ecec",
       "full_freeze": "9aba0fff4",
       "harness": "de8ed8f57",
       "scope": "two-module normal Bytes/count graph, actual parsed/Linked authority, lexical builtin and existing visibility/nominal/provider/raw fences",
       "planned_runtime": "explicitly reused16CRC+2refusal histories, standalone then imported2styles,72Ref/144native; no newholdouts",
-      "limits": "No implementation/admission/runtime/tool/cost gate claimed yet"
+      "limits": "explicitreuse16+2; sourceauthority/diagnostic failures preserved; no importededit/stale or wholeagentcost claim",
+      "issue": 363,
+      "counts": {
+        "reference": 72,
+        "native": 144,
+        "clients": 32
+      },
+      "checks": "11Source per mode,39adjacent and77unit normal; actualcheck/API/dependencycontext",
+      "summary": "surface/tests/libraries/borrowed-bytes/modules/README.md",
+      "cleanup": "32 binaries retired536560 logicalbytes; activeCorecache retained"
     }
   },
   "history": {

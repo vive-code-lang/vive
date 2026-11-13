@@ -9,7 +9,10 @@ M5 study is one platform/workload, not a universal speed or size claim.
 
 Admit a normal standalone client importing one unchanged CRC Source library
 through the same explicit checked Core provider. Expose client whole/window
-wrappers using the imported public Reply/Crc/Count identities. Keep exactly one
+wrappers using the imported public Reply/Crc/Count identities. Both client and
+library must provide a public defined function with an incoming builtin Bytes
+view. A scalar-only side, an unrelated unused import or private prototypes alone
+do not qualify for this byte-library admission. Keep exactly one
 incoming readonly builtin Bytes root per byte function and the existing checked
 helper/window frames. No implicit view copies, stores, returns, escape or root
 creation; no new ABI, numeric default or Core operation.
