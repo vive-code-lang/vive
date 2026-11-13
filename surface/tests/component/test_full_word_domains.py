@@ -100,9 +100,13 @@ class FullWordDomains(unittest.TestCase):
                 Checked(row['source_text'])
             self.assertEqual(caught.exception.code,row['proposed_code'])
 
-    def test_count_loop_and_raw_operation_literal_fences_do_not_follow_new_domain_ceiling(self):
-        with self.assertRaises(Diagnostic) as caught:Checked((HERE/'count-limit.vive').read_text(),source_profile=SourceProfile.READONLY_BYTES)
-        self.assertEqual(caught.exception.code,'S_TYPE')
+    def test_full_word_counts_and_raw_operation_literal_fences_are_separate(self):
+        # #389 deliberately admits this old control in the normal count profile.
+        source = (HERE/'count-limit.vive').read_text()
+        Checked(source, source_profile=SourceProfile.READONLY_BYTES)
+        with self.assertRaises(Diagnostic) as caught:
+            Checked(source, source_profile=SourceProfile.CONTROL)
+        self.assertEqual(caught.exception.code,'S_UNSUPPORTED')
         source=(ROOT/'surface/tests/operations/whole_read/lexical/source/selector.vive').read_text()
         self.assertEqual(parse_operation(source.replace('value:0','value:4294967295')).literals,{'value':4294967295})
         with self.assertRaises(Diagnostic) as caught:parse_operation(source.replace('value:0','value:4294967296'))

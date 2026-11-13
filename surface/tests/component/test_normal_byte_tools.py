@@ -55,13 +55,17 @@ class NormalByteTools(unittest.TestCase):
         self.assertTrue(source[opening:closing].endswith('}'))
         self.assertIn('input[first..last]', source[opening:closing])
 
-    def test_standalone_and_pure_export_groups_refuse_byte_inputs(self):
+    def test_standalone_refuses_and_normal_export_groups_keep_readonly_authority(self):
         with tempfile.TemporaryDirectory() as temporary:
             path = Path(temporary) / 'source.vive'
             path.write_text(SOURCE)
             with self.assertRaises(Diagnostic) as error:
                 Emitter(load(path)).program('run', [])
             self.assertEqual(error.exception.code, 'S_VIEW')
+            plan = export_groups.prepare(path, ['run'])
+            self.assertEqual(plan['manifest']['entries'][0]['api']['functions']['run']['access'],
+                             {'input': 'view'})
+            path.write_text(SOURCE.replace('view input', 'edit input'))
             with self.assertRaises(export_groups.ExportGroupError) as error:
                 export_groups.prepare(path, ['run'])
             self.assertEqual(error.exception.code, 'S_EXPORT_GROUP')

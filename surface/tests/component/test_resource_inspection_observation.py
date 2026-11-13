@@ -57,7 +57,12 @@ class ResourceInspectionObservation(unittest.TestCase):
         self.assertEqual(observation.reply['body'], '{ return n; }')
         self.assertEqual(observation.reply['context']['functions']['choose']['body'], '{ return n; }')
         reply = resource_edit._finish_inspection(observation)
-        self.assertIs(reply, observation.reply)
+        self.assertEqual(reply, observation.reply)
+        self.assertIsNot(reply, observation.reply)
+        reply['body'] = '{ return false; }'
+        reply['context']['functions']['choose']['body'] = '{ return false; }'
+        self.assertEqual(observation.reply['body'], '{ return n; }')
+        self.assertEqual(observation.reply['context']['functions']['choose']['body'], '{ return n; }')
         self.assertEqual(self.capture.call_count, 2)
         self.process.assert_not_called()
 
