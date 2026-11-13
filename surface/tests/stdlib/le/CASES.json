@@ -1,0 +1,256 @@
+{
+  "schema": "stdlib-little-endian/1",
+  "classification": "literal wire/value expectations frozen before std.le implementation; values are hexadecimal strings, no compiler-derived oracle",
+  "fields": [
+    {
+      "id": "one",
+      "wire": "ef",
+      "value_hex": "ef"
+    },
+    {
+      "id": "two",
+      "wire": "efbe",
+      "value_hex": "beef"
+    },
+    {
+      "id": "three",
+      "wire": "efcdab",
+      "value_hex": "abcdef"
+    },
+    {
+      "id": "four",
+      "wire": "efcdab89",
+      "value_hex": "89abcdef"
+    },
+    {
+      "id": "five",
+      "wire": "8967452301",
+      "value_hex": "0123456789"
+    },
+    {
+      "id": "six",
+      "wire": "ab8967452301",
+      "value_hex": "0123456789ab"
+    },
+    {
+      "id": "seven",
+      "wire": "cdab8967452301",
+      "value_hex": "0123456789abcd"
+    },
+    {
+      "id": "eight",
+      "wire": "efcdab8967452301",
+      "value_hex": "0123456789abcdef"
+    },
+    {
+      "id": "maximum",
+      "wire": "ffffffffffffffff",
+      "value_hex": "ffffffffffffffff"
+    },
+    {
+      "id": "zero",
+      "wire": "0000000000000000",
+      "value_hex": "0"
+    }
+  ],
+  "bounds": [
+    {
+      "id": "read-width-zero",
+      "entry": "read",
+      "data": "1234",
+      "inputs": [
+        0
+      ],
+      "words": null,
+      "final": "1234"
+    },
+    {
+      "id": "read-width-nine",
+      "entry": "read",
+      "data": "1234",
+      "inputs": [
+        9
+      ],
+      "words": null,
+      "final": "1234"
+    },
+    {
+      "id": "write-width-zero",
+      "entry": "write",
+      "data": "cccc",
+      "inputs": [
+        0,
+        1
+      ],
+      "words": null,
+      "final": "cccc"
+    },
+    {
+      "id": "write-width-nine",
+      "entry": "write",
+      "data": "cccc",
+      "inputs": [
+        9,
+        1
+      ],
+      "words": null,
+      "final": "cccc"
+    },
+    {
+      "id": "nonfit-byte",
+      "entry": "write",
+      "data": "cccc",
+      "inputs": [
+        1,
+        256
+      ],
+      "words": [
+        1,
+        1
+      ],
+      "final": "cccc"
+    },
+    {
+      "id": "nonfit-three",
+      "entry": "write",
+      "data": "cccccccc",
+      "inputs": [
+        3,
+        16777216
+      ],
+      "words": [
+        1,
+        1
+      ],
+      "final": "cccccccc"
+    },
+    {
+      "id": "short-before-nonfit",
+      "entry": "write",
+      "data": "cc",
+      "inputs": [
+        2,
+        65536
+      ],
+      "words": [
+        1,
+        0
+      ],
+      "final": "cc"
+    },
+    {
+      "id": "empty-before-nonfit",
+      "entry": "write",
+      "data": "",
+      "inputs": [
+        1,
+        256
+      ],
+      "words": [
+        1,
+        0
+      ],
+      "final": ""
+    },
+    {
+      "id": "offset-window-read",
+      "entry": "window_read",
+      "data": "a53412905a",
+      "inputs": [
+        1,
+        4,
+        2
+      ],
+      "words": [
+        0,
+        4660
+      ],
+      "final": "a53412905a"
+    },
+    {
+      "id": "offset-window-write",
+      "entry": "window_write",
+      "data": "a5cccc905a",
+      "inputs": [
+        1,
+        4,
+        2,
+        4660
+      ],
+      "words": [
+        0,
+        2
+      ],
+      "final": "a53412905a"
+    },
+    {
+      "id": "short-window-write",
+      "entry": "window_write",
+      "data": "a5cc905a",
+      "inputs": [
+        1,
+        2,
+        2,
+        4660
+      ],
+      "words": [
+        1,
+        0
+      ],
+      "final": "a5cc905a"
+    },
+    {
+      "id": "reversed-window",
+      "entry": "window_read",
+      "data": "123456",
+      "inputs": [
+        2,
+        1,
+        1
+      ],
+      "words": null,
+      "final": "123456"
+    },
+    {
+      "id": "outside-window",
+      "entry": "window_write",
+      "data": "cccc",
+      "inputs": [
+        0,
+        3,
+        1,
+        1
+      ],
+      "words": null,
+      "final": "cccc"
+    },
+    {
+      "id": "be-distinction",
+      "entry": "read_be",
+      "data": "3412",
+      "inputs": [
+        2
+      ],
+      "words": [
+        0,
+        13330
+      ],
+      "final": "3412"
+    },
+    {
+      "id": "be-short",
+      "entry": "read_be",
+      "data": "34",
+      "inputs": [
+        2
+      ],
+      "words": [
+        1,
+        0
+      ],
+      "final": "34"
+    }
+  ],
+  "expansion": "Each literal field supplies read/read-short/write/write-short with literal tail canaries; forty field histories plus fifteen explicit boundary/composition histories, fifty-five total.",
+  "contract": "Explicit widths1..8; Word unsigned64 transport. Read consumes leading width bytes. Write preflights extent before fit then writes leading width bytes. Short is ordinary Err0, nonfit Err1; neither writes. Invalid widths/windows trap. Module nominal identities remain distinct; caller conversions explicit. Existing checked frames/ABI; no new compiler operation or native theorem."
+}

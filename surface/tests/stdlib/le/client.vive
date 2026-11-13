@@ -1,0 +1,21 @@
+module le_client;
+import std.le as le;
+import std.be as be;
+pub read(view input:Bytes,width:le.Width)->Result[le.Word,le.Error] {
+    return le.read(input,width);
+}
+pub write(edit output:Bytes,width:le.Width,value:le.Word)->Result[le.Width,le.Error] {
+    return le.write(output,width,value);
+}
+pub window_read(view input:Bytes,first:le.Word,last:le.Word,width:le.Width)->Result[le.Word,le.Error] {
+    return le.read(input[first..last],width);
+}
+pub window_write(edit output:Bytes,first:le.Word,last:le.Word,width:le.Width,value:le.Word)->Result[le.Width,le.Error] {
+    return le.write(output[first..last],width,value);
+}
+pub read_be(view input:Bytes,width:le.Width)->Result[le.Word,le.Error] {
+    match be.read(input,be.Width(width)) {
+        Ok(value) => { return Ok(le.Word(value)); }
+        Err(code) => { return Err(le.Error(code)); }
+    }
+}
