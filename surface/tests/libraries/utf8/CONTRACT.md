@@ -21,3 +21,15 @@ preserve full outcomes and readonly backing/canaries; traps leave output
 sentinels unchanged. Success leaves the inactive error word canonical zero.
 No duplicate decoder, Core source/ABI/lock change, general Unicode text API,
 performance or whole-agent efficiency claim follows.
+
+Three separately frozen provider controls do not alter the real RFC corpus:
+wrong empty length must be detected by the unchanged literal oracle, an ordinal
+outside Step must trap, and ordinary error0 must preserve successful outcome and
+Boolean-false projection. These target receiver/guard distinctions, not fresh
+numerical decoder cases or authentication of a hostile C implementation.
+
+The first Source check requires explicit pinned Lake (tool-error3 without it).
+The second rejects S_LIBRARY because the private prototype called Core's exact
+`src` formal `input`. Correct only that prototype name before runtime; public
+wrapper spelling and all frozen expected bytes/outcomes remain unchanged. The
+third actual check admits. These first attempts are not runtime qualification.

@@ -1,0 +1,4 @@
+proc utf8_validate in src:bytes valid?:word error?:word ok = valid err = valid error
+  set valid 1
+  return ok
+end

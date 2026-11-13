@@ -1,0 +1,42 @@
+{
+  "controls": [
+    {
+      "provider": "wrong-length.vive",
+      "entry": "validate",
+      "data": "",
+      "words": [
+        0,
+        0,
+        0
+      ],
+      "verdict": "must be detected against original empty literal; provider intentionally returns length1"
+    },
+    {
+      "provider": "invalid-step.vive",
+      "entry": "validate",
+      "data": "41",
+      "words": null,
+      "verdict": "malformed provider payload4 traps with unpublished outputs"
+    },
+    {
+      "provider": "error-zero.vive",
+      "entry": "validate",
+      "data": "41",
+      "words": [
+        1,
+        0,
+        0
+      ],
+      "verdict": "ordinary Err0 remains hostsuccess with exact error payload"
+    },
+    {
+      "provider": "error-zero.vive",
+      "entry": "valid",
+      "data": "41",
+      "words": [
+        0
+      ],
+      "verdict": "ordinary Err0 projects successful Boolfalse"
+    }
+  ]
+}

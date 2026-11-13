@@ -2,7 +2,7 @@ module utf8_checked;
 pub domain Count=0..18446744073709551615;
 pub domain Step=0..3;
 pub sum Validation { Ok(Count), Err(Count,Step) }
-utf8_validate(view input:Bytes)->Validation;
+utf8_validate(view src:Bytes)->Validation;
 pub validate(view input:Bytes)->Validation {return utf8_validate(input);}
 pub valid(view input:Bytes)->Bool {
   match utf8_validate(input) {
