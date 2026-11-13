@@ -1,0 +1,32 @@
+{
+  "schema": "readonly-byte-module-tools/1",
+  "classification": "informed post-implementation public tool histories, frozen before execution; no runtime/native/cost cohort",
+  "implementation": "db2253046",
+  "inputs": {"revision": "00952ececff6bae28016aec012e625e4b8092e83", "directory": "surface/tests/libraries/borrowed-bytes/modules/packet", "files": ["source.vive", "crc32_bytes.vive", "provider.vive"]},
+  "entry": "whole",
+  "api_expected": "parent CASES.json api_literals.whole unchanged",
+  "context": {
+    "profile": "scalar-0-readonly-bytes", "validation": "surface-check-passed", "revision_scope": "complete-module-source-graph",
+    "functions": ["whole", "crc32_bytes.whole", "crc32_bytes.checksum", "crc32_bytes.read_size", "crc32_bytes.read_first"],
+    "sources": ["source.vive", "crc32_bytes.vive"],
+    "domains": {"crc32_bytes.Crc": [0, 4294967295], "crc32_bytes.Count": [0, 4294967295], "crc32_bytes.Byte": [0, 255]},
+    "sums": ["crc32_bytes.Reply", "crc32_bytes.Size", "crc32_bytes.Octet"],
+    "core_admission": "not-run"
+  },
+  "edits": {
+    "dependency": {"file": "crc32_bytes.vive", "replace_once": ["return Ok(state ^ 0xffffffff);", "return Ok((state ^ 0xffffffff) ^ 0);"]},
+    "invalid_root_body": "{ return crc.checksum(input); }",
+    "valid_root_body": "{ reply := crc.whole(input); return reply; }"
+  },
+  "events": [
+    {"id": "T01-original-snapshot", "actions": ["selected API", "dependency context", "root edit inspect"], "expected": "exact API and complete two-file context; no physical mutation; save original root revision"},
+    {"id": "T02-external-import-change", "actions": ["physical imported checksum-body edit"], "expected": "exact replacement once; only crc32_bytes.vive changes"},
+    {"id": "T03-refreshed-dependency-snapshot", "actions": ["selected API", "dependency context", "root edit inspect"], "expected": "API identical; both own revision strings change relative to T01; context contains changed checksum body"},
+    {"id": "T04-stale-dependent-root-edit", "actions": ["apply valid root body with T01 inspect revision"], "exit": 2, "code": "E_STALE", "expected": "root/import/provider bytes remain exact before attempt"},
+    {"id": "T05-private-call-body-refusal", "actions": ["apply invalid root body with T03 inspect revision"], "exit": 2, "diagnostic": "S_VISIBILITY", "expected": "root/import/provider bytes remain exact before attempt"},
+    {"id": "T06-valid-root-body-edit", "actions": ["apply valid root body with T03 inspect revision"], "expected": "status applied; fresh root revision; physical body contains local reply then return; imported/provider bytes unchanged"},
+    {"id": "T07-refreshed-root-snapshot", "actions": ["selected API", "dependency context", "root edit inspect"], "expected": "API identical; context has new root and imported bodies; each own revision changes relative to T03"},
+    {"id": "T08-stale-root-replay", "actions": ["apply valid root body with T03 inspect revision"], "exit": 2, "code": "E_STALE", "expected": "root/import/provider bytes remain exact before attempt"}
+  ],
+  "limits": ["Eight histories, potentially multiple CLI commands per history; do not count commands as independent behavior rows", "No reference/native build or post-edit CRC value claim", "No provider/compiler mutation, concurrency/crash-durability/theorem/performance or whole-agent token claim", "Do not demand identical context and editor revision strings: compare freshness within each existing protocol"]
+}
