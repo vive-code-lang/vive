@@ -6,26 +6,27 @@ Read `AGENTS.md`, `.local/LOCAL_AGENTS.md` when present, and
 tildes). Small Conventional Commits, independent answers and real full-flow
 checks remain required. Do not leave long mixed changes waiting for one dump.
 
-## Current work: normal readonly export groups (#381)
+## Current work: direct checked byte stores (#382)
 
-The existing group command now admits provider-free normal builtin Bytes/view
-and Words/view graphs, including selected scalar entries. Whole-graph mutable,
-host, provider, owner and operation exclusions remain. Per-entry APIs and four
-captured scalar-only plans/products are unchanged. Frozen inputs: `627380c30`; implementation: `62b7b96ce`.
-See the [group guide](surface/tests/export-groups/views/README.md).
+Implementation `5266a965c`; frozen `dccf0f988` contains 26 independent literal
+histories. Direct `input[index]=value;` now lowers through exact normal edit-Bytes
+roots and existing helper/window authority. It snapshots and checks index before
+RHS, then attempts the checked store. Prior effects survive a later trap;
+readonly/Words/host/raw carriers gain no write permission. See the
+[store guide](surface/tests/libraries/byte-stores/README.md).
 
-Twenty-one Source methods pass normally and with optimized Python. The corrected
-actual runtime exits 0: 74 commands, 60 Reference / 120 native observations,
-including 32/64 reused CRC observations. The first consumer used an invalid C
-worker prefix and exited 1 after seven Reference / zero native; only consumer
-names were corrected. Both attempts remain distinct. Producing base `ef26553f4`
-plus captured tool/test files is not clean-commit provenance. Twelve executables
-were retired: 214,544 logical / 221,184 allocated bytes. No Rust outputs.
+Twenty-five focused Source methods pass normally and with optimized Python.
+The corrected actual run exits 0/report passed: 147 commands, 52 Reference /
+104 native observations (both routes, GCC O0/O3), normal CLI/body inspection and
+18 normal emissions. First driver exits 1 after three CLI receipts, no runtime:
+`--context` required a provider. Only that request changed. Compiler, Source and
+answers stayed fixed. Producing base `dccf0f988` plus captured files is not a
+clean-commit claim. All 36 executables retired: 563,376 logical / 589,824 allocated
+bytes; no Rust outputs. Paired D148/C159 changes no Core source, ABI or review lock.
 
-Paired D147/C158 records existing Core named roots and packaging; no Core source,
-ABI or reviewed-lock change. No constant-sharing, size/performance, native theorem
-or whole-agent 2x claim follows. Root publishes this focused feature and retains
-its raw receipts next. No qualification/HEAD guard or owner pause remains.
+Root publishes the focused implementation and recovery, then retains raw
+receipts. No runtime/HEAD guard remains. General traversal/resources/concurrency,
+native refinement, deployment and minimum whole-agent token gates stay open.
 
 ## Delivered checkpoint
 
@@ -44,7 +45,7 @@ and negative costs; do not treat completed slices as unfinished prerequisites.
 ## Ownership, coordination and recovery
 
 Root Shahzad/Codex owns the next Surface slice, paired specs and recovery files.
-Codex-CRC-Linux-Retention currently curates #379 Linux evidence only, with an
+Codex-Group-Linux-Retention currently curates #381 Linux evidence only, with an
 explicit catalog landing window. No shared qualification guard remains. Core primarily belongs to Jeff;
 small necessary integration fixes are authorized, with overlap coordination.
 

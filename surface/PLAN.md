@@ -4,19 +4,22 @@ This is the active Surface plan consolidated from the original brief, later owne
 
 ## Current checkpoint and immediate priority
 
-[Normal readonly export groups](tests/export-groups/views/README.md) (#381)
-now pass 21 Source methods normal/-O and a corrected actual runtime of
-60 Reference / 120 native observations, including reused CRC cases. Paired
-D147/C158 preserves existing Core contracts; scalar products are exact. Root
-publishes and retains this focused checkpoint. Constant sharing and size wins
-remain separate packaging measurements, not promises of group admission.
+[Direct byte stores](tests/libraries/byte-stores/README.md) (#382) now pass
+25 Source methods normal/-O and actual Source/Core/Reference/native checks:
+52 Reference / 104 native observations from 26 independently frozen histories.
+This removes provider wrappers for simple writes while preserving evaluation
+order, checked bounds/width, final effects and output publication. Paired
+D148/C159 changes no Core source/ABI/lock. Publish and retain this checkpoint,
+then continue useful checked data/resource operations with independent tests.
 
-#378 direct Bytes and #379 provider-free CRC clients are implemented. #378 Linux
-and independent Darwin evidence are retained; #379 Linux retention is being
-finalized beside Jeff's independent Core/platform/code-shape comparison. Original
-provider-backed clients and scripted refusals remain intact. Continue useful
-Surface library/resource work through independent full-flow tests; do not rerun
-unchanged broad campaigns or claim the still-open whole-agent token gate.
+[Normal readonly export groups](tests/export-groups/views/README.md) (#381)
+are implemented at `62b7b96ce`: scalar products exact, Linux 60/120 runtime and
+independent Darwin CRC/AV1 public-call checks pass. Linux archive retention is
+being finalized; Darwin results are retained at `63d9a701e`. #378 direct Bytes
+and #379 provider-free CRC are implemented and retained. Original provider
+clients/refusals remain intact. Preserve their exact cases and separate package
+measurements; do not rerun unchanged broad campaigns or claim the still-open
+whole-agent token gate.
 
 ### Retained November 12 checkpoint
 

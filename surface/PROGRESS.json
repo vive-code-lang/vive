@@ -2,7 +2,7 @@
   "schema_version": 2,
   "layer": "Surface",
   "owner": "Shahzad team",
-  "phase": "s2-byte-values",
+  "phase": "s2-byte-stores",
   "implementation_status": "scalar-0-development-subset",
   "implemented_surface_features": [
     "bounded nonnegative nominal domains and Bool",
@@ -235,8 +235,8 @@
     "new_evidence_scope": "Finite standalone and callable scalar reference/native conformance; no new theorem, agent-token or deployment-win claim"
   },
   "specifications": {
-    "edition": "0.1-draft.147",
-    "contract_revision": 158,
+    "edition": "0.1-draft.148",
+    "contract_revision": 159,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
@@ -608,12 +608,12 @@
       "Broader resource/concurrency/host/native and complete deployment guarantees remain separate gates.",
       "Normal public promotion must use owned Git per-body/interface observations, preserving exact-byte association and selected Git/runtime trust; no custom normal identity algorithm."
     ],
-    "status": "Readonly export groups #381 pass finite normal CLI/Core/Reference/native and Source compatibility gates",
-    "published_checkpoint": "62b7b96ce",
-    "summary": "Normal readonly Bytes/Words graphs use the existing checked multi-entry packaging, preserving per-entry APIs and scalar products.",
+    "status": "Direct byte stores #382 pass Source and actual normal CLI/Core/Reference/native checks",
+    "published_checkpoint": "5266a965c",
+    "summary": "Direct indexed assignment on exact edit Bytes removes provider write wrappers while preserving checked effects and trap publication.",
     "next_design": "surface/PLAN.md",
-    "next": "Publish focused group implementation and recovery; retain exact first/corrected receipts, then continue useful Surface library development.",
-    "qualified_code_checkpoint": "62b7b96ce",
+    "next": "Publish focused compiler/spec/test checkpoint and retain first/corrected receipts; continue useful checked Surface features.",
+    "qualified_code_checkpoint": "5266a965c",
     "public_inspection_signature_context": {
       "command": "./surface/vive edit inspect FILE --entry NAME --core-library PROVIDER --context",
       "status": "implemented-signature-context-only",
@@ -2024,7 +2024,14 @@
       "retired_logical_bytes": 141632,
       "retired_allocated_bytes": 147456,
       "raw": "/tmp/vive-crc32-direct-runtime-1113",
-      "limits": "Same public APIs and fingerprints; no numerical novelty, provider-error parity, new language/Core/ABI/edition, native theorem or whole-agent/performance claim."
+      "limits": "Same public APIs and fingerprints; no numerical novelty, provider-error parity, new language/Core/ABI/edition, native theorem or whole-agent/performance claim.",
+      "retention": {
+        "revision": "edbc3fc6f",
+        "group": "crc32-direct-linux",
+        "members": 104,
+        "evidence": "surface/tests/algorithms/crc32/direct/EVIDENCE.md",
+        "restore_and_optimized_reader_exit": 0
+      }
     },
     "readonly_export_groups": {
       "issue": 381,
@@ -2052,7 +2059,34 @@
       },
       "first_failure": "Original consumer used worker_* instead of required vive_* symbols: actual exit 1 after 7 Reference / 0 native. Consumer names only corrected; frozen answers/APIs/tool gate unchanged.",
       "raw": "/tmp/vive-view-groups-runtime-corrected-381-1113",
-      "implementation": "62b7b96ce"
+      "implementation": "62b7b96ce",
+      "Darwin": "surface/tests/export-groups/views/DARWIN.md"
+    },
+    "direct_byte_stores": {
+      "issue": 382,
+      "freeze": "dccf0f988c6506cddcba6ded5815e048455f1fed",
+      "contract": "surface/tests/libraries/byte-stores/CONTRACT.md",
+      "manual_histories": 26,
+      "status": "actual corrected exit 0 / inspected report passed; 25 Source methods normal/-O pass",
+      "limits": "No Core source/ABI/review-lock change; no readonly/Words/host/raw authority, rollback, native theorem or whole-agent gain.",
+      "producing_base": "dccf0f988c6506cddcba6ded5815e048455f1fed plus captured compiler/test inputs",
+      "counts": {
+        "Reference": 52,
+        "native": 104,
+        "commands": 147,
+        "manual_histories": 26,
+        "normal_CLI_emissions": 18
+      },
+      "cleanup": {
+        "retired_ELF": 36,
+        "logical_bytes": 563376,
+        "allocated_bytes": 589824,
+        "Rust_outputs": 0
+      },
+      "first_failure": "Actual exit1 after3 CLI receipts/0Reference/0native: driver requested --context without provider. Only request corrected to normal body inspection; compiler/Source/answers unchanged.",
+      "raw": "/tmp/vive-byte-stores-runtime-corrected-382-1113",
+      "raw_initial": "/tmp/vive-byte-stores-runtime-382-1113",
+      "implementation": "5266a965c"
     }
   },
   "history": {

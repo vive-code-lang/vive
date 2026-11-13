@@ -39,3 +39,6 @@ Historical Core controls retain their original runs; independent new platform,
 code-shape or size comparisons have their own evidence. Passing these finite
 functional cases establishes no speed, full deployment, native-proof or
 whole-agent 2× result.
+
+[Retained Linux evidence](EVIDENCE.md) restores the original actual run without
+replaying targets; independent Darwin/Core/package comparisons remain separate.
