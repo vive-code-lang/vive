@@ -1,0 +1,65 @@
+module byte_reborrow;
+pub domain Byte=0..255;
+pub domain Code=0..31;
+pub domain Index=0..4294967295;
+pub domain Value=0..511;
+pub domain Word=0..65535;
+pub domain Guard=0..15;
+domain Small=0..7;
+sum Read { Err(Code), Ok(Byte) }
+pub sum First { Err, Ok(Byte) }
+observe(view input:Bytes)->Read;
+first(view input:Bytes)->First;
+store_byte(edit input:Bytes,index:Index,value:Value)->Result[Byte,Code];
+
+read_value(view input:Bytes)->Result[Byte,Code] {
+    match observe(input) {
+        Err(code) => { return Err(code); }
+        Ok(value) => { return Ok(value); }
+    }
+}
+
+nested_read(view input:Bytes)->Result[Byte,Code] {
+    return read_value(input[1..2]);
+}
+
+mark(edit input:Bytes,index:Index,value:Value,position:Index,guard:Guard)->Result[Index,Code] {
+    written:=store_byte(input,index,value)?;
+    checked:=Small(guard);
+    return Ok(position);
+}
+
+pub whole(edit input:Bytes,a:Value,b:Value)->Result[Word,Code] {
+    written_a:=store_byte(input,0,a)?;
+    sampled:=read_value(input)?;
+    written_b:=store_byte(input,0,b)?;
+    return Ok(Word(sampled)*100+Word(b));
+}
+
+pub windowed(edit input:Bytes,first:Index,last:Index,a:Value,b:Value)->Result[Word,Code] {
+    written_a:=store_byte(input,0,a)?;
+    sampled:=read_value(input[first..last])?;
+    written_b:=store_byte(input,0,b)?;
+    return Ok(Word(sampled)*100+Word(b));
+}
+
+pub nested(edit input:Bytes,first:Index,last:Index,a:Value,b:Value)->Result[Word,Code] {
+    written_a:=store_byte(input,0,a)?;
+    sampled:=nested_read(input[first..last])?;
+    written_b:=store_byte(input,0,b)?;
+    return Ok(Word(sampled)*100+Word(b));
+}
+
+pub recover(edit input:Bytes,first:Index,last:Index,value:Value)->Result[Byte,Code] {
+    sampled:=read_value(input[first..last]);
+    written:=store_byte(input,0,value)?;
+    return sampled;
+}
+
+pub ordered(edit input:Bytes,first:Index,last:Index,value:Value,guard:Guard)->Result[Byte,Code] {
+    return read_value(input[mark(input,0,value,first,0)?..mark(input,1,value+1,last,guard)?]);
+}
+
+pub nullary(edit input:Bytes)->First {
+    return first(input);
+}

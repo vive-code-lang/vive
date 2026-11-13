@@ -1,0 +1,26 @@
+module mutable_byte_client;
+import byte_reborrow as policy;
+
+pub whole(edit input:Bytes,a:policy.Value,b:policy.Value)->Result[policy.Word,policy.Code] {
+    return policy.whole(input,a,b);
+}
+
+pub windowed(edit input:Bytes,first:policy.Index,last:policy.Index,a:policy.Value,b:policy.Value)->Result[policy.Word,policy.Code] {
+    return policy.windowed(input,first,last,a,b);
+}
+
+pub nested(edit input:Bytes,first:policy.Index,last:policy.Index,a:policy.Value,b:policy.Value)->Result[policy.Word,policy.Code] {
+    return policy.nested(input,first,last,a,b);
+}
+
+pub recover(edit input:Bytes,first:policy.Index,last:policy.Index,value:policy.Value)->Result[policy.Byte,policy.Code] {
+    return policy.recover(input,first,last,value);
+}
+
+pub ordered(edit input:Bytes,first:policy.Index,last:policy.Index,value:policy.Value,guard:policy.Guard)->Result[policy.Byte,policy.Code] {
+    return policy.ordered(input,first,last,value,guard);
+}
+
+pub nullary(edit input:Bytes)->policy.First {
+    return policy.nullary(input);
+}
