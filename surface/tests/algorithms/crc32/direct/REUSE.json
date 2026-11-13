@@ -1,0 +1,27 @@
+{
+  "classification": "prospective explicit reuse; no target execution",
+  "corpus": "surface/tests/algorithms/crc32/CASES.json",
+  "revision": "b95eb3f44253dfbe06e0dbb3b76208f60c6dc659",
+  "group": "lawful_window_cases",
+  "ids": [
+    "C01-empty-whole",
+    "C02-standard",
+    "C03-zero-byte",
+    "C04-high-bit-byte",
+    "C05-ff-byte",
+    "C06-asymmetric",
+    "C07-asymmetric-reordered",
+    "C08-whole-equivalent-window",
+    "C09-offset-standard-window",
+    "C10-offset-asymmetric-window",
+    "C11-empty-window-start",
+    "C12-empty-window-end",
+    "C13-empty-parent-window",
+    "C14-reversed-window",
+    "C15-window-past-end",
+    "C16-empty-offset-past-end"
+  ],
+  "separate_inapplicable_group": "scripted_provider_refusals",
+  "reason": "The new pure program binds no provider; scripted provider refusals remain with the unchanged old program and cannot be counted as new passes.",
+  "public_API": "Preserve existing crc32_bytes module, domains, Reply and whole/window signatures; compare original api_literals exactly."
+}

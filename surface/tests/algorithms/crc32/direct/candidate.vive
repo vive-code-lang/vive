@@ -1,0 +1,20 @@
+module crc32_bytes;
+pub domain Crc=0..4294967295;
+pub domain Count=0..4294967295;
+pub sum Reply {Err,Ok(Crc)}
+checksum(view input:Bytes)->Reply {
+  length:=Count(input.len);
+  state:Crc:=0xffffffff;
+  for i in 0..length {
+    state=state^Crc(input[i]);
+    for bit in 0..Count(8) {
+      if (state&1)==1 {state=(state>>1)^0xedb88320;}
+      else {state=state>>1;}
+    }
+  }
+  return Ok(state^0xffffffff);
+}
+pub whole(view input:Bytes)->Reply {return checksum(input);}
+pub window(view input:Bytes,first:Count,last:Count)->Reply {
+  return checksum(input[first..last]);
+}

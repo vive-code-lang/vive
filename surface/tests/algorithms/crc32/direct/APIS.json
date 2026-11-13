@@ -1,0 +1,95 @@
+{
+  "classification": "Exact selected public contracts reused from the original independent CRC input freeze; unrun new Source",
+  "entries": {
+    "whole": {
+      "profile": "scalar-0-readonly-bytes",
+      "module": "crc32_bytes",
+      "domains": {
+        "Crc": [
+          0,
+          4294967295
+        ]
+      },
+      "functions": {
+        "whole": {
+          "parameters": [
+            [
+              "input",
+              "Bytes"
+            ]
+          ],
+          "result": "Reply",
+          "access": {
+            "input": "view"
+          }
+        }
+      },
+      "sums": {
+        "Reply": [
+          [
+            "Err",
+            []
+          ],
+          [
+            "Ok",
+            [
+              "Crc"
+            ]
+          ]
+        ]
+      },
+      "fingerprint": "a867485d7a131cc6be158ac7175b6669a62fbc3b8121d7ba6e031595d7e70f60"
+    },
+    "window": {
+      "profile": "scalar-0-readonly-bytes",
+      "module": "crc32_bytes",
+      "domains": {
+        "Crc": [
+          0,
+          4294967295
+        ],
+        "Count": [
+          0,
+          4294967295
+        ]
+      },
+      "functions": {
+        "window": {
+          "parameters": [
+            [
+              "input",
+              "Bytes"
+            ],
+            [
+              "first",
+              "Count"
+            ],
+            [
+              "last",
+              "Count"
+            ]
+          ],
+          "result": "Reply",
+          "access": {
+            "input": "view"
+          }
+        }
+      },
+      "sums": {
+        "Reply": [
+          [
+            "Err",
+            []
+          ],
+          [
+            "Ok",
+            [
+              "Crc"
+            ]
+          ]
+        ]
+      },
+      "fingerprint": "ede44b21fbbcc1914d87b465d997777807b3c883d33110fd0ad8051a041cb11d"
+    }
+  }
+}
