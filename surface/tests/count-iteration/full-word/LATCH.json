@@ -1,0 +1,61 @@
+{
+  "authority": "independent literal Core arithmetic observations, not Source iterations",
+  "cases": [
+    {
+      "id": "last",
+      "inputs": [
+        18446744073709551614,
+        18446744073709551615
+      ],
+      "expected": 18446744073709551615
+    },
+    {
+      "id": "skip-max",
+      "inputs": [
+        18446744073709551615,
+        18446744073709551615
+      ],
+      "expected": 18446744073709551615
+    },
+    {
+      "id": "skip-zero-bound",
+      "inputs": [
+        18446744073709551615,
+        0
+      ],
+      "expected": 18446744073709551615
+    },
+    {
+      "id": "first",
+      "inputs": [
+        0,
+        18446744073709551615
+      ],
+      "expected": 1
+    },
+    {
+      "id": "empty",
+      "inputs": [
+        0,
+        0
+      ],
+      "expected": 0
+    },
+    {
+      "id": "cross32",
+      "inputs": [
+        4294967295,
+        4294967296
+      ],
+      "expected": 4294967296
+    },
+    {
+      "id": "before-last",
+      "inputs": [
+        18446744073709551613,
+        18446744073709551615
+      ],
+      "expected": 18446744073709551614
+    }
+  ]
+}

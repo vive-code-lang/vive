@@ -1,0 +1,30 @@
+{
+  "authority": "independent manual high-bound histories; finite early exit/failure, not full maximum iteration",
+  "normal": [
+    {"id": "first-0", "entry": "first", "bytes": [9], "inputs": [0], "expected": {"ok": true, "words": [7], "fault": null}, "final_bytes": [9]},
+    {"id": "first-1", "entry": "first", "bytes": [9], "inputs": [1], "expected": {"ok": true, "words": [0], "fault": null}, "final_bytes": [9]},
+    {"id": "first-4294967296", "entry": "first", "bytes": [9], "inputs": [4294967296], "expected": {"ok": true, "words": [0], "fault": null}, "final_bytes": [9]},
+    {"id": "first-18446744073709551615", "entry": "first", "bytes": [9], "inputs": [18446744073709551615], "expected": {"ok": true, "words": [0], "fault": null}, "final_bytes": [9]},
+    {"id": "short-0", "entry": "short", "bytes": [9], "inputs": [0], "expected": {"ok": true, "words": [0], "fault": null}, "final_bytes": [9]},
+    {"id": "short-1", "entry": "short", "bytes": [9], "inputs": [1], "expected": {"ok": true, "words": [1], "fault": null}, "final_bytes": [9]},
+    {"id": "short-3", "entry": "short", "bytes": [9], "inputs": [3], "expected": {"ok": true, "words": [3], "fault": null}, "final_bytes": [9]},
+    {"id": "short-4294967296", "entry": "short", "bytes": [9], "inputs": [4294967296], "expected": {"ok": true, "words": [3], "fault": null}, "final_bytes": [9]},
+    {"id": "short-18446744073709551615", "entry": "short", "bytes": [9], "inputs": [18446744073709551615], "expected": {"ok": true, "words": [3], "fault": null}, "final_bytes": [9]},
+    {"id": "capture-0", "entry": "capture", "bytes": [9], "inputs": [0], "expected": {"ok": true, "words": [0], "fault": null}, "final_bytes": [9]},
+    {"id": "capture-3", "entry": "capture", "bytes": [9], "inputs": [3], "expected": {"ok": true, "words": [3], "fault": null}, "final_bytes": [9]},
+    {"id": "capture-18446744073709551615", "entry": "capture", "bytes": [9], "inputs": [18446744073709551615], "expected": {"ok": true, "words": [3], "fault": null}, "final_bytes": [9]},
+    {"id": "continue-1", "entry": "keep_going", "bytes": [9], "inputs": [1], "expected": {"ok": true, "words": [0], "fault": null}, "final_bytes": [9]},
+    {"id": "continue-2", "entry": "keep_going", "bytes": [9], "inputs": [2], "expected": {"ok": true, "words": [1], "fault": null}, "final_bytes": [9]},
+    {"id": "continue-18446744073709551615", "entry": "keep_going", "bytes": [9], "inputs": [18446744073709551615], "expected": {"ok": true, "words": [3], "fault": null}, "final_bytes": [9]},
+    {"id": "partial-zero", "entry": "partial", "bytes": [], "inputs": [0], "expected": {"ok": true, "words": [0], "fault": null}, "final_bytes": []},
+    {"id": "partial-two", "entry": "partial", "bytes": [9, 9], "inputs": [2], "expected": {"ok": true, "words": [2], "fault": null}, "final_bytes": [0, 1]},
+    {"id": "partial-high-bounds", "entry": "partial", "bytes": [9, 9, 9], "inputs": [18446744073709551615], "expected": {"ok": false, "words": [], "fault": null}, "final_bytes": [0, 1, 2]},
+    {"id": "narrow-three", "entry": "narrow", "bytes": [9, 9, 9, 9, 9], "inputs": [3], "expected": {"ok": true, "words": [3], "fault": null}, "final_bytes": [0, 1, 2, 9, 9]},
+    {"id": "narrow-high-trap", "entry": "narrow", "bytes": [9, 9, 9, 9, 9], "inputs": [18446744073709551615], "expected": {"ok": false, "words": [], "fault": null}, "final_bytes": [0, 1, 2, 9, 9]},
+    {"id": "endpoint-one", "entry": "endpoint", "bytes": [9], "inputs": [0], "expected": {"ok": true, "words": [0], "fault": null}, "final_bytes": [9]},
+    {"id": "endpoint-max", "entry": "endpoint", "bytes": [9], "inputs": [18446744073709551614], "expected": {"ok": true, "words": [0], "fault": null}, "final_bytes": [9]},
+    {"id": "endpoint-overflow", "entry": "endpoint", "bytes": [9], "inputs": [18446744073709551615], "expected": {"ok": false, "words": [], "fault": null}, "final_bytes": [9]},
+    {"id": "literal-max", "entry": "literal", "bytes": [9], "inputs": [], "expected": {"ok": true, "words": [0], "fault": null}, "final_bytes": [9]},
+    {"id": "zero-empty", "entry": "zero", "bytes": [], "inputs": [], "expected": {"ok": true, "words": [0], "fault": null}, "final_bytes": []}
+  ]
+}

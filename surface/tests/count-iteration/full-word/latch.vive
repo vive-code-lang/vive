@@ -1,0 +1,12 @@
+# Separate unsigned-word latch arithmetic probe, not a Source loop replay.
+proc latch in val index:word val bound:word result?:word ok = result err =
+  locals i:word
+  set i index
+  lt i bound -> step done
+step:
+  add i i 1
+done:
+  set result i
+  drop i
+  return ok
+end

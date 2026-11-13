@@ -1,0 +1,27 @@
+module full_count;
+pub domain Count=0..18446744073709551615;
+pub domain Byte=0..255;
+pub domain Small=0..2;
+pub domain Zero=0..0;
+pub first(edit input:Bytes,n:Count)->Count {for i in 0..n {return i;}return 7;}
+pub short(edit input:Bytes,n:Count)->Count {
+  seen:Count:=0;for i in 0..n {seen=seen+1;if i==2 {break;}}return seen;
+}
+pub capture(edit input:Bytes,n:Count)->Count {
+  limit:=n;seen:Count:=0;
+  for i in 0..limit {limit=0;seen=seen+1;if seen==3 {break;}}return seen;
+}
+pub keep_going(edit input:Bytes,n:Count)->Count {
+  total:Count:=0;for i in 0..n {if i==0 {continue;}total=total+i;if i==2 {break;}}return total;
+}
+pub partial(edit input:Bytes,n:Count)->Count {
+  seen:Count:=0;for i in 0..n {input[i]=Byte(i);seen=seen+1;}return seen;
+}
+pub narrow(edit input:Bytes,n:Count)->Count {
+  seen:Count:=0;for i in 0..n {input[i]=Byte(Small(i));seen=seen+1;}return seen;
+}
+pub endpoint(edit input:Bytes,n:Count)->Count {for i in 0..n+1 {return i;}return 7;}
+pub literal(edit input:Bytes)->Count {
+  for i in 0..Count(18446744073709551615) {return i;}return 7;
+}
+pub zero(edit input:Bytes)->Zero {for i in 0..Zero(0) {input[0]=7;}return Zero(0);}
