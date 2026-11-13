@@ -6,62 +6,42 @@ Read `AGENTS.md`, `.local/LOCAL_AGENTS.md` when present, and
 tildes). Small Conventional Commits, independent answers and real full-flow
 checks remain required. Do not leave long mixed changes waiting for one dump.
 
-## Active slice: checked Bytes scalar projections (#378)
+## Current work: provider-free CRC32 (#379)
 
-Independent freeze `3aad5a6be` precedes shared view_values checking/lowering:
-32 manual histories, 19 closed APIs, 12 refusal policies and Source/provider.
-First actual runtime at `c732c221c` plus captured compiler/test files passes
-64 Reference / 128 native across both routes/GCC O0/O3. Final bytes, write Err0,
-post-write traps, canaries and output sentinels match. All 76 ELF outputs retired
-1,197,776 logical / 1,253,376 allocated bytes. No Rust; active shared Lean retained.
-No pause or runtime/HEAD guard. Paired D146/C157; Core/ABI/review lock unchanged.
+Frozen inputs `03f9f5244` preserve the original public whole/window APIs and
+sixteen independent lawful/window answers. The first Linux run at that revision
+plus the captured driver passes 32 Reference / 64 native observations, actual
+exit 0 with an inspected passing report. All 33 commands pass, including normal
+check/API/context; no provider is bound. Eight owned executables were retired:
+141,632 logical / 147,456 allocated bytes. See the
+[direct client guide](surface/tests/algorithms/crc32/direct/README.md).
 
-Old Words 12 APIs and 24 Core texts remain exact. Focused 13 methods normal/-O,
-117 adjacent and 81 unit methods pass. First Source driver failures remain
-separate (legacy raw diagnostic priority, guessed frame symbol and accidental
-imported TestCase collection); no compiler/API/numerical repair. Captured old
-Core tools retain their own provenance despite later JSON-source merges.
-
-Corrected normal tools pass30CLI/56total,20successful declaration-host requests
-with unchanged binary. Exacteditedread1Reference/1nativeO3 and separate informed
-index controls4Reference/4nativeO3 on2cases pass;32originalhistories notrerun.
-Firstproducerprefix31commands/statusrunning/exit1 has an unavailable attempted
-Reference result; cwd/exit-metadata fix is test-only. Five extra ELF retired
-78,040logical/81,920allocatedbytes. Immutable evidence retention is next. Keep
-named Change Refused0/Changed1 width4 and builtin Result Ok0/Err1 width2 distinct;
-edit reads are snapshots and traps do not imply rollback. Root's later provider-
-free CRC32 composition is separate, preserving its old lawful/refusal cohorts.
+The two historical scripted provider refusals remain solely with the original
+client and are not new passes. No compiler/Core/ABI/edition change or fresh
+numerical oracle was needed. Root owns Source/Linux; Jeff owns the independent
+Core/platform/code-shape comparison. Next publish the focused receiver/result
+and retain exact raw evidence. No runtime/HEAD guard or owner pause remains.
 
 ## Delivered checkpoint
 
-#376 implementation 0534433a8, tools 9489a0acd, retention 8d874e86e; D145/C156.
-`Value(input[index])` and `Count(input.len)` need no provider wrapper. Explicit
-numeric guards, exact incoming readonly root, independent index domains, trap
-publication and existing helper-window cleanup remain. No implicit integer
-default, mutable/escaping view or general graph admission is introduced.
+#378: feature `c451e4d64`, normal tools `b2b664f6e`, paired D146/C157.
+32 frozen byte/effect cases pass 64 Reference / 128 native; old Words 12 APIs /
+24 Core products are exact. Focused 13 tests normal/-O, 117 adjacent and 81 unit
+tests pass. Corrected normal tools pass 30 CLI / 56 commands with 20 successful
+declaration-host requests; one exact edited 1/1 and two separately informed
+index cases (4/4) pass. Initial harness failures remain separate. Linux evidence
+retention is owned by Codex-Byte-Projections; Darwin evidence is independently
+retained at `973291c51`. No original-32 rerun, compiler repair or rollback claim.
 
-[Summary](surface/tests/libraries/word-spans/values/results/summary.json) and
-[restore guide](surface/tests/libraries/word-spans/values/EVIDENCE.md):24 manual
-histories frozen at 40aad; actual 91ced+captured compiler patch passes 48 Reference /
-96 native O0/O3, 7 focused tests normal/-O, 56 adjacent and 81 unit tests. Normal tools pass 15
-commands including 2 expected refusals and one separately informed edited
-Reference/native O3 observation (output 4 / API unchanged). All 328 release members
-freshly download/restore byte/mode/digest exact and optimized saved inspection
-passes. Initial observer-schema/test/invocation failures remain separate.
-49 owned executables retired 802,816 allocated bytes; no Rust outputs created.
-Shared active Core Lean cache retained. These are finite correctness gates,
-not a native theorem, performance/application parity or minimum whole-agent 2× win.
-
-#375 completed at bd6f3e6c9/c8dd38dc0/1dc8d107d, with 1,167 restored release files; issue
-closed. Other completed slices and exact old state remain linked from
-[surface/history/README.md](surface/history/README.md). Do not repeat them as
-unfinished prerequisites. Preserve fixture/oracle pins and prior negative costs.
+Earlier #375–377 evidence remains linked from the owning guides and
+[surface/history/README.md](surface/history/README.md). Preserve original pins
+and negative costs; do not treat completed slices as unfinished prerequisites.
 
 ## Ownership, coordination and recovery
 
 Root Shahzad/Codex owns the next Surface slice, paired specs and recovery files.
-The bounded Codex-Window-Aliases retention role has completed its four-path #376
-handoff; no shared qualification guard remains. Core primarily belongs to Jeff;
+Codex-Byte-Projections currently curates #378 Linux evidence only, with an
+explicit catalog landing window. No shared qualification guard remains. Core primarily belongs to Jeff;
 small necessary integration fixes are authorized, with overlap coordination.
 
 Both teams publish to main. Stage intended paths only, review staged sizes/diff,
@@ -81,7 +61,7 @@ retire only owned inactive executables after their consumers finish.
 
 Use paired `scripts/specs.py --write` then `--check`; run affected real conformance
 rather than unrelated expensive baseline campaigns. Reader changes require real
-browser checks. Local D145 atlas is served at http://localhost:8787; static checks
+browser checks. Local D146 atlas is served at http://localhost:8787; static checks
 pass 923 HTML pages / 161,303 links and selected palette contrasts. Reader/CSS/JS/brand assets
 are unchanged; no new browser/full-WCAG claim. Do not rebuild site during browser
 checks. Current docs/progress must distinguish proposed, implemented and measured.

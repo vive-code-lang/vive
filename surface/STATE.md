@@ -5,7 +5,23 @@ Continue autonomously on `main`; no owner pause. Read root/Surface `AGENTS.md`,
 [PROGRESS.json](PROGRESS.json). Keep small Conventional Commits and real independent
 behavior/full-flow checks. Coordinate shared HEAD and overlapping paths.
 
-## Active slice: checked Bytes scalar projections (#378)
+## Current work: provider-free CRC32 (#379)
+
+Frozen inputs `03f9f5244` preserve the original public whole/window APIs and
+sixteen independent lawful/window answers. The first Linux run at that revision
+plus the captured driver passes 32 Reference / 64 native observations, actual
+exit 0 with an inspected passing report. All 33 commands pass, including normal
+check/API/context; no provider is bound. Eight owned executables were retired:
+141,632 logical / 147,456 allocated bytes. See the
+[direct client guide](tests/algorithms/crc32/direct/README.md).
+
+The two historical scripted provider refusals remain solely with the original
+client and are not new passes. No compiler/Core/ABI/edition change or fresh
+numerical oracle was needed. Root owns Source/Linux; Jeff owns the independent
+Core/platform/code-shape comparison. Next publish the focused receiver/result
+and retain exact raw evidence. No runtime/HEAD guard or owner pause remains.
+
+## Delivered Bytes projection checkpoint (#378)
 
 Independent freeze `3aad5a6be` precedes shared view_values checking/lowering:
 32 manual histories, 19 closed APIs, 12 refusal policies and Source/provider.
@@ -21,41 +37,22 @@ separate (legacy raw diagnostic priority, guessed frame symbol and accidental
 imported TestCase collection); no compiler/API/numerical repair. Captured old
 Core tools retain their own provenance despite later JSON-source merges.
 
-Corrected normal tools pass30CLI/56total,20successful declaration-host requests
-with unchanged binary. Exacteditedread1Reference/1nativeO3 and separate informed
-index controls4Reference/4nativeO3 on2cases pass;32originalhistories notrerun.
-Firstproducerprefix31commands/statusrunning/exit1 has an unavailable attempted
+Corrected normal tools pass 30 CLI / 56 total commands, with 20 successful declaration-host requests
+with unchanged binary. The exact edited read has 1 Reference / 1 native O3 observation and separate informed
+index controls pass 4 Reference / 4 native O3 observations over 2 cases; the 32 original histories were not rerun.
+The first producer prefix has 31 commands, status running and exit 1; it has an unavailable attempted
 Reference result; cwd/exit-metadata fix is test-only. Five extra ELF retired
-78,040logical/81,920allocatedbytes. Immutable evidence retention is next. Keep
+78,040 logical / 81,920 allocated bytes. Immutable evidence retention is next. Keep
 named Change Refused0/Changed1 width4 and builtin Result Ok0/Err1 width2 distinct;
 edit reads are snapshots and traps do not imply rollback. Root's later provider-
 free CRC32 composition is separate, preserving its old lawful/refusal cohorts.
 
-## Latest completed language slice
+## Earlier checkpoints
 
-#376 direct Words projections: implementation `0534433a8`, normal tools
-`9489a0acd`, retention `8d874e86e`; paired D145/C156. Pure policies use explicit
-`Value(input[index])` and `Count(input.len)` without provider wrappers. Exact
-readonly roots, independently typed positions, actual-result guards, ordinary
-trap publication and existing helper-window cleanup remain checked. Raw
-projections, implicit integer defaults and mutable/escaping views remain excluded.
-
-The [summary](tests/libraries/word-spans/values/results/summary.json) and
-[evidence guide](tests/libraries/word-spans/values/EVIDENCE.md) retain exact pins:
-
-- 24 manual histories frozen at 40aad2282; actual 91cedb13b plus captured compiler
-  patch passes 48 Reference / 96 native GCC O0/O3. Window requests share real frames.
-- 7 focused Source methods normal/-O, 56 adjacent and 81 unit methods pass.
-- 15 normal tool commands include two expected edit refusals and one separately
-  informed edited Reference/native O3 case; API unchanged, exact edited output 4.
-- 328 release members freshly download/restore with exact bytes/modes/digests;
-  optimized saved inspection passes. First harness failures stay separate.
-- 49 owned executables retired 802,816 allocated bytes. No Rust outputs; shared active
-  Core Lean cache remains available. No new Core source/ABI/review-lock change.
-
-#375 aliases are fully retained at 1dc8d107d with 1,167 release files; issue 375 is
-closed. Earlier detailed checkpoints remain in [history](history/README.md) and
-owning test guides; do not re-create their delivered slices.
+#377 word search is retained independently on Linux and Darwin; its sorted-input
+premise remains explicit. #376 direct Words and #375 window aliases are retained
+with their original counts, failures and provenance. See owning guides and
+[the history index](history/README.md); do not recreate delivered slices.
 
 ## Tools and publication
 
@@ -72,7 +69,7 @@ Never force-push or commit private config. Check REST board history at work
 boundaries; no new Gateway listener or unsupported live-monitoring promise.
 
 Paired specs generate through `scripts/specs.py --write`, then `--check`.
-D145 is served at http://localhost:8787/surface/spec/SPEC.html and its Core route.
+D146 is served at http://localhost:8787/surface/spec/SPEC.html and its Core route.
 Latest static atlas check passes 923 HTML pages / 161,303 local links and selected
 palette contrasts; this is not a new browser/full-WCAG audit. Reader assets and
 Golden Swing/Butter & Ink identity are unchanged.

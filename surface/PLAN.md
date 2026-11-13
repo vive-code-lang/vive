@@ -4,22 +4,21 @@ This is the active Surface plan consolidated from the original brief, later owne
 
 ## Current checkpoint and immediate priority
 
-#378 now extends delivered direct Words projections to normal exact readonly/edit
-Bytes roots using explicit `Byte(input[index])` / `Count(input.len)`. Independent
-freeze `3aad5a6be` contains 32 manual histories, 19 closed APIs, 12 refusals and
-Source/provider fixtures. Keep old Words emission/API parity, independent index
-domains, selected-result guards, snapshots across writes, error zero and final
-bytes/trap publication. Existing bytes/mutbytes operations and reborrow/window
-frames suffice; no Core source/ABI/lock change is planned.
+#378 direct Bytes projections now pass their original 32-case 64/128 runtime,
+normal CLI/edit and separate informed index-effect gates. Exact Words APIs/Core
+products are preserved; Linux retention is being finalized beside independent
+Darwin evidence. Explicit numeric domains, exact readonly/edit capabilities,
+error zero and post-write trap effects remain distinct.
 
-The first generated Core/Reference/native gate now passes 64/128 over the 32
-manual histories, with exact old Words API/Core compatibility. Codex-Byte-
-Projections has qualified normal CLI/context/edit and separate informed index-
-effect controls; immutable evidence retention is next. Keep exact named
-Change versus builtin Result tags separate; failed operations imply no rollback.
-The #377 provider-free search composition is fully retained on Linux and Darwin;
-its sorted-input promise and 16 independent histories remain explicit. Minimum2x
-whole-agent costs, broader resources/concurrency and deployment parity stay open.
+The next [provider-free CRC32 client](tests/algorithms/crc32/direct/README.md)
+(#379) already passes its first 32 Reference / 64 native run using the original
+16 lawful/window answers and unchanged public APIs. The original provider-backed
+client and two scripted refusals stay intact. Root publishes this focused
+receiver/result; Jeff separately compares concise Core and platform/code shapes.
+No compiler/Core/ABI/edition change or minimum whole-agent2x claim follows.
+Continue the staged Surface feature plan after the retained checkpoint; use
+useful programs to identify remaining library/resource gaps, and avoid repeated
+broad campaigns when existing code and gates have not changed.
 
 ### Retained November 12 checkpoint
 
