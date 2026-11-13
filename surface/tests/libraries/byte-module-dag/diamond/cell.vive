@@ -1,0 +1,4 @@
+module cell;
+import types as t;
+pub bump(edit input:Bytes)->t.Byte {input[0]=t.Byte(input[0])+t.Byte(1);return t.Byte(input[0]);}
+pub observe(view input:Bytes)->t.Byte {return t.Byte(input[0]);}

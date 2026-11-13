@@ -1,0 +1,24 @@
+{
+  "authority": "independent manual outcomes frozen before byte DAG admission",
+  "normal": [
+    {"family": "sibling", "id": "put-ok", "entry": "paint_put", "mutable": true, "bytes": [1, 2, 3], "inputs": [4660], "width": 2, "expected": {"ok": true, "words": [0, 2], "fault": null}, "final_bytes": [18, 52, 170]},
+    {"family": "sibling", "id": "put-short", "entry": "paint_put", "mutable": true, "bytes": [1], "inputs": [4660], "width": 2, "expected": {"ok": true, "words": [1, 0], "fault": null}, "final_bytes": [170]},
+    {"family": "sibling", "id": "put-wide", "entry": "paint_put", "mutable": true, "bytes": [1, 2, 3], "inputs": [65536], "width": 2, "expected": {"ok": true, "words": [1, 1], "fault": null}, "final_bytes": [170, 170, 170]},
+    {"family": "sibling", "id": "put-empty", "entry": "paint_put", "mutable": true, "bytes": [], "inputs": [0], "width": 2, "expected": {"ok": true, "words": [1, 0], "fault": null}, "final_bytes": []},
+    {"family": "sibling", "id": "put-zero", "entry": "paint_put", "mutable": true, "bytes": [1, 2], "inputs": [0], "width": 2, "expected": {"ok": true, "words": [0, 2], "fault": null}, "final_bytes": [0, 0]},
+    {"family": "sibling", "id": "flip-empty", "entry": "flip", "mutable": true, "bytes": [], "inputs": [], "width": 1, "expected": {"ok": true, "words": [0], "fault": null}, "final_bytes": []},
+    {"family": "sibling", "id": "flip-odd", "entry": "flip", "mutable": true, "bytes": [1, 2, 3], "inputs": [], "width": 1, "expected": {"ok": true, "words": [3], "fault": null}, "final_bytes": [3, 2, 1]},
+    {"family": "sibling", "id": "read", "entry": "read", "mutable": false, "bytes": [18, 52, 255], "inputs": [], "width": 2, "expected": {"ok": true, "words": [0, 4660], "fault": null}, "final_bytes": [18, 52, 255]},
+    {"family": "sibling", "id": "read-short", "entry": "read", "mutable": false, "bytes": [7], "inputs": [], "width": 2, "expected": {"ok": true, "words": [1, 0], "fault": null}, "final_bytes": [7]},
+    {"family": "diamond", "id": "twice", "entry": "twice", "mutable": true, "bytes": [0], "inputs": [], "width": 1, "expected": {"ok": true, "words": [2], "fault": null}, "final_bytes": [2]},
+    {"family": "diamond", "id": "twice-tail", "entry": "twice", "mutable": true, "bytes": [7, 99], "inputs": [], "width": 1, "expected": {"ok": true, "words": [9], "fault": null}, "final_bytes": [9, 99]},
+    {"family": "diamond", "id": "second-trap", "entry": "twice", "mutable": true, "bytes": [254], "inputs": [], "width": 1, "expected": {"ok": false, "words": [], "fault": null}, "final_bytes": [255]},
+    {"family": "diamond", "id": "first-trap", "entry": "twice", "mutable": true, "bytes": [255], "inputs": [], "width": 1, "expected": {"ok": false, "words": [], "fault": null}, "final_bytes": [255]},
+    {"family": "diamond", "id": "twice-empty", "entry": "twice", "mutable": true, "bytes": [], "inputs": [], "width": 1, "expected": {"ok": false, "words": [], "fault": null}, "final_bytes": []},
+    {"family": "diamond", "id": "once", "entry": "once", "mutable": true, "bytes": [7, 99], "inputs": [], "width": 1, "expected": {"ok": true, "words": [8], "fault": null}, "final_bytes": [8, 99]},
+    {"family": "diamond", "id": "once-max", "entry": "once", "mutable": true, "bytes": [254], "inputs": [], "width": 1, "expected": {"ok": true, "words": [255], "fault": null}, "final_bytes": [255]},
+    {"family": "diamond", "id": "once-trap", "entry": "once", "mutable": true, "bytes": [255], "inputs": [], "width": 1, "expected": {"ok": false, "words": [], "fault": null}, "final_bytes": [255]},
+    {"family": "diamond", "id": "read", "entry": "read", "mutable": false, "bytes": [42, 99], "inputs": [], "width": 1, "expected": {"ok": true, "words": [42], "fault": null}, "final_bytes": [42, 99]},
+    {"family": "diamond", "id": "read-empty", "entry": "read", "mutable": false, "bytes": [], "inputs": [], "width": 1, "expected": {"ok": false, "words": [], "fault": null}, "final_bytes": []}
+  ]
+}

@@ -1,0 +1,6 @@
+{
+  "policy": "Independent refusal families; exact actors freeze before admission changes",
+  "Source": ["import cycle", "missing dependency", "private type access", "unused Core prototype", "unused host formal", "unused Words formal", "unused record", "static forwarding", "scalar-only root", "raw profile"],
+  "Linked": ["missing partition", "overlapping partition", "unknown alias target", "duplicate local alias", "connected cycle", "disconnected cycle with one apparent root", "stale public membership", "record partition omission", "cached approval cannot replace complete authority"],
+  "limits": "These are structural checks, not authentication of arbitrary Python objects; retain actual loader budgets and type checks."
+}

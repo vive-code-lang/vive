@@ -1,0 +1,3 @@
+module types;
+pub domain Byte=0..255;
+pub domain Unused=0..7;

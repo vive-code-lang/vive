@@ -1,0 +1,8 @@
+module sibling;
+import std.bytes as b;
+import std.be as be;
+pub paint_put(edit input:Bytes,value:be.Word)->Result[be.Width,be.Error] {
+  painted:=b.fill(input,b.Byte(170));return be.write(input,be.Width(2),value);
+}
+pub flip(edit input:Bytes)->b.Count {return b.reverse(input);}
+pub read(view input:Bytes)->Result[be.Word,be.Error] {return be.read(input,be.Width(2));}

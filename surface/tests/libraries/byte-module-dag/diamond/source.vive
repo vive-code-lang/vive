@@ -1,0 +1,7 @@
+module diamond;
+import left;
+import right;
+import types as t;
+pub twice(edit input:Bytes)->t.Byte {first:=left.bump(input);return right.bump(input);}
+pub once(edit input:Bytes)->t.Byte {first:=left.bump(input);return right.observe(input);}
+pub read(view input:Bytes)->t.Byte {return right.observe(input);}

@@ -1,0 +1,8 @@
+{
+  "revision": "d1f564fdb",
+  "files": [
+    "surface/std/bytes.vive",
+    "surface/std/be.vive"
+  ],
+  "policy": "Require current bytes equal this Git revision; copy exact sources into sibling/std."
+}
