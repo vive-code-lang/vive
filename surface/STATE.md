@@ -6,7 +6,7 @@ when present, and `active_work` in [PROGRESS.json](PROGRESS.json). Preserve peer
 coordinate overlapping Core work. Completed history is retained in Git and the
 [history index](history/README.md), rather than repeated as stale next steps here.
 
-## Next implementation — two-module Words windows
+## Current checkpoint — two-module Words windows
 
 #372 helper qualification is retained:955 release members restore with exact
 bytes/modes/digests and optimized saved inspection; see
@@ -18,7 +18,9 @@ Core operations/ABI are excluded. Root authors Source bodies and compiler after
 the independent input/API/refusal freeze. The two-file authority change passes24 Reference/48 native over12 explicitly
 reused tapes; no new numerical holdouts or Core baseline run. Held0d27992d9 plus
 the retained patch.36 executables retired586120 logical bytes. Eight Source methods pass normal/-O,64adjacent and81unit pass normally;
-pairedD142/C153 passes. Normal tools/evidence remain separate.
+pairedD142/C153 passes. Normal tools pass4histories/15CLI atf3b830505 without first failure or
+post-edit runtime. Implementationf3b830505 is published; evidence retention and
+local documentation refresh are next.
 No pause or qualification guard is active. Continue implementation.
 
 ## Completed helper checkpoint

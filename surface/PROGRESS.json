@@ -606,12 +606,12 @@
       "Broader resource/concurrency/host/native and complete deployment guarantees remain separate gates.",
       "Normal public promotion must use owned Git per-body/interface observations, preserving exact-byte association and selected Git/runtime trust; no custom normal identity algorithm."
     ],
-    "status": "Two-module Words window runtime, Source regressions and paired specs pass; normal tools next",
-    "published_checkpoint": "0d27992d916507087a4f0f26114451229f22fc14",
+    "status": "Two-module Words window implementation, runtime, Source/spec and normal editor gates pass",
+    "published_checkpoint": "f3b8305052ae1a273e4941077028b6c83db3aa6d",
     "summary": "Readonly helper frames preserve nested windows, argument order, parent reuse and copyable output widths without new Core operations.",
     "next_design": "surface/PLAN.md",
-    "next": "Land focused word-module implementation, then qualify normal context/edit tools and retain receipts.",
-    "qualified_code_checkpoint": "1d3eb3e05",
+    "next": "Retain module qualification and refresh local docs, then advance bounded Words forwarding if the separate intake supports it.",
+    "qualified_code_checkpoint": "f3b830505",
     "public_inspection_signature_context": {
       "command": "./surface/vive edit inspect FILE --entry NAME --core-library PROVIDER --context",
       "status": "implemented-signature-context-only",
@@ -1789,7 +1789,15 @@
         "retired_binaries": 36,
         "logical_bytes": 586120
       },
-      "checks": "8new Source methods normal/-O;64adjacent and81unit normally;pairedD142/C153"
+      "checks": "8new Source methods normal/-O;64adjacent and81unit normally;pairedD142/C153",
+      "implementation_revision": "f3b830505",
+      "public_tools": {
+        "head": "f3b830505",
+        "histories": 4,
+        "cli_commands": 15,
+        "post_edit_runtime": 0,
+        "first_failure": null
+      }
     }
   },
   "history": {

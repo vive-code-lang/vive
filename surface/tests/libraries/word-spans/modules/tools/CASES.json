@@ -1,0 +1,120 @@
+{
+  "schema": "two-module-word-window-public-tools/1",
+  "classification": "post-implementation normal tool histories; runtime and costs separate",
+  "api_freeze": "acdd3d2db",
+  "api_literals": "../APIS.json entries",
+  "entry": "read_window",
+  "api_entries": [
+    "scalar_window",
+    "read_window",
+    "nested",
+    "reuse_parent",
+    "guard_window",
+    "ordered",
+    "provider_window",
+    "whole_control"
+  ],
+  "context": {
+    "profile": "scalar-0-readonly-words",
+    "parameters": [
+      [
+        "input",
+        "Words",
+        "view"
+      ],
+      [
+        "first",
+        "word_library.Index"
+      ],
+      [
+        "last",
+        "word_library.Index"
+      ],
+      [
+        "index",
+        "word_library.Index"
+      ]
+    ],
+    "result": "word_library.Read",
+    "domains": {
+      "word_library.Index": [
+        0,
+        4294967295
+      ],
+      "word_library.Value": [
+        0,
+        255
+      ]
+    },
+    "sums": {
+      "word_library.Read": [
+        [
+          "Err",
+          []
+        ],
+        [
+          "Ok",
+          [
+            "word_library.Value"
+          ]
+        ]
+      ]
+    },
+    "functions": [
+      "read_window",
+      "word_library.read_helper",
+      "word_library.read_private",
+      "word_library.read_at"
+    ],
+    "calls": [
+      "word_library.read_helper"
+    ],
+    "body": "{\n  return lib.read_helper(input[first..last],index);\n}",
+    "provider_parameters": [
+      [
+        "words",
+        "Words",
+        "view"
+      ],
+      [
+        "index",
+        "word_library.Index"
+      ]
+    ]
+  },
+  "replacement_body": "{ return Err(); }",
+  "edited_context_functions": [
+    "read_window"
+  ],
+  "events": [
+    {
+      "id": "T01-check-eight-canonical-APIs",
+      "cli_calls": 9,
+      "expected": "normal checked readonly-Words profile; all eight canonical APIs match independent APIS; client/library/provider unchanged"
+    },
+    {
+      "id": "T02-context-inspect",
+      "cli_calls": 2,
+      "expected": "expanded root/public-wrapper/private-helper/provider closure, canonical domains/sums and exact view roles; inspect intentionally root/direct signatures only; no mutation"
+    },
+    {
+      "id": "T03-valid-root-edit",
+      "cli_calls": 3,
+      "expected": "physical client root-body edit only, unchanged library/provider and canonical API, fresh contracted dependency context"
+    },
+    {
+      "id": "T04-stale-refusal",
+      "cli_calls": 1,
+      "exit": 2,
+      "code": "E_STALE",
+      "expected": "old inspected revision refuses another apply without any file mutation"
+    }
+  ],
+  "cli_calls": 15,
+  "limits": "Standalone Source and import-free provider copied to a dedicated temporary directory. No Reference/native program execution, program build, post-edit runtime or whole-agent claim. Normal compiled declaration queries can refresh/build the declaration host; retain raw streams and report that separately. Source context and provider-bound edit revisions have different scopes.",
+  "inspected_context_functions": [
+    "read_window",
+    "word_library.read_helper"
+  ],
+  "context_boundary": "--dependencies context expands reachable bodies; edit inspect --context intentionally calls describe without dependencies and shows the root plus direct callee signatures only."
+}

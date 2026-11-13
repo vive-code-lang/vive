@@ -41,6 +41,8 @@ were retired: 586,120 logical bytes. No Rust outputs; active Lean caches remain.
 Eight Source/authority methods pass normal/-O, covering all seventeen Root
 actors and original/current metadata defects. Sixty-four adjacent methods and
 eighty-one units pass normally. Paired draft142 / contract153 passes generation
-and static checks. Normal tool/edit histories, durable evidence and whole-agent
-costs remain separate follow-ups. Finite integration proves no Fault finalization,
+and static checks. [Normal tool/edit histories](tools/README.md) pass four cases/
+fifteen CLI calls at `f3b830505` with their saved packet/producer; no post-edit
+runtime. Durable evidence and whole-agent costs remain separate follow-ups.
+Finite integration proves no Fault finalization,
 general lifetime/native theorem, deployment-size or performance improvement.
