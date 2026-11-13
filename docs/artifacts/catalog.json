@@ -2084,5 +2084,16 @@
       "restore_format": "evidence-cache-v1",
       "source_revision": "4efadf715cb04b1e19ed6b4c27a55bf2a1798abf"
     }
+  ],
+  "live-inspection-capsule-linux": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "live-inspection-capsule-linux-20261113.tar.gz",
+      "bytes": 131519,
+      "directory": ".research-cache/evidence/pattern-in-scope/live-inspection-capsule-linux-20261113",
+      "inventory": "docs/artifacts/inventories/live-inspection-capsule-linux-20261113.json",
+      "restore_format": "evidence-cache-v1",
+      "source_revision": "99083ead442732a950d0e7f79b9ebe0a229dde38"
+    }
   ]
 }

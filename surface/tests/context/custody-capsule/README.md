@@ -79,9 +79,33 @@ python3 scripts/artifacts.py restore inspection-capsule-disk-linux --from releas
 python3 -O .research-cache/evidence/pattern-in-scope/inspection-capsule-disk-linux-20261113/saved.py
 ```
 
-The [saved runs](https://github.com/vive-code-lang/vive/releases/download/evidence-2026-11-05/inspection-capsule-disk-linux-20261113.tar.gz)
-use the independently authored historical values. The next step is to exercise
-the same publication and retrieval with the output of an actual inspection.
-Public command/schema/basis, portable installation and failure-inclusive agent
-cost gates remain open. Both language specs keep their current public meanings;
-the private codec changes no Source grammar, Core ABI or writer `--expect`.
+The [saved disk runs](https://github.com/vive-code-lang/vive/releases/download/evidence-2026-11-05/inspection-capsule-disk-linux-20261113.tar.gz)
+use the independently authored historical values.
+
+## From a live inspection to a stored capsule
+
+The healthy [J01 case](../custody-owned-join/README.md) ran through the normal
+private inspection API, sealed declaration query and captured worker at
+`99083ead4` on Linux. In normal and optimized CPython 3.12.3, the worker and
+parent both exited 0. In each run the compact reply decoded to the frozen
+J01 facts, and a fresh FileStore returned the exact worker output and capsule.
+
+| Python | Worker output | Stored capsule | Compact reply |
+|---|---:|---:|---:|
+| Normal | 9,013 bytes | 12,647 bytes | 860 bytes |
+| Optimized | 9,045 bytes | 12,667 bytes | 860 bytes |
+
+The two runs used separate directories. Their recorded dependency paths and
+interpreter flags differ. The byte counts describe these individual runs.
+Public installation, CLI, edit authority and whole-agent cost remain open in
+[#307](https://github.com/vive-code-lang/vive/issues/307).
+
+The [live evidence](https://github.com/vive-code-lang/vive/releases/download/evidence-2026-11-05/live-inspection-capsule-linux-20261113.tar.gz)
+includes the driver, input-selection and replay instructions, raw replies and
+both disk snapshots. The initial offline reader failed to find its sibling
+presenter in safe-path Python. The corrected reader passed after restoration.
+
+```sh
+python3 scripts/artifacts.py restore live-inspection-capsule-linux --from release
+python3 -I -S -B -O .research-cache/evidence/pattern-in-scope/live-inspection-capsule-linux-20261113/saved.py
+```
