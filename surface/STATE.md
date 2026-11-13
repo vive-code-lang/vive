@@ -8,6 +8,14 @@ coordinate overlapping Core work. Completed history is retained in Git and the
 
 ## Current work — compositional byte access
 
+Active #370: [static mutable byte forwarding](tests/libraries/mutable-byte-forwarding/CONTRACT.md).
+Contract66227bd69 and Sourcesb544e9c7e compare six static declarations against
+explicit wrappers plus one controlled scalar binding, with unchanged library/
+provider. Independent APIs/refusals are being frozen; compiler execution waits
+for that packet. Derive exact target access, keep roots unbound and preserve
+complete original/Linked authority. No new Core ABI or whole-agent claim.
+
+
 Bounded [mutable byte modules](tests/libraries/mutable-byte-modules/README.md)
 now pass new client execution:24Reference/48native +4separate empty-buffer
 observations. Eight Source methods pass normal/-O;72 adjacent and81units normal.
