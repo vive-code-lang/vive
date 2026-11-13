@@ -4,7 +4,7 @@ The authored CRC case exposes a boundary worth changing. Core already knew how t
 
 ## Implementation
 
-Core implements the four migrations below. The linear byte fold and fixed-record shortcut carry their typed recipe through selection to C emission and loop inspection. The checked-call summary can describe an exact fallible read across a package boundary. Bounds inspection stops at the production rewrite boundary or retains evidence for one requested worker. Guard selection and loop lowering share decisions derived from procedure-local SSA facts. The remaining loop families still use indexed recipes. [Measurements and remaining costs](../../benchmarks/results/2026-11-12-optimizer-interfaces/README.md) · [Inspect a selected region](../../core/tools/optimizer.md)
+Core implements the four migrations below. Every loop family carries its typed recipe from selection through C emission and inspection. The checked-call summary can describe an exact fallible read across a package boundary. Bounds inspection stops at the production rewrite boundary or retains evidence for one requested worker. Guard selection and loop lowering share decisions derived from procedure-local SSA facts. Saved profiles identify candidates by entry, family, ordinal and optional lane width. [Measurements and remaining costs](../../benchmarks/results/2026-11-12-optimizer-interfaces/README.md) · [Inspect a selected region](../../core/tools/optimizer.md)
 
 ## What should stay
 

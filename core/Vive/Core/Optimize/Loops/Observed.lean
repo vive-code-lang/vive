@@ -7,7 +7,7 @@ import Vive.Core.Optimize.RecordValidation
 namespace Vive.Core.Loops.Observed
 
 /-- Keep the frame homes used to qualify a record exit with its replay recipe. -/
-def recordOffers (words : List Nat) (p : CheckedProc) (info : Info p) : Array Offer := Id.run do
+def recordOffers (words : List Nat) (p : CheckedProc) (info : Info p) (stored : StoredWord.Plan p) : Array (Offer p stored) := Id.run do
   unless p.decl.slots.any (·.ty == .bytes) do return #[]
   let mut offers := #[]
   for pc in info.cyclicPCs do
@@ -16,7 +16,7 @@ def recordOffers (words : List Nat) (p : CheckedProc) (info : Info p) : Array Of
     let replay := if r.action.total then 0 else members.size
     let cost : Cost := {scalar := Work.region p members, entry := {branches := 1, calls := 1},
                         recovery := {arithmetic := replay}, addedInstructions := replay}
-    offers := offers.push ⟨pc,.record words r,members,cost⟩
+    offers := offers.push ⟨pc,.record words r,members,cost,0⟩
   return offers
 
 end Vive.Core.Loops.Observed

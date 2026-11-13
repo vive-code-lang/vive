@@ -157,19 +157,18 @@ def select (program : Checked) (effects : EffectPlan) (p : CheckedProc) (r : Reg
   return .motion r scratch
 
 
-/-- Resolve all fresh-buffer copy origins in one demand-driven solve. -/
-def withBackings (p : CheckedProc) (effects : EffectPlan) (plans : Array (Plan p)) : Array (Plan p) := Id.run do
-  let mut wanted := #[]
-  for plan in plans do
-    if let .counted _ variants := plan then
-      for c in variants do
-        if let some (src,dst) := c.bulk.bind Bulk.appendPair? then
-          wanted := (wanted.push src).push dst
-  if wanted.isEmpty then return plans
-  let origins := effects.backings p wanted
-  return plans.map fun
-    | .counted r variants => .counted r (variants.map fun c =>
-      {c with bulk := c.bulk.map (·.withBackings origins r.header)})
-    | plan => plan
+def Plan.appendViews (plan : Plan p) (views : Array Nat) : Array Nat :=
+  match plan with
+  | .counted _ variants => variants.foldl (init := views) fun vs c =>
+    match c.bulk.bind Bulk.appendPair? with
+    | some (src,dst) => (vs.push src).push dst
+    | none => vs
+  | _ => views
+
+def Plan.withBacking (plan : Plan p) (origins : Backings p) : Plan p :=
+  match plan with
+  | .counted r variants => .counted r (variants.map fun c =>
+    {c with bulk := c.bulk.map (·.withBackings origins r.header)})
+  | _ => plan
 
 end Vive.Core.Loops.Ordered

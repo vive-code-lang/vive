@@ -1,8 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Optimize.LinearByteFold.Recipe
-import Vive.Core.Optimize.RecordValidation
-import Vive.Core.Optimize.Loops.Info
-import Vive.Core.Optimize.Loops.Affine.Tiling
+import Vive.Core.Optimize.Loops.Implementation
 import Vive.Core.Optimize.Loops.Pricing
 
 namespace Vive.Core.Loops
@@ -15,36 +12,21 @@ def Goal.parse? : String → Option Goal
   | "size" => some .size
   | _ => none
 
-inductive Kind where
-  | ordered | span | lanes | affine | channels
-  | structured | short | counted | strip | version
-  | copy | repeatStore | move | countShifts | byteRun | record
-  | finiteFma | linearFold | counterCycle | predicate | equalFields
-  deriving BEq, Hashable, Repr, Inhabited
-
-inductive Implementation where
-  | indexed (kind : Kind) (index : Nat := 0)
-  | linearFold (fold : LinearByteFold.Plan)
-  | record (words : List Nat) (plan : RecordValidation.Plan)
-  deriving Inhabited
-
-structure Offer where
+structure Offer (p : CheckedProc) (stored : StoredWord.Plan p) where
   entry : Nat
-  implementation : Implementation
+  implementation : Implementation p stored
   members : Array Nat
   cost : Cost
+  /-- Identifies observations in a saved profile. Lowering uses the recipe itself. -/
+  profileIndex : Nat := 0
   deriving Inhabited
 
-def Offer.kind (o : Offer) : Kind := match o.implementation with
-  | .indexed k _ => k | .linearFold _ => .linearFold | .record .. => .record
-
-def Offer.index (o : Offer) : Nat := match o.implementation with
-  | .indexed _ i => i | _ => 0
+def Offer.kind (o : Offer p stored) := o.implementation.kind
 
 /-- A whole-loop fast path tests its assumptions on an outside edge. Its
     scalar tail, a replay and all subsequent scalar backedges use the original
     header without retrying the same speculative guard. -/
-def Offer.entersFrom (o : Offer) (source : Option Nat) : Bool :=
+def Offer.entersFrom (o : Offer p stored) (source : Option Nat) : Bool :=
   (o.kind matches .ordered | .span | .lanes | .affine | .channels | .short) && source.all fun pc => !o.members.contains pc
 
 inductive Disposition where
@@ -62,28 +44,31 @@ structure Policy where
 
 abbrev PolicyFile := Std.HashMap String Policy
 
-structure Selection where
+structure Selection (p : CheckedProc) (stored : StoredWord.Plan p) where
   prices : Prices := {}
-  offers : Array Offer := #[]
+  offers : Array (Offer p stored) := #[]
   quotes : Array Quote := #[]
-  chosen : Array Offer := #[]
+  chosen : Array (Offer p stored) := #[]
   dispositions : Array Disposition := #[]
-  private entries : Std.HashMap Nat Offer := {}
+  /-- Size and speed select from the same candidate list within a frame.
+      Equal winners can share a rendered body, including the exact group width. -/
+  chosenIds : List Nat := []
+  private entries : Std.HashMap Nat (Offer p stored) := {}
   private coverage : Std.HashSet Nat := {}
   deriving Inhabited
 
-def Selection.offerAt? (s : Selection) (pc : Nat) := s.entries[pc]?
-def Selection.implementationAt? (s : Selection) (pc : Nat) := (s.offerAt? pc).map (·.implementation)
+def Selection.offerAt? (s : Selection p stored) (pc : Nat) := s.entries[pc]?
+def Selection.implementationAt? (s : Selection p stored) (pc : Nat) := (s.offerAt? pc).map (·.implementation)
 
 /-- Zero means there is no additional trip guard (including when the
     original trip was known during selection). -/
-def Selection.minimumTrips (s : Selection) (entry : Nat) : Nat :=
+def Selection.minimumTrips (s : Selection p stored) (entry : Nat) : Nat :=
   ((s.offerAt? entry).bind fun offer =>
     if offer.cost.trips.isSome then none else (offer.cost.quote s.prices).breakEven).getD 0
 
-def Selection.kindAt? (s : Selection) (pc : Nat) := (s.offerAt? pc).map (·.kind)
-def Selection.covered (s : Selection) (pc : Nat) := s.coverage.contains pc
-def Selection.dispositionAt (s : Selection) (index : Nat) := s.dispositions[index]!
+def Selection.kindAt? (s : Selection p stored) (pc : Nat) := (s.offerAt? pc).map (·.kind)
+def Selection.covered (s : Selection p stored) (pc : Nat) := s.coverage.contains pc
+def Selection.dispositionAt (s : Selection p stored) (index : Nat) := s.dispositions[index]!
 
 private structure Score where
   primary : Int := 0
@@ -155,9 +140,9 @@ private def withinBudget (rows : Array Interval) (quotes : Array Quote)
 
 /-- Weighted interval selection compares a whole-region recipe with the sum of its
     best disjoint children. A tied score retains the earlier selection. -/
-def choose (rank : Array Nat) (goal : Goal) (offers : Array Offer)
-    (available : Offer → Bool := fun _ => true) (prices : Prices := {})
-    (growthBudget : Option Nat := none) (sourceInstructions : Option Nat := none) (histories : Histories := {}) : Selection := Id.run do
+def choose (rank : Array Nat) (goal : Goal) (offers : Array (Offer p stored))
+    (available : Offer p stored → Bool := fun _ => true) (prices : Prices := {})
+    (growthBudget : Option Nat := none) (sourceInstructions : Option Nat := none) (histories : Histories := {}) : Selection p stored := Id.run do
   if offers.isEmpty then return {}
   -- The whole body and any expanded helpers contribute to the original
   -- footprint. A caller with a deployment byte budget can override it.
@@ -171,7 +156,7 @@ def choose (rank : Array Nat) (goal : Goal) (offers : Array Offer)
   for h : i in [:offers.size] do
     let o := offers[i]
     let known := if histories.isEmpty then none else
-      histories[(o.entry,o.kind,o.index,some o.cost.lanes)]? <|> histories[(o.entry,o.kind,o.index,(none : Option Nat))]?
+      histories[(o.entry,o.kind,o.profileIndex,some o.cost.lanes)]? <|> histories[(o.entry,o.kind,o.profileIndex,(none : Option Nat))]?
     let quote := known.elim (o.cost.quote prices) (o.cost.quoteHistory prices)
     quotes := quotes.push quote
     -- The default is an instruction-expansion budget. Immutable data still
@@ -222,6 +207,6 @@ def choose (rank : Array Nat) (goal : Goal) (offers : Array Offer)
     chosen := chosen.push o
     entries := entries.insert o.entry o
     coverage := o.members.foldl (fun s pc => s.insert pc) (coverage.insert o.entry)
-  return ⟨prices,offers,quotes,chosen,reasons,entries,coverage⟩
+  return ⟨prices,offers,quotes,chosen,reasons,ids,entries,coverage⟩
 
 end Vive.Core.Loops

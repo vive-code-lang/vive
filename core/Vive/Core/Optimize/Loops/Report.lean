@@ -89,7 +89,7 @@ private def exitJSON (slot : Nat → String) (words : List Nat) (exit : Terminal
   object [("returns",encode exit.ok), ("values",encode ((words.zip exit.words).map fun (i,a) =>
     object [("home",encode (slot i)),("value",encode (argName slot a))]))]
 
-private def regionContract (slot : Nat → String) (o : Offer) : List (String × JsonOutput.Value) := Id.run do
+private def regionContract (slot : Nat → String) (o : Offer p stored) : List (String × JsonOutput.Value) := Id.run do
   let replay := fun pc => object [("mode",encode "scalar"),("entry",encode pc)]
   match o.implementation with
   | .linearFold f =>
@@ -111,10 +111,10 @@ private def regionContract (slot : Nat → String) (o : Offer) : List (String ×
     return [("readView",encode (slot r.view)),("publishes",encode (words.map slot)),
       ("exit",exit),("shortRow",short.elim (replay o.entry) complete),
       ("fallback",replay o.entry)]
-  | .indexed .. => return []
+  | _ => return []
 
-private def offerJSON (p : CheckedProc) (slot : Nat → String) (selection : Selection) (describe : Offer → Recipe)
-    (i : Nat) (o : Offer) : JsonOutput.Value :=
+private def offerJSON (p : CheckedProc) {stored : StoredWord.Plan p} (slot : Nat → String) (selection : Selection p stored) (describe : Offer p stored → Recipe)
+    (i : Nat) (o : Offer p stored) : JsonOutput.Value :=
   let recipe := describe o
   let domain := if recipe.dimensions.isEmpty then [] else
     [("rank",encode recipe.dimensions.size), ("dimensions",encode (recipe.dimensions.map dimensionJSON))]
@@ -125,14 +125,14 @@ private def offerJSON (p : CheckedProc) (slot : Nat → String) (selection : Sel
       object (spanFields slot span ++ [("access",encode (spanAccess p span)),
         ("location",encode (location p span.pc)), ("edges",encode ((spanEdges p span).map (edgeJSON slot)))])))])
   object (regionContract slot o ++ domain ++ preflight ++ tiling ++ [("entry", encode o.entry), ("location", encode (location p o.entry)),
-    ("kind", encode (name o.kind)), ("index", encode o.index), ("recipe", encode recipe.label),
+    ("kind", encode (name o.kind)), ("index", encode o.profileIndex), ("recipe", encode recipe.label),
     ("members", encode o.members),
     ("targets", encode (["c"] : List String)), ("disposition", encode (name (selection.dispositionAt i))),
     ("guards", encode recipe.guards), ("cost", costJSON o.cost selection.quotes[i]!)])
 
 /-- Associate each choice with its source once. An outer schedule can cover a
     child or a sibling loop even though its own entry is in a different region. -/
-private def coverage (r : Region) (s : Selection) : Array Nat :=
+private def coverage (r : Region) (s : Selection p stored) : Array Nat :=
   s.chosen.filterMap fun o => if o.members.contains r.header || o.entry == r.header then some o.entry else none
 
 private def missingSpans (p : CheckedProc) (r : Region) (f : Facts p) :=
@@ -177,8 +177,8 @@ def affineText (a : Affine.Assessment) : String :=
   let fusion := a.fusion.map fun f => s!"fusion with ^{f.nextHeader}: " ++ (if f.legal then "proved" else f.reason)
   s!"  affine ^{a.header}: " ++ String.intercalate ", " (([proved,reason] ++ fusion.toList).filter (!·.isEmpty))
 
-def json (p : CheckedProc) (info : Info p) (facts : Nat → Facts p) (s : Selection)
-    (describe : Offer → Recipe) : JsonOutput.Value := Id.run do
+def json (p : CheckedProc) {stored : StoredWord.Plan p} (info : Info p) (facts : Nat → Facts p) (s : Selection p stored)
+    (describe : Offer p stored → Recipe) : JsonOutput.Value := Id.run do
   let slots := p.decl.slots.toArray
   let slot := fun i => (slots[i]?).elim (toString i) (·.name)
   let regions := info.regions.map fun r =>
@@ -197,8 +197,8 @@ def json (p : CheckedProc) (info : Info p) (facts : Nat → Facts p) (s : Select
 private def pcList (pcs : Array Nat) : String :=
   String.intercalate ", " (pcs.toList.map fun pc => s!"^{pc}")
 
-def text (p : CheckedProc) (info : Info p) (facts : Nat → Facts p) (s : Selection)
-    (describe : Offer → Recipe) : String := Id.run do
+def text (p : CheckedProc) {stored : StoredWord.Plan p} (info : Info p) (facts : Nat → Facts p) (s : Selection p stored)
+    (describe : Offer p stored → Recipe) : String := Id.run do
   let slots := p.decl.slots.toArray
   let slot := fun i => (slots[i]?).elim (toString i) (·.name)
   let mut lines := #[s!"proc {p.decl.name} ({info.regions.size} natural loops)"]

@@ -32,7 +32,7 @@ def parse (r : Request) : List String → Option Request
 private structure View where
   worker : Optimizer.Procedure
   profile : String
-  selection : Selection
+  selection : Selection worker.proc worker.storedWords
   admittedByteLoans : Bool
   intervalStores : List Ty := []
 
@@ -45,7 +45,7 @@ private def views (program graph : Checked) (r : Request) (policy : PolicyFile) 
   return plan.workers.flatMap fun w =>
     (w.loopSelections r.goal).map fun (profile,s) => ⟨w.toProcedure,profile,s,w.admittedByteLoans,w.layout.runStores⟩
 
-private def describe (view : View) (o : Offer) : Report.Recipe := Id.run do
+private def describe (view : View) (o : Offer view.worker.proc view.worker.storedWords) : Report.Recipe := Id.run do
   let w := view.worker
   let slots := w.proc.decl.slots.toArray
   let slot := fun i => (slots[i]?).elim (toString i) (·.name)
@@ -67,10 +67,7 @@ private def describe (view : View) (o : Offer) : Report.Recipe := Id.run do
     let exit := match r.action with | .validate .. => "validate terminal exits" | .replay .. => "replay observable row"
     return recipe s!"record validation ({exit}, writes {String.intercalate ", " (words.map slot)})"
       (some [s!"extent({slot r.view}) <= INT64_MAX",s!"row needs {r.extent} bytes, stride {r.stride}"])
-  | .indexed .. => pure ()
-  match o.kind with
-  | .ordered =>
-    let some ordered := w.loops.ordered[o.index]? | return recipe "ordered (payload unavailable)" none
+  | .ordered ordered =>
     match ordered with
     | .motion _ motion =>
       let sites := String.intercalate ", " (motion.items.toList.map fun item => s!"^{item.pc}")
@@ -110,12 +107,10 @@ private def describe (view : View) (o : Offer) : Report.Recipe := Id.run do
           | none => "element-counted scalar loop"
         | _ => "element-counted scalar loop"
       return recipe label (some guards)
-  | .span =>
-    let some c := w.loops.sharedSpans[o.index]? | return recipe "shared-body span preflight" none
+  | .span c =>
     let guards := fixed c.guards ++ [s!"nonempty, nonwrapping trip at ^{c.trip.test} and all {c.spans.size} spans fit every lap"]
     return { (recipe "shared-body span preflight" (some guards)) with preflight := some (c.trip.test,c.spans) }
-  | .lanes =>
-    let some v := w.loops.lanes[o.index]? | return recipe "lanes (payload unavailable)" none
+  | .lanes v =>
     let window := fun (s : Lanes.Span) => s!"{slot s.view}[{s.indexExpr arg (some "lane")}, {s.layout.bytes} byte(s)]"
     let fitted := v.fittedMap || v.fittedReduction
     let mut guards := [if fitted then "nonempty fitted prefix" else s!"at least {o.cost.lanes} complete lanes"] ++
@@ -137,28 +132,24 @@ private def describe (view : View) (o : Offer) : Report.Recipe := Id.run do
       else if v.fittedReduction then "fitted reduction"
       else if v.reductions.isEmpty then "grouped lanes" else "grouped reduction"
     return recipe label (some guards)
-  | .channels =>
-    let some p := w.loops.channels[o.index]? | return recipe "interleaved recurrence" none
+  | .channels p =>
     return recipe s!"independent channels ({p.bits}-bit arithmetic, {p.carried.size} carried values)"
       (some ["whole fitted samples, identical or disjoint view windows, scalar continuation for remaining channels"])
-  | .affine =>
-    let some v := w.loops.affine[o.index]? | return recipe "affine (payload unavailable)" none
+  | .affine v =>
     let guards := v.guards ⟨slot,toString,fun v => s!"extent({slot v})",
       fun a b => s!"disjoint({slot a}, {slot b})"⟩
     let tiling := if v.kind == .tile || v.kind == .strip then
       some v.blockSize else none
     let shuffleTile := v.transposeCopy?.isSome
     return {label := v.kindName, guards := some guards, dimensions := v.dimensions, tiling, shuffleTile}
-  | .version =>
-    let some v := w.loops.versions[o.index]? | return recipe "bounds version" none
+  | .version v =>
     match v.guard with
     | .iteration g =>
       return recipe "per-lap bounds version" (some (s!"{slot g.index} < {arg g.limit}" ::
         g.owners.map fun owner => s!"{slot g.index} < extent({slot owner})"))
     | .entry g => return recipe "entry bounds version" (some [
         s!"{slot g.index} <= {arg g.limit}", s!"{arg g.limit} < extent({slot g.owner})"])
-  | .counted =>
-    let some v := w.loops.counted.find? (·.head == o.entry) | return recipe "counted accesses" none
+  | .counted v =>
     let bound := arg v.bound
     let remaining := s!"({bound} - {slot v.control})"
     let needs := (v.fields.map (·.need)).eraseDups.flatMap fun need => match need with
@@ -169,15 +160,13 @@ private def describe (view : View) (o : Offer) : Report.Recipe := Id.run do
       let cap := match need.capacity with | .bytes i => s!"extent({slot i})" | .word a => arg a
       s!"{bound} <= {cap} / {need.stride}"
     return recipe "counted accesses" (some (s!"{slot v.control} < {bound}" :: needs ++ rows))
-  | .strip =>
-    let some v := w.loops.strips.find? (·.header == o.entry) | return recipe "strided read loop" none
+  | .strip v =>
     let last := slot v.limit
     return recipe "strided read loop" (some ([s!"{slot v.counter} <= {last}",s!"{last} <= wordMax - {v.stride}"] ++
       v.views.map fun owner => s!"extent({slot owner}) >= {v.stride} and {last} <= extent({slot owner}) - {v.stride}"))
-  | .short =>
-    let some v := w.loops.structuredLoops.find? (·.head == o.entry) | return recipe "two-lap version" none
+  | .short v =>
     return recipe "two-lap version" (some [s!"{slot v.index} < {arg v.limit}",s!"{arg v.limit} - {slot v.index} <= 2"])
-  | .structured | .counterCycle => return recipe (Report.name o.kind) (some [])
+  | .structured _ | .counterCycle _ => return recipe (Report.name o.kind) (some [])
   | _ => return recipe (Report.name o.kind) none
 
 private def factLookup (w : Optimizer.Procedure) : Nat → Facts w.proc :=

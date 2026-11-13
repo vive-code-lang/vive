@@ -34,7 +34,7 @@ relevant group, the total certificate count, projected edges and worklist visits
 | `loops` | The C export's loop offers, selections and reasons |
 | `c` | Complete C translation unit for the export `vive_probe` |
 
-For a selected linear byte fold or record read, the loop JSON includes `readView`, `publishes`, `exit` and `fallback`. A record also has a `shortRow` outcome. A complete exit identifies its target or the returned values. A scalar exit identifies where checked execution resumes. Inspect the two cases with `./dev opt inspect benchmarks/studies/surface/crc32/bit_steps.vive update_bits --through loops --json` and `./dev opt inspect benchmarks/studies/core/scoped_history/records/source/root_partial.vive root_partial --through loops --json`.
+Every offer describes the recipe considered for that worker. Its JSON `index` identifies the candidate in saved profile histories. The cost’s `width` distinguishes lane alternatives at the same site. For a selected linear byte fold or record read, the loop JSON includes `readView`, `publishes`, `exit` and `fallback`. A record also has a `shortRow` outcome. A complete exit identifies its target or the returned values. A scalar exit identifies where checked execution resumes. Inspect the two cases with `./dev opt inspect benchmarks/studies/surface/crc32/bit_steps.vive update_bits --through loops --json` and `./dev opt inspect benchmarks/studies/core/scoped_history/records/source/root_partial.vive root_partial --through loops --json`.
 
 The default is `bounds`. Use `--json` for machine-readable graph or loop reports.
 Use `--at` with a PC, source location or instruction fragment to inspect a
