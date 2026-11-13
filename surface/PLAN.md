@@ -4,22 +4,21 @@ This is the active Surface plan consolidated from the original brief, later owne
 
 ## Current checkpoint and immediate priority
 
-November 13 implementation focus: byte libraries, size builds and static byte
-forwarding are implemented with finite independent runtime/tool gates. The next
-step is the [whole-root mutable Bytes contract](tests/libraries/mutable-bytes/CONTRACT.md)
-at `1f510c30c`: existing explicit edit syntax, distinct capability, exact retained
-Core mutbytes binding and unchanged readonly contracts. Freeze independent byte
-effects/API/refusal cases before code, then qualify actual Core/Reference/native
-and public tools. Count ordinary refusal, trap publication and mutations separately;
-failed calls do not imply rollback. No Core implementation change is planned.
+November 13: bounded Words window-library aliases (#375) are implemented at
+`bd6f3e6c9` after independent freeze `cb98cf706`. Actual generated Core/Reference/
+native and focused Source gates pass; normal tools at `c8dd38dc0` pass five
+histories/21 CLI calls. Finish immutable evidence publication, fresh download and
+standard catalog restore, then refresh the local atlas. Preserve first harness
+failures and all earlier reused numerical/Core evidence classifications.
 
-This is smaller than opaque vector traversal: that connector additionally needs
-an explicit provider/callback authority bridge. Keep the existing candidate
-`for edit item, index in values` spelling for its later design; never unpack a
-provider's opaque representation or guess iteration semantics from function names.
-After useful mutable byte operations, revisit that bridge and the staged operation
-obligations below. Keep the minimum2x whole-agent gate, independent behavior tests
-and focused implementation commits; historical sections keep their original pins.
+Next, #376 freezes [direct checked Words values](tests/libraries/word-spans/values/CONTRACT.md)
+at `40aad2282`: explicit `D(input[index])` and `D(input.len)` on the exact readonly
+root and existing helper windows. Its 24 independent literal histories are unrun
+at the freeze. Preserve full-word transport, explicit domain guards, nominal
+shadowing, out-of-bounds trap publication and parent cleanup. This candidate adds
+no stored/escaping view, implicit domain default or mutable-Words grant. Keep the
+minimum2x complete-agent gate and broader resources/concurrency/deployment work
+open; finite syntax and integration slices do not satisfy those gates.
 
 ### Retained November 12 checkpoint
 

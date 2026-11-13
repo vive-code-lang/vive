@@ -62,7 +62,10 @@ python3 surface/tests/libraries/word-spans/window-forwarding/runtime.py \
 The runtime requires prebuilt `core/.lake/build/bin/{vive,nativeC,declarations}`,
 the pinned Core Lake path and a C compiler. It captures identities and refuses
 HEAD, compiler or frozen-input changes during the run. Paired D144/C155 records
-S-MODULE-009 and unchanged Core operations, ABI and reviewed lock. Normal public
-tools and durable raw-evidence retention follow as separate checkpoints. Whole-
+S-MODULE-009 and unchanged Core operations, ABI and reviewed lock. [Normal public tools](tools/README.md) pass five histories/21 CLI calls on their
+first attempt, including ten exact APIs and expected static/stale editor refusals.
+Nineteen real declaration-host requests exit0 with the binary unchanged and no
+target replay; the inactive held copy was retired (37,832,840 logical bytes).
+Durable raw-evidence retention follows separately. Whole-
 agent minimum2x, general views/resources/concurrency and deployment parity remain
 open.
