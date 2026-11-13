@@ -2199,8 +2199,10 @@ now passes finite runtime and Source/spec gates using explicit wrappers, complet
 original/current authority and unchanged provider/helper lowering. Whole-root
 imports remain controls; no new numerical holdouts/Core baseline are claimed.
 Normal module tools and530-member evidence now pass their separate gates.
-Next implement [whole-root Words forwarding](tests/libraries/word-spans/forwarding/CONTRACT.md)
-using existing static syntax, an unbound readonly root, exact target contracts and
-complete current authority. Window-bearing graphs stay excluded until a separate
-composition gate. Continue the remaining S2/S5 plan after this bounded slice. Local source counts and reused
+[Whole-root Words forwarding](tests/libraries/word-spans/forwarding/README.md) now
+passes its alias/explicit runtime, Source/authority, normal tool and1927-member
+retention gates. Keep the original authority failures and additive scalar
+compatibility control separate. Window-bearing graphs stay excluded until a
+separate composition gate. Next choose the smallest useful remaining S2/S5 slice;
+complete whole-agent costs and broader resource/concurrency work remain open. Local source counts and reused
 effects do not establish minimum whole-agent efficiency or deployment performance.

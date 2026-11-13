@@ -1531,5 +1531,15 @@
       "inventory": "docs/artifacts/inventories/word-window-module-effects-20261113.json",
       "restore_format": "evidence-cache-v1"
     }
+  ],
+  "whole-word-forwarding-effects": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "whole-word-forwarding-effects-20261113.tar.gz",
+      "bytes": 4307367,
+      "directory": ".research-cache/evidence/pattern-in-scope/whole-word-forwarding-effects-20261113",
+      "inventory": "docs/artifacts/inventories/whole-word-forwarding-effects-20261113.json",
+      "restore_format": "evidence-cache-v1"
+    }
   ]
 }
