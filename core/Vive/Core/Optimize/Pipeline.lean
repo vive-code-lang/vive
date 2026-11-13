@@ -52,6 +52,7 @@ structure Procedure extends CallBounds.Worker where
   inspection : Option (Inspection proc) := none
   caseDecisions : Array (Option Bool) := #[]
   bitDemand : BitDemand.Plan := {}
+  wordDecisions : Std.HashMap Nat Bool := {}
   callContext : Option ContextCalls.Choice := none
   freshOwners : Initialization.Plan := {}
   bounds : Array BoundsAt
@@ -104,14 +105,17 @@ private def plan (graph : Checked) (procedures : Thunk (Std.HashMap String Check
   let storedWords := StoredWord.analyze p
   let storage := if joined then low else (WordDemand.analyze p storedWords).elim low fun c =>
     if low.all (WordDemand.narrow c.mask) then c.locals else low
-  let analysis := Loops.analyze p info effects gaps (wordInputs.atHeader p) fun pc => bounds[pc]!.ordinary
+  let bitDemand := demands.getD p.decl.name {}
+  let wordDecisions := if demands.contains p.decl.name || info.regions.isEmpty then bitDemand.decisions else
+    (SSA.WordFacts.decisions (SSA.WordFacts.contextOf p (wordInputs.arguments p.decl.name))).run' {}
+  let analysis := Loops.analyze p info effects gaps (wordInputs.atHeader p) (fun pc => bounds[pc]!.ordinary) wordDecisions
   let bounds := if analysis.entryBounds.isEmpty then bounds else bounds.mapIdx fun pc b =>
     if analysis.entryBounds.contains pc then ⟨true,true,true⟩ else b
   let recipes := Loops.Recipes.plan p analysis.info inputs (bounds.map (·.ordinary)) storedWords low
   let loops := Loops.plan graph p analysis recipes effects storageProofs fun pc => bounds[pc]!.ordinary
   return {
-    toWorker := w, wordGuards := options.wordGuards, deriveFolds := options.deriveFolds, loopLowering := options.loopLowering,
-    inspection := if options.inspect then some ⟨p.code.mapIdx (fun pc ins => (Access.atInstr ins).elim .unknown (localProof pc)),gaps,analysis.entryBounds.toArray⟩ else none, caseDecisions := if options.variants then Variants.decisions graph.records p else #[], bitDemand := demands.getD p.decl.name {},
+    toWorker := w, wordDecisions, wordGuards := options.wordGuards, deriveFolds := options.deriveFolds, loopLowering := options.loopLowering,
+    inspection := if options.inspect then some ⟨p.code.mapIdx (fun pc ins => (Access.atInstr ins).elim .unknown (localProof pc)),gaps,analysis.entryBounds.toArray⟩ else none, caseDecisions := if options.variants then Variants.decisions graph.records p else #[], bitDemand,
     freshOwners := Initialization.select procedures p, bounds, checkedInputs, bytePrefix := BytePrefix.entry? p, narrowWords := if arity then narrow else [],
     lowCandidates := low, lowWords := storage, storedWords,
     loops,

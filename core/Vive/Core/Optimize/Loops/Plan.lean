@@ -145,9 +145,10 @@ structure Analysis (p : CheckedProc) where
 /-- Original-path proofs precede versioning and costing. Only the unguarded
     facts may remove a source check outside a selected version. -/
 def analyze (p : CheckedProc) (info : Info p) (effects : EffectPlan) (gaps : GapPlan.Plan p)
-    (inputWords : Region → List (Nat × UInt64)) (proved : Nat → Bool) : Analysis p := Id.run do
+    (inputWords : Region → List (Nat × UInt64)) (proved : Nat → Bool)
+    (decisions : Std.HashMap Nat Bool := {}) : Analysis p := Id.run do
   if info.regions.isEmpty then return ⟨info,{},#[],#[],{},{}⟩
-  let defs := Definitions.build p
+  let defs := Definitions.build p decisions
   let context := Thunk.mk fun _ => EntrySpan.prepare p effects gaps
   let mut facts := #[]
   let mut ordinary := #[]

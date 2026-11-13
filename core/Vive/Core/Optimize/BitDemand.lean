@@ -1,96 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.IR.Program
-import Vive.Core.IR.Comparison
-import Vive.Core.ByteLayout
+import Vive.Core.SSA.WordFacts
 
 namespace Vive.Core.BitDemand
+open SSA.WordFacts
 
 abbrev Mask := UInt64
 private def all : Mask := 0xffffffffffffffff
-
-/-- Every lower bit can carry into the highest observed output bit. -/
-def through (mask : Mask) : Mask :=
-  let a := mask ||| (mask >>> 1)
-  let b := a ||| (a >>> 2)
-  let c := b ||| (b >>> 4)
-  let d := c ||| (c >>> 8)
-  let e := d ||| (d >>> 16)
-  e ||| (e >>> 32)
-
-structure Known where
-  low : UInt64 := 0
-  high : UInt64 := 0xffffffffffffffff
-  zeros : Mask := 0
-  ones : Mask := 0
-  deriving Inhabited
-
-private def literal (n : UInt64) : Known := ⟨n,n,~~~n,n⟩
-private def interval (low high : UInt64) : Known := ⟨low,high,~~~(through high),0⟩
-private def bitwise (zeros ones : Mask) : Known := ⟨ones,~~~zeros,zeros,ones⟩
-
-private def Known.join (a b : Known) : Known :=
-  ⟨min a.low b.low,max a.high b.high,a.zeros &&& b.zeros,a.ones &&& b.ones⟩
-
-private def binKnown (op : Bin) (a b : Known) : Known :=
-  if a.low == a.high && b.low == b.high then literal (op.eval a.low b.low) else match op with
-  | .band => bitwise (a.zeros ||| b.zeros) (a.ones &&& b.ones)
-  | .bor => bitwise (a.zeros &&& b.zeros) (a.ones ||| b.ones)
-  | .xor => bitwise ((a.zeros &&& b.zeros) ||| (a.ones &&& b.ones))
-                    ((a.zeros &&& b.ones) ||| (a.ones &&& b.zeros))
-  | .add => if a.high ≤ all - b.high then interval (a.low+b.low) (a.high+b.high) else {}
-  | .sub => if b.high ≤ a.low then interval (a.low-b.high) (a.high-b.low) else {}
-  | .mul => if a.high.toNat*b.high.toNat < UInt64.size then interval (a.low*b.low) (a.high*b.high) else {}
-  | .shr => if b.high < 64 then interval (a.low >>> b.high) (a.high >>> b.low) else {}
-  | _ => {}
-
-private def compare? (c : Cmp) (a b : Known) : Option Bool :=
-  c.onIntervals a.low a.high b.low b.high
-
-private structure Context where
-  p : CheckedProc
-  formals : Array (Option UInt64)
-  params : Std.HashMap SSA.Value SSA.Parameter
-
-private abbrev Cache := Std.HashMap SSA.Value Known
-
-private partial def known (c : Context) (v : SSA.Value) : StateM Cache Known := do
-  match v with
-  | .literal n => return literal n
-  | .input i => return (c.formals[i]?.join.map literal).getD {}
-  | _ => pure ()
-  if let some result := (← get)[v]? then return result
-  -- Recurrences initially have the full range. Intersecting their consumers'
-  -- bit demands is still useful even when their forward bounds stay unknown.
-  modify (·.insert v {})
-  let read := fun (w : SSA.Word) => match w with
-    | .literal n => pure (literal n) | .use src => known c src | .load _ => pure {}
-  let compute : StateM Cache Known := do
-    match v with
-    | .param .. =>
-      let some p := c.params[v]? | return {}
-      let mut found : Option Known := none
-      for (_,src) in p.incoming do
-        let r ← known c src
-        found := some (found.elim r (·.join r))
-      return found.getD {}
-    | .result pc _ true =>
-      let .step op .. := c.p.graph.sites[pc]!.instruction | return {}
-      match op with
-      | .set _ x => read x
-      | .bin f _ x y => return binKnown f (← read x) (← read y)
-      | .select f _ a b x y =>
-        match compare? f (← read a) (← read b) with
-        | some yes => read (if yes then x else y)
-        | none => return (← read x).join (← read y)
-      | .byteLoad _ _ _ l | .octetLoad _ _ _ l => return interval 0 l.maxValue
-      | _ => return {}
-    | _ => return {}
-  let result ← compute
-  modify (·.insert v result)
-  return result
-
-private def wordFacts (c : Context) : SSA.Word → StateM Cache Known
-  | .literal n => pure (literal n) | .use v => known c v | .load _ => pure {}
 
 private def shifts (op : Bin) (need : Mask) (amount : Known) : Mask := Id.run do
   if amount.low == amount.high then
@@ -217,8 +132,8 @@ def window? (logical : ByteLayout) (need : Mask) : Option Footprint := do
   return ⟨logical,smaller.val,offset,low*8,by dsimp [offset]; split <;> omega⟩
 
 structure Plan where
+  decisions : Std.HashMap Nat Bool := {}
   windows : Std.HashMap Nat Footprint := {}
-  branches : Std.HashMap Nat Bool := {}
   deriving Inhabited
 
 def Plan.read (p : Plan) (pc : Nat) (logical : ByteLayout) : Footprint :=
@@ -238,22 +153,19 @@ structure Observation where
   arguments : Array Mask
   calls : Array OutputUse
 
-private def projection (context : Context) (demands : Demand) : StateM Cache Plan := do
+private def projection (c : Context) (demands : Demand) : StateM Cache Plan := do
   let mut out : Plan := {}
-  for h : pc in [:context.p.graph.sites.size] do
-    let .step op .. := context.p.graph.sites[pc].instruction | continue
+  for h : pc in [:c.p.graph.sites.size] do
+    let .step op .. := c.p.graph.sites[pc].instruction | continue
     match op with
     | .byteLoad (.value _ _ (some v) _) _ _ layout | .octetLoad (.value _ _ (some v) _) _ _ layout =>
       if let some w := window? layout (demands.masks.getD v 0) then
         out := {out with windows := out.windows.insert pc w}
-    | .cmp f a b =>
-      if let some take := compare? f (← wordFacts context a) (← wordFacts context b) then
-        out := {out with branches := out.branches.insert pc take}
+    | .cmp cmp a b =>
+      if let some take ← comparisonAt c pc cmp a b then
+        out := {out with decisions := out.decisions.insert pc take}
     | _ => pure ()
   return out
-
-private def contextOf (p : CheckedProc) (formals : Array (Option UInt64)) : Context :=
-  ⟨p,formals,Std.HashMap.ofList (p.graph.parameters.toList.map fun a => (a.value,a))⟩
 
 def analyze (p : CheckedProc) (formals : Array (Option UInt64)) : Plan := Id.run do
   unless hasWide p do return {}
