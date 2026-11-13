@@ -51,20 +51,22 @@ qualification. Jeff independently reproduced/benchmarked CRC and its derived
 fold; read benchmarks/results/2026-11-12-derived-folds/README.md and the optimizer
 interface study for platform, scalar fallbacks, constant-data and trust limits.
 
-Current active work: whole-root mutable Bytes contract `1f510c30c`. Independent
-Tests agent freezes Source/Core/API/byte-effect fixtures before implementation;
-Compiler waits full-freeze GO for a private patch. Distinct mutable capability,
-exact retained `mutbytes`, one standalone whole root; no windows/imports/readonly
-reborrows or mixed host/resources. No Core implementation change is planned.
+Current active work: whole-root mutable Bytes `e943af84f` is implemented and
+pushed. Corrected Result transport matches the existing Ok0/Err1 ABI; original
+wrong-tag controls/campaign remain disqualified and retained. Finite positive
+gate57Reference/114native behavior +24 separate native-only intervals passes;
+9Source normal/-O,73 old readonly/forwarding and81 units pass. Public tools4
+histories/14CLI at `fa5ad89fa` pass; no post-edit runtime claim. D135/C146.
+72 positive-campaign binaries removed1,132,992logicalbytes; no new Rust cache.
 
-Forwarding is complete at `d4f2bd6e0`, retained at `3a941b372`:102 Reference/204
-native,9 Source methods normal/-O,64 adjacent and81 units normally. Separate
-four-history/nineCLI public-tool gate passes at `4a2646caf` after deliberate
-Lean/C declaration-host refresh. No runtime guard/build active. Runtime evidence
-restores292 members; tool evidence restores14 separately verified files as `byte-forwarding-tools`. Atlas857HTML/150034links passes after
-`cbc2daf60` fixes. No new native qualification from the declaration tool build.
-Scoped vector traversal remains later, needing explicit callback/provider
-selection; see project-board question1570604797961314435 and current PLAN.
+Root owns public tools/docs/publishing. Tests agent packages selected evidence
+from `/tmp/vive-mutable-bytes-result-1113` with prior failed/disqualified roots
+separate, no reruns. No runtime guard/build active. Compiler intake recommends
+call-local mutable windows using existing endpoint checks/Core frames; no new
+Core implementation appears necessary. Freeze independent nested/restoration/
+invalid-bounds/effect cases before code. Scoped vector traversal remains later,
+with explicit provider/callback authority still needed. Keep old source oracles
+and document intentional window-refusal supersession rather than hiding it.
 
 ## Resume procedure
 

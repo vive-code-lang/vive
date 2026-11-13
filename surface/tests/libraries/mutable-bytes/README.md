@@ -67,7 +67,8 @@ refusal is preserved rather than changing old readonly tests.
 
 Nine Source methods pass in normal/optimized Python;73 existing readonly/count/
 forwarding methods and81 unit methods pass normally. Both specs are D135/C146;
-Core source/ABI/grammar/review lock are unchanged. Normal public tool histories
-remain separate. Raw selected evidence is being prepared from
+Core source/ABI/grammar/review lock are unchanged. Separate public tools pass four histories/14 actual CLI calls at `fa5ad89fa`: all
+seven APIs, mutable context, a physical body edit with unchanged API and stale
+replay refusal. This adds no post-edit runtime evidence. Raw selected evidence is being prepared from
 `/tmp/vive-mutable-bytes-result-1113`; earlier attempts remain intact. Broader
 resource/concurrency/traversal, performance/size and whole-agent gains stay open.

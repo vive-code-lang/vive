@@ -605,12 +605,12 @@
       "Broader resource/concurrency/host/native and complete deployment guarantees remain separate gates.",
       "Normal public promotion must use owned Git per-body/interface observations, preserving exact-byte association and selected Git/runtime trust; no custom normal identity algorithm."
     ],
-    "status": "Whole-root mutable Bytes independent contract frozen; forwarding complete",
-    "published_checkpoint": "3a941b3724d93f80a55368c6d3a3a3af4ac4fcf6",
+    "status": "Whole-root mutable Bytes implemented and finite runtime/public tools pass",
+    "published_checkpoint": "e943af84f8491c6e2aebe8651b86150196c507b2",
     "summary": "Checked byte modules and opt-in standalone size builds shipped with retained runtime/tool evidence. Whole-agent minimum 2x remains open.",
     "next_design": "surface/PLAN.md",
-    "next": "Freeze independent mutable byte Source/Core/API/byte-effect fixtures before compiler changes; retain exact writable capability and unchanged readonly controls.",
-    "qualified_code_checkpoint": "d4f2bd6e0",
+    "next": "Retain compact mutable-byte evidence; freeze call-local mutable helper/provider window cases using existing Core frames. Preserve old whole-root/refusal history and explicit supersession.",
+    "qualified_code_checkpoint": "e943af84f",
     "public_inspection_signature_context": {
       "command": "./surface/vive edit inspect FILE --entry NAME --core-library PROVIDER --context",
       "status": "implemented-signature-context-only",
@@ -1567,8 +1567,8 @@
       "size_builds": "ed055846d",
       "forwarding_inputs": "10f7266da",
       "forwarding_issue": 365,
-      "paired_edition": "0.1-draft.134",
-      "contract_revision": 145,
+      "paired_edition": "0.1-draft.135",
+      "contract_revision": 146,
       "core_source_integrated": "797ddabb257b09654514e696f87844db52214c5e",
       "native_receipts": "Captured older tools; no qualification of later Core commits",
       "retained_groups": [
@@ -1584,7 +1584,13 @@
         "host_refresh": "deliberate Lean/C declaration build completed"
       },
       "mutable_contract": "1f510c30c",
-      "mutable_implementation": "unimplemented"
+      "mutable_implementation": "e943af84f",
+      "mutable_public_tools": {
+        "head": "fa5ad89fa",
+        "events": 4,
+        "cli_commands": 14,
+        "program_observations": 0
+      }
     }
   },
   "history": {

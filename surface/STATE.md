@@ -6,21 +6,28 @@ when present, and `active_work` in [PROGRESS.json](PROGRESS.json). Preserve peer
 coordinate overlapping Core work. Completed history is retained in Git and the
 [history index](history/README.md), rather than repeated as stale next steps here.
 
-## Current work — whole-root mutable Bytes
+## Current work — mutable byte composition
 
-Contract `1f510c30c` selects existing `edit input:Bytes` spelling with a distinct
-internal mutable capability and exact checked Core `mutbytes` provider binding.
-Independent Source/Core/API/byte-effect inputs freeze before implementation;
-currently no mutable compiler support is implemented. One standalone whole root,
-scalar helpers/outcomes/control flow; windows/imports/reborrows/resources/host
-mixtures stay deferred. Do not broaden readonly carriers or infer rollback.
-Read [the contract](tests/libraries/mutable-bytes/CONTRACT.md).
+Whole-root mutable Bytes is implemented at `e943af84f`, D135/C146. Distinct
+capability/exact mutbytes retention; one standalone whole root; old readonly
+contracts remain. Qualified57 Reference/114 native behavior plus24 separate
+native-only interval observations. Original16/additivefill3 remain distinct.
+The original wrong Result-tag campaign is disqualified; stable Ok0/Err1 mapping
+and corrected controls are separately frozen at `6a6460b5d`. Read the mutable
+[guide](tests/libraries/mutable-bytes/README.md) and diagnostic ledger first.
 
-Root integrates, Codex-MutableBytes-Tests owns fixtures/harness, Compiler prepares
-a private patch only after the full independent freeze. No runtime guard or
-Core build is active. Core already supplies mutable-byte operations/export and
-range guards; no Core implementation change is planned. Scoped vector traversal
-still needs explicit callback/provider authority and remains later.
+Nine Source methods normal/-O,73 old readonly/forwarding methods and81 units
+pass. Separate public tools pass four histories/14CLI at `fa5ad89fa`; no post-edit
+runtime claim.72 positive-campaign binaries retired1,132,992 logicalbytes. No
+Rust outputs; active shared Core cache retained. Selected evidence packaging is
+in progress, originals stay intact. No runtime guard or build active.
+
+Next freeze call-local mutable windows against existing Core frames. Preserve
+one edit root/nonescape; restore immediate parent extent on both exits without
+rolling back writes. Existing parser syntax and checked frame machinery appear
+sufficient; no Core change selected. Compiler intake is read-only, Tests agent
+finishes current retention, Root integrates and publishes. Whole-agent2x and
+broader resource/concurrency/traversal/native proof remain open.
 
 ## Completed checkpoint — static byte forwarding
 
