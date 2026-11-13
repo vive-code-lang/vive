@@ -2,7 +2,7 @@
   "schema_version": 2,
   "layer": "Surface",
   "owner": "Shahzad team",
-  "phase": "s4-source-word-window-module-graphs",
+  "phase": "s4-reusable-source-word-libraries",
   "implementation_status": "scalar-0-development-subset",
   "implemented_surface_features": [
     "bounded nonnegative nominal domains and Bool",
@@ -74,7 +74,8 @@
     "bounded Source-only byte/value/domain module DAGs with shared dependencies, complete original/Linked authority and existing Core frames (S-MODULE-010)",
     "maintained ordinary Source std.be big-endian read/write with explicit vendoring",
     "maintained ordinary Source std.le little-endian read/write with nominal contracts and checked caller windows",
-    "Source-only readonly Words helper-window DAGs with shared dependencies and complete original/Linked authority under existing checked frames (S-MODULE-011)"
+    "Source-only readonly Words helper-window DAGs with shared dependencies and complete original/Linked authority under existing checked frames (S-MODULE-011)",
+    "ordinary vendored std.search lower/upper/bounds over caller-sorted readonly word spans and checked windows"
   ],
   "entry_document": "surface/README.md",
   "plan": "surface/PLAN.md",
@@ -83,7 +84,7 @@
   "research_map": "surface/RESEARCH.md",
   "reviewed_core_revision": "48ee9ea173ce7321427f14081b182f074b37d02d",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Reuse admitted readonly word-window DAGs in ordinary Source libraries; qualify independent outcomes/windows and complete costs without widening resource or host grants.",
+  "next_milestone": "Continue reusable Source library and resource composition with independent behavior and complete source-cost gates; preserve prior strong Core controls and unmeasured whole-agent targets.",
   "milestones": [
     {
       "id": "S0",
@@ -2343,6 +2344,33 @@
       "structural_refactor": "7e8433d25",
       "retention": "3af414905",
       "retention_summary": "docs/research/results/source-word-module-dag-linux.json"
+    },
+    "word_search_library": {
+      "issue": 395,
+      "implementation": "0f07c72da",
+      "freeze": "0db93fa4d732a34f15a254bd3a83824af828db56",
+      "status": "first actual producer exit 0/report passed; raw retention in progress",
+      "guide": "surface/tests/stdlib/search/README.md",
+      "underlying_histories": {
+        "reused_original": 16,
+        "new_manual_windows": 8,
+        "scalar_projections": "reuse original lower/upper indices, not new numerical holdouts"
+      },
+      "commands": 57,
+      "Reference": 112,
+      "native": 224,
+      "observer_controls": {
+        "methods": 4,
+        "actual_exit": 0,
+        "limits": "Separate literal good and three real C faults; not search histories"
+      },
+      "retired_shared_libraries": 16,
+      "logical_bytes_retired": 239168,
+      "allocated_bytes_retired": 262144,
+      "raw": "/tmp/vive-stdlib-search-395-1113",
+      "receipts": "/tmp/vive-stdlib-search-{observer,spec}-395-1113.*",
+      "specs": "reviewed under existing rules; paired check 0, no edition/Core/ABI change",
+      "limits": "Caller-sorted selected spans, unchanged prebuilt Core/compiler. No sortedness/native theorem, fresh-Core, new baseline, speed/size or whole-agent claim."
     }
   },
   "history": {

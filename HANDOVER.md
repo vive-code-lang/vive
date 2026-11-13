@@ -6,35 +6,45 @@ Read `AGENTS.md`, `.local/LOCAL_AGENTS.md` when present, and
 tildes). Small Conventional Commits, independent answers and real full-flow
 checks remain required. Do not leave long mixed changes waiting for one dump.
 
-## Current checkpoint: readonly word-window graphs (#394)
+## Current checkpoint: reusable word-search library (#395)
 
-Implementation `59a6485a9`, structural extraction `7e8433d25`, frozen inputs
-`e69ef6263`. Source-only readonly Words helpers now compose in rooted module DAGs
-with shared dependencies and domain-only leaves. Complete original/Linked
-partitions, canonical visibility, explicit readonly roots, relative windows,
-parent restoration and trap cleanup remain checked. Bound-provider/forwarding
-profiles and count/Words refusal are unchanged. Paired D151/C162 changes no Core
-source, operation, ABI or review lock (`48ee9ea17`, 807 paths).
+Ordinary std.search is implemented at `0f07c72da`, input freeze `0db93fa4d`.
+The delivered overflow-safe policy now exposes lower/upper/bounds with nominal
+Index/Value/Bounds contracts. A three-module client shares it directly and
+through a policy module, including checked relative windows. **Sorted unsigned
+input is a caller precondition**, not a checked type or a validation scan.
 
-First actual runtime exits 0/report passes: fourteen manual histories,
-75 successful commands, 28 Reference / 56 native observations, both normal modes
-and GCC O0/O3. Eight normal exports and real Core admission pass. All sixteen
-owned executables retired: 252,288 logical / 262,144 allocated bytes. Forty-two
-focused methods pass normal/-O; 81 units pass. Paired generation and checks pass.
+First actual run exits 0/report passes: 57 successful commands, 112 Reference /
+224 native observations, both normal Source modes and GCC O0/O3. Sixteen original
+literal histories are reused for bounds and their lower/upper projections;
+eight separate manual window histories are new. Do not count projections as
+new numerical holdouts. A typed word-tape consumer retains every native result
+and backing; four separate real C controls catch wrong results, readonly writes
+outside the selected span and trap-output publication. All sixteen libraries
+retired: 239,168 logical / 262,144 allocated bytes. No Rust output.
 
-Preserve original failures separately: pre-freeze reserved name S_SYNTAX, corrected
-actual old S_VIEW, malformed forwarding actor, and stale spec checkpoint edition.
-Producing base `622f88684` plus captured compiler/tests and prebuilt tool identities
-is not a clean-commit or fresh-Core qualification. Raw runtime is
-`/tmp/vive-word-dag-runtime-394-1113`; Source/spec sidecars use
-`/tmp/vive-word-dag-394-*`. No qualification/HEAD guard remains. Evidence is retained at `3af414905`: 165 files, verified release restore and
-optimized saved reader exit 0, preserving original failures and exact captured
-compiler/fixture inputs. No target rerun.
+Both specs reviewed under existing rules; paired check exits 0, with no language
+edition, compiler/Core operation, ABI or reviewed-lock change. Producing base
+`0db93fa4d` plus captured module/consumer files and prebuilt Core identities is
+not a clean-commit or fresh-Core qualification. Raw runtime:
+`/tmp/vive-stdlib-search-395-1113`; separate observer/spec receipts share that
+prefix convention. Evidence role prepares only a private release draft; Root
+lands it without holding implementation work for an agent commit window.
 
-Next reuse this admitted path in ordinary Source word libraries, with independent
-window/outcome tests and complete source costs. Public edit qualification, broader
-resources/concurrency/traversal, native refinement, deployment and minimum
-whole-agent 2× remain separate; do not treat finite slices as language completion.
+Next continue useful Source library/resource composition and complete cost gates.
+No native/sortedness theorem, performance/size or whole-agent minimum 2× follows.
+No active qualification/HEAD guard or delegate tracked edits remain.
+
+### Readonly Words module capability (#394)
+
+Delivered `59a6485a9`, structural extraction `7e8433d25`, frozen `e69ef6263`.
+Fourteen manual histories pass 28 Reference / 56 native in 75 successful commands;
+42 focused normal/-O and 81 unit methods pass. All sixteen ELF retired. Complete
+original/Linked authority, readonly roots, canonical visibility and checked
+relative frames remain; provider/forwarding profiles and count/Words exclusion
+are unchanged. Retained `3af414905`: 165 files restore/inspect at exit 0, with
+original syntax/forwarding/metadata failures preserved. D151/C162 and reviewed
+Core lock `48ee9ea17` / 807 paths remain; no Core source or ABI change. Issue closed.
 
 ## Delivered dependencies
 
