@@ -6,7 +6,7 @@ from .profiles import SourceProfile
 MAX_POSITION = 2**64 - 1
 
 
-def preflight(modules, profile):
+def preflight(modules, profile, *, groups=None):
     """Classify the new writable profile from complete original declarations."""
     from .pattern_bindings import nodes
     modules = tuple(modules)
@@ -23,38 +23,49 @@ def preflight(modules, profile):
         fail('S_VIEW', 'mutable bytes require the normal Source profile', token)
     def reject(message):
         fail('S_VIEW', message, token)
-    if len(modules) != 1:
-        reject('mutable bytes require one standalone Source module')
-    functions, parser, domains = modules[0]
-    if (not hasattr(parser, 'imports') or parser.imports or
-            getattr(parser, 'core_projection_groups', None) != [] or
-            parser.resources or getattr(parser, 'records', {})):
-        reject('mutable bytes exclude imports, projection groups, resources and records')
-    names = declared(parser, domains)
-    def forbidden(kind):
-        if isinstance(kind, HostType):
-            return True
-        if isinstance(kind, OutcomeType):
-            return any(forbidden(field) for _, fields in kind.variants() for field in fields)
-        return kind in ('Bytes', 'Words') and kind not in names
-    for kind in parser.sums.values():
-        if forbidden(kind):
-            reject('mutable bytes exclude view-bearing outcomes')
-    for fn in functions.values():
-        if fn.forwarding is not None or getattr(fn, 'lexical', None) is not None:
-            reject('mutable bytes exclude static forwarding and operation units')
-        if forbidden(fn.result):
-            reject('incoming views cannot be returned')
-        roots = [param for param, _ in fn.params if fn.annotations.get(param.text) == 'Bytes']
-        if len(roots) > 1 or any(fn.modes.get(param.text) not in ('edit', 'view') for param in roots):
-            reject('byte functions require one explicit edit or view root')
-        if any(forbidden(kind) for kind in fn.annotations.values() if kind != 'Bytes'):
-            reject('mutable bytes exclude host and Words inputs')
-        for node in nodes(fn.body):
-            if node.kind == 'host_capture':
-                reject('mutable byte roots cannot be captured')
-            if node.kind == 'bind' and forbidden(node.value):
-                reject('incoming views cannot be stored as locals')
+    if groups is None:
+        reject('mutable bytes require complete parsed module authority')
+    groups = tuple(groups)
+    if len(groups) == 1:
+        group, = groups
+        if (group.public is None or group.imports is None or group.imports or
+                group.projections is None or group.projections):
+            reject('mutable bytes require complete standalone module authority')
+    else:
+        from .count_iteration import _byte_modules
+        _byte_modules(groups, mutable[0][0])
+        client = next(group for group in groups if group.aliases)
+        if any(fn.body is None for fn in client.functions.values()):
+            reject('mutable byte clients require explicit Source wrapper bodies')
+    if any(parser.resources or getattr(parser, 'records', {})
+           for _, parser, _ in modules):
+        reject('mutable bytes exclude resources and records')
+    for functions, parser, domains in modules:
+        names = declared(parser, domains)
+        def forbidden(kind):
+            if isinstance(kind, HostType):
+                return True
+            if isinstance(kind, OutcomeType):
+                return any(forbidden(field) for _, fields in kind.variants() for field in fields)
+            return kind in ('Bytes', 'Words') and kind not in names
+        for kind in parser.sums.values():
+            if forbidden(kind):
+                reject('mutable bytes exclude view-bearing outcomes')
+        for fn in functions.values():
+            if fn.forwarding is not None or getattr(fn, 'lexical', None) is not None:
+                reject('mutable bytes exclude static forwarding and operation units')
+            if forbidden(fn.result):
+                reject('incoming views cannot be returned')
+            roots = [param for param, _ in fn.params if fn.annotations.get(param.text) == 'Bytes']
+            if len(roots) > 1 or any(fn.modes.get(param.text) not in ('edit', 'view') for param in roots):
+                reject('byte functions require one explicit edit or view root')
+            if any(forbidden(kind) for kind in fn.annotations.values() if kind != 'Bytes'):
+                reject('mutable bytes exclude host and Words inputs')
+            for node in nodes(fn.body):
+                if node.kind == 'host_capture':
+                    reject('mutable byte roots cannot be captured')
+                if node.kind == 'bind' and forbidden(node.value):
+                    reject('incoming views cannot be stored as locals')
 
 
 def prepare(checked, parser):

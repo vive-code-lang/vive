@@ -1,5 +1,18 @@
 # Specification changes
 
+## Draft138, contract149 — mutable byte library reuse
+
+S-MODULE-007 admits exactly two normal client/library modules with actual public
+defined byte APIs, explicit wrappers and exact view/edit capabilities. Complete
+original/Linked authority is reconstructed even without count loops; private
+canonical provider binding delegates to the existing mutable-byte checker.
+Pure-readonly module/forwarding admission remains unchanged. Existing readonly
+adapters, nonescape, nominal/visibility and mixed-profile fences remain. No Core
+source, ABI, grammar or reviewed-lock change is needed; the companion documents
+its existing type/frame obligations. New client execution explicitly reuses old
+manual effects and Core baseline. Source-only variants, tools and whole-agent
+costs remain separate gates.
+
 ## Draft137, contract148 — one-call readonly byte reborrows
 
 S-LIBRARY-014 admits explicit view/edit functions in the bounded byte graph and

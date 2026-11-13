@@ -55,6 +55,11 @@ class ModuleLibrary:
         return self.library.bind_byte_outcome(self.bindings[name], parameters, readonly_input,
                                                success_count, error_count)
 
+    def bind_mutable_byte_outcome(self, name, parameters, mutable_input, success_count, error_count):
+        return self.library.bind_mutable_byte_outcome(self.bindings[name], parameters, mutable_input,
+                                                       success_count, error_count)
+
+
     def bind_word_span_outcome(self, name, parameters, readonly_input, success_count, error_count):
         return self.library.bind_word_span_outcome(self.bindings[name], parameters, readonly_input,
                                                   success_count, error_count)
@@ -211,13 +216,14 @@ class Graph:
                 if fn.body is None and any(
                         record_outcome(module, kind) for kind in (*fn.annotations.values(), fn.result)):
                     fail('S_UNSUPPORTED', 'record-bearing outcomes require Source helper bodies', fn.token)
+        from .count_iteration import parsed_group, preflight as preflight_counts
+        groups = tuple(parsed_group(module.functions, module.domains, module.parser, module=module.name,
+                            aliases=tuple((alias, child.name) for alias, child in module.imports.items()))
+                          for module in self.modules.values())
         from .byte_calls import preflight as preflight_bytes
         preflight_bytes(((module.functions, module.parser, module.domains)
-                         for module in self.modules.values()), self.source_profile)
-        from .count_iteration import parsed_group, preflight as preflight_counts
-        count_resources = preflight_counts((parsed_group(module.functions, module.domains, module.parser, module=module.name,
-                            aliases=tuple((alias, child.name) for alias, child in module.imports.items()))
-                          for module in self.modules.values()), self.source_profile)
+                         for module in self.modules.values()), self.source_profile, groups=groups)
+        count_resources = preflight_counts(groups, self.source_profile)
         from .projection_catalog import expand as expand_projections
         for module in self.modules.values():
             expand_projections(module.parser, module.functions, library)

@@ -8,6 +8,17 @@ coordinate overlapping Core work. Completed history is retained in Git and the
 
 ## Current work — compositional byte access
 
+Bounded [mutable byte modules](tests/libraries/mutable-byte-modules/README.md)
+now pass new client execution:24Reference/48native +4separate empty-buffer
+observations. Eight Source methods pass normal/-O;72 adjacent and81units normal.
+Original12effects/nativeempty and priorCorebaseline are explicitly reused, not
+new independent holdouts or baseline runs. No-count original/Linked authority,
+canonical privateprovider delegation and physical readonly barriers remain.
+Compiler changes are scoped to three files; no Core source/ABI/lock change.
+All28owned outputs retired474672logicalbytes. D138/C149 docs check passes.
+Next run frozen four-event/14CLI normal tools, then retain selected receipts.
+
+
 Call-local mutable windows are implemented at `bf1030f1c`, D136/C147. Distinct
 edit capability, ordered endpoints, immediate-parent Core frames and exact
 provider errors preserve writes on refusal/trap. Qualification45 Reference/

@@ -32,7 +32,7 @@ full application parity remain open. See `surface/PLAN.md` and paired specs.
 | `d4f2bd6e0` | Static byte forwarding;102 Reference/204 native; nine Source methods, separate public tools pending |
 | `ed055846d` | Opt-in --opt s;9 Linux scalar executions;17760→16616 fixture bytes vsopt2; actual failed-compiler atomic publication |
 
-Both specs are draft136/contract147.81 unit methods and4 size boundary methods
+Both specs are draft138/contract149.81 unit methods and4 size boundary methods
 per Python mode pass.16 actual Chromium theme/viewport cases plus keyboard,
 motion/offline/navigation flows pass. Actual Darwin execution and full deployment
 size/performance remain unqualified. Shared Core review remains48ee9ea17/807paths.
@@ -57,6 +57,12 @@ pass;6Source normal/-O,82 old regressions and81 units pass. Public tools4histori
 16CLI at `72d28aae6` pass; no post-edit runtime claim.60binaries removed962176
 logicalbytes. Whole-root evidence restores858 verified members. Window evidence
 restores1,070 verified members with no new runs; original receipts remain intact.
+
+Mutable-byte module #369 now passes new24Reference/48native +4empty checks,
+8Source normal/-O,72adjacent+81units normal, D138/C149 staticchecks. Prior12manual
+histories/Corebaseline are reused explicitly, not newholdouts or baselineruns.
+28outputs retired474672logicalbytes. Root owns integration; next run frozen
+four-event/14CLI tools atb060bc197 and retain selected receipts.
 
 No runtime guard/build. #368 readonly reborrows pass36Reference/72native
 behavior +6separate null/empty checks, two fresh Source refusals and four

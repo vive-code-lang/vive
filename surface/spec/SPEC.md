@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.137 / contract 148.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.138 / contract 149.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 The [captured-root ordering composition](../tests/host-ordering/captured/README.md) additionally replays those
@@ -2682,6 +2682,37 @@ agent cost are separate gates; a passing runtime does not imply those tool gates
 No new lowerer, Core operation, ABI or numeric default is introduced.
 [Independent module gate](../tests/libraries/borrowed-bytes/modules/README.md)
 
+<a id="s-module-007"></a>
+**S-MODULE-007 - Bounded mutable byte libraries.** A normal graph containing an
+actual lexical builtin edit Bytes formal MAY use exactly two modules: one
+client importing an import-free library. Each side MUST expose a public defined
+function accepting one explicit builtin Bytes root. A scalar-only side, shadowing
+ordinary Bytes domain or unresolved placeholder is insufficient. Pure-readonly
+module/forwarding admission under S-MODULE-006 remains unchanged.
+
+Client wrappers MUST have explicit Source bodies; all static forwarders in this
+new mutable graph remain excluded. The library owns its private provider
+prototypes. Preserve canonical public domains/outcomes, private visibility and
+exact explicit view/edit modes. The canonical private binding map MUST delegate
+mutable prototypes to the existing exact retained mutbytes binder; no cached
+approval flag grants a capability. Readonly calls retain S-LIBRARY-014's actual
+bytes adapters/helper frames, including bare/nullary cases. Readonly provider
+Result prototypes remain unsupported; Source bodies MAY translate outcomes.
+
+Validate every original declaration, including unused members, and reconstruct
+Linked partitions against the complete current tables. This MUST run without
+count loops; missing, stale, overlapping or partial partitions and invalid
+alias/public membership MUST reject. These structural facts do not authenticate
+source omitted from invented Python objects. Each function has at most one root;
+existing descriptor nonescape, resource/record/host/Words/projection/operation
+exclusions and extra/transitive-import fences remain. No new Core instruction,
+ABI, numerical default or public descriptor value is introduced.
+
+The [module study](../tests/libraries/mutable-byte-modules/README.md) explicitly
+reuses the earlier reborrow histories and Core baseline. New client execution,
+Source-only readonly variants, dependency/edit freshness and complete agent costs
+remain separate gates. Neither code reuse nor shorter setup proves a cost win.
+
 <a id="s-module-005"></a>
 **S-MODULE-005 - Opaque resource interfaces.** A module MAY publish
 `pub resource Name using finalizer;` when its defining module supplies an
@@ -3483,12 +3514,13 @@ The selected API/context spells `Bytes` with `edit` access and reports
 `scalar-0-mutable-bytes`. Existing readonly types, APIs and fingerprints remain
 unchanged. An ordinary declared domain named Bytes remains an ordinary domain.
 
-This bounded profile admits one standalone module, scalar domains/Bool/copyable
+This bounded profile admits one standalone module (or the S-MODULE-007 library
+graph), scalar domains/Bool/copyable
 outcomes and acyclic helpers/control flow, including checked count iteration.
 Every byte formal MUST name its explicit root, at most one per function.
 Call-local mutable windows require S-LIBRARY-013; readonly loans require
-S-LIBRARY-014. Imports/forwarders, multiple roots and host/Words/resource/record
-mixtures remain unsupported.
+S-LIBRARY-014. Imports require S-MODULE-007; mutable graph forwarders, multiple
+roots and host/Words/resource/record mixtures remain unsupported.
 Descriptors MUST NOT become locals, values, returned fields or escaping results.
 Both original graph admission and subsequent checking inspect unused declarations.
 Raw/internal controls receive no writable capability.
@@ -3548,7 +3580,8 @@ tools. It establishes no general reference/async/native proof or cost advantage.
 
 <a id="s-library-014"></a>
 **S-LIBRARY-014 - One-call readonly byte reborrows.** Within the bounded normal
-standalone byte graph, functions MAY declare one explicit view or edit Bytes
+standalone byte graph or the S-MODULE-007 library graph, functions MAY declare
+one explicit view or edit Bytes
 root. An edit root MAY supply a readonly provider or Source helper, as a whole
 root or an existing half-open call-local window. Only that actual argument gets
 a fresh readonly type fact; its parent binding MUST retain its distinct mutable

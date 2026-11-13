@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.137",
+  "edition": "0.1-draft.138",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 148,
+  "contract_revision": 149,
   "core_reviewed_commit": "48ee9ea173ce7321427f14081b182f074b37d02d",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -5516,6 +5516,25 @@
       },
       "companion_review": "Existing bytes projection, readonly frames and parent restoration; actual carrier mismatch refusal. No Core source/ABI/grammar/lock change.",
       "limits": "One standalone root per function; no descriptor storage/escape/multiple roots/imports/resources/host/Words; readonly Result prototypes remain excluded; no whole-agent/native proof claim"
+    },
+    "mutable_byte_modules": {
+      "rule": "S-MODULE-007",
+      "contract": "surface/tests/libraries/mutable-byte-modules/CONTRACT.md",
+      "corpus": "surface/tests/libraries/mutable-byte-modules/CASES.json",
+      "guide": "surface/tests/libraries/mutable-byte-modules/README.md",
+      "source_freeze": "a23982829",
+      "full_freeze": "739ddcde3",
+      "harness": "9b70a6027",
+      "status": "implemented; finite new client runtime and focused Source authority gates pass; public tools separate",
+      "counts": {
+        "new_client_reference": 24,
+        "new_client_native_behavior": 48,
+        "new_client_native_empty": 4,
+        "retired_outputs": 28
+      },
+      "reuse": "Exact twelve prior manual histories, one separate empty native case and old Core baseline; no new independent holdouts or re-executed Core baseline",
+      "companion_review": "Existing canonical provider names, exact retained bytes/mutbytes formals and readonly frames; no Core source/ABI/grammar/lock change",
+      "limits": "Exactly two normal modules with actual public defined builtin byte APIs; explicit wrappers, no mutable forwarders or stored/escaping/multiple roots/host/resources/Words. Source-only readonly variant has no added runtime."
     }
   }
 }

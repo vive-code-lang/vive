@@ -81,14 +81,17 @@ class Checked:
             parser.resources[kind] is not None for name, kind in fn.annotations.items())]
         records = getattr(parser, 'records', {})
         record_token = (next(iter(functions.values())).token if records and functions else None)
+        mutable_token = next((param for fn in functions.values() for param, _ in fn.params
+            if fn.annotations.get(param.text) == 'Bytes' and fn.modes.get(param.text) == 'edit' and
+            'Bytes' not in (set(domains) | set(parser.sums) | set(parser.resources) | set(records))), None)
         groups = groups_for_parser(module, domains, functions, parser,
-            required_token=taking[0].token if taking else record_token)
+            required_token=taking[0].token if taking else record_token or mutable_token)
         if taking:
             for group in groups:
                 if group.public is None:
                     fail('S_RESOURCE', 'consuming helpers require complete parsed visibility', taking[0].token)
         from .byte_calls import preflight as preflight_bytes
-        preflight_bytes(((functions, parser, domains),), source_profile)
+        preflight_bytes(((functions, parser, domains),), source_profile, groups=groups)
         count_resources = preflight_counts(groups, source_profile)
         from .projection_catalog import expand as expand_projections
         expand_projections(parser, functions, library)
