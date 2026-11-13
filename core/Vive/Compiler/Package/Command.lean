@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Package.Native
-import Lean.Data.Json.Parser
+import Vive.JsonInput
 
 namespace Vive.Compiler.Package
 open Lean Core
@@ -24,8 +24,7 @@ structure LinkRequest where
   deriving FromJson
 
 private def read [FromJson α] (file : String) : IO α := do
-  let json ← IO.ofExcept (Json.parse (← IO.FS.readFile file))
-  IO.ofExcept (fromJson? json)
+  IO.ofExcept (fromJson? (← JsonInput.readFile file))
 
 private def loadSources (r : SourceRequest) : IO (List Source.Module × List String) := do
   let dir := (← IO.FS.realPath r.directory).toString ++ "/"

@@ -19,3 +19,18 @@ other Lean versions. Python input tapes now use `ensure_ascii=False` to transmit
 the exact same Unicode strings as direct UTF-8. Frozen manual strings/bytes,
 provider, Source and native ABI stay unchanged. First producer/tape/report and
 byte mismatch remain retained. No emoji case or region assertion is removed.
+
+
+## Current input path
+
+The shared Vive JSON reader combines adjacent UTF-16 surrogate escapes before
+passing the document to Lean 4.19. It skips escaped backslashes, so a string
+containing the literal text `\ud83c\udf4b` retains those twelve characters.
+Surface's host Reference observer and Core's host-read observer use this reader.
+The package command and optimizer replay use it for JSON files as well.
+
+A real `equal_pair` observation now returns 1 when comparing an escaped lemon
+with a directly encoded lemon. Both captured input regions contain
+`[240,159,141,139]`. The first and last supplementary scalars, U+10000 and
+U+10FFFF, compare unequal and have distinct byte regions. The retained probe
+above still exercises the pinned dependency directly.
