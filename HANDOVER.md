@@ -6,34 +6,51 @@ Read `AGENTS.md`, `.local/LOCAL_AGENTS.md` when present, and
 tildes). Small Conventional Commits, independent answers and real full-flow
 checks remain required. Do not leave long mixed changes waiting for one dump.
 
-## Current checkpoint: reusable word-search library (#395)
+## Current checkpoint: standalone record/byte composition (#396)
 
-Ordinary std.search is implemented at `0f07c72da`, input freeze `0db93fa4d`.
-The delivered overflow-safe policy now exposes lower/upper/bounds with nominal
-Index/Value/Bounds contracts. A three-module client shares it directly and
-through a policy module, including checked relative windows. **Sorted unsigned
-input is a caller precondition**, not a checked type or a validation scan.
+Implementation `52ac124cb`, frozen Source/24 manual histories `5a5bf724a`.
+Existing copyable scalar/Bool-leaf records now compose with explicit incoming
+Bytes roots in one all-Source standalone module. Header snapshots survive later
+backing writes and callee record-parameter replacement. Nested records, narrow
+and Bool guards, windows, count-prefix traps and Source-only record outcomes
+retain their contracts. Multi-module mutable records, prototypes/forwarding,
+operations, resources, host/Words and borrowed fields receive no new permission.
+Public record/native export still rejects S_ENTRY; scalar ABI is unchanged.
 
-First actual run exits 0/report passes: 57 successful commands, 112 Reference /
-224 native observations, both normal Source modes and GCC O0/O3. Sixteen original
-literal histories are reused for bounds and their lower/upper projections;
-eight separate manual window histories are new. Do not count projections as
-new numerical holdouts. A typed word-tape consumer retains every native result
-and backing; four separate real C controls catch wrong results, readonly writes
-outside the selected span and trap-output publication. All sixteen libraries
-retired: 239,168 logical / 262,144 allocated bytes. No Rust output.
+First actual runtime exits 0/report passes: 24 manual histories, 133 commands
+(131 zero and two intentional S_ENTRY refusals), 48 Reference / 96 native across
+both normal modes/GCC O0/O3. All 32 ELF retired: 502,496 logical / 524,288
+allocated bytes. No Rust. Sixty-one focused methods pass normal/-O; 81 units
+pass. Paired D152/C163 generation and check pass, no Core source/operation/ABI
+or reviewed-lock change. No qualification/HEAD guard remains.
 
-Both specs reviewed under existing rules; paired check exits 0, with no language
-edition, compiler/Core operation, ABI or reviewed-lock change. Producing base
-`0db93fa4d` plus captured module/consumer files and prebuilt Core identities is
-not a clean-commit or fresh-Core qualification. Raw runtime:
-`/tmp/vive-stdlib-search-395-1113`; separate observer/spec receipts share that
-prefix convention. Evidence role prepares only a private release draft; Root
-lands it without holding implementation work for an agent commit window.
+Preserve initial Source failures separately: the full raw fixture hit unsupported
+syntax before the capability check; a minimal raw actor now reaches S_VIEW.
+Historical S13 unused-record refusal is intentionally adopted for this extension.
+S09 import-only refusal was already stale, proven admitted at exact pre-change
+base `5a5bf724a`; its adoption belongs to earlier S-MODULE-010. Original CASES
+is unchanged. Baseline helper process exits 0 with explicit admitted/rejected
+records; original inline argv was not independently saved. No extra runtime
+history or constructor first-failing-field proof follows.
 
-Next continue useful Source library/resource composition and complete cost gates.
-No native/sortedness theorem, performance/size or whole-agent minimum 2× follows.
-No active qualification/HEAD guard or delegate tracked edits remain.
+Producing base `5a5bf724a` plus captured compiler/fixtures and prebuilt Core tools
+is not clean-commit or fresh-Core qualification. Runtime raw:
+`/tmp/vive-byte-records-runtime-396-1113`; Source/spec/baseline receipts use
+`/tmp/vive-byte-records-396-*`. Evidence retained at `4e77b359a`: 209 exact release members restore/inspect at
+exit 0. All 55 captured identities match implementation bytes; original failures
+and adoption/baseline limits remain. No target rerun or active delegate edits.
+Next continue bounded library/resource composition and complete source-cost
+controls. Broader native, production, deployment and whole-agent minimum 2×
+gates remain open; do not equate this value bridge with resource ownership.
+
+### Ordinary std.search (#395)
+
+Delivered `0f07c72da`, frozen `0db93fa4d`, retained `7dc2a5994` (113 files).
+First actual run: 57 commands, 112 Reference / 224 native, with sixteen reused
+literal histories/their scalar projections and eight new manual windows.
+Four separate real C consumer controls pass; all sixteen libraries retired.
+Sortedness remains a caller precondition. Verified restore/reader exits 0.
+No new compiler/Core/ABI, speed/size or whole-agent claim.
 
 ### Readonly Words module capability (#394)
 
@@ -70,9 +87,10 @@ Core lock `48ee9ea17` / 807 paths remain; no Core source or ABI change. Issue cl
 ## Ownership, coordination and recovery
 
 Root Shahzad/Codex owns the next Surface slice, paired specs and recovery files.
-The bounded Linux retention agent finished its prepared #394 draft; Root landed
-it and owns publication, recovery and the next Source slice. No delegate edits
-or qualification guards remain. No shared qualification guard remains. Core primarily belongs to Jeff;
+The bounded Linux retention agent finished #396 and has no tracked authority.
+Jeff/Surface-Support owns `surface/tests/algorithms/ico-bitmap` for independent
+real header/packet integration. Root owns compiler/spec/recovery and coordinates
+its published handoff; no qualification guards or shared Git hold remain. No shared qualification guard remains. Core primarily belongs to Jeff;
 small necessary integration fixes are authorized, with overlap coordination.
 
 Both teams publish to main. Stage intended paths only, review staged sizes/diff,
@@ -92,8 +110,8 @@ retire only owned inactive executables after their consumers finish.
 
 Use paired `scripts/specs.py --write` then `--check`; run affected real conformance
 rather than unrelated expensive baseline campaigns. Reader changes require real
-browser checks. Local D151 atlas is served at http://localhost:8787; static checks
-pass 978 HTML pages / 170,741 links and selected palette contrasts. Reader/CSS/JS/brand assets
+browser checks. Local D152 atlas is served at http://localhost:8787; static checks
+pass 982 HTML pages / 171,428 links and selected palette contrasts. Reader/CSS/JS/brand assets
 are unchanged; no new browser/full-WCAG claim. Do not rebuild site during browser
 checks. Current docs/progress must distinguish proposed, implemented and measured.
 

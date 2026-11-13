@@ -1,9 +1,9 @@
 """Structural rooted-DAG checks after complete module partition validation."""
 
 
-def source_bodies(groups):
+def source_bodies(groups, *, allow_records=False):
     """Select ordinary bodies only; this is not a cached admission grant."""
-    return all(not group.records and all(fn.body is not None and
+    return all((allow_records or not group.records) and all(fn.body is not None and
         getattr(fn, 'forwarding', None) is None and getattr(fn, 'core_target', None) is None and
         getattr(fn, 'lexical', None) is None for fn in group.functions.values()) for group in groups)
 

@@ -1,0 +1,102 @@
+{
+  "schema": "standalone-record-byte-linux-retained/1",
+  "issue": 396,
+  "input_freeze": "5a5bf724ad87d6d358d1b89810c150529510956a",
+  "implementation": "52ac124cb47b4bc82c9c821ea48057ad9c60c58f",
+  "producing_base": "5a5bf724ad87d6d358d1b89810c150529510956a plus captured compiler/test files; not a clean-commit qualification",
+  "provenance": {
+    "captured_identities": 55,
+    "implementation_match": "All 55 original captured identities match implementation Git blobs, including compiler, ADOPTION, runtime and Reference harness.",
+    "tools": "Captured prebuilt Core vive/nativeC/declarations, Lake and GCC identities, not a fresh newer Core build.",
+    "historical_packet": {
+      "path": "surface/tests/libraries/mutable-bytes/CASES.json",
+      "revision": "5a5bf724ad87d6d358d1b89810c150529510956a",
+      "sha256": "dd3d90751b8a1228d08e6b14e0a0dd2ba8d22c1f5036173527f1622bc5e8b2ac",
+      "classification": "Maintained original CASES file byte-identical at freeze and implementation; two retrospective Source-only adoptions add no runtime histories."
+    }
+  },
+  "invocation": "python3 surface/tests/records/byte-roots/runtime.py /tmp/vive-byte-records-runtime-396-1113 --head 5a5bf724ad87d6d358d1b89810c150529510956a",
+  "qualification": {
+    "actual_outer_exit": 0,
+    "saved_status": "passed",
+    "commands": 133,
+    "successful_exit0": 131,
+    "expected_S_ENTRY_exit2": 2,
+    "Source_only_native_refusals": [
+      "leak",
+      "inspect"
+    ],
+    "original_manual_histories": 24,
+    "Reference": 48,
+    "native_GCC_O0_O3": 96,
+    "normal_CLI_emissions": 16,
+    "Core_admissions": 16,
+    "scalar_entries": 8,
+    "normal_call_modes": [
+      "inline",
+      "shared"
+    ],
+    "evidence": "Full exact values, final bytes, surrounding canaries and trap-output sentinels; constructor first-failing-field order is not independently proved."
+  },
+  "source_checks": {
+    "first_methods": 61,
+    "first_exit": 1,
+    "first_failures": 3,
+    "first_failure_classification": "Initial61-method Source run exits1 with3 failures: full raw fixture reaches S_SYNTAX; S13 unused record now intentionally admitted; S09 import-only stale assertion was already admitted at exact baseline. Minimal raw actor correction reaches intended S_VIEW; complete historical actor files/classification retained in ADOPTION.",
+    "corrected_methods_per_mode": 61,
+    "normal_exit": 0,
+    "optimized_exit": 0,
+    "unit_methods": 81,
+    "unit_exit": 0,
+    "original_old_profile_exit": 2,
+    "original_old_profile_code": "S_VIEW"
+  },
+  "historical_adoptions": {
+    "runtime_histories_added": 0,
+    "original_CASES_changed": false,
+    "S13": "Unused standalone copyable-record actor rejected S_VIEW in baseline helper, intentionally admitted by #396.",
+    "S09": "Import-only type declaration actor already admitted at baseline before #396; stale historical assertion adopted under earlier S-MODULE-010, not a new module grant.",
+    "complete_actor_files": "ADOPTION.json retains exact original root and dependency files/codes; historical CASES snapshot unchanged.",
+    "baseline": {
+      "revision": "5a5bf724ad87d6d358d1b89810c150529510956a",
+      "classification": "Separate saved helper output only: S13 reports rejected/S_VIEW; S09 reports admitted before the record change. Both helper processes exit0. Original inline argv was not independently saved; no full baseline source tree or clean-commit qualification is claimed."
+    }
+  },
+  "specs": {
+    "edition": "D152/C163",
+    "write_exit": 0,
+    "check_exit": 0,
+    "contracts": 20,
+    "retained_features": 42,
+    "resource_profiles": 24,
+    "reviewed_sources": 807,
+    "candidate_grammar_examples": 15,
+    "Core_source_operation_ABI_or_lock_change": false
+  },
+  "cleanup": {
+    "retired_ELF": 32,
+    "logical_bytes": 502496,
+    "allocated_bytes": 524288,
+    "Rust_outputs": 0,
+    "retained": "Active shared Core tools/cache; no compiled output bundled"
+  },
+  "limits": "Standalone all-Source record/Bytes snapshots only. Source-valued records stay S_ENTRY for native exports; no prototype/forwarding/operation/resource/host/Words or mutable-record module grant, descriptor storage/escape, rollback, first-failing-field-order proof, fresh Core build, native theorem, public edit gate, performance/deployment or whole-agent cost claim.",
+  "retention": {
+    "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05",
+    "files": 209,
+    "bytes": 1256583,
+    "compressed_bytes": 205030,
+    "sha256": "d675173bd99cbc89d9ae606491a117cfb4669180913a1cfd74d61ca27c2001e6",
+    "asset": "standalone-record-byte-linux-20261113.tar.gz",
+    "tag": "evidence-2026-11-05",
+    "group": "standalone-record-byte-linux",
+    "restore_directory": ".research-cache/evidence/pattern-in-scope/standalone-record-byte-linux-20261113",
+    "upload_exit": 0,
+    "fresh_download_exit": 0,
+    "exact_inventory_verification_exit": 0,
+    "standard_restore_exit": 0,
+    "optimized_saved_reader_exit": 0,
+    "target_reruns": 0,
+    "standard_restore_conditions": "Actual shared checkout catalog restores all209files from release; optimized saved reader exit0, no target rerun."
+  }
+}

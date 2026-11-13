@@ -82,7 +82,9 @@ class MutableBytes(unittest.TestCase):
   adopted={row['id']:row for row in adoption['cases']}
   reborrows=json.loads((HERE.parent/'byte-reborrows/ADOPTION.json').read_text())
   adopted.update({row['id']:row for row in reborrows['cases'] if row.get('historical_cases','surface/tests/libraries/mutable-bytes/CASES.json')=='surface/tests/libraries/mutable-bytes/CASES.json'})
-  self.assertEqual(set(adopted),{'S03-mutable-window','S14-unused-readonly-root'})
+  records=json.loads((ROOT/'surface/tests/records/byte-roots/ADOPTION.json').read_text())
+  adopted.update({row['id']:row for row in records['cases']})
+  self.assertEqual(set(adopted),{'S03-mutable-window','S14-unused-readonly-root','S13-record-mixture','S09-import-graph'})
   for row in self.cases['source_refusals']:
    with self.subTest(case=row['id']):
     if row['id'] in adopted:
@@ -90,6 +92,7 @@ class MutableBytes(unittest.TestCase):
      # frozen contracts intentionally supersede these exact admissions.
      self.assertEqual(row['files']['source.vive'],adopted[row['id']]['source'])
      self.assertEqual(row['proposed_code'],adopted[row['id']]['historical_code'])
+     if 'files' in adopted[row['id']]:self.assertEqual(row['files'],adopted[row['id']]['files'])
      with self.checked(row['files']):pass
     else:
      with self.assertRaises(Diagnostic) as caught:

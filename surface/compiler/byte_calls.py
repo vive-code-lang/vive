@@ -38,9 +38,12 @@ def preflight(modules, profile, *, groups=None):
         if any(fn.body is None and fn.forwarding is None
                for client in clients for fn in client.functions.values()):
             reject('mutable byte clients require Source wrappers or forwarding declarations')
-    if any(parser.resources or getattr(parser, 'records', {})
-           for _, parser, _ in modules):
-        reject('mutable bytes exclude resources and records')
+    if any(parser.resources for _, parser, _ in modules):
+        reject('mutable bytes exclude resources')
+    if any(getattr(parser, 'records', {}) for _, parser, _ in modules):
+        from .module_graph import source_bodies
+        if len(groups) != 1 or not source_bodies(groups, allow_records=True):
+            reject('mutable byte records require standalone Source helper bodies')
     for functions, parser, domains in modules:
         names = declared(parser, domains)
         def forbidden(kind):

@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.151 / contract 162.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.152 / contract 163.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 The [captured-root ordering composition](../tests/host-ordering/captured/README.md) additionally replays those
@@ -843,6 +843,36 @@ actor qualifies one observable history after its ordinary-syntax baseline:
 one evaluation returns8, while the deliberately duplicated policy returns9.
 This is finite effect discrimination, not a general native call-count theorem. Existing
 source/slot/inference budgets and resource-field exclusions remain unchanged.
+
+<a id="s-record-004"></a>
+**S-RECORD-004 - Standalone record values over byte roots.** A normal standalone
+Source module MAY combine its existing bounded copyable scalar/Bool-leaf records
+with explicit incoming Bytes view/edit formals. Every function MUST have an actual
+Source body, with no Core target/prototype, forwarding or operation unit. Existing
+record field/type closure, nominal identity, cycle/layout budgets and complete
+original/Linked inventories remain mandatory. Resources, host/Words mixtures and
+borrowed view fields remain excluded. This rule does not widen mutable record
+module graphs or the separate byte/word provider and forwarding profiles.
+
+A header captured from bytes is a copyable value snapshot. Later backing writes,
+whole-value record assignment or assignment to a callee's record parameter MUST
+NOT retroactively change earlier caller values. Existing nested records, Bool,
+record-bearing Source-only outcomes and checked count/control flow compose with
+the existing byte roots and relative helper windows. Incoming readonly roots
+never gain edit authority; no descriptor is stored in a record, returned field
+or escaping result. Existing Source-only record/native-entry S_ENTRY applies;
+scalar wrappers retain their current physical ABI.
+
+Ordinary Err(0) remains distinct from trap. Later traps preserve earlier byte
+writes and publish no result; no transaction rollback or finalizer is added.
+Constructor guards, snapshots and evaluation order retain their prior contracts;
+the finite [record/byte corpus](../tests/records/byte-roots/CONTRACT.md) does not
+establish constructor first-failure order or a native theorem. It freezes
+twenty-four value/effect histories and keeps Source/Linked refusals separate.
+The historical standalone unused-record refusal is explicitly adopted as valid;
+the older import-only actor was already admitted under S-MODULE-010 and is not
+an additional permission from this rule. Native record ABI, resources, modules,
+performance/deployment and whole-agent cost gates remain separate.
 
 **S-INFER-001 - Private scalar parameters.** In scalar-0, a private parameter may omit `: Type`; ordinary public function declarations still require explicit parameter and result contracts. S-MODULE-004 separately derives a complete signature from an explicitly selected imported public contract, without body inference. The compiler solves one contract per private parameter across the module's bodies and calls. Different nominal domains or Bool/numeric uses conflict; this is monomorphic inference, not automatic generic specialization. An unconstrained parameter rejects even when its function is unused. Conversion contexts are resolved after call/body constraints, so declaration order cannot choose an operand's domain. Multiple incompatible contexts for an otherwise unresolved conversion operand require an annotation. These rules use the existing finite source/checking budgets and add no runtime metadata.
 
@@ -3859,7 +3889,8 @@ outcomes and acyclic helpers/control flow, including checked count iteration.
 Every byte formal MUST name its explicit root, at most one per function.
 Call-local mutable windows require S-LIBRARY-013; readonly loans require
 S-LIBRARY-014. Imports require S-MODULE-007; mutable graph forwarders, multiple
-roots and host/Words/resource/record mixtures remain unsupported.
+roots and host/Words/resource mixtures remain unsupported. Standalone Source
+copyable records require S-RECORD-004; other record mixtures remain unsupported.
 Descriptors MUST NOT become locals, values, returned fields or escaping results.
 Both original graph admission and subsequent checking inspect unused declarations.
 Raw/internal controls receive no writable capability. S-LIBRARY-019 separately

@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.151",
+  "edition": "0.1-draft.152",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 162,
+  "contract_revision": 163,
   "core_reviewed_commit": "48ee9ea173ce7321427f14081b182f074b37d02d",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -5907,6 +5907,23 @@
         "commands": 75,
         "normal_CLI_emissions": 8
       }
+    },
+    "standalone_record_byte_roots": {
+      "rule": "S-RECORD-004",
+      "contract": "surface/tests/records/byte-roots/CONTRACT.md",
+      "corpus": "surface/tests/records/byte-roots/CASES.json",
+      "adoptions": "surface/tests/records/byte-roots/ADOPTION.json",
+      "freeze": "5a5bf724ad87d6d358d1b89810c150529510956a",
+      "status": "first actual runtime exit0/reportpassed;61focused normal/-O and81units pass",
+      "counts": {
+        "manual_histories": 24,
+        "Reference": 48,
+        "native": 96,
+        "commands": 133,
+        "intentional_Source_only_refusals": 2
+      },
+      "companion_review": "Existing scalar record snapshots, word slots and explicit byte roots/frames; no Core source/operation/ABI/review lock change.",
+      "limits": "Standalone all-Source bodies only. No native record ABI, stored view, mutable record module graphs, resource/host/Words/provider/forwarding, constructor first-failure/native theorem or token/performance grant."
     }
   }
 }

@@ -1,5 +1,17 @@
 # Specification changes
 
+## Draft152, contract163 — standalone record/byte value composition
+
+S-RECORD-004 permits existing bounded copyable scalar/Bool record values and
+Source-only record outcomes with explicit standalone byte roots. Every function
+has an actual Source body; original/Linked authority, field/layout checks,
+readonly capabilities, snapshots and partial byte effects remain. Public record
+native entry still rejects S_ENTRY. Modules, providers, resources, host/Words
+and borrowed record fields receive no new grant. The historical unused-record
+actor is explicitly adopted; import-only admission already followed S-MODULE-010.
+Core source/operations/ABI/lock and constructor-order/native proof boundaries stay
+unchanged. No new syntax, runtime, rollback or cost claim.
+
 ## Draft151, contract162 — Source-only readonly Words module graphs
 
 S-MODULE-011 extends Source-defined word-window helpers to bounded rooted DAGs,
