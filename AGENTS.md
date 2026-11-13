@@ -155,6 +155,14 @@ Use the Claude `/makeover` workflow and relevant skills without runtime dependen
 
 ## Verification and reporting
 
+Report each check's actual process exit code and inspect its saved summary before
+claiming a pass. A later format, diff or cleanup command must not replace a
+failing test's status. Prefer one check per tool call or explicitly capture and
+verify every status; inspect every result from parallel checks. Apply the same
+rule to delegated reports. Preserve contradictory original receipts and publish
+a correction rather than relabeling them as successful.
+
+
 Use the [benchmark suite](benchmarks/README.md) to compare performance choices. Follow the [microbenchmark policy](benchmarks/POLICY.md) when selecting, extending or retiring a case.
 
 The Lean checkpoint is in `proofs/lean/`, pinned to Lean 4.35.0 with the standard library only. Run `make proof` with Lean/Lake available; `scripts/check_lean.py` also recognizes the ignored local toolchain cache. The checker builds all proofs, audits 13 transitive axiom reports and records the Git base revision and source paths in `docs/vive/results/lean-core.json`, without custom source hashes. This provenance does not certify uncommitted contents. The checked footprint currently uses only `propext`; do not add proof holes, custom axioms or compiler-trusting decision shortcuts.
