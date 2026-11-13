@@ -11,7 +11,7 @@ It does not add byte-input hosting or make callable CRC programs CLI-buildable.
 Raw Core JSON and the native ABI are unchanged. No LTO, stripping, static linking,
 unwind policy, new IR instruction or default optimization change is included.
 
-## Finite local result
+## Linux
 
 The [frozen cases](CASES.json) and [policy](CONTRACT.md) at `76f8cdea9` precede
 implementation. GCC 14.2.1 on Linux produced these complete executable sizes:
@@ -31,7 +31,7 @@ No throughput or build-time claim follows.
 Four mocked boundary tests pass in normal/optimized Python: unchanged old flags,
 Linux/Darwin dispatch, unsupported-platform refusal, and atomic failure. All
 81 unit tests pass. A separate actual refusing-compiler invocation leaves an
-existing target byte-identical and mode `0751`. Darwin native behavior is unrun.
+existing target byte-identical and mode `0751`. The Darwin results below were collected separately.
 Baseline/candidate Core executable identities match; no new Core build was needed.
 
 [Retained evidence](EVIDENCE.md) preserves the exact reports and producers. All nine
@@ -43,3 +43,14 @@ The new Core derived-fold source can select arithmetic for size and tables for
 speed. These scalar fixtures do not qualify that CRC/table behavior. Retain the
 [peer fold study](../../../../benchmarks/results/2026-11-12-derived-folds/README.md)
 with its platform, executable-compiler trust boundary and constant-data budget.
+
+
+## Darwin arm64
+
+Apple Clang 21 built and ran the same nine frozen cases on an M5 Max at
+`65f74ddd8`. For each of the three inputs, the complete Mach-O executable was
+52,824 bytes at `--opt 0`, 52,872 at `--opt 2`, and 51,368 at `--opt s`.
+Size mode saved 1,504 bytes relative to `--opt 2`. The two sum inputs returned
+45 and 0, and the product input trapped. All nine executables linked
+`libSystem.B.dylib` and had mode `0755`. An actual Clang failure preserved the
+previous target's bytes and mode `0751`. [Darwin receipts](EVIDENCE.md#darwin-arm64)

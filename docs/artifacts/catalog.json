@@ -1561,5 +1561,16 @@
       "inventory": "docs/artifacts/inventories/direct-word-values.json",
       "restore_format": "evidence-cache-v1"
     }
+  ],
+  "standalone-size-darwin": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "standalone-size-darwin-20261113.tar.gz",
+      "bytes": 42600,
+      "directory": ".research-cache/evidence/pattern-in-scope/standalone-size-darwin-20261113",
+      "inventory": "docs/artifacts/inventories/standalone-size-darwin-20261113.json",
+      "restore_format": "evidence-cache-v1",
+      "source_revision": "65f74ddd80ba39e10da1adb6a051922d7d691994"
+    }
   ]
 }
