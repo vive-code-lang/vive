@@ -1,0 +1,13 @@
+{
+  "revision": "456c5f34233272603682a0841a7f4a7317a10857",
+  "entry": "core/std/utf8.vive",
+  "procedure": "utf8_validate",
+  "success": [
+    "validated byte length"
+  ],
+  "failure": [
+    "completed scalar prefix bytes",
+    "continuation ordinal 1..3, or 0 for truncation"
+  ],
+  "notes": "Read-only byte view retained on both outcomes. Failure prefix excludes the incomplete scalar; ordinal identifies which continuation failed. Source preserves both values including error0."
+}
