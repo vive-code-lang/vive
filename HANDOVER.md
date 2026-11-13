@@ -22,52 +22,40 @@ full application parity remain open. See `surface/PLAN.md` and paired specs.
 
 ## Current checkpoint
 
-The concise recovery record is `surface/STATE.md`, with machine state in
-`surface/PROGRESS.json`. The contextual operation-constant correction #359 is
-published at `54d9d911c`: literal values beyond their contextual interval must
-contribute to overflow-elision bounds. Ten informed cases preserve authored Core
-positive, pre-fix Source negative and corrected Source positive separately.
-Division #358 remains qualified at its own pins. Their verified release restore
-groups are `division-numeric` and `contextual-literals`; use their packet guides.
+| Published implementation | Scope / exact evidence |
+| --- | --- |
+| `54d9d911c` | Actual operation-constant bounds fix; positive/negative cohorts remain separate |
+| `72fe6c7a2` | Eager checked bitwise operations; verified `bitwise-numeric` release |
+| `1dc9e1d53` | Checked shifts with independent counts; verified `shifts-numeric` release |
+| `31f9e46f6` | Original CRC program,54 Reference/108 native; verified `crc32-composition` release |
+| `db2253046` | Bounded byte module reuse,72 Reference/144 native explicitCRC reuse;32 binaries retired536,560 logical bytes |
+| `ed055846d` | Opt-in --opt s;9 Linux scalar executions;17760→16616 fixture bytes vsopt2; actual failed-compiler atomic publication |
 
-Eager numeric bitwise #360 is published at `72fe6c7a2`. Contract `9b54024a4`, Source
-`43f0cefec`, complete manual packet `cb52e1f08` precede implementation. Admit
-&, ^ and | with nominal selected-result guards, eager ordered operands and
-preserved intermediate failures. Shifts/complement are deferred. Existing Core
-operations suffice; `..` stays a contextual count/byte-window separator.
+Both specs are draft133/contract144.81 unit methods and4 size boundary methods
+per Python mode pass.16 actual Chromium theme/viewport cases plus keyboard,
+motion/offline/navigation flows pass. Actual Darwin execution and full deployment
+size/performance remain unqualified. Shared Core review remains48ee9ea17/807paths.
 
-Its original30/six histories pass108 Reference,180 numeric native and36 host
-observations per safe/raw route.42 numeric methods pass in both Python modes;
-40 host/77 unit methods pass normally. D130/C141/14 grammar examples pass. All172
-owned outputs retired90,466,600 logical bytes. Raw receipts are at
-`/tmp/vive-bitwise-runtime-1112`; verified release group `bitwise-numeric`
-restores its387members exactly.
+The byte-module gate preserves the original35case unused-byte-import refusal:
+both client/library expose public defined incoming builtin Bytes APIs. Original
+failed diagnostic forecasts/informed controls and the first scope regression
+remain retained. Separate8 normal-tool histories/13 CLI calls pass dependency
+freshness, stale/private-edit refusals, physical edits and refreshed context.
+The first tool query automatically rebuilt the declaration host (Lean/C); zero
+program builds in that tool cohort does not mean zero host compilation.
 
-Checked shifts #361 are published at `1dc9e1d53`: independent count domains,
-internal literal counts, count>=64 traps and actual-data left-loss guards.
-Its original24/six histories pass90 Reference/144 numeric native/36 host per
-safe/raw route,50numeric methods per Python mode and77units. Separate4CLI+4API/
-context calls pass; D131/C142/15examples. All124 outputs retired67,860,128 logical
-bytes. Exact runtime/separate tool receipts restore as297+20 members of
-`shifts-numeric`; no new target run is implied.
+New Core guard/probe/fold/typed-region work through797ddabb was merged without
+history rewriting. Native receipts from older captured tools are not new-Core
+qualification. Jeff independently reproduced/benchmarked CRC and its derived
+fold; read benchmarks/results/2026-11-12-derived-folds/README.md and the optimizer
+interface study for platform, scalar fallbacks, constant-data and trust limits.
 
-CRC #362 is implemented at `31f9e46f6` without compiler/Core changes. The
-original 1.2KB Source program passes54 Reference/108 native observations,
-including separately labeled provider refusals;6Source methods per Python mode,
-77units and actual normal CLI check/API pass.24 binaries retired431,160logical
-bytes. Read `surface/tests/algorithms/crc32/README.md`; verified restore group `crc32-composition` retains129members, including
-the first zero-build relative-Lake failure and exact corrected producer. Native qualification retains aa2996388 inputs
-and captured tool identities. Later merged Core guard/exact-shift/probe work is
-not fresh native evidence; post-merge23Source/static spec checks pass.
-
-Jeff independently reproduced/benchmarked the fixture at0aeafc5fd; same-algorithm
-parity and library gains motivate bounded Bytes module reuse. Contracta0eff with
-authorityclarification1c7, Source/API/refusal freeze9aba and harnessde8 are ready;
-private count_iteration patch waits standalone baseline before integration. No size/speed/deployment or whole-agent gain follows yet.
-
-Root owns integration/specs/GitHub/publishing. Compiler and test roles work in
-parallel with separate scopes; do not move shared HEAD during an announced
-qualification guard. Private patch preparation is not published implementation.
+Current active work: retain the prepared byte-module/runtime+tool archive, then
+freeze narrow static byte forwarding using the existing S-MODULE-004 spelling.
+Read-only inspection found missing original target-signature facts and missing
+view-mode propagation; no forwarding implementation is authorized before its
+independent contract/API/refusal freeze. No numeric lowering/Core changes planned.
+Maintain separate Source/runtime/tool/token gates; whole-agent minimum2× is open.
 
 ## Resume procedure
 

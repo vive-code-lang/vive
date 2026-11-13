@@ -1523,7 +1523,7 @@
       "retention": "129members/734872raw/176981compressed bytes; exact fresh download/restore and saved inspection, no reruns"
     },
     "byte_modules": {
-      "status": "finite runtime/Source/basic normal tools pass; publication next",
+      "status": "finite Source/runtime/basic tools and separate edit histories pass at captured revisions",
       "contract": "surface/tests/libraries/borrowed-bytes/modules/CONTRACT.md",
       "source_freeze": "00952ecec",
       "full_freeze": "9aba0fff4",
@@ -1539,10 +1539,17 @@
       },
       "checks": "11Source per mode,39adjacent and77unit normal; actualcheck/API/dependencycontext",
       "summary": "surface/tests/libraries/borrowed-bytes/modules/README.md",
-      "cleanup": "32 binaries retired536560 logicalbytes; activeCorecache retained"
+      "cleanup": "32 binaries retired536560 logicalbytes; activeCorecache retained",
+      "tool_histories": {
+        "freeze": "ef735fb8d",
+        "status": "8 histories/13actualCLIcommands pass; no Source/tool/oracle repairs",
+        "scope": "dependency freshness,stale/privateeditrefusals,validedit/context; no program build, automatic declaration-host rebuild disclosed",
+        "evidence": "/tmp/vive-byte-module-tools-1112/report.json"
+      },
+      "implementation_revision": "db2253046"
     },
     "size_build": {
-      "status": "finite native/atomic/flag/unit gates pass; publication next",
+      "status": "finite Linux/flag/atomic/unit/reader gates pass at captured tools",
       "freeze": "76f8cdea9",
       "summary": "surface/tests/build/size/README.md",
       "native": 9,
@@ -1553,7 +1560,9 @@
       },
       "checks": "4mocked per Python mode,81unit normal,actualrefusingcompiler leavesoldbytes/mode; Corebinaryidentitiesmatch",
       "cleanup": "9 measuredexecutables retired169464 logicalbytes; sharedCorecache retained",
-      "limits": "Linux scalar input-specialized observation artifacts only,notCRC/fullapp/Darwin or newlyrebuiltCore claim"
+      "limits": "Linux scalar input-specialized observation artifacts only,notCRC/fullapp/Darwin or newlyrebuiltCore claim",
+      "implementation_revision": "ed055846d",
+      "reader": "16 actual Chromium theme/viewport cases plus keyboard/motion/offline/navigation flows pass"
     }
   },
   "history": {

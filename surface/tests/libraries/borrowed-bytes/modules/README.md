@@ -36,8 +36,12 @@ a bare provider cannot resolve canonical private prototype names.
 The narrowed gate passes 11 module Source methods in normal and optimized
 Python, 39 Source/adjacent methods normally and all 77 unchanged unit methods.
 Actual normal CLI check/API and dependency context calls pass; the selected API
-matches its frozen literal. Imported-source edit/stale-revision histories are
-still a separate unrun gate.
+matches its frozen literal. A separate eight-history/13-command normal-tool cohort now passes dependency
+closure and freshness, stale/private-edit refusals with no mutation, valid
+physical editing and refreshed context. Context/editor revisions are compared
+only within their own protocols. This adds no Reference/native or cost rows.
+Its first query automatically rebuilt the declaration host tool after the Core
+merge; that Lean/C host build is disclosed separately from zero program builds.
 
 | Explicit CRC reuse | Reference | Native O0/O3 | Clients |
 | --- | ---: | ---: | ---: |
