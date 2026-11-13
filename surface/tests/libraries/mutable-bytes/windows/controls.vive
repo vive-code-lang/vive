@@ -1,0 +1,422 @@
+# Hand-authored window/frame control, frozen before Source implementation.
+# Result transport is Ok0/Err1. Reuse qualified whole-root policy workers.
+import ../controls-result.vive
+
+private proc bridge_store in input:mutbytes val index:word val value:word tag:word payload:word ok input index value tag payload err input index value tag payload
+  locals actual_tag:word actual_payload:word
+  call core_store input index value actual_tag actual_payload -> completed trapped
+completed:
+  set tag actual_tag
+  set payload actual_payload
+  drop actual_tag
+  drop actual_payload
+  return ok
+trapped:
+  return err
+end
+
+private proc bridge_length in input:mutbytes  tag:word payload:word ok input tag payload err input tag payload
+  locals actual_tag:word actual_payload:word
+  call core_length input  actual_tag actual_payload -> completed trapped
+completed:
+  set tag actual_tag
+  set payload actual_payload
+  drop actual_tag
+  drop actual_payload
+  return ok
+trapped:
+  return err
+end
+
+private proc bridge_refuse in input:mutbytes val index:word val value:word tag:word payload:word ok input index value tag payload err input index value tag payload
+  locals actual_tag:word actual_payload:word
+  call core_refuse input index value actual_tag actual_payload -> completed trapped
+completed:
+  set tag actual_tag
+  set payload actual_payload
+  drop actual_tag
+  drop actual_payload
+  return ok
+trapped:
+  return err
+end
+
+private proc bridge_fill in input:mutbytes val count:word val value:word tag:word payload:word ok input count value tag payload err input count value tag payload
+  locals actual_tag:word actual_payload:word
+  call core_fill input count value actual_tag actual_payload -> completed trapped
+completed:
+  set tag actual_tag
+  set payload actual_payload
+  drop actual_tag
+  drop actual_payload
+  return ok
+trapped:
+  return err
+end
+
+private proc child_size in input:mutbytes tag:word payload:word ok input tag payload err input tag payload
+  call bridge_length input tag payload ?
+  return ok
+end
+
+private proc child_nested in input:mutbytes val value:word tag:word payload:word ok input value tag payload err input value tag payload
+  call bridge_store input[1,2] 0 value tag payload ?
+  return ok
+end
+
+private proc child_refusing in input:mutbytes val value:word tag:word payload:word ok input value tag payload err input value tag payload
+  call bridge_refuse input[1,2] 0 value tag payload ?
+  return ok
+end
+
+proc window_direct in input:mutbytes val first:word val last:word val index:word val value:word tag?:word payload?:word ok input first last index value tag payload err input first last index value
+  locals rtag:word rpayload:word extent:word span:word saved:word other:word
+  set rtag 0
+  set rpayload 0
+  set extent 0
+  set span 0
+  set saved 0
+  set other 0
+  le first 4294967295 else trap
+  le last 4294967295 else trap
+  le index 4294967295 else trap
+  le value 511 else trap
+  le first last else trap
+  bytes.len extent input
+  le last extent else trap
+  sub span last first
+  call bridge_store input[first,span] index value rtag rpayload -> publish trap
+publish:
+  drop extent
+  drop span
+  drop saved
+  drop other
+  move rtag tag
+  move rpayload payload
+  return ok
+trap:
+  drop extent
+  drop span
+  drop saved
+  drop other
+  drop rtag
+  drop rpayload
+  return err
+end
+
+proc window_refuse in input:mutbytes val first:word val last:word val index:word val value:word tag?:word payload?:word ok input first last index value tag payload err input first last index value
+  locals rtag:word rpayload:word extent:word span:word saved:word other:word
+  set rtag 0
+  set rpayload 0
+  set extent 0
+  set span 0
+  set saved 0
+  set other 0
+  le first 4294967295 else trap
+  le last 4294967295 else trap
+  le index 4294967295 else trap
+  le value 511 else trap
+  le first last else trap
+  bytes.len extent input
+  le last extent else trap
+  sub span last first
+  call bridge_refuse input[first,span] index value rtag rpayload -> publish trap
+publish:
+  drop extent
+  drop span
+  drop saved
+  drop other
+  move rtag tag
+  move rpayload payload
+  return ok
+trap:
+  drop extent
+  drop span
+  drop saved
+  drop other
+  drop rtag
+  drop rpayload
+  return err
+end
+
+proc window_measure in input:mutbytes val first:word val last:word tag?:word payload?:word ok input first last tag payload err input first last
+  locals rtag:word rpayload:word extent:word span:word saved:word other:word
+  set rtag 0
+  set rpayload 0
+  set extent 0
+  set span 0
+  set saved 0
+  set other 0
+  le first 4294967295 else trap
+  le last 4294967295 else trap
+  le first last else trap
+  bytes.len extent input
+  le last extent else trap
+  sub span last first
+  call child_size input[first,span] rtag rpayload -> publish trap
+publish:
+  drop extent
+  drop span
+  drop saved
+  drop other
+  move rtag tag
+  move rpayload payload
+  return ok
+trap:
+  drop extent
+  drop span
+  drop saved
+  drop other
+  drop rtag
+  drop rpayload
+  return err
+end
+
+proc window_nested in input:mutbytes val first:word val last:word val value:word tag?:word payload?:word ok input first last value tag payload err input first last value
+  locals rtag:word rpayload:word extent:word span:word saved:word other:word
+  set rtag 0
+  set rpayload 0
+  set extent 0
+  set span 0
+  set saved 0
+  set other 0
+  le first 4294967295 else trap
+  le last 4294967295 else trap
+  le value 511 else trap
+  le first last else trap
+  bytes.len extent input
+  le last extent else trap
+  sub span last first
+  call child_nested input[first,span] value rtag rpayload else trap
+  eq rtag 1 -> publish resumed
+resumed:
+  call bridge_length input rtag rpayload -> publish trap
+publish:
+  drop extent
+  drop span
+  drop saved
+  drop other
+  move rtag tag
+  move rpayload payload
+  return ok
+trap:
+  drop extent
+  drop span
+  drop saved
+  drop other
+  drop rtag
+  drop rpayload
+  return err
+end
+
+proc window_recovered in input:mutbytes val first:word val last:word val value:word tag?:word payload?:word ok input first last value tag payload err input first last value
+  locals rtag:word rpayload:word extent:word span:word saved:word other:word
+  set rtag 0
+  set rpayload 0
+  set extent 0
+  set span 0
+  set saved 0
+  set other 0
+  le first 4294967295 else trap
+  le last 4294967295 else trap
+  le value 511 else trap
+  le first last else trap
+  bytes.len extent input
+  le last extent else trap
+  sub span last first
+  call child_refusing input[first,span] value rtag rpayload else trap
+  eq rtag 0 -> publish recover
+recover:
+  set saved rpayload
+  call bridge_length input rtag rpayload else trap
+  eq rtag 1 -> publish combined
+combined:
+  le rpayload 65535 else trap
+  mul rpayload rpayload 100
+  le rpayload 65535 else trap
+  add rpayload rpayload saved
+  le rpayload 65535 else trap
+  jump publish
+publish:
+  drop extent
+  drop span
+  drop saved
+  drop other
+  move rtag tag
+  move rpayload payload
+  return ok
+trap:
+  drop extent
+  drop span
+  drop saved
+  drop other
+  drop rtag
+  drop rpayload
+  return err
+end
+
+proc window_repeat in input:mutbytes val a:word val b:word tag?:word payload?:word ok input a b tag payload err input a b
+  locals rtag:word rpayload:word extent:word span:word saved:word other:word
+  set rtag 0
+  set rpayload 0
+  set extent 0
+  set span 0
+  set saved 0
+  set other 0
+  le a 511 else trap
+  le b 511 else trap
+  call bridge_store input[1,2] 0 a rtag rpayload else trap
+  eq rtag 1 -> publish first_done
+first_done:
+  set saved rpayload
+  call bridge_store input[3,2] 1 b rtag rpayload else trap
+  eq rtag 1 -> publish second_done
+second_done:
+  set other rpayload
+  call bridge_length input rtag rpayload else trap
+  eq rtag 1 -> publish combined
+combined:
+  mul saved saved 100
+  le saved 65535 else trap
+  add saved saved other
+  le saved 65535 else trap
+  le rpayload 65535 else trap
+  add rpayload saved rpayload
+  le rpayload 65535 else trap
+  jump publish
+publish:
+  drop extent
+  drop span
+  drop saved
+  drop other
+  move rtag tag
+  move rpayload payload
+  return ok
+trap:
+  drop extent
+  drop span
+  drop saved
+  drop other
+  drop rtag
+  drop rpayload
+  return err
+end
+
+proc window_ordered in input:mutbytes val first:word val last:word val value:word tag?:word payload?:word ok input first last value tag payload err input first last value
+  locals rtag:word rpayload:word extent:word span:word saved:word other:word
+  set rtag 0
+  set rpayload 0
+  set extent 0
+  set span 0
+  set saved 0
+  set other 0
+  le first 4294967295 else trap
+  le last 4294967295 else trap
+  le value 511 else trap
+  call bridge_store input 0 101 rtag rpayload else trap
+  eq rtag 1 -> publish first_marked
+first_marked:
+  call bridge_store input 1 102 rtag rpayload else trap
+  eq rtag 1 -> publish endpoints_evaluated
+endpoints_evaluated:
+  le first last else trap
+  bytes.len extent input
+  le last extent else trap
+  sub span last first
+  call bridge_store input 0 103 rtag rpayload else trap
+  eq rtag 1 -> publish later_evaluated
+later_evaluated:
+  call bridge_store input[first,span] 0 value rtag rpayload -> publish trap
+publish:
+  drop extent
+  drop span
+  drop saved
+  drop other
+  move rtag tag
+  move rpayload payload
+  return ok
+trap:
+  drop extent
+  drop span
+  drop saved
+  drop other
+  drop rtag
+  drop rpayload
+  return err
+end
+
+proc window_later in input:mutbytes val first:word val last:word val value:word val guard:word tag?:word payload?:word ok input first last value guard tag payload err input first last value guard
+  locals rtag:word rpayload:word extent:word span:word saved:word other:word
+  set rtag 0
+  set rpayload 0
+  set extent 0
+  set span 0
+  set saved 0
+  set other 0
+  le first 4294967295 else trap
+  le last 4294967295 else trap
+  le value 511 else trap
+  le guard 15 else trap
+  le first last else trap
+  bytes.len extent input
+  le last extent else trap
+  sub span last first
+  call bridge_store input[first,span] 0 value rtag rpayload else trap
+  eq rtag 1 -> publish narrowed
+narrowed:
+  le guard 7 else trap
+  add rpayload rpayload guard
+  le rpayload 65535 else trap
+  jump publish
+publish:
+  drop extent
+  drop span
+  drop saved
+  drop other
+  move rtag tag
+  move rpayload payload
+  return ok
+trap:
+  drop extent
+  drop span
+  drop saved
+  drop other
+  drop rtag
+  drop rpayload
+  return err
+end
+
+proc window_loop in input:mutbytes val first:word val last:word val count:word val value:word tag?:word payload?:word ok input first last count value tag payload err input first last count value
+  locals rtag:word rpayload:word extent:word span:word saved:word other:word
+  set rtag 0
+  set rpayload 0
+  set extent 0
+  set span 0
+  set saved 0
+  set other 0
+  le first 4294967295 else trap
+  le last 4294967295 else trap
+  le count 4294967295 else trap
+  le value 511 else trap
+  le first last else trap
+  bytes.len extent input
+  le last extent else trap
+  sub span last first
+  call bridge_fill input[first,span] count value rtag rpayload -> publish trap
+publish:
+  drop extent
+  drop span
+  drop saved
+  drop other
+  move rtag tag
+  move rpayload payload
+  return ok
+trap:
+  drop extent
+  drop span
+  drop saved
+  drop other
+  drop rtag
+  drop rpayload
+  return err
+end
