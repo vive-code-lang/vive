@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.136 / contract 147.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.137 / contract 148.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 The [captured-root ordering composition](../../surface/tests/host-ordering/captured/README.md) additionally replays those
@@ -207,6 +207,17 @@ obligations. Helper window callers use the existing shared frame path. Core
 already handles zero-length pointer construction without null arithmetic; no
 Core source, ABI, reviewed lock or native theorem changes. See the separate
 [window evidence](../../surface/tests/libraries/mutable-bytes/windows/README.md).
+
+Surface S-LIBRARY-014 projects readonly byte arguments from mutable roots through
+existing checked call preparation. Source must emit a real bytes-typed adapter
+for every provider downgrade, even whole-root/nullary-Err calls, and readonly
+helper frames for Source downgrades. The parent mutbytes descriptor is restored
+on either ordinary exit; byte writes already completed remain visible. Actual
+Core admission refuses a bytes adapter calling a mutbytes provider, irrespective
+of stale frontend metadata. This uses existing Core type/frame/host rules and
+changes no Core source, ABI or reviewed lock. The [separate study](../../surface/tests/libraries/byte-reborrows/README.md)
+qualifies finite behavior and provider-refusal controls, not general native
+refinement, async or lifetimes.
 
 Surface S-MODULE-006 reuses existing checked byte helpers across a bounded
 Source client/library graph. Canonical domains/outcomes, private provider

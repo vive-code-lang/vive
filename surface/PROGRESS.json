@@ -76,7 +76,7 @@
   "research_map": "surface/RESEARCH.md",
   "reviewed_core_revision": "48ee9ea173ce7321427f14081b182f074b37d02d",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Implement #368 call-local readonly byte reborrows after the independent effects/Core/admission freeze; qualify actual readonly barriers and parent restoration through both Source routes, Reference and native output.",
+  "next_milestone": "Qualify normal public tools/edit/freshness for readonly byte reborrows; retain exact runtime and first failures, then advance practical library composition.",
   "milestones": [
     {
       "id": "S0",
@@ -233,8 +233,8 @@
     "new_evidence_scope": "Finite standalone and callable scalar reference/native conformance; no new theorem, agent-token or deployment-win claim"
   },
   "specifications": {
-    "edition": "0.1-draft.136",
-    "contract_revision": 147,
+    "edition": "0.1-draft.137",
+    "contract_revision": 148,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
@@ -605,11 +605,11 @@
       "Broader resource/concurrency/host/native and complete deployment guarantees remain separate gates.",
       "Normal public promotion must use owned Git per-body/interface observations, preserving exact-byte association and selected Git/runtime trust; no custom normal identity algorithm."
     ],
-    "status": "Readonly byte reborrow #368: authority frozen; independent effects/Core freeze pending before execution",
+    "status": "Readonly byte reborrows implemented; finite runtime and provider-admission gates pass",
     "published_checkpoint": "bf1030f1ccdb81eba0341dc6eab957ffca9c09bf",
     "summary": "Checked byte modules and opt-in standalone size builds shipped with retained runtime/tool evidence. Whole-agent minimum 2x remains open.",
     "next_design": "surface/PLAN.md",
-    "next": "Complete independent #368 freeze, then implement per-call readonly facts and physical adapter/helper barriers; run Core controls before Source/native qualification.",
+    "next": "Complete exact historical adoption receivers, publish compiler/spec checkpoint, then normal tools/edit histories and selected durable evidence retention.",
     "qualified_code_checkpoint": "bf1030f1c",
     "public_inspection_signature_context": {
       "command": "./surface/vive edit inspect FILE --entry NAME --core-library PROVIDER --context",
@@ -1567,8 +1567,8 @@
       "size_builds": "ed055846d",
       "forwarding_inputs": "10f7266da",
       "forwarding_issue": 365,
-      "paired_edition": "0.1-draft.136",
-      "contract_revision": 147,
+      "paired_edition": "0.1-draft.137",
+      "contract_revision": 148,
       "core_source_integrated": "7af188acd4e9cb3e6ca7c298276ee2e38f4b1e60",
       "native_receipts": "Captured older tools; no qualification of later Core commits",
       "retained_groups": [
@@ -1598,6 +1598,25 @@
         "cli_commands": 16,
         "post_edit_runtime": 0
       }
+    },
+    "readonly_byte_reborrows": {
+      "issue": 368,
+      "freeze": "e4c285e7e",
+      "guide": "surface/tests/libraries/byte-reborrows/README.md",
+      "status": "finite runtime and actual provider-admission gates pass at producing base plus retained compiler patch",
+      "counts": {
+        "reference": 36,
+        "native_behavior": 72,
+        "native_only": 6,
+        "fresh_Source_refusals": 2,
+        "forged_Source_admitted_Core_refused": 4
+      },
+      "cleanup": {
+        "retired_binaries": 42,
+        "logical_bytes": 686728
+      },
+      "limits": "Actual Reference/native behavior remains finite; public tools, durable retention and whole-agent costs separate. No Core source/ABI/lock change.",
+      "checks": "7 new +9 parent Source methods normal/-O;56 adjacent and81 units normal;pairedD137/C148 staticcheck"
     }
   },
   "history": {

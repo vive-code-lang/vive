@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.136 / contract 147.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.137 / contract 148.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 The [captured-root ordering composition](../tests/host-ordering/captured/README.md) additionally replays those
@@ -3485,10 +3485,10 @@ unchanged. An ordinary declared domain named Bytes remains an ordinary domain.
 
 This bounded profile admits one standalone module, scalar domains/Bool/copyable
 outcomes and acyclic helpers/control flow, including checked count iteration.
-Every byte formal MUST name its whole explicit edit root, at most one per
-function. Call-local mutable windows require S-LIBRARY-013. Imports/forwarders, implicit
-readonly reborrows, multiple roots and host/Words/resource/record mixtures remain
-unsupported.
+Every byte formal MUST name its explicit root, at most one per function.
+Call-local mutable windows require S-LIBRARY-013; readonly loans require
+S-LIBRARY-014. Imports/forwarders, multiple roots and host/Words/resource/record
+mixtures remain unsupported.
 Descriptors MUST NOT become locals, values, returned fields or escaping results.
 Both original graph admission and subsequent checking inspect unused declarations.
 Raw/internal controls receive no writable capability.
@@ -3521,8 +3521,8 @@ performance/deployment result or whole-agent token gate.
 **S-LIBRARY-013 - Call-local mutable windows.** Within S-LIBRARY-012, an
 argument `input[first..last]` MAY supply a checked mutable provider or Source
 helper's edit Bytes formal. The backing MUST be its exact incoming mutable root;
-this grants no stored/returned/captured descriptor, readonly reborrow, extra root,
-import or mixed resource/host authority. Existing unsigned literal-position and
+this grants no stored/returned/captured descriptor, extra root, import or mixed
+resource/host authority. S-LIBRARY-014 separately admits readonly loans. Existing unsigned literal-position and
 numeric endpoint rules apply without a numeric default.
 
 Evaluate endpoints once, left to right, preserving effects and ordinary error
@@ -3545,6 +3545,38 @@ that one positive without relaxing other historical refusals. The
 [finite window study](../tests/libraries/mutable-bytes/windows/README.md) separates
 14 main histories, one loop composition, native-only null extent and normal
 tools. It establishes no general reference/async/native proof or cost advantage.
+
+<a id="s-library-014"></a>
+**S-LIBRARY-014 - One-call readonly byte reborrows.** Within the bounded normal
+standalone byte graph, functions MAY declare one explicit view or edit Bytes
+root. An edit root MAY supply a readonly provider or Source helper, as a whole
+root or an existing half-open call-local window. Only that actual argument gets
+a fresh readonly type fact; its parent binding MUST retain its distinct mutable
+capability. A view root MUST NOT satisfy an edit formal. Stored, returned,
+captured or escaping descriptors, extra roots and the existing mixed-profile
+exclusions remain unsupported.
+
+Every mutable-to-readonly provider call MUST cross a real bytes-typed adapter,
+including bare roots and nullary Err outcomes. Every Source-helper downgrade
+MUST use a checked readonly Core frame, including whole-root arguments; inline
+descriptor substitution is insufficient. Final Core admission MUST reject an
+adapter calling an actual mutbytes provider even if captured metadata claimed
+bytes. Metadata shape is not execution authority. Existing readonly provider
+binding supports named scalar Ok/Err outcomes; this rule does not add readonly
+Result prototypes. Source helpers MAY translate outcomes explicitly. Builtin
+Result remains Ok0/Err1 and named sums retain declaration-order tags.
+
+Evaluate endpoints and other arguments in existing order before entry. Readonly
+access does not snapshot the backing bytes. On either ordinary exit, restore the
+parent descriptor/extent and edit access. Prior writes survive ordinary Err and
+later traps; exact provider errors are preserved. Invalid windows trap before
+provider entry and publish no result. Existing null/empty host rules apply.
+
+The original S14 and count R04 mixed-declaration refusals are preserved and explicitly adopted
+in the [independent packet](../tests/libraries/byte-reborrows/ADOPTION.json).
+Its [finite study](../tests/libraries/byte-reborrows/README.md) keeps behavior,
+native-only boundaries, Source/provider admission and public-tool gates separate.
+No new Core ABI, general lifetime system, native theorem or cost win follows.
 
 <a id="s-catalog-001"></a>
 **S-CATALOG-001 - Private checked host projection groups.** The bounded normal

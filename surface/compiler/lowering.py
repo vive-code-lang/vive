@@ -2,7 +2,7 @@
 import re
 
 from .checking import is_byte_type
-from .readonly_views import is_readonly_type, is_word_span_type, readonly_core_kind, is_byte_view_type
+from .readonly_views import is_readonly_type, is_word_span_type, readonly_core_kind, is_byte_view_type, is_mutable_byte_type
 from .core_calls import OutcomeCall, OwnerCall, VariantCall
 from .byte_adapters import ByteAdapters
 from . import variant_values
@@ -340,8 +340,13 @@ class Emitter:
             self.emit(f'set {snapshot} {value}', child.token); args.append(snapshot)
         fn = self.checked.functions[node.value]
         if fn.body is None:
+            reborrowed = any(is_byte_type(self.checked, child.type.root().name) and
+                             child.binding is not None and
+                             is_mutable_byte_type(self.checked, child.binding.type.root().name)
+                             for child in node.children)
             self.library_call(fn, args, result, node.token,
-                              windowed=any(child.kind == 'byte_window' for child in node.children))
+                              windowed=any(child.kind == 'byte_window' for child in node.children),
+                              reborrowed=reborrowed)
         else:
             self.function(fn, args, result)
 
@@ -364,7 +369,7 @@ class Emitter:
         for value in values[len(leaves):]:
             self.emit(f'eq {value} 0 else {self.trap}', token)
 
-    def library_call(self, fn, args, result, token, *, windowed=False):
+    def library_call(self, fn, args, result, token, *, windowed=False, reborrowed=False):
         plan = self.checked.externals[fn.name]
         if isinstance(plan, VariantCall):
             labels = {tag: self.label() for tag, _ in plan.alternatives}
@@ -381,7 +386,7 @@ class Emitter:
             self.mark(done)
             return
         if isinstance(plan, OutcomeCall):
-            return self.outcome_library_call(fn, plan, args, result, token, windowed=windowed)
+            return self.outcome_library_call(fn, plan, args, result, token, windowed=windowed, reborrowed=reborrowed)
         actuals = dict(zip(plan.inputs, args))
         for value, kind in zip(args, fn.parameter_types):
             if kind.root().name not in self.checked.resources:
@@ -410,12 +415,14 @@ class Emitter:
         arms = [' '.join((tag, *payload[:len(kinds)], '->', labels[tag])) for tag, kinds in plan.alternatives]
         self.emit(f'match call {plan.procedure} {inputs} else {self.trap} with ' + ' | '.join(arms), token)
 
-    def outcome_library_call(self, fn, plan, args, result, token, *, windowed=False):
+    def outcome_library_call(self, fn, plan, args, result, token, *, windowed=False, reborrowed=False):
         actuals = dict(zip(plan.inputs, args))
         for value, kind in zip(args, fn.parameter_types):
             if not is_readonly_type(self.checked,kind.root().name):
                 self.guard(value, kind.root().name, token)
-        if windowed and plan.readonly_inputs and plan.error:
+        # Metadata cannot authorize the mutable backing: the adapter's bytes
+        # formal is required even for a bare loan or an outcome with no Err word.
+        if reborrowed or (windowed and plan.readonly_inputs and plan.error):
             return self.window_outcome_call(fn, plan, args, result, token)
         self.call_outputs(plan, actuals, token)
         good, bad, done = self.label(), self.label(), self.label()

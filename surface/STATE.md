@@ -21,15 +21,19 @@ No runtime guard/build active. Selected evidence restores1,070 verified `mutable
 original receipts remain under `/tmp/vive-mutable-windows-corrected-1113`. Root integrates,
 Tests agent freezes the next independent behavior packet; Root owns integration.
 
-Active #368: [readonly reborrows](tests/libraries/byte-reborrows/CONTRACT.md).
-The contract and adversarial provider actors are frozen before implementation.
-Keep the mutable parent binding unchanged and project readonly facts only onto
-individual actual arguments. Every provider downgrade must cross a real checked
-bytes adapter, including bare roots and nullary Err; every helper downgrade
-uses a readonly frame. Final Core admission must reject forged readonly metadata
-for an actual writable provider. Full manual effects/Core controls are being
-frozen; implementation and runtime qualification remain pending. One standalone
-root/nonescape and existing named readonly outcomes remain the boundary.
+Active #368: [readonly reborrows](tests/libraries/byte-reborrows/README.md)
+pass36Reference/72native behavior +6 separate native-only empty-buffer checks.
+Actual Core accepts a readonly provider and refuses both handwritten writable
+countercontrols. Two fresh writable metadata actors refuse Source binding; four
+forged-fact Source routes are admitted but actual Core refuses their readonly
+adapters. No rejected program is executed. Parent edit remains distinct from
+readonly actual facts; all provider downgrades cross actual bytes adapters,
+including bare/nullary calls, and helper downgrades use readonly Core frames.
+The compiler patch is21 additions/11 removals in two files; no Core ABI change.
+Paired docs advance D137/C148. Public tools and durable evidence retention remain
+next gates. Original S14/countR04 mixed-declaration refusals get explicit adoption;
+the historical writable-access fixture was already admitted before this patch.
+First reader/diagnostic forecasts stay retained; no behavior oracle was changed.
 
 Core309/7af typed loop recipes were merged preserving history; their125root peer results
 stays separate from captured Source runtime tools. Reviewed Core lock48ee/807 is

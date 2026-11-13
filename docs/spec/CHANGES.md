@@ -1,5 +1,18 @@
 # Specification changes
 
+## Draft137, contract148 — one-call readonly byte reborrows
+
+S-LIBRARY-014 admits explicit view/edit functions in the bounded byte graph and
+readonly call actuals from mutable parents. Parent capability stays distinct;
+all provider downgrades cross real bytes adapters, even bare/nullary Err, and
+Source-helper downgrades cross checked readonly frames. Actual Core must refuse
+forged readonly metadata for a writable provider. Exact errors, parent restoration
+and prior writes retain their existing meaning. Old S14 and count R04 mixed
+declaration refusals are deliberately adopted; readonly-to-edit and escape/multiple-root fences
+stay. Readonly Result prototypes remain unsupported. Core already implements the
+required type/frame/host behavior; source, ABI, grammar and reviewed lock remain
+unchanged. Finite runtime, provider admission and public tools are separate gates.
+
 ## Draft136, contract147 — call-local mutable windows
 
 S-LIBRARY-013 admits existing half-open window arguments to mutable provider

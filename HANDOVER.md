@@ -58,14 +58,15 @@ pass;6Source normal/-O,82 old regressions and81 units pass. Public tools4histori
 logicalbytes. Whole-root evidence restores858 verified members. Window evidence
 restores1,070 verified members with no new runs; original receipts remain intact.
 
-No runtime guard/build. Root owns docs/integration/publishing. Tests agent
-freezes #368 readonly-reborrow manual effects/Core controls and separate fresh/
-stale provider admission actors before implementation. Compiler agent waits for
-that full freeze; Root owns captured-tool runtime. Parent edit authority stays
-distinct from readonly argument facts. Every provider downgrade crosses a real
-bytes adapter, including bare roots/nullary Err; every helper downgrade crosses
-a checked readonly frame. One standalone root/nonescape and existing named
-readonly outcomes remain the boundary. No Core implementation change selected.
+No runtime guard/build. #368 readonly reborrows pass36Reference/72native
+behavior +6separate null/empty checks, two fresh Source refusals and four
+forged-fact actual-Core refusals. No rejected graph executed. Root integrates
+compiler/pairedD137/C148 docs; Tests agent maintains explicit historical adoption
+receivers and freezes normal-tool histories before their run. Compiler changes
+only byte_calls.py/lowering.py; actual bytes adapters are mandatory even for
+bare/nullary calls and Source downgrades use checked readonly frames. Parent
+edit authority stays distinct.42outputs retired686728 logicalbytes. Public tools
+and selected durable evidence retention are next; no Core ABI change selected.
 
 Core309 typed recipe work merged cleanly with both histories preserved. Peer125
 root checks do not qualify our captured native tools. Core lock48ee/807 remains.

@@ -46,8 +46,8 @@ def preflight(modules, profile):
         if forbidden(fn.result):
             reject('incoming views cannot be returned')
         roots = [param for param, _ in fn.params if fn.annotations.get(param.text) == 'Bytes']
-        if len(roots) > 1 or any(fn.modes.get(param.text) != 'edit' for param in roots):
-            reject('mutable byte functions require one edit root without readonly reborrows')
+        if len(roots) > 1 or any(fn.modes.get(param.text) not in ('edit', 'view') for param in roots):
+            reject('byte functions require one explicit edit or view root')
         if any(forbidden(kind) for kind in fn.annotations.values() if kind != 'Bytes'):
             reject('mutable bytes exclude host and Words inputs')
         for node in nodes(fn.body):
@@ -107,13 +107,16 @@ def argument(checked, node, fn, scopes, *, mutable=False):
     binding=checked.lookup(scopes,root)
     from .checking import is_byte_type
     from .readonly_views import is_mutable_byte_type
-    valid = (is_mutable_byte_type(checked, binding.type.root().name) if mutable else
-             is_byte_type(checked, binding.type.root().name))
+    parent_mutable = is_mutable_byte_type(checked, binding.type.root().name)
+    valid = (parent_mutable if mutable else
+             is_byte_type(checked, binding.type.root().name) or parent_mutable)
     if not valid:
         fail('S_VIEW', 'byte input requires its exact incoming access capability', root.token)
     root.binding=binding;root.type=binding.type
     node.binding=binding;node.type=binding.type if mutable else Type('Bytes')
-    if node.kind == 'byte_window' and fn.body is not None:
+    # A downgrade is call-local: the binding keeps its edit type, while a
+    # Source helper needs an actual readonly Core frame even for a bare root.
+    if fn.body is not None and (node.kind == 'byte_window' or (parent_mutable and not mutable)):
         checked.window_callers.add(checked.current.name)
 
 

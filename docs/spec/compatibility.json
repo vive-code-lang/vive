@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.136",
+  "edition": "0.1-draft.137",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 147,
+  "contract_revision": 148,
   "core_reviewed_commit": "48ee9ea173ce7321427f14081b182f074b37d02d",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -5499,6 +5499,23 @@
       },
       "companion_review": "Existing checked Core window frames, immediate-parent restoration, typed mutable outcome adapters and empty-pointer construction; no Core source/ABI/grammar/lock change",
       "limits": "One standalone edit root, ephemeral callactual only; no stored/escaping/readonly/multiple-root/import/host/resource authority. Whole-agent and native theorem remain open"
+    },
+    "readonly_byte_reborrows": {
+      "rule": "S-LIBRARY-014",
+      "contract": "surface/tests/libraries/byte-reborrows/CONTRACT.md",
+      "corpus": "surface/tests/libraries/byte-reborrows/CASES.json",
+      "adoption": "surface/tests/libraries/byte-reborrows/ADOPTION.json",
+      "guide": "surface/tests/libraries/byte-reborrows/README.md",
+      "freeze": "e4c285e7e",
+      "status": "implemented; finite Core/Reference/native and provider-admission gates pass; public tools separate",
+      "counts": {
+        "reference": 36,
+        "native_behavior": 72,
+        "native_only_null_extent": 6,
+        "forged_source_admitted_Core_refused": 4
+      },
+      "companion_review": "Existing bytes projection, readonly frames and parent restoration; actual carrier mismatch refusal. No Core source/ABI/grammar/lock change.",
+      "limits": "One standalone root per function; no descriptor storage/escape/multiple roots/imports/resources/host/Words; readonly Result prototypes remain excluded; no whole-agent/native proof claim"
     }
   }
 }
