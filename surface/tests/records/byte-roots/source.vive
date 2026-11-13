@@ -1,0 +1,45 @@
+module byte_records;
+pub domain Byte=0..255;
+pub domain Word=0..18446744073709551615;
+domain Tiny=0..15;
+pub record Header { first:Byte; second:Byte; }
+record Frame { header:Header; ready:Bool; }
+record Small { first:Tiny; second:Byte; }
+
+capture(view input:Bytes)->Header {return Header(Byte(input[0]),Byte(input[1]));}
+pack(header:Header)->Word {return Word(header.first)*256+Word(header.second);}
+rewrite(edit input:Bytes,header:Header)->Byte {
+  header=Header(9,77);input[0]=0;return header.first;
+}
+frame(view input:Bytes,ready:Bool)->Frame {return Frame(capture(input),ready);}
+small(view input:Bytes)->Small {return Small(Tiny(input[0]),Byte(input[1]));}
+pub snapshot(edit input:Bytes)->Word {
+  header:=capture(input);input[0]=99;return pack(header);
+}
+pub prefix(edit input:Bytes)->Word {input[0]=17;return pack(capture(input));}
+pub window(edit input:Bytes,first:Word,last:Word)->Word {
+  header:=capture(input[first..last]);input[0]=42;return pack(header);
+}
+pub argument(edit input:Bytes)->Word {
+  header:=capture(input);changed:=rewrite(input,header);return pack(header)+Word(changed);
+}
+pub counted(edit input:Bytes,count:Word)->Word {
+  header:=capture(input);for i in 0..count {input[i]=0;}return pack(header);
+}
+pub nested(edit input:Bytes,ready:Bool)->Word {
+  captured:=frame(input,ready);input[0]=44;
+  if captured.ready {return pack(captured.header);}return Word(0);
+}
+pub narrow(edit input:Bytes)->Word {
+  captured:=small(input);input[0]=42;return Word(captured.first)*256+Word(captured.second);
+}
+pub inspect(view input:Bytes)->Result[Header,Byte] {
+  if Word(input.len)<2 {return Err(Byte(0));}return Ok(capture(input));
+}
+pub decode(edit input:Bytes)->Word {
+  match inspect(input) {
+    Err(code)=>{return Word(code);}
+    Ok(header)=>{input[0]=99;return pack(header);}
+  }
+}
+pub leak(view input:Bytes)->Header {return capture(input);}
