@@ -1,0 +1,29 @@
+{
+  "schema": "mutable-byte-public-tools/1",
+  "classification": "post-implementation normal tool histories; no runtime rows",
+  "implementation": "e943af84f",
+  "source": "candidate.vive",
+  "provider": "provider.vive",
+  "api_literals": "../CASES.json api_literals",
+  "entry": "fill",
+  "events": [
+    {
+      "id": "T01-check-and-all-APIs",
+      "expected": "normal checked source; all seven exact APIs; readonly corpus stays separate"
+    },
+    {
+      "id": "T02-mutable-context",
+      "expected": "profile scalar-0-mutable-bytes; fill parameter input is Bytes/edit, count/value retain exact domains; dependency closure includes store_byte"
+    },
+    {
+      "id": "T03-valid-body-edit",
+      "body": "{ return Ok(count); }",
+      "expected": "fresh physical fill body edit, API unchanged, provider unchanged; context revision changes"
+    },
+    {
+      "id": "T04-stale-edit-refusal",
+      "expected": "replay old own editor revision refuses E_STALE without changes"
+    }
+  ],
+  "limits": "Temporary copies only; no post-edit runtime claim, native theorem, complete-agent or performance result"
+}
