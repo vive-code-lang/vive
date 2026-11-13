@@ -1,0 +1,10 @@
+module mutable_byte_client;
+import byte_reborrow as policy;
+
+pub whole = policy.whole();
+pub windowed = policy.windowed();
+pub nested = policy.nested();
+pub recover = policy.recover();
+pub ordered = policy.ordered();
+pub nullary = policy.nullary();
+pub seeded = policy.whole(a:5);
