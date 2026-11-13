@@ -1,0 +1,10 @@
+module byte_client;
+import std.bytes as b;
+pub fill(edit input:Bytes,value:b.Byte)->b.Count {return b.fill(input,value);}
+pub reverse(edit input:Bytes)->b.Count {return b.reverse(input);}
+pub window_fill(edit input:Bytes,first:b.Count,last:b.Count,value:b.Byte)->b.Count {
+  return b.fill(input[first..last],value);
+}
+pub window_reverse(edit input:Bytes,first:b.Count,last:b.Count)->b.Count {
+  return b.reverse(input[first..last]);
+}

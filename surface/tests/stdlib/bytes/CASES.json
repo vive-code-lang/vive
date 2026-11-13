@@ -1,0 +1,367 @@
+{
+  "authority": "independent manual literal answers, frozen before library implementation",
+  "normal": [
+    {
+      "id": "fill-empty",
+      "entry": "fill",
+      "bytes": [],
+      "inputs": [
+        7
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          0
+        ],
+        "fault": null
+      },
+      "final_bytes": []
+    },
+    {
+      "id": "fill-three",
+      "entry": "fill",
+      "bytes": [
+        1,
+        2,
+        3
+      ],
+      "inputs": [
+        7
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          3
+        ],
+        "fault": null
+      },
+      "final_bytes": [
+        7,
+        7,
+        7
+      ]
+    },
+    {
+      "id": "fill-zero",
+      "entry": "fill",
+      "bytes": [
+        255,
+        255
+      ],
+      "inputs": [
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          2
+        ],
+        "fault": null
+      },
+      "final_bytes": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "fill-max",
+      "entry": "fill",
+      "bytes": [
+        0,
+        1
+      ],
+      "inputs": [
+        255
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          2
+        ],
+        "fault": null
+      },
+      "final_bytes": [
+        255,
+        255
+      ]
+    },
+    {
+      "id": "fill-value-trap",
+      "entry": "fill",
+      "bytes": [
+        1,
+        2
+      ],
+      "inputs": [
+        256
+      ],
+      "expected": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "final_bytes": [
+        1,
+        2
+      ]
+    },
+    {
+      "id": "reverse-empty",
+      "entry": "reverse",
+      "bytes": [],
+      "inputs": [],
+      "expected": {
+        "ok": true,
+        "words": [
+          0
+        ],
+        "fault": null
+      },
+      "final_bytes": []
+    },
+    {
+      "id": "reverse-one",
+      "entry": "reverse",
+      "bytes": [
+        7
+      ],
+      "inputs": [],
+      "expected": {
+        "ok": true,
+        "words": [
+          1
+        ],
+        "fault": null
+      },
+      "final_bytes": [
+        7
+      ]
+    },
+    {
+      "id": "reverse-odd",
+      "entry": "reverse",
+      "bytes": [
+        1,
+        2,
+        3
+      ],
+      "inputs": [],
+      "expected": {
+        "ok": true,
+        "words": [
+          3
+        ],
+        "fault": null
+      },
+      "final_bytes": [
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "id": "reverse-even",
+      "entry": "reverse",
+      "bytes": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "inputs": [],
+      "expected": {
+        "ok": true,
+        "words": [
+          4
+        ],
+        "fault": null
+      },
+      "final_bytes": [
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "id": "reverse-duplicates",
+      "entry": "reverse",
+      "bytes": [
+        1,
+        2,
+        1,
+        2
+      ],
+      "inputs": [],
+      "expected": {
+        "ok": true,
+        "words": [
+          4
+        ],
+        "fault": null
+      },
+      "final_bytes": [
+        2,
+        1,
+        2,
+        1
+      ]
+    },
+    {
+      "id": "window-fill",
+      "entry": "window_fill",
+      "bytes": [
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "inputs": [
+        1,
+        4,
+        9
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          3
+        ],
+        "fault": null
+      },
+      "final_bytes": [
+        4,
+        9,
+        9,
+        9,
+        8
+      ]
+    },
+    {
+      "id": "window-empty",
+      "entry": "window_fill",
+      "bytes": [
+        4,
+        5,
+        6
+      ],
+      "inputs": [
+        2,
+        2,
+        9
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          0
+        ],
+        "fault": null
+      },
+      "final_bytes": [
+        4,
+        5,
+        6
+      ]
+    },
+    {
+      "id": "window-reverse",
+      "entry": "window_reverse",
+      "bytes": [
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "inputs": [
+        1,
+        4
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          3
+        ],
+        "fault": null
+      },
+      "final_bytes": [
+        4,
+        7,
+        6,
+        5,
+        8
+      ]
+    },
+    {
+      "id": "window-reversed",
+      "entry": "window_reverse",
+      "bytes": [
+        4,
+        5,
+        6
+      ],
+      "inputs": [
+        2,
+        1
+      ],
+      "expected": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "final_bytes": [
+        4,
+        5,
+        6
+      ]
+    },
+    {
+      "id": "window-over-end",
+      "entry": "window_fill",
+      "bytes": [
+        4,
+        5,
+        6
+      ],
+      "inputs": [
+        1,
+        4,
+        9
+      ],
+      "expected": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "final_bytes": [
+        4,
+        5,
+        6
+      ]
+    },
+    {
+      "id": "window-value-trap",
+      "entry": "window_fill",
+      "bytes": [
+        4,
+        5,
+        6
+      ],
+      "inputs": [
+        1,
+        3,
+        256
+      ],
+      "expected": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "final_bytes": [
+        4,
+        5,
+        6
+      ]
+    }
+  ]
+}
