@@ -22,46 +22,36 @@ full application parity remain open. See `surface/PLAN.md` and paired specs.
 
 ## Current checkpoint
 
-Static mutable byte forwarding (#370) is implemented in this checkpoint; both
-specs are draft139 / contract150. The three-site compiler change derives exact
-builtin Bytes access from the checked public target, keeps roots unbound and
-rechecks complete original/Linked authority without requiring count loops.
+Readonly Words provider windows (#371) are implemented in this checkpoint;
+paired specs are draft140 / contract151. Private span.open/call/drop adapters
+release children on ordinary exits. Bounds precede later arguments, child creation
+follows them. Source helper windows remain refused; whole-root controls stay.
 
-- Static clients: 26 Reference / 52 native behavior observations plus four
-  separate native empty-buffer checks.
-- Explicit seeded control: two Reference / four native. Prior manual effects
-  and Core baseline are reused explicitly, not new holdouts or baseline runs.
-- Affected Source: 25 methods normal/-O; Root independently passes 72 adjacent
-  methods and 81 units normally. Paired specs pass.
-- Cleanup: all 36 owned native outputs retired, 600,880 logical bytes. No Rust
-  builds; shared active Core Lean cache remains for current consumers.
+- Core baseline: 15 Reference / 30 native plus two NULL-empty observations.
+- Both Source routes: 28 Reference / 56 native plus four NULL-empty observations.
+- Keep twelve normal histories, two reused whole-root controls and one Core-only
+  open-failure actor separate; no general Fault-finalization/native theorem.
+- Eight Source methods pass normal/-O; 47 adjacent and 81 units pass normally.
+- All 50 owned executables retired: 790,504 logical bytes. No Rust outputs;
+  shared active Core cache retained. No Core source/ABI/review-lock change.
 
-Implementation `c36a4874d` and normal tools at `198d48473` pass four histories /
-13 CLI calls without post-edit runtime. All 358 release members freshly restore
-with exact bytes/modes/digests and optimized saved inspection. Next review/freeze
-provider-only readonly Words windows using existing local span.open/drop; Source
-helper windows remain a later slice. No runtime guard is active. The working receipts
-are `/tmp/vive-mutable-byte-forwarding-1113`; preserve all first failures. A restart
-must not rerun completed native campaigns just to recreate progress output.
+Next publish the focused feature, then normal API/context/edit tools and selected
+receipt retention. No runtime guard is active. Receipts remain under
+`/tmp/vive-word-windows-{core,source,source-corrected}-1113`; preserve the first
+warning-flag, API-reader and capture-hook failures without changing their scope.
+Frozen inputs are d7db3be62/c2c8b1c14; API literals are 8d5ede816. Runtime provenance
+is that API checkpoint plus the retained working patch, not clean-commit evidence.
 
-The [module Source-test erratum](surface/tests/libraries/mutable-byte-modules/ERRATUM.md)
-withdraws a masked prior eight-method pass claim. Corrected ORIGINAL-scope replay
-passes normal/-O against all 46 compiler files from exact `24a31f2b7`, preserving
-old N10 refusal. Current forwarding-scope adoption is separate. No production,
-API or numerical-oracle repair follows; failed logs remain immutable.
+Completed static byte forwarding `c36a4874d` is fully retained at `4d2a5a220`.
+Its [evidence](surface/tests/libraries/mutable-byte-forwarding/EVIDENCE.md) preserves
+358 verified members and the separately corrected original-scope #369 Source
+replay. The [erratum](surface/tests/libraries/mutable-byte-modules/ERRATUM.md)
+withdraws the masked earlier pass claim; old failed logs stay immutable.
 
-Completed byte-access guides retain earlier qualification and restore commands:
-[readonly loans](surface/tests/libraries/byte-reborrows/EVIDENCE.md),
-[mutable modules](surface/tests/libraries/mutable-byte-modules/EVIDENCE.md),
-[mutable windows](surface/tests/libraries/mutable-bytes/windows/EVIDENCE.md).
-Their histories, reused rows, native-only observations and public tools are not
-independent counts to aggregate into a whole-language claim.
-
-Core source through `7af188acd` was merged preserving both histories. Peer loop/
-CRC performance reports do not qualify our older captured native tools. Reviewed
-interface lock remains `48ee9ea17` / 807 paths; no new Core ABI is selected.
-The approved identity and concise root README are unchanged. Minimum whole-agent
-2×, full deployment parity and production/native correctness remain open.
+Core through 7af188acd is merged preserving histories; reviewed interface lock
+stays 48ee9ea17 / 807 paths. Captured native tools are distinct from later Core
+source performance claims. Whole-agent minimum 2×, production correctness and
+full deployment parity remain open. Approved identity and root README unchanged.
 
 ## Resume procedure
 

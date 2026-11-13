@@ -6,47 +6,38 @@ when present, and `active_work` in [PROGRESS.json](PROGRESS.json). Preserve peer
 coordinate overlapping Core work. Completed history is retained in Git and the
 [history index](history/README.md), rather than repeated as stale next steps here.
 
-## Current work — static mutable byte forwarding
+## Current work — readonly Words provider windows
 
-#370's [static forwarding](tests/libraries/mutable-byte-forwarding/README.md)
-is implemented and qualified in the current checkpoint. Seven derived APIs match
-explicit wrappers, with exact target access and an unbound byte root. Complete
-original/Linked authority is checked even without count loops. No Core source,
-ABI or reviewed-lock change is selected; specs are D139/C150.
+#371's [provider windows](tests/libraries/word-spans/windows/README.md) are
+implemented in the current checkpoint. Existing half-open syntax lowers through
+local span.open/call/drop adapters, never byte-only bracket Core operands.
+Geometry precedes later arguments; child creation follows them. Ordinary exits
+release children before payload guards and parent reuse. Helper windows remain
+refused; existing whole-root helpers and nominal Words controls are preserved.
 
-New execution: static clients pass 26 Reference / 52 native behavior observations
-plus four separate empty-buffer checks; the explicit seeded control passes two
-Reference / four native. Original effects and the old Core baseline are explicit
-reuses, not new independent holdouts. All 36 owned outputs were retired: 600,880
-logical bytes. Corrected affected tests pass 25 methods normal/-O; Root's 72
-adjacent methods and 81 units pass normally. Native tools remain captured.
+Core controls pass 15 Reference / 30 native plus two separate NULL-empty checks.
+Both Source routes pass 28 Reference / 56 native plus four separate NULL-empty
+checks. Twelve normal histories, two reused whole-root controls and one Core-only
+open-failure actor stay distinct. Eight Source methods pass normal/-O; 47 adjacent
+methods and 81 units pass normally. Paired specs are D140/C151.
 
-Published implementation `c36a4874d` and normal tools at `198d48473` pass four
-histories / 13 CLI calls, with no post-edit runtime. [Evidence](tests/libraries/mutable-byte-forwarding/EVIDENCE.md)
-restores 358 verified members, including the Source correction. Next freeze
-provider-only readonly Words windows using existing span.open/drop adapters;
-Source helper windows remain a separate slice. No runtime guard or build is active. Original raw receipts
-are under `/tmp/vive-mutable-byte-forwarding-1113`; do not overwrite failed runs.
+All 18 Core and 32 Source executables were retired: 284,680 + 505,824 logical
+bytes. No Rust outputs, Core build/refresh/source/ABI/lock changes or Fault theorem
+claims. Shared active Core caches remain. Raw Core and first/corrected Source
+runners are `/tmp/vive-word-windows-core-1113`, `/tmp/vive-word-windows-source-1113`
+and `/tmp/vive-word-windows-source-corrected-1113`; preserve failed attempts.
 
-**Source-test erratum:** the prior #369 eight-method pass report was incorrect;
-a combined shell status masked a remaining failure. Read the
-[erratum](tests/libraries/mutable-byte-modules/ERRATUM.md). A corrected original-
-scope receiver now passes eight methods normal/-O against all 46 exact compiler
-files at `24a31f2b7`. Current forwarding-scope adoptions remain separate. Failed
-logs and immutable assets are preserved; no numerical oracle or compiler repair
-was required for this correction.
+Next publish the focused implementation/spec checkpoint, run frozen normal tools
+and retain selected receipts. No runtime guard is active. Completed byte
+forwarding is `c36a4874d`, fully retained at `4d2a5a220`; its 358-member release
+includes the [module Source-test erratum](tests/libraries/mutable-byte-modules/ERRATUM.md).
+The false prior Source pass remains withdrawn; corrected original-scope and later
+adopted scopes are separate. Native runtime data was not relabeled.
 
-Completed byte-access milestones: readonly reborrows at `98dfba38f` retain 470
-verified release members; explicit mutable modules at `3d4ba15da` retain 216.
-Their runtime, tools and corrected Source scopes remain distinct. Mutable window
-`bf1030f1c` retains 1,070 members with explicit original S03 adoption. See the
-linked guides rather than rerunning historical qualifications.
-
-Core source through `7af188acd` is integrated; the reviewed interface lock stays
-`48ee9ea17` / 807 paths. No Rust outputs were created. Active shared Core Lean
-cache remains for current consumers. Minimum 2× whole-agent costs, broader
-resources/concurrency/traversal, native refinement and full deployment parity
-remain open. This checkpoint is a recovery point, not a pause.
+Core source through `7af188acd` is integrated; reviewed interface lock remains
+`48ee9ea17` / 807 paths. Minimum 2× whole-agent costs, broader resources/concurrency,
+helper windows, native refinement and deployment parity remain open. Checkpoints
+are recovery points, not pauses.
 
 ## Completed checkpoint — static byte forwarding
 
