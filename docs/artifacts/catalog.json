@@ -1402,5 +1402,14 @@
       "directory": "benchmarks/results/2026-11-12-derived-folds",
       "source_revision": "14fd885b258290328697970328004ef6d382115a"
     }
+  ],
+  "optimizer-interfaces": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "optimizer-interfaces-20261112.tar.gz",
+      "bytes": 98097,
+      "directory": "benchmarks/results/2026-11-12-optimizer-interfaces",
+      "source_revision": "b58de0af939140eaca9dbd990cce8a334c1a2637"
+    }
   ]
 }
