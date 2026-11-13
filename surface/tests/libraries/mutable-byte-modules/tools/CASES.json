@@ -1,0 +1,31 @@
+{
+  "schema": "mutable-byte-module-public-tools/1",
+  "classification": "post-implementation tool histories; separate from the explicitly reused runtime cohort",
+  "input_freeze": "739ddcde3",
+  "source": "../source.vive",
+  "library": "../byte_reborrow.vive",
+  "provider": "../provider.vive",
+  "api_literals": "../CASES.json api_literals",
+  "entry": "whole",
+  "events": [
+    {
+      "id": "T01-check-and-six-APIs",
+      "expected": "normal checked two-module client; six selected APIs exactly match the independently frozen canonical library contracts"
+    },
+    {
+      "id": "T02-qualified-dependency-context",
+      "expected": "client whole and library whole have edit Bytes; library read_value and observe have view Bytes; library store_byte retains edit Bytes; root inspect captures the complete two-module revision"
+    },
+    {
+      "id": "T03-valid-imported-body-edit",
+      "body": "{ return Err(0); }",
+      "target_file": "byte_reborrow.vive",
+      "expected": "physical library whole body edit accepted using its own inspected revision; client/provider files unchanged; root API unchanged, root dependency revision and imported body fresh"
+    },
+    {
+      "id": "T04-stale-root-edit-refusal",
+      "expected": "old root inspected revision refuses E_STALE after the imported edit; neither module nor provider file mutates"
+    }
+  ],
+  "limits": "Temporary copies only; 14 CLI calls, no program execution or post-edit runtime. Normal compiled queries may refresh/build the declaration host; no zero-Core-build or incremental compiler claim."
+}
