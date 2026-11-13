@@ -6,34 +6,33 @@ when present, and `active_work` in [PROGRESS.json](PROGRESS.json). Preserve peer
 coordinate overlapping Core work. Completed history is retained in Git and the
 [history index](history/README.md), rather than repeated as stale next steps here.
 
-## Current work — static byte forwarding
+## Current work — whole-root mutable Bytes
 
-#365 reuses existing S-MODULE-004 declarations such as `pub whole=crc.whole();`
-and `pub prefix=crc.window(first:0);`. Independent clients/API/refusal/prefix
-answers are frozen at `10f7266da`; implementation `d4f2bd6e0` passes its
-finite runtime gate. Derive access
-from the actual public target and preserve only an unbound builtin Bytes view.
-Complete original/Linked graph authority, scalar binding checks and existing
-resource/host/raw fences remain. No Core, ABI or numeric lowering change.
+Contract `1f510c30c` selects existing `edit input:Bytes` spelling with a distinct
+internal mutable capability and exact checked Core `mutbytes` provider binding.
+Independent Source/Core/API/byte-effect inputs freeze before implementation;
+currently no mutable compiler support is implemented. One standalone whole root,
+scalar helpers/outcomes/control flow; windows/imports/reborrows/resources/host
+mixtures stay deferred. Do not broaden readonly carriers or infer rollback.
+Read [the contract](tests/libraries/mutable-bytes/CONTRACT.md).
 
-Published `9027308a2` also retains the [module evidence](tests/libraries/borrowed-bytes/modules/EVIDENCE.md)
-and [size evidence](tests/build/size/EVIDENCE.md). `build --opt s` is implemented
-at `ed055846d`; nine Linux scalar fixture executions preserve outcomes, with
-17,760→16,616 bytes against opt2. Actual failed compilation preserves old output.
-Darwin execution and full deployment remain unqualified. D133/C144 and81 units
-pass;16 reader viewport/theme cases pass. Existing Core receipts are not a
-qualification of the later integrated Core optimizer commits.
+Root integrates, Codex-MutableBytes-Tests owns fixtures/harness, Compiler prepares
+a private patch only after the full independent freeze. No runtime guard or
+Core build is active. Core already supplies mutable-byte operations/export and
+range guards; no Core implementation change is planned. Scoped vector traversal
+still needs explicit callback/provider authority and remains later.
 
-Forwarding passes102 Reference/204 native observations against frozen explicit
-wrappers and a separate Core prefix control. Eight original plus one informed
-Source methods pass in normal/optimized Python,64 adjacent methods and81 units
-pass normally.42 binaries retired727,280 logical bytes. The initial cancelled
-host refresh and output-base transport failure remain retained.
+## Completed checkpoint — static byte forwarding
 
-Next finish the separate public-tool cohort after a deliberate declaration-host
-refresh, then select a reusable scoped-mutation contract. CRC16+2 reuse and six
-new prefix rows remain distinct. Local
-syntax savings do not establish the minimum whole-agent2x target.
+Implemented `d4f2bd6e0`, retained at public `3a941b372`:102 Reference/204 native,
+9 Source methods normal/-O,64 adjacent methods and81 units pass. Separate normal
+tools pass four histories/nineCLI calls at `4a2646caf`, after deliberate Lean/C
+host refresh. Runtime captures stay separate from this newer declaration tool.
+292 release members restore as `byte-forwarding-runtime`;42 binaries retired
+727,280 logical bytes. Local complete Source setup379vs430 tokens is not the
+whole-agent minimum2x gate. D134/C145, Core lock/ABI unchanged. The local atlas
+now builds857HTML pages and checks150,034 local links; inventory links and an
+empty-site false pass were repaired in `cbc2daf60`.
 
 ## Previous checkpoint — bounded byte module reuse
 

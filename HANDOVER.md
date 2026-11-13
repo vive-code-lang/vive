@@ -51,16 +51,21 @@ qualification. Jeff independently reproduced/benchmarked CRC and its derived
 fold; read benchmarks/results/2026-11-12-derived-folds/README.md and the optimizer
 interface study for platform, scalar fallbacks, constant-data and trust limits.
 
-Current active work: static byte forwarding at `d4f2bd6e0` passes finite Source
-and runtime checks. Same public target signatures, unbound view access and
-original/Linked graph authority remain. Nine public-tool commands are pending
-a deliberate declaration-host refresh, which is currently running separately.
-No runtime guard is active. Root owns tools, final publishing and next scoped-
-mutation design; Tests agent packages selected completed raw evidence without
-reruns. Next target is a bounded serial resident map using existing Core source
-contracts, not the separate ScopedTraversal Rust Plan. Syntax remains undecided;
-coordinate the contract with Jeff before selecting a new mechanism. Native code,
-normal tools and whole-agent token gates remain separate.
+Current active work: whole-root mutable Bytes contract `1f510c30c`. Independent
+Tests agent freezes Source/Core/API/byte-effect fixtures before implementation;
+Compiler waits full-freeze GO for a private patch. Distinct mutable capability,
+exact retained `mutbytes`, one standalone whole root; no windows/imports/readonly
+reborrows or mixed host/resources. No Core implementation change is planned.
+
+Forwarding is complete at `d4f2bd6e0`, retained at `3a941b372`:102 Reference/204
+native,9 Source methods normal/-O,64 adjacent and81 units normally. Separate
+four-history/nineCLI public-tool gate passes at `4a2646caf` after deliberate
+Lean/C declaration-host refresh. No runtime guard/build active. Runtime evidence
+restores292 members; tool raw receipts remain `/tmp/vive-byte-forwarding-tools-1113`
+for a later compact retention batch. Atlas857HTML/150034links passes after
+`cbc2daf60` fixes. No new native qualification from the declaration tool build.
+Scoped vector traversal remains later, needing explicit callback/provider
+selection; see project-board question1570604797961314435 and current PLAN.
 
 ## Resume procedure
 

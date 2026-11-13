@@ -4,21 +4,22 @@ This is the active Surface plan consolidated from the original brief, later owne
 
 ## Current checkpoint and immediate priority
 
-November 13 implementation focus: checked byte modules and opt-in size builds are
-published. Existing-syntax static byte forwarding (#365) is the next bounded
-compression step: actual imported public signatures replace repeated contracts,
-with explicit scalar bindings and an unbound readonly byte root. No Core/ABI or
-new grammar is required. Independent inputs10f7266da precede the private patch;
-explicit wrappers and a separate Core prefix control run before the candidate.
-Reused CRC histories and new prefix rows remain separate. Normal context/editor
-boundaries and complete source/setup accounting are separate gates.
+November 13 implementation focus: byte libraries, size builds and static byte
+forwarding are implemented with finite independent runtime/tool gates. The next
+step is the [whole-root mutable Bytes contract](tests/libraries/mutable-bytes/CONTRACT.md)
+at `1f510c30c`: existing explicit edit syntax, distinct capability, exact retained
+Core mutbytes binding and unchanged readonly contracts. Freeze independent byte
+effects/API/refusal cases before code, then qualify actual Core/Reference/native
+and public tools. Count ordinary refusal, trap publication and mutations separately;
+failed calls do not imply rollback. No Core implementation change is planned.
 
-After this composition slice, select the next missing S2/S5 operation against
-actual Core contracts: scoped mutable traversal or richer resource transitions,
-then the staged operation-obligation adapter described below. Avoid another
-punctuation-only experiment. Preserve minimum2x whole-agent acceptance, independent
-behavior/failure controls and small cohesive implementation commits. Historical
-checkpoints below retain their producing pins and are not current next steps.
+This is smaller than opaque vector traversal: that connector additionally needs
+an explicit provider/callback authority bridge. Keep the existing candidate
+`for edit item, index in values` spelling for its later design; never unpack a
+provider's opaque representation or guess iteration semantics from function names.
+After useful mutable byte operations, revisit that bridge and the staged operation
+obligations below. Keep the minimum2x whole-agent gate, independent behavior tests
+and focused implementation commits; historical sections keep their original pins.
 
 ### Retained November 12 checkpoint
 
