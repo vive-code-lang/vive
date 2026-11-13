@@ -5,23 +5,26 @@ Continue autonomously on `main`; no owner pause. Read root/Surface `AGENTS.md`,
 [PROGRESS.json](PROGRESS.json). Keep small Conventional Commits and real independent
 behavior/full-flow checks. Coordinate shared HEAD and overlapping paths.
 
-## Current work: provider-free word search
+## Active slice: checked Bytes scalar projections (#378)
 
-#377 now passes its independent Core-first and Source-owned policy gates.
-Frozen controls `4407ed186` contain 16 manual sorted-span histories. At `65f74ddd8` plus
-captured new test files, Core passes 16 Reference / 32 native, then Source passes
-32 Reference / 64 native in inline/shared requests and GCC O0/O3. Both actual
-process exits are 0, with inspected passing reports. Normal Source check/API/
-dependency context pass; no provider is needed. All six owned executables are
-retired 135,168 allocated bytes. No compiler/Core/ABI/edition change was required.
-Read [the guide](tests/algorithms/word-search/README.md).
+Contract/input freeze `3aad5a6be` precedes implementation: 32 manual byte/effect
+histories, 19 manual closed APIs, 12 refusal policies and Source/provider fixtures
+under `surface/tests/libraries/byte-values/`. Shared base `2d97e0528` preserves
+Jeff's #325 process qualification. No pause or runtime guard is active.
 
-Missing/Found tags and both indices match for empty roots, duplicate ranges,
-maximal/high-bit words and nonzero origins. Sorted unsigned input is a workload
-precondition, not a type-checked promise. Sixteen independent answers remain
-sixteen despite route replays. Next retain exact receipts, publish the focused
-policy checkpoint, then design direct checked Bytes scalar reads using existing
-carriers. No runtime/HEAD guard or pause remains.
+Shahzad/Codex-Byte-Projections owns compiler, focused tests/runtime/tools, paired
+specifications and recovery. Extend explicit-domain reads/length to exact normal
+readonly/edit Bytes roots while retaining old Words Core/API parity. Core already
+supports bytes.load/bytes.len on existing carriers; no Core source/ABI/review-lock
+change is planned. Readonly windows/reborrows keep their existing authority.
+
+Next implement shared projection checking/lowering, check frozen APIs/refusals
+and actual Reference/native O0/O3 in both routes, then normal tools and immutable
+retention. Preserve named Change Refused0/Changed1 width4 versus builtin Result
+Ok0/Err1 width2, error zero, final bytes and unpublished traps. Reads of edit roots
+are snapshots; later traps do not roll back writes. No numerical/oracle repairs,
+whole-agent2x, performance or native theorem claim follows. #377 Linux/Darwin
+receipts are retained separately; its 16 sorted-input answers remain 16.
 
 ## Latest completed language slice
 
