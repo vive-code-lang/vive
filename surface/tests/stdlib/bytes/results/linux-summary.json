@@ -1,0 +1,62 @@
+{
+  "schema": "stdlib-bytes-linux-retained/1",
+  "issue": 385,
+  "input_freeze": "9461883d0",
+  "linker_fix": "3b2ef55469fb09ae017b6e40162c7993a4096137",
+  "implementation": "26abcea98",
+  "producing_base": "3b2ef5546 plus captured std/receiver files; not a clean-commit qualification",
+  "provenance": "54 captured identities; compiler exact linker fix; contract/cases/client exact freeze; maintained std source equals all three explicit vendor copies",
+  "earlier_failures": {
+    "smoke_exit": 1,
+    "RED_exit": 1,
+    "RED_methods": 6,
+    "positive_subcase_errors": 3,
+    "cause": "Module linker misclassified builtin view .len as unsupported imported member; narrow linker fix, no Source/numerical changes"
+  },
+  "runtime": {
+    "first_actual_exit": 0,
+    "saved_status": "passed",
+    "commands": 67,
+    "original_manual_histories": 16,
+    "Reference": 32,
+    "native_GCC_O0_O3": 64,
+    "normal_CLI_emissions": 8
+  },
+  "source": {
+    "normal_methods": 31,
+    "optimized_methods": 31,
+    "normal_exit": 0,
+    "optimized_exit": 0,
+    "corrected_smoke_exit": 0,
+    "smoke_runtime_products_exact": 8
+  },
+  "specs": {
+    "write_exit": 0,
+    "check_exit": 0
+  },
+  "cleanup": {
+    "retired_ELF": 16,
+    "logical_bytes": 250688,
+    "allocated_bytes": 262144,
+    "Rust_outputs": 0,
+    "retained": "Active shared Core Lean tools/cache"
+  },
+  "limits": "Ordinary explicitly vendored std.bytes Source, bounded whole/window behavior. Same 16 histories repeated across routes/O0/O3. No new package resolver, syntax, Core source/ABI/build/lock refresh, target rerun, timing/size/native theorem, general stdlib or whole-agent 2x claim. Earlier linker failures remain separate from first successful runtime.",
+  "retention": {
+    "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05",
+    "files": 159,
+    "bytes": 940599,
+    "compressed_bytes": 189344,
+    "sha256": "28d25904f5a7c80657d52a5b024e3b957d5364b60a0158727b9be4faf92feb6e",
+    "asset": "stdlib-bytes-linux-20261113.tar.gz",
+    "tag": "evidence-2026-11-05",
+    "group": "stdlib-bytes-linux",
+    "restore_directory": ".research-cache/evidence/pattern-in-scope/stdlib-bytes-linux-20261113",
+    "upload_exit": 0,
+    "fresh_download_exit": 0,
+    "exact_inventory_verification_exit": 0,
+    "standard_restore_exit": 0,
+    "optimized_saved_reader_exit": 0,
+    "target_reruns": 0
+  }
+}

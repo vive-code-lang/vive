@@ -1798,5 +1798,15 @@
       "restore_format": "evidence-cache-v1",
       "source_revision": "467c9b221d4b2eecb003578fd310f8da708c5f98"
     }
+  ],
+  "stdlib-bytes-linux": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "stdlib-bytes-linux-20261113.tar.gz",
+      "bytes": 940599,
+      "directory": ".research-cache/evidence/pattern-in-scope/stdlib-bytes-linux-20261113",
+      "inventory": "docs/artifacts/inventories/stdlib-bytes-linux.json",
+      "restore_format": "evidence-cache-v1"
+    }
   ]
 }
