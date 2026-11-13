@@ -1,0 +1,23 @@
+{
+  "schema": "word-search-literals/1",
+  "classification": "manual pre-Source-implementation answers; unrun",
+  "precondition": "The selected span is sorted by unsigned word order. This is a workload promise, not a type-checked sortedness guarantee.",
+  "normal": [
+    {"id": "B01-empty", "backing": [], "begin": 0, "end": 0, "inputs": [0], "expected": {"ok": true, "words": [0, 0, 0], "fault": null}, "manual": "Missing0/Found1, followed by first-not-less and first-greater indices relative to the selected root."},
+    {"id": "B02-single-zero", "backing": [0], "begin": 0, "end": 1, "inputs": [0], "expected": {"ok": true, "words": [1, 0, 1], "fault": null}, "manual": "Missing0/Found1, followed by first-not-less and first-greater indices relative to the selected root."},
+    {"id": "B03-after-zero", "backing": [0], "begin": 0, "end": 1, "inputs": [1], "expected": {"ok": true, "words": [0, 1, 1], "fault": null}, "manual": "Missing0/Found1, followed by first-not-less and first-greater indices relative to the selected root."},
+    {"id": "B04-before-single", "backing": [3], "begin": 0, "end": 1, "inputs": [2], "expected": {"ok": true, "words": [0, 0, 0], "fault": null}, "manual": "Missing0/Found1, followed by first-not-less and first-greater indices relative to the selected root."},
+    {"id": "B05-after-single", "backing": [3], "begin": 0, "end": 1, "inputs": [4], "expected": {"ok": true, "words": [0, 1, 1], "fault": null}, "manual": "Missing0/Found1, followed by first-not-less and first-greater indices relative to the selected root."},
+    {"id": "B06-duplicate-run", "backing": [1, 3, 3, 3, 9], "begin": 0, "end": 5, "inputs": [3], "expected": {"ok": true, "words": [1, 1, 4], "fault": null}, "manual": "Missing0/Found1, followed by first-not-less and first-greater indices relative to the selected root."},
+    {"id": "B07-interior-miss", "backing": [1, 3, 3, 3, 9], "begin": 0, "end": 5, "inputs": [2], "expected": {"ok": true, "words": [0, 1, 1], "fault": null}, "manual": "Missing0/Found1, followed by first-not-less and first-greater indices relative to the selected root."},
+    {"id": "B08-after-run", "backing": [1, 3, 3, 3, 9], "begin": 0, "end": 5, "inputs": [10], "expected": {"ok": true, "words": [0, 5, 5], "fault": null}, "manual": "Missing0/Found1, followed by first-not-less and first-greater indices relative to the selected root."},
+    {"id": "B09-high-bit", "backing": [0, 9223372036854775808, 18446744073709551615], "begin": 0, "end": 3, "inputs": [9223372036854775808], "expected": {"ok": true, "words": [1, 1, 2], "fault": null}, "manual": "Missing0/Found1, followed by first-not-less and first-greater indices relative to the selected root."},
+    {"id": "B10-maximal", "backing": [0, 9223372036854775808, 18446744073709551615], "begin": 0, "end": 3, "inputs": [18446744073709551615], "expected": {"ok": true, "words": [1, 2, 3], "fault": null}, "manual": "Missing0/Found1, followed by first-not-less and first-greater indices relative to the selected root."},
+    {"id": "B11-all-maximal", "backing": [18446744073709551615, 18446744073709551615], "begin": 0, "end": 2, "inputs": [18446744073709551615], "expected": {"ok": true, "words": [1, 0, 2], "fault": null}, "manual": "Missing0/Found1, followed by first-not-less and first-greater indices relative to the selected root."},
+    {"id": "B12-even-length", "backing": [2, 4, 6, 8], "begin": 0, "end": 4, "inputs": [6], "expected": {"ok": true, "words": [1, 2, 3], "fault": null}, "manual": "Missing0/Found1, followed by first-not-less and first-greater indices relative to the selected root."},
+    {"id": "B13-between-even", "backing": [2, 4, 6, 8], "begin": 0, "end": 4, "inputs": [5], "expected": {"ok": true, "words": [0, 2, 2], "fault": null}, "manual": "Missing0/Found1, followed by first-not-less and first-greater indices relative to the selected root."},
+    {"id": "B14-host-origin", "backing": [999, 1, 3, 3, 9, 999], "begin": 1, "end": 5, "inputs": [3], "expected": {"ok": true, "words": [1, 1, 3], "fault": null}, "manual": "Missing0/Found1, followed by first-not-less and first-greater indices relative to the selected root."},
+    {"id": "B15-empty-host-origin", "backing": [9, 8, 7], "begin": 2, "end": 2, "inputs": [5], "expected": {"ok": true, "words": [0, 0, 0], "fault": null}, "manual": "Missing0/Found1, followed by first-not-less and first-greater indices relative to the selected root."},
+    {"id": "B16-all-equal", "backing": [7, 7, 7, 7], "begin": 0, "end": 4, "inputs": [7], "expected": {"ok": true, "words": [1, 0, 4], "fault": null}, "manual": "Missing0/Found1, followed by first-not-less and first-greater indices relative to the selected root."}
+  ]
+}

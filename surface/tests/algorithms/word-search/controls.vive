@@ -1,0 +1,17 @@
+import ../../../../core/std/search.vive
+
+# Public result: Missing0/Found1, lower bound, upper bound.
+# The caller supplies an unsigned sorted span; no sortedness scan is implied.
+proc search_bounds in data:span key:word tag?:word lower?:word upper?:word ok = tag lower upper err =
+  call lower_bound data key lower else broken
+  call upper_bound data key upper else broken
+  eq lower upper -> missing found
+missing:
+  set tag 0
+  return ok
+found:
+  set tag 1
+  return ok
+broken:
+  fault
+end
