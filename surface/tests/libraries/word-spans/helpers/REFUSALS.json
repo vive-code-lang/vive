@@ -1,0 +1,67 @@
+{
+  "schema": "source-helper-word-window-refusals/1",
+  "cases": [
+    {
+      "id": "F02-stored-window",
+      "source": "module word_window_refusal;pub domain I=0..4294967295;pub domain V=0..255;pub sum Read {Err,Ok(V)} read_at(view words:Words,index:I)->Read;pub run(view input:Words)->Read{saved:=input[0..1];return read_at(input,0);}\n",
+      "expected": "S_VIEW",
+      "reused_from": "surface/tests/libraries/word-spans/windows/REFUSALS.json F02-stored-window",
+      "classification": "unchanged provider-window exclusion reused for helper extension"
+    },
+    {
+      "id": "F03-scalar-root-window",
+      "source": "module word_window_refusal;pub domain I=0..4294967295;pub domain V=0..255;pub sum Read {Err,Ok(V)} read_at(view words:Words,index:I)->Read;pub run(view input:Words)->Read{other:I:=0;return read_at(other[0..1],0);}\n",
+      "expected": "S_VIEW",
+      "reused_from": "surface/tests/libraries/word-spans/windows/REFUSALS.json F03-scalar-root-window",
+      "classification": "unchanged provider-window exclusion reused for helper extension"
+    },
+    {
+      "id": "F04-Bool-endpoint",
+      "source": "module word_window_refusal;pub domain I=0..4294967295;pub domain V=0..255;pub sum Read {Err,Ok(V)} read_at(view words:Words,index:I)->Read;pub run(view input:Words)->Read{return read_at(input[false..1],0);}\n",
+      "expected": "S_VIEW",
+      "reused_from": "surface/tests/libraries/word-spans/windows/REFUSALS.json F04-Bool-endpoint",
+      "classification": "unchanged provider-window exclusion reused for helper extension"
+    },
+    {
+      "id": "F05-endpoint-above-MAX64",
+      "source": "module word_window_refusal;pub domain I=0..4294967295;pub domain V=0..255;pub sum Read {Err,Ok(V)} read_at(view words:Words,index:I)->Read;pub run(view input:Words)->Read{return read_at(input[0..18446744073709551616],0);}\n",
+      "expected": "S_CONSTANT",
+      "reused_from": "surface/tests/libraries/word-spans/windows/REFUSALS.json F05-endpoint-above-MAX64",
+      "classification": "unchanged provider-window exclusion reused for helper extension"
+    },
+    {
+      "id": "F06-extra-root",
+      "source": "module word_window_refusal;pub domain I=0..4294967295;pub domain V=0..255;pub sum Read {Err,Ok(V)} read_at(view words:Words,index:I)->Read;pub run(view input:Words,other:Words)->Read{return read_at(input[0..1],0);}\n",
+      "expected": "S_VIEW",
+      "reused_from": "surface/tests/libraries/word-spans/windows/REFUSALS.json F06-extra-root",
+      "classification": "unchanged provider-window exclusion reused for helper extension"
+    },
+    {
+      "id": "F07-window-import-graph",
+      "files": {
+        "source.vive": "module word_window_refusal;import extra as extra;pub domain I=0..4294967295;pub domain V=0..255;pub sum Read {Err,Ok(V)} read_at(view words:Words,index:I)->Read;pub run(view input:Words)->Read{return read_at(input[0..1],0);}\n",
+        "extra.vive": "module extra;pub domain N=0..1;\n"
+      },
+      "expected": "S_VIEW",
+      "reused_from": "surface/tests/libraries/word-spans/windows/REFUSALS.json F07-window-import-graph",
+      "classification": "unchanged provider-window exclusion reused for helper extension"
+    },
+    {
+      "id": "F08-unused-Bytes-mixture",
+      "source": "module word_window_refusal;pub domain I=0..4294967295;pub domain V=0..255;pub sum Read {Err,Ok(V)} read_at(view words:Words,index:I)->Read;unused(view input:Bytes)->Bool{return true;}pub run(view input:Words)->Read{return read_at(input[0..1],0);}\n",
+      "expected": "S_VIEW",
+      "reused_from": "surface/tests/libraries/word-spans/windows/REFUSALS.json F08-unused-Bytes-mixture",
+      "classification": "unchanged provider-window exclusion reused for helper extension"
+    },
+    {
+      "id": "F09-two-helper-roots",
+      "source": "module bad_helper_roots; keep(view a:Words,view b:Words)->Bool{return true;}pub run(view input:Words)->Bool{return keep(input[0..1],input);}\n",
+      "expected": "S_VIEW",
+      "classification": "new explicit helper multiple-root refusal forecast"
+    }
+  ],
+  "provider": "provider.vive",
+  "entry": "run",
+  "classification": "seven exact reused exclusions plus one independent helper refusal; original helper case adopted separately",
+  "unrun": true
+}

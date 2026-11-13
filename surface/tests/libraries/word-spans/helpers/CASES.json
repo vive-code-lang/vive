@@ -1,0 +1,595 @@
+{
+  "schema": "source-helper-word-windows/1",
+  "classification": "independent preimplementation literal policy; no target output",
+  "contract_revision": "8df2730b2",
+  "source_bodies": "Root-authored after policy/API freeze",
+  "normal": [
+    {
+      "id": "H01-Bool-helper",
+      "entry": "bool_window",
+      "backing": [
+        10
+      ],
+      "begin": 0,
+      "end": 1,
+      "inputs": [
+        0,
+        1
+      ],
+      "source": {
+        "status": "ok",
+        "reply": "Bool",
+        "value": true
+      },
+      "core": {
+        "ok": true,
+        "words": [
+          1
+        ],
+        "fault": null
+      },
+      "final_backing": [
+        10
+      ],
+      "manual": "always returns true through a real Words helper window; Bool has one output carrier."
+    },
+    {
+      "id": "H02-empty-scalar-helper",
+      "entry": "scalar_window",
+      "backing": [
+        10,
+        20
+      ],
+      "begin": 0,
+      "end": 2,
+      "inputs": [
+        2,
+        2
+      ],
+      "source": {
+        "status": "ok",
+        "reply": "Index",
+        "value": 0
+      },
+      "core": {
+        "ok": true,
+        "words": [
+          0
+        ],
+        "fault": null
+      },
+      "final_backing": [
+        10,
+        20
+      ],
+      "manual": "Valid empty child at parent end has element length0; scalar helper has one output carrier."
+    },
+    {
+      "id": "H03-read-nonzero-parent-origin",
+      "entry": "read_window",
+      "backing": [
+        900,
+        10,
+        20,
+        30,
+        800
+      ],
+      "begin": 1,
+      "end": 4,
+      "inputs": [
+        1,
+        3,
+        0
+      ],
+      "source": {
+        "status": "ok",
+        "reply": "Ok",
+        "value": 20
+      },
+      "core": {
+        "ok": true,
+        "words": [
+          1,
+          20
+        ],
+        "fault": null
+      },
+      "final_backing": [
+        900,
+        10,
+        20,
+        30,
+        800
+      ],
+      "manual": "Parent is[10,20,30], child[20,30], index0 selects20; named Read.Err0/Ok1."
+    },
+    {
+      "id": "H04-nested-relative-origin",
+      "entry": "nested",
+      "backing": [
+        900,
+        10,
+        20,
+        30,
+        40,
+        800
+      ],
+      "begin": 1,
+      "end": 5,
+      "inputs": [
+        1,
+        4,
+        1,
+        2,
+        0
+      ],
+      "source": {
+        "status": "ok",
+        "reply": "Ok",
+        "value": 30
+      },
+      "core": {
+        "ok": true,
+        "words": [
+          1,
+          30
+        ],
+        "fault": null
+      },
+      "final_backing": [
+        900,
+        10,
+        20,
+        30,
+        40,
+        800
+      ],
+      "manual": "Parent[10,20,30,40]; outer[20,30,40]; inner[30]; neither child uses absolute backing indices."
+    },
+    {
+      "id": "H05-reuse-after-encoded-Err0",
+      "entry": "reuse_parent",
+      "backing": [
+        10,
+        20,
+        30
+      ],
+      "begin": 0,
+      "end": 3,
+      "inputs": [
+        1,
+        2,
+        0
+      ],
+      "source": {
+        "status": "ok",
+        "reply": "Err",
+        "value": [
+          0,
+          3
+        ]
+      },
+      "core": {
+        "ok": true,
+        "words": [
+          0,
+          0,
+          3
+        ],
+        "fault": null
+      },
+      "final_backing": [
+        10,
+        20,
+        30
+      ],
+      "manual": "choose returns encoded Result.Err0 via helper success; child releases, parent length remains3; named Reuse.Err carries0,3."
+    },
+    {
+      "id": "H06-reuse-after-encoded-Ok",
+      "entry": "reuse_parent",
+      "backing": [
+        10,
+        20,
+        30
+      ],
+      "begin": 0,
+      "end": 3,
+      "inputs": [
+        1,
+        2,
+        1
+      ],
+      "source": {
+        "status": "ok",
+        "reply": "Ok",
+        "value": [
+          7,
+          3
+        ]
+      },
+      "core": {
+        "ok": true,
+        "words": [
+          1,
+          7,
+          3
+        ],
+        "fault": null
+      },
+      "final_backing": [
+        10,
+        20,
+        30
+      ],
+      "manual": "choose returns encoded Result.Ok7; release child before parent length3; named Reuse.Ok7,3."
+    },
+    {
+      "id": "H07-four-carrier-Ok-copy",
+      "entry": "wide_window",
+      "backing": [
+        77
+      ],
+      "begin": 0,
+      "end": 1,
+      "inputs": [
+        0,
+        1,
+        1,
+        9,
+        1,
+        11
+      ],
+      "source": {
+        "status": "ok",
+        "reply": "Ok",
+        "value": [
+          9,
+          true,
+          11
+        ]
+      },
+      "core": {
+        "ok": true,
+        "words": [
+          1,
+          9,
+          1,
+          11
+        ],
+        "fault": null
+      },
+      "final_backing": [
+        77
+      ],
+      "manual": "Packet.Ok9,true,11 enters and returns unchanged through echo; four actual result carriers."
+    },
+    {
+      "id": "H08-four-carrier-Err0-copy",
+      "entry": "wide_window",
+      "backing": [
+        77
+      ],
+      "begin": 0,
+      "end": 1,
+      "inputs": [
+        1,
+        1,
+        0,
+        0,
+        0,
+        0
+      ],
+      "source": {
+        "status": "ok",
+        "reply": "Err",
+        "value": 0
+      },
+      "core": {
+        "ok": true,
+        "words": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "fault": null
+      },
+      "final_backing": [
+        77
+      ],
+      "manual": "Valid empty window; Packet.Err0 is copied with two inactive words zero; no provider is invoked by echo."
+    },
+    {
+      "id": "H09-helper-domain-trap",
+      "entry": "guard_window",
+      "backing": [
+        10
+      ],
+      "begin": 0,
+      "end": 1,
+      "inputs": [
+        0,
+        1,
+        2
+      ],
+      "source": {
+        "status": "trap"
+      },
+      "core": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "final_backing": [
+        10
+      ],
+      "manual": "Child exists on helper entry; Small(2) traps inside guarded; frame drops child and propagates helper error edge with no published output."
+    },
+    {
+      "id": "H10-later-Err0-no-child",
+      "entry": "ordered",
+      "backing": [
+        10,
+        20,
+        30
+      ],
+      "begin": 0,
+      "end": 3,
+      "inputs": [
+        1,
+        3,
+        0
+      ],
+      "source": {
+        "status": "ok",
+        "reply": "Err",
+        "value": 0
+      },
+      "core": {
+        "ok": true,
+        "words": [
+          1,
+          0
+        ],
+        "fault": null
+      },
+      "final_backing": [
+        10,
+        20,
+        30
+      ],
+      "manual": "Geometry succeeds; later returns Result.Err0 before indexed/window frame entry or child creation."
+    },
+    {
+      "id": "H11-geometry-before-later-Err0",
+      "entry": "ordered",
+      "backing": [
+        10,
+        20,
+        30
+      ],
+      "begin": 0,
+      "end": 3,
+      "inputs": [
+        2,
+        1,
+        0
+      ],
+      "source": {
+        "status": "trap"
+      },
+      "core": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "final_backing": [
+        10,
+        20,
+        30
+      ],
+      "manual": "Reversed geometry traps before later could return ordinary Err0; no frame child exists."
+    },
+    {
+      "id": "H12-inner-OOB-unwinds-outer",
+      "entry": "nested",
+      "backing": [
+        10,
+        20,
+        30
+      ],
+      "begin": 0,
+      "end": 3,
+      "inputs": [
+        0,
+        2,
+        0,
+        3,
+        0
+      ],
+      "source": {
+        "status": "trap"
+      },
+      "core": {
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "final_backing": [
+        10,
+        20,
+        30
+      ],
+      "manual": "Outer child length2 exists; inner last3 exceeds it; nested_helper traps, outer frame drops its child before returning trap."
+    }
+  ],
+  "native_only": [
+    {
+      "id": "N01-null-empty-Bool-helper",
+      "entry": "bool_window",
+      "backing": [],
+      "begin": 0,
+      "end": 0,
+      "inputs": [
+        0,
+        0
+      ],
+      "source": {
+        "status": "ok",
+        "reply": "Bool",
+        "value": true
+      },
+      "core": {
+        "ok": true,
+        "words": [
+          1
+        ],
+        "fault": null
+      },
+      "final_backing": [],
+      "manual": "Separate native NULL/count0 actor; empty helper window is valid, always returns true.",
+      "pointer": "NULL",
+      "count": 0,
+      "expected_outer_ok": true,
+      "classification": "separate native physical-boundary actor, not a thirteenth normal history"
+    }
+  ],
+  "controls": [
+    {
+      "id": "C01-exact-historical-adoption",
+      "entry": "run",
+      "backing": [
+        7
+      ],
+      "begin": 0,
+      "end": 1,
+      "inputs": [],
+      "source": {
+        "status": "ok",
+        "reply": "Bool",
+        "value": true
+      },
+      "core": {
+        "ok": true,
+        "words": [
+          1
+        ],
+        "fault": null
+      },
+      "final_backing": [
+        7
+      ],
+      "manual": "Exact historical word_window keep(input[0..1]) Source, now deliberately adopted; keep returns true.",
+      "source_program": "adopted.vive",
+      "core_entry": "historical_control",
+      "provider": false,
+      "classification": "exact historical Source now deliberately adopted; old packet unchanged"
+    },
+    {
+      "id": "C02-source-only-no-provider",
+      "entry": "run",
+      "backing": [],
+      "begin": 0,
+      "end": 0,
+      "inputs": [
+        0,
+        0
+      ],
+      "source": {
+        "status": "ok",
+        "reply": "Bool",
+        "value": false
+      },
+      "core": {
+        "ok": true,
+        "words": [
+          0
+        ],
+        "fault": null
+      },
+      "final_backing": [],
+      "manual": "Separate word_helper_only run/always_false; no provider declarations or library, valid empty window returns false.",
+      "source_program": "source-only.vive",
+      "core_entry": "source_only",
+      "provider": false,
+      "classification": "new provider-free control; target bodies authored by Root after freeze"
+    },
+    {
+      "id": "C03-whole-root-read-reused",
+      "entry": "whole_control",
+      "backing": [
+        111,
+        18446744073709551615,
+        9,
+        81,
+        222
+      ],
+      "begin": 1,
+      "end": 4,
+      "inputs": [
+        1
+      ],
+      "source": {
+        "status": "ok",
+        "reply": "Ok",
+        "value": 9
+      },
+      "core": {
+        "ok": true,
+        "words": [
+          1,
+          9
+        ],
+        "fault": null
+      },
+      "final_backing": [
+        111,
+        18446744073709551615,
+        9,
+        81,
+        222
+      ],
+      "manual": "Explicitly reuses original read-nonzero-origin backing/index/result through whole-root helper; no new window history.",
+      "source_program": "source.vive",
+      "core_entry": "whole_control",
+      "provider": true,
+      "reuse": {
+        "path": "../behavior.json",
+        "id": "read-nonzero-origin",
+        "classification": "explicit reuse"
+      }
+    }
+  ],
+  "widths": {
+    "bool_window": 1,
+    "scalar_window": 1,
+    "read_window": 2,
+    "nested": 2,
+    "reuse_parent": 3,
+    "wide_window": 4,
+    "guard_window": 1,
+    "ordered": 2,
+    "whole_control": 2
+  },
+  "logical_input_fields": {
+    "wide_window": [
+      "Words",
+      "Index",
+      "Index",
+      "Packet"
+    ]
+  },
+  "physical_input_fields": {
+    "wide_window": [
+      "span",
+      "word",
+      "word",
+      "word",
+      "word",
+      "word",
+      "word"
+    ]
+  },
+  "limits": "One standalone readonly Words graph; no imports, resources, hosts, multiple roots, mutable/stored/returned views or new ABI. No provider outcome decoding in helper frame. Private output carriers stay live on both helper exits; wrapper drops child then propagates same helper edge. All execution unrun at freeze."
+}

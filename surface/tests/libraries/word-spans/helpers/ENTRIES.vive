@@ -1,0 +1,32 @@
+# Signature inventory only. Root authors Source bodies after input/API freeze.
+module word_helper_windows;
+pub domain Index=0..4294967295;
+pub domain Value=0..255;
+pub domain Code=0..255;
+domain Small=0..1;
+pub sum Read { Err, Ok(Value) }
+pub sum Measure { Err, Ok(Index) }
+pub sum Reuse { Err(Code,Index), Ok(Value,Index) }
+pub sum Packet { Err(Code), Ok(Value,Bool,Value) }
+read_at(view words:Words,index:Index)->Read;
+count_words(view words:Words)->Measure;
+
+pub bool_window(view input:Words,first:Index,last:Index)->Bool;
+pub scalar_window(view input:Words,first:Index,last:Index)->Index;
+pub read_window(view input:Words,first:Index,last:Index,index:Index)->Read;
+pub nested(view input:Words,first:Index,last:Index,inner_first:Index,inner_last:Index,index:Index)->Read;
+pub reuse_parent(view input:Words,first:Index,last:Index,mode:Code)->Reuse;
+pub wide_window(view input:Words,first:Index,last:Index,payload:Packet)->Packet;
+pub guard_window(view input:Words,first:Index,last:Index,mode:Code)->Value;
+pub ordered(view input:Words,first:Index,last:Index,mode:Code)->Result[Value,Code];
+pub whole_control(view input:Words,index:Index)->Read;
+
+always(view words:Words)->Bool;
+length(view words:Words)->Index;
+read_helper(view words:Words,index:Index)->Read;
+nested_helper(view words:Words,inner_first:Index,inner_last:Index,index:Index)->Read;
+choose(view words:Words,mode:Code)->Result[Value,Code];
+echo(view words:Words,payload:Packet)->Packet;
+guarded(view words:Words,mode:Code)->Value;
+indexed(view words:Words,index:Index)->Result[Value,Code];
+later(mode:Code)->Result[Index,Code];

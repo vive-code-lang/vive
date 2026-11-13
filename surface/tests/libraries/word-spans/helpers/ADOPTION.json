@@ -1,0 +1,31 @@
+{
+  "schema": "source-helper-word-window-adoption/1",
+  "original_path": "surface/tests/libraries/word-spans/source-cases.json",
+  "original_case": {
+    "id": "window-on-Words",
+    "files": {
+      "source.vive": "module word_window;keep(view words:Words)->Bool{return true;}pub run(view input:Words)->Bool{return keep(input[0..1]);}\n"
+    },
+    "entry": "run",
+    "provider": false,
+    "baseline": {
+      "status": "rejected"
+    },
+    "candidate": {
+      "status": "rejected",
+      "code": "S_VIEW"
+    },
+    "observation_ids": [],
+    "reason": "The existing window syntax remains specific to Bytes;Words is whole-root-only."
+  },
+  "old_expectation_retained": true,
+  "adoption": {
+    "contract_revision": "8df2730b2",
+    "source": "exact original_case.files, byte-for-byte",
+    "proposed_status": "admitted",
+    "profile": "scalar-0-readonly-words",
+    "provider": false,
+    "classification": "deliberate new helper-slice adoption; original refusal remains historical, not rewritten"
+  },
+  "provider_only_record": "surface/tests/libraries/word-spans/windows/ADOPTION.json remains unchanged as its earlier boundary"
+}

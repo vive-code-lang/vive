@@ -1,0 +1,10 @@
+# Exact existing procedures; no new provider algorithm or Core operation.
+proc read_at in words:span index:word value?:word ok = value err =
+  span.load value words index ?
+  return ok
+end
+
+proc count_words in words:span length?:word ok = length err =
+  span.len length words
+  return ok
+end

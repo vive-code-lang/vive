@@ -1,0 +1,514 @@
+{
+  "schema": "source-helper-word-window-APIs/1",
+  "classification": "independently authored exact logical contracts/fingerprints before Source execution",
+  "contract_revision": "8df2730b2",
+  "entries": {
+    "bool_window": {
+      "profile": "scalar-0-readonly-words",
+      "module": "word_helper_windows",
+      "domains": {
+        "Index": [
+          0,
+          4294967295
+        ]
+      },
+      "functions": {
+        "bool_window": {
+          "parameters": [
+            [
+              "input",
+              "Words"
+            ],
+            [
+              "first",
+              "Index"
+            ],
+            [
+              "last",
+              "Index"
+            ]
+          ],
+          "result": "Bool",
+          "access": {
+            "input": "view"
+          }
+        }
+      },
+      "fingerprint": "5ddb18c7e09496a3336cc618abbf66a623d89253bd83b7e64c618590e0a8dad8"
+    },
+    "scalar_window": {
+      "profile": "scalar-0-readonly-words",
+      "module": "word_helper_windows",
+      "domains": {
+        "Index": [
+          0,
+          4294967295
+        ]
+      },
+      "functions": {
+        "scalar_window": {
+          "parameters": [
+            [
+              "input",
+              "Words"
+            ],
+            [
+              "first",
+              "Index"
+            ],
+            [
+              "last",
+              "Index"
+            ]
+          ],
+          "result": "Index",
+          "access": {
+            "input": "view"
+          }
+        }
+      },
+      "fingerprint": "503395319a688ed7dd0c28d9affc5a54a92000d5c7bdf151c28fc2ae52cbd55d"
+    },
+    "read_window": {
+      "profile": "scalar-0-readonly-words",
+      "module": "word_helper_windows",
+      "domains": {
+        "Index": [
+          0,
+          4294967295
+        ],
+        "Value": [
+          0,
+          255
+        ]
+      },
+      "functions": {
+        "read_window": {
+          "parameters": [
+            [
+              "input",
+              "Words"
+            ],
+            [
+              "first",
+              "Index"
+            ],
+            [
+              "last",
+              "Index"
+            ],
+            [
+              "index",
+              "Index"
+            ]
+          ],
+          "result": "Read",
+          "access": {
+            "input": "view"
+          }
+        }
+      },
+      "sums": {
+        "Read": [
+          [
+            "Err",
+            []
+          ],
+          [
+            "Ok",
+            [
+              "Value"
+            ]
+          ]
+        ]
+      },
+      "fingerprint": "1bf9dd25ee6f3351f8ac8672a54afdef43066d29ddb66bc86cedfc19fa3784e4"
+    },
+    "nested": {
+      "profile": "scalar-0-readonly-words",
+      "module": "word_helper_windows",
+      "domains": {
+        "Index": [
+          0,
+          4294967295
+        ],
+        "Value": [
+          0,
+          255
+        ]
+      },
+      "functions": {
+        "nested": {
+          "parameters": [
+            [
+              "input",
+              "Words"
+            ],
+            [
+              "first",
+              "Index"
+            ],
+            [
+              "last",
+              "Index"
+            ],
+            [
+              "inner_first",
+              "Index"
+            ],
+            [
+              "inner_last",
+              "Index"
+            ],
+            [
+              "index",
+              "Index"
+            ]
+          ],
+          "result": "Read",
+          "access": {
+            "input": "view"
+          }
+        }
+      },
+      "sums": {
+        "Read": [
+          [
+            "Err",
+            []
+          ],
+          [
+            "Ok",
+            [
+              "Value"
+            ]
+          ]
+        ]
+      },
+      "fingerprint": "259e9b91b037a0c3809596def2ee80c18132c7ce89783a007fd67e398b18335a"
+    },
+    "reuse_parent": {
+      "profile": "scalar-0-readonly-words",
+      "module": "word_helper_windows",
+      "domains": {
+        "Code": [
+          0,
+          255
+        ],
+        "Index": [
+          0,
+          4294967295
+        ],
+        "Value": [
+          0,
+          255
+        ]
+      },
+      "functions": {
+        "reuse_parent": {
+          "parameters": [
+            [
+              "input",
+              "Words"
+            ],
+            [
+              "first",
+              "Index"
+            ],
+            [
+              "last",
+              "Index"
+            ],
+            [
+              "mode",
+              "Code"
+            ]
+          ],
+          "result": "Reuse",
+          "access": {
+            "input": "view"
+          }
+        }
+      },
+      "sums": {
+        "Reuse": [
+          [
+            "Err",
+            [
+              "Code",
+              "Index"
+            ]
+          ],
+          [
+            "Ok",
+            [
+              "Value",
+              "Index"
+            ]
+          ]
+        ]
+      },
+      "fingerprint": "2438ba3a9adddd8c42ca29764db3c5abfb934c8d89b5d41a3361856890908ee9"
+    },
+    "wide_window": {
+      "profile": "scalar-0-readonly-words",
+      "module": "word_helper_windows",
+      "domains": {
+        "Code": [
+          0,
+          255
+        ],
+        "Index": [
+          0,
+          4294967295
+        ],
+        "Value": [
+          0,
+          255
+        ]
+      },
+      "functions": {
+        "wide_window": {
+          "parameters": [
+            [
+              "input",
+              "Words"
+            ],
+            [
+              "first",
+              "Index"
+            ],
+            [
+              "last",
+              "Index"
+            ],
+            [
+              "payload",
+              "Packet"
+            ]
+          ],
+          "result": "Packet",
+          "access": {
+            "input": "view"
+          }
+        }
+      },
+      "sums": {
+        "Packet": [
+          [
+            "Err",
+            [
+              "Code"
+            ]
+          ],
+          [
+            "Ok",
+            [
+              "Value",
+              "Bool",
+              "Value"
+            ]
+          ]
+        ]
+      },
+      "fingerprint": "9ee10e412d4baa0c36cc81bc3b4f03d04d2504ae73adb7e9311fc4da33d2e0e3"
+    },
+    "guard_window": {
+      "profile": "scalar-0-readonly-words",
+      "module": "word_helper_windows",
+      "domains": {
+        "Code": [
+          0,
+          255
+        ],
+        "Index": [
+          0,
+          4294967295
+        ],
+        "Value": [
+          0,
+          255
+        ]
+      },
+      "functions": {
+        "guard_window": {
+          "parameters": [
+            [
+              "input",
+              "Words"
+            ],
+            [
+              "first",
+              "Index"
+            ],
+            [
+              "last",
+              "Index"
+            ],
+            [
+              "mode",
+              "Code"
+            ]
+          ],
+          "result": "Value",
+          "access": {
+            "input": "view"
+          }
+        }
+      },
+      "fingerprint": "c8f22d6bf55a9932356020cb443ed2210c627be4577a13211c4a83e6594b1e86"
+    },
+    "ordered": {
+      "profile": "scalar-0-readonly-words",
+      "module": "word_helper_windows",
+      "domains": {
+        "Code": [
+          0,
+          255
+        ],
+        "Index": [
+          0,
+          4294967295
+        ],
+        "Value": [
+          0,
+          255
+        ]
+      },
+      "functions": {
+        "ordered": {
+          "parameters": [
+            [
+              "input",
+              "Words"
+            ],
+            [
+              "first",
+              "Index"
+            ],
+            [
+              "last",
+              "Index"
+            ],
+            [
+              "mode",
+              "Code"
+            ]
+          ],
+          "result": {
+            "Result": [
+              "Value",
+              "Code"
+            ]
+          },
+          "access": {
+            "input": "view"
+          }
+        }
+      },
+      "fingerprint": "79e35750a7024d652cd7afc2ea8c7ec64e43e81052e67e16d39856c656226130"
+    },
+    "whole_control": {
+      "profile": "scalar-0-readonly-words",
+      "module": "word_helper_windows",
+      "domains": {
+        "Index": [
+          0,
+          4294967295
+        ],
+        "Value": [
+          0,
+          255
+        ]
+      },
+      "functions": {
+        "whole_control": {
+          "parameters": [
+            [
+              "input",
+              "Words"
+            ],
+            [
+              "index",
+              "Index"
+            ]
+          ],
+          "result": "Read",
+          "access": {
+            "input": "view"
+          }
+        }
+      },
+      "sums": {
+        "Read": [
+          [
+            "Err",
+            []
+          ],
+          [
+            "Ok",
+            [
+              "Value"
+            ]
+          ]
+        ]
+      },
+      "fingerprint": "9730f03872419b391cad12fb90d1395879b6a6bbf6acd4d3e76877fdeb8b8cb8"
+    }
+  },
+  "control_entries": {
+    "historical": {
+      "profile": "scalar-0-readonly-words",
+      "module": "word_window",
+      "domains": {},
+      "functions": {
+        "run": {
+          "parameters": [
+            [
+              "input",
+              "Words"
+            ]
+          ],
+          "result": "Bool",
+          "access": {
+            "input": "view"
+          }
+        }
+      },
+      "fingerprint": "b4a0107629e9da716057b15964884b0f20efbb3436884c420e690f71083cf900"
+    },
+    "source_only": {
+      "profile": "scalar-0-readonly-words",
+      "module": "word_helper_only",
+      "domains": {
+        "Index": [
+          0,
+          4294967295
+        ]
+      },
+      "functions": {
+        "run": {
+          "parameters": [
+            [
+              "input",
+              "Words"
+            ],
+            [
+              "first",
+              "Index"
+            ],
+            [
+              "last",
+              "Index"
+            ]
+          ],
+          "result": "Bool",
+          "access": {
+            "input": "view"
+          }
+        }
+      },
+      "fingerprint": "00f6c1892ced0167444e1ecc5f4e587c3169984b5b740e956b5a7f10422788d3"
+    }
+  }
+}

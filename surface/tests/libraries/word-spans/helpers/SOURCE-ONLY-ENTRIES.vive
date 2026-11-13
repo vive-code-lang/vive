@@ -1,0 +1,5 @@
+# Separate provider-free Source signature inventory; no bodies yet.
+module word_helper_only;
+pub domain Index=0..4294967295;
+pub run(view input:Words,first:Index,last:Index)->Bool;
+always_false(view words:Words)->Bool;
