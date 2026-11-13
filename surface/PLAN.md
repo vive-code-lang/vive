@@ -4,6 +4,20 @@ This is the active Surface plan consolidated from the original brief, later owne
 
 ## Current checkpoint and immediate priority
 
+[Counted readonly Words](tests/count-iteration/words/README.md) (#399) now compose
+with complete all-Source standalone/helper-window graphs under S-ITER-003.
+Twenty manual histories pass40Reference/80native in98commands;57focused normal/-O
+and81units pass. Paired D154/C165 keeps Core source/ABI/lock unchanged. Provider,
+forwarding, owner/record/host/Bytes and escaping carrier combinations remain open.
+Retain exact original failures and raw evidence without delaying the next useful
+implementation slice. Expand reusable ordinary Source algorithms only with
+independent behavior/failure fixtures and honest total source/cost comparisons.
+
+The independent ICO four-way comparison saves12 authored o200k tokens from
+std.le but adds75 for public header factoring in one consumer. Private/local422
+versus public/std.le485 authored and723loaded is a cost loss. Preserve this
+counterexample; reuse alone does not qualify the minimum whole-agent2x gate.
+
 [Source record/byte module graphs](tests/records/byte-modules/README.md) (#398)
 are implemented `9af5a2519`, fixture freeze `7c441f6a0`. Defining-record/value-only
 modules and pinned std.le share a complete checked Source DAG; scalar ABI and

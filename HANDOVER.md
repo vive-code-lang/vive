@@ -6,7 +6,38 @@ Read `AGENTS.md`, `.local/LOCAL_AGENTS.md` when present, and
 tildes). Small Conventional Commits, independent answers and real full-flow
 checks remain required. Do not leave long mixed changes waiting for one dump.
 
-## Current checkpoint: Source record/byte module graphs (#398)
+## Current checkpoint: counted readonly Words (#399)
+
+The normal Source profile now composes existing count loops with readonly Words
+in standalone modules and complete all-Source DAGs. One readonly root per
+function, current original/Linked authority, captured limits, immutable indices,
+load/conversion guards and checked window restoration remain. Providers,
+forwarding, records/resources/host/Bytes and escaping carriers receive no grant.
+Core source/ABI/review lock are unchanged. Paired D154/C165 references are updated.
+
+Implementation `a7cce20df`; fixture freeze `b6f0386d7` precedes production changes. The first real runtime
+passes twenty manual histories, 40 Reference / 80 native observations, 98 commands
+all exit0. All 28 ELF retired:439,920 logical/458,752 allocated bytes. Fifty-seven
+focused methods pass normal and -O; 81 units pass. Original harness failures and
+three old assertion failures remain in saved logs; the two adopted historical
+actors are explicit in `surface/tests/count-iteration/words/ADOPTION.json`. Raw runtime
+`/tmp/vive-count-words-runtime-399` uses frozen HEAD plus captured compiler/inputs
+and prebuilt Core tools, not a clean implementation commit or fresh Core build.
+No active runtime guard, owned Rust outputs or native/whole-agent cost claim.
+Release retention remains pending; start at the owning README and saved report.
+
+Jeff's ICO four-way result is preserved: authored/loaded o200k counts 422/422
+(private/local),410/648(private/std.le),497/497(public/local),485/723(public/std.le).
+std.le saves12 authored; header factoring adds75 for this consumer. Full loaded
+cost grows with dependencies. No whole-agent win follows. Peer Linux real-disk
+and live inspection-capsule receipts are in the owning context guide; #307's
+public installation/edit authority/costs remain independent.
+
+Continue implementation after this checkpoint. Do not recreate delivered byte,
+record, endian, word-window/search or count slices. Keep independent expected
+values and full-flow checks, and archive raw receipts at stable checkpoints.
+
+## Previous checkpoint: Source record/byte module graphs (#398)
 
 Implementation `9af5a2519`, fixture freeze `7c441f6a0`, preserved with Jeff's
 application work at `cfc60d6e8`. Defining-record/value-only modules and exact
