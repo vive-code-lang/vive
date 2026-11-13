@@ -1,0 +1,30 @@
+{
+  "schema": "readonly-byte-reborrow-public-tools/1",
+  "classification": "post-implementation normal tool histories; separate from original runtime cases",
+  "implementation": "ccb01cc85",
+  "adoption": "5c7c0deae",
+  "source": "../candidate.vive",
+  "provider": "../provider.vive",
+  "api_literals": "../CASES.json api_literals",
+  "entry": "whole",
+  "events": [
+    {
+      "id": "T01-check-and-six-APIs",
+      "expected": "normal checked source; all six selected APIs exactly match the independent literals"
+    },
+    {
+      "id": "T02-edit-view-context",
+      "expected": "whole caller has edit Bytes; dependency read_value and observe have view Bytes; store_byte retains edit Bytes"
+    },
+    {
+      "id": "T03-valid-body-edit",
+      "body": "{ return Err(0); }",
+      "expected": "physical whole body changes, provider files unchanged, selected API unchanged; fresh context revision and edited body preserve edit input"
+    },
+    {
+      "id": "T04-stale-edit-refusal",
+      "expected": "old inspect revision refuses E_STALE without any physical file mutation"
+    }
+  ],
+  "limits": "Temporary copies only. No program execution or post-edit runtime. Normal compiled queries may refresh/build the declaration host; this is not a zero-Core-build claim."
+}
