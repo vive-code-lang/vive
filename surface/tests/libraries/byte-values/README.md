@@ -62,3 +62,6 @@ host ABI, Core source and reviewed lock are unchanged. Captured prebuilt Core
 tools keep their actual identities; newer JSON-source changes do not relabel the
 numeric tapes as a fresh tool build. No rollback, general native/lifetime/Fault
 theorem, performance/application parity or minimum whole-agent2x result follows.
+
+[Retained Linux evidence and restore instructions](EVIDENCE.md) preserve the
+original and corrected receipts alongside the independent Darwin qualification.

@@ -4,21 +4,19 @@ This is the active Surface plan consolidated from the original brief, later owne
 
 ## Current checkpoint and immediate priority
 
-#378 direct Bytes projections now pass their original 32-case 64/128 runtime,
-normal CLI/edit and separate informed index-effect gates. Exact Words APIs/Core
-products are preserved; Linux retention is being finalized beside independent
-Darwin evidence. Explicit numeric domains, exact readonly/edit capabilities,
-error zero and post-write trap effects remain distinct.
+[Normal readonly export groups](tests/export-groups/views/README.md) (#381)
+now pass 21 Source methods normal/-O and a corrected actual runtime of
+60 Reference / 120 native observations, including reused CRC cases. Paired
+D147/C158 preserves existing Core contracts; scalar products are exact. Root
+publishes and retains this focused checkpoint. Constant sharing and size wins
+remain separate packaging measurements, not promises of group admission.
 
-The next [provider-free CRC32 client](tests/algorithms/crc32/direct/README.md)
-(#379) already passes its first 32 Reference / 64 native run using the original
-16 lawful/window answers and unchanged public APIs. The original provider-backed
-client and two scripted refusals stay intact. Root publishes this focused
-receiver/result; Jeff separately compares concise Core and platform/code shapes.
-No compiler/Core/ABI/edition change or minimum whole-agent2x claim follows.
-Continue the staged Surface feature plan after the retained checkpoint; use
-useful programs to identify remaining library/resource gaps, and avoid repeated
-broad campaigns when existing code and gates have not changed.
+#378 direct Bytes and #379 provider-free CRC clients are implemented. #378 Linux
+and independent Darwin evidence are retained; #379 Linux retention is being
+finalized beside Jeff's independent Core/platform/code-shape comparison. Original
+provider-backed clients and scripted refusals remain intact. Continue useful
+Surface library/resource work through independent full-flow tests; do not rerun
+unchanged broad campaigns or claim the still-open whole-agent token gate.
 
 ### Retained November 12 checkpoint
 

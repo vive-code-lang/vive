@@ -235,8 +235,8 @@
     "new_evidence_scope": "Finite standalone and callable scalar reference/native conformance; no new theorem, agent-token or deployment-win claim"
   },
   "specifications": {
-    "edition": "0.1-draft.146",
-    "contract_revision": 157,
+    "edition": "0.1-draft.147",
+    "contract_revision": 158,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
@@ -579,7 +579,9 @@
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
     "paths": [
-      "surface/tests/algorithms/crc32/direct/",
+      "surface/tools/export_groups.py",
+      "surface/tests/export-groups/views/",
+      "surface/tests/component/test_view_export_groups.py",
       "surface/spec/",
       "core/spec/",
       "docs/spec/",
@@ -606,12 +608,12 @@
       "Broader resource/concurrency/host/native and complete deployment guarantees remain separate gates.",
       "Normal public promotion must use owned Git per-body/interface observations, preserving exact-byte association and selected Git/runtime trust; no custom normal identity algorithm."
     ],
-    "status": "Provider-free CRC32 #379 passes finite integration; original public APIs unchanged; retention next",
-    "published_checkpoint": "03f9f524480d0a6db56daa6be6e025549e55e026",
-    "summary": "A separate provider-free CRC client composes direct byte reads with the existing numeric/loop/helper rules; historical provider-refusal client stays intact.",
+    "status": "Readonly export groups #381 pass finite normal CLI/Core/Reference/native and Source compatibility gates",
+    "published_checkpoint": "62b7b96ce",
+    "summary": "Normal readonly Bytes/Words graphs use the existing checked multi-entry packaging, preserving per-entry APIs and scalar products.",
     "next_design": "surface/PLAN.md",
-    "next": "Publish the focused #379 runtime/result checkpoint; coordinate Linux retention and independent Core/platform/size comparison, then continue the staged Surface feature plan.",
-    "qualified_code_checkpoint": "c451e4d64",
+    "next": "Publish focused group implementation and recovery; retain exact first/corrected receipts, then continue useful Surface library development.",
+    "qualified_code_checkpoint": "62b7b96ce",
     "public_inspection_signature_context": {
       "command": "./surface/vive edit inspect FILE --entry NAME --core-library PROVIDER --context",
       "status": "implemented-signature-context-only",
@@ -1994,7 +1996,15 @@
         "extra_allocated_bytes": 81920,
         "first_attempt": "actualexit1; complete30CLI+editedCorecheck prefix31commands; savedstatusrunning; attempted Reference result unavailable/unclassified after Path serialization failure. Producer cwd/int-exit repair only."
       },
-      "retention": "next",
+      "retention": {
+        "revision": "df15c15bf",
+        "group": "byte-values-linux",
+        "members": 586,
+        "uncompressed_bytes": 2994625,
+        "compressed_bytes": 596785,
+        "evidence": "surface/tests/libraries/byte-values/EVIDENCE.md",
+        "upload_download_restore_saved_reader_exits": 0
+      },
       "implementation": "c451e4d64"
     },
     "provider_free_crc32": {
@@ -2015,6 +2025,34 @@
       "retired_allocated_bytes": 147456,
       "raw": "/tmp/vive-crc32-direct-runtime-1113",
       "limits": "Same public APIs and fingerprints; no numerical novelty, provider-error parity, new language/Core/ABI/edition, native theorem or whole-agent/performance claim."
+    },
+    "readonly_export_groups": {
+      "issue": 381,
+      "freeze": "627380c30d75271dd9a15e39c6091a6769baf714",
+      "contract": "surface/tests/export-groups/views/CONTRACT.md",
+      "status": "actual corrected exit 0 / report passed; 21 Source methods normal and optimized pass",
+      "scalar_compatibility": "Four old scalar plan manifests and complete product files exactly equal prechange capture",
+      "manual_API_comparisons": 24,
+      "limits": "No Core source/ABI change or assumed sharing/size/whole-agent claim; existing global exclusions and per-entry guards stay.",
+      "producing_base": "ef26553f4d2dc9862e776600d718b6846a7180ac plus captured uncommitted tool/test files",
+      "counts": {
+        "new_Reference": 28,
+        "new_native": 56,
+        "reused_CRC_Reference": 32,
+        "reused_CRC_native": 64,
+        "total_Reference": 60,
+        "total_native": 120,
+        "commands": 74
+      },
+      "cleanup": {
+        "executables": 12,
+        "logical_bytes": 214544,
+        "allocated_bytes": 221184,
+        "Rust_outputs": 0
+      },
+      "first_failure": "Original consumer used worker_* instead of required vive_* symbols: actual exit 1 after 7 Reference / 0 native. Consumer names only corrected; frozen answers/APIs/tool gate unchanged.",
+      "raw": "/tmp/vive-view-groups-runtime-corrected-381-1113",
+      "implementation": "62b7b96ce"
     }
   },
   "history": {

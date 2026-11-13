@@ -6,21 +6,26 @@ Read `AGENTS.md`, `.local/LOCAL_AGENTS.md` when present, and
 tildes). Small Conventional Commits, independent answers and real full-flow
 checks remain required. Do not leave long mixed changes waiting for one dump.
 
-## Current work: provider-free CRC32 (#379)
+## Current work: normal readonly export groups (#381)
 
-Frozen inputs `03f9f5244` preserve the original public whole/window APIs and
-sixteen independent lawful/window answers. The first Linux run at that revision
-plus the captured driver passes 32 Reference / 64 native observations, actual
-exit 0 with an inspected passing report. All 33 commands pass, including normal
-check/API/context; no provider is bound. Eight owned executables were retired:
-141,632 logical / 147,456 allocated bytes. See the
-[direct client guide](surface/tests/algorithms/crc32/direct/README.md).
+The existing group command now admits provider-free normal builtin Bytes/view
+and Words/view graphs, including selected scalar entries. Whole-graph mutable,
+host, provider, owner and operation exclusions remain. Per-entry APIs and four
+captured scalar-only plans/products are unchanged. Frozen inputs: `627380c30`; implementation: `62b7b96ce`.
+See the [group guide](surface/tests/export-groups/views/README.md).
 
-The two historical scripted provider refusals remain solely with the original
-client and are not new passes. No compiler/Core/ABI/edition change or fresh
-numerical oracle was needed. Root owns Source/Linux; Jeff owns the independent
-Core/platform/code-shape comparison. Next publish the focused receiver/result
-and retain exact raw evidence. No runtime/HEAD guard or owner pause remains.
+Twenty-one Source methods pass normally and with optimized Python. The corrected
+actual runtime exits 0: 74 commands, 60 Reference / 120 native observations,
+including 32/64 reused CRC observations. The first consumer used an invalid C
+worker prefix and exited 1 after seven Reference / zero native; only consumer
+names were corrected. Both attempts remain distinct. Producing base `ef26553f4`
+plus captured tool/test files is not clean-commit provenance. Twelve executables
+were retired: 214,544 logical / 221,184 allocated bytes. No Rust outputs.
+
+Paired D147/C158 records existing Core named roots and packaging; no Core source,
+ABI or reviewed-lock change. No constant-sharing, size/performance, native theorem
+or whole-agent 2x claim follows. Root publishes this focused feature and retains
+its raw receipts next. No qualification/HEAD guard or owner pause remains.
 
 ## Delivered checkpoint
 
@@ -29,9 +34,8 @@ and retain exact raw evidence. No runtime/HEAD guard or owner pause remains.
 24 Core products are exact. Focused 13 tests normal/-O, 117 adjacent and 81 unit
 tests pass. Corrected normal tools pass 30 CLI / 56 commands with 20 successful
 declaration-host requests; one exact edited 1/1 and two separately informed
-index cases (4/4) pass. Initial harness failures remain separate. Linux evidence
-retention is owned by Codex-Byte-Projections; Darwin evidence is independently
-retained at `973291c51`. No original-32 rerun, compiler repair or rollback claim.
+index cases (4/4) pass. Initial harness failures remain separate. Linux retention is complete at `df15c15bf` (586 files, restored and inspected);
+Darwin evidence is independently retained at `973291c51`. No original-32 rerun, compiler repair or rollback claim.
 
 Earlier #375–377 evidence remains linked from the owning guides and
 [surface/history/README.md](surface/history/README.md). Preserve original pins
@@ -40,7 +44,7 @@ and negative costs; do not treat completed slices as unfinished prerequisites.
 ## Ownership, coordination and recovery
 
 Root Shahzad/Codex owns the next Surface slice, paired specs and recovery files.
-Codex-Byte-Projections currently curates #378 Linux evidence only, with an
+Codex-CRC-Linux-Retention currently curates #379 Linux evidence only, with an
 explicit catalog landing window. No shared qualification guard remains. Core primarily belongs to Jeff;
 small necessary integration fixes are authorized, with overlap coordination.
 
