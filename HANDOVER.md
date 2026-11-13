@@ -36,8 +36,11 @@ rechecks complete original/Linked authority without requiring count loops.
 - Cleanup: all 36 owned native outputs retired, 600,880 logical bytes. No Rust
   builds; shared active Core Lean cache remains for current consumers.
 
-Next publish the feature, then normal static-declaration/API/context/edit tools
-and selected receipt retention. No runtime guard is active. The working receipts
+Implementation `c36a4874d` and normal tools at `198d48473` pass four histories /
+13 CLI calls without post-edit runtime. All 358 release members freshly restore
+with exact bytes/modes/digests and optimized saved inspection. Next review/freeze
+provider-only readonly Words windows using existing local span.open/drop; Source
+helper windows remain a later slice. No runtime guard is active. The working receipts
 are `/tmp/vive-mutable-byte-forwarding-1113`; preserve all first failures. A restart
 must not rerun completed native campaigns just to recreate progress output.
 

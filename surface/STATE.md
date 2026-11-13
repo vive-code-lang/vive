@@ -21,8 +21,11 @@ reuses, not new independent holdouts. All 36 owned outputs were retired: 600,880
 logical bytes. Corrected affected tests pass 25 methods normal/-O; Root's 72
 adjacent methods and 81 units pass normally. Native tools remain captured.
 
-Next publish the feature, then run the frozen normal-tool histories and retain
-selected receipts. No runtime guard or build is active. Original raw receipts
+Published implementation `c36a4874d` and normal tools at `198d48473` pass four
+histories / 13 CLI calls, with no post-edit runtime. [Evidence](tests/libraries/mutable-byte-forwarding/EVIDENCE.md)
+restores 358 verified members, including the Source correction. Next freeze
+provider-only readonly Words windows using existing span.open/drop adapters;
+Source helper windows remain a separate slice. No runtime guard or build is active. Original raw receipts
 are under `/tmp/vive-mutable-byte-forwarding-1113`; do not overwrite failed runs.
 
 **Source-test erratum:** the prior #369 eight-method pass report was incorrect;

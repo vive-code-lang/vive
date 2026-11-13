@@ -49,6 +49,7 @@ observations. All other old refusals remain.
 Runtime receipts hold `3e8b07870` plus the retained three-file compiler patch,
 not clean-commit provenance. No Core build/source/ABI/review-lock change or new
 native optimizer qualification occurred. Shared active Core caches remain; no
-Rust outputs were created. Public tools, durable receipts and complete agent
-costs are separate next gates. No general module/lifetime/native theorem or
+Rust outputs were created. Public tools pass four histories / 13 CLI calls at `198d48473` without post-edit
+runtime. [Retained evidence](EVIDENCE.md) restores 358 verified members, including
+the original-scope Source correction. Complete agent costs remain a separate gate. No general module/lifetime/native theorem or
 performance/deployment win follows from shorter declarations.

@@ -1,0 +1,2153 @@
+{
+  "format": "vive-evidence-cache-inventory/1",
+  "files": [
+    {
+      "path": "LICENSE",
+      "bytes": 12433,
+      "mode": "0644",
+      "sha256": "646598d318eadfb0e876f84230d1a653dc4ca4a16ea9656980ac4e9ed87cc355"
+    },
+    {
+      "path": "NOTICE",
+      "bytes": 859,
+      "mode": "0644",
+      "sha256": "843efcbeb2911b9b12bed8128f498160a6fcac7aaa9ca8020fc91634ace33bbb"
+    },
+    {
+      "path": "PROVENANCE.json",
+      "bytes": 1226,
+      "mode": "0644",
+      "sha256": "d19965a3c19d8efadbf89af3ff95eb5c918345d32533016e6a58bb1e7a07959c"
+    },
+    {
+      "path": "inputs/ADOPTION.json",
+      "bytes": 4598,
+      "mode": "0644",
+      "sha256": "45e64b79e122e8e693a59f58383377f24bc13803af2a1ef9f03fad67e58c3ca5"
+    },
+    {
+      "path": "inputs/CASES.json",
+      "bytes": 21903,
+      "mode": "0644",
+      "sha256": "1a97f6b2411be855345aaddbe83566e6c2af74377fb41f899ac7e08d0a09827c"
+    },
+    {
+      "path": "inputs/CONTRACT.md",
+      "bytes": 2679,
+      "mode": "0644",
+      "sha256": "172e6c7e5db8f0b4e6cb5efc924b6d1e80cdccca3dae2714c5098bc82317bb91"
+    },
+    {
+      "path": "inputs/DIAGNOSTICS.md",
+      "bytes": 2050,
+      "mode": "0644",
+      "sha256": "66be30e0a322cb1b1ada9d6bb4f9841eae3d2210a07d6d9fd40e530a60fc068e"
+    },
+    {
+      "path": "inputs/INPUTS.md",
+      "bytes": 1657,
+      "mode": "0644",
+      "sha256": "26acb8a2710b327e33eae9c34d4f1f39f55faa45b4df84e76d26fb002b562c2d"
+    },
+    {
+      "path": "inputs/byte_reborrow.vive",
+      "bytes": 2054,
+      "mode": "0644",
+      "sha256": "f0f72fc64c68649f977eab0648d151ce573528f41b04277716e089c06d1fad23"
+    },
+    {
+      "path": "inputs/current-forwarding-receiver.py",
+      "bytes": 12150,
+      "mode": "0644",
+      "sha256": "2f5c59144952ee915ee8d225c0005c8eeef2166b27905000c45de28283b77db5"
+    },
+    {
+      "path": "inputs/current-module-receiver.py",
+      "bytes": 12156,
+      "mode": "0644",
+      "sha256": "f51350087a286b9e3bed6bec17379c6f92043caac1ceaa985b323baa4d0b82e5"
+    },
+    {
+      "path": "inputs/explicit.vive",
+      "bytes": 1136,
+      "mode": "0644",
+      "sha256": "17582c471f99db610b6d6543684e097047d432d56852d3d56adff4e404c472d7"
+    },
+    {
+      "path": "inputs/provider.vive",
+      "bytes": 416,
+      "mode": "0644",
+      "sha256": "4d786b0014c7ce22468270feb4ab202af4b75aea653c087bdd42b1eb976b0771"
+    },
+    {
+      "path": "inputs/source.vive",
+      "bytes": 281,
+      "mode": "0644",
+      "sha256": "fe29e7d155f80edabf16294d871a4774d5522e9c9f3ba4f8fc329b8adf894739"
+    },
+    {
+      "path": "public-tools/CASES.json",
+      "bytes": 2945,
+      "mode": "0644",
+      "sha256": "f353a63b606a84d36542a2c21b131347b989269792ae962a25c2f67d4b311fc5"
+    },
+    {
+      "path": "public-tools/body.txt",
+      "bytes": 35,
+      "mode": "0644",
+      "sha256": "5dcbe05feeadfb83082a6f4df9fd12a3dbcd3739db13e98a8ba8efd5f1513ded"
+    },
+    {
+      "path": "public-tools/parent-CASES.json",
+      "bytes": 21903,
+      "mode": "0644",
+      "sha256": "1a97f6b2411be855345aaddbe83566e6c2af74377fb41f899ac7e08d0a09827c"
+    },
+    {
+      "path": "public-tools/producer.py",
+      "bytes": 7903,
+      "mode": "0644",
+      "sha256": "2068c8c2f5d5b96df4157005d7f8fb4315c7b36390e897c8169c9d874aadd561"
+    },
+    {
+      "path": "public-tools/report.json",
+      "bytes": 32941,
+      "mode": "0644",
+      "sha256": "39e355c11627f29e98e9e73cba30791dc79afe04c893a73a47a04a6d91ac800a"
+    },
+    {
+      "path": "public-tools/work/mutable-byte-forwarding/byte_reborrow.vive",
+      "bytes": 1916,
+      "mode": "0644",
+      "sha256": "365b8079978fce7288b11f8e467730de24b2016d793c4b3858a0d52965854dac"
+    },
+    {
+      "path": "public-tools/work/mutable-byte-forwarding/provider.vive",
+      "bytes": 416,
+      "mode": "0644",
+      "sha256": "4d786b0014c7ce22468270feb4ab202af4b75aea653c087bdd42b1eb976b0771"
+    },
+    {
+      "path": "public-tools/work/mutable-byte-forwarding/source.vive",
+      "bytes": 281,
+      "mode": "0644",
+      "sha256": "fe29e7d155f80edabf16294d871a4774d5522e9c9f3ba4f8fc329b8adf894739"
+    },
+    {
+      "path": "public-tools/work/mutable-bytes/provider.vive",
+      "bytes": 916,
+      "mode": "0644",
+      "sha256": "7e98b4c71473406358b09c563670181a267f04add83d5bc7e4cff448818dc302"
+    },
+    {
+      "path": "review_saved.py",
+      "bytes": 3194,
+      "mode": "0644",
+      "sha256": "84172ee06e395d8dc3e1279c99c01cce72bbabd786bd149e5a00dd2a643f7622"
+    },
+    {
+      "path": "runtime/Observe.lean",
+      "bytes": 1414,
+      "mode": "0644",
+      "sha256": "6a45983002c782411eaf29abcc8b3265630d65d6e6856dd3c26792bda9acb931"
+    },
+    {
+      "path": "runtime/adjacent-reviewed.stderr",
+      "bytes": 98,
+      "mode": "0644",
+      "sha256": "954a4ab4dbefa747d540e3d29a2752cf298ba9f0910593fad63793e80cf5114c"
+    },
+    {
+      "path": "runtime/adjacent-reviewed.stdout",
+      "bytes": 0,
+      "mode": "0644",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "runtime/adjacent.stderr",
+      "bytes": 770,
+      "mode": "0644",
+      "sha256": "7463ce5eb4318afefbf3165609d8b6a44bdabfed7dd9712b20afb5755d282fef"
+    },
+    {
+      "path": "runtime/adjacent.stdout",
+      "bytes": 0,
+      "mode": "0644",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "runtime/backend.py",
+      "bytes": 6658,
+      "mode": "0644",
+      "sha256": "fea0522d2f26e96d419d5bce6d76ff0da7dd096d13afd02cbeac6ccdf50a0ddf"
+    },
+    {
+      "path": "runtime/corrected-combined.stderr",
+      "bytes": 98,
+      "mode": "0644",
+      "sha256": "a29215458267b1fdcd857bcab695b7cff4e5795dcafadf2d4a003466db52aefe"
+    },
+    {
+      "path": "runtime/corrected-combined.stdout",
+      "bytes": 0,
+      "mode": "0644",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "runtime/explicit-seeded-report.json",
+      "bytes": 42617,
+      "mode": "0644",
+      "sha256": "1e908694581683df6d7d2dbba9fa15d93ef181a08e20103d04d63680184197c9"
+    },
+    {
+      "path": "runtime/prior-module-tests.stderr",
+      "bytes": 2342,
+      "mode": "0644",
+      "sha256": "59bf6be10425f03c47bcb79870a457e1e43a289c80dd43941caa35df8d2b6b52"
+    },
+    {
+      "path": "runtime/prior-module-tests.stdout",
+      "bytes": 0,
+      "mode": "0644",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "runtime/producer.py",
+      "bytes": 6376,
+      "mode": "0644",
+      "sha256": "ff760a4a0902fd2bf69ddab6227a281180cdf91924b6b1cd522ff0c6e9ea36bc"
+    },
+    {
+      "path": "runtime/reused-core-report.json",
+      "bytes": 64600,
+      "mode": "0644",
+      "sha256": "f5d1a0562742b6fcdf6848434fb7b7ba8854e5acd2e0aad9d231ce0da112676d"
+    },
+    {
+      "path": "runtime/source-counts.json",
+      "bytes": 831,
+      "mode": "0644",
+      "sha256": "83e2a403526ddfe19a9595124cd183cf9f2aaf853057b88a0cee045a30ac06e7"
+    },
+    {
+      "path": "runtime/source-explicit-seeded/CASES.json",
+      "bytes": 21903,
+      "mode": "0644",
+      "sha256": "1a97f6b2411be855345aaddbe83566e6c2af74377fb41f899ac7e08d0a09827c"
+    },
+    {
+      "path": "runtime/source-explicit-seeded/Observe.lean",
+      "bytes": 1414,
+      "mode": "0644",
+      "sha256": "6a45983002c782411eaf29abcc8b3265630d65d6e6856dd3c26792bda9acb931"
+    },
+    {
+      "path": "runtime/source-explicit-seeded/backend.py",
+      "bytes": 6658,
+      "mode": "0644",
+      "sha256": "fea0522d2f26e96d419d5bce6d76ff0da7dd096d13afd02cbeac6ccdf50a0ddf"
+    },
+    {
+      "path": "runtime/source-explicit-seeded/inline-seeded-0/api.json",
+      "bytes": 715,
+      "mode": "0644",
+      "sha256": "b6510a39c7c303651d92a2501a2c407af643a50fa0952dadba6c1c970bb75a0d"
+    },
+    {
+      "path": "runtime/source-explicit-seeded/inline-seeded-0/fixture/mutable-byte-forwarding/ADOPTION.json",
+      "bytes": 1750,
+      "mode": "0644",
+      "sha256": "75c56b76a039af6e04af131e4d1bf0ebc35a0c2664c4a45178fa3b04c6733000"
+    },
+    {
+      "path": "runtime/source-explicit-seeded/inline-seeded-0/fixture/mutable-byte-forwarding/CASES.json",
+      "bytes": 21903,
+      "mode": "0644",
+      "sha256": "1a97f6b2411be855345aaddbe83566e6c2af74377fb41f899ac7e08d0a09827c"
+    },
+    {
+      "path": "runtime/source-explicit-seeded/inline-seeded-0/fixture/mutable-byte-forwarding/CONTRACT.md",
+      "bytes": 2679,
+      "mode": "0644",
+      "sha256": "172e6c7e5db8f0b4e6cb5efc924b6d1e80cdccca3dae2714c5098bc82317bb91"
+    },
+    {
+      "path": "runtime/source-explicit-seeded/inline-seeded-0/fixture/mutable-byte-forwarding/DIAGNOSTICS.md",
+      "bytes": 1470,
+      "mode": "0644",
+      "sha256": "da707d712c9e942641238204f25e2804cf2649463049b5747179bbb305adb2aa"
+    },
+    {
+      "path": "runtime/source-explicit-seeded/inline-seeded-0/fixture/mutable-byte-forwarding/INPUTS.md",
+      "bytes": 1657,
+      "mode": "0644",
+      "sha256": "26acb8a2710b327e33eae9c34d4f1f39f55faa45b4df84e76d26fb002b562c2d"
+    },
+    {
+      "path": "runtime/source-explicit-seeded/inline-seeded-0/fixture/mutable-byte-forwarding/byte_reborrow.vive",
+      "bytes": 2054,
+      "mode": "0644",
+      "sha256": "f0f72fc64c68649f977eab0648d151ce573528f41b04277716e089c06d1fad23"
+    },
+    {
+      "path": "runtime/source-explicit-seeded/inline-seeded-0/fixture/mutable-byte-forwarding/explicit.vive",
+      "bytes": 1136,
+      "mode": "0644",
+      "sha256": "17582c471f99db610b6d6543684e097047d432d56852d3d56adff4e404c472d7"
+    },
+    {
+      "path": "runtime/source-explicit-seeded/inline-seeded-0/fixture/mutable-byte-forwarding/provider.vive",
+      "bytes": 416,
+      "mode": "0644",
+      "sha256": "4d786b0014c7ce22468270feb4ab202af4b75aea653c087bdd42b1eb976b0771"
+    },
+    {
+      "path": "runtime/source-explicit-seeded/inline-seeded-0/fixture/mutable-byte-forwarding/source.vive",
+      "bytes": 1136,
+      "mode": "0644",
+      "sha256": "17582c471f99db610b6d6543684e097047d432d56852d3d56adff4e404c472d7"
+    },
+    {
+      "path": "runtime/source-explicit-seeded/inline-seeded-0/fixture/mutable-bytes/provider.vive",
+      "bytes": 916,
+      "mode": "0644",
+      "sha256": "7e98b4c71473406358b09c563670181a267f04add83d5bc7e4cff448818dc302"
+    },
+    {
+      "path": "runtime/source-explicit-seeded/inline-seeded-0/map.json",
+      "bytes": 9025,
+      "mode": "0644",
+      "sha256": "a9c2ad56bfc7d5a4cd701f02e431ce36d17f4a6935456ef428fc8598c19b2efc"
+    },
+    {
+      "path": "runtime/source-explicit-seeded/inline-seeded-0/observations/generated.c",
+      "bytes": 8464,
+      "mode": "0644",
+      "sha256": "723d6282aa3e6b1f905219362b8370e01b03b377314390b87ee28c80b2163ff0"
+    },
+    {
+      "path": "runtime/source-explicit-seeded/inline-seeded-0/observations/inputs.json",
+      "bytes": 68,
+      "mode": "0644",
+      "sha256": "a502ec68cee02845f8f02456c2c4b4adc4c45b219bd92e2bd2d56e7145f66279"
+    },
+    {
+      "path": "runtime/source-explicit-seeded/inline-seeded-0/observations/observer.c",
+      "bytes": 514,
+      "mode": "0644",
+      "sha256": "b24b0add97b4a79986200992529083c2da41becac8467894334fd4fea309b60e"
+    },
+    {
+      "path": "runtime/source-explicit-seeded/inline-seeded-0/program.vive",
+      "bytes": 3474,
+      "mode": "0644",
+      "sha256": "8ac3f104f86dfa03193cb39cebb4f798c7724f10f9d720f5e48b90132f38ca05"
+    },
+    {
+      "path": "runtime/source-explicit-seeded/inline-seeded-0/provider-snapshot.json",
+      "bytes": 6808,
+      "mode": "0644",
+      "sha256": "ff341bf6182e514da463f38b04c6d56cf5162a5edcd2396dd4569adb1aae76c6"
+    },
+    {
+      "path": "runtime/source-explicit-seeded/producer.py",
+      "bytes": 6376,
+      "mode": "0644",
+      "sha256": "ff760a4a0902fd2bf69ddab6227a281180cdf91924b6b1cd522ff0c6e9ea36bc"
+    },
+    {
+      "path": "runtime/source-explicit-seeded/shared-seeded-0/api.json",
+      "bytes": 715,
+      "mode": "0644",
+      "sha256": "b6510a39c7c303651d92a2501a2c407af643a50fa0952dadba6c1c970bb75a0d"
+    },
+    {
+      "path": "runtime/source-explicit-seeded/shared-seeded-0/fixture/mutable-byte-forwarding/ADOPTION.json",
+      "bytes": 1750,
+      "mode": "0644",
+      "sha256": "75c56b76a039af6e04af131e4d1bf0ebc35a0c2664c4a45178fa3b04c6733000"
+    },
+    {
+      "path": "runtime/source-explicit-seeded/shared-seeded-0/fixture/mutable-byte-forwarding/CASES.json",
+      "bytes": 21903,
+      "mode": "0644",
+      "sha256": "1a97f6b2411be855345aaddbe83566e6c2af74377fb41f899ac7e08d0a09827c"
+    },
+    {
+      "path": "runtime/source-explicit-seeded/shared-seeded-0/fixture/mutable-byte-forwarding/CONTRACT.md",
+      "bytes": 2679,
+      "mode": "0644",
+      "sha256": "172e6c7e5db8f0b4e6cb5efc924b6d1e80cdccca3dae2714c5098bc82317bb91"
+    },
+    {
+      "path": "runtime/source-explicit-seeded/shared-seeded-0/fixture/mutable-byte-forwarding/DIAGNOSTICS.md",
+      "bytes": 1470,
+      "mode": "0644",
+      "sha256": "da707d712c9e942641238204f25e2804cf2649463049b5747179bbb305adb2aa"
+    },
+    {
+      "path": "runtime/source-explicit-seeded/shared-seeded-0/fixture/mutable-byte-forwarding/INPUTS.md",
+      "bytes": 1657,
+      "mode": "0644",
+      "sha256": "26acb8a2710b327e33eae9c34d4f1f39f55faa45b4df84e76d26fb002b562c2d"
+    },
+    {
+      "path": "runtime/source-explicit-seeded/shared-seeded-0/fixture/mutable-byte-forwarding/byte_reborrow.vive",
+      "bytes": 2054,
+      "mode": "0644",
+      "sha256": "f0f72fc64c68649f977eab0648d151ce573528f41b04277716e089c06d1fad23"
+    },
+    {
+      "path": "runtime/source-explicit-seeded/shared-seeded-0/fixture/mutable-byte-forwarding/explicit.vive",
+      "bytes": 1136,
+      "mode": "0644",
+      "sha256": "17582c471f99db610b6d6543684e097047d432d56852d3d56adff4e404c472d7"
+    },
+    {
+      "path": "runtime/source-explicit-seeded/shared-seeded-0/fixture/mutable-byte-forwarding/provider.vive",
+      "bytes": 416,
+      "mode": "0644",
+      "sha256": "4d786b0014c7ce22468270feb4ab202af4b75aea653c087bdd42b1eb976b0771"
+    },
+    {
+      "path": "runtime/source-explicit-seeded/shared-seeded-0/fixture/mutable-byte-forwarding/source.vive",
+      "bytes": 1136,
+      "mode": "0644",
+      "sha256": "17582c471f99db610b6d6543684e097047d432d56852d3d56adff4e404c472d7"
+    },
+    {
+      "path": "runtime/source-explicit-seeded/shared-seeded-0/fixture/mutable-bytes/provider.vive",
+      "bytes": 916,
+      "mode": "0644",
+      "sha256": "7e98b4c71473406358b09c563670181a267f04add83d5bc7e4cff448818dc302"
+    },
+    {
+      "path": "runtime/source-explicit-seeded/shared-seeded-0/map.json",
+      "bytes": 9025,
+      "mode": "0644",
+      "sha256": "a9c2ad56bfc7d5a4cd701f02e431ce36d17f4a6935456ef428fc8598c19b2efc"
+    },
+    {
+      "path": "runtime/source-explicit-seeded/shared-seeded-0/observations/generated.c",
+      "bytes": 8464,
+      "mode": "0644",
+      "sha256": "723d6282aa3e6b1f905219362b8370e01b03b377314390b87ee28c80b2163ff0"
+    },
+    {
+      "path": "runtime/source-explicit-seeded/shared-seeded-0/observations/inputs.json",
+      "bytes": 68,
+      "mode": "0644",
+      "sha256": "a502ec68cee02845f8f02456c2c4b4adc4c45b219bd92e2bd2d56e7145f66279"
+    },
+    {
+      "path": "runtime/source-explicit-seeded/shared-seeded-0/observations/observer.c",
+      "bytes": 514,
+      "mode": "0644",
+      "sha256": "b24b0add97b4a79986200992529083c2da41becac8467894334fd4fea309b60e"
+    },
+    {
+      "path": "runtime/source-explicit-seeded/shared-seeded-0/program.vive",
+      "bytes": 3474,
+      "mode": "0644",
+      "sha256": "8ac3f104f86dfa03193cb39cebb4f798c7724f10f9d720f5e48b90132f38ca05"
+    },
+    {
+      "path": "runtime/source-explicit-seeded/shared-seeded-0/provider-snapshot.json",
+      "bytes": 6808,
+      "mode": "0644",
+      "sha256": "cd63a54da12bbab3a045f2a788c28d8f24a0b17395bf3c4e9228e323549c8fc0"
+    },
+    {
+      "path": "runtime/source-first.stderr",
+      "bytes": 2385,
+      "mode": "0644",
+      "sha256": "072859a3cd9336dab8bbd61e157ee54e3beed5d8612a04723e689f3a8813664b"
+    },
+    {
+      "path": "runtime/source-first.stdout",
+      "bytes": 0,
+      "mode": "0644",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "runtime/source-static/CASES.json",
+      "bytes": 21903,
+      "mode": "0644",
+      "sha256": "1a97f6b2411be855345aaddbe83566e6c2af74377fb41f899ac7e08d0a09827c"
+    },
+    {
+      "path": "runtime/source-static/Observe.lean",
+      "bytes": 1414,
+      "mode": "0644",
+      "sha256": "6a45983002c782411eaf29abcc8b3265630d65d6e6856dd3c26792bda9acb931"
+    },
+    {
+      "path": "runtime/source-static/backend.py",
+      "bytes": 6658,
+      "mode": "0644",
+      "sha256": "fea0522d2f26e96d419d5bce6d76ff0da7dd096d13afd02cbeac6ccdf50a0ddf"
+    },
+    {
+      "path": "runtime/source-static/inline-nested-2/api.json",
+      "bytes": 988,
+      "mode": "0644",
+      "sha256": "234645b77367527467b42ccb0fc6a355572df352f3423a0f44dc8bdc9c9ea525"
+    },
+    {
+      "path": "runtime/source-static/inline-nested-2/fixture/mutable-byte-forwarding/CASES.json",
+      "bytes": 21903,
+      "mode": "0644",
+      "sha256": "1a97f6b2411be855345aaddbe83566e6c2af74377fb41f899ac7e08d0a09827c"
+    },
+    {
+      "path": "runtime/source-static/inline-nested-2/fixture/mutable-byte-forwarding/CONTRACT.md",
+      "bytes": 2679,
+      "mode": "0644",
+      "sha256": "172e6c7e5db8f0b4e6cb5efc924b6d1e80cdccca3dae2714c5098bc82317bb91"
+    },
+    {
+      "path": "runtime/source-static/inline-nested-2/fixture/mutable-byte-forwarding/INPUTS.md",
+      "bytes": 1657,
+      "mode": "0644",
+      "sha256": "26acb8a2710b327e33eae9c34d4f1f39f55faa45b4df84e76d26fb002b562c2d"
+    },
+    {
+      "path": "runtime/source-static/inline-nested-2/fixture/mutable-byte-forwarding/byte_reborrow.vive",
+      "bytes": 2054,
+      "mode": "0644",
+      "sha256": "f0f72fc64c68649f977eab0648d151ce573528f41b04277716e089c06d1fad23"
+    },
+    {
+      "path": "runtime/source-static/inline-nested-2/fixture/mutable-byte-forwarding/explicit.vive",
+      "bytes": 1136,
+      "mode": "0644",
+      "sha256": "17582c471f99db610b6d6543684e097047d432d56852d3d56adff4e404c472d7"
+    },
+    {
+      "path": "runtime/source-static/inline-nested-2/fixture/mutable-byte-forwarding/provider.vive",
+      "bytes": 416,
+      "mode": "0644",
+      "sha256": "4d786b0014c7ce22468270feb4ab202af4b75aea653c087bdd42b1eb976b0771"
+    },
+    {
+      "path": "runtime/source-static/inline-nested-2/fixture/mutable-byte-forwarding/source.vive",
+      "bytes": 281,
+      "mode": "0644",
+      "sha256": "fe29e7d155f80edabf16294d871a4774d5522e9c9f3ba4f8fc329b8adf894739"
+    },
+    {
+      "path": "runtime/source-static/inline-nested-2/fixture/mutable-bytes/provider.vive",
+      "bytes": 916,
+      "mode": "0644",
+      "sha256": "7e98b4c71473406358b09c563670181a267f04add83d5bc7e4cff448818dc302"
+    },
+    {
+      "path": "runtime/source-static/inline-nested-2/map.json",
+      "bytes": 11745,
+      "mode": "0644",
+      "sha256": "e7e7289ae39284fa0e591a9a41701b8e39ee0ed16cede9e8f45a74e505fe8e9d"
+    },
+    {
+      "path": "runtime/source-static/inline-nested-2/observations/generated.c",
+      "bytes": 11499,
+      "mode": "0644",
+      "sha256": "8ff52d48770cb70a2d5fe168bd2fa73b57a61fe791d76580ddc62e1786b31f63"
+    },
+    {
+      "path": "runtime/source-static/inline-nested-2/observations/inputs.json",
+      "bytes": 94,
+      "mode": "0644",
+      "sha256": "030514c10c676e405e6ac2ed5d66b1d1c71a7745c9a8fdddebf6fd9b3c16b2cb"
+    },
+    {
+      "path": "runtime/source-static/inline-nested-2/observations/observer.c",
+      "bytes": 577,
+      "mode": "0644",
+      "sha256": "d00ea775a9a1411082a875a4eb8cb271e9abfc5f31fed28a6d4317f097be23c4"
+    },
+    {
+      "path": "runtime/source-static/inline-nested-2/program.vive",
+      "bytes": 4881,
+      "mode": "0644",
+      "sha256": "9a6ed3ceceb1cd91c050e3f400150adeaaa22a44946aa4200f1b2c985efdb1f9"
+    },
+    {
+      "path": "runtime/source-static/inline-nested-2/provider-snapshot.json",
+      "bytes": 6781,
+      "mode": "0644",
+      "sha256": "f8ed8725b7da34470e9a6af8b182d852561599f63caf908ecc2cc911ac41243c"
+    },
+    {
+      "path": "runtime/source-static/inline-nullary-5/api.json",
+      "bytes": 633,
+      "mode": "0644",
+      "sha256": "4e50bc08b521da8e717ad9160ad3fec11484c02685175eb3e059dd43f7e19a26"
+    },
+    {
+      "path": "runtime/source-static/inline-nullary-5/fixture/mutable-byte-forwarding/CASES.json",
+      "bytes": 21903,
+      "mode": "0644",
+      "sha256": "1a97f6b2411be855345aaddbe83566e6c2af74377fb41f899ac7e08d0a09827c"
+    },
+    {
+      "path": "runtime/source-static/inline-nullary-5/fixture/mutable-byte-forwarding/CONTRACT.md",
+      "bytes": 2679,
+      "mode": "0644",
+      "sha256": "172e6c7e5db8f0b4e6cb5efc924b6d1e80cdccca3dae2714c5098bc82317bb91"
+    },
+    {
+      "path": "runtime/source-static/inline-nullary-5/fixture/mutable-byte-forwarding/INPUTS.md",
+      "bytes": 1657,
+      "mode": "0644",
+      "sha256": "26acb8a2710b327e33eae9c34d4f1f39f55faa45b4df84e76d26fb002b562c2d"
+    },
+    {
+      "path": "runtime/source-static/inline-nullary-5/fixture/mutable-byte-forwarding/byte_reborrow.vive",
+      "bytes": 2054,
+      "mode": "0644",
+      "sha256": "f0f72fc64c68649f977eab0648d151ce573528f41b04277716e089c06d1fad23"
+    },
+    {
+      "path": "runtime/source-static/inline-nullary-5/fixture/mutable-byte-forwarding/explicit.vive",
+      "bytes": 1136,
+      "mode": "0644",
+      "sha256": "17582c471f99db610b6d6543684e097047d432d56852d3d56adff4e404c472d7"
+    },
+    {
+      "path": "runtime/source-static/inline-nullary-5/fixture/mutable-byte-forwarding/provider.vive",
+      "bytes": 416,
+      "mode": "0644",
+      "sha256": "4d786b0014c7ce22468270feb4ab202af4b75aea653c087bdd42b1eb976b0771"
+    },
+    {
+      "path": "runtime/source-static/inline-nullary-5/fixture/mutable-byte-forwarding/source.vive",
+      "bytes": 281,
+      "mode": "0644",
+      "sha256": "fe29e7d155f80edabf16294d871a4774d5522e9c9f3ba4f8fc329b8adf894739"
+    },
+    {
+      "path": "runtime/source-static/inline-nullary-5/fixture/mutable-bytes/provider.vive",
+      "bytes": 916,
+      "mode": "0644",
+      "sha256": "7e98b4c71473406358b09c563670181a267f04add83d5bc7e4cff448818dc302"
+    },
+    {
+      "path": "runtime/source-static/inline-nullary-5/map.json",
+      "bytes": 2465,
+      "mode": "0644",
+      "sha256": "33689dad841dac6b4f6239b635b18a5a101bf2f08b7088c5f2fe10853f03adf4"
+    },
+    {
+      "path": "runtime/source-static/inline-nullary-5/observations/generated.c",
+      "bytes": 2486,
+      "mode": "0644",
+      "sha256": "8d84b998bb43813436ae90a16fffe340b288c45aa189b67e638a893dc49126b5"
+    },
+    {
+      "path": "runtime/source-static/inline-nullary-5/observations/host-ranges.c",
+      "bytes": 425,
+      "mode": "0644",
+      "sha256": "1da57f51acbc9ca7c8c07c48f42ab43147c729f934c6dd90a5a9bf3477921a45"
+    },
+    {
+      "path": "runtime/source-static/inline-nullary-5/observations/inputs.json",
+      "bytes": 141,
+      "mode": "0644",
+      "sha256": "1500414de20506305d1f48b1d8ae835009a1931bcbd14fd35c7e0c35620f7df9"
+    },
+    {
+      "path": "runtime/source-static/inline-nullary-5/observations/observer.c",
+      "bytes": 773,
+      "mode": "0644",
+      "sha256": "3568fb6889959fa89dcad626daae00a641ceeb0c568b0e9cbeee6dc78e5a212f"
+    },
+    {
+      "path": "runtime/source-static/inline-nullary-5/program.vive",
+      "bytes": 754,
+      "mode": "0644",
+      "sha256": "0b8e58f94eedde5dacf56ed923f8d407efcc0ffc629fc648bebfe0e99c90068a"
+    },
+    {
+      "path": "runtime/source-static/inline-nullary-5/provider-snapshot.json",
+      "bytes": 6784,
+      "mode": "0644",
+      "sha256": "47846e94db0d585d24df321cb7f38a4d86bfb93de372ad5ae32fee4dd2665c14"
+    },
+    {
+      "path": "runtime/source-static/inline-ordered-4/api.json",
+      "bytes": 1049,
+      "mode": "0644",
+      "sha256": "0ce40077ca42f45b017db04f1106c1ab2f8708d7eb1dcf8de8bb3387af4b4f6b"
+    },
+    {
+      "path": "runtime/source-static/inline-ordered-4/fixture/mutable-byte-forwarding/CASES.json",
+      "bytes": 21903,
+      "mode": "0644",
+      "sha256": "1a97f6b2411be855345aaddbe83566e6c2af74377fb41f899ac7e08d0a09827c"
+    },
+    {
+      "path": "runtime/source-static/inline-ordered-4/fixture/mutable-byte-forwarding/CONTRACT.md",
+      "bytes": 2679,
+      "mode": "0644",
+      "sha256": "172e6c7e5db8f0b4e6cb5efc924b6d1e80cdccca3dae2714c5098bc82317bb91"
+    },
+    {
+      "path": "runtime/source-static/inline-ordered-4/fixture/mutable-byte-forwarding/INPUTS.md",
+      "bytes": 1657,
+      "mode": "0644",
+      "sha256": "26acb8a2710b327e33eae9c34d4f1f39f55faa45b4df84e76d26fb002b562c2d"
+    },
+    {
+      "path": "runtime/source-static/inline-ordered-4/fixture/mutable-byte-forwarding/byte_reborrow.vive",
+      "bytes": 2054,
+      "mode": "0644",
+      "sha256": "f0f72fc64c68649f977eab0648d151ce573528f41b04277716e089c06d1fad23"
+    },
+    {
+      "path": "runtime/source-static/inline-ordered-4/fixture/mutable-byte-forwarding/explicit.vive",
+      "bytes": 1136,
+      "mode": "0644",
+      "sha256": "17582c471f99db610b6d6543684e097047d432d56852d3d56adff4e404c472d7"
+    },
+    {
+      "path": "runtime/source-static/inline-ordered-4/fixture/mutable-byte-forwarding/provider.vive",
+      "bytes": 416,
+      "mode": "0644",
+      "sha256": "4d786b0014c7ce22468270feb4ab202af4b75aea653c087bdd42b1eb976b0771"
+    },
+    {
+      "path": "runtime/source-static/inline-ordered-4/fixture/mutable-byte-forwarding/source.vive",
+      "bytes": 281,
+      "mode": "0644",
+      "sha256": "fe29e7d155f80edabf16294d871a4774d5522e9c9f3ba4f8fc329b8adf894739"
+    },
+    {
+      "path": "runtime/source-static/inline-ordered-4/fixture/mutable-bytes/provider.vive",
+      "bytes": 916,
+      "mode": "0644",
+      "sha256": "7e98b4c71473406358b09c563670181a267f04add83d5bc7e4cff448818dc302"
+    },
+    {
+      "path": "runtime/source-static/inline-ordered-4/map.json",
+      "bytes": 11034,
+      "mode": "0644",
+      "sha256": "ff2b681c9926ad2ec117ada1e75e745ec34a1caa62764283c3914770d3c80f91"
+    },
+    {
+      "path": "runtime/source-static/inline-ordered-4/observations/generated.c",
+      "bytes": 11365,
+      "mode": "0644",
+      "sha256": "9f38d8acb79ad8d2eb2e683a5bac151ec1018c9ced3c3f86e2e7a23b55e72ae1"
+    },
+    {
+      "path": "runtime/source-static/inline-ordered-4/observations/inputs.json",
+      "bytes": 272,
+      "mode": "0644",
+      "sha256": "7d149339671606add79a7d9bde465bfd5ad842185adfe57a45c8636b5de02f52"
+    },
+    {
+      "path": "runtime/source-static/inline-ordered-4/observations/observer.c",
+      "bytes": 1183,
+      "mode": "0644",
+      "sha256": "70152a30794ce3dd21728df8112d2b872417a641cf10e77ca3f0734a3b71ecff"
+    },
+    {
+      "path": "runtime/source-static/inline-ordered-4/program.vive",
+      "bytes": 4912,
+      "mode": "0644",
+      "sha256": "57cf86c7e7157e10ff215446c4715a5a59d3a90b51cba396c3e7f424dba82c2a"
+    },
+    {
+      "path": "runtime/source-static/inline-ordered-4/provider-snapshot.json",
+      "bytes": 6784,
+      "mode": "0644",
+      "sha256": "e9ad4262f884ed223a10735f0ea64c64dfd7c8191765518ca572356a55729618"
+    },
+    {
+      "path": "runtime/source-static/inline-recover-3/api.json",
+      "bytes": 923,
+      "mode": "0644",
+      "sha256": "64081de61265b83a8c9b48e302948c9f818d50c89f258fa31bd8db83b72ac646"
+    },
+    {
+      "path": "runtime/source-static/inline-recover-3/fixture/mutable-byte-forwarding/CASES.json",
+      "bytes": 21903,
+      "mode": "0644",
+      "sha256": "1a97f6b2411be855345aaddbe83566e6c2af74377fb41f899ac7e08d0a09827c"
+    },
+    {
+      "path": "runtime/source-static/inline-recover-3/fixture/mutable-byte-forwarding/CONTRACT.md",
+      "bytes": 2679,
+      "mode": "0644",
+      "sha256": "172e6c7e5db8f0b4e6cb5efc924b6d1e80cdccca3dae2714c5098bc82317bb91"
+    },
+    {
+      "path": "runtime/source-static/inline-recover-3/fixture/mutable-byte-forwarding/INPUTS.md",
+      "bytes": 1657,
+      "mode": "0644",
+      "sha256": "26acb8a2710b327e33eae9c34d4f1f39f55faa45b4df84e76d26fb002b562c2d"
+    },
+    {
+      "path": "runtime/source-static/inline-recover-3/fixture/mutable-byte-forwarding/byte_reborrow.vive",
+      "bytes": 2054,
+      "mode": "0644",
+      "sha256": "f0f72fc64c68649f977eab0648d151ce573528f41b04277716e089c06d1fad23"
+    },
+    {
+      "path": "runtime/source-static/inline-recover-3/fixture/mutable-byte-forwarding/explicit.vive",
+      "bytes": 1136,
+      "mode": "0644",
+      "sha256": "17582c471f99db610b6d6543684e097047d432d56852d3d56adff4e404c472d7"
+    },
+    {
+      "path": "runtime/source-static/inline-recover-3/fixture/mutable-byte-forwarding/provider.vive",
+      "bytes": 416,
+      "mode": "0644",
+      "sha256": "4d786b0014c7ce22468270feb4ab202af4b75aea653c087bdd42b1eb976b0771"
+    },
+    {
+      "path": "runtime/source-static/inline-recover-3/fixture/mutable-byte-forwarding/source.vive",
+      "bytes": 281,
+      "mode": "0644",
+      "sha256": "fe29e7d155f80edabf16294d871a4774d5522e9c9f3ba4f8fc329b8adf894739"
+    },
+    {
+      "path": "runtime/source-static/inline-recover-3/fixture/mutable-bytes/provider.vive",
+      "bytes": 916,
+      "mode": "0644",
+      "sha256": "7e98b4c71473406358b09c563670181a267f04add83d5bc7e4cff448818dc302"
+    },
+    {
+      "path": "runtime/source-static/inline-recover-3/map.json",
+      "bytes": 6967,
+      "mode": "0644",
+      "sha256": "68ee609c175d12231df69f531184ab48780f53af16eddd2ee64d010c9f681ac0"
+    },
+    {
+      "path": "runtime/source-static/inline-recover-3/observations/generated.c",
+      "bytes": 7532,
+      "mode": "0644",
+      "sha256": "dbe1b37ebb6fed23a25296c1a936818d5e464d23ce41d3aab40f0f1ffa9ed548"
+    },
+    {
+      "path": "runtime/source-static/inline-recover-3/observations/inputs.json",
+      "bytes": 162,
+      "mode": "0644",
+      "sha256": "767ee16b308afaf90717b08bea6d844f9cd95ab30a38dcff4088f0a6bd4be058"
+    },
+    {
+      "path": "runtime/source-static/inline-recover-3/observations/observer.c",
+      "bytes": 854,
+      "mode": "0644",
+      "sha256": "1423a414f447bd157a898675a416a543840b384e2582ebecb810347db4d5a95b"
+    },
+    {
+      "path": "runtime/source-static/inline-recover-3/program.vive",
+      "bytes": 3000,
+      "mode": "0644",
+      "sha256": "f49b16acbb5148058376a590ed854785b67970324d76719293f05c9a9ca02857"
+    },
+    {
+      "path": "runtime/source-static/inline-recover-3/provider-snapshot.json",
+      "bytes": 6784,
+      "mode": "0644",
+      "sha256": "d6f707538bcb8f20ee44365f1b613b09dfe4b39e40d73e6c5c79dc7a1fcc9303"
+    },
+    {
+      "path": "runtime/source-static/inline-seeded-6/api.json",
+      "bytes": 715,
+      "mode": "0644",
+      "sha256": "b6510a39c7c303651d92a2501a2c407af643a50fa0952dadba6c1c970bb75a0d"
+    },
+    {
+      "path": "runtime/source-static/inline-seeded-6/fixture/mutable-byte-forwarding/CASES.json",
+      "bytes": 21903,
+      "mode": "0644",
+      "sha256": "1a97f6b2411be855345aaddbe83566e6c2af74377fb41f899ac7e08d0a09827c"
+    },
+    {
+      "path": "runtime/source-static/inline-seeded-6/fixture/mutable-byte-forwarding/CONTRACT.md",
+      "bytes": 2679,
+      "mode": "0644",
+      "sha256": "172e6c7e5db8f0b4e6cb5efc924b6d1e80cdccca3dae2714c5098bc82317bb91"
+    },
+    {
+      "path": "runtime/source-static/inline-seeded-6/fixture/mutable-byte-forwarding/INPUTS.md",
+      "bytes": 1657,
+      "mode": "0644",
+      "sha256": "26acb8a2710b327e33eae9c34d4f1f39f55faa45b4df84e76d26fb002b562c2d"
+    },
+    {
+      "path": "runtime/source-static/inline-seeded-6/fixture/mutable-byte-forwarding/byte_reborrow.vive",
+      "bytes": 2054,
+      "mode": "0644",
+      "sha256": "f0f72fc64c68649f977eab0648d151ce573528f41b04277716e089c06d1fad23"
+    },
+    {
+      "path": "runtime/source-static/inline-seeded-6/fixture/mutable-byte-forwarding/explicit.vive",
+      "bytes": 1136,
+      "mode": "0644",
+      "sha256": "17582c471f99db610b6d6543684e097047d432d56852d3d56adff4e404c472d7"
+    },
+    {
+      "path": "runtime/source-static/inline-seeded-6/fixture/mutable-byte-forwarding/provider.vive",
+      "bytes": 416,
+      "mode": "0644",
+      "sha256": "4d786b0014c7ce22468270feb4ab202af4b75aea653c087bdd42b1eb976b0771"
+    },
+    {
+      "path": "runtime/source-static/inline-seeded-6/fixture/mutable-byte-forwarding/source.vive",
+      "bytes": 281,
+      "mode": "0644",
+      "sha256": "fe29e7d155f80edabf16294d871a4774d5522e9c9f3ba4f8fc329b8adf894739"
+    },
+    {
+      "path": "runtime/source-static/inline-seeded-6/fixture/mutable-bytes/provider.vive",
+      "bytes": 916,
+      "mode": "0644",
+      "sha256": "7e98b4c71473406358b09c563670181a267f04add83d5bc7e4cff448818dc302"
+    },
+    {
+      "path": "runtime/source-static/inline-seeded-6/map.json",
+      "bytes": 9022,
+      "mode": "0644",
+      "sha256": "cf3fcddbc48162e59338f7b6263cec6202683de4c13af5ab5ed97fcc354aef62"
+    },
+    {
+      "path": "runtime/source-static/inline-seeded-6/observations/generated.c",
+      "bytes": 8464,
+      "mode": "0644",
+      "sha256": "723d6282aa3e6b1f905219362b8370e01b03b377314390b87ee28c80b2163ff0"
+    },
+    {
+      "path": "runtime/source-static/inline-seeded-6/observations/inputs.json",
+      "bytes": 68,
+      "mode": "0644",
+      "sha256": "a502ec68cee02845f8f02456c2c4b4adc4c45b219bd92e2bd2d56e7145f66279"
+    },
+    {
+      "path": "runtime/source-static/inline-seeded-6/observations/observer.c",
+      "bytes": 514,
+      "mode": "0644",
+      "sha256": "b24b0add97b4a79986200992529083c2da41becac8467894334fd4fea309b60e"
+    },
+    {
+      "path": "runtime/source-static/inline-seeded-6/program.vive",
+      "bytes": 3474,
+      "mode": "0644",
+      "sha256": "8ac3f104f86dfa03193cb39cebb4f798c7724f10f9d720f5e48b90132f38ca05"
+    },
+    {
+      "path": "runtime/source-static/inline-seeded-6/provider-snapshot.json",
+      "bytes": 6781,
+      "mode": "0644",
+      "sha256": "1c0ce525784b835b94dd1698d9f850967bb1fab59e78c39a7c490d1bbe361430"
+    },
+    {
+      "path": "runtime/source-static/inline-whole-0/api.json",
+      "bytes": 782,
+      "mode": "0644",
+      "sha256": "07c1ec11ca48cc607fe47c5e4848afa0ca8ddd98b0073a5aeb6a000747268df0"
+    },
+    {
+      "path": "runtime/source-static/inline-whole-0/fixture/mutable-byte-forwarding/CASES.json",
+      "bytes": 21903,
+      "mode": "0644",
+      "sha256": "1a97f6b2411be855345aaddbe83566e6c2af74377fb41f899ac7e08d0a09827c"
+    },
+    {
+      "path": "runtime/source-static/inline-whole-0/fixture/mutable-byte-forwarding/CONTRACT.md",
+      "bytes": 2679,
+      "mode": "0644",
+      "sha256": "172e6c7e5db8f0b4e6cb5efc924b6d1e80cdccca3dae2714c5098bc82317bb91"
+    },
+    {
+      "path": "runtime/source-static/inline-whole-0/fixture/mutable-byte-forwarding/INPUTS.md",
+      "bytes": 1657,
+      "mode": "0644",
+      "sha256": "26acb8a2710b327e33eae9c34d4f1f39f55faa45b4df84e76d26fb002b562c2d"
+    },
+    {
+      "path": "runtime/source-static/inline-whole-0/fixture/mutable-byte-forwarding/byte_reborrow.vive",
+      "bytes": 2054,
+      "mode": "0644",
+      "sha256": "f0f72fc64c68649f977eab0648d151ce573528f41b04277716e089c06d1fad23"
+    },
+    {
+      "path": "runtime/source-static/inline-whole-0/fixture/mutable-byte-forwarding/explicit.vive",
+      "bytes": 1136,
+      "mode": "0644",
+      "sha256": "17582c471f99db610b6d6543684e097047d432d56852d3d56adff4e404c472d7"
+    },
+    {
+      "path": "runtime/source-static/inline-whole-0/fixture/mutable-byte-forwarding/provider.vive",
+      "bytes": 416,
+      "mode": "0644",
+      "sha256": "4d786b0014c7ce22468270feb4ab202af4b75aea653c087bdd42b1eb976b0771"
+    },
+    {
+      "path": "runtime/source-static/inline-whole-0/fixture/mutable-byte-forwarding/source.vive",
+      "bytes": 281,
+      "mode": "0644",
+      "sha256": "fe29e7d155f80edabf16294d871a4774d5522e9c9f3ba4f8fc329b8adf894739"
+    },
+    {
+      "path": "runtime/source-static/inline-whole-0/fixture/mutable-bytes/provider.vive",
+      "bytes": 916,
+      "mode": "0644",
+      "sha256": "7e98b4c71473406358b09c563670181a267f04add83d5bc7e4cff448818dc302"
+    },
+    {
+      "path": "runtime/source-static/inline-whole-0/map.json",
+      "bytes": 9195,
+      "mode": "0644",
+      "sha256": "38fea0481df3f8486f98b8d122561adfdd6429bf1f312625c293c6664146934f"
+    },
+    {
+      "path": "runtime/source-static/inline-whole-0/observations/generated.c",
+      "bytes": 8652,
+      "mode": "0644",
+      "sha256": "aae3e73cfae62e8437518c81b471e2d288130ae6c8e1935b7590b6338fdcd5b8"
+    },
+    {
+      "path": "runtime/source-static/inline-whole-0/observations/inputs.json",
+      "bytes": 142,
+      "mode": "0644",
+      "sha256": "df32fb62370ce735d21b304fdf68f10c4326a33a5755a8eec3476a07240be7b3"
+    },
+    {
+      "path": "runtime/source-static/inline-whole-0/observations/observer.c",
+      "bytes": 821,
+      "mode": "0644",
+      "sha256": "b0ed2eefb93780a0552eefdc13da0db22e81c797e06bdfeb77d5ca720abf7ab6"
+    },
+    {
+      "path": "runtime/source-static/inline-whole-0/program.vive",
+      "bytes": 3560,
+      "mode": "0644",
+      "sha256": "ce31f5c54ebc6a66d5b89fb67fd0e955b6a85e9d559dcb98c4f90a6572fe8db9"
+    },
+    {
+      "path": "runtime/source-static/inline-whole-0/provider-snapshot.json",
+      "bytes": 6778,
+      "mode": "0644",
+      "sha256": "751ddfd074ed480b5876774ec85c9743fde49e8578453020e07dadf99d11a65e"
+    },
+    {
+      "path": "runtime/source-static/inline-windowed-1/api.json",
+      "bytes": 990,
+      "mode": "0644",
+      "sha256": "d80f317ee2f77612fe5312bb0962cc4aedf99594bba073766000b977236fd1a1"
+    },
+    {
+      "path": "runtime/source-static/inline-windowed-1/fixture/mutable-byte-forwarding/CASES.json",
+      "bytes": 21903,
+      "mode": "0644",
+      "sha256": "1a97f6b2411be855345aaddbe83566e6c2af74377fb41f899ac7e08d0a09827c"
+    },
+    {
+      "path": "runtime/source-static/inline-windowed-1/fixture/mutable-byte-forwarding/CONTRACT.md",
+      "bytes": 2679,
+      "mode": "0644",
+      "sha256": "172e6c7e5db8f0b4e6cb5efc924b6d1e80cdccca3dae2714c5098bc82317bb91"
+    },
+    {
+      "path": "runtime/source-static/inline-windowed-1/fixture/mutable-byte-forwarding/INPUTS.md",
+      "bytes": 1657,
+      "mode": "0644",
+      "sha256": "26acb8a2710b327e33eae9c34d4f1f39f55faa45b4df84e76d26fb002b562c2d"
+    },
+    {
+      "path": "runtime/source-static/inline-windowed-1/fixture/mutable-byte-forwarding/byte_reborrow.vive",
+      "bytes": 2054,
+      "mode": "0644",
+      "sha256": "f0f72fc64c68649f977eab0648d151ce573528f41b04277716e089c06d1fad23"
+    },
+    {
+      "path": "runtime/source-static/inline-windowed-1/fixture/mutable-byte-forwarding/explicit.vive",
+      "bytes": 1136,
+      "mode": "0644",
+      "sha256": "17582c471f99db610b6d6543684e097047d432d56852d3d56adff4e404c472d7"
+    },
+    {
+      "path": "runtime/source-static/inline-windowed-1/fixture/mutable-byte-forwarding/provider.vive",
+      "bytes": 416,
+      "mode": "0644",
+      "sha256": "4d786b0014c7ce22468270feb4ab202af4b75aea653c087bdd42b1eb976b0771"
+    },
+    {
+      "path": "runtime/source-static/inline-windowed-1/fixture/mutable-byte-forwarding/source.vive",
+      "bytes": 281,
+      "mode": "0644",
+      "sha256": "fe29e7d155f80edabf16294d871a4774d5522e9c9f3ba4f8fc329b8adf894739"
+    },
+    {
+      "path": "runtime/source-static/inline-windowed-1/fixture/mutable-bytes/provider.vive",
+      "bytes": 916,
+      "mode": "0644",
+      "sha256": "7e98b4c71473406358b09c563670181a267f04add83d5bc7e4cff448818dc302"
+    },
+    {
+      "path": "runtime/source-static/inline-windowed-1/map.json",
+      "bytes": 10935,
+      "mode": "0644",
+      "sha256": "463fc0ea3339f6a8ddf894a42fbef3b3750f5b6f1ae95faf0e00e0dcac67c942"
+    },
+    {
+      "path": "runtime/source-static/inline-windowed-1/observations/generated.c",
+      "bytes": 10466,
+      "mode": "0644",
+      "sha256": "89b7a56d2884e3d27d7d60fe8be221a5dafdbea943af1f81ce75de17500e69c5"
+    },
+    {
+      "path": "runtime/source-static/inline-windowed-1/observations/inputs.json",
+      "bytes": 179,
+      "mode": "0644",
+      "sha256": "e07341eb8dd4a976dde9a8f49f72f02f058b228f236fd798848faaef485c0210"
+    },
+    {
+      "path": "runtime/source-static/inline-windowed-1/observations/observer.c",
+      "bytes": 880,
+      "mode": "0644",
+      "sha256": "23bc80488d6ca64926abfacc75db86dacfe5dbcaae47ea750715aaf05902f97e"
+    },
+    {
+      "path": "runtime/source-static/inline-windowed-1/program.vive",
+      "bytes": 4433,
+      "mode": "0644",
+      "sha256": "78374f367246a137297c05200993c999c395ebb03b86e2d1bd19b51249b448b6"
+    },
+    {
+      "path": "runtime/source-static/inline-windowed-1/provider-snapshot.json",
+      "bytes": 6787,
+      "mode": "0644",
+      "sha256": "5e5f0e41e6487850533b790d978577cc2e6a649837ce59e7533b46d578d9ef1a"
+    },
+    {
+      "path": "runtime/source-static/producer.py",
+      "bytes": 6376,
+      "mode": "0644",
+      "sha256": "ff760a4a0902fd2bf69ddab6227a281180cdf91924b6b1cd522ff0c6e9ea36bc"
+    },
+    {
+      "path": "runtime/source-static/shared-nested-2/api.json",
+      "bytes": 988,
+      "mode": "0644",
+      "sha256": "234645b77367527467b42ccb0fc6a355572df352f3423a0f44dc8bdc9c9ea525"
+    },
+    {
+      "path": "runtime/source-static/shared-nested-2/fixture/mutable-byte-forwarding/CASES.json",
+      "bytes": 21903,
+      "mode": "0644",
+      "sha256": "1a97f6b2411be855345aaddbe83566e6c2af74377fb41f899ac7e08d0a09827c"
+    },
+    {
+      "path": "runtime/source-static/shared-nested-2/fixture/mutable-byte-forwarding/CONTRACT.md",
+      "bytes": 2679,
+      "mode": "0644",
+      "sha256": "172e6c7e5db8f0b4e6cb5efc924b6d1e80cdccca3dae2714c5098bc82317bb91"
+    },
+    {
+      "path": "runtime/source-static/shared-nested-2/fixture/mutable-byte-forwarding/INPUTS.md",
+      "bytes": 1657,
+      "mode": "0644",
+      "sha256": "26acb8a2710b327e33eae9c34d4f1f39f55faa45b4df84e76d26fb002b562c2d"
+    },
+    {
+      "path": "runtime/source-static/shared-nested-2/fixture/mutable-byte-forwarding/byte_reborrow.vive",
+      "bytes": 2054,
+      "mode": "0644",
+      "sha256": "f0f72fc64c68649f977eab0648d151ce573528f41b04277716e089c06d1fad23"
+    },
+    {
+      "path": "runtime/source-static/shared-nested-2/fixture/mutable-byte-forwarding/explicit.vive",
+      "bytes": 1136,
+      "mode": "0644",
+      "sha256": "17582c471f99db610b6d6543684e097047d432d56852d3d56adff4e404c472d7"
+    },
+    {
+      "path": "runtime/source-static/shared-nested-2/fixture/mutable-byte-forwarding/provider.vive",
+      "bytes": 416,
+      "mode": "0644",
+      "sha256": "4d786b0014c7ce22468270feb4ab202af4b75aea653c087bdd42b1eb976b0771"
+    },
+    {
+      "path": "runtime/source-static/shared-nested-2/fixture/mutable-byte-forwarding/source.vive",
+      "bytes": 281,
+      "mode": "0644",
+      "sha256": "fe29e7d155f80edabf16294d871a4774d5522e9c9f3ba4f8fc329b8adf894739"
+    },
+    {
+      "path": "runtime/source-static/shared-nested-2/fixture/mutable-bytes/provider.vive",
+      "bytes": 916,
+      "mode": "0644",
+      "sha256": "7e98b4c71473406358b09c563670181a267f04add83d5bc7e4cff448818dc302"
+    },
+    {
+      "path": "runtime/source-static/shared-nested-2/map.json",
+      "bytes": 11745,
+      "mode": "0644",
+      "sha256": "e7e7289ae39284fa0e591a9a41701b8e39ee0ed16cede9e8f45a74e505fe8e9d"
+    },
+    {
+      "path": "runtime/source-static/shared-nested-2/observations/generated.c",
+      "bytes": 11499,
+      "mode": "0644",
+      "sha256": "8ff52d48770cb70a2d5fe168bd2fa73b57a61fe791d76580ddc62e1786b31f63"
+    },
+    {
+      "path": "runtime/source-static/shared-nested-2/observations/inputs.json",
+      "bytes": 94,
+      "mode": "0644",
+      "sha256": "030514c10c676e405e6ac2ed5d66b1d1c71a7745c9a8fdddebf6fd9b3c16b2cb"
+    },
+    {
+      "path": "runtime/source-static/shared-nested-2/observations/observer.c",
+      "bytes": 577,
+      "mode": "0644",
+      "sha256": "d00ea775a9a1411082a875a4eb8cb271e9abfc5f31fed28a6d4317f097be23c4"
+    },
+    {
+      "path": "runtime/source-static/shared-nested-2/program.vive",
+      "bytes": 4881,
+      "mode": "0644",
+      "sha256": "9a6ed3ceceb1cd91c050e3f400150adeaaa22a44946aa4200f1b2c985efdb1f9"
+    },
+    {
+      "path": "runtime/source-static/shared-nested-2/provider-snapshot.json",
+      "bytes": 6781,
+      "mode": "0644",
+      "sha256": "cc3884c41c4beb67c91d108aa16e210f6913a4b6d8b2320dbae8b2adabfb9c50"
+    },
+    {
+      "path": "runtime/source-static/shared-nullary-5/api.json",
+      "bytes": 633,
+      "mode": "0644",
+      "sha256": "4e50bc08b521da8e717ad9160ad3fec11484c02685175eb3e059dd43f7e19a26"
+    },
+    {
+      "path": "runtime/source-static/shared-nullary-5/fixture/mutable-byte-forwarding/CASES.json",
+      "bytes": 21903,
+      "mode": "0644",
+      "sha256": "1a97f6b2411be855345aaddbe83566e6c2af74377fb41f899ac7e08d0a09827c"
+    },
+    {
+      "path": "runtime/source-static/shared-nullary-5/fixture/mutable-byte-forwarding/CONTRACT.md",
+      "bytes": 2679,
+      "mode": "0644",
+      "sha256": "172e6c7e5db8f0b4e6cb5efc924b6d1e80cdccca3dae2714c5098bc82317bb91"
+    },
+    {
+      "path": "runtime/source-static/shared-nullary-5/fixture/mutable-byte-forwarding/INPUTS.md",
+      "bytes": 1657,
+      "mode": "0644",
+      "sha256": "26acb8a2710b327e33eae9c34d4f1f39f55faa45b4df84e76d26fb002b562c2d"
+    },
+    {
+      "path": "runtime/source-static/shared-nullary-5/fixture/mutable-byte-forwarding/byte_reborrow.vive",
+      "bytes": 2054,
+      "mode": "0644",
+      "sha256": "f0f72fc64c68649f977eab0648d151ce573528f41b04277716e089c06d1fad23"
+    },
+    {
+      "path": "runtime/source-static/shared-nullary-5/fixture/mutable-byte-forwarding/explicit.vive",
+      "bytes": 1136,
+      "mode": "0644",
+      "sha256": "17582c471f99db610b6d6543684e097047d432d56852d3d56adff4e404c472d7"
+    },
+    {
+      "path": "runtime/source-static/shared-nullary-5/fixture/mutable-byte-forwarding/provider.vive",
+      "bytes": 416,
+      "mode": "0644",
+      "sha256": "4d786b0014c7ce22468270feb4ab202af4b75aea653c087bdd42b1eb976b0771"
+    },
+    {
+      "path": "runtime/source-static/shared-nullary-5/fixture/mutable-byte-forwarding/source.vive",
+      "bytes": 281,
+      "mode": "0644",
+      "sha256": "fe29e7d155f80edabf16294d871a4774d5522e9c9f3ba4f8fc329b8adf894739"
+    },
+    {
+      "path": "runtime/source-static/shared-nullary-5/fixture/mutable-bytes/provider.vive",
+      "bytes": 916,
+      "mode": "0644",
+      "sha256": "7e98b4c71473406358b09c563670181a267f04add83d5bc7e4cff448818dc302"
+    },
+    {
+      "path": "runtime/source-static/shared-nullary-5/map.json",
+      "bytes": 2558,
+      "mode": "0644",
+      "sha256": "5410640657e901404610e0170057aa47580c2f0ee408d4a25496cb344474b82a"
+    },
+    {
+      "path": "runtime/source-static/shared-nullary-5/observations/generated.c",
+      "bytes": 2842,
+      "mode": "0644",
+      "sha256": "7eb1d36ec45794137981e55d20bf2ad3e8487c7e2233d1df8ee8e0045566653b"
+    },
+    {
+      "path": "runtime/source-static/shared-nullary-5/observations/host-ranges.c",
+      "bytes": 425,
+      "mode": "0644",
+      "sha256": "1da57f51acbc9ca7c8c07c48f42ab43147c729f934c6dd90a5a9bf3477921a45"
+    },
+    {
+      "path": "runtime/source-static/shared-nullary-5/observations/inputs.json",
+      "bytes": 141,
+      "mode": "0644",
+      "sha256": "1500414de20506305d1f48b1d8ae835009a1931bcbd14fd35c7e0c35620f7df9"
+    },
+    {
+      "path": "runtime/source-static/shared-nullary-5/observations/observer.c",
+      "bytes": 773,
+      "mode": "0644",
+      "sha256": "3568fb6889959fa89dcad626daae00a641ceeb0c568b0e9cbeee6dc78e5a212f"
+    },
+    {
+      "path": "runtime/source-static/shared-nullary-5/program.vive",
+      "bytes": 933,
+      "mode": "0644",
+      "sha256": "03cee861d5ad1f0135882df25efefa56bf257d50a0612b03f879fa01d4565a53"
+    },
+    {
+      "path": "runtime/source-static/shared-nullary-5/provider-snapshot.json",
+      "bytes": 6784,
+      "mode": "0644",
+      "sha256": "f3d9c5222ecd81ba2f9fda076a65c72a20b1bcd08fd919abb3a8d1c3bf74bd8d"
+    },
+    {
+      "path": "runtime/source-static/shared-ordered-4/api.json",
+      "bytes": 1049,
+      "mode": "0644",
+      "sha256": "0ce40077ca42f45b017db04f1106c1ab2f8708d7eb1dcf8de8bb3387af4b4f6b"
+    },
+    {
+      "path": "runtime/source-static/shared-ordered-4/fixture/mutable-byte-forwarding/CASES.json",
+      "bytes": 21903,
+      "mode": "0644",
+      "sha256": "1a97f6b2411be855345aaddbe83566e6c2af74377fb41f899ac7e08d0a09827c"
+    },
+    {
+      "path": "runtime/source-static/shared-ordered-4/fixture/mutable-byte-forwarding/CONTRACT.md",
+      "bytes": 2679,
+      "mode": "0644",
+      "sha256": "172e6c7e5db8f0b4e6cb5efc924b6d1e80cdccca3dae2714c5098bc82317bb91"
+    },
+    {
+      "path": "runtime/source-static/shared-ordered-4/fixture/mutable-byte-forwarding/INPUTS.md",
+      "bytes": 1657,
+      "mode": "0644",
+      "sha256": "26acb8a2710b327e33eae9c34d4f1f39f55faa45b4df84e76d26fb002b562c2d"
+    },
+    {
+      "path": "runtime/source-static/shared-ordered-4/fixture/mutable-byte-forwarding/byte_reborrow.vive",
+      "bytes": 2054,
+      "mode": "0644",
+      "sha256": "f0f72fc64c68649f977eab0648d151ce573528f41b04277716e089c06d1fad23"
+    },
+    {
+      "path": "runtime/source-static/shared-ordered-4/fixture/mutable-byte-forwarding/explicit.vive",
+      "bytes": 1136,
+      "mode": "0644",
+      "sha256": "17582c471f99db610b6d6543684e097047d432d56852d3d56adff4e404c472d7"
+    },
+    {
+      "path": "runtime/source-static/shared-ordered-4/fixture/mutable-byte-forwarding/provider.vive",
+      "bytes": 416,
+      "mode": "0644",
+      "sha256": "4d786b0014c7ce22468270feb4ab202af4b75aea653c087bdd42b1eb976b0771"
+    },
+    {
+      "path": "runtime/source-static/shared-ordered-4/fixture/mutable-byte-forwarding/source.vive",
+      "bytes": 281,
+      "mode": "0644",
+      "sha256": "fe29e7d155f80edabf16294d871a4774d5522e9c9f3ba4f8fc329b8adf894739"
+    },
+    {
+      "path": "runtime/source-static/shared-ordered-4/fixture/mutable-bytes/provider.vive",
+      "bytes": 916,
+      "mode": "0644",
+      "sha256": "7e98b4c71473406358b09c563670181a267f04add83d5bc7e4cff448818dc302"
+    },
+    {
+      "path": "runtime/source-static/shared-ordered-4/map.json",
+      "bytes": 11034,
+      "mode": "0644",
+      "sha256": "ff2b681c9926ad2ec117ada1e75e745ec34a1caa62764283c3914770d3c80f91"
+    },
+    {
+      "path": "runtime/source-static/shared-ordered-4/observations/generated.c",
+      "bytes": 11365,
+      "mode": "0644",
+      "sha256": "9f38d8acb79ad8d2eb2e683a5bac151ec1018c9ced3c3f86e2e7a23b55e72ae1"
+    },
+    {
+      "path": "runtime/source-static/shared-ordered-4/observations/inputs.json",
+      "bytes": 272,
+      "mode": "0644",
+      "sha256": "7d149339671606add79a7d9bde465bfd5ad842185adfe57a45c8636b5de02f52"
+    },
+    {
+      "path": "runtime/source-static/shared-ordered-4/observations/observer.c",
+      "bytes": 1183,
+      "mode": "0644",
+      "sha256": "70152a30794ce3dd21728df8112d2b872417a641cf10e77ca3f0734a3b71ecff"
+    },
+    {
+      "path": "runtime/source-static/shared-ordered-4/program.vive",
+      "bytes": 4912,
+      "mode": "0644",
+      "sha256": "57cf86c7e7157e10ff215446c4715a5a59d3a90b51cba396c3e7f424dba82c2a"
+    },
+    {
+      "path": "runtime/source-static/shared-ordered-4/provider-snapshot.json",
+      "bytes": 6784,
+      "mode": "0644",
+      "sha256": "95c44e76c1eb2aafa767fce15b6f28cbb5d031d6cf3174f53567ff58a505469c"
+    },
+    {
+      "path": "runtime/source-static/shared-recover-3/api.json",
+      "bytes": 923,
+      "mode": "0644",
+      "sha256": "64081de61265b83a8c9b48e302948c9f818d50c89f258fa31bd8db83b72ac646"
+    },
+    {
+      "path": "runtime/source-static/shared-recover-3/fixture/mutable-byte-forwarding/CASES.json",
+      "bytes": 21903,
+      "mode": "0644",
+      "sha256": "1a97f6b2411be855345aaddbe83566e6c2af74377fb41f899ac7e08d0a09827c"
+    },
+    {
+      "path": "runtime/source-static/shared-recover-3/fixture/mutable-byte-forwarding/CONTRACT.md",
+      "bytes": 2679,
+      "mode": "0644",
+      "sha256": "172e6c7e5db8f0b4e6cb5efc924b6d1e80cdccca3dae2714c5098bc82317bb91"
+    },
+    {
+      "path": "runtime/source-static/shared-recover-3/fixture/mutable-byte-forwarding/INPUTS.md",
+      "bytes": 1657,
+      "mode": "0644",
+      "sha256": "26acb8a2710b327e33eae9c34d4f1f39f55faa45b4df84e76d26fb002b562c2d"
+    },
+    {
+      "path": "runtime/source-static/shared-recover-3/fixture/mutable-byte-forwarding/byte_reborrow.vive",
+      "bytes": 2054,
+      "mode": "0644",
+      "sha256": "f0f72fc64c68649f977eab0648d151ce573528f41b04277716e089c06d1fad23"
+    },
+    {
+      "path": "runtime/source-static/shared-recover-3/fixture/mutable-byte-forwarding/explicit.vive",
+      "bytes": 1136,
+      "mode": "0644",
+      "sha256": "17582c471f99db610b6d6543684e097047d432d56852d3d56adff4e404c472d7"
+    },
+    {
+      "path": "runtime/source-static/shared-recover-3/fixture/mutable-byte-forwarding/provider.vive",
+      "bytes": 416,
+      "mode": "0644",
+      "sha256": "4d786b0014c7ce22468270feb4ab202af4b75aea653c087bdd42b1eb976b0771"
+    },
+    {
+      "path": "runtime/source-static/shared-recover-3/fixture/mutable-byte-forwarding/source.vive",
+      "bytes": 281,
+      "mode": "0644",
+      "sha256": "fe29e7d155f80edabf16294d871a4774d5522e9c9f3ba4f8fc329b8adf894739"
+    },
+    {
+      "path": "runtime/source-static/shared-recover-3/fixture/mutable-bytes/provider.vive",
+      "bytes": 916,
+      "mode": "0644",
+      "sha256": "7e98b4c71473406358b09c563670181a267f04add83d5bc7e4cff448818dc302"
+    },
+    {
+      "path": "runtime/source-static/shared-recover-3/map.json",
+      "bytes": 6967,
+      "mode": "0644",
+      "sha256": "68ee609c175d12231df69f531184ab48780f53af16eddd2ee64d010c9f681ac0"
+    },
+    {
+      "path": "runtime/source-static/shared-recover-3/observations/generated.c",
+      "bytes": 7532,
+      "mode": "0644",
+      "sha256": "dbe1b37ebb6fed23a25296c1a936818d5e464d23ce41d3aab40f0f1ffa9ed548"
+    },
+    {
+      "path": "runtime/source-static/shared-recover-3/observations/inputs.json",
+      "bytes": 162,
+      "mode": "0644",
+      "sha256": "767ee16b308afaf90717b08bea6d844f9cd95ab30a38dcff4088f0a6bd4be058"
+    },
+    {
+      "path": "runtime/source-static/shared-recover-3/observations/observer.c",
+      "bytes": 854,
+      "mode": "0644",
+      "sha256": "1423a414f447bd157a898675a416a543840b384e2582ebecb810347db4d5a95b"
+    },
+    {
+      "path": "runtime/source-static/shared-recover-3/program.vive",
+      "bytes": 3000,
+      "mode": "0644",
+      "sha256": "f49b16acbb5148058376a590ed854785b67970324d76719293f05c9a9ca02857"
+    },
+    {
+      "path": "runtime/source-static/shared-recover-3/provider-snapshot.json",
+      "bytes": 6784,
+      "mode": "0644",
+      "sha256": "e2b472c58086834143ea4b60f61bf4d3b400bfb7a4bef85593a82b7da8a0c12b"
+    },
+    {
+      "path": "runtime/source-static/shared-seeded-6/api.json",
+      "bytes": 715,
+      "mode": "0644",
+      "sha256": "b6510a39c7c303651d92a2501a2c407af643a50fa0952dadba6c1c970bb75a0d"
+    },
+    {
+      "path": "runtime/source-static/shared-seeded-6/fixture/mutable-byte-forwarding/CASES.json",
+      "bytes": 21903,
+      "mode": "0644",
+      "sha256": "1a97f6b2411be855345aaddbe83566e6c2af74377fb41f899ac7e08d0a09827c"
+    },
+    {
+      "path": "runtime/source-static/shared-seeded-6/fixture/mutable-byte-forwarding/CONTRACT.md",
+      "bytes": 2679,
+      "mode": "0644",
+      "sha256": "172e6c7e5db8f0b4e6cb5efc924b6d1e80cdccca3dae2714c5098bc82317bb91"
+    },
+    {
+      "path": "runtime/source-static/shared-seeded-6/fixture/mutable-byte-forwarding/INPUTS.md",
+      "bytes": 1657,
+      "mode": "0644",
+      "sha256": "26acb8a2710b327e33eae9c34d4f1f39f55faa45b4df84e76d26fb002b562c2d"
+    },
+    {
+      "path": "runtime/source-static/shared-seeded-6/fixture/mutable-byte-forwarding/byte_reborrow.vive",
+      "bytes": 2054,
+      "mode": "0644",
+      "sha256": "f0f72fc64c68649f977eab0648d151ce573528f41b04277716e089c06d1fad23"
+    },
+    {
+      "path": "runtime/source-static/shared-seeded-6/fixture/mutable-byte-forwarding/explicit.vive",
+      "bytes": 1136,
+      "mode": "0644",
+      "sha256": "17582c471f99db610b6d6543684e097047d432d56852d3d56adff4e404c472d7"
+    },
+    {
+      "path": "runtime/source-static/shared-seeded-6/fixture/mutable-byte-forwarding/provider.vive",
+      "bytes": 416,
+      "mode": "0644",
+      "sha256": "4d786b0014c7ce22468270feb4ab202af4b75aea653c087bdd42b1eb976b0771"
+    },
+    {
+      "path": "runtime/source-static/shared-seeded-6/fixture/mutable-byte-forwarding/source.vive",
+      "bytes": 281,
+      "mode": "0644",
+      "sha256": "fe29e7d155f80edabf16294d871a4774d5522e9c9f3ba4f8fc329b8adf894739"
+    },
+    {
+      "path": "runtime/source-static/shared-seeded-6/fixture/mutable-bytes/provider.vive",
+      "bytes": 916,
+      "mode": "0644",
+      "sha256": "7e98b4c71473406358b09c563670181a267f04add83d5bc7e4cff448818dc302"
+    },
+    {
+      "path": "runtime/source-static/shared-seeded-6/map.json",
+      "bytes": 9022,
+      "mode": "0644",
+      "sha256": "cf3fcddbc48162e59338f7b6263cec6202683de4c13af5ab5ed97fcc354aef62"
+    },
+    {
+      "path": "runtime/source-static/shared-seeded-6/observations/generated.c",
+      "bytes": 8464,
+      "mode": "0644",
+      "sha256": "723d6282aa3e6b1f905219362b8370e01b03b377314390b87ee28c80b2163ff0"
+    },
+    {
+      "path": "runtime/source-static/shared-seeded-6/observations/inputs.json",
+      "bytes": 68,
+      "mode": "0644",
+      "sha256": "a502ec68cee02845f8f02456c2c4b4adc4c45b219bd92e2bd2d56e7145f66279"
+    },
+    {
+      "path": "runtime/source-static/shared-seeded-6/observations/observer.c",
+      "bytes": 514,
+      "mode": "0644",
+      "sha256": "b24b0add97b4a79986200992529083c2da41becac8467894334fd4fea309b60e"
+    },
+    {
+      "path": "runtime/source-static/shared-seeded-6/program.vive",
+      "bytes": 3474,
+      "mode": "0644",
+      "sha256": "8ac3f104f86dfa03193cb39cebb4f798c7724f10f9d720f5e48b90132f38ca05"
+    },
+    {
+      "path": "runtime/source-static/shared-seeded-6/provider-snapshot.json",
+      "bytes": 6781,
+      "mode": "0644",
+      "sha256": "8d2a624f59e33a0fb50874c20e46be303b8252a951a2201e961c4dde61f8728f"
+    },
+    {
+      "path": "runtime/source-static/shared-whole-0/api.json",
+      "bytes": 782,
+      "mode": "0644",
+      "sha256": "07c1ec11ca48cc607fe47c5e4848afa0ca8ddd98b0073a5aeb6a000747268df0"
+    },
+    {
+      "path": "runtime/source-static/shared-whole-0/fixture/mutable-byte-forwarding/CASES.json",
+      "bytes": 21903,
+      "mode": "0644",
+      "sha256": "1a97f6b2411be855345aaddbe83566e6c2af74377fb41f899ac7e08d0a09827c"
+    },
+    {
+      "path": "runtime/source-static/shared-whole-0/fixture/mutable-byte-forwarding/CONTRACT.md",
+      "bytes": 2679,
+      "mode": "0644",
+      "sha256": "172e6c7e5db8f0b4e6cb5efc924b6d1e80cdccca3dae2714c5098bc82317bb91"
+    },
+    {
+      "path": "runtime/source-static/shared-whole-0/fixture/mutable-byte-forwarding/INPUTS.md",
+      "bytes": 1657,
+      "mode": "0644",
+      "sha256": "26acb8a2710b327e33eae9c34d4f1f39f55faa45b4df84e76d26fb002b562c2d"
+    },
+    {
+      "path": "runtime/source-static/shared-whole-0/fixture/mutable-byte-forwarding/byte_reborrow.vive",
+      "bytes": 2054,
+      "mode": "0644",
+      "sha256": "f0f72fc64c68649f977eab0648d151ce573528f41b04277716e089c06d1fad23"
+    },
+    {
+      "path": "runtime/source-static/shared-whole-0/fixture/mutable-byte-forwarding/explicit.vive",
+      "bytes": 1136,
+      "mode": "0644",
+      "sha256": "17582c471f99db610b6d6543684e097047d432d56852d3d56adff4e404c472d7"
+    },
+    {
+      "path": "runtime/source-static/shared-whole-0/fixture/mutable-byte-forwarding/provider.vive",
+      "bytes": 416,
+      "mode": "0644",
+      "sha256": "4d786b0014c7ce22468270feb4ab202af4b75aea653c087bdd42b1eb976b0771"
+    },
+    {
+      "path": "runtime/source-static/shared-whole-0/fixture/mutable-byte-forwarding/source.vive",
+      "bytes": 281,
+      "mode": "0644",
+      "sha256": "fe29e7d155f80edabf16294d871a4774d5522e9c9f3ba4f8fc329b8adf894739"
+    },
+    {
+      "path": "runtime/source-static/shared-whole-0/fixture/mutable-bytes/provider.vive",
+      "bytes": 916,
+      "mode": "0644",
+      "sha256": "7e98b4c71473406358b09c563670181a267f04add83d5bc7e4cff448818dc302"
+    },
+    {
+      "path": "runtime/source-static/shared-whole-0/map.json",
+      "bytes": 9195,
+      "mode": "0644",
+      "sha256": "38fea0481df3f8486f98b8d122561adfdd6429bf1f312625c293c6664146934f"
+    },
+    {
+      "path": "runtime/source-static/shared-whole-0/observations/generated.c",
+      "bytes": 8652,
+      "mode": "0644",
+      "sha256": "aae3e73cfae62e8437518c81b471e2d288130ae6c8e1935b7590b6338fdcd5b8"
+    },
+    {
+      "path": "runtime/source-static/shared-whole-0/observations/inputs.json",
+      "bytes": 142,
+      "mode": "0644",
+      "sha256": "df32fb62370ce735d21b304fdf68f10c4326a33a5755a8eec3476a07240be7b3"
+    },
+    {
+      "path": "runtime/source-static/shared-whole-0/observations/observer.c",
+      "bytes": 821,
+      "mode": "0644",
+      "sha256": "b0ed2eefb93780a0552eefdc13da0db22e81c797e06bdfeb77d5ca720abf7ab6"
+    },
+    {
+      "path": "runtime/source-static/shared-whole-0/program.vive",
+      "bytes": 3560,
+      "mode": "0644",
+      "sha256": "ce31f5c54ebc6a66d5b89fb67fd0e955b6a85e9d559dcb98c4f90a6572fe8db9"
+    },
+    {
+      "path": "runtime/source-static/shared-whole-0/provider-snapshot.json",
+      "bytes": 6778,
+      "mode": "0644",
+      "sha256": "f09f9a10caf6ac70dd08aac18d0daa9d99d5ce51c950f5e3394fd468aba46a07"
+    },
+    {
+      "path": "runtime/source-static/shared-windowed-1/api.json",
+      "bytes": 990,
+      "mode": "0644",
+      "sha256": "d80f317ee2f77612fe5312bb0962cc4aedf99594bba073766000b977236fd1a1"
+    },
+    {
+      "path": "runtime/source-static/shared-windowed-1/fixture/mutable-byte-forwarding/CASES.json",
+      "bytes": 21903,
+      "mode": "0644",
+      "sha256": "1a97f6b2411be855345aaddbe83566e6c2af74377fb41f899ac7e08d0a09827c"
+    },
+    {
+      "path": "runtime/source-static/shared-windowed-1/fixture/mutable-byte-forwarding/CONTRACT.md",
+      "bytes": 2679,
+      "mode": "0644",
+      "sha256": "172e6c7e5db8f0b4e6cb5efc924b6d1e80cdccca3dae2714c5098bc82317bb91"
+    },
+    {
+      "path": "runtime/source-static/shared-windowed-1/fixture/mutable-byte-forwarding/INPUTS.md",
+      "bytes": 1657,
+      "mode": "0644",
+      "sha256": "26acb8a2710b327e33eae9c34d4f1f39f55faa45b4df84e76d26fb002b562c2d"
+    },
+    {
+      "path": "runtime/source-static/shared-windowed-1/fixture/mutable-byte-forwarding/byte_reborrow.vive",
+      "bytes": 2054,
+      "mode": "0644",
+      "sha256": "f0f72fc64c68649f977eab0648d151ce573528f41b04277716e089c06d1fad23"
+    },
+    {
+      "path": "runtime/source-static/shared-windowed-1/fixture/mutable-byte-forwarding/explicit.vive",
+      "bytes": 1136,
+      "mode": "0644",
+      "sha256": "17582c471f99db610b6d6543684e097047d432d56852d3d56adff4e404c472d7"
+    },
+    {
+      "path": "runtime/source-static/shared-windowed-1/fixture/mutable-byte-forwarding/provider.vive",
+      "bytes": 416,
+      "mode": "0644",
+      "sha256": "4d786b0014c7ce22468270feb4ab202af4b75aea653c087bdd42b1eb976b0771"
+    },
+    {
+      "path": "runtime/source-static/shared-windowed-1/fixture/mutable-byte-forwarding/source.vive",
+      "bytes": 281,
+      "mode": "0644",
+      "sha256": "fe29e7d155f80edabf16294d871a4774d5522e9c9f3ba4f8fc329b8adf894739"
+    },
+    {
+      "path": "runtime/source-static/shared-windowed-1/fixture/mutable-bytes/provider.vive",
+      "bytes": 916,
+      "mode": "0644",
+      "sha256": "7e98b4c71473406358b09c563670181a267f04add83d5bc7e4cff448818dc302"
+    },
+    {
+      "path": "runtime/source-static/shared-windowed-1/map.json",
+      "bytes": 10935,
+      "mode": "0644",
+      "sha256": "463fc0ea3339f6a8ddf894a42fbef3b3750f5b6f1ae95faf0e00e0dcac67c942"
+    },
+    {
+      "path": "runtime/source-static/shared-windowed-1/observations/generated.c",
+      "bytes": 10466,
+      "mode": "0644",
+      "sha256": "89b7a56d2884e3d27d7d60fe8be221a5dafdbea943af1f81ce75de17500e69c5"
+    },
+    {
+      "path": "runtime/source-static/shared-windowed-1/observations/inputs.json",
+      "bytes": 179,
+      "mode": "0644",
+      "sha256": "e07341eb8dd4a976dde9a8f49f72f02f058b228f236fd798848faaef485c0210"
+    },
+    {
+      "path": "runtime/source-static/shared-windowed-1/observations/observer.c",
+      "bytes": 880,
+      "mode": "0644",
+      "sha256": "23bc80488d6ca64926abfacc75db86dacfe5dbcaae47ea750715aaf05902f97e"
+    },
+    {
+      "path": "runtime/source-static/shared-windowed-1/program.vive",
+      "bytes": 4433,
+      "mode": "0644",
+      "sha256": "78374f367246a137297c05200993c999c395ebb03b86e2d1bd19b51249b448b6"
+    },
+    {
+      "path": "runtime/source-static/shared-windowed-1/provider-snapshot.json",
+      "bytes": 6787,
+      "mode": "0644",
+      "sha256": "54e062a7a9c78759a534b036a5b0b9b817df99ca7b2b6a72812b2dabe2c61bf5"
+    },
+    {
+      "path": "runtime/static-report.json",
+      "bytes": 282341,
+      "mode": "0644",
+      "sha256": "87370ee346d9648e445e295eb5c769be4c4618cabe872c78eb0eb6dae0306649"
+    },
+    {
+      "path": "runtime/unit.stderr",
+      "bytes": 98,
+      "mode": "0644",
+      "sha256": "24409ca6ac92ae2b97640a27ac85a39ebb095214b1a5ed3f6bf76099ecceabd0"
+    },
+    {
+      "path": "runtime/unit.stdout",
+      "bytes": 0,
+      "mode": "0644",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "source-correction/compiler-source.json",
+      "bytes": 2010,
+      "mode": "0644",
+      "sha256": "d354ea963299feb9ccb35beab9b4f3f0f50436024f7c24d28d49142428f84170"
+    },
+    {
+      "path": "source-correction/current-adoption-normal.stderr",
+      "bytes": 124,
+      "mode": "0644",
+      "sha256": "63d9eb55c234e1da8be0669e84a53a86c376ef829589dafcd1be2d0cc6cc32a3"
+    },
+    {
+      "path": "source-correction/current-adoption-optimized.stderr",
+      "bytes": 124,
+      "mode": "0644",
+      "sha256": "d4d5046a063244f080655c77cb490a0458797ca13eede21da5bff23810b51253"
+    },
+    {
+      "path": "source-correction/normal.stderr",
+      "bytes": 106,
+      "mode": "0644",
+      "sha256": "f37b8201fe9b6127418f11ab46569727a5e33c1751248d097ca8238419bc854e"
+    },
+    {
+      "path": "source-correction/normal.stdout",
+      "bytes": 0,
+      "mode": "0644",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "source-correction/old-reviewed-normal.stderr",
+      "bytes": 1618,
+      "mode": "0644",
+      "sha256": "71cc1625a3f4eb8672207c08d3bcbc9bed8cdf8690555f715cf8e2e437ccd664"
+    },
+    {
+      "path": "source-correction/old-reviewed-optimized.stderr",
+      "bytes": 1618,
+      "mode": "0644",
+      "sha256": "62a5f869edc0c0deb0eb1e507fcf2eab405148a6f5223e63b63e28910e2de281"
+    },
+    {
+      "path": "source-correction/optimized.stderr",
+      "bytes": 106,
+      "mode": "0644",
+      "sha256": "4c2a001857bbfdd5b324563c4a5278a3efb6bdc2376d7d84b159737ddd4a394b"
+    },
+    {
+      "path": "source-correction/optimized.stdout",
+      "bytes": 0,
+      "mode": "0644",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "source-correction/preimplementation-forwarding.stderr",
+      "bytes": 17069,
+      "mode": "0644",
+      "sha256": "175c7b5c42c4243d19d7d27d2c13754027cd3be965684fe63fc05a75e71f7e17"
+    },
+    {
+      "path": "source-correction/prepare.py",
+      "bytes": 1635,
+      "mode": "0644",
+      "sha256": "13c99fef08d7ba49d7f4c416a3ad4b74fdb3ed981314baf78b848bbd73bac862"
+    },
+    {
+      "path": "source-correction/prior-source/surface/compiler/__init__.py",
+      "bytes": 87,
+      "mode": "0644",
+      "sha256": "fea2be0e2febb44a01c7752d28dd04eef309306ee6b5093900c2cba64cfe0106"
+    },
+    {
+      "path": "source-correction/prior-source/surface/compiler/authored_sites.py",
+      "bytes": 21379,
+      "mode": "0644",
+      "sha256": "70011005cb7818f46e8032e85ef29121f288fddc6f6faabe4549c6ca23b08492"
+    },
+    {
+      "path": "source-correction/prior-source/surface/compiler/bindings.py",
+      "bytes": 4941,
+      "mode": "0644",
+      "sha256": "cf77e1294ab8ca56da2a1142fb07553cec4a1adf8a27b9150633c59dab98b648"
+    },
+    {
+      "path": "source-correction/prior-source/surface/compiler/byte_adapters.py",
+      "bytes": 4417,
+      "mode": "0644",
+      "sha256": "0dcb4c4cd9fd71b398128ceca74d3664ac488eac4c87bf3b2f7a86d67f424310"
+    },
+    {
+      "path": "source-correction/prior-source/surface/compiler/byte_calls.py",
+      "bytes": 7950,
+      "mode": "0644",
+      "sha256": "fd9bbea11b84447a442934dda3d0c6a2adf264fc70c2cacd635a6cb293bcd334"
+    },
+    {
+      "path": "source-correction/prior-source/surface/compiler/checking.py",
+      "bytes": 70583,
+      "mode": "0644",
+      "sha256": "b7b178d4e60f853591a60d2b31980e71f3e97da791170ea41e0c3e8b45866869"
+    },
+    {
+      "path": "source-correction/prior-source/surface/compiler/cli.py",
+      "bytes": 7122,
+      "mode": "0644",
+      "sha256": "f652239e72ad2528716d56bb7495cef3419028a21d7cf63cd7018218dece5e73"
+    },
+    {
+      "path": "source-correction/prior-source/surface/compiler/core_calls.py",
+      "bytes": 22797,
+      "mode": "0644",
+      "sha256": "3a5805e0016e48abdc9a8abc88c1be97b49841c8b05302639d147df54aa30242"
+    },
+    {
+      "path": "source-correction/prior-source/surface/compiler/core_instances.py",
+      "bytes": 4350,
+      "mode": "0644",
+      "sha256": "56fd0fb4436a1a50e307a4f189801403865e13460344a1821eecd8c98e264847"
+    },
+    {
+      "path": "source-correction/prior-source/surface/compiler/core_interface.py",
+      "bytes": 4986,
+      "mode": "0644",
+      "sha256": "af23375b0f9ba001086f68670ef1364e16e502960a33a3cc7864bcdabe656cdb"
+    },
+    {
+      "path": "source-correction/prior-source/surface/compiler/count_iteration.py",
+      "bytes": 21873,
+      "mode": "0644",
+      "sha256": "2e7dae464f9af01c82fe0d2cf8394bff73f1bec6f856a6cee58b15a4b114c2e5"
+    },
+    {
+      "path": "source-correction/prior-source/surface/compiler/custody_facts.py",
+      "bytes": 6092,
+      "mode": "0644",
+      "sha256": "015aaee0ed1a5479c1fd380d140336e562b27a35ed63c9f43231c330cbf96b3e"
+    },
+    {
+      "path": "source-correction/prior-source/surface/compiler/declarations.py",
+      "bytes": 3200,
+      "mode": "0644",
+      "sha256": "aaffb5ce2fe73ced1080662f7813ed4d2eba359dc3b41da08c0a48f0c3daacec"
+    },
+    {
+      "path": "source-correction/prior-source/surface/compiler/failure_scopes.py",
+      "bytes": 29107,
+      "mode": "0644",
+      "sha256": "31ed481f0d55b68ad53eefdd81c4c081052d8976caecdc0bba07264e251c870d"
+    },
+    {
+      "path": "source-correction/prior-source/surface/compiler/frontend.py",
+      "bytes": 564,
+      "mode": "0644",
+      "sha256": "c814bffe8309af5af34ecfebe6001aa8a43f649e43dc50f6954effda6489ff53"
+    },
+    {
+      "path": "source-correction/prior-source/surface/compiler/host_schemas.py",
+      "bytes": 5306,
+      "mode": "0644",
+      "sha256": "2e790179e5acae37db26522654f909ca33f9796daabbed858ed8869ec9e1ee4d"
+    },
+    {
+      "path": "source-correction/prior-source/surface/compiler/host_views.py",
+      "bytes": 11634,
+      "mode": "0644",
+      "sha256": "984869aa19444fce42bc0b7a2b44cd085e2fde910244b95592a19ef70a010134"
+    },
+    {
+      "path": "source-correction/prior-source/surface/compiler/inference.py",
+      "bytes": 10311,
+      "mode": "0644",
+      "sha256": "ca07d75e46e1717e21d2b7bce5d485ec600a546c78ff240df71f0565282ba415"
+    },
+    {
+      "path": "source-correction/prior-source/surface/compiler/json_wire.py",
+      "bytes": 1139,
+      "mode": "0644",
+      "sha256": "2612fe37377e9ea9df494b048e368170073d944193f7e997807afba03a8ff11c"
+    },
+    {
+      "path": "source-correction/prior-source/surface/compiler/lowering.py",
+      "bytes": 54989,
+      "mode": "0644",
+      "sha256": "4e3a43c8d280197b9f6a2fcde2f6a7cf02cc4415e100c6d61d85ebe76ed67b1c"
+    },
+    {
+      "path": "source-correction/prior-source/surface/compiler/model.py",
+      "bytes": 5531,
+      "mode": "0644",
+      "sha256": "0c7da168c8fbc3671f9f978499d3e9c009d5cfb55bc345bb244ca8e3cf47e8b6"
+    },
+    {
+      "path": "source-correction/prior-source/surface/compiler/modules.py",
+      "bytes": 37659,
+      "mode": "0644",
+      "sha256": "a55fc10ab20203faff4f7ab09240e633377e8a4cf18c78af489ba14ac69d245e"
+    },
+    {
+      "path": "source-correction/prior-source/surface/compiler/native_driver.py",
+      "bytes": 3564,
+      "mode": "0644",
+      "sha256": "5ca6ae917c189d4dc18bcc7213fb7b610c6a8275f248f66d1ba2c52ea6b80d69"
+    },
+    {
+      "path": "source-correction/prior-source/surface/compiler/operation_bodies.py",
+      "bytes": 12780,
+      "mode": "0644",
+      "sha256": "a6ff1c6a9ac5dba1b8778e611ba7b25a2a2c53a09271ae69c2ba77bad9ca0585"
+    },
+    {
+      "path": "source-correction/prior-source/surface/compiler/operation_body_units.py",
+      "bytes": 3042,
+      "mode": "0644",
+      "sha256": "665bf0bfc1a587f059250d22f53d0ea7d8bc81bd88cb77b1f281610c67572739"
+    },
+    {
+      "path": "source-correction/prior-source/surface/compiler/operation_branches.py",
+      "bytes": 9689,
+      "mode": "0644",
+      "sha256": "3f54243337e5cf2cd54475869047461bdbb018289abec8c630d799402766fdd9"
+    },
+    {
+      "path": "source-correction/prior-source/surface/compiler/operation_calls.py",
+      "bytes": 6723,
+      "mode": "0644",
+      "sha256": "6a4466d84ccb282d7bf1838a81179520e351ba159348451930d6ffbbdf0fc4cd"
+    },
+    {
+      "path": "source-correction/prior-source/surface/compiler/operation_emission.py",
+      "bytes": 1020,
+      "mode": "0644",
+      "sha256": "5cacb0e3828b7dafb15c58d61859fcd975e4e3d28f3d9dbcd79382c4acca9443"
+    },
+    {
+      "path": "source-correction/prior-source/surface/compiler/operation_forwarding.py",
+      "bytes": 4353,
+      "mode": "0644",
+      "sha256": "6389d7b0e416ab6b6a46040708bb962e7b9e8a3762bc06960f206e4904e32f42"
+    },
+    {
+      "path": "source-correction/prior-source/surface/compiler/operation_lexical_source.py",
+      "bytes": 13285,
+      "mode": "0644",
+      "sha256": "9658c51d2c75cf3fd6737f56f208d576675a2214d037d0202e3e9cb523ba81d1"
+    },
+    {
+      "path": "source-correction/prior-source/surface/compiler/operation_lexical_units.py",
+      "bytes": 2178,
+      "mode": "0644",
+      "sha256": "d2df1b64dce79e89251d2618c358a92c0ec873bb4bba76125fa96b8d1fbae542"
+    },
+    {
+      "path": "source-correction/prior-source/surface/compiler/operation_literals.py",
+      "bytes": 3800,
+      "mode": "0644",
+      "sha256": "c3b8ef5541fdf3395e963b199a6e207440cd4e315e51fb77d2a99e0a198c576a"
+    },
+    {
+      "path": "source-correction/prior-source/surface/compiler/operation_roles.py",
+      "bytes": 3805,
+      "mode": "0644",
+      "sha256": "6e8dff2042107b5d95fa66ca4100c797bf051d6d982070913f23bfb8f36b699d"
+    },
+    {
+      "path": "source-correction/prior-source/surface/compiler/operation_source.py",
+      "bytes": 24009,
+      "mode": "0644",
+      "sha256": "f2d262ccd3ad57dac34d86c946dd0d54ed27e5ed0f49a1c5e01b3760269f0399"
+    },
+    {
+      "path": "source-correction/prior-source/surface/compiler/operation_trees.py",
+      "bytes": 15226,
+      "mode": "0644",
+      "sha256": "71b7544aaacbc707e942f7a08ef7591ec4aaa7d9384989903117fa76716f0e8b"
+    },
+    {
+      "path": "source-correction/prior-source/surface/compiler/operation_units.py",
+      "bytes": 9765,
+      "mode": "0644",
+      "sha256": "ad35e9123685eb8d5c7f262ee6b0785ec551715908cfdffd8471e4e53794f61e"
+    },
+    {
+      "path": "source-correction/prior-source/surface/compiler/ownership.py",
+      "bytes": 14132,
+      "mode": "0644",
+      "sha256": "65bc8a557df30dae939407389f83129ab5be5538728579e8a697c97aa4b4e984"
+    },
+    {
+      "path": "source-correction/prior-source/surface/compiler/parser.py",
+      "bytes": 25911,
+      "mode": "0644",
+      "sha256": "7c0af9a5dd6bf12cbf11a34db26e4732989569f7e1f40c6e7debc2180192b28e"
+    },
+    {
+      "path": "source-correction/prior-source/surface/compiler/pattern_bindings.py",
+      "bytes": 5759,
+      "mode": "0644",
+      "sha256": "0e64f1b299643127b1c06e8d7759a52064faa9971520a639ce03c85158370a2f"
+    },
+    {
+      "path": "source-correction/prior-source/surface/compiler/profiles.py",
+      "bytes": 407,
+      "mode": "0644",
+      "sha256": "d7f73618b91ad17f4493256fe6abf16a23002340cf2a296a15d29627d8c0986b"
+    },
+    {
+      "path": "source-correction/prior-source/surface/compiler/projection_catalog.py",
+      "bytes": 5087,
+      "mode": "0644",
+      "sha256": "38b74dd805c8760d0c7cafa09cbaabe009272cc114d8f1e14dd0fdaa20679481"
+    },
+    {
+      "path": "source-correction/prior-source/surface/compiler/readonly_views.py",
+      "bytes": 3101,
+      "mode": "0644",
+      "sha256": "5f7a5cbb54055508913a469005ccce94996a2d51b671373c3c99efb41c88b0b6"
+    },
+    {
+      "path": "source-correction/prior-source/surface/compiler/scope_origins.py",
+      "bytes": 43079,
+      "mode": "0644",
+      "sha256": "46575ae364e4c617e2c4d05aae2d3f5ffcb43b9fb68e5f916c5681b107d0d8a2"
+    },
+    {
+      "path": "source-correction/prior-source/surface/compiler/shared.py",
+      "bytes": 7877,
+      "mode": "0644",
+      "sha256": "5dcf5546a36d7c6ef0832e13f0b3e7497019a7cc563c5ff30af186f9ab98d193"
+    },
+    {
+      "path": "source-correction/prior-source/surface/compiler/terminal_tails.py",
+      "bytes": 3708,
+      "mode": "0644",
+      "sha256": "78a49cb82bc4db6f2bce31825c6ab13a603fe4927b8a5c720d91f3d38db27386"
+    },
+    {
+      "path": "source-correction/prior-source/surface/compiler/variant_values.py",
+      "bytes": 5954,
+      "mode": "0644",
+      "sha256": "4dc3a3446ea4358b90bc680bc8c922d167595a1ee2a5a79ea6879b4566887b1d"
+    },
+    {
+      "path": "source-correction/receiver-adapted.py",
+      "bytes": 11188,
+      "mode": "0644",
+      "sha256": "575d5d7f37dff9388927edb0ed43c021b95230eb595ac8153aa17f07bdc9497d"
+    },
+    {
+      "path": "source-correction/receiver-original.py",
+      "bytes": 11194,
+      "mode": "0644",
+      "sha256": "34af05012d1b53ec457562616b400461161f9ab00b9e4b47b43040402a2be62c"
+    },
+    {
+      "path": "source-correction/relocation.patch",
+      "bytes": 338,
+      "mode": "0644",
+      "sha256": "d453b253a4eaf0c578b730141ca1da377aa7b5ad9f516f2f458035fbb83f18a0"
+    },
+    {
+      "path": "source-correction/run.py",
+      "bytes": 990,
+      "mode": "0644",
+      "sha256": "1fbe66248a823b0cd1349b10b9c0decf9e6c5199ce29fc719da30944b5b80c75"
+    }
+  ]
+}

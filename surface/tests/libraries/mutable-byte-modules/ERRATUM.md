@@ -27,5 +27,5 @@ forwarding feature. That wider scope is not substituted into the original replay
 The original 24 Reference / 48 native behavior observations, four native empty
 checks and four tool histories / 14 CLI calls were independently passed and
 remain unchanged. The earlier immutable asset already preserves its failed
-Source logs; supplemental correction receipts are retained with the forwarding
-checkpoint. Always inspect actual process exit codes and the saved test summary.
+Source logs; supplemental correction receipts are retained with the
+[forwarding checkpoint](../mutable-byte-forwarding/EVIDENCE.md). Always inspect actual process exit codes and the saved test summary.
