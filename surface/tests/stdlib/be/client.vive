@@ -1,0 +1,14 @@
+module be_client;
+import std.be as be;
+pub read(view input:Bytes,width:be.Width)->Result[be.Word,be.Error] {
+    return be.read(input,width);
+}
+pub write(edit output:Bytes,width:be.Width,value:be.Word)->Result[be.Width,be.Error] {
+    return be.write(output,width,value);
+}
+pub window_read(view input:Bytes,first:be.Word,last:be.Word,width:be.Width)->Result[be.Word,be.Error] {
+    return be.read(input[first..last],width);
+}
+pub window_write(edit output:Bytes,first:be.Word,last:be.Word,width:be.Width,value:be.Word)->Result[be.Width,be.Error] {
+    return be.write(output[first..last],width,value);
+}
