@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.143",
+  "edition": "0.1-draft.144",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 154,
+  "contract_revision": 155,
   "core_reviewed_commit": "48ee9ea173ce7321427f14081b182f074b37d02d",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -5644,6 +5644,28 @@
         "native": 48,
         "unique_reused_rows": 3,
         "projected_tapes": 6,
+        "new_Core_baseline_runs": 0,
+        "new_numerical_holdouts": 0
+      }
+    },
+    "word_window_forwarding": {
+      "rule": "S-MODULE-009 / S-LIBRARY-017",
+      "contract": "surface/tests/libraries/word-spans/window-forwarding/CONTRACT.md",
+      "corpus": "surface/tests/libraries/word-spans/window-forwarding/CASES.json",
+      "api_contracts": "surface/tests/libraries/word-spans/window-forwarding/APIS.json",
+      "refusals": "surface/tests/libraries/word-spans/window-forwarding/REFUSALS.json",
+      "adoption": "surface/tests/libraries/word-spans/window-forwarding/ADOPTION.json",
+      "guide": "surface/tests/libraries/word-spans/window-forwarding/README.md",
+      "freeze": "cb98cf706 inputs, APIs, bodies and exact historical adoption",
+      "status": "implemented; finite Source and actual generated Core/Reference/native gate passes; normal tools/evidence separate",
+      "scope": "Exactly two normal modules, actual direct public defined Words/view targets before signature synthesis; complete original/current Linked authority, exact literal/contracts/order/root and retained call validation.",
+      "companion_review": "Provider/helper window lowering, existing span operations/shared frames, Core source, grammar, ABI and reviewed lock unchanged.",
+      "limits": "Reused module/helper tapes and Core answers; no new numerical holdouts/Core baseline runs, stored/escaping view, extra edge, count loop, mixed Bytes/host/resource grant, Fault/native theorem or whole-agent result.",
+      "counts": {
+        "reference": 52,
+        "native": 104,
+        "projected_tapes": 13,
+        "unique_reused_helper_rows": 11,
         "new_Core_baseline_runs": 0,
         "new_numerical_holdouts": 0
       }

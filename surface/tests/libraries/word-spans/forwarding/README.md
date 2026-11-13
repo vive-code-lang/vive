@@ -18,9 +18,11 @@ provider-free and nominal scalar controls. Nominal domains named Words stay scal
 Exactly two normal modules participate through one client import edge. The target
 must be public and ordinarily defined. Current original/Linked facts revalidate
 the target, readonly mode, parameter order, canonical contracts and generated
-arguments; a synthesized body alone grants no authority. Windows anywhere in the
-graph remain excluded, as do chains, prototypes, operations, mixed profiles and
-extra edges. Existing window-forwarding refusals and scalar/Bytes paths remain.
+arguments; a synthesized body alone grants no authority. The original qualification excluded windows anywhere in the
+graph, as well as chains, prototypes, operations, mixed profiles and extra edges.
+The later [window-library alias gate](../window-forwarding/README.md) separately
+adopts exact historical window refusals; old packets and receipts remain unchanged.
+Scalar/Bytes paths retain their contracts.
 
 | Final comparison | Reference | Native O0/O3 |
 | --- | ---: | ---: |

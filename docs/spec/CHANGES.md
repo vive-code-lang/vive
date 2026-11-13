@@ -1,5 +1,21 @@
 # Specification changes
 
+## Draft144, contract155 — static Words window-library aliases
+
+S-MODULE-009 composes existing static aliases with S-LIBRARY-017 window libraries.
+Before signature generation, validate the actual direct public ordinarily defined
+Words/view target and the complete original/current two-module authority. Keep
+the root unbound and exact scalar literals, canonical contracts, order and
+retained generated-call revalidation. Unused window bodies are included. Exact
+old F13/R10 Sources are adopted separately; their historical packets are unchanged.
+Existing provider/helper lowering preserves geometry/argument order, relative
+coordinates, parent restoration, encoded outcomes and ordinary trap cleanup;
+affected inline requests still use actual shared frames. Core source, grammar,
+operations, ABI and reviewed lock remain compatible without changes. Explicitly
+reused module/helper histories and Core answers are new alias/explicit integration
+observations, not new numerical holdouts/baseline runs, native/Fault theorems or
+whole-agent efficiency evidence.
+
 ## Draft143, contract154 — whole-root Words aliases
 
 S-MODULE-008 derives static aliases from direct public defined Words/view targets

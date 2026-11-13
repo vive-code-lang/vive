@@ -2,7 +2,7 @@
   "schema_version": 2,
   "layer": "Surface",
   "owner": "Shahzad team",
-  "phase": "s2-whole-word-forwarding",
+  "phase": "s2-word-window-forwarding",
   "implementation_status": "scalar-0-development-subset",
   "implemented_surface_features": [
     "bounded nonnegative nominal domains and Bool",
@@ -67,7 +67,8 @@
     "Leading function-scoped exact hostrecord/slice field captures with separate internaltypes,LIFOreturn/trap settlement,loopretention andcaller/callee boundaries(S-LIBRARY-010).",
     "One checked hostrecord index per leading incoming-root capture with exact partial-initialization settlement and vacant failed destinations(S-LIBRARY-011).",
     "Named nonnegative full-word domains with checked carry/mulhi overflow and exact large Surface tool JSON/API fingerprints;count/adapter/capacitylimits remain separate(S-NUMERIC-001/S-TOOL-001).",
-    "Checked nonnegative division/remainder with selected-result domain guards, exact constant-zero policy and temporary quotient/remainder vacancy(S-NUMERIC-002)."
+    "Checked nonnegative division/remainder with selected-result domain guards, exact constant-zero policy and temporary quotient/remainder vacancy(S-NUMERIC-002).",
+    "Static aliases for bounded two-module readonly Words window libraries derive actual public target eligibility before signature synthesis and revalidate complete original/current authority (S-MODULE-009)."
   ],
   "entry_document": "surface/README.md",
   "plan": "surface/PLAN.md",
@@ -233,8 +234,8 @@
     "new_evidence_scope": "Finite standalone and callable scalar reference/native conformance; no new theorem, agent-token or deployment-win claim"
   },
   "specifications": {
-    "edition": "0.1-draft.143",
-    "contract_revision": 154,
+    "edition": "0.1-draft.144",
+    "contract_revision": 155,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
@@ -578,8 +579,8 @@
     "continue_after_checkpoint": true,
     "paths": [
       "surface/compiler/",
-      "surface/tests/libraries/word-spans/forwarding/",
-      "surface/tests/component/test_word_span_forwarding.py",
+      "surface/tests/libraries/word-spans/window-forwarding/",
+      "surface/tests/component/test_word_span_window_forwarding.py",
       "surface/spec/",
       "core/spec/",
       "docs/spec/",
@@ -606,12 +607,12 @@
       "Broader resource/concurrency/host/native and complete deployment guarantees remain separate gates.",
       "Normal public promotion must use owned Git per-body/interface observations, preserving exact-byte association and selected Git/runtime trust; no custom normal identity algorithm."
     ],
-    "status": "Whole-root aliases fully retained; next window-library alias composition input freeze active",
-    "published_checkpoint": "18ec5cfa51b5642dd25d5dce36490b840a9eed19",
+    "status": "Words window aliases pass focused Source/runtime/spec gate; normal tools and evidence next",
+    "published_checkpoint": "cb98cf706bd6715ce4596f4ed2a201cee772a2d8",
     "summary": "Readonly helper frames preserve nested windows, argument order, parent reuse and copyable output widths without new Core operations.",
     "next_design": "surface/PLAN.md",
-    "next": "Implement frozen window-forwarding contract7e2446d71 after independent APIs/reuse/adoption/authority inputs. Preserve old packets and exact window semantics; no new Core ABI.",
-    "qualified_code_checkpoint": "c0c5e5dc3",
+    "next": "Qualify frozen normal CLI/context/editor histories, retain raw evidence via private release and verify fresh download/standard catalog restore; then refresh local atlas.",
+    "qualified_code_checkpoint": "cb98cf706 plus captured four-file compiler snapshot (two changed)",
     "public_inspection_signature_context": {
       "command": "./surface/vive edit inspect FILE --entry NAME --core-library PROVIDER --context",
       "status": "implemented-signature-context-only",
@@ -1842,8 +1843,28 @@
     "window_word_forwarding": {
       "contract": "7e2446d71",
       "path": "surface/tests/libraries/word-spans/window-forwarding/CONTRACT.md",
-      "status": "candidate contract frozen; independent fixture agent preparing inputs, compiler unmodified",
-      "owner": "Shahzad/Codex-Window-Aliases"
+      "status": "focused Source40normal/-O,48adjacent81unit;actual runtime52Reference/104native GCC O0/O3",
+      "owner": "Shahzad/Codex-Window-Aliases",
+      "issue": 375,
+      "input_freeze": "cb98cf706",
+      "runtime_base": "cb98cf706 plus captured four-file compiler snapshot; two admission files changed",
+      "counts": {
+        "Reference": 52,
+        "native": 104,
+        "projected_tapes": 13,
+        "unique_reused_helper_rows": 11,
+        "new_numerical_holdouts": 0,
+        "new_Core_baseline_runs": 0
+      },
+      "cleanup": {
+        "retired_ELF": 80,
+        "logical_bytes": 1300112,
+        "Rust_outputs": 0
+      },
+      "limits": "Exact bounded two-module Source composition; unchanged provider/helper lowering/Core source/ABI/lock. No Fault/native theorem, general views/resources/concurrency, whole-agent or deployment claim.",
+      "failures": "Initial old harness obsolete F13/R10 assertions:exit1 three failures/one error; child combined invocation literal discover:exit1. Corrected suites pass. Runtime first attempt passes.",
+      "normal_tools": "next",
+      "retention": "next"
     }
   },
   "history": {

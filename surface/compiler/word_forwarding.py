@@ -1,4 +1,4 @@
-"""Current lexical authority for bounded whole-root readonly Words aliases."""
+"""Current lexical authority for bounded readonly Words library aliases."""
 from .model import fail
 from .pattern_bindings import nodes
 
@@ -65,9 +65,9 @@ def preflight_word_forwarding(groups):
         return
     token = selected[0][1].token
     _word_module_authority(groups, token, message)
-    if any(node.kind in ('byte_window', 'for') for group in groups for fn in group.functions.values()
+    if any(node.kind == 'for' for group in groups for fn in group.functions.values()
            for node in nodes(fn.body)):
-        fail('S_VIEW', 'whole-root Words forwarding excludes windows and count loops', token)
+        fail('S_VIEW', 'Words forwarding excludes count loops', token)
     for group, fn in selected:
         declaration = fn.forwarding
         found = lookup(group, declaration)
@@ -108,3 +108,6 @@ def preflight_word_forwarding(groups):
                                else ('name', name))
                 if actual.kind != kind or actual.value != value:
                     fail('S_VIEW', 'Words forwarding arguments differ from its current declaration', actual.token)
+    # Before expansion the alias has no signature. Only the actual validated
+    # target above establishes its eligibility for a word-window module graph.
+    return frozenset((group.module, fn.name) for group, fn in selected)

@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.143 / contract 154.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.144 / contract 155.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 The [captured-root ordering composition](../../surface/tests/host-ordering/captured/README.md) additionally replays those
@@ -139,7 +139,14 @@ generated calls use existing typed span/word transport, including scalar inputs
 before the span; no Core source, operation, ABI or reviewed-lock changes. The
 [alias gate](../../surface/tests/libraries/word-spans/forwarding/README.md) separates
 reused alias/explicit tapes from new holdouts and retains its interrupted first
-qualification. Window-bearing graphs retain their existing forwarding refusal.
+qualification. Surface S-MODULE-009 separately admits aliases for the bounded
+window libraries after actual-target validation, including before generated
+signatures. The [window alias gate](../../surface/tests/libraries/word-spans/window-forwarding/README.md)
+retains exact earlier refusal Sources as separately adopted positives. Existing
+provider/helper frames and span operations remain unchanged, including shared
+frames for affected inline requests, relative coordinates and ordinary cleanup.
+No Core source, grammar, operation, ABI or reviewed-lock change is needed; reused
+numerical histories add no Core baseline or native/Fault theorem.
 
 Surface S-LIBRARY-006 additionally translates one-hop checked word/Bool fields
 from explicit incoming roots into existing `field`, domain guards and typed Bool

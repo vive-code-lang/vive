@@ -218,12 +218,19 @@ class WordSpanForwarding(unittest.TestCase):
         self.assertEqual({row['policy_id'] for row in self.actors}, policy)
         self.assertEqual(len({row['id'] for row in self.actors}), len(self.actors))
         for actor in self.actors:
+            if actor['id'] == 'R10-unused-window':
+                # S-MODULE-009 adopts this exact historical packet separately.
+                adoption = json.loads((HERE.parent / 'window-forwarding/ADOPTION.json').read_text())['additional_original']
+                self.assertEqual(actor['id'], adoption['actor'])
+                with self.checked(files=actor['files'], provider=actor['provider']):
+                    pass
+                continue
             with self.subTest(actor=actor['id']):
                 self.rejected(actor['id'], lambda actor=actor: self.check_rejection(
                     files=actor['files'], provider=actor['provider']), actor['expected_code'])
         self.rejected('raw-profile', lambda: self.check_rejection(profile=SourceProfile.CONTROL))
 
-    def test_existing_Bytes_aliases_and_delivered_window_forwarding_refusal_hold(self):
+    def test_existing_Bytes_aliases_and_exact_window_forwarding_adoption(self):
         packet = json.loads((byte_tests.HERE / 'CASES.json').read_text())
         for explicit in [False, True]:
             with self.subTest(explicit=explicit), self.checked(
@@ -236,8 +243,10 @@ class WordSpanForwarding(unittest.TestCase):
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
         actor = next(row for row in module.actors() if row['policy_id'] == 'F13')
-        self.rejected('old-window-graph-forwarding', lambda: self.check_rejection(
-            files=actor['files'], provider=actor['provider']), actor['expected_code'])
+        adoption = json.loads((HERE.parent / 'window-forwarding/ADOPTION.json').read_text())
+        self.assertEqual(actor['id'], adoption['original']['actor'])
+        with self.checked(files=actor['files'], provider=actor['provider']) as value:
+            self.assertIn(adoption['selected_entry'], value.functions)
 
     def test_original_Graph_authority_precedes_alias_expansion_without_loop_or_window(self):
         with self.checked(capture=True) as (value, root, seen):

@@ -2202,9 +2202,9 @@ Normal module tools and530-member evidence now pass their separate gates.
 [Whole-root Words forwarding](tests/libraries/word-spans/forwarding/README.md) now
 passes its alias/explicit runtime, Source/authority, normal tool and1927-member
 retention gates. Keep the original authority failures and additive scalar
-compatibility control separate. Window-bearing graphs stay excluded until a
-separate composition gate. Next compose [static Words window-library aliases](tests/libraries/word-spans/window-forwarding/CONTRACT.md)
-under the same exact two-module authority and existing lowering. Freeze independent
-APIs and exact old-refusal adoption before compiler changes; keep old evidence
-separate. Complete whole-agent costs and broader resource/concurrency remain open. Local source counts and reused
+compatibility control separate. [Static Words window-library aliases](tests/libraries/word-spans/window-forwarding/README.md)
+now pass focused Source and actual alias/explicit Reference/native qualification
+under exact two-module authority and unchanged window lowering. The independent
+freeze and exact F13/R10 adoption precede compiler edits; historical packets stay
+unchanged. Normal public tools and immutable evidence retention are next. Complete whole-agent costs and broader resource/concurrency remain open. Local source counts and reused
 effects do not establish minimum whole-agent efficiency or deployment performance.

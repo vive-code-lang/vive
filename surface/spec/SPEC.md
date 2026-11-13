@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.143 / contract 154.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.144 / contract 155.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 The [captured-root ordering composition](../tests/host-ordering/captured/README.md) additionally replays those
@@ -2748,8 +2748,8 @@ approval: recheck inferred contracts/order, target and every generated argument
 against that declaration. These facts do not authenticate arbitrary invented ASTs
 or source omitted from them; normal graph construction remains trusted.
 
-The complete graph MUST contain no windows, including unused bodies. Keep
-S-LIBRARY-017's window-forwarding refusal until separately extended. Extra edges,
+The original S-MODULE-008 qualification requires a window-free complete graph.
+S-MODULE-009 separately extends admission to window libraries. Extra edges,
 count loops, mixed Bytes/host/resources and stored/escaping views receive no new
 admission. Existing scalar/Bytes forwarding and explicit whole-root wrappers stay
 unchanged. The derived body uses ordinary checked calls and existing word/span
@@ -2758,6 +2758,31 @@ The [alias comparison](../tests/libraries/word-spans/forwarding/README.md) keeps
 alias/explicit and requested-emission comparisons of reused projected tapes
 distinct from numerical holdouts or a new Core baseline. No Fault/native theorem,
 performance, deployment-size or whole-agent efficiency result follows.
+
+<a id="s-module-009"></a>
+**S-MODULE-009 - Static aliases for readonly word window libraries.** Existing
+S-MODULE-008 aliases MAY select the direct public ordinarily defined Source
+Words/view targets of S-LIBRARY-017, including targets with provider/helper
+windows and unused window bodies. Before aliases have synthesized signatures,
+derive client eligibility from each actual current target. Require the same
+complete two-module original/current Linked authority, exact canonical contracts,
+formal order, readonly root and scalar literal bindings. The root MUST remain
+unbound. Revalidate each retained declaration against its current target,
+inferred signature and generated call/arguments. A cached signature or body
+alone grants no authority. Public targets remain ordinarily defined; alias chains
+and operation/prototype targets remain excluded.
+
+Existing window lowering preserves geometry before later arguments, child
+creation after them, relative coordinates, parent restoration, encoded outcomes
+and ordinary trap cleanup. Reachable helper windows continue to select actual
+shared frames even for inline requests. No stored/escaping view, count loop,
+extra edge, root binding, mixed Bytes/host/resource graph, grammar, Core operation
+or ABI is added. Scalar/Bytes and whole-root paths retain their contracts. The
+[window alias gate](../tests/libraries/word-spans/window-forwarding/README.md)
+freezes exact prior F13/R10 Sources as separately adopted positives and keeps
+original refusal packets unchanged. Its alias/explicit comparisons explicitly
+reuse earlier numerical histories and Core answers; they add no numerical
+holdout, Core baseline run, Fault/native theorem or whole-agent result.
 
 <a id="s-module-005"></a>
 **S-MODULE-005 - Opaque resource interfaces.** A module MAY publish
@@ -3191,7 +3216,8 @@ not establish Fault finalization, general lifetimes or native refinement.
 through exactly two normal Source modules: one client importing an import-free
 library through one alias. Both modules MUST expose actual public defined
 functions with one explicit builtin Words/view input. Public Words prototypes,
-private-only APIs and shorthand forwarding MUST NOT satisfy this requirement.
+private-only APIs MUST NOT satisfy this requirement. Shorthand forwarding
+requires the separate actual-target validation of S-MODULE-009.
 Existing imported whole-root calls remain governed by their earlier rules;
 an unused import alone does not grant window composition.
 
@@ -3200,8 +3226,8 @@ reconstruct current Linked partitions even without count loops. Require complete
 module, declared/public/function, import/alias and projection facts. Module names
 must be distinct; function keys match their names; public names belong to current
 declarations/functions; aliases name the other module and agree exactly with
-imports. Projections, extra edges, forwarding declarations, operation units and
-builtin Bytes/host/resource mixtures remain excluded. Count loops receive no new
+imports. Projections, extra edges, forwarding declarations outside S-MODULE-009,
+operation units and builtin Bytes/host/resource mixtures remain excluded. Count loops receive no new
 permission. Existing one-root, view-only and nonescape checks still apply.
 
 Public imported types preserve canonical module identities; a same-shaped local

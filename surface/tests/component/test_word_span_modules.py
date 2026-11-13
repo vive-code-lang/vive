@@ -200,6 +200,14 @@ class WordSpanModules(unittest.TestCase):
         self.assertEqual(len({actor['id'] for actor in self.actors}), len(self.actors))
         for actor in self.actors:
             self.assertEqual(actor['expected_code'], policies[actor['policy_id']]['proposed_code'])
+            if actor['policy_id'] == 'F13':
+                # S-MODULE-009 adopts this exact old actor separately from its
+                # unchanged historical packet and refusal receipts.
+                adoption = json.loads((HERE.parent / 'window-forwarding/ADOPTION.json').read_text())
+                self.assertEqual(actor['id'], adoption['original']['actor'])
+                with self.checked(actor['files'], provider=actor['provider']) as value:
+                    self.assertIn(adoption['selected_entry'], value.functions)
+                continue
             with self.subTest(actor=actor['id']), self.assertRaises(Diagnostic) as caught:
                 with self.checked(actor['files'], provider=actor['provider']):
                     pass

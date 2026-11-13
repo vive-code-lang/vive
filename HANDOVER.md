@@ -22,19 +22,23 @@ full application parity remain open. See `surface/PLAN.md` and paired specs.
 
 ## Active slice — static Words window-library aliases
 
-The whole-root slice is fully retained at18ec5cfa5; implementationc0c5e5dc3,
-toolsd3c8a483b, pairedD143/C154. Local atlas now serves D143 and passes916pages/
-160106links static checks. No pause or runtime guard.
+#375 contract7e2446d71 and independent freezecb98cf706 now pass the focused
+admission/runtime gate. Two Source admission files compose exact direct public
+Words/view static aliases with existing two-module provider/helper windows;
+root/literal/canonical contracts, complete original/current Linked authority and
+retained call validation remain checked. Core lowering/source/ABI/lock unchanged.
+Paired specsD144/C155. Normal tools and durable evidence are next; no pause.
 
-Contract7e2446d71 under word-spans/window-forwarding selects composition of static
-aliases and delivered two-module provider/helper windows. Root's implementation
-role Codex-Window-Aliases owns compiler/spec/runtime; its one child owns only
-independent fixture/APIs/exact historical adoption/Source tests. Input freeze
-precedes compiler edits. Preserve window argument ordering/cleanup, current
-original/Linked authority and old refused packets; no Core source/ABI is planned.
-Next finish independent inputs, then implement/check real Source/Core/Reference/
-native and normal tools at stable checkpoints. Existing whole-agent minimum2x,
-production correctness, broader resources/concurrency and deployment gates stay open.
+Actual runtime atcb98cf706 plus captured4-file compiler snapshot (2changed) passes
+52Reference/104native GCC O0/O3 over13tapes/11old helper rows. No new numerical
+holdouts or Core baseline. All80owned ELF retired1300112logicalbytes; no Rust.
+Source40methods normal/-O,48adjacent81unit pass; first obsolete F13/R10 assertion
+failures and child combined-command invocation failure remain separate. Exact old
+Source adoption and historical packets preserved. Raw /tmp/vive-word-window-alias-runtime-1113;
+Source /tmp/vive-word-window-alias-source-fixtures-1113; checks
+/tmp/vive-word-window-alias-intake-1113. Next normal CLI/context/editor and immutable
+release/catalog restore, then refresh local atlas. Whole-agent2x, broader resource/
+concurrency, production correctness and deployment gates stay open.
 
 ## Completed whole-root alias checkpoint
 

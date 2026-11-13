@@ -101,8 +101,10 @@ def _word_module_authority(groups, token, message):
 
 
 def _word_window_modules(groups, token):
-    message = 'Words windows require complete two-module explicit-wrapper authority'
+    message = 'Words windows require complete two-module Source authority'
     _word_module_authority(groups, token, message)
+    from .word_forwarding import preflight_word_forwarding
+    forwarded = preflight_word_forwarding(groups) or frozenset()
 
     def require(value):
         if not value:
@@ -111,11 +113,12 @@ def _word_window_modules(groups, token):
     for group in groups:
         public_views = []
         for name, fn in group.functions.items():
-            require(fn.forwarding is None and getattr(fn, 'lexical', None) is None)
+            alias = (group.module, fn.name) in forwarded
+            require((fn.forwarding is None or alias) and getattr(fn, 'lexical', None) is None)
             roots = [formal for formal, kind in fn.annotations.items()
                      if kind == 'Words' and 'Words' not in group.declared]
-            if name in group.public and roots:
-                require(fn.body is not None and len(roots) == 1 and fn.modes.get(roots[0]) == 'view')
+            if name in group.public and (roots or alias):
+                require(alias or (fn.body is not None and len(roots) == 1 and fn.modes.get(roots[0]) == 'view'))
                 public_views.append(name)
         require(public_views)
 
