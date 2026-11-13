@@ -578,7 +578,7 @@
     "continue_after_checkpoint": true,
     "paths": [
       "surface/compiler/",
-      "surface/tests/libraries/mutable-bytes/",
+      "surface/tests/libraries/byte-reborrows/",
       "surface/spec/",
       "core/spec/",
       "docs/spec/",
@@ -605,11 +605,11 @@
       "Broader resource/concurrency/host/native and complete deployment guarantees remain separate gates.",
       "Normal public promotion must use owned Git per-body/interface observations, preserving exact-byte association and selected Git/runtime trust; no custom normal identity algorithm."
     ],
-    "status": "Call-local mutable windows implemented and finite runtime/public tools pass",
+    "status": "Readonly byte reborrow #368: authority frozen; independent effects/Core freeze pending before execution",
     "published_checkpoint": "bf1030f1ccdb81eba0341dc6eab957ffca9c09bf",
     "summary": "Checked byte modules and opt-in standalone size builds shipped with retained runtime/tool evidence. Whole-agent minimum 2x remains open.",
     "next_design": "surface/PLAN.md",
-    "next": "Retain selected window evidence; assess explicit call-local read-only reborrow from mutable bytes against existing Core contracts before selecting next implementation.",
+    "next": "Complete independent #368 freeze, then implement per-call readonly facts and physical adapter/helper barriers; run Core controls before Source/native qualification.",
     "qualified_code_checkpoint": "bf1030f1c",
     "public_inspection_signature_context": {
       "command": "./surface/vive edit inspect FILE --entry NAME --core-library PROVIDER --context",
@@ -1569,7 +1569,7 @@
       "forwarding_issue": 365,
       "paired_edition": "0.1-draft.136",
       "contract_revision": 147,
-      "core_source_integrated": "309c4420a46c0c484951b1a37ffd3edb22a4fcd6",
+      "core_source_integrated": "7af188acd4e9cb3e6ca7c298276ee2e38f4b1e60",
       "native_receipts": "Captured older tools; no qualification of later Core commits",
       "retained_groups": [
         "byte-modules-tools",
