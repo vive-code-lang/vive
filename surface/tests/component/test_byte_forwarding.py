@@ -80,10 +80,17 @@ class ByteForwarding(unittest.TestCase):
  def test_frozen_binding_visibility_mode_and_graph_refusals(self):
   for row in self.cases['refused']:
    with self.subTest(case=row['id']):
-    with self.assertRaises(Diagnostic) as caught:
-     with self.checked(files_for(self.cases,row)):pass
-    reviewed={'N12-edit-target':'S_VIEW','N13-take-target':'S_VIEW'}
-    self.assertEqual(caught.exception.code,reviewed.get(row['id'],row['proposed_code']))
+    if row['id']=='N12-edit-target':
+     adoption=json.loads((ROOT/'surface/tests/libraries/mutable-byte-forwarding/ADOPTION.json').read_text())
+     adopted=next(item for item in adoption['cases'] if item['id']=='readonly-forwarding-N12-edit-target')
+     files=files_for(self.cases,row)
+     self.assertEqual(files,adopted['files']);self.assertEqual(row['proposed_code'],adopted['historical_proposed_code'])
+     with self.checked(files) as value:self.assertEqual(value.api('whole'),adopted['selected_api'])
+    else:
+     with self.assertRaises(Diagnostic) as caught:
+      with self.checked(files_for(self.cases,row)):pass
+     reviewed={'N13-take-target':'S_VIEW'}
+     self.assertEqual(caught.exception.code,reviewed.get(row['id'],row['proposed_code']))
  def test_raw_profile_and_missing_provider_remain_refused(self):
   for row in self.cases['profiles']:
    options={'profile':SourceProfile.CONTROL} if row.get('profile')=='CONTROL' else {'provider':False}

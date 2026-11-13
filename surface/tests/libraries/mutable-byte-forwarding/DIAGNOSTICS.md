@@ -22,3 +22,12 @@ retained; no runtime or API oracle changes follow from this harness correction.
 `ADOPTION.json` explicitly promotes exact historical module N10 under the new
 static mutable-forwarding contract. The parent CASES and original Source remain
 unchanged; static declarations still have no body-editor authority.
+
+The adjacent original readonly-forwarding N12 changes the imported public whole
+function from `view` to `edit`. Its complete exact files, original `S_FORWARD`
+forecast and previously reviewed `S_VIEW` refusal are preserved separately in
+`ADOPTION.json`. The selected mutable forwarding gate now admits this exact
+program with an independently specified mutable API and inherited edit mode.
+This is a Source-only adoption into the mutable profile, not a changed
+pure-readonly profile or new runtime evidence. All other old refusal cases,
+including N13 take mode, remain enforced.

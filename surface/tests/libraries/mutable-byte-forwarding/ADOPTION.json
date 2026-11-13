@@ -9,6 +9,57 @@
       "historical_code": "S_VIEW",
       "selected_normal": "checked after selected static mutable forwarding gate",
       "scope": "Exact previously unused public static forwarding declaration targeting the imported defined whole edit function; parent CASES unchanged."
+    },
+    {
+      "id": "readonly-forwarding-N12-edit-target",
+      "historical_cases": "surface/tests/libraries/borrowed-bytes/forwarding/CASES.json",
+      "historical_id": "N12-edit-target",
+      "historical_proposed_code": "S_FORWARD",
+      "prior_reviewed_refusal": "S_VIEW",
+      "files": {
+        "source.vive": "module crc_forwarded;\nimport crc32_bytes as crc;\npub whole = crc.whole();\npub window = crc.window();\npub prefix = crc.window(first:0);\n",
+        "crc32_bytes.vive": "module crc32_bytes;\npub domain Crc = 0..4294967295;\npub domain Count = 0..4294967295;\ndomain Byte = 0..255;\npub sum Reply { Err, Ok(Crc) }\nsum Size { Err, Ok(Count) }\nsum Octet { Err, Ok(Byte) }\nread_size(view input:Bytes)->Size;\nread_first(view input:Bytes)->Octet;\n\nchecksum(view input:Bytes)->Reply {\n    match read_size(input) {\n        Err => { return Err(); }\n        Ok(length) => {\n            state:Crc := 0xffffffff;\n            for i in 0..length {\n                match read_first(input[i..i+1]) {\n                    Err => { return Err(); }\n                    Ok(byte) => {\n                        state = state ^ Crc(byte);\n                        for bit in 0..Count(8) {\n                            if (state & 1) == 1 {\n                                state = (state >> 1) ^ 0xedb88320;\n                            } else {\n                                state = state >> 1;\n                            }\n                        }\n                    }\n                }\n            }\n            return Ok(state ^ 0xffffffff);\n        }\n    }\n}\n\npub whole(edit input:Bytes)->Reply {\n    return checksum(input);\n}\n\npub window(view input:Bytes,first:Count,last:Count)->Reply {\n    return checksum(input[first..last]);\n}\n"
+      },
+      "selected_api": {
+        "profile": "scalar-0-mutable-bytes",
+        "module": "crc_forwarded",
+        "domains": {
+          "crc32_bytes.Crc": [
+            0,
+            4294967295
+          ]
+        },
+        "sums": {
+          "crc32_bytes.Reply": [
+            [
+              "Err",
+              []
+            ],
+            [
+              "Ok",
+              [
+                "crc32_bytes.Crc"
+              ]
+            ]
+          ]
+        },
+        "functions": {
+          "whole": {
+            "parameters": [
+              [
+                "input",
+                "Bytes"
+              ]
+            ],
+            "result": "crc32_bytes.Reply",
+            "access": {
+              "input": "edit"
+            }
+          }
+        },
+        "fingerprint": "17e5a4f8a9ebeb177be5eed72cdea229c4e5911cd7cc8199916cf5135da3bf7b"
+      },
+      "classification": "intentional Source-only edit-target admission under the new mutable forwarding profile; not a change to the pure-readonly profile and not new runtime evidence"
     }
   ],
   "unchanged": "All other old graph/refusal controls remain in their own scope; no general function values or body-editor permission."
