@@ -1,0 +1,137 @@
+{
+  "schema": "source-record-byte-modules-linux-retained/1",
+  "issue": 398,
+  "input_freeze": "7c441f6a0a779f96811ca5f9f55a80a11e4b7d90",
+  "implementation": "9af5a2519a7e948b52b4cacfaf79744df68bdf4a",
+  "recovery": "521a13e8af4f08f327a55e626c3250b0eb1ca31b",
+  "producing_base": "cfc60d6e87607390d99e2965337fd6d1bbe07dfd plus captured compiler/fixtures; not a clean-commit qualification",
+  "provenance": {
+    "captured_identities": 62,
+    "feature_matches": 61,
+    "feature_exception": "Captured byte-modules/README.md matches fixture freeze7c441f6a0; feature README adds qualification after runtime. All executable compiler/fixture/helper bytes match feature9af5a2519.",
+    "historical_files": [
+      {
+        "path": "surface/tests/records/byte-roots/CASES.json",
+        "revision": "5a5bf724ad87d6d358d1b89810c150529510956a",
+        "archive": "history/standalone-CASES.json",
+        "blob": "98d4d96060ab4d84b8d7109b75826cf9792c34f1",
+        "sha256": "07b67a8342a4dc81bcdf71ef758ee5ae7d472f9138d504f96f0a60d4a7810f3d",
+        "unchanged_at_feature": true
+      },
+      {
+        "path": "surface/tests/records/byte-roots/source.vive",
+        "revision": "52ac124cb47b4bc82c9c821ea48057ad9c60c58f",
+        "archive": "history/standalone-source.vive",
+        "blob": "0d87a34d90320d950fd850e488b667cb4b2e02af",
+        "sha256": "b95d44afed56a901ae9104761c2095f1c3053736da0fe5f50a7c937aff396793",
+        "unchanged_at_feature": true
+      },
+      {
+        "path": "surface/tests/libraries/byte-module-dag/CASES.json",
+        "revision": "0049152504aebc624b79e5446febf6f9db1f62b6",
+        "archive": "history/byte-module-CASES.json",
+        "blob": "5330df860fb294bfd80c9ee98d43407c0b54c819",
+        "sha256": "f0a686dc2cdfe82d41735eecac303cbf924e0bd6b6a44749bc1acdead871fa3d",
+        "unchanged_at_feature": true
+      },
+      {
+        "path": "surface/tests/libraries/byte-module-dag/REFUSALS.json",
+        "revision": "0049152504aebc624b79e5446febf6f9db1f62b6",
+        "archive": "history/byte-module-REFUSALS.json",
+        "blob": "23fbf8402a77d7a2c242a32db3d525f08c1cedbe",
+        "sha256": "adfc0f644737967fc678d9425ee4eda1a752a3ef1df99347d1f9c2536c7bfe7b",
+        "unchanged_at_feature": true
+      }
+    ],
+    "vendor": {
+      "revision": "ca1fe075269ce2aa8e224159a31c6c05d7fe2610",
+      "files": [
+        {
+          "source": "surface/std/le.vive",
+          "fixture": "std/le.vive",
+          "blob": "ce94af9f170822bf1acc5a4d77fa9609d69b6ee7",
+          "sha256": "00157a2d25d21dd633412f5b5acac4cae73ebf7b8275a74f2df7c751787de3a9"
+        }
+      ],
+      "policy": "Exact Git-pinned std.le source copied without edits; no implicit package search or local replacement."
+    },
+    "tools": "Captured prebuilt Core vive/nativeC/declarations, Lake and GCC identities; no fresh newer Core rebuild."
+  },
+  "invocation": "python3 surface/tests/records/byte-modules/runtime.py /tmp/vive-record-byte-modules-runtime-398-1113 --head cfc60d6e87607390d99e2965337fd6d1bbe07dfd",
+  "qualification": {
+    "actual_outer_exit": 0,
+    "saved_status": "passed",
+    "commands": 133,
+    "successful_exit0": 131,
+    "expected_S_ENTRY_exit2": 2,
+    "Source_only_native_refusals": [
+      "leak",
+      "inspect"
+    ],
+    "reused_standalone_histories": 24,
+    "history_policy": "All24 original standalone numeric/effect rows and eight scalar entry names reused unchanged through the Source module graph; no new numerical holdouts.",
+    "Reference": 48,
+    "native_GCC_O0_O3": 96,
+    "normal_CLI_emissions": 16,
+    "Core_admissions": 16,
+    "scalar_entries": 8,
+    "normal_call_modes": [
+      "inline",
+      "shared"
+    ],
+    "evidence": "Complete exact results, final bytes, canaries and trap-output sentinels; source-only record helpers use exact std.le and explicit nominal conversions."
+  },
+  "original_fixture_baseline": "Original fixture receipts retained: unmodified ca1fe0752 root Source check2/S_VIEW, policy/vendor checks0; five files parsed with syntax-only calibration and no corrections. Whole graph admission was not bypassed.",
+  "source_checks": {
+    "first_methods": 32,
+    "first_exit": 1,
+    "first_failures": 2,
+    "first_failure_classification": "Initial32-method Source run exits1 with two assertions for deliberately adopted admission: importing prior standalone record helpers and valid unused private record leaf. ADOPTION preserves original references/classification; earlier frozen packets unchanged and no extra numerical histories.",
+    "corrected_target_methods": 33,
+    "corrected_target_exit": 0,
+    "expanded_methods_per_mode": 55,
+    "normal_exit": 0,
+    "optimized_exit": 0,
+    "unit_methods": 81,
+    "unit_exit": 0,
+    "extra_numerical_histories": 0
+  },
+  "specs": {
+    "edition": "D153/C164",
+    "write_exit": 0,
+    "final_write_exit": 0,
+    "check_exit": 0,
+    "contracts": 20,
+    "retained_features": 42,
+    "resource_profiles": 24,
+    "reviewed_sources": 807,
+    "candidate_grammar_examples": 15,
+    "Core_source_operation_ABI_or_lock_change": false
+  },
+  "cleanup": {
+    "retired_ELF": 32,
+    "logical_bytes": 510880,
+    "allocated_bytes": 532480,
+    "Rust_outputs": 0,
+    "retained": "Active shared Core tools/cache; no compiled output bundled"
+  },
+  "limits": "Complete all-Source byte graphs only. Record-bearing helpers stay native S_ENTRY; same defining-module nested layouts only. No cross-module nested layout, native record ABI, owner/view field, provider/forwarding, resource/host/Words, package search, constructor first-failing-field proof, fresh Core/native theorem, ICO/cost-study integration, performance/deployment or whole-agent cost grant.",
+  "retention": {
+    "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05",
+    "files": 233,
+    "bytes": 1349026,
+    "compressed_bytes": 223340,
+    "sha256": "094087667df2bfa4c6758f71ab2cf8246b4016b8e1d88fd71c56a827b84a0a6c",
+    "asset": "source-record-byte-modules-linux-20261113.tar.gz",
+    "tag": "evidence-2026-11-05",
+    "group": "source-record-byte-modules-linux",
+    "restore_directory": ".research-cache/evidence/pattern-in-scope/source-record-byte-modules-linux-20261113",
+    "upload_exit": 0,
+    "fresh_download_exit": 0,
+    "exact_inventory_verification_exit": 0,
+    "standard_restore_exit": 0,
+    "optimized_saved_reader_exit": 0,
+    "target_reruns": 0,
+    "standard_restore_conditions": "Actual shared checkout catalog restores all233files from release; optimized saved reader exit0, no target rerun."
+  }
+}

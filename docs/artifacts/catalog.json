@@ -2041,5 +2041,15 @@
       "restore_format": "evidence-cache-v1",
       "source_revision": "bd3eb8c36770542e8a43c5676f988db7b7bc1875"
     }
+  ],
+  "source-record-byte-modules-linux": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "source-record-byte-modules-linux-20261113.tar.gz",
+      "bytes": 1349026,
+      "directory": ".research-cache/evidence/pattern-in-scope/source-record-byte-modules-linux-20261113",
+      "inventory": "docs/artifacts/inventories/source-record-byte-modules-linux.json",
+      "restore_format": "evidence-cache-v1"
+    }
   ]
 }

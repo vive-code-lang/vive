@@ -22,8 +22,8 @@ policy and exact std.le each check at exit 0; all five files parse using the
 existing parser with imports and byte-view syntax enabled. No syntax corrections
 were needed. This does not admit or type-check the whole byte/record graph past
 its current capability boundary. [BASELINE.json](BASELINE.json) records the
-commands, actual exits, fixed base and validation limits; raw receipts are in
-`/tmp/vive-record-byte-modules-398-1113` pending Root retention.
+commands, actual exits, fixed base and validation limits. Its original receipts
+are retained with the module qualification described below.
 
 ## Qualified module route
 
@@ -56,10 +56,25 @@ python3 surface/tests/records/byte-modules/runtime.py /tmp/vive-record-modules \
   --head "$(git rev-parse HEAD)"
 ```
 
-Use unused output with stable HEAD/compiler/fixtures/tools. Raw runtime:
-`/tmp/vive-record-byte-modules-runtime-398-1113`; checks use
-`/tmp/vive-record-byte-modules-398-*`, and original fixture baseline receipts use
-`/tmp/vive-record-byte-modules-398-1113`. Immutable retention is pending.
+Use unused output with stable HEAD/compiler/fixtures/tools. The immutable
+[private release](https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05)
+retains `source-record-byte-modules-linux-20261113.tar.gz`: 233 files /
+1,349,026 bytes (223,340 compressed), SHA256
+`094087667df2bfa4c6758f71ab2cf8246b4016b8e1d88fd71c56a827b84a0a6c`.
+All 62 captured identities are verified; 61 match feature `9af5a2519`. The captured
+README matches freeze `7c441f6a0`, before qualification notes were added.
+Exact vendor/case Git pins, original baseline, both first Source failures,
+adoptions, full observations and cleanup survive. Earlier frozen packets remain
+unchanged. Fresh download, exact member bytes/modes/digests, catalog restore and
+optimized saved inspection exit 0; the saved reader executes no target.
+[Compact retention summary](../../../../docs/research/results/source-record-byte-modules-linux.json).
+
+```sh
+python3 scripts/artifacts.py restore source-record-byte-modules-linux --from release
+python3 -O .research-cache/evidence/pattern-in-scope/source-record-byte-modules-linux-20261113/review_saved.py \
+  .research-cache/evidence/pattern-in-scope/source-record-byte-modules-linux-20261113
+```
+
 No native/cross-module nested-record ABI, owner/view field, provider/forwarding,
 resource/host/Words, package search, constructor first-failure proof or whole-agent
 cost/performance grant follows. The independent ICO adoption/cost study remains
