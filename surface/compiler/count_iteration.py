@@ -219,7 +219,7 @@ def _operation(group):
 def _byte_modules(groups, loop):
     """Validate the bounded client-to-library graph from current parsed facts."""
     from .module_graph import source_bodies, source_root
-    source_dag = source_bodies(groups)
+    source_dag = source_bodies(groups, allow_records=True)
     def require(value):
         if not value:
             message = ('Source byte modules require complete rooted acyclic authority' if source_dag else

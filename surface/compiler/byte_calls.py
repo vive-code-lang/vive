@@ -42,8 +42,8 @@ def preflight(modules, profile, *, groups=None):
         reject('mutable bytes exclude resources')
     if any(getattr(parser, 'records', {}) for _, parser, _ in modules):
         from .module_graph import source_bodies
-        if len(groups) != 1 or not source_bodies(groups, allow_records=True):
-            reject('mutable byte records require standalone Source helper bodies')
+        if not source_bodies(groups, allow_records=True):
+            reject('mutable byte records require Source helper bodies')
     for functions, parser, domains in modules:
         names = declared(parser, domains)
         def forbidden(kind):

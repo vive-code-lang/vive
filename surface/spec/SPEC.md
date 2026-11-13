@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.152 / contract 163.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.153 / contract 164.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 The [captured-root ordering composition](../tests/host-ordering/captured/README.md) additionally replays those
@@ -851,8 +851,8 @@ with explicit incoming Bytes view/edit formals. Every function MUST have an actu
 Source body, with no Core target/prototype, forwarding or operation unit. Existing
 record field/type closure, nominal identity, cycle/layout budgets and complete
 original/Linked inventories remain mandatory. Resources, host/Words mixtures and
-borrowed view fields remain excluded. This rule does not widen mutable record
-module graphs or the separate byte/word provider and forwarding profiles.
+borrowed view fields remain excluded. Source-only byte module graphs require S-RECORD-005; the separate byte/word
+provider and forwarding profiles remain unchanged.
 
 A header captured from bytes is a copyable value snapshot. Later backing writes,
 whole-value record assignment or assignment to a callee's record parameter MUST
@@ -873,6 +873,37 @@ The historical standalone unused-record refusal is explicitly adopted as valid;
 the older import-only actor was already admitted under S-MODULE-010 and is not
 an additional permission from this rule. Native record ABI, resources, modules,
 performance/deployment and whole-agent cost gates remain separate.
+
+<a id="s-record-005"></a>
+**S-RECORD-005 - Source record values in byte module graphs.** The S-RECORD-004
+value/byte bridge MAY compose through a complete entry-rooted all-Source DAG
+under the existing S-MODULE-010 graph/source/call/slot budgets. Defining-record,
+domain-only and value-only helper modules need no artificial byte API. The root
+MUST expose an actual public explicit Bytes view/edit function. Every function
+has an actual Source body, no Core target/prototype, forwarding or operation unit.
+Original and reconstructed Linked partitions MUST account for all declarations,
+record tables, public closure and canonical aliases; cycles, missing inventories,
+unknown targets and cached approval flags grant no admission.
+
+Public Source-only record arguments/results retain defining-module nominal
+identity and complete public field/type closure. Equal shapes do not implicitly
+convert; private types and fields remain inaccessible. Nested record fields keep
+their existing same-defining-module layout restriction. Valid unused private
+scalar-leaf records are admitted but remain outside selected API closure; unused
+invalid fields, cycles and oversized layouts still reject. This deliberately
+adopts the earlier standalone-import and unused-copyable-record refusals without
+rewriting their frozen packets.
+
+Snapshots, record-valued ordinary outcomes, readonly reborrows, relative windows,
+byte effects and trap-output rules remain. A value-only helper retains no byte
+capability. Public record signatures remain native S_ENTRY; scalar native wrappers
+keep their ABI. Resources, host/Words mixtures, view/owner fields, provider and
+forwarding record graphs receive no new grant. There is no implicit package
+search, native record ABI or general lifetime extension. The
+[frozen module contract](../tests/records/byte-modules/CONTRACT.md) reuses twenty-four
+standalone value/effect answers through shared defining types and exact std.le;
+these are module-route comparisons, not new numerical holdouts. It establishes
+no constructor-order/native theorem, source-cost or performance/deployment result.
 
 **S-INFER-001 - Private scalar parameters.** In scalar-0, a private parameter may omit `: Type`; ordinary public function declarations still require explicit parameter and result contracts. S-MODULE-004 separately derives a complete signature from an explicitly selected imported public contract, without body inference. The compiler solves one contract per private parameter across the module's bodies and calls. Different nominal domains or Bool/numeric uses conflict; this is monomorphic inference, not automatic generic specialization. An unconstrained parameter rejects even when its function is unused. Conversion contexts are resolved after call/body constraints, so declaration order cannot choose an operand's domain. Multiple incompatible contexts for an otherwise unresolved conversion operand require an annotation. These rules use the existing finite source/checking budgets and add no runtime metadata.
 
@@ -2774,7 +2805,9 @@ remain separate gates. Neither code reuse nor shorter setup proves a cost win.
 MAY use a rooted acyclic graph of Source-defined byte, scalar/outcome and domain
 modules within the existing loader/source/depth/call/slot budgets. This profile
 requires actual bodies for every function, no static forwarding or Core targets,
-and no records, resources, host/Words carriers, projections or operation units.
+and no resources, host/Words carriers, projections or operation units.
+Record-bearing Source graphs require S-RECORD-005; the original record-free
+profile remains unchanged.
 The root MUST expose a public defined function with an explicit builtin Bytes
 view/edit input. Value/domain-only dependencies need no artificial byte API.
 The existing bound-Core and forwarding profiles retain their own topology/rules.
@@ -3883,14 +3916,15 @@ The selected API/context spells `Bytes` with `edit` access and reports
 `scalar-0-mutable-bytes`. Existing readonly types, APIs and fingerprints remain
 unchanged. An ordinary declared domain named Bytes remains an ordinary domain.
 
-This bounded profile admits one standalone module (or the S-MODULE-007 library
-graph), scalar domains/Bool/copyable
+This bounded profile admits a standalone module or an S-MODULE-007/S-MODULE-010
+library graph, scalar domains/Bool/copyable
 outcomes and acyclic helpers/control flow, including checked count iteration.
 Every byte formal MUST name its explicit root, at most one per function.
 Call-local mutable windows require S-LIBRARY-013; readonly loans require
-S-LIBRARY-014. Imports require S-MODULE-007; mutable graph forwarders, multiple
+S-LIBRARY-014. Imports follow S-MODULE-007/S-MODULE-010 or S-RECORD-005; mutable graph forwarders, multiple
 roots and host/Words/resource mixtures remain unsupported. Standalone Source
-copyable records require S-RECORD-004; other record mixtures remain unsupported.
+copyable records require S-RECORD-004, with Source-only module graphs under
+S-RECORD-005; other record mixtures remain unsupported.
 Descriptors MUST NOT become locals, values, returned fields or escaping results.
 Both original graph admission and subsequent checking inspect unused declarations.
 Raw/internal controls receive no writable capability. S-LIBRARY-019 separately

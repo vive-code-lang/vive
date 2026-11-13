@@ -69,11 +69,17 @@ class RecordByteRoots(unittest.TestCase):
         self.reject(original+'\nrecord Other {first:Byte;second:Byte;} '+
             'bad(header:Other)->Word {return pack(header);}','S_TYPE')
 
-    def test_importing_a_mutable_record_library_stays_outside_this_slice(self):
+    def test_imported_record_source_is_adopted_but_prototypes_stay_excluded(self):
         module=self.path.read_text().replace('module byte_records;', 'module library;')
         (self.root/'library.vive').write_text(module)
-        self.reject('module client;import library as lib;'
-            'pub run(edit input:Bytes)->lib.Word {return lib.snapshot(input);}','S_VIEW')
+        # S-RECORD-005 deliberately adopts the original S-RECORD-004 refusal.
+        self.path.write_text('module client;import library as lib;'
+            'pub run(edit input:Bytes)->lib.Word {return lib.snapshot(input);}')
+        load(self.path)
+        (self.root/'library.vive').write_text(module+'\nunused()->Word;')
+        with self.assertRaises(Diagnostic) as caught:
+            load(self.path)
+        self.assertEqual(caught.exception.code,'S_VIEW')
 
     def test_actual_Linked_record_inventories_cannot_be_omitted_or_invented(self):
         saved={}

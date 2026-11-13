@@ -1,5 +1,17 @@
 # Specification changes
 
+## Draft153, contract164 — Source record/byte module composition
+
+S-RECORD-005 extends Source-only record values and byte roots to complete bounded
+DAGs, including defining-record/value-only modules and ordinary std.le. Canonical
+public closure, record snapshots, existing same-module nested layouts and checked
+frames remain. Original/Linked inventories and all unused declarations are
+checked. Earlier valid-record/import refusals are explicitly adopted; original
+packets remain immutable. Native record entry, borrowed/owner fields, Core
+prototype/forwarding/resource/host/Words grants and package search remain outside
+the extension. Core source/operations/ABI/lock are unchanged; no new holdout,
+constructor-order/native proof, cost or performance result follows from reuse.
+
 ## Draft152, contract163 — standalone record/byte value composition
 
 S-RECORD-004 permits existing bounded copyable scalar/Bool record values and

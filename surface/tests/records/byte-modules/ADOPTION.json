@@ -1,0 +1,30 @@
+{
+  "schema": "record-byte-module-adoptions/1",
+  "classification": "explicit additive module-profile adoptions; original fixture sources/expectations remain frozen at their producing revisions; no extra numerical histories",
+  "cases": [
+    {
+      "id": "prior-standalone-import-refusal",
+      "historical_revision": "52ac124cb",
+      "historical_test": "surface/tests/component/test_record_byte_roots.py: test_importing_a_mutable_record_library_stays_outside_this_slice",
+      "source_fixture": "surface/tests/records/byte-roots/source.vive",
+      "library_transform": [
+        "module byte_records;",
+        "module library;"
+      ],
+      "client": "module client;import library as lib;pub run(edit input:Bytes)->lib.Word {return lib.snapshot(input);}",
+      "historical_code": "S_VIEW",
+      "adoption": "S-RECORD-005 admits this all-Source defining-module record graph; a prototype added to that library still refuses."
+    },
+    {
+      "id": "prior-unused-copyable-record-refusal",
+      "historical_revision": "004915250",
+      "historical_test": "surface/tests/component/test_byte_module_dag.py: test_all_unselected_excluded_declarations_are_checked",
+      "fixture": "surface/tests/libraries/byte-module-dag/diamond",
+      "file": "types.vive",
+      "append": "record Hidden {value:Byte;}",
+      "historical_code": "S_VIEW",
+      "adoption": "Valid private scalar-leaf record is admitted and remains absent from selected public API. Byte/view, host/resource fields and invalid layouts remain refused."
+    }
+  ],
+  "scope": "Only complete all-Source byte graphs; no prototype/forwarding/owner/host/Words/native-record permission. Earlier CASES and REFUSALS packets are unchanged."
+}

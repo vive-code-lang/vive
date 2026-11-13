@@ -58,13 +58,23 @@ class ByteModuleDAG(unittest.TestCase):
             'unused()->Byte;',
             'unused(view input:Words)->Byte {return Byte(0);}',
             'unused(view input:host Order)->Byte {return Byte(0);}',
-            'record Hidden {value:Byte;}',
         ]
         for addition in additions:
             with self.subTest(addition=addition), self.project() as (root,entry):
                 path=root/'types.vive';path.write_text(path.read_text()+'\n'+addition+'\n')
                 with self.assertRaises(Diagnostic) as error:load(entry)
                 self.assertEqual(error.exception.code,'S_VIEW')
+
+    def test_unused_copyable_record_is_adopted_without_public_exposure(self):
+        # The frozen first-profile refusal remains historical; S-RECORD-005
+        # admits this exact valid value-only leaf, without changing its API.
+        with self.project() as (root,entry):
+            before=load(entry).api('twice')
+            path=root/'types.vive'
+            path.write_text(path.read_text()+'\nrecord Hidden {value:Byte;}\n')
+            checked=load(entry)
+            self.assertIn('types.Hidden',checked.records)
+            self.assertEqual(checked.api('twice'),before)
 
     def test_raw_scalar_root_and_private_member_refusals(self):
         with self.project() as (_,entry), self.assertRaises(Diagnostic):load(entry,source_profile=SourceProfile.CONTROL)

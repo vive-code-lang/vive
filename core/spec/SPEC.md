@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.152 / contract 163.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.153 / contract 164.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 The [captured-root ordering composition](../../surface/tests/host-ordering/captured/README.md) additionally replays those
@@ -202,6 +202,13 @@ capabilities and trap cleanup. Header values retain no descriptor or parent loan
 Scalar wrappers and native Source-only record refusal are unchanged. This adds
 no Core grammar, operation, physical ABI, record host transport or reviewed-lock
 change, and no native correspondence theorem.
+
+Surface S-RECORD-005 carries those same copyable record words through complete
+all-Source byte module DAGs. Record/domain public closure and canonical nominal
+identity are Source obligations; private record/value helpers reuse existing Core
+word slots and checked byte frames. This adds no Core source/operation/ABI, native
+record host layout, cross-module nested record layout or reviewed-lock change.
+Provider/forwarding/resource/host profiles and native proof boundaries remain.
 
 The separate [word-search comparison](../../surface/tests/algorithms/word-search/README.md)
 uses the existing Core stdlib lower/upper-bound routines as its control. The

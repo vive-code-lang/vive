@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.152",
+  "edition": "0.1-draft.153",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 163,
+  "contract_revision": 164,
   "core_reviewed_commit": "48ee9ea173ce7321427f14081b182f074b37d02d",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -5924,6 +5924,25 @@
       },
       "companion_review": "Existing scalar record snapshots, word slots and explicit byte roots/frames; no Core source/operation/ABI/review lock change.",
       "limits": "Standalone all-Source bodies only. No native record ABI, stored view, mutable record module graphs, resource/host/Words/provider/forwarding, constructor first-failure/native theorem or token/performance grant."
+    },
+    "record_byte_module_graphs": {
+      "rule": "S-RECORD-005",
+      "contract": "surface/tests/records/byte-modules/CONTRACT.md",
+      "corpus": "surface/tests/records/byte-modules/CASES.json",
+      "adoptions": "surface/tests/records/byte-modules/ADOPTION.json",
+      "freeze": "7c441f6a0a779f96811ca5f9f55a80a11e4b7d90",
+      "status": "first actual runtime exit0/reportpassed;55focused normal/-O and81units pass",
+      "companion_review": "Existing word slots, Source-only record signatures and checked byte frames; no Core source/operation/ABI/review lock change.",
+      "limits": "All-Source bounded graphs. No borrowed/resource/host/Words/prototype/forwarding or native record/cross-module nested-layout grant; reused24 answers, no new numerical holdouts or cost/native guarantees.",
+      "guide": "surface/tests/records/byte-modules/README.md",
+      "counts": {
+        "reused_standalone_histories": 24,
+        "Reference": 48,
+        "native": 96,
+        "commands": 133,
+        "intentional_Source_only_refusals": 2,
+        "normal_CLI_emissions": 16
+      }
     }
   }
 }
