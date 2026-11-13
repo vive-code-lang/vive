@@ -21,6 +21,27 @@ The first scalar gate is executable: `python3 -m unittest discover -s surface/te
 
 The callable gate is `python3 surface/tests/cross_layer/exports.py --artifacts /tmp/vive-surface-exports`. It emits direct-word Core entries, checks independent outcomes through the Core reference executor and calls the emitted C from Rust with runtime inputs. The [export report](../docs/spec/results/surface-exports.json) covers the scalar corpus plus zero-argument success and trap cases with Clang and GCC. Trap cases must preserve the caller's result sentinel. The hand-authored Rust test caller is not a generated product wrapper.
 
+## Reference tapes
+
+For repeated host calls, use Core's `prepareHostEntry` once per distinct
+procedure in a loaded program. Call `prepared.runObserved` for each case. The
+prepared value holds checked code and its public input/output schema. Each
+call still binds that row's inputs, initializes its external memory and uses
+its own fuel and allocation policy. Keep any cache local to the loaded program.
+The [Words observer](tests/libraries/word-spans/SpanReference.lean) handles any
+span parameter position, mixed procedures and optional fault-site output.
+
+On M5, counterordered complete Lean invocations for the original 16-case
+Words search tape took 2.96 seconds with per-row preparation and 0.98 seconds
+with reuse. The original 36 host-ordering cases took 0.88 and 0.61 seconds.
+Small scalar controls were dominated by startup, and the short interleaved
+span control took 0.62 and 0.73 seconds. Twelve old/new tapes returned
+byte-identical results for 256 rows, including fault anchors. These are
+Reference test times. The [AV1 tape comparison](tests/algorithms/av1-sized-header/README.md#reference-receiver-cost)
+and [saved batch observations](https://github.com/vive-code-lang/vive/releases/download/evidence-2026-11-05/surface-reference-batches-20261113.tar.gz)
+give the conditions and samples.
+
+
 ## Independent expectations
 
 Write expectations from the language contract before implementing its lowering. Small literal input/output tables cover boundaries; mathematical oracles use arbitrary-precision host integers and explicit domain checks rather than the compiler's expression evaluator, inference, guards or code generator. Reference formulas must use a different algorithm where practical: the triangular-number formula checks a source loop, for example.

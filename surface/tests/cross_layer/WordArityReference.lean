@@ -14,12 +14,13 @@ def main (args : List String) : IO UInt32 := do
     let entry ← IO.ofExcept (request.getObjValAs? String "entry")
     let cases ← IO.ofExcept (request.getObjValAs? (Array (Array Nat)) "cases")
     let program ← Vive.Compiler.load path
+    let prepared ← IO.ofExcept (prepareHostEntry program entry)
     let mut observations : Array Json := #[]
     for fields in cases do
       let inputs ← fields.toList.mapM fun n => do
         if n ≥ 2 ^ 64 then throw (IO.userError "input exceeds word transport")
         pure n.toUInt64
-      let (result, _) ← IO.ofExcept (runHostObserved program entry (inputs.map HostInput.word))
+      let (result, _) ← IO.ofExcept (prepared.runObserved (inputs.map HostInput.word))
       observations := observations.push (Json.mkObj [
         ("inputs", toJson (inputs.map UInt64.toNat)), ("ok", toJson result.ok),
         ("words", toJson (result.outputs.map fun (_, value) => value.toNat)),
