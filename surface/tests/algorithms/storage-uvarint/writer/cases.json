@@ -1,0 +1,155 @@
+{
+  "canonical": [
+    {
+      "id": "zero",
+      "value": 0,
+      "hex": "00"
+    },
+    {
+      "id": "one",
+      "value": 1,
+      "hex": "01"
+    },
+    {
+      "id": "single-end",
+      "value": 239,
+      "hex": "ef"
+    },
+    {
+      "id": "compact-first",
+      "value": 240,
+      "hex": "f000"
+    },
+    {
+      "id": "compact-next",
+      "value": 241,
+      "hex": "f001"
+    },
+    {
+      "id": "compact-last-low",
+      "value": 495,
+      "hex": "f0ff"
+    },
+    {
+      "id": "compact-second-page",
+      "value": 496,
+      "hex": "f100"
+    },
+    {
+      "id": "compact-last",
+      "value": 2287,
+      "hex": "f7ff"
+    },
+    {
+      "id": "first-long",
+      "value": 2288,
+      "hex": "f908f0"
+    },
+    {
+      "id": "two-bytes-end",
+      "value": 65535,
+      "hex": "f9ffff"
+    },
+    {
+      "id": "three-first",
+      "value": 65536,
+      "hex": "fa010000"
+    },
+    {
+      "id": "four",
+      "value": 305419896,
+      "hex": "fb12345678"
+    },
+    {
+      "id": "five",
+      "value": 4328719365,
+      "hex": "fc0102030405"
+    },
+    {
+      "id": "six",
+      "value": 1108152157446,
+      "hex": "fd010203040506"
+    },
+    {
+      "id": "seven",
+      "value": 283686952306183,
+      "hex": "fe01020304050607"
+    },
+    {
+      "id": "signed-top",
+      "value": 9223372036854775807,
+      "hex": "ff7fffffffffffffff"
+    },
+    {
+      "id": "signed-bottom",
+      "value": 9223372036854775808,
+      "hex": "ff8000000000000000"
+    },
+    {
+      "id": "full",
+      "value": 18446744073709551615,
+      "hex": "ffffffffffffffffff"
+    },
+    {
+      "id": "long-interior-zero",
+      "value": 16777217,
+      "hex": "fb01000001"
+    }
+  ],
+  "windows": [
+    {
+      "id": "interior-exact",
+      "backing": "abcdffffffffeeee",
+      "first": 2,
+      "last": 5,
+      "value": 2288,
+      "final": "abcdf908f0ffeeee",
+      "width": 3
+    },
+    {
+      "id": "interior-spare",
+      "backing": "d1e2aabbccddeeff",
+      "first": 2,
+      "last": 7,
+      "value": 240,
+      "final": "d1e2f000ccddeeff",
+      "width": 2
+    },
+    {
+      "id": "short-middle",
+      "backing": "ff6e719944",
+      "first": 1,
+      "last": 3,
+      "value": 2288,
+      "final": "ff6e719944",
+      "width": null
+    },
+    {
+      "id": "empty-view",
+      "backing": "010203",
+      "first": 1,
+      "last": 1,
+      "value": 0,
+      "final": "010203",
+      "width": null
+    },
+    {
+      "id": "reversed",
+      "backing": "011342",
+      "first": 2,
+      "last": 1,
+      "value": 239,
+      "final": "011342",
+      "width": null
+    },
+    {
+      "id": "over-end",
+      "backing": "aa55",
+      "first": 1,
+      "last": 3,
+      "value": 1,
+      "final": "aa55",
+      "width": null
+    }
+  ]
+}
