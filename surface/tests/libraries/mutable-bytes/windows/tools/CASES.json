@@ -1,0 +1,29 @@
+{
+  "schema": "mutable-window-public-tools/1",
+  "classification": "post-implementation normal tool histories; no runtime rows",
+  "implementation": "bf1030f1c",
+  "source": "candidate.vive",
+  "provider": "provider.vive",
+  "api_literals": "../CASES.json api_literals",
+  "entry": "loop_window",
+  "events": [
+    {
+      "id": "T01-check-and-all-APIs",
+      "expected": "normal checked source; all seven exact APIs; readonly corpus stays separate"
+    },
+    {
+      "id": "T02-mutable-context",
+      "expected": "mutable loop_window context includes fill_child and store_byte; exact first/last/index domains"
+    },
+    {
+      "id": "T03-valid-body-edit",
+      "body": "{ return Ok(count); }",
+      "expected": "fresh physical fill body edit, API unchanged, provider unchanged; context revision changes"
+    },
+    {
+      "id": "T04-stale-edit-refusal",
+      "expected": "replay old own editor revision refuses E_STALE without changes"
+    }
+  ],
+  "limits": "Temporary copies only; no post-edit runtime claim, native theorem, complete-agent or performance result"
+}
