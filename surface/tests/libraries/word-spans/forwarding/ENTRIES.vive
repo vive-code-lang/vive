@@ -1,0 +1,9 @@
+# Equivalent explicit-wrapper signatures only; no Source bodies yet.
+# Exact selected APIs must equal the ALIASES.vive declarations.
+module word_forward_client;
+import word_forward_library as lib;
+pub at_index(view words:Words,index:lib.Index)->lib.Read;
+pub at_one(view words:Words)->lib.Read;
+pub reordered(index:lib.Index,view words:Words)->lib.Read;
+pub yes(view words:Words)->Bool;
+pub no(view words:Words)->Bool;

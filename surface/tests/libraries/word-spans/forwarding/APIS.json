@@ -1,0 +1,226 @@
+{
+  "schema": "whole-root-Words-forwarding-selected-APIs/1",
+  "contract_revision": "388facc09",
+  "classification": "manually closed selected canonical APIs from the independent inventories; same literals for alias and explicit counterparts; no target output",
+  "fingerprint_algorithm": "SHA256 of contract JSON with sorted keys and compact separators, before adding fingerprint",
+  "entries": {
+    "at_index": {
+      "profile": "scalar-0-readonly-words",
+      "module": "word_forward_client",
+      "domains": {
+        "word_forward_library.Index": [
+          0,
+          4294967295
+        ],
+        "word_forward_library.Value": [
+          0,
+          255
+        ]
+      },
+      "functions": {
+        "at_index": {
+          "parameters": [
+            [
+              "words",
+              "Words"
+            ],
+            [
+              "index",
+              "word_forward_library.Index"
+            ]
+          ],
+          "result": "word_forward_library.Read",
+          "access": {
+            "words": "view"
+          }
+        }
+      },
+      "sums": {
+        "word_forward_library.Read": [
+          [
+            "Err",
+            []
+          ],
+          [
+            "Ok",
+            [
+              "word_forward_library.Value"
+            ]
+          ]
+        ]
+      },
+      "fingerprint": "4e98ec449a1d3e9d1ca469d8c6e7415f2ab3f21e5663e30357688f36350b3614"
+    },
+    "at_one": {
+      "profile": "scalar-0-readonly-words",
+      "module": "word_forward_client",
+      "domains": {
+        "word_forward_library.Value": [
+          0,
+          255
+        ]
+      },
+      "functions": {
+        "at_one": {
+          "parameters": [
+            [
+              "words",
+              "Words"
+            ]
+          ],
+          "result": "word_forward_library.Read",
+          "access": {
+            "words": "view"
+          }
+        }
+      },
+      "sums": {
+        "word_forward_library.Read": [
+          [
+            "Err",
+            []
+          ],
+          [
+            "Ok",
+            [
+              "word_forward_library.Value"
+            ]
+          ]
+        ]
+      },
+      "fingerprint": "928477c15f78a20b50534353f800709cb8404912a2046eb118219524d9191e62"
+    },
+    "reordered": {
+      "profile": "scalar-0-readonly-words",
+      "module": "word_forward_client",
+      "domains": {
+        "word_forward_library.Index": [
+          0,
+          4294967295
+        ],
+        "word_forward_library.Value": [
+          0,
+          255
+        ]
+      },
+      "functions": {
+        "reordered": {
+          "parameters": [
+            [
+              "index",
+              "word_forward_library.Index"
+            ],
+            [
+              "words",
+              "Words"
+            ]
+          ],
+          "result": "word_forward_library.Read",
+          "access": {
+            "words": "view"
+          }
+        }
+      },
+      "sums": {
+        "word_forward_library.Read": [
+          [
+            "Err",
+            []
+          ],
+          [
+            "Ok",
+            [
+              "word_forward_library.Value"
+            ]
+          ]
+        ]
+      },
+      "fingerprint": "b66745c5e943d44dfb3ce12cf47d4112354e0a1ab212319b09485e327a8f9e25"
+    },
+    "yes": {
+      "profile": "scalar-0-readonly-words",
+      "module": "word_forward_client",
+      "domains": {},
+      "functions": {
+        "yes": {
+          "parameters": [
+            [
+              "words",
+              "Words"
+            ]
+          ],
+          "result": "Bool",
+          "access": {
+            "words": "view"
+          }
+        }
+      },
+      "fingerprint": "fe3e14e259b24adb50cc3e7317b4ecec1728f32310e9469e9dffee7a4bcb6024"
+    },
+    "no": {
+      "profile": "scalar-0-readonly-words",
+      "module": "word_forward_client",
+      "domains": {},
+      "functions": {
+        "no": {
+          "parameters": [
+            [
+              "words",
+              "Words"
+            ]
+          ],
+          "result": "Bool",
+          "access": {
+            "words": "view"
+          }
+        }
+      },
+      "fingerprint": "1b93a8bc66c9413de0e44219b60d81343ade7c0fcf3aaf661036a9a861030d26"
+    }
+  },
+  "control_entries": {
+    "source_only": {
+      "profile": "scalar-0-readonly-words",
+      "module": "word_forward_only",
+      "domains": {},
+      "functions": {
+        "run": {
+          "parameters": [
+            [
+              "words",
+              "Words"
+            ]
+          ],
+          "result": "Bool",
+          "access": {
+            "words": "view"
+          }
+        }
+      },
+      "fingerprint": "243e168b5faafa608cc7bdc9a14de1291d46367a638da19d0aa3d728b8f9dda9"
+    },
+    "nominal": {
+      "profile": "scalar-0",
+      "module": "word_forward_nominal",
+      "domains": {
+        "word_forward_units.Words": [
+          0,
+          9
+        ]
+      },
+      "functions": {
+        "run": {
+          "parameters": [
+            [
+              "value",
+              "word_forward_units.Words"
+            ]
+          ],
+          "result": "word_forward_units.Words"
+        }
+      },
+      "fingerprint": "ec9d22a635777e9ddb0dcc81f9068ed683c303a8799b32d70f2c40c4cf1521b7"
+    }
+  },
+  "scope": "Bound argument domains are absent unless exposed by another selected parameter/result. Reordered preserves index then words. Nominal Words is a scalar with no view access."
+}

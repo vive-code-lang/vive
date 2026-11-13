@@ -1,0 +1,9 @@
+# Signature inventory only. Public targets require actual defined Source bodies.
+module word_forward_library;
+pub domain Index=0..4294967295;
+pub domain Value=0..255;
+pub sum Read { Err, Ok(Value) }
+read_at(view words:Words,index:Index)->Read;
+pub read_helper(view words:Words,index:Index)->Read;
+pub read_order(index:Index,view words:Words)->Read;
+pub flag(view words:Words,enabled:Bool)->Bool;

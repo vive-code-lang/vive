@@ -1,0 +1,116 @@
+{
+  "schema": "whole-root-Words-forwarding-refusal-policy/1",
+  "contract_revision": "388facc09",
+  "classification": "independent preimplementation policy; Root authors concrete negative Source actors; no diagnostic observation or compiler output",
+  "source": [
+    {
+      "id": "R01-private-target",
+      "change": "Retarget an otherwise qualifying alias to a private Source helper.",
+      "status": "rejected"
+    },
+    {
+      "id": "R02-prototype-target",
+      "change": "Replace the actual public defined target by a prototype; private provider prototypes cannot supply public Source target authority.",
+      "status": "rejected"
+    },
+    {
+      "id": "R03-forwarding-chain",
+      "change": "Retarget to a public forwarding declaration instead of an actual defined Source target, including a resolved declaration with a synthesized body.",
+      "status": "rejected"
+    },
+    {
+      "id": "R04-operation-target",
+      "change": "Use a private Core target/attached operation body/lexical unit as the forwarding target.",
+      "status": "rejected"
+    },
+    {
+      "id": "R05-bound-Words-root",
+      "change": "Bind the exact builtin Words formal by name to a numeric or Bool literal. The root must remain an inherited view parameter.",
+      "status": "rejected"
+    },
+    {
+      "id": "R06-wrong-numeric-literal-type",
+      "change": "Bind true to numeric index, or an integer to enabled:Bool.",
+      "status": "rejected"
+    },
+    {
+      "id": "R07-out-of-domain-literal",
+      "change": "Bind index4294967296 outside the target Index0..4294967295 contract; preserve ordinary literal guards.",
+      "status": "rejected"
+    },
+    {
+      "id": "R08-unknown-or-repeated-formal",
+      "change": "Bind a nonexistent formal or repeat the same formal. Existing parser/forwarding rejection remains authoritative.",
+      "status": "rejected"
+    },
+    {
+      "id": "R09-private-or-substituted-contract",
+      "change": "Attempt to expose a private target contract or substitute a same-shaped client-local domain for the canonical library parameter.",
+      "status": "rejected"
+    },
+    {
+      "id": "R10-window-anywhere",
+      "change": "Add any window syntax in the client or an unused library body. Preserve the delivered window graph forwarding refusal.",
+      "status": "rejected"
+    },
+    {
+      "id": "R11-extra-module-or-edge",
+      "change": "Add a third module, duplicate client alias edge, library import or other extra edge.",
+      "status": "rejected"
+    },
+    {
+      "id": "R12-mixed-graph",
+      "change": "Add an unused builtin Bytes, host or resource declaration anywhere in the Words forwarding graph. Lexical scalar Words names remain nominal.",
+      "status": "rejected"
+    },
+    {
+      "id": "R13-invalid-root-mode-or-count",
+      "change": "Remove view, use edit/take, or give the Words target a second incoming builtin Words root. Legitimate scalar-only aliases retain their existing separate path.",
+      "status": "rejected"
+    },
+    {
+      "id": "R14-count-or-unsupported-profile",
+      "change": "Add count-loop syntax or select the raw control profile; no count/raw grant follows from forwarding.",
+      "status": "rejected"
+    },
+    {
+      "id": "R15-stored-or-escaping-root",
+      "change": "Store, return, convert or otherwise make the inherited Words root a Source value.",
+      "status": "rejected"
+    }
+  ],
+  "original_authority": {
+    "boundary": "complete original graph before linking/expansion; no count/window trigger required",
+    "status": "rejected",
+    "variants": [
+      "missing public/imports/projections/module/aliases facts",
+      "duplicate module identity or absent declared/function membership",
+      "public member outside current declarations or function key/name mismatch",
+      "missing, self, unknown or duplicate alias target / import-alias disagreement",
+      "target no longer public in its lexical group",
+      "target has no actual defined body or has forwarding/operation metadata",
+      "target has wrong Words root identity/mode or its root is bound"
+    ]
+  },
+  "linked_authority": {
+    "boundary": "current complete partitions plus retained original forwarding metadata; no count/window trigger required",
+    "status": "rejected",
+    "variants": [
+      "empty/missing/overlapping/duplicate partitions",
+      "omitted current function or type / stale canonical membership",
+      "unknown alias or missing public/alias/projection metadata",
+      "retarget original forwarding metadata to a private/prototype/chain target while leaving synthesized body unchanged",
+      "remove current target from group.public despite post-link fn.public values",
+      "bind the original Words root while leaving generated parameters/body unchanged",
+      "alter target root/mode or inferred parameter order/canonical contracts without valid current authority"
+    ]
+  },
+  "diagnostics": "Preserve earlier parser/type/visibility failures; publish actual observed codes separately. Required rejection is independent of diagnostic priority.",
+  "preserved_controls": [
+    "existing scalar and Bytes shorthand",
+    "nominal Words scalar shorthand",
+    "explicit whole-root Words wrappers",
+    "delivered two-module window graph forwarding refusal"
+  ],
+  "unrun": true
+}

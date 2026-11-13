@@ -1,0 +1,155 @@
+{
+  "schema": "whole-root-Words-forwarding-reuse/1",
+  "contract_revision": "388facc09",
+  "issue": 374,
+  "classification": "independent signature/policy freeze with existing behavior references only; actual callable alias/explicit products remain unrun",
+  "forms": {
+    "alias": "source.vive",
+    "explicit": "explicit/source.vive",
+    "same_selected_APIs": true,
+    "same_module_identities": true
+  },
+  "main_library": "word_forward_library.vive",
+  "provider": "provider.vive",
+  "normal": [
+    {
+      "id": "F01-unbound-index",
+      "entry": "at_index",
+      "provider": true,
+      "classification": "explicit reused behavior with declared public-input projection; no new numerical answer/holdout",
+      "reuse": {
+        "path": "../helpers/CASES.json",
+        "revision": "cc34b4bdb",
+        "group": "controls",
+        "id": "C03-whole-root-read-reused"
+      },
+      "public_input_indices": [
+        0
+      ],
+      "bound_literals": {},
+      "core_baseline_id": "C03-whole-root-read-reused"
+    },
+    {
+      "id": "F02-bound-numeric",
+      "entry": "at_one",
+      "provider": true,
+      "classification": "explicit reused behavior with declared public-input projection; no new numerical answer/holdout",
+      "reuse": {
+        "path": "../helpers/CASES.json",
+        "revision": "cc34b4bdb",
+        "group": "controls",
+        "id": "C03-whole-root-read-reused"
+      },
+      "public_input_indices": [],
+      "bound_literals": {
+        "index": 1
+      },
+      "core_baseline_id": "C03-whole-root-read-reused"
+    },
+    {
+      "id": "F03-root-second-target-order",
+      "entry": "reordered",
+      "provider": true,
+      "classification": "explicit reused behavior with declared public-input projection; no new numerical answer/holdout",
+      "reuse": {
+        "path": "../helpers/CASES.json",
+        "revision": "cc34b4bdb",
+        "group": "controls",
+        "id": "C03-whole-root-read-reused"
+      },
+      "public_input_indices": [
+        0
+      ],
+      "bound_literals": {},
+      "core_baseline_id": "C03-whole-root-read-reused"
+    },
+    {
+      "id": "F04-bound-true",
+      "entry": "yes",
+      "provider": true,
+      "classification": "explicit reused behavior with declared public-input projection; no new numerical answer/holdout",
+      "reuse": {
+        "path": "../helpers/CASES.json",
+        "revision": "cc34b4bdb",
+        "group": "normal",
+        "id": "H01-Bool-helper"
+      },
+      "public_input_indices": [],
+      "bound_literals": {
+        "enabled": true
+      },
+      "core_baseline_id": "H01-Bool-helper"
+    },
+    {
+      "id": "F05-bound-false",
+      "entry": "no",
+      "provider": true,
+      "classification": "explicit reused behavior with declared public-input projection; no new numerical answer/holdout",
+      "reuse": {
+        "path": "../helpers/CASES.json",
+        "revision": "cc34b4bdb",
+        "group": "controls",
+        "id": "C02-source-only-no-provider"
+      },
+      "public_input_indices": [],
+      "bound_literals": {
+        "enabled": false
+      },
+      "core_baseline_id": "C02-source-only-no-provider"
+    }
+  ],
+  "controls": [
+    {
+      "id": "C01-provider-free-alias",
+      "entry": "run",
+      "provider": false,
+      "classification": "explicit reused behavior with declared public-input projection; no new numerical answer/holdout",
+      "reuse": {
+        "path": "../helpers/CASES.json",
+        "revision": "cc34b4bdb",
+        "group": "controls",
+        "id": "C02-source-only-no-provider"
+      },
+      "public_input_indices": [],
+      "bound_literals": {
+        "enabled": false
+      },
+      "core_baseline_id": "C02-source-only-no-provider",
+      "source_program": "source-only/source.vive"
+    }
+  ],
+  "nominal_control": {
+    "id": "N01-nominal-Words-scalar",
+    "entry": "run",
+    "provider": false,
+    "runtime": false,
+    "inventory": "CONTROLS.md",
+    "reuse": {
+      "path": "../source-cases.json",
+      "group": "cases",
+      "id": "imported-nominal-Words-domain"
+    },
+    "classification": "informed alias/explicit admission+API derivative; original source object remains unchanged, no numerical runtime history"
+  },
+  "core_baseline": {
+    "source": "../helpers/controls.vive",
+    "cases": "../helpers/CORE-CASES.json",
+    "group": "rows",
+    "revision": "eef5333df",
+    "classification": "existing handwritten helper baseline reused for outcome/backing values only; not a new baseline run or an alias-lowering model"
+  },
+  "reuse_fields": [
+    "backing",
+    "begin",
+    "end",
+    "selected source outcome/value",
+    "core output words/status",
+    "final_backing"
+  ],
+  "input_rule": "For each row, public scalar inputs are original inputs at public_input_indices, in their listed order. Words host root is supplied at its selected API position. bound_literals are fixed declaration inputs, not added public parameters. Old window endpoints are deliberately removed.",
+  "normal_comparisons": 5,
+  "separate_provider_free_comparisons": 1,
+  "unique_reused_original_rows": 3,
+  "new_numerical_holdouts": 0,
+  "unrun": true
+}
