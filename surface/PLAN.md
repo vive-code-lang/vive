@@ -4,22 +4,21 @@ This is the active Surface plan consolidated from the original brief, later owne
 
 ## Current checkpoint and immediate priority
 
-November 13: bounded Words window-library aliases (#375) are implemented at
-`bd6f3e6c9` after independent freeze `cb98cf706`. Actual generated Core/Reference/
-native and focused Source gates pass; normal tools at `c8dd38dc0` pass five
-histories/21 CLI calls. Immutable evidence restores 1,167 exact members after
-fresh download/byte-mode-digest comparison and optimized saved inspection. Refresh
-the local atlas after the active next-feature checkpoint. Preserve first harness
-failures and all earlier reused numerical/Core evidence classifications.
+November13: #375 static Words window aliases are implemented, tool-qualified,
+retained and closed. Direct scalar Words projections (#376) now remove provider
+wrappers for pure reads: `Value(input[index])`, `Count(input.len)`. The exact
+[contract](tests/libraries/word-spans/values/CONTRACT.md) and24manual histories
+were frozen before code. Finite Source and real Core/Reference/native gates pass;
+normal CLI/context/edit checks and retained receipts are next. Core source/ABI
+and reviewed lock remain unchanged. See [current state](STATE.md).
 
-Next, #376 freezes [direct checked Words values](tests/libraries/word-spans/values/CONTRACT.md)
-at `40aad2282`: explicit `D(input[index])` and `D(input.len)` on the exact readonly
-root and existing helper windows. Its 24 independent literal histories are unrun
-at the freeze. Preserve full-word transport, explicit domain guards, nominal
-shadowing, out-of-bounds trap publication and parent cleanup. This candidate adds
-no stored/escaping view, implicit domain default or mutable-Words grant. Keep the
-minimum2x complete-agent gate and broader resources/concurrency/deployment work
-open; finite syntax and integration slices do not satisfy those gates.
+Continue practical policy composition while reducing declaration/glue overhead.
+Keep explicit numeric domains, exact capabilities, checked helper-window cleanup
+and independent failure tests. Opaque resident traversal still requires its
+explicit provider/callback authority bridge; mutable Words has no assumed Core
+carrier. Neither syntax savings nor this finite connector establishes the
+minimum2x whole-agent gate. Batch broader audits at stable milestones and land
+small cohesive implementation commits.
 
 ### Retained November 12 checkpoint
 

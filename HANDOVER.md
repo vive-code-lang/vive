@@ -20,30 +20,29 @@ Surface frontend connected to checked Core and native C. Full S0, general
 resources/concurrency, richer host APIs, production correctness/performance and
 full application parity remain open. See `surface/PLAN.md` and paired specs.
 
-## Active slice — static Words window-library aliases
+## Active slice — direct checked Words scalar projections
 
-#375 contract7e2446d71 and independent freezecb98cf706 now pass the focused
-admission/runtime gate. Two Source admission files compose exact direct public
-Words/view static aliases with existing two-module provider/helper windows;
-root/literal/canonical contracts, complete original/current Linked authority and
-retained call validation remain checked. Core lowering/source/ABI/lock unchanged.
-Paired specsD144/C155. Normal tools pass atc8dd38dc0; all1167evidence members now restore and inspect.
-No pause.
+#376 freezes24 manual histories and Source at40aad2282 before implementation.
+Pure policies now use explicit `Value(input[index])` and `Count(input.len)` without
+provider wrappers. Exact readonly builtin roots, independently typed positions,
+actual-result domain guards and existing helper-window cleanup remain checked.
+Raw projections, implicit numeric defaults, mutable/escaping views and graph
+widening remain excluded. Core source/ABI/lock unchanged; paired D145/C156 passes.
 
-Actual runtime atcb98cf706 plus captured4-file compiler snapshot (2changed) passes
-52Reference/104native GCC O0/O3 over13tapes/11old helper rows. No new numerical
-holdouts or Core baseline. All80owned ELF retired1300112logicalbytes; no Rust.
-Source40methods normal/-O,48adjacent81unit pass; first obsolete F13/R10 assertion
-failures and child combined-command invocation failure remain separate. Exact old
-Source adoption and historical packets preserved. Raw /tmp/vive-word-window-alias-runtime-1113;
-Source /tmp/vive-word-window-alias-source-fixtures-1113; checks
-/tmp/vive-word-window-alias-intake-1113. Normal tools first run passes5histories/21CLI/10APIs, with19successful actual
-declaration-host requests and unchanged binary; no target replays. Owned held
-snapshot retired37832840logicalbytes. Immutable group word-window-alias-effects
-passes upload/freshdownload/exactbytes-modes-digests/standardrestore/optimizedreader;
-no targetreruns. Next refresh local atlas after the active #376 checkpoint. #376 direct checked Words values are frozen at40aad2282
-(24independent unrun literals); Root owns the separate implementation. Whole-agent2x, broader resource/
-concurrency, production correctness and deployment gates stay open.
+Actual runtime at91cedb13b plus the captured compiler patch passes48 Reference /
+96 native GCC O0/O3 over24 original histories and two requested call routes.
+All48 owned executables retired754112logical/786432allocatedbytes. Seven focused
+Source methods pass normal/-O,56 adjacent and81 unit methods pass normally.
+Initial observer-schema/test-harness/invocation failures remain separate; no
+compiler or numerical oracle repair was needed. See
+[surface guide](surface/tests/libraries/word-spans/values/README.md).
+
+Next qualify normal CLI/API/context/edit behavior, retain exact receipts and
+refresh the local atlas. No pause or runtime guard is active. #375 aliases are
+fully retained at1dc8d107d and issue375 is closed; preserve its1167-file release.
+Whole-agent2x, broader resources/concurrency, native refinement and complete
+application deployment remain open. No Rust outputs were created; shared active
+Core Lean cache stays available for ongoing consumers.
 
 ## Completed whole-root alias checkpoint
 
