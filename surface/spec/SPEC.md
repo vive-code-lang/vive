@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.138 / contract 149.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.139 / contract 150.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 The [captured-root ordering composition](../tests/host-ordering/captured/README.md) additionally replays those
@@ -2544,15 +2544,25 @@ An ordinary trap publishes no output, including when a bound Bool selects a
 permanently refused ordinary Result.
 
 Within the normal S-MODULE-006 Bytes/count graph, an imported public defined
-byte function MAY be forwarded with the same syntax. Its builtin `Bytes` input
-MUST remain unbound and retain exactly `view` access. Scalar literal bindings,
-canonical nominal contracts, formal order and result checks remain unchanged.
-A literal cannot supply a byte root; edit/take/host/Words access is not inferred.
-The original preflight MUST derive eligibility from the actual public target in
-complete module facts, without mutating placeholder signatures. The reconstructed
-Linked graph MUST independently recheck its current declarations. The library
-remains import-free; this does not admit byte-forwarding chains, arbitrary
-module graphs or a no-count byte-forwarding profile.
+byte function MAY be forwarded with the same syntax. Its builtin Bytes input
+MUST remain unbound with its existing view access. S-MODULE-007 additionally
+admits forwarding in the exact mutable two-module graph, including without count
+loops. There, derive the actual target's view or edit mode only for its builtin
+Bytes formal. A type's spelling alone MUST NOT grant a capability. Scalar literal
+bindings, canonical nominal contracts, formal order and result checks remain.
+A literal cannot supply a root; owner/take/host/Words access is not inferred.
+
+The original preflight MUST derive eligibility from the actual public defined
+target in complete current module/alias/public facts, without inventing a
+placeholder signature or cached approval. Reconstruct and recheck complete
+Linked partitions after elaboration. Only the qualified client may forward;
+private/missing/prototype targets, operation units, root bindings and unsupported
+graphs reject. In a mutable graph, a scalar-only target cannot gain this byte
+forwarding exception. The library remains import-free. Existing pure-readonly
+forwarding rules are unchanged; this adds no arbitrary chain or module graph.
+The [mutable forwarding study](../tests/libraries/mutable-byte-forwarding/README.md)
+keeps explicit controls, reused effects, local source counts and complete costs
+separate. Static declarations retain no block-editor authority.
 
 Elaboration creates an ordinary checked forwarding body, without a callable
 value, closure allocation or new Core operation. The total work budget is 8,192
@@ -2690,8 +2700,9 @@ function accepting one explicit builtin Bytes root. A scalar-only side, shadowin
 ordinary Bytes domain or unresolved placeholder is insufficient. Pure-readonly
 module/forwarding admission under S-MODULE-006 remains unchanged.
 
-Client wrappers MUST have explicit Source bodies; all static forwarders in this
-new mutable graph remain excluded. The library owns its private provider
+Client wrappers MUST have explicit Source bodies or checked S-MODULE-004 static
+forwarding declarations. Bodyless Core prototypes do not become client wrappers.
+The library owns its private provider
 prototypes. Preserve canonical public domains/outcomes, private visibility and
 exact explicit view/edit modes. The canonical private binding map MUST delegate
 mutable prototypes to the existing exact retained mutbytes binder; no cached

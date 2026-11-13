@@ -1,5 +1,20 @@
 # Specification changes
 
+## Draft139, contract150 — exact mutable byte forwarding
+
+S-MODULE-004 derives canonical unbound signatures and exact builtin Bytes target
+access within S-MODULE-007, including no-count graphs. Original target/public/alias
+authority and complete current Linked partitions remain checked; root binding,
+private/prototype targets and body editing remain refused. Pure-readonly rules
+are unchanged. Core still receives ordinary typed calls/readonly frames; source,
+ABI, grammar and reviewed lock remain unchanged. Static execution, explicit
+seeded control, reused manual/Core inputs and complete costs remain distinct.
+
+The [module Source-test erratum](../../surface/tests/libraries/mutable-byte-modules/ERRATUM.md)
+withdraws the prior masked eight-method pass claim. Corrected original-scope
+Source replay against exact24a31 compiler now passes; failed original receipts
+and actual runtime/tool evidence remain separate. No production repair follows.
+
 ## Draft138, contract149 — mutable byte library reuse
 
 S-MODULE-007 admits exactly two normal client/library modules with actual public

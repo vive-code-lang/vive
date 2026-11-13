@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.138 / contract 149.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.139 / contract 150.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 The [captured-root ordering composition](../../surface/tests/host-ordering/captured/README.md) additionally replays those
@@ -218,6 +218,15 @@ of stale frontend metadata. This uses existing Core type/frame/host rules and
 changes no Core source, ABI or reviewed lock. The [separate study](../../surface/tests/libraries/byte-reborrows/README.md)
 qualifies finite behavior and provider-refusal controls, not general native
 refinement, async or lifetimes.
+
+Surface S-MODULE-004 can derive mutable byte wrapper contracts within the exact
+S-MODULE-007 graph. Target-derived access, canonical types, unbound roots and
+original/Linked module admission remain frontend obligations. Elaboration emits
+ordinary checked calls with the existing bytes/mutbytes carriers and physical
+readonly frames. No Core source, ABI, grammar or reviewed-lock change follows.
+The [separate forwarding study](../../surface/tests/libraries/mutable-byte-forwarding/README.md)
+distinguishes static execution from explicit scalar-bound controls and prior
+manual/Core reuse. It establishes no whole-agent or native-refinement theorem.
 
 Surface S-MODULE-007 extends the bounded Source byte-library graph to explicit
 mutable roots and readonly loans. Canonical Source identity/visibility and full

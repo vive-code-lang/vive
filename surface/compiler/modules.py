@@ -541,6 +541,11 @@ class Graph:
             declaration = fn.forwarding
             target_name = member(module, declaration.target.text, declaration.target, 'function')
             target = resolve(target_name)
+            mutable_bytes = any(function.annotations.get(param.text) == 'Bytes' and
+                                function.modes.get(param.text) == 'edit'
+                                for function in functions.values() for param, _ in function.params)
+            if mutable_bytes and not any(kind == 'Bytes' for kind in target.annotations.values()):
+                fail('S_VIEW', 'mutable byte forwarding requires a byte target', declaration.target)
             bound = {formal.text:value for formal,value in declaration.bindings}
             names = {formal.text for formal,_ in target.params}
             for formal,_ in declaration.bindings:
@@ -566,12 +571,13 @@ class Graph:
                     fn.params.append((token, replace(token, text=str(kind))))
                     fn.annotations[formal.text] = kind
                     if kind == 'Bytes':
+                        mode = target.modes.get(formal.text)
                         if (self.source_profile is not SourceProfile.READONLY_BYTES or
-                                target.modes.get(formal.text) != 'view' or not any(
+                                mode not in ('view', 'edit') or (not mutable_bytes and not any(
                                     node.kind == 'for' for function in functions.values()
-                                    for node in syntax_nodes(function.body))):
-                            fail('S_VIEW', 'byte forwarding requires a checked count-library view contract', token)
-                        fn.modes[formal.text] = 'view'
+                                    for node in syntax_nodes(function.body)))):
+                            fail('S_VIEW', 'byte forwarding requires a checked byte-library access contract', token)
+                        fn.modes[formal.text] = mode
                     args.append(Node('name', token, value=formal.text))
             fn.body = [Node('return', fn.token, children=[
                 Node('call', declaration.target, value=target_name, children=args)])]

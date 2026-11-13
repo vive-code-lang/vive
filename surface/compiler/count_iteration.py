@@ -266,7 +266,7 @@ def _byte_modules(groups, loop):
                 return False
             bound = {formal.text for formal, _ in forwarding.bindings}
             return any(_carrier(kind, target_group.declared, ('Bytes',)) and
-                       target.modes.get(formal) == 'view' and formal not in bound
+                       target.modes.get(formal) in ('view', 'edit') and formal not in bound
                        for formal, kind in target.annotations.items())
         return any(_carrier(kind, group.declared, ('Bytes',))
                    for kind in fn.annotations.values())

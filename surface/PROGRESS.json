@@ -76,7 +76,7 @@
   "research_map": "surface/RESEARCH.md",
   "reviewed_core_revision": "48ee9ea173ce7321427f14081b182f074b37d02d",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Complete independent canonical API/scalar-binding/authority freeze, then implement target-derived access and qualify both emitters through real Core/native.",
+  "next_milestone": "Publish small feature and erratum checkpoints, then run frozen normal static tool histories and retain selected evidence.",
   "milestones": [
     {
       "id": "S0",
@@ -233,8 +233,8 @@
     "new_evidence_scope": "Finite standalone and callable scalar reference/native conformance; no new theorem, agent-token or deployment-win claim"
   },
   "specifications": {
-    "edition": "0.1-draft.138",
-    "contract_revision": 149,
+    "edition": "0.1-draft.139",
+    "contract_revision": 150,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
@@ -605,11 +605,11 @@
       "Broader resource/concurrency/host/native and complete deployment guarantees remain separate gates.",
       "Normal public promotion must use owned Git per-body/interface observations, preserving exact-byte association and selected Git/runtime trust; no custom normal identity algorithm."
     ],
-    "status": "Static mutable byte forwarding #370: contract and explicit/static Source comparison frozen; implementation awaits full independent packet",
+    "status": "Static mutable byte forwarding implemented; execution, corrected Source gates and paired specs pass",
     "published_checkpoint": "24a31f2b7fdccfc6beeb7aaa9a7506637aed4a0d",
     "summary": "Checked byte modules and opt-in standalone size builds shipped with retained runtime/tool evidence. Whole-agent minimum 2x remains open.",
     "next_design": "surface/PLAN.md",
-    "next": "Complete independent canonical API/scalar-binding/authority freeze, then implement target-derived access and qualify both emitters through real Core/native.",
+    "next": "Publish small feature and erratum checkpoints, then run frozen normal static tool histories and retain selected evidence.",
     "qualified_code_checkpoint": "bf1030f1c",
     "public_inspection_signature_context": {
       "command": "./surface/vive edit inspect FILE --entry NAME --core-library PROVIDER --context",
@@ -1567,8 +1567,8 @@
       "size_builds": "ed055846d",
       "forwarding_inputs": "10f7266da",
       "forwarding_issue": 365,
-      "paired_edition": "0.1-draft.138",
-      "contract_revision": 149,
+      "paired_edition": "0.1-draft.139",
+      "contract_revision": 150,
       "core_source_integrated": "7af188acd4e9cb3e6ca7c298276ee2e38f4b1e60",
       "native_receipts": "Captured older tools; no qualification of later Core commits",
       "retained_groups": [
@@ -1641,7 +1641,7 @@
         "native_empty": 4
       },
       "reused": "Exact prior twelve manual cases plus native empty case and earlier Core baseline; not new holdouts or baseline execution",
-      "checks": "8new methods normal/-O,72adjacent+81units normal;specD138/C149",
+      "checks": "Original eight-method GREEN claim withdrawn; corrected original-scope eight-method replay against exact24a31 compiler passes normal/-O. Original failed logs retained.72adjacent+81unit normal independently passed.",
       "cleanup": "28 owned outputs retired474672 logicalbytes; activeCorecache retained",
       "limits": "Source-only view/edit variant not runtime-qualified; no new Core source/ABI/lock, native theorem or whole-agent claim",
       "implementation_revision": "24a31f2b7",
@@ -1652,15 +1652,31 @@
         "post_edit_runtime": 0
       },
       "restore_group": "mutable-byte-module-effects",
-      "restored_members": 216
+      "restored_members": 216,
+      "source_check_erratum": "surface/tests/libraries/mutable-byte-modules/ERRATUM.md"
     },
     "mutable_byte_forwarding": {
       "issue": 370,
       "contract": "66227bd69",
       "sources": "b544e9c7e",
-      "status": "input freeze in progress; implementation not selected yet",
-      "guide": "surface/tests/libraries/mutable-byte-forwarding/CONTRACT.md",
-      "scope": "Actual public defined target, exact builtin Bytes view/edit and canonical unbound signature; no bound root or new Core ABI; pure-readonly behavior unchanged"
+      "status": "implemented; static and separate explicit seeded runtime pass; corrected Source gates pass; tools separate",
+      "guide": "surface/tests/libraries/mutable-byte-forwarding/README.md",
+      "scope": "Actual public defined target, exact builtin Bytes view/edit and canonical unbound signature; no bound root or new Core ABI; pure-readonly behavior unchanged",
+      "full_freeze": "a0538e028",
+      "static_runtime": {
+        "reference": 26,
+        "native_behavior": 52,
+        "native_empty": 4
+      },
+      "explicit_seeded_runtime": {
+        "reference": 2,
+        "native_behavior": 4
+      },
+      "cleanup": {
+        "retired_outputs": 36,
+        "logical_bytes": 600880
+      },
+      "checks": "25 affected Source methods normal/-O; Root 72 adjacent and81unit normal; pairedD139/C150 pass"
     }
   },
   "history": {

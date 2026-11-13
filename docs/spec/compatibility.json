@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.138",
+  "edition": "0.1-draft.139",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 149,
+  "contract_revision": 150,
   "core_reviewed_commit": "48ee9ea173ce7321427f14081b182f074b37d02d",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -5534,7 +5534,37 @@
       },
       "reuse": "Exact twelve prior manual histories, one separate empty native case and old Core baseline; no new independent holdouts or re-executed Core baseline",
       "companion_review": "Existing canonical provider names, exact retained bytes/mutbytes formals and readonly frames; no Core source/ABI/grammar/lock change",
-      "limits": "Exactly two normal modules with actual public defined builtin byte APIs; explicit wrappers, no mutable forwarders or stored/escaping/multiple roots/host/resources/Words. Source-only readonly variant has no added runtime."
+      "limits": "Exactly two normal modules with actual public defined builtin byte APIs; explicit wrappers, no mutable forwarders or stored/escaping/multiple roots/host/resources/Words. Source-only readonly variant has no added runtime.",
+      "source_check_erratum": "surface/tests/libraries/mutable-byte-modules/ERRATUM.md",
+      "corrected_source_replay": {
+        "compiler": "24a31f2b7",
+        "exact_compiler_files": 46,
+        "methods_per_mode": 8,
+        "python_modes": [
+          0,
+          1
+        ],
+        "scope": "new Source-only original-profile replay; original failed receipt not relabeled"
+      }
+    },
+    "mutable_byte_forwarding": {
+      "rule": "S-MODULE-004 / S-MODULE-007",
+      "contract": "surface/tests/libraries/mutable-byte-forwarding/CONTRACT.md",
+      "corpus": "surface/tests/libraries/mutable-byte-forwarding/CASES.json",
+      "guide": "surface/tests/libraries/mutable-byte-forwarding/README.md",
+      "freeze": "a0538e028",
+      "source_freeze": "b544e9c7e",
+      "receiver": "3e8b07870 with retained reviewed corrections",
+      "status": "implemented; finite static and explicit seeded runtime pass; normal tools separate",
+      "counts": {
+        "static_reference": 26,
+        "static_native_behavior": 52,
+        "static_native_empty": 4,
+        "explicit_seeded_reference": 2,
+        "explicit_seeded_native_behavior": 4
+      },
+      "companion_review": "Existing ordinary calls, exact bytes/mutbytes carriers and readonly adapter frames; no Core source/ABI/grammar/lock change",
+      "limits": "Target-defined exact access, root unbound, canonical signatures; explicitly reused prior effects/Core baseline; local authored counts not whole-agent or fair Core cost"
     }
   }
 }

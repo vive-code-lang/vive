@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html" aria-current="page">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li><a href="#reading-this-specification">Reading this specification</a></li><li><a href="#implemented-scalar-development-profile">Implemented scalar development profile</a></li><li><a href="#a-complete-source-example">A complete source example</a></li><li><a href="#source-text-and-grammar">Source text and grammar</a></li><li><a href="#values-domains-and-representation">Values, domains and representation</a></li><li><a href="#bindings-expressions-and-control-flow">Bindings, expressions and control flow</a></li><li><a href="#functions-outcomes-and-failure">Functions, outcomes and failure</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#access-dependencies-and-validity">Access, dependencies and validity</a></li><li><a href="#records-sums-and-generic-code">Records, sums and generic code</a></li><li><a href="#tasks-observations-and-results">Tasks, observations and results</a></li><li><a href="#cancellation-and-quiescence">Cancellation and quiescence</a></li><li><a href="#communication-and-synchronization">Communication and synchronization</a></li><li><a href="#libraries-and-resource-protocols">Libraries and resource protocols</a></li><li><a href="#modules-effects-and-interfaces">Modules, effects and interfaces</a></li><li><a href="#host-data-and-foreign-calls">Host data and foreign calls</a></li><li><a href="#traversal-and-parallel-work">Traversal and parallel work</a></li><li><a href="#elaboration-and-admission">Elaboration and admission</a></li><li><a href="#optimization-and-observable-behavior">Optimization and observable behavior</a></li><li><a href="#deployment-and-implementation-limits">Deployment and implementation limits</a></li><li><a href="#diagnostics-and-tooling">Diagnostics and tooling</a></li><li><a href="#compilation-budgets-and-agent-cost">Compilation budgets and agent cost</a></li><li><a href="#compatibility-and-editions">Compatibility and editions</a></li><li><a href="#resource-coverage-appendix">Resource coverage appendix</a></li><li><a href="#recovered-feature-coverage-appendix">Recovered-feature coverage appendix</a></li><li><a href="#conformance-and-open-boundaries">Conformance and open boundaries</a></li></ol>
 <div class="rail-bottom"><a href="SPEC.md" download>Markdown source</a><a href="../../core/spec/SPEC.html">Companion Core spec</a><a href="../../docs/spec/README.md">Maintenance and checks</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.138 / contract 149<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/48ee9ea173ce7321427f14081b182f074b37d02d">48ee9ea</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.139 / contract 150<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/48ee9ea173ce7321427f14081b182f074b37d02d">48ee9ea</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>The <a href="../tests/host-ordering/captured/README.md">captured-root ordering composition</a> additionally replays those
 same36 stable histories using explicit leading captures:180 Reference/360 safe
 native observations. Public API is unchanged; eager root selection differs from
@@ -2128,15 +2128,24 @@ MUST remain unbound; scalar literals cannot supply its complete contract.
 An ordinary trap publishes no output, including when a bound Bool selects a
 permanently refused ordinary Result.</p>
 <p>Within the normal S-MODULE-006 Bytes/count graph, an imported public defined
-byte function MAY be forwarded with the same syntax. Its builtin <code>Bytes</code> input
-MUST remain unbound and retain exactly <code>view</code> access. Scalar literal bindings,
-canonical nominal contracts, formal order and result checks remain unchanged.
-A literal cannot supply a byte root; edit/take/host/Words access is not inferred.
-The original preflight MUST derive eligibility from the actual public target in
-complete module facts, without mutating placeholder signatures. The reconstructed
-Linked graph MUST independently recheck its current declarations. The library
-remains import-free; this does not admit byte-forwarding chains, arbitrary
-module graphs or a no-count byte-forwarding profile.</p>
+byte function MAY be forwarded with the same syntax. Its builtin Bytes input
+MUST remain unbound with its existing view access. S-MODULE-007 additionally
+admits forwarding in the exact mutable two-module graph, including without count
+loops. There, derive the actual target's view or edit mode only for its builtin
+Bytes formal. A type's spelling alone MUST NOT grant a capability. Scalar literal
+bindings, canonical nominal contracts, formal order and result checks remain.
+A literal cannot supply a root; owner/take/host/Words access is not inferred.</p>
+<p>The original preflight MUST derive eligibility from the actual public defined
+target in complete current module/alias/public facts, without inventing a
+placeholder signature or cached approval. Reconstruct and recheck complete
+Linked partitions after elaboration. Only the qualified client may forward;
+private/missing/prototype targets, operation units, root bindings and unsupported
+graphs reject. In a mutable graph, a scalar-only target cannot gain this byte
+forwarding exception. The library remains import-free. Existing pure-readonly
+forwarding rules are unchanged; this adds no arbitrary chain or module graph.
+The <a href="../tests/libraries/mutable-byte-forwarding/README.md">mutable forwarding study</a>
+keeps explicit controls, reused effects, local source counts and complete costs
+separate. Static declarations retain no block-editor authority.</p>
 <p>Elaboration creates an ordinary checked forwarding body, without a callable
 value, closure allocation or new Core operation. The total work budget is 8,192
 synthetic positions: each declaration contributes its full target argument
@@ -2256,8 +2265,9 @@ client importing an import-free library. Each side MUST expose a public defined
 function accepting one explicit builtin Bytes root. A scalar-only side, shadowing
 ordinary Bytes domain or unresolved placeholder is insufficient. Pure-readonly
 module/forwarding admission under S-MODULE-006 remains unchanged.</p>
-<p>Client wrappers MUST have explicit Source bodies; all static forwarders in this
-new mutable graph remain excluded. The library owns its private provider
+<p>Client wrappers MUST have explicit Source bodies or checked S-MODULE-004 static
+forwarding declarations. Bodyless Core prototypes do not become client wrappers.
+The library owns its private provider
 prototypes. Preserve canonical public domains/outcomes, private visibility and
 exact explicit view/edit modes. The canonical private binding map MUST delegate
 mutable prototypes to the existing exact retained mutbytes binder; no cached

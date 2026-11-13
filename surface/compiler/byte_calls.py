@@ -35,8 +35,8 @@ def preflight(modules, profile, *, groups=None):
         from .count_iteration import _byte_modules
         _byte_modules(groups, mutable[0][0])
         client = next(group for group in groups if group.aliases)
-        if any(fn.body is None for fn in client.functions.values()):
-            reject('mutable byte clients require explicit Source wrapper bodies')
+        if any(fn.body is None and fn.forwarding is None for fn in client.functions.values()):
+            reject('mutable byte clients require Source wrappers or forwarding declarations')
     if any(parser.resources or getattr(parser, 'records', {})
            for _, parser, _ in modules):
         reject('mutable bytes exclude resources and records')
@@ -52,8 +52,12 @@ def preflight(modules, profile, *, groups=None):
             if forbidden(kind):
                 reject('mutable bytes exclude view-bearing outcomes')
         for fn in functions.values():
-            if fn.forwarding is not None or getattr(fn, 'lexical', None) is not None:
-                reject('mutable bytes exclude static forwarding and operation units')
+            if getattr(fn, 'lexical', None) is not None:
+                reject('mutable bytes exclude operation units')
+            if fn.forwarding is not None and (len(groups) != 2 or
+                    fn.forwarding.branches is not None or not any(
+                        group.aliases and group.functions.get(fn.name) is fn for group in groups)):
+                reject('mutable byte forwarding requires the checked client import')
             if forbidden(fn.result):
                 reject('incoming views cannot be returned')
             roots = [param for param, _ in fn.params if fn.annotations.get(param.text) == 'Bytes']
