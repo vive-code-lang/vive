@@ -23,6 +23,8 @@ class Page(HTMLParser):
 
 def main():
     pages={p:Page(p.read_text()) for p in SITE.rglob('*.html')}
+    if not pages:
+        raise ValueError('Build the local site before checking its links')
     count=0
     for source,page in pages.items():
         for link in page.links:

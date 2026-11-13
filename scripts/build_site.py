@@ -251,6 +251,10 @@ def build():
                         destination = target.relative_to(ROOT).with_suffix('.html')
                         web_path = posixpath.relpath(destination.as_posix(), (Path('docs') / relative.parent).as_posix())
                         link = urlunsplit(('', '', web_path, parsed.query, parsed.fragment))
+                    elif target.is_relative_to(ROOT / 'docs/artifacts') and target.is_file() and target.suffix == '.json':
+                        destination = target.relative_to(ROOT)
+                        web_path = posixpath.relpath(destination.as_posix(), (Path('docs') / relative.parent).as_posix())
+                        link = urlunsplit(('', '', web_path, parsed.query, parsed.fragment))
                     elif target.is_relative_to(SPEC_DOCS) and target.suffix in ('.md', '.json'):
                         destination = Path('docs/spec') / target.relative_to(SPEC_DOCS)
                         if destination.suffix == '.md': destination = destination.with_suffix('.html')
