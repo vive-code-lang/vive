@@ -80,12 +80,14 @@ class MutableBytes(unittest.TestCase):
  def test_readonly_mixed_escape_and_whole_graph_source_refusals(self):
   adoption=json.loads((HERE/'windows/ADOPTION.json').read_text())
   adopted={row['id']:row for row in adoption['cases']}
-  self.assertEqual(set(adopted),{'S03-mutable-window'})
+  reborrows=json.loads((HERE.parent/'byte-reborrows/ADOPTION.json').read_text())
+  adopted.update({row['id']:row for row in reborrows['cases']})
+  self.assertEqual(set(adopted),{'S03-mutable-window','S14-unused-readonly-root'})
   for row in self.cases['source_refusals']:
    with self.subTest(case=row['id']):
     if row['id'] in adopted:
      # The original whole-root-only packet is immutable. The separately
-     # frozen window contract intentionally supersedes this one admission.
+     # frozen contracts intentionally supersede these exact admissions.
      self.assertEqual(row['files']['source.vive'],adopted[row['id']]['source'])
      self.assertEqual(row['proposed_code'],adopted[row['id']]['historical_code'])
      with self.checked(row['files']):pass
