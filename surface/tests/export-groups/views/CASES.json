@@ -1,0 +1,49 @@
+{
+  "schema": "readonly-export-group-literals/1",
+  "classification": "manual preimplementation answers, no target execution",
+  "entries": [
+    "read",
+    "length",
+    "flip"
+  ],
+  "forms": [
+    "inline",
+    "shared"
+  ],
+  "bundle": [
+    false,
+    true
+  ],
+  "group_profile": "Existing scalar-0 artifact protocol; selected public API profiles remain per-entry.",
+  "refusal_contracts": [
+    "mutable input anywhere in graph, even unused",
+    "host/captured carriers",
+    "providers/owners/operation units",
+    "invalid or private final entry, duplicate/empty/oversized list",
+    "existing directory/symlink and stale or retargeted source preserve old atomic rules"
+  ],
+  "crc_reuse": {
+    "source": "surface/tests/algorithms/crc32/direct/candidate.vive",
+    "cases": "surface/tests/algorithms/crc32/CASES.json",
+    "group": "lawful_window_cases",
+    "entries": [
+      "whole",
+      "window"
+    ],
+    "classification": "existing16 answers, not new numerical cases or an assumed constant-sharing guarantee"
+  },
+  "normal": [
+    {"id": "B01-first", "kind": "bytes", "entry": "read", "data": [7, 255], "inputs": [0], "ok": true, "words": [7]},
+    {"id": "B02-last", "kind": "bytes", "entry": "read", "data": [7, 255], "inputs": [1], "ok": true, "words": [255]},
+    {"id": "B03-empty", "kind": "bytes", "entry": "read", "data": [], "inputs": [0], "ok": false, "words": []},
+    {"id": "B04-length", "kind": "bytes", "entry": "length", "data": [7, 255], "inputs": [], "ok": true, "words": [2]},
+    {"id": "B05-empty-length", "kind": "bytes", "entry": "length", "data": [], "inputs": [], "ok": true, "words": [0]},
+    {"id": "W01-max", "kind": "span", "entry": "read", "data": [18446744073709551615, 7], "inputs": [0], "ok": true, "words": [18446744073709551615]},
+    {"id": "W02-second", "kind": "span", "entry": "read", "data": [18446744073709551615, 7], "inputs": [1], "ok": true, "words": [7]},
+    {"id": "W03-absent", "kind": "span", "entry": "read", "data": [7], "inputs": [1], "ok": false, "words": []},
+    {"id": "W04-length", "kind": "span", "entry": "length", "data": [7, 9223372036854775808, 18446744073709551615], "inputs": [], "ok": true, "words": [3]},
+    {"id": "W05-empty-length", "kind": "span", "entry": "length", "data": [], "inputs": [], "ok": true, "words": [0]},
+    {"id": "S01-flip-true", "kind": "none", "entry": "flip", "data": [], "inputs": [1], "ok": true, "words": [0]},
+    {"id": "S02-flip-false", "kind": "none", "entry": "flip", "data": [], "inputs": [0], "ok": true, "words": [1]}
+  ]
+}

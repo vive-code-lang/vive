@@ -1,0 +1,6 @@
+module grouped_bytes;
+pub domain Index=0..18446744073709551615;
+pub domain Byte=0..255;
+pub read(view input:Bytes,index:Index)->Byte {return Byte(input[index]);}
+pub length(view input:Bytes)->Index {return Index(input.len);}
+pub flip(flag:Bool)->Bool {return !flag;}

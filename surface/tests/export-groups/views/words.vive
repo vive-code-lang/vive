@@ -1,0 +1,6 @@
+module grouped_words;
+pub domain Index=0..18446744073709551615;
+pub domain Value=0..18446744073709551615;
+pub read(view input:Words,index:Index)->Value {return Value(input[index]);}
+pub length(view input:Words)->Index {return Index(input.len);}
+pub flip(flag:Bool)->Bool {return !flag;}

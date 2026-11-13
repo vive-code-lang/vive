@@ -1,0 +1,155 @@
+{
+  "classification": "manual selected contracts frozen before group admission change",
+  "entries": {
+    "bytes/read": {
+      "profile": "scalar-0-readonly-bytes",
+      "module": "grouped_bytes",
+      "domains": {
+        "Index": [
+          0,
+          "18446744073709551615"
+        ],
+        "Byte": [
+          0,
+          255
+        ]
+      },
+      "functions": {
+        "read": {
+          "parameters": [
+            [
+              "input",
+              "Bytes"
+            ],
+            [
+              "index",
+              "Index"
+            ]
+          ],
+          "result": "Byte",
+          "access": {
+            "input": "view"
+          }
+        }
+      },
+      "fingerprint": "21695b2bbc59a23cc6752a8645c439682cea8d2e7059a39c9790a6cd5008c6ef"
+    },
+    "bytes/length": {
+      "profile": "scalar-0-readonly-bytes",
+      "module": "grouped_bytes",
+      "domains": {
+        "Index": [
+          0,
+          "18446744073709551615"
+        ]
+      },
+      "functions": {
+        "length": {
+          "parameters": [
+            [
+              "input",
+              "Bytes"
+            ]
+          ],
+          "result": "Index",
+          "access": {
+            "input": "view"
+          }
+        }
+      },
+      "fingerprint": "64960632098cc6c4aa13cdce83c4fda3e0962bb969a93bb4e78098c131f08f98"
+    },
+    "bytes/flip": {
+      "profile": "scalar-0",
+      "module": "grouped_bytes",
+      "domains": {},
+      "functions": {
+        "flip": {
+          "parameters": [
+            [
+              "flag",
+              "Bool"
+            ]
+          ],
+          "result": "Bool"
+        }
+      },
+      "fingerprint": "548d7bda1d33dc1021a09361d6c806e418927ec13a19fba7c50ce88d15a11d8a"
+    },
+    "span/read": {
+      "profile": "scalar-0-readonly-words",
+      "module": "grouped_words",
+      "domains": {
+        "Index": [
+          0,
+          "18446744073709551615"
+        ],
+        "Value": [
+          0,
+          "18446744073709551615"
+        ]
+      },
+      "functions": {
+        "read": {
+          "parameters": [
+            [
+              "input",
+              "Words"
+            ],
+            [
+              "index",
+              "Index"
+            ]
+          ],
+          "result": "Value",
+          "access": {
+            "input": "view"
+          }
+        }
+      },
+      "fingerprint": "fac40ca50937c4a970cd2ecc4e8263e9369e74d5c48a6cee54520d9cb0b5fb2b"
+    },
+    "span/length": {
+      "profile": "scalar-0-readonly-words",
+      "module": "grouped_words",
+      "domains": {
+        "Index": [
+          0,
+          "18446744073709551615"
+        ]
+      },
+      "functions": {
+        "length": {
+          "parameters": [
+            [
+              "input",
+              "Words"
+            ]
+          ],
+          "result": "Index",
+          "access": {
+            "input": "view"
+          }
+        }
+      },
+      "fingerprint": "d0128d1ca521a3d08035fdc78f8c76925aebd202c4d6d5260f8f38672d53670e"
+    },
+    "span/flip": {
+      "profile": "scalar-0",
+      "module": "grouped_words",
+      "domains": {},
+      "functions": {
+        "flip": {
+          "parameters": [
+            [
+              "flag",
+              "Bool"
+            ]
+          ],
+          "result": "Bool"
+        }
+      },
+      "fingerprint": "2ba760c27cb216d1f4f00b34072af566d2edd75a57ecdab8cf3cba1b42ca8def"
+    }
+  }
+}
