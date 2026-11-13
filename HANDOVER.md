@@ -32,7 +32,7 @@ full application parity remain open. See `surface/PLAN.md` and paired specs.
 | `d4f2bd6e0` | Static byte forwarding;102 Reference/204 native; nine Source methods, separate public tools pending |
 | `ed055846d` | Opt-in --opt s;9 Linux scalar executions;17760→16616 fixture bytes vsopt2; actual failed-compiler atomic publication |
 
-Both specs are draft134/contract145.81 unit methods and4 size boundary methods
+Both specs are draft136/contract147.81 unit methods and4 size boundary methods
 per Python mode pass.16 actual Chromium theme/viewport cases plus keyboard,
 motion/offline/navigation flows pass. Actual Darwin execution and full deployment
 size/performance remain unqualified. Shared Core review remains48ee9ea17/807paths.
@@ -58,11 +58,14 @@ pass;6Source normal/-O,82 old regressions and81 units pass. Public tools4histori
 logicalbytes. Whole-root evidence restores858 verified members. Window evidence
 restores1,070 verified members with no new runs; original receipts remain intact.
 
-No runtime guard/build. Root owns docs/integration/publishing. Evidence agent
-selects existing receipts. ByteReborrow intake reads existing contracts before
-any new selection/code. One standalone root/nonescape remains; no global type
-unification or writable privilege follows from a readonly loan. Source facts,
-runtime, native-only misuse, tooling and whole-agent costs remain separate.
+No runtime guard/build. Root owns docs/integration/publishing. Tests agent
+freezes #368 readonly-reborrow manual effects/Core controls and separate fresh/
+stale provider admission actors before implementation. Compiler agent waits for
+that full freeze; Root owns captured-tool runtime. Parent edit authority stays
+distinct from readonly argument facts. Every provider downgrade crosses a real
+bytes adapter, including bare roots/nullary Err; every helper downgrade crosses
+a checked readonly frame. One standalone root/nonescape and existing named
+readonly outcomes remain the boundary. No Core implementation change selected.
 
 Core309 typed recipe work merged cleanly with both histories preserved. Peer125
 root checks do not qualify our captured native tools. Core lock48ee/807 remains.

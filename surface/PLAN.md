@@ -2172,9 +2172,15 @@ different algorithm/provider arms as language-wide wins, infer object savings
 from shorter emitted C, or interpret noise between identical products as a win.
 The exact-shift study supplies no measured reason for a new IR opcode.
 
-Next freeze [bounded Bytes module reuse](tests/libraries/borrowed-bytes/modules/CONTRACT.md):
-one client plus unchanged CRC library, exact nominal/visibility/provider and
-complete original/Linked authority, with raw/resource/host/Words/operation
-fences retained. Source/runtime/tool histories remain separate. This advances
-practical library composition and potential authoring reuse, not a completed
-whole-agent token/performance/deployment claim.
+Bounded Bytes module reuse, static forwarding, whole-root mutable byte calls
+and call-local mutable windows have passed their separate finite gates; see
+[STATE.md](STATE.md) and the linked fixture guides. Preserve their original
+refusals, explicit adoptions, failed attempts and independently retained evidence.
+
+Next implement [call-local readonly reborrows](tests/libraries/byte-reborrows/CONTRACT.md)
+after its independent freeze. Keep parent edit authority distinct from readonly
+argument facts, force actual readonly provider adapters/helper frames, and test
+stale metadata against final Core admission. No new Core ABI, generic lifetime
+system or readonly Result prototype is selected. Runtime, public-tool/edit and
+complete-task cost gates remain separate; source reuse does not establish the
+minimum whole-agent token target or a performance/deployment win.

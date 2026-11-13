@@ -76,7 +76,7 @@
   "research_map": "surface/RESEARCH.md",
   "reviewed_core_revision": "48ee9ea173ce7321427f14081b182f074b37d02d",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Return to independently frozen eager &,|,^ bitwise design, preserving actual operation-literal values, selected-domain guards and operand effects.",
+  "next_milestone": "Implement #368 call-local readonly byte reborrows after the independent effects/Core/admission freeze; qualify actual readonly barriers and parent restoration through both Source routes, Reference and native output.",
   "milestones": [
     {
       "id": "S0",

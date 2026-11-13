@@ -19,11 +19,19 @@ Separate public tools4histories/16CLI at `72d28aae6` pass9 APIs, helper context,
 physical editing and stale refusal.60 binaries retired962,176 logicalbytes.
 No runtime guard/build active. Selected evidence restores1,070 verified `mutable-window-effects` members;
 original receipts remain under `/tmp/vive-mutable-windows-corrected-1113`. Root integrates,
-Tests agent retains evidence, ByteReborrow intake is read-only before selection.
-Next investigate call-local readonly loans from mutable roots without global type
-unification or writable grants. One standalone root/nonescape remains the boundary.
+Tests agent freezes the next independent behavior packet; Root owns integration.
 
-Core309 typed loop recipes were merged preserving history; its125root peer result
+Active #368: [readonly reborrows](tests/libraries/byte-reborrows/CONTRACT.md).
+The contract and adversarial provider actors are frozen before implementation.
+Keep the mutable parent binding unchanged and project readonly facts only onto
+individual actual arguments. Every provider downgrade must cross a real checked
+bytes adapter, including bare roots and nullary Err; every helper downgrade
+uses a readonly frame. Final Core admission must reject forged readonly metadata
+for an actual writable provider. Full manual effects/Core controls are being
+frozen; implementation and runtime qualification remain pending. One standalone
+root/nonescape and existing named readonly outcomes remain the boundary.
+
+Core309/7af typed loop recipes were merged preserving history; their125root peer results
 stays separate from captured Source runtime tools. Reviewed Core lock48ee/807 is
 unchanged. Whole-agent2x, broader resources/concurrency/traversal and native proof
 remain open. Active shared Core cache remains; no Rust outputs created.
