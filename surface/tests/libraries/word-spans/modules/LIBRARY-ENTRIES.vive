@@ -1,0 +1,22 @@
+# Signature inventory only; not a passing Source program.
+# All pub functions below require real defined Source bodies, not prototypes.
+module word_library;
+pub domain Index=0..4294967295;
+pub domain Value=0..255;
+pub domain Code=0..255;
+domain Small=0..1;
+pub sum Read { Err, Ok(Value) }
+sum Measure { Err, Ok(Index) }
+pub sum Reuse { Err(Code,Index), Ok(Value,Index) }
+read_at(view words:Words,index:Index)->Read;
+count_words(view words:Words)->Measure;
+
+pub length(view words:Words)->Index;
+pub read_helper(view words:Words,index:Index)->Read;
+pub nested_helper(view words:Words,inner_first:Index,inner_last:Index,index:Index)->Read;
+pub choose(view words:Words,mode:Code)->Result[Value,Code];
+pub guarded(view words:Words,mode:Code)->Value;
+pub indexed(view words:Words,index:Index)->Result[Value,Code];
+pub later(mode:Code)->Result[Index,Code];
+pub read_provider(view words:Words,first:Index,last:Index,index:Index)->Read;
+read_private(view words:Words,index:Index)->Read;

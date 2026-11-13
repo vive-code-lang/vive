@@ -1,0 +1,4 @@
+# Separate provider-free client signature inventory; no bodies yet.
+module word_only_client;
+import word_only_library as lib;
+pub run(view input:Words,first:lib.Index,last:lib.Index)->Bool;

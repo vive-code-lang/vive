@@ -1,0 +1,310 @@
+{
+  "schema": "two-module-word-window-reuse/1",
+  "contract_revision": "51e628bb7",
+  "issue": 373,
+  "classification": "independently frozen source signatures/policy plus references to exact existing helper answers; no target execution or new numerical oracle",
+  "source_bodies": "Root-authored after this freeze",
+  "normal": [
+    {
+      "id": "M01-empty-scalar",
+      "entry": "scalar_window",
+      "output_width": 1,
+      "classification": "explicit reused behavior; new module integration observation only",
+      "reuse": {
+        "path": "../helpers/CASES.json",
+        "group": "normal",
+        "id": "H02-empty-scalar-helper",
+        "revision": "cc34b4bdb"
+      },
+      "core_baseline": {
+        "source": "../helpers/controls.vive",
+        "cases": "../helpers/CORE-CASES.json",
+        "group": "rows",
+        "id": "H02-empty-scalar-helper",
+        "revision": "eef5333df",
+        "classification": "existing handwritten Core baseline; do not count or rerun as a new baseline"
+      }
+    },
+    {
+      "id": "M02-read-relative-parent",
+      "entry": "read_window",
+      "output_width": 2,
+      "classification": "explicit reused behavior; new module integration observation only",
+      "reuse": {
+        "path": "../helpers/CASES.json",
+        "group": "normal",
+        "id": "H03-read-nonzero-parent-origin",
+        "revision": "cc34b4bdb"
+      },
+      "core_baseline": {
+        "source": "../helpers/controls.vive",
+        "cases": "../helpers/CORE-CASES.json",
+        "group": "rows",
+        "id": "H03-read-nonzero-parent-origin",
+        "revision": "eef5333df",
+        "classification": "existing handwritten Core baseline; do not count or rerun as a new baseline"
+      }
+    },
+    {
+      "id": "M03-nested-relative-child",
+      "entry": "nested",
+      "output_width": 2,
+      "classification": "explicit reused behavior; new module integration observation only",
+      "reuse": {
+        "path": "../helpers/CASES.json",
+        "group": "normal",
+        "id": "H04-nested-relative-origin",
+        "revision": "cc34b4bdb"
+      },
+      "core_baseline": {
+        "source": "../helpers/controls.vive",
+        "cases": "../helpers/CORE-CASES.json",
+        "group": "rows",
+        "id": "H04-nested-relative-origin",
+        "revision": "eef5333df",
+        "classification": "existing handwritten Core baseline; do not count or rerun as a new baseline"
+      }
+    },
+    {
+      "id": "M04-parent-after-Err0",
+      "entry": "reuse_parent",
+      "output_width": 3,
+      "classification": "explicit reused behavior; new module integration observation only",
+      "reuse": {
+        "path": "../helpers/CASES.json",
+        "group": "normal",
+        "id": "H05-reuse-after-encoded-Err0",
+        "revision": "cc34b4bdb"
+      },
+      "core_baseline": {
+        "source": "../helpers/controls.vive",
+        "cases": "../helpers/CORE-CASES.json",
+        "group": "rows",
+        "id": "H05-reuse-after-encoded-Err0",
+        "revision": "eef5333df",
+        "classification": "existing handwritten Core baseline; do not count or rerun as a new baseline"
+      }
+    },
+    {
+      "id": "M05-parent-after-Ok",
+      "entry": "reuse_parent",
+      "output_width": 3,
+      "classification": "explicit reused behavior; new module integration observation only",
+      "reuse": {
+        "path": "../helpers/CASES.json",
+        "group": "normal",
+        "id": "H06-reuse-after-encoded-Ok",
+        "revision": "cc34b4bdb"
+      },
+      "core_baseline": {
+        "source": "../helpers/controls.vive",
+        "cases": "../helpers/CORE-CASES.json",
+        "group": "rows",
+        "id": "H06-reuse-after-encoded-Ok",
+        "revision": "eef5333df",
+        "classification": "existing handwritten Core baseline; do not count or rerun as a new baseline"
+      }
+    },
+    {
+      "id": "M06-helper-domain-trap",
+      "entry": "guard_window",
+      "output_width": 1,
+      "classification": "explicit reused behavior; new module integration observation only",
+      "reuse": {
+        "path": "../helpers/CASES.json",
+        "group": "normal",
+        "id": "H09-helper-domain-trap",
+        "revision": "cc34b4bdb"
+      },
+      "core_baseline": {
+        "source": "../helpers/controls.vive",
+        "cases": "../helpers/CORE-CASES.json",
+        "group": "rows",
+        "id": "H09-helper-domain-trap",
+        "revision": "eef5333df",
+        "classification": "existing handwritten Core baseline; do not count or rerun as a new baseline"
+      }
+    },
+    {
+      "id": "M07-later-Err0-before-child",
+      "entry": "ordered",
+      "output_width": 2,
+      "classification": "explicit reused behavior; new module integration observation only",
+      "reuse": {
+        "path": "../helpers/CASES.json",
+        "group": "normal",
+        "id": "H10-later-Err0-no-child",
+        "revision": "cc34b4bdb"
+      },
+      "core_baseline": {
+        "source": "../helpers/controls.vive",
+        "cases": "../helpers/CORE-CASES.json",
+        "group": "rows",
+        "id": "H10-later-Err0-no-child",
+        "revision": "eef5333df",
+        "classification": "existing handwritten Core baseline; do not count or rerun as a new baseline"
+      }
+    },
+    {
+      "id": "M08-geometry-before-later-Err0",
+      "entry": "ordered",
+      "output_width": 2,
+      "classification": "explicit reused behavior; new module integration observation only",
+      "reuse": {
+        "path": "../helpers/CASES.json",
+        "group": "normal",
+        "id": "H11-geometry-before-later-Err0",
+        "revision": "cc34b4bdb"
+      },
+      "core_baseline": {
+        "source": "../helpers/controls.vive",
+        "cases": "../helpers/CORE-CASES.json",
+        "group": "rows",
+        "id": "H11-geometry-before-later-Err0",
+        "revision": "eef5333df",
+        "classification": "existing handwritten Core baseline; do not count or rerun as a new baseline"
+      }
+    },
+    {
+      "id": "M09-inner-OOB-unwinds-outer",
+      "entry": "nested",
+      "output_width": 2,
+      "classification": "explicit reused behavior; new module integration observation only",
+      "reuse": {
+        "path": "../helpers/CASES.json",
+        "group": "normal",
+        "id": "H12-inner-OOB-unwinds-outer",
+        "revision": "cc34b4bdb"
+      },
+      "core_baseline": {
+        "source": "../helpers/controls.vive",
+        "cases": "../helpers/CORE-CASES.json",
+        "group": "rows",
+        "id": "H12-inner-OOB-unwinds-outer",
+        "revision": "eef5333df",
+        "classification": "existing handwritten Core baseline; do not count or rerun as a new baseline"
+      }
+    }
+  ],
+  "controls": [
+    {
+      "id": "C01-provider-window-route",
+      "entry": "provider_window",
+      "output_width": 2,
+      "classification": "explicit reused behavior; new module integration observation only",
+      "reuse": {
+        "path": "../helpers/CASES.json",
+        "group": "normal",
+        "id": "H03-read-nonzero-parent-origin",
+        "revision": "cc34b4bdb"
+      },
+      "core_baseline": {
+        "source": "../helpers/controls.vive",
+        "cases": "../helpers/CORE-CASES.json",
+        "group": "rows",
+        "id": "H03-read-nonzero-parent-origin",
+        "revision": "eef5333df",
+        "classification": "existing handwritten Core baseline; do not count or rerun as a new baseline"
+      },
+      "source_program": "source.vive",
+      "provider": true,
+      "note": "Same H03 behavior as M02 through the library private provider window; duplicate reused route, not an additional unique numerical history."
+    },
+    {
+      "id": "C02-provider-free-two-module",
+      "entry": "run",
+      "output_width": 1,
+      "classification": "explicit reused behavior; new module integration observation only",
+      "reuse": {
+        "path": "../helpers/CASES.json",
+        "group": "controls",
+        "id": "C02-source-only-no-provider",
+        "revision": "cc34b4bdb"
+      },
+      "core_baseline": {
+        "source": "../helpers/controls.vive",
+        "cases": "../helpers/CORE-CASES.json",
+        "group": "rows",
+        "id": "C02-source-only-no-provider",
+        "revision": "eef5333df",
+        "classification": "existing handwritten Core baseline; do not count or rerun as a new baseline"
+      },
+      "source_program": "source-only/source.vive",
+      "provider": false,
+      "note": "The same existing false-Bool empty-window behavior through two provider-free modules, not new numerical expectations."
+    },
+    {
+      "id": "C03-whole-root-imported",
+      "entry": "whole_control",
+      "output_width": 2,
+      "classification": "explicit reused behavior; new module integration observation only",
+      "reuse": {
+        "path": "../helpers/CASES.json",
+        "group": "controls",
+        "id": "C03-whole-root-read-reused",
+        "revision": "cc34b4bdb"
+      },
+      "core_baseline": {
+        "source": "../helpers/controls.vive",
+        "cases": "../helpers/CORE-CASES.json",
+        "group": "rows",
+        "id": "C03-whole-root-read-reused",
+        "revision": "eef5333df",
+        "classification": "existing handwritten Core baseline; do not count or rerun as a new baseline"
+      },
+      "source_program": "source.vive",
+      "provider": true,
+      "note": "Existing whole-root read-nonzero-origin behavior, explicitly reused; selected API is module-canonical."
+    }
+  ],
+  "nominal_controls": [
+    {
+      "id": "N01-imported-nominal-Words-domain",
+      "reuse": {
+        "path": "../source-cases.json",
+        "group": "cases",
+        "id": "imported-nominal-Words-domain"
+      },
+      "classification": "exact old Source admission control, unchanged; no builtin window graph",
+      "entry": "run",
+      "provider": false
+    },
+    {
+      "id": "N02-builtin-with-imported-nominal-Words",
+      "reuse": {
+        "path": "../source-cases.json",
+        "group": "cases",
+        "id": "builtin-Words-with-imported-nominal-Words"
+      },
+      "classification": "exact old whole-root Source admission control, unchanged; no window permission",
+      "entry": "run",
+      "provider": false
+    }
+  ],
+  "normal_rows": 9,
+  "unique_reused_helper_rows": 9,
+  "separate_controls": 3,
+  "numerical_holdouts_added": 0,
+  "source_files": {
+    "main": [
+      "source.vive",
+      "word_library.vive"
+    ],
+    "source_only": [
+      "source-only/source.vive",
+      "source-only/word_only_library.vive"
+    ]
+  },
+  "reuse_fields": [
+    "backing",
+    "begin",
+    "end",
+    "inputs",
+    "source selected value/variant and ordinary status",
+    "core",
+    "final_backing"
+  ],
+  "reuse_type_names": "Use APIS.json canonical module identities; do not substitute old unqualified domain spellings for selected module contracts.",
+  "provider": "provider.vive",
+  "unrun": true
+}

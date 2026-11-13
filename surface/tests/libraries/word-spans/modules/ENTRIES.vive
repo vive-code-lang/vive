@@ -1,0 +1,12 @@
+# Signature inventory only; not a passing Source program.
+# Root authors all defined Source bodies after the input/API freeze.
+module word_client;
+import word_library as lib;
+pub scalar_window(view input:Words,first:lib.Index,last:lib.Index)->lib.Index;
+pub read_window(view input:Words,first:lib.Index,last:lib.Index,index:lib.Index)->lib.Read;
+pub nested(view input:Words,first:lib.Index,last:lib.Index,inner_first:lib.Index,inner_last:lib.Index,index:lib.Index)->lib.Read;
+pub reuse_parent(view input:Words,first:lib.Index,last:lib.Index,mode:lib.Code)->lib.Reuse;
+pub guard_window(view input:Words,first:lib.Index,last:lib.Index,mode:lib.Code)->lib.Value;
+pub ordered(view input:Words,first:lib.Index,last:lib.Index,mode:lib.Code)->Result[lib.Value,lib.Code];
+pub provider_window(view input:Words,first:lib.Index,last:lib.Index,index:lib.Index)->lib.Read;
+pub whole_control(view input:Words,index:lib.Index)->lib.Read;

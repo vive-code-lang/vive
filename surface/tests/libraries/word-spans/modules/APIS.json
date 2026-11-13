@@ -1,0 +1,505 @@
+{
+  "schema": "two-module-word-window-selected-APIs/1",
+  "contract_revision": "51e628bb7",
+  "classification": "manually closed canonical client contracts from signature inventories and existing lexical resolution rules; fingerprints are SHA256 of sorted compact JSON; no Source target output",
+  "entries": {
+    "scalar_window": {
+      "profile": "scalar-0-readonly-words",
+      "module": "word_client",
+      "domains": {
+        "word_library.Index": [
+          0,
+          4294967295
+        ]
+      },
+      "functions": {
+        "scalar_window": {
+          "parameters": [
+            [
+              "input",
+              "Words"
+            ],
+            [
+              "first",
+              "word_library.Index"
+            ],
+            [
+              "last",
+              "word_library.Index"
+            ]
+          ],
+          "result": "word_library.Index",
+          "access": {
+            "input": "view"
+          }
+        }
+      },
+      "fingerprint": "ab13db332673356363a715b42cdd5788a5351cfe1c44b4b0f3b93c901f1e350a"
+    },
+    "read_window": {
+      "profile": "scalar-0-readonly-words",
+      "module": "word_client",
+      "domains": {
+        "word_library.Index": [
+          0,
+          4294967295
+        ],
+        "word_library.Value": [
+          0,
+          255
+        ]
+      },
+      "functions": {
+        "read_window": {
+          "parameters": [
+            [
+              "input",
+              "Words"
+            ],
+            [
+              "first",
+              "word_library.Index"
+            ],
+            [
+              "last",
+              "word_library.Index"
+            ],
+            [
+              "index",
+              "word_library.Index"
+            ]
+          ],
+          "result": "word_library.Read",
+          "access": {
+            "input": "view"
+          }
+        }
+      },
+      "sums": {
+        "word_library.Read": [
+          [
+            "Err",
+            []
+          ],
+          [
+            "Ok",
+            [
+              "word_library.Value"
+            ]
+          ]
+        ]
+      },
+      "fingerprint": "cc650e18b5873c0d901ee48538ffb7f8f068ff496619a608834303a02d5fd575"
+    },
+    "nested": {
+      "profile": "scalar-0-readonly-words",
+      "module": "word_client",
+      "domains": {
+        "word_library.Index": [
+          0,
+          4294967295
+        ],
+        "word_library.Value": [
+          0,
+          255
+        ]
+      },
+      "functions": {
+        "nested": {
+          "parameters": [
+            [
+              "input",
+              "Words"
+            ],
+            [
+              "first",
+              "word_library.Index"
+            ],
+            [
+              "last",
+              "word_library.Index"
+            ],
+            [
+              "inner_first",
+              "word_library.Index"
+            ],
+            [
+              "inner_last",
+              "word_library.Index"
+            ],
+            [
+              "index",
+              "word_library.Index"
+            ]
+          ],
+          "result": "word_library.Read",
+          "access": {
+            "input": "view"
+          }
+        }
+      },
+      "sums": {
+        "word_library.Read": [
+          [
+            "Err",
+            []
+          ],
+          [
+            "Ok",
+            [
+              "word_library.Value"
+            ]
+          ]
+        ]
+      },
+      "fingerprint": "208a2c0d9fe351ff8381979b0d413a6d9792798b5786037027c73e8ab5b24065"
+    },
+    "reuse_parent": {
+      "profile": "scalar-0-readonly-words",
+      "module": "word_client",
+      "domains": {
+        "word_library.Code": [
+          0,
+          255
+        ],
+        "word_library.Index": [
+          0,
+          4294967295
+        ],
+        "word_library.Value": [
+          0,
+          255
+        ]
+      },
+      "functions": {
+        "reuse_parent": {
+          "parameters": [
+            [
+              "input",
+              "Words"
+            ],
+            [
+              "first",
+              "word_library.Index"
+            ],
+            [
+              "last",
+              "word_library.Index"
+            ],
+            [
+              "mode",
+              "word_library.Code"
+            ]
+          ],
+          "result": "word_library.Reuse",
+          "access": {
+            "input": "view"
+          }
+        }
+      },
+      "sums": {
+        "word_library.Reuse": [
+          [
+            "Err",
+            [
+              "word_library.Code",
+              "word_library.Index"
+            ]
+          ],
+          [
+            "Ok",
+            [
+              "word_library.Value",
+              "word_library.Index"
+            ]
+          ]
+        ]
+      },
+      "fingerprint": "377c1f677862007eacf4cce541a0591f78f10ccc927767e477b945d4f9c71762"
+    },
+    "guard_window": {
+      "profile": "scalar-0-readonly-words",
+      "module": "word_client",
+      "domains": {
+        "word_library.Code": [
+          0,
+          255
+        ],
+        "word_library.Index": [
+          0,
+          4294967295
+        ],
+        "word_library.Value": [
+          0,
+          255
+        ]
+      },
+      "functions": {
+        "guard_window": {
+          "parameters": [
+            [
+              "input",
+              "Words"
+            ],
+            [
+              "first",
+              "word_library.Index"
+            ],
+            [
+              "last",
+              "word_library.Index"
+            ],
+            [
+              "mode",
+              "word_library.Code"
+            ]
+          ],
+          "result": "word_library.Value",
+          "access": {
+            "input": "view"
+          }
+        }
+      },
+      "fingerprint": "983f299892402c8fbb311778710a9b38af3db55acc6a571c0effab93e4ff7bd5"
+    },
+    "ordered": {
+      "profile": "scalar-0-readonly-words",
+      "module": "word_client",
+      "domains": {
+        "word_library.Code": [
+          0,
+          255
+        ],
+        "word_library.Index": [
+          0,
+          4294967295
+        ],
+        "word_library.Value": [
+          0,
+          255
+        ]
+      },
+      "functions": {
+        "ordered": {
+          "parameters": [
+            [
+              "input",
+              "Words"
+            ],
+            [
+              "first",
+              "word_library.Index"
+            ],
+            [
+              "last",
+              "word_library.Index"
+            ],
+            [
+              "mode",
+              "word_library.Code"
+            ]
+          ],
+          "result": {
+            "Result": [
+              "word_library.Value",
+              "word_library.Code"
+            ]
+          },
+          "access": {
+            "input": "view"
+          }
+        }
+      },
+      "fingerprint": "6f6eb8454ac064e6ceafd0cf6ae13c0056fd21c8a5c0e385a7466bbb75624390"
+    },
+    "provider_window": {
+      "profile": "scalar-0-readonly-words",
+      "module": "word_client",
+      "domains": {
+        "word_library.Index": [
+          0,
+          4294967295
+        ],
+        "word_library.Value": [
+          0,
+          255
+        ]
+      },
+      "functions": {
+        "provider_window": {
+          "parameters": [
+            [
+              "input",
+              "Words"
+            ],
+            [
+              "first",
+              "word_library.Index"
+            ],
+            [
+              "last",
+              "word_library.Index"
+            ],
+            [
+              "index",
+              "word_library.Index"
+            ]
+          ],
+          "result": "word_library.Read",
+          "access": {
+            "input": "view"
+          }
+        }
+      },
+      "sums": {
+        "word_library.Read": [
+          [
+            "Err",
+            []
+          ],
+          [
+            "Ok",
+            [
+              "word_library.Value"
+            ]
+          ]
+        ]
+      },
+      "fingerprint": "058f3b23941a060a78bc299b4eb4dba5a69e097e533af293f23aadd001becd34"
+    },
+    "whole_control": {
+      "profile": "scalar-0-readonly-words",
+      "module": "word_client",
+      "domains": {
+        "word_library.Index": [
+          0,
+          4294967295
+        ],
+        "word_library.Value": [
+          0,
+          255
+        ]
+      },
+      "functions": {
+        "whole_control": {
+          "parameters": [
+            [
+              "input",
+              "Words"
+            ],
+            [
+              "index",
+              "word_library.Index"
+            ]
+          ],
+          "result": "word_library.Read",
+          "access": {
+            "input": "view"
+          }
+        }
+      },
+      "sums": {
+        "word_library.Read": [
+          [
+            "Err",
+            []
+          ],
+          [
+            "Ok",
+            [
+              "word_library.Value"
+            ]
+          ]
+        ]
+      },
+      "fingerprint": "5b73e9cc64cada02176ea93761330d8303b39daa3ccbbc5513cfc0514cc83259"
+    }
+  },
+  "control_entries": {
+    "source_only": {
+      "profile": "scalar-0-readonly-words",
+      "module": "word_only_client",
+      "domains": {
+        "word_only_library.Index": [
+          0,
+          4294967295
+        ]
+      },
+      "functions": {
+        "run": {
+          "parameters": [
+            [
+              "input",
+              "Words"
+            ],
+            [
+              "first",
+              "word_only_library.Index"
+            ],
+            [
+              "last",
+              "word_only_library.Index"
+            ]
+          ],
+          "result": "Bool",
+          "access": {
+            "input": "view"
+          }
+        }
+      },
+      "fingerprint": "cd79fd8bbac0746511d509a3ce6aa906898d8474c8d4d4e4fe2f9a504dd121f7"
+    },
+    "N01-imported-nominal-Words-domain": {
+      "profile": "scalar-0",
+      "module": "nominal_client",
+      "domains": {
+        "lib.units.Words": [
+          0,
+          9
+        ]
+      },
+      "functions": {
+        "run": {
+          "parameters": [
+            [
+              "value",
+              "lib.units.Words"
+            ]
+          ],
+          "result": "lib.units.Words"
+        }
+      },
+      "fingerprint": "ac2f578750e522bee1f155a5e435de5efb2437291e5d639ad2aa5f285698b537"
+    },
+    "N02-builtin-with-imported-nominal-Words": {
+      "profile": "scalar-0-readonly-words",
+      "module": "lexical_builtin",
+      "domains": {
+        "lib.units.Words": [
+          0,
+          9
+        ]
+      },
+      "functions": {
+        "run": {
+          "parameters": [
+            [
+              "input",
+              "Words"
+            ],
+            [
+              "value",
+              "lib.units.Words"
+            ]
+          ],
+          "result": "lib.units.Words",
+          "access": {
+            "input": "view"
+          }
+        }
+      },
+      "fingerprint": "544ff111e0eeb81cc8eabf4789d93382b52380e98dca2dc4bc129b8ec5fecc05"
+    }
+  },
+  "scope": "Exact selected public logical contracts only. Library private Small/Measure/read_private/provider declarations are absent. No library-only function leaks into the selected client API."
+}

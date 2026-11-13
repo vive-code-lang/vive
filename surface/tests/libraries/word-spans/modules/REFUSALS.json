@@ -1,0 +1,143 @@
+{
+  "schema": "two-module-word-window-refusal-policy/1",
+  "contract_revision": "51e628bb7",
+  "classification": "independent preimplementation refusal policy; Root authors executable negative actors after freeze; proposed diagnostics are forecasts, not observations",
+  "source": [
+    {
+      "id": "F01-third-module",
+      "change": "Add an otherwise unused third Source module to the reachable window graph.",
+      "required_status": "rejected",
+      "proposed_code": "S_VIEW"
+    },
+    {
+      "id": "F02-extra-alias-edge",
+      "change": "Give the client a second alias to the same library, or give the library an import edge.",
+      "required_status": "rejected",
+      "proposed_code": "S_VIEW"
+    },
+    {
+      "id": "F03-private-only-library-API",
+      "change": "Make every library Words body private; an imported module without an actual public defined Words/view API does not qualify.",
+      "required_status": "rejected",
+      "proposed_code": "S_VIEW"
+    },
+    {
+      "id": "F04-public-prototype-API",
+      "change": "Replace a qualifying public Words body with a declaration-only provider prototype; a prototype must not satisfy the public defined-body requirement.",
+      "required_status": "rejected",
+      "proposed_code": "S_VIEW"
+    },
+    {
+      "id": "F05-client-calls-private",
+      "change": "Keep both valid public API bodies, but make a client wrapper call lib.read_private, lib.read_at or lib.count_words.",
+      "required_status": "rejected",
+      "proposed_code": "S_VISIBILITY"
+    },
+    {
+      "id": "F06-private-domain-or-outcome",
+      "change": "Keep qualifying public APIs; expose lib.Small or lib.Measure in a client signature or expression.",
+      "required_status": "rejected",
+      "proposed_code": "S_VISIBILITY"
+    },
+    {
+      "id": "F07-wrong-import-alias",
+      "change": "Use an undeclared import qualifier in an otherwise valid client wrapper.",
+      "required_status": "rejected",
+      "proposed_code": "S_IMPORT"
+    },
+    {
+      "id": "F08-projection-metadata",
+      "change": "Add a projection group to either module, including an unused group.",
+      "required_status": "rejected",
+      "proposed_code": "S_VIEW"
+    },
+    {
+      "id": "F09-unused-builtin-Bytes",
+      "change": "Add an unused builtin Bytes parameter to either module. Lexical nominal Words/Bytes declarations remain scalar controls, not mixed-view grants.",
+      "required_status": "rejected",
+      "proposed_code": "S_VIEW"
+    },
+    {
+      "id": "F10-unused-host",
+      "change": "Add an unused explicit host input anywhere in the two-module graph.",
+      "required_status": "rejected",
+      "proposed_code": "S_VIEW"
+    },
+    {
+      "id": "F11-unused-resource",
+      "change": "Add an unused resource anywhere in the graph, regardless of whether the chosen entry uses it.",
+      "required_status": "rejected",
+      "proposed_code": "S_VIEW"
+    },
+    {
+      "id": "F12-multiple-or-writable-roots",
+      "change": "Give a Words function two incoming builtin Words roots, or change its Words access to edit/take/missing.",
+      "required_status": "rejected",
+      "proposed_code": "S_VIEW"
+    },
+    {
+      "id": "F13-shorthand-forwarding",
+      "change": "Replace a client or library Words window wrapper with a forwarding declaration. This slice requires actual ordinary Source bodies.",
+      "required_status": "rejected",
+      "proposed_code": "S_VIEW"
+    },
+    {
+      "id": "F14-count-loop",
+      "change": "Add count iteration anywhere in this Words window graph; no count-loop profile is selected.",
+      "required_status": "rejected",
+      "proposed_code": "S_VIEW"
+    },
+    {
+      "id": "F15-local-domain-substitution",
+      "change": "Use a same-shaped public client-local domain where an imported library parameter requires its distinct public domain identity.",
+      "required_status": "rejected",
+      "proposed_code": "S_TYPE"
+    },
+    {
+      "id": "F16-stored-or-escaping-window",
+      "change": "Store/rebind/return a window or pass an expression other than the exact incoming root as its parent.",
+      "required_status": "rejected",
+      "proposed_code": "S_VIEW"
+    }
+  ],
+  "original_authority": {
+    "entry_point": "Words preflight on complete original parsed groups before linking/expansion, without count syntax",
+    "required_status": "rejected",
+    "proposed_code": "S_VIEW",
+    "variants": [
+      "public=None",
+      "imports=None",
+      "projections=None",
+      "module identity missing or duplicate",
+      "public name outside declared/function union",
+      "function key/name disagreement",
+      "alias target absent, self, duplicate alias or malformed pair",
+      "imports set disagrees with alias names",
+      "library has no public defined builtin Words/view function",
+      "client has no public defined builtin Words/view function"
+    ]
+  },
+  "linked_authority": {
+    "entry_point": "Checked replay of reconstructed current Linked groups, without count syntax",
+    "required_status": "rejected",
+    "proposed_code": "S_RESOURCE",
+    "variants": [
+      "empty partition tuple",
+      "missing module partition",
+      "omitted current function/type declaration",
+      "overlapping/duplicate partitions",
+      "unknown alias target",
+      "missing public/alias/projection metadata",
+      "stale canonical function/name membership"
+    ],
+    "note": "Current partition reconstruction owns malformed or incomplete partition diagnostics. Complete but policy-forbidden two-module shapes still refuse at the Words gate."
+  },
+  "retained_legacy": {
+    "path": "../helpers/REFUSALS.json",
+    "id": "F07-window-import-graph",
+    "classification": "preserve exact original object; no adoption selected",
+    "reason": "The extra module has only a nominal scalar domain, with no public defined builtin Words/view API."
+  },
+  "normal_profile_only": true,
+  "unrun": true
+}
