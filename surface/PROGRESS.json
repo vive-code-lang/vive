@@ -577,15 +577,14 @@
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
     "paths": [
-      "surface/tools/",
-      "surface/tests/component/",
-      "surface/tests/context/scope-origins/captured/parser95df/",
-      "surface/PLAN.md",
-      "surface/STATE.md",
-      "surface/PROGRESS.json",
+      "surface/compiler/modules.py",
+      "surface/compiler/count_iteration.py",
+      "surface/tests/libraries/borrowed-bytes/forwarding/",
       "surface/spec/",
+      "core/spec/",
       "docs/spec/",
-      "docs/research/"
+      "surface/STATE.md",
+      "surface/PROGRESS.json"
     ],
     "current_Core": {
       "Core_source_checkpoint": "554c1981ea53826ae975e4eb928174c3d97d9b25",
@@ -607,11 +606,11 @@
       "Broader resource/concurrency/host/native and complete deployment guarantees remain separate gates.",
       "Normal public promotion must use owned Git per-body/interface observations, preserving exact-byte association and selected Git/runtime trust; no custom normal identity algorithm."
     ],
-    "status": "Contextual operation-literal overflow correction passes independent Core/Source/Reference/native gates",
-    "published_checkpoint": "2e3ac30015e6f9a0e22ffcb56112ed3b05227e8c",
-    "summary": "Leading host captures and captured ordering composition have finite full-flow evidence; broader scoped/indexed captures and whole-agent cost gates remain open.",
+    "status": "Static byte forwarding independent inputs frozen; private implementation in progress",
+    "published_checkpoint": "9027308a22ed71d2842e3310f4b33394789fdd2c",
+    "summary": "Checked byte modules and opt-in standalone size builds shipped with retained runtime/tool evidence. Whole-agent minimum 2x remains open.",
     "next_design": "surface/PLAN.md",
-    "next": "Return to independently frozen eager &,|,^ bitwise design, preserving actual operation-literal values, selected-domain guards and operand effects.",
+    "next": "Implement existing-syntax static byte forwarding from freeze10f7266da; qualify explicit-wrapper comparison, reused CRC16+2 and separate prefix rows, tools and fair local costs.",
     "qualified_code_checkpoint": "2b1c6898e07a044fd93dc64ef34be2336d3194f0",
     "public_inspection_signature_context": {
       "command": "./surface/vive edit inspect FILE --entry NAME --core-library PROVIDER --context",
@@ -1563,6 +1562,20 @@
       "limits": "Linux scalar input-specialized observation artifacts only,notCRC/fullapp/Darwin or newlyrebuiltCore claim",
       "implementation_revision": "ed055846d",
       "reader": "16 actual Chromium theme/viewport cases plus keyboard/motion/offline/navigation flows pass"
+    },
+    "latest_checkpoint": {
+      "byte_modules": "db2253046",
+      "size_builds": "ed055846d",
+      "forwarding_inputs": "10f7266da",
+      "forwarding_issue": 365,
+      "paired_edition": "0.1-draft.133",
+      "contract_revision": 144,
+      "core_source_integrated": "797ddabb257b09654514e696f87844db52214c5e",
+      "native_receipts": "Captured older tools; no qualification of later Core commits",
+      "retained_groups": [
+        "byte-modules-tools",
+        "standalone-size"
+      ]
     }
   },
   "history": {

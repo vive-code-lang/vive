@@ -1,10 +1,10 @@
 # Static forwarding for a checked byte library
 
-Candidate after module admissiondb2253046. Reuse existing S-MODULE-004 spelling:
-pub whole=crc.whole(); pub window=crc.window();. This contract grants no new
+Candidate after module admission `db2253046`. Reuse existing S-MODULE-004 spelling:
+`pub whole=crc.whole(); pub window=crc.window();`. This contract grants no new
 admission. No new grammar, function value, closure, numeric default, Core/ABI or
 lowering is selected. This aims to remove duplicated adapter contracts; complete
-agent cost and minimum2x remain unmeasured.
+agent cost and minimum 2x remain unmeasured.
 
 ## Narrow scope
 

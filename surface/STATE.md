@@ -6,7 +6,28 @@ when present, and `active_work` in [PROGRESS.json](PROGRESS.json). Preserve peer
 coordinate overlapping Core work. Completed history is retained in Git and the
 [history index](history/README.md), rather than repeated as stale next steps here.
 
-## Current checkpoint — bounded byte module reuse
+## Current work — static byte forwarding
+
+#365 reuses existing S-MODULE-004 declarations such as `pub whole=crc.whole();`
+and `pub prefix=crc.window(first:0);`. Independent clients/API/refusal/prefix
+answers are frozen at `10f7266da`; implementation is in progress. Derive access
+from the actual public target and preserve only an unbound builtin Bytes view.
+Complete original/Linked graph authority, scalar binding checks and existing
+resource/host/raw fences remain. No Core, ABI or numeric lowering change.
+
+Published `9027308a2` also retains the [module evidence](tests/libraries/borrowed-bytes/modules/EVIDENCE.md)
+and [size evidence](tests/build/size/EVIDENCE.md). `build --opt s` is implemented
+at `ed055846d`; nine Linux scalar fixture executions preserve outcomes, with
+17,760→16,616 bytes against opt2. Actual failed compilation preserves old output.
+Darwin execution and full deployment remain unqualified. D133/C144 and81 units
+pass;16 reader viewport/theme cases pass. Existing Core receipts are not a
+qualification of the later integrated Core optimizer commits.
+
+Next finish forwarding Source/Reference/native and tool gates against frozen
+explicit wrappers; reused CRC16+2 and new prefix rows remain distinct. Local
+syntax savings do not establish the minimum whole-agent2x target.
+
+## Previous checkpoint — bounded byte module reuse
 
 #363 admits one normal byte client importing an import-free byte library through
 one checked provider. Both sides expose a public defined incoming builtin Bytes
@@ -23,7 +44,8 @@ imported edits/stale histories remain separate. D132/C143 static review keeps
 
 Read [the module guide](tests/libraries/borrowed-bytes/modules/README.md) for
 first Source/unit failures, diagnostic provenance and exact tool/source limits.
-Next qualify normal dependency/edit histories and retain the compact raw batch.
+Separate normal dependency/edit histories now pass eight events/13CLI calls;
+198 release members are verified. Their declaration-host rebuild is disclosed.
 Peer derived-fold performance evidence stays separately pinned; no newoptimizer
 or size/speed/whole-agent claim follows from this Source admission.
 
