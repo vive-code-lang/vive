@@ -1615,5 +1615,27 @@
       "restore_format": "evidence-cache-v1",
       "source_revision": "c732c221c07b8b1089daed68b2eaf64722529e32"
     }
+  ],
+  "portable-process-admission": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "portable-process-admission-20261113.tar.gz",
+      "bytes": 109107,
+      "directory": ".research-cache/evidence/pattern-in-scope/portable-process-admission-20261113",
+      "inventory": "docs/artifacts/inventories/portable-process-admission-20261113.json",
+      "restore_format": "evidence-cache-v1",
+      "source_revision": "099cd7f48fc19126d4b832bfb71ef1bf0b2b5bdf"
+    }
+  ],
+  "byte-values-darwin": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "byte-values-darwin-20261113.tar.gz",
+      "bytes": 500116,
+      "directory": ".research-cache/evidence/pattern-in-scope/byte-values-darwin-20261113",
+      "inventory": "docs/artifacts/inventories/byte-values-darwin-20261113.json",
+      "restore_format": "evidence-cache-v1",
+      "source_revision": "1e45a9b0ebf4bf1ff9cb84b1581ad6149bbf0fa1"
+    }
   ]
 }
