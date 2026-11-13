@@ -8,8 +8,63 @@
       "historical_code": "S_VIEW",
       "source": "module rejected; pub domain Byte=0..255; pub domain Code=0..31; pub domain Index=0..4294967295; pub domain Value=0..511;pub run(edit input:Bytes)->Bool{return true;} unused(view input:Bytes)->Bool{return true;}",
       "selected_normal": "checked after selected per-function view/edit graph rule",
-      "scope": "Exact unused readonly helper alongside one edit-root function; no mutable call is permitted from a readonly helper."
+      "scope": "Exact unused readonly helper alongside one edit-root function; no mutable call is permitted from a readonly helper.",
+      "historical_cases": "surface/tests/libraries/mutable-bytes/CASES.json",
+      "classification": "new reborrow per-function view/edit graph admission",
+      "expected_profile": "scalar-0-mutable-bytes"
+    },
+    {
+      "id": "writable-access",
+      "historical_cases": "surface/tests/libraries/borrowed-bytes/admission/candidate.json",
+      "historical_code": "S_VIEW",
+      "source": "module rejected; domain N=0..9; pub run(edit input:Bytes)->Bool{return true;}\n",
+      "classification": "existing whole-mutable admission already checked before reborrow; stale historical refusal, not new reborrow gain",
+      "expected_profile": "scalar-0-mutable-bytes",
+      "prior_baseline_source": "module rejected; domain N=0..9; pub run(edit input:Bytes)->Bool{return true;}",
+      "prior_baseline_actual": {
+        "status": "checked",
+        "selected_api": {
+          "profile": "scalar-0-mutable-bytes",
+          "module": "rejected",
+          "domains": {},
+          "functions": {
+            "run": {
+              "parameters": [
+                [
+                  "input",
+                  "Bytes"
+                ]
+              ],
+              "result": "Bool",
+              "access": {
+                "input": "edit"
+              }
+            }
+          },
+          "fingerprint": "138a53faf583d1895fb501ad2f983a47ab835dfdde7aed3d45c14f74332de8c6"
+        }
+      },
+      "source_comparison": "Historical source has one terminal newline; prior captured baseline source omits only that newline. No semantic body change."
+    },
+    {
+      "id": "CountBytes-R04",
+      "historical_cases": "surface/tests/count-iteration/bytes/cases.json",
+      "historical_id": "R04",
+      "historical_code": "S_VIEW",
+      "source": "module count_bytes;\npub domain Count=0..4;\npub domain Pos=0..4;\npub domain Byte=0..255;\npub domain Total=0..1020;\npub sum Field { Err, Ok(Byte) }\npub sum Reply { Err, Ok(Total) }\nread_first(view input:Bytes)->Field;\nfield(view input:Bytes)->Field{return read_first(input);}\nchild(view input:Bytes)->Field{return field(input[0..1]);}\npub run(view input:Bytes,n:Count)->Reply {\n  total:Total:=0;\n  for i in 0..n {\n    match child(input[Pos(i)..Pos(i)+1]) {\n      Err=>{return Err();}\n      Ok(value)=>{total=total+Total(value);}\n    }\n  }\n  return Ok(total);\n}\nunused(edit root:Bytes)->Bool{return true;}\n",
+      "classification": "new reborrow per-function view/edit graph admission, reverse unused-access declaration direction from S14",
+      "expected_profile": "scalar-0-readonly-bytes",
+      "prior_baseline_actual": {
+        "status": "rejected",
+        "diagnostic": {
+          "code": "S_VIEW",
+          "message": "mutable byte functions require one edit root without readonly reborrows",
+          "line": 21,
+          "column": 13
+        }
+      }
     }
   ],
-  "unchanged": "Parent CASES immutable. S01 readonly-to-edit and same-function multiple/mixed roots remain refused. Prior S03 window adoption remains separate under mutable-bytes/windows/ADOPTION.json."
+  "unchanged": "Parent CASES immutable. S01 readonly-to-edit and same-function multiple/mixed roots remain refused. Prior S03 window adoption remains separate under mutable-bytes/windows/ADOPTION.json.",
+  "baseline_scope": "Source-only replay using unchanged pre-reborrow compiler files, no Core query/build/native execution. Selected public summary excludes machine-local paths."
 }

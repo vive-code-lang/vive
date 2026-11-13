@@ -68,6 +68,11 @@ class ByteSourceProfile(unittest.TestCase):
         helper_adoption = json.loads((HERE.parent/'helpers/adoption.json').read_text())
         superseded.update({r['case']: r for r in helper_adoption['superseded_refusals']
                            if r['corpus'].endswith('admission/candidate.json')})
+        reborrow = json.loads((ROOT/'surface/tests/libraries/byte-reborrows/ADOPTION.json').read_text())
+        for item in reborrow['cases']:
+            if item.get('historical_cases') == 'surface/tests/libraries/borrowed-bytes/admission/candidate.json':
+                superseded[item['id']] = dict(historical=dict(status='rejected',code=item['historical_code']),
+                    profile=item['expected_profile'], source=item['source'])
         for row in corpus['rejected']:
             with self.subTest(case=row['id']), tempfile.TemporaryDirectory() as temporary:
                 directory = Path(temporary)
@@ -77,7 +82,10 @@ class ByteSourceProfile(unittest.TestCase):
                     self.assertEqual(superseded[row['id']]['historical'],
                                      dict(status='rejected', code=row['diagnostic']))
                     checked = load(source, library, source_profile=SourceProfile.READONLY_BYTES)
-                    self.assertEqual(checked.api(row['entry'])['profile'], 'scalar-0-readonly-bytes')
+                    if row['id']=='writable-access':
+                        self.assertEqual(row['source'],superseded[row['id']]['source'])
+                        self.assertEqual(checked.api(row['entry'])['profile'],'scalar-0-mutable-bytes')
+                    else:self.assertEqual(checked.api(row['entry'])['profile'], 'scalar-0-readonly-bytes')
                     self.assertTrue(Emitter(checked).program_export(row['entry'])[0])
                     continue
                 with self.assertRaises(Diagnostic) as error:

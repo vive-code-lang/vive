@@ -81,7 +81,7 @@ class MutableBytes(unittest.TestCase):
   adoption=json.loads((HERE/'windows/ADOPTION.json').read_text())
   adopted={row['id']:row for row in adoption['cases']}
   reborrows=json.loads((HERE.parent/'byte-reborrows/ADOPTION.json').read_text())
-  adopted.update({row['id']:row for row in reborrows['cases']})
+  adopted.update({row['id']:row for row in reborrows['cases'] if row.get('historical_cases','surface/tests/libraries/mutable-bytes/CASES.json')=='surface/tests/libraries/mutable-bytes/CASES.json'})
   self.assertEqual(set(adopted),{'S03-mutable-window','S14-unused-readonly-root'})
   for row in self.cases['source_refusals']:
    with self.subTest(case=row['id']):
