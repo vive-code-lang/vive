@@ -23,6 +23,14 @@ Reference and 212 native O0/O3 observations. The inputs include every width,
 wide words with high bits set, noncanonical padding, short prefixes and invalid
 windows.
 
+With the Core tools built, run the field and FORM cases against the current
+compiler and library checkout. The command vendors the selected sources in a
+temporary directory and removes its native products on exit.
+
+```sh
+python3 surface/tests/stdlib/be/check.py
+```
+
 ## DefraDB storage
 
 The [storage client](keys.vive) owns key markers, short encodings and width
