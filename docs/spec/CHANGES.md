@@ -1,5 +1,14 @@
 # Specification changes
 
+## Draft148, contract159 — direct checked byte stores
+
+S-LIBRARY-020 implements indexed assignment on exact normal edit-Bytes roots.
+Snapshot/check the index, then evaluate/check the RHS, then attempt bytes.store.
+Out-of-bounds/byte-width failure takes the modeled Source trap with prior effects
+visible and outputs unpublished. Literal byte destinations add no nominal default.
+Readonly/Words/host/raw authority and existing provider Result policy stay intact.
+Core source, operations, grammar, ABI and reviewed lock are unchanged.
+
 ## Draft147, contract158 — normal readonly view export groups
 
 S-EXPORT-002 admits provider-free normal exact Bytes/view and Words/view graphs

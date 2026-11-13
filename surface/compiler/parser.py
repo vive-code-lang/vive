@@ -446,6 +446,10 @@ class Parser:
         if token.text in RESERVED or token.text == '{':
             fail('S_UNSUPPORTED', 'statement is outside scalar-0', token)
         name = self.name(); annotation = None
+        if self.accept('['):
+            index = self.expression(); self.take(']'); self.take('=')
+            value = self.expression(); self.take(';')
+            return Node('byte_store', name, children=[index, value])
         if self.token.text == '.':
             fail('S_UNSUPPORTED', 'record fields cannot be assigned', self.token)
         if self.token.text == '(':

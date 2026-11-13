@@ -836,6 +836,9 @@ class Checked:
                 node.value, node.binding = descriptor, Binding(node.token.text, node.token, Type(kind))
                 scopes[-1][node.token.text] = node.binding
                 self.current.bindings.append(node.binding)
+            elif node.kind == 'byte_store':
+                from .view_values import check_store
+                check_store(self, node, scopes)
             elif node.kind == 'record_bind':
                 value = node.children[0]
                 if self.is_result_value(value, scopes):

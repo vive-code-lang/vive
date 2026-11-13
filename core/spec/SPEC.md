@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.147 / contract 158.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.148 / contract 159.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 The [captured-root ordering composition](../../surface/tests/host-ordering/captured/README.md) additionally replays those
@@ -167,6 +167,12 @@ and builtin Result tag encodings retain their separate existing contracts. The
 adds no Core source/operation, grammar, host ABI, allocator or reviewed-lock
 change. Its old Words emission/API comparison is compatibility evidence, not a
 new Core numerical baseline or native/Fault theorem.
+
+Surface S-LIBRARY-020 lowers direct normal edit-Bytes indexed assignment to
+existing `bytes.store`. Source snapshots and guards the index before evaluating
+the RHS, then directs the store failure edge to its modeled trap. This preserves
+Core's bounds/byte-width refusal and prior-write visibility; no Core operation,
+source, grammar, ABI, reviewed-lock or native theorem change is introduced.
 
 The separate [word-search comparison](../../surface/tests/algorithms/word-search/README.md)
 uses the existing Core stdlib lower/upper-bound routines as its control. The

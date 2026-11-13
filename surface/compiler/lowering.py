@@ -686,7 +686,10 @@ class Emitter:
     def statements(self, statements, env, result, returned, loop=None):
         for node in statements:
             token = node.token
-            if node.kind == 'record_bind':
+            if node.kind == 'byte_store':
+                from .view_values import emit_store
+                emit_store(self, node, env)
+            elif node.kind == 'record_bind':
                 value = node.children[0]
                 record = value.type.root().name
                 values = self.record_value(value, env)

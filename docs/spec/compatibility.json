@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.147",
+  "edition": "0.1-draft.148",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 158,
+  "contract_revision": 159,
   "core_reviewed_commit": "48ee9ea173ce7321427f14081b182f074b37d02d",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -5789,6 +5789,25 @@
         "commands": 74
       },
       "guide": "surface/tests/export-groups/views/README.md"
+    },
+    "direct_byte_stores": {
+      "rule": "S-LIBRARY-020",
+      "contract": "surface/tests/libraries/byte-stores/CONTRACT.md",
+      "corpus": "surface/tests/libraries/byte-stores/CASES.json",
+      "source": "surface/tests/libraries/byte-stores/source.vive",
+      "freeze": "dccf0f988c6506cddcba6ded5815e048455f1fed",
+      "status": "implemented; 25 Source methods normal/-O and actual normal CLI/Core/Reference/native pass",
+      "scope": "Exact normal edit Bytes roots under existing graph/helper/window authority; source-ordered independently typed index and RHS; contextual physical literals.",
+      "companion_review": "Existing bytes.store refusal edge, mutable descriptors and checked helper frames; no Core source/operation/grammar/ABI/review-lock change.",
+      "limits": "No readonly/Words/host/raw write authority, truncation/rollback, general traversal/native theorem, performance or whole-agent claim.",
+      "counts": {
+        "manual_histories": 26,
+        "Reference": 52,
+        "native": 104,
+        "commands": 147,
+        "normal_CLI_emissions": 18
+      },
+      "guide": "surface/tests/libraries/byte-stores/README.md"
     }
   }
 }

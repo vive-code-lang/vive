@@ -1,7 +1,7 @@
 """Explicit-domain scalar projections of exact normal incoming view roots."""
 from .model import MAX_NUMERIC, Type, fail, unify
 from .profiles import SourceProfile
-from .readonly_views import is_byte_view_type, is_word_span_type
+from .readonly_views import is_byte_view_type, is_word_span_type, is_mutable_byte_type
 
 
 def conversion(checked, node, scopes, depth):
@@ -50,6 +50,13 @@ def validate_indices(checked):
         if actual not in checked.domains:
             fail('S_TYPE', f'{noun} index requires a numeric domain', index.token)
 
+    for operand, noun in getattr(checked, 'view_store_operands', ()):
+        actual = operand.type.root().name
+        if actual is None:
+            fail('S_INFERENCE', f'{noun} requires an independently determined numeric domain', operand.token)
+        if actual not in checked.domains:
+            fail('S_TYPE', f'{noun} requires a numeric domain', operand.token)
+
 
 def emit(emitter, node, env):
     root = env[node.binding]
@@ -70,3 +77,36 @@ def emit(emitter, node, env):
         emitter.emit(f'{carrier}.load {result} {root} {position} else {emitter.trap}', node.token)
     emitter.guard(result, node.value, node.token)
     return result
+
+
+def check_store(checked, node, scopes):
+    node.binding = checked.lookup(scopes, node)
+    if not is_mutable_byte_type(checked, node.binding.type.root().name):
+        fail('S_VIEW', 'indexed stores require an explicit normal edit Bytes root', node.token)
+    for operand, limit, noun in zip(node.children, (MAX_NUMERIC, 255),
+                                    ('Bytes index', 'Bytes store value')):
+        if operand.kind == 'int':
+            if operand.value > limit:
+                fail('S_CONSTANT', f'{noun} literal must be within 0..{limit}', operand.token)
+            # Physical operand context is not a Source nominal/default domain.
+            operand.kind = 'byte_store_literal'
+        else:
+            checked.expression(operand, scopes)
+            if not hasattr(checked, 'view_store_operands'):
+                checked.view_store_operands = []
+            checked.view_store_operands.append((operand, noun))
+            checked.stored.append(operand)
+
+
+def emit_store(emitter, node, env):
+    values = []
+    for operand in node.children:
+        value = (str(operand.value) if operand.kind == 'byte_store_literal'
+                 else emitter.expression(operand, env))
+        snapshot = emitter.slot()
+        emitter.emit(f'set {snapshot} {value}', operand.token)
+        if operand.kind != 'byte_store_literal':
+            emitter.guard(snapshot, operand.type.root().name, operand.token)
+        values.append(snapshot)
+    index, value = values
+    emitter.emit(f'bytes.store {env[node.binding]} {index} {value} else {emitter.trap}', node.token)

@@ -10,8 +10,10 @@ The bounded [mutable-byte connector](tests/libraries/mutable-bytes/README.md)
 adds one explicit `edit input:Bytes` root, checked call-local windows and
 [readonly reborrows](tests/libraries/byte-reborrows/README.md). Readonly calls
 preserve the parent's edit capability and cross real checked frames/adapters;
-prior writes survive ordinary refusal and later traps. General stored/escaping
-views and resource/host mixtures remain outside these byte profiles.
+prior writes survive ordinary refusal and later traps. Direct indexed stores on exact
+edit roots are qualified separately in the [byte-store guide](tests/libraries/byte-stores/README.md).
+General stored/escaping views and resource/host mixtures remain outside these
+byte profiles.
 
 Surface targets **at least 2x token efficiency versus equivalent direct Core authoring**, preserving guarantees and execution efficiency. The first six-task source probe misses this floor; whole-agent cost is unmeasured. Improvement must continue beyond the minimum. Routine instruction/cleanup/capture details should be inferred or lowered, with necessary boundary contracts kept explicit.
 

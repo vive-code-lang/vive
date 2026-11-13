@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.147 / contract 158.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.148 / contract 159.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 The [captured-root ordering composition](../tests/host-ordering/captured/README.md) additionally replays those
@@ -3315,6 +3315,36 @@ normal-tool follow-ups and old Words Core/API compatibility. The latter compares
 exact old emissions, not a fresh Core numerical baseline. Core source, grammar,
 ABI and reviewed lock remain unchanged. No rollback, universal copy-elision,
 general lifetime/native/Fault theorem, performance or whole-agent claim follows.
+
+<a id="s-library-020"></a>
+**S-LIBRARY-020 - Direct checked byte stores.** The normal development profile
+MAY assign `input[index] = value;` through an exact incoming builtin
+`edit input:Bytes` binding. Existing whole-root/helper/window authority still
+applies. Readonly Bytes, Words, nominal names, host carriers and raw/internal
+profiles MUST NOT gain write authority. This implements only the indexed-byte
+subset of the candidate indexed-place assignment grammar.
+
+Evaluate the index exactly once, snapshot it and check its independently
+determined numeric domain; then evaluate, snapshot and check the RHS exactly
+once. Only after both evaluations attempt the store. A direct unsigned-word
+position literal is contextual. A direct RHS integer has fixed byte destination
+context and MUST lie in 0..255; neither literal establishes a nominal numeric
+default. Other index/value expressions MUST have independently determined
+numeric domains. A wider declared RHS domain is permitted: its actual value
+must still fit a byte when the store executes. Bool and compound values reject.
+
+Lower to existing `bytes.store`, directing failure to the modeled Source trap.
+An out-of-bounds index or value above 255 writes no destination byte. Previously
+completed index/RHS/helper writes remain visible; an earlier index-expression
+trap prevents RHS execution. No truncation, clamping, rollback, output publication
+on trap or descriptor escape is permitted. Explicit provider Result refusal
+remains a separate recoverable policy. A prior scalar read remains a snapshot.
+
+The [frozen store contract](../tests/libraries/byte-stores/CONTRACT.md) and
+26 independent histories cover order, once-only effects, bounds, width, windows,
+partial fills and output sentinels. Core source, grammar, ABI and reviewed lock
+remain unchanged. General mutable traversal, native refinement and token/size
+claims remain outside this bounded rule.
 
 <a id="s-library-002"></a>
 **S-LIBRARY-002 - Explicit private Core instances.** A private, explicitly typed
