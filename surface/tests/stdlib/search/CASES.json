@@ -1,0 +1,182 @@
+{
+  "schema": "ordinary-sorted-word-search/1",
+  "input_base": "c269f2a1382e64b73eafaf39dcb7816d66ac4e86",
+  "reused_packet": {
+    "path": "surface/tests/algorithms/word-search/CASES.json",
+    "revision": "c269f2a1382e64b73eafaf39dcb7816d66ac4e86",
+    "blob": "cfbcde6e5dcda6aa434ad9b09762d442d500614a",
+    "histories": 16,
+    "classification": "Original independent search literals reused for module integration; lower/upper projections of the same literal indices are additional routes, not new numerical holdouts."
+  },
+  "windows": [
+    {
+      "id": "window-duplicates",
+      "backing": [
+        99,
+        1,
+        3,
+        3,
+        9,
+        0
+      ],
+      "begin": 0,
+      "end": 6,
+      "inputs": [
+        1,
+        5,
+        3
+      ],
+      "words": [
+        1,
+        1,
+        3
+      ]
+    },
+    {
+      "id": "window-host-origin",
+      "backing": [
+        1000,
+        99,
+        1,
+        3,
+        3,
+        9,
+        0,
+        1000
+      ],
+      "begin": 1,
+      "end": 7,
+      "inputs": [
+        1,
+        5,
+        2
+      ],
+      "words": [
+        0,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "window-empty",
+      "backing": [
+        9,
+        8,
+        7
+      ],
+      "begin": 0,
+      "end": 3,
+      "inputs": [
+        1,
+        1,
+        5
+      ],
+      "words": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "window-reversed",
+      "backing": [
+        1,
+        3,
+        9
+      ],
+      "begin": 0,
+      "end": 3,
+      "inputs": [
+        2,
+        1,
+        7
+      ],
+      "words": null
+    },
+    {
+      "id": "window-outside",
+      "backing": [
+        1,
+        3,
+        9
+      ],
+      "begin": 0,
+      "end": 3,
+      "inputs": [
+        0,
+        4,
+        7
+      ],
+      "words": null
+    },
+    {
+      "id": "window-maximal",
+      "backing": [
+        7,
+        0,
+        9223372036854775808,
+        18446744073709551615,
+        9
+      ],
+      "begin": 0,
+      "end": 5,
+      "inputs": [
+        1,
+        4,
+        18446744073709551615
+      ],
+      "words": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "id": "window-large-range",
+      "backing": [
+        1,
+        3,
+        9
+      ],
+      "begin": 0,
+      "end": 3,
+      "inputs": [
+        18446744073709551615,
+        18446744073709551615,
+        7
+      ],
+      "words": null
+    },
+    {
+      "id": "window-all-equal",
+      "backing": [
+        0,
+        7,
+        7,
+        7,
+        7,
+        9
+      ],
+      "begin": 0,
+      "end": 6,
+      "inputs": [
+        1,
+        5,
+        7
+      ],
+      "words": [
+        1,
+        0,
+        4
+      ]
+    }
+  ],
+  "precondition": "The selected span is sorted by unsigned word order. Neither Words nor window types prove sortedness; no full-input sorting/scan is added. Unselected surrounding words need not be sorted.",
+  "contracts": {
+    "bounds": "Missing tag0/Found tag1, lower/upper indices relative to selected span; empty yields Missing0,0",
+    "lower": "first index whose value is not less than key; reused index1 of frozen outcome",
+    "upper": "first index whose value is greater than key; reused index2 of frozen outcome",
+    "window": "same bounds over checked half-open child; bad geometry traps without output; immutable full backing/canaries"
+  },
+  "limits": "Ordinary explicitly vendored Source module, no compiler/Core/ABI/search-path extension. Keep original Core search controls and negative performance evidence; no sortedness/native theorem, application parity or whole-agent cost claim."
+}

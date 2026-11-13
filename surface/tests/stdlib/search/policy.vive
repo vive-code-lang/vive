@@ -1,0 +1,3 @@
+module policy;
+import std.search as s;
+pub bounds(view input:Words,key:s.Value)->s.Bounds {return s.bounds(input,key);}

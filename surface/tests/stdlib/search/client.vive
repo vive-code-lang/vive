@@ -1,0 +1,9 @@
+module search_client;
+import std.search as s;
+import policy;
+pub bounds(view input:Words,key:s.Value)->s.Bounds {return s.bounds(input,key);}
+pub lower(view input:Words,key:s.Value)->s.Index {return s.lower(input,key);}
+pub upper(view input:Words,key:s.Value)->s.Index {return s.upper(input,key);}
+pub window(view input:Words,first:s.Index,last:s.Index,key:s.Value)->s.Bounds {
+  return policy.bounds(input[first..last],key);
+}
