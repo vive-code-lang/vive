@@ -41,3 +41,13 @@ python3 surface/tests/stdlib/bytes/runtime.py /tmp/vive-stdlib-bytes \
 Use an unused output path and stable HEAD/compiler/tools. Core source, ABI,
 operations, runtime and reviewed lock are unchanged; this module composes the
 existing S-LIBRARY-019/020 and mutable-module contracts.
+
+An independent macOS M5 client moved its complete project to another directory,
+then loaded a neighboring project with the same client and public API but a
+different implementation of fill. All twelve original API/Core products matched
+after the move and after reloading the original in the same process. Only the
+neighbor’s fill and window-fill bodies differed. Running the original sixteen
+inputs through both Source routes gave 32 Reference and 64 native O0/O3
+observations. Two neighboring fill cases gave another 4 and 8 and preserved the
+input bytes. A third client without a vendored dependency reported S_IMPORT.
+[Darwin receiver, inputs and saved reader](https://github.com/vive-code-lang/vive/releases/download/evidence-2026-11-05/std-bytes-darwin-20261113.tar.gz)

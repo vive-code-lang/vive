@@ -1787,5 +1787,16 @@
       "restore_format": "evidence-cache-v1",
       "source_revision": "330afaeb10295677960664467868b5a169632113"
     }
+  ],
+  "std-bytes-darwin": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "std-bytes-darwin-20261113.tar.gz",
+      "bytes": 229085,
+      "directory": ".research-cache/evidence/pattern-in-scope/std-bytes-darwin-20261113",
+      "inventory": "docs/artifacts/inventories/std-bytes-darwin-20261113.json",
+      "restore_format": "evidence-cache-v1",
+      "source_revision": "467c9b221d4b2eecb003578fd310f8da708c5f98"
+    }
   ]
 }
