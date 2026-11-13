@@ -17,8 +17,8 @@ def emit(command, env):
     return subprocess.check_output(command, env=env, text=True)
 
 
-def plans(target, env):
-    report = json.loads(emit([BIN/'vive','loops',SOURCE,'sum_range','--target',target,'--json'],env))
+def plans(source, root, env):
+    report = json.loads(emit([BIN/'vive', 'loops', source, root, '--json'], env))
     return report['profiles'][0]['plan']['offers']
 
 
@@ -26,14 +26,10 @@ def main(directory):
     plain = {k:v for k,v in os.environ.items() if k!='VIVE_LOOP_PROFILE'}
     path = directory/'profile.tsv'
     measured = {**plain,'VIVE_LOOP_PROFILE':str(path)}
-    rows = []
-    for target in ('c',):
-        picked = next(o for o in plans(target,plain) if o['disposition']=='selected')
-        rows.append(["history","sum_range",target,picked["entry"],picked["kind"],picked["index"],"*",64,64,0,0,0,64])
-    path.write_text("".join("\t".join(map(str,row))+"\n" for row in rows))
-    for target in ('c',):
-        priced = next(o for o in plans(target,measured) if o['cost']['observedWork'] is not None)
-        assert priced['disposition']=='cost' and priced['cost']['score']<0
+    picked = next(o for o in plans(SOURCE, 'sum_range', plain) if o['disposition'] == 'selected')
+    path.write_text(f"history\tsum_range\tc\t{picked['entry']}\t{picked['kind']}\t{picked['index']}\t*\t64\t64\t0\t0\t0\t64\n")
+    priced = next(o for o in plans(SOURCE, 'sum_range', measured) if o['cost']['observedWork'] is not None)
+    assert priced['disposition'] == 'cost' and priced['cost']['score'] < 0
 
     rust = emit([CORE / "tools/rust_host.py",'export',SOURCE,'sum_range'],measured)
     driver = '''
@@ -68,6 +64,31 @@ fn main() {
     print('800 profiled C and Rust range outcomes matched')
 
 
+def replay_widths(directory):
+    source = CORE/'tests/integration/typed_lanes/maps.vive'
+    root = 'conditional_map'
+    profile = directory/'lanes.tsv'
+    env = {**os.environ, 'VIVE_LOOP_PROFILE': str(profile)}
+    widths = f"lanes\t{root}\tc\t2\t8\n"
+    profile.write_text(widths)
+    offers = plans(source, root, env)
+    code = []
+    for width in (2, 8):
+        rows = []
+        for o in offers:
+            group = o['cost']['width']
+            commits = 100 if (o['kind'], group) == ('lanes', width) else 0
+            rows.append(f"history\t{root}\tc\t{o['entry']}\t{o['kind']}\t{o['index']}\t{group}\t1\t1\t{commits}\t0\t0\t0\n")
+        profile.write_text(widths + ''.join(rows))
+        selected, = [o for o in plans(source, root, env) if o['disposition'] == 'selected']
+        assert (selected['kind'], selected['cost']['width']) == ('lanes', width)
+        code.append(emit([BIN/'nativeC', 'export', source, root, 'vive_map'], env))
+    # A profile can name two commit widths for the same entry and family ordinal.
+    # Changing the selected batch must change the generated loop.
+    assert code[0] != code[1]
+
+
 if __name__=='__main__':
     with tempfile.TemporaryDirectory() as tmp:
         main(Path(tmp))
+        replay_widths(Path(tmp))

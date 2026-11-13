@@ -21,17 +21,7 @@ def plan? (effects : EffectPlan) (p : CheckedProc) (region : Region) (facts : Fa
   guard (!plan.hasFloat || plan.fittedMap || plan.fittedReduction)
   return plan
 
-/-- All mutating lane plans in this body share one provenance solve. A
-service entry can consume unconditional separation, while an admitted C
-byte entry also consumes the caller's exclusive borrow guarantee. -/
-def withBackings (p : CheckedProc) (effects : EffectPlan) (plans : Array (Plan p)) : Array (Plan p) := Id.run do
-  let mut views := #[]
-  for plan in plans do
-    if plan.needsBacking then
-      for span in plan.spans do
-        unless views.contains span.view do views := views.push span.view
-  if views.isEmpty then return plans
-  let backing := effects.backings p views
-  return plans.map (·.withBacking backing)
+def Plan.backingViews (plan : Plan p) (views : Array Nat) : Array Nat :=
+  if plan.needsBacking then plan.spans.foldl (fun vs span => vs.push span.view) views else views
 
 end Vive.Core.Loops.Lanes

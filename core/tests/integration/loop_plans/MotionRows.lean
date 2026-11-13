@@ -14,7 +14,7 @@ def main (args : List String) : IO Unit := do
   let compiled ← IO.ofExcept (Optimizer.run (← IO.ofExcept (program.reachable root)) root)
   for name in ["chase","peeled"] do
     let some w := compiled.procedures.find? (·.proc.decl.name == name) | throw (IO.userError name)
-    unless w.loops.ordered.any (fun plan => plan matches .motion ..) do
+    unless w.loops.offers.any (fun o => o.implementation matches .ordered (.motion ..)) do
       throw (IO.userError s!"{name} has no uncounted motion plan")
   let cases : List (List Nat) := [[],[255],[254],[1,255],[1,2,3,4,255],[1,2,3,254],[1,2,7]]
   for bytes in cases do

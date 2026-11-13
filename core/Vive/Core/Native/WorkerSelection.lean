@@ -37,22 +37,24 @@ def LoopTarget.test : LoopTarget → String
 private def LoopTarget.name : LoopTarget → String
   | .size => "size" | .speed => "speed"
 
-private def Emitter.profileSelections (e : Emitter) (extras : Array Loops.Offer) (v : WorkerVariant) :=
+private def Emitter.profileSelections (e : Emitter) (offers : Array (Loops.Offer e.proc e.storedWords)) (v : WorkerVariant) :=
+  let policy := e.loops.policy
   ([.size,.speed] : List LoopTarget).map fun t =>
-    (t, if e.loopLowering then Loops.Worker.select e.toProcedure extras t v.mode e.banked else {})
+    (t, if e.loopLowering then Loops.choose e.loops.info.ranks t offers
+      (Loops.Worker.available e.toProcedure v.mode e.banked) policy.prices policy.growthBytes
+      (some e.loops.sourceInstructions) policy.histories else {})
 
-structure SelectedFrame (p : CheckedProc) where
+structure SelectedFrame (p : CheckedProc) (stored : StoredWord.Plan p) where
   variant : WorkerVariant
-  context : Loops.Worker.Context p
-  targets : List (LoopTarget × Loops.Selection)
+  targets : List (LoopTarget × Loops.Selection p stored)
 
-def SelectedFrame.uses (f : SelectedFrame p) (kind : Loops.Kind) (head : Option Nat := none) :=
+def SelectedFrame.uses (f : SelectedFrame p stored) (kind : Loops.Kind) (head : Option Nat := none) :=
   f.targets.any fun (_,s) => match head with
     | some pc => s.kindAt? pc == some kind
     | none => s.chosen.any (·.kind == kind)
 
 structure WorkerPlan extends Emitter where
-  bodies : List (SelectedFrame proc)
+  bodies : List (SelectedFrame proc storedWords)
 
 def WorkerPlan.uses (w : WorkerPlan) (kind : Loops.Kind) (head : Option Nat := none) :=
   w.bodies.any (·.uses kind head)
@@ -62,14 +64,14 @@ def WorkerPlan.uses (w : WorkerPlan) (kind : Loops.Kind) (head : Option Nat := n
 def Emitter.prepareWorker (e : Emitter) (read : LinearByteFold.ReadTable)
     (prepared : LinearByteFold.PreparedKernels) : WorkerPlan := Id.run do
   let folds := Loops.Worker.folds e.graph e.effects e.proc e.loops.info read prepared (e.inBounds · .ordinary) e.deriveFolds
+  let candidates := e.loops.candidates
   let mut bodies := []
   for variant in e.variants do
     let frame := variant.frame e
-    let c : Loops.Worker.Context e.proc := ⟨e.loops.structuredLoops.filterMap (·.short?),
-      if variant == .finite then e.finiteRow else none⟩
     let records := if frame.recordFields.isEmpty then
-      Loops.Observed.recordOffers frame.recordWords frame.proc frame.loops.info else #[]
-    let selected : SelectedFrame e.proc := ⟨variant,c,frame.profileSelections (c.offers e.loops.info records folds) variant⟩
+      Loops.Observed.recordOffers frame.recordWords e.proc e.loops.info e.storedWords else #[]
+    let extras := Loops.Worker.offers e.loops.info (records ++ e.loops.peeled) folds (if variant == .finite then e.finiteRow else none)
+    let selected : SelectedFrame e.proc e.storedWords := ⟨variant,e.profileSelections (candidates ++ extras) variant⟩
     if variant != .finite || selected.uses .finiteFma then bodies := selected :: bodies
   let finiteRow := e.finiteRow.filter fun r => bodies.any (·.uses .finiteFma r.head)
   return {toEmitter := {e with finiteRow}, bodies := bodies.reverse}
@@ -96,7 +98,7 @@ def Lowering.planWorkers (l : Lowering) (tableWords : LinearByteFold.ReadTable)
 
 /-- The diagnostic entry point uses the same frame variants, table inputs and
     target selections as ordinary C emission. -/
-def WorkerPlan.loopSelections (w : WorkerPlan) (goal : Loops.Goal) : List (String × Loops.Selection) :=
+def WorkerPlan.loopSelections (w : WorkerPlan) (goal : Loops.Goal) : List (String × Loops.Selection w.proc w.storedWords) :=
   w.bodies.flatMap fun frame =>
     frame.targets.filterMap fun (target,selection) =>
       if target == goal then some (frame.variant.name ++ "/" ++ LoopTarget.name target,selection) else none

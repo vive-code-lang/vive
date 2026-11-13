@@ -2,7 +2,7 @@
 import Lean.Data.Json
 import Vive.Compiler.Load
 import Vive.Core.KeyLower
-import Vive.Core.Optimize.Pipeline
+import Vive.Core.Optimize.Loops.Worker
 
 open Lean Vive.Core Vive.Core.Loops
 
@@ -30,7 +30,7 @@ open Lean Vive.Core Vive.Core.Loops
 
 @[noinline] private def recipes (inputs : InputPlan) (w : Optimizer.Procedure) : Nat :=
   let found := Recipes.plan w.proc w.loops.info inputs (w.bounds.map (·.ordinary)) w.storedWords w.lowCandidates
-  (found.alternatives w.loops.info).size
+  found.offers.size + found.peeled.size
 
 @[noinline] private def ordered (graph : Checked) (effects : EffectPlan) (w : Optimizer.Procedure) : Nat := Id.run do
   if w.loops.info.regions.isEmpty then return 0
@@ -45,7 +45,11 @@ open Lean Vive.Core Vive.Core.Loops
     (words : Region → List (Nat × UInt64)) : Nat :=
   let candidates := (w.loops.info.regions.zip w.loops.facts).filterMap fun (r,f) =>
     Lanes.plan? effects w.proc r f (words r)
-  (Lanes.withBackings w.proc effects candidates).foldl (fun n plan => n + plan.spans.length) 0
+  let views := candidates.foldl (fun vs plan => plan.backingViews vs) #[]
+  let candidates := if views.isEmpty then candidates else
+    let backing := effects.backings w.proc views
+    candidates.map (·.withBacking backing)
+  candidates.foldl (fun n plan => n + plan.spans.length) 0
 
 @[noinline] private def schedule (graph : Checked) (effects : EffectPlan) (w : Optimizer.Procedure)
     (words : Region → List (Nat × UInt64)) : Nat :=
@@ -53,7 +57,7 @@ open Lean Vive.Core Vive.Core.Loops
     (Affine.select graph w.proc w.loops.info w.loops.facts effects words).foldl (fun n plan => n + plan.members.size) 0
 
 @[noinline] private def selection (w : Optimizer.Procedure) :=
-  (select w.loops .c .speed).chosen.foldl (fun n offer => n + offer.members.size) 0
+  (choose w.loops.info.ranks .speed w.loops.candidates (Worker.available w .ordinary false)).chosen.foldl (fun n offer => n + offer.members.size) 0
 
 @[noinline] private def callEffects (graph : Checked) (inputs : InputPlan) : Nat :=
   let effects := EffectPlan.build graph inputs
@@ -63,7 +67,7 @@ open Lean Vive.Core Vive.Core.Loops
 
 @[noinline] private def bitFacts (graph : Checked) (root : String)
     (arguments : String → Array (Option UInt64)) : Nat :=
-  (BitDemand.program graph root arguments).fold (fun n _ p => n + p.windows.size + p.branches.size) 0
+  (BitDemand.program graph root arguments).fold (fun n _ p => n + p.windows.size + p.decisions.size) 0
 
 @[noinline] private def contexts (graph : Checked) (root : String) (retained : InputPlan) : Nat :=
   (ContextCalls.prepare graph root retained).choices.fold (fun n _ c => n + c.sites + c.residualWork) 0
@@ -117,7 +121,8 @@ def main (args : List String) : IO Unit := do
     ← clock rounds "selection" (do return selection (← input.get))]
   let members := w.loops.info.regions.foldl (fun n r => n + r.members.size) 0
   let spans := w.loops.facts.foldl (fun n f => n + f.accesses.size) 0
-  let dependencies := w.loops.affine.foldl (fun n plan => n + (plan.toRegion.problems plan.kind).length) 0
+  let dependencies := w.loops.offers.foldl (init := 0) fun n o => match o.implementation with
+    | .affine plan => n + (plan.toRegion.problems plan.kind).length | _ => n
   IO.println (Json.mkObj [("stages", toJson rows), ("procedure", toJson instanceName),
     ("instance", toJson w.proc.decl.name),
     ("pcs", toJson w.proc.code.size), ("loops", toJson w.loops.info.regions.size),
