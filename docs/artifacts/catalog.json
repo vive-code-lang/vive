@@ -1712,5 +1712,16 @@
       "inventory": "docs/artifacts/inventories/crc32-direct-linux.json",
       "restore_format": "evidence-cache-v1"
     }
+  ],
+  "av1-demux-darwin": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "av1-demux-darwin-20261113.tar.gz",
+      "bytes": 319080,
+      "directory": ".research-cache/evidence/pattern-in-scope/av1-demux-darwin-20261113",
+      "inventory": "docs/artifacts/inventories/av1-demux-darwin-20261113.json",
+      "restore_format": "evidence-cache-v1",
+      "source_revision": "dccf0f988c6506cddcba6ded5815e048455f1fed"
+    }
   ]
 }

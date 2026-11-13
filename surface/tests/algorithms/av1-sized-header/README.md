@@ -76,3 +76,6 @@ python3 scripts/artifacts.py restore av1-sized-header-darwin --from release
 root=.research-cache/evidence/pattern-in-scope/av1-sized-header-darwin-20261113
 python3 -O "$root/review_saved.py" "$root"
 ```
+
+The [registered FFmpeg demuxer follow-up](DEMUXER.md) exercised this parser inside
+the original live packet caller over 18 media inputs and 72 I/O histories.
