@@ -53,9 +53,10 @@ Core's refusal. The actual diagnostic was already `expected mutbytes, found byte
 That failed report is preserved separately; the corrected reader checks the
 specific diagnostic. No language, provider, manual answer or Core control changed.
 Seven new plus nine parent Source methods pass normal/-O; 56 adjacent methods
-and 81 unit methods pass normally. Public CLI/edit histories, release retention
-and complete agent-cost gates remain
-separate. These finite observations establish no general lifetime/async/native
+and 81 unit methods pass normally. Public CLI/edit histories and [durable retention](EVIDENCE.md) now pass their
+separate gates. Four histories / 13 CLI calls at `5b393e593` add no post-edit
+runtime; 470 release members restore with exact bytes/modes and saved inspection.
+Complete agent-cost gates remain open. These finite observations establish no general lifetime/async/native
 proof, performance, deployment-size or minimum whole-agent 2× result.
 
 The broader adjacent regression run first exposed those two historical refusal

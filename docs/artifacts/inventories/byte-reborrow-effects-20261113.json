@@ -1,0 +1,2825 @@
+{
+  "format": "vive-evidence-cache-inventory/1",
+  "files": [
+    {
+      "path": "LICENSE",
+      "bytes": 12433,
+      "mode": "0644",
+      "sha256": "646598d318eadfb0e876f84230d1a653dc4ca4a16ea9656980ac4e9ed87cc355"
+    },
+    {
+      "path": "NOTICE",
+      "bytes": 859,
+      "mode": "0644",
+      "sha256": "843efcbeb2911b9b12bed8128f498160a6fcac7aaa9ca8020fc91634ace33bbb"
+    },
+    {
+      "path": "PROVENANCE.json",
+      "bytes": 1370,
+      "mode": "0644",
+      "sha256": "f41c6fd3a4e631e0e6a667261c087ef37343e1c670de1a1cd1ca1a2d8b2d645e"
+    },
+    {
+      "path": "inputs/ADOPTION.json",
+      "bytes": 3926,
+      "mode": "0644",
+      "sha256": "277516c5748a8888da9d70b954db6098aa65e2a7a029bcdf2d3a2bf6c13b33c5"
+    },
+    {
+      "path": "inputs/CASES.json",
+      "bytes": 19829,
+      "mode": "0644",
+      "sha256": "df8ab32e116bff3de1059e0fbfc12946153575b06d6b6cf810cb683fffb5b284"
+    },
+    {
+      "path": "inputs/CONTRACT.md",
+      "bytes": 3593,
+      "mode": "0644",
+      "sha256": "566cd22dad37c21fa2e854052c89fa0cd7d1aac05c28e102824f93c98331b6ad"
+    },
+    {
+      "path": "inputs/INPUTS.md",
+      "bytes": 1519,
+      "mode": "0644",
+      "sha256": "176a6cc91ae351a38a1c761737b5146125f2e34b30c3a794d91fc2e6b50076be"
+    },
+    {
+      "path": "inputs/POLICY.md",
+      "bytes": 2554,
+      "mode": "0644",
+      "sha256": "dfd53f7fed3010f297dfb9c6daf2d83b05cfb5788afc90a3b707fe48f0cf4811"
+    },
+    {
+      "path": "inputs/candidate.vive",
+      "bytes": 2054,
+      "mode": "0644",
+      "sha256": "f0f72fc64c68649f977eab0648d151ce573528f41b04277716e089c06d1fad23"
+    },
+    {
+      "path": "inputs/controls.vive",
+      "bytes": 6305,
+      "mode": "0644",
+      "sha256": "e298f064b9425eea7172cb1c37da772a3623a8d0373495715445d1335d69b011"
+    },
+    {
+      "path": "inputs/entry-contract.vive",
+      "bytes": 939,
+      "mode": "0644",
+      "sha256": "c3c9db2f447bbb1ba96fe96792fcaebdf1fc29472b552dca0743552bab07a2ae"
+    },
+    {
+      "path": "inputs/mutable-provider.vive",
+      "bytes": 547,
+      "mode": "0644",
+      "sha256": "9547f7f31e4b733033150ef23ec95e376d5a92050f5eab80a305868383eca35b"
+    },
+    {
+      "path": "inputs/prior-refusal-results.json",
+      "bytes": 2098,
+      "mode": "0644",
+      "sha256": "63688c887680acdecc2a8b224aa541615df2e618da2a17091fc133dbdb760b99"
+    },
+    {
+      "path": "inputs/provider.vive",
+      "bytes": 416,
+      "mode": "0644",
+      "sha256": "4d786b0014c7ce22468270feb4ab202af4b75aea653c087bdd42b1eb976b0771"
+    },
+    {
+      "path": "inputs/source-harness.py",
+      "bytes": 7486,
+      "mode": "0644",
+      "sha256": "794cf6b26feaf3d06bf307c6136baeaffe547686457d658d01b747ab21d46eaf"
+    },
+    {
+      "path": "public-tools/CASES.json",
+      "bytes": 1274,
+      "mode": "0644",
+      "sha256": "234f0bc69d8ae8665c2dc994a19f5a57d6243d47d86472f51b3cb30af82bc3fa"
+    },
+    {
+      "path": "public-tools/body.txt",
+      "bytes": 18,
+      "mode": "0644",
+      "sha256": "8b75b896385e717464a3dae1bba3d30847c4bd08a8a9c19876c851ec673ab2ab"
+    },
+    {
+      "path": "public-tools/parent-CASES.json",
+      "bytes": 19829,
+      "mode": "0644",
+      "sha256": "df8ab32e116bff3de1059e0fbfc12946153575b06d6b6cf810cb683fffb5b284"
+    },
+    {
+      "path": "public-tools/producer.py",
+      "bytes": 5703,
+      "mode": "0644",
+      "sha256": "7f44c55127b90b30e78c8a9a6968b3a8376de3484bb251846650510b90d72fee"
+    },
+    {
+      "path": "public-tools/report.json",
+      "bytes": 27619,
+      "mode": "0644",
+      "sha256": "f394bcb3aee55f0a7b463e7ff695de76a697ef1edb0b9062f37c2991b5fff685"
+    },
+    {
+      "path": "public-tools/work/byte-reborrows/provider.vive",
+      "bytes": 416,
+      "mode": "0644",
+      "sha256": "4d786b0014c7ce22468270feb4ab202af4b75aea653c087bdd42b1eb976b0771"
+    },
+    {
+      "path": "public-tools/work/byte-reborrows/source.vive",
+      "bytes": 1916,
+      "mode": "0644",
+      "sha256": "365b8079978fce7288b11f8e467730de24b2016d793c4b3858a0d52965854dac"
+    },
+    {
+      "path": "public-tools/work/mutable-bytes/provider.vive",
+      "bytes": 916,
+      "mode": "0644",
+      "sha256": "7e98b4c71473406358b09c563670181a267f04add83d5bc7e4cff448818dc302"
+    },
+    {
+      "path": "review_saved.py",
+      "bytes": 3000,
+      "mode": "0644",
+      "sha256": "8f4351d5a4eb57cb91548db38b41c737a9a0ab2fd2251b1f2f76c347e9bbcf57"
+    },
+    {
+      "path": "runtime/Observe.lean",
+      "bytes": 1414,
+      "mode": "0644",
+      "sha256": "6a45983002c782411eaf29abcc8b3265630d65d6e6856dd3c26792bda9acb931"
+    },
+    {
+      "path": "runtime/actor-A-nullary/inline-map.json",
+      "bytes": 1488,
+      "mode": "0644",
+      "sha256": "781d0948b364fcef490d941b06663ef229a7eec117d4b0e52a8d4829b1eede16"
+    },
+    {
+      "path": "runtime/actor-A-nullary/inline.vive",
+      "bytes": 785,
+      "mode": "0644",
+      "sha256": "5bc29618429cb74c8920f2ea3b052a64f963e8da739879db28a278699a697012"
+    },
+    {
+      "path": "runtime/actor-A-nullary/shared-map.json",
+      "bytes": 1489,
+      "mode": "0644",
+      "sha256": "a863b86eea5eaed3dcc758acf73209e8821468272addb801d98d69df72cb6626"
+    },
+    {
+      "path": "runtime/actor-A-nullary/shared.vive",
+      "bytes": 792,
+      "mode": "0644",
+      "sha256": "8213ec716128d58b1ba2532eb86c83f9cf6229cea948510c3065847960d9ca45"
+    },
+    {
+      "path": "runtime/actor-A-payload/inline-map.json",
+      "bytes": 1550,
+      "mode": "0644",
+      "sha256": "59879ad8593f0b70a1080594d50112218918ec6cedfa474c4b53dc836166aef5"
+    },
+    {
+      "path": "runtime/actor-A-payload/inline.vive",
+      "bytes": 799,
+      "mode": "0644",
+      "sha256": "83934f02017d1a33fd02cf1a5823cb05abbb81ee87f3495e1638e61ea52141f8"
+    },
+    {
+      "path": "runtime/actor-A-payload/shared-map.json",
+      "bytes": 1551,
+      "mode": "0644",
+      "sha256": "ef7510744274f31305d30199ad1eff511f0a150111863f98e773e501c189e1bb"
+    },
+    {
+      "path": "runtime/actor-A-payload/shared.vive",
+      "bytes": 806,
+      "mode": "0644",
+      "sha256": "8c36776c3499104d5cd5ebaaea3736f4f3837e41241a9a0e1d6b367e60ada533"
+    },
+    {
+      "path": "runtime/adjacent-first.stderr",
+      "bytes": 1512,
+      "mode": "0644",
+      "sha256": "59135a4bb554ee66dc7c702ba77a6f11ddcb714e571b8c6fa1fd16422184681f"
+    },
+    {
+      "path": "runtime/adjacent-first.stdout",
+      "bytes": 0,
+      "mode": "0644",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "runtime/adjacent-reviewed.stderr",
+      "bytes": 98,
+      "mode": "0644",
+      "sha256": "d701184258b185bfe17b143fcb7c2172b554379066f787d012eadb84570f16cf"
+    },
+    {
+      "path": "runtime/adjacent-reviewed.stdout",
+      "bytes": 0,
+      "mode": "0644",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "runtime/admission-carrier.py",
+      "bytes": 4331,
+      "mode": "0644",
+      "sha256": "2c5a3cb91a3133d162d0c4dce81ef7e24c70a1fdb4af6f49f1cc1d3415f56d3c"
+    },
+    {
+      "path": "runtime/admission-core-carrier.json",
+      "bytes": 1468,
+      "mode": "0644",
+      "sha256": "3c1f045e11539adc8098979e405ae1ffa956d8b50af61c219327903a9c28774a"
+    },
+    {
+      "path": "runtime/admission-core.json",
+      "bytes": 1061,
+      "mode": "0644",
+      "sha256": "29b83460890f0687cdc2dfc15bbca7b967523ac876a06c1b3be1829effb2bffa"
+    },
+    {
+      "path": "runtime/admission-source-carrier.json",
+      "bytes": 13717,
+      "mode": "0644",
+      "sha256": "5c78c83e5928d41d659fdcdbca9c06d819b71e3a4462e1610a27b137f23b652f"
+    },
+    {
+      "path": "runtime/admission.py",
+      "bytes": 4287,
+      "mode": "0644",
+      "sha256": "3b8e44728987967efa906d56e6c112158606d07cfddbb4514a2c4a22f3ed6577"
+    },
+    {
+      "path": "runtime/backend.py",
+      "bytes": 6658,
+      "mode": "0644",
+      "sha256": "fea0522d2f26e96d419d5bce6d76ff0da7dd096d13afd02cbeac6ccdf50a0ddf"
+    },
+    {
+      "path": "runtime/core/CASES.json",
+      "bytes": 19829,
+      "mode": "0644",
+      "sha256": "df8ab32e116bff3de1059e0fbfc12946153575b06d6b6cf810cb683fffb5b284"
+    },
+    {
+      "path": "runtime/core/Observe.lean",
+      "bytes": 1414,
+      "mode": "0644",
+      "sha256": "6a45983002c782411eaf29abcc8b3265630d65d6e6856dd3c26792bda9acb931"
+    },
+    {
+      "path": "runtime/core/backend.py",
+      "bytes": 6658,
+      "mode": "0644",
+      "sha256": "fea0522d2f26e96d419d5bce6d76ff0da7dd096d13afd02cbeac6ccdf50a0ddf"
+    },
+    {
+      "path": "runtime/core/control-nested-2/fixture/byte-reborrows/ADOPTION.json",
+      "bytes": 902,
+      "mode": "0644",
+      "sha256": "d6cc63af52ec8168dcb19ca68c0aceb4eafc92a36d4bbf642e05a14a121fc973"
+    },
+    {
+      "path": "runtime/core/control-nested-2/fixture/byte-reborrows/CASES.json",
+      "bytes": 19829,
+      "mode": "0644",
+      "sha256": "df8ab32e116bff3de1059e0fbfc12946153575b06d6b6cf810cb683fffb5b284"
+    },
+    {
+      "path": "runtime/core/control-nested-2/fixture/byte-reborrows/CONTRACT.md",
+      "bytes": 3593,
+      "mode": "0644",
+      "sha256": "566cd22dad37c21fa2e854052c89fa0cd7d1aac05c28e102824f93c98331b6ad"
+    },
+    {
+      "path": "runtime/core/control-nested-2/fixture/byte-reborrows/INPUTS.md",
+      "bytes": 1519,
+      "mode": "0644",
+      "sha256": "176a6cc91ae351a38a1c761737b5146125f2e34b30c3a794d91fc2e6b50076be"
+    },
+    {
+      "path": "runtime/core/control-nested-2/fixture/byte-reborrows/POLICY.md",
+      "bytes": 2554,
+      "mode": "0644",
+      "sha256": "dfd53f7fed3010f297dfb9c6daf2d83b05cfb5788afc90a3b707fe48f0cf4811"
+    },
+    {
+      "path": "runtime/core/control-nested-2/fixture/byte-reborrows/admission/bare-nullary.vive",
+      "bytes": 170,
+      "mode": "0644",
+      "sha256": "819eb7d78cd2ecf92b0cfed73426382f5dbe27d4316c97aa2b7cb30253f23bd8"
+    },
+    {
+      "path": "runtime/core/control-nested-2/fixture/byte-reborrows/admission/bare-payload.vive",
+      "bytes": 200,
+      "mode": "0644",
+      "sha256": "4dbf814b2cb1cd7b20d004cdd72c2638263de4abcd180b8fe3f187c49382928d"
+    },
+    {
+      "path": "runtime/core/control-nested-2/fixture/byte-reborrows/admission/readonly-payload-control.vive",
+      "bytes": 351,
+      "mode": "0644",
+      "sha256": "ee985f21b8a16c4ddc71f72a101e4f83eedae0ec0f6eedbe18fee64b1d899b75"
+    },
+    {
+      "path": "runtime/core/control-nested-2/fixture/byte-reborrows/admission/reject-mutable-nullary.vive",
+      "bytes": 423,
+      "mode": "0644",
+      "sha256": "530d79e1091bd86e06d60217a6d304ba917dad405bb027323b4602c44bbf3299"
+    },
+    {
+      "path": "runtime/core/control-nested-2/fixture/byte-reborrows/admission/reject-mutable-payload.vive",
+      "bytes": 435,
+      "mode": "0644",
+      "sha256": "8b9e83de1c00e6d0a465ef3d3a2d9b219dca400e9d6f3ae192d3b6112f4838a0"
+    },
+    {
+      "path": "runtime/core/control-nested-2/fixture/byte-reborrows/controls.vive",
+      "bytes": 6305,
+      "mode": "0644",
+      "sha256": "e298f064b9425eea7172cb1c37da772a3623a8d0373495715445d1335d69b011"
+    },
+    {
+      "path": "runtime/core/control-nested-2/fixture/byte-reborrows/entry-contract.vive",
+      "bytes": 939,
+      "mode": "0644",
+      "sha256": "c3c9db2f447bbb1ba96fe96792fcaebdf1fc29472b552dca0743552bab07a2ae"
+    },
+    {
+      "path": "runtime/core/control-nested-2/fixture/byte-reborrows/mutable-provider.vive",
+      "bytes": 547,
+      "mode": "0644",
+      "sha256": "9547f7f31e4b733033150ef23ec95e376d5a92050f5eab80a305868383eca35b"
+    },
+    {
+      "path": "runtime/core/control-nested-2/fixture/byte-reborrows/provider.vive",
+      "bytes": 416,
+      "mode": "0644",
+      "sha256": "4d786b0014c7ce22468270feb4ab202af4b75aea653c087bdd42b1eb976b0771"
+    },
+    {
+      "path": "runtime/core/control-nested-2/fixture/mutable-bytes/controls-result.vive",
+      "bytes": 4224,
+      "mode": "0644",
+      "sha256": "f909094ff86cb20fb8dbb7af806de7701cebb498b687ad7deb69320411aca1da"
+    },
+    {
+      "path": "runtime/core/control-nested-2/fixture/mutable-bytes/provider.vive",
+      "bytes": 916,
+      "mode": "0644",
+      "sha256": "7e98b4c71473406358b09c563670181a267f04add83d5bc7e4cff448818dc302"
+    },
+    {
+      "path": "runtime/core/control-nested-2/fixture/program.vive",
+      "bytes": 866,
+      "mode": "0644",
+      "sha256": "a27c886cb29b358681a39da5e05d6b9e06dbf4b118ded98f3f944ffd9aa76b91"
+    },
+    {
+      "path": "runtime/core/control-nested-2/observations/generated.c",
+      "bytes": 5390,
+      "mode": "0644",
+      "sha256": "100652d644250188ef0fd181c38f127d7437dbfd26df53dc2c0b53767db13f5a"
+    },
+    {
+      "path": "runtime/core/control-nested-2/observations/inputs.json",
+      "bytes": 94,
+      "mode": "0644",
+      "sha256": "030514c10c676e405e6ac2ed5d66b1d1c71a7745c9a8fdddebf6fd9b3c16b2cb"
+    },
+    {
+      "path": "runtime/core/control-nested-2/observations/observer.c",
+      "bytes": 577,
+      "mode": "0644",
+      "sha256": "d00ea775a9a1411082a875a4eb8cb271e9abfc5f31fed28a6d4317f097be23c4"
+    },
+    {
+      "path": "runtime/core/control-nullary-5/fixture/byte-reborrows/ADOPTION.json",
+      "bytes": 902,
+      "mode": "0644",
+      "sha256": "d6cc63af52ec8168dcb19ca68c0aceb4eafc92a36d4bbf642e05a14a121fc973"
+    },
+    {
+      "path": "runtime/core/control-nullary-5/fixture/byte-reborrows/CASES.json",
+      "bytes": 19829,
+      "mode": "0644",
+      "sha256": "df8ab32e116bff3de1059e0fbfc12946153575b06d6b6cf810cb683fffb5b284"
+    },
+    {
+      "path": "runtime/core/control-nullary-5/fixture/byte-reborrows/CONTRACT.md",
+      "bytes": 3593,
+      "mode": "0644",
+      "sha256": "566cd22dad37c21fa2e854052c89fa0cd7d1aac05c28e102824f93c98331b6ad"
+    },
+    {
+      "path": "runtime/core/control-nullary-5/fixture/byte-reborrows/INPUTS.md",
+      "bytes": 1519,
+      "mode": "0644",
+      "sha256": "176a6cc91ae351a38a1c761737b5146125f2e34b30c3a794d91fc2e6b50076be"
+    },
+    {
+      "path": "runtime/core/control-nullary-5/fixture/byte-reborrows/POLICY.md",
+      "bytes": 2554,
+      "mode": "0644",
+      "sha256": "dfd53f7fed3010f297dfb9c6daf2d83b05cfb5788afc90a3b707fe48f0cf4811"
+    },
+    {
+      "path": "runtime/core/control-nullary-5/fixture/byte-reborrows/admission/bare-nullary.vive",
+      "bytes": 170,
+      "mode": "0644",
+      "sha256": "819eb7d78cd2ecf92b0cfed73426382f5dbe27d4316c97aa2b7cb30253f23bd8"
+    },
+    {
+      "path": "runtime/core/control-nullary-5/fixture/byte-reborrows/admission/bare-payload.vive",
+      "bytes": 200,
+      "mode": "0644",
+      "sha256": "4dbf814b2cb1cd7b20d004cdd72c2638263de4abcd180b8fe3f187c49382928d"
+    },
+    {
+      "path": "runtime/core/control-nullary-5/fixture/byte-reborrows/admission/readonly-payload-control.vive",
+      "bytes": 351,
+      "mode": "0644",
+      "sha256": "ee985f21b8a16c4ddc71f72a101e4f83eedae0ec0f6eedbe18fee64b1d899b75"
+    },
+    {
+      "path": "runtime/core/control-nullary-5/fixture/byte-reborrows/admission/reject-mutable-nullary.vive",
+      "bytes": 423,
+      "mode": "0644",
+      "sha256": "530d79e1091bd86e06d60217a6d304ba917dad405bb027323b4602c44bbf3299"
+    },
+    {
+      "path": "runtime/core/control-nullary-5/fixture/byte-reborrows/admission/reject-mutable-payload.vive",
+      "bytes": 435,
+      "mode": "0644",
+      "sha256": "8b9e83de1c00e6d0a465ef3d3a2d9b219dca400e9d6f3ae192d3b6112f4838a0"
+    },
+    {
+      "path": "runtime/core/control-nullary-5/fixture/byte-reborrows/controls.vive",
+      "bytes": 6305,
+      "mode": "0644",
+      "sha256": "e298f064b9425eea7172cb1c37da772a3623a8d0373495715445d1335d69b011"
+    },
+    {
+      "path": "runtime/core/control-nullary-5/fixture/byte-reborrows/entry-contract.vive",
+      "bytes": 939,
+      "mode": "0644",
+      "sha256": "c3c9db2f447bbb1ba96fe96792fcaebdf1fc29472b552dca0743552bab07a2ae"
+    },
+    {
+      "path": "runtime/core/control-nullary-5/fixture/byte-reborrows/mutable-provider.vive",
+      "bytes": 547,
+      "mode": "0644",
+      "sha256": "9547f7f31e4b733033150ef23ec95e376d5a92050f5eab80a305868383eca35b"
+    },
+    {
+      "path": "runtime/core/control-nullary-5/fixture/byte-reborrows/provider.vive",
+      "bytes": 416,
+      "mode": "0644",
+      "sha256": "4d786b0014c7ce22468270feb4ab202af4b75aea653c087bdd42b1eb976b0771"
+    },
+    {
+      "path": "runtime/core/control-nullary-5/fixture/mutable-bytes/controls-result.vive",
+      "bytes": 4224,
+      "mode": "0644",
+      "sha256": "f909094ff86cb20fb8dbb7af806de7701cebb498b687ad7deb69320411aca1da"
+    },
+    {
+      "path": "runtime/core/control-nullary-5/fixture/mutable-bytes/provider.vive",
+      "bytes": 916,
+      "mode": "0644",
+      "sha256": "7e98b4c71473406358b09c563670181a267f04add83d5bc7e4cff448818dc302"
+    },
+    {
+      "path": "runtime/core/control-nullary-5/fixture/program.vive",
+      "bytes": 866,
+      "mode": "0644",
+      "sha256": "a27c886cb29b358681a39da5e05d6b9e06dbf4b118ded98f3f944ffd9aa76b91"
+    },
+    {
+      "path": "runtime/core/control-nullary-5/observations/generated.c",
+      "bytes": 2003,
+      "mode": "0644",
+      "sha256": "5e0822b5e024c383bddb9ccc4c53f79e0c3377df480e94dfaef55136699cc75b"
+    },
+    {
+      "path": "runtime/core/control-nullary-5/observations/host-ranges.c",
+      "bytes": 425,
+      "mode": "0644",
+      "sha256": "1da57f51acbc9ca7c8c07c48f42ab43147c729f934c6dd90a5a9bf3477921a45"
+    },
+    {
+      "path": "runtime/core/control-nullary-5/observations/inputs.json",
+      "bytes": 141,
+      "mode": "0644",
+      "sha256": "1500414de20506305d1f48b1d8ae835009a1931bcbd14fd35c7e0c35620f7df9"
+    },
+    {
+      "path": "runtime/core/control-nullary-5/observations/observer.c",
+      "bytes": 773,
+      "mode": "0644",
+      "sha256": "3568fb6889959fa89dcad626daae00a641ceeb0c568b0e9cbeee6dc78e5a212f"
+    },
+    {
+      "path": "runtime/core/control-ordered-4/fixture/byte-reborrows/ADOPTION.json",
+      "bytes": 902,
+      "mode": "0644",
+      "sha256": "d6cc63af52ec8168dcb19ca68c0aceb4eafc92a36d4bbf642e05a14a121fc973"
+    },
+    {
+      "path": "runtime/core/control-ordered-4/fixture/byte-reborrows/CASES.json",
+      "bytes": 19829,
+      "mode": "0644",
+      "sha256": "df8ab32e116bff3de1059e0fbfc12946153575b06d6b6cf810cb683fffb5b284"
+    },
+    {
+      "path": "runtime/core/control-ordered-4/fixture/byte-reborrows/CONTRACT.md",
+      "bytes": 3593,
+      "mode": "0644",
+      "sha256": "566cd22dad37c21fa2e854052c89fa0cd7d1aac05c28e102824f93c98331b6ad"
+    },
+    {
+      "path": "runtime/core/control-ordered-4/fixture/byte-reborrows/INPUTS.md",
+      "bytes": 1519,
+      "mode": "0644",
+      "sha256": "176a6cc91ae351a38a1c761737b5146125f2e34b30c3a794d91fc2e6b50076be"
+    },
+    {
+      "path": "runtime/core/control-ordered-4/fixture/byte-reborrows/POLICY.md",
+      "bytes": 2554,
+      "mode": "0644",
+      "sha256": "dfd53f7fed3010f297dfb9c6daf2d83b05cfb5788afc90a3b707fe48f0cf4811"
+    },
+    {
+      "path": "runtime/core/control-ordered-4/fixture/byte-reborrows/admission/bare-nullary.vive",
+      "bytes": 170,
+      "mode": "0644",
+      "sha256": "819eb7d78cd2ecf92b0cfed73426382f5dbe27d4316c97aa2b7cb30253f23bd8"
+    },
+    {
+      "path": "runtime/core/control-ordered-4/fixture/byte-reborrows/admission/bare-payload.vive",
+      "bytes": 200,
+      "mode": "0644",
+      "sha256": "4dbf814b2cb1cd7b20d004cdd72c2638263de4abcd180b8fe3f187c49382928d"
+    },
+    {
+      "path": "runtime/core/control-ordered-4/fixture/byte-reborrows/admission/readonly-payload-control.vive",
+      "bytes": 351,
+      "mode": "0644",
+      "sha256": "ee985f21b8a16c4ddc71f72a101e4f83eedae0ec0f6eedbe18fee64b1d899b75"
+    },
+    {
+      "path": "runtime/core/control-ordered-4/fixture/byte-reborrows/admission/reject-mutable-nullary.vive",
+      "bytes": 423,
+      "mode": "0644",
+      "sha256": "530d79e1091bd86e06d60217a6d304ba917dad405bb027323b4602c44bbf3299"
+    },
+    {
+      "path": "runtime/core/control-ordered-4/fixture/byte-reborrows/admission/reject-mutable-payload.vive",
+      "bytes": 435,
+      "mode": "0644",
+      "sha256": "8b9e83de1c00e6d0a465ef3d3a2d9b219dca400e9d6f3ae192d3b6112f4838a0"
+    },
+    {
+      "path": "runtime/core/control-ordered-4/fixture/byte-reborrows/controls.vive",
+      "bytes": 6305,
+      "mode": "0644",
+      "sha256": "e298f064b9425eea7172cb1c37da772a3623a8d0373495715445d1335d69b011"
+    },
+    {
+      "path": "runtime/core/control-ordered-4/fixture/byte-reborrows/entry-contract.vive",
+      "bytes": 939,
+      "mode": "0644",
+      "sha256": "c3c9db2f447bbb1ba96fe96792fcaebdf1fc29472b552dca0743552bab07a2ae"
+    },
+    {
+      "path": "runtime/core/control-ordered-4/fixture/byte-reborrows/mutable-provider.vive",
+      "bytes": 547,
+      "mode": "0644",
+      "sha256": "9547f7f31e4b733033150ef23ec95e376d5a92050f5eab80a305868383eca35b"
+    },
+    {
+      "path": "runtime/core/control-ordered-4/fixture/byte-reborrows/provider.vive",
+      "bytes": 416,
+      "mode": "0644",
+      "sha256": "4d786b0014c7ce22468270feb4ab202af4b75aea653c087bdd42b1eb976b0771"
+    },
+    {
+      "path": "runtime/core/control-ordered-4/fixture/mutable-bytes/controls-result.vive",
+      "bytes": 4224,
+      "mode": "0644",
+      "sha256": "f909094ff86cb20fb8dbb7af806de7701cebb498b687ad7deb69320411aca1da"
+    },
+    {
+      "path": "runtime/core/control-ordered-4/fixture/mutable-bytes/provider.vive",
+      "bytes": 916,
+      "mode": "0644",
+      "sha256": "7e98b4c71473406358b09c563670181a267f04add83d5bc7e4cff448818dc302"
+    },
+    {
+      "path": "runtime/core/control-ordered-4/fixture/program.vive",
+      "bytes": 866,
+      "mode": "0644",
+      "sha256": "a27c886cb29b358681a39da5e05d6b9e06dbf4b118ded98f3f944ffd9aa76b91"
+    },
+    {
+      "path": "runtime/core/control-ordered-4/observations/generated.c",
+      "bytes": 4895,
+      "mode": "0644",
+      "sha256": "6ec7830e6681bcd3b513123d9f6d5557e40241e93ab2adfc0bdd297896389f63"
+    },
+    {
+      "path": "runtime/core/control-ordered-4/observations/inputs.json",
+      "bytes": 272,
+      "mode": "0644",
+      "sha256": "7d149339671606add79a7d9bde465bfd5ad842185adfe57a45c8636b5de02f52"
+    },
+    {
+      "path": "runtime/core/control-ordered-4/observations/observer.c",
+      "bytes": 1183,
+      "mode": "0644",
+      "sha256": "70152a30794ce3dd21728df8112d2b872417a641cf10e77ca3f0734a3b71ecff"
+    },
+    {
+      "path": "runtime/core/control-recover-3/fixture/byte-reborrows/ADOPTION.json",
+      "bytes": 902,
+      "mode": "0644",
+      "sha256": "d6cc63af52ec8168dcb19ca68c0aceb4eafc92a36d4bbf642e05a14a121fc973"
+    },
+    {
+      "path": "runtime/core/control-recover-3/fixture/byte-reborrows/CASES.json",
+      "bytes": 19829,
+      "mode": "0644",
+      "sha256": "df8ab32e116bff3de1059e0fbfc12946153575b06d6b6cf810cb683fffb5b284"
+    },
+    {
+      "path": "runtime/core/control-recover-3/fixture/byte-reborrows/CONTRACT.md",
+      "bytes": 3593,
+      "mode": "0644",
+      "sha256": "566cd22dad37c21fa2e854052c89fa0cd7d1aac05c28e102824f93c98331b6ad"
+    },
+    {
+      "path": "runtime/core/control-recover-3/fixture/byte-reborrows/INPUTS.md",
+      "bytes": 1519,
+      "mode": "0644",
+      "sha256": "176a6cc91ae351a38a1c761737b5146125f2e34b30c3a794d91fc2e6b50076be"
+    },
+    {
+      "path": "runtime/core/control-recover-3/fixture/byte-reborrows/POLICY.md",
+      "bytes": 2554,
+      "mode": "0644",
+      "sha256": "dfd53f7fed3010f297dfb9c6daf2d83b05cfb5788afc90a3b707fe48f0cf4811"
+    },
+    {
+      "path": "runtime/core/control-recover-3/fixture/byte-reborrows/admission/bare-nullary.vive",
+      "bytes": 170,
+      "mode": "0644",
+      "sha256": "819eb7d78cd2ecf92b0cfed73426382f5dbe27d4316c97aa2b7cb30253f23bd8"
+    },
+    {
+      "path": "runtime/core/control-recover-3/fixture/byte-reborrows/admission/bare-payload.vive",
+      "bytes": 200,
+      "mode": "0644",
+      "sha256": "4dbf814b2cb1cd7b20d004cdd72c2638263de4abcd180b8fe3f187c49382928d"
+    },
+    {
+      "path": "runtime/core/control-recover-3/fixture/byte-reborrows/admission/readonly-payload-control.vive",
+      "bytes": 351,
+      "mode": "0644",
+      "sha256": "ee985f21b8a16c4ddc71f72a101e4f83eedae0ec0f6eedbe18fee64b1d899b75"
+    },
+    {
+      "path": "runtime/core/control-recover-3/fixture/byte-reborrows/admission/reject-mutable-nullary.vive",
+      "bytes": 423,
+      "mode": "0644",
+      "sha256": "530d79e1091bd86e06d60217a6d304ba917dad405bb027323b4602c44bbf3299"
+    },
+    {
+      "path": "runtime/core/control-recover-3/fixture/byte-reborrows/admission/reject-mutable-payload.vive",
+      "bytes": 435,
+      "mode": "0644",
+      "sha256": "8b9e83de1c00e6d0a465ef3d3a2d9b219dca400e9d6f3ae192d3b6112f4838a0"
+    },
+    {
+      "path": "runtime/core/control-recover-3/fixture/byte-reborrows/controls.vive",
+      "bytes": 6305,
+      "mode": "0644",
+      "sha256": "e298f064b9425eea7172cb1c37da772a3623a8d0373495715445d1335d69b011"
+    },
+    {
+      "path": "runtime/core/control-recover-3/fixture/byte-reborrows/entry-contract.vive",
+      "bytes": 939,
+      "mode": "0644",
+      "sha256": "c3c9db2f447bbb1ba96fe96792fcaebdf1fc29472b552dca0743552bab07a2ae"
+    },
+    {
+      "path": "runtime/core/control-recover-3/fixture/byte-reborrows/mutable-provider.vive",
+      "bytes": 547,
+      "mode": "0644",
+      "sha256": "9547f7f31e4b733033150ef23ec95e376d5a92050f5eab80a305868383eca35b"
+    },
+    {
+      "path": "runtime/core/control-recover-3/fixture/byte-reborrows/provider.vive",
+      "bytes": 416,
+      "mode": "0644",
+      "sha256": "4d786b0014c7ce22468270feb4ab202af4b75aea653c087bdd42b1eb976b0771"
+    },
+    {
+      "path": "runtime/core/control-recover-3/fixture/mutable-bytes/controls-result.vive",
+      "bytes": 4224,
+      "mode": "0644",
+      "sha256": "f909094ff86cb20fb8dbb7af806de7701cebb498b687ad7deb69320411aca1da"
+    },
+    {
+      "path": "runtime/core/control-recover-3/fixture/mutable-bytes/provider.vive",
+      "bytes": 916,
+      "mode": "0644",
+      "sha256": "7e98b4c71473406358b09c563670181a267f04add83d5bc7e4cff448818dc302"
+    },
+    {
+      "path": "runtime/core/control-recover-3/fixture/program.vive",
+      "bytes": 866,
+      "mode": "0644",
+      "sha256": "a27c886cb29b358681a39da5e05d6b9e06dbf4b118ded98f3f944ffd9aa76b91"
+    },
+    {
+      "path": "runtime/core/control-recover-3/observations/generated.c",
+      "bytes": 4534,
+      "mode": "0644",
+      "sha256": "d1f46c9de6cd7226924df3806a438b77ad8316649556c2005905823afd176e81"
+    },
+    {
+      "path": "runtime/core/control-recover-3/observations/inputs.json",
+      "bytes": 162,
+      "mode": "0644",
+      "sha256": "767ee16b308afaf90717b08bea6d844f9cd95ab30a38dcff4088f0a6bd4be058"
+    },
+    {
+      "path": "runtime/core/control-recover-3/observations/observer.c",
+      "bytes": 854,
+      "mode": "0644",
+      "sha256": "1423a414f447bd157a898675a416a543840b384e2582ebecb810347db4d5a95b"
+    },
+    {
+      "path": "runtime/core/control-whole-0/fixture/byte-reborrows/ADOPTION.json",
+      "bytes": 902,
+      "mode": "0644",
+      "sha256": "d6cc63af52ec8168dcb19ca68c0aceb4eafc92a36d4bbf642e05a14a121fc973"
+    },
+    {
+      "path": "runtime/core/control-whole-0/fixture/byte-reborrows/CASES.json",
+      "bytes": 19829,
+      "mode": "0644",
+      "sha256": "df8ab32e116bff3de1059e0fbfc12946153575b06d6b6cf810cb683fffb5b284"
+    },
+    {
+      "path": "runtime/core/control-whole-0/fixture/byte-reborrows/CONTRACT.md",
+      "bytes": 3593,
+      "mode": "0644",
+      "sha256": "566cd22dad37c21fa2e854052c89fa0cd7d1aac05c28e102824f93c98331b6ad"
+    },
+    {
+      "path": "runtime/core/control-whole-0/fixture/byte-reborrows/INPUTS.md",
+      "bytes": 1519,
+      "mode": "0644",
+      "sha256": "176a6cc91ae351a38a1c761737b5146125f2e34b30c3a794d91fc2e6b50076be"
+    },
+    {
+      "path": "runtime/core/control-whole-0/fixture/byte-reborrows/POLICY.md",
+      "bytes": 2554,
+      "mode": "0644",
+      "sha256": "dfd53f7fed3010f297dfb9c6daf2d83b05cfb5788afc90a3b707fe48f0cf4811"
+    },
+    {
+      "path": "runtime/core/control-whole-0/fixture/byte-reborrows/admission/bare-nullary.vive",
+      "bytes": 170,
+      "mode": "0644",
+      "sha256": "819eb7d78cd2ecf92b0cfed73426382f5dbe27d4316c97aa2b7cb30253f23bd8"
+    },
+    {
+      "path": "runtime/core/control-whole-0/fixture/byte-reborrows/admission/bare-payload.vive",
+      "bytes": 200,
+      "mode": "0644",
+      "sha256": "4dbf814b2cb1cd7b20d004cdd72c2638263de4abcd180b8fe3f187c49382928d"
+    },
+    {
+      "path": "runtime/core/control-whole-0/fixture/byte-reborrows/admission/readonly-payload-control.vive",
+      "bytes": 351,
+      "mode": "0644",
+      "sha256": "ee985f21b8a16c4ddc71f72a101e4f83eedae0ec0f6eedbe18fee64b1d899b75"
+    },
+    {
+      "path": "runtime/core/control-whole-0/fixture/byte-reborrows/admission/reject-mutable-nullary.vive",
+      "bytes": 423,
+      "mode": "0644",
+      "sha256": "530d79e1091bd86e06d60217a6d304ba917dad405bb027323b4602c44bbf3299"
+    },
+    {
+      "path": "runtime/core/control-whole-0/fixture/byte-reborrows/admission/reject-mutable-payload.vive",
+      "bytes": 435,
+      "mode": "0644",
+      "sha256": "8b9e83de1c00e6d0a465ef3d3a2d9b219dca400e9d6f3ae192d3b6112f4838a0"
+    },
+    {
+      "path": "runtime/core/control-whole-0/fixture/byte-reborrows/controls.vive",
+      "bytes": 6305,
+      "mode": "0644",
+      "sha256": "e298f064b9425eea7172cb1c37da772a3623a8d0373495715445d1335d69b011"
+    },
+    {
+      "path": "runtime/core/control-whole-0/fixture/byte-reborrows/entry-contract.vive",
+      "bytes": 939,
+      "mode": "0644",
+      "sha256": "c3c9db2f447bbb1ba96fe96792fcaebdf1fc29472b552dca0743552bab07a2ae"
+    },
+    {
+      "path": "runtime/core/control-whole-0/fixture/byte-reborrows/mutable-provider.vive",
+      "bytes": 547,
+      "mode": "0644",
+      "sha256": "9547f7f31e4b733033150ef23ec95e376d5a92050f5eab80a305868383eca35b"
+    },
+    {
+      "path": "runtime/core/control-whole-0/fixture/byte-reborrows/provider.vive",
+      "bytes": 416,
+      "mode": "0644",
+      "sha256": "4d786b0014c7ce22468270feb4ab202af4b75aea653c087bdd42b1eb976b0771"
+    },
+    {
+      "path": "runtime/core/control-whole-0/fixture/mutable-bytes/controls-result.vive",
+      "bytes": 4224,
+      "mode": "0644",
+      "sha256": "f909094ff86cb20fb8dbb7af806de7701cebb498b687ad7deb69320411aca1da"
+    },
+    {
+      "path": "runtime/core/control-whole-0/fixture/mutable-bytes/provider.vive",
+      "bytes": 916,
+      "mode": "0644",
+      "sha256": "7e98b4c71473406358b09c563670181a267f04add83d5bc7e4cff448818dc302"
+    },
+    {
+      "path": "runtime/core/control-whole-0/fixture/program.vive",
+      "bytes": 866,
+      "mode": "0644",
+      "sha256": "a27c886cb29b358681a39da5e05d6b9e06dbf4b118ded98f3f944ffd9aa76b91"
+    },
+    {
+      "path": "runtime/core/control-whole-0/observations/generated.c",
+      "bytes": 4360,
+      "mode": "0644",
+      "sha256": "7e78f9c9dd7df79cfab5a9f7cdeea3ac0fb6030b8619cc83de178e46f5e231bc"
+    },
+    {
+      "path": "runtime/core/control-whole-0/observations/inputs.json",
+      "bytes": 142,
+      "mode": "0644",
+      "sha256": "df32fb62370ce735d21b304fdf68f10c4326a33a5755a8eec3476a07240be7b3"
+    },
+    {
+      "path": "runtime/core/control-whole-0/observations/observer.c",
+      "bytes": 821,
+      "mode": "0644",
+      "sha256": "b0ed2eefb93780a0552eefdc13da0db22e81c797e06bdfeb77d5ca720abf7ab6"
+    },
+    {
+      "path": "runtime/core/control-windowed-1/fixture/byte-reborrows/ADOPTION.json",
+      "bytes": 902,
+      "mode": "0644",
+      "sha256": "d6cc63af52ec8168dcb19ca68c0aceb4eafc92a36d4bbf642e05a14a121fc973"
+    },
+    {
+      "path": "runtime/core/control-windowed-1/fixture/byte-reborrows/CASES.json",
+      "bytes": 19829,
+      "mode": "0644",
+      "sha256": "df8ab32e116bff3de1059e0fbfc12946153575b06d6b6cf810cb683fffb5b284"
+    },
+    {
+      "path": "runtime/core/control-windowed-1/fixture/byte-reborrows/CONTRACT.md",
+      "bytes": 3593,
+      "mode": "0644",
+      "sha256": "566cd22dad37c21fa2e854052c89fa0cd7d1aac05c28e102824f93c98331b6ad"
+    },
+    {
+      "path": "runtime/core/control-windowed-1/fixture/byte-reborrows/INPUTS.md",
+      "bytes": 1519,
+      "mode": "0644",
+      "sha256": "176a6cc91ae351a38a1c761737b5146125f2e34b30c3a794d91fc2e6b50076be"
+    },
+    {
+      "path": "runtime/core/control-windowed-1/fixture/byte-reborrows/POLICY.md",
+      "bytes": 2554,
+      "mode": "0644",
+      "sha256": "dfd53f7fed3010f297dfb9c6daf2d83b05cfb5788afc90a3b707fe48f0cf4811"
+    },
+    {
+      "path": "runtime/core/control-windowed-1/fixture/byte-reborrows/admission/bare-nullary.vive",
+      "bytes": 170,
+      "mode": "0644",
+      "sha256": "819eb7d78cd2ecf92b0cfed73426382f5dbe27d4316c97aa2b7cb30253f23bd8"
+    },
+    {
+      "path": "runtime/core/control-windowed-1/fixture/byte-reborrows/admission/bare-payload.vive",
+      "bytes": 200,
+      "mode": "0644",
+      "sha256": "4dbf814b2cb1cd7b20d004cdd72c2638263de4abcd180b8fe3f187c49382928d"
+    },
+    {
+      "path": "runtime/core/control-windowed-1/fixture/byte-reborrows/admission/readonly-payload-control.vive",
+      "bytes": 351,
+      "mode": "0644",
+      "sha256": "ee985f21b8a16c4ddc71f72a101e4f83eedae0ec0f6eedbe18fee64b1d899b75"
+    },
+    {
+      "path": "runtime/core/control-windowed-1/fixture/byte-reborrows/admission/reject-mutable-nullary.vive",
+      "bytes": 423,
+      "mode": "0644",
+      "sha256": "530d79e1091bd86e06d60217a6d304ba917dad405bb027323b4602c44bbf3299"
+    },
+    {
+      "path": "runtime/core/control-windowed-1/fixture/byte-reborrows/admission/reject-mutable-payload.vive",
+      "bytes": 435,
+      "mode": "0644",
+      "sha256": "8b9e83de1c00e6d0a465ef3d3a2d9b219dca400e9d6f3ae192d3b6112f4838a0"
+    },
+    {
+      "path": "runtime/core/control-windowed-1/fixture/byte-reborrows/controls.vive",
+      "bytes": 6305,
+      "mode": "0644",
+      "sha256": "e298f064b9425eea7172cb1c37da772a3623a8d0373495715445d1335d69b011"
+    },
+    {
+      "path": "runtime/core/control-windowed-1/fixture/byte-reborrows/entry-contract.vive",
+      "bytes": 939,
+      "mode": "0644",
+      "sha256": "c3c9db2f447bbb1ba96fe96792fcaebdf1fc29472b552dca0743552bab07a2ae"
+    },
+    {
+      "path": "runtime/core/control-windowed-1/fixture/byte-reborrows/mutable-provider.vive",
+      "bytes": 547,
+      "mode": "0644",
+      "sha256": "9547f7f31e4b733033150ef23ec95e376d5a92050f5eab80a305868383eca35b"
+    },
+    {
+      "path": "runtime/core/control-windowed-1/fixture/byte-reborrows/provider.vive",
+      "bytes": 416,
+      "mode": "0644",
+      "sha256": "4d786b0014c7ce22468270feb4ab202af4b75aea653c087bdd42b1eb976b0771"
+    },
+    {
+      "path": "runtime/core/control-windowed-1/fixture/mutable-bytes/controls-result.vive",
+      "bytes": 4224,
+      "mode": "0644",
+      "sha256": "f909094ff86cb20fb8dbb7af806de7701cebb498b687ad7deb69320411aca1da"
+    },
+    {
+      "path": "runtime/core/control-windowed-1/fixture/mutable-bytes/provider.vive",
+      "bytes": 916,
+      "mode": "0644",
+      "sha256": "7e98b4c71473406358b09c563670181a267f04add83d5bc7e4cff448818dc302"
+    },
+    {
+      "path": "runtime/core/control-windowed-1/fixture/program.vive",
+      "bytes": 866,
+      "mode": "0644",
+      "sha256": "a27c886cb29b358681a39da5e05d6b9e06dbf4b118ded98f3f944ffd9aa76b91"
+    },
+    {
+      "path": "runtime/core/control-windowed-1/observations/generated.c",
+      "bytes": 4941,
+      "mode": "0644",
+      "sha256": "4a6d1c08928147074a59dddd619c4d0205b7d8e12eec29aeefd61c22f453cdfc"
+    },
+    {
+      "path": "runtime/core/control-windowed-1/observations/inputs.json",
+      "bytes": 179,
+      "mode": "0644",
+      "sha256": "e07341eb8dd4a976dde9a8f49f72f02f058b228f236fd798848faaef485c0210"
+    },
+    {
+      "path": "runtime/core/control-windowed-1/observations/observer.c",
+      "bytes": 880,
+      "mode": "0644",
+      "sha256": "23bc80488d6ca64926abfacc75db86dacfe5dbcaae47ea750715aaf05902f97e"
+    },
+    {
+      "path": "runtime/core/producer.py",
+      "bytes": 5782,
+      "mode": "0644",
+      "sha256": "e541d305d4f8635c883c266a9a9993dcc3a7b9858ed998a4bf3adfd6a3bdc0df"
+    },
+    {
+      "path": "runtime/core-report.json",
+      "bytes": 64600,
+      "mode": "0644",
+      "sha256": "f5d1a0562742b6fcdf6848434fb7b7ba8854e5acd2e0aad9d231ce0da112676d"
+    },
+    {
+      "path": "runtime/producer.py",
+      "bytes": 5782,
+      "mode": "0644",
+      "sha256": "e541d305d4f8635c883c266a9a9993dcc3a7b9858ed998a4bf3adfd6a3bdc0df"
+    },
+    {
+      "path": "runtime/provider-snapshot.json",
+      "bytes": 3779,
+      "mode": "0644",
+      "sha256": "f2ede724a8bf31af4a13d1d0c63b2f451e332bb783fa8276a7f871f01b4b618f"
+    },
+    {
+      "path": "runtime/source/CASES.json",
+      "bytes": 19829,
+      "mode": "0644",
+      "sha256": "df8ab32e116bff3de1059e0fbfc12946153575b06d6b6cf810cb683fffb5b284"
+    },
+    {
+      "path": "runtime/source/Observe.lean",
+      "bytes": 1414,
+      "mode": "0644",
+      "sha256": "6a45983002c782411eaf29abcc8b3265630d65d6e6856dd3c26792bda9acb931"
+    },
+    {
+      "path": "runtime/source/backend.py",
+      "bytes": 6658,
+      "mode": "0644",
+      "sha256": "fea0522d2f26e96d419d5bce6d76ff0da7dd096d13afd02cbeac6ccdf50a0ddf"
+    },
+    {
+      "path": "runtime/source/inline-nested-2/api.json",
+      "bytes": 842,
+      "mode": "0644",
+      "sha256": "961f9ad216e3cf84e4e07ed8e4b24fd51af08950a2a6053493ffa6b2fd5b4ddc"
+    },
+    {
+      "path": "runtime/source/inline-nested-2/fixture/byte-reborrows/ADOPTION.json",
+      "bytes": 902,
+      "mode": "0644",
+      "sha256": "d6cc63af52ec8168dcb19ca68c0aceb4eafc92a36d4bbf642e05a14a121fc973"
+    },
+    {
+      "path": "runtime/source/inline-nested-2/fixture/byte-reborrows/CASES.json",
+      "bytes": 19829,
+      "mode": "0644",
+      "sha256": "df8ab32e116bff3de1059e0fbfc12946153575b06d6b6cf810cb683fffb5b284"
+    },
+    {
+      "path": "runtime/source/inline-nested-2/fixture/byte-reborrows/CONTRACT.md",
+      "bytes": 3593,
+      "mode": "0644",
+      "sha256": "566cd22dad37c21fa2e854052c89fa0cd7d1aac05c28e102824f93c98331b6ad"
+    },
+    {
+      "path": "runtime/source/inline-nested-2/fixture/byte-reborrows/INPUTS.md",
+      "bytes": 1519,
+      "mode": "0644",
+      "sha256": "176a6cc91ae351a38a1c761737b5146125f2e34b30c3a794d91fc2e6b50076be"
+    },
+    {
+      "path": "runtime/source/inline-nested-2/fixture/byte-reborrows/POLICY.md",
+      "bytes": 2554,
+      "mode": "0644",
+      "sha256": "dfd53f7fed3010f297dfb9c6daf2d83b05cfb5788afc90a3b707fe48f0cf4811"
+    },
+    {
+      "path": "runtime/source/inline-nested-2/fixture/byte-reborrows/admission/bare-nullary.vive",
+      "bytes": 170,
+      "mode": "0644",
+      "sha256": "819eb7d78cd2ecf92b0cfed73426382f5dbe27d4316c97aa2b7cb30253f23bd8"
+    },
+    {
+      "path": "runtime/source/inline-nested-2/fixture/byte-reborrows/admission/bare-payload.vive",
+      "bytes": 200,
+      "mode": "0644",
+      "sha256": "4dbf814b2cb1cd7b20d004cdd72c2638263de4abcd180b8fe3f187c49382928d"
+    },
+    {
+      "path": "runtime/source/inline-nested-2/fixture/byte-reborrows/admission/readonly-payload-control.vive",
+      "bytes": 351,
+      "mode": "0644",
+      "sha256": "ee985f21b8a16c4ddc71f72a101e4f83eedae0ec0f6eedbe18fee64b1d899b75"
+    },
+    {
+      "path": "runtime/source/inline-nested-2/fixture/byte-reborrows/admission/reject-mutable-nullary.vive",
+      "bytes": 423,
+      "mode": "0644",
+      "sha256": "530d79e1091bd86e06d60217a6d304ba917dad405bb027323b4602c44bbf3299"
+    },
+    {
+      "path": "runtime/source/inline-nested-2/fixture/byte-reborrows/admission/reject-mutable-payload.vive",
+      "bytes": 435,
+      "mode": "0644",
+      "sha256": "8b9e83de1c00e6d0a465ef3d3a2d9b219dca400e9d6f3ae192d3b6112f4838a0"
+    },
+    {
+      "path": "runtime/source/inline-nested-2/fixture/byte-reborrows/controls.vive",
+      "bytes": 6305,
+      "mode": "0644",
+      "sha256": "e298f064b9425eea7172cb1c37da772a3623a8d0373495715445d1335d69b011"
+    },
+    {
+      "path": "runtime/source/inline-nested-2/fixture/byte-reborrows/entry-contract.vive",
+      "bytes": 939,
+      "mode": "0644",
+      "sha256": "c3c9db2f447bbb1ba96fe96792fcaebdf1fc29472b552dca0743552bab07a2ae"
+    },
+    {
+      "path": "runtime/source/inline-nested-2/fixture/byte-reborrows/mutable-provider.vive",
+      "bytes": 547,
+      "mode": "0644",
+      "sha256": "9547f7f31e4b733033150ef23ec95e376d5a92050f5eab80a305868383eca35b"
+    },
+    {
+      "path": "runtime/source/inline-nested-2/fixture/byte-reborrows/provider.vive",
+      "bytes": 416,
+      "mode": "0644",
+      "sha256": "4d786b0014c7ce22468270feb4ab202af4b75aea653c087bdd42b1eb976b0771"
+    },
+    {
+      "path": "runtime/source/inline-nested-2/fixture/mutable-bytes/controls-result.vive",
+      "bytes": 4224,
+      "mode": "0644",
+      "sha256": "f909094ff86cb20fb8dbb7af806de7701cebb498b687ad7deb69320411aca1da"
+    },
+    {
+      "path": "runtime/source/inline-nested-2/fixture/mutable-bytes/provider.vive",
+      "bytes": 916,
+      "mode": "0644",
+      "sha256": "7e98b4c71473406358b09c563670181a267f04add83d5bc7e4cff448818dc302"
+    },
+    {
+      "path": "runtime/source/inline-nested-2/fixture/program.vive",
+      "bytes": 2054,
+      "mode": "0644",
+      "sha256": "f0f72fc64c68649f977eab0648d151ce573528f41b04277716e089c06d1fad23"
+    },
+    {
+      "path": "runtime/source/inline-nested-2/map.json",
+      "bytes": 6662,
+      "mode": "0644",
+      "sha256": "c7d0f8883393e73fb141e8d2701b3023c7ce92793548e6375be3ef6c11c4f651"
+    },
+    {
+      "path": "runtime/source/inline-nested-2/observations/generated.c",
+      "bytes": 9951,
+      "mode": "0644",
+      "sha256": "1b005c40ff4f6aaccfb154f6c95a205f3e6b78089e4f1bc39f28fb8f3870251b"
+    },
+    {
+      "path": "runtime/source/inline-nested-2/observations/inputs.json",
+      "bytes": 94,
+      "mode": "0644",
+      "sha256": "030514c10c676e405e6ac2ed5d66b1d1c71a7745c9a8fdddebf6fd9b3c16b2cb"
+    },
+    {
+      "path": "runtime/source/inline-nested-2/observations/observer.c",
+      "bytes": 577,
+      "mode": "0644",
+      "sha256": "d00ea775a9a1411082a875a4eb8cb271e9abfc5f31fed28a6d4317f097be23c4"
+    },
+    {
+      "path": "runtime/source/inline-nested-2/program.vive",
+      "bytes": 4076,
+      "mode": "0644",
+      "sha256": "b8b7a3e36036100eda5082fe05b83d016b2232b2edb6b8d6cad16b77a77af061"
+    },
+    {
+      "path": "runtime/source/inline-nested-2/provider-snapshot.json",
+      "bytes": 6715,
+      "mode": "0644",
+      "sha256": "c801ff51cedf62497946f30b1848a8e1767c570b6774adc995e5dd0ca4278b74"
+    },
+    {
+      "path": "runtime/source/inline-nullary-5/api.json",
+      "bytes": 571,
+      "mode": "0644",
+      "sha256": "1fd6c7e33a9c40cb910f5f158bfd8c6e3f18b7ad937c489826fe6467bbf02de9"
+    },
+    {
+      "path": "runtime/source/inline-nullary-5/fixture/byte-reborrows/ADOPTION.json",
+      "bytes": 902,
+      "mode": "0644",
+      "sha256": "d6cc63af52ec8168dcb19ca68c0aceb4eafc92a36d4bbf642e05a14a121fc973"
+    },
+    {
+      "path": "runtime/source/inline-nullary-5/fixture/byte-reborrows/CASES.json",
+      "bytes": 19829,
+      "mode": "0644",
+      "sha256": "df8ab32e116bff3de1059e0fbfc12946153575b06d6b6cf810cb683fffb5b284"
+    },
+    {
+      "path": "runtime/source/inline-nullary-5/fixture/byte-reborrows/CONTRACT.md",
+      "bytes": 3593,
+      "mode": "0644",
+      "sha256": "566cd22dad37c21fa2e854052c89fa0cd7d1aac05c28e102824f93c98331b6ad"
+    },
+    {
+      "path": "runtime/source/inline-nullary-5/fixture/byte-reborrows/INPUTS.md",
+      "bytes": 1519,
+      "mode": "0644",
+      "sha256": "176a6cc91ae351a38a1c761737b5146125f2e34b30c3a794d91fc2e6b50076be"
+    },
+    {
+      "path": "runtime/source/inline-nullary-5/fixture/byte-reborrows/POLICY.md",
+      "bytes": 2554,
+      "mode": "0644",
+      "sha256": "dfd53f7fed3010f297dfb9c6daf2d83b05cfb5788afc90a3b707fe48f0cf4811"
+    },
+    {
+      "path": "runtime/source/inline-nullary-5/fixture/byte-reborrows/admission/bare-nullary.vive",
+      "bytes": 170,
+      "mode": "0644",
+      "sha256": "819eb7d78cd2ecf92b0cfed73426382f5dbe27d4316c97aa2b7cb30253f23bd8"
+    },
+    {
+      "path": "runtime/source/inline-nullary-5/fixture/byte-reborrows/admission/bare-payload.vive",
+      "bytes": 200,
+      "mode": "0644",
+      "sha256": "4dbf814b2cb1cd7b20d004cdd72c2638263de4abcd180b8fe3f187c49382928d"
+    },
+    {
+      "path": "runtime/source/inline-nullary-5/fixture/byte-reborrows/admission/readonly-payload-control.vive",
+      "bytes": 351,
+      "mode": "0644",
+      "sha256": "ee985f21b8a16c4ddc71f72a101e4f83eedae0ec0f6eedbe18fee64b1d899b75"
+    },
+    {
+      "path": "runtime/source/inline-nullary-5/fixture/byte-reborrows/admission/reject-mutable-nullary.vive",
+      "bytes": 423,
+      "mode": "0644",
+      "sha256": "530d79e1091bd86e06d60217a6d304ba917dad405bb027323b4602c44bbf3299"
+    },
+    {
+      "path": "runtime/source/inline-nullary-5/fixture/byte-reborrows/admission/reject-mutable-payload.vive",
+      "bytes": 435,
+      "mode": "0644",
+      "sha256": "8b9e83de1c00e6d0a465ef3d3a2d9b219dca400e9d6f3ae192d3b6112f4838a0"
+    },
+    {
+      "path": "runtime/source/inline-nullary-5/fixture/byte-reborrows/controls.vive",
+      "bytes": 6305,
+      "mode": "0644",
+      "sha256": "e298f064b9425eea7172cb1c37da772a3623a8d0373495715445d1335d69b011"
+    },
+    {
+      "path": "runtime/source/inline-nullary-5/fixture/byte-reborrows/entry-contract.vive",
+      "bytes": 939,
+      "mode": "0644",
+      "sha256": "c3c9db2f447bbb1ba96fe96792fcaebdf1fc29472b552dca0743552bab07a2ae"
+    },
+    {
+      "path": "runtime/source/inline-nullary-5/fixture/byte-reborrows/mutable-provider.vive",
+      "bytes": 547,
+      "mode": "0644",
+      "sha256": "9547f7f31e4b733033150ef23ec95e376d5a92050f5eab80a305868383eca35b"
+    },
+    {
+      "path": "runtime/source/inline-nullary-5/fixture/byte-reborrows/provider.vive",
+      "bytes": 416,
+      "mode": "0644",
+      "sha256": "4d786b0014c7ce22468270feb4ab202af4b75aea653c087bdd42b1eb976b0771"
+    },
+    {
+      "path": "runtime/source/inline-nullary-5/fixture/mutable-bytes/controls-result.vive",
+      "bytes": 4224,
+      "mode": "0644",
+      "sha256": "f909094ff86cb20fb8dbb7af806de7701cebb498b687ad7deb69320411aca1da"
+    },
+    {
+      "path": "runtime/source/inline-nullary-5/fixture/mutable-bytes/provider.vive",
+      "bytes": 916,
+      "mode": "0644",
+      "sha256": "7e98b4c71473406358b09c563670181a267f04add83d5bc7e4cff448818dc302"
+    },
+    {
+      "path": "runtime/source/inline-nullary-5/fixture/program.vive",
+      "bytes": 2054,
+      "mode": "0644",
+      "sha256": "f0f72fc64c68649f977eab0648d151ce573528f41b04277716e089c06d1fad23"
+    },
+    {
+      "path": "runtime/source/inline-nullary-5/map.json",
+      "bytes": 1511,
+      "mode": "0644",
+      "sha256": "17b5ec7612531052ff7fad539cf37ee10285ed2b90896bbc717a975f0912a8d6"
+    },
+    {
+      "path": "runtime/source/inline-nullary-5/observations/generated.c",
+      "bytes": 2471,
+      "mode": "0644",
+      "sha256": "8ba79b90ccc16d5a50b45171e32574cf5741fca77a95632b245fd0e8583ffef8"
+    },
+    {
+      "path": "runtime/source/inline-nullary-5/observations/host-ranges.c",
+      "bytes": 425,
+      "mode": "0644",
+      "sha256": "1da57f51acbc9ca7c8c07c48f42ab43147c729f934c6dd90a5a9bf3477921a45"
+    },
+    {
+      "path": "runtime/source/inline-nullary-5/observations/inputs.json",
+      "bytes": 141,
+      "mode": "0644",
+      "sha256": "1500414de20506305d1f48b1d8ae835009a1931bcbd14fd35c7e0c35620f7df9"
+    },
+    {
+      "path": "runtime/source/inline-nullary-5/observations/observer.c",
+      "bytes": 773,
+      "mode": "0644",
+      "sha256": "3568fb6889959fa89dcad626daae00a641ceeb0c568b0e9cbeee6dc78e5a212f"
+    },
+    {
+      "path": "runtime/source/inline-nullary-5/program.vive",
+      "bytes": 731,
+      "mode": "0644",
+      "sha256": "d3361b4bed852d0ebc15ac8fefdc9da3c057a53e162cccad48462ab6f2503168"
+    },
+    {
+      "path": "runtime/source/inline-nullary-5/provider-snapshot.json",
+      "bytes": 6718,
+      "mode": "0644",
+      "sha256": "cc579f092d1f0b496a8c13b6c7e155c85630290cba936dab313eac1d828f7608"
+    },
+    {
+      "path": "runtime/source/inline-ordered-4/api.json",
+      "bytes": 889,
+      "mode": "0644",
+      "sha256": "77bda2aab9b7c4c0a06797e6d9e68307fc1dd120ab9fd5faaba5a669bf34c5f9"
+    },
+    {
+      "path": "runtime/source/inline-ordered-4/fixture/byte-reborrows/ADOPTION.json",
+      "bytes": 902,
+      "mode": "0644",
+      "sha256": "d6cc63af52ec8168dcb19ca68c0aceb4eafc92a36d4bbf642e05a14a121fc973"
+    },
+    {
+      "path": "runtime/source/inline-ordered-4/fixture/byte-reborrows/CASES.json",
+      "bytes": 19829,
+      "mode": "0644",
+      "sha256": "df8ab32e116bff3de1059e0fbfc12946153575b06d6b6cf810cb683fffb5b284"
+    },
+    {
+      "path": "runtime/source/inline-ordered-4/fixture/byte-reborrows/CONTRACT.md",
+      "bytes": 3593,
+      "mode": "0644",
+      "sha256": "566cd22dad37c21fa2e854052c89fa0cd7d1aac05c28e102824f93c98331b6ad"
+    },
+    {
+      "path": "runtime/source/inline-ordered-4/fixture/byte-reborrows/INPUTS.md",
+      "bytes": 1519,
+      "mode": "0644",
+      "sha256": "176a6cc91ae351a38a1c761737b5146125f2e34b30c3a794d91fc2e6b50076be"
+    },
+    {
+      "path": "runtime/source/inline-ordered-4/fixture/byte-reborrows/POLICY.md",
+      "bytes": 2554,
+      "mode": "0644",
+      "sha256": "dfd53f7fed3010f297dfb9c6daf2d83b05cfb5788afc90a3b707fe48f0cf4811"
+    },
+    {
+      "path": "runtime/source/inline-ordered-4/fixture/byte-reborrows/admission/bare-nullary.vive",
+      "bytes": 170,
+      "mode": "0644",
+      "sha256": "819eb7d78cd2ecf92b0cfed73426382f5dbe27d4316c97aa2b7cb30253f23bd8"
+    },
+    {
+      "path": "runtime/source/inline-ordered-4/fixture/byte-reborrows/admission/bare-payload.vive",
+      "bytes": 200,
+      "mode": "0644",
+      "sha256": "4dbf814b2cb1cd7b20d004cdd72c2638263de4abcd180b8fe3f187c49382928d"
+    },
+    {
+      "path": "runtime/source/inline-ordered-4/fixture/byte-reborrows/admission/readonly-payload-control.vive",
+      "bytes": 351,
+      "mode": "0644",
+      "sha256": "ee985f21b8a16c4ddc71f72a101e4f83eedae0ec0f6eedbe18fee64b1d899b75"
+    },
+    {
+      "path": "runtime/source/inline-ordered-4/fixture/byte-reborrows/admission/reject-mutable-nullary.vive",
+      "bytes": 423,
+      "mode": "0644",
+      "sha256": "530d79e1091bd86e06d60217a6d304ba917dad405bb027323b4602c44bbf3299"
+    },
+    {
+      "path": "runtime/source/inline-ordered-4/fixture/byte-reborrows/admission/reject-mutable-payload.vive",
+      "bytes": 435,
+      "mode": "0644",
+      "sha256": "8b9e83de1c00e6d0a465ef3d3a2d9b219dca400e9d6f3ae192d3b6112f4838a0"
+    },
+    {
+      "path": "runtime/source/inline-ordered-4/fixture/byte-reborrows/controls.vive",
+      "bytes": 6305,
+      "mode": "0644",
+      "sha256": "e298f064b9425eea7172cb1c37da772a3623a8d0373495715445d1335d69b011"
+    },
+    {
+      "path": "runtime/source/inline-ordered-4/fixture/byte-reborrows/entry-contract.vive",
+      "bytes": 939,
+      "mode": "0644",
+      "sha256": "c3c9db2f447bbb1ba96fe96792fcaebdf1fc29472b552dca0743552bab07a2ae"
+    },
+    {
+      "path": "runtime/source/inline-ordered-4/fixture/byte-reborrows/mutable-provider.vive",
+      "bytes": 547,
+      "mode": "0644",
+      "sha256": "9547f7f31e4b733033150ef23ec95e376d5a92050f5eab80a305868383eca35b"
+    },
+    {
+      "path": "runtime/source/inline-ordered-4/fixture/byte-reborrows/provider.vive",
+      "bytes": 416,
+      "mode": "0644",
+      "sha256": "4d786b0014c7ce22468270feb4ab202af4b75aea653c087bdd42b1eb976b0771"
+    },
+    {
+      "path": "runtime/source/inline-ordered-4/fixture/mutable-bytes/controls-result.vive",
+      "bytes": 4224,
+      "mode": "0644",
+      "sha256": "f909094ff86cb20fb8dbb7af806de7701cebb498b687ad7deb69320411aca1da"
+    },
+    {
+      "path": "runtime/source/inline-ordered-4/fixture/mutable-bytes/provider.vive",
+      "bytes": 916,
+      "mode": "0644",
+      "sha256": "7e98b4c71473406358b09c563670181a267f04add83d5bc7e4cff448818dc302"
+    },
+    {
+      "path": "runtime/source/inline-ordered-4/fixture/program.vive",
+      "bytes": 2054,
+      "mode": "0644",
+      "sha256": "f0f72fc64c68649f977eab0648d151ce573528f41b04277716e089c06d1fad23"
+    },
+    {
+      "path": "runtime/source/inline-ordered-4/map.json",
+      "bytes": 6228,
+      "mode": "0644",
+      "sha256": "c413490d4ac526e4d57780975a184e89f5fbc4c042d960b7b046c16e050dc151"
+    },
+    {
+      "path": "runtime/source/inline-ordered-4/observations/generated.c",
+      "bytes": 9818,
+      "mode": "0644",
+      "sha256": "2b4da68bba07ac7fa5bd636cbef10f58634b25d5f440bcc2665f73e1f0a3a661"
+    },
+    {
+      "path": "runtime/source/inline-ordered-4/observations/inputs.json",
+      "bytes": 272,
+      "mode": "0644",
+      "sha256": "7d149339671606add79a7d9bde465bfd5ad842185adfe57a45c8636b5de02f52"
+    },
+    {
+      "path": "runtime/source/inline-ordered-4/observations/observer.c",
+      "bytes": 1183,
+      "mode": "0644",
+      "sha256": "70152a30794ce3dd21728df8112d2b872417a641cf10e77ca3f0734a3b71ecff"
+    },
+    {
+      "path": "runtime/source/inline-ordered-4/program.vive",
+      "bytes": 4108,
+      "mode": "0644",
+      "sha256": "5df4f4cc2d743f0fabad96f1abb78b83b26dbdac5a10fe61b1cc909a3f1f647c"
+    },
+    {
+      "path": "runtime/source/inline-ordered-4/provider-snapshot.json",
+      "bytes": 6718,
+      "mode": "0644",
+      "sha256": "d9b208568e58e4b406b979856c7c7e83c0e799219f77b76903c2c8954daeafdc"
+    },
+    {
+      "path": "runtime/source/inline-recover-3/api.json",
+      "bytes": 791,
+      "mode": "0644",
+      "sha256": "0916ff5c68d1f6d6e2f25d96208ba1f9d57d29f515169d01f92f0e8496956430"
+    },
+    {
+      "path": "runtime/source/inline-recover-3/fixture/byte-reborrows/ADOPTION.json",
+      "bytes": 902,
+      "mode": "0644",
+      "sha256": "d6cc63af52ec8168dcb19ca68c0aceb4eafc92a36d4bbf642e05a14a121fc973"
+    },
+    {
+      "path": "runtime/source/inline-recover-3/fixture/byte-reborrows/CASES.json",
+      "bytes": 19829,
+      "mode": "0644",
+      "sha256": "df8ab32e116bff3de1059e0fbfc12946153575b06d6b6cf810cb683fffb5b284"
+    },
+    {
+      "path": "runtime/source/inline-recover-3/fixture/byte-reborrows/CONTRACT.md",
+      "bytes": 3593,
+      "mode": "0644",
+      "sha256": "566cd22dad37c21fa2e854052c89fa0cd7d1aac05c28e102824f93c98331b6ad"
+    },
+    {
+      "path": "runtime/source/inline-recover-3/fixture/byte-reborrows/INPUTS.md",
+      "bytes": 1519,
+      "mode": "0644",
+      "sha256": "176a6cc91ae351a38a1c761737b5146125f2e34b30c3a794d91fc2e6b50076be"
+    },
+    {
+      "path": "runtime/source/inline-recover-3/fixture/byte-reborrows/POLICY.md",
+      "bytes": 2554,
+      "mode": "0644",
+      "sha256": "dfd53f7fed3010f297dfb9c6daf2d83b05cfb5788afc90a3b707fe48f0cf4811"
+    },
+    {
+      "path": "runtime/source/inline-recover-3/fixture/byte-reborrows/admission/bare-nullary.vive",
+      "bytes": 170,
+      "mode": "0644",
+      "sha256": "819eb7d78cd2ecf92b0cfed73426382f5dbe27d4316c97aa2b7cb30253f23bd8"
+    },
+    {
+      "path": "runtime/source/inline-recover-3/fixture/byte-reborrows/admission/bare-payload.vive",
+      "bytes": 200,
+      "mode": "0644",
+      "sha256": "4dbf814b2cb1cd7b20d004cdd72c2638263de4abcd180b8fe3f187c49382928d"
+    },
+    {
+      "path": "runtime/source/inline-recover-3/fixture/byte-reborrows/admission/readonly-payload-control.vive",
+      "bytes": 351,
+      "mode": "0644",
+      "sha256": "ee985f21b8a16c4ddc71f72a101e4f83eedae0ec0f6eedbe18fee64b1d899b75"
+    },
+    {
+      "path": "runtime/source/inline-recover-3/fixture/byte-reborrows/admission/reject-mutable-nullary.vive",
+      "bytes": 423,
+      "mode": "0644",
+      "sha256": "530d79e1091bd86e06d60217a6d304ba917dad405bb027323b4602c44bbf3299"
+    },
+    {
+      "path": "runtime/source/inline-recover-3/fixture/byte-reborrows/admission/reject-mutable-payload.vive",
+      "bytes": 435,
+      "mode": "0644",
+      "sha256": "8b9e83de1c00e6d0a465ef3d3a2d9b219dca400e9d6f3ae192d3b6112f4838a0"
+    },
+    {
+      "path": "runtime/source/inline-recover-3/fixture/byte-reborrows/controls.vive",
+      "bytes": 6305,
+      "mode": "0644",
+      "sha256": "e298f064b9425eea7172cb1c37da772a3623a8d0373495715445d1335d69b011"
+    },
+    {
+      "path": "runtime/source/inline-recover-3/fixture/byte-reborrows/entry-contract.vive",
+      "bytes": 939,
+      "mode": "0644",
+      "sha256": "c3c9db2f447bbb1ba96fe96792fcaebdf1fc29472b552dca0743552bab07a2ae"
+    },
+    {
+      "path": "runtime/source/inline-recover-3/fixture/byte-reborrows/mutable-provider.vive",
+      "bytes": 547,
+      "mode": "0644",
+      "sha256": "9547f7f31e4b733033150ef23ec95e376d5a92050f5eab80a305868383eca35b"
+    },
+    {
+      "path": "runtime/source/inline-recover-3/fixture/byte-reborrows/provider.vive",
+      "bytes": 416,
+      "mode": "0644",
+      "sha256": "4d786b0014c7ce22468270feb4ab202af4b75aea653c087bdd42b1eb976b0771"
+    },
+    {
+      "path": "runtime/source/inline-recover-3/fixture/mutable-bytes/controls-result.vive",
+      "bytes": 4224,
+      "mode": "0644",
+      "sha256": "f909094ff86cb20fb8dbb7af806de7701cebb498b687ad7deb69320411aca1da"
+    },
+    {
+      "path": "runtime/source/inline-recover-3/fixture/mutable-bytes/provider.vive",
+      "bytes": 916,
+      "mode": "0644",
+      "sha256": "7e98b4c71473406358b09c563670181a267f04add83d5bc7e4cff448818dc302"
+    },
+    {
+      "path": "runtime/source/inline-recover-3/fixture/program.vive",
+      "bytes": 2054,
+      "mode": "0644",
+      "sha256": "f0f72fc64c68649f977eab0648d151ce573528f41b04277716e089c06d1fad23"
+    },
+    {
+      "path": "runtime/source/inline-recover-3/map.json",
+      "bytes": 3798,
+      "mode": "0644",
+      "sha256": "86548d6cf4fd0429126727d9876ed7095db071d7e9a3d8b44ac1c95878a60557"
+    },
+    {
+      "path": "runtime/source/inline-recover-3/observations/generated.c",
+      "bytes": 6279,
+      "mode": "0644",
+      "sha256": "e5d8d1f44b79c7efcf2c033267502457d0db0e6feabffdf7ea9951a6067c0615"
+    },
+    {
+      "path": "runtime/source/inline-recover-3/observations/inputs.json",
+      "bytes": 162,
+      "mode": "0644",
+      "sha256": "767ee16b308afaf90717b08bea6d844f9cd95ab30a38dcff4088f0a6bd4be058"
+    },
+    {
+      "path": "runtime/source/inline-recover-3/observations/observer.c",
+      "bytes": 854,
+      "mode": "0644",
+      "sha256": "1423a414f447bd157a898675a416a543840b384e2582ebecb810347db4d5a95b"
+    },
+    {
+      "path": "runtime/source/inline-recover-3/program.vive",
+      "bytes": 2353,
+      "mode": "0644",
+      "sha256": "43bd714c9dce85a9988fbb24a4aa745429a34bad73ab18ef72768f107da500eb"
+    },
+    {
+      "path": "runtime/source/inline-recover-3/provider-snapshot.json",
+      "bytes": 6718,
+      "mode": "0644",
+      "sha256": "d9584268904d40f5f0482039db572e51c7b3b004aaf371e05b823d02f9dbcce1"
+    },
+    {
+      "path": "runtime/source/inline-whole-0/api.json",
+      "bytes": 678,
+      "mode": "0644",
+      "sha256": "d9cf7926b8122ee55adc76839c2c41630402f0b982f65e5918a3f411e5ebdf37"
+    },
+    {
+      "path": "runtime/source/inline-whole-0/fixture/byte-reborrows/ADOPTION.json",
+      "bytes": 902,
+      "mode": "0644",
+      "sha256": "d6cc63af52ec8168dcb19ca68c0aceb4eafc92a36d4bbf642e05a14a121fc973"
+    },
+    {
+      "path": "runtime/source/inline-whole-0/fixture/byte-reborrows/CASES.json",
+      "bytes": 19829,
+      "mode": "0644",
+      "sha256": "df8ab32e116bff3de1059e0fbfc12946153575b06d6b6cf810cb683fffb5b284"
+    },
+    {
+      "path": "runtime/source/inline-whole-0/fixture/byte-reborrows/CONTRACT.md",
+      "bytes": 3593,
+      "mode": "0644",
+      "sha256": "566cd22dad37c21fa2e854052c89fa0cd7d1aac05c28e102824f93c98331b6ad"
+    },
+    {
+      "path": "runtime/source/inline-whole-0/fixture/byte-reborrows/INPUTS.md",
+      "bytes": 1519,
+      "mode": "0644",
+      "sha256": "176a6cc91ae351a38a1c761737b5146125f2e34b30c3a794d91fc2e6b50076be"
+    },
+    {
+      "path": "runtime/source/inline-whole-0/fixture/byte-reborrows/POLICY.md",
+      "bytes": 2554,
+      "mode": "0644",
+      "sha256": "dfd53f7fed3010f297dfb9c6daf2d83b05cfb5788afc90a3b707fe48f0cf4811"
+    },
+    {
+      "path": "runtime/source/inline-whole-0/fixture/byte-reborrows/admission/bare-nullary.vive",
+      "bytes": 170,
+      "mode": "0644",
+      "sha256": "819eb7d78cd2ecf92b0cfed73426382f5dbe27d4316c97aa2b7cb30253f23bd8"
+    },
+    {
+      "path": "runtime/source/inline-whole-0/fixture/byte-reborrows/admission/bare-payload.vive",
+      "bytes": 200,
+      "mode": "0644",
+      "sha256": "4dbf814b2cb1cd7b20d004cdd72c2638263de4abcd180b8fe3f187c49382928d"
+    },
+    {
+      "path": "runtime/source/inline-whole-0/fixture/byte-reborrows/admission/readonly-payload-control.vive",
+      "bytes": 351,
+      "mode": "0644",
+      "sha256": "ee985f21b8a16c4ddc71f72a101e4f83eedae0ec0f6eedbe18fee64b1d899b75"
+    },
+    {
+      "path": "runtime/source/inline-whole-0/fixture/byte-reborrows/admission/reject-mutable-nullary.vive",
+      "bytes": 423,
+      "mode": "0644",
+      "sha256": "530d79e1091bd86e06d60217a6d304ba917dad405bb027323b4602c44bbf3299"
+    },
+    {
+      "path": "runtime/source/inline-whole-0/fixture/byte-reborrows/admission/reject-mutable-payload.vive",
+      "bytes": 435,
+      "mode": "0644",
+      "sha256": "8b9e83de1c00e6d0a465ef3d3a2d9b219dca400e9d6f3ae192d3b6112f4838a0"
+    },
+    {
+      "path": "runtime/source/inline-whole-0/fixture/byte-reborrows/controls.vive",
+      "bytes": 6305,
+      "mode": "0644",
+      "sha256": "e298f064b9425eea7172cb1c37da772a3623a8d0373495715445d1335d69b011"
+    },
+    {
+      "path": "runtime/source/inline-whole-0/fixture/byte-reborrows/entry-contract.vive",
+      "bytes": 939,
+      "mode": "0644",
+      "sha256": "c3c9db2f447bbb1ba96fe96792fcaebdf1fc29472b552dca0743552bab07a2ae"
+    },
+    {
+      "path": "runtime/source/inline-whole-0/fixture/byte-reborrows/mutable-provider.vive",
+      "bytes": 547,
+      "mode": "0644",
+      "sha256": "9547f7f31e4b733033150ef23ec95e376d5a92050f5eab80a305868383eca35b"
+    },
+    {
+      "path": "runtime/source/inline-whole-0/fixture/byte-reborrows/provider.vive",
+      "bytes": 416,
+      "mode": "0644",
+      "sha256": "4d786b0014c7ce22468270feb4ab202af4b75aea653c087bdd42b1eb976b0771"
+    },
+    {
+      "path": "runtime/source/inline-whole-0/fixture/mutable-bytes/controls-result.vive",
+      "bytes": 4224,
+      "mode": "0644",
+      "sha256": "f909094ff86cb20fb8dbb7af806de7701cebb498b687ad7deb69320411aca1da"
+    },
+    {
+      "path": "runtime/source/inline-whole-0/fixture/mutable-bytes/provider.vive",
+      "bytes": 916,
+      "mode": "0644",
+      "sha256": "7e98b4c71473406358b09c563670181a267f04add83d5bc7e4cff448818dc302"
+    },
+    {
+      "path": "runtime/source/inline-whole-0/fixture/program.vive",
+      "bytes": 2054,
+      "mode": "0644",
+      "sha256": "f0f72fc64c68649f977eab0648d151ce573528f41b04277716e089c06d1fad23"
+    },
+    {
+      "path": "runtime/source/inline-whole-0/map.json",
+      "bytes": 5381,
+      "mode": "0644",
+      "sha256": "3b59e018c798ba30064cfd60a1bbd81e79a1b6549f190d3095a77ace64775a53"
+    },
+    {
+      "path": "runtime/source/inline-whole-0/observations/generated.c",
+      "bytes": 7713,
+      "mode": "0644",
+      "sha256": "3b80c4a424cb5c6faf28df3c0d1b8a4d4f3552c19f2c8a0389716f38eb173151"
+    },
+    {
+      "path": "runtime/source/inline-whole-0/observations/inputs.json",
+      "bytes": 142,
+      "mode": "0644",
+      "sha256": "df32fb62370ce735d21b304fdf68f10c4326a33a5755a8eec3476a07240be7b3"
+    },
+    {
+      "path": "runtime/source/inline-whole-0/observations/observer.c",
+      "bytes": 821,
+      "mode": "0644",
+      "sha256": "b0ed2eefb93780a0552eefdc13da0db22e81c797e06bdfeb77d5ca720abf7ab6"
+    },
+    {
+      "path": "runtime/source/inline-whole-0/program.vive",
+      "bytes": 3078,
+      "mode": "0644",
+      "sha256": "014aace026bf14a1a1128ac837a72fc96b6468bed71885225bc6a0e1c35874d5"
+    },
+    {
+      "path": "runtime/source/inline-whole-0/provider-snapshot.json",
+      "bytes": 6712,
+      "mode": "0644",
+      "sha256": "53186d64f14c7dc84cd0021c07567416b78dbe00a2bf514dabeb454268390937"
+    },
+    {
+      "path": "runtime/source/inline-windowed-1/api.json",
+      "bytes": 844,
+      "mode": "0644",
+      "sha256": "729693f4d824ec0c71a8c100d32f717e0bc432b2779e38b3b11f696c21992491"
+    },
+    {
+      "path": "runtime/source/inline-windowed-1/fixture/byte-reborrows/ADOPTION.json",
+      "bytes": 902,
+      "mode": "0644",
+      "sha256": "d6cc63af52ec8168dcb19ca68c0aceb4eafc92a36d4bbf642e05a14a121fc973"
+    },
+    {
+      "path": "runtime/source/inline-windowed-1/fixture/byte-reborrows/CASES.json",
+      "bytes": 19829,
+      "mode": "0644",
+      "sha256": "df8ab32e116bff3de1059e0fbfc12946153575b06d6b6cf810cb683fffb5b284"
+    },
+    {
+      "path": "runtime/source/inline-windowed-1/fixture/byte-reborrows/CONTRACT.md",
+      "bytes": 3593,
+      "mode": "0644",
+      "sha256": "566cd22dad37c21fa2e854052c89fa0cd7d1aac05c28e102824f93c98331b6ad"
+    },
+    {
+      "path": "runtime/source/inline-windowed-1/fixture/byte-reborrows/INPUTS.md",
+      "bytes": 1519,
+      "mode": "0644",
+      "sha256": "176a6cc91ae351a38a1c761737b5146125f2e34b30c3a794d91fc2e6b50076be"
+    },
+    {
+      "path": "runtime/source/inline-windowed-1/fixture/byte-reborrows/POLICY.md",
+      "bytes": 2554,
+      "mode": "0644",
+      "sha256": "dfd53f7fed3010f297dfb9c6daf2d83b05cfb5788afc90a3b707fe48f0cf4811"
+    },
+    {
+      "path": "runtime/source/inline-windowed-1/fixture/byte-reborrows/admission/bare-nullary.vive",
+      "bytes": 170,
+      "mode": "0644",
+      "sha256": "819eb7d78cd2ecf92b0cfed73426382f5dbe27d4316c97aa2b7cb30253f23bd8"
+    },
+    {
+      "path": "runtime/source/inline-windowed-1/fixture/byte-reborrows/admission/bare-payload.vive",
+      "bytes": 200,
+      "mode": "0644",
+      "sha256": "4dbf814b2cb1cd7b20d004cdd72c2638263de4abcd180b8fe3f187c49382928d"
+    },
+    {
+      "path": "runtime/source/inline-windowed-1/fixture/byte-reborrows/admission/readonly-payload-control.vive",
+      "bytes": 351,
+      "mode": "0644",
+      "sha256": "ee985f21b8a16c4ddc71f72a101e4f83eedae0ec0f6eedbe18fee64b1d899b75"
+    },
+    {
+      "path": "runtime/source/inline-windowed-1/fixture/byte-reborrows/admission/reject-mutable-nullary.vive",
+      "bytes": 423,
+      "mode": "0644",
+      "sha256": "530d79e1091bd86e06d60217a6d304ba917dad405bb027323b4602c44bbf3299"
+    },
+    {
+      "path": "runtime/source/inline-windowed-1/fixture/byte-reborrows/admission/reject-mutable-payload.vive",
+      "bytes": 435,
+      "mode": "0644",
+      "sha256": "8b9e83de1c00e6d0a465ef3d3a2d9b219dca400e9d6f3ae192d3b6112f4838a0"
+    },
+    {
+      "path": "runtime/source/inline-windowed-1/fixture/byte-reborrows/controls.vive",
+      "bytes": 6305,
+      "mode": "0644",
+      "sha256": "e298f064b9425eea7172cb1c37da772a3623a8d0373495715445d1335d69b011"
+    },
+    {
+      "path": "runtime/source/inline-windowed-1/fixture/byte-reborrows/entry-contract.vive",
+      "bytes": 939,
+      "mode": "0644",
+      "sha256": "c3c9db2f447bbb1ba96fe96792fcaebdf1fc29472b552dca0743552bab07a2ae"
+    },
+    {
+      "path": "runtime/source/inline-windowed-1/fixture/byte-reborrows/mutable-provider.vive",
+      "bytes": 547,
+      "mode": "0644",
+      "sha256": "9547f7f31e4b733033150ef23ec95e376d5a92050f5eab80a305868383eca35b"
+    },
+    {
+      "path": "runtime/source/inline-windowed-1/fixture/byte-reborrows/provider.vive",
+      "bytes": 416,
+      "mode": "0644",
+      "sha256": "4d786b0014c7ce22468270feb4ab202af4b75aea653c087bdd42b1eb976b0771"
+    },
+    {
+      "path": "runtime/source/inline-windowed-1/fixture/mutable-bytes/controls-result.vive",
+      "bytes": 4224,
+      "mode": "0644",
+      "sha256": "f909094ff86cb20fb8dbb7af806de7701cebb498b687ad7deb69320411aca1da"
+    },
+    {
+      "path": "runtime/source/inline-windowed-1/fixture/mutable-bytes/provider.vive",
+      "bytes": 916,
+      "mode": "0644",
+      "sha256": "7e98b4c71473406358b09c563670181a267f04add83d5bc7e4cff448818dc302"
+    },
+    {
+      "path": "runtime/source/inline-windowed-1/fixture/program.vive",
+      "bytes": 2054,
+      "mode": "0644",
+      "sha256": "f0f72fc64c68649f977eab0648d151ce573528f41b04277716e089c06d1fad23"
+    },
+    {
+      "path": "runtime/source/inline-windowed-1/map.json",
+      "bytes": 6151,
+      "mode": "0644",
+      "sha256": "625d28e87f05fd898d711aad5eaac9fd679174d547614f7072532ddabadffb91"
+    },
+    {
+      "path": "runtime/source/inline-windowed-1/observations/generated.c",
+      "bytes": 8918,
+      "mode": "0644",
+      "sha256": "27e1d94f91c13265c6dad34043a95b4a77bf6a98210b1cea4ba4ec8fee270a78"
+    },
+    {
+      "path": "runtime/source/inline-windowed-1/observations/inputs.json",
+      "bytes": 179,
+      "mode": "0644",
+      "sha256": "e07341eb8dd4a976dde9a8f49f72f02f058b228f236fd798848faaef485c0210"
+    },
+    {
+      "path": "runtime/source/inline-windowed-1/observations/observer.c",
+      "bytes": 880,
+      "mode": "0644",
+      "sha256": "23bc80488d6ca64926abfacc75db86dacfe5dbcaae47ea750715aaf05902f97e"
+    },
+    {
+      "path": "runtime/source/inline-windowed-1/program.vive",
+      "bytes": 3628,
+      "mode": "0644",
+      "sha256": "826c4250aa2945f9c1cd53c2d610ea1766135369a9dcae7a1dc72be40c5bcad9"
+    },
+    {
+      "path": "runtime/source/inline-windowed-1/provider-snapshot.json",
+      "bytes": 6721,
+      "mode": "0644",
+      "sha256": "e6522dd992ae0eeb8e4221d87698d4b4b6345dcc63cb02a5f8ec3950dd34361e"
+    },
+    {
+      "path": "runtime/source/producer.py",
+      "bytes": 5782,
+      "mode": "0644",
+      "sha256": "e541d305d4f8635c883c266a9a9993dcc3a7b9858ed998a4bf3adfd6a3bdc0df"
+    },
+    {
+      "path": "runtime/source/shared-nested-2/api.json",
+      "bytes": 842,
+      "mode": "0644",
+      "sha256": "961f9ad216e3cf84e4e07ed8e4b24fd51af08950a2a6053493ffa6b2fd5b4ddc"
+    },
+    {
+      "path": "runtime/source/shared-nested-2/fixture/byte-reborrows/ADOPTION.json",
+      "bytes": 902,
+      "mode": "0644",
+      "sha256": "d6cc63af52ec8168dcb19ca68c0aceb4eafc92a36d4bbf642e05a14a121fc973"
+    },
+    {
+      "path": "runtime/source/shared-nested-2/fixture/byte-reborrows/CASES.json",
+      "bytes": 19829,
+      "mode": "0644",
+      "sha256": "df8ab32e116bff3de1059e0fbfc12946153575b06d6b6cf810cb683fffb5b284"
+    },
+    {
+      "path": "runtime/source/shared-nested-2/fixture/byte-reborrows/CONTRACT.md",
+      "bytes": 3593,
+      "mode": "0644",
+      "sha256": "566cd22dad37c21fa2e854052c89fa0cd7d1aac05c28e102824f93c98331b6ad"
+    },
+    {
+      "path": "runtime/source/shared-nested-2/fixture/byte-reborrows/INPUTS.md",
+      "bytes": 1519,
+      "mode": "0644",
+      "sha256": "176a6cc91ae351a38a1c761737b5146125f2e34b30c3a794d91fc2e6b50076be"
+    },
+    {
+      "path": "runtime/source/shared-nested-2/fixture/byte-reborrows/POLICY.md",
+      "bytes": 2554,
+      "mode": "0644",
+      "sha256": "dfd53f7fed3010f297dfb9c6daf2d83b05cfb5788afc90a3b707fe48f0cf4811"
+    },
+    {
+      "path": "runtime/source/shared-nested-2/fixture/byte-reborrows/admission/bare-nullary.vive",
+      "bytes": 170,
+      "mode": "0644",
+      "sha256": "819eb7d78cd2ecf92b0cfed73426382f5dbe27d4316c97aa2b7cb30253f23bd8"
+    },
+    {
+      "path": "runtime/source/shared-nested-2/fixture/byte-reborrows/admission/bare-payload.vive",
+      "bytes": 200,
+      "mode": "0644",
+      "sha256": "4dbf814b2cb1cd7b20d004cdd72c2638263de4abcd180b8fe3f187c49382928d"
+    },
+    {
+      "path": "runtime/source/shared-nested-2/fixture/byte-reborrows/admission/readonly-payload-control.vive",
+      "bytes": 351,
+      "mode": "0644",
+      "sha256": "ee985f21b8a16c4ddc71f72a101e4f83eedae0ec0f6eedbe18fee64b1d899b75"
+    },
+    {
+      "path": "runtime/source/shared-nested-2/fixture/byte-reborrows/admission/reject-mutable-nullary.vive",
+      "bytes": 423,
+      "mode": "0644",
+      "sha256": "530d79e1091bd86e06d60217a6d304ba917dad405bb027323b4602c44bbf3299"
+    },
+    {
+      "path": "runtime/source/shared-nested-2/fixture/byte-reborrows/admission/reject-mutable-payload.vive",
+      "bytes": 435,
+      "mode": "0644",
+      "sha256": "8b9e83de1c00e6d0a465ef3d3a2d9b219dca400e9d6f3ae192d3b6112f4838a0"
+    },
+    {
+      "path": "runtime/source/shared-nested-2/fixture/byte-reborrows/controls.vive",
+      "bytes": 6305,
+      "mode": "0644",
+      "sha256": "e298f064b9425eea7172cb1c37da772a3623a8d0373495715445d1335d69b011"
+    },
+    {
+      "path": "runtime/source/shared-nested-2/fixture/byte-reborrows/entry-contract.vive",
+      "bytes": 939,
+      "mode": "0644",
+      "sha256": "c3c9db2f447bbb1ba96fe96792fcaebdf1fc29472b552dca0743552bab07a2ae"
+    },
+    {
+      "path": "runtime/source/shared-nested-2/fixture/byte-reborrows/mutable-provider.vive",
+      "bytes": 547,
+      "mode": "0644",
+      "sha256": "9547f7f31e4b733033150ef23ec95e376d5a92050f5eab80a305868383eca35b"
+    },
+    {
+      "path": "runtime/source/shared-nested-2/fixture/byte-reborrows/provider.vive",
+      "bytes": 416,
+      "mode": "0644",
+      "sha256": "4d786b0014c7ce22468270feb4ab202af4b75aea653c087bdd42b1eb976b0771"
+    },
+    {
+      "path": "runtime/source/shared-nested-2/fixture/mutable-bytes/controls-result.vive",
+      "bytes": 4224,
+      "mode": "0644",
+      "sha256": "f909094ff86cb20fb8dbb7af806de7701cebb498b687ad7deb69320411aca1da"
+    },
+    {
+      "path": "runtime/source/shared-nested-2/fixture/mutable-bytes/provider.vive",
+      "bytes": 916,
+      "mode": "0644",
+      "sha256": "7e98b4c71473406358b09c563670181a267f04add83d5bc7e4cff448818dc302"
+    },
+    {
+      "path": "runtime/source/shared-nested-2/fixture/program.vive",
+      "bytes": 2054,
+      "mode": "0644",
+      "sha256": "f0f72fc64c68649f977eab0648d151ce573528f41b04277716e089c06d1fad23"
+    },
+    {
+      "path": "runtime/source/shared-nested-2/map.json",
+      "bytes": 6662,
+      "mode": "0644",
+      "sha256": "c7d0f8883393e73fb141e8d2701b3023c7ce92793548e6375be3ef6c11c4f651"
+    },
+    {
+      "path": "runtime/source/shared-nested-2/observations/generated.c",
+      "bytes": 9951,
+      "mode": "0644",
+      "sha256": "1b005c40ff4f6aaccfb154f6c95a205f3e6b78089e4f1bc39f28fb8f3870251b"
+    },
+    {
+      "path": "runtime/source/shared-nested-2/observations/inputs.json",
+      "bytes": 94,
+      "mode": "0644",
+      "sha256": "030514c10c676e405e6ac2ed5d66b1d1c71a7745c9a8fdddebf6fd9b3c16b2cb"
+    },
+    {
+      "path": "runtime/source/shared-nested-2/observations/observer.c",
+      "bytes": 577,
+      "mode": "0644",
+      "sha256": "d00ea775a9a1411082a875a4eb8cb271e9abfc5f31fed28a6d4317f097be23c4"
+    },
+    {
+      "path": "runtime/source/shared-nested-2/program.vive",
+      "bytes": 4076,
+      "mode": "0644",
+      "sha256": "b8b7a3e36036100eda5082fe05b83d016b2232b2edb6b8d6cad16b77a77af061"
+    },
+    {
+      "path": "runtime/source/shared-nested-2/provider-snapshot.json",
+      "bytes": 6715,
+      "mode": "0644",
+      "sha256": "277a1142227992f43e69728047de2a2018b028a46776df307aee849f42f118d9"
+    },
+    {
+      "path": "runtime/source/shared-nullary-5/api.json",
+      "bytes": 571,
+      "mode": "0644",
+      "sha256": "1fd6c7e33a9c40cb910f5f158bfd8c6e3f18b7ad937c489826fe6467bbf02de9"
+    },
+    {
+      "path": "runtime/source/shared-nullary-5/fixture/byte-reborrows/ADOPTION.json",
+      "bytes": 902,
+      "mode": "0644",
+      "sha256": "d6cc63af52ec8168dcb19ca68c0aceb4eafc92a36d4bbf642e05a14a121fc973"
+    },
+    {
+      "path": "runtime/source/shared-nullary-5/fixture/byte-reborrows/CASES.json",
+      "bytes": 19829,
+      "mode": "0644",
+      "sha256": "df8ab32e116bff3de1059e0fbfc12946153575b06d6b6cf810cb683fffb5b284"
+    },
+    {
+      "path": "runtime/source/shared-nullary-5/fixture/byte-reborrows/CONTRACT.md",
+      "bytes": 3593,
+      "mode": "0644",
+      "sha256": "566cd22dad37c21fa2e854052c89fa0cd7d1aac05c28e102824f93c98331b6ad"
+    },
+    {
+      "path": "runtime/source/shared-nullary-5/fixture/byte-reborrows/INPUTS.md",
+      "bytes": 1519,
+      "mode": "0644",
+      "sha256": "176a6cc91ae351a38a1c761737b5146125f2e34b30c3a794d91fc2e6b50076be"
+    },
+    {
+      "path": "runtime/source/shared-nullary-5/fixture/byte-reborrows/POLICY.md",
+      "bytes": 2554,
+      "mode": "0644",
+      "sha256": "dfd53f7fed3010f297dfb9c6daf2d83b05cfb5788afc90a3b707fe48f0cf4811"
+    },
+    {
+      "path": "runtime/source/shared-nullary-5/fixture/byte-reborrows/admission/bare-nullary.vive",
+      "bytes": 170,
+      "mode": "0644",
+      "sha256": "819eb7d78cd2ecf92b0cfed73426382f5dbe27d4316c97aa2b7cb30253f23bd8"
+    },
+    {
+      "path": "runtime/source/shared-nullary-5/fixture/byte-reborrows/admission/bare-payload.vive",
+      "bytes": 200,
+      "mode": "0644",
+      "sha256": "4dbf814b2cb1cd7b20d004cdd72c2638263de4abcd180b8fe3f187c49382928d"
+    },
+    {
+      "path": "runtime/source/shared-nullary-5/fixture/byte-reborrows/admission/readonly-payload-control.vive",
+      "bytes": 351,
+      "mode": "0644",
+      "sha256": "ee985f21b8a16c4ddc71f72a101e4f83eedae0ec0f6eedbe18fee64b1d899b75"
+    },
+    {
+      "path": "runtime/source/shared-nullary-5/fixture/byte-reborrows/admission/reject-mutable-nullary.vive",
+      "bytes": 423,
+      "mode": "0644",
+      "sha256": "530d79e1091bd86e06d60217a6d304ba917dad405bb027323b4602c44bbf3299"
+    },
+    {
+      "path": "runtime/source/shared-nullary-5/fixture/byte-reborrows/admission/reject-mutable-payload.vive",
+      "bytes": 435,
+      "mode": "0644",
+      "sha256": "8b9e83de1c00e6d0a465ef3d3a2d9b219dca400e9d6f3ae192d3b6112f4838a0"
+    },
+    {
+      "path": "runtime/source/shared-nullary-5/fixture/byte-reborrows/controls.vive",
+      "bytes": 6305,
+      "mode": "0644",
+      "sha256": "e298f064b9425eea7172cb1c37da772a3623a8d0373495715445d1335d69b011"
+    },
+    {
+      "path": "runtime/source/shared-nullary-5/fixture/byte-reborrows/entry-contract.vive",
+      "bytes": 939,
+      "mode": "0644",
+      "sha256": "c3c9db2f447bbb1ba96fe96792fcaebdf1fc29472b552dca0743552bab07a2ae"
+    },
+    {
+      "path": "runtime/source/shared-nullary-5/fixture/byte-reborrows/mutable-provider.vive",
+      "bytes": 547,
+      "mode": "0644",
+      "sha256": "9547f7f31e4b733033150ef23ec95e376d5a92050f5eab80a305868383eca35b"
+    },
+    {
+      "path": "runtime/source/shared-nullary-5/fixture/byte-reborrows/provider.vive",
+      "bytes": 416,
+      "mode": "0644",
+      "sha256": "4d786b0014c7ce22468270feb4ab202af4b75aea653c087bdd42b1eb976b0771"
+    },
+    {
+      "path": "runtime/source/shared-nullary-5/fixture/mutable-bytes/controls-result.vive",
+      "bytes": 4224,
+      "mode": "0644",
+      "sha256": "f909094ff86cb20fb8dbb7af806de7701cebb498b687ad7deb69320411aca1da"
+    },
+    {
+      "path": "runtime/source/shared-nullary-5/fixture/mutable-bytes/provider.vive",
+      "bytes": 916,
+      "mode": "0644",
+      "sha256": "7e98b4c71473406358b09c563670181a267f04add83d5bc7e4cff448818dc302"
+    },
+    {
+      "path": "runtime/source/shared-nullary-5/fixture/program.vive",
+      "bytes": 2054,
+      "mode": "0644",
+      "sha256": "f0f72fc64c68649f977eab0648d151ce573528f41b04277716e089c06d1fad23"
+    },
+    {
+      "path": "runtime/source/shared-nullary-5/map.json",
+      "bytes": 1512,
+      "mode": "0644",
+      "sha256": "b808ce2d68091ac64256fe0c960994571a664429da1430afce34d143ca1c3f26"
+    },
+    {
+      "path": "runtime/source/shared-nullary-5/observations/generated.c",
+      "bytes": 2471,
+      "mode": "0644",
+      "sha256": "8ba79b90ccc16d5a50b45171e32574cf5741fca77a95632b245fd0e8583ffef8"
+    },
+    {
+      "path": "runtime/source/shared-nullary-5/observations/host-ranges.c",
+      "bytes": 425,
+      "mode": "0644",
+      "sha256": "1da57f51acbc9ca7c8c07c48f42ab43147c729f934c6dd90a5a9bf3477921a45"
+    },
+    {
+      "path": "runtime/source/shared-nullary-5/observations/inputs.json",
+      "bytes": 141,
+      "mode": "0644",
+      "sha256": "1500414de20506305d1f48b1d8ae835009a1931bcbd14fd35c7e0c35620f7df9"
+    },
+    {
+      "path": "runtime/source/shared-nullary-5/observations/observer.c",
+      "bytes": 773,
+      "mode": "0644",
+      "sha256": "3568fb6889959fa89dcad626daae00a641ceeb0c568b0e9cbeee6dc78e5a212f"
+    },
+    {
+      "path": "runtime/source/shared-nullary-5/program.vive",
+      "bytes": 738,
+      "mode": "0644",
+      "sha256": "c8d3b9e75541313b502a6d8244920165cfc3f69906fb0249df05a669be137427"
+    },
+    {
+      "path": "runtime/source/shared-nullary-5/provider-snapshot.json",
+      "bytes": 6718,
+      "mode": "0644",
+      "sha256": "e895dce866decc2e5e2acbc5303034c51b80311a5ef914814f6c0c8181c710c0"
+    },
+    {
+      "path": "runtime/source/shared-ordered-4/api.json",
+      "bytes": 889,
+      "mode": "0644",
+      "sha256": "77bda2aab9b7c4c0a06797e6d9e68307fc1dd120ab9fd5faaba5a669bf34c5f9"
+    },
+    {
+      "path": "runtime/source/shared-ordered-4/fixture/byte-reborrows/ADOPTION.json",
+      "bytes": 902,
+      "mode": "0644",
+      "sha256": "d6cc63af52ec8168dcb19ca68c0aceb4eafc92a36d4bbf642e05a14a121fc973"
+    },
+    {
+      "path": "runtime/source/shared-ordered-4/fixture/byte-reborrows/CASES.json",
+      "bytes": 19829,
+      "mode": "0644",
+      "sha256": "df8ab32e116bff3de1059e0fbfc12946153575b06d6b6cf810cb683fffb5b284"
+    },
+    {
+      "path": "runtime/source/shared-ordered-4/fixture/byte-reborrows/CONTRACT.md",
+      "bytes": 3593,
+      "mode": "0644",
+      "sha256": "566cd22dad37c21fa2e854052c89fa0cd7d1aac05c28e102824f93c98331b6ad"
+    },
+    {
+      "path": "runtime/source/shared-ordered-4/fixture/byte-reborrows/INPUTS.md",
+      "bytes": 1519,
+      "mode": "0644",
+      "sha256": "176a6cc91ae351a38a1c761737b5146125f2e34b30c3a794d91fc2e6b50076be"
+    },
+    {
+      "path": "runtime/source/shared-ordered-4/fixture/byte-reborrows/POLICY.md",
+      "bytes": 2554,
+      "mode": "0644",
+      "sha256": "dfd53f7fed3010f297dfb9c6daf2d83b05cfb5788afc90a3b707fe48f0cf4811"
+    },
+    {
+      "path": "runtime/source/shared-ordered-4/fixture/byte-reborrows/admission/bare-nullary.vive",
+      "bytes": 170,
+      "mode": "0644",
+      "sha256": "819eb7d78cd2ecf92b0cfed73426382f5dbe27d4316c97aa2b7cb30253f23bd8"
+    },
+    {
+      "path": "runtime/source/shared-ordered-4/fixture/byte-reborrows/admission/bare-payload.vive",
+      "bytes": 200,
+      "mode": "0644",
+      "sha256": "4dbf814b2cb1cd7b20d004cdd72c2638263de4abcd180b8fe3f187c49382928d"
+    },
+    {
+      "path": "runtime/source/shared-ordered-4/fixture/byte-reborrows/admission/readonly-payload-control.vive",
+      "bytes": 351,
+      "mode": "0644",
+      "sha256": "ee985f21b8a16c4ddc71f72a101e4f83eedae0ec0f6eedbe18fee64b1d899b75"
+    },
+    {
+      "path": "runtime/source/shared-ordered-4/fixture/byte-reborrows/admission/reject-mutable-nullary.vive",
+      "bytes": 423,
+      "mode": "0644",
+      "sha256": "530d79e1091bd86e06d60217a6d304ba917dad405bb027323b4602c44bbf3299"
+    },
+    {
+      "path": "runtime/source/shared-ordered-4/fixture/byte-reborrows/admission/reject-mutable-payload.vive",
+      "bytes": 435,
+      "mode": "0644",
+      "sha256": "8b9e83de1c00e6d0a465ef3d3a2d9b219dca400e9d6f3ae192d3b6112f4838a0"
+    },
+    {
+      "path": "runtime/source/shared-ordered-4/fixture/byte-reborrows/controls.vive",
+      "bytes": 6305,
+      "mode": "0644",
+      "sha256": "e298f064b9425eea7172cb1c37da772a3623a8d0373495715445d1335d69b011"
+    },
+    {
+      "path": "runtime/source/shared-ordered-4/fixture/byte-reborrows/entry-contract.vive",
+      "bytes": 939,
+      "mode": "0644",
+      "sha256": "c3c9db2f447bbb1ba96fe96792fcaebdf1fc29472b552dca0743552bab07a2ae"
+    },
+    {
+      "path": "runtime/source/shared-ordered-4/fixture/byte-reborrows/mutable-provider.vive",
+      "bytes": 547,
+      "mode": "0644",
+      "sha256": "9547f7f31e4b733033150ef23ec95e376d5a92050f5eab80a305868383eca35b"
+    },
+    {
+      "path": "runtime/source/shared-ordered-4/fixture/byte-reborrows/provider.vive",
+      "bytes": 416,
+      "mode": "0644",
+      "sha256": "4d786b0014c7ce22468270feb4ab202af4b75aea653c087bdd42b1eb976b0771"
+    },
+    {
+      "path": "runtime/source/shared-ordered-4/fixture/mutable-bytes/controls-result.vive",
+      "bytes": 4224,
+      "mode": "0644",
+      "sha256": "f909094ff86cb20fb8dbb7af806de7701cebb498b687ad7deb69320411aca1da"
+    },
+    {
+      "path": "runtime/source/shared-ordered-4/fixture/mutable-bytes/provider.vive",
+      "bytes": 916,
+      "mode": "0644",
+      "sha256": "7e98b4c71473406358b09c563670181a267f04add83d5bc7e4cff448818dc302"
+    },
+    {
+      "path": "runtime/source/shared-ordered-4/fixture/program.vive",
+      "bytes": 2054,
+      "mode": "0644",
+      "sha256": "f0f72fc64c68649f977eab0648d151ce573528f41b04277716e089c06d1fad23"
+    },
+    {
+      "path": "runtime/source/shared-ordered-4/map.json",
+      "bytes": 6228,
+      "mode": "0644",
+      "sha256": "c413490d4ac526e4d57780975a184e89f5fbc4c042d960b7b046c16e050dc151"
+    },
+    {
+      "path": "runtime/source/shared-ordered-4/observations/generated.c",
+      "bytes": 9818,
+      "mode": "0644",
+      "sha256": "2b4da68bba07ac7fa5bd636cbef10f58634b25d5f440bcc2665f73e1f0a3a661"
+    },
+    {
+      "path": "runtime/source/shared-ordered-4/observations/inputs.json",
+      "bytes": 272,
+      "mode": "0644",
+      "sha256": "7d149339671606add79a7d9bde465bfd5ad842185adfe57a45c8636b5de02f52"
+    },
+    {
+      "path": "runtime/source/shared-ordered-4/observations/observer.c",
+      "bytes": 1183,
+      "mode": "0644",
+      "sha256": "70152a30794ce3dd21728df8112d2b872417a641cf10e77ca3f0734a3b71ecff"
+    },
+    {
+      "path": "runtime/source/shared-ordered-4/program.vive",
+      "bytes": 4108,
+      "mode": "0644",
+      "sha256": "5df4f4cc2d743f0fabad96f1abb78b83b26dbdac5a10fe61b1cc909a3f1f647c"
+    },
+    {
+      "path": "runtime/source/shared-ordered-4/provider-snapshot.json",
+      "bytes": 6718,
+      "mode": "0644",
+      "sha256": "2e7dffeda7de4b52640f05a5077ae879b6cf53b05a7e3fa6e2793ff87190077a"
+    },
+    {
+      "path": "runtime/source/shared-recover-3/api.json",
+      "bytes": 791,
+      "mode": "0644",
+      "sha256": "0916ff5c68d1f6d6e2f25d96208ba1f9d57d29f515169d01f92f0e8496956430"
+    },
+    {
+      "path": "runtime/source/shared-recover-3/fixture/byte-reborrows/ADOPTION.json",
+      "bytes": 902,
+      "mode": "0644",
+      "sha256": "d6cc63af52ec8168dcb19ca68c0aceb4eafc92a36d4bbf642e05a14a121fc973"
+    },
+    {
+      "path": "runtime/source/shared-recover-3/fixture/byte-reborrows/CASES.json",
+      "bytes": 19829,
+      "mode": "0644",
+      "sha256": "df8ab32e116bff3de1059e0fbfc12946153575b06d6b6cf810cb683fffb5b284"
+    },
+    {
+      "path": "runtime/source/shared-recover-3/fixture/byte-reborrows/CONTRACT.md",
+      "bytes": 3593,
+      "mode": "0644",
+      "sha256": "566cd22dad37c21fa2e854052c89fa0cd7d1aac05c28e102824f93c98331b6ad"
+    },
+    {
+      "path": "runtime/source/shared-recover-3/fixture/byte-reborrows/INPUTS.md",
+      "bytes": 1519,
+      "mode": "0644",
+      "sha256": "176a6cc91ae351a38a1c761737b5146125f2e34b30c3a794d91fc2e6b50076be"
+    },
+    {
+      "path": "runtime/source/shared-recover-3/fixture/byte-reborrows/POLICY.md",
+      "bytes": 2554,
+      "mode": "0644",
+      "sha256": "dfd53f7fed3010f297dfb9c6daf2d83b05cfb5788afc90a3b707fe48f0cf4811"
+    },
+    {
+      "path": "runtime/source/shared-recover-3/fixture/byte-reborrows/admission/bare-nullary.vive",
+      "bytes": 170,
+      "mode": "0644",
+      "sha256": "819eb7d78cd2ecf92b0cfed73426382f5dbe27d4316c97aa2b7cb30253f23bd8"
+    },
+    {
+      "path": "runtime/source/shared-recover-3/fixture/byte-reborrows/admission/bare-payload.vive",
+      "bytes": 200,
+      "mode": "0644",
+      "sha256": "4dbf814b2cb1cd7b20d004cdd72c2638263de4abcd180b8fe3f187c49382928d"
+    },
+    {
+      "path": "runtime/source/shared-recover-3/fixture/byte-reborrows/admission/readonly-payload-control.vive",
+      "bytes": 351,
+      "mode": "0644",
+      "sha256": "ee985f21b8a16c4ddc71f72a101e4f83eedae0ec0f6eedbe18fee64b1d899b75"
+    },
+    {
+      "path": "runtime/source/shared-recover-3/fixture/byte-reborrows/admission/reject-mutable-nullary.vive",
+      "bytes": 423,
+      "mode": "0644",
+      "sha256": "530d79e1091bd86e06d60217a6d304ba917dad405bb027323b4602c44bbf3299"
+    },
+    {
+      "path": "runtime/source/shared-recover-3/fixture/byte-reborrows/admission/reject-mutable-payload.vive",
+      "bytes": 435,
+      "mode": "0644",
+      "sha256": "8b9e83de1c00e6d0a465ef3d3a2d9b219dca400e9d6f3ae192d3b6112f4838a0"
+    },
+    {
+      "path": "runtime/source/shared-recover-3/fixture/byte-reborrows/controls.vive",
+      "bytes": 6305,
+      "mode": "0644",
+      "sha256": "e298f064b9425eea7172cb1c37da772a3623a8d0373495715445d1335d69b011"
+    },
+    {
+      "path": "runtime/source/shared-recover-3/fixture/byte-reborrows/entry-contract.vive",
+      "bytes": 939,
+      "mode": "0644",
+      "sha256": "c3c9db2f447bbb1ba96fe96792fcaebdf1fc29472b552dca0743552bab07a2ae"
+    },
+    {
+      "path": "runtime/source/shared-recover-3/fixture/byte-reborrows/mutable-provider.vive",
+      "bytes": 547,
+      "mode": "0644",
+      "sha256": "9547f7f31e4b733033150ef23ec95e376d5a92050f5eab80a305868383eca35b"
+    },
+    {
+      "path": "runtime/source/shared-recover-3/fixture/byte-reborrows/provider.vive",
+      "bytes": 416,
+      "mode": "0644",
+      "sha256": "4d786b0014c7ce22468270feb4ab202af4b75aea653c087bdd42b1eb976b0771"
+    },
+    {
+      "path": "runtime/source/shared-recover-3/fixture/mutable-bytes/controls-result.vive",
+      "bytes": 4224,
+      "mode": "0644",
+      "sha256": "f909094ff86cb20fb8dbb7af806de7701cebb498b687ad7deb69320411aca1da"
+    },
+    {
+      "path": "runtime/source/shared-recover-3/fixture/mutable-bytes/provider.vive",
+      "bytes": 916,
+      "mode": "0644",
+      "sha256": "7e98b4c71473406358b09c563670181a267f04add83d5bc7e4cff448818dc302"
+    },
+    {
+      "path": "runtime/source/shared-recover-3/fixture/program.vive",
+      "bytes": 2054,
+      "mode": "0644",
+      "sha256": "f0f72fc64c68649f977eab0648d151ce573528f41b04277716e089c06d1fad23"
+    },
+    {
+      "path": "runtime/source/shared-recover-3/map.json",
+      "bytes": 3798,
+      "mode": "0644",
+      "sha256": "86548d6cf4fd0429126727d9876ed7095db071d7e9a3d8b44ac1c95878a60557"
+    },
+    {
+      "path": "runtime/source/shared-recover-3/observations/generated.c",
+      "bytes": 6279,
+      "mode": "0644",
+      "sha256": "e5d8d1f44b79c7efcf2c033267502457d0db0e6feabffdf7ea9951a6067c0615"
+    },
+    {
+      "path": "runtime/source/shared-recover-3/observations/inputs.json",
+      "bytes": 162,
+      "mode": "0644",
+      "sha256": "767ee16b308afaf90717b08bea6d844f9cd95ab30a38dcff4088f0a6bd4be058"
+    },
+    {
+      "path": "runtime/source/shared-recover-3/observations/observer.c",
+      "bytes": 854,
+      "mode": "0644",
+      "sha256": "1423a414f447bd157a898675a416a543840b384e2582ebecb810347db4d5a95b"
+    },
+    {
+      "path": "runtime/source/shared-recover-3/program.vive",
+      "bytes": 2353,
+      "mode": "0644",
+      "sha256": "43bd714c9dce85a9988fbb24a4aa745429a34bad73ab18ef72768f107da500eb"
+    },
+    {
+      "path": "runtime/source/shared-recover-3/provider-snapshot.json",
+      "bytes": 6718,
+      "mode": "0644",
+      "sha256": "a5cbcdae1ddda0f8c3880e59f512e42586878a3e8b36d70182bdc788884befd4"
+    },
+    {
+      "path": "runtime/source/shared-whole-0/api.json",
+      "bytes": 678,
+      "mode": "0644",
+      "sha256": "d9cf7926b8122ee55adc76839c2c41630402f0b982f65e5918a3f411e5ebdf37"
+    },
+    {
+      "path": "runtime/source/shared-whole-0/fixture/byte-reborrows/ADOPTION.json",
+      "bytes": 902,
+      "mode": "0644",
+      "sha256": "d6cc63af52ec8168dcb19ca68c0aceb4eafc92a36d4bbf642e05a14a121fc973"
+    },
+    {
+      "path": "runtime/source/shared-whole-0/fixture/byte-reborrows/CASES.json",
+      "bytes": 19829,
+      "mode": "0644",
+      "sha256": "df8ab32e116bff3de1059e0fbfc12946153575b06d6b6cf810cb683fffb5b284"
+    },
+    {
+      "path": "runtime/source/shared-whole-0/fixture/byte-reborrows/CONTRACT.md",
+      "bytes": 3593,
+      "mode": "0644",
+      "sha256": "566cd22dad37c21fa2e854052c89fa0cd7d1aac05c28e102824f93c98331b6ad"
+    },
+    {
+      "path": "runtime/source/shared-whole-0/fixture/byte-reborrows/INPUTS.md",
+      "bytes": 1519,
+      "mode": "0644",
+      "sha256": "176a6cc91ae351a38a1c761737b5146125f2e34b30c3a794d91fc2e6b50076be"
+    },
+    {
+      "path": "runtime/source/shared-whole-0/fixture/byte-reborrows/POLICY.md",
+      "bytes": 2554,
+      "mode": "0644",
+      "sha256": "dfd53f7fed3010f297dfb9c6daf2d83b05cfb5788afc90a3b707fe48f0cf4811"
+    },
+    {
+      "path": "runtime/source/shared-whole-0/fixture/byte-reborrows/admission/bare-nullary.vive",
+      "bytes": 170,
+      "mode": "0644",
+      "sha256": "819eb7d78cd2ecf92b0cfed73426382f5dbe27d4316c97aa2b7cb30253f23bd8"
+    },
+    {
+      "path": "runtime/source/shared-whole-0/fixture/byte-reborrows/admission/bare-payload.vive",
+      "bytes": 200,
+      "mode": "0644",
+      "sha256": "4dbf814b2cb1cd7b20d004cdd72c2638263de4abcd180b8fe3f187c49382928d"
+    },
+    {
+      "path": "runtime/source/shared-whole-0/fixture/byte-reborrows/admission/readonly-payload-control.vive",
+      "bytes": 351,
+      "mode": "0644",
+      "sha256": "ee985f21b8a16c4ddc71f72a101e4f83eedae0ec0f6eedbe18fee64b1d899b75"
+    },
+    {
+      "path": "runtime/source/shared-whole-0/fixture/byte-reborrows/admission/reject-mutable-nullary.vive",
+      "bytes": 423,
+      "mode": "0644",
+      "sha256": "530d79e1091bd86e06d60217a6d304ba917dad405bb027323b4602c44bbf3299"
+    },
+    {
+      "path": "runtime/source/shared-whole-0/fixture/byte-reborrows/admission/reject-mutable-payload.vive",
+      "bytes": 435,
+      "mode": "0644",
+      "sha256": "8b9e83de1c00e6d0a465ef3d3a2d9b219dca400e9d6f3ae192d3b6112f4838a0"
+    },
+    {
+      "path": "runtime/source/shared-whole-0/fixture/byte-reborrows/controls.vive",
+      "bytes": 6305,
+      "mode": "0644",
+      "sha256": "e298f064b9425eea7172cb1c37da772a3623a8d0373495715445d1335d69b011"
+    },
+    {
+      "path": "runtime/source/shared-whole-0/fixture/byte-reborrows/entry-contract.vive",
+      "bytes": 939,
+      "mode": "0644",
+      "sha256": "c3c9db2f447bbb1ba96fe96792fcaebdf1fc29472b552dca0743552bab07a2ae"
+    },
+    {
+      "path": "runtime/source/shared-whole-0/fixture/byte-reborrows/mutable-provider.vive",
+      "bytes": 547,
+      "mode": "0644",
+      "sha256": "9547f7f31e4b733033150ef23ec95e376d5a92050f5eab80a305868383eca35b"
+    },
+    {
+      "path": "runtime/source/shared-whole-0/fixture/byte-reborrows/provider.vive",
+      "bytes": 416,
+      "mode": "0644",
+      "sha256": "4d786b0014c7ce22468270feb4ab202af4b75aea653c087bdd42b1eb976b0771"
+    },
+    {
+      "path": "runtime/source/shared-whole-0/fixture/mutable-bytes/controls-result.vive",
+      "bytes": 4224,
+      "mode": "0644",
+      "sha256": "f909094ff86cb20fb8dbb7af806de7701cebb498b687ad7deb69320411aca1da"
+    },
+    {
+      "path": "runtime/source/shared-whole-0/fixture/mutable-bytes/provider.vive",
+      "bytes": 916,
+      "mode": "0644",
+      "sha256": "7e98b4c71473406358b09c563670181a267f04add83d5bc7e4cff448818dc302"
+    },
+    {
+      "path": "runtime/source/shared-whole-0/fixture/program.vive",
+      "bytes": 2054,
+      "mode": "0644",
+      "sha256": "f0f72fc64c68649f977eab0648d151ce573528f41b04277716e089c06d1fad23"
+    },
+    {
+      "path": "runtime/source/shared-whole-0/map.json",
+      "bytes": 5381,
+      "mode": "0644",
+      "sha256": "3b59e018c798ba30064cfd60a1bbd81e79a1b6549f190d3095a77ace64775a53"
+    },
+    {
+      "path": "runtime/source/shared-whole-0/observations/generated.c",
+      "bytes": 7713,
+      "mode": "0644",
+      "sha256": "3b80c4a424cb5c6faf28df3c0d1b8a4d4f3552c19f2c8a0389716f38eb173151"
+    },
+    {
+      "path": "runtime/source/shared-whole-0/observations/inputs.json",
+      "bytes": 142,
+      "mode": "0644",
+      "sha256": "df32fb62370ce735d21b304fdf68f10c4326a33a5755a8eec3476a07240be7b3"
+    },
+    {
+      "path": "runtime/source/shared-whole-0/observations/observer.c",
+      "bytes": 821,
+      "mode": "0644",
+      "sha256": "b0ed2eefb93780a0552eefdc13da0db22e81c797e06bdfeb77d5ca720abf7ab6"
+    },
+    {
+      "path": "runtime/source/shared-whole-0/program.vive",
+      "bytes": 3078,
+      "mode": "0644",
+      "sha256": "014aace026bf14a1a1128ac837a72fc96b6468bed71885225bc6a0e1c35874d5"
+    },
+    {
+      "path": "runtime/source/shared-whole-0/provider-snapshot.json",
+      "bytes": 6712,
+      "mode": "0644",
+      "sha256": "e378c1000e13f41265422ec5444c96dbb76e6c57577371691cbd0c2907ffb006"
+    },
+    {
+      "path": "runtime/source/shared-windowed-1/api.json",
+      "bytes": 844,
+      "mode": "0644",
+      "sha256": "729693f4d824ec0c71a8c100d32f717e0bc432b2779e38b3b11f696c21992491"
+    },
+    {
+      "path": "runtime/source/shared-windowed-1/fixture/byte-reborrows/ADOPTION.json",
+      "bytes": 902,
+      "mode": "0644",
+      "sha256": "d6cc63af52ec8168dcb19ca68c0aceb4eafc92a36d4bbf642e05a14a121fc973"
+    },
+    {
+      "path": "runtime/source/shared-windowed-1/fixture/byte-reborrows/CASES.json",
+      "bytes": 19829,
+      "mode": "0644",
+      "sha256": "df8ab32e116bff3de1059e0fbfc12946153575b06d6b6cf810cb683fffb5b284"
+    },
+    {
+      "path": "runtime/source/shared-windowed-1/fixture/byte-reborrows/CONTRACT.md",
+      "bytes": 3593,
+      "mode": "0644",
+      "sha256": "566cd22dad37c21fa2e854052c89fa0cd7d1aac05c28e102824f93c98331b6ad"
+    },
+    {
+      "path": "runtime/source/shared-windowed-1/fixture/byte-reborrows/INPUTS.md",
+      "bytes": 1519,
+      "mode": "0644",
+      "sha256": "176a6cc91ae351a38a1c761737b5146125f2e34b30c3a794d91fc2e6b50076be"
+    },
+    {
+      "path": "runtime/source/shared-windowed-1/fixture/byte-reborrows/POLICY.md",
+      "bytes": 2554,
+      "mode": "0644",
+      "sha256": "dfd53f7fed3010f297dfb9c6daf2d83b05cfb5788afc90a3b707fe48f0cf4811"
+    },
+    {
+      "path": "runtime/source/shared-windowed-1/fixture/byte-reborrows/admission/bare-nullary.vive",
+      "bytes": 170,
+      "mode": "0644",
+      "sha256": "819eb7d78cd2ecf92b0cfed73426382f5dbe27d4316c97aa2b7cb30253f23bd8"
+    },
+    {
+      "path": "runtime/source/shared-windowed-1/fixture/byte-reborrows/admission/bare-payload.vive",
+      "bytes": 200,
+      "mode": "0644",
+      "sha256": "4dbf814b2cb1cd7b20d004cdd72c2638263de4abcd180b8fe3f187c49382928d"
+    },
+    {
+      "path": "runtime/source/shared-windowed-1/fixture/byte-reborrows/admission/readonly-payload-control.vive",
+      "bytes": 351,
+      "mode": "0644",
+      "sha256": "ee985f21b8a16c4ddc71f72a101e4f83eedae0ec0f6eedbe18fee64b1d899b75"
+    },
+    {
+      "path": "runtime/source/shared-windowed-1/fixture/byte-reborrows/admission/reject-mutable-nullary.vive",
+      "bytes": 423,
+      "mode": "0644",
+      "sha256": "530d79e1091bd86e06d60217a6d304ba917dad405bb027323b4602c44bbf3299"
+    },
+    {
+      "path": "runtime/source/shared-windowed-1/fixture/byte-reborrows/admission/reject-mutable-payload.vive",
+      "bytes": 435,
+      "mode": "0644",
+      "sha256": "8b9e83de1c00e6d0a465ef3d3a2d9b219dca400e9d6f3ae192d3b6112f4838a0"
+    },
+    {
+      "path": "runtime/source/shared-windowed-1/fixture/byte-reborrows/controls.vive",
+      "bytes": 6305,
+      "mode": "0644",
+      "sha256": "e298f064b9425eea7172cb1c37da772a3623a8d0373495715445d1335d69b011"
+    },
+    {
+      "path": "runtime/source/shared-windowed-1/fixture/byte-reborrows/entry-contract.vive",
+      "bytes": 939,
+      "mode": "0644",
+      "sha256": "c3c9db2f447bbb1ba96fe96792fcaebdf1fc29472b552dca0743552bab07a2ae"
+    },
+    {
+      "path": "runtime/source/shared-windowed-1/fixture/byte-reborrows/mutable-provider.vive",
+      "bytes": 547,
+      "mode": "0644",
+      "sha256": "9547f7f31e4b733033150ef23ec95e376d5a92050f5eab80a305868383eca35b"
+    },
+    {
+      "path": "runtime/source/shared-windowed-1/fixture/byte-reborrows/provider.vive",
+      "bytes": 416,
+      "mode": "0644",
+      "sha256": "4d786b0014c7ce22468270feb4ab202af4b75aea653c087bdd42b1eb976b0771"
+    },
+    {
+      "path": "runtime/source/shared-windowed-1/fixture/mutable-bytes/controls-result.vive",
+      "bytes": 4224,
+      "mode": "0644",
+      "sha256": "f909094ff86cb20fb8dbb7af806de7701cebb498b687ad7deb69320411aca1da"
+    },
+    {
+      "path": "runtime/source/shared-windowed-1/fixture/mutable-bytes/provider.vive",
+      "bytes": 916,
+      "mode": "0644",
+      "sha256": "7e98b4c71473406358b09c563670181a267f04add83d5bc7e4cff448818dc302"
+    },
+    {
+      "path": "runtime/source/shared-windowed-1/fixture/program.vive",
+      "bytes": 2054,
+      "mode": "0644",
+      "sha256": "f0f72fc64c68649f977eab0648d151ce573528f41b04277716e089c06d1fad23"
+    },
+    {
+      "path": "runtime/source/shared-windowed-1/map.json",
+      "bytes": 6151,
+      "mode": "0644",
+      "sha256": "625d28e87f05fd898d711aad5eaac9fd679174d547614f7072532ddabadffb91"
+    },
+    {
+      "path": "runtime/source/shared-windowed-1/observations/generated.c",
+      "bytes": 8918,
+      "mode": "0644",
+      "sha256": "27e1d94f91c13265c6dad34043a95b4a77bf6a98210b1cea4ba4ec8fee270a78"
+    },
+    {
+      "path": "runtime/source/shared-windowed-1/observations/inputs.json",
+      "bytes": 179,
+      "mode": "0644",
+      "sha256": "e07341eb8dd4a976dde9a8f49f72f02f058b228f236fd798848faaef485c0210"
+    },
+    {
+      "path": "runtime/source/shared-windowed-1/observations/observer.c",
+      "bytes": 880,
+      "mode": "0644",
+      "sha256": "23bc80488d6ca64926abfacc75db86dacfe5dbcaae47ea750715aaf05902f97e"
+    },
+    {
+      "path": "runtime/source/shared-windowed-1/program.vive",
+      "bytes": 3628,
+      "mode": "0644",
+      "sha256": "826c4250aa2945f9c1cd53c2d610ea1766135369a9dcae7a1dc72be40c5bcad9"
+    },
+    {
+      "path": "runtime/source/shared-windowed-1/provider-snapshot.json",
+      "bytes": 6721,
+      "mode": "0644",
+      "sha256": "e7e4df722c241bb8c7e1e24234f03c0df472f444321d325021c81bca478b3f55"
+    },
+    {
+      "path": "runtime/source-report.json",
+      "bytes": 228234,
+      "mode": "0644",
+      "sha256": "073d94eabfeaba703fd5c31bf36b0197a0d85595fe31dd5201c57ce73b71d215"
+    },
+    {
+      "path": "runtime/source-tests-optimized.stderr",
+      "bytes": 98,
+      "mode": "0644",
+      "sha256": "49e38a2dff41853093bf55ce92bb5da49cad1c01d34bf7652ccfdb45a148eb71"
+    },
+    {
+      "path": "runtime/source-tests-optimized.stdout",
+      "bytes": 0,
+      "mode": "0644",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "runtime/source-tests.stderr",
+      "bytes": 98,
+      "mode": "0644",
+      "sha256": "2ab9c3e3573b2e5f8f9082937ac22c81288e027ddafff878006269d27e77fcfb"
+    },
+    {
+      "path": "runtime/source-tests.stdout",
+      "bytes": 0,
+      "mode": "0644",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  ]
+}

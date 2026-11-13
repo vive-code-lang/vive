@@ -66,7 +66,9 @@ receivers and freezes normal-tool histories before their run. Compiler changes
 only byte_calls.py/lowering.py; actual bytes adapters are mandatory even for
 bare/nullary calls and Source downgrades use checked readonly frames. Parent
 edit authority stays distinct.42outputs retired686728 logicalbytes. Public tools
-and selected durable evidence retention are next; no Core ABI change selected.
+pass four histories/13 CLI calls at5b393e593, no post-edit runtime.470 release
+members restore with exact bytes/modes/digests and saved inspection. Next freeze
+bounded mutable byte-module reuse; no Core ABI change selected.
 
 Core309 typed recipe work merged cleanly with both histories preserved. Peer125
 root checks do not qualify our captured native tools. Core lock48ee/807 remains.

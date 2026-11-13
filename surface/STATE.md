@@ -30,8 +30,10 @@ adapters. No rejected program is executed. Parent edit remains distinct from
 readonly actual facts; all provider downgrades cross actual bytes adapters,
 including bare/nullary calls, and helper downgrades use readonly Core frames.
 The compiler patch is21 additions/11 removals in two files; no Core ABI change.
-Paired docs advance D137/C148. Public tools and durable evidence retention remain
-next gates. Original S14/countR04 mixed-declaration refusals get explicit adoption;
+Paired docs advance D137/C148. Public tools pass four histories / 13 CLI calls at `5b393e593`, without
+post-edit runtime. [Evidence](tests/libraries/byte-reborrows/EVIDENCE.md) restores
+470 verified members and optimized saved inspection passes. Next freeze bounded
+mutable byte-module reuse, including actual no-count Linked partitions. Original S14/countR04 mixed-declaration refusals get explicit adoption;
 the historical writable-access fixture was already admitted before this patch.
 First reader/diagnostic forecasts stay retained; no behavior oracle was changed.
 

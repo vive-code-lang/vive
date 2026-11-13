@@ -1471,5 +1471,15 @@
       "inventory": "docs/artifacts/inventories/mutable-window-effects-20261113.json",
       "restore_format": "evidence-cache-v1"
     }
+  ],
+  "byte-reborrow-effects": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "byte-reborrow-effects-20261113.tar.gz",
+      "bytes": 1671224,
+      "directory": ".research-cache/evidence/pattern-in-scope/byte-reborrow-effects-20261113",
+      "inventory": "docs/artifacts/inventories/byte-reborrow-effects-20261113.json",
+      "restore_format": "evidence-cache-v1"
+    }
   ]
 }
