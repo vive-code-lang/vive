@@ -1733,5 +1733,16 @@
       "inventory": "docs/artifacts/inventories/grouped-views-linux.json",
       "restore_format": "evidence-cache-v1"
     }
+  ],
+  "byte-stores-darwin": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "byte-stores-darwin-20261113.tar.gz",
+      "bytes": 197076,
+      "directory": ".research-cache/evidence/pattern-in-scope/byte-stores-darwin-20261113",
+      "inventory": "docs/artifacts/inventories/byte-stores-darwin-20261113.json",
+      "restore_format": "evidence-cache-v1",
+      "source_revision": "ccc80a9c47e2c69615e6c9691c6e6c258b58baea"
+    }
   ]
 }
