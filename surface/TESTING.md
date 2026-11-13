@@ -21,6 +21,16 @@ The first scalar gate is executable: `python3 -m unittest discover -s surface/te
 
 The callable gate is `python3 surface/tests/cross_layer/exports.py --artifacts /tmp/vive-surface-exports`. It emits direct-word Core entries, checks independent outcomes through the Core reference executor and calls the emitted C from Rust with runtime inputs. The [export report](../docs/spec/results/surface-exports.json) covers the scalar corpus plus zero-argument success and trap cases with Clang and GCC. Trap cases must preserve the caller's result sentinel. The hand-authored Rust test caller is not a generated product wrapper.
 
+For a single byte-library change, `python3 surface/tests/stdlib/be/check.py`
+runs the frozen big-endian field and AIFF cases through both Surface call
+modes, Core Reference and native O0/O3. It uses the current checkout and
+writes its build products to a temporary directory. Pass `--lake` and `--cc`
+to select the toolchain. For a separate clock of the frontend itself, a
+dependency-free Python environment avoids site startup from unrelated
+packages. On M5 the same DefraDB export took 49 ms there and 172 ms in the
+active development environment. [Byte replay](tests/stdlib/be/README.md) ·
+[Compiler timing commands and conditions](../benchmarks/results/2026-11-13-surface-cli-startup/README.md)
+
 ## Reference tapes
 
 For repeated host calls, use Core's `prepareHostEntry` once per distinct
