@@ -40,6 +40,29 @@ single-client example. These counts measure authored files and API text;
 agent prompts, edit attempts, runtime and compilation time were outside the
 comparison.
 
+### Which change accounts for the difference?
+
+Two additional clients vary the endian implementation and the location of the
+header independently. Each passed the same 15 direct byte histories in both
+call modes and produced the full standalone FFmpeg report byte for byte.
+
+| Header location | Endian routines | Application (o200k) | With dependencies (o200k) |
+|---|---|---:|---:|
+| Same module | Local | 422 | 422 |
+| Same module | std.le | 410 | 648 |
+| Separate DIB module | Local | 497 | 497 |
+| Separate DIB module | std.le | 485 | 723 |
+
+For these four spellings, moving the header into a public module adds 75
+authored tokens with either codec. Using std.le saves 12 authored tokens
+at either module boundary. Its 238-token dependency raises total loaded
+source by 226. For this single consumer, the shortest application to maintain
+uses std.le with a private header in the entry module. The standalone has the
+smallest full graph. A new consumer of the header would change the comparison.
+The [control sources and observations](https://github.com/vive-code-lang/vive/releases/download/evidence-2026-11-05/ico-module-controls-20261113.tar.gz)
+include complete public reports. After restoring `ico-module-controls`, run its
+`saved.py --recount` to recheck both tokenizers.
+
 ## Replay
 
 Vendor the maintained source into an isolated import root. Both checks use

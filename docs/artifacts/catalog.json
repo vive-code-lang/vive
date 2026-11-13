@@ -2062,5 +2062,16 @@
       "restore_format": "evidence-cache-v1",
       "source_revision": "c7d047da57b0a74a20951aa93e9aa21d73b9dfb2"
     }
+  ],
+  "ico-module-controls": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "ico-module-controls-20261113.tar.gz",
+      "bytes": 54279,
+      "directory": ".research-cache/evidence/pattern-in-scope/ico-module-controls-20261113",
+      "inventory": "docs/artifacts/inventories/ico-module-controls-20261113.json",
+      "restore_format": "evidence-cache-v1",
+      "source_revision": "3596bf32dd1c405f17c3fa018c0e29aee06991ff"
+    }
   ]
 }
