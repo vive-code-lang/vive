@@ -22,38 +22,31 @@ full application parity remain open. See `surface/PLAN.md` and paired specs.
 
 ## Current checkpoint
 
-Readonly Words provider windows (#371) are implemented in this checkpoint;
-paired specs are draft140 / contract151. Private span.open/call/drop adapters
-release children on ordinary exits. Bounds precede later arguments, child creation
-follows them. Source helper windows remain refused; whole-root controls stay.
+Checked Words helper windows (#372) are being finalized; paired draft141 /
+contract152 uses existing Core span.open/call/drop frames. Independent policy/API
+freeze cc34b4bdb and handwritten Core freeze eef5333df precede target execution.
+Source bodies were authored separately without numerical expectations. Twelve
+normal histories remain distinct from exact historical adoption, provider-free
+and reused whole-root controls; Core adds one unsuccessful-open actor.
 
-- Core baseline: 15 Reference / 30 native plus two NULL-empty observations.
-- Both Source routes: 28 Reference / 56 native plus four NULL-empty observations.
-- Keep twelve normal histories, two reused whole-root controls and one Core-only
-  open-failure actor separate; no general Fault-finalization/native theorem.
-- Eight Source methods pass normal/-O; 47 adjacent and 81 units pass normally.
-- All 50 owned executables retired: 790,504 logical bytes. No Rust outputs;
-  shared active Core cache retained. No Core source/ABI/review-lock change.
+- Core:16 Reference/32 native plus2 NULL-empty; Source:30/60 plus4 NULL-empty.
+- Source smoke normal/-O:11 APIs,22 products/maps,10 affected route promotions,
+  16 exact provider/whole-root output-map equalities.20combined component methods
+  pass normal/-O;43 adjacent and81units pass normally. Paired specs pass.
+- All68 owned executables retired1100216 logical bytes. No Rust outputs;
+  shared active Core Lean cache retained. No Core source/build/ABI/lock change.
 
-Implementation `ddea7b126` and tools at `2ae0655b1` pass four histories / 15 CLI
-calls; no post-edit runtime. All 414 release members restore with exact bytes/
-modes/digests and saved inspection. Next freeze helper Words windows using
-retained private frames and helper trap cleanup. No runtime guard is active. Receipts remain under
-`/tmp/vive-word-windows-{core,source,source-corrected}-1113`; preserve the first
-warning-flag, API-reader and capture-hook failures without changing their scope.
-Frozen inputs are d7db3be62/c2c8b1c14; API literals are 8d5ede816. Runtime provenance
-is that API checkpoint plus the retained working patch, not clean-commit evidence.
+Runtime held eef5333df plus the retained compiler patch, not clean-commit evidence.
+Initial label-reader failure had zero target commands; separate smoke metadata
+failure was corrected without target/policy changes. Preserve /tmp/vive-word-helper-
+{core,core-corrected,source,implementation,tests}-1113. No runtime guard or pause.
+Implementation1d3eb3e05 is committed. Next qualify public tools and durable
+retention as separate checkpoints. Provider-only windows ddea7b126/2ae0655b1 remain
+fully retained at ff29633cc with414 verified release members.
 
-Completed static byte forwarding `c36a4874d` is fully retained at `4d2a5a220`.
-Its [evidence](surface/tests/libraries/mutable-byte-forwarding/EVIDENCE.md) preserves
-358 verified members and the separately corrected original-scope #369 Source
-replay. The [erratum](surface/tests/libraries/mutable-byte-modules/ERRATUM.md)
-withdraws the masked earlier pass claim; old failed logs stay immutable.
-
-Core through 7af188acd is merged preserving histories; reviewed interface lock
-stays 48ee9ea17 / 807 paths. Captured native tools are distinct from later Core
-source performance claims. Whole-agent minimum 2×, production correctness and
-full deployment parity remain open. Approved identity and root README unchanged.
+Core7af188acd remains integrated; reviewed lock48ee9ea17 /807 paths is unchanged.
+Whole-agent minimum2x, production correctness, Fault/native refinement and full
+deployment parity remain open. Approved identity and root README unchanged.
 
 ## Resume procedure
 

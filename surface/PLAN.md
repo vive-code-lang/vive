@@ -2188,7 +2188,11 @@ original-scope replay. Preserve its original failed logs.
 [Static mutable forwarding](tests/libraries/mutable-byte-forwarding/README.md)
 now derives exact target modes and unbound canonical signatures. Complete current
 original/Linked authority remains; no Core ABI, generic lifetime system or new
-readonly Result prototype is selected. Next complete normal tool/context/edit
-histories and durable receipts at this stable checkpoint, then choose the next
-implementation from the remaining S2/S5 plan. Local source counts and reused
+readonly Result prototype is selected. Its normal tool/context/edit histories and durable receipts are retained.
+[Provider Words windows](tests/libraries/word-spans/windows/README.md) also pass
+their separate full-flow and tool gates. The next [helper slice](tests/libraries/word-spans/helpers/README.md)
+uses actual retained Core frames for readonly Words calls, preserving nested
+geometry, argument order and one-to-four-word copyable outputs. Its independent
+Core and both Source runtime routes pass; finish component/spec integration,
+normal tool histories and durable receipts, then continue the remaining S2/S5 plan. Local source counts and reused
 effects do not establish minimum whole-agent efficiency or deployment performance.

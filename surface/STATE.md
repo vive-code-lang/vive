@@ -6,40 +6,36 @@ when present, and `active_work` in [PROGRESS.json](PROGRESS.json). Preserve peer
 coordinate overlapping Core work. Completed history is retained in Git and the
 [history index](history/README.md), rather than repeated as stale next steps here.
 
-## Current work — readonly Words provider windows
+## Current work — checked Words helper windows
 
-#371's [provider windows](tests/libraries/word-spans/windows/README.md) are
-implemented in the current checkpoint. Existing half-open syntax lowers through
-local span.open/call/drop adapters, never byte-only bracket Core operands.
-Geometry precedes later arguments; child creation follows them. Ordinary exits
-release children before payload guards and parent reuse. Helper windows remain
-refused; existing whole-root helpers and nominal Words controls are preserved.
+#372 adds ordinary acyclic Source helper windows on the existing standalone,
+readonly Words graph. Actual private Core frames open children after arguments,
+drop them on success/trap and propagate the same helper edge without outcome
+decoding. Nested geometry is relative to the immediate parent. Affected inline
+requests use shared procedures. The [guide](tests/libraries/word-spans/helpers/README.md)
+links the independent policy/API and handwritten Core freezes cc34b4bdb/eef5333df.
 
-Core controls pass 15 Reference / 30 native plus two separate NULL-empty checks.
-Both Source routes pass 28 Reference / 56 native plus four separate NULL-empty
-checks. Twelve normal histories, two reused whole-root controls and one Core-only
-open-failure actor stay distinct. Eight Source methods pass normal/-O; 47 adjacent
-methods and 81 units pass normally. Paired specs are D140/C151.
+Core passes16 Reference/32 native plus2 separate NULL-empty observations. Both
+Source routes pass30 Reference/60 native plus4 NULL-empty. Keep12 normal histories,
+three separate historical/provider-free/reused controls and one Core-only failed
+open distinct. Runtime held eef5333df plus the retained Source compiler patch;
+no clean-commit qualification claim. Source smoke normal/-O passes11 APIs,
+22 products/maps and16 unchanged provider/whole-root comparisons. Twenty combined component methods pass normal/-O;43 adjacent and81 unit methods
+pass normally. PairedD141/C152 generation passes; public tools remain separate.
 
-All 18 Core and 32 Source executables were retired: 284,680 + 505,824 logical
-bytes. No Rust outputs, Core build/refresh/source/ABI/lock changes or Fault theorem
-claims. Shared active Core caches remain. Raw Core and first/corrected Source
-runners are `/tmp/vive-word-windows-core-1113`, `/tmp/vive-word-windows-source-1113`
-and `/tmp/vive-word-windows-source-corrected-1113`; preserve failed attempts.
+All24 Core and44 Source executables retired:379800+720416 logical bytes. No Rust
+outputs or Core source/build/ABI/review-lock changes; shared active Lean cache
+retained. Preserve the initial zero-command label-reader failure and smoke
+metadata failure separately. Raw receipts: /tmp/vive-word-helper-core-1113,
+/tmp/vive-word-helper-core-corrected-1113, /tmp/vive-word-helper-source-1113 and
+/tmp/vive-word-helper-implementation-1113. No runtime guard or pause remains.
 
-Implementation `ddea7b126` and tools at `2ae0655b1` pass four histories / 15 CLI
-calls without post-edit runtime. [Evidence](tests/libraries/word-spans/windows/EVIDENCE.md)
-restores 414 verified members with saved inspection. Next freeze helper Words
-windows using retained private frames and cleanup on the helper trap edge. No runtime guard is active. Completed byte
-forwarding is `c36a4874d`, fully retained at `4d2a5a220`; its 358-member release
-includes the [module Source-test erratum](tests/libraries/mutable-byte-modules/ERRATUM.md).
-The false prior Source pass remains withdrawn; corrected original-scope and later
-adopted scopes are separate. Native runtime data was not relabeled.
-
-Core source through `7af188acd` is integrated; reviewed interface lock remains
-`48ee9ea17` / 807 paths. Minimum 2× whole-agent costs, broader resources/concurrency,
-helper windows, native refinement and deployment parity remain open. Checkpoints
-are recovery points, not pauses.
+Previous provider-window implementation ddea7b126 and tools2ae0655b1 are retained
+at ff29633cc:414 verified release members,15/30+2Core and28/56+4Source observations,
+4 tool histories/15CLI. Its historical helper refusal stays in its original
+packet; this slice deliberately adopts the exact source separately. Implementation1d3eb3e05 is committed. Next finish
+public helper tools and durable receipts, then advance the remaining S2/S5 plan.
+No general Fault/native theorem, whole-agent minimum2x or deployment parity follows.
 
 ## Completed checkpoint — static byte forwarding
 
