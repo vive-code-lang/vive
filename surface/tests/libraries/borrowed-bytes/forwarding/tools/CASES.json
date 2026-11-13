@@ -1,0 +1,77 @@
+{
+  "schema": "readonly-byte-forwarding-tools/1",
+  "classification": "informed post-freeze tools; no runtime/cost rows",
+  "inputs_revision": "10f7266da",
+  "entry": "prefix",
+  "api_expected": "forwarding CASES.json exact api_literals",
+  "context": {
+    "functions": [
+      "prefix",
+      "crc32_bytes.window",
+      "crc32_bytes.checksum",
+      "crc32_bytes.read_size",
+      "crc32_bytes.read_first"
+    ],
+    "sources": [
+      "source.vive",
+      "crc32_bytes.vive"
+    ],
+    "declaration": "pub prefix = crc.window(first:0);",
+    "bound_literals": [
+      [
+        "first",
+        0
+      ]
+    ],
+    "parameters": [
+      [
+        "input",
+        "Bytes",
+        "view"
+      ],
+      [
+        "last",
+        "crc32_bytes.Count"
+      ]
+    ]
+  },
+  "dependency_replace_once": [
+    "return Ok(state ^ 0xffffffff);",
+    "return Ok((state ^ 0xffffffff) ^ 0);"
+  ],
+  "events": [
+    {
+      "id": "T01-read-only",
+      "actions": [
+        "check",
+        "whole API",
+        "window API",
+        "prefix API",
+        "prefix dependency context"
+      ],
+      "expected": "exact APIs; complete authored static declaration/binding and dependency closure; no mutation"
+    },
+    {
+      "id": "T02-inspect-static",
+      "exit": 2,
+      "code": "E_ENTRY",
+      "expected": "static declaration grants no block-body edit authority; no mutation"
+    },
+    {
+      "id": "T03-apply-static",
+      "exit": 2,
+      "code": "E_ENTRY",
+      "expected": "even a synthesized body has no editable source block; no mutation"
+    },
+    {
+      "id": "T04-dependency-change",
+      "actions": [
+        "physical XOR-zero dependency change",
+        "prefix context",
+        "prefix API"
+      ],
+      "expected": "own context revision changes and captures modified dependency; exact API unchanged; root/provider remain exact"
+    }
+  ],
+  "scope": "four histories/nine CLI commands expected; no native/reference execution or program builds; host query behavior reported separately"
+}

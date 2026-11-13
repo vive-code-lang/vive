@@ -10,7 +10,8 @@ coordinate overlapping Core work. Completed history is retained in Git and the
 
 #365 reuses existing S-MODULE-004 declarations such as `pub whole=crc.whole();`
 and `pub prefix=crc.window(first:0);`. Independent clients/API/refusal/prefix
-answers are frozen at `10f7266da`; implementation is in progress. Derive access
+answers are frozen at `10f7266da`; implementation `d4f2bd6e0` passes its
+finite runtime gate. Derive access
 from the actual public target and preserve only an unbound builtin Bytes view.
 Complete original/Linked graph authority, scalar binding checks and existing
 resource/host/raw fences remain. No Core, ABI or numeric lowering change.
@@ -23,8 +24,15 @@ Darwin execution and full deployment remain unqualified. D133/C144 and81 units
 pass;16 reader viewport/theme cases pass. Existing Core receipts are not a
 qualification of the later integrated Core optimizer commits.
 
-Next finish forwarding Source/Reference/native and tool gates against frozen
-explicit wrappers; reused CRC16+2 and new prefix rows remain distinct. Local
+Forwarding passes102 Reference/204 native observations against frozen explicit
+wrappers and a separate Core prefix control. Eight original plus one informed
+Source methods pass in normal/optimized Python,64 adjacent methods and81 units
+pass normally.42 binaries retired727,280 logical bytes. The initial cancelled
+host refresh and output-base transport failure remain retained.
+
+Next finish the separate public-tool cohort after a deliberate declaration-host
+refresh, then select a reusable scoped-mutation contract. CRC16+2 reuse and six
+new prefix rows remain distinct. Local
 syntax savings do not establish the minimum whole-agent2x target.
 
 ## Previous checkpoint — bounded byte module reuse

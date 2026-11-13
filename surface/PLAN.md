@@ -4,6 +4,24 @@ This is the active Surface plan consolidated from the original brief, later owne
 
 ## Current checkpoint and immediate priority
 
+November 13 implementation focus: checked byte modules and opt-in size builds are
+published. Existing-syntax static byte forwarding (#365) is the next bounded
+compression step: actual imported public signatures replace repeated contracts,
+with explicit scalar bindings and an unbound readonly byte root. No Core/ABI or
+new grammar is required. Independent inputs10f7266da precede the private patch;
+explicit wrappers and a separate Core prefix control run before the candidate.
+Reused CRC histories and new prefix rows remain separate. Normal context/editor
+boundaries and complete source/setup accounting are separate gates.
+
+After this composition slice, select the next missing S2/S5 operation against
+actual Core contracts: scoped mutable traversal or richer resource transitions,
+then the staged operation-obligation adapter described below. Avoid another
+punctuation-only experiment. Preserve minimum2x whole-agent acceptance, independent
+behavior/failure controls and small cohesive implementation commits. Historical
+checkpoints below retain their producing pins and are not current next steps.
+
+### Retained November 12 checkpoint
+
 November 12: private scalar records, private library composition and acyclic
 nested copyable products now lower through actual Core/Reference/native paths.
 The [record guide](tests/records/README.md) separates original and reused histories,

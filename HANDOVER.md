@@ -29,9 +29,10 @@ full application parity remain open. See `surface/PLAN.md` and paired specs.
 | `1dc9e1d53` | Checked shifts with independent counts; verified `shifts-numeric` release |
 | `31f9e46f6` | Original CRC program,54 Reference/108 native; verified `crc32-composition` release |
 | `db2253046` | Bounded byte module reuse,72 Reference/144 native explicitCRC reuse;32 binaries retired536,560 logical bytes |
+| `d4f2bd6e0` | Static byte forwarding;102 Reference/204 native; nine Source methods, separate public tools pending |
 | `ed055846d` | Opt-in --opt s;9 Linux scalar executions;17760→16616 fixture bytes vsopt2; actual failed-compiler atomic publication |
 
-Both specs are draft133/contract144.81 unit methods and4 size boundary methods
+Both specs are draft134/contract145.81 unit methods and4 size boundary methods
 per Python mode pass.16 actual Chromium theme/viewport cases plus keyboard,
 motion/offline/navigation flows pass. Actual Darwin execution and full deployment
 size/performance remain unqualified. Shared Core review remains48ee9ea17/807paths.
@@ -50,12 +51,16 @@ qualification. Jeff independently reproduced/benchmarked CRC and its derived
 fold; read benchmarks/results/2026-11-12-derived-folds/README.md and the optimizer
 interface study for platform, scalar fallbacks, constant-data and trust limits.
 
-Current active work: retain the prepared byte-module/runtime+tool archive, then
-freeze narrow static byte forwarding using the existing S-MODULE-004 spelling.
-Read-only inspection found missing original target-signature facts and missing
-view-mode propagation; no forwarding implementation is authorized before its
-independent contract/API/refusal freeze. No numeric lowering/Core changes planned.
-Maintain separate Source/runtime/tool/token gates; whole-agent minimum2× is open.
+Current active work: static byte forwarding at `d4f2bd6e0` passes finite Source
+and runtime checks. Same public target signatures, unbound view access and
+original/Linked graph authority remain. Nine public-tool commands are pending
+a deliberate declaration-host refresh, which is currently running separately.
+No runtime guard is active. Root owns tools, final publishing and next scoped-
+mutation design; Tests agent packages selected completed raw evidence without
+reruns. Next target is a bounded serial resident map using existing Core source
+contracts, not the separate ScopedTraversal Rust Plan. Syntax remains undecided;
+coordinate the contract with Jeff before selecting a new mechanism. Native code,
+normal tools and whole-agent token gates remain separate.
 
 ## Resume procedure
 
