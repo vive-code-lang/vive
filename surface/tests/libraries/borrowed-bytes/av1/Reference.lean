@@ -7,6 +7,7 @@ open Vive.Core Lean
 def main (args : List String) : IO UInt32 := do
   let [source, entry, cases] := args | IO.eprintln "expected source, entry, JSON cases"; return 2
   let program ← Vive.Compiler.load source
+  let prepared ← IO.ofExcept (prepareHostEntry program entry)
   let rows ← IO.ofExcept ((← IO.ofExcept (Json.parse (← IO.FS.readFile cases))).getArr?)
   let mut accepted := 0
   for (row, index) in rows.toList.zipIdx do
@@ -16,7 +17,7 @@ def main (args : List String) : IO UInt32 := do
     let words ← IO.ofExcept (row.getObjValAs? (List Nat) "inputs")
     unless words.all (· < 2^64) do throw (IO.userError "invalid input word")
     let inputs := HostInput.bytes data :: words.map (HostInput.word ∘ Nat.toUInt64)
-    let (result, memory) ← IO.ofExcept (runHostObserved program entry inputs)
+    let (result, memory) ← IO.ofExcept (prepared.runObserved inputs)
     let wanted ← IO.ofExcept (row.getObjValAs? Bool "ok")
     let outputs ← IO.ofExcept (row.getObjValAs? (List Nat) "words")
     unless result.ok == wanted && result.fault.isNone &&
