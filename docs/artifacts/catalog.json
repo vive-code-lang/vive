@@ -1702,5 +1702,15 @@
       "restore_format": "evidence-cache-v1",
       "source_revision": "a9d0c76e718520665ab43af43a8400b17844aea9"
     }
+  ],
+  "crc32-direct-linux": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "crc32-direct-linux-20261113.tar.gz",
+      "bytes": 860871,
+      "directory": ".research-cache/evidence/pattern-in-scope/crc32-direct-linux-20261113",
+      "inventory": "docs/artifacts/inventories/crc32-direct-linux.json",
+      "restore_format": "evidence-cache-v1"
+    }
   ]
 }

@@ -1,0 +1,61 @@
+{
+  "schema": "crc32-direct-linux-qualification/1",
+  "issue": 379,
+  "input_freeze": "03f9f524480d0a6db56daa6be6e025549e55e026",
+  "producer_commit": "b86283ebb930fd848a185e89e2e67cbc8d8d9be1",
+  "runtime": {
+    "producing_base": "03f9f5244 plus captured driver; no clean-commit claim",
+    "first_actual_process_exit": 0,
+    "saved_status": "passed",
+    "reused_lawful_window_histories": 16,
+    "Reference": 32,
+    "native_GCC_O0_O3": 64,
+    "actual_commands": 33,
+    "normal_check_API_context_commands": 5,
+    "public_API_fingerprints": "exact original whole/window",
+    "old_scripted_provider_refusal_replays": 0,
+    "Core_baseline_replays": 0,
+    "new_numerical_oracles": 0
+  },
+  "source_oracle_provenance": {
+    "corpus": "surface/tests/algorithms/crc32/CASES.json",
+    "revision": "b95eb3f44253dfbe06e0dbb3b76208f60c6dc659",
+    "group": "lawful_window_cases",
+    "inapplicable_group": "scripted_provider_refusals"
+  },
+  "specs": {
+    "write_exit": 0,
+    "check_exit": 0,
+    "actual_exit_sidecars_retained": true,
+    "new_edition_or_rule": false
+  },
+  "saved_reader_first_attempt": {
+    "actual_exit_observed_by_owner": 1,
+    "cause": "Second trap sentinel was guessed as 987654322; captured producer explicitly initializes 987654320.",
+    "correction": "Saved observation-schema check only; frozen numerical answers and target receipts unchanged.",
+    "raw_source_and_stderr_retained": true
+  },
+  "cleanup": {
+    "retired_ELF": 8,
+    "logical_bytes": 141632,
+    "allocated_bytes": 147456,
+    "Rust_outputs": 0,
+    "retained": "Shared active Core Lean tools/cache"
+  },
+  "limits": "Same 16 reused lawful/window histories across routes. Old scripted provider refusals remain solely with the old client. No providers, declaration query, compiler/Core/ABI change, target rerun, new benchmark/timing, native proof, application parity or minimum whole-agent 2x claim.",
+  "retention": {
+    "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05",
+    "asset": "crc32-direct-linux-20261113.tar.gz",
+    "group": "crc32-direct-linux",
+    "members": 104,
+    "bytes": 860871,
+    "compressed_bytes": 183371,
+    "SHA256": "b833f3298b1602557c0e2a630a467902357cdd7b18898522b5b9635a360c8f7b",
+    "upload_exit": 0,
+    "fresh_download_exit": 0,
+    "exact_archive_member_verification_exit": 0,
+    "standard_restore_exit": 0,
+    "optimized_saved_inspection_exit": 0,
+    "target_reruns": 0
+  }
+}
