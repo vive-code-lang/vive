@@ -34,8 +34,9 @@ def preflight(modules, profile, *, groups=None):
     else:
         from .count_iteration import _byte_modules
         _byte_modules(groups, mutable[0][0])
-        client = next(group for group in groups if group.aliases)
-        if any(fn.body is None and fn.forwarding is None for fn in client.functions.values()):
+        clients = [group for group in groups if group.aliases]
+        if any(fn.body is None and fn.forwarding is None
+               for client in clients for fn in client.functions.values()):
             reject('mutable byte clients require Source wrappers or forwarding declarations')
     if any(parser.resources or getattr(parser, 'records', {})
            for _, parser, _ in modules):

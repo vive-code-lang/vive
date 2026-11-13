@@ -35,8 +35,9 @@ cp surface/std/bytes.vive /path/to/project/std/bytes.vive
 ```
 
 This is a bounded development module, with explicit vendoring rather than an
-implicit search path or package manager. The current mutable module profile
-admits one client and one import-free library. Count uses the existing unsigned
+implicit search path or package manager. Ordinary Source byte/value modules
+compose through the [bounded module graph](../tests/libraries/byte-module-dag/README.md);
+bound-Core and forwarding libraries retain their separate profiles. Count uses the existing unsigned
 word transport; it is not a new default numeric type. Readonly arguments gain
 no edit authority. Include the module source in later authoring/deployment costs.
 

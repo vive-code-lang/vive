@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.149 / contract 160.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.150 / contract 161.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 The [captured-root ordering composition](../tests/host-ordering/captured/README.md) additionally replays those
@@ -2708,8 +2708,9 @@ No new lowerer, Core operation, ABI or numeric default is introduced.
 
 <a id="s-module-007"></a>
 **S-MODULE-007 - Bounded mutable byte libraries.** A normal graph containing an
-actual lexical builtin edit Bytes formal MAY use exactly two modules: one
-client importing an import-free library. Each side MUST expose a public defined
+actual lexical builtin edit Bytes formal MAY use the bounded two-module
+profile: one client importing an import-free library. Ordinary Source-only
+graphs MAY instead use S-MODULE-010. Each side MUST expose a public defined
 function accepting one explicit builtin Bytes root. A scalar-only side, shadowing
 ordinary Bytes domain or unresolved placeholder is insufficient. Pure-readonly
 module/forwarding admission under S-MODULE-006 remains unchanged.
@@ -2737,6 +2738,38 @@ The [module study](../tests/libraries/mutable-byte-modules/README.md) explicitly
 reuses the earlier reborrow histories and Core baseline. New client execution,
 Source-only readonly variants, dependency/edit freshness and complete agent costs
 remain separate gates. Neither code reuse nor shorter setup proves a cost win.
+
+<a id="s-module-010"></a>
+**S-MODULE-010 - Source-only byte module graphs.** Normal byte/count composition
+MAY use a rooted acyclic graph of Source-defined byte, scalar/outcome and domain
+modules within the existing loader/source/depth/call/slot budgets. This profile
+requires actual bodies for every function, no static forwarding or Core targets,
+and no records, resources, host/Words carriers, projections or operation units.
+The root MUST expose a public defined function with an explicit builtin Bytes
+view/edit input. Value/domain-only dependencies need no artificial byte API.
+The existing bound-Core and forwarding profiles retain their own topology/rules.
+
+Original parsed groups and reconstructed Linked partitions MUST account for all
+current functions, types, records, visibility and aliases. Module names are
+unique; local aliases are unique and target loaded identities. The graph MUST
+have one root and every module MUST be reachable from it; reject all cycles,
+including a disconnected cycle beside an apparent root. A shared diamond is
+valid. The loader remains entry-rooted, with its existing 32-module/depth-16
+limits; no global path search, implicit fetch or package manager is introduced.
+
+Each function retains its exact single-root capability, checked nominal values,
+visibility and descriptor nonescape. Readonly calls retain their actual checked
+reborrow adapters/frames. All declarations, including unused ones, are checked.
+Ordinary errors and later traps preserve prior writes; no rollback or output
+publication on trap is added. Missing/stale/overlapping partitions or cached
+approval flags grant no authority. Structural checks do not authenticate source
+omitted from invented Python objects.
+
+The [frozen graph contract](../tests/libraries/byte-module-dag/CONTRACT.md)
+separates nineteen sibling/diamond value/effect histories from Source/Linked
+refusals and later tool/edit or real-client gates. This extends Source admission
+without a new Core instruction, operation, grammar or ABI. It establishes no
+native theorem, full-language, token or performance result.
 
 <a id="s-module-008"></a>
 **S-MODULE-008 - Whole-root readonly word aliases.** Existing static syntax MAY

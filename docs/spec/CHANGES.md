@@ -1,5 +1,16 @@
 # Specification changes
 
+## Draft150, contract161 — Source-only byte module graphs
+
+S-MODULE-010 admits provider-free Source body graphs within the existing loader
+budgets. Complete original/Linked declaration/record/alias partitions, one root,
+full reachability and acyclicity are required; shared diamonds and value/domain
+leaves are supported. Root public Bytes mode, individual capabilities, visibility,
+checked reborrow frames, every guard and partial effects remain. Core binding/
+forwarding and record/resource/host/Words graphs are outside this extension.
+Core operations/source grammar/ABI stay unchanged; no package search, native
+theorem or performance/whole-agent result follows.
+
 ## Draft149, contract160 — full-word count iteration
 
 S-ITER-001 now admits zero-based nominal count domains through 2^64-1, matching

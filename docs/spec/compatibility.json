@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.149",
+  "edition": "0.1-draft.150",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 160,
+  "contract_revision": 161,
   "core_reviewed_commit": "48ee9ea173ce7321427f14081b182f074b37d02d",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -5865,6 +5865,31 @@
         "normal_CLI_emissions": 18
       },
       "proof": "Rechecked unchanged unitLatchBound/unitLatchNoWrap; both depend on no axioms. No frontend/native theorem."
+    },
+    "source_byte_module_graphs": {
+      "rule": "S-MODULE-010",
+      "contract": "surface/tests/libraries/byte-module-dag/CONTRACT.md",
+      "corpus": "surface/tests/libraries/byte-module-dag/CASES.json",
+      "refusals": "surface/tests/libraries/byte-module-dag/REFUSALS.json",
+      "freeze": "867033063b22f778bbb223a33f0f356e84ee69e4",
+      "status": "final runtime exits0/passes;24Source methods normal/-O and81units pass",
+      "scope": "Source-defined rooted DAG, existing budgets, complete original/Linked/record partitions and aliases; exact modes/visibility, shared diamonds and value/domain leaves.",
+      "companion_review": "Existing checked Core functions/frames/readonly adapters; no Core operation/grammar/word-view ABI change.",
+      "limits": "Bound-Core/forwarding profiles remain separate. No records/resources/host/Words/projections/operation or global package search, native theorem, performance/whole-agent grant.",
+      "guide": "surface/tests/libraries/byte-module-dag/README.md",
+      "counts": {
+        "manual_histories": 19,
+        "Reference": 38,
+        "native": 76,
+        "commands": 102,
+        "normal_CLI_emissions": 12
+      },
+      "real_document_key": {
+        "reused_histories": 28,
+        "Reference": 56,
+        "native": 112,
+        "host_Rust_gate": "separate"
+      }
     }
   }
 }

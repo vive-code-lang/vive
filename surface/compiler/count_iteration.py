@@ -26,6 +26,7 @@ class Group:
     projections: tuple | None = None
     module: str | None = None
     aliases: tuple | None = None
+    records: frozenset = frozenset()
 
 
 def parsed_group(functions, domains, parser, *, module=None, aliases=None):
@@ -36,7 +37,8 @@ def parsed_group(functions, domains, parser, *, module=None, aliases=None):
         frozenset(alias.text for _, alias in parser.imports) if hasattr(parser, 'imports') else None,
         tuple(parser.core_projection_groups) if hasattr(parser, 'core_projection_groups') else None,
         module, aliases if aliases is not None else tuple((alias.text, path.text)
-            for path, alias in parser.imports) if hasattr(parser, 'imports') else None)
+            for path, alias in parser.imports) if hasattr(parser, 'imports') else None,
+        frozenset(getattr(parser, 'records', {})))
 
 
 @dataclass(frozen=True)
@@ -103,7 +105,7 @@ def groups_for_parser(module, domains, functions, parser, *, required_token=None
             {name: terminal for name, terminal in parser.resources.items() if name in part.resources},
             set(part.domains | part.sums | part.resources | part.records), part.public,
             frozenset(name for name, _ in part.aliases), part.projections,
-            part.module, part.aliases))
+            part.module, part.aliases, part.records))
     return tuple(result)
 
 
@@ -216,16 +218,22 @@ def _operation(group):
 
 def _byte_modules(groups, loop):
     """Validate the bounded client-to-library graph from current parsed facts."""
+    source_dag = all(not group.records and all(fn.body is not None and
+        getattr(fn, 'forwarding', None) is None and getattr(fn, 'core_target', None) is None and
+        getattr(fn, 'lexical', None) is None for fn in group.functions.values()) for group in groups)
     def require(value):
         if not value:
-            fail('S_VIEW', 'count/Bytes modules require complete two-module client/library authority', loop.token)
-    require(len(groups) == 2)
+            message = ('Source byte modules require complete rooted acyclic authority' if source_dag else
+                       'count/Bytes modules require complete two-module client/library authority')
+            fail('S_VIEW', message, loop.token)
+    from .modules import MAX_DEPTH, MAX_MODULES
+    require(2 <= len(groups) <= MAX_MODULES if source_dag else len(groups) == 2)
     require(all(type(group.module) is str and group.module and
                 type(group.declared) is set and type(group.public) is frozenset and
                 type(group.imports) is frozenset and type(group.aliases) is tuple and
                 type(group.projections) is tuple for group in groups))
     modules = {group.module for group in groups}
-    require(len(modules) == 2)
+    require(len(modules) == len(groups))
     for group in groups:
         require(all(type(name) is str and name for name in
                     (*group.declared, *group.public, *group.imports)))
@@ -237,12 +245,37 @@ def _byte_modules(groups, loop):
                     pair[1] in modules and pair[1] != group.module for pair in group.aliases))
         require(len({alias for alias, _ in group.aliases}) == len(group.aliases))
         require(group.imports == frozenset(alias for alias, _ in group.aliases))
+        require(type(group.records) is frozenset and group.records <= group.declared)
         require(not group.resources and not group.projections)
         require(not any(_carrier(kind, group.declared, ('Words',)) or
                         _has(kind, lambda ty: isinstance(ty, HostType))
                         for kind in _annotations(group)))
         require(not any(_carrier(kind, group.declared, ('Bytes',))
                         for kind in _byte_non_inputs(group)))
+    if source_dag:
+        edges = {group.module: {target for _, target in group.aliases} for group in groups}
+        roots = modules - set().union(*edges.values())
+        require(len(roots) == 1)
+        seen, active, depths = set(), set(), {}
+        def visit(name):
+            require(name not in active)
+            if name in seen:
+                return depths[name]
+            active.add(name)
+            depth = max((1 + visit(target) for target in edges[name]), default=0)
+            require(depth <= MAX_DEPTH)
+            active.remove(name)
+            seen.add(name)
+            depths[name] = depth
+            return depth
+        root, = roots
+        visit(root)
+        require(seen == modules)
+        group = next(group for group in groups if group.module == root)
+        require(any(name in group.public and any(
+            _carrier(kind, group.declared, ('Bytes',)) and fn.modes.get(formal) in ('view', 'edit')
+            for formal, kind in fn.annotations.items()) for name, fn in group.functions.items()))
+        return
     clients = [group for group in groups if group.aliases]
     require(len(clients) == 1 and len(clients[0].aliases) == 1)
     # With two distinct modules, that sole edge reaches the import-free library.

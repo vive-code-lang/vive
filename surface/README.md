@@ -41,6 +41,8 @@ scalar native wrappers retain their ABI. Resource/generic fields remain open.
 The first [standard Source byte module](std/README.md) provides checked fill
 and reverse operations, including existing call-local windows. Vendor its
 ordinary source explicitly; no implicit package search is required.
+[Source-only module graphs](tests/libraries/byte-module-dag/README.md) compose
+byte/value libraries and shared domain leaves with complete dependency authority.
 
 ## Start here
 
