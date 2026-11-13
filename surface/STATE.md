@@ -6,28 +6,27 @@ when present, and `active_work` in [PROGRESS.json](PROGRESS.json). Preserve peer
 coordinate overlapping Core work. Completed history is retained in Git and the
 [history index](history/README.md), rather than repeated as stale next steps here.
 
-## Current work — mutable byte composition
+## Current work — compositional byte access
 
-Whole-root mutable Bytes is implemented at `e943af84f`, D135/C146. Distinct
-capability/exact mutbytes retention; one standalone whole root; old readonly
-contracts remain. Qualified57 Reference/114 native behavior plus24 separate
-native-only interval observations. Original16/additivefill3 remain distinct.
-The original wrong Result-tag campaign is disqualified; stable Ok0/Err1 mapping
-and corrected controls are separately frozen at `6a6460b5d`. Read the mutable
-[guide](tests/libraries/mutable-bytes/README.md) and diagnostic ledger first.
+Call-local mutable windows are implemented at `bf1030f1c`, D136/C147. Distinct
+edit capability, ordered endpoints, immediate-parent Core frames and exact
+provider errors preserve writes on refusal/trap. Qualification45 Reference/
+90 native behavior +6 separate native null/empty observations passes.14main+
+1reused loop stay distinct; old S03 refusal is explicitly adopted, not erased.
+Six new Source methods normal/-O,82 old regressions and81 units pass.
 
-Nine Source methods normal/-O,73 old readonly/forwarding methods and81 units
-pass. Separate public tools pass four histories/14CLI at `fa5ad89fa`; no post-edit
-runtime claim.72 positive-campaign binaries retired1,132,992 logicalbytes. No
-Rust outputs; active shared Core cache retained. Selected evidence restores858 verified members as `mutable-byte-effects`;
-originals stay intact. No runtime guard or build active.
+Separate public tools4histories/16CLI at `72d28aae6` pass9 APIs, helper context,
+physical editing and stale refusal.60 binaries retired962,176 logicalbytes.
+No runtime guard/build active. Selected evidence packaging is active; original
+receipts remain under `/tmp/vive-mutable-windows-corrected-1113`. Root integrates,
+Tests agent retains evidence, ByteReborrow intake is read-only before selection.
+Next investigate call-local readonly loans from mutable roots without global type
+unification or writable grants. One standalone root/nonescape remains the boundary.
 
-Next freeze call-local mutable windows against existing Core frames. Preserve
-one edit root/nonescape; restore immediate parent extent on both exits without
-rolling back writes. Existing parser syntax and checked frame machinery appear
-sufficient; no Core change selected. Compiler intake is read-only, Tests agent
-finishes current retention, Root integrates and publishes. Whole-agent2x and
-broader resource/concurrency/traversal/native proof remain open.
+Core309 typed loop recipes were merged preserving history; its125root peer result
+stays separate from captured Source runtime tools. Reviewed Core lock48ee/807 is
+unchanged. Whole-agent2x, broader resources/concurrency/traversal and native proof
+remain open. Active shared Core cache remains; no Rust outputs created.
 
 ## Completed checkpoint — static byte forwarding
 

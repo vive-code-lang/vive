@@ -15,8 +15,9 @@ explicit checked provider. A distinct internal capability preserves writable
 `scalar-0-mutable-bytes` profile. Existing readonly APIs and carriers stay intact.
 No pointer, descriptor copy, allocator or new Core operation is introduced.
 
-This first connector admits one standalone whole root, scalar outcomes and
-helpers/control flow. Windows, imports, readonly reborrows, multiple roots,
+The original connector admits one standalone whole root, scalar outcomes and
+helpers/control flow. [Call-local windows](windows/README.md) are now qualified
+separately under S-LIBRARY-013. Imports, readonly reborrows, multiple roots,
 host/Words/resource/record mixtures and escaping descriptors stay deferred.
 [The contract](CONTRACT.md) defines the scope; parsing edit alone is insufficient.
 

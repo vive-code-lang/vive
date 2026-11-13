@@ -50,8 +50,9 @@ All unrelated historical refusals keep their expectations.
 
 Six Source methods pass in normal/optimized Python;82 mutable/readonly/count/
 forwarding regressions and81 units pass. Paired D136/C147 preserves Core ABI,
-source review and grammar. Public-tool histories and complete token/performance
-costs remain separate. Selected raw receipts are in
+source review and grammar. Separate public tools pass four histories/16 actual CLI calls at `72d28aae6`: all
+nine APIs, helper context, physical body edit and stale refusal. No post-edit
+runtime is claimed; complete token/performance costs remain open. Selected raw receipts are in
 `/tmp/vive-mutable-windows-corrected-1113` for the next retention batch. Stored or
 returned descriptors, readonly reborrows, multiple roots, imports and host/
 resource mixtures remain deferred; no general borrow, async or native theorem.

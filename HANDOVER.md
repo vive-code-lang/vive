@@ -51,21 +51,23 @@ qualification. Jeff independently reproduced/benchmarked CRC and its derived
 fold; read benchmarks/results/2026-11-12-derived-folds/README.md and the optimizer
 interface study for platform, scalar fallbacks, constant-data and trust limits.
 
-Current active work: whole-root mutable Bytes `e943af84f` is implemented and
-pushed. Corrected Result transport matches the existing Ok0/Err1 ABI; original
-wrong-tag controls/campaign remain disqualified and retained. Finite positive
-gate57Reference/114native behavior +24 separate native-only intervals passes;
-9Source normal/-O,73 old readonly/forwarding and81 units pass. Public tools4
-histories/14CLI at `fa5ad89fa` pass; no post-edit runtime claim. D135/C146.
-72 positive-campaign binaries removed1,132,992logicalbytes; no new Rust cache.
+Current active work: mutable-window `bf1030f1c` is implemented and pushed,
+D136/C147.45Reference/90native behavior +6 separate null/empty native observations
+pass;6Source normal/-O,82 old regressions and81 units pass. Public tools4histories/
+16CLI at `72d28aae6` pass; no post-edit runtime claim.60binaries removed962176
+logicalbytes. Whole-root evidence restores858 verified members. Window packaging
+is active, no new runs; receipts `/tmp/vive-mutable-windows-corrected-1113`.
 
-Root owns public tools/docs/publishing. Selected evidence restores858 verified `mutable-byte-effects` members, with
-prior failed/disqualified roots separate and no reruns. No runtime guard/build active. Compiler intake recommends
-call-local mutable windows using existing endpoint checks/Core frames; no new
-Core implementation appears necessary. Freeze independent nested/restoration/
-invalid-bounds/effect cases before code. Scoped vector traversal remains later,
-with explicit provider/callback authority still needed. Keep old source oracles
-and document intentional window-refusal supersession rather than hiding it.
+No runtime guard/build. Root owns docs/integration/publishing. Evidence agent
+selects existing receipts. ByteReborrow intake reads existing contracts before
+any new selection/code. One standalone root/nonescape remains; no global type
+unification or writable privilege follows from a readonly loan. Source facts,
+runtime, native-only misuse, tooling and whole-agent costs remain separate.
+
+Core309 typed recipe work merged cleanly with both histories preserved. Peer125
+root checks do not qualify our captured native tools. Core lock48ee/807 remains.
+Keep the original S03 and explicit ADOPTION, Result0/1 correction and all earlier
+failed/disqualified attempts intact. No new Core implementation selected.
 
 ## Resume procedure
 
