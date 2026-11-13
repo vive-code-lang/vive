@@ -1862,5 +1862,16 @@
       "restore_format": "evidence-cache-v1",
       "source_revision": "cb4a7e56732d4df2005bebfb3377bd20b6c844b5"
     }
+  ],
+  "full-count-byte-boundaries": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "full-count-byte-boundaries-20261113.tar.gz",
+      "bytes": 52773,
+      "directory": ".research-cache/evidence/pattern-in-scope/full-count-byte-boundaries-20261113",
+      "inventory": "docs/artifacts/inventories/full-count-byte-boundaries-20261113.json",
+      "restore_format": "evidence-cache-v1",
+      "source_revision": "97ac383f82b163f1cad8ef12127917759bf8b60e"
+    }
   ]
 }
