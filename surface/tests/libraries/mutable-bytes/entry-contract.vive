@@ -18,3 +18,4 @@ pub store(edit input:Bytes,index:Index,value:Value)->Result[Byte,Code];
 pub ordered(edit input:Bytes,a:Value,b:Value)->Result[Word,Code];
 pub later(edit input:Bytes,index:Index,value:Value,guard:Guard)->Result[Word,Code];
 pub refuse(edit input:Bytes,index:Index,value:Value)->Result[Byte,Code];
+pub fill(edit input:Bytes,count:Count,value:Value)->Result[Count,Code];

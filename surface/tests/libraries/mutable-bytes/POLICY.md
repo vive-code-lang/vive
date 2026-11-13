@@ -28,3 +28,11 @@ traps at the read payload guard after a preceding successful write.
 These examples use one whole edit root and scalar outcomes/helpers only. They
 introduce no mutable windows, implicit readonly reborrow, capture, escape,
 allocator, resource/record/host mix or transaction rollback.
+
+Separate pre-full-freeze `fill` addition: iterate original indices0..<count,
+calling store_byte(input,index,value) in order and propagating any Err unchanged.
+After all stores succeed return Ok(count). Do not preflight count against length
+or narrow value to Byte before the loop: zero count skips stores, and a later
+out-of-bounds store retains earlier successful prefix writes. Count itself must
+fit its declared domain; each provider store checks the actual byte bounds/value.
+The implementing agent authors this Source body after the full input freeze.

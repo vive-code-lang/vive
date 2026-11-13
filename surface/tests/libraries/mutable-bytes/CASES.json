@@ -1,0 +1,1095 @@
+{
+  "schema": "whole-mutable-bytes/1",
+  "status": "independent manual effect/output/API/refusal freeze before implementation and Core/runtime execution",
+  "contract": "1f510c30c",
+  "interface_provider_freeze": "58854777f",
+  "core_control_freeze": "824a27062",
+  "source_policy": "POLICY.md; implementing agent authors candidate Source after full freeze",
+  "entries": {
+    "length": {
+      "core_entry": "core_length",
+      "scalar_inputs": [],
+      "success_domain": "Count",
+      "source_result": [
+        "Result",
+        "Count",
+        "Code"
+      ],
+      "word_outputs": [
+        "tag",
+        "payload"
+      ]
+    },
+    "load": {
+      "core_entry": "core_load",
+      "scalar_inputs": [
+        [
+          "index",
+          "Index"
+        ]
+      ],
+      "success_domain": "Byte",
+      "source_result": [
+        "Result",
+        "Byte",
+        "Code"
+      ],
+      "word_outputs": [
+        "tag",
+        "payload"
+      ]
+    },
+    "store": {
+      "core_entry": "core_store",
+      "scalar_inputs": [
+        [
+          "index",
+          "Index"
+        ],
+        [
+          "value",
+          "Value"
+        ]
+      ],
+      "success_domain": "Byte",
+      "source_result": [
+        "Result",
+        "Byte",
+        "Code"
+      ],
+      "word_outputs": [
+        "tag",
+        "payload"
+      ]
+    },
+    "ordered": {
+      "core_entry": "core_ordered",
+      "scalar_inputs": [
+        [
+          "a",
+          "Value"
+        ],
+        [
+          "b",
+          "Value"
+        ]
+      ],
+      "success_domain": "Word",
+      "source_result": [
+        "Result",
+        "Word",
+        "Code"
+      ],
+      "word_outputs": [
+        "tag",
+        "payload"
+      ]
+    },
+    "later": {
+      "core_entry": "core_later",
+      "scalar_inputs": [
+        [
+          "index",
+          "Index"
+        ],
+        [
+          "value",
+          "Value"
+        ],
+        [
+          "guard",
+          "Guard"
+        ]
+      ],
+      "success_domain": "Word",
+      "source_result": [
+        "Result",
+        "Word",
+        "Code"
+      ],
+      "word_outputs": [
+        "tag",
+        "payload"
+      ]
+    },
+    "refuse": {
+      "core_entry": "core_refuse",
+      "scalar_inputs": [
+        [
+          "index",
+          "Index"
+        ],
+        [
+          "value",
+          "Value"
+        ]
+      ],
+      "success_domain": "Byte",
+      "source_result": [
+        "Result",
+        "Byte",
+        "Code"
+      ],
+      "word_outputs": [
+        "tag",
+        "payload"
+      ]
+    },
+    "fill": {
+      "core_entry": "core_fill",
+      "scalar_inputs": [
+        [
+          "count",
+          "Count"
+        ],
+        [
+          "value",
+          "Value"
+        ]
+      ],
+      "success_domain": "Count",
+      "source_result": [
+        "Result",
+        "Count",
+        "Code"
+      ],
+      "word_outputs": [
+        "tag",
+        "payload"
+      ]
+    }
+  },
+  "api_literals": {
+    "length": {
+      "profile": "scalar-0-mutable-bytes",
+      "module": "mutable_probe",
+      "domains": {
+        "Code": [
+          0,
+          31
+        ],
+        "Count": [
+          0,
+          4294967295
+        ]
+      },
+      "functions": {
+        "length": {
+          "parameters": [
+            [
+              "input",
+              "Bytes"
+            ]
+          ],
+          "result": {
+            "Result": [
+              "Count",
+              "Code"
+            ]
+          },
+          "access": {
+            "input": "edit"
+          }
+        }
+      },
+      "fingerprint": "dc376059a699905b536c52f9b952ba689138b46bced9bb6e005cde707b1f7afa"
+    },
+    "load": {
+      "profile": "scalar-0-mutable-bytes",
+      "module": "mutable_probe",
+      "domains": {
+        "Byte": [
+          0,
+          255
+        ],
+        "Code": [
+          0,
+          31
+        ],
+        "Index": [
+          0,
+          4294967295
+        ]
+      },
+      "functions": {
+        "load": {
+          "parameters": [
+            [
+              "input",
+              "Bytes"
+            ],
+            [
+              "index",
+              "Index"
+            ]
+          ],
+          "result": {
+            "Result": [
+              "Byte",
+              "Code"
+            ]
+          },
+          "access": {
+            "input": "edit"
+          }
+        }
+      },
+      "fingerprint": "dfd114abb22c90fb4cde0765fbfd89dc087baf78614db10676318951d0f5db78"
+    },
+    "store": {
+      "profile": "scalar-0-mutable-bytes",
+      "module": "mutable_probe",
+      "domains": {
+        "Byte": [
+          0,
+          255
+        ],
+        "Code": [
+          0,
+          31
+        ],
+        "Index": [
+          0,
+          4294967295
+        ],
+        "Value": [
+          0,
+          511
+        ]
+      },
+      "functions": {
+        "store": {
+          "parameters": [
+            [
+              "input",
+              "Bytes"
+            ],
+            [
+              "index",
+              "Index"
+            ],
+            [
+              "value",
+              "Value"
+            ]
+          ],
+          "result": {
+            "Result": [
+              "Byte",
+              "Code"
+            ]
+          },
+          "access": {
+            "input": "edit"
+          }
+        }
+      },
+      "fingerprint": "3608c165e8a1e6c65beb151cd7c999852facea58b5f05883b6864fde5bd156c6"
+    },
+    "ordered": {
+      "profile": "scalar-0-mutable-bytes",
+      "module": "mutable_probe",
+      "domains": {
+        "Code": [
+          0,
+          31
+        ],
+        "Value": [
+          0,
+          511
+        ],
+        "Word": [
+          0,
+          65535
+        ]
+      },
+      "functions": {
+        "ordered": {
+          "parameters": [
+            [
+              "input",
+              "Bytes"
+            ],
+            [
+              "a",
+              "Value"
+            ],
+            [
+              "b",
+              "Value"
+            ]
+          ],
+          "result": {
+            "Result": [
+              "Word",
+              "Code"
+            ]
+          },
+          "access": {
+            "input": "edit"
+          }
+        }
+      },
+      "fingerprint": "5564bbde37600e37eec8aef9f2a2ad85ed6f10392ac2f5b946d73bafea3954c8"
+    },
+    "later": {
+      "profile": "scalar-0-mutable-bytes",
+      "module": "mutable_probe",
+      "domains": {
+        "Code": [
+          0,
+          31
+        ],
+        "Guard": [
+          0,
+          15
+        ],
+        "Index": [
+          0,
+          4294967295
+        ],
+        "Value": [
+          0,
+          511
+        ],
+        "Word": [
+          0,
+          65535
+        ]
+      },
+      "functions": {
+        "later": {
+          "parameters": [
+            [
+              "input",
+              "Bytes"
+            ],
+            [
+              "index",
+              "Index"
+            ],
+            [
+              "value",
+              "Value"
+            ],
+            [
+              "guard",
+              "Guard"
+            ]
+          ],
+          "result": {
+            "Result": [
+              "Word",
+              "Code"
+            ]
+          },
+          "access": {
+            "input": "edit"
+          }
+        }
+      },
+      "fingerprint": "ff041d419dfbf2d0e6af9591a37ee2135e0e47b1c117c0e1b5f87297b314f006"
+    },
+    "refuse": {
+      "profile": "scalar-0-mutable-bytes",
+      "module": "mutable_probe",
+      "domains": {
+        "Byte": [
+          0,
+          255
+        ],
+        "Code": [
+          0,
+          31
+        ],
+        "Index": [
+          0,
+          4294967295
+        ],
+        "Value": [
+          0,
+          511
+        ]
+      },
+      "functions": {
+        "refuse": {
+          "parameters": [
+            [
+              "input",
+              "Bytes"
+            ],
+            [
+              "index",
+              "Index"
+            ],
+            [
+              "value",
+              "Value"
+            ]
+          ],
+          "result": {
+            "Result": [
+              "Byte",
+              "Code"
+            ]
+          },
+          "access": {
+            "input": "edit"
+          }
+        }
+      },
+      "fingerprint": "b591a5f9e6111688639f5164147672902ea0b461a3b0b887d2ac0ee45a6cd57d"
+    },
+    "fill": {
+      "profile": "scalar-0-mutable-bytes",
+      "module": "mutable_probe",
+      "domains": {
+        "Code": [
+          0,
+          31
+        ],
+        "Count": [
+          0,
+          4294967295
+        ],
+        "Value": [
+          0,
+          511
+        ]
+      },
+      "functions": {
+        "fill": {
+          "parameters": [
+            [
+              "input",
+              "Bytes"
+            ],
+            [
+              "count",
+              "Count"
+            ],
+            [
+              "value",
+              "Value"
+            ]
+          ],
+          "result": {
+            "Result": [
+              "Count",
+              "Code"
+            ]
+          },
+          "access": {
+            "input": "edit"
+          }
+        }
+      },
+      "fingerprint": "a0fe03432593b1105a7461d90b000f453605f6997775b586e1fa618a31bf0ed8"
+    }
+  },
+  "original_rows": [
+    {
+      "id": "M01-empty-length",
+      "entry": "length",
+      "core_entry": "core_length",
+      "provider": "provider.vive",
+      "original_hex": "",
+      "inputs": [],
+      "expected": {
+        "status": "ok",
+        "reply": "Ok",
+        "value": 0
+      },
+      "expected_words": [
+        1,
+        0
+      ],
+      "final_hex": "",
+      "reason": "empty descriptor length succeeds; no invented failure"
+    },
+    {
+      "id": "M02-single-high-byte-load",
+      "entry": "load",
+      "core_entry": "core_load",
+      "provider": "provider.vive",
+      "original_hex": "80",
+      "inputs": [
+        0
+      ],
+      "expected": {
+        "status": "ok",
+        "reply": "Ok",
+        "value": 128
+      },
+      "expected_words": [
+        1,
+        128
+      ],
+      "final_hex": "80",
+      "reason": "unsigned high byte unchanged"
+    },
+    {
+      "id": "M03-load-OOB",
+      "entry": "load",
+      "core_entry": "core_load",
+      "provider": "provider.vive",
+      "original_hex": "001122",
+      "inputs": [
+        3
+      ],
+      "expected": {
+        "status": "ok",
+        "reply": "Err",
+        "value": 11
+      },
+      "expected_words": [
+        0,
+        11
+      ],
+      "final_hex": "001122",
+      "reason": "actual provider Err11, no mutation"
+    },
+    {
+      "id": "M04-single-store-255",
+      "entry": "store",
+      "core_entry": "core_store",
+      "provider": "provider.vive",
+      "original_hex": "00",
+      "inputs": [
+        0,
+        255
+      ],
+      "expected": {
+        "status": "ok",
+        "reply": "Ok",
+        "value": 255
+      },
+      "expected_words": [
+        1,
+        255
+      ],
+      "final_hex": "ff",
+      "reason": "max byte success"
+    },
+    {
+      "id": "M05-asymmetric-index-store",
+      "entry": "store",
+      "core_entry": "core_store",
+      "provider": "provider.vive",
+      "original_hex": "001122",
+      "inputs": [
+        1,
+        127
+      ],
+      "expected": {
+        "status": "ok",
+        "reply": "Ok",
+        "value": 127
+      },
+      "expected_words": [
+        1,
+        127
+      ],
+      "final_hex": "007f22",
+      "reason": "original index1 only"
+    },
+    {
+      "id": "M06-store-index-OOB",
+      "entry": "store",
+      "core_entry": "core_store",
+      "provider": "provider.vive",
+      "original_hex": "001122",
+      "inputs": [
+        3,
+        9
+      ],
+      "expected": {
+        "status": "ok",
+        "reply": "Err",
+        "value": 7
+      },
+      "expected_words": [
+        0,
+        7
+      ],
+      "final_hex": "001122",
+      "reason": "checked store refuses before write"
+    },
+    {
+      "id": "M07-store-value-OOB",
+      "entry": "store",
+      "core_entry": "core_store",
+      "provider": "provider.vive",
+      "original_hex": "001122",
+      "inputs": [
+        1,
+        256
+      ],
+      "expected": {
+        "status": "ok",
+        "reply": "Err",
+        "value": 7
+      },
+      "expected_words": [
+        0,
+        7
+      ],
+      "final_hex": "001122",
+      "reason": "Value256 is valid Source Value but not byte; provider refuses before write"
+    },
+    {
+      "id": "M08-nested-write-order",
+      "entry": "ordered",
+      "core_entry": "core_ordered",
+      "provider": "provider.vive",
+      "original_hex": "00cc",
+      "inputs": [
+        5,
+        7
+      ],
+      "expected": {
+        "status": "ok",
+        "reply": "Ok",
+        "value": 507
+      },
+      "expected_words": [
+        1,
+        507
+      ],
+      "final_hex": "07cc",
+      "reason": "left*100+right; final byte discriminates left-to-right effects"
+    },
+    {
+      "id": "M09-first-write-refuses",
+      "entry": "ordered",
+      "core_entry": "core_ordered",
+      "provider": "provider.vive",
+      "original_hex": "00cc",
+      "inputs": [
+        256,
+        7
+      ],
+      "expected": {
+        "status": "ok",
+        "reply": "Err",
+        "value": 7
+      },
+      "expected_words": [
+        0,
+        7
+      ],
+      "final_hex": "00cc",
+      "reason": "first refusal skips second write"
+    },
+    {
+      "id": "M10-second-write-refuses",
+      "entry": "ordered",
+      "core_entry": "core_ordered",
+      "provider": "provider.vive",
+      "original_hex": "00cc",
+      "inputs": [
+        5,
+        256
+      ],
+      "expected": {
+        "status": "ok",
+        "reply": "Err",
+        "value": 7
+      },
+      "expected_words": [
+        0,
+        7
+      ],
+      "final_hex": "05cc",
+      "reason": "earlier success retained after later ordinary Err"
+    },
+    {
+      "id": "M11-write-then-Err19",
+      "entry": "refuse",
+      "core_entry": "core_refuse",
+      "provider": "provider.vive",
+      "original_hex": "aa10",
+      "inputs": [
+        0,
+        9
+      ],
+      "expected": {
+        "status": "ok",
+        "reply": "Err",
+        "value": 19
+      },
+      "expected_words": [
+        0,
+        19
+      ],
+      "final_hex": "0910",
+      "reason": "write persists; exact provider error payload19"
+    },
+    {
+      "id": "M12-write-then-Err0",
+      "entry": "refuse",
+      "core_entry": "core_refuse",
+      "provider": "providers/refuse-zero.vive",
+      "original_hex": "aa10",
+      "inputs": [
+        0,
+        9
+      ],
+      "expected": {
+        "status": "ok",
+        "reply": "Err",
+        "value": 0
+      },
+      "expected_words": [
+        0,
+        0
+      ],
+      "final_hex": "0910",
+      "reason": "ordinary Err0 is not successful byte0"
+    },
+    {
+      "id": "M13-write-read-later-success",
+      "entry": "later",
+      "core_entry": "core_later",
+      "provider": "provider.vive",
+      "original_hex": "0011",
+      "inputs": [
+        1,
+        9,
+        3
+      ],
+      "expected": {
+        "status": "ok",
+        "reply": "Ok",
+        "value": 912
+      },
+      "expected_words": [
+        1,
+        912
+      ],
+      "final_hex": "0009",
+      "reason": "9*100+9+3"
+    },
+    {
+      "id": "M14-write-before-later-Source-trap",
+      "entry": "later",
+      "core_entry": "core_later",
+      "provider": "provider.vive",
+      "original_hex": "0011",
+      "inputs": [
+        1,
+        9,
+        8
+      ],
+      "expected": {
+        "status": "trap"
+      },
+      "expected_words": [],
+      "final_hex": "0009",
+      "reason": "Guard8 allowed at entry, fails Small0..7 after store+read; output unpublished"
+    },
+    {
+      "id": "M15-invalid-successful-read",
+      "entry": "load",
+      "core_entry": "core_load",
+      "provider": "providers/invalid-read.vive",
+      "original_hex": "42",
+      "inputs": [
+        0
+      ],
+      "expected": {
+        "status": "trap"
+      },
+      "expected_words": [],
+      "final_hex": "42",
+      "reason": "provider success256 fails Byte domain guard"
+    },
+    {
+      "id": "M16-write-before-invalid-read-payload",
+      "entry": "later",
+      "core_entry": "core_later",
+      "provider": "providers/invalid-read.vive",
+      "original_hex": "0011",
+      "inputs": [
+        1,
+        9,
+        3
+      ],
+      "expected": {
+        "status": "trap"
+      },
+      "expected_words": [],
+      "final_hex": "0009",
+      "reason": "preceding write persists when read success payload256 traps"
+    }
+  ],
+  "additive_fill_rows": [
+    {
+      "id": "F01-zero-count-skips-store",
+      "entry": "fill",
+      "core_entry": "core_fill",
+      "provider": "provider.vive",
+      "original_hex": "aabb",
+      "inputs": [
+        0,
+        256
+      ],
+      "expected": {
+        "status": "ok",
+        "reply": "Ok",
+        "value": 0
+      },
+      "expected_words": [
+        1,
+        0
+      ],
+      "final_hex": "aabb",
+      "reason": "Value256 valid Source argument, zero loop never performs byte-value check"
+    },
+    {
+      "id": "F02-partial-successful-fill",
+      "entry": "fill",
+      "core_entry": "core_fill",
+      "provider": "provider.vive",
+      "original_hex": "00112233",
+      "inputs": [
+        2,
+        170
+      ],
+      "expected": {
+        "status": "ok",
+        "reply": "Ok",
+        "value": 2
+      },
+      "expected_words": [
+        1,
+        2
+      ],
+      "final_hex": "aaaa2233",
+      "reason": "two original prefix indices only"
+    },
+    {
+      "id": "F03-OOB-fill-retains-prefix",
+      "entry": "fill",
+      "core_entry": "core_fill",
+      "provider": "provider.vive",
+      "original_hex": "0011",
+      "inputs": [
+        3,
+        9
+      ],
+      "expected": {
+        "status": "ok",
+        "reply": "Err",
+        "value": 7
+      },
+      "expected_words": [
+        0,
+        7
+      ],
+      "final_hex": "0909",
+      "reason": "third store refuses; two earlier writes remain, no transactional preflight"
+    }
+  ],
+  "history_counts": {
+    "original": 16,
+    "preimplementation_additive_fill": 3,
+    "native_only": 4
+  },
+  "source_refusals": [
+    {
+      "id": "S01-readonly-root-to-edit-prototype",
+      "files": {
+        "source.vive": "module rejected; pub domain Byte=0..255; pub domain Code=0..31; pub domain Index=0..4294967295; pub domain Value=0..511;store_byte(edit input:Bytes,index:Index,value:Value)->Result[Byte,Code];pub run(view input:Bytes)->Result[Byte,Code]{return store_byte(input,0,1);}"
+      },
+      "proposed_code": "S_VIEW"
+    },
+    {
+      "id": "S02-readonly-prototype-cannot-bind-mutbytes",
+      "files": {
+        "source.vive": "module rejected; pub domain Byte=0..255; pub domain Code=0..31; pub domain Index=0..4294967295; pub domain Value=0..511;store_byte(view input:Bytes,index:Index,value:Value)->Result[Byte,Code];pub run(view input:Bytes)->Result[Byte,Code]{return store_byte(input,0,1);}"
+      },
+      "proposed_code": "S_LIBRARY"
+    },
+    {
+      "id": "S03-mutable-window",
+      "files": {
+        "source.vive": "module rejected; pub domain Byte=0..255; pub domain Code=0..31; pub domain Index=0..4294967295; pub domain Value=0..511;load_byte(edit input:Bytes,index:Index)->Result[Byte,Code];pub run(edit input:Bytes)->Result[Byte,Code]{return load_byte(input[0..1],0);}"
+      },
+      "proposed_code": "S_VIEW"
+    },
+    {
+      "id": "S04-two-mutable-roots",
+      "files": {
+        "source.vive": "module rejected; pub domain Byte=0..255; pub domain Code=0..31; pub domain Index=0..4294967295; pub domain Value=0..511;pub run(edit left:Bytes,edit right:Bytes)->Bool{return true;}"
+      },
+      "proposed_code": "S_VIEW"
+    },
+    {
+      "id": "S05-mixed-roots",
+      "files": {
+        "source.vive": "module rejected; pub domain Byte=0..255; pub domain Code=0..31; pub domain Index=0..4294967295; pub domain Value=0..511;pub run(edit left:Bytes,view right:Bytes)->Bool{return true;}"
+      },
+      "proposed_code": "S_VIEW"
+    },
+    {
+      "id": "S06-local-descriptor-copy",
+      "files": {
+        "source.vive": "module rejected; pub domain Byte=0..255; pub domain Code=0..31; pub domain Index=0..4294967295; pub domain Value=0..511;pub run(edit input:Bytes)->Bool{saved:=input;return true;}"
+      },
+      "proposed_code": "S_VIEW"
+    },
+    {
+      "id": "S07-return-descriptor",
+      "files": {
+        "source.vive": "module rejected; pub domain Byte=0..255; pub domain Code=0..31; pub domain Index=0..4294967295; pub domain Value=0..511;pub run(edit input:Bytes)->Bytes{return input;}"
+      },
+      "proposed_code": "S_VIEW"
+    },
+    {
+      "id": "S08-rebind-root",
+      "files": {
+        "source.vive": "module rejected; pub domain Byte=0..255; pub domain Code=0..31; pub domain Index=0..4294967295; pub domain Value=0..511;pub run(edit input:Bytes)->Bool{input=input;return true;}"
+      },
+      "proposed_code": "S_VIEW"
+    },
+    {
+      "id": "S10-unused-host",
+      "files": {
+        "source.vive": "module rejected; pub domain Byte=0..255; pub domain Code=0..31; pub domain Index=0..4294967295; pub domain Value=0..511;pub run(edit input:Bytes)->Bool{return true;} unused(view row:host Row)->Bool{return true;}"
+      },
+      "proposed_code": "S_VIEW"
+    },
+    {
+      "id": "S11-unused-Words",
+      "files": {
+        "source.vive": "module rejected; pub domain Byte=0..255; pub domain Code=0..31; pub domain Index=0..4294967295; pub domain Value=0..511;pub run(edit input:Bytes)->Bool{return true;} unused(view words:Words)->Bool{return true;}"
+      },
+      "proposed_code": "S_VIEW"
+    },
+    {
+      "id": "S12-closed-resource-mixture",
+      "files": {
+        "source.vive": "module rejected; pub domain Byte=0..255; pub domain Code=0..31; pub domain Index=0..4294967295; pub domain Value=0..511;domain Done=0..0;resource Spare using close;close(take owner:Spare)->Done;pub run(edit input:Bytes)->Bool{return true;}"
+      },
+      "proposed_code": "S_VIEW"
+    },
+    {
+      "id": "S13-record-mixture",
+      "files": {
+        "source.vive": "module rejected; pub domain Byte=0..255; pub domain Code=0..31; pub domain Index=0..4294967295; pub domain Value=0..511;record Pair{value:Byte;}pub run(edit input:Bytes)->Bool{return true;}"
+      },
+      "proposed_code": "S_VIEW"
+    },
+    {
+      "id": "S14-unused-readonly-root",
+      "files": {
+        "source.vive": "module rejected; pub domain Byte=0..255; pub domain Code=0..31; pub domain Index=0..4294967295; pub domain Value=0..511;pub run(edit input:Bytes)->Bool{return true;} unused(view input:Bytes)->Bool{return true;}"
+      },
+      "proposed_code": "S_VIEW"
+    },
+    {
+      "id": "S09-import-graph",
+      "files": {
+        "source.vive": "module rejected; import other as unused;pub run(edit input:Bytes)->Bool{return true;}",
+        "other.vive": "module other;pub domain N=0..1;"
+      },
+      "proposed_code": "S_VIEW"
+    }
+  ],
+  "provider_refusals": [
+    {
+      "id": "P01-readonly-carrier",
+      "mutate": "input.ty.kind=bytes",
+      "proposed_code": "S_LIBRARY"
+    },
+    {
+      "id": "P02-not-retained-ok",
+      "mutate": "input.ok=false",
+      "proposed_code": "S_LIBRARY"
+    },
+    {
+      "id": "P03-not-retained-err",
+      "mutate": "input.err=false",
+      "proposed_code": "S_LIBRARY"
+    },
+    {
+      "id": "P04-vacant-entry",
+      "mutate": "input.entry=false",
+      "proposed_code": "S_LIBRARY"
+    },
+    {
+      "id": "P05-word-carrier",
+      "mutate": "input.ty.kind=word",
+      "proposed_code": "S_LIBRARY"
+    },
+    {
+      "id": "P06-generic-formal",
+      "mutate": "params=[T]",
+      "proposed_code": "S_LIBRARY"
+    }
+  ],
+  "raw_profile": {
+    "proposed_code": "S_UNSUPPORTED",
+    "meaning": "CONTROL/internal flags grant no mutable capability; actual earlier priority retained if reviewed"
+  },
+  "scalar_Bytes_control": {
+    "source": "module ordinary;pub domain Bytes=0..9;pub identity(n:Bytes)->Bytes{return n;}",
+    "profile": "scalar-0",
+    "physical_carrier": "word, no mutbytes"
+  },
+  "native_only": [
+    {
+      "id": "N01-nonempty-input-result-overlap",
+      "entry": "store",
+      "input_hex": "1122334455667788",
+      "inputs": [
+        0,
+        9
+      ],
+      "layout": "aligned input array; tag pointer aliases its start, payload separate",
+      "expected": "outer false before provider effects; entire backing and external output retain original bytes; do not invent aliased tag sentinel"
+    },
+    {
+      "id": "N02-result-result-overlap",
+      "entry": "store",
+      "input_hex": "1122",
+      "inputs": [
+        0,
+        9
+      ],
+      "layout": "both output pointers alias same aligned external word",
+      "expected": "outer false before effects; input and one output word unchanged"
+    },
+    {
+      "id": "N03-empty-view-shares-result-address",
+      "entry": "length",
+      "input_hex": "",
+      "inputs": [],
+      "layout": "zero length input pointer equals valid tag output address; payload distinct",
+      "expected": "outer true words[1,0]; no logical input byte extent; Core VC013 permits empty view sharing result storage"
+    },
+    {
+      "id": "N04-empty-null-view",
+      "entry": "length",
+      "input_hex": "",
+      "inputs": [],
+      "layout": "input NULL with length0; aligned distinct output words",
+      "expected": "outer true words[1,0]; empty descriptor needs no backing"
+    }
+  ],
+  "native_boundary": "Core SPEC VC013: representable direct ranges and outputs; writable byte pointer ABI reviewed from actual export, never presumed from readonly signature",
+  "output_activity": {
+    "outer_success": "publish exact tag/payload; ordinary Err including0 is outer success",
+    "outer_trap": "publish no outputs; use real distinct output sentinels987654321/987654320 where not aliased",
+    "input_effects": "observe actual final mutable bytes on every outcome; no rollback/unchanged-memory shortcut"
+  },
+  "runtime_control_variants": "For each row mirror controls.vive with provider.vive bytes selected from row.provider; never rewrite frozen provider contents or expected effects",
+  "limits": [
+    "Manual finite cases, not target-derived; no Source implementation or Core execution by oracle author before freeze",
+    "Original16 and separate preimplementation fill3 remain distinct; native4 physical cases not Source behavior",
+    "No mutable windows/imports/mixed readonly roots/resources/records/Words/host/escape/rebind or implicit readonly reborrow",
+    "Captured Core tools only; no automatic build/refresh path permitted for baseline",
+    "No native theorem, physical instruction-count, performance, binary-size or whole-agent token claim"
+  ]
+}

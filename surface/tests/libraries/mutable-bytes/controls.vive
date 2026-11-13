@@ -151,3 +151,35 @@ bad_store:
 trap:
   return err
 end
+
+# A separate additive loop control, without transactional length preflight.
+proc core_fill in input:mutbytes val count:word val value:word tag?:word payload?:word ok input count value tag payload err input count value
+  locals index:word result:word
+  le count 4294967295 else trap
+  le value 511 else trap
+  set index 0
+loop:
+  lt index count else done
+  call store_byte input index value result else refused
+  le result 255 else bad_result
+  drop result
+  add index index 1
+  jump loop
+done:
+  drop index
+  set tag 1
+  set payload count
+  return ok
+refused:
+  drop index
+  le result 31 else bad_result_only
+  set tag 0
+  move payload result
+  return ok
+bad_result:
+  drop index
+bad_result_only:
+  drop result
+trap:
+  return err
+end
