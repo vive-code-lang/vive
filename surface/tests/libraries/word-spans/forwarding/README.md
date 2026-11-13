@@ -46,5 +46,7 @@ compatibility control matches isolated pre-feature admission and its manual API.
 
 Core lowering, word/span ABI and reviewed lock are unchanged. Ordinary alias
 selection adds no general lifetime/Fault/native theorem, deployment-size,
-performance or whole-agent efficiency result. Normal tool/edit histories and
-durable evidence remain separate checkpoints.
+performance or whole-agent efficiency result. [Normal tools](tools/README.md) pass five histories/23CLI calls on the first run,
+including static-editor refusal and checked explicit editing. Nineteen host-build
+requests exit0 with unchanged declaration binary; no program/post-edit runtime.
+Durable evidence remains the next checkpoint.

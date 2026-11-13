@@ -1,0 +1,280 @@
+{
+  "schema": "whole-root-Words-forwarding-normal-tools/1",
+  "classification": "post-implementation bounded normal tool histories; separate from runtime and cost claims",
+  "producer_base": "c0c5e5dc3",
+  "api_freeze": "30c4e245e",
+  "api_literals": "../APIS.json",
+  "entry": "at_one",
+  "main_entries": [
+    "at_index",
+    "at_one",
+    "reordered",
+    "yes",
+    "no"
+  ],
+  "contexts": {
+    "at_index": {
+      "declaration": "pub at_index = lib.read_helper();",
+      "bound_literals": [],
+      "parameters": [
+        [
+          "words",
+          "Words",
+          "view"
+        ],
+        [
+          "index",
+          "word_forward_library.Index"
+        ]
+      ],
+      "result": "word_forward_library.Read",
+      "functions": [
+        "at_index",
+        "word_forward_library.read_helper",
+        "word_forward_library.read_at"
+      ]
+    },
+    "at_one": {
+      "declaration": "pub at_one = lib.read_helper(index:1);",
+      "bound_literals": [
+        [
+          "index",
+          1
+        ]
+      ],
+      "parameters": [
+        [
+          "words",
+          "Words",
+          "view"
+        ]
+      ],
+      "result": "word_forward_library.Read",
+      "functions": [
+        "at_one",
+        "word_forward_library.read_helper",
+        "word_forward_library.read_at"
+      ]
+    },
+    "reordered": {
+      "declaration": "pub reordered = lib.read_order();",
+      "bound_literals": [],
+      "parameters": [
+        [
+          "index",
+          "word_forward_library.Index"
+        ],
+        [
+          "words",
+          "Words",
+          "view"
+        ]
+      ],
+      "result": "word_forward_library.Read",
+      "functions": [
+        "reordered",
+        "word_forward_library.read_order",
+        "word_forward_library.read_helper",
+        "word_forward_library.read_at"
+      ]
+    },
+    "yes": {
+      "declaration": "pub yes = lib.flag(enabled:true);",
+      "bound_literals": [
+        [
+          "enabled",
+          true
+        ]
+      ],
+      "parameters": [
+        [
+          "words",
+          "Words",
+          "view"
+        ]
+      ],
+      "result": "Bool",
+      "functions": [
+        "yes",
+        "word_forward_library.flag"
+      ]
+    },
+    "no": {
+      "declaration": "pub no = lib.flag(enabled:false);",
+      "bound_literals": [
+        [
+          "enabled",
+          false
+        ]
+      ],
+      "parameters": [
+        [
+          "words",
+          "Words",
+          "view"
+        ]
+      ],
+      "result": "Bool",
+      "functions": [
+        "no",
+        "word_forward_library.flag"
+      ]
+    }
+  },
+  "control_contexts": {
+    "source_only": {
+      "declaration": "pub run = lib.flag(enabled:false);",
+      "bound_literals": [
+        [
+          "enabled",
+          false
+        ]
+      ],
+      "parameters": [
+        [
+          "words",
+          "Words",
+          "view"
+        ]
+      ],
+      "result": "Bool",
+      "functions": [
+        "run",
+        "word_forward_flags.flag"
+      ],
+      "profile": "scalar-0-readonly-words"
+    },
+    "nominal": {
+      "declaration": "pub run = lib.identity();",
+      "bound_literals": [],
+      "parameters": [
+        [
+          "value",
+          "word_forward_units.Words"
+        ]
+      ],
+      "result": "word_forward_units.Words",
+      "functions": [
+        "run",
+        "word_forward_units.identity"
+      ],
+      "profile": "scalar-0"
+    }
+  },
+  "dependency_parameters": {
+    "word_forward_library.read_helper": [
+      [
+        "words",
+        "Words",
+        "view"
+      ],
+      [
+        "index",
+        "word_forward_library.Index"
+      ]
+    ],
+    "word_forward_library.read_order": [
+      [
+        "index",
+        "word_forward_library.Index"
+      ],
+      [
+        "words",
+        "Words",
+        "view"
+      ]
+    ],
+    "word_forward_library.read_at": [
+      [
+        "words",
+        "Words",
+        "view"
+      ],
+      [
+        "index",
+        "word_forward_library.Index"
+      ]
+    ],
+    "word_forward_library.flag": [
+      [
+        "words",
+        "Words",
+        "view"
+      ],
+      [
+        "enabled",
+        "Bool"
+      ]
+    ],
+    "word_forward_flags.flag": [
+      [
+        "words",
+        "Words",
+        "view"
+      ],
+      [
+        "enabled",
+        "Bool"
+      ]
+    ],
+    "word_forward_units.identity": [
+      [
+        "value",
+        "word_forward_units.Words"
+      ]
+    ]
+  },
+  "explicit": {
+    "original_body": "{ return lib.read_helper(words,1); }",
+    "replacement_body": "{ return Err(); }",
+    "inspected_context_functions": [
+      "at_one",
+      "word_forward_library.read_helper"
+    ],
+    "edited_context_functions": [
+      "at_one"
+    ],
+    "unchanged": [
+      "word_forward_library.vive",
+      "provider.vive"
+    ],
+    "revision_scope": "surface-source-graph-and-core-provider-closure"
+  },
+  "static": {
+    "inspect_exit": 2,
+    "apply_exit": 2,
+    "code": "E_ENTRY",
+    "attempted_body": "{ return lib.read_helper(words,1); }"
+  },
+  "events": [
+    {
+      "id": "T01-check-seven-APIs",
+      "cli_calls": 8,
+      "expected": "normal main check plus five main/providerfree/nominal APIs exactly match all seven frozen selected contracts; no mutation"
+    },
+    {
+      "id": "T02-seven-authored-alias-contexts",
+      "cli_calls": 7,
+      "expected": "original static declarations, numeric/Bool literal bindings, exact canonical Words/view or nominal scalar parameters and target order, selected complete dependency closures; no mutation"
+    },
+    {
+      "id": "T03-static-no-block-editor",
+      "cli_calls": 2,
+      "expected": "at_one inspect/apply both E_ENTRY with no mutation"
+    },
+    {
+      "id": "T04-explicit-checked-body-edit",
+      "cli_calls": 5,
+      "expected": "explicit at_one exact API, fresh provider-bound inspect, one checked body edit, unchanged API/library/provider and fresh contracted dependency context"
+    },
+    {
+      "id": "T05-explicit-stale-refusal",
+      "cli_calls": 1,
+      "expected": "original explicit inspected revision gives E_STALE; files unchanged",
+      "exit": 2,
+      "code": "E_STALE"
+    }
+  ],
+  "cli_calls": 23,
+  "limits": "Dedicated temporary copies only. No Reference/native program execution, program build, Core baseline rerun, post-edit runtime or whole-agent cost claim. Compiled declaration queries may request lake build declarations; a private transparent Lake shim retains actual host-build argv/status/stdout/stderr. Selected dependency context is transitive; inspect --context is root plus direct callee signatures."
+}

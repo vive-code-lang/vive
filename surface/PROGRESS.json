@@ -606,12 +606,12 @@
       "Broader resource/concurrency/host/native and complete deployment guarantees remain separate gates.",
       "Normal public promotion must use owned Git per-body/interface observations, preserving exact-byte association and selected Git/runtime trust; no custom normal identity algorithm."
     ],
-    "status": "Whole-root aliases pass final runtime,9Source methods and pairedD143/C154; ready to publish",
-    "published_checkpoint": "f3b8305052ae1a273e4941077028b6c83db3aa6d",
+    "status": "Words aliases published; normal5histories23CLI pass; final evidence awaiting remote verification",
+    "published_checkpoint": "c0c5e5dc3b5baf6c13b50b452620d2cac144349b",
     "summary": "Readonly helper frames preserve nested windows, argument order, parent reuse and copyable output widths without new Core operations.",
     "next_design": "surface/PLAN.md",
-    "next": "Commit/push alias implementation with specs/tests, then qualify normal static context/explicit editing and durable evidence.",
-    "qualified_code_checkpoint": "f3b830505",
+    "next": "Publish tool histories, verify immutable evidence download/restore, refresh D143 local docs, then continue remaining S2/S5 plan.",
+    "qualified_code_checkpoint": "c0c5e5dc3",
     "public_inspection_signature_context": {
       "command": "./surface/vive edit inspect FILE --entry NAME --core-library PROVIDER --context",
       "status": "implemented-signature-context-only",
@@ -1822,7 +1822,20 @@
       },
       "failures": "zero-command wrong-SHA first invocation; pre-repair19Ref/37native interrupted130; two genuine original alias-map bypasses repaired, one shared-Node test mutation corrected; original/additive controls separated",
       "compatibility": "Additive scalar alias/explicit pair with unused Words helper and exact manual API; isolated pre-featuref3 frontend admits it. Not part of original7APIs or8/75diagnostic cohort.",
-      "qualified_runtime_base": "1f10885b5 plus captured4-file compiler change"
+      "qualified_runtime_base": "1f10885b5 plus captured4-file compiler change",
+      "implementation_revision": "c0c5e5dc3",
+      "public_tools": {
+        "head": "c0c5e5dc3",
+        "histories": 5,
+        "cli_commands": 23,
+        "first_failure": null,
+        "expected_E_ENTRY": 2,
+        "expected_E_STALE": 1,
+        "declaration_host_build_requests": 19,
+        "host_build_exits": 0,
+        "declaration_binary_unchanged": true,
+        "post_edit_runtime": 0
+      }
     }
   },
   "history": {

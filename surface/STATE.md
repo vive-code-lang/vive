@@ -22,8 +22,9 @@ plus separate scalar compatibility pair),
 Two original empty/self alias-map bypasses were repaired; first3failures also
 include a corrected shared-Node test mutation. The stopped19Ref/37native prefix
 and wrong-SHA zero-command attempt remain separate. Final provenance is1f10885b5
-plus captured4-file compiler change. No pause or runtime guard remains. Next
-generate/check pairedD143/C154, commit/push implementation, then tools/evidence.
+plus captured4-file compiler change. No pause or runtime guard remains. PairedD143/C154 passes and implementationc0c5e5dc3 is published. Normal tools pass5histories/23CLI, including2E_ENTRY and1E_STALE refusals;
+19declaration-host build requests exit0, binary unchanged, no program/post-edit
+runtime. Separate evidence retention is awaiting remote verification; no pause.
 
 ## Completed module checkpoint
 
