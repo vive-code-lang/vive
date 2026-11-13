@@ -1,0 +1,50 @@
+{
+  "schema": "surface-size-profile-inputs/1",
+  "status": "frozen before implementation/execution",
+  "cases": [
+    {
+      "id": "sum-ten",
+      "source": "sum.vive",
+      "inputs": [
+        10
+      ],
+      "expected": {
+        "status": "ok",
+        "value": 45
+      },
+      "reason": "0+1+...+9=45 within N"
+    },
+    {
+      "id": "sum-empty",
+      "source": "sum.vive",
+      "inputs": [
+        0
+      ],
+      "expected": {
+        "status": "ok",
+        "value": 0
+      },
+      "reason": "zero trips preserves initialized zero"
+    },
+    {
+      "id": "product-trap",
+      "source": "trap.vive",
+      "inputs": [
+        4
+      ],
+      "expected": {
+        "status": "trap"
+      },
+      "reason": "input4 fits0..10; product16 does not"
+    }
+  ],
+  "modes": [
+    "0",
+    "2",
+    "s"
+  ],
+  "artifact": "complete input-specialized scalar observation executable; raw Core JSON protocol unchanged",
+  "publication": "compiler/linker failure must retain pre-existing output bytes/permissions; no published partial success",
+  "scope": "real Linux runtime first; Darwin flag selection may be mocked but never claimed native Darwin qualification",
+  "cost": "complete file sizes and dependencies retained; no object/C-text/full-app parity or universal-smaller guarantee"
+}
