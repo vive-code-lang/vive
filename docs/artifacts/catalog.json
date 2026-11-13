@@ -1723,5 +1723,15 @@
       "restore_format": "evidence-cache-v1",
       "source_revision": "dccf0f988c6506cddcba6ded5815e048455f1fed"
     }
+  ],
+  "grouped-views-linux": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "grouped-views-linux-20261113.tar.gz",
+      "bytes": 2160731,
+      "directory": ".research-cache/evidence/pattern-in-scope/grouped-views-linux-20261113",
+      "inventory": "docs/artifacts/inventories/grouped-views-linux.json",
+      "restore_format": "evidence-cache-v1"
+    }
   ]
 }

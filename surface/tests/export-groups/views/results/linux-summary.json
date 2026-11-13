@@ -1,0 +1,63 @@
+{
+  "issue": 381,
+  "implementation_revision": "62b7b96ce",
+  "frozen_inputs": "627380c30",
+  "producing_base": "ef26553f4d2dc9862e776600d718b6846a7180ac",
+  "provenance": "Working base plus captured gate/test files, not a clean-commit qualification. Captured compiler/tools bytes match published implementation.",
+  "first": {
+    "exit": 1,
+    "commands": 10,
+    "Reference": 7,
+    "native": 0,
+    "reason": "Consumer export symbols lacked required vive_ prefix"
+  },
+  "corrected": {
+    "exit": 0,
+    "commands": 74,
+    "Reference": 60,
+    "native": 120,
+    "new_manual_rows": 12,
+    "reused_crc_rows": 16,
+    "APIs": 24,
+    "scalar_plans_exact": 4
+  },
+  "cleanup": {
+    "outputs": 12,
+    "logical_bytes": 214544,
+    "allocated_bytes": 221184
+  },
+  "limits": "Finite provider-free readonly group evidence. CRC uses 16 existing lawful/window answers; old two scripted refusals not replayed. No new Core build, Rust output, timing/sharing/native-proof/whole-agent claim. Active shared Core cache retained. Saved-reader initial API shape assumption retained separately; no target replay.",
+  "schema": "grouped-views-linux-qualification/1",
+  "source_checks": {
+    "normal_methods": 21,
+    "optimized_methods": 21,
+    "normal_exit": 0,
+    "optimized_exit": 0,
+    "spec_write_exit": 0,
+    "spec_write_final_exit": 0,
+    "spec_check_exit": 0,
+    "saved_smoke": "8 groups, 24 manual APIs and 4 exact scalar-only plans; original before-product capture retained"
+  },
+  "retention": {
+    "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05",
+    "files": 335,
+    "bytes": 2160731,
+    "compressed_bytes": 471205,
+    "sha256": "d0b8241d49a6f08601ed5276b5ca245f4da43eb436f7eca062035008828a6d30",
+    "asset": "grouped-views-linux-20261113.tar.gz",
+    "tag": "evidence-2026-11-05",
+    "group": "grouped-views-linux",
+    "restore_directory": ".research-cache/evidence/pattern-in-scope/grouped-views-linux-20261113",
+    "upload_exit": 0,
+    "fresh_download_exit": 0,
+    "exact_inventory_verification_exit": 0,
+    "standard_restore_exit": 0,
+    "optimized_saved_reader_exit": 0,
+    "target_reruns": 0
+  },
+  "saved_reader_first_attempt": {
+    "exit": 1,
+    "cause": "Reader incorrectly looked for fingerprint beside api; frozen API and manifest both contain fingerprint within api.",
+    "correction": "Saved manifest-shape check only; original reader and failure note retained; no target or fixture change."
+  }
+}
