@@ -1,0 +1,71 @@
+{
+  "schema": "stdlib-little-endian-linux-retained/1",
+  "issue": 393,
+  "input_freeze": "c4278b5222ee1379107c431bfda6abd10b601500",
+  "implementation": "ecc30be6652729c3993dcdee94ccb6e2255a22fe",
+  "producing_base": "c4278b5222ee1379107c431bfda6abd10b601500 plus captured module and producer files; not a clean-commit qualification",
+  "provenance": {
+    "captured_identities": 56,
+    "implementation_match": "All 56 captured identities match implementation Git blobs, including std.le, std.be, producer, byte_tape observer, Reference harness and compiler.",
+    "tools": "Only prebuilt Core vive/nativeC digests are captured as tool hashes. Lake/GCC paths and command argv survive; no fresh newer Core build claim."
+  },
+  "invocation": "python3 surface/tests/stdlib/le/check.py /tmp/vive-stdlib-le-393-1113 --lake $VIVE_ROOT/.local/spec-tools/lean-4.19.0-linux/bin/lake --cc gcc",
+  "qualification": {
+    "actual_producer_exit": 0,
+    "saved_status": "passed",
+    "frozen_literal_vectors": 10,
+    "expanded_success_short_histories": 40,
+    "separate_boundaries": 15,
+    "total_histories": 55,
+    "Reference": 110,
+    "native_GCC_O0_O3": 220,
+    "normal_call_modes": [
+      "inline",
+      "shared"
+    ],
+    "captured_commands": 61,
+    "all_command_exits": 0,
+    "normal_CLI_emissions": 10,
+    "Core_admissions": 10,
+    "Reference_processes": 10,
+    "native_exports": 10,
+    "GCC_shared_compilations": 20
+  },
+  "native_evidence": "Captured reused byte_tape.observe uses ctypes to compare bool/value outputs, complete backing bytes/canaries and trap sentinels and raises on a mismatch. Outer exit 0/report passed records completion; there is no separate saved per-call native success transcript.",
+  "specification_check": {
+    "actual_exit": 0,
+    "contracts": 20,
+    "retained_features": 42,
+    "resource_profiles": 24,
+    "reviewed_sources": 807,
+    "candidate_grammar_examples": 15,
+    "interface": "Ordinary library under existing rules; no grammar, capability, Core operation, ABI, compatibility-manifest or reviewed-source-lock change."
+  },
+  "cleanup": {
+    "status": "retired after producer exited",
+    "shared_libraries": 20,
+    "logical_bytes": 298624,
+    "allocated_bytes": 327680,
+    "Rust_outputs": 0,
+    "retained": "Active shared Core tools/cache; no compiled outputs bundled"
+  },
+  "limits": "Finite literal known answers, not a roundtrip-only oracle. Existing native observer checks values, final backing bytes, canaries and trap sentinels and raises failures; no separate native per-call success transcript. No fresh Core build, proof/native theorem, application consumer, performance/size or minimum whole-agent 2x claim.",
+  "retention": {
+    "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05",
+    "files": 104,
+    "bytes": 918068,
+    "compressed_bytes": 183483,
+    "sha256": "d11cd7e1923f63fd19aa29b7fb837b71881aaa7a22e70573df91a6a9ada421f6",
+    "asset": "stdlib-little-endian-linux-20261113.tar.gz",
+    "tag": "evidence-2026-11-05",
+    "group": "stdlib-little-endian-linux",
+    "restore_directory": ".research-cache/evidence/pattern-in-scope/stdlib-little-endian-linux-20261113",
+    "upload_exit": 0,
+    "fresh_download_exit": 0,
+    "exact_inventory_verification_exit": 0,
+    "standard_restore_exit": 0,
+    "optimized_saved_reader_exit": 0,
+    "target_reruns": 0,
+    "standard_restore_conditions": "Actual shared checkout: standard scripts/artifacts.py restored all 104 files from the private release; optimized restored reader exited 0. Isolated scratch restore also passed."
+  }
+}
