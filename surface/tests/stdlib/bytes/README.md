@@ -31,7 +31,8 @@ The producing base is `3b2ef5546` plus captured uncommitted library/test files,
 not a clean-commit run. Original inputs remain unchanged. Library source and all
 shared dependencies must count in later source/context/deployment comparisons.
 No speed, package-manager, native-refinement or whole-agent token claim follows.
-Raw retention is pending; current scratch paths are in `surface/PROGRESS.json`.
+[Retained Linux evidence](EVIDENCE.md) and the independent Darwin relocated-project
+guide preserve exact sources, original failures and distinct neighboring modules.
 
 ```sh
 python3 surface/tests/stdlib/bytes/runtime.py /tmp/vive-stdlib-bytes \

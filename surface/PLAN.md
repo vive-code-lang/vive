@@ -4,22 +4,22 @@ This is the active Surface plan consolidated from the original brief, later owne
 
 ## Current checkpoint and immediate priority
 
-[Standard byte operations](std/README.md) (#385) are ordinary maintained Source:
-fill/reverse with explicit vendoring and existing edit/helper/window contracts.
-Freeze `9461883d0`, implementation `26abcea98`. First actual two-module normal
-runtime passes 32 Reference / 64 native,67 commands/eight emissions from sixteen
-manual histories. Imported length-member fix `3b2ef5546` preserves existing
-normal identity/modes;31 focused methods pass normal/-O after the reproduced RED.
-Retain raw receipts and independent moved-project/isolation checks separately.
+[Direct statement conditions](tests/control-flow/direct-conditions/README.md)
+(#386 Surface slice) are implemented at `8a5a4a51a`: preserve operand execution
+and all checks while lowering scalar if/while comparisons directly. First actual
+35-case gate passes 70 Reference / 140 native observations, 163 commands and
+20 normal emissions. Fifteen focused methods normal/-O and 81 units pass; ten
+APIs stay exact. Generated Core text shrinks from 18,078 to 15,784 bytes. Native
+runtime/size, affine stream and proved guard work remain separate. Ask Jeff to
+remeasure real clients before selecting further optimizer changes.
 
-#378–382 direct projections, provider-free CRC, readonly groups and direct
-stores are implemented and retained in their owning guides. #384 applies direct
-stores to stock-compared overlapping backpointer copies. #386 reports a material
-measured Source loop gap against strong Core/native controls: investigate generic
-condition/induction shape while preserving checked arithmetic and partial writes.
-Do not remove guards merely to fit a control. Keep semantic, compilation, runtime
-and complete cost results separate. Broader library/resource/language and minimum
-whole-agent token gates remain open; do not rerun unchanged broad campaigns.
+[Standard byte operations](std/README.md) (#385) are implemented and retained:
+`26abcea98`, linker fix `3b2ef5546`, Linux `a9cd10a24`, Darwin `1a3cab3a0`.
+Maintain explicit vendoring, canonical domains and existing two-module bounds.
+Earlier direct projections/CRC/groups/stores and real backpointer/DefraDB key
+clients remain in their owning guides. Preserve first failures and original
+strong controls. Continue useful checked features without repeated unchanged
+broad campaigns or minimum whole-agent claims.
 
 ### Retained November 12 checkpoint
 

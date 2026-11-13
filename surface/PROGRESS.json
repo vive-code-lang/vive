@@ -609,12 +609,12 @@
       "Broader resource/concurrency/host/native and complete deployment guarantees remain separate gates.",
       "Normal public promotion must use owned Git per-body/interface observations, preserving exact-byte association and selected Git/runtime trust; no custom normal identity algorithm."
     ],
-    "status": "Standard byte module #385 passes first actual normal two-module Source/Core/Reference/native gate",
-    "published_checkpoint": "26abcea98",
-    "summary": "Reusable checked fill/reverse in ordinary Source; narrow imported length-member fix preserves existing authority.",
+    "status": "Direct statement conditions pass finite Source/Core/Reference/native gates; real-app remeasurement next",
+    "published_checkpoint": "8a5a4a51a",
+    "summary": "Remove ordinary statement-comparison Boolean join while retaining all operand checks, propagation and partial-write exits.",
     "next_design": "surface/PLAN.md",
-    "next": "Publish standard module and focused recovery; retain raw receipts, then investigate measured checked-loop overhead with Jeff under #386.",
-    "qualified_code_checkpoint": "26abcea98",
+    "next": "Publish focused direct-condition lowering and recovery; retain raw receipts and request real-application performance remeasurement.",
+    "qualified_code_checkpoint": "8a5a4a51a",
     "public_inspection_signature_context": {
       "command": "./surface/vive edit inspect FILE --entry NAME --core-library PROVIDER --context",
       "status": "implemented-signature-context-only",
@@ -2128,7 +2128,43 @@
       "raw": "/tmp/vive-std-bytes-runtime-385-1113",
       "raw_source": "/tmp/vive-std-bytes-385-1113",
       "limits": "Ordinary explicit vendored module, no new compiler intrinsic/Core source/ABI/lock, package manager/native theorem or token/performance claim.",
-      "implementation": "26abcea98"
+      "implementation": "26abcea98",
+      "retention": {
+        "revision": "a9cd10a24",
+        "group": "stdlib-bytes-linux",
+        "members": 159,
+        "evidence": "surface/tests/stdlib/bytes/EVIDENCE.md",
+        "checks_exit": 0
+      }
+    },
+    "direct_conditions": {
+      "issue": 386,
+      "freeze": "30936c3df008994d1feb1529231e6a30de5d9b7c",
+      "contract": "surface/tests/control-flow/direct-conditions/CONTRACT.md",
+      "status": "first actual runtime exit 0 / inspected report passed",
+      "Core_bytes_before": 18078,
+      "Core_bytes_after": 15784,
+      "Core_lines_before": 1273,
+      "Core_lines_after": 1053,
+      "raw": "/tmp/vive-direct-conditions-runtime-386-1113",
+      "raw_source": "/tmp/vive-direct-conditions-386-1113",
+      "limits": "All guards retained; no Core changes, affine stream/guard proof/bulk-copy/runtime-speed/wholeagent claim.",
+      "producing_base": "30936c3df008994d1feb1529231e6a30de5d9b7c plus captured compiler/test files",
+      "counts": {
+        "Reference": 70,
+        "native": 140,
+        "commands": 163,
+        "manual_histories": 35,
+        "normal_CLI_emissions": 20
+      },
+      "cleanup": {
+        "retired_ELF": 40,
+        "logical_bytes": 625936,
+        "allocated_bytes": 655360,
+        "Rust_outputs": 0
+      },
+      "first_failure": "New shape test initially expected two jumps instead of accounting for existing empty-else join;12subcase failures. Test bound only corrected; frozen Source/answers/compiler unchanged. First actual runtime passes.",
+      "implementation": "8a5a4a51a"
     }
   },
   "history": {

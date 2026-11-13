@@ -5,31 +5,32 @@ Continue autonomously on `main`; no owner pause. Read root/Surface `AGENTS.md`,
 [PROGRESS.json](PROGRESS.json). Keep small Conventional Commits and real independent
 behavior/full-flow checks. Coordinate shared HEAD and overlapping paths.
 
-## Current work: standard Surface byte operations (#385)
+## Current work: direct statement comparisons (#386)
 
-Library `26abcea98` supplies ordinary `std.bytes` fill/reverse through existing
-edit roots, helpers and half-open windows. Explicitly vendor its source under
-the project entry directory; no compiler intrinsic or package search is added.
-Frozen client/contract/sixteen manual answers: `9461883d0`. See the
-[library guide](std/README.md).
+Implementation `8a5a4a51a` removes ordinary scalar comparison Bool joins only in
+if/while conditions. Operands still run once, left to right, through all existing
+checks. No arithmetic, domain, byte, propagation or cleanup guard is removed.
+Frozen Source/contract/35 independent answers: `30936c3df`. See the
+[condition guide](tests/control-flow/direct-conditions/README.md).
 
-First actual runtime exits 0/report passes: 67 commands, 32 Reference / 64 native
-observations (both routes, GCC O0/O3), eight normal CLI emissions, exact vendored
-source, final bytes/canaries and trap sentinels. Sixteen executables retired:
-250,688 logical / 262,144 allocated bytes; no Rust outputs. Producing `3b2ef5546`
-plus captured uncommitted library/test files is distinct from a clean-commit run.
+First actual runtime exits 0/report passes: 163 commands, 70 Reference /
+140 native observations, both call routes/GCC O0/O3 and twenty normal emissions.
+Final words, bytes, canaries, Err0 and partial-write traps match. Forty executables
+retired: 625,936 logical / 655,360 allocated bytes; no Rust outputs. Producing base
+`30936c3df` plus captured compiler/test files is not clean-commit provenance.
 
-Initial smoke exposed a real imported input.len linker defect; RED reproduces
-three positive subcase errors. Narrow fix `3b2ef5546` preserves exact normal
-Bytes/Words identity/mode and old refusals.31 focused methods pass normal/-O.
-The first actual library runtime passes with unchanged manual answers. Paired
-D148/C159 write/check pass; no Core source/ABI/review-lock change. Raw library
-retention is being finalized; no runtime/HEAD guard or owner pause remains.
+Fifteen focused methods pass normal/-O and 81 unit tests pass. Ten APIs are exact;
+twenty generated Core controls shrink from 18,078 to 15,784 bytes and 1,273 to
+1,053 lines. This measures generated text, not native bytes or runtime speed.
+The initial new shape assertion missed an existing empty-else jump; its twelve
+failures remain separate. Only that test bound changed. Paired D148/C159 checks
+pass; existing public/Core contracts and reviewed lock stay unchanged.
 
-Next investigate the measured checked-loop code-shape gap with Jeff under #386.
-Retain real narrow/partial-write controls and strong matched Core comparisons;
-no guard removal without preserved semantics. General language, resources,
-concurrency, deployment and whole-agent token gates remain open.
+No runtime/HEAD guard remains. Publish the focused checkpoint, retain raw
+receipts and ask Jeff to remeasure real apps. This removes one trip obstruction;
+affine streams, successful-lap proofs and bulk-copy admission remain separate
+Core work. Broader language/resources/concurrency/deployment and whole-agent
+token gates stay open. #385 is closed with Linux/Darwin evidence in its guide.
 
 ## Delivered Bytes projection checkpoint (#378)
 
