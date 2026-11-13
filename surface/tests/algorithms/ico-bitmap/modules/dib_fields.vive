@@ -1,0 +1,14 @@
+// ICO bitmap packet rewrite from FFmpeg n8.1.1 libavformat/icodec.c.
+// Copyright (c) 2011 Peter Ross. SPDX-License-Identifier: LGPL-2.1-or-later.
+module dib_fields;
+import std.le as le;
+pub domain Depth = 0..65535;
+pub domain Palette = 0..4294967295;
+pub record Header { height:le.Word; depth:Depth; colors:Palette; }
+
+pub capture(view dib:Bytes)->Result[Header,le.Error] {
+    height := le.read(dib[8..12],le.Width(4))?;
+    depth := le.read(dib[14..16],le.Width(2))?;
+    colors := le.read(dib[32..36],le.Width(4))?;
+    return Ok(Header(height,Depth(depth),Palette(colors)));
+}

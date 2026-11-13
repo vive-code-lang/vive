@@ -1,0 +1,57 @@
+# Reusing the DIB header and std.le in the ICO demuxer
+
+The [standalone client](../source.vive) and this three-module version implement
+the same FFmpeg packet rewrite. The [entry](ico_bitmap.vive) owns palette and
+bitmap policy. The [DIB module](dib_fields.vive) owns the header type and field
+offsets. Both import the same ordinary [std.le](../../../../std/le.vive).
+The public result keeps the same three native word outputs. The Source API now
+names the depth and palette domains in their defining module.
+
+At `521a13e8a`, both normal Surface call modes passed the original 15 byte
+histories (30 Reference, 60 native) and eleven registered ICO histories apiece.
+The direct and application commands exited 0. The complete saved application
+reports compared byte for byte with the standalone receiver, including every
+packet, stream field, terminal status and worker counter. These are reused
+inputs. The previous frontend at `1dfdd5d81` rejected this graph with `S_VIEW`
+(exit 2).
+
+## Authored and loaded source
+
+Counts use tiktoken 0.12.0 and the exact UTF-8 files, including comments and
+whitespace. Each file was tokenized individually and counted once. The API
+rows count the complete public CLI output, including its fingerprint.
+
+| Scope | Bytes | cl100k | o200k |
+|---|---:|---:|---:|
+| Standalone application, also its full source graph | 1,520 | 426 | 422 |
+| Modular entry alone | 1,165 | 311 | 308 |
+| DIB defining module | 583 | 179 | 177 |
+| Modular application, both authored files | 1,748 | 490 | 485 |
+| Complete modular graph, including std.le | 2,540 | 728 | 723 |
+| Standalone public API response | 440 | 154 | 150 |
+| Modular public API response | 539 | 187 | 178 |
+
+The entry shrank by 114 o200k tokens. Including the new DIB module raised
+the application from 422 to 485 tokens. The complete modular graph cost 723.
+Reusing std.le removes the local endian loops, but the application still
+handles the library's recoverable result at each write and exports nominal
+types from the DIB module. Keep the original receiver as the compact
+single-client example. These counts measure authored files and API text;
+agent prompts, edit attempts, runtime and compilation time were outside the
+comparison.
+
+## Replay
+
+Vendor the maintained source into an isolated import root. Both checks use
+the same independent expectations and registered demuxer as the standalone
+qualification. Build the pinned FFmpeg as described in the [parent guide](../README.md).
+
+```sh
+project=$(mktemp -d)
+mkdir -p "$project/std"
+cp surface/tests/algorithms/ico-bitmap/modules/*.vive "$project/"
+cp surface/std/le.vive "$project/std/"
+python3 surface/tests/algorithms/ico-bitmap/check.py --source "$project/ico_bitmap.vive"
+python3 surface/tests/algorithms/ico-bitmap/integration.py "$FFMPEG_SOURCE" "$FFMPEG_BUILD" \
+  --source "$project/ico_bitmap.vive" --report /tmp/ico-module-observations.json
+```

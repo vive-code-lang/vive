@@ -29,7 +29,7 @@ def link(options, build, obj, output):
     run([*options, HERE / "demux.c", *obj, *archives, *libraries, "-o", output])
 
 
-def receivers(work, source, build, cc):
+def receivers(work, source, build, cc, entry):
     options = [cc, "-std=c17", "-O2", "-I", build, "-I", source, "-I", HERE]
     stock = work / "stock"
     link(options, build, [], stock)
@@ -43,7 +43,7 @@ def receivers(work, source, build, cc):
          "-c", patch_root / "libavformat/icodec.c", "-o", demuxer])
     for mode in ("inline", "shared"):
         graph = work / (mode + ".vive")
-        run([ROOT / "surface/vive", "emit-core-export", HERE / "source.vive",
+        run([ROOT / "surface/vive", "emit-core-export", entry,
              "--entry", "rewrite", "--calls", mode, "--output", graph])
         unit = work / (mode + ".c")
         with unit.open("w") as out:
@@ -57,12 +57,12 @@ def receivers(work, source, build, cc):
         yield mode, exe
 
 
-def check(work, source, build, cc, report):
+def check(work, source, build, cc, entry, report):
     expected = histories()
     for name, images in expected.items():
         (work / (name + ".ico")).write_bytes(container(images))
     records = {}
-    for route, exe in receivers(work, source, build, cc):
+    for route, exe in receivers(work, source, build, cc, entry):
         results = {}
         for name, images in expected.items():
             call = run([exe, work / (name + ".ico")], capture_output=True, text=True)
@@ -96,10 +96,13 @@ def main():
     p.add_argument("ffmpeg_source", type=Path)
     p.add_argument("ffmpeg_build", type=Path, help="pinned static build with ico demuxer and file protocol")
     p.add_argument("--cc", default="cc")
+    p.add_argument("--source", type=Path, default=HERE / "source.vive",
+                   help="Surface entry providing the registered bitmap rewrite")
     p.add_argument("--report", type=Path)
     args = p.parse_args()
     with tempfile.TemporaryDirectory(prefix="vive-ico-demux-") as directory:
-        check(Path(directory), args.ffmpeg_source.resolve(), args.ffmpeg_build.resolve(), args.cc, args.report)
+        check(Path(directory), args.ffmpeg_source.resolve(), args.ffmpeg_build.resolve(), args.cc,
+              args.source.resolve(), args.report)
 
 
 if __name__ == "__main__":

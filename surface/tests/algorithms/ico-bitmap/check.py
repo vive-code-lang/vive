@@ -35,9 +35,11 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--lake", default="lake")
     p.add_argument("--cc")
+    p.add_argument("--source", type=Path, default=HERE / "source.vive",
+                   help="Surface entry providing rewrite for the same packet cases")
     args = p.parse_args()
     with tempfile.TemporaryDirectory(prefix="vive-ico-bytes-") as tmp:
-        check(HERE / "source.vive", [Entry("rewrite", True, 3, list(cases()))],
+        check(args.source.resolve(), [Entry("rewrite", True, 3, list(cases()))],
               Path(tmp), lake=args.lake, cc=args.cc)
 
 

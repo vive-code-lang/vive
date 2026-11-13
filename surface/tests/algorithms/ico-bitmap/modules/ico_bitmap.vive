@@ -1,0 +1,25 @@
+// ICO bitmap packet rewrite from FFmpeg n8.1.1 libavformat/icodec.c.
+// Copyright (c) 2011 Peter Ross. SPDX-License-Identifier: LGPL-2.1-or-later.
+module ico_bitmap;
+import std.le as le;
+import dib_fields as dib;
+pub sum Rewrite { Invalid(dib.Depth,dib.Palette), Ready(dib.Depth,dib.Palette) }
+
+pub rewrite(edit packet:Bytes,directory:dib.Palette)->Rewrite {
+    Ok(header) := dib.capture(packet[14..54]) else { return Invalid(dib.Depth(0),directory); }
+    colors := directory;
+    if header.colors != 0 { colors = header.colors; }
+    if header.depth <= 8 {
+        if colors == 0 {
+            colors = dib.Palette(le.Word(1) << le.Word(header.depth));
+            Ok(_) := le.write(packet[46..50],le.Width(4),le.Word(colors))
+                else { return Invalid(header.depth,colors); }
+        }
+    }
+    if colors > 536870857 { return Invalid(header.depth,colors); }
+    Ok(_) := le.write(packet[10..14],le.Width(4),54+4*le.Word(colors))
+        else { return Invalid(header.depth,colors); }
+    Ok(_) := le.write(packet[22..26],le.Width(4),header.height >> 1)
+        else { return Invalid(header.depth,colors); }
+    return Ready(header.depth,colors);
+}
