@@ -32,3 +32,25 @@ The raw archive contains no binaries or machine cache/configuration trees. Licen
 and notice files are included. Saved inspection executes no compiler or program;
 public tools, source accounting, current-Core execution, native refinement and
 whole-agent cost gates are separate. Original scratch evidence remains intact.
+
+## Separate public-tool histories
+
+`byte-forwarding-tools-20261113.tar.gz` holds14 selected files,56,851 logical
+bytes (14,116 compressed). Its producing head is `4a2646caf`. Four histories and
+nine actual CLI commands check exact whole/window/prefix APIs, dependency context,
+static body-edit refusal and imported-body freshness. The producer checks source
+non-mutation around refused edits. A separate deliberate Lean/C declaration-host
+build completed before these calls; it adds no program runtime observations.
+The archive also retains the disclosed initial refresh-path error, successful
+host build log and separate local source-count snapshot.
+
+```sh
+python3 scripts/artifacts.py restore byte-forwarding-tools --from release
+root=.research-cache/evidence/pattern-in-scope/byte-forwarding-tools-20261113
+python3 -O "$root/review_saved.py" "$root"
+```
+
+Fresh download/restore matched all member bytes/modes/digests; saved inspection
+passes without tools or program reruns. Runtime and tool archives keep different
+Core executable provenance. Source counts are a local diagnostic, not complete
+agent costs or a minimum2x claim. Original tool receipts remain in scratch.

@@ -1441,5 +1441,15 @@
       "inventory": "docs/artifacts/inventories/byte-forwarding-runtime-20261113.json",
       "restore_format": "evidence-cache-v1"
     }
+  ],
+  "byte-forwarding-tools": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "byte-forwarding-tools-20261113.tar.gz",
+      "bytes": 56851,
+      "directory": ".research-cache/evidence/pattern-in-scope/byte-forwarding-tools-20261113",
+      "inventory": "docs/artifacts/inventories/byte-forwarding-tools-20261113.json",
+      "restore_format": "evidence-cache-v1"
+    }
   ]
 }

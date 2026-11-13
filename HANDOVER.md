@@ -61,8 +61,7 @@ Forwarding is complete at `d4f2bd6e0`, retained at `3a941b372`:102 Reference/204
 native,9 Source methods normal/-O,64 adjacent and81 units normally. Separate
 four-history/nineCLI public-tool gate passes at `4a2646caf` after deliberate
 Lean/C declaration-host refresh. No runtime guard/build active. Runtime evidence
-restores292 members; tool raw receipts remain `/tmp/vive-byte-forwarding-tools-1113`
-for a later compact retention batch. Atlas857HTML/150034links passes after
+restores292 members; tool evidence restores14 separately verified files as `byte-forwarding-tools`. Atlas857HTML/150034links passes after
 `cbc2daf60` fixes. No new native qualification from the declaration tool build.
 Scoped vector traversal remains later, needing explicit callback/provider
 selection; see project-board question1570604797961314435 and current PLAN.
