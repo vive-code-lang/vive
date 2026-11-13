@@ -33,7 +33,7 @@ def replace_function(text, signature, new_definition):
     return text[:start] + new_definition + text[end:]
 
 
-def install(storage, route, work, writer):
+def install(storage, route, work, writer, be):
     bindings = storage / "vive-bindings"
     bindings.mkdir()
     for header in (CORE / "runtime").glob("*.h"):
@@ -42,7 +42,15 @@ def install(storage, route, work, writer):
     (storage / "build.rs").write_text('#[path="vive-bindings/build.rs"] mod bindings;\n'
                                       'fn main() { bindings::compile(&[]); }\n')
     utils = storage / "src/keys/utils/mod.rs"
-    module = generate(bindings, work, route, "vive_key_read", surface=(HERE / "source.vive", "read"),
+    reader, writer_source, append = HERE / "source.vive", HERE / "writer/source.vive", HERE / "writer/append.rs"
+    if be:
+        source = ROOT / "surface/tests/stdlib/be/keys.vive"
+        reader = writer_source = work / "keys.vive"
+        shutil.copyfile(source, reader)
+        (work / "std").mkdir()
+        shutil.copyfile(ROOT / "surface/std/be.vive", work / "std/be.vive")
+        append = source.with_name("storage.rs")
+    module = generate(bindings, work, route, "vive_key_read", surface=(reader, "read"),
                       control=(PORT / "uvarint/read.vive", "read_uvarint"))
     decode = ('let (complete, width, value) = vive_key_read::evaluate(buf);\n'
               '    complete.then_some((width as usize, value))' if route == "core" else
@@ -59,9 +67,9 @@ def install(storage, route, work, writer):
             encode = host[start:host.index("\n}", start) + 2].replace("encode::evaluate", "vive_key_encode::evaluate")
         else:
             modules = "\n".join(generate(bindings, work, route, "vive_key_" + entry,
-                                         surface=(HERE / "writer/source.vive", entry))
+                                         surface=(writer_source, entry))
                                 for entry in ("width", "write"))
-            encode = (HERE / "writer/append.rs").read_text()
+            encode = append.read_text()
         text = replace_function(text, "pub fn encode_uvarint_ascending(", modules + "\n" + encode)
     utils.write_text(text)
 
@@ -71,6 +79,7 @@ def main():
     parser.add_argument("upstream", type=Path, help="Git checkout containing the pinned Rust revision")
     parser.add_argument("route", choices=("stock", "core", "inline", "shared"))
     parser.add_argument("--writer", action="store_true", help="also substitute and test canonical writes")
+    parser.add_argument("--be", action="store_true", help="exercise the two-module std.be reader and writer")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="vive-storage-reader-") as directory:
         work = Path(directory)
@@ -82,11 +91,11 @@ def main():
         shutil.copyfile(PORT / "tests/upstream/uvarint.rs", storage / "tests/vive_uvarint.rs")
         shutil.copyfile(HERE / "consumer.rs", storage / "tests/vive_borrowed_suffix.rs")
         tests = ["--test", "vive_uvarint", "--test", "vive_borrowed_suffix"]
-        if args.writer:
+        if args.writer or args.be:
             shutil.copyfile(HERE / "writer/consumer.rs", storage / "tests/vive_key_roundtrip.rs")
             tests.extend(["--test", "vive_key_roundtrip"])
         if args.route != "stock":
-            install(storage, args.route, work, args.writer)
+            install(storage, args.route, work, args.writer or args.be, args.be)
         cargo = ["cargo", "test", "--locked", "-p", "storage"]
         subprocess.run([*cargo, *tests], cwd=work, check=True)
         for selected in ("keys::utils::tests", "keys::doc_id_index::tests"):

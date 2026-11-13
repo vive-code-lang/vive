@@ -1851,5 +1851,16 @@
       "restore_format": "evidence-cache-v1",
       "source_revision": "90d13c2a43a2ef62a65dd2af6c23203696171c99"
     }
+  ],
+  "surface-stdlib-be": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "surface-stdlib-be-20261113.tar.gz",
+      "bytes": 633511,
+      "directory": ".research-cache/evidence/pattern-in-scope/surface-stdlib-be-20261113",
+      "inventory": "docs/artifacts/inventories/surface-stdlib-be-20261113.json",
+      "restore_format": "evidence-cache-v1",
+      "source_revision": "cb4a7e56732d4df2005bebfb3377bd20b6c844b5"
+    }
   ]
 }
