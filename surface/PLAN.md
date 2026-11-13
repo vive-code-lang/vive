@@ -4,22 +4,28 @@ This is the active Surface plan consolidated from the original brief, later owne
 
 ## Current checkpoint and immediate priority
 
-[Full-word count iteration](tests/count-iteration/full-word/README.md) (#389)
-is implemented at `dab143457`, paired D149/C160. First finite Source gate passes
-50 Reference / 100 native observations, with separate 7/14 Core latch points and
-unchanged quantified axiom-free numeric lemmas. Normal endpoints, all body guards,
-immutable induction/capture and legacy adapter limits remain. Retain receipts,
-then exercise real clients and ordinary stdlib counted adoption separately.
+[Source byte module graphs](tests/libraries/byte-module-dag/README.md) (#392)
+now compose ordinary libraries, including shared dependencies, under existing
+loader budgets. Nineteen frozen histories pass 38 Reference / 76 native
+observations; 24 focused methods pass normally and under optimized Python,
+and 81 units pass. Complete original/Linked authority, visibility, exact modes,
+cycles and module/depth budgets remain checked. Paired D150/C161 introduces no
+Core operation or ABI change. Retain this finite packet, then qualify public
+edit/dependency freshness and real application consumers separately.
 
-#390 adds ordinary std.be with real DefraDB/FFmpeg clients under Jeff's ownership.
-Root next addresses bounded provider-free module composition so reusable modules
-can work together; no global package search or provider-graph widening follows.
-[Direct conditions](tests/control-flow/direct-conditions/README.md) (#386) recover
-the real trip and shrink Core text, but measured native results include about
-17% regression at 64/4096 and about 22x Core at 17/4096. Preserve negative clocks;
-affine/guard and epilogue work remain open. No Source-text improvement substitutes
-for actual runtime/deployment or whole-agent gates. Earlier library/codec and
-resource guarantees stay in their owning guides; avoid unchanged broad campaigns.
+The staged [document-index keys](tests/algorithms/storage-uvarint/document-index/README.md)
+(#391) already pass the unchanged 28 literals: 56 Reference / 112 native.
+The Rust-host substitution remains a separate gate. [Full-word counts](tests/count-iteration/full-word/README.md)
+(#389) are implemented and retained; ordinary std.bytes counted adoption and
+Jeff's std.be (#390) are published. Do not repeat those completed prerequisites.
+
+[Direct conditions](tests/control-flow/direct-conditions/README.md) (#386) and
+Core's later [guarded ordered-copy lowering](../benchmarks/results/2026-11-13-surface-backpointer/ORDERED-COPY.md)
+are published. Matched long-copy clocks improve, with code-size growth and a
+short-copy regression explicitly retained. Preserve the earlier negative clocks
+as historical controls. These finite improvements do not satisfy broader
+runtime/deployment or whole-agent gates. Keep implementation checks focused;
+repeat broad campaigns only when affected behavior justifies them.
 
 ### Retained November 12 checkpoint
 
