@@ -1,0 +1,74 @@
+{
+  "schema": "full-word-count-linux-retained/1",
+  "issue": 389,
+  "input_freeze": "a77043604",
+  "implementation": "dab143457",
+  "recovery": "de5bde28e",
+  "published": "97ac383f8",
+  "producing_base": "a27a3d20ec1b19010144058a09ef24d052f492d9 plus captured compiler/receiver files; not a clean-commit qualification",
+  "provenance": "57 captured identities; compiler exact implementation; five frozen inputs and unchanged quantified proof exact; original 35 refusal fixtures unchanged",
+  "Source_runtime": {
+    "first_actual_exit": 0,
+    "saved_status": "passed",
+    "original_finite_histories": 25,
+    "Reference": 50,
+    "native_GCC_O0_O3": 100,
+    "normal_CLI_emissions": 18
+  },
+  "separate_Core_latch": {
+    "literal_points": 7,
+    "Reference": 7,
+    "native_GCC_O0_O3": 14,
+    "proof_command_exit": 0,
+    "no_axiom_reports": [
+      "Vive.Surface.unitLatchBound",
+      "Vive.Surface.unitLatchNoWrap"
+    ],
+    "classification": "Core arithmetic probes and unchanged arithmetic lemmas, not Source full-range iteration/native-loop proof"
+  },
+  "commands": 155,
+  "source_checks": {
+    "original_RED_exit": 2,
+    "original_RED_code": "S_TYPE",
+    "latch_admission_exit": 0,
+    "normal_methods": 14,
+    "optimized_methods": 14,
+    "normal_exit": 0,
+    "optimized_exit": 0,
+    "unit_methods": 81,
+    "unit_exit": 0,
+    "old_refusal_packet_cases": 35,
+    "old_refusal_packet_changed": false,
+    "synthetic_unit_adoption": "BeyondWord uses MAX_NUMERIC + 1 instead of old MAX_DOMAIN + 1"
+  },
+  "specs": {
+    "write_exit": 0,
+    "final_write_exit": 0,
+    "check_exit": 0
+  },
+  "cleanup": {
+    "retired_ELF": 38,
+    "logical_bytes": 594528,
+    "allocated_bytes": 622592,
+    "Rust_outputs": 0,
+    "retained": "Active shared Core Lean tools/cache"
+  },
+  "limits": "Finite early-exit/checked-failure Source histories only; no 2^64-lap execution. Core latch probes remain separate. No target rerun, new campaign/clock, Core source/ABI/build/review-lock refresh, general raw/provider/allocator widening, native-loop theorem, performance or minimum whole-agent 2x claim.",
+  "retention": {
+    "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05",
+    "files": 232,
+    "bytes": 1095653,
+    "compressed_bytes": 206019,
+    "sha256": "a992deb7519159cfb7187276de2836cb5cbf2563487e68a4a7a0cb28461b1271",
+    "asset": "full-word-count-linux-20261113.tar.gz",
+    "tag": "evidence-2026-11-05",
+    "group": "full-word-count-linux",
+    "restore_directory": ".research-cache/evidence/pattern-in-scope/full-word-count-linux-20261113",
+    "upload_exit": 0,
+    "fresh_download_exit": 0,
+    "exact_inventory_verification_exit": 0,
+    "standard_restore_exit": 0,
+    "optimized_saved_reader_exit": 0,
+    "target_reruns": 0
+  }
+}

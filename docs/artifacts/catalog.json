@@ -1884,5 +1884,15 @@
       "restore_format": "evidence-cache-v1",
       "source_revision": "fe0ffbda3c69eb6b6556b92be3a01507723fc325"
     }
+  ],
+  "full-word-count-linux": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "full-word-count-linux-20261113.tar.gz",
+      "bytes": 1095653,
+      "directory": ".research-cache/evidence/pattern-in-scope/full-word-count-linux-20261113",
+      "inventory": "docs/artifacts/inventories/full-word-count-linux.json",
+      "restore_format": "evidence-cache-v1"
+    }
   ]
 }
