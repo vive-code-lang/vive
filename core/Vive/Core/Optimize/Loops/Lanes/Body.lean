@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Optimize.Loops.Lanes.Helpers
+import Vive.Core.Optimize.Loops.Lanes.Transfer
 import Vive.Core.Optimize.Loops.Backing
 import Vive.Core.Optimize.Loops.Lanes.Widths
 import Vive.Core.Optimize.Loops.Lanes.Frontier
@@ -27,6 +28,7 @@ structure Plan (p : CheckedProc) where
   testAt : ∃ cmp left right yes no,
     p.code[header]? = some (.step (.cmp cmp left right) yes no)
   commitLanes : Option Nat := none
+  transfer : Option Transfer := none
 
 /-- A transaction covers at most sixteen source bytes per stream by default.
     A profile can vary the commit boundary to trade guard work against replay. -/
@@ -158,7 +160,10 @@ private def compileLap (effects : EffectPlan) (p : CheckedProc) (head : Nat) (me
     lap.body.store.all (fun (_,v) => ok v))
   guard (lap.body.store.isSome || !reductions.isEmpty || !lap.body.tests.isEmpty)
   let body := lap.body
-  return ⟨head,counter,limit,body,Thunk.mk (fun _ => body.upperBounds),rfl,Thunk.mk (fun _ => body.wordRanges),rfl,cursors,reductions,writes,[],64+4*members.size-lap.mapperSteps,⟨cmp,left,right,yes,no,h⟩,none⟩
+  let bounds := Thunk.mk fun _ => body.upperBounds
+  return ⟨head,counter,limit,body,bounds,rfl,Thunk.mk (fun _ => body.wordRanges),rfl,
+    cursors,reductions,writes,[],64+4*members.size-lap.mapperSteps,⟨cmp,left,right,yes,no,h⟩,none,
+    body.transfer? counter reductions bounds⟩
 
 def compile? (effects : EffectPlan) (p : CheckedProc) (head : Nat) (members : Array Nat)
     (unitCursors : Array Nat) (known : List (Nat × UInt64) := []) : Option (Plan p) :=
@@ -178,16 +183,7 @@ def Plan.hasFloat (plan : Plan p) : Bool :=
 def Plan.spans (plan : Plan p) : List Span :=
   (plan.body.reads.toList ++ plan.body.store.toList.map Prod.fst).eraseDups
 
-/-- With every data test proved, the complete fitted prefix can execute in
-source order. This keeps forward propagation through overlapping views and
-also exposes a conventional counted map to the downstream compiler. -/
-def Test.fitted (test : Test) (bounds : StoredWord.Bounds) : Bool :=
-  let cap := StoredWord.argBound bounds (test.left.boundArg bounds)
-  match test.takeTrue, test.cmp, test.right with
-  | true, .le, .literal n => cap ≤ n.toNat
-  | true, .lt, .literal n => cap < n.toNat
-  | _, _, _ => false
-
+/-- With every data test proved, the complete fitted prefix can execute in source order. -/
 def Plan.fittedMap (plan : Plan p) : Bool :=
   plan.body.store.isSome && !plan.body.readsAfterStore && plan.body.tests.all (·.fitted plan.wordBounds.get)
 
@@ -202,7 +198,7 @@ def Plan.stridedMapCandidate (plan : Plan p) : Bool :=
 /-- Ordered maps need no alias solve. Group validation and independent packed
     maps can avoid a runtime envelope test when custody proves separation. -/
 def Plan.needsBacking (plan : Plan p) : Bool :=
-  plan.body.store.isSome && (!plan.fittedMap || plan.hasFloat || plan.stridedMapCandidate)
+  plan.transfer.isNone && plan.body.store.isSome && (!plan.fittedMap || plan.hasFloat || plan.stridedMapCandidate)
 
 def Plan.needsSeparation (plan : Plan p) (view : Nat) (admitted : Bool) : Bool :=
   match plan.separated.lookup view with

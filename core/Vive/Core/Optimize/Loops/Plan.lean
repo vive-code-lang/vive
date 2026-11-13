@@ -68,6 +68,14 @@ private def orderedOffer {stored : StoredWord.Plan p} (plan : Ordered.Plan p) (i
   return ⟨r.header,.ordered plan,r.members,cost,index⟩
 
 private def lanesOffer {stored : StoredWord.Plan p} (plan : Lanes.Plan p) (members : Array Nat) (index : Nat) (trips : Option Nat) : Offer p stored := Id.run do
+  if plan.transfer.isSome then
+    let spanCount := plan.spans.length
+    let cost : Cost := {
+      scalar := Work.region p members, grouped := {loads := 1, stores := 1}
+      lanes := plan.naturalBatch, trips, expandedInstructions := plan.expandedInstructions
+      entry := {branches := spanCount + 1, arithmetic := spanCount * 2}
+      addedInstructions := spanCount * 2 + plan.cursors.size }
+    return ⟨plan.header,.lanes plan,members,cost,index⟩
   let mut group : Work := {stores := if plan.body.store.isSome then 1 else 0,
                             branches := plan.body.tests.size, arithmetic := plan.reductions.size}
   for term in plan.body.terms do
@@ -226,7 +234,7 @@ def Plans.candidates (plans : Plans p stored) : Array (Offer p stored) := Id.run
     let .lanes a := o.implementation | do
       out := out.push o
       continue
-    let widths := if a.fittedMap || a.fittedReduction then [a.naturalBatch] else
+    let widths := if a.transfer.isSome || a.fittedMap || a.fittedReduction then [a.naturalBatch] else
       (a.naturalBatch :: plans.policy.laneWidths.map (fun n => (a.withBatch n).groupWidth)).eraseDups
     for width in widths do
       let batch := a.withBatch width

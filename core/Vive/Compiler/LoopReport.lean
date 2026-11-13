@@ -112,6 +112,10 @@ private def describe (view : View) (o : Offer view.worker.proc view.worker.store
       return recipe label (some guards)
   | .lanes v =>
     let window := fun (s : Lanes.Span) => s!"{slot s.view}[{s.indexExpr arg (some "lane")}, {s.layout.bytes} byte(s)]"
+    if let some t := v.transfer then
+      return recipe "ordered fitted transfer" (some [
+        s!"{window t.source} and {window t.destination} cover the prefix",
+        "the final lap runs in source order with the live backing and scalar outputs"])
     let fitted := v.fittedMap || v.fittedReduction
     let mut guards := [if fitted then "nonempty fitted prefix" else s!"at least {o.cost.lanes} complete lanes"] ++
       v.spans.map (fun span => s!"{window span} covers the prefix")

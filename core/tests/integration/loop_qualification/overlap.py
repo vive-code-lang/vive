@@ -33,6 +33,37 @@ def cases():
                     yield name, bytes(before), displacement, count, result, bytes(after)
 
 
+def copy_cases():
+    before = bytes((i * 19 + 7) % 251 for i in range(77))
+    for name, stride, width in (("copy_fields", 2, 2), ("copy_strided", 4, 2),
+                                ("copy_until", 1, 1), ("copy_before_wrap", 1, 1)):
+        if name == "copy_before_wrap":
+            arguments = (0, 2**64 - 17, 2**64 - 1)
+        else:
+            arguments = (0, 1, 2, 5, 19, 32, 2**64 - 1)
+        for argument in arguments:
+            displacement = 13 if name == "copy_before_wrap" else argument
+            for count in (0, 1, 9, 17, 31, 40, 77, 2**64 - 1):
+                after = bytearray(before)
+                result = 999
+                for i in range(count):
+                    if name == "copy_before_wrap" and i + argument >= 2**64:
+                        result = None
+                        break
+                    at = i * stride
+                    target = displacement + at
+                    if target + width > len(after):
+                        result = None
+                        break
+                    field = after[at:at + width]
+                    result = int.from_bytes(field, "big")
+                    after[target:target + width] = field
+                    if name == "copy_until" and result >= 190:
+                        result = None
+                        break
+                yield name, before, argument, count, result, bytes(after)
+
+
 def entry_checks(compiler, cc, work):
     samples = [
         (CORE.parent / "ports/defradb/regolith_lz4/expand.vive", "expand_match",
@@ -72,5 +103,5 @@ int main(void) {{
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="vive-overlapping-lanes-") as tmp:
         cc = os.environ.get("CC", "cc")
-        check(CORE, cc, Path(tmp), HERE / "overlap.vive", list(cases()))
+        check(CORE, cc, Path(tmp), HERE / "overlap.vive", [*cases(), *copy_cases()])
         entry_checks(CORE / ".lake/build/bin/nativeC", cc, Path(tmp))

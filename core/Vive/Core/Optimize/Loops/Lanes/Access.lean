@@ -24,12 +24,36 @@ def Span.project? (view : Nat) (layout : ByteLayout) (index : Affine.Index) : Op
 def Span.unitByte (s : Span) : Bool :=
   s.base.isNone && s.scale == 1 && s.divisor == 1 && s.layout == .u8
 
+/-- Each lap starts immediately after the preceding field. -/
+def Span.contiguous (s : Span) : Bool :=
+  s.divisor == 1 && s.scale == s.layout.bytes
+
 /-- A successive cursor starts at or beyond the end of this element. -/
 def Span.independentWrites (s : Span) : Bool :=
   s.divisor == 1 && s.layout.bytes ≤ s.scale
 
 def Span.indexAt (s : Span) (origin cursor : Nat) : Nat :=
   origin + s.offset + s.scale * (cursor / s.divisor)
+
+/-- A fitted contiguous field bounds its cursor plus the invariant origin,
+    and the cursor plus every constant through the end of the field. -/
+theorem Span.fitted_addends (s : Span) {origin cursor extent : Nat} (consecutive : s.contiguous = true)
+    (fit : s.indexAt origin cursor + s.layout.bytes ≤ extent) (word : extent < UInt64.size) :
+    origin + cursor < UInt64.size ∧ cursor + (s.offset + s.layout.bytes) < UInt64.size := by
+  obtain ⟨divisor,scale⟩ := Bool.and_eq_true_iff.mp consecutive
+  have divOne : s.divisor = 1 := by simpa using divisor
+  have width : s.scale = s.layout.bytes := by simpa using scale
+  have positive : 1 ≤ s.layout.bytes := by cases s.layout <;> decide
+  have scaled := Nat.mul_le_mul_right cursor positive
+  simp only [indexAt,divOne,Nat.div_one,width] at fit
+  simp only [Nat.one_mul] at scaled
+  omega
+
+/-- An exact unsigned addition is at least each of its operands. -/
+theorem exact_add_order (x y : UInt64) (fit : x.toNat + y.toNat < UInt64.size) :
+    x ≤ x + y ∧ y ≤ x + y := by
+  simp only [UInt64.le_iff_toNat_le,UInt64.toNat_add,Nat.mod_eq_of_lt fit]
+  omega
 
 /-- One-axis specialization preserves the original affine byte index. -/
 theorem Span.project_index {view layout index s} (hit : project? view layout index = some s)
@@ -105,7 +129,7 @@ def Span.indexExpr (s : Span) (word : Arg → String) (lane : Option String := n
 /-- Byte length of the envelope for a nonempty fitted group, from its
     first addressed byte to the byte just beyond its final element. -/
 def Span.envelopeExpr (s : Span) (word : Arg → String) (count : String) : String :=
-  if s.divisor == 1 && s.scale == s.layout.bytes then
+  if s.contiguous then
     if s.scale == 1 then count else s!"({count} * {word (.lit s.scale.toUInt64)})"
   else
     let cursor := word (.reg s.cursor)

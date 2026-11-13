@@ -17,11 +17,23 @@ private def partialBits (plan : Plan p) (r : Reduction) (fitted : Bool) :=
     let bits := storageBits (cap * plan.groupWidth)
     if fitted then max 32 bits else bits
 
-/-- Emit a fixed-width pure validation loop and a separate commit. Source
-and destination spans use real backing addresses. The original header follows
-this fragment with the complete state of the first uncommitted iteration. -/
+/-- Clip to the physical byte streams, then run their selected transfer, map
+or validation groups. The source header resumes at the first unprocessed lap. -/
 private def ordered (plan : Plan p) (place : Nat → String) (arg : Arg → String) (admittedByteLoans := false) (namePrefix := "") : String := Id.run do
   let groupWidth := plan.groupWidth
+  let idx := arg (.reg plan.counter)
+  let stop := arg plan.limit
+  let extent := fun view => s!"(uint64_t){place view}.len"
+  let mut lines : Array String := #["{", s!"  uint64_t lane_count = {idx} < {stop} ? {stop} - {idx} : 0;"]
+  for span in plan.spans do
+    lines := lines.push (span.cClipPrefix arg (extent span.view))
+  if let some transfer := plan.transfer then
+    let address := fun (s : Span) => s!"{place s.view}.data + {s.indexExpr arg}"
+    let width := transfer.source.layout.bytes
+    lines := lines ++ #["  if (lane_count > 1) {", "    const uint64_t skip = lane_count - 1;",
+      s!"    vv_copy_ordered({address transfer.destination}, {address transfer.source}, (size_t)(skip * {width}), {width}, false);"]
+    for i in plan.cursors do lines := lines.push s!"    {place i} += skip;"
+    return String.intercalate "\n" (lines ++ #["  }", "}"]).toList
   let narrow := SignedLanes.ranges? plan
   let exprs : Syntax := {
     word := arg, binary := fun op x y => C.binary op ("(uint64_t)(" ++ x ++ ")") ("(uint64_t)(" ++ y ++ ")") namePrefix, compare := C.compare,
@@ -30,12 +42,7 @@ private def ordered (plan : Plan p) (place : Nat → String) (arg : Arg → Stri
     read := fun layout view i => if layout == .u8 then s!"(uint64_t){place view}.data[{i}]"
       else readValue layout s!"({place view}.data + {i})",
     scalar := scalarExpression id id,
-    extent := fun view => s!"(uint64_t){place view}.len", term := SignedLanes.word narrow }
-  let idx := arg (.reg plan.counter)
-  let stop := arg plan.limit
-  let mut lines : Array String := #["{", s!"  uint64_t lane_count = {idx} < {stop} ? {stop} - {idx} : 0;"]
-  for span in plan.spans do
-    lines := lines.push (span.cClipPrefix arg (exprs.extent span.view))
+    extent, term := SignedLanes.word narrow }
   let fitted := plan.fittedMap || plan.fittedReduction
   let limit := if fitted then (plan.reductions.toList.filterMap fun r =>
       r.lapLimit? plan (partialBits plan r true)).min? else none
@@ -96,7 +103,7 @@ private def ordered (plan : Plan p) (place : Nat → String) (arg : Arg → Stri
   if validating then lines := lines.push "      if (!lane_ok) break;"
   unless fitted do
     if let some (span,_) := plan.body.store then
-      if span.divisor == 1 && span.scale == span.layout.bytes then
+      if span.contiguous then
         lines := lines.push s!"      (memcpy)({place span.view}.data + {exprs.index span none}, lane_bytes, sizeof lane_bytes);"
       else
         lines := lines ++ #[s!"      for (uint64_t lane = 0; lane < {groupWidth}; ++lane)",
