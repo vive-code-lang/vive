@@ -35,7 +35,12 @@ python3 surface/tests/control-flow/direct-conditions/runtime.py /tmp/vive-condit
 ```
 
 Use an unused output path and stable HEAD/compiler/tools during execution.
-Raw retention is pending; scratch paths are in `surface/PROGRESS.json`. This
+[Retained Linux evidence](EVIDENCE.md) preserves exact inputs and complete
+observations. This
 addresses one #386 trip-recognition obstruction. Affine stream discovery,
 proved successful-lap guards, bulk-copy selection and actual application/compiler
 performance remain separate work; no speed or whole-agent token win follows.
+
+[Independent real-client measurements](../../../../benchmarks/results/2026-11-13-surface-backpointer/DIRECT-CONDITIONS.md)
+confirm trip recovery and record the remaining slowdown, including an approximate
+17% regression at 64/4096. Preserve these negatives; no speed win is claimed.

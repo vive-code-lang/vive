@@ -4,22 +4,22 @@ This is the active Surface plan consolidated from the original brief, later owne
 
 ## Current checkpoint and immediate priority
 
-[Direct statement conditions](tests/control-flow/direct-conditions/README.md)
-(#386 Surface slice) are implemented at `8a5a4a51a`: preserve operand execution
-and all checks while lowering scalar if/while comparisons directly. First actual
-35-case gate passes 70 Reference / 140 native observations, 163 commands and
-20 normal emissions. Fifteen focused methods normal/-O and 81 units pass; ten
-APIs stay exact. Generated Core text shrinks from 18,078 to 15,784 bytes. Native
-runtime/size, affine stream and proved guard work remain separate. Ask Jeff to
-remeasure real clients before selecting further optimizer changes.
+[Full-word count iteration](tests/count-iteration/full-word/README.md) (#389)
+is implemented at `dab143457`, paired D149/C160. First finite Source gate passes
+50 Reference / 100 native observations, with separate 7/14 Core latch points and
+unchanged quantified axiom-free numeric lemmas. Normal endpoints, all body guards,
+immutable induction/capture and legacy adapter limits remain. Retain receipts,
+then exercise real clients and ordinary stdlib counted adoption separately.
 
-[Standard byte operations](std/README.md) (#385) are implemented and retained:
-`26abcea98`, linker fix `3b2ef5546`, Linux `a9cd10a24`, Darwin `1a3cab3a0`.
-Maintain explicit vendoring, canonical domains and existing two-module bounds.
-Earlier direct projections/CRC/groups/stores and real backpointer/DefraDB key
-clients remain in their owning guides. Preserve first failures and original
-strong controls. Continue useful checked features without repeated unchanged
-broad campaigns or minimum whole-agent claims.
+#390 adds ordinary std.be with real DefraDB/FFmpeg clients under Jeff's ownership.
+Root next addresses bounded provider-free module composition so reusable modules
+can work together; no global package search or provider-graph widening follows.
+[Direct conditions](tests/control-flow/direct-conditions/README.md) (#386) recover
+the real trip and shrink Core text, but measured native results include about
+17% regression at 64/4096 and about 22x Core at 17/4096. Preserve negative clocks;
+affine/guard and epilogue work remain open. No Source-text improvement substitutes
+for actual runtime/deployment or whole-agent gates. Earlier library/codec and
+resource guarantees stay in their owning guides; avoid unchanged broad campaigns.
 
 ### Retained November 12 checkpoint
 

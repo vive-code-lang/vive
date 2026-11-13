@@ -5,32 +5,33 @@ Continue autonomously on `main`; no owner pause. Read root/Surface `AGENTS.md`,
 [PROGRESS.json](PROGRESS.json). Keep small Conventional Commits and real independent
 behavior/full-flow checks. Coordinate shared HEAD and overlapping paths.
 
-## Current work: direct statement comparisons (#386)
+## Current work: full-word count iteration (#389)
 
-Implementation `8a5a4a51a` removes ordinary scalar comparison Bool joins only in
-if/while conditions. Operands still run once, left to right, through all existing
-checks. No arithmetic, domain, byte, propagation or cleanup guard is removed.
-Frozen Source/contract/35 independent answers: `30936c3df`. See the
-[condition guide](tests/control-flow/direct-conditions/README.md).
+Implementation `dab143457`, inputs `a77043604`. Normal zero-based nominal count
+loops now use the existing full unsigned-word transport. Captured endpoints,
+immutable binding identity, continue latch, every unrelated guard and legacy
+raw/provider/allocator limits remain. See the [count guide](tests/count-iteration/full-word/README.md).
 
-First actual runtime exits 0/report passes: 163 commands, 70 Reference /
-140 native observations, both call routes/GCC O0/O3 and twenty normal emissions.
-Final words, bytes, canaries, Err0 and partial-write traps match. Forty executables
-retired: 625,936 logical / 655,360 allocated bytes; no Rust outputs. Producing base
-`30936c3df` plus captured compiler/test files is not clean-commit provenance.
+First actual runtime exits 0/report passes: 155 commands, 50 Reference /
+100 native Source observations over 25 finite early-exit/failure histories,
+both routes/GCC O0/O3, eighteen normal emissions. Seven separate Core latch
+points pass 7 Reference / 14 native observations, including MAX-1→MAX and skip
+at MAX; these are not Source iterations. Unchanged quantified Bounds.lean lemmas
+recheck with no axioms. Binding/frontend/native obligations remain separate.
 
-Fifteen focused methods pass normal/-O and 81 unit tests pass. Ten APIs are exact;
-twenty generated Core controls shrink from 18,078 to 15,784 bytes and 1,273 to
-1,053 lines. This measures generated text, not native bytes or runtime speed.
-The initial new shape assertion missed an existing empty-else jump; its twelve
-failures remain separate. Only that test bound changed. Paired D148/C159 checks
-pass; existing public/Core contracts and reviewed lock stay unchanged.
+Fourteen focused methods pass normal/-O and 81 units pass. Original count refusal
+packet is unchanged. Source RED exits 2/S_TYPE at the former ceiling; first
+runtime passes. Producing base `a27a3d20e` plus captured compiler/test inputs is
+not a clean-commit run. All 38 executables retired: 594,528 logical / 622,592
+allocated bytes; no Rust output. Paired D149/C160 write/check pass, with no Core
+source, operation, ABI or review-lock change. No runtime/HEAD guard remains.
 
-No runtime/HEAD guard remains. Publish the focused checkpoint, retain raw
-receipts and ask Jeff to remeasure real apps. This removes one trip obstruction;
-affine streams, successful-lap proofs and bulk-copy admission remain separate
-Core work. Broader language/resources/concurrency/deployment and whole-agent
-token gates stay open. #385 is closed with Linux/Darwin evidence in its guide.
+Publish the focused checkpoint and retain raw receipts. Jeff independently owns
+#390 ordinary std.be and real-client receivers; Root owns std index/recovery and
+the next provider-free module-composition gap. #386 remains open: direct edges
+recover trips but the real 64/4096 copy has an approximately 17% regression;
+affine/guard/epilogue work is unresolved. Do not claim speed or full-language
+completion. Broader resource/concurrency/native/deployment/token gates stay open.
 
 ## Delivered Bytes projection checkpoint (#378)
 

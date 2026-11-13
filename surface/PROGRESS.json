@@ -2,7 +2,7 @@
   "schema_version": 2,
   "layer": "Surface",
   "owner": "Shahzad team",
-  "phase": "s4-standard-byte-module",
+  "phase": "s2-full-word-counts",
   "implementation_status": "scalar-0-development-subset",
   "implemented_surface_features": [
     "bounded nonnegative nominal domains and Bool",
@@ -236,8 +236,8 @@
     "new_evidence_scope": "Finite standalone and callable scalar reference/native conformance; no new theorem, agent-token or deployment-win claim"
   },
   "specifications": {
-    "edition": "0.1-draft.148",
-    "contract_revision": 159,
+    "edition": "0.1-draft.149",
+    "contract_revision": 160,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
@@ -609,12 +609,12 @@
       "Broader resource/concurrency/host/native and complete deployment guarantees remain separate gates.",
       "Normal public promotion must use owned Git per-body/interface observations, preserving exact-byte association and selected Git/runtime trust; no custom normal identity algorithm."
     ],
-    "status": "Direct statement conditions pass finite Source/Core/Reference/native gates; real-app remeasurement next",
-    "published_checkpoint": "8a5a4a51a",
-    "summary": "Remove ordinary statement-comparison Boolean join while retaining all operand checks, propagation and partial-write exits.",
+    "status": "Full-word count iteration passes first actual Source/Core/Reference/native and separate latch/proof gates",
+    "published_checkpoint": "dab143457",
+    "summary": "Extend only normal count-domain ceiling to existing word transport, preserving captured immutable induction and all endpoint/body guards.",
     "next_design": "surface/PLAN.md",
-    "next": "Publish focused direct-condition lowering and recovery; retain raw receipts and request real-application performance remeasurement.",
-    "qualified_code_checkpoint": "8a5a4a51a",
+    "next": "Publish focused count admission/spec/tests and recovery, retain exact receipts, then exercise real clients and reusable library composition.",
+    "qualified_code_checkpoint": "dab143457",
     "public_inspection_signature_context": {
       "command": "./surface/vive edit inspect FILE --entry NAME --core-library PROVIDER --context",
       "status": "implemented-signature-context-only",
@@ -2164,7 +2164,55 @@
         "Rust_outputs": 0
       },
       "first_failure": "New shape test initially expected two jumps instead of accounting for existing empty-else join;12subcase failures. Test bound only corrected; frozen Source/answers/compiler unchanged. First actual runtime passes.",
-      "implementation": "8a5a4a51a"
+      "implementation": "8a5a4a51a",
+      "retention": {
+        "revision": "514447206",
+        "group": "direct-conditions-linux",
+        "members": 319,
+        "checks_exit": 0,
+        "evidence": "surface/tests/control-flow/direct-conditions/EVIDENCE.md"
+      },
+      "real_client_followup": {
+        "revision": "a63a9a246",
+        "guide": "benchmarks/results/2026-11-13-surface-backpointer/DIRECT-CONDITIONS.md",
+        "result": "Real trip recovered and behavior preserved;17/4096 remains about22xCore; about17percent regression at64/4096, persists with Core loop lowering disabled. Core affine/guard and epilogue work remain open."
+      }
+    },
+    "full_word_count_iteration": {
+      "issue": 389,
+      "freeze": "a77043604",
+      "contract": "surface/tests/count-iteration/full-word/CONTRACT.md",
+      "manual_Source_histories": 25,
+      "separate_Core_latch_histories": 7,
+      "status": "first actual runtime exit0 / inspected report passed",
+      "raw": "/tmp/vive-full-count-runtime-389-1113",
+      "raw_source": "/tmp/vive-full-count-389-1113",
+      "limits": "No 2^64 iteration execution, raw/provider/allocator widening, native loop theorem or performance claim.",
+      "producing_base": "a27a3d20ec1b19010144058a09ef24d052f492d9 plus captured compiler/test inputs",
+      "counts": {
+        "Source_Reference": 50,
+        "Source_native": 100,
+        "separate_Core_latch_Reference": 7,
+        "separate_Core_latch_native": 14,
+        "commands": 155,
+        "normal_CLI_emissions": 18
+      },
+      "proof": {
+        "command_exit": 0,
+        "unchanged_lemmas": [
+          "unitLatchBound",
+          "unitLatchNoWrap"
+        ],
+        "axioms": [],
+        "Source_native_theorem": false
+      },
+      "cleanup": {
+        "retired_ELF": 38,
+        "logical_bytes": 594528,
+        "allocated_bytes": 622592,
+        "Rust_outputs": 0
+      },
+      "implementation": "dab143457"
     }
   },
   "history": {
