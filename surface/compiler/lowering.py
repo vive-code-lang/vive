@@ -137,8 +137,8 @@ class Emitter:
         return source, borrowed
 
     def expression(self, node, env):
-        if node.kind in ('word_load', 'word_length'):
-            from .word_values import emit
+        if node.kind in ('word_load', 'word_length', 'byte_load', 'byte_length'):
+            from .view_values import emit
             return emit(self, node, env)
         token = node.token
         if isinstance(node.type.root().name, RecordType):

@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.145 / contract 156.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.146 / contract 157.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 The [captured-root ordering composition](../../surface/tests/host-ordering/captured/README.md) additionally replays those
@@ -155,6 +155,18 @@ that unselected elements fit the selected Source domain. Bounds/domain failures
 take the ordinary Source trap edge without publication. Existing helper frames
 retain child cleanup and parent restoration; no Core source, operation, grammar,
 ABI or reviewed-lock change or new native theorem follows.
+
+Surface S-LIBRARY-019 uses existing `bytes.load`/`bytes.len` on exact incoming
+bytes/mutbytes carriers for explicit-domain scalar reads/counts. Source checks
+normal-profile identity, independent index contracts and selected-result guards.
+Edit-root reads are snapshots; existing readonly reborrow/window frames and
+parent restoration remain unchanged. Provider ordinary errors, including zero,
+keep preceding writes; later Source traps do not imply rollback. Named outcome
+and builtin Result tag encodings retain their separate existing contracts. The
+[byte projection gate](../../surface/tests/libraries/byte-values/CONTRACT.md)
+adds no Core source/operation, grammar, host ABI, allocator or reviewed-lock
+change. Its old Words emission/API comparison is compatibility evidence, not a
+new Core numerical baseline or native/Fault theorem.
 
 The separate [word-search comparison](../../surface/tests/algorithms/word-search/README.md)
 uses the existing Core stdlib lower/upper-bound routines as its control. The

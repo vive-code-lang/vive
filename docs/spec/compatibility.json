@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.145",
+  "edition": "0.1-draft.146",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 156,
+  "contract_revision": 157,
   "core_reviewed_commit": "48ee9ea173ce7321427f14081b182f074b37d02d",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -5723,6 +5723,30 @@
       },
       "companion_review": "Existing span reads/lengths, scalar guards/control flow and named outcomes; no compiler/Core/ABI/source-lock/edition change.",
       "limits": "Unsigned sorted selected span is a workload precondition, not inferred or proved. Repeated routes are not independent answers; no native theorem, timing/size or whole-agent gate."
+    },
+    "byte_values": {
+      "rule": "S-LIBRARY-019",
+      "contract": "surface/tests/libraries/byte-values/CONTRACT.md",
+      "corpus": "surface/tests/libraries/byte-values/CASES.json",
+      "api_contracts": "surface/tests/libraries/byte-values/APIS.json",
+      "refusals": "surface/tests/libraries/byte-values/REFUSALS.json",
+      "freeze": "3aad5a6be",
+      "status": "implemented; first actual generated Core/Reference/native and focused Source/old Words parity pass; tools/retention separate",
+      "manual_histories": 32,
+      "manual_APIs": 19,
+      "refusal_policies": 12,
+      "scope": "Exact normal builtin readonly/edit Bytes roots, explicit domains/independent indices, scalar snapshots and unchanged helper/window/reborrow authority. Distinct named Change vs builtin Result contracts.",
+      "companion_review": "Existing bytes.load/bytes.len on bytes/mutbytes, scalar guards and current adapters. No Core source, grammar, host ABI, allocator or reviewed-lock change.",
+      "old_Words_compatibility": "12 exact old public APIs and both emitted Core texts per entry remain byte-identical; no new numerical/Core baseline run.",
+      "limits": "No raw/internal widening, arbitrary host carrier, implicit loan, stored/escaping descriptor, extra root/module graph, rollback, general lifetime/native/Fault theorem, performance or whole-agent claim.",
+      "guide": "surface/tests/libraries/byte-values/README.md",
+      "counts": {
+        "Reference": 64,
+        "native": 128,
+        "manual_histories": 32,
+        "manual_APIs": 19,
+        "normal_refusals": 12
+      }
     }
   }
 }

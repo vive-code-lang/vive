@@ -12,8 +12,9 @@ domains, selected-result guards, snapshots across writes, error zero and final
 bytes/trap publication. Existing bytes/mutbytes operations and reborrow/window
 frames suffice; no Core source/ABI/lock change is planned.
 
-Codex-Byte-Projections owns this focused implementation and full-flow qualification.
-Normal tools and immutable evidence follow stable checkpoints. Keep exact named
+The first generated Core/Reference/native gate now passes 64/128 over the 32
+manual histories, with exact old Words API/Core compatibility. Codex-Byte-
+Projections owns normal CLI/context/edit next, then immutable evidence retention. Keep exact named
 Change versus builtin Result tags separate; failed operations imply no rollback.
 The #377 provider-free search composition is fully retained on Linux and Darwin;
 its sorted-input promise and 16 independent histories remain explicit. Minimum2x

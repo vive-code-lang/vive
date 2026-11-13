@@ -60,7 +60,9 @@ class WordValues(unittest.TestCase):
         self.refuses(self.source('Value(input[-1])'), 'S_UNSUPPORTED')
 
     def test_only_builtin_words_view_authorizes_projection(self):
-        self.refuses(self.source('Value(input[index])', root='view input:Bytes'), 'S_UNSUPPORTED')
+        # The exact old Bytes actor is separately admitted by #378; its
+        # numerical Words controls and prior receipts are unchanged.
+        self.assertFalse(self.checked(self.source('Value(input[index])', root='view input:Bytes')).has_word_spans)
         self.refuses(self.source('Value(input[index])', root='input:Index'), 'S_UNSUPPORTED')
         self.refuses(self.source('Value(input[index])').replace('pub domain Value=',
                      'pub domain Words=0..10; pub domain Value='), 'S_RESOURCE')

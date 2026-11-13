@@ -1,5 +1,20 @@
 # Specification changes
 
+## Draft146, contract157 — direct checked Bytes scalar projections
+
+S-LIBRARY-019 admits explicit guarded Byte(input[index])/Count(input.len) from
+exact builtin normal readonly/edit Bytes roots. Raw/internal experiments and
+broad host/read-only carriers supply no authority. Independent position domains,
+selected-result guards and modeled trap publication remain; edit reads are
+scalar snapshots, not implicit readonly descriptors. Existing byte windows and
+reborrow frames keep their complete authority/cleanup. Ordinary store refusal,
+write-then-Err0 and later traps preserve their existing non-rollback effects;
+named Change and builtin Result tags remain distinct. Shared view projection
+machinery preserves exact old Words APIs and emitted Core. Core source,
+grammar, operations, host ABI, allocator and reviewed lock are unchanged.
+Independent frozen byte histories/APIs/refusals and finite integration remain
+separate from performance, native/Fault theorems and whole-agent gates.
+
 ## Draft145, contract156 — direct checked Words scalar projections
 
 S-LIBRARY-018 adds explicit `Value(input[index])` and `Count(input.len)` for an

@@ -1,0 +1,59 @@
+# Read bytes directly
+
+Use explicit numeric domains to read a byte or the byte count without a provider
+wrapper:
+
+```vive
+module bytes;
+pub domain Index=0..18446744073709551615;
+pub domain Byte=0..255;
+pub read(view input:Bytes,index:Index)->Byte {return Byte(input[index]);}
+pub length(view input:Bytes)->Index {return Index(input.len);}
+```
+
+Both normal `view` and `edit` builtin Bytes roots are eligible. The selected byte
+or count receives its actual domain guard; unselected bytes are not scanned.
+Positions have independently determined numeric domains, or unsigned-word literal
+syntax. Raw projections, implicit domains, arbitrary host carriers, nominal Bytes
+and raw/internal byte experiments receive no new permission. Existing scalar or
+record fields named len remain ordinary.
+
+A read of an edit root is a scalar snapshot. Later writes do not change it;
+later reads see current bytes. Readonly roots cannot fill edit formals. Existing
+helper windows and readonly reborrows retain their authority and cleanup. Ordinary
+provider refusal is distinct from a Source trap: a refused store does not write,
+write-then-Err0 keeps its write, and a later read guard/trap does not roll back it.
+Named Change Refused0/Changed1 has four output words; builtin Result Ok0/Err1 has
+two. The qualification preserves both independent contracts.
+
+The [contract](CONTRACT.md), [32 manual histories](CASES.json),
+[19 manual APIs](APIS.json), [12 refusals](REFUSALS.json) and Source/provider were
+frozen at `3aad5a6be` before compiler changes. The first actual runtime passes
+64 Reference / 128 native observations across inline/shared and GCC O0/O3.
+Actual declarations query, generated Core admission, maps/C, independently typed
+C headers, final bytes, canaries and trap-output sentinels are retained. Runtime
+holds `c732c221c` plus captured compiler/test files, without a clean-commit claim.
+All 76 owned ELF outputs were retired: 1,197,776 logical / 1,253,376 allocated
+bytes. No Rust outputs were created; shared active Core Lean tools/cache remain.
+
+Shared view projection machinery preserves all 12 old Words APIs and 24 exact
+inline/shared Core texts captured before code. That is compatibility evidence,
+not a new numerical/Core baseline. Focused byte/Words checks pass 13 methods in
+normal/-O Python, 117 adjacent methods and 81 units normally. The first test run
+had four harness failures: raw controls rejected at older parser/type stages and
+the test guessed a Words-style frame symbol; importing an existing TestCase also
+collected nine prior methods. Corrected test-only changes preserve the original
+receipts; no compiler, frozen API or numerical answer was repaired.
+
+```sh
+python3 -m unittest surface.tests.component.test_byte_values -v
+python3 surface/tests/libraries/byte-values/runtime.py /tmp/vive-byte-values \
+  --head "$(git rev-parse HEAD)"
+```
+
+Normal CLI/context/edit and immutable evidence retention follow separately.
+Paired D146/C157 records S-LIBRARY-019; existing bytes.load/bytes.len, carriers,
+host ABI, Core source and reviewed lock are unchanged. Captured prebuilt Core
+tools keep their actual identities; newer JSON-source changes do not relabel the
+numeric tapes as a fresh tool build. No rollback, general native/lifetime/Fault
+theorem, performance/application parity or minimum whole-agent2x result follows.

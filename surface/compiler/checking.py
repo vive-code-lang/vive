@@ -428,8 +428,8 @@ class Checked:
                 fail('S_INFERENCE', 'shift count requires an independently determined numeric domain', count.token)
             if actual not in self.domains:
                 fail('S_TYPE', 'shift count requires a nominal numeric domain', count.token)
-        from .word_values import validate_indices as validate_word_indices
-        validate_word_indices(self)
+        from .view_values import validate_indices as validate_view_indices
+        validate_view_indices(self)
         for index in getattr(self, 'host_indices', ()):
             actual = index.type.root().name
             if actual is None:
@@ -682,8 +682,8 @@ class Checked:
             elif node.value in self.domains:
                 if len(node.children) != 1:
                     fail('S_ARITY', 'domain conversion expects one argument', node.token)
-                from .word_values import conversion as word_conversion
-                if word_conversion(self, node, scopes, depth + 1):
+                from .view_values import conversion as view_conversion
+                if view_conversion(self, node, scopes, depth + 1):
                     return
                 from .host_views import path as host_field
                 descriptor = host_field(self, node.children[0], scopes, depth=depth + 1)

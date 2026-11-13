@@ -8,24 +8,25 @@ checks remain required. Do not leave long mixed changes waiting for one dump.
 
 ## Active slice: checked Bytes scalar projections (#378)
 
-Contract/input freeze `3aad5a6be` precedes implementation: 32 manual byte/effect
-histories, 19 manual closed APIs, 12 refusal policies and Source/provider fixtures
-under `surface/tests/libraries/byte-values/`. Shared base `2d97e0528` preserves
-Jeff's #325 process qualification. No pause or runtime guard is active.
+Independent freeze `3aad5a6be` precedes shared view_values checking/lowering:
+32 manual histories, 19 closed APIs, 12 refusal policies and Source/provider.
+First actual runtime at `c732c221c` plus captured compiler/test files passes
+64 Reference / 128 native across both routes/GCC O0/O3. Final bytes, write Err0,
+post-write traps, canaries and output sentinels match. All 76 ELF outputs retired
+1,197,776 logical / 1,253,376 allocated bytes. No Rust; active shared Lean retained.
+No pause or runtime/HEAD guard. Paired D146/C157; Core/ABI/review lock unchanged.
 
-Shahzad/Codex-Byte-Projections owns compiler, focused tests/runtime/tools, paired
-specifications and recovery. Extend explicit-domain reads/length to exact normal
-readonly/edit Bytes roots while retaining old Words Core/API parity. Core already
-supports bytes.load/bytes.len on existing carriers; no Core source/ABI/review-lock
-change is planned. Readonly windows/reborrows keep their existing authority.
+Old Words 12 APIs and 24 Core texts remain exact. Focused 13 methods normal/-O,
+117 adjacent and 81 unit methods pass. First Source driver failures remain
+separate (legacy raw diagnostic priority, guessed frame symbol and accidental
+imported TestCase collection); no compiler/API/numerical repair. Captured old
+Core tools retain their own provenance despite later JSON-source merges.
 
-Next implement shared projection checking/lowering, check frozen APIs/refusals
-and actual Reference/native O0/O3 in both routes, then normal tools and immutable
-retention. Preserve named Change Refused0/Changed1 width4 versus builtin Result
-Ok0/Err1 width2, error zero, final bytes and unpublished traps. Reads of edit roots
-are snapshots; later traps do not roll back writes. No numerical/oracle repairs,
-whole-agent2x, performance or native theorem claim follows. #377 Linux/Darwin
-receipts are retained separately; its 16 sorted-input answers remain 16.
+Codex-Byte-Projections owns normal CLI/API/context/edit next, one distinct
+informed edited Reference/native check, then immutable evidence retention. Keep
+named Change Refused0/Changed1 width4 and builtin Result Ok0/Err1 width2 distinct;
+edit reads are snapshots and traps do not imply rollback. Root's later provider-
+free CRC32 composition is separate, preserving its old lawful/refusal cohorts.
 
 ## Delivered checkpoint
 

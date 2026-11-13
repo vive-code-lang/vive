@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html" aria-current="page">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li><a href="#reading-this-specification">Reading this specification</a></li><li><a href="#implemented-scalar-development-profile">Implemented scalar development profile</a></li><li><a href="#a-complete-source-example">A complete source example</a></li><li><a href="#source-text-and-grammar">Source text and grammar</a></li><li><a href="#values-domains-and-representation">Values, domains and representation</a></li><li><a href="#bindings-expressions-and-control-flow">Bindings, expressions and control flow</a></li><li><a href="#functions-outcomes-and-failure">Functions, outcomes and failure</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#access-dependencies-and-validity">Access, dependencies and validity</a></li><li><a href="#records-sums-and-generic-code">Records, sums and generic code</a></li><li><a href="#tasks-observations-and-results">Tasks, observations and results</a></li><li><a href="#cancellation-and-quiescence">Cancellation and quiescence</a></li><li><a href="#communication-and-synchronization">Communication and synchronization</a></li><li><a href="#libraries-and-resource-protocols">Libraries and resource protocols</a></li><li><a href="#modules-effects-and-interfaces">Modules, effects and interfaces</a></li><li><a href="#host-data-and-foreign-calls">Host data and foreign calls</a></li><li><a href="#traversal-and-parallel-work">Traversal and parallel work</a></li><li><a href="#elaboration-and-admission">Elaboration and admission</a></li><li><a href="#optimization-and-observable-behavior">Optimization and observable behavior</a></li><li><a href="#deployment-and-implementation-limits">Deployment and implementation limits</a></li><li><a href="#diagnostics-and-tooling">Diagnostics and tooling</a></li><li><a href="#compilation-budgets-and-agent-cost">Compilation budgets and agent cost</a></li><li><a href="#compatibility-and-editions">Compatibility and editions</a></li><li><a href="#resource-coverage-appendix">Resource coverage appendix</a></li><li><a href="#recovered-feature-coverage-appendix">Recovered-feature coverage appendix</a></li><li><a href="#conformance-and-open-boundaries">Conformance and open boundaries</a></li></ol>
 <div class="rail-bottom"><a href="SPEC.md" download>Markdown source</a><a href="../../core/spec/SPEC.html">Companion Core spec</a><a href="../../docs/spec/README.md">Maintenance and checks</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.145 / contract 156<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/48ee9ea173ce7321427f14081b182f074b37d02d">48ee9ea</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.146 / contract 157<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/48ee9ea173ce7321427f14081b182f074b37d02d">48ee9ea</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>The <a href="../tests/host-ordering/captured/README.md">captured-root ordering composition</a> additionally replays those
 same36 stable histories using explicit leading captures:180 Reference/360 safe
 native observations. Public API is unchanged; eager root selection differs from
@@ -2512,7 +2512,8 @@ resolves that spelling. Declared identities, qualified member lookup and module
 visibility take precedence. A selected value-only API retains <code>scalar-0</code>; an API
 exposing a builtin view uses <code>scalar-0-readonly-bytes</code> and records <code>view</code> access.
 No default integer representation, new source numeric domain or host authority
-is inferred from that profile.</p>
+is inferred from that profile. S-LIBRARY-019 separately admits explicit guarded
+scalar reads/counts without making the root a Source value.</p>
 <pre><code class="language-vive">module byte_bridge;
 pub domain N=0..9;
 pub sum Reply { Err(N), Ok(N) }
@@ -2769,6 +2770,37 @@ Core source, ABI, grammar and reviewed interface remain compatible unchanged.</p
 is a separate composition example using this rule, ordinary helpers/while loops
 and named outcomes. Its sorted-input precondition is a workload promise, not an
 additional type guarantee or admission rule.</p>
+<p><a id="s-library-019"></a>
+<strong>S-LIBRARY-019 - Direct checked byte projections.</strong> In the normal Source profile,
+an exact incoming builtin <code>view input:Bytes</code> or <code>edit input:Bytes</code> binding MAY
+supply <code>Byte(input[index])</code> or <code>Count(input.len)</code>, with explicit declared numeric
+domains. Check the selected loaded byte or byte count against that domain; do
+not scan other bytes or infer an element-domain promise. Bare projections remain
+non-values. Require a direct nonnegative unsigned-word position literal or an
+independently typed numeric index expression, evaluated once and guarded before
+the load. Out-of-bounds and selected-domain failures take the modeled Source
+trap edge without output publication. Literals introduce no numeric default.</p>
+<p>Select normal-profile authority and exact builtin byte identity together. The
+older raw/internal byte experiments and general host/read-only carriers MUST NOT
+authorize these projections. Declared nominal Bytes/Words, scalar/record <code>len</code>
+fields and existing Words projections retain their separate identities/contracts.
+No arbitrary member, chained index, returned/stored/escaping descriptor, implicit
+readonly loan, extra root/module graph or capability is introduced.</p>
+<p>A direct read of an edit root produces a scalar snapshot. A later read observes
+current bytes, while previous snapshots keep their values. A readonly root MUST
+NOT fill an edit formal. Existing helper/window/reborrow rules retain their own
+exact authority and both-exit cleanup. Lower to existing <code>bytes.load</code>/<code>bytes.len</code>
+on the original bytes/mutbytes carrier and scalar result guards; no descriptor
+conversion or new Core operation/ABI is needed. Provider ordinary errors remain
+separate from Source traps: a refused store does not write; write-then-Err keeps
+its write, including Err(0); a later trap does not roll back earlier writes.
+Preserve named Change Refused0/Changed1 and builtin Result Ok0/Err1 independently.</p>
+<p>The <a href="../tests/libraries/byte-values/CONTRACT.md">frozen byte gate</a> separates its
+32 manual byte/effect histories, 19 manual APIs and 12 refusal policies from
+normal-tool follow-ups and old Words Core/API compatibility. The latter compares
+exact old emissions, not a fresh Core numerical baseline. Core source, grammar,
+ABI and reviewed lock remain unchanged. No rollback, universal copy-elision,
+general lifetime/native/Fault theorem, performance or whole-agent claim follows.</p>
 <p><a id="s-library-002"></a>
 <strong>S-LIBRARY-002 - Explicit private Core instances.</strong> A private, explicitly typed
 prototype MAY select a public procedure in the supplied checked provider:</p>
@@ -3151,7 +3183,8 @@ S-LIBRARY-014. Imports require S-MODULE-007; mutable graph forwarders, multiple
 roots and host/Words/resource/record mixtures remain unsupported.
 Descriptors MUST NOT become locals, values, returned fields or escaping results.
 Both original graph admission and subsequent checking inspect unused declarations.
-Raw/internal controls receive no writable capability.</p>
+Raw/internal controls receive no writable capability. S-LIBRARY-019 separately
+admits explicit guarded scalar snapshots from this exact incoming edit root.</p>
 <p>Private Core leaves require one explicit checked provider and a closed Ok/Err
 scalar outcome contract. The actual formal MUST be exactly <code>mutbytes</code>, occupied
 and retained on both ordinary exits, with the declared scalar formals/results.

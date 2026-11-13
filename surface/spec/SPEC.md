@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.145 / contract 156.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.146 / contract 157.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 The [captured-root ordering composition](../tests/host-ordering/captured/README.md) additionally replays those
@@ -2986,7 +2986,8 @@ resolves that spelling. Declared identities, qualified member lookup and module
 visibility take precedence. A selected value-only API retains `scalar-0`; an API
 exposing a builtin view uses `scalar-0-readonly-bytes` and records `view` access.
 No default integer representation, new source numeric domain or host authority
-is inferred from that profile.
+is inferred from that profile. S-LIBRARY-019 separately admits explicit guarded
+scalar reads/counts without making the root a Source value.
 
 ```vive
 module byte_bridge;
@@ -3274,6 +3275,41 @@ The [provider-free search policy](../tests/algorithms/word-search/README.md)
 is a separate composition example using this rule, ordinary helpers/while loops
 and named outcomes. Its sorted-input precondition is a workload promise, not an
 additional type guarantee or admission rule.
+
+<a id="s-library-019"></a>
+**S-LIBRARY-019 - Direct checked byte projections.** In the normal Source profile,
+an exact incoming builtin `view input:Bytes` or `edit input:Bytes` binding MAY
+supply `Byte(input[index])` or `Count(input.len)`, with explicit declared numeric
+domains. Check the selected loaded byte or byte count against that domain; do
+not scan other bytes or infer an element-domain promise. Bare projections remain
+non-values. Require a direct nonnegative unsigned-word position literal or an
+independently typed numeric index expression, evaluated once and guarded before
+the load. Out-of-bounds and selected-domain failures take the modeled Source
+trap edge without output publication. Literals introduce no numeric default.
+
+Select normal-profile authority and exact builtin byte identity together. The
+older raw/internal byte experiments and general host/read-only carriers MUST NOT
+authorize these projections. Declared nominal Bytes/Words, scalar/record `len`
+fields and existing Words projections retain their separate identities/contracts.
+No arbitrary member, chained index, returned/stored/escaping descriptor, implicit
+readonly loan, extra root/module graph or capability is introduced.
+
+A direct read of an edit root produces a scalar snapshot. A later read observes
+current bytes, while previous snapshots keep their values. A readonly root MUST
+NOT fill an edit formal. Existing helper/window/reborrow rules retain their own
+exact authority and both-exit cleanup. Lower to existing `bytes.load`/`bytes.len`
+on the original bytes/mutbytes carrier and scalar result guards; no descriptor
+conversion or new Core operation/ABI is needed. Provider ordinary errors remain
+separate from Source traps: a refused store does not write; write-then-Err keeps
+its write, including Err(0); a later trap does not roll back earlier writes.
+Preserve named Change Refused0/Changed1 and builtin Result Ok0/Err1 independently.
+
+The [frozen byte gate](../tests/libraries/byte-values/CONTRACT.md) separates its
+32 manual byte/effect histories, 19 manual APIs and 12 refusal policies from
+normal-tool follow-ups and old Words Core/API compatibility. The latter compares
+exact old emissions, not a fresh Core numerical baseline. Core source, grammar,
+ABI and reviewed lock remain unchanged. No rollback, universal copy-elision,
+general lifetime/native/Fault theorem, performance or whole-agent claim follows.
 
 <a id="s-library-002"></a>
 **S-LIBRARY-002 - Explicit private Core instances.** A private, explicitly typed
@@ -3719,7 +3755,8 @@ S-LIBRARY-014. Imports require S-MODULE-007; mutable graph forwarders, multiple
 roots and host/Words/resource/record mixtures remain unsupported.
 Descriptors MUST NOT become locals, values, returned fields or escaping results.
 Both original graph admission and subsequent checking inspect unused declarations.
-Raw/internal controls receive no writable capability.
+Raw/internal controls receive no writable capability. S-LIBRARY-019 separately
+admits explicit guarded scalar snapshots from this exact incoming edit root.
 
 Private Core leaves require one explicit checked provider and a closed Ok/Err
 scalar outcome contract. The actual formal MUST be exactly `mutbytes`, occupied
