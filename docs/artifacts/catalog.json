@@ -1669,5 +1669,16 @@
       "restore_format": "evidence-cache-v1",
       "source_revision": "e219cbdb7064b66b72fe2cdb6f929e52ddc8dac7"
     }
+  ],
+  "crc32-imported-bundle": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "crc32-imported-bundle-20261113.tar.gz",
+      "bytes": 282821,
+      "directory": ".research-cache/evidence/pattern-in-scope/crc32-imported-bundle-20261113",
+      "inventory": "docs/artifacts/inventories/crc32-imported-bundle-20261113.json",
+      "restore_format": "evidence-cache-v1",
+      "source_revision": "741a4a89265eb7daffc91f3ff28f061573c81084"
+    }
   ]
 }
