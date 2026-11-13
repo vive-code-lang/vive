@@ -1,0 +1,15 @@
+module word_counts;
+import worker as w;
+import types as t;
+pub total(view input:Words,end:t.Count)->t.Value {return w.total(input,end);}
+pub nonzero(view input:Words,end:t.Count)->t.Count {return w.nonzero(input,end);}
+pub first(view input:Words,end:t.Count)->t.Count {return w.first(input,end);}
+pub captured(view input:Words,end:t.Count)->t.Count {return w.captured(input,end);}
+pub narrow(view input:Words,end:t.Count)->t.Value {return w.narrow(input,end);}
+pub window(view input:Words,first:t.Count,last:t.Count,end:t.Count)->t.Value {
+  return w.total(input[first..last],end);
+}
+pub reuse(view input:Words,first:t.Count,last:t.Count,end:t.Count)->t.Count {
+  observed:=w.total(input[first..last],end);
+  return t.Count(input.len);
+}

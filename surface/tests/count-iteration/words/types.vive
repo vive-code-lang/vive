@@ -1,0 +1,4 @@
+module types;
+pub domain Count=0..18446744073709551615;
+pub domain Value=0..18446744073709551615;
+pub domain Tiny=0..7;

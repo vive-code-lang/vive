@@ -1,0 +1,404 @@
+{
+  "normal": [
+    {
+      "id": "W01",
+      "entry": "total",
+      "backing": [],
+      "begin": 0,
+      "end": 0,
+      "inputs": [
+        0
+      ],
+      "expected": {
+        "status": "ok",
+        "words": [
+          0
+        ],
+        "native_output": 0
+      }
+    },
+    {
+      "id": "W02",
+      "entry": "total",
+      "backing": [
+        18446744073709551615
+      ],
+      "begin": 0,
+      "end": 1,
+      "inputs": [
+        0
+      ],
+      "expected": {
+        "status": "ok",
+        "words": [
+          0
+        ],
+        "native_output": 0
+      }
+    },
+    {
+      "id": "W03",
+      "entry": "total",
+      "backing": [
+        1,
+        2,
+        3
+      ],
+      "begin": 0,
+      "end": 3,
+      "inputs": [
+        3
+      ],
+      "expected": {
+        "status": "ok",
+        "words": [
+          6
+        ],
+        "native_output": 6
+      }
+    },
+    {
+      "id": "W04",
+      "entry": "total",
+      "backing": [
+        1,
+        2,
+        3
+      ],
+      "begin": 0,
+      "end": 3,
+      "inputs": [
+        2
+      ],
+      "expected": {
+        "status": "ok",
+        "words": [
+          3
+        ],
+        "native_output": 3
+      }
+    },
+    {
+      "id": "W05",
+      "entry": "total",
+      "backing": [
+        1,
+        2,
+        3
+      ],
+      "begin": 0,
+      "end": 3,
+      "inputs": [
+        4
+      ],
+      "expected": {
+        "status": "trap",
+        "words": [],
+        "native_output": 987654321
+      }
+    },
+    {
+      "id": "W06",
+      "entry": "total",
+      "backing": [
+        18446744073709551615,
+        1
+      ],
+      "begin": 0,
+      "end": 2,
+      "inputs": [
+        2
+      ],
+      "expected": {
+        "status": "trap",
+        "words": [],
+        "native_output": 987654321
+      }
+    },
+    {
+      "id": "W07",
+      "entry": "narrow",
+      "backing": [
+        7
+      ],
+      "begin": 0,
+      "end": 1,
+      "inputs": [
+        1
+      ],
+      "expected": {
+        "status": "ok",
+        "words": [
+          7
+        ],
+        "native_output": 7
+      }
+    },
+    {
+      "id": "W08",
+      "entry": "narrow",
+      "backing": [
+        8
+      ],
+      "begin": 0,
+      "end": 1,
+      "inputs": [
+        1
+      ],
+      "expected": {
+        "status": "trap",
+        "words": [],
+        "native_output": 987654321
+      }
+    },
+    {
+      "id": "W09",
+      "entry": "nonzero",
+      "backing": [
+        0,
+        5,
+        0,
+        7
+      ],
+      "begin": 0,
+      "end": 4,
+      "inputs": [
+        4
+      ],
+      "expected": {
+        "status": "ok",
+        "words": [
+          2
+        ],
+        "native_output": 2
+      }
+    },
+    {
+      "id": "W10",
+      "entry": "nonzero",
+      "backing": [
+        0,
+        0
+      ],
+      "begin": 0,
+      "end": 2,
+      "inputs": [
+        2
+      ],
+      "expected": {
+        "status": "ok",
+        "words": [
+          0
+        ],
+        "native_output": 0
+      }
+    },
+    {
+      "id": "W11",
+      "entry": "first",
+      "backing": [
+        5
+      ],
+      "begin": 0,
+      "end": 1,
+      "inputs": [
+        18446744073709551615
+      ],
+      "expected": {
+        "status": "ok",
+        "words": [
+          0
+        ],
+        "native_output": 0
+      }
+    },
+    {
+      "id": "W12",
+      "entry": "first",
+      "backing": [
+        0,
+        5
+      ],
+      "begin": 0,
+      "end": 2,
+      "inputs": [
+        2
+      ],
+      "expected": {
+        "status": "ok",
+        "words": [
+          1
+        ],
+        "native_output": 1
+      }
+    },
+    {
+      "id": "W13",
+      "entry": "first",
+      "backing": [
+        0,
+        0
+      ],
+      "begin": 0,
+      "end": 2,
+      "inputs": [
+        2
+      ],
+      "expected": {
+        "status": "ok",
+        "words": [
+          2
+        ],
+        "native_output": 2
+      }
+    },
+    {
+      "id": "W14",
+      "entry": "captured",
+      "backing": [],
+      "begin": 0,
+      "end": 0,
+      "inputs": [
+        3
+      ],
+      "expected": {
+        "status": "ok",
+        "words": [
+          3
+        ],
+        "native_output": 3
+      }
+    },
+    {
+      "id": "W15",
+      "entry": "window",
+      "backing": [
+        91,
+        2,
+        3,
+        92
+      ],
+      "begin": 1,
+      "end": 3,
+      "inputs": [
+        0,
+        2,
+        2
+      ],
+      "expected": {
+        "status": "ok",
+        "words": [
+          5
+        ],
+        "native_output": 5
+      }
+    },
+    {
+      "id": "W16",
+      "entry": "window",
+      "backing": [
+        1,
+        2,
+        3
+      ],
+      "begin": 0,
+      "end": 3,
+      "inputs": [
+        2,
+        1,
+        0
+      ],
+      "expected": {
+        "status": "trap",
+        "words": [],
+        "native_output": 987654321
+      }
+    },
+    {
+      "id": "W17",
+      "entry": "window",
+      "backing": [
+        1,
+        2
+      ],
+      "begin": 0,
+      "end": 2,
+      "inputs": [
+        2,
+        2,
+        0
+      ],
+      "expected": {
+        "status": "ok",
+        "words": [
+          0
+        ],
+        "native_output": 0
+      }
+    },
+    {
+      "id": "W18",
+      "entry": "window",
+      "backing": [
+        1,
+        2
+      ],
+      "begin": 0,
+      "end": 2,
+      "inputs": [
+        2,
+        2,
+        1
+      ],
+      "expected": {
+        "status": "trap",
+        "words": [],
+        "native_output": 987654321
+      }
+    },
+    {
+      "id": "W19",
+      "entry": "window",
+      "backing": [
+        1,
+        2
+      ],
+      "begin": 0,
+      "end": 2,
+      "inputs": [
+        0,
+        3,
+        0
+      ],
+      "expected": {
+        "status": "trap",
+        "words": [],
+        "native_output": 987654321
+      }
+    },
+    {
+      "id": "W20",
+      "entry": "reuse",
+      "backing": [
+        91,
+        2,
+        3,
+        92
+      ],
+      "begin": 1,
+      "end": 3,
+      "inputs": [
+        0,
+        2,
+        2
+      ],
+      "expected": {
+        "status": "ok",
+        "words": [
+          2
+        ],
+        "native_output": 2
+      }
+    }
+  ]
+}

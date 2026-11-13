@@ -1,0 +1,29 @@
+module worker;
+import types as t;
+pub total(view input:Words,end:t.Count)->t.Value {
+  result:t.Value:=0;
+  for i in 0..end {result=result+t.Value(input[i]);}
+  return result;
+}
+pub nonzero(view input:Words,end:t.Count)->t.Count {
+  hits:t.Count:=0;
+  for i in 0..end {
+    if t.Value(input[i])==0 {continue;}
+    hits=hits+1;
+  }
+  return hits;
+}
+pub first(view input:Words,end:t.Count)->t.Count {
+  for i in 0..end {if t.Value(input[i])!=0 {return t.Count(i);}}
+  return end;
+}
+pub captured(view input:Words,end:t.Count)->t.Count {
+  last:t.Count:=0;
+  for i in 0..end {end=t.Count(0);last=i+1;}
+  return last;
+}
+pub narrow(view input:Words,end:t.Count)->t.Value {
+  result:t.Value:=0;
+  for i in 0..end {v:=t.Tiny(input[i]);result=result+t.Value(v);}
+  return result;
+}
