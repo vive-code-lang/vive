@@ -1421,5 +1421,15 @@
       "inventory": "docs/artifacts/inventories/byte-modules-tools-20261112.json",
       "restore_format": "evidence-cache-v1"
     }
+  ],
+  "standalone-size": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "standalone-size-20261113-v2.tar.gz",
+      "bytes": 53730,
+      "directory": ".research-cache/evidence/pattern-in-scope/standalone-size-20261113",
+      "inventory": "docs/artifacts/inventories/standalone-size-20261113.json",
+      "restore_format": "evidence-cache-v1"
+    }
   ]
 }

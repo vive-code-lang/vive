@@ -34,7 +34,7 @@ Linux/Darwin dispatch, unsupported-platform refusal, and atomic failure. All
 existing target byte-identical and mode `0751`. Darwin native behavior is unrun.
 Baseline/candidate Core executable identities match; no new Core build was needed.
 
-Reports are in `/tmp/vive-size-{baseline,candidate,publication}-1112`. All nine
+[Retained evidence](EVIDENCE.md) preserves the exact reports and producers. All nine
 measured executables retired 169,464 logical bytes after consumers; allocated
 blocks were not measured. Shared active Core cache remains. The separately
 observed declaration-tool rebuild belongs to module tool-history qualification.
