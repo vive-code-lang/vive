@@ -6,63 +6,44 @@ when present, and `active_work` in [PROGRESS.json](PROGRESS.json). Preserve peer
 coordinate overlapping Core work. Completed history is retained in Git and the
 [history index](history/README.md), rather than repeated as stale next steps here.
 
-## Current work — compositional byte access
+## Current work — static mutable byte forwarding
 
-Active #370: [static mutable byte forwarding](tests/libraries/mutable-byte-forwarding/CONTRACT.md).
-Contract66227bd69 and Sourcesb544e9c7e compare six static declarations against
-explicit wrappers plus one controlled scalar binding, with unchanged library/
-provider. Independent APIs/refusals are being frozen; compiler execution waits
-for that packet. Derive exact target access, keep roots unbound and preserve
-complete original/Linked authority. No new Core ABI or whole-agent claim.
+#370's [static forwarding](tests/libraries/mutable-byte-forwarding/README.md)
+is implemented and qualified in the current checkpoint. Seven derived APIs match
+explicit wrappers, with exact target access and an unbound byte root. Complete
+original/Linked authority is checked even without count loops. No Core source,
+ABI or reviewed-lock change is selected; specs are D139/C150.
 
+New execution: static clients pass 26 Reference / 52 native behavior observations
+plus four separate empty-buffer checks; the explicit seeded control passes two
+Reference / four native. Original effects and the old Core baseline are explicit
+reuses, not new independent holdouts. All 36 owned outputs were retired: 600,880
+logical bytes. Corrected affected tests pass 25 methods normal/-O; Root's 72
+adjacent methods and 81 units pass normally. Native tools remain captured.
 
-Bounded [mutable byte modules](tests/libraries/mutable-byte-modules/README.md)
-now pass new client execution:24Reference/48native +4separate empty-buffer
-observations. Eight Source methods pass normal/-O;72 adjacent and81units normal.
-Original12effects/nativeempty and priorCorebaseline are explicitly reused, not
-new independent holdouts or baseline runs. No-count original/Linked authority,
-canonical privateprovider delegation and physical readonly barriers remain.
-Compiler changes are scoped to three files; no Core source/ABI/lock change.
-All28owned outputs retired474672logicalbytes. D138/C149 docs check passes.
-Four normal-tool histories/14CLI pass at24a31f2b7, including imported body edits
-and stale client refusal; no post-edit runtime. [Evidence](tests/libraries/mutable-byte-modules/EVIDENCE.md)
-restores216 verified members and optimized saved inspection passes. Next freeze
-static mutable byte forwarding against explicit wrappers.
+Next publish the feature, then run the frozen normal-tool histories and retain
+selected receipts. No runtime guard or build is active. Original raw receipts
+are under `/tmp/vive-mutable-byte-forwarding-1113`; do not overwrite failed runs.
 
+**Source-test erratum:** the prior #369 eight-method pass report was incorrect;
+a combined shell status masked a remaining failure. Read the
+[erratum](tests/libraries/mutable-byte-modules/ERRATUM.md). A corrected original-
+scope receiver now passes eight methods normal/-O against all 46 exact compiler
+files at `24a31f2b7`. Current forwarding-scope adoptions remain separate. Failed
+logs and immutable assets are preserved; no numerical oracle or compiler repair
+was required for this correction.
 
-Call-local mutable windows are implemented at `bf1030f1c`, D136/C147. Distinct
-edit capability, ordered endpoints, immediate-parent Core frames and exact
-provider errors preserve writes on refusal/trap. Qualification45 Reference/
-90 native behavior +6 separate native null/empty observations passes.14main+
-1reused loop stay distinct; old S03 refusal is explicitly adopted, not erased.
-Six new Source methods normal/-O,82 old regressions and81 units pass.
+Completed byte-access milestones: readonly reborrows at `98dfba38f` retain 470
+verified release members; explicit mutable modules at `3d4ba15da` retain 216.
+Their runtime, tools and corrected Source scopes remain distinct. Mutable window
+`bf1030f1c` retains 1,070 members with explicit original S03 adoption. See the
+linked guides rather than rerunning historical qualifications.
 
-Separate public tools4histories/16CLI at `72d28aae6` pass9 APIs, helper context,
-physical editing and stale refusal.60 binaries retired962,176 logicalbytes.
-No runtime guard/build active. Selected evidence restores1,070 verified `mutable-window-effects` members;
-original receipts remain under `/tmp/vive-mutable-windows-corrected-1113`. Root integrates,
-Tests agent freezes the next independent behavior packet; Root owns integration.
-
-Active #368: [readonly reborrows](tests/libraries/byte-reborrows/README.md)
-pass36Reference/72native behavior +6 separate native-only empty-buffer checks.
-Actual Core accepts a readonly provider and refuses both handwritten writable
-countercontrols. Two fresh writable metadata actors refuse Source binding; four
-forged-fact Source routes are admitted but actual Core refuses their readonly
-adapters. No rejected program is executed. Parent edit remains distinct from
-readonly actual facts; all provider downgrades cross actual bytes adapters,
-including bare/nullary calls, and helper downgrades use readonly Core frames.
-The compiler patch is21 additions/11 removals in two files; no Core ABI change.
-Paired docs advance D137/C148. Public tools pass four histories / 13 CLI calls at `5b393e593`, without
-post-edit runtime. [Evidence](tests/libraries/byte-reborrows/EVIDENCE.md) restores
-470 verified members and optimized saved inspection passes. Next freeze bounded
-mutable byte-module reuse, including actual no-count Linked partitions. Original S14/countR04 mixed-declaration refusals get explicit adoption;
-the historical writable-access fixture was already admitted before this patch.
-First reader/diagnostic forecasts stay retained; no behavior oracle was changed.
-
-Core309/7af typed loop recipes were merged preserving history; their125root peer results
-stays separate from captured Source runtime tools. Reviewed Core lock48ee/807 is
-unchanged. Whole-agent2x, broader resources/concurrency/traversal and native proof
-remain open. Active shared Core cache remains; no Rust outputs created.
+Core source through `7af188acd` is integrated; the reviewed interface lock stays
+`48ee9ea17` / 807 paths. No Rust outputs were created. Active shared Core Lean
+cache remains for current consumers. Minimum 2× whole-agent costs, broader
+resources/concurrency/traversal, native refinement and full deployment parity
+remain open. This checkpoint is a recovery point, not a pause.
 
 ## Completed checkpoint — static byte forwarding
 

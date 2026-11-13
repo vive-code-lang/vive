@@ -2177,10 +2177,18 @@ and call-local mutable windows have passed their separate finite gates; see
 [STATE.md](STATE.md) and the linked fixture guides. Preserve their original
 refusals, explicit adoptions, failed attempts and independently retained evidence.
 
-Next implement [call-local readonly reborrows](tests/libraries/byte-reborrows/CONTRACT.md)
-after its independent freeze. Keep parent edit authority distinct from readonly
-argument facts, force actual readonly provider adapters/helper frames, and test
-stale metadata against final Core admission. No new Core ABI, generic lifetime
-system or readonly Result prototype is selected. Runtime, public-tool/edit and
-complete-task cost gates remain separate; source reuse does not establish the
-minimum whole-agent token target or a performance/deployment win.
+[Readonly reborrows](tests/libraries/byte-reborrows/README.md) and
+[mutable byte modules](tests/libraries/mutable-byte-modules/README.md) now retain
+separate runtime/tool receipts. Parent edit authority remains distinct from
+readonly argument facts; actual readonly provider adapters/helper frames reject
+forged metadata at final Core admission. The [Source-test erratum](tests/libraries/mutable-byte-modules/ERRATUM.md)
+withdraws the masked eight-method pass claim and records the separately corrected
+original-scope replay. Preserve its original failed logs.
+
+[Static mutable forwarding](tests/libraries/mutable-byte-forwarding/README.md)
+now derives exact target modes and unbound canonical signatures. Complete current
+original/Linked authority remains; no Core ABI, generic lifetime system or new
+readonly Result prototype is selected. Next complete normal tool/context/edit
+histories and durable receipts at this stable checkpoint, then choose the next
+implementation from the remaining S2/S5 plan. Local source counts and reused
+effects do not establish minimum whole-agent efficiency or deployment performance.

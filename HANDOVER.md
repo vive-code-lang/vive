@@ -1,6 +1,6 @@
 # Vive Surface handover
 
-**Active — November 12, 2026.** The owner resumed autonomous implementation;
+**Active — November 13, 2026 (UTC).** The owner resumed autonomous implementation;
 no pause is active. Work on `main` with small Conventional Commits. Read root
 `AGENTS.md`, `.local/LOCAL_AGENTS.md` when present, and `surface/STATE.md` first.
 The checkout is `/home/shahzad/~~/vive`; the literal tildes are part of its path.
@@ -22,66 +22,43 @@ full application parity remain open. See `surface/PLAN.md` and paired specs.
 
 ## Current checkpoint
 
-| Published implementation | Scope / exact evidence |
-| --- | --- |
-| `54d9d911c` | Actual operation-constant bounds fix; positive/negative cohorts remain separate |
-| `72fe6c7a2` | Eager checked bitwise operations; verified `bitwise-numeric` release |
-| `1dc9e1d53` | Checked shifts with independent counts; verified `shifts-numeric` release |
-| `31f9e46f6` | Original CRC program,54 Reference/108 native; verified `crc32-composition` release |
-| `db2253046` | Bounded byte module reuse,72 Reference/144 native explicitCRC reuse;32 binaries retired536,560 logical bytes |
-| `d4f2bd6e0` | Static byte forwarding;102 Reference/204 native; nine Source methods, separate public tools pending |
-| `ed055846d` | Opt-in --opt s;9 Linux scalar executions;17760→16616 fixture bytes vsopt2; actual failed-compiler atomic publication |
+Static mutable byte forwarding (#370) is implemented in this checkpoint; both
+specs are draft139 / contract150. The three-site compiler change derives exact
+builtin Bytes access from the checked public target, keeps roots unbound and
+rechecks complete original/Linked authority without requiring count loops.
 
-Both specs are draft138/contract149.81 unit methods and4 size boundary methods
-per Python mode pass.16 actual Chromium theme/viewport cases plus keyboard,
-motion/offline/navigation flows pass. Actual Darwin execution and full deployment
-size/performance remain unqualified. Shared Core review remains48ee9ea17/807paths.
+- Static clients: 26 Reference / 52 native behavior observations plus four
+  separate native empty-buffer checks.
+- Explicit seeded control: two Reference / four native. Prior manual effects
+  and Core baseline are reused explicitly, not new holdouts or baseline runs.
+- Affected Source: 25 methods normal/-O; Root independently passes 72 adjacent
+  methods and 81 units normally. Paired specs pass.
+- Cleanup: all 36 owned native outputs retired, 600,880 logical bytes. No Rust
+  builds; shared active Core Lean cache remains for current consumers.
 
-The byte-module gate preserves the original35case unused-byte-import refusal:
-both client/library expose public defined incoming builtin Bytes APIs. Original
-failed diagnostic forecasts/informed controls and the first scope regression
-remain retained. Separate8 normal-tool histories/13 CLI calls pass dependency
-freshness, stale/private-edit refusals, physical edits and refreshed context.
-The first tool query automatically rebuilt the declaration host (Lean/C); zero
-program builds in that tool cohort does not mean zero host compilation.
+Next publish the feature, then normal static-declaration/API/context/edit tools
+and selected receipt retention. No runtime guard is active. The working receipts
+are `/tmp/vive-mutable-byte-forwarding-1113`; preserve all first failures. A restart
+must not rerun completed native campaigns just to recreate progress output.
 
-New Core guard/probe/fold/typed-region work through797ddabb was merged without
-history rewriting. Native receipts from older captured tools are not new-Core
-qualification. Jeff independently reproduced/benchmarked CRC and its derived
-fold; read benchmarks/results/2026-11-12-derived-folds/README.md and the optimizer
-interface study for platform, scalar fallbacks, constant-data and trust limits.
+The [module Source-test erratum](surface/tests/libraries/mutable-byte-modules/ERRATUM.md)
+withdraws a masked prior eight-method pass claim. Corrected ORIGINAL-scope replay
+passes normal/-O against all 46 compiler files from exact `24a31f2b7`, preserving
+old N10 refusal. Current forwarding-scope adoption is separate. No production,
+API or numerical-oracle repair follows; failed logs remain immutable.
 
-Current active work: mutable-window `bf1030f1c` is implemented and pushed,
-D136/C147.45Reference/90native behavior +6 separate null/empty native observations
-pass;6Source normal/-O,82 old regressions and81 units pass. Public tools4histories/
-16CLI at `72d28aae6` pass; no post-edit runtime claim.60binaries removed962176
-logicalbytes. Whole-root evidence restores858 verified members. Window evidence
-restores1,070 verified members with no new runs; original receipts remain intact.
+Completed byte-access guides retain earlier qualification and restore commands:
+[readonly loans](surface/tests/libraries/byte-reborrows/EVIDENCE.md),
+[mutable modules](surface/tests/libraries/mutable-byte-modules/EVIDENCE.md),
+[mutable windows](surface/tests/libraries/mutable-bytes/windows/EVIDENCE.md).
+Their histories, reused rows, native-only observations and public tools are not
+independent counts to aggregate into a whole-language claim.
 
-Mutable-byte module #369 now passes new24Reference/48native +4empty checks,
-8Source normal/-O,72adjacent+81units normal, D138/C149 staticchecks. Prior12manual
-histories/Corebaseline are reused explicitly, not newholdouts or baselineruns.
-28outputs retired474672logicalbytes. Four tools/14CLI pass at24a31f2b7, with
-imported edit/stale dependency checks and no post-edit runtime.216 release
-members restore with exact bytes/modes/digests and saved inspection. Next freeze
-static mutable byte forwarding; Root integrates.
-
-No runtime guard/build. #368 readonly reborrows pass36Reference/72native
-behavior +6separate null/empty checks, two fresh Source refusals and four
-forged-fact actual-Core refusals. No rejected graph executed. Root integrates
-compiler/pairedD137/C148 docs; Tests agent maintains explicit historical adoption
-receivers and freezes normal-tool histories before their run. Compiler changes
-only byte_calls.py/lowering.py; actual bytes adapters are mandatory even for
-bare/nullary calls and Source downgrades use checked readonly frames. Parent
-edit authority stays distinct.42outputs retired686728 logicalbytes. Public tools
-pass four histories/13 CLI calls at5b393e593, no post-edit runtime.470 release
-members restore with exact bytes/modes/digests and saved inspection. Next freeze
-bounded mutable byte-module reuse; no Core ABI change selected.
-
-Core309 typed recipe work merged cleanly with both histories preserved. Peer125
-root checks do not qualify our captured native tools. Core lock48ee/807 remains.
-Keep the original S03 and explicit ADOPTION, Result0/1 correction and all earlier
-failed/disqualified attempts intact. No new Core implementation selected.
+Core source through `7af188acd` was merged preserving both histories. Peer loop/
+CRC performance reports do not qualify our older captured native tools. Reviewed
+interface lock remains `48ee9ea17` / 807 paths; no new Core ABI is selected.
+The approved identity and concise root README are unchanged. Minimum whole-agent
+2×, full deployment parity and production/native correctness remain open.
 
 ## Resume procedure
 
