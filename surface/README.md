@@ -6,6 +6,13 @@ Surface work covers source syntax, parsing, names, elaboration/inference, diagno
 
 This directory holds the [Surface S0 specification](spec/SPEC.md), its [local HTML edition](spec/SPEC.html), the development compiler and decision record. The **scalar-0** profile checks and lowers a bounded scalar subset into Core and its native C path. One explicit read-only `Words` input also composes through whole-root helpers; see the [word-span guide](tests/libraries/word-spans/README.md). One explicit read-only `Bytes` input and call-local windows can flow through Source helpers and checked Core calls; see the [bounded byte guide](tests/libraries/borrowed-bytes/admission/NORMAL-TOOLS.md) and [helper composition](tests/libraries/borrowed-bytes/helpers/README.md). The experimental opaque-owner connector adds explicit finalization, immediately matched owner transitions and modeled-trap cleanup. Broader S0, resource/concurrency integration and production syntax remain open. Root `./vive` is still the separate numeric research frontend.
 
+The bounded [mutable-byte connector](tests/libraries/mutable-bytes/README.md)
+adds one explicit `edit input:Bytes` root, checked call-local windows and
+[readonly reborrows](tests/libraries/byte-reborrows/README.md). Readonly calls
+preserve the parent's edit capability and cross real checked frames/adapters;
+prior writes survive ordinary refusal and later traps. General stored/escaping
+views and resource/host mixtures remain outside these byte profiles.
+
 Surface targets **at least 2x token efficiency versus equivalent direct Core authoring**, preserving guarantees and execution efficiency. The first six-task source probe misses this floor; whole-agent cost is unmeasured. Improvement must continue beyond the minimum. Routine instruction/cleanup/capture details should be inferred or lowered, with necessary boundary contracts kept explicit.
 
 The experimental [private typed-unit connector](tests/operations/retire/README.md)

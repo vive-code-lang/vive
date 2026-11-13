@@ -318,6 +318,18 @@ Reference/native observations. No Core implementation, grant or ABI changed.
 Mutable/stored/escaping views, resource mixtures, standalone byte entries and
 pure export groups remain outside this connector.
 
+The separate S-LIBRARY-012/013/014 mutable-byte profile admits an explicit edit
+root, ephemeral mutable windows and readonly call loans. It preserves a distinct
+internal mutable type and requires exact retained `mutbytes` provider formals.
+Every downgrade crosses an actual `bytes` adapter or readonly helper frame,
+including bare/nullary calls. Actual Core refuses writable providers behind
+forged readonly metadata. The parent descriptor and edit access are restored on
+ordinary return; prior writes are not rolled back. See the
+[reborrow evidence](tests/libraries/byte-reborrows/EVIDENCE.md) for the finite
+Reference/native, provider-admission and separate public-tool gates. No Core
+source, ABI, review-lock or native theorem change follows. Mutable module reuse
+is a separate frozen candidate under #369, not part of that completed gate.
+
 The [read-only word-span connector](../docs/research/readonly-word-spans.md)
 uses Core's existing span host profile separately. Local implementation
 `07f7fd7ed` selects explicit unshadowed `view input:Words` and preserves
