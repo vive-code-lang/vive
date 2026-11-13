@@ -2400,7 +2400,7 @@
     "record_byte_module_graphs": {
       "issue": 398,
       "freeze": "7c441f6a0a779f96811ca5f9f55a80a11e4b7d90",
-      "status": "implemented; first actual module runtime and affected checks pass; raw retention in progress",
+      "status": "implemented and retained; first actual module runtime and affected checks pass",
       "guide": "surface/tests/records/byte-modules/README.md",
       "raw": "/tmp/vive-record-byte-modules-runtime-398-1113",
       "Source_receipts": "/tmp/vive-record-byte-modules-398-*",
@@ -2420,8 +2420,9 @@
       },
       "producing": "cfc60d6e8 plus captured compiler/tests and prebuilt Core tools",
       "implementation": "9af5a2519",
-      "retention": "prepare-only evidence role",
-      "companion": "D153/C164 reviewed unchanged Core frame/source/ABI/lock boundaries"
+      "retention": "b5beb775b",
+      "companion": "D153/C164 reviewed unchanged Core frame/source/ABI/lock boundaries",
+      "retention_summary": "docs/research/results/source-record-byte-modules-linux.json"
     }
   },
   "history": {
