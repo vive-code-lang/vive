@@ -52,3 +52,21 @@ inputs through both Source routes gave 32 Reference and 64 native O0/O3
 observations. Two neighboring fill cases gave another 4 and 8 and preserved the
 input bytes. A third client without a vendored dependency reported S_IMPORT.
 [Darwin receiver, inputs and saved reader](https://github.com/vive-code-lang/vive/releases/download/evidence-2026-11-05/std-bytes-darwin-20261113.tar.gz)
+
+## Counted fill
+
+The counted implementation binds the full-word length once and iterates with
+an immutable index. It removes the authored mutable counter and its explicit
+checked increment. The original sixteen inputs matched the previous function
+in both ordinary call modes under Reference and Apple Clang O0/O3. All four
+exported APIs matched, and both unchanged reverse entries emitted identical
+Core in both modes.
+
+For `fill`, generated Core fell from 1,242 to 1,162 bytes inline and 1,398 to
+1,320 bytes shared. Apple Clang O3 produced the same 172-byte arm64 text and
+the same relocation to `memset` for each pair. The 384 timed samples in twelve blocks covered eight lengths, 0–65,536 bytes. At 256 bytes all four medians
+were 3.41–3.42 ns per fill; at 65,536 they were 491–498 ns. Eight separate
+warm compiler rounds measured complete Surface CLI, Core-to-C and Clang
+object stages. Old/new inline medians in milliseconds were 163.47/164.92,
+23.95/25.30, and 33.96/34.54. These are compiler timings; runtime was measured
+separately. [Source, objects' instruction bytes, clocks and saved comparison](https://github.com/vive-code-lang/vive/releases/download/evidence-2026-11-05/counted-stdlib-fill-20261113.tar.gz)

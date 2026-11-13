@@ -1873,5 +1873,16 @@
       "restore_format": "evidence-cache-v1",
       "source_revision": "97ac383f82b163f1cad8ef12127917759bf8b60e"
     }
+  ],
+  "counted-stdlib-fill": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "counted-stdlib-fill-20261113.tar.gz",
+      "bytes": 290524,
+      "directory": ".research-cache/evidence/pattern-in-scope/counted-stdlib-fill-20261113",
+      "inventory": "docs/artifacts/inventories/counted-stdlib-fill-20261113.json",
+      "restore_format": "evidence-cache-v1",
+      "source_revision": "fe0ffbda3c69eb6b6556b92be3a01507723fc325"
+    }
   ]
 }
