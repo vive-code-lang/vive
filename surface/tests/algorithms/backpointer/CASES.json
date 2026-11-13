@@ -1,0 +1,14 @@
+[
+  {"id":"empty", "bytes":[], "back":0, "count":0, "word":0, "final":[]},
+  {"id":"zero-distance", "bytes":[3,9], "back":0, "count":18446744073709551615, "word":0, "final":[3,9]},
+  {"id":"period-one", "bytes":[7,8,9,10,11,12], "back":1, "count":4, "word":4, "final":[7,7,7,7,7,12]},
+  {"id":"period-two", "bytes":[1,2,8,9,10,11,12,13,14], "back":2, "count":6, "word":6, "final":[1,2,1,2,1,2,1,2,14]},
+  {"id":"period-three", "bytes":[10,20,30,91,92,93,94,95,96,97,98], "back":3, "count":7, "word":7, "final":[10,20,30,10,20,30,10,20,30,10,98]},
+  {"id":"period-five", "bytes":[1,2,3,4,5,40,41,42,43,44,45], "back":5, "count":6, "word":6, "final":[1,2,3,4,5,1,2,3,4,5,1]},
+  {"id":"nonoverlap", "bytes":[3,7,9,11,13,15], "back":4, "count":2, "word":2, "final":[3,7,9,11,3,7]},
+  {"id":"at-end-empty", "bytes":[11,22], "back":2, "count":0, "word":0, "final":[11,22]},
+  {"id":"past-end-empty", "bytes":[11,22], "back":3, "count":0, "word":null, "final":[11,22]},
+  {"id":"short-after-history", "bytes":[8,9,11,12], "back":2, "count":3, "word":null, "final":[8,9,11,12]},
+  {"id":"max-back", "bytes":[11,22], "back":18446744073709551615, "count":2, "word":null, "final":[11,22]},
+  {"id":"max-count", "bytes":[11,22], "back":1, "count":18446744073709551615, "word":null, "final":[11,22]}
+]

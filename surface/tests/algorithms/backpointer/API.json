@@ -1,0 +1,6 @@
+{
+  "profile": "scalar-0-mutable-bytes",
+  "module": "backpointer",
+  "domains": {"Size": [0, "18446744073709551615"]},
+  "functions": {"copy": {"parameters": [["input", "Bytes"], ["back", "Size"], ["count", "Size"]], "result": "Size", "access": {"input": "edit"}}}
+}
