@@ -48,6 +48,8 @@ def main():
     parser.add_argument('--lake', type=Path, required=True)
     parser.add_argument('--revision', required=True, help='authorized stable HEAD for this run')
     parser.add_argument('--cc', default='gcc')
+    parser.add_argument('--modules', action='store_true',
+                        help='qualify the frozen imported client with canonical std.utf8; reuses the original histories')
     args = parser.parse_args()
     out = args.output.resolve()
     out.mkdir(parents=True, exist_ok=False)
@@ -63,10 +65,15 @@ def main():
     guarded += [Path('core/lean-toolchain'), Path('surface/vive'), Path(__file__).relative_to(ROOT),
                 Path('surface/tests/cross_layer/byte_tape.py'), byte_tape.REFERENCE.relative_to(ROOT)]
     guarded += [path.relative_to(ROOT) for path in HERE.rglob('*') if path.is_file() and '__pycache__' not in path.parts]
+    if args.modules:
+        guarded.append(Path('surface/std/utf8.vive'))
     guarded = sorted(set(guarded))
     require(not git('status', '--porcelain', '--', *map(str, guarded)), 'guarded input sources must be committed and clean')
-    for pin, paths in [('1e1b1e4b9', [HERE / 'CASES.json', HERE / 'PROVIDER.json']),
-                       ('c4f6ca93c', [HERE / 'source.vive', *sorted((HERE / 'controls').glob('*'))])]:
+    freezes = [('1e1b1e4b9', [HERE / 'CASES.json', HERE / 'PROVIDER.json']),
+               ('c4f6ca93c', [HERE / 'source.vive', *sorted((HERE / 'controls').glob('*'))])]
+    if args.modules:
+        freezes.append(('5c83348da', [HERE / 'modules/client.vive']))
+    for pin, paths in freezes:
         for path in paths:
             if path.is_file():
                 original = subprocess.check_output(['git', 'show', f'{pin}:{path.relative_to(ROOT)}'], cwd=ROOT)
@@ -78,11 +85,25 @@ def main():
     tool_paths.update(lake=lake, lean=lake.parent / 'lean', cc=Path(cc))
     tools = {name: dict(path=str(path), sha256=digest(path)) for name, path in tool_paths.items()}
     report = dict(status='running', revision=head,
+        profile='normal-imported-std.utf8' if args.modules else 'normal-standalone-core-prototype',
+        cohort=dict(validation='33 original literals reused' if args.modules else '33 original independent literals',
+            windows='six original literals reused' if args.modules else 'six original independent literals',
+            boolean='same 33 validation histories projected to Bool; no additional holdouts',
+            provider_controls='four original expectations reused through the selected Source profile',
+            new_independent_histories=0 if args.modules else 39),
+        module_freeze='5c83348da' if args.modules else None,
         core_tool_build_provenance=dict(status='unknown-prebuilt',
             statement='Exact executable bytes captured by hash; build revision is unknown. Provider loaded-source pins do not certify these executable builds.'),
         oracle_freeze='1e1b1e4b9', source_and_provider_controls='c4f6ca93c', inputs=identities,
         tools=tools, commands=[], reference=[], native=[], providers=[], controls=[], retired_binaries=[],
         limits='33 independent validation plus six window histories. valid reuses the same 33; provider controls are separate. Captured sources and prebuilt executable hashes with unknown build provenance; no fresh or matching-Core-build claim, native theorem, performance or whole-agent gain.')
+    if args.modules:
+        report['limits'] = ('Imported std.utf8 qualification reuses all 33 validation and six window literals, '
+            'plus the same 33 Bool projections and four separate provider controls; no new independent holdouts. '
+            'Captured sources and prebuilt executable hashes with unknown build provenance; no fresh or matching-Core-build '
+            'claim, native theorem, performance or whole-agent gain. The earlier standalone runtime is unchanged.')
+    staged_identities = {}
+    project_source = HERE / 'source.vive'
 
     def save():
         temporary = out / 'report.tmp'
@@ -92,6 +113,7 @@ def main():
     def guard():
         require(git('rev-parse', 'HEAD') == head, 'HEAD changed during qualification')
         require(all(digest(ROOT / name) == value for name, value in identities.items()), 'captured input changed')
+        require(all(digest(Path(name)) == value for name, value in staged_identities.items()), 'staged Source project changed')
         require(all(digest(tool_paths[name]) == value['sha256'] for name, value in tools.items()), 'execution tool changed')
 
     def run(argv, cwd=ROOT):
@@ -138,8 +160,8 @@ def main():
         current_provider = provider
         report['reference'], report['native'] = [], []
         for entry in selected:
-            source_run([ROOT / 'surface/vive', 'api', HERE / 'source.vive', '--entry', entry.name])
-        byte_tape.check(HERE / 'source.vive', selected, directory, lake=lake, cc=cc, report=report, save=save)
+            source_run([ROOT / 'surface/vive', 'api', project_source, '--entry', entry.name])
+        byte_tape.check(project_source, selected, directory, lake=lake, cc=cc, report=report, save=save)
         guard()
         result = dict(reference=report['reference'], native=report['native'])
         report[bucket] = result
@@ -153,6 +175,17 @@ def main():
             target = out / 'captured' / name
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(ROOT / name, target)
+        if args.modules:
+            project_source = out / 'project/client.vive'
+            for source, target in [(HERE / 'modules/client.vive', project_source),
+                                   (ROOT / 'surface/std/utf8.vive', out / 'project/std/utf8.vive')]:
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(source, target)
+                staged_identities[str(target)] = digest(target)
+                require(staged_identities[str(target)] == identities[str(source.relative_to(ROOT))],
+                        'staged Source differs from captured original')
+            report['staged_project'] = dict(entry=str(project_source), inputs=staged_identities)
+            save()
         run([cc, '--version'])
         run([lake, 'env', 'lean', '--version'], CORE)
         provider = json.loads((HERE / 'PROVIDER.json').read_text())
@@ -186,9 +219,12 @@ def main():
             report['controls'].append(receipt)
             save()
         guard()
-        report.update(status='passed', independent_validation_histories=33, independent_window_histories=6,
+        report.update(status='passed', independent_validation_histories=0 if args.modules else 33,
+                      independent_window_histories=0 if args.modules else 6,
                       reused_boolean_histories=33, real_reference_observations=144, real_native_observations=288,
                       control_reference_observations=8, control_native_observations=16)
+        if args.modules:
+            report.update(reused_validation_histories=33, reused_window_histories=6)
         save()
         print('PASS:144 Reference/288 native real observations; 8/16 separate provider controls; 33 Bool histories reused')
     except BaseException as error:
