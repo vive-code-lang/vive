@@ -1744,5 +1744,16 @@
       "restore_format": "evidence-cache-v1",
       "source_revision": "ccc80a9c47e2c69615e6c9691c6e6c258b58baea"
     }
+  ],
+  "backpointer-darwin": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "backpointer-darwin-20261113.tar.gz",
+      "bytes": 122922,
+      "directory": ".research-cache/evidence/pattern-in-scope/backpointer-darwin-20261113",
+      "inventory": "docs/artifacts/inventories/backpointer-darwin-20261113.json",
+      "restore_format": "evidence-cache-v1",
+      "source_revision": "30e065a00e3ca5f6a24794344fe9d60dd0af0fb7"
+    }
   ]
 }

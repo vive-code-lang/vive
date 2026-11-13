@@ -1,0 +1,19 @@
+// Adapted from FFmpeg 8.1.1 libavutil/mem.c.
+// Copyright (c) 2002 Fabrice Bellard. SPDX-License-Identifier: LGPL-2.1-or-later.
+module backpointer;
+pub domain Size = 0..18446744073709551615;
+domain Byte = 0..255;
+
+repeat(edit input:Bytes,back:Size,count:Size)->Size {
+    i:Size := 0;
+    while i < count {
+        input[back+i] = Byte(input[i]);
+        i = i+1;
+    }
+    return count;
+}
+
+pub copy(edit input:Bytes,back:Size,count:Size)->Size {
+    if back == 0 { return 0; }
+    return repeat(input[0..back+count],back,count);
+}
