@@ -22,7 +22,7 @@ Initial and final runtime repeats are separate, not added as new cases. The only
 failed Source test was a malformed record actor, corrected before admission
 qualification. Producing base `867033063` plus captured compiler/test files and
 prebuilt Core identities is not a clean-commit or fresh-Core run. All 24 ELF
-outputs retired per run: 384,344 logical / 401,408 allocated bytes. No Rust build.
+outputs retired per run: 384,344 logical / 401,408 allocated bytes. No Rust build in this original admission packet.
 
 The staged #391 document-key client also exits 0: unchanged 28 literals yield
 56 Reference / 112 native observations. Rust-host substitution remains separate.
@@ -30,9 +30,20 @@ Public tool/edit follow-up at input freeze `954eea5fe` passes eight events and
 six separate edited histories: 81 commands, 12 Reference / 24 native. Stale and
 invalid edits publish nothing; both shared callers observe the imported edit.
 All twelve ELF outputs retired: 188,264 logical / 196,608 allocated bytes.
-Tool producer `0850cf57e`; admission evidence retained at `179abc62e` (377 files,
-verified release restore and saved reader exit 0). Tool raw retention is separate.
-Next execute #391 real Rust-host integration using a dedicated temporary target. See the [graph guide](tests/libraries/byte-module-dag/README.md) and
+Tool producer `0850cf57e`; admission evidence retained at `179abc62e` (377 files),
+public tools at `6cf2c7ab6` (149 files). Both verified release restores/readers exit 0.
+#391 actual Rust-host stock/Core/inline/shared routes now each pass 26 reused tests
+on Linux Rust/Cargo 1.98.0; guide update `90a199d37`. Dedicated Cargo target retired
+after all consumers, recovering 1,310,523,392 allocated bytes. Initial missing-tag
+clean refusal 101 and corrected ownership-checked cargo clean 0 remain separate.
+
+Ordinary Source std.le is implemented `ecc30be66`, inputs `c4278b522`. First actual
+55-history field/window/endian comparison packet passes 110 Reference / 220 native
+observations, 61 successful commands; all twenty shared libraries retired
+(298,624 logical / 327,680 allocated bytes). Both specs reviewed; unchanged
+grammar/Core/ABI and paired check exit 0. Its raw release retention is in progress.
+Next extend useful Source library composition; native proof and whole-agent cost
+gates remain independent. No unfinished runtime or HEAD guard remains. See the [graph guide](tests/libraries/byte-module-dag/README.md) and
 [PROGRESS.json](PROGRESS.json) for exact scratch paths. No runtime/HEAD guard remains.
 
 ## Other delivered dependencies

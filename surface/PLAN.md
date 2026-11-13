@@ -13,11 +13,17 @@ cycles and module/depth budgets remain checked. Paired D150/C161 introduces no
 Core operation or ABI change. The separate [public edit gate](tests/libraries/byte-module-dag/tools/README.md)
 passes eight events and six edited histories (12 Reference / 24 native), including
 shared dependency changes and stale publication refusal. Retain its packet and
-continue real application consumers separately.
+continue broader application consumers separately. The #391 actual Linux Rust
+host now passes stock/Core/inline/shared routes with 26 reused tests each; all
+owned Cargo outputs were cleaned after the final consumer.
 
 The staged [document-index keys](tests/algorithms/storage-uvarint/document-index/README.md)
 (#391) already pass the unchanged 28 literals: 56 Reference / 112 native.
-The Rust-host substitution remains a separate gate. [Full-word counts](tests/count-iteration/full-word/README.md)
+Its Rust-host substitution is now qualified for those finite application tests;
+full database parity, deployment and performance remain separate. Ordinary
+[std.le](tests/stdlib/le/README.md) complements std.be with 55 frozen field/window
+histories passing 110 Reference / 220 native observations, without compiler or
+Core changes. [Full-word counts](tests/count-iteration/full-word/README.md)
 (#389) are implemented and retained; ordinary std.bytes counted adoption and
 Jeff's std.be (#390) are published. Do not repeat those completed prerequisites.
 

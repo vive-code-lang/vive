@@ -2,7 +2,7 @@
   "schema_version": 2,
   "layer": "Surface",
   "owner": "Shahzad team",
-  "phase": "s4-source-byte-module-graphs",
+  "phase": "s4-source-library-composition",
   "implementation_status": "scalar-0-development-subset",
   "implemented_surface_features": [
     "bounded nonnegative nominal domains and Bool",
@@ -72,7 +72,8 @@
     "Explicit numeric-domain scalar byte/count projections of exact normal readonly/edit Bytes roots, preserving mutable snapshots and existing window/reborrow cleanup (S-LIBRARY-019).",
     "maintained ordinary Source std.bytes fill/reverse with explicit vendoring and existing mutable helper/window contracts",
     "bounded Source-only byte/value/domain module DAGs with shared dependencies, complete original/Linked authority and existing Core frames (S-MODULE-010)",
-    "maintained ordinary Source std.be big-endian read/write with explicit vendoring"
+    "maintained ordinary Source std.be big-endian read/write with explicit vendoring",
+    "maintained ordinary Source std.le little-endian read/write with nominal contracts and checked caller windows"
   ],
   "entry_document": "surface/README.md",
   "plan": "surface/PLAN.md",
@@ -81,7 +82,7 @@
   "research_map": "surface/RESEARCH.md",
   "reviewed_core_revision": "48ee9ea173ce7321427f14081b182f074b37d02d",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Replay composed byte modules through real application hosts and extend useful Source library composition while preserving independent behavior/cost gates.",
+  "next_milestone": "Extend useful Source library composition under existing checked resource/view contracts; keep native refinement, complete costs and broader resources separate.",
   "milestones": [
     {
       "id": "S0",
@@ -2273,10 +2274,50 @@
         "raw": "/tmp/vive-byte-dag-tools-392-1113",
         "guide": "surface/tests/libraries/byte-module-dag/tools/README.md",
         "limits": "Separate informed edits; unchanged compiler and captured prebuilt Core identities. No original nineteen rerun, native theorem or cost claim.",
-        "implementation": "0850cf57e"
+        "implementation": "0850cf57e",
+        "retention": "6cf2c7ab6d7757d996bc5e60a1cfa0eb913d81a2",
+        "retention_summary": "docs/research/results/source-byte-module-dag-tools-linux.json"
       },
       "retention": "179abc62e",
-      "retention_summary": "docs/research/results/source-byte-module-dag-linux.json"
+      "retention_summary": "docs/research/results/source-byte-module-dag-linux.json",
+      "document_key_host": {
+        "status": "actual process exit 0/report passed",
+        "producing_base": "f1bbed9f67a275f892c0b8f8ecd9c49f4c6446a1",
+        "routes": [
+          "stock",
+          "core",
+          "inline",
+          "shared"
+        ],
+        "reused_Rust_tests_per_route": 26,
+        "toolchain": "Rust/Cargo 1.98.0 Linux x86_64",
+        "raw": "/tmp/vive-document-key-host-391-1113",
+        "guide": "surface/tests/algorithms/storage-uvarint/document-index/README.md",
+        "cleanup": {
+          "first_exit": 101,
+          "final_exit": 0,
+          "allocated_bytes_recovered": 1310523392,
+          "remaining": 0
+        },
+        "limits": "TemporaryDirectory upstream copies not retained. Matching compiler inputs and prebuilt Core identities; no fresh Core, performance or full database parity claim."
+      }
+    },
+    "little_endian_fields": {
+      "issue": 393,
+      "implementation": "ecc30be66",
+      "input_freeze": "c4278b5222ee1379107c431bfda6abd10b601500",
+      "guide": "surface/tests/stdlib/le/README.md",
+      "status": "first actual producer exit 0/report passed; paired spec check 0",
+      "histories": 55,
+      "Reference": 110,
+      "native": 220,
+      "commands": 61,
+      "retired_shared_libraries": 20,
+      "logical_bytes_retired": 298624,
+      "allocated_bytes_retired": 327680,
+      "raw": "/tmp/vive-stdlib-le-393-1113",
+      "retention": "in progress; bounded evidence agent prepares /tmp only",
+      "limits": "Ordinary Source library; compiler/Core/ABI unchanged. Native helper validates but saves no per-call success transcripts. Real application/size/cost/native theorem separate."
     }
   },
   "history": {
