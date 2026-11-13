@@ -9,7 +9,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from surface.compiler import count_iteration as counts
+from surface.compiler import byte_calls, count_iteration as counts
 from surface.compiler.core_calls import CoreLibrary
 from surface.compiler.frontend import Checked, Diagnostic, Emitter, Token
 from surface.compiler.modules import Graph, load
@@ -137,10 +137,22 @@ class MutableByteModules(unittest.TestCase):
         self.assertEqual(len(self.cases['refused']), 12)
         for row in self.cases['refused']:
             with self.subTest(case=row['id']):
-                with self.assertRaises(Diagnostic) as caught:
-                    with self.checked(sources(self.cases, refusal=row)):
-                        pass
-                self.assertEqual(caught.exception.code, row['proposed_code'])
+                if row['id'] == 'N10-unused-static-forwarding':
+                    adoption = json.loads((ROOT / 'surface/tests/libraries/mutable-byte-forwarding/ADOPTION.json').read_text())['cases'][0]
+                    files = sources(self.cases, refusal=row)
+                    self.assertEqual(files['source.vive'], adoption['source'])
+                    self.assertEqual(row['proposed_code'], adoption['historical_code'])
+                    with self.checked(files) as value:
+                        api = value.api('forwarded')
+                        self.assertEqual(api['profile'], 'scalar-0-mutable-bytes')
+                        self.assertEqual(api['functions']['forwarded']['access'], {'input': 'edit'})
+                        self.assertEqual(api['functions']['forwarded']['parameters'],
+                                         self.cases['api_literals']['whole']['functions']['whole']['parameters'])
+                else:
+                    with self.assertRaises(Diagnostic) as caught:
+                        with self.checked(sources(self.cases, refusal=row)):
+                            pass
+                    self.assertEqual(caught.exception.code, row['proposed_code'])
 
     def test_raw_profile_and_missing_provider_do_not_grant_authority(self):
         for row in self.cases['profile_refusals']:
@@ -161,12 +173,14 @@ class MutableByteModules(unittest.TestCase):
             groups = tuple(counts.parsed_group(m.functions, m.domains, m.parser, module=m.name,
                 aliases=tuple((alias, child.name) for alias, child in m.imports.items()))
                 for m in graph.modules.values())
-            self.assertIsNone(counts.preflight(groups, SourceProfile.READONLY_BYTES))
+            modules = tuple((m.functions, m.parser, m.domains) for m in graph.modules.values())
+            self.assertIsNone(byte_calls.preflight(modules, SourceProfile.READONLY_BYTES, groups=groups))
             for field in ['public', 'imports', 'projections']:
                 wrong = (replace(groups[0], **{field: None}), *groups[1:])
-                with self.subTest(field=field), self.assertRaises(Diagnostic) as caught:
-                    counts.preflight(wrong, SourceProfile.READONLY_BYTES)
-                self.assertEqual(caught.exception.code, self.cases['authority']['original_missing_field_code'])
+                with self.subTest(field=field):
+                    with self.assertRaises(Diagnostic) as caught:
+                        byte_calls.preflight(modules, SourceProfile.READONLY_BYTES, groups=wrong)
+                    self.assertEqual(caught.exception.code, self.cases['authority']['original_missing_field_code'])
 
     def test_no_count_Linked_authority_replays_actual_library_and_refuses_bad_partitions(self):
         with self.checked(capture=True) as (value, parsed, library):

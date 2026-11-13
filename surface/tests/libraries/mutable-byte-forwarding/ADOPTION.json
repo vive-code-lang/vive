@@ -1,0 +1,15 @@
+{
+  "schema": "mutable-byte-forwarding-adoption/1",
+  "historical_freeze": "739ddcde3",
+  "historical_cases": "surface/tests/libraries/mutable-byte-modules/CASES.json",
+  "cases": [
+    {
+      "id": "N10-unused-static-forwarding",
+      "source": "module mutable_byte_client;\nimport byte_reborrow as policy;\n\npub whole(edit input:Bytes,a:policy.Value,b:policy.Value)->Result[policy.Word,policy.Code] {\n    return policy.whole(input,a,b);\n}\n\npub windowed(edit input:Bytes,first:policy.Index,last:policy.Index,a:policy.Value,b:policy.Value)->Result[policy.Word,policy.Code] {\n    return policy.windowed(input,first,last,a,b);\n}\n\npub nested(edit input:Bytes,first:policy.Index,last:policy.Index,a:policy.Value,b:policy.Value)->Result[policy.Word,policy.Code] {\n    return policy.nested(input,first,last,a,b);\n}\n\npub recover(edit input:Bytes,first:policy.Index,last:policy.Index,value:policy.Value)->Result[policy.Byte,policy.Code] {\n    return policy.recover(input,first,last,value);\n}\n\npub ordered(edit input:Bytes,first:policy.Index,last:policy.Index,value:policy.Value,guard:policy.Guard)->Result[policy.Byte,policy.Code] {\n    return policy.ordered(input,first,last,value,guard);\n}\n\npub nullary(edit input:Bytes)->policy.First {\n    return policy.nullary(input);\n}\n\npub forwarded = policy.whole();\n",
+      "historical_code": "S_VIEW",
+      "selected_normal": "checked after selected static mutable forwarding gate",
+      "scope": "Exact previously unused public static forwarding declaration targeting the imported defined whole edit function; parent CASES unchanged."
+    }
+  ],
+  "unchanged": "All other old graph/refusal controls remain in their own scope; no general function values or body-editor permission."
+}

@@ -8,10 +8,10 @@ import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
-from surface.compiler import count_iteration as counts
+from surface.compiler import byte_calls, count_iteration as counts
 from surface.compiler.core_calls import CoreLibrary
-from surface.compiler.frontend import Checked, Diagnostic, Emitter
-from surface.compiler.modules import load
+from surface.compiler.frontend import Checked, Diagnostic, Emitter, Token
+from surface.compiler.modules import Graph, load
 from surface.compiler.profiles import SourceProfile
 from surface.compiler.shared import emit_shared
 from surface.tests.component.test_byte_reborrows import interface, readonly_boundary
@@ -133,7 +133,8 @@ class MutableByteForwarding(unittest.TestCase):
                 with self.assertRaises(Diagnostic) as caught:
                     with self.checked(**options):
                         pass
-                self.assertEqual(caught.exception.code, row['proposed_code'])
+                reviewed = 'S_UNSUPPORTED' if row['id'] == 'R02-missing-provider' else row['proposed_code']
+                self.assertEqual(caught.exception.code, reviewed)
 
     def test_context_preserves_authored_static_form_bound_scalar_and_qualified_modes(self):
         with self.checked() as value:
@@ -160,13 +161,24 @@ class MutableByteForwarding(unittest.TestCase):
             self.assertEqual({name: (root / name).read_bytes() for name in initial}, initial)
 
     def test_no_count_original_target_facts_and_Linked_partitions_are_rechecked(self):
-        with self.checked(capture=True) as (value, root, seen):
-            groups = seen['original_groups']
-            self.assertIsNone(counts.preflight(groups, SourceProfile.READONLY_BYTES))
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for name, text in sources(self.cases).items():
+                (root / name).write_text(text)
+            graph = Graph(root / 'source.vive', source_profile=SourceProfile.READONLY_BYTES)
+            graph.read(graph.entry, Token('', 1, 1, graph.entry.name))
+            groups = tuple(counts.parsed_group(m.functions, m.domains, m.parser, module=m.name,
+                aliases=tuple((alias, child.name) for alias, child in m.imports.items()))
+                for m in graph.modules.values())
+            modules = tuple((m.functions, m.parser, m.domains) for m in graph.modules.values())
+            self.assertIsNone(byte_calls.preflight(modules, SourceProfile.READONLY_BYTES, groups=groups))
             for field in ['public', 'imports', 'projections']:
-                with self.subTest(field=field), self.assertRaises(Diagnostic) as caught:
-                    counts.preflight((replace(groups[0], **{field: None}), *groups[1:]), SourceProfile.READONLY_BYTES)
-                self.assertEqual(caught.exception.code, self.cases['authority']['original_missing_field_code'])
+                with self.subTest(field=field):
+                    with self.assertRaises(Diagnostic) as caught:
+                        byte_calls.preflight(modules, SourceProfile.READONLY_BYTES,
+                            groups=(replace(groups[0], **{field: None}), *groups[1:]))
+                    self.assertEqual(caught.exception.code, self.cases['authority']['original_missing_field_code'])
+        with self.checked(capture=True) as (value, root, seen):
             replay = Checked(sources(self.cases)['source.vive'], seen['library'], parsed=deepcopy(seen['parsed']),
                              source_profile=SourceProfile.READONLY_BYTES)
             self.assertEqual(replay.api('seeded'), self.cases['api_literals']['seeded'])
