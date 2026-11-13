@@ -1,0 +1,147 @@
+{
+  "schema": "counted-readonly-words-linux-retained/1",
+  "issue": 399,
+  "input_freeze": "b6f0386d77c3693bccb376527536efb592316309",
+  "implementation": "a7cce20df28c9b7842d90ec70a93ec378001ca85",
+  "producing_base": "b6f0386d77c3693bccb376527536efb592316309 plus captured dirty compiler/fixture files; not a clean-code or fresh-Core qualification",
+  "provenance": {
+    "captured_compiler_identities": 49,
+    "captured_fixture_identities": 6,
+    "frozen_files": 5,
+    "freeze_limit": "Five Source/contract/literal inputs are frozen; runtime.py was added afterward and is preserved as actual captured producer bytes.",
+    "implementation_match": "All 55 recorded compiler/fixture identities match implementation Git blobs. Original working diff retained.",
+    "Reference_harness": {
+      "path": "surface/tests/libraries/word-spans/SpanReference.lean",
+      "sha256": "1853682e7b96ed7a7ed310a75b35905779d2fb79ee8ce2eb4a103b6603efa0ec",
+      "classification": "Saved copied harness equals implementation Git bytes; not one of the original report input identities."
+    },
+    "adoption_metadata": {
+      "path": "surface/tests/count-iteration/words/ADOPTION.json",
+      "revision": "a7cce20df28c9b7842d90ec70a93ec378001ca85",
+      "sha256": "13769269f20ee9940be4149b8a051ded61d6f60c6d9623ee7e45b7df15db1e8b",
+      "classification": "Committed explicit adoption metadata retained after runtime; not an original runtime-captured input."
+    },
+    "historical_packet": {
+      "path": "surface/tests/count-iteration/rejections.json",
+      "revision": "b6f0386d77c3693bccb376527536efb592316309",
+      "blob": "93a3a0854ff75f94a96ab98b659d5a5c9147dcb7",
+      "sha256": "ea4b153ae02f0b9350e4c304f4e01ac21480401a7fa0973f07549d086f7c1fdd",
+      "unchanged_at_implementation": true
+    },
+    "tools": "Captured prebuilt Core/Lake/GCC identities; no fresh Core build."
+  },
+  "qualification": {
+    "owner_reported_outer_exit": 0,
+    "saved_runtime_status": "passed",
+    "captured_runtime_commands": 98,
+    "all_captured_command_exits": 0,
+    "original_manual_histories": 20,
+    "Reference": 40,
+    "native_GCC_O0_O3": 80,
+    "runtime_call_modes": [
+      "inline",
+      "shared"
+    ],
+    "evidence": "Exact scalar outputs, complete unchanged input backing and trap-output sentinels; runtime generated products through the checked Python frontend and real Core/native consumers."
+  },
+  "normal_CLI": {
+    "owner_reported_outer_exit": 0,
+    "saved_report_status": "passed",
+    "captured_exit0_commands": 14,
+    "products_byte_identical_to_runtime": 14,
+    "classification": "Separate normal CLI product comparison; no extra runtime histories or independent numerical cases."
+  },
+  "outer_exit_provenance": {
+    "evidence": "Root confirmed original direct tool process exits; these are owner-reported direct tool receipts, not independently sidecar-saved. Runtime/CLI reports and original unittest/spec logs establish their own saved statuses separately.",
+    "owner_reported_exits": {
+      "runtime": 0,
+      "CLI": 0,
+      "focused-first": 1,
+      "focused-second": 0,
+      "regressions": 1,
+      "regressions-second": 0,
+      "optimized": 0,
+      "unit": 1,
+      "unit-second": 0,
+      "spec-write": 0,
+      "spec-write-final": 0,
+      "spec-check": 0
+    }
+  },
+  "first_failures": {
+    "focused": {
+      "methods": 6,
+      "owner_reported_exit": 1,
+      "saved_failures": 1,
+      "saved_errors": 2,
+      "classification": "Harness implicit CONTROL profile and public-loader versus Linked API inventory comparison, not relabeled as passes."
+    },
+    "regressions": {
+      "methods": 56,
+      "owner_reported_exit": 1,
+      "saved_failures": 2,
+      "classification": "Two deliberately adopted prior-refusal actors."
+    },
+    "unit": {
+      "methods": 81,
+      "owner_reported_exit": 1,
+      "saved_failures": 1,
+      "classification": "Repeated historical builtin-Words-unused-helper refusal actor."
+    }
+  },
+  "later_passes": {
+    "focused_methods": 6,
+    "regression_methods": 57,
+    "optimized_methods": 57,
+    "unit_methods": 81,
+    "owner_reported_exits": 0,
+    "saved_log_outcomes": "OK",
+    "spec_write_log": "pass",
+    "spec_write_final_log": "pass",
+    "spec_check_log": "pass",
+    "contracts": 20,
+    "retained_features": 42,
+    "resource_profiles": 24,
+    "reviewed_sources": 807,
+    "candidate_grammar_examples": 15
+  },
+  "adoptions": {
+    "count": 2,
+    "metadata": "Committed after runtime, not an original captured runtime input. Original historical refusal packet unchanged; normal Source adoption does not loosen raw CONTROL S_UNSUPPORTED.",
+    "extra_runtime_histories": 0
+  },
+  "baseline": {
+    "owner_reported_exit": 2,
+    "owner_reported_code": "S_VIEW",
+    "revision": "b6f0386d77c3693bccb376527536efb592316309",
+    "owner_report": "At fixture freeze, ./surface/vive check source.vive rejected count iteration with builtin Words.",
+    "saved_file": false,
+    "limits": "Tool output only; no saved baseline transcript or reconstructed baseline receipt is claimed."
+  },
+  "cleanup": {
+    "retired_ELF": 28,
+    "logical_bytes": 439920,
+    "allocated_bytes": 458752,
+    "Rust_outputs": 0,
+    "retained": "Active shared Core tools/cache untouched; no compiled output bundled"
+  },
+  "limits": "Normal all-Source readonly Words/count composition only. Provider/forwarding/resource/host/record/Bytes mixtures and stored/escaping spans remain excluded. No new baseline success, fresh Core/source-ABI change, span-length inference, arbitrary full-range execution, native theorem, comparative performance/deployment or whole-agent cost result.",
+  "retention": {
+    "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05",
+    "files": 191,
+    "bytes": 1059134,
+    "compressed_bytes": 197277,
+    "sha256": "93a75215b15d5b54a6b83da7fd3c07a7f0eef1f79a74cc4509e8a5abe899963c",
+    "asset": "counted-readonly-words-linux-20261113.tar.gz",
+    "tag": "evidence-2026-11-05",
+    "group": "counted-readonly-words-linux",
+    "restore_directory": ".research-cache/evidence/pattern-in-scope/counted-readonly-words-linux-20261113",
+    "upload_exit": 0,
+    "fresh_download_exit": 0,
+    "exact_inventory_verification_exit": 0,
+    "standard_restore_exit": 0,
+    "optimized_saved_reader_exit": 0,
+    "target_reruns": 0,
+    "standard_restore_conditions": "Isolated scratch checkout using byte-identical scripts/artifacts.py and proposed catalog/inventory; actual-checkout restore is for the integrating owner."
+  }
+}

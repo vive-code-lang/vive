@@ -2095,5 +2095,15 @@
       "restore_format": "evidence-cache-v1",
       "source_revision": "99083ead442732a950d0e7f79b9ebe0a229dde38"
     }
+  ],
+  "counted-readonly-words-linux": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "counted-readonly-words-linux-20261113.tar.gz",
+      "bytes": 1059134,
+      "directory": ".research-cache/evidence/pattern-in-scope/counted-readonly-words-linux-20261113",
+      "inventory": "docs/artifacts/inventories/counted-readonly-words-linux.json",
+      "restore_format": "evidence-cache-v1"
+    }
   ]
 }

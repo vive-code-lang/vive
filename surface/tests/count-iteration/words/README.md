@@ -37,6 +37,24 @@ The runtime checks exact HEAD, captured inputs/compiler and Core executable
 identities throughout. It copies its inputs and saves every subprocess receipt.
 Run only while those paths and HEAD are stable. No Rust build, Core source/ABI
 change, span-length inference, arbitrary full-range loop execution, native
-correctness theorem or whole-agent efficiency result follows. Raw first-run
-receipts currently live at `/tmp/vive-count-words-runtime-399`; verified release
-retention is a separate next step.
+correctness theorem or whole-agent efficiency result follows.
+
+The immutable [private release](https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05)
+retains `counted-readonly-words-linux-20261113.tar.gz`: 191 files / 1,059,134 bytes
+(197,277 compressed), SHA256
+`93a75215b15d5b54a6b83da7fd3c07a7f0eef1f79a74cc4509e8a5abe899963c`.
+All 49 compiler and six captured fixture/producer identities match implementation
+`a7cce20df`; the five frozen Source/contract/literal files remain exact. The
+original dirty working diff, focused/regression/unit failures and later passes,
+fourteen identical CLI products, full observations and cleanup survive.
+Outer process exits are Root-confirmed direct tool receipts, separate from saved
+report/log outcomes; no independent outer exit sidecars or baseline transcript
+were saved. Fresh download, exact member bytes/modes/digests, catalog restore and
+optimized saved inspection exit 0; the saved reader executes no target.
+[Compact retention summary](../../../../docs/research/results/counted-readonly-words-linux.json).
+
+```sh
+python3 scripts/artifacts.py restore counted-readonly-words-linux --from release
+python3 -O .research-cache/evidence/pattern-in-scope/counted-readonly-words-linux-20261113/review_saved.py \
+  .research-cache/evidence/pattern-in-scope/counted-readonly-words-linux-20261113
+```
