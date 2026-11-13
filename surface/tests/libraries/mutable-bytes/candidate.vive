@@ -1,0 +1,51 @@
+module mutable_probe;
+pub domain Byte=0..255;
+pub domain Code=0..31;
+pub domain Count=0..4294967295;
+pub domain Index=0..4294967295;
+pub domain Value=0..511;
+pub domain Word=0..65535;
+pub domain Guard=0..15;
+domain Small=0..7;
+byte_length(edit input:Bytes)->Result[Count,Code];
+load_byte(edit input:Bytes,index:Index)->Result[Byte,Code];
+store_byte(edit input:Bytes,index:Index,value:Value)->Result[Byte,Code];
+write_then_refuse(edit input:Bytes,index:Index,value:Value)->Result[Byte,Code];
+
+combine(left:Byte,right:Byte)->Word {
+    return Word(left)*100+Word(right);
+}
+
+pub length(edit input:Bytes)->Result[Count,Code] {
+    return byte_length(input);
+}
+
+pub load(edit input:Bytes,index:Index)->Result[Byte,Code] {
+    return load_byte(input,index);
+}
+
+pub store(edit input:Bytes,index:Index,value:Value)->Result[Byte,Code] {
+    return store_byte(input,index,value);
+}
+
+pub ordered(edit input:Bytes,a:Value,b:Value)->Result[Word,Code] {
+    return Ok(combine(store_byte(input,0,a)?,store_byte(input,0,b)?));
+}
+
+pub later(edit input:Bytes,index:Index,value:Value,guard:Guard)->Result[Word,Code] {
+    stored:=store_byte(input,index,value)?;
+    loaded:=load_byte(input,index)?;
+    small:=Small(guard);
+    return Ok(combine(stored,loaded)+Word(small));
+}
+
+pub refuse(edit input:Bytes,index:Index,value:Value)->Result[Byte,Code] {
+    return write_then_refuse(input,index,value);
+}
+
+pub fill(edit input:Bytes,count:Count,value:Value)->Result[Count,Code] {
+    for i in 0..count {
+        stored:=store_byte(input,Index(i),value)?;
+    }
+    return Ok(count);
+}
