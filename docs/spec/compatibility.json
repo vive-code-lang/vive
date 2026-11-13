@@ -5747,6 +5747,26 @@
         "manual_APIs": 19,
         "normal_refusals": 12
       }
+    },
+    "provider_free_crc32": {
+      "rule": "S-LIBRARY-019 composition; no new rule/edition",
+      "contract": "surface/tests/algorithms/crc32/direct/CONTRACT.md",
+      "reuse": "surface/tests/algorithms/crc32/direct/REUSE.json",
+      "source": "surface/tests/algorithms/crc32/direct/candidate.vive",
+      "guide": "surface/tests/algorithms/crc32/direct/README.md",
+      "freeze": "03f9f524480d0a6db56daa6be6e025549e55e026",
+      "status": "Source-owned provider-free client passes finite Reference/native and normal check/API/context gates",
+      "producing_base": "03f9f524480d0a6db56daa6be6e025549e55e026 plus captured runtime driver",
+      "counts": {
+        "reused_lawful_window_cases": 16,
+        "Reference": 32,
+        "native": 64,
+        "normal_tool_commands": 5,
+        "fresh_Core_baseline_runs": 0,
+        "historical_scripted_refusals_not_executed": 2
+      },
+      "companion_review": "Existing byte loads/lengths, numeric operations and checked helper frames; public APIs unchanged, no Core source/ABI/review-lock change.",
+      "limits": "No new numerical oracle, scripted-refusal parity, native theorem, performance/deployment or minimum whole-agent claim."
     }
   }
 }

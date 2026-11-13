@@ -322,6 +322,9 @@ lawful control. Separate scripted provider refusals are not stdlib CRC parity.
 Actual typed C pointer/length inputs and two staged result pointers are checked
 in its finite native cohort. Core source, ABI, review lock and language semantics
 are unchanged by this example; provider/C/compiler trust boundaries remain.
+Its separate [provider-free client](../../surface/tests/algorithms/crc32/direct/README.md)
+uses existing direct byte operations while preserving the public result contract.
+Reused functional answers do not establish new Core baseline or performance evidence.
 
 
 Surface S-NUMERIC-003 lowers eager numeric &, | and ^ to the existing and/or/xor

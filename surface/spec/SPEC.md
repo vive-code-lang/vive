@@ -367,6 +367,10 @@ rules with normal read-only Bytes, count loops and checked helper windows.
 Its finite Source/Core/native evidence adds no builtin, grammar or general
 resource capability. Both requested window routes share checked Core frames;
 independent checksum and scripted-refusal controls retain separate scopes.
+The separate [provider-free client](../tests/algorithms/crc32/direct/README.md)
+uses S-LIBRARY-019 with the same public APIs and sixteen reused lawful/window
+answers. Historical provider refusals remain with the original client; no new
+rule, edition or performance/whole-agent guarantee is introduced.
 
 
 <a id="s-numeric-003"></a>

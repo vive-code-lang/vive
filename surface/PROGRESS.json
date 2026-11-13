@@ -576,19 +576,15 @@
     }
   },
   "active_work": {
-    "owner": "Shahzad/Codex-Byte-Projections",
+    "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
     "paths": [
-      "surface/compiler/",
-      "surface/tests/libraries/byte-values/",
-      "surface/tests/component/test_byte_values.py",
+      "surface/tests/algorithms/crc32/direct/",
       "surface/spec/",
       "core/spec/",
       "docs/spec/",
-      "surface/PLAN.md",
       "surface/STATE.md",
-      "surface/PROGRESS.json",
-      "HANDOVER.md"
+      "surface/PROGRESS.json"
     ],
     "current_Core": {
       "Core_source_checkpoint": "554c1981ea53826ae975e4eb928174c3d97d9b25",
@@ -610,11 +606,11 @@
       "Broader resource/concurrency/host/native and complete deployment guarantees remain separate gates.",
       "Normal public promotion must use owned Git per-body/interface observations, preserving exact-byte association and selected Git/runtime trust; no custom normal identity algorithm."
     ],
-    "status": "Direct Bytes original runtime/Source/old Words parity and corrected normal tools/informed controls pass; retention next",
-    "published_checkpoint": "1e45a9b0ebf4bf1ff9cb84b1581ad6149bbf0fa1",
-    "summary": "Source-owned bounds search composes direct Words projections, unsigned checked arithmetic, while loops, helpers and named outcomes without a provider.",
+    "status": "Provider-free CRC32 #379 passes finite integration; original public APIs unchanged; retention next",
+    "published_checkpoint": "03f9f524480d0a6db56daa6be6e025549e55e026",
+    "summary": "A separate provider-free CRC client composes direct byte reads with the existing numeric/loop/helper rules; historical provider-refusal client stays intact.",
     "next_design": "surface/PLAN.md",
-    "next": "Retain original32/runtime plus exact old Words parity, first harness/producer failures, corrected30CLI and separate informed edited/index controls via immutable asset/fresh download/catalog restore.",
+    "next": "Publish the focused #379 runtime/result checkpoint; coordinate Linux retention and independent Core/platform/size comparison, then continue the staged Surface feature plan.",
     "qualified_code_checkpoint": "c451e4d64",
     "public_inspection_signature_context": {
       "command": "./surface/vive edit inspect FILE --entry NAME --core-library PROVIDER --context",
@@ -2000,6 +1996,25 @@
       },
       "retention": "next",
       "implementation": "c451e4d64"
+    },
+    "provider_free_crc32": {
+      "issue": 379,
+      "freeze": "03f9f524480d0a6db56daa6be6e025549e55e026",
+      "contract": "surface/tests/algorithms/crc32/direct/CONTRACT.md",
+      "status": "first actual process exit0 / inspected report passed",
+      "producing_base": "03f9f524480d0a6db56daa6be6e025549e55e026 plus captured new driver",
+      "reused_cases": 16,
+      "Reference": 32,
+      "native": 64,
+      "commands": 33,
+      "normal_check_API_context_commands": 5,
+      "fresh_Core_baseline_runs": 0,
+      "historical_scripted_refusals_not_executed": 2,
+      "retired_executables": 8,
+      "retired_logical_bytes": 141632,
+      "retired_allocated_bytes": 147456,
+      "raw": "/tmp/vive-crc32-direct-runtime-1113",
+      "limits": "Same public APIs and fingerprints; no numerical novelty, provider-error parity, new language/Core/ABI/edition, native theorem or whole-agent/performance claim."
     }
   },
   "history": {
