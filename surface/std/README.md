@@ -7,6 +7,7 @@ module visibility, capabilities and Core lowering as application code.
 | --- | --- | --- |
 | [std.bytes](bytes.vive) | `Count`, `Byte`, explicit `edit Bytes` | `fill`, `reverse` |
 | [std.le](le.vive) | `Width`, `Word`, `Error`, explicit view/edit Bytes | Little-endian `read`, `write` |
+| [std.search](search.vive) | `Index`, `Value`, `Bounds`, explicit view Words | Sorted unsigned `lower`, `upper`, `bounds` |
 | [std.be](be.vive) | `Width`, `Word`, `Error`, explicit view/edit Bytes | Big-endian `read`, `write` |
 
 `fill` replaces every selected byte and returns the selected length. `reverse`
@@ -59,3 +60,10 @@ convert std.le values to std.be values. Vendor `std/le.vive` beside your client
 and use existing checked windows for offset fields.
 [Little-endian qualification](../tests/stdlib/le/README.md) retains the separate
 literal, boundary and big-endian distinction histories.
+
+`std.search` finds half-open matching/insertion ranges over an already sorted
+readonly word span. Sortedness is a caller precondition, not a checked type.
+Window coordinates/results remain relative to the supplied span; empty input
+is a successful missing range. [Search qualification](../tests/stdlib/search/README.md)
+separates reused original literals from new module/window histories and keeps
+complete library source in future cost comparisons.
