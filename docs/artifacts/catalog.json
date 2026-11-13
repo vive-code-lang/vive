@@ -1551,5 +1551,15 @@
       "inventory": "docs/artifacts/inventories/word-window-alias-effects-20261113.json",
       "restore_format": "evidence-cache-v1"
     }
+  ],
+  "direct-word-values": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "direct-word-values-20261113.tar.gz",
+      "bytes": 1720687,
+      "directory": ".research-cache/evidence/pattern-in-scope/direct-word-values-20261113",
+      "inventory": "docs/artifacts/inventories/direct-word-values.json",
+      "restore_format": "evidence-cache-v1"
+    }
   ]
 }

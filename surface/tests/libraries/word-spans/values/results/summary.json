@@ -1,0 +1,66 @@
+{
+  "schema": "direct-word-values-raw-evidence/1",
+  "issue": 376,
+  "input_freeze": "40aad2282",
+  "implementation": "0534433a8",
+  "tools_commit": "9489a0acd",
+  "runtime": {
+    "producing_base": "91cedb13be1e2a033954fc886186c227c1b20b06 plus captured full compiler snapshot",
+    "corrected_process_exit": 0,
+    "Reference": 48,
+    "native": 96,
+    "frozen_manual_cases": 24,
+    "first_process_exit": 1,
+    "first_actual_Reference_rows_in_command_stdout": 6,
+    "first_numerical_and_status_mismatches": 0,
+    "first_failure": "receiver expected owners_released numeric0 instead of actual[]; no compiler/Source/numerical change"
+  },
+  "source_checks": {
+    "corrected_focused_normal_and_optimized_methods": 7,
+    "adjacent_corrected_methods": 56,
+    "unit_methods": 81,
+    "process_status_provenance": "Integration owner observed actual tool returns; source logs have no standalone exit sidecars. Saved reader checks explicit summary strings, not invented sidecars.",
+    "first_failures": "Missing record-field semicolon and legacy refusal priority in Source test; nonexistent adjacent test module; expected edition parity mismatch before recovery checkpoint correction"
+  },
+  "normal_tools": {
+    "producing_base": "d8f639daff46d8421311a4ed175c3045d3d150b8 plus saved producer",
+    "first_process_exit": 0,
+    "commands": 15,
+    "success_exits": 13,
+    "expected_exit2": 2,
+    "informed_edited_Reference": 1,
+    "informed_edited_native_O3": 1,
+    "edited_value": 4,
+    "original_frozen_value": 8,
+    "API_unchanged": true,
+    "provider_or_declaration_builds": 0
+  },
+  "cleanup": {
+    "runtime_ELF": 48,
+    "runtime_logical_bytes": 754112,
+    "runtime_allocated_bytes": 786432,
+    "tools_ELF": 1,
+    "tools_logical_bytes": 15528,
+    "tools_allocated_bytes": 16384,
+    "total_allocated_bytes": 802816,
+    "Rust_outputs": 0,
+    "shared_Core_Lean_tools_cache": "retained"
+  },
+  "limits": "Saved reports only; no target replay, new baseline, custom corruption campaign, native/Fault theorem, performance/application parity or minimum whole-agent2x claim.",
+  "retention": {
+    "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05",
+    "asset": "direct-word-values-20261113.tar.gz",
+    "group": "direct-word-values",
+    "members": 328,
+    "bytes": 1720687,
+    "compressed_bytes": 364677,
+    "SHA256": "794d0cc5c4e5ce1aad90b34fabd5f1aca64a974e3d5d1837d2fee06fcf8f263c",
+    "upload_exit": 0,
+    "fresh_download_exit": 0,
+    "exact_archive_member_verification_exit": 0,
+    "standard_restore_exit": 0,
+    "optimized_saved_reader_exit": 0,
+    "target_reruns": 0,
+    "custom_corruption_campaigns": 0
+  }
+}
