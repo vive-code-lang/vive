@@ -1,0 +1,13 @@
+[
+  {"id":"classic-empty","hex":"464f524d0000000441494646","answer":[0,0]},
+  {"id":"compressed-empty","hex":"464f524d0000000441494643","answer":[1,0]},
+  {"id":"classic-declared-body","hex":"464f524d0000001041494646","answer":[0,12]},
+  {"id":"compressed-max","hex":"464f524dffffffff41494643","answer":[1,4294967291]},
+  {"id":"unread-trailer","hex":"464f524d0000000541494646005aba","answer":[0,1]},
+  {"id":"size-too-small","hex":"464f524d0000000341494646","answer":null},
+  {"id":"wrong-magic","hex":"464f524e0000000841494646","answer":null},
+  {"id":"wrong-kind","hex":"464f524d0000000841564920","answer":null},
+  {"id":"short-tag","hex":"464f524d00000004414946","answer":null},
+  {"id":"short-size","hex":"464f524d0000","answer":null},
+  {"id":"empty","hex":"","answer":null}
+]

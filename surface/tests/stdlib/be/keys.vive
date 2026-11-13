@@ -1,0 +1,53 @@
+module be_storage_keys;
+import std.be as be;
+pub domain Width = 1..9;
+pub sum Decoded { Missing, Found(Width,be.Word) }
+
+pub read(view input:Bytes)->Decoded {
+    n := be.Word(input.len);
+    if n == 0 { return Missing(); }
+    first := be.Word(input[0]);
+    if first < 240 { return Found(Width(1),first); }
+    if first <= 247 {
+        if n < 2 { return Missing(); }
+        return Found(Width(2),240 + ((first-240) << 8) + be.Word(input[1]));
+    }
+    width := first-246;
+    if n < width { return Missing(); }
+    match be.read(input[1..width],be.Width(width-1)) {
+        Err(code) => { return Missing(); }
+        Ok(value) => { return Found(Width(width),value); }
+    }
+}
+
+pub width(value:be.Word)->Width {
+    if value < 240 { return Width(1); }
+    if value <= 2287 { return Width(2); }
+    count:Width := 3;
+    high := value >> 16;
+    while high != 0 { count=count+1; high=high >> 8; }
+    return count;
+}
+
+pub write(edit output:Bytes,value:be.Word)->Result[Width,be.Error] {
+    count := width(value);
+    return store(output[0..be.Word(count)],value,count);
+}
+
+store(edit output:Bytes,value:be.Word,count:Width)->Result[Width,be.Error] {
+    if count == 1 { output[0]=value; return Ok(count); }
+    if count == 2 {
+        payload:=value-240;
+        output[0]=240+(payload >> 8);
+        output[1]=payload & 255;
+        return Ok(count);
+    }
+    n:=be.Word(count);
+    match be.write(output[1..n],be.Width(n-1),value) {
+        Ok(written) => {
+            output[0]=246+n;
+            return Ok(count);
+        }
+        Err(code) => { return Err(code); }
+    }
+}

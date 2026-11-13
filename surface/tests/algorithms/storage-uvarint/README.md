@@ -43,3 +43,6 @@ python3 scripts/artifacts.py restore storage-uvarint-darwin --from release
 packet=.research-cache/evidence/pattern-in-scope/storage-uvarint-darwin-20261113
 python3 -O "$packet/review_saved.py" "$packet"
 ```
+
+The [canonical writer](writer/README.md) uses the same Rust receiver with
+`--writer` to exercise both ends of the storage format.

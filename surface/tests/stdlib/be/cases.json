@@ -1,0 +1,244 @@
+{
+  "fields": [
+    {
+      "id": "one",
+      "width": 1,
+      "hex": "ab",
+      "value": 171
+    },
+    {
+      "id": "two",
+      "width": 2,
+      "hex": "00ff",
+      "value": 255
+    },
+    {
+      "id": "three",
+      "width": 3,
+      "hex": "010203",
+      "value": 66051
+    },
+    {
+      "id": "four",
+      "width": 4,
+      "hex": "89abcdef",
+      "value": 2309737967
+    },
+    {
+      "id": "five",
+      "width": 5,
+      "hex": "0001020304",
+      "value": 16909060
+    },
+    {
+      "id": "six",
+      "width": 6,
+      "hex": "010203040506",
+      "value": 1108152157446
+    },
+    {
+      "id": "seven",
+      "width": 7,
+      "hex": "aa000000000055",
+      "value": 47850746040811605
+    },
+    {
+      "id": "eight",
+      "width": 8,
+      "hex": "fedcba9876543210",
+      "value": 18364758544493064720
+    },
+    {
+      "id": "all-bits",
+      "width": 8,
+      "hex": "ffffffffffffffff",
+      "value": 18446744073709551615
+    },
+    {
+      "id": "all-zero",
+      "width": 8,
+      "hex": "0000000000000000",
+      "value": 0
+    }
+  ],
+  "bounds": [
+    {
+      "id": "short-before-fit",
+      "op": "write",
+      "data": "9876",
+      "first": null,
+      "last": null,
+      "width": 3,
+      "value": 18446744073709551615,
+      "expected": [
+        "Err",
+        0
+      ],
+      "final": "9876"
+    },
+    {
+      "id": "wide-1",
+      "op": "write",
+      "data": "abcdef",
+      "first": null,
+      "last": null,
+      "width": 1,
+      "value": 256,
+      "expected": [
+        "Err",
+        1
+      ],
+      "final": "abcdef"
+    },
+    {
+      "id": "wide-7",
+      "op": "write",
+      "data": "0102030405060708",
+      "first": null,
+      "last": null,
+      "width": 7,
+      "value": 72057594037927936,
+      "expected": [
+        "Err",
+        1
+      ],
+      "final": "0102030405060708"
+    },
+    {
+      "id": "read-empty",
+      "op": "read",
+      "data": "",
+      "first": null,
+      "last": null,
+      "width": 1,
+      "value": null,
+      "expected": [
+        "Err",
+        0
+      ],
+      "final": ""
+    },
+    {
+      "id": "write-empty",
+      "op": "write",
+      "data": "",
+      "first": null,
+      "last": null,
+      "width": 8,
+      "value": 123,
+      "expected": [
+        "Err",
+        0
+      ],
+      "final": ""
+    },
+    {
+      "id": "width-zero",
+      "op": "read",
+      "data": "aacd",
+      "first": null,
+      "last": null,
+      "width": 0,
+      "value": null,
+      "expected": [
+        "trap"
+      ],
+      "final": "aacd"
+    },
+    {
+      "id": "width-nine",
+      "op": "write",
+      "data": "123456",
+      "first": null,
+      "last": null,
+      "width": 9,
+      "value": 3,
+      "expected": [
+        "trap"
+      ],
+      "final": "123456"
+    },
+    {
+      "id": "window-read",
+      "op": "window_read",
+      "data": "a1f00010de",
+      "first": 1,
+      "last": 4,
+      "width": 3,
+      "value": null,
+      "expected": [
+        "Ok",
+        15728656
+      ],
+      "final": "a1f00010de"
+    },
+    {
+      "id": "short-window",
+      "op": "window_read",
+      "data": "a1beef42",
+      "first": 1,
+      "last": 2,
+      "width": 2,
+      "value": null,
+      "expected": [
+        "Err",
+        0
+      ],
+      "final": "a1beef42"
+    },
+    {
+      "id": "window-write",
+      "op": "window_write",
+      "data": "aabbccddeeff",
+      "first": 1,
+      "last": 5,
+      "width": 3,
+      "value": 66051,
+      "expected": [
+        "Ok",
+        3
+      ],
+      "final": "aa010203eeff"
+    },
+    {
+      "id": "window-no-fit",
+      "op": "window_write",
+      "data": "123456",
+      "first": 1,
+      "last": 3,
+      "width": 2,
+      "value": 65536,
+      "expected": [
+        "Err",
+        1
+      ],
+      "final": "123456"
+    },
+    {
+      "id": "bad-end",
+      "op": "window_write",
+      "data": "ffeedd",
+      "first": 1,
+      "last": 4,
+      "width": 2,
+      "value": 3,
+      "expected": [
+        "trap"
+      ],
+      "final": "ffeedd"
+    },
+    {
+      "id": "reversed",
+      "op": "window_read",
+      "data": "001122",
+      "first": 2,
+      "last": 1,
+      "width": 1,
+      "value": null,
+      "expected": [
+        "trap"
+      ],
+      "final": "001122"
+    }
+  ]
+}

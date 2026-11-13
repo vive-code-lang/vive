@@ -1,0 +1,46 @@
+module storage_key_writer;
+pub domain Word = 0..18446744073709551615;
+pub domain Width = 1..9;
+domain Byte = 0..255;
+
+pub width(value:Word)->Width {
+    if value < 240 { return Width(1); }
+    if value <= 2287 { return Width(2); }
+    count:Width := 3;
+    high := value >> 16;
+    while high != 0 {
+        count = count+1;
+        high = high >> 8;
+    }
+    return count;
+}
+
+pub write(edit output:Bytes,value:Word)->Width {
+    total := width(value);
+    return store(output[0..Word(total)],value,total);
+}
+
+store(edit bytes:Bytes,value:Word,total:Width)->Width {
+    if total == 1 {
+        bytes[0] = Byte(value);
+    } else {
+        payload := value;
+        if total == 2 {
+            payload = value-240;
+            bytes[0] = Byte(240 + (payload >> 8));
+        } else {
+            bytes[0] = Byte(246 + Word(total));
+        }
+        i := Word(total);
+        while i > 1 {
+            i = i-1;
+            bytes[i] = Byte(payload & 255);
+            payload = payload >> 8;
+        }
+    }
+    return total;
+}
+
+pub window(edit output:Bytes,first:Word,last:Word,value:Word)->Width {
+    return write(output[first..last],value);
+}
