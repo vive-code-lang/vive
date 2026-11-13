@@ -5,27 +5,31 @@ Continue autonomously on `main`; no owner pause. Read root/Surface `AGENTS.md`,
 [PROGRESS.json](PROGRESS.json). Keep small Conventional Commits and real independent
 behavior/full-flow checks. Coordinate shared HEAD and overlapping paths.
 
-## Current work: direct checked byte stores (#382)
+## Current work: standard Surface byte operations (#385)
 
-Implementation `5266a965c`; frozen `dccf0f988` contains 26 independent literal
-histories. Direct `input[index]=value;` now lowers through exact normal edit-Bytes
-roots and existing helper/window authority. It snapshots and checks index before
-RHS, then attempts the checked store. Prior effects survive a later trap;
-readonly/Words/host/raw carriers gain no write permission. See the
-[store guide](tests/libraries/byte-stores/README.md).
+Library `26abcea98` supplies ordinary `std.bytes` fill/reverse through existing
+edit roots, helpers and half-open windows. Explicitly vendor its source under
+the project entry directory; no compiler intrinsic or package search is added.
+Frozen client/contract/sixteen manual answers: `9461883d0`. See the
+[library guide](std/README.md).
 
-Twenty-five focused Source methods pass normally and with optimized Python.
-The corrected actual run exits 0/report passed: 147 commands, 52 Reference /
-104 native observations (both routes, GCC O0/O3), normal CLI/body inspection and
-18 normal emissions. First driver exits 1 after three CLI receipts, no runtime:
-`--context` required a provider. Only that request changed. Compiler, Source and
-answers stayed fixed. Producing base `dccf0f988` plus captured files is not a
-clean-commit claim. All 36 executables retired: 563,376 logical / 589,824 allocated
-bytes; no Rust outputs. Paired D148/C159 changes no Core source, ABI or review lock.
+First actual runtime exits 0/report passes: 67 commands, 32 Reference / 64 native
+observations (both routes, GCC O0/O3), eight normal CLI emissions, exact vendored
+source, final bytes/canaries and trap sentinels. Sixteen executables retired:
+250,688 logical / 262,144 allocated bytes; no Rust outputs. Producing `3b2ef5546`
+plus captured uncommitted library/test files is distinct from a clean-commit run.
 
-Root publishes the focused implementation and recovery, then retains raw
-receipts. No runtime/HEAD guard remains. General traversal/resources/concurrency,
-native refinement, deployment and minimum whole-agent token gates stay open.
+Initial smoke exposed a real imported input.len linker defect; RED reproduces
+three positive subcase errors. Narrow fix `3b2ef5546` preserves exact normal
+Bytes/Words identity/mode and old refusals.31 focused methods pass normal/-O.
+The first actual library runtime passes with unchanged manual answers. Paired
+D148/C159 write/check pass; no Core source/ABI/review-lock change. Raw library
+retention is being finalized; no runtime/HEAD guard or owner pause remains.
+
+Next investigate the measured checked-loop code-shape gap with Jeff under #386.
+Retain real narrow/partial-write controls and strong matched Core comparisons;
+no guard removal without preserved semantics. General language, resources,
+concurrency, deployment and whole-agent token gates remain open.
 
 ## Delivered Bytes projection checkpoint (#378)
 

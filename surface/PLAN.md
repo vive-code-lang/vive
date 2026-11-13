@@ -4,22 +4,22 @@ This is the active Surface plan consolidated from the original brief, later owne
 
 ## Current checkpoint and immediate priority
 
-[Direct byte stores](tests/libraries/byte-stores/README.md) (#382) now pass
-25 Source methods normal/-O and actual Source/Core/Reference/native checks:
-52 Reference / 104 native observations from 26 independently frozen histories.
-This removes provider wrappers for simple writes while preserving evaluation
-order, checked bounds/width, final effects and output publication. Paired
-D148/C159 changes no Core source/ABI/lock. Publish and retain this checkpoint,
-then continue useful checked data/resource operations with independent tests.
+[Standard byte operations](std/README.md) (#385) are ordinary maintained Source:
+fill/reverse with explicit vendoring and existing edit/helper/window contracts.
+Freeze `9461883d0`, implementation `26abcea98`. First actual two-module normal
+runtime passes 32 Reference / 64 native,67 commands/eight emissions from sixteen
+manual histories. Imported length-member fix `3b2ef5546` preserves existing
+normal identity/modes;31 focused methods pass normal/-O after the reproduced RED.
+Retain raw receipts and independent moved-project/isolation checks separately.
 
-[Normal readonly export groups](tests/export-groups/views/README.md) (#381)
-are implemented at `62b7b96ce`: scalar products exact, Linux 60/120 runtime and
-independent Darwin CRC/AV1 public-call checks pass. Linux archive retention is
-being finalized; Darwin results are retained at `63d9a701e`. #378 direct Bytes
-and #379 provider-free CRC are implemented and retained. Original provider
-clients/refusals remain intact. Preserve their exact cases and separate package
-measurements; do not rerun unchanged broad campaigns or claim the still-open
-whole-agent token gate.
+#378–382 direct projections, provider-free CRC, readonly groups and direct
+stores are implemented and retained in their owning guides. #384 applies direct
+stores to stock-compared overlapping backpointer copies. #386 reports a material
+measured Source loop gap against strong Core/native controls: investigate generic
+condition/induction shape while preserving checked arithmetic and partial writes.
+Do not remove guards merely to fit a control. Keep semantic, compilation, runtime
+and complete cost results separate. Broader library/resource/language and minimum
+whole-agent token gates remain open; do not rerun unchanged broad campaigns.
 
 ### Retained November 12 checkpoint
 

@@ -56,3 +56,6 @@ Use an unused output path and stable HEAD/compiler/tools during execution.
 This bounded rule changes no Core source, operation, grammar, ABI or reviewed
 lock. General mutable traversal, native refinement and performance/whole-agent
 token gates remain separate.
+
+[Retained Linux evidence](EVIDENCE.md) and [independent Darwin effects](DARWIN.md)
+keep original and informed cohorts separate; neither needs a target rerun to inspect.

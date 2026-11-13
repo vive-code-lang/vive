@@ -46,5 +46,7 @@ python3 surface/tests/export-groups/views/runtime.py /tmp/vive-group-runtime \
 Run with an unused output path and no concurrent HEAD/compiler/tool changes.
 Existing Core source, ABI, runtime and reviewed lock are unchanged. This finite
 gate establishes no constant-sharing guarantee, timing/binary-size improvement,
-native theorem or minimum whole-agent token result. Raw receipts are pending
-private release retention; current scratch paths are recorded in `surface/PROGRESS.json`.
+native theorem or minimum whole-agent token result.
+[Retained Linux receipts](EVIDENCE.md) and
+[independent Darwin application checks](DARWIN.md)
+preserve exact original inputs, products and observed records.

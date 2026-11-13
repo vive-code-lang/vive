@@ -2,7 +2,7 @@
   "schema_version": 2,
   "layer": "Surface",
   "owner": "Shahzad team",
-  "phase": "s2-byte-stores",
+  "phase": "s4-standard-byte-module",
   "implementation_status": "scalar-0-development-subset",
   "implemented_surface_features": [
     "bounded nonnegative nominal domains and Bool",
@@ -69,7 +69,8 @@
     "Named nonnegative full-word domains with checked carry/mulhi overflow and exact large Surface tool JSON/API fingerprints;count/adapter/capacitylimits remain separate(S-NUMERIC-001/S-TOOL-001).",
     "Checked nonnegative division/remainder with selected-result domain guards, exact constant-zero policy and temporary quotient/remainder vacancy(S-NUMERIC-002).",
     "Static aliases for bounded two-module readonly Words window libraries derive actual public target eligibility before signature synthesis and revalidate complete original/current authority (S-MODULE-009).",
-    "Explicit numeric-domain scalar byte/count projections of exact normal readonly/edit Bytes roots, preserving mutable snapshots and existing window/reborrow cleanup (S-LIBRARY-019)."
+    "Explicit numeric-domain scalar byte/count projections of exact normal readonly/edit Bytes roots, preserving mutable snapshots and existing window/reborrow cleanup (S-LIBRARY-019).",
+    "maintained ordinary Source std.bytes fill/reverse with explicit vendoring and existing mutable helper/window contracts"
   ],
   "entry_document": "surface/README.md",
   "plan": "surface/PLAN.md",
@@ -608,12 +609,12 @@
       "Broader resource/concurrency/host/native and complete deployment guarantees remain separate gates.",
       "Normal public promotion must use owned Git per-body/interface observations, preserving exact-byte association and selected Git/runtime trust; no custom normal identity algorithm."
     ],
-    "status": "Direct byte stores #382 pass Source and actual normal CLI/Core/Reference/native checks",
-    "published_checkpoint": "5266a965c",
-    "summary": "Direct indexed assignment on exact edit Bytes removes provider write wrappers while preserving checked effects and trap publication.",
+    "status": "Standard byte module #385 passes first actual normal two-module Source/Core/Reference/native gate",
+    "published_checkpoint": "26abcea98",
+    "summary": "Reusable checked fill/reverse in ordinary Source; narrow imported length-member fix preserves existing authority.",
     "next_design": "surface/PLAN.md",
-    "next": "Publish focused compiler/spec/test checkpoint and retain first/corrected receipts; continue useful checked Surface features.",
-    "qualified_code_checkpoint": "5266a965c",
+    "next": "Publish standard module and focused recovery; retain raw receipts, then investigate measured checked-loop overhead with Jeff under #386.",
+    "qualified_code_checkpoint": "26abcea98",
     "public_inspection_signature_context": {
       "command": "./surface/vive edit inspect FILE --entry NAME --core-library PROVIDER --context",
       "status": "implemented-signature-context-only",
@@ -2060,7 +2061,14 @@
       "first_failure": "Original consumer used worker_* instead of required vive_* symbols: actual exit 1 after 7 Reference / 0 native. Consumer names only corrected; frozen answers/APIs/tool gate unchanged.",
       "raw": "/tmp/vive-view-groups-runtime-corrected-381-1113",
       "implementation": "62b7b96ce",
-      "Darwin": "surface/tests/export-groups/views/DARWIN.md"
+      "Darwin": "surface/tests/export-groups/views/DARWIN.md",
+      "retention": {
+        "revision": "f561839ec",
+        "group": "grouped-views-linux",
+        "members": 335,
+        "evidence": "surface/tests/export-groups/views/EVIDENCE.md",
+        "checks_exit": 0
+      }
     },
     "direct_byte_stores": {
       "issue": 382,
@@ -2086,7 +2094,41 @@
       "first_failure": "Actual exit1 after3 CLI receipts/0Reference/0native: driver requested --context without provider. Only request corrected to normal body inspection; compiler/Source/answers unchanged.",
       "raw": "/tmp/vive-byte-stores-runtime-corrected-382-1113",
       "raw_initial": "/tmp/vive-byte-stores-runtime-382-1113",
-      "implementation": "5266a965c"
+      "implementation": "5266a965c",
+      "retention": {
+        "revision": "330afaeb1",
+        "group": "byte-stores-linux",
+        "members": 287,
+        "evidence": "surface/tests/libraries/byte-stores/EVIDENCE.md",
+        "checks_exit": 0
+      }
+    },
+    "standard_byte_module": {
+      "issue": 385,
+      "freeze": "9461883d0",
+      "linker_fix": "3b2ef5546",
+      "contract": "surface/tests/stdlib/bytes/CONTRACT.md",
+      "source": "surface/std/bytes.vive",
+      "status": "actual first runtime exit0 / inspected report passed",
+      "producing_base": "3b2ef55469fb09ae017b6e40162c7993a4096137 plus captured uncommitted library/test files",
+      "counts": {
+        "manual_histories": 16,
+        "Reference": 32,
+        "native": 64,
+        "commands": 67,
+        "normal_CLI_emissions": 8
+      },
+      "cleanup": {
+        "retired_ELF": 16,
+        "logical_bytes": 250688,
+        "allocated_bytes": 262144,
+        "Rust_outputs": 0
+      },
+      "first_failure": "Initial Source smoke exit1; imported length member rejected. Six-method RED has three positive subcase errors. Narrow module linker fixed, 31focused methods normal/-O pass; original manual answers unchanged. First actual runtime passes.",
+      "raw": "/tmp/vive-std-bytes-runtime-385-1113",
+      "raw_source": "/tmp/vive-std-bytes-385-1113",
+      "limits": "Ordinary explicit vendored module, no new compiler intrinsic/Core source/ABI/lock, package manager/native theorem or token/performance claim.",
+      "implementation": "26abcea98"
     }
   },
   "history": {
