@@ -33,3 +33,19 @@ At `432303ab9`, the ordinary frontend rejects the three-module client with
 handwritten Core host routes each passed 26 Rust tests on Darwin arm64.
 Production Source replay and substitution depend on the Surface compiler's
 module-composition change.
+
+The [application issue](https://github.com/vive-code-lang/vive/issues/391)
+tracks that replay. The [pre-admission controls](https://github.com/vive-code-lang/vive/releases/download/evidence-2026-11-05/composed-byte-client-controls-20261113.tar.gz)
+include the original refusal, public Rust baselines and two smaller module
+graphs. Those two examples write a byte prefix before either a recoverable
+error or a trap in the next imported call. An isolated compiler experiment
+produced six checked Core graphs for the three clients. The graphs passed
+80 Reference and 160 native observations in total, and each document-key graph
+passed 13 tests in the real Rust crate. The experiment bypassed the
+production frontend's module-graph restriction.
+
+```sh
+python3 scripts/artifacts.py restore composed-byte-client-controls --from release
+packet=.research-cache/evidence/pattern-in-scope/composed-byte-client-controls-20261113
+python3 -O "$packet/review_saved.py" "$packet"
+```

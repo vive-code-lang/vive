@@ -1938,5 +1938,16 @@
       "restore_format": "evidence-cache-v1",
       "source_revision": "618c8105c610785e4b974473a5d73a0f83259890"
     }
+  ],
+  "composed-byte-client-controls": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "composed-byte-client-controls-20261113.tar.gz",
+      "bytes": 268884,
+      "directory": ".research-cache/evidence/pattern-in-scope/composed-byte-client-controls-20261113",
+      "inventory": "docs/artifacts/inventories/composed-byte-client-controls-20261113.json",
+      "restore_format": "evidence-cache-v1",
+      "source_revision": "64e31974f85d70f043d9effc722b0f2593749241"
+    }
   ]
 }
