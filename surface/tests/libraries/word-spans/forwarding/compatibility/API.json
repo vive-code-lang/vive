@@ -1,0 +1,17 @@
+{
+  "profile": "scalar-0",
+  "module": "hybrid",
+  "domains": {
+    "values.N": [
+      0,
+      9
+    ]
+  },
+  "functions": {
+    "run": {
+      "parameters": [],
+      "result": "values.N"
+    }
+  },
+  "fingerprint": "dbda225dfe0a59e610011f79ec0cb54bc33b2f0e8d3ba55266d02d4dce2e82f6"
+}

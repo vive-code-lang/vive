@@ -1,0 +1,1 @@
+module hybrid;import values as lib;unused(view words:Words)->Bool{return true;}pub run()->lib.N{return lib.identity(1);}

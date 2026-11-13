@@ -1,0 +1,1 @@
+module values;pub domain N=0..9;pub identity(n:N)->N{return n;}
