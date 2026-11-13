@@ -1,0 +1,508 @@
+import ./provider.vive
+
+# Handwritten baseline: utility geometry, not a generated Source helper.
+private proc geometry in words:span first:word last:word count?:word ok words first last count err words first last
+  locals size:word
+  span.len size words
+  le first last else invalid
+  le last size else invalid
+  sub count last first
+  drop size
+  return ok
+invalid:
+  drop size
+  return err
+end
+
+# Source helper models: every output carrier is LIVE on both ordinary exits.
+private proc helper_always in words:span result:word ok words result err words result
+  set result 1
+  return ok
+end
+
+private proc helper_false in words:span result:word ok words result err words result
+  set result 0
+  return ok
+end
+
+private proc helper_length in words:span result:word ok words result err words result
+  locals selected?:word
+  call count_words words selected -> present missing
+present:
+  set result selected
+  drop selected
+  le result 4294967295 else trapped
+  return ok
+missing:
+  set result 0
+  return ok
+trapped:
+  return err
+end
+
+private proc helper_read in words:span index:word tag:word value:word ok words index tag value err words index tag value
+  locals selected?:word
+  call read_at words index selected -> present missing
+present:
+  set tag 1
+  set value selected
+  drop selected
+  le value 255 else trapped
+  return ok
+missing:
+  set tag 0
+  set value 0
+  return ok
+trapped:
+  return err
+end
+
+private proc helper_choose in words:span mode:word tag:word value:word ok words mode tag value err words mode tag value
+  eq mode 0 -> encoded_error encoded_success
+encoded_error:
+  set tag 1
+  set value 0
+  return ok
+encoded_success:
+  set tag 0
+  set value 7
+  return ok
+end
+
+private proc helper_echo in words:span ptag:word p0:word p1:word p2:word r0:word r1:word r2:word r3:word ok words ptag p0 p1 p2 r0 r1 r2 r3 err words ptag p0 p1 p2 r0 r1 r2 r3
+  set r0 ptag
+  set r1 p0
+  set r2 p1
+  set r3 p2
+  return ok
+end
+
+private proc helper_guarded in words:span mode:word result:word ok words mode result err words mode result
+  le mode 1 else trapped
+  set result mode
+  return ok
+trapped:
+  return err
+end
+
+private proc helper_indexed in words:span index:word tag:word value:word ok words index tag value err words index tag value
+  le index 255 else trapped
+  set tag 0
+  set value index
+  return ok
+trapped:
+  return err
+end
+
+private proc helper_later in mode:word tag:word value:word ok mode tag value err mode tag value
+  le mode 1 else trapped
+  set value 0
+  eq mode 0 -> encoded_error encoded_success
+encoded_error:
+  set tag 1
+  return ok
+encoded_success:
+  set tag 0
+  return ok
+trapped:
+  return err
+end
+
+# Frame only: no outcome decoding; release child then propagate the SAME edge.
+private proc frame_always in words:span first:word count:word result:word ok words first count result err words first count result
+  locals child:span
+  span.open child words first count else unopened
+  call helper_always child result -> selected trapped
+selected:
+  drop child
+  return ok
+trapped:
+  drop child
+  return err
+unopened:
+  return err
+end
+
+# Frame only: no outcome decoding; release child then propagate the SAME edge.
+private proc frame_false in words:span first:word count:word result:word ok words first count result err words first count result
+  locals child:span
+  span.open child words first count else unopened
+  call helper_false child result -> selected trapped
+selected:
+  drop child
+  return ok
+trapped:
+  drop child
+  return err
+unopened:
+  return err
+end
+
+# Frame only: no outcome decoding; release child then propagate the SAME edge.
+private proc frame_length in words:span first:word count:word result:word ok words first count result err words first count result
+  locals child:span
+  span.open child words first count else unopened
+  call helper_length child result -> selected trapped
+selected:
+  drop child
+  return ok
+trapped:
+  drop child
+  return err
+unopened:
+  return err
+end
+
+# Frame only: no outcome decoding; release child then propagate the SAME edge.
+private proc frame_read in words:span first:word count:word index:word tag:word value:word ok words first count index tag value err words first count index tag value
+  locals child:span
+  span.open child words first count else unopened
+  call helper_read child index tag value -> selected trapped
+selected:
+  drop child
+  return ok
+trapped:
+  drop child
+  return err
+unopened:
+  return err
+end
+
+# Frame only: no outcome decoding; release child then propagate the SAME edge.
+private proc frame_choose in words:span first:word count:word mode:word tag:word value:word ok words first count mode tag value err words first count mode tag value
+  locals child:span
+  span.open child words first count else unopened
+  call helper_choose child mode tag value -> selected trapped
+selected:
+  drop child
+  return ok
+trapped:
+  drop child
+  return err
+unopened:
+  return err
+end
+
+# Frame only: no outcome decoding; release child then propagate the SAME edge.
+private proc frame_echo in words:span first:word count:word ptag:word p0:word p1:word p2:word r0:word r1:word r2:word r3:word ok words first count ptag p0 p1 p2 r0 r1 r2 r3 err words first count ptag p0 p1 p2 r0 r1 r2 r3
+  locals child:span
+  span.open child words first count else unopened
+  call helper_echo child ptag p0 p1 p2 r0 r1 r2 r3 -> selected trapped
+selected:
+  drop child
+  return ok
+trapped:
+  drop child
+  return err
+unopened:
+  return err
+end
+
+# Frame only: no outcome decoding; release child then propagate the SAME edge.
+private proc frame_guarded in words:span first:word count:word mode:word result:word ok words first count mode result err words first count mode result
+  locals child:span
+  span.open child words first count else unopened
+  call helper_guarded child mode result -> selected trapped
+selected:
+  drop child
+  return ok
+trapped:
+  drop child
+  return err
+unopened:
+  return err
+end
+
+# Frame only: no outcome decoding; release child then propagate the SAME edge.
+private proc frame_indexed in words:span first:word count:word index:word tag:word value:word ok words first count index tag value err words first count index tag value
+  locals child:span
+  span.open child words first count else unopened
+  call helper_indexed child index tag value -> selected trapped
+selected:
+  drop child
+  return ok
+trapped:
+  drop child
+  return err
+unopened:
+  return err
+end
+
+# Frame only: no outcome decoding; release child then propagate the SAME edge.
+private proc frame_nested in words:span first:word count:word inner_first:word inner_last:word index:word tag:word value:word ok words first count inner_first inner_last index tag value err words first count inner_first inner_last index tag value
+  locals child:span
+  span.open child words first count else unopened
+  call helper_nested child inner_first inner_last index tag value -> selected trapped
+selected:
+  drop child
+  return ok
+trapped:
+  drop child
+  return err
+unopened:
+  return err
+end
+
+private proc helper_nested in words:span inner_first:word inner_last:word index:word tag:word value:word ok words inner_first inner_last index tag value err words inner_first inner_last index tag value
+  locals count?:word
+  call geometry words inner_first inner_last count -> bounded invalid
+bounded:
+  call frame_read words inner_first count index tag value -> selected trapped
+selected:
+  drop count
+  return ok
+trapped:
+  drop count
+invalid:
+  return err
+end
+
+proc bool_window in words:span first:word last:word result?:word ok words first last result err words first last
+  locals count?:word
+  call geometry words first last count -> bounded invalid
+bounded:
+  set result 0
+  call frame_always words first count result -> selected trapped
+selected:
+  drop count
+  return ok
+trapped:
+  drop count
+  drop result
+invalid:
+  return err
+end
+
+proc scalar_window in words:span first:word last:word result?:word ok words first last result err words first last
+  locals count?:word
+  call geometry words first last count -> bounded invalid
+bounded:
+  set result 0
+  call frame_length words first count result -> selected trapped
+selected:
+  drop count
+  return ok
+trapped:
+  drop count
+  drop result
+invalid:
+  return err
+end
+
+proc read_window in words:span first:word last:word index:word tag?:word value?:word ok words first last index tag value err words first last index
+  locals count?:word
+  call geometry words first last count -> bounded invalid
+bounded:
+  set tag 0
+  set value 0
+  call frame_read words first count index tag value -> selected trapped
+selected:
+  drop count
+  return ok
+trapped:
+  drop count
+  drop tag
+  drop value
+invalid:
+  return err
+end
+
+proc nested in words:span first:word last:word inner_first:word inner_last:word index:word tag?:word value?:word ok words first last inner_first inner_last index tag value err words first last inner_first inner_last index
+  locals count?:word
+  call geometry words first last count -> bounded invalid
+bounded:
+  set tag 0
+  set value 0
+  call frame_nested words first count inner_first inner_last index tag value -> selected trapped
+selected:
+  drop count
+  return ok
+trapped:
+  drop count
+  drop tag
+  drop value
+invalid:
+  return err
+end
+
+proc wide_window in words:span first:word last:word ptag:word p0:word p1:word p2:word r0?:word r1?:word r2?:word r3?:word ok words first last ptag p0 p1 p2 r0 r1 r2 r3 err words first last ptag p0 p1 p2
+  locals count?:word
+  call geometry words first last count -> bounded invalid
+bounded:
+  set r0 0
+  set r1 0
+  set r2 0
+  set r3 0
+  call frame_echo words first count ptag p0 p1 p2 r0 r1 r2 r3 -> selected trapped
+selected:
+  drop count
+  return ok
+trapped:
+  drop count
+  drop r0
+  drop r1
+  drop r2
+  drop r3
+invalid:
+  return err
+end
+
+proc guard_window in words:span first:word last:word mode:word result?:word ok words first last mode result err words first last mode
+  locals count?:word
+  call geometry words first last count -> bounded invalid
+bounded:
+  set result 0
+  call frame_guarded words first count mode result -> selected trapped
+selected:
+  drop count
+  return ok
+trapped:
+  drop count
+  drop result
+invalid:
+  return err
+end
+
+proc source_only in words:span first:word last:word result?:word ok words first last result err words first last
+  locals count?:word
+  call geometry words first last count -> bounded invalid
+bounded:
+  set result 0
+  call frame_false words first count result -> selected trapped
+selected:
+  drop count
+  return ok
+trapped:
+  drop count
+  drop result
+invalid:
+  return err
+end
+
+proc reuse_parent in words:span first:word last:word mode:word tag?:word value?:word extent?:word ok words first last mode tag value extent err words first last mode
+  locals count?:word chosen_tag:word chosen_value:word parent_count:word
+  set chosen_tag 0
+  set chosen_value 0
+  set parent_count 0
+  call geometry words first last count -> bounded invalid
+bounded:
+  set tag 0
+  set value 0
+  set extent 0
+  call frame_choose words first count mode chosen_tag chosen_value -> selected frame_trap
+selected:
+  drop count
+  # Parent is whole again, including after encoded helper Result.Err0.
+  call helper_length words parent_count -> measured result_trap
+measured:
+  eq chosen_tag 1 -> encoded_error encoded_success
+encoded_error:
+  set tag 0
+  set value chosen_value
+  set extent parent_count
+  jump done
+encoded_success:
+  set tag 1
+  set value chosen_value
+  set extent parent_count
+done:
+  drop chosen_tag
+  drop chosen_value
+  drop parent_count
+  return ok
+frame_trap:
+  drop count
+result_trap:
+  drop tag
+  drop value
+  drop extent
+invalid:
+  drop chosen_tag
+  drop chosen_value
+  drop parent_count
+  return err
+end
+
+proc ordered in words:span first:word last:word mode:word tag?:word value?:word ok words first last mode tag value err words first last mode
+  locals count?:word later_tag:word later_value:word
+  set later_tag 0
+  set later_value 0
+  call geometry words first last count -> bounded invalid
+bounded:
+  # Later argument may return Err0/trap; no child or helper frame exists yet.
+  call helper_later mode later_tag later_value -> later_done later_trap
+later_done:
+  eq later_tag 1 -> early_error enter_frame
+early_error:
+  set tag 1
+  set value later_value
+  drop count
+  drop later_tag
+  drop later_value
+  return ok
+enter_frame:
+  set tag 0
+  set value 0
+  call frame_indexed words first count later_value tag value -> selected frame_trap
+selected:
+  drop count
+  drop later_tag
+  drop later_value
+  return ok
+frame_trap:
+  drop count
+  drop tag
+  drop value
+  jump invalid
+later_trap:
+  drop count
+invalid:
+  drop later_tag
+  drop later_value
+  return err
+end
+
+proc whole_control in words:span index:word tag?:word value?:word ok words index tag value err words index
+  set tag 0
+  set value 0
+  call helper_read words index tag value -> selected trapped
+selected:
+  return ok
+trapped:
+  drop tag
+  drop value
+  return err
+end
+
+proc historical_control in words:span result?:word ok words result err words
+  locals first:word last:word count?:word
+  set first 0
+  set last 1
+  call geometry words first last count -> bounded invalid
+bounded:
+  set result 0
+  call frame_always words first count result -> selected trapped
+selected:
+  drop first
+  drop last
+  drop count
+  return ok
+trapped:
+  drop count
+  drop result
+invalid:
+  drop first
+  drop last
+  return err
+end
+
+# Core-only open-refusal actor: intentionally bypasses caller geometry.
+proc frame_probe in words:span first:word count:word result?:word ok words first count result err words first count
+  set result 0
+  call frame_always words first count result -> selected trapped
+selected:
+  return ok
+trapped:
+  drop result
+  return err
+end
