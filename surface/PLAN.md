@@ -4,36 +4,29 @@ This is the active Surface plan consolidated from the original brief, later owne
 
 ## Current checkpoint and immediate priority
 
-[Source byte module graphs](tests/libraries/byte-module-dag/README.md) (#392)
-now compose ordinary libraries, including shared dependencies, under existing
-loader budgets. Nineteen frozen histories pass 38 Reference / 76 native
-observations; 24 focused methods pass normally and under optimized Python,
-and 81 units pass. Complete original/Linked authority, visibility, exact modes,
-cycles and module/depth budgets remain checked. Paired D150/C161 introduces no
-Core operation or ABI change. The separate [public edit gate](tests/libraries/byte-module-dag/tools/README.md)
-passes eight events and six edited histories (12 Reference / 24 native), including
-shared dependency changes and stale publication refusal. Retain its packet and
-continue broader application consumers separately. The #391 actual Linux Rust
-host now passes stock/Core/inline/shared routes with 26 reused tests each; all
-owned Cargo outputs were cleaned after the final consumer.
+[Source-only readonly word-window graphs](tests/libraries/word-spans/module-dag/README.md)
+(#394) are implemented at `59a6485a9`, with shared structural validator
+`7e8433d25`. Fourteen frozen histories pass 28 Reference / 56 native observations
+in 75 successful commands; 42 focused methods pass normal/-O, plus 81 units.
+Paired D151/C162 retains existing Core frames/source/ABI and legacy provider/
+forwarding profiles. All sixteen owned executables are retired. Retain raw
+receipts, then reuse these capabilities in ordinary Source word libraries with
+independent window/outcome histories and complete source-cost accounting.
 
-The staged [document-index keys](tests/algorithms/storage-uvarint/document-index/README.md)
-(#391) already pass the unchanged 28 literals: 56 Reference / 112 native.
-Its Rust-host substitution is now qualified for those finite application tests;
-full database parity, deployment and performance remain separate. Ordinary
-[std.le](tests/stdlib/le/README.md) complements std.be with 55 frozen field/window
-histories passing 110 Reference / 220 native observations, without compiler or
-Core changes. [Full-word counts](tests/count-iteration/full-word/README.md)
-(#389) are implemented and retained; ordinary std.bytes counted adoption and
-Jeff's std.be (#390) are published. Do not repeat those completed prerequisites.
+[Source byte module graphs](tests/libraries/byte-module-dag/README.md) (#392),
+[shared dependency edits](tests/libraries/byte-module-dag/tools/README.md),
+[std.le](tests/stdlib/le/README.md) (#393), std.be (#390) and full-word counts
+(#389) are delivered and retained. [Composed document keys](tests/algorithms/storage-uvarint/document-index/README.md)
+(#391) pass the standalone and actual stock/Core/inline/shared Linux Rust-host
+gates; repeated test names and original raw evidence remain distinct. Native
+refinement, full application parity, deployment/performance and whole-agent
+minimum 2× stay separate from these finite integrations.
 
 [Direct conditions](tests/control-flow/direct-conditions/README.md) (#386) and
-Core's later [guarded ordered-copy lowering](../benchmarks/results/2026-11-13-surface-backpointer/ORDERED-COPY.md)
+Core's [guarded ordered-copy lowering](../benchmarks/results/2026-11-13-surface-backpointer/ORDERED-COPY.md)
 are published. Matched long-copy clocks improve, with code-size growth and a
-short-copy regression explicitly retained. Preserve the earlier negative clocks
-as historical controls. These finite improvements do not satisfy broader
-runtime/deployment or whole-agent gates. Keep implementation checks focused;
-repeat broad campaigns only when affected behavior justifies them.
+short-copy regression retained. Keep checks focused; repeat broad campaigns only
+when affected behavior justifies them.
 
 ### Retained November 12 checkpoint
 

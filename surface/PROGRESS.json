@@ -2,7 +2,7 @@
   "schema_version": 2,
   "layer": "Surface",
   "owner": "Shahzad team",
-  "phase": "s4-source-library-composition",
+  "phase": "s4-source-word-window-module-graphs",
   "implementation_status": "scalar-0-development-subset",
   "implemented_surface_features": [
     "bounded nonnegative nominal domains and Bool",
@@ -73,7 +73,8 @@
     "maintained ordinary Source std.bytes fill/reverse with explicit vendoring and existing mutable helper/window contracts",
     "bounded Source-only byte/value/domain module DAGs with shared dependencies, complete original/Linked authority and existing Core frames (S-MODULE-010)",
     "maintained ordinary Source std.be big-endian read/write with explicit vendoring",
-    "maintained ordinary Source std.le little-endian read/write with nominal contracts and checked caller windows"
+    "maintained ordinary Source std.le little-endian read/write with nominal contracts and checked caller windows",
+    "Source-only readonly Words helper-window DAGs with shared dependencies and complete original/Linked authority under existing checked frames (S-MODULE-011)"
   ],
   "entry_document": "surface/README.md",
   "plan": "surface/PLAN.md",
@@ -82,7 +83,7 @@
   "research_map": "surface/RESEARCH.md",
   "reviewed_core_revision": "48ee9ea173ce7321427f14081b182f074b37d02d",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Extend useful Source library composition under existing checked resource/view contracts; keep native refinement, complete costs and broader resources separate.",
+  "next_milestone": "Reuse admitted readonly word-window DAGs in ordinary Source libraries; qualify independent outcomes/windows and complete costs without widening resource or host grants.",
   "milestones": [
     {
       "id": "S0",
@@ -239,8 +240,8 @@
     "new_evidence_scope": "Finite standalone and callable scalar reference/native conformance; no new theorem, agent-token or deployment-win claim"
   },
   "specifications": {
-    "edition": "0.1-draft.150",
-    "contract_revision": 161,
+    "edition": "0.1-draft.151",
+    "contract_revision": 162,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
@@ -2299,7 +2300,8 @@
           "allocated_bytes_recovered": 1310523392,
           "remaining": 0
         },
-        "limits": "TemporaryDirectory upstream copies not retained. Matching compiler inputs and prebuilt Core identities; no fresh Core, performance or full database parity claim."
+        "limits": "TemporaryDirectory upstream copies not retained. Matching compiler inputs and prebuilt Core identities; no fresh Core, performance or full database parity claim.",
+        "retention": "622f88684;40compact receipts/source pins;verified restore and optimized reader0"
       }
     },
     "little_endian_fields": {
@@ -2316,8 +2318,31 @@
       "logical_bytes_retired": 298624,
       "allocated_bytes_retired": 327680,
       "raw": "/tmp/vive-stdlib-le-393-1113",
-      "retention": "in progress; bounded evidence agent prepares /tmp only",
+      "retention": "369ad65878b2f48580ecde9ee843b4321c16046d;104verified files",
       "limits": "Ordinary Source library; compiler/Core/ABI unchanged. Native helper validates but saves no per-call success transcripts. Real application/size/cost/native theorem separate."
+    },
+    "source_word_window_module_graphs": {
+      "issue": 394,
+      "freeze": "e69ef6263b7c1981a37948b5a0ba3f351fbff365",
+      "status": "implemented and retained; first actual runtime and affected checks pass",
+      "guide": "surface/tests/libraries/word-spans/module-dag/README.md",
+      "focused_methods_per_mode": 42,
+      "unit_methods": 81,
+      "manual_histories": 14,
+      "commands": 75,
+      "Reference": 28,
+      "native": 56,
+      "retired_ELF": 16,
+      "logical_bytes_retired": 252288,
+      "allocated_bytes_retired": 262144,
+      "raw": "/tmp/vive-word-dag-runtime-394-1113",
+      "source_spec_receipts": "/tmp/vive-word-dag-394-*",
+      "producing_base": "622f88684 plus captured compiler/tests; prebuilt Core tools",
+      "limits": "Source-only readonly; unchanged provider/forwarding and count/Words profiles. No Core source/ABI/lock/native theorem or whole-agent cost claim.",
+      "implementation": "59a6485a9",
+      "structural_refactor": "7e8433d25",
+      "retention": "3af414905",
+      "retention_summary": "docs/research/results/source-word-module-dag-linux.json"
     }
   },
   "history": {
