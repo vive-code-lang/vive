@@ -1,0 +1,6 @@
+module payload_actor;
+pub domain Byte=0..255;
+pub domain Code=0..31;
+pub sum Read { Err(Code), Ok(Byte) }
+observe(view input:Bytes)->Read;
+pub probe(edit input:Bytes)->Read { return observe(input); }

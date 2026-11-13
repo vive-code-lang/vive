@@ -1,0 +1,5 @@
+module nullary_actor;
+pub domain Byte=0..255;
+pub sum First { Err, Ok(Byte) }
+first(view input:Bytes)->First;
+pub probe(edit input:Bytes)->First { return first(input); }

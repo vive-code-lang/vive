@@ -1,0 +1,16 @@
+import ../mutable-provider.vive
+
+# MUST refuse Core: readonly adapter cannot call an actual mutbytes formal.
+private proc readonly_adapter in input:bytes value?:word ok input value err input value
+  call observe input value else refused
+  return ok
+refused:
+  return err
+end
+
+proc probe in input:mutbytes value?:word ok input value err input value
+  call readonly_adapter input value else refused
+  return ok
+refused:
+  return err
+end

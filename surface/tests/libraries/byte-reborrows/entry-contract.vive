@@ -1,0 +1,20 @@
+// Interface only. Private readonly helpers have Source bodies authored later.
+module byte_reborrow;
+pub domain Byte=0..255;
+pub domain Code=0..31;
+pub domain Index=0..4294967295;
+pub domain Value=0..511;
+pub domain Word=0..65535;
+pub domain Guard=0..15;
+domain Small=0..7;
+sum Read { Err(Code), Ok(Byte) }
+pub sum First { Err, Ok(Byte) }
+observe(view input:Bytes)->Read;
+first(view input:Bytes)->First;
+store_byte(edit input:Bytes,index:Index,value:Value)->Result[Byte,Code];
+pub whole(edit input:Bytes,a:Value,b:Value)->Result[Word,Code];
+pub windowed(edit input:Bytes,first:Index,last:Index,a:Value,b:Value)->Result[Word,Code];
+pub nested(edit input:Bytes,first:Index,last:Index,a:Value,b:Value)->Result[Word,Code];
+pub recover(edit input:Bytes,first:Index,last:Index,value:Value)->Result[Byte,Code];
+pub ordered(edit input:Bytes,first:Index,last:Index,value:Value,guard:Guard)->Result[Byte,Code];
+pub nullary(edit input:Bytes)->First;

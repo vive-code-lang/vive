@@ -1,0 +1,17 @@
+import ../mutable-bytes/provider.vive
+
+# Existing readonly named-outcome shapes, with an actual bytes formal.
+proc observe in input:bytes value?:word ok input value err input value
+  bytes.load value input 0 else refused
+  return ok
+refused:
+  set value 11
+  return err
+end
+
+proc first in input:bytes value?:word ok input value err input
+  bytes.load value input 0 else refused
+  return ok
+refused:
+  return err
+end

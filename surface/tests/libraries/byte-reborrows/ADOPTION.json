@@ -1,0 +1,15 @@
+{
+  "schema": "one-call-readonly-reborrow-adoption/1",
+  "historical_freeze": "7338a80d0",
+  "historical_cases": "../mutable-bytes/CASES.json",
+  "cases": [
+    {
+      "id": "S14-unused-readonly-root",
+      "historical_code": "S_VIEW",
+      "source": "module rejected; pub domain Byte=0..255; pub domain Code=0..31; pub domain Index=0..4294967295; pub domain Value=0..511;pub run(edit input:Bytes)->Bool{return true;} unused(view input:Bytes)->Bool{return true;}",
+      "selected_normal": "checked after selected per-function view/edit graph rule",
+      "scope": "Exact unused readonly helper alongside one edit-root function; no mutable call is permitted from a readonly helper."
+    }
+  ],
+  "unchanged": "Parent CASES immutable. S01 readonly-to-edit and same-function multiple/mixed roots remain refused. Prior S03 window adoption remains separate under mutable-bytes/windows/ADOPTION.json."
+}

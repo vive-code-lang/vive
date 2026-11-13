@@ -1,0 +1,16 @@
+import ../mutable-provider.vive
+
+# MUST refuse Core even if the only actual outcome is a nullary ordinary Err.
+private proc readonly_adapter in input:bytes value?:word ok input value err input
+  call first input value else refused
+  return ok
+refused:
+  return err
+end
+
+proc probe in input:mutbytes value?:word ok input value err input
+  call readonly_adapter input value else refused
+  return ok
+refused:
+  return err
+end

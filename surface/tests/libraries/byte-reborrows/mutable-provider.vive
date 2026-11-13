@@ -1,0 +1,19 @@
+import ../mutable-bytes/provider.vive
+
+# Admission countercontrol only: never execute through forged readonly facts.
+proc observe in input:mutbytes value?:word ok input value err input value
+  bytes.store input 0 99 else refused
+  bytes.load value input 0 else refused
+  return ok
+refused:
+  set value 11
+  return err
+end
+
+# Bare-root/nullary-Err target still has writable authority and visible effects.
+proc first in input:mutbytes value?:word ok input value err input
+  bytes.store input 0 99 else refused
+  return err
+refused:
+  return err
+end
