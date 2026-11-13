@@ -1481,5 +1481,15 @@
       "inventory": "docs/artifacts/inventories/byte-reborrow-effects-20261113.json",
       "restore_format": "evidence-cache-v1"
     }
+  ],
+  "mutable-byte-module-effects": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "mutable-byte-module-effects-20261113.tar.gz",
+      "bytes": 1288137,
+      "directory": ".research-cache/evidence/pattern-in-scope/mutable-byte-module-effects-20261113",
+      "inventory": "docs/artifacts/inventories/mutable-byte-module-effects-20261113.json",
+      "restore_format": "evidence-cache-v1"
+    }
   ]
 }

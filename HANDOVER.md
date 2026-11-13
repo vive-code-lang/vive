@@ -61,8 +61,10 @@ restores1,070 verified members with no new runs; original receipts remain intact
 Mutable-byte module #369 now passes new24Reference/48native +4empty checks,
 8Source normal/-O,72adjacent+81units normal, D138/C149 staticchecks. Prior12manual
 histories/Corebaseline are reused explicitly, not newholdouts or baselineruns.
-28outputs retired474672logicalbytes. Root owns integration; next run frozen
-four-event/14CLI tools atb060bc197 and retain selected receipts.
+28outputs retired474672logicalbytes. Four tools/14CLI pass at24a31f2b7, with
+imported edit/stale dependency checks and no post-edit runtime.216 release
+members restore with exact bytes/modes/digests and saved inspection. Next freeze
+static mutable byte forwarding; Root integrates.
 
 No runtime guard/build. #368 readonly reborrows pass36Reference/72native
 behavior +6separate null/empty checks, two fresh Source refusals and four

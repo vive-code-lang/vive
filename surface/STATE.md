@@ -16,7 +16,10 @@ new independent holdouts or baseline runs. No-count original/Linked authority,
 canonical privateprovider delegation and physical readonly barriers remain.
 Compiler changes are scoped to three files; no Core source/ABI/lock change.
 All28owned outputs retired474672logicalbytes. D138/C149 docs check passes.
-Next run frozen four-event/14CLI normal tools, then retain selected receipts.
+Four normal-tool histories/14CLI pass at24a31f2b7, including imported body edits
+and stale client refusal; no post-edit runtime. [Evidence](tests/libraries/mutable-byte-modules/EVIDENCE.md)
+restores216 verified members and optimized saved inspection passes. Next freeze
+static mutable byte forwarding against explicit wrappers.
 
 
 Call-local mutable windows are implemented at `bf1030f1c`, D136/C147. Distinct

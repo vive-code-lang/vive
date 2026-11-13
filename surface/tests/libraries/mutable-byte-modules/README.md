@@ -48,5 +48,7 @@ hold `9b70a6027` plus the retained three-file compiler patch, not clean-commit
 provenance. No Core build, ABI, reviewed lock or native optimizer adoption changed.
 All 28 owned native outputs were retired: 474,672 summed logical bytes. Shared
 active Core caches remain; no Rust outputs were produced. Public dependency/edit
-histories and durable receipt retention are separate next gates. General modules,
+histories pass four events / 14 CLI calls at `24a31f2b7`, including actual imported
+body editing and stale client revision refusal; no post-edit runtime is claimed.
+See [retained evidence](EVIDENCE.md) for the separate durable receipt gate. General modules,
 resources, escaping views, native refinement and minimum whole-agent 2× remain open.
