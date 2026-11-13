@@ -97,3 +97,6 @@ base=.research-cache/evidence/pattern-in-scope
 python3 -O "$base/surface-backpointer-clocks-20261113/review_saved.py" "$base/surface-backpointer-clocks-20261113"
 python3 -O "$base/backpointer-guard-effects-20261113/review_saved.py" "$base/backpointer-guard-effects-20261113"
 ```
+
+[Direct-condition follow-up](DIRECT-CONDITIONS.md) compares the compiler change
+on FFmpeg and DefraDB, including the native fallback’s tail at period 64.

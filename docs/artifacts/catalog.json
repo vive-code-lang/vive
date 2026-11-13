@@ -1819,5 +1819,16 @@
       "restore_format": "evidence-cache-v1",
       "source_revision": "fb42b52e0f11c8909e917e6436a8a710132712c0"
     }
+  ],
+  "direct-conditions-clients": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "direct-conditions-clients-20261113.tar.gz",
+      "bytes": 935095,
+      "directory": ".research-cache/evidence/pattern-in-scope/direct-conditions-clients-20261113",
+      "inventory": "docs/artifacts/inventories/direct-conditions-clients-20261113.json",
+      "restore_format": "evidence-cache-v1",
+      "source_revision": "dad98eb22c0bb7c5372c0d3845ca4094bf686a2d"
+    }
   ]
 }
