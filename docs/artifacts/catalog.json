@@ -2030,5 +2030,16 @@
       "inventory": "docs/artifacts/inventories/standalone-record-byte-linux.json",
       "restore_format": "evidence-cache-v1"
     }
+  ],
+  "ico-document-clients-darwin": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "ico-document-clients-darwin-20261113.tar.gz",
+      "bytes": 172626,
+      "directory": ".research-cache/evidence/pattern-in-scope/ico-document-clients-darwin-20261113",
+      "inventory": "docs/artifacts/inventories/ico-document-clients-darwin-20261113.json",
+      "restore_format": "evidence-cache-v1",
+      "source_revision": "bd3eb8c36770542e8a43c5676f988db7b7bc1875"
+    }
   ]
 }
