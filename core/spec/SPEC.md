@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.140 / contract 151.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.141 / contract 152.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 The [captured-root ordering composition](../../surface/tests/host-ordering/captured/README.md) additionally replays those
@@ -112,6 +112,17 @@ no Core source/instruction/ABI/review-lock change is selected. The
 [window study](../../surface/tests/libraries/word-spans/windows/README.md) separates
 Core-only open refusal, reused controls and Source/native observations. Fault
 unwinding and general native refinement remain outside these finite gates.
+
+Surface S-LIBRARY-016 applies the same existing span operations to ordinary
+Source helpers. Its private checked frame retains flattened copyable inputs and
+live output carriers on both helper exits, releases the child, and propagates
+the selected edge without outcome decoding. Nested windows use immediate-parent
+coordinates. A helper's encoded Result.Err is ordinary success; a domain trap
+is the helper error edge. Affected inline requests use actual shared procedures.
+The [helper gate](../../surface/tests/libraries/word-spans/helpers/README.md)
+separates historical adoption and provider-free/reused controls. Core source,
+grammar, ABI and reviewed lock remain unchanged; ordinary cleanup supplies no
+new Fault-finalization or native-refinement theorem.
 
 Surface S-LIBRARY-006 additionally translates one-hop checked word/Bool fields
 from explicit incoming roots into existing `field`, domain guards and typed Bool

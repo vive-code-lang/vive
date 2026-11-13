@@ -747,3 +747,12 @@ words. Only the selected result gets a Source domain guard; scratch settlement
 keeps zero refusal compatible with existing trap cleanup. The [division gate](tests/numeric/division/README.md)
 separates original math/host histories and informed loop composition. Core/wire/
 ABI/review lock and count/capacity permissions are unchanged.
+
+S-LIBRARY-016 lowers readonly Words helper windows through existing local
+span.open/call/drop frames. Private helper output carriers remain live on both
+ordinary exits; release the child before propagating the same success/trap edge,
+without provider outcome decoding. Geometry precedes later arguments; opening
+follows them. Nested windows use immediate-parent coordinates. Affected inline
+requests use checked shared procedures. Core source/ABI/review lock remain
+unchanged; finite [helper controls](tests/libraries/word-spans/helpers/CORE.md)
+do not establish Fault-finalization or general native refinement.

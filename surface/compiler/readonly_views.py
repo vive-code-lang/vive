@@ -77,13 +77,17 @@ def prepare_word_spans(checked, parser, groups):
 def word_span_argument(checked, node, fn, scopes):
     root = node
     if node.kind == 'byte_window':
-        # Only the existing checked span binder supplies provider authority.
+        # Provider metadata and checked Source bodies have separate authority.
         from .core_calls import OutcomeCall
         plan = checked.externals.get(fn.name)
-        if fn.body is not None or not isinstance(plan, OutcomeCall):
-            fail('S_VIEW', 'Words arguments must name their whole incoming root', node.token)
-        if len(plan.readonly_inputs) != 1 or plan.readonly_types != ((plan.readonly_inputs[0], 'span'),):
-            fail('S_VIEW', 'Words windows require an exact retained Core span provider', node.token)
+        if fn.body is None:
+            if not isinstance(plan, OutcomeCall):
+                fail('S_VIEW', 'Words arguments must name their whole incoming root', node.token)
+            if len(plan.readonly_inputs) != 1 or plan.readonly_types != ((plan.readonly_inputs[0], 'span'),):
+                fail('S_VIEW', 'Words windows require an exact retained Core span provider', node.token)
+        else:
+            # A Source helper needs its own checked frame, including inline requests.
+            checked.window_callers.add(checked.current.name)
         root = node.children[0]
     if root.kind != 'name':
         fail('S_VIEW', 'Words arguments must name their whole incoming root', node.token)

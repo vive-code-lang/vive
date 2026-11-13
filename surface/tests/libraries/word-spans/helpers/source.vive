@@ -1,0 +1,77 @@
+module word_helper_windows;
+pub domain Index=0..4294967295;
+pub domain Value=0..255;
+pub domain Code=0..255;
+domain Small=0..1;
+pub sum Read { Err, Ok(Value) }
+pub sum Measure { Err, Ok(Index) }
+pub sum Reuse { Err(Code,Index), Ok(Value,Index) }
+pub sum Packet { Err(Code), Ok(Value,Bool,Value) }
+read_at(view words:Words,index:Index)->Read;
+count_words(view words:Words)->Measure;
+
+pub bool_window(view input:Words,first:Index,last:Index)->Bool {
+  return always(input[first..last]);
+}
+pub scalar_window(view input:Words,first:Index,last:Index)->Index {
+  return length(input[first..last]);
+}
+pub read_window(view input:Words,first:Index,last:Index,index:Index)->Read {
+  return read_helper(input[first..last],index);
+}
+pub nested(view input:Words,first:Index,last:Index,inner_first:Index,inner_last:Index,index:Index)->Read {
+  return nested_helper(input[first..last],inner_first,inner_last,index);
+}
+pub reuse_parent(view input:Words,first:Index,last:Index,mode:Code)->Reuse {
+  match choose(input[first..last],mode) {
+    Err(code) => { return Err(code,length(input)); }
+    Ok(value) => { return Ok(value,length(input)); }
+  }
+}
+pub wide_window(view input:Words,first:Index,last:Index,payload:Packet)->Packet {
+  return echo(input[first..last],payload);
+}
+pub guard_window(view input:Words,first:Index,last:Index,mode:Code)->Value {
+  return guarded(input[first..last],mode);
+}
+pub ordered(view input:Words,first:Index,last:Index,mode:Code)->Result[Value,Code] {
+  return indexed(input[first..last],later(mode)?);
+}
+pub whole_control(view input:Words,index:Index)->Read {
+  return read_helper(input,index);
+}
+
+always(view words:Words)->Bool {
+  return true;
+}
+length(view words:Words)->Index {
+  match count_words(words) {
+    Err => { return 0; }
+    Ok(count) => { return count; }
+  }
+}
+read_helper(view words:Words,index:Index)->Read {
+  return read_at(words,index);
+}
+nested_helper(view words:Words,inner_first:Index,inner_last:Index,index:Index)->Read {
+  return read_helper(words[inner_first..inner_last],index);
+}
+choose(view words:Words,mode:Code)->Result[Value,Code] {
+  if mode==0 { return Err(0); }
+  return Ok(7);
+}
+echo(view words:Words,payload:Packet)->Packet {
+  return payload;
+}
+guarded(view words:Words,mode:Code)->Value {
+  checked:=Small(mode);
+  return Value(checked);
+}
+indexed(view words:Words,index:Index)->Result[Value,Code] {
+  return Ok(Value(index));
+}
+later(mode:Code)->Result[Index,Code] {
+  checked:=Small(mode);
+  if checked==0 { return Err(0); }
+  return Ok(0);
+}

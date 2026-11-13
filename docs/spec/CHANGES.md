@@ -1,5 +1,18 @@
 # Specification changes
 
+## Draft141, contract152 — checked Words helper windows
+
+S-LIBRARY-016 admits existing window actuals to explicit readonly Words Source
+helpers in the bounded standalone graph. Actual checked frames preserve flattened
+copyable inputs/results, open children after later arguments, release them on
+ordinary success/trap and propagate the same helper edge without outcome decoding.
+Nested windows remain relative to each parent. Affected inline requests select
+shared procedures; unaffected entries preserve their route. The exact historical
+helper refusal is deliberately adopted separately from the provider-only record.
+Core's existing span operations suffice: no Core source, grammar, ABI or reviewed
+lock change. Companion rules clarify this boundary; no native/Fault theorem or
+whole-agent efficiency claim follows.
+
 ## Draft140, contract151 — provider-only Words windows
 
 S-LIBRARY-015 admits half-open actuals only to exact retained Core span providers

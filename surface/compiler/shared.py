@@ -1,7 +1,8 @@
 """Experimental sharing of acyclic scalar helper bodies through typed Core calls."""
 from .model import PROFILE, HostType, OutcomeType, RecordType, fail
 from .checking import is_byte_type
-from .readonly_views import is_word_span_type, readonly_core_kind, is_byte_view_type
+from .readonly_views import (SpanWindow, is_word_span_type, readonly_core_kind,
+                             is_byte_view_type, word_span_actual)
 from .lowering import Emitter, export_target
 from .byte_adapters import ByteAdapters
 
@@ -22,7 +23,10 @@ class ProcedureEmitter(Emitter):
                 from .byte_calls import actual
                 value = actual(self,child,env)
                 actuals.append(value); arguments.append(value); continue
-            if is_word_span_type(self.checked, child.type.root().name) or isinstance(child.type.root().name, HostType):
+            if is_word_span_type(self.checked, child.type.root().name):
+                value = word_span_actual(self, child, env)
+                actuals.append(value); arguments.append(value); continue
+            if isinstance(child.type.root().name, HostType):
                 actuals.append(env[child.binding]); arguments.append(env[child.binding]); continue
             if child.type.root().name in self.checked.resources:
                 actuals.append(env[child.binding]); arguments.append(env[child.binding]); continue
@@ -47,7 +51,17 @@ class ProcedureEmitter(Emitter):
             # Preserve the existing live-output helper ABI after argument snapshots.
             for slot in outputs:
                 self.emit(f'set {slot} 0', node.token)
-        self.emit(f'call {self.names[node.value]} {" ".join([*actuals, *outputs])} -> {done} {failure}', node.token)
+        target = self.names[node.value]
+        windows = [actual for actual in actuals if isinstance(actual, SpanWindow)]
+        if windows:
+            # All argument snapshots precede frame entry and its local span.open.
+            kinds = tuple(self.slot_types[actual.parent if isinstance(actual, SpanWindow) else actual]
+                          for actual in actuals)
+            target = self.byte_adapters.bind_frame(target, kinds, len(outputs), node.token)
+            actuals = [actual.parent if isinstance(actual, SpanWindow) else actual for actual in actuals]
+            window, = windows
+            actuals.extend((window.first, window.count))
+        self.emit(f'call {target} {" ".join([*actuals, *outputs])} -> {done} {failure}', node.token)
         self.mark(done)
         if taken is not None:
             self.trap = failure

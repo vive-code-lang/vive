@@ -15,6 +15,8 @@ from surface.compiler.shared import emit_shared
 ROOT = Path(__file__).resolve().parents[3]
 HERE = ROOT/'surface/tests/libraries/word-spans'
 CONTRACT = json.loads((HERE/'source-cases.json').read_text())
+HELPER_ADOPTION = json.loads((HERE/'helpers/ADOPTION.json').read_text())
+HELPER_APIS = json.loads((HERE/'helpers/APIS.json').read_text())
 INTERFACE = json.loads(gzip.decompress((ROOT/'docs/research/results/readonly-word-spans/core.json.gz').read_bytes()))['declarations']
 BASELINE = json.loads(gzip.decompress((ROOT/'docs/research/results/readonly-word-spans/source-baseline.json.gz').read_bytes()))
 
@@ -41,6 +43,12 @@ class WordSpanSource(unittest.TestCase):
         for case in CONTRACT['cases']:
             with self.subTest(case=case['id']), tempfile.TemporaryDirectory() as temporary:
                 directory = Path(temporary)
+                if case['id'] == HELPER_ADOPTION['original_case']['id']:
+                    # Preserve the old rejected packet; this is explicit later adoption.
+                    self.assertEqual(case, HELPER_ADOPTION['original_case'])
+                    checked = self.prepare(case, directory)
+                    self.assertEqual(checked.api(case['entry']), HELPER_APIS['control_entries']['historical'])
+                    continue
                 if case['candidate']['status'] == 'rejected':
                     with self.assertRaises(Diagnostic) as caught:
                         self.prepare(case, directory)
@@ -54,15 +62,19 @@ class WordSpanSource(unittest.TestCase):
 
     def test_admitted_source_has_both_emission_request_paths(self):
         for case in CONTRACT['cases']:
-            if case['candidate']['status'] != 'checked':
+            adopted_helper = case['id'] == HELPER_ADOPTION['original_case']['id']
+            if case['candidate']['status'] != 'checked' and not adopted_helper:
                 continue
+            if adopted_helper:
+                self.assertEqual(case, HELPER_ADOPTION['original_case'])
             with self.subTest(case=case['id']), tempfile.TemporaryDirectory() as temporary:
                 checked = self.prepare(case, Path(temporary))
                 for strategy in ('inline', 'shared'):
                     core, mapping = (Emitter(checked).program_export(case['entry']) if strategy == 'inline'
                                      else emit_shared(checked, case['entry']))
                     self.assertTrue(core); self.assertTrue(mapping)
-                    if case['expected_profile'] == 'scalar-0-readonly-words':
+                    expected_profile = HELPER_ADOPTION['adoption']['profile'] if adopted_helper else case['expected_profile']
+                    if expected_profile == 'scalar-0-readonly-words':
                         self.assertIn(':span', core)
                         self.assertNotIn(':bytes', core.split('proc surface_export', 1)[-1])
 

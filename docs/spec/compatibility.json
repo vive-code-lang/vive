@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.140",
+  "edition": "0.1-draft.141",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 151,
+  "contract_revision": 152,
   "core_reviewed_commit": "48ee9ea173ce7321427f14081b182f074b37d02d",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -5583,9 +5583,30 @@
         "source_native_behavior": 56,
         "source_native_null_empty": 4
       },
-      "scope": "12 normal histories,2 explicitly reused whole-root controls; Core includes1additional open-failure actor. One readonly root/standalone graph, provider actuals only; helper windows refused.",
+      "scope": "Historical provider-only qualification:12 normal histories,2 reused whole-root controls,1 Core-only open-failure actor; later helper admission S-LIBRARY-016 is separate.",
       "companion_review": "Existing local span.open/ordinary call/drop; no Core source/ABI/grammar/lock change.",
       "limits": "No child before remaining arguments; ordinary cleanup not general Fault finalization. Original scalar corpus bounds historical, current numeric rules separate."
+    },
+    "helper_word_windows": {
+      "rule": "S-LIBRARY-016",
+      "contract": "surface/tests/libraries/word-spans/helpers/CONTRACT.md",
+      "corpus": "surface/tests/libraries/word-spans/helpers/CASES.json",
+      "api_contracts": "surface/tests/libraries/word-spans/helpers/APIS.json",
+      "core_controls": "surface/tests/libraries/word-spans/helpers/CORE-CASES.json",
+      "guide": "surface/tests/libraries/word-spans/helpers/README.md",
+      "freeze": "cc34b4bdb / eef5333df",
+      "status": "implemented; frozen handwritten Core then both Source routes pass Reference/native; public tools separate",
+      "counts": {
+        "core_reference": 16,
+        "core_native_behavior": 32,
+        "core_native_null_empty": 2,
+        "source_reference": 30,
+        "source_native_behavior": 60,
+        "source_native_null_empty": 4
+      },
+      "scope": "12 normal histories; exact historical adoption, provider-free control and reused whole-root control separately labeled;1 additional Core-only open refusal.",
+      "companion_review": "Existing span.open/ordinary helper call/drop; no Core source, grammar, ABI or reviewed-lock change.",
+      "limits": "Actual shared frames for reachable helper windows, private output retention on both exits; ordinary cleanup not Fault finalization/native theorem or whole-agent result."
     }
   }
 }

@@ -25,8 +25,10 @@ reused whole-root controls. Core adds one open-failure actor, which is not a
 Source history. Inputs include nonzero parent origins, empty/reversed/OOB/extreme
 ranges, exact Err0, selected payload guards, parent reuse and before-entry/later-
 argument ordering. Eight APIs were authored independently before Source checks.
-The [historical helper case](ADOPTION.json) remains refused; only a distinct
-informed provider derivative becomes admitted. Helper windows remain deferred.
+This provider-only qualification retained the [historical helper refusal](ADOPTION.json);
+only a distinct informed provider derivative became admitted here. The later
+[helper slice](../helpers/README.md) deliberately adopts that exact old source
+separately, preserving this original record.
 
 Eight new component methods pass normal/-O; 47 adjacent methods and 81 units
 pass normally. Existing whole-root Words and controlled Bytes output/maps also

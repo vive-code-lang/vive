@@ -174,14 +174,18 @@ class WordSpanWindows(unittest.TestCase):
                         pass
                 self.assertEqual(caught.exception.code, 'S_LIBRARY')
 
-    def test_exact_historical_helper_refusal_and_whole_root_controls(self):
+    def test_historical_helper_refusal_is_explicitly_adopted_and_whole_roots_hold(self):
         old = json.loads((HERE.parent / 'source-cases.json').read_text())
         original = next(row for row in old['cases'] if row['id'] == 'window-on-Words')
         self.assertEqual(self.adoption['original_case'], original)
-        with self.assertRaises(Diagnostic) as caught:
-            with self.checked(original['files'], provider=False):
-                pass
-        self.assertEqual(caught.exception.code, original['candidate']['code'])
+        # This exact refusal belongs to the earlier provider-only slice. The
+        # separately frozen helper slice deliberately adopts its unchanged Source.
+        adoption = json.loads((HERE.parent / 'helpers/ADOPTION.json').read_text())
+        expected = json.loads((HERE.parent / 'helpers/APIS.json').read_text())['control_entries']['historical']
+        self.assertEqual(adoption['original_case'], original)
+        self.assertEqual(adoption['adoption']['proposed_status'], 'admitted')
+        with self.checked(original['files'], provider=False) as checked:
+            self.assertEqual(checked.api('run'), expected)
         with self.checked() as value:
             for entry in ['whole_control', 'helper_control']:
                 self.assertEqual(value.api(entry), self.apis[entry])

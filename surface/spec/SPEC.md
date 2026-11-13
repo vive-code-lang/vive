@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.140 / contract 151.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.141 / contract 152.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 The [captured-root ordering composition](../tests/host-ordering/captured/README.md) additionally replays those
@@ -3043,8 +3043,8 @@ pub run(view words:Words,index:Index)->Reply{return read_at(words,index);}
 Each function MUST have at most one incoming root, an explicit `Words` type and
 `view` access. An acyclic helper MAY forward the same whole root. Storing,
 returning, rebinding, mutating or converting the view to a scalar is forbidden.
-Provider windows require S-LIBRARY-015; Source helper windows, resource mixtures,
-inferred view parameters and generic Source admission remain excluded. The first profile rejects
+Provider windows require S-LIBRARY-015 and Source helper windows S-LIBRARY-016.
+Resource mixtures, inferred view parameters and generic Source admission remain excluded. The first profile rejects
 both builtin Bytes and Words anywhere in the checked Source module graph,
 including imported/unreachable functions and prototypes. Nominal names and
 unselected neighboring Core declarations MUST NOT count as builtin mixtures.
@@ -3095,8 +3095,8 @@ existing span interfaces, ABI and proof boundaries are unchanged.
 Source graph, `input[first..last]` MAY fill an exact retained Core span provider's
 Words formal. Require the explicit incoming readonly builtin Words root, one per
 function. Existing whole-root helper admission and nominal Words identities stay.
-Source helper window actuals, stored/returned/rebound/mutable views, extra roots/
-imports and Bytes/resource/host mixtures remain excluded.
+Source helper window actuals require S-LIBRARY-016. Stored/returned/rebound/mutable
+views, extra roots/imports and Bytes/resource/host mixtures remain excluded.
 
 Snapshot first, then last, with existing numeric-domain guards and contextual
 unsigned literals through 2^64-1. Check first <= last <= span.len(parent), in
@@ -3113,12 +3113,40 @@ authority. Open failure takes the adapter's trap edge without a child or invente
 provider error. Preserve the parent extent and existing host liveness/alignment/
 readonly-alias duties. Raw elements stay unsigned64; no element scan is implied.
 
-The historical window-on-Words fixture is a helper call and stays refused; the
-provider derivative is an informed new case. The [window study](../tests/libraries/word-spans/windows/README.md)
+The provider-only study retained the historical window-on-Words helper refusal;
+S-LIBRARY-016 deliberately adopts that exact source separately. The provider
+derivative remains an informed new case. The [window study](../tests/libraries/word-spans/windows/README.md)
 separates Core-only open refusal, Source histories, reused controls, native NULL-
 empty and normal tools. Ordinary cleanup is distinct from Fault unwinding. No
 Core source/ABI/default change, general lifetime/Fault-finalization/native theorem
 or performance/whole-agent claim follows.
+
+<a id="s-library-016"></a>
+**S-LIBRARY-016 - Checked readonly word helper windows.** In the same standalone,
+single-root readonly Words graph, a window actual MAY fill an explicit view-Words
+formal of an ordinary acyclic Source helper. Preserve S-LIBRARY-015 endpoint
+snapshots, geometry checks and argument order. Each nested window is relative
+to its immediate parent. Source-only helpers need no Core provider when their
+bodies require none. Existing nonescape, nominal and mixed-profile exclusions
+remain; the window is not a storable Source value.
+
+A reachable helper window MUST lower through actual checked shared procedures,
+including when inline emission was requested. After all arguments finish, a
+private frame opens the child, calls the helper with its existing flattened
+copyable inputs and output carriers, then drops the child on both ordinary
+helper exits before propagating the same edge. Private helper outputs remain
+live on success and trap. The frame MUST NOT decode or relabel outcomes: an
+encoded Result.Err is ordinary helper success, while a helper domain failure
+takes its trap edge. An unsuccessful open has no child and traps. Parent reuse
+after a completed call retains the original extent and authority.
+
+Helper frames share provider adapters' name reservations, aggregate adapter,
+slot and line limits, and source mappings. Unaffected entries retain their
+existing emission route. The [helper qualification](../tests/libraries/word-spans/helpers/README.md)
+keeps exact historical adoption, provider-free and reused whole-root controls
+separate from new histories. Core uses existing span.open/call/drop operations;
+no grammar, Core ABI or reviewed interface changes. Ordinary trap cleanup does
+not establish Fault finalization, general lifetimes or native refinement.
 
 <a id="s-library-002"></a>
 **S-LIBRARY-002 - Explicit private Core instances.** A private, explicitly typed

@@ -1,0 +1,1 @@
+module word_window;keep(view words:Words)->Bool{return true;}pub run(view input:Words)->Bool{return keep(input[0..1]);}

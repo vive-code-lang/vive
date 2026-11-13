@@ -1,0 +1,8 @@
+module word_helper_only;
+pub domain Index=0..4294967295;
+pub run(view input:Words,first:Index,last:Index)->Bool {
+  return always_false(input[first..last]);
+}
+always_false(view words:Words)->Bool {
+  return false;
+}

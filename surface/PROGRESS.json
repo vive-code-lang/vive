@@ -233,8 +233,8 @@
     "new_evidence_scope": "Finite standalone and callable scalar reference/native conformance; no new theorem, agent-token or deployment-win claim"
   },
   "specifications": {
-    "edition": "0.1-draft.140",
-    "contract_revision": 151,
+    "edition": "0.1-draft.141",
+    "contract_revision": 152,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
@@ -578,7 +578,8 @@
     "continue_after_checkpoint": true,
     "paths": [
       "surface/compiler/",
-      "surface/tests/libraries/word-spans/windows/",
+      "surface/tests/libraries/word-spans/helpers/",
+      "surface/tests/component/",
       "surface/spec/",
       "core/spec/",
       "docs/spec/",
@@ -605,11 +606,11 @@
       "Broader resource/concurrency/host/native and complete deployment guarantees remain separate gates.",
       "Normal public promotion must use owned Git per-body/interface observations, preserving exact-byte association and selected Git/runtime trust; no custom normal identity algorithm."
     ],
-    "status": "Words provider windows implemented; Source/Core/native, normal tools and restored evidence pass",
-    "published_checkpoint": "2ae0655b12193212903191a91474d1e68f8b66bf",
-    "summary": "Checked byte modules and opt-in standalone size builds shipped with retained runtime/tool evidence. Whole-agent minimum 2x remains open.",
+    "status": "Checked Words helper implementation, finite runtime, Source regression and paired specs pass; public tools next",
+    "published_checkpoint": "eef5333df1f41940961c2673ce9e1bc302c7ec0e",
+    "summary": "Readonly helper frames preserve nested windows, argument order, parent reuse and copyable output widths without new Core operations.",
     "next_design": "surface/PLAN.md",
-    "next": "Freeze Source helper Words windows with retained private frames, helper trap cleanup and exact historical adoption; preserve provider paths.",
+    "next": "Land focused helper implementation/specs/tests, then normal tools and durable evidence; continue remaining S2/S5 plan.",
     "qualified_code_checkpoint": "bf1030f1c",
     "public_inspection_signature_context": {
       "command": "./surface/vive edit inspect FILE --entry NAME --core-library PROVIDER --context",
@@ -1736,6 +1737,29 @@
         "cli_commands": 15,
         "post_edit_runtime": 0
       }
+    },
+    "helper_word_windows": {
+      "issue": 372,
+      "contract": "8df2730b2",
+      "input_freeze": "cc34b4bdb",
+      "core_freeze": "eef5333df",
+      "guide": "surface/tests/libraries/word-spans/helpers/README.md",
+      "core_counts": {
+        "reference": 16,
+        "native": 32,
+        "native_null_empty": 2
+      },
+      "source_counts": {
+        "reference": 30,
+        "native": 60,
+        "native_null_empty": 4
+      },
+      "cleanup": {
+        "retired_binaries": 68,
+        "logical_bytes": 1100216
+      },
+      "limits": "12 normal;3 separate controls;1 Core-only failed open. Actual eef5333df+patch; no Core source/ABI/lock change or Fault/native theorem/whole-agent claim.",
+      "checks": "20combined Source methods normal/-O;43adjacent and81units normal;pairedD141/C152"
     }
   },
   "history": {
