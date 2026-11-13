@@ -1,0 +1,3 @@
+module word_forward_only;
+import word_forward_flags as lib;
+pub run(view words:Words)->Bool { return lib.flag(words,false); }

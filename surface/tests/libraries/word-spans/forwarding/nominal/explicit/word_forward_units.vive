@@ -1,0 +1,3 @@
+module word_forward_units;
+pub domain Words=0..9;
+pub identity(value:Words)->Words { return value; }

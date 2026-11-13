@@ -1,0 +1,2 @@
+module word_forward_flags;
+pub flag(view words:Words,enabled:Bool)->Bool { return enabled; }

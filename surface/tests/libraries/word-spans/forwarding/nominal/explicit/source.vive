@@ -1,0 +1,3 @@
+module word_forward_nominal;
+import word_forward_units as lib;
+pub run(value:lib.Words)->lib.Words { return lib.identity(value); }

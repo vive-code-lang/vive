@@ -1,0 +1,7 @@
+module word_forward_client;
+import word_forward_library as lib;
+pub at_index(view words:Words,index:lib.Index)->lib.Read { return lib.read_helper(words,index); }
+pub at_one(view words:Words)->lib.Read { return lib.read_helper(words,1); }
+pub reordered(index:lib.Index,view words:Words)->lib.Read { return lib.read_order(index,words); }
+pub yes(view words:Words)->Bool { return lib.flag(words,true); }
+pub no(view words:Words)->Bool { return lib.flag(words,false); }
