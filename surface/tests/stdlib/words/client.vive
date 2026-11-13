@@ -1,0 +1,15 @@
+module words_client;
+import std.words as w;
+import policy;
+pub total(view input:Words)->w.Value {return w.total(input);}
+pub count(view input:Words,key:w.Value)->w.Index {return w.count(input,key);}
+pub find(view input:Words,key:w.Value)->w.Match {return w.find(input,key);}
+pub window_total(view input:Words,first:w.Index,last:w.Index)->w.Value {
+  return policy.total(input[first..last]);
+}
+pub window_count(view input:Words,first:w.Index,last:w.Index,key:w.Value)->w.Index {
+  return policy.count(input[first..last],key);
+}
+pub window_find(view input:Words,first:w.Index,last:w.Index,key:w.Value)->w.Match {
+  return policy.find(input[first..last],key);
+}
