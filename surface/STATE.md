@@ -7,18 +7,21 @@ behavior/full-flow checks. Coordinate shared HEAD and overlapping paths.
 
 ## Current work: provider-free word search
 
-#377 freezes 16 manual sorted-span histories and a handwritten adapter over Core's
-existing lower/upper-bound library at `4407ed186`. Read the
-[contract](tests/algorithms/word-search/CONTRACT.md). No target has run and no Source
-candidate has been authored at this checkpoint. Next execute the Core control,
-then write the Source-owned policy using delivered direct Words projections,
-while loops, helpers and named outcomes. Preserve full tags/indices and unchanged
-backing through checked Core, Reference and native O0/O3 in both requested routes.
+#377 now passes its independent Core-first and Source-owned policy gates.
+Frozen controls `4407ed186` contain 16 manual sorted-span histories. At `65f74ddd8` plus
+captured new test files, Core passes 16 Reference / 32 native, then Source passes
+32 Reference / 64 native in inline/shared requests and GCC O0/O3. Both actual
+process exits are 0, with inspected passing reports. Normal Source check/API/
+dependency context pass; no provider is needed. All six owned executables are
+retired 135,168 allocated bytes. No compiler/Core/ABI/edition change was required.
+Read [the guide](tests/algorithms/word-search/README.md).
 
-Sorted unsigned input is an explicit workload precondition, not a type-checked
-sortedness promise. This composition selects no new grammar, numeric default,
-Core operation, ABI, backend or spec edition. Do not weaken the optimized Core
-control or count repeated routes as new independent answers.
+Missing/Found tags and both indices match for empty roots, duplicate ranges,
+maximal/high-bit words and nonzero origins. Sorted unsigned input is a workload
+precondition, not a type-checked promise. Sixteen independent answers remain
+sixteen despite route replays. Next retain exact receipts, publish the focused
+policy checkpoint, then design direct checked Bytes scalar reads using existing
+carriers. No runtime/HEAD guard or pause remains.
 
 ## Latest completed language slice
 

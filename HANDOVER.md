@@ -6,18 +6,23 @@ Read `AGENTS.md`, `.local/LOCAL_AGENTS.md` when present, and
 tildes). Small Conventional Commits, independent answers and real full-flow
 checks remain required. Do not leave long mixed changes waiting for one dump.
 
-## Current executable next step
+## Current executable next step: provider-free word search
 
-#377: provider-free word search. Frozen controls `4407ed186` contain 16 manual
-sorted-span histories and a handwritten adapter over existing Core search.
-Read [the contract](surface/tests/algorithms/word-search/CONTRACT.md). At this
-checkpoint all targets are unrun and the Source candidate is not authored.
-Execute the Core control first, then implement the Source-owned policy using
-existing direct projections, ordinary helpers/while loops and named outcomes.
-Check complete Missing/Found tags and both bound indices, maximal/high-bit words,
-duplicates, empty spans and nonzero host origins through actual Reference/native.
-Sorted unsigned input remains a workload promise, not a checked type guarantee.
-No compiler/Core/ABI/edition change is planned for this composition.
+#377 now passes its independent Core-first and Source-owned policy gates.
+Frozen controls `4407ed186` contain 16 manual sorted-span histories. At `65f74ddd8` plus
+captured new test files, Core passes 16 Reference / 32 native, then Source passes
+32 Reference / 64 native in inline/shared requests and GCC O0/O3. Both actual
+process exits are 0, with inspected passing reports. Normal Source check/API/
+dependency context pass; no provider is needed. All six owned executables are
+retired 135,168 allocated bytes. No compiler/Core/ABI/edition change was required.
+Read [the guide](surface/tests/algorithms/word-search/README.md).
+
+Missing/Found tags and both indices match for empty roots, duplicate ranges,
+maximal/high-bit words and nonzero origins. Sorted unsigned input is a workload
+precondition, not a type-checked promise. Sixteen independent answers remain
+sixteen despite route replays. Next retain exact receipts, publish the focused
+policy checkpoint, then design direct checked Bytes scalar reads using existing
+carriers. No runtime/HEAD guard or pause remains.
 
 ## Delivered checkpoint
 
