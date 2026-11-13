@@ -7,6 +7,7 @@ module visibility, capabilities and Core lowering as application code.
 | --- | --- | --- |
 | [std.bytes](bytes.vive) | `Count`, `Byte`, explicit `edit Bytes` | `fill`, `reverse` |
 | [std.le](le.vive) | `Width`, `Word`, `Error`, explicit view/edit Bytes | Little-endian `read`, `write` |
+| [std.words](words.vive) | `Index`, `Value`, `Match`, explicit view Words | Checked `total`, equality `count`, first-match `find` |
 | [std.search](search.vive) | `Index`, `Value`, `Bounds`, explicit view Words | Sorted unsigned `lower`, `upper`, `bounds` |
 | [std.be](be.vive) | `Width`, `Word`, `Error`, explicit view/edit Bytes | Big-endian `read`, `write` |
 
@@ -67,3 +68,10 @@ Window coordinates/results remain relative to the supplied span; empty input
 is a successful missing range. [Search qualification](../tests/stdlib/search/README.md)
 separates reused original literals from new module/window histories and keeps
 complete library source in future cost comparisons.
+
+`std.words` accepts unsorted words. `total` traps on unsigned overflow; it does
+not wrap. `count` returns the number equal to the key. `find` returns the first
+selected-relative index as `Found(Index)`, or successful `Missing`. Empty inputs
+produce zero totals/counts and `Missing`. These ordinary Source helpers preserve
+readonly views, checked windows and nominal domains. [Literal full-flow tests](../tests/stdlib/words/README.md)
+record their finite qualification; no generic iterator or runtime is added.
