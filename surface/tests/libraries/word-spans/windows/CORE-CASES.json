@@ -1,0 +1,26 @@
+{
+  "schema": "provider-word-window-core-controls/1",
+  "classification": "manually specified public host observations; not emitted output",
+  "rows": [
+    {"id":"W01-valid-nonzero-parent-origin","procedure":"read_window","backing":[900,10,20,30,800],"begin":1,"end":4,"inputs":[1,3,0],"expected":{"ok":true,"words":[1,20],"fault":null,"allocations":0,"owners_created":0,"owners_released":[],"elements_held":0,"byte_regions":[]}},
+    {"id":"W02-empty-at-parent-end","procedure":"read_window","backing":[10,20],"begin":0,"end":2,"inputs":[2,2,0],"expected":{"ok":true,"words":[0,0],"fault":null,"allocations":0,"owners_created":0,"owners_released":[],"elements_held":0,"byte_regions":[]}},
+    {"id":"W03-first-endpoint-error","procedure":"endpoint_order","backing":[10],"begin":0,"end":1,"inputs":[],"expected":{"ok":true,"words":[1,0],"fault":null,"allocations":0,"owners_created":0,"owners_released":[],"elements_held":0,"byte_regions":[]}},
+    {"id":"W04-reversed-before-later-error","procedure":"ordered","backing":[10,20,30],"begin":0,"end":3,"inputs":[2,1,0],"expected":{"ok":false,"words":[],"fault":null,"allocations":0,"owners_created":0,"owners_released":[],"elements_held":0,"byte_regions":[]}},
+    {"id":"W05-OOB-before-later-error","procedure":"ordered","backing":[10,20,30],"begin":0,"end":3,"inputs":[0,4,0],"expected":{"ok":false,"words":[],"fault":null,"allocations":0,"owners_created":0,"owners_released":[],"elements_held":0,"byte_regions":[]}},
+    {"id":"W06-extreme-contextual-endpoints","procedure":"extreme","backing":[10],"begin":0,"end":1,"inputs":[],"expected":{"ok":false,"words":[],"fault":null,"allocations":0,"owners_created":0,"owners_released":[],"elements_held":0,"byte_regions":[]}},
+    {"id":"W07-active-error-zero","procedure":"error_window","backing":[99,0,50],"begin":0,"end":3,"inputs":[1,2],"expected":{"ok":true,"words":[0,0],"fault":null,"allocations":0,"owners_created":0,"owners_released":[],"elements_held":0,"byte_regions":[]}},
+    {"id":"W08-selected-success-domain-trap","procedure":"read_window","backing":[7,256],"begin":0,"end":2,"inputs":[1,2,0],"expected":{"ok":false,"words":[],"fault":null,"allocations":0,"owners_created":0,"owners_released":[],"elements_held":0,"byte_regions":[]}},
+    {"id":"W09-selected-error-domain-trap","procedure":"error_window","backing":[7,256],"begin":0,"end":2,"inputs":[1,2],"expected":{"ok":false,"words":[],"fault":null,"allocations":0,"owners_created":0,"owners_released":[],"elements_held":0,"byte_regions":[]}},
+    {"id":"W10-child-then-whole-parent","procedure":"reuse_parent","backing":[900,10,20,30,800],"begin":1,"end":4,"inputs":[1,2],"expected":{"ok":true,"words":[0,13],"fault":null,"allocations":0,"owners_created":0,"owners_released":[],"elements_held":0,"byte_regions":[]}},
+    {"id":"W11-later-error-no-child","procedure":"ordered","backing":[10,20,30],"begin":0,"end":3,"inputs":[1,3,0],"expected":{"ok":true,"words":[1,0],"fault":null,"allocations":0,"owners_created":0,"owners_released":[],"elements_held":0,"byte_regions":[]}},
+    {"id":"W12-later-guard-trap-no-child","procedure":"ordered","backing":[10,20,30],"begin":0,"end":3,"inputs":[1,3,2],"expected":{"ok":false,"words":[],"fault":null,"allocations":0,"owners_created":0,"owners_released":[],"elements_held":0,"byte_regions":[]}},
+    {"id":"C01-whole-root-reused","procedure":"whole_control","backing":[111,18446744073709551615,9,81,222],"begin":1,"end":4,"inputs":[1],"expected":{"ok":true,"words":[1,9],"fault":null,"allocations":0,"owners_created":0,"owners_released":[],"elements_held":0,"byte_regions":[]}},
+    {"id":"C02-whole-root-helper-reused","procedure":"helper_control","backing":[111,18446744073709551615,9,81,222],"begin":1,"end":4,"inputs":[1],"expected":{"ok":true,"words":[1,9],"fault":null,"allocations":0,"owners_created":0,"owners_released":[],"elements_held":0,"byte_regions":[]}},
+    {"id":"Q01-adapter-open-refusal","procedure":"adapter_probe","backing":[10],"begin":0,"end":1,"inputs":[1,1,0],"expected":{"ok":false,"words":[],"fault":null,"allocations":0,"owners_created":0,"owners_released":[],"elements_held":0,"byte_regions":[]},"classification":"Core-only adapter opening failure; no Source history or invented provider error"}
+  ],
+  "normal_histories": 12,
+  "reused_controls": 2,
+  "core_only_actors": 1,
+  "native_null_empty": "separate CASES.json native_only actor",
+  "unrun": true
+}

@@ -1,0 +1,320 @@
+import ./provider.vive
+
+# Independently authored baseline, not Surface output. Geometry is in elements.
+private proc geometry in words:span first:word last:word count?:word ok words first last count err words first last
+  locals size:word
+  span.len size words
+  le first last else invalid
+  le last size else invalid
+  sub count last first
+  drop size
+  return ok
+invalid:
+  drop size
+  return err
+end
+
+# Live carriers retain the parent and scalar snapshots on either adapter exit.
+# No span bracket actual appears. An unsuccessful open leaves child absent.
+private proc window_read in words:span first:word count:word index:word tag:word value:word ok words first count index tag value err words first count index tag value
+  locals child:span selected?:word
+  span.open child words first count else unopened
+  call read_at child index selected -> present missing
+present:
+  set tag 1
+  set value selected
+  drop selected
+  drop child
+  return ok
+missing:
+  set tag 0
+  set value 0
+  drop child
+  return ok
+unopened:
+  return err
+end
+
+private proc window_error in words:span first:word count:word tag:word value:word ok words first count tag value err words first count tag value
+  locals child:span selected?:word
+  span.open child words first count else unopened
+  call report_error child selected -> present refused
+present:
+  set tag 1
+  set value selected
+  drop selected
+  drop child
+  return ok
+refused:
+  set tag 0
+  set value selected
+  drop selected
+  drop child
+  return ok
+unopened:
+  return err
+end
+
+private proc window_count in words:span first:word count:word tag:word value:word ok words first count tag value err words first count tag value
+  locals child:span selected?:word
+  span.open child words first count else unopened
+  call count_words child selected -> present missing
+present:
+  set tag 1
+  set value selected
+  drop selected
+  drop child
+  return ok
+missing:
+  set tag 0
+  set value 0
+  drop child
+  return ok
+unopened:
+  return err
+end
+
+proc read_window in words:span first:word last:word index:word tag?:word value?:word ok words first last index tag value err words first last index
+  locals count?:word
+  call geometry words first last count -> bounded invalid
+bounded:
+  set tag 0
+  set value 0
+  call window_read words first count index tag value -> selected unopened
+selected:
+  drop count
+  eq tag 0 -> done guard
+guard:
+  le value 255 else payload_trap
+done:
+  return ok
+unopened:
+  drop count
+payload_trap:
+  drop tag
+  drop value
+invalid:
+  return err
+end
+
+proc error_window in words:span first:word last:word tag?:word value?:word ok words first last tag value err words first last
+  locals count?:word
+  call geometry words first last count -> bounded invalid
+bounded:
+  set tag 0
+  set value 0
+  call window_error words first count tag value -> selected unopened
+selected:
+  drop count
+  le value 255 else payload_trap
+  return ok
+unopened:
+  drop count
+payload_trap:
+  drop tag
+  drop value
+invalid:
+  return err
+end
+
+proc reuse_parent in words:span first:word last:word tag?:word value?:word ok words first last tag value err words first last
+  locals count?:word child_count?:word parent_count?:word
+  call geometry words first last count -> bounded invalid
+bounded:
+  set tag 0
+  set value 0
+  call window_count words first count tag value -> selected unopened
+selected:
+  drop count
+  eq tag 0 -> child_refused child_ready
+child_refused:
+  set tag 1
+  set value 0
+  return ok
+child_ready:
+  set child_count value
+  # The child is gone. Passing the original root must retain its full extent.
+  call count_words words parent_count -> parent_ready parent_refused
+parent_ready:
+  mul value child_count 10
+  add value value parent_count
+  drop child_count
+  drop parent_count
+  le value 255 else payload_trap
+  set tag 0
+  return ok
+parent_refused:
+  drop child_count
+  set tag 1
+  set value 0
+  return ok
+unopened:
+  drop count
+payload_trap:
+  drop tag
+  drop value
+invalid:
+  return err
+end
+
+# Source helper policy: Small(mode) checks before ordinary Err0/Ok0 selection.
+private proc later in mode:word tag?:word value?:word ok mode tag value err mode
+  le mode 1 else trapped
+  set value 0
+  eq mode 0 -> refused selected
+refused:
+  set tag 1
+  return ok
+selected:
+  set tag 0
+  return ok
+trapped:
+  return err
+end
+
+proc ordered in words:span first:word last:word mode:word tag?:word value?:word ok words first last mode tag value err words first last mode
+  locals count?:word later_tag?:word later_value?:word
+  call geometry words first last count -> bounded invalid
+bounded:
+  # No child exists during this call or either of its early-return paths.
+  call later mode later_tag later_value -> later_done later_trap
+later_done:
+  eq later_tag 1 -> early_error provider
+early_error:
+  set tag 1
+  set value later_value
+  drop count
+  drop later_tag
+  drop later_value
+  return ok
+provider:
+  set tag 0
+  set value 0
+  call window_read words first count later_value tag value -> selected unopened
+selected:
+  drop count
+  drop later_tag
+  drop later_value
+  eq tag 0 -> provider_error provider_ok
+provider_error:
+  set tag 1
+  set value 7
+  return ok
+provider_ok:
+  set tag 0
+  le value 255 else payload_trap
+  return ok
+unopened:
+  drop count
+  drop later_tag
+  drop later_value
+payload_trap:
+  drop tag
+  drop value
+  return err
+later_trap:
+  drop count
+invalid:
+  return err
+end
+
+proc extreme in words:span tag?:word value?:word ok words tag value err words
+  locals first:word last:word index:word
+  set first 18446744073709551615
+  set last 18446744073709551615
+  set index 0
+  call read_window words first last index tag value -> selected trapped
+selected:
+  drop first
+  drop last
+  drop index
+  return ok
+trapped:
+  drop first
+  drop last
+  drop index
+  return err
+end
+
+private proc first_endpoint in tag?:word value?:word ok tag value err -
+  set tag 1
+  set value 0
+  return ok
+end
+
+proc endpoint_order in words:span tag?:word value?:word ok words tag value err words
+  locals first_tag?:word first_value?:word
+  call first_endpoint first_tag first_value -> selected invalid
+selected:
+  eq first_tag 1 -> early_error last_endpoint_trap
+early_error:
+  set tag 1
+  set value first_value
+  drop first_tag
+  drop first_value
+  return ok
+last_endpoint_trap:
+  # The first helper always returns Err0, so its success/second-trap path is dead.
+  drop first_tag
+  drop first_value
+invalid:
+  return err
+end
+
+private proc keep in words:span index:word value?:word ok words index value err words index
+  call read_at words index value else missing
+  return ok
+missing:
+  return err
+end
+
+proc whole_control in words:span index:word tag?:word value?:word ok words index tag value err words index
+  locals selected?:word
+  call read_at words index selected -> present missing
+present:
+  set tag 1
+  set value selected
+  drop selected
+  le value 255 else payload_trap
+  return ok
+missing:
+  set tag 0
+  set value 0
+  return ok
+payload_trap:
+  drop tag
+  drop value
+  return err
+end
+
+proc helper_control in words:span index:word tag?:word value?:word ok words index tag value err words index
+  locals selected?:word
+  call keep words index selected -> present missing
+present:
+  set tag 1
+  set value selected
+  drop selected
+  le value 255 else payload_trap
+  return ok
+missing:
+  set tag 0
+  set value 0
+  return ok
+payload_trap:
+  drop tag
+  drop value
+  return err
+end
+
+# Core-only opening-failure actor bypasses caller geometry intentionally.
+proc adapter_probe in words:span first:word count:word index:word tag?:word value?:word ok words first count index tag value err words first count index
+  set tag 0
+  set value 0
+  call window_read words first count index tag value -> selected unopened
+selected:
+  return ok
+unopened:
+  drop tag
+  drop value
+  return err
+end
