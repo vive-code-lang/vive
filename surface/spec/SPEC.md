@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.135 / contract 146.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.136 / contract 147.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 The [captured-root ordering composition](../tests/host-ordering/captured/README.md) additionally replays those
@@ -3486,8 +3486,9 @@ unchanged. An ordinary declared domain named Bytes remains an ordinary domain.
 This bounded profile admits one standalone module, scalar domains/Bool/copyable
 outcomes and acyclic helpers/control flow, including checked count iteration.
 Every byte formal MUST name its whole explicit edit root, at most one per
-function. Mutable windows, imports/forwarders, implicit readonly reborrows,
-multiple roots and host/Words/resource/record mixtures remain unsupported.
+function. Call-local mutable windows require S-LIBRARY-013. Imports/forwarders, implicit
+readonly reborrows, multiple roots and host/Words/resource/record mixtures remain
+unsupported.
 Descriptors MUST NOT become locals, values, returned fields or escaping results.
 Both original graph admission and subsequent checking inspect unused declarations.
 Raw/internal controls receive no writable capability.
@@ -3515,6 +3516,35 @@ host/compiler boundary remain trusted. The [finite mutable-byte gate](../tests/l
 separates original/informed transport, byte behavior, native-only misuse and
 normal tool histories. It establishes no general resource/async/native proof,
 performance/deployment result or whole-agent token gate.
+
+<a id="s-library-013"></a>
+**S-LIBRARY-013 - Call-local mutable windows.** Within S-LIBRARY-012, an
+argument `input[first..last]` MAY supply a checked mutable provider or Source
+helper's edit Bytes formal. The backing MUST be its exact incoming mutable root;
+this grants no stored/returned/captured descriptor, readonly reborrow, extra root,
+import or mixed resource/host authority. Existing unsigned literal-position and
+numeric endpoint rules apply without a numeric default.
+
+Evaluate endpoints once, left to right, preserving effects and ordinary error
+propagation. Snapshot before checking `first <= last <= parent extent`. Invalid
+geometry traps before provider entry; later operands MUST NOT run after failure.
+Domain/endpoint failures preserve earlier writes. A provider Err remains an
+ordinary exact error, including zero; neither path implies rollback.
+
+A helper receives a checked window frame with child-relative bounds. On either
+ordinary exit the immediate parent descriptor/extent is restored, with writes
+retained in its backing. Nested windows use that immediate parent. Source helper
+window calls MUST use existing Core frames rather than inline descriptor
+substitution; both requested routes MAY share the same admitted graph. Valid
+empty and null-backed zero-length windows follow existing Core host/range rules.
+
+This deliberately extends the earlier whole-root-only gate. The original
+S03-mutable-window refusal stays frozen; its separate
+[adoption record](../tests/libraries/mutable-bytes/windows/ADOPTION.json) selects
+that one positive without relaxing other historical refusals. The
+[finite window study](../tests/libraries/mutable-bytes/windows/README.md) separates
+14 main histories, one loop composition, native-only null extent and normal
+tools. It establishes no general reference/async/native proof or cost advantage.
 
 <a id="s-catalog-001"></a>
 **S-CATALOG-001 - Private checked host projection groups.** The bounded normal

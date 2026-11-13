@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.135 / contract 146.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.136 / contract 147.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 The [captured-root ordering composition](../../surface/tests/host-ordering/captured/README.md) additionally replays those
@@ -198,6 +198,15 @@ Builtin Result retains Ok0/Err1; Source syntax/profile admission and provider
 binding are separate obligations. This Source connector changes no Core source,
 ABI, reviewed lock or native theorem. Its [finite study](../../surface/tests/libraries/mutable-bytes/README.md)
 separates byte effects from native-only interval cases and normal tools.
+
+Surface S-LIBRARY-013 composes ephemeral mutable byte windows through existing
+checked call frames. Each child is relative to its immediate parent; either
+ordinary exit restores that parent descriptor without rolling back byte writes.
+Source endpoint ordering/guards and exact error propagation remain frontend
+obligations. Helper window callers use the existing shared frame path. Core
+already handles zero-length pointer construction without null arithmetic; no
+Core source, ABI, reviewed lock or native theorem changes. See the separate
+[window evidence](../../surface/tests/libraries/mutable-bytes/windows/README.md).
 
 Surface S-MODULE-006 reuses existing checked byte helpers across a bounded
 Source client/library graph. Canonical domains/outcomes, private provider

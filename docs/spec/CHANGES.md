@@ -1,5 +1,16 @@
 # Specification changes
 
+## Draft136, contract147 — call-local mutable windows
+
+S-LIBRARY-013 admits existing half-open window arguments to mutable provider
+prototypes and Source helpers. The distinct capability, ordered endpoint effects,
+relative bounds, frame restoration and exact errors remain checked. Source helper
+windows use Core frames; prior writes survive refusal/trap. Old S03 admission
+refusal is preserved and deliberately superseded by a separate adoption record.
+Other whole-root/readonly/mode/escape fences stay. Core already implements this
+frame/host contract; no Core source/ABI/grammar/review-lock change. Finite runtime,
+loop composition, native-only null extent and public-tool gates remain distinct.
+
 ## Draft135, contract146 — whole-root mutable byte capability
 
 S-LIBRARY-012 admits one explicit edit Bytes root with a distinct internal

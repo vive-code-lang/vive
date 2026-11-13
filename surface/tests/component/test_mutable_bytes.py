@@ -78,11 +78,21 @@ class MutableBytes(unittest.TestCase):
         tokens=line.split()
         if tokens and tokens[0] in ['set','move','drop','clear']:self.assertTrue(set(tokens[1:]).isdisjoint(roots),line)
  def test_readonly_mixed_escape_and_whole_graph_source_refusals(self):
+  adoption=json.loads((HERE/'windows/ADOPTION.json').read_text())
+  adopted={row['id']:row for row in adoption['cases']}
+  self.assertEqual(set(adopted),{'S03-mutable-window'})
   for row in self.cases['source_refusals']:
    with self.subTest(case=row['id']):
-    with self.assertRaises(Diagnostic) as caught:
+    if row['id'] in adopted:
+     # The original whole-root-only packet is immutable. The separately
+     # frozen window contract intentionally supersedes this one admission.
+     self.assertEqual(row['files']['source.vive'],adopted[row['id']]['source'])
+     self.assertEqual(row['proposed_code'],adopted[row['id']]['historical_code'])
      with self.checked(row['files']):pass
-    self.assertEqual(caught.exception.code,row['proposed_code'])
+    else:
+     with self.assertRaises(Diagnostic) as caught:
+      with self.checked(row['files']):pass
+     self.assertEqual(caught.exception.code,row['proposed_code'])
  def test_mutable_provider_requires_exact_carrier_retention_and_closed_formals(self):
   for row in self.cases['provider_refusals']:
    data=interface();proc=data['procedures'][0];root=proc['formals'][0];identity=row['id']

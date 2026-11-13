@@ -51,8 +51,8 @@ def preflight(modules, profile):
         if any(forbidden(kind) for kind in fn.annotations.values() if kind != 'Bytes'):
             reject('mutable bytes exclude host and Words inputs')
         for node in nodes(fn.body):
-            if node.kind in ('byte_window', 'host_capture'):
-                reject('mutable byte roots must remain whole incoming descriptors')
+            if node.kind == 'host_capture':
+                reject('mutable byte roots cannot be captured')
             if node.kind == 'bind' and forbidden(node.value):
                 reject('incoming views cannot be stored as locals')
 
@@ -76,15 +76,6 @@ def prepare(checked, parser):
 
 def argument(checked, node, fn, scopes, *, mutable=False):
     """Only an explicit root or a call-local half-open window may fill Bytes."""
-    if mutable:
-        if node.kind != 'name':
-            fail('S_VIEW', 'mutable byte arguments must name their whole incoming root', node.token)
-        from .readonly_views import is_mutable_byte_type
-        binding = checked.lookup(scopes, node)
-        if not is_mutable_byte_type(checked, binding.type.root().name):
-            fail('S_VIEW', 'mutable byte arguments require the exact incoming edit capability', node.token)
-        node.binding, node.type = binding, binding.type
-        return
     if node.kind=='byte_window':
         if fn.body is not None and checked.source_profile is not SourceProfile.READONLY_BYTES:
             fail('S_VIEW','window arguments to Surface helpers require a later profile',node.token)
@@ -115,10 +106,13 @@ def argument(checked, node, fn, scopes, *, mutable=False):
         fail('S_VIEW','read-only byte arguments must name an incoming root',root.token)
     binding=checked.lookup(scopes,root)
     from .checking import is_byte_type
-    if not is_byte_type(checked, binding.type.root().name):
-        fail('S_VIEW','byte input requires its exact incoming read-only root',root.token)
+    from .readonly_views import is_mutable_byte_type
+    valid = (is_mutable_byte_type(checked, binding.type.root().name) if mutable else
+             is_byte_type(checked, binding.type.root().name))
+    if not valid:
+        fail('S_VIEW', 'byte input requires its exact incoming access capability', root.token)
     root.binding=binding;root.type=binding.type
-    node.binding=binding;node.type=Type('Bytes')
+    node.binding=binding;node.type=binding.type if mutable else Type('Bytes')
     if node.kind == 'byte_window' and fn.body is not None:
         checked.window_callers.add(checked.current.name)
 

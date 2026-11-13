@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.135",
+  "edition": "0.1-draft.136",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 146,
+  "contract_revision": 147,
   "core_reviewed_commit": "48ee9ea173ce7321427f14081b182f074b37d02d",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -5482,6 +5482,23 @@
       "controls": "Original16 effects/additivefill3; published Result0/1 transport, disqualified original wrong-tag campaign retained separately; no semantic answer or language ABI change",
       "companion_review": "Existing Core mutbytes/retained calls/load/store/writable C pointer-count/result range guards; no Core source/ABI/grammar/review-lock change",
       "limits": "One standalone whole root; no windows/imports/reborrows/host/Words/resources/records; no rollback/native theorem/performance/deployment/whole-agent claim"
+    },
+    "mutable_byte_windows": {
+      "rule": "S-LIBRARY-013",
+      "contract": "surface/tests/libraries/mutable-bytes/windows/CONTRACT.md",
+      "corpus": "surface/tests/libraries/mutable-bytes/windows/CASES.json",
+      "adoption": "surface/tests/libraries/mutable-bytes/windows/ADOPTION.json",
+      "guide": "surface/tests/libraries/mutable-bytes/windows/README.md",
+      "freeze": "027f10347",
+      "status": "implemented; finite Source/Core/Reference/native pass; tools separate",
+      "counts": {
+        "reference": 45,
+        "native_behavior": 90,
+        "native_only_null_extent": 6,
+        "retired_binaries": 60
+      },
+      "companion_review": "Existing checked Core window frames, immediate-parent restoration, typed mutable outcome adapters and empty-pointer construction; no Core source/ABI/grammar/lock change",
+      "limits": "One standalone edit root, ephemeral callactual only; no stored/escaping/readonly/multiple-root/import/host/resource authority. Whole-agent and native theorem remain open"
     }
   }
 }
