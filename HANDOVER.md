@@ -35,8 +35,10 @@ follows them. Source helper windows remain refused; whole-root controls stay.
 - All 50 owned executables retired: 790,504 logical bytes. No Rust outputs;
   shared active Core cache retained. No Core source/ABI/review-lock change.
 
-Next publish the focused feature, then normal API/context/edit tools and selected
-receipt retention. No runtime guard is active. Receipts remain under
+Implementation `ddea7b126` and tools at `2ae0655b1` pass four histories / 15 CLI
+calls; no post-edit runtime. All 414 release members restore with exact bytes/
+modes/digests and saved inspection. Next freeze helper Words windows using
+retained private frames and helper trap cleanup. No runtime guard is active. Receipts remain under
 `/tmp/vive-word-windows-{core,source,source-corrected}-1113`; preserve the first
 warning-flag, API-reader and capture-hook failures without changing their scope.
 Frozen inputs are d7db3be62/c2c8b1c14; API literals are 8d5ede816. Runtime provenance

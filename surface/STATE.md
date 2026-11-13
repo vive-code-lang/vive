@@ -27,8 +27,10 @@ claims. Shared active Core caches remain. Raw Core and first/corrected Source
 runners are `/tmp/vive-word-windows-core-1113`, `/tmp/vive-word-windows-source-1113`
 and `/tmp/vive-word-windows-source-corrected-1113`; preserve failed attempts.
 
-Next publish the focused implementation/spec checkpoint, run frozen normal tools
-and retain selected receipts. No runtime guard is active. Completed byte
+Implementation `ddea7b126` and tools at `2ae0655b1` pass four histories / 15 CLI
+calls without post-edit runtime. [Evidence](tests/libraries/word-spans/windows/EVIDENCE.md)
+restores 414 verified members with saved inspection. Next freeze helper Words
+windows using retained private frames and cleanup on the helper trap edge. No runtime guard is active. Completed byte
 forwarding is `c36a4874d`, fully retained at `4d2a5a220`; its 358-member release
 includes the [module Source-test erratum](tests/libraries/mutable-byte-modules/ERRATUM.md).
 The false prior Source pass remains withdrawn; corrected original-scope and later

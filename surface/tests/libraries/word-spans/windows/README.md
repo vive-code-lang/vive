@@ -44,5 +44,6 @@ stopped two valid generated-C builds; the first Source reader used the wrong
 APIS field and stopped with zero observations; the initial test capture missed
 the imported production binding. Corrected runs changed no frozen behavior,
 provider, APIs or compiler implementation. Ordinary cleanup is distinct from
-Fault unwinding. Public tools and retained receipts remain separate next gates;
+Fault unwinding. Four normal-tool histories / 15 CLI calls at `2ae0655b1` pass without post-edit
+runtime. [Evidence](EVIDENCE.md) restores 414 verified members with saved inspection;
 no general lifetime/native theorem, speed/size or whole-agent result follows.
