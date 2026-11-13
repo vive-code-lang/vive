@@ -7,6 +7,7 @@ module visibility, capabilities and Core lowering as application code.
 | --- | --- | --- |
 | [std.bytes](bytes.vive) | `Count`, `Byte`, explicit `edit Bytes` | `fill`, `reverse` |
 | [std.le](le.vive) | `Width`, `Word`, `Error`, explicit view/edit Bytes | Little-endian `read`, `write` |
+| [std.utf8](utf8.vive) | `Count`, `Step`, `Validation`, explicit view Bytes | Existing Core UTF-8 `validate`, `valid` |
 | [std.words](words.vive) | `Index`, `Value`, `Match`, explicit view Words | Checked `total`, equality `count`, first-match `find` |
 | [std.search](search.vive) | `Index`, `Value`, `Bounds`, explicit view Words | Sorted unsigned `lower`, `upper`, `bounds` |
 | [std.be](be.vive) | `Width`, `Word`, `Error`, explicit view/edit Bytes | Big-endian `read`, `write` |
@@ -75,3 +76,12 @@ selected-relative index as `Found(Index)`, or successful `Missing`. Empty inputs
 produce zero totals/counts and `Missing`. These ordinary Source helpers preserve
 readonly views, checked windows and nominal domains. [Literal full-flow tests](../tests/stdlib/words/README.md)
 record their finite qualification; no generic iterator or runtime is added.
+
+`std.utf8` binds Core's existing validator explicitly. `validate` returns
+`Ok(byte_length)` or `Err(prefix_bytes,step)`; `valid` returns Bool. Step0 is
+ordinary truncation,1 includes an invalid lead/first continuation, and2/3 are
+later continuation failures. Invalid encoding is distinct from a trap. Supply
+`--core-library core/std/utf8.vive` and pinned `--lake` when compiling its client.
+[Independent integration tests](../tests/libraries/utf8/README.md) distinguish
+standalone qualification from the later imported-module gate. This validates
+UTF-8 encoding; it does not count characters or normalize text.

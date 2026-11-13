@@ -5956,6 +5956,19 @@
         "intentional_Source_only_refusals": 2,
         "normal_CLI_emissions": 16
       }
+    },
+    "utf8_provider_bridge": {
+      "rule": "S-LIBRARY-003 / S-MODULE-002",
+      "guide": "surface/tests/libraries/utf8/README.md",
+      "contract": "surface/tests/libraries/utf8/CONTRACT.md",
+      "fixture_freeze": "1e1b1e4b9",
+      "source_and_controls": "c4f6ca93c",
+      "standalone_runtime": "04c6e6aec:exit0/reportpassed;103commands;144Reference/288native including33reusedBool;separatecontrols8/16",
+      "scope": "Existing Core UTF8 validator, readonly byte root, success byte length and error prefix/detail0..3; ordinary error0 distinct from trap. Step1 also covers invalid lead.",
+      "companion_review": "Both D154/C165 references reviewed: existing byte/outcome/frame and canonical module contracts suffice. Ordinary library packaging changes no grammar, admission, Core source/operation/ABI/review lock; no edition change.",
+      "module_fixture": "5c83348da:modules/client.vive",
+      "module_runtime": "pending; explicitly reuses33validation+6window+33Bool histories",
+      "limits": "No duplicate decoder, implicit resolver/runtime, Unicode ownership/normalization, new numerical holdout, native theorem or performance/whole-agent result; executable build provenance unknown, provider sources separately pinned456c5f342."
     }
   }
 }
