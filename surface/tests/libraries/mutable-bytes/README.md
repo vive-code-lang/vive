@@ -59,7 +59,7 @@ behavior are unchanged; no compiler/language ABI was changed to fit a forecast.
 
 The earlier19 Reference/38 native/eight native-only wrong-tag control campaign
 is disqualified as Result ABI integration. The first Source mismatch returned
-two actual length observations, with zero accepted comparison rows and no native
+one actual length observation, with zero accepted comparison rows and no native
 runs; those observations remain retained separately. [The diagnostic ledger](DIAGNOSTICS.md)
 also preserves the initial zero-observation reversed-Core-move failure, new test
 method-call typo and original raw-profile forecast. The existing raw S_VIEW
