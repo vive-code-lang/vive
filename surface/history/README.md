@@ -1,5 +1,11 @@
 # Surface checkpoint history
 
+The November13 pre-search narrative is retained at
+[`4407ed186`](https://github.com/vive-code-lang/vive/tree/4407ed1864d05533d204fd4c7fa597e2c2f707e8).
+Its `surface/STATE.md` and root `HANDOVER.md` preserve the detailed #366–376
+chronology replaced by the current bounded recovery instructions. Numerical
+fixtures, release evidence, compiler pins and feature guarantees stay unchanged.
+
 Current recovery instructions live in [STATE.md](../STATE.md) and the
 [machine-readable checkpoint](../PROGRESS.json). Detailed language plans,
 feature/resource ledgers, tests, specifications and qualification guides remain

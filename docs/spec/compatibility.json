@@ -5685,7 +5685,7 @@
       "corpus": "surface/tests/libraries/word-spans/values/CASES.json",
       "source": "surface/tests/libraries/word-spans/values/source.vive",
       "freeze": "40aad2282e93c75a9c0011d88788877b7648bc6f",
-      "status": "implemented; finite Source and actual generated Core/Reference/native gate passes; normal tools/evidence next",
+      "status": "implemented; finite Source/Core/Reference/native, normal CLI/edit and retained evidence gates pass",
       "scope": "Exact incoming builtin Words/view scalar projections with explicit numeric-domain conversions; direct literal or independently typed numeric positions; existing helper windows.",
       "companion_review": "Existing span.load/span.len, scalar guards and checked helper frames; no Core source, grammar, ABI or reviewed-lock change.",
       "limits": "24 original manual literal histories; no implicit numeric default, element-domain promise, mutable/escaping view, graph widening, performance/native theorem or whole-agent claim.",
@@ -5694,7 +5694,17 @@
         "native": 96,
         "original_manual_histories": 24
       },
-      "runtime_base": "91cedb13be1e2a033954fc886186c227c1b20b06 plus captured compiler snapshot"
+      "runtime_base": "91cedb13be1e2a033954fc886186c227c1b20b06 plus captured compiler snapshot",
+      "normal_tools": {
+        "commands": 15,
+        "expected_refusals": 2,
+        "separate_edited_Reference": 1,
+        "separate_edited_native_O3": 1,
+        "declaration_host_builds": 0
+      },
+      "retention_group": "direct-word-values",
+      "restored_members": 328,
+      "evidence": "surface/tests/libraries/word-spans/values/EVIDENCE.md"
     }
   }
 }
