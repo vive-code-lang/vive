@@ -1,0 +1,5 @@
+module word_only_library;
+pub domain Index=0..4294967295;
+pub always_false(view words:Words)->Bool {
+  return false;
+}

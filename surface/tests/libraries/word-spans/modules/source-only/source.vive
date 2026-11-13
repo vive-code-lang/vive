@@ -1,0 +1,5 @@
+module word_only_client;
+import word_only_library as lib;
+pub run(view input:Words,first:lib.Index,last:lib.Index)->Bool {
+  return lib.always_false(input[first..last]);
+}
