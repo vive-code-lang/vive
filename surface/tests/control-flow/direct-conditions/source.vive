@@ -1,0 +1,28 @@
+module direct_conditions;
+pub domain N=0..255;
+pub domain Index=0..18446744073709551615;
+pub domain Small=0..3;
+pub domain Byte=0..255;
+pub equal(edit input:Bytes,a:N,b:N)->Bool {if a==b {return true;}return false;}
+pub unequal(edit input:Bytes,a:N,b:N)->Bool {if a!=b {return true;}return false;}
+pub less(edit input:Bytes,a:N,b:N)->Bool {if a<b {return true;}return false;}
+pub at_most(edit input:Bytes,a:N,b:N)->Bool {if a<=b {return true;}return false;}
+pub greater(edit input:Bytes,a:N,b:N)->Bool {if a>b {return true;}return false;}
+pub at_least(edit input:Bytes,a:N,b:N)->Bool {if a>=b {return true;}return false;}
+pub walk(edit input:Bytes,n:N)->N {
+  i:N:=0;while i<n {i=i+1;}return i;
+}
+pub partial(edit input:Bytes,n:Index)->Index {
+  i:Small:=0;while Index(i)<n {input[Index(i)]=Byte(i);i=i+1;}return Index(i);
+}
+left(edit input:Bytes,value:N)->N {input[0]=Byte(input[0])+Byte(1);return value;}
+right(edit input:Bytes,value:N)->N {input[1]=Byte(input[0])+Byte(input[1]);return value;}
+pub effects(edit input:Bytes,a:N,b:N)->Byte {
+  if left(input,a)<right(input,b) {return Byte(input[0]);}return Byte(input[1]);
+}
+value(edit input:Bytes,fail:Bool)->Result[Byte,Byte] {
+  input[0]=7;if fail {return Err(Byte(0));}return Ok(Byte(input[0]));
+}
+pub decide(edit input:Bytes,fail:Bool)->Result[Byte,Byte] {
+  if value(input,fail)?<Byte(5) {return Ok(Byte(1));}return Ok(Byte(2));
+}
