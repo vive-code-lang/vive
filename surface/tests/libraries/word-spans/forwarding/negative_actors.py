@@ -3,7 +3,7 @@ from pathlib import Path
 
 
 def actors():
-    here = Path(__file__).resolve().parent / 'alias'
+    here = Path(__file__).resolve().parent
     base = {name: (here / name).read_text() for name in ['source.vive', 'word_forward_library.vive']}
     rows = []
 
