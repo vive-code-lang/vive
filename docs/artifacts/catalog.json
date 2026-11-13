@@ -1755,5 +1755,15 @@
       "restore_format": "evidence-cache-v1",
       "source_revision": "30e065a00e3ca5f6a24794344fe9d60dd0af0fb7"
     }
+  ],
+  "byte-stores-linux": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "byte-stores-linux-20261113.tar.gz",
+      "bytes": 1712609,
+      "directory": ".research-cache/evidence/pattern-in-scope/byte-stores-linux-20261113",
+      "inventory": "docs/artifacts/inventories/byte-stores-linux.json",
+      "restore_format": "evidence-cache-v1"
+    }
   ]
 }

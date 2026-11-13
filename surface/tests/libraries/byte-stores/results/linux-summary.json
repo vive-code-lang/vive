@@ -1,0 +1,65 @@
+{
+  "schema": "direct-byte-stores-linux-retained/1",
+  "issue": 382,
+  "input_freeze": "dccf0f988c6506cddcba6ded5815e048455f1fed",
+  "implementation": "5266a965c",
+  "recovery": "6cd328ea0",
+  "producing_base": "dccf0f988 plus captured uncommitted compiler/receiver files; no clean-commit claim",
+  "provenance": "53 captured input identities per attempt; complete compiler bytes equal implementation 5266a965c; frozen contract, cases and Source unchanged",
+  "first": {
+    "actual_exit": 1,
+    "saved_status": "failed",
+    "commands": 3,
+    "Reference": 0,
+    "native": 0,
+    "rejected_command_exit": 2,
+    "cause": "Driver requested --context without --core-library; request only corrected"
+  },
+  "corrected": {
+    "actual_exit": 0,
+    "saved_status": "passed",
+    "commands": 147,
+    "original_manual_histories": 26,
+    "Reference": 52,
+    "native_GCC_O0_O3": 104,
+    "normal_CLI_emissions": 18
+  },
+  "source": {
+    "normal_methods": 25,
+    "optimized_methods": 25,
+    "normal_exit": 0,
+    "optimized_exit": 0,
+    "smoke_exit": 0,
+    "retained_smoke_products": 18
+  },
+  "specs": {
+    "write_exit": 0,
+    "final_write_exit": 0,
+    "check_exit": 0
+  },
+  "cleanup": {
+    "retired_ELF": 36,
+    "logical_bytes": 563376,
+    "allocated_bytes": 589824,
+    "Rust_outputs": 0,
+    "retained": "Active shared Core Lean tools/cache"
+  },
+  "limits": "Finite normal mutable Bytes store evidence across two routes/O0/O3, not 104 independent histories. No target rerun, numerical change, new Core build/source/ABI/lock, general mutable traversal, rollback, native theorem, performance or minimum whole-agent 2x claim. Independent Darwin/informed controls remain separate.",
+  "retention": {
+    "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05",
+    "files": 287,
+    "bytes": 1712609,
+    "compressed_bytes": 352740,
+    "sha256": "172d11fd813bea4987340eeb4277c97cdfce983aa2b702ed4ec524e22ee59299",
+    "asset": "byte-stores-linux-20261113.tar.gz",
+    "tag": "evidence-2026-11-05",
+    "group": "byte-stores-linux",
+    "restore_directory": ".research-cache/evidence/pattern-in-scope/byte-stores-linux-20261113",
+    "upload_exit": 0,
+    "fresh_download_exit": 0,
+    "exact_inventory_verification_exit": 0,
+    "standard_restore_exit": 0,
+    "optimized_saved_reader_exit": 0,
+    "target_reruns": 0
+  }
+}
