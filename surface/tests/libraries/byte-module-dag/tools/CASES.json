@@ -1,0 +1,180 @@
+{
+  "schema": "source-byte-dag-public-tools/1",
+  "classification": "post-implementation independent public tool/edit contract; separate from nineteen original runtime histories",
+  "base": "ec851f838c7663097ab0f292fbdbcd2d54bf371c",
+  "events": [
+    {
+      "id": "T01",
+      "expected": "Both projects pass normal check/API/context; complete graph revision agrees with root inspection; transitive dependency access remains explicit and canonical."
+    },
+    {
+      "id": "T02",
+      "file": "diamond/cell.vive",
+      "entry": "bump",
+      "body": "{input[0]=t.Byte(input[0])+t.Byte(2);return t.Byte(input[0]);}",
+      "expected": "A valid standalone imported-body edit changes only cell.vive. Root API stays identical; root revision changes and both shared callers use the edited body."
+    },
+    {
+      "id": "T03",
+      "expected": "Root apply using its pre-dependency revision refuses E_STALE without mutating any source."
+    },
+    {
+      "id": "T04",
+      "expected": "Root inspection/apply cannot select an imported body by its qualified name; E_ENTRY and no mutation."
+    },
+    {
+      "id": "T05",
+      "file": "diamond/cell.vive",
+      "entry": "bump",
+      "body": "{return true;}",
+      "expected": "Invalid imported-body replacement refuses S_TYPE and changes no source."
+    },
+    {
+      "id": "T06",
+      "file": "sibling/std/bytes.vive",
+      "entry": "fill",
+      "body": "{for i in 0..Count(input.len){input[i]=Byte(51);}return Count(input.len);}",
+      "expected": "Standalone std.bytes body edit preserves its API and root API, changes root revision/context, and is observed before a later std.be write success or ordinary refusal."
+    },
+    {
+      "id": "T07",
+      "file": "diamond/types.vive",
+      "replace": [
+        "Unused=0..7",
+        "Unused=0..8"
+      ],
+      "expected": "An unselected domain change leaves the selected API/context closure unchanged but invalidates the complete source-graph revision; stale root edit refuses without publication."
+    },
+    {
+      "id": "T08",
+      "file": "diamond/types.vive",
+      "replace": [
+        "Byte=0..255",
+        "Byte=0..254"
+      ],
+      "expected": "A selected shared domain change updates its canonical API and complete graph revision; stale root edit refuses without publication."
+    }
+  ],
+  "runtime": [
+    {
+      "id": "edited-diamond-twice",
+      "family": "diamond",
+      "entry": "twice",
+      "mutable": true,
+      "bytes": [
+        10,
+        90
+      ],
+      "inputs": [],
+      "words": [
+        14
+      ],
+      "final_bytes": [
+        14,
+        90
+      ]
+    },
+    {
+      "id": "edited-diamond-once",
+      "family": "diamond",
+      "entry": "once",
+      "mutable": true,
+      "bytes": [
+        10,
+        90
+      ],
+      "inputs": [],
+      "words": [
+        12
+      ],
+      "final_bytes": [
+        12,
+        90
+      ]
+    },
+    {
+      "id": "edited-diamond-partial-trap",
+      "family": "diamond",
+      "entry": "twice",
+      "mutable": true,
+      "bytes": [
+        253,
+        90
+      ],
+      "inputs": [],
+      "words": null,
+      "final_bytes": [
+        255,
+        90
+      ]
+    },
+    {
+      "id": "edited-sibling-write",
+      "family": "sibling",
+      "entry": "paint_put",
+      "mutable": true,
+      "bytes": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "inputs": [
+        4660
+      ],
+      "words": [
+        0,
+        2
+      ],
+      "final_bytes": [
+        18,
+        52,
+        51,
+        51
+      ]
+    },
+    {
+      "id": "edited-sibling-short",
+      "family": "sibling",
+      "entry": "paint_put",
+      "mutable": true,
+      "bytes": [
+        9
+      ],
+      "inputs": [
+        4660
+      ],
+      "words": [
+        1,
+        0
+      ],
+      "final_bytes": [
+        51
+      ]
+    },
+    {
+      "id": "edited-sibling-wide",
+      "family": "sibling",
+      "entry": "paint_put",
+      "mutable": true,
+      "bytes": [
+        1,
+        2,
+        3
+      ],
+      "inputs": [
+        65536
+      ],
+      "words": [
+        1,
+        1
+      ],
+      "final_bytes": [
+        51,
+        51,
+        51
+      ]
+    }
+  ],
+  "limits": "Temporary copies; actual public CLI/body editing, both normal emission modes, real Core/Reference/native O0/O3. Original nineteen histories are not rerun or enlarged. Exact word transport and existing Core/tool provenance; no concurrency race, purity, transaction, native theorem, performance or whole-agent cost claim."
+}
