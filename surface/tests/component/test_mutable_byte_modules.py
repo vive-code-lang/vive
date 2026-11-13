@@ -161,7 +161,7 @@ class MutableByteModules(unittest.TestCase):
             groups = tuple(counts.parsed_group(m.functions, m.domains, m.parser, module=m.name,
                 aliases=tuple((alias, child.name) for alias, child in m.imports.items()))
                 for m in graph.modules.values())
-            self.assertIs(counts.preflight(groups, SourceProfile.READONLY_BYTES), False)
+            self.assertIsNone(counts.preflight(groups, SourceProfile.READONLY_BYTES))
             for field in ['public', 'imports', 'projections']:
                 wrong = (replace(groups[0], **{field: None}), *groups[1:])
                 with self.subTest(field=field), self.assertRaises(Diagnostic) as caught:
