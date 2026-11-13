@@ -233,8 +233,8 @@
     "new_evidence_scope": "Finite standalone and callable scalar reference/native conformance; no new theorem, agent-token or deployment-win claim"
   },
   "specifications": {
-    "edition": "0.1-draft.132",
-    "contract_revision": 143,
+    "edition": "0.1-draft.133",
+    "contract_revision": 144,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
@@ -1540,6 +1540,20 @@
       "checks": "11Source per mode,39adjacent and77unit normal; actualcheck/API/dependencycontext",
       "summary": "surface/tests/libraries/borrowed-bytes/modules/README.md",
       "cleanup": "32 binaries retired536560 logicalbytes; activeCorecache retained"
+    },
+    "size_build": {
+      "status": "finite native/atomic/flag/unit gates pass; publication next",
+      "freeze": "76f8cdea9",
+      "summary": "surface/tests/build/size/README.md",
+      "native": 9,
+      "artifact_bytes": {
+        "0": 22112,
+        "2": 17760,
+        "s": 16616
+      },
+      "checks": "4mocked per Python mode,81unit normal,actualrefusingcompiler leavesoldbytes/mode; Corebinaryidentitiesmatch",
+      "cleanup": "9 measuredexecutables retired169464 logicalbytes; sharedCorecache retained",
+      "limits": "Linux scalar input-specialized observation artifacts only,notCRC/fullapp/Darwin or newlyrebuiltCore claim"
     }
   },
   "history": {

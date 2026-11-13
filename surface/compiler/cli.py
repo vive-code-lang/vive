@@ -30,7 +30,8 @@ def main(argv=None):
     parser.add_argument('--inputs', default='[]', help='JSON array of input integers/booleans')
     parser.add_argument('--output', type=Path)
     parser.add_argument('--map', dest='source_map', type=Path)
-    parser.add_argument('--opt', choices=['0', '2'], default='2')
+    parser.add_argument('--opt', choices=['0', '2', 's'], default='2',
+                        help='build: C optimization level; s optimizes for size')
     parser.add_argument('--calls', choices=['inline', 'shared'], default='inline',
                         help='experimental callable export strategy; default inline')
     parser.add_argument('--within', action='store_true', help='core-api: query the entry module lexical scope')

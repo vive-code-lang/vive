@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 
 from .model import PROFILE
@@ -44,6 +45,14 @@ def observe(text, result_type):
 def execute(args, generated, result_type):
     if args.command == 'build' and not args.output:
         raise ValueError('build requires --output')
+    size_flags = []
+    if args.command == 'build' and args.opt == 's':
+        if sys.platform.startswith('linux'):
+            size_flags = ['-ffunction-sections', '-fdata-sections', '-Wl,--gc-sections']
+        elif sys.platform == 'darwin':
+            size_flags = ['-Wl,-dead_strip']
+        else:
+            raise RuntimeError(f'size builds are unsupported on platform {sys.platform}')
     with tempfile.TemporaryDirectory(prefix='vive-surface-') as directory:
         directory = Path(directory)
         core = directory / 'program.vive'; core.write_text(generated)
@@ -57,7 +66,7 @@ def execute(args, generated, result_type):
             raise RuntimeError('C compiler unavailable; native stage cannot be skipped')
         # Fresh temporary binary: a failed build never publishes partial output.
         binary = directory / 'program'
-        command([cc, '-std=c11', '-O'+args.opt, '-DVIVE_OBSERVE=1', '-pthread',
+        command([cc, '-std=c11', '-O'+args.opt, *size_flags, '-DVIVE_OBSERVE=1', '-pthread',
                  '-I', CORE / 'runtime', c, CORE / 'runtime/runtime.c', '-o', binary])
         output = args.output.resolve()
         with tempfile.NamedTemporaryFile(dir=output.parent, delete=False) as temp:

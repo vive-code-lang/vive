@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.132 / contract 143.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.133 / contract 144.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 The [captured-root ordering composition](../../surface/tests/host-ordering/captured/README.md) additionally replays those
@@ -182,6 +182,12 @@ from becoming Source semantics. Internal threshold scratch is not a nominal
 Source value. Core source, operations, ABI and reviewed lock are unchanged;
 [finite shift evidence](../../surface/tests/numeric/shifts/README.md) retains
 its compiler/native trust boundary.
+
+Surface S-BUILD-001 selects an opt-in C/link profile for standalone scalar
+observation executables. Existing Core observation JSON, staged outcomes and
+ABI remain unchanged. Core's C size/speed selection and constant-data budget are
+separate compiler concerns; finite scalar artifact measurements do not qualify
+CRC table selection or full deployment. See the [size study](../../surface/tests/build/size/README.md).
 
 Surface S-MODULE-006 reuses existing checked byte helpers across a bounded
 Source client/library graph. Canonical domains/outcomes, private provider

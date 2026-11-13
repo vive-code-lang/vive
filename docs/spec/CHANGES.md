@@ -1,5 +1,14 @@
 # Specification changes
 
+## Draft133, contract144 — opt-in standalone size profile
+
+S-BUILD-001 admits build --opt s with -Os and platform dead stripping, preserving
+defaults, scalar outcomes/raw Core JSON, ABI and atomic publication. Finite
+Linux artifacts and mocked Darwin dispatch retain separate scope; byte-input
+hosting, new Core table behavior and full deployments are not qualified. Core
+source/review lock and Source grammar stay unchanged. Editorial anchor repair
+places stable numeric/module rule fragments beside their actual rules.
+
 ## Draft132, contract143 — bounded read-only byte modules
 
 S-MODULE-006 admits one normal client importing an import-free byte/count library

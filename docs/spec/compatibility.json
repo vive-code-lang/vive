@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.132",
+  "edition": "0.1-draft.133",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 143,
+  "contract_revision": 144,
   "core_reviewed_commit": "48ee9ea173ce7321427f14081b182f074b37d02d",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -5426,6 +5426,25 @@
       },
       "checks": "11Source per Python mode/39adjacent normal/77units normal; actual normal CLIcheck/API/dependencycontext",
       "controls": "CRC16+2 exactreuse; canonical APIs/bytes/outputs, bothsides publicdefinedincomingBytes; original35packet unusedscalar-side refusal preserved; forecasts+informed diagnostics separate"
+    },
+    "standalone_size_build": {
+      "rule": "S-BUILD-001",
+      "guide": "surface/tests/build/size/README.md",
+      "corpus": "surface/tests/build/size/CASES.json",
+      "freeze": "76f8cdea9",
+      "status": "finite Linux behavior/artifact and mocked platform/publication checks pass",
+      "counts": {
+        "native": 9,
+        "mocked_methods_per_python_mode": 4,
+        "units_normal": 81
+      },
+      "local_artifact_bytes": {
+        "0": 22112,
+        "2": 17760,
+        "s": 16616
+      },
+      "companion_review": "C/link policy only; Core/source semantics/raw JSON/ABI/defaults unchanged",
+      "limits": "Input-specialized scalar observation executables only; Darwin actual/native CRC table/full deployment/cost unqualified"
     }
   }
 }

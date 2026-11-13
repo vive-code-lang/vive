@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.132 / contract 143.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.133 / contract 144.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 The [captured-root ordering composition](../tests/host-ordering/captured/README.md) additionally replays those
@@ -315,7 +315,22 @@ composition are finite evidence. First fixture/observer repairs remain retained;
 no new numeric default, count/capacity admission, native theorem, speed/size win or
 whole-agent minimum 2x result follows.
 
-<a id="s-numeric-002"></a>
+<a id="s-build-001"></a>
+**S-BUILD-001 - Opt-in standalone size build.** `build --opt s` selects `-Os`
+and dead stripping for the existing scalar, input-specialized Core observation
+executable. Linux uses function/data sections and the ELF garbage-collection
+linker flag; Darwin uses its dead-strip flag. Other size-build platforms refuse
+before tools run. Existing default `2` and explicit `0`/`2` commands remain
+unchanged. No LTO, stripping, static linking or unwind-policy change is implied.
+
+Size builds MUST preserve program outcomes, the raw Core observation protocol
+and executable publication. Compiler/linker failure MUST leave an existing
+target's bytes and permissions unchanged; unsupported flags MUST NOT silently
+downgrade. This adds no byte-input CLI host, native ABI or Source representation.
+Smaller artifacts are a goal, not a guarantee for every input or toolchain.
+[Independent size gate](../tests/build/size/README.md)
+
+<a id="s-numeric-004"></a>
 **S-NUMERIC-004 - Checked nonnegative shifts.** Scalar-0 admits `<<` and `>>`.
 The data and result share one resolved numeric domain. A nonliteral count MUST
 have its own determined numeric domain, independently of the data domain. Bool
@@ -354,6 +369,7 @@ resource capability. Both requested window routes share checked Core frames;
 independent checksum and scripted-refusal controls retain separate scopes.
 
 
+<a id="s-numeric-003"></a>
 **S-NUMERIC-003 - Eager nonnegative bitwise operations.** Scalar-0 admits binary
 `&`, `^` and `|` between values of the same nominal numeric domain. The result
 retains that domain and MUST pass its lower and upper guards. Operation literals
@@ -375,6 +391,7 @@ range-valued expression. Shifts follow S-NUMERIC-004; complement remains unsuppo
 JSON, count/capacity, default type or representation change is implied.
 [Independent bitwise gate](../tests/numeric/bitwise/README.md)
 
+<a id="s-numeric-002"></a>
 **S-NUMERIC-002 - Checked nonnegative division and remainder.** Scalar-0 admits
 `/` and `%` at multiplicative precedence for ordinary named nonnegative domains.
 Retain nominal operand unification/inference and reject Bool/views/mismatched
@@ -2615,7 +2632,7 @@ admitted wrong-physical-owner control. Existing Core operations, result transpor
 and review pins are unchanged. This is finite connector evidence, not native
 refinement, general resource coverage or a measured token reduction.
 
-<a id="s-module-005"></a>
+<a id="s-module-006"></a>
 **S-MODULE-006 - Bounded read-only byte libraries.** The normal Bytes/count
 profile admits a two-module client-to-library graph through one supplied checked
 Core provider. The client has exactly one import edge to an import-free library;
@@ -2650,6 +2667,7 @@ agent cost are separate gates; a passing runtime does not imply those tool gates
 No new lowerer, Core operation, ABI or numeric default is introduced.
 [Independent module gate](../tests/libraries/borrowed-bytes/modules/README.md)
 
+<a id="s-module-005"></a>
 **S-MODULE-005 - Opaque resource interfaces.** A module MAY publish
 `pub resource Name using finalizer;` when its defining module supplies an
 explicit checked S-LIBRARY-002 terminal binding. That binding MUST consume the
