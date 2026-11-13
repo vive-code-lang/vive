@@ -1,0 +1,53 @@
+{
+  "schema": "direct-word-values/1",
+  "classification": "manual preimplementation literals; unrun",
+  "domains": {
+    "Index": [
+      0,
+      18446744073709551615
+    ],
+    "Value": [
+      0,
+      255
+    ],
+    "Word": [
+      0,
+      18446744073709551615
+    ],
+    "Positive": [
+      1,
+      255
+    ],
+    "Tiny": [
+      0,
+      2
+    ]
+  },
+  "scope": "24 original literal histories. No new pointer/alias ABI, numerical performance or whole-agent evidence.",
+  "normal": [
+    {"id": "R01-unselected-wide", "entry": "small", "backing": [7, 256], "begin": 0, "end": 2, "inputs": [0], "expected": {"status": "ok", "words": [7], "native_output": 7}, "final_backing": [7, 256], "manual": "Only selected element is checked; input is not scanned."},
+    {"id": "R02-selected-wide", "entry": "small", "backing": [7, 256], "begin": 0, "end": 2, "inputs": [1], "expected": {"status": "trap", "words": [], "native_output": 987654321}, "final_backing": [7, 256], "manual": "Selected256 exceeds Value255."},
+    {"id": "R03-empty", "entry": "small", "backing": [], "begin": 0, "end": 0, "inputs": [0], "expected": {"status": "trap", "words": [], "native_output": 987654321}, "final_backing": [], "manual": "No element exists in an empty span."},
+    {"id": "R04-last", "entry": "small", "backing": [5, 9, 255], "begin": 0, "end": 3, "inputs": [2], "expected": {"status": "ok", "words": [255], "native_output": 255}, "final_backing": [5, 9, 255], "manual": "Last existing position is valid."},
+    {"id": "R05-absent", "entry": "small", "backing": [5, 9, 255], "begin": 0, "end": 3, "inputs": [3], "expected": {"status": "trap", "words": [], "native_output": 987654321}, "final_backing": [5, 9, 255], "manual": "Element count is not a valid position."},
+    {"id": "R06-host-origin", "entry": "small", "backing": [900, 7, 9, 800], "begin": 1, "end": 3, "inputs": [1], "expected": {"status": "ok", "words": [9], "native_output": 9}, "final_backing": [900, 7, 9, 800], "manual": "Span starts at backing position1; source index1 selects9."},
+    {"id": "R07-high-bit", "entry": "wide", "backing": [9223372036854775808], "begin": 0, "end": 1, "inputs": [0], "expected": {"status": "ok", "words": [9223372036854775808], "native_output": 9223372036854775808}, "final_backing": [9223372036854775808], "manual": "Full Word domain admits high-bit input."},
+    {"id": "R08-max-word", "entry": "wide", "backing": [18446744073709551615], "begin": 0, "end": 1, "inputs": [0], "expected": {"status": "ok", "words": [18446744073709551615], "native_output": 18446744073709551615}, "final_backing": [18446744073709551615], "manual": "Full Word domain admits maximal word."},
+    {"id": "R09-max-position", "entry": "wide", "backing": [7], "begin": 0, "end": 1, "inputs": [18446744073709551615], "expected": {"status": "trap", "words": [], "native_output": 987654321}, "final_backing": [7], "manual": "Maximal numeric position fails bounds without wrapping."},
+    {"id": "R10-literal-position", "entry": "literal", "backing": [4, 8], "begin": 0, "end": 2, "inputs": [], "expected": {"status": "ok", "words": [8], "native_output": 8}, "final_backing": [4, 8], "manual": "Direct literal1 selects second element; no inferred public index domain."},
+    {"id": "R11-positive-zero", "entry": "positive", "backing": [0], "begin": 0, "end": 1, "inputs": [0], "expected": {"status": "trap", "words": [], "native_output": 987654321}, "final_backing": [0], "manual": "Selected0 is outside Positive1..255."},
+    {"id": "R12-positive-one", "entry": "positive", "backing": [1], "begin": 0, "end": 1, "inputs": [0], "expected": {"status": "ok", "words": [1], "native_output": 1}, "final_backing": [1], "manual": "Positive lower endpoint is valid."},
+    {"id": "L01-element-count", "entry": "length", "backing": [1000, 2000, 3000], "begin": 0, "end": 3, "inputs": [], "expected": {"status": "ok", "words": [3], "native_output": 3}, "final_backing": [1000, 2000, 3000], "manual": "Element count3 is not byte count24."},
+    {"id": "L02-empty-count", "entry": "length", "backing": [], "begin": 0, "end": 0, "inputs": [], "expected": {"status": "ok", "words": [0], "native_output": 0}, "final_backing": [], "manual": "Empty span length is successful0."},
+    {"id": "L03-narrow-count", "entry": "tiny_length", "backing": [1, 2, 3], "begin": 0, "end": 3, "inputs": [], "expected": {"status": "trap", "words": [], "native_output": 987654321}, "final_backing": [1, 2, 3], "manual": "Length3 exceeds Tiny0..2."},
+    {"id": "L04-positive-empty", "entry": "positive_length", "backing": [], "begin": 0, "end": 0, "inputs": [], "expected": {"status": "trap", "words": [], "native_output": 987654321}, "final_backing": [], "manual": "Empty length0 fails Positive lower endpoint."},
+    {"id": "W01-relative-child", "entry": "window", "backing": [100, 7, 9, 200], "begin": 0, "end": 4, "inputs": [1, 3, 1], "expected": {"status": "ok", "words": [9], "native_output": 9}, "final_backing": [100, 7, 9, 200], "manual": "Helper receives[7,9]; its index1 selects9."},
+    {"id": "W02-child-bounds", "entry": "window", "backing": [100, 7, 9, 200], "begin": 0, "end": 4, "inputs": [1, 3, 2], "expected": {"status": "trap", "words": [], "native_output": 987654321}, "final_backing": [100, 7, 9, 200], "manual": "Helper index2 fails child bounds even though parent position exists."},
+    {"id": "W03-empty-length", "entry": "window_length", "backing": [7, 9], "begin": 0, "end": 2, "inputs": [2, 2], "expected": {"status": "ok", "words": [0], "native_output": 0}, "final_backing": [7, 9], "manual": "Valid empty child at end has length0."},
+    {"id": "W04-invalid-open", "entry": "window_length", "backing": [7, 9], "begin": 0, "end": 2, "inputs": [2, 3], "expected": {"status": "trap", "words": [], "native_output": 987654321}, "final_backing": [7, 9], "manual": "Child endpoint exceeds parent; helper not entered."},
+    {"id": "W05-parent-reuse", "entry": "parent_reuse", "backing": [4, 7, 9], "begin": 0, "end": 3, "inputs": [1, 3, 1], "expected": {"status": "ok", "words": [13], "native_output": 13}, "final_backing": [4, 7, 9], "manual": "Child index1 selects9; restored parent index0 selects4; sum13."},
+    {"id": "W06-nested-origin", "entry": "nested", "backing": [100, 1, 2, 3, 4, 200], "begin": 1, "end": 5, "inputs": [1, 4, 1, 3, 0], "expected": {"status": "ok", "words": [3], "native_output": 3}, "final_backing": [100, 1, 2, 3, 4, 200], "manual": "Host root[1,2,3,4], outer child[2,3,4], inner child[3,4], index0 selects3."},
+    {"id": "A01-post-read-trap", "entry": "sum_pair", "backing": [255, 1], "begin": 0, "end": 2, "inputs": [], "expected": {"status": "trap", "words": [], "native_output": 987654321}, "final_backing": [255, 1], "manual": "Both selected values fit Value; their sum256 traps."},
+    {"id": "A02-pair-success", "entry": "sum_pair", "backing": [7, 9], "begin": 0, "end": 2, "inputs": [], "expected": {"status": "ok", "words": [16], "native_output": 16}, "final_backing": [7, 9], "manual": "Two checked values add to16."}
+  ]
+}

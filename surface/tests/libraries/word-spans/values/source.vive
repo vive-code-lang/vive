@@ -1,0 +1,44 @@
+module direct_words;
+pub domain Index=0..18446744073709551615;
+pub domain Value=0..255;
+pub domain Word=0..18446744073709551615;
+pub domain Positive=1..255;
+pub domain Tiny=0..2;
+
+pub small(view input:Words,index:Index)->Value {
+  return Value(input[index]);
+}
+pub wide(view input:Words,index:Index)->Word {
+  return Word(input[index]);
+}
+pub literal(view input:Words)->Value {
+  return Value(input[1]);
+}
+pub positive(view input:Words,index:Index)->Positive {
+  return Positive(input[index]);
+}
+pub length(view input:Words)->Index {
+  return Index(input.len);
+}
+pub tiny_length(view input:Words)->Tiny {
+  return Tiny(input.len);
+}
+pub positive_length(view input:Words)->Positive {
+  return Positive(input.len);
+}
+pub window(view input:Words,first:Index,last:Index,index:Index)->Value {
+  return small(input[first..last],index);
+}
+pub window_length(view input:Words,first:Index,last:Index)->Index {
+  return length(input[first..last]);
+}
+pub parent_reuse(view input:Words,first:Index,last:Index,index:Index)->Value {
+  selected:=small(input[first..last],index);
+  return selected+Value(input[0]);
+}
+pub nested(view input:Words,first:Index,last:Index,inner_first:Index,inner_last:Index,index:Index)->Value {
+  return window(input[first..last],inner_first,inner_last,index);
+}
+pub sum_pair(view input:Words)->Value {
+  return Value(input[0])+Value(input[1]);
+}
