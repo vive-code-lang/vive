@@ -42,3 +42,7 @@ python3 scripts/artifacts.py restore storage-key-writer --from release
 packet=.research-cache/evidence/pattern-in-scope/storage-key-writer-20261113
 python3 -O "$packet/review_saved.py" "$packet"
 ```
+
+[Public Rust codec runtime](../../../../../benchmarks/results/2026-11-13-surface-storage-keys/README.md)
+compares the direct host adapter with stock Rust, Core, std.be and a one-call
+scratch-buffer control on resident and growing Vecs.

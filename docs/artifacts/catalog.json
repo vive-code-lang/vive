@@ -1894,5 +1894,16 @@
       "inventory": "docs/artifacts/inventories/full-word-count-linux.json",
       "restore_format": "evidence-cache-v1"
     }
+  ],
+  "surface-key-host-runtime": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "surface-key-host-runtime-20261113.tar.gz",
+      "bytes": 410006,
+      "directory": ".research-cache/evidence/pattern-in-scope/surface-key-host-runtime-20261113",
+      "inventory": "docs/artifacts/inventories/surface-key-host-runtime-20261113.json",
+      "restore_format": "evidence-cache-v1",
+      "source_revision": "1bc8b4982ecfc530e7686494617815999179fbd8"
+    }
   ]
 }
