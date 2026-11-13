@@ -90,3 +90,28 @@ python3 scripts/artifacts.py restore crc32-direct-darwin --from release
 root=.research-cache/evidence/pattern-in-scope/crc32-direct-darwin-20261113
 python3 -O "$root/review_saved.py" "$root"
 ```
+
+## Importing both named Core roots
+
+The ordinary single-entry Source CLI emitted `0-whole.vive` and `1-window.vive`
+with public Core names `bundle_entry_0` and `bundle_entry_1`. An `exports.vive`
+containing two import lines passed Core checking. The same two-entry
+`nativeC export-local` consumer then produced both workers in one C unit.
+It required neither a common authored CRC worker nor separate package linking.
+The ordinary grouped Source command had not yet admitted views at this revision.
+This run exercised the actual import layout through the named single-entry CLI.
+
+At `741a4a892`, each route passed all 16 original calls with full sentinel
+and backing comparisons. Apple Clang O3 kept exactly one 16,384-byte table,
+byte-identical to the standalone direct export. The linked inline library used
+1,196 instruction bytes and occupied 33,472 bytes. The shared request used
+1,300 instruction bytes and occupied 33,536 bytes. Both preserved the two
+public C symbols. The [imported-bundle packet](https://github.com/vive-code-lang/vive/releases/download/evidence-2026-11-05/crc32-imported-bundle-20261113.tar.gz)
+includes both Core bundles, the external forwarding signatures, and raw sections.
+
+```sh
+python3 scripts/artifacts.py restore crc32-imported-bundle crc32-direct-darwin --from release
+base=.research-cache/evidence/pattern-in-scope
+python3 -O "$base/crc32-imported-bundle-20261113/review_saved.py" \
+  "$base/crc32-imported-bundle-20261113" "$base/crc32-direct-darwin-20261113"
+```
