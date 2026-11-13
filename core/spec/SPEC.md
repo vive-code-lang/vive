@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.146 / contract 157.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.147 / contract 158.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 The [captured-root ordering composition](../../surface/tests/host-ordering/captured/README.md) additionally replays those
@@ -1852,6 +1852,12 @@ still reject. The unnamed `surface_export` output, source API and callable word
 transport remain unchanged. This uses existing Core visibility and admission,
 with no Core implementation change or extra foreign authority. See
 [Surface S-EXPORT-001](../../surface/spec/SPEC.md#s-export-001).
+Surface S-EXPORT-002 also batches provider-free normal readonly Bytes/Words
+entries under the existing named-root and per-entry ABI rules. The importing
+module remains ordinary source requiring Core admission. Existing export-local
+consumers can package it in one C translation unit; no Core source/ABI change,
+constant-sharing guarantee or native proof follows from Surface group emission.
+Mutable/host/provider/resource group admission remains excluded at Surface.
 
 Reachable `fp.sqrt` uses this floating-control admission. The native C emitter selects `sqrtf` for binary32 and `sqrt` for binary64. It reserves both names against trusted foreign providers when a standalone or grouped translation unit includes the floating runtime. The owning Rust-host profile refuses reachable square-root arithmetic. The borrowed Rust-values profile rejects these floating locals under its current admission rules. [Owning export control](examples/sqrt-owning.vive)
 

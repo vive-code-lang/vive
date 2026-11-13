@@ -1,5 +1,16 @@
 # Specification changes
 
+## Draft147, contract158 — normal readonly view export groups
+
+S-EXPORT-002 admits provider-free normal exact Bytes/view and Words/view graphs
+through the existing group command. Whole-graph mutable/host/resource/provider/
+operation exclusions, selector bounds, per-entry products and atomic freshness/
+completion rules stay intact. Top-level profile is the existing artifact protocol;
+each selected API keeps its own ABI profile. Scalar-only outputs are unchanged.
+Existing Core named roots, imports, word/view signatures and C packaging suffice;
+Core source, ABI, grammar and reviewed lock remain unchanged. Constant sharing
+and file-size improvements remain separately measured packaging properties.
+
 ## Draft146, contract157 — direct checked Bytes scalar projections
 
 S-LIBRARY-019 admits explicit guarded Byte(input[index])/Count(input.len) from

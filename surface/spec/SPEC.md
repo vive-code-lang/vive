@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.146 / contract 157.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.147 / contract 158.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 The [captured-root ordering composition](../tests/host-ordering/captured/README.md) additionally replays those
@@ -3120,7 +3120,8 @@ A selected API containing a word carrier uses `scalar-0-readonly-words` and
 records `view` access. An unrelated scalar selection retains `scalar-0` even
 when the complete check includes an unused Words declaration. Existing scalar
 and Bytes API contracts, fingerprints and raw/internal byte gates are unchanged.
-Standalone and pure grouped-export targets reject these span entries.
+Standalone execution/build targets reject these span entries. Normal readonly
+export groups MAY admit them under S-EXPORT-002; that does not execute Core admission.
 
 Private named-outcome prototypes MUST bind one exact nongeneric Core `span`
 input, retained on entry and both ordinary exits, with no returned loan origin.
@@ -3950,9 +3951,14 @@ does not add Surface syntax or establish native refinement.
 <a id="s-export-002"></a>
 **S-EXPORT-002 - Bounded pure export groups.** The development command
 `emit-core-exports FILE --entry NAME ... --output-dir DIR` checks one complete
-source graph and emits one to eight distinct public scalar/copyable entries.
-It accepts the existing inline/shared strategies and bounded pure modules.
-Core providers, owners, operation units and byte views are excluded initially.
+source graph and emits one to eight distinct public scalar/copyable entries,
+optionally with exact normal builtin Bytes/view or Words/view inputs. It accepts
+the existing inline/shared strategies and already admitted bounded modules.
+Every view parameter in the graph, including unused helpers, MUST have normal
+Source authority, exact builtin identity and explicit view access. Mutable,
+host/captured carriers, Core providers, owners and operation units remain excluded.
+Nominal domains named Bytes/Words stay scalar; raw/internal view experiments
+grant no group authority. Existing mixed-family refusals remain in force.
 By default each product uses the existing callable layout and `surface_export` Core entry;
 the command does not itself run Core admission or the native compiler.
 
@@ -3979,6 +3985,11 @@ An abrupt process exit may leave an incomplete directory without a completed
 manifest; that directory is not success and a later request refuses to overwrite
 it. These rules preserve the existing Core grammar/ABI and shared host contracts.
 See the [independent corpus and frozen gates](../tests/export-groups/PLAN.md).
+The [readonly extension](../tests/export-groups/views/CONTRACT.md) preserves exact
+ordinary per-entry Core/API/maps and existing scalar-only products. Its top-level
+`profile` remains the scalar-0 artifact protocol; each `api.profile` retains the
+entry's exact ABI profile. Core packaging, constant sharing and complete library
+size require separate admission and measurements; this command guarantees none.
 
 <a id="s-export-001"></a>
 **S-EXPORT-001 - Named callable modules.** `emit-core-export --export-name NAME`

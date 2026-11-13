@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.146",
+  "edition": "0.1-draft.147",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 157,
+  "contract_revision": 158,
   "core_reviewed_commit": "48ee9ea173ce7321427f14081b182f074b37d02d",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -5767,6 +5767,28 @@
       },
       "companion_review": "Existing byte loads/lengths, numeric operations and checked helper frames; public APIs unchanged, no Core source/ABI/review-lock change.",
       "limits": "No new numerical oracle, scripted-refusal parity, native theorem, performance/deployment or minimum whole-agent claim."
+    },
+    "readonly_export_groups": {
+      "rule": "S-EXPORT-002",
+      "contract": "surface/tests/export-groups/views/CONTRACT.md",
+      "corpus": "surface/tests/export-groups/views/CASES.json",
+      "api_contracts": "surface/tests/export-groups/views/APIS.json",
+      "freeze": "627380c30d75271dd9a15e39c6091a6769baf714",
+      "status": "implemented; 21 focused Source methods normal/-O and actual normal CLI/Core/Reference/native groups pass",
+      "scope": "Provider-free normal exact builtin readonly Bytes/Words; existing one-to-eight selector, named bundle, private helpers, per-entry APIs/maps and atomic source-bound publication.",
+      "companion_review": "Existing checked Core graphs, imports/named roots and word/view ABI; Core source, grammar, reviewed lock and runtime unchanged.",
+      "limits": "Mutable/host/providers/owners/operations stay excluded. Top-level profile remains artifact protocol, per-entry APIs carry ABI. No assumed data sharing, file-size/runtime or whole-agent gain.",
+      "counts": {
+        "manual_cases": 12,
+        "new_group_Reference": 28,
+        "new_group_native": 56,
+        "reused_CRC_Reference": 32,
+        "reused_CRC_native": 64,
+        "total_Reference": 60,
+        "total_native": 120,
+        "commands": 74
+      },
+      "guide": "surface/tests/export-groups/views/README.md"
     }
   }
 }

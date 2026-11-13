@@ -1,7 +1,7 @@
 # Checked exports, one request
 
 `emit-core-exports` checks one complete pure Surface source graph and emits up to
-eight public scalar/copyable entries. Each entry keeps the existing callable
+eight public scalar/copyable entries or normal readonly Bytes/Words entries. Each entry keeps the existing callable
 Core, API and source map. Inline and shared call strategies are supported.
 
 ```sh
@@ -14,8 +14,9 @@ core/.lake/build/bin/nativeC export /tmp/vive-exports/0-square.vive \
 
 Choose an output directory that does not exist. The Source command needs Python
 and Git; the later backend commands need the [built Core tools](../../../core/README.md).
-Core providers, owners, operation units and byte views are excluded from this
-first public slice. The internal byte experiment has its own evidence and grants.
+Core providers, owners, operation units, mutable and host carriers remain excluded.
+[Normal readonly groups](views/README.md) use exact builtin Bytes/view or
+Words/view authority; the internal byte experiment keeps its separate evidence.
 
 ## One library, several entries
 
