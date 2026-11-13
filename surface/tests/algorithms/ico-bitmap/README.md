@@ -46,3 +46,16 @@ failed during host I/O, before dispatch. In the mixed BMP/PNG/BMP input only
 the two BMP images entered the worker. This includes FFmpeg's existing
 first-stream bit-depth update for multi-image files. The study measures
 packet behavior; it has no execution-time measurements.
+
+The [Darwin observations](https://github.com/vive-code-lang/vive/releases/download/evidence-2026-11-05/ico-document-clients-darwin-20261113.tar.gz)
+retain complete packet bytes, dispatch counts, process exits, generated
+Core/C, and the initial harness failures. The first application replay could
+not import its sibling media module in a safe-path Python environment. The
+next run reached stock, then failed to compile the replacement demuxer
+without FFmpeg's private build flags. The corrected replay exited 0.
+
+```sh
+python3 scripts/artifacts.py restore ico-document-clients-darwin --from release
+packet=.research-cache/evidence/pattern-in-scope/ico-document-clients-darwin-20261113
+python3 -O "$packet/saved.py" "$packet"
+```

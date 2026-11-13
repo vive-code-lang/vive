@@ -95,3 +95,12 @@ python3 scripts/artifacts.py restore document-key-host-linux --from release
 python3 -O .research-cache/evidence/pattern-in-scope/document-key-host-linux-20261113/review_saved.py \
   .research-cache/evidence/pattern-in-scope/document-key-host-linux-20261113
 ```
+
+## Darwin arm64 replay
+
+At `5a5bf724a`, the ordinary document-key replay exited 0. Its 28 frozen
+histories passed 56 Reference and 112 Apple Clang O0/O3 observations. The
+two `host.py --document-index` runs on the pinned Rust 1.99.1 storage crate
+each exited 0 and passed all 26 tests. These reuse the Linux inputs. The
+[combined Darwin packet](../../ico-bitmap/README.md) includes the process
+exits and per-binary Cargo results.
