@@ -59,8 +59,29 @@ standalone process and ordinary discovery have separate instrumentation scopes.
 .venv/bin/python -B -m unittest surface.tests.component.test_custody_capsule
 ```
 
-Next qualify real FileStore publication/reopen and injected post-replace fsync
-uncertainty at a committed source, then the complete inspection-to-capsule route.
+## Real disk publication and reopen
+
+At `4efadf715`, the [disk receiver](disk.py) ran on Linux x86-64 overlayfs
+with Python 3.12.3. Normal and optimized Python each exited 0. For all three
+sealed fixtures, publication returned the exact expected focus. After closing
+the writer, a fresh FileStore opened the snapshot and retrieved the original
+wire and capsule byte for byte.
+
+A fourth case injected `EIO` into the directory fsync after observing that the
+snapshot inode had been replaced. Publication raised `durability-unconfirmed`
+and preserved errno 5. A fresh handle could read both exact companions. A
+reopen establishes visibility on this host; power-loss survival remains untested.
+
+```sh
+python3 -I -S -B surface/tests/context/custody-capsule/disk.py
+python3 -I -S -B -O surface/tests/context/custody-capsule/disk.py
+python3 scripts/artifacts.py restore inspection-capsule-disk-linux --from release
+python3 -O .research-cache/evidence/pattern-in-scope/inspection-capsule-disk-linux-20261113/saved.py
+```
+
+The [saved runs](https://github.com/vive-code-lang/vive/releases/download/evidence-2026-11-05/inspection-capsule-disk-linux-20261113.tar.gz)
+use the independently authored historical values. The next step is to exercise
+the same publication and retrieval with the output of an actual inspection.
 Public command/schema/basis, portable installation and failure-inclusive agent
 cost gates remain open. Both language specs keep their current public meanings;
 the private codec changes no Source grammar, Core ABI or writer `--expect`.

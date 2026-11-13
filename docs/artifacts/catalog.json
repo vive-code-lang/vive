@@ -2073,5 +2073,16 @@
       "restore_format": "evidence-cache-v1",
       "source_revision": "3596bf32dd1c405f17c3fa018c0e29aee06991ff"
     }
+  ],
+  "inspection-capsule-disk-linux": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "inspection-capsule-disk-linux-20261113.tar.gz",
+      "bytes": 10855,
+      "directory": ".research-cache/evidence/pattern-in-scope/inspection-capsule-disk-linux-20261113",
+      "inventory": "docs/artifacts/inventories/inspection-capsule-disk-linux-20261113.json",
+      "restore_format": "evidence-cache-v1",
+      "source_revision": "4efadf715cb04b1e19ed6b4c27a55bf2a1798abf"
+    }
   ]
 }
