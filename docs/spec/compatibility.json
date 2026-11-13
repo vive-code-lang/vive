@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.142",
+  "edition": "0.1-draft.143",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 153,
+  "contract_revision": 154,
   "core_reviewed_commit": "48ee9ea173ce7321427f14081b182f074b37d02d",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -5625,6 +5625,27 @@
         "source_native": 48,
         "new_numerical_holdouts": 0,
         "new_Core_baseline_runs": 0
+      }
+    },
+    "whole_word_forwarding": {
+      "rule": "S-MODULE-008",
+      "contract": "surface/tests/libraries/word-spans/forwarding/CONTRACT.md",
+      "corpus": "surface/tests/libraries/word-spans/forwarding/CASES.json",
+      "api_contracts": "surface/tests/libraries/word-spans/forwarding/APIS.json",
+      "refusals": "surface/tests/libraries/word-spans/forwarding/REFUSALS.json",
+      "guide": "surface/tests/libraries/word-spans/forwarding/README.md",
+      "freeze": "30c4e245e inputs /3d1d9285d bodies /cd88864ad actors /db12daa1a path alignment",
+      "status": "implemented; final post-compatibility runtime24/48,9Source methods normal/-O,72adjacent81unit and paired specs pass; normal tools separate",
+      "scope": "Exactly two window-free normal modules, unbound Words/view root, direct public defined target, exact literals/order/contracts; alias/explicit \u00d7inline/shared comparisons over projected reused tapes.",
+      "companion_review": "Existing typed span/word calls and scalar guards; no Core source, grammar, ABI or reviewed-lock change.",
+      "limits": "Original empty/self alias bypasses repaired; initial wrong-SHA zero-command run and interrupted pre-repair run preserved; no new Core baseline/numerical holdouts/Fault/native theorem/whole-agent claim.",
+      "counts": {
+        "reference": 24,
+        "native": 48,
+        "unique_reused_rows": 3,
+        "projected_tapes": 6,
+        "new_Core_baseline_runs": 0,
+        "new_numerical_holdouts": 0
       }
     }
   }

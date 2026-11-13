@@ -6,7 +6,7 @@ when present, and `active_work` in [PROGRESS.json](PROGRESS.json). Preserve peer
 coordinate overlapping Core work. Completed history is retained in Git and the
 [history index](history/README.md), rather than repeated as stale next steps here.
 
-## Next implementation — whole-root Words forwarding
+## Current implementation — whole-root Words forwarding
 
 #373 module evidence is retained:530 exact release members and optimized saved
 inspection pass. Implementationf3b830505 and normal toolsa527e35e7 remain the
@@ -15,7 +15,15 @@ qualified checkpoint; pairedD142/C153. #374 contract388facc09 and input freeze
 functions, exact literal bindings/order and an unbound root. Exactly two modules,
 no windows anywhere; keep window-forwarding refusal unchanged. Root authors
 Source/explicit/negative bodies after the independent freeze, then compiler.
-All #374 target execution is unrun; no pause or runtime guard is active.
+Final post-compatibility alias/explicit ×inline/shared passes24 Reference/48native
+over6projected tapes/3old rows.9Source methods pass normal/-O (original8/75diagnostics
+plus separate scalar compatibility pair),
+72adjacent and81unit pass normally.48final executables retired757024logicalbytes.
+Two original empty/self alias-map bypasses were repaired; first3failures also
+include a corrected shared-Node test mutation. The stopped19Ref/37native prefix
+and wrong-SHA zero-command attempt remain separate. Final provenance is1f10885b5
+plus captured4-file compiler change. No pause or runtime guard remains. Next
+generate/check pairedD143/C154, commit/push implementation, then tools/evidence.
 
 ## Completed module checkpoint
 

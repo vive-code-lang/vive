@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html" aria-current="page">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li><a href="#reading-this-specification">Reading this specification</a></li><li><a href="#implemented-scalar-development-profile">Implemented scalar development profile</a></li><li><a href="#a-complete-source-example">A complete source example</a></li><li><a href="#source-text-and-grammar">Source text and grammar</a></li><li><a href="#values-domains-and-representation">Values, domains and representation</a></li><li><a href="#bindings-expressions-and-control-flow">Bindings, expressions and control flow</a></li><li><a href="#functions-outcomes-and-failure">Functions, outcomes and failure</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#access-dependencies-and-validity">Access, dependencies and validity</a></li><li><a href="#records-sums-and-generic-code">Records, sums and generic code</a></li><li><a href="#tasks-observations-and-results">Tasks, observations and results</a></li><li><a href="#cancellation-and-quiescence">Cancellation and quiescence</a></li><li><a href="#communication-and-synchronization">Communication and synchronization</a></li><li><a href="#libraries-and-resource-protocols">Libraries and resource protocols</a></li><li><a href="#modules-effects-and-interfaces">Modules, effects and interfaces</a></li><li><a href="#host-data-and-foreign-calls">Host data and foreign calls</a></li><li><a href="#traversal-and-parallel-work">Traversal and parallel work</a></li><li><a href="#elaboration-and-admission">Elaboration and admission</a></li><li><a href="#optimization-and-observable-behavior">Optimization and observable behavior</a></li><li><a href="#deployment-and-implementation-limits">Deployment and implementation limits</a></li><li><a href="#diagnostics-and-tooling">Diagnostics and tooling</a></li><li><a href="#compilation-budgets-and-agent-cost">Compilation budgets and agent cost</a></li><li><a href="#compatibility-and-editions">Compatibility and editions</a></li><li><a href="#resource-coverage-appendix">Resource coverage appendix</a></li><li><a href="#recovered-feature-coverage-appendix">Recovered-feature coverage appendix</a></li><li><a href="#conformance-and-open-boundaries">Conformance and open boundaries</a></li></ol>
 <div class="rail-bottom"><a href="SPEC.md" download>Markdown source</a><a href="../../core/spec/SPEC.html">Companion Core spec</a><a href="../../docs/spec/README.md">Maintenance and checks</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.142 / contract 153<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/48ee9ea173ce7321427f14081b182f074b37d02d">48ee9ea</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.143 / contract 154<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/48ee9ea173ce7321427f14081b182f074b37d02d">48ee9ea</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>The <a href="../tests/host-ordering/captured/README.md">captured-root ordering composition</a> additionally replays those
 same36 stable histories using explicit leading captures:180 Reference/360 safe
 native observations. Public API is unchanged; eager root selection differs from
@@ -2134,7 +2134,8 @@ admits forwarding in the exact mutable two-module graph, including without count
 loops. There, derive the actual target's view or edit mode only for its builtin
 Bytes formal. A type's spelling alone MUST NOT grant a capability. Scalar literal
 bindings, canonical nominal contracts, formal order and result checks remain.
-A literal cannot supply a root; owner/take/host/Words access is not inferred.</p>
+A literal cannot supply a root; owner/take/host access is not inferred.
+Words access requires the separate bounded S-MODULE-008 contract.</p>
 <p>The original preflight MUST derive eligibility from the actual public defined
 target in complete current module/alias/public facts, without inventing a
 placeholder signature or cached approval. Reconstruct and recheck complete
@@ -2286,6 +2287,37 @@ ABI, numerical default or public descriptor value is introduced.</p>
 reuses the earlier reborrow histories and Core baseline. New client execution,
 Source-only readonly variants, dependency/edit freshness and complete agent costs
 remain separate gates. Neither code reuse nor shorter setup proves a cost win.</p>
+<p><a id="s-module-008"></a>
+<strong>S-MODULE-008 - Whole-root readonly word aliases.</strong> Existing static syntax MAY
+select one direct public defined Source target with exactly one incoming builtin
+Words/view root, for example <code>pub at_one = lib.read_helper(index:1);</code>. The root
+MUST remain unbound. Inherit each remaining formal's name, order and canonical
+contract, including the target's readonly root mode. Check numeric/Bool literal
+bindings against existing scalar contracts; these kinds are not interchangeable.
+Nominal domains named Words retain scalar behavior. An unrelated scalar alias
+with an unused Words helper retains its existing scalar API and admission.
+Prototype, forwarding-chain
+and operation targets supply no authority. Provider-free targets remain eligible.</p>
+<p>Require exactly two normal modules with one client alias edge and an import-free
+library. Check complete original module/public/function/import facts before
+linking and reconstruct current Linked partitions even without count or window
+syntax. Missing or self-target alias maps cannot bypass validation by making a
+selector unresolved. Public membership comes from the lexical group, independently
+of post-link fn.public. Retained forwarding metadata MUST still select the current
+public defined target and its exact unbound root. A synthesized body alone is not
+approval: recheck inferred contracts/order, target and every generated argument
+against that declaration. These facts do not authenticate arbitrary invented ASTs
+or source omitted from them; normal graph construction remains trusted.</p>
+<p>The complete graph MUST contain no windows, including unused bodies. Keep
+S-LIBRARY-017's window-forwarding refusal until separately extended. Extra edges,
+count loops, mixed Bytes/host/resources and stored/escaping views receive no new
+admission. Existing scalar/Bytes forwarding and explicit whole-root wrappers stay
+unchanged. The derived body uses ordinary checked calls and existing word/span
+transport, including a root after scalar inputs; no Core operation or ABI changes.
+The <a href="../tests/libraries/word-spans/forwarding/README.md">alias comparison</a> keeps
+alias/explicit and requested-emission comparisons of reused projected tapes
+distinct from numerical holdouts or a new Core baseline. No Fault/native theorem,
+performance, deployment-size or whole-agent efficiency result follows.</p>
 <p><a id="s-module-005"></a>
 <strong>S-MODULE-005 - Opaque resource interfaces.</strong> A module MAY publish
 <code>pub resource Name using finalizer;</code> when its defining module supplies an

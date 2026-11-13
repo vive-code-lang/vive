@@ -88,8 +88,10 @@ class Checked:
         word_window_token = next((node.token for fn in functions.values()
             if 'Words' in fn.annotations.values() for node in nodes(fn.body)
             if node.kind == 'byte_window'), None)
+        word_forward_token = next((fn.token for fn in functions.values()
+            if fn.forwarding is not None and 'Words' in fn.annotations.values()), None)
         groups = groups_for_parser(module, domains, functions, parser,
-            required_token=taking[0].token if taking else record_token or mutable_token or word_window_token)
+            required_token=taking[0].token if taking else record_token or mutable_token or word_window_token or word_forward_token)
         if taking:
             for group in groups:
                 if group.public is None:

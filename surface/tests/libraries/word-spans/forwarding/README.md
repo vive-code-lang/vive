@@ -1,0 +1,50 @@
+# Whole-root readonly Words aliases
+
+Use the existing static syntax to bind scalar configuration while retaining the
+exact readonly root contract:
+
+```vive
+module word_forward_client;
+import word_forward_library as lib;
+pub at_one = lib.read_helper(index:1);
+```
+
+The selected API equals the explicit `at_one(view words:Words)->lib.Read`
+wrapper. Target order and canonical types stay intact, including scalar inputs
+before the Words root. Numeric/Bool bindings retain their exact contracts; the
+root remains unbound. Seven independent APIs compare aliases with explicit,
+provider-free and nominal scalar controls. Nominal domains named Words stay scalar.
+
+Exactly two normal modules participate through one client import edge. The target
+must be public and ordinarily defined. Current original/Linked facts revalidate
+the target, readonly mode, parameter order, canonical contracts and generated
+arguments; a synthesized body alone grants no authority. Windows anywhere in the
+graph remain excluded, as do chains, prototypes, operations, mixed profiles and
+extra edges. Existing window-forwarding refusals and scalar/Bytes paths remain.
+
+| Final comparison | Reference | Native O0/O3 |
+| --- | ---: | ---: |
+| Alias/explicit × requested inline/shared | 24 | 48 |
+
+These are six projected tapes from three existing helper rows. Original backing,
+origins and results stay unchanged; only independently declared bound/public
+inputs differ. They are neither new numerical holdouts nor a new Core baseline.
+Actual checked Core and exact C headers cover root ordering. The test observer
+inserts the span at its independently specified public input position.
+
+Nine Source methods pass normal/-O: the original eight retain 75 recorded
+diagnostics per mode, plus one separately frozen scalar compatibility pair;
+twenty-six original authority controls remain separate from one post-model
+coherent-empty-map control. Seventy-two adjacent methods and 81 units pass normally.
+The [first-failure record](DIAGNOSTICS.md) preserves two repaired authority gaps,
+one corrected shared-Node test mutation, the zero-command guard stop and the
+interrupted pre-repair prefix. The final run holds `1f10885b5` plus its captured
+four-file compiler change, including the new module; no clean-commit claim.
+All 48 final executables were retired: 757,024 logical bytes. No Rust outputs;
+shared active Lean caches remain. Paired draft143 / contract154 passes generation and static checks. The separate scalar
+compatibility control matches isolated pre-feature admission and its manual API.
+
+Core lowering, word/span ABI and reviewed lock are unchanged. Ordinary alias
+selection adds no general lifetime/Fault/native theorem, deployment-size,
+performance or whole-agent efficiency result. Normal tool/edit histories and
+durable evidence remain separate checkpoints.

@@ -67,12 +67,12 @@ def preflight_word_windows(groups):
     _word_window_modules(groups, window.token)
 
 
-def _word_window_modules(groups, token):
+def _word_module_authority(groups, token, message):
     from .count_iteration import _annotations, _carrier, _has
 
     def require(value):
         if not value:
-            fail('S_VIEW', 'Words windows require complete two-module explicit-wrapper authority', token)
+            fail('S_VIEW', message, token)
 
     require(len(groups) == 2)
     require(all(type(group.module) is str and group.module and
@@ -96,6 +96,19 @@ def _word_window_modules(groups, token):
         require(not any(_carrier(kind, group.declared, ('Bytes',)) or
                         _has(kind, lambda ty: isinstance(ty, HostType))
                         for kind in _annotations(group)))
+    clients = [group for group in groups if group.aliases]
+    require(len(clients) == 1 and len(clients[0].aliases) == 1)
+
+
+def _word_window_modules(groups, token):
+    message = 'Words windows require complete two-module explicit-wrapper authority'
+    _word_module_authority(groups, token, message)
+
+    def require(value):
+        if not value:
+            fail('S_VIEW', message, token)
+
+    for group in groups:
         public_views = []
         for name, fn in group.functions.items():
             require(fn.forwarding is None and getattr(fn, 'lexical', None) is None)
@@ -105,8 +118,6 @@ def _word_window_modules(groups, token):
                 require(fn.body is not None and len(roots) == 1 and fn.modes.get(roots[0]) == 'view')
                 public_views.append(name)
         require(public_views)
-    clients = [group for group in groups if group.aliases]
-    require(len(clients) == 1 and len(clients[0].aliases) == 1)
 
 
 def prepare_word_spans(checked, parser, groups):
@@ -115,6 +126,10 @@ def prepare_word_spans(checked, parser, groups):
     checked.has_word_spans = 'span' in kinds
     if not checked.has_word_spans:
         return
+    if any(fn.forwarding is not None and any(is_word_span_type(checked, kind)
+           for kind in fn.annotations.values()) for fn in checked.functions.values()):
+        from .word_forwarding import preflight_word_forwarding
+        preflight_word_forwarding(groups)
     preflight_word_windows(groups)
     token = next(param for fn in checked.functions.values() for param, _ in fn.params
                  if is_word_span_type(checked, fn.annotations.get(param.text)))

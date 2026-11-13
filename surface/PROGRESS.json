@@ -2,7 +2,7 @@
   "schema_version": 2,
   "layer": "Surface",
   "owner": "Shahzad team",
-  "phase": "s2-word-library-composition",
+  "phase": "s2-whole-word-forwarding",
   "implementation_status": "scalar-0-development-subset",
   "implemented_surface_features": [
     "bounded nonnegative nominal domains and Bool",
@@ -233,8 +233,8 @@
     "new_evidence_scope": "Finite standalone and callable scalar reference/native conformance; no new theorem, agent-token or deployment-win claim"
   },
   "specifications": {
-    "edition": "0.1-draft.142",
-    "contract_revision": 153,
+    "edition": "0.1-draft.143",
+    "contract_revision": 154,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
@@ -578,8 +578,8 @@
     "continue_after_checkpoint": true,
     "paths": [
       "surface/compiler/",
-      "surface/tests/libraries/word-spans/helpers/",
-      "surface/tests/component/",
+      "surface/tests/libraries/word-spans/forwarding/",
+      "surface/tests/component/test_word_span_forwarding.py",
       "surface/spec/",
       "core/spec/",
       "docs/spec/",
@@ -606,11 +606,11 @@
       "Broader resource/concurrency/host/native and complete deployment guarantees remain separate gates.",
       "Normal public promotion must use owned Git per-body/interface observations, preserving exact-byte association and selected Git/runtime trust; no custom normal identity algorithm."
     ],
-    "status": "Word windows/helpers/modules fully retained; whole-root Words forwarding inputs frozen",
+    "status": "Whole-root aliases pass final runtime,9Source methods and pairedD143/C154; ready to publish",
     "published_checkpoint": "f3b8305052ae1a273e4941077028b6c83db3aa6d",
     "summary": "Readonly helper frames preserve nested windows, argument order, parent reuse and copyable output widths without new Core operations.",
     "next_design": "surface/PLAN.md",
-    "next": "Author #374 alias/explicit/provider-free/nominal bodies and negative actors from frozen inputs, then implement guarded whole-root forwarding.",
+    "next": "Commit/push alias implementation with specs/tests, then qualify normal static context/explicit editing and durable evidence.",
     "qualified_code_checkpoint": "f3b830505",
     "public_inspection_signature_context": {
       "command": "./surface/vive edit inspect FILE --entry NAME --core-library PROVIDER --context",
@@ -1805,8 +1805,24 @@
       "issue": 374,
       "contract": "388facc09",
       "input_freeze": "30c4e245e",
-      "status": "independent alias/signature/API/reuse/refusal policy frozen; Source algorithms and compiler unimplemented",
-      "limits": "Exactly two normal modules; no windows anywhere, root unbound, direct public defined target; existing window-forwarding refusal unchanged."
+      "status": "Final1f10885b5+4files24Reference/48native;9Source methods normal/-O;72adjacent81unit normal;pairedD143/C154 pass",
+      "limits": "Exactly two normal modules; no windows anywhere, root unbound, direct public defined target; existing window-forwarding refusal unchanged.",
+      "source_bodies": "3d1d9285d",
+      "refusal_transport": "cd88864ad",
+      "path_alignment": "db12daa1a",
+      "counts": {
+        "reference": 24,
+        "native": 48,
+        "projected_tapes": 6,
+        "unique_reused_rows": 3
+      },
+      "cleanup": {
+        "final_executables_retired": 48,
+        "final_logical_bytes": 757024
+      },
+      "failures": "zero-command wrong-SHA first invocation; pre-repair19Ref/37native interrupted130; two genuine original alias-map bypasses repaired, one shared-Node test mutation corrected; original/additive controls separated",
+      "compatibility": "Additive scalar alias/explicit pair with unused Words helper and exact manual API; isolated pre-featuref3 frontend admits it. Not part of original7APIs or8/75diagnostic cohort.",
+      "qualified_runtime_base": "1f10885b5 plus captured4-file compiler change"
     }
   },
   "history": {

@@ -220,6 +220,8 @@ class Graph:
         groups = tuple(parsed_group(module.functions, module.domains, module.parser, module=module.name,
                             aliases=tuple((alias, child.name) for alias, child in module.imports.items()))
                           for module in self.modules.values())
+        from .word_forwarding import preflight_word_forwarding
+        preflight_word_forwarding(groups)
         from .readonly_views import preflight_word_windows
         preflight_word_windows(groups)
         from .byte_calls import preflight as preflight_bytes
@@ -543,6 +545,10 @@ class Graph:
             declaration = fn.forwarding
             target_name = member(module, declaration.target.text, declaration.target, 'function')
             target = resolve(target_name)
+            word_roots = [param for param, kind in target.annotations.items() if kind == 'Words']
+            if word_roots and (target.body is None or target.forwarding is not None or
+                               getattr(target, 'lexical', None) is not None):
+                fail('S_FORWARD', 'Words forwarding requires a direct defined Source target', declaration.target)
             mutable_bytes = any(function.annotations.get(param.text) == 'Bytes' and
                                 function.modes.get(param.text) == 'edit'
                                 for function in functions.values() for param, _ in function.params)
@@ -564,7 +570,7 @@ class Graph:
             for formal,_ in target.params:
                 if formal.text in bound:
                     kind = target.annotations[formal.text]
-                    if kind == 'Bytes' or isinstance(kind, OutcomeType) or kind in sums:
+                    if kind in ('Bytes', 'Words') or isinstance(kind, OutcomeType) or kind in sums:
                         fail('S_FORWARD', 'forwarding literals require scalar parameter contracts', bound[formal.text].token)
                     args.append(bound[formal.text])
                 else:
@@ -572,6 +578,11 @@ class Graph:
                     kind = target.annotations[formal.text]
                     fn.params.append((token, replace(token, text=str(kind))))
                     fn.annotations[formal.text] = kind
+                    if kind == 'Words':
+                        if (self.source_profile is not SourceProfile.READONLY_BYTES or
+                                target.modes.get(formal.text) != 'view'):
+                            fail('S_VIEW', 'Words forwarding requires an exact readonly access contract', token)
+                        fn.modes[formal.text] = 'view'
                     if kind == 'Bytes':
                         mode = target.modes.get(formal.text)
                         if (self.source_profile is not SourceProfile.READONLY_BYTES or

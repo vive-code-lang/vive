@@ -763,3 +763,12 @@ and exact provider names use existing bindings. No provider/helper lowering,
 Core operation, ABI, grammar or reviewed lock changes. The module gate explicitly
 reuses earlier numerical histories/Core baselines; new integration observations
 are not new holdouts or native/Fault theorems.
+
+S-MODULE-008 derives whole-root readonly Words aliases from direct public defined
+Source targets, preserving exact target order/contracts and an unbound root.
+Original/current Linked target authority and generated arguments are rechecked;
+unrelated scalar aliases retain their existing path. Calls use existing typed
+span/word transport, including scalar inputs before the span. No Core operation,
+ABI, grammar or reviewed-lock change. Window forwarding remains excluded. The
+[alias gate](tests/libraries/word-spans/forwarding/README.md) separates projected
+reused tapes, pre-repair/compatibility runs and final qualification.

@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.142 / contract 153.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.143 / contract 154.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 The [captured-root ordering composition](../tests/host-ordering/captured/README.md) additionally replays those
@@ -2550,7 +2550,8 @@ admits forwarding in the exact mutable two-module graph, including without count
 loops. There, derive the actual target's view or edit mode only for its builtin
 Bytes formal. A type's spelling alone MUST NOT grant a capability. Scalar literal
 bindings, canonical nominal contracts, formal order and result checks remain.
-A literal cannot supply a root; owner/take/host/Words access is not inferred.
+A literal cannot supply a root; owner/take/host access is not inferred.
+Words access requires the separate bounded S-MODULE-008 contract.
 
 The original preflight MUST derive eligibility from the actual public defined
 target in complete current module/alias/public facts, without inventing a
@@ -2723,6 +2724,40 @@ The [module study](../tests/libraries/mutable-byte-modules/README.md) explicitly
 reuses the earlier reborrow histories and Core baseline. New client execution,
 Source-only readonly variants, dependency/edit freshness and complete agent costs
 remain separate gates. Neither code reuse nor shorter setup proves a cost win.
+
+<a id="s-module-008"></a>
+**S-MODULE-008 - Whole-root readonly word aliases.** Existing static syntax MAY
+select one direct public defined Source target with exactly one incoming builtin
+Words/view root, for example `pub at_one = lib.read_helper(index:1);`. The root
+MUST remain unbound. Inherit each remaining formal's name, order and canonical
+contract, including the target's readonly root mode. Check numeric/Bool literal
+bindings against existing scalar contracts; these kinds are not interchangeable.
+Nominal domains named Words retain scalar behavior. An unrelated scalar alias
+with an unused Words helper retains its existing scalar API and admission.
+Prototype, forwarding-chain
+and operation targets supply no authority. Provider-free targets remain eligible.
+
+Require exactly two normal modules with one client alias edge and an import-free
+library. Check complete original module/public/function/import facts before
+linking and reconstruct current Linked partitions even without count or window
+syntax. Missing or self-target alias maps cannot bypass validation by making a
+selector unresolved. Public membership comes from the lexical group, independently
+of post-link fn.public. Retained forwarding metadata MUST still select the current
+public defined target and its exact unbound root. A synthesized body alone is not
+approval: recheck inferred contracts/order, target and every generated argument
+against that declaration. These facts do not authenticate arbitrary invented ASTs
+or source omitted from them; normal graph construction remains trusted.
+
+The complete graph MUST contain no windows, including unused bodies. Keep
+S-LIBRARY-017's window-forwarding refusal until separately extended. Extra edges,
+count loops, mixed Bytes/host/resources and stored/escaping views receive no new
+admission. Existing scalar/Bytes forwarding and explicit whole-root wrappers stay
+unchanged. The derived body uses ordinary checked calls and existing word/span
+transport, including a root after scalar inputs; no Core operation or ABI changes.
+The [alias comparison](../tests/libraries/word-spans/forwarding/README.md) keeps
+alias/explicit and requested-emission comparisons of reused projected tapes
+distinct from numerical holdouts or a new Core baseline. No Fault/native theorem,
+performance, deployment-size or whole-agent efficiency result follows.
 
 <a id="s-module-005"></a>
 **S-MODULE-005 - Opaque resource interfaces.** A module MAY publish

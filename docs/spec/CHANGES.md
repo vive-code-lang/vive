@@ -1,5 +1,20 @@
 # Specification changes
 
+## Draft143, contract154 — whole-root Words aliases
+
+S-MODULE-008 derives static aliases from direct public defined Words/view targets
+in a window-free two-module graph. Root binding is forbidden; unbound contracts,
+mode and order are exact. Original/current Linked authority and the generated
+call are rechecked even without count/window syntax. Independent tests exposed
+and fixed missing/self-alias early-return bypasses; the partial run and the
+separate test-mutation correction remain retained. A separate additive control
+checks an existing scalar alias with an unused Words helper against isolated
+pre-feature admission; reconstructed checks are scoped to actual Words aliases.
+Scalar/Bytes behavior and
+window-forwarding refusals remain. Core uses existing span/word calls, with no
+source, grammar, ABI or reviewed-lock change. Reused projected tapes are not new
+numerical holdouts/Core baselines or whole-agent/native-theorem evidence.
+
 ## Draft142, contract153 — bounded Words window libraries
 
 S-LIBRARY-017 adds exactly two normal explicit-wrapper modules with actual public
