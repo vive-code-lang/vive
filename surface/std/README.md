@@ -6,6 +6,7 @@ module visibility, capabilities and Core lowering as application code.
 | Module | Public contracts | Operations |
 | --- | --- | --- |
 | [std.bytes](bytes.vive) | `Count`, `Byte`, explicit `edit Bytes` | `fill`, `reverse` |
+| [std.le](le.vive) | `Width`, `Word`, `Error`, explicit view/edit Bytes | Little-endian `read`, `write` |
 | [std.be](be.vive) | `Width`, `Word`, `Error`, explicit view/edit Bytes | Big-endian `read`, `write` |
 
 `fill` replaces every selected byte and returns the selected length. `reverse`
@@ -51,3 +52,10 @@ windows. Short input/output is ordinary Err(0); a value that cannot fit is
 Err(1), with short taking precedence. Neither refusal writes. Invalid widths
 or caller windows trap separately. [Field and real consumer qualification](../tests/stdlib/be/README.md)
 keeps DefraDB storage policy and FFmpeg FORM policy with their clients.
+
+`std.le` supplies the same explicit field/error policy in little-endian order.
+Its domains retain their own nominal identities; equal bounds do not silently
+convert std.le values to std.be values. Vendor `std/le.vive` beside your client
+and use existing checked windows for offset fields.
+[Little-endian qualification](../tests/stdlib/le/README.md) retains the separate
+literal, boundary and big-endian distinction histories.
