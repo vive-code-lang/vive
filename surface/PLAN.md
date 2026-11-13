@@ -4,30 +4,31 @@ This is the active Surface plan consolidated from the original brief, later owne
 
 ## Current checkpoint and immediate priority
 
-[Ordinary std.search](tests/stdlib/search/README.md) (#395) now packages the
-delivered overflow-safe policy with nominal lower/upper/bounds APIs and reusable
-readonly windows. Implementation `0f07c72da`, freeze `0db93fa4d`. First actual
-run passes 57 commands, 112 Reference / 224 native observations; sixteen original
-literals and their scalar projections are explicitly reused, eight manual window
-histories are new. Four independent C consumer controls pass; all sixteen owned
-libraries are retired. Sortedness remains a caller precondition. No new compiler,
-Core operation, ABI, native/sortedness theorem, speed or whole-agent claim.
+[Standalone record/byte values](tests/records/byte-roots/README.md) (#396) now
+compose at `52ac124cb`, frozen `5a5bf724a`. The first 24-case gate passes
+48 Reference / 96 native observations in 133 commands, including two expected
+native record refusals. Sixty-one focused methods pass normal/-O, plus 81 units.
+All 32 executables retired. Paired D152/C163 changes no Core operation/source/ABI.
+Source-only snapshots do not carry a byte loan or owning resource. Modules,
+providers, borrowed fields, host/Words and automatic cleanup stay outside this
+extension. Retain original failures/adoptions and the actual packet; continue
+bounded composition and complete source-cost controls at stable checkpoints.
 
-[Readonly word-window DAGs](tests/libraries/word-spans/module-dag/README.md) (#394),
-[byte module graphs](tests/libraries/byte-module-dag/README.md) (#392),
-[shared dependency edits](tests/libraries/byte-module-dag/tools/README.md), std.le
-(#393), std.be (#390) and full-word counts (#389) are delivered and retained.
-[Document keys](tests/algorithms/storage-uvarint/document-index/README.md) (#391)
-pass ordinary standalone and actual stock/Core/inline/shared Linux Rust routes.
-Do not recreate these bounded prerequisites or combine repeated route histories.
+[std.search](tests/stdlib/search/README.md) (#395), readonly word-window DAGs
+(#394), byte DAGs/public edits (#392), std.le (#393), std.be (#390) and full-word
+counts (#389) are delivered and retained. Search's sixteen original literals
+and lower/upper projections stay reused; eight windows are new. Sortedness is
+a caller precondition. [Document keys](tests/algorithms/storage-uvarint/document-index/README.md)
+(#391) pass standalone and actual stock/Core/inline/shared Linux Rust routes.
+Do not recreate bounded prerequisites or combine repeated route histories.
 
-Continue useful Source library/resource composition, preserve independent
-behavior/failure controls, and account for complete authored/retrieved/edited
-source before claiming the minimum 2× whole-agent gate. Native refinement,
-production compiler guarantees and complete application parity remain open.
-Core's [ordered-copy results](../benchmarks/results/2026-11-13-surface-backpointer/ORDERED-COPY.md)
-retain long-copy gains, code growth and short-copy regression. Keep checks focused;
-repeat broad campaigns only for affected changes or stable integrated checkpoints.
+Preserve independent behavior/failure controls and account for complete authored,
+retrieved and edited source before claiming the minimum 2× whole-agent gate.
+Native refinement, broad resources/concurrency, production compiler guarantees
+and complete application parity remain open. Core's
+[ordered-copy results](../benchmarks/results/2026-11-13-surface-backpointer/ORDERED-COPY.md)
+retain long-copy gains, code growth and short-copy regression. Keep checks
+focused; broaden only for affected changes or stable integrated checkpoints.
 
 ### Retained November 12 checkpoint
 
