@@ -1,0 +1,46 @@
+{
+  "schema": "Words-window-alias-refusal-policy/1",
+  "classification": "Independent preimplementation policy; diagnostics recorded after actual execution",
+  "source": [
+    "private/prototype/forwarding/operation target",
+    "bound Words root",
+    "wrong literal type or out-of-domain literal",
+    "unknown/repeated formal",
+    "private or substituted canonical contract",
+    "third module/duplicate client edge/library import",
+    "unused Bytes/host/resource",
+    "wrong root mode or multiple roots",
+    "count loop/raw profile",
+    "stored/escaping root"
+  ],
+  "original_authority": {
+    "requires_window_or_count_trigger": false,
+    "reject": [
+      "missing module/public/imports/projections/aliases/declared metadata",
+      "duplicate module/function membership",
+      "public member outside current declarations",
+      "missing/self/unknown/duplicate alias or import disagreement",
+      "target private/prototype/forwarding/operation",
+      "changed target root/mode",
+      "root literal binding"
+    ]
+  },
+  "current_authority": {
+    "requires_window_or_count_trigger": false,
+    "reject": [
+      "empty/missing/overlapping partitions",
+      "omitted current function/type/stale name",
+      "unknown alias/missing metadata",
+      "retained declaration retargeted without generated body agreement",
+      "hidden target despite fn.public",
+      "changed inherited order/canonical contract/result/mode",
+      "changed target root/mode",
+      "changed bound literal/generated target/generated actual order"
+    ]
+  },
+  "positive": [
+    "unused library window",
+    "exact old module F13 actor newly adopted",
+    "existing whole-root/scalar/Bytes/nominal paths remain governed by their own gates"
+  ]
+}

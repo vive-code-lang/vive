@@ -1,0 +1,11 @@
+module word_window_client;
+import word_window_library as lib;
+pub scalar_window = lib.scalar_window();
+pub read_window = lib.read_window();
+pub nested = lib.nested();
+pub reuse_parent = lib.reuse_parent();
+pub guard_window = lib.guard_window();
+pub ordered = lib.ordered();
+pub provider_window = lib.provider_window();
+pub whole_control = lib.whole_control();
+pub read_one = lib.read_window(first:1,last:3,index:0);

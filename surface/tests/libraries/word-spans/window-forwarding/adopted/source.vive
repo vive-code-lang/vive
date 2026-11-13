@@ -1,0 +1,32 @@
+module word_client;
+import word_library as lib;
+
+pub scalar_window(view input:Words,first:lib.Index,last:lib.Index)->lib.Index {
+  return lib.length(input[first..last]);
+}
+pub read_window(view input:Words,first:lib.Index,last:lib.Index,index:lib.Index)->lib.Read {
+  return lib.read_helper(input[first..last],index);
+}
+pub nested(view input:Words,first:lib.Index,last:lib.Index,inner_first:lib.Index,inner_last:lib.Index,index:lib.Index)->lib.Read {
+  return lib.nested_helper(input[first..last],inner_first,inner_last,index);
+}
+pub reuse_parent(view input:Words,first:lib.Index,last:lib.Index,mode:lib.Code)->lib.Reuse {
+  match lib.choose(input[first..last],mode) {
+    Err(code) => { return Err(code,lib.length(input)); }
+    Ok(value) => { return Ok(value,lib.length(input)); }
+  }
+}
+pub guard_window(view input:Words,first:lib.Index,last:lib.Index,mode:lib.Code)->lib.Value {
+  return lib.guarded(input[first..last],mode);
+}
+pub ordered(view input:Words,first:lib.Index,last:lib.Index,mode:lib.Code)->Result[lib.Value,lib.Code] {
+  return lib.indexed(input[first..last],lib.later(mode)?);
+}
+pub provider_window(view input:Words,first:lib.Index,last:lib.Index,index:lib.Index)->lib.Read {
+  return lib.read_provider(input,first,last,index);
+}
+pub whole_control(view input:Words,index:lib.Index)->lib.Read {
+  return lib.read_helper(input,index);
+}
+
+pub forwarded = lib.read_helper();

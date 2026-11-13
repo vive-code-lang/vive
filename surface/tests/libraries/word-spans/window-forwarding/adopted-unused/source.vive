@@ -1,0 +1,7 @@
+module word_forward_client;
+import word_forward_library as lib;
+pub at_index = lib.read_helper();
+pub at_one = lib.read_helper(index:1);
+pub reordered = lib.read_order();
+pub yes = lib.flag(enabled:true);
+pub no = lib.flag(enabled:false);

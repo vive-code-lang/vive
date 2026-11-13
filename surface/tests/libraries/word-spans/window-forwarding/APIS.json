@@ -1,0 +1,491 @@
+{
+  "schema": "Words-window-alias-APIs/1",
+  "classification": "Preimplementation literal contracts derived from independent module API inventory; no compiler output",
+  "entries": {
+    "scalar_window": {
+      "profile": "scalar-0-readonly-words",
+      "module": "word_window_client",
+      "domains": {
+        "word_window_library.Index": [
+          0,
+          4294967295
+        ]
+      },
+      "functions": {
+        "scalar_window": {
+          "parameters": [
+            [
+              "input",
+              "Words"
+            ],
+            [
+              "first",
+              "word_window_library.Index"
+            ],
+            [
+              "last",
+              "word_window_library.Index"
+            ]
+          ],
+          "result": "word_window_library.Index",
+          "access": {
+            "input": "view"
+          }
+        }
+      },
+      "fingerprint": "5b60cadded4212fe8a69ab3c9ee673422647c1ffc681b02d95bde00ef8a364e3"
+    },
+    "read_window": {
+      "profile": "scalar-0-readonly-words",
+      "module": "word_window_client",
+      "domains": {
+        "word_window_library.Index": [
+          0,
+          4294967295
+        ],
+        "word_window_library.Value": [
+          0,
+          255
+        ]
+      },
+      "functions": {
+        "read_window": {
+          "parameters": [
+            [
+              "input",
+              "Words"
+            ],
+            [
+              "first",
+              "word_window_library.Index"
+            ],
+            [
+              "last",
+              "word_window_library.Index"
+            ],
+            [
+              "index",
+              "word_window_library.Index"
+            ]
+          ],
+          "result": "word_window_library.Read",
+          "access": {
+            "input": "view"
+          }
+        }
+      },
+      "sums": {
+        "word_window_library.Read": [
+          [
+            "Err",
+            []
+          ],
+          [
+            "Ok",
+            [
+              "word_window_library.Value"
+            ]
+          ]
+        ]
+      },
+      "fingerprint": "ef81164a3236b548885b51d9086580e0a5d5dbf6ad6a0e4b33091faf56d2dab8"
+    },
+    "nested": {
+      "profile": "scalar-0-readonly-words",
+      "module": "word_window_client",
+      "domains": {
+        "word_window_library.Index": [
+          0,
+          4294967295
+        ],
+        "word_window_library.Value": [
+          0,
+          255
+        ]
+      },
+      "functions": {
+        "nested": {
+          "parameters": [
+            [
+              "input",
+              "Words"
+            ],
+            [
+              "first",
+              "word_window_library.Index"
+            ],
+            [
+              "last",
+              "word_window_library.Index"
+            ],
+            [
+              "inner_first",
+              "word_window_library.Index"
+            ],
+            [
+              "inner_last",
+              "word_window_library.Index"
+            ],
+            [
+              "index",
+              "word_window_library.Index"
+            ]
+          ],
+          "result": "word_window_library.Read",
+          "access": {
+            "input": "view"
+          }
+        }
+      },
+      "sums": {
+        "word_window_library.Read": [
+          [
+            "Err",
+            []
+          ],
+          [
+            "Ok",
+            [
+              "word_window_library.Value"
+            ]
+          ]
+        ]
+      },
+      "fingerprint": "5b93e7a7f19c7a5d26bacaa1555abf79460d2e9e36628cd292657eaa91a9ee1b"
+    },
+    "reuse_parent": {
+      "profile": "scalar-0-readonly-words",
+      "module": "word_window_client",
+      "domains": {
+        "word_window_library.Code": [
+          0,
+          255
+        ],
+        "word_window_library.Index": [
+          0,
+          4294967295
+        ],
+        "word_window_library.Value": [
+          0,
+          255
+        ]
+      },
+      "functions": {
+        "reuse_parent": {
+          "parameters": [
+            [
+              "input",
+              "Words"
+            ],
+            [
+              "first",
+              "word_window_library.Index"
+            ],
+            [
+              "last",
+              "word_window_library.Index"
+            ],
+            [
+              "mode",
+              "word_window_library.Code"
+            ]
+          ],
+          "result": "word_window_library.Reuse",
+          "access": {
+            "input": "view"
+          }
+        }
+      },
+      "sums": {
+        "word_window_library.Reuse": [
+          [
+            "Err",
+            [
+              "word_window_library.Code",
+              "word_window_library.Index"
+            ]
+          ],
+          [
+            "Ok",
+            [
+              "word_window_library.Value",
+              "word_window_library.Index"
+            ]
+          ]
+        ]
+      },
+      "fingerprint": "209e42c15d61ee5db32e824e080104bed7e1b6fbeda70cf1c26fb00a5bc35256"
+    },
+    "guard_window": {
+      "profile": "scalar-0-readonly-words",
+      "module": "word_window_client",
+      "domains": {
+        "word_window_library.Code": [
+          0,
+          255
+        ],
+        "word_window_library.Index": [
+          0,
+          4294967295
+        ],
+        "word_window_library.Value": [
+          0,
+          255
+        ]
+      },
+      "functions": {
+        "guard_window": {
+          "parameters": [
+            [
+              "input",
+              "Words"
+            ],
+            [
+              "first",
+              "word_window_library.Index"
+            ],
+            [
+              "last",
+              "word_window_library.Index"
+            ],
+            [
+              "mode",
+              "word_window_library.Code"
+            ]
+          ],
+          "result": "word_window_library.Value",
+          "access": {
+            "input": "view"
+          }
+        }
+      },
+      "fingerprint": "c7095d5b1ab088359d4b2ec670666c6d9a552348228e59174f689bf01fc9c7fe"
+    },
+    "ordered": {
+      "profile": "scalar-0-readonly-words",
+      "module": "word_window_client",
+      "domains": {
+        "word_window_library.Code": [
+          0,
+          255
+        ],
+        "word_window_library.Index": [
+          0,
+          4294967295
+        ],
+        "word_window_library.Value": [
+          0,
+          255
+        ]
+      },
+      "functions": {
+        "ordered": {
+          "parameters": [
+            [
+              "input",
+              "Words"
+            ],
+            [
+              "first",
+              "word_window_library.Index"
+            ],
+            [
+              "last",
+              "word_window_library.Index"
+            ],
+            [
+              "mode",
+              "word_window_library.Code"
+            ]
+          ],
+          "result": {
+            "Result": [
+              "word_window_library.Value",
+              "word_window_library.Code"
+            ]
+          },
+          "access": {
+            "input": "view"
+          }
+        }
+      },
+      "fingerprint": "5c0699dbe1458bec28b6aa7beebbe7688016488740713372a520fc6e2c225a94"
+    },
+    "provider_window": {
+      "profile": "scalar-0-readonly-words",
+      "module": "word_window_client",
+      "domains": {
+        "word_window_library.Index": [
+          0,
+          4294967295
+        ],
+        "word_window_library.Value": [
+          0,
+          255
+        ]
+      },
+      "functions": {
+        "provider_window": {
+          "parameters": [
+            [
+              "input",
+              "Words"
+            ],
+            [
+              "first",
+              "word_window_library.Index"
+            ],
+            [
+              "last",
+              "word_window_library.Index"
+            ],
+            [
+              "index",
+              "word_window_library.Index"
+            ]
+          ],
+          "result": "word_window_library.Read",
+          "access": {
+            "input": "view"
+          }
+        }
+      },
+      "sums": {
+        "word_window_library.Read": [
+          [
+            "Err",
+            []
+          ],
+          [
+            "Ok",
+            [
+              "word_window_library.Value"
+            ]
+          ]
+        ]
+      },
+      "fingerprint": "bd5c67f6faf7c44606a22e590238d1616e9814d7b8a7ef95e20f9e329a5ab755"
+    },
+    "whole_control": {
+      "profile": "scalar-0-readonly-words",
+      "module": "word_window_client",
+      "domains": {
+        "word_window_library.Index": [
+          0,
+          4294967295
+        ],
+        "word_window_library.Value": [
+          0,
+          255
+        ]
+      },
+      "functions": {
+        "whole_control": {
+          "parameters": [
+            [
+              "input",
+              "Words"
+            ],
+            [
+              "index",
+              "word_window_library.Index"
+            ]
+          ],
+          "result": "word_window_library.Read",
+          "access": {
+            "input": "view"
+          }
+        }
+      },
+      "sums": {
+        "word_window_library.Read": [
+          [
+            "Err",
+            []
+          ],
+          [
+            "Ok",
+            [
+              "word_window_library.Value"
+            ]
+          ]
+        ]
+      },
+      "fingerprint": "92a06db3cdfbc6c91029cd5dc85b08966c0d01d6b4dee29e43b9c2e7cf51415b"
+    },
+    "read_one": {
+      "profile": "scalar-0-readonly-words",
+      "module": "word_window_client",
+      "domains": {
+        "word_window_library.Value": [
+          0,
+          255
+        ]
+      },
+      "functions": {
+        "read_one": {
+          "parameters": [
+            [
+              "input",
+              "Words"
+            ]
+          ],
+          "result": "word_window_library.Read",
+          "access": {
+            "input": "view"
+          }
+        }
+      },
+      "sums": {
+        "word_window_library.Read": [
+          [
+            "Err",
+            []
+          ],
+          [
+            "Ok",
+            [
+              "word_window_library.Value"
+            ]
+          ]
+        ]
+      },
+      "fingerprint": "3b122ec03d3ee5cd01136d3dcbf8faf8e271a83cc7e80136b25c77a9d32502ce"
+    }
+  },
+  "control_entries": {
+    "source_only": {
+      "profile": "scalar-0-readonly-words",
+      "module": "word_window_only",
+      "domains": {
+        "word_window_flags.Index": [
+          0,
+          4294967295
+        ]
+      },
+      "functions": {
+        "run": {
+          "parameters": [
+            [
+              "input",
+              "Words"
+            ],
+            [
+              "first",
+              "word_window_flags.Index"
+            ],
+            [
+              "last",
+              "word_window_flags.Index"
+            ]
+          ],
+          "result": "Bool",
+          "access": {
+            "input": "view"
+          }
+        }
+      },
+      "fingerprint": "7ce5bd8a99436a696da145fba433d14dba115c1c518c791d5617bf81abcb92cf"
+    }
+  }
+}

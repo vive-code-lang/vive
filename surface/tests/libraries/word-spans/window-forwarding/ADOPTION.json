@@ -1,0 +1,31 @@
+{
+  "schema": "Words-window-alias-exact-adoption/1",
+  "contract_revision": "7e2446d71",
+  "original": {
+    "path": "../modules/negative_actors.py",
+    "actor": "F13-shorthand-forwarding",
+    "revision": "0d27992d9",
+    "expected_code": "S_VIEW"
+  },
+  "files": {
+    "source.vive": "adopted/source.vive",
+    "word_library.vive": "adopted/word_library.vive"
+  },
+  "selected_entry": "forwarded",
+  "status": "newly adopted positive composition; historical refusal and old packets unchanged",
+  "source_equality": "Each file must equal unchanged modules actor F13 text byte-for-byte; the added forwarding declaration itself is whole-root, while other existing library/client bodies carry windows.",
+  "numerical_runtime": "Reuse C03-whole-root-read-reused only if this separately adopted entry is executed; no new numerical answer.",
+  "additional_original": {
+    "path": "../forwarding/negative_actors.py",
+    "actor": "R10-unused-window",
+    "revision": "db12daa1a",
+    "expected_code": "S_VIEW",
+    "files": {
+      "source.vive": "adopted-unused/source.vive",
+      "word_forward_library.vive": "adopted-unused/word_forward_library.vive"
+    },
+    "selected_entry": "at_index",
+    "status": "newly adopted unused-library-window positive; exact old files unchanged",
+    "numerical_runtime": "No runtime case added; if selected at_index is executed it reuses C03-whole-root-read-reused."
+  }
+}

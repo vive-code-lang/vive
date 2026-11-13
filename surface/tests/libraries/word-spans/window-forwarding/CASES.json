@@ -1,0 +1,427 @@
+{
+  "schema": "Words-window-alias-reused-cases/1",
+  "contract_revision": "7e2446d71",
+  "classification": "Preimplementation reuse inventory; new alias/explicit integration observations only; no new numerical oracle or Core baseline",
+  "forms": {
+    "alias": "source.vive",
+    "explicit": "explicit/source.vive"
+  },
+  "normal": [
+    {
+      "id": "W01-empty-scalar",
+      "entry": "scalar_window",
+      "output_width": 1,
+      "classification": "Explicit reused behavior; new alias/explicit integration observation only; no new numerical answer or baseline run",
+      "reuse": {
+        "path": "../helpers/CASES.json",
+        "group": "normal",
+        "id": "H02-empty-scalar-helper",
+        "revision": "cc34b4bdb"
+      },
+      "core_baseline": {
+        "source": "../helpers/controls.vive",
+        "cases": "../helpers/CORE-CASES.json",
+        "group": "rows",
+        "id": "H02-empty-scalar-helper",
+        "revision": "eef5333df",
+        "classification": "existing handwritten Core baseline; do not count or rerun as a new baseline"
+      },
+      "module_reuse": {
+        "path": "../modules/CASES.json",
+        "id": "M01-empty-scalar",
+        "revision": "acdd3d2db"
+      },
+      "public_input_indices": [
+        0,
+        1
+      ],
+      "bound_literals": {}
+    },
+    {
+      "id": "W02-read-relative-parent",
+      "entry": "read_window",
+      "output_width": 2,
+      "classification": "Explicit reused behavior; new alias/explicit integration observation only; no new numerical answer or baseline run",
+      "reuse": {
+        "path": "../helpers/CASES.json",
+        "group": "normal",
+        "id": "H03-read-nonzero-parent-origin",
+        "revision": "cc34b4bdb"
+      },
+      "core_baseline": {
+        "source": "../helpers/controls.vive",
+        "cases": "../helpers/CORE-CASES.json",
+        "group": "rows",
+        "id": "H03-read-nonzero-parent-origin",
+        "revision": "eef5333df",
+        "classification": "existing handwritten Core baseline; do not count or rerun as a new baseline"
+      },
+      "module_reuse": {
+        "path": "../modules/CASES.json",
+        "id": "M02-read-relative-parent",
+        "revision": "acdd3d2db"
+      },
+      "public_input_indices": [
+        0,
+        1,
+        2
+      ],
+      "bound_literals": {}
+    },
+    {
+      "id": "W03-nested-relative-child",
+      "entry": "nested",
+      "output_width": 2,
+      "classification": "Explicit reused behavior; new alias/explicit integration observation only; no new numerical answer or baseline run",
+      "reuse": {
+        "path": "../helpers/CASES.json",
+        "group": "normal",
+        "id": "H04-nested-relative-origin",
+        "revision": "cc34b4bdb"
+      },
+      "core_baseline": {
+        "source": "../helpers/controls.vive",
+        "cases": "../helpers/CORE-CASES.json",
+        "group": "rows",
+        "id": "H04-nested-relative-origin",
+        "revision": "eef5333df",
+        "classification": "existing handwritten Core baseline; do not count or rerun as a new baseline"
+      },
+      "module_reuse": {
+        "path": "../modules/CASES.json",
+        "id": "M03-nested-relative-child",
+        "revision": "acdd3d2db"
+      },
+      "public_input_indices": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "bound_literals": {}
+    },
+    {
+      "id": "W04-parent-after-Err0",
+      "entry": "reuse_parent",
+      "output_width": 3,
+      "classification": "Explicit reused behavior; new alias/explicit integration observation only; no new numerical answer or baseline run",
+      "reuse": {
+        "path": "../helpers/CASES.json",
+        "group": "normal",
+        "id": "H05-reuse-after-encoded-Err0",
+        "revision": "cc34b4bdb"
+      },
+      "core_baseline": {
+        "source": "../helpers/controls.vive",
+        "cases": "../helpers/CORE-CASES.json",
+        "group": "rows",
+        "id": "H05-reuse-after-encoded-Err0",
+        "revision": "eef5333df",
+        "classification": "existing handwritten Core baseline; do not count or rerun as a new baseline"
+      },
+      "module_reuse": {
+        "path": "../modules/CASES.json",
+        "id": "M04-parent-after-Err0",
+        "revision": "acdd3d2db"
+      },
+      "public_input_indices": [
+        0,
+        1,
+        2
+      ],
+      "bound_literals": {}
+    },
+    {
+      "id": "W05-parent-after-Ok",
+      "entry": "reuse_parent",
+      "output_width": 3,
+      "classification": "Explicit reused behavior; new alias/explicit integration observation only; no new numerical answer or baseline run",
+      "reuse": {
+        "path": "../helpers/CASES.json",
+        "group": "normal",
+        "id": "H06-reuse-after-encoded-Ok",
+        "revision": "cc34b4bdb"
+      },
+      "core_baseline": {
+        "source": "../helpers/controls.vive",
+        "cases": "../helpers/CORE-CASES.json",
+        "group": "rows",
+        "id": "H06-reuse-after-encoded-Ok",
+        "revision": "eef5333df",
+        "classification": "existing handwritten Core baseline; do not count or rerun as a new baseline"
+      },
+      "module_reuse": {
+        "path": "../modules/CASES.json",
+        "id": "M05-parent-after-Ok",
+        "revision": "acdd3d2db"
+      },
+      "public_input_indices": [
+        0,
+        1,
+        2
+      ],
+      "bound_literals": {}
+    },
+    {
+      "id": "W06-helper-domain-trap",
+      "entry": "guard_window",
+      "output_width": 1,
+      "classification": "Explicit reused behavior; new alias/explicit integration observation only; no new numerical answer or baseline run",
+      "reuse": {
+        "path": "../helpers/CASES.json",
+        "group": "normal",
+        "id": "H09-helper-domain-trap",
+        "revision": "cc34b4bdb"
+      },
+      "core_baseline": {
+        "source": "../helpers/controls.vive",
+        "cases": "../helpers/CORE-CASES.json",
+        "group": "rows",
+        "id": "H09-helper-domain-trap",
+        "revision": "eef5333df",
+        "classification": "existing handwritten Core baseline; do not count or rerun as a new baseline"
+      },
+      "module_reuse": {
+        "path": "../modules/CASES.json",
+        "id": "M06-helper-domain-trap",
+        "revision": "acdd3d2db"
+      },
+      "public_input_indices": [
+        0,
+        1,
+        2
+      ],
+      "bound_literals": {}
+    },
+    {
+      "id": "W07-later-Err0-before-child",
+      "entry": "ordered",
+      "output_width": 2,
+      "classification": "Explicit reused behavior; new alias/explicit integration observation only; no new numerical answer or baseline run",
+      "reuse": {
+        "path": "../helpers/CASES.json",
+        "group": "normal",
+        "id": "H10-later-Err0-no-child",
+        "revision": "cc34b4bdb"
+      },
+      "core_baseline": {
+        "source": "../helpers/controls.vive",
+        "cases": "../helpers/CORE-CASES.json",
+        "group": "rows",
+        "id": "H10-later-Err0-no-child",
+        "revision": "eef5333df",
+        "classification": "existing handwritten Core baseline; do not count or rerun as a new baseline"
+      },
+      "module_reuse": {
+        "path": "../modules/CASES.json",
+        "id": "M07-later-Err0-before-child",
+        "revision": "acdd3d2db"
+      },
+      "public_input_indices": [
+        0,
+        1,
+        2
+      ],
+      "bound_literals": {}
+    },
+    {
+      "id": "W08-geometry-before-later-Err0",
+      "entry": "ordered",
+      "output_width": 2,
+      "classification": "Explicit reused behavior; new alias/explicit integration observation only; no new numerical answer or baseline run",
+      "reuse": {
+        "path": "../helpers/CASES.json",
+        "group": "normal",
+        "id": "H11-geometry-before-later-Err0",
+        "revision": "cc34b4bdb"
+      },
+      "core_baseline": {
+        "source": "../helpers/controls.vive",
+        "cases": "../helpers/CORE-CASES.json",
+        "group": "rows",
+        "id": "H11-geometry-before-later-Err0",
+        "revision": "eef5333df",
+        "classification": "existing handwritten Core baseline; do not count or rerun as a new baseline"
+      },
+      "module_reuse": {
+        "path": "../modules/CASES.json",
+        "id": "M08-geometry-before-later-Err0",
+        "revision": "acdd3d2db"
+      },
+      "public_input_indices": [
+        0,
+        1,
+        2
+      ],
+      "bound_literals": {}
+    },
+    {
+      "id": "W09-inner-OOB-unwinds-outer",
+      "entry": "nested",
+      "output_width": 2,
+      "classification": "Explicit reused behavior; new alias/explicit integration observation only; no new numerical answer or baseline run",
+      "reuse": {
+        "path": "../helpers/CASES.json",
+        "group": "normal",
+        "id": "H12-inner-OOB-unwinds-outer",
+        "revision": "cc34b4bdb"
+      },
+      "core_baseline": {
+        "source": "../helpers/controls.vive",
+        "cases": "../helpers/CORE-CASES.json",
+        "group": "rows",
+        "id": "H12-inner-OOB-unwinds-outer",
+        "revision": "eef5333df",
+        "classification": "existing handwritten Core baseline; do not count or rerun as a new baseline"
+      },
+      "module_reuse": {
+        "path": "../modules/CASES.json",
+        "id": "M09-inner-OOB-unwinds-outer",
+        "revision": "acdd3d2db"
+      },
+      "public_input_indices": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "bound_literals": {}
+    }
+  ],
+  "controls": [
+    {
+      "id": "C01-provider-window-route",
+      "entry": "provider_window",
+      "output_width": 2,
+      "classification": "Explicit reused behavior; new alias/explicit integration observation only; no new numerical answer or baseline run",
+      "reuse": {
+        "path": "../helpers/CASES.json",
+        "group": "normal",
+        "id": "H03-read-nonzero-parent-origin",
+        "revision": "cc34b4bdb"
+      },
+      "core_baseline": {
+        "source": "../helpers/controls.vive",
+        "cases": "../helpers/CORE-CASES.json",
+        "group": "rows",
+        "id": "H03-read-nonzero-parent-origin",
+        "revision": "eef5333df",
+        "classification": "existing handwritten Core baseline; do not count or rerun as a new baseline"
+      },
+      "source_program": "source.vive",
+      "provider": true,
+      "note": "Same H03 behavior as M02 through the library private provider window; duplicate reused route, not an additional unique numerical history.",
+      "module_reuse": {
+        "path": "../modules/CASES.json",
+        "id": "C01-provider-window-route",
+        "revision": "acdd3d2db"
+      },
+      "public_input_indices": [
+        0,
+        1,
+        2
+      ],
+      "bound_literals": {}
+    },
+    {
+      "id": "C02-provider-free-two-module",
+      "entry": "run",
+      "output_width": 1,
+      "classification": "Explicit reused behavior; new alias/explicit integration observation only; no new numerical answer or baseline run",
+      "reuse": {
+        "path": "../helpers/CASES.json",
+        "group": "controls",
+        "id": "C02-source-only-no-provider",
+        "revision": "cc34b4bdb"
+      },
+      "core_baseline": {
+        "source": "../helpers/controls.vive",
+        "cases": "../helpers/CORE-CASES.json",
+        "group": "rows",
+        "id": "C02-source-only-no-provider",
+        "revision": "eef5333df",
+        "classification": "existing handwritten Core baseline; do not count or rerun as a new baseline"
+      },
+      "source_program": "source-only/source.vive",
+      "provider": false,
+      "note": "The same existing false-Bool empty-window behavior through two provider-free modules, not new numerical expectations.",
+      "module_reuse": {
+        "path": "../modules/CASES.json",
+        "id": "C02-provider-free-two-module",
+        "revision": "acdd3d2db"
+      },
+      "public_input_indices": [
+        0,
+        1
+      ],
+      "bound_literals": {}
+    },
+    {
+      "id": "C03-whole-root-imported",
+      "entry": "whole_control",
+      "output_width": 2,
+      "classification": "Explicit reused behavior; new alias/explicit integration observation only; no new numerical answer or baseline run",
+      "reuse": {
+        "path": "../helpers/CASES.json",
+        "group": "controls",
+        "id": "C03-whole-root-read-reused",
+        "revision": "cc34b4bdb"
+      },
+      "core_baseline": {
+        "source": "../helpers/controls.vive",
+        "cases": "../helpers/CORE-CASES.json",
+        "group": "rows",
+        "id": "C03-whole-root-read-reused",
+        "revision": "eef5333df",
+        "classification": "existing handwritten Core baseline; do not count or rerun as a new baseline"
+      },
+      "source_program": "source.vive",
+      "provider": true,
+      "note": "Existing whole-root read-nonzero-origin behavior, explicitly reused; selected API is module-canonical.",
+      "module_reuse": {
+        "path": "../modules/CASES.json",
+        "id": "C03-whole-root-imported",
+        "revision": "acdd3d2db"
+      },
+      "public_input_indices": [
+        0
+      ],
+      "bound_literals": {}
+    },
+    {
+      "id": "B01-bound-window-read",
+      "entry": "read_one",
+      "output_width": 2,
+      "classification": "Explicit reused behavior; new alias/explicit integration observation only; no new numerical answer or baseline run",
+      "reuse": {
+        "path": "../helpers/CASES.json",
+        "group": "normal",
+        "id": "H03-read-nonzero-parent-origin",
+        "revision": "cc34b4bdb"
+      },
+      "core_baseline": {
+        "source": "../helpers/controls.vive",
+        "cases": "../helpers/CORE-CASES.json",
+        "group": "rows",
+        "id": "H03-read-nonzero-parent-origin",
+        "revision": "eef5333df",
+        "classification": "existing handwritten Core baseline; do not count or rerun as a new baseline"
+      },
+      "module_reuse": {
+        "path": "../modules/CASES.json",
+        "id": "M02-read-relative-parent",
+        "revision": "acdd3d2db"
+      },
+      "public_input_indices": [],
+      "bound_literals": {
+        "first": 1,
+        "last": 3,
+        "index": 0
+      }
+    }
+  ],
+  "new_numerical_holdouts": 0,
+  "new_Core_baselines": 0
+}

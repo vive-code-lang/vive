@@ -1,0 +1,3 @@
+module word_window_only;
+import word_window_flags as lib;
+pub run(view input:Words,first:lib.Index,last:lib.Index)->Bool { return lib.window(input,first,last); }
