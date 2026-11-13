@@ -245,7 +245,10 @@ class CoreLibrary:
         if len(views) != 1:
             raise ValueError(f'{name}: requires one read-only byte input')
         view, = views
-        if (view['name'] != readonly_input or view['ty'] != {'kind':'bytes'} or borrowed(view) or
+        if view['name'] != readonly_input:
+            raise ValueError(f'{name}: Source view parameter {readonly_input!r} must match '
+                             f'the checked Core byte formal {view["name"]!r}')
+        if (view['ty'] != {'kind':'bytes'} or borrowed(view) or
                 tuple(view[k] for k in ('entry','ok','err')) != (True,True,True)):
             raise ValueError(f'{name}: byte input must retain its unborrowed read-only root on both exits')
         if not all(type(n) is int and 0 <= n <= 3 for n in (success_count, error_count)):

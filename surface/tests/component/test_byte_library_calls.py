@@ -28,6 +28,17 @@ class ByteLibraryCalls(unittest.TestCase):
         self.assertEqual(api['profile'],'scalar-0-internal-byte-views')
         self.assertEqual(api['functions']['header']['access'],{'input':'view'})
 
+    def test_mismatched_provider_formal_names_have_an_actionable_diagnostic(self):
+        text = source().replace('av1_sized_obu_header(view input:Bytes)->Header;',
+                                'av1_sized_obu_header(view source:Bytes)->Header;')
+        self.assertNotEqual(text, source())
+        with self.assertRaises(Diagnostic) as caught:
+            Checked(text, library())
+        self.assertEqual(caught.exception.code, 'S_LIBRARY')
+        self.assertIn("Source view parameter 'source'", caught.exception.message)
+        self.assertIn("Core byte formal 'input'", caught.exception.message)
+        self.assertNotIn('retain', caught.exception.message)
+
     def test_all_storage_and_call_forms_keep_one_typed_root_and_ordered_windows(self):
         checked=Checked(source(),library())
         for storage in ('ordinary','temporary','lazy'):
