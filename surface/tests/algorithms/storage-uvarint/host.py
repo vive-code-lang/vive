@@ -13,38 +13,64 @@ CORE = ROOT / "core"
 PIN = "76e33a06a85d4e5108a59f2aac92070df70e51de"
 
 
-def install(storage, route, work):
+def generate(bindings, work, route, name, *, surface=None, control=None):
+    if route == "core":
+        source, entry = control
+    else:
+        surface_source, surface_entry = surface
+        source = work / (name + ".vive")
+        subprocess.run([ROOT / "surface/vive", "emit-core-export", surface_source, "--entry", surface_entry,
+                        "--calls", route, "--output", source], check=True)
+        entry = "surface_export"
+    subprocess.run([CORE / ".lake/build/bin/nativeC", "bind-rust", source, bindings,
+                    entry, name], check=True)
+    return f'mod {name} {{ include!(concat!(env!("CARGO_MANIFEST_DIR"), "/vive-bindings/{name}.rs")); }}'
+
+
+def replace_function(text, signature, new_definition):
+    start = text.index(signature)
+    end = text.index("\n}", start) + 2
+    return text[:start] + new_definition + text[end:]
+
+
+def install(storage, route, work, writer):
     bindings = storage / "vive-bindings"
     bindings.mkdir()
-    source, entry = PORT / "uvarint/read.vive", "read_uvarint"
-    if route != "core":
-        source, entry = work / "read.vive", "surface_export"
-        subprocess.run([ROOT / "surface/vive", "emit-core-export", HERE / "source.vive",
-                        "--entry", "read", "--calls", route, "--output", source], check=True)
-    subprocess.run([CORE / ".lake/build/bin/nativeC", "bind-rust", source, bindings,
-                    entry, "vive_key_read"], check=True)
     for header in (CORE / "runtime").glob("*.h"):
         shutil.copyfile(header, bindings / header.name)
     shutil.copyfile(PORT / "build_bindings.rs", bindings / "build.rs")
     (storage / "build.rs").write_text('#[path="vive-bindings/build.rs"] mod bindings;\n'
                                       'fn main() { bindings::compile(&[]); }\n')
     utils = storage / "src/keys/utils/mod.rs"
-    text = utils.read_text()
-    start = text.index("pub(crate) fn read_uvarint(")
-    end = text.index("\n}", start) + 2
-    decode = ('let (complete, width, value) = reader::evaluate(buf);\n'
+    module = generate(bindings, work, route, "vive_key_read", surface=(HERE / "source.vive", "read"),
+                      control=(PORT / "uvarint/read.vive", "read_uvarint"))
+    decode = ('let (complete, width, value) = vive_key_read::evaluate(buf);\n'
               '    complete.then_some((width as usize, value))' if route == "core" else
-              'let (tag, width, value) = reader::evaluate(buf).expect("checked key reader trapped");\n'
+              'let (tag, width, value) = vive_key_read::evaluate(buf).expect("checked key reader trapped");\n'
               '    (tag == 1).then_some((width as usize, value))')
-    decoded = ('mod reader { include!(concat!(env!("CARGO_MANIFEST_DIR"), "/vive-bindings/vive_key_read.rs")); }\n'
-               'pub(crate) fn read_uvarint(buf: &[u8]) -> Option<(usize, u64)> {\n    ' + decode + '\n}')
-    utils.write_text(text[:start] + decoded + text[end:])
+    signature = "pub(crate) fn read_uvarint(buf: &[u8]) -> Option<(usize, u64)>"
+    text = replace_function(utils.read_text(), signature, module + "\n" + signature + " {\n    " + decode + "\n}")
+    if writer:
+        if route == "core":
+            modules = generate(bindings, work, route, "vive_key_encode",
+                               control=(PORT / "uvarint/encode.vive", "encode_uvarint"))
+            host = (PORT / "uvarint/binding.rs").read_text()
+            start = host.index("pub fn encode_uvarint_ascending(")
+            encode = host[start:host.index("\n}", start) + 2].replace("encode::evaluate", "vive_key_encode::evaluate")
+        else:
+            modules = "\n".join(generate(bindings, work, route, "vive_key_" + entry,
+                                         surface=(HERE / "writer/source.vive", entry))
+                                for entry in ("width", "write"))
+            encode = (HERE / "writer/append.rs").read_text()
+        text = replace_function(text, "pub fn encode_uvarint_ascending(", modules + "\n" + encode)
+    utils.write_text(text)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("upstream", type=Path, help="Git checkout containing the pinned Rust revision")
     parser.add_argument("route", choices=("stock", "core", "inline", "shared"))
+    parser.add_argument("--writer", action="store_true", help="also substitute and test canonical writes")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="vive-storage-reader-") as directory:
         work = Path(directory)
@@ -55,10 +81,14 @@ def main():
         storage = work / "crates/storage"
         shutil.copyfile(PORT / "tests/upstream/uvarint.rs", storage / "tests/vive_uvarint.rs")
         shutil.copyfile(HERE / "consumer.rs", storage / "tests/vive_borrowed_suffix.rs")
+        tests = ["--test", "vive_uvarint", "--test", "vive_borrowed_suffix"]
+        if args.writer:
+            shutil.copyfile(HERE / "writer/consumer.rs", storage / "tests/vive_key_roundtrip.rs")
+            tests.extend(["--test", "vive_key_roundtrip"])
         if args.route != "stock":
-            install(storage, args.route, work)
+            install(storage, args.route, work, args.writer)
         cargo = ["cargo", "test", "--locked", "-p", "storage"]
-        subprocess.run([*cargo, "--test", "vive_uvarint", "--test", "vive_borrowed_suffix"], cwd=work, check=True)
+        subprocess.run([*cargo, *tests], cwd=work, check=True)
         for selected in ("keys::utils::tests", "keys::doc_id_index::tests"):
             subprocess.run([*cargo, "--lib", selected], cwd=work, check=True)
 
