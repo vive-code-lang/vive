@@ -37,13 +37,7 @@ def LoopTarget.test : LoopTarget → String
 private def LoopTarget.name : LoopTarget → String
   | .size => "size" | .speed => "speed"
 
-def Emitter.loopContext (e : Emitter) (folds : List LinearByteFold.Plan) (variant : WorkerVariant) :=
-  let words := e.recordWords
-  Loops.Worker.context e.toProcedure ⟨fun _ => words⟩ (!e.recordFields.isEmpty) folds
-    (if variant == .finite then e.finiteRow else none)
-
-def Emitter.profileSelections (e : Emitter) (c : Loops.Worker.Context e.proc) (v : WorkerVariant) :=
-  let extras := c.offers e.loops.info
+private def Emitter.profileSelections (e : Emitter) (extras : Array Loops.Offer) (v : WorkerVariant) :=
   ([.size,.speed] : List LoopTarget).map fun t =>
     (t, if e.loopLowering then Loops.Worker.select e.toProcedure extras t v.mode e.banked else {})
 
@@ -67,12 +61,15 @@ def WorkerPlan.uses (w : WorkerPlan) (kind : Loops.Kind) (head : Option Nat := n
     declarations, diagnostics and worker bodies consume the same choices. -/
 def Emitter.prepareWorker (e : Emitter) (read : LinearByteFold.ReadTable)
     (prepared : LinearByteFold.PreparedKernels) : WorkerPlan := Id.run do
-  let folds := Loops.Worker.folds e.graph e.proc e.loops.info read prepared (e.inBounds · .ordinary) e.deriveFolds
+  let folds := Loops.Worker.folds e.graph e.effects e.proc e.loops.info read prepared (e.inBounds · .ordinary) e.deriveFolds
   let mut bodies := []
   for variant in e.variants do
     let frame := variant.frame e
-    let c := frame.loopContext folds variant
-    let selected : SelectedFrame e.proc := ⟨variant,c,frame.profileSelections c variant⟩
+    let c : Loops.Worker.Context e.proc := ⟨e.loops.structuredLoops.filterMap (·.short?),
+      if variant == .finite then e.finiteRow else none⟩
+    let records := if frame.recordFields.isEmpty then
+      Loops.Observed.recordOffers frame.recordWords frame.proc frame.loops.info else #[]
+    let selected : SelectedFrame e.proc := ⟨variant,c,frame.profileSelections (c.offers e.loops.info records folds) variant⟩
     if variant != .finite || selected.uses .finiteFma then bodies := selected :: bodies
   let finiteRow := e.finiteRow.filter fun r => bodies.any (·.uses .finiteFma r.head)
   return {toEmitter := {e with finiteRow}, bodies := bodies.reverse}
@@ -87,12 +84,20 @@ def Lowering.selectWorkers (l : Lowering) (read : LinearByteFold.ReadTable)
       if calls.isEmpty then none else some {c with calls}
     {w with finiteCaller := caller}
 
+/-- The table reader is shared by selection and rendering of this translation unit. -/
+structure SelectedWorkers where
+  read : LinearByteFold.ReadTable
+  workers : List WorkerPlan
+
+def Lowering.planWorkers (l : Lowering) (tableWords : LinearByteFold.ReadTable)
+    (prepared : LinearByteFold.PreparedKernels) : SelectedWorkers :=
+  let read := LinearByteFold.reader l.graph tableWords
+  ⟨read,l.selectWorkers read prepared⟩
+
 /-- The diagnostic entry point uses the same frame variants, table inputs and
     target selections as ordinary C emission. -/
-def Emitter.loopSelections (e : Emitter) (read : LinearByteFold.ReadTable)
-    (prepared : LinearByteFold.PreparedKernels) (goal : Loops.Goal) :
-    Result (List (String × Loops.Selection)) := do
-  return (e.prepareWorker read prepared).bodies.flatMap fun frame =>
+def WorkerPlan.loopSelections (w : WorkerPlan) (goal : Loops.Goal) : List (String × Loops.Selection) :=
+  w.bodies.flatMap fun frame =>
     frame.targets.filterMap fun (target,selection) =>
       if target == goal then some (frame.variant.name ++ "/" ++ LoopTarget.name target,selection) else none
 

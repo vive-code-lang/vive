@@ -13,7 +13,7 @@ def Lowering.protocolOps (l : Lowering) : List Vive.Std.Operation :=
 def Lowering.definitions (l : Lowering) (inlineRoot : Option String := none)
     (tables : PreparedTables := .empty) (prepared : LinearByteFold.PreparedKernels := fun _ => none) :
     Result (List String) :=
-  WorkerBody.render l inlineRoot (tables.words l.graph) prepared (Scan.kernelDefinitions l.toModule)
+  WorkerBody.render (l.planWorkers (tables.words l.graph) prepared) inlineRoot (Scan.kernelDefinitions l.toModule)
 
 def Lowering.render (l : Lowering) (inlineRoot : Option String := none)
     (tables : PreparedTables := .empty) (prepared : LinearByteFold.PreparedKernels := fun _ => none) :

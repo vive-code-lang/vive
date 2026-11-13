@@ -2,6 +2,10 @@
 
 The authored CRC case exposes a boundary worth changing. Core already knew how to lower a linear byte recurrence efficiently. It could only recognize one when a programmer had supplied the intermediate lookup table and a particular sequence of instructions. The right interface between analysis and lowering is the meaning of one loop iteration. A lookup table is one implementation of that meaning. The new producer derives it from the checked loop and feeds the existing consumer. Surface, Core syntax and the host ABI require no change. [Study](../../benchmarks/results/2026-11-12-derived-folds/README.md) · [Fold planner](../../core/Vive/Core/Optimize/LinearByteFold.lean)
 
+## Implementation
+
+Core implements the four migrations below. The linear byte fold and fixed-record shortcut carry their typed recipe through selection to C emission and loop inspection. The checked-call summary can describe an exact fallible read across a package boundary. Bounds inspection stops at the production rewrite boundary or retains evidence for one requested worker. Guard selection and loop lowering share decisions derived from procedure-local SSA facts. The remaining loop families still use indexed recipes. [Measurements and remaining costs](../../benchmarks/results/2026-11-12-optimizer-interfaces/README.md) · [Inspect a selected region](../../core/tools/optimizer.md)
+
 ## What should stay
 
 **One checked program.** A checked procedure owns SSA operations, explicit successor edges, allocation to frame homes, occupancy and unwind information. Word values can have multiple homes; ownership and address identity belong to places. The reference executor and native compiler share this representation. Keep a semantic operation such as a fallible load until a consumer can account for both exits. A universal early lowering to loads, stores and jumps would discard precisely the information that made this optimization legal. [Checked program](../../core/Vive/Core/IR/Program.lean) · [SSA and frame projection](../../core/Vive/Core/SSA/IR.lean)

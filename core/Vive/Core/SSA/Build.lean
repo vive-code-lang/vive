@@ -42,7 +42,7 @@ private def footprint (pc : Nat) (ins : Core.Instr)
       if f.input then effects := effects.read i
       unless f.sharedReference || kept.contains j do
         for ok in [true,false] do
-          let live := if ok then f.success else f.refusal
+          let live := f.occupied (if ok then .success else .refusal)
           effects := effects.write ok i (.value (if live then .result pc i ok else .vacant))
     for win in windows do
       for a in [win.start,win.count] do

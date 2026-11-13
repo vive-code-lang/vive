@@ -64,7 +64,7 @@ def suite(work):
     assert len(private["checked"]) == 1 and not private["plan_rebuilt"] and not private["objects"]
     wire.write_text(wire.read_text().replace("u32le", "u32be"))
     order, lib = build("order")
-    assert set(order["checked"]) == {"wire_read"} and len(order["objects"]) == 2
+    assert set(order["checked"]) == {"wire_read"} and len(order["objects"]) == 3, order
     readers(lib, "big", 4)
     wire.write_text(wire.read_text().replace("set consumed 4", "set consumed 8"))
     generic, lib = build("generic")
@@ -87,6 +87,22 @@ def suite(work):
         m = source/client/"vive.toml"
         m.write_text(m.read_text().replace('path = "../wire"', 'artifact = "../../wire.vpkg"'))
 
+    # These clients have only an interface and a native object. An exact load
+    # summary lets both compile their own fallible read at the original call.
+    invoke(source/"wire", cache, "pack", "-o", work/"wire.vpkg")
+    with ZipFile(work/"wire.vpkg") as ar:
+        members = json.loads(ar.read("interface.json"))["members"]
+        i = next(i for i, m in enumerate(members) if m["signature"]["name"] == "wire_read")
+        assert f"bodies/{i}.json" not in ar.namelist()
+    _, lib = build("summarized", "--emit-dir", work/"summarized-c")
+    readers(lib, "little", 4)
+    def reader_sites(directory):
+        return {row["procedure"]: row["proved"] for row in json.loads((directory/"bounds.json").read_text())
+                if row["width"] == 4}
+    fitted = reader_sites(work/"summarized-c")
+    assert any("guarded" in n and decision for n, decision in fitted.items()), fitted
+    assert any("direct" in n and not decision for n, decision in fitted.items()), fitted
+
     invoke(source/"wire", cache, "pack", "-o", work/"wire.vpkg", "--no-summaries")
     with ZipFile(work/"wire.vpkg") as ar:
         meta = json.loads(ar.read("interface.json"))
@@ -94,7 +110,8 @@ def suite(work):
         assert f"bodies/{reader}.json" not in ar.namelist()
         assert "optimization.json" not in ar.namelist()
     shutil.rmtree(source/"wire")
-    binary, lib = build("opaque")
+    binary, lib = build("opaque", "--emit-dir", work/"opaque-c")
+    assert not reader_sites(work/"opaque-c")
     readers(lib, "little", 4)
     assert not any(binary["imported_bodies"].values())
     assert not any("wire_5f_read" in name for name in binary["objects"])
@@ -130,21 +147,51 @@ def ownership(work):
 
 
 def partial_write(work):
-    lib, app = work/"writer", work/"observer"
-    lib.mkdir()
-    app.mkdir()
-    (lib/"vive.toml").write_text('[package]\nname="writer"\nversion="1"\n')
-    (lib/"lib.vive").write_text("proc update in n:word ok = err =\n  set n 77\n  return err\nend\n")
-    (app/"vive.toml").write_text('[package]\nname="observer"\nversion="1"\n[dependencies]\nwriter={artifact="../writer.vpkg"}\n[exports]\nobserve="vive_observe"\n')
-    (app/"lib.vive").write_text("proc observe in n:word out?:word ok = out err =\n  call update n -> after after\nafter: set out n\n  return ok\nend\n")
-    cache = work/"write-cache"
-    invoke(lib,cache,"pack","-o",work/"writer.vpkg","--no-summaries")
-    invoke(app,cache,"build","-o",work/"observed.so")
-    val=ctypes.c_uint64(0)
-    f=ctypes.CDLL(str(work/"observed.so")).vive_observe
-    f.argtypes=[ctypes.c_uint64,ctypes.POINTER(ctypes.c_uint64)]
-    f.restype=ctypes.c_bool
-    assert f(1,ctypes.byref(val)) and val.value==77
+    provider, client = work/"getter", work/"observer"
+    provider.mkdir()
+    client.mkdir()
+    (provider/"vive.toml").write_text('[package]\nname="getter"\nversion="1"\n')
+    (provider/"lib.vive").write_text("""proc read in data:bytes count:word out?:word ok = out err =
+  locals value:word
+  bytes.load value data 0 ?
+  add count count 1
+  eq count 1 ?
+  add out value count
+  return ok
+end
+""")
+    manifest = ('''[package]
+name="observer"
+version="1"
+[exports]
+observe="vive_observe"
+[dependencies]
+getter={SOURCE}
+''')
+    (client/"lib.vive").write_text("""proc observe in data:bytes out?:word ok = out err =
+  locals first:word second:word count:word
+  set count 0
+  call read data count first ?
+  call read data count second -> unexpected refused
+unexpected: set out second
+  return ok
+refused: add out first count
+  return ok
+end
+""")
+    cache = work/"getter-cache"
+    invoke(provider, cache, "pack", "-o", work/"getter.vpkg")
+    for mode, dependency in (("source", 'path="../getter"'), ("archive", 'artifact="../getter.vpkg"')):
+        (client/"vive.toml").write_text(manifest.replace("SOURCE", dependency))
+        library = work/(mode+"-getter.so")
+        invoke(client, cache, "build", "-o", library)
+        fn = ctypes.CDLL(str(library)).vive_observe
+        word = ctypes.c_uint64
+        fn.argtypes = [ctypes.c_char_p, ctypes.c_size_t, ctypes.POINTER(word)]
+        fn.restype = ctypes.c_bool
+        value = word(73)
+        assert not fn(b"", 0, ctypes.byref(value)) and value.value == 73
+        assert fn(b"A", 1, ctypes.byref(value)) and value.value == ord("A")+1+2
 
 
 def split_frames(work):

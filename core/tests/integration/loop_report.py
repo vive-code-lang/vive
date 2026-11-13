@@ -35,6 +35,22 @@ def main():
     assert all(aliases[w["instance"]] == "pcm_16_ll" for w in workers)
     assert any(o["disposition"] == "selected" for w in workers for o in w["offers"])
 
+    studies = CORE.parent / "benchmarks/studies"
+    for path, proc, kind in [
+        (studies / "surface/crc32/bit_steps.vive", "update_bits", "linearFold"),
+        (studies / "core/scoped_history/records/source/root_partial.vive", "root_partial", "record"),
+    ]:
+        status, data = report(binary, path, proc, proc, "c")
+        assert status == 0
+        offer, = [o for profile in data["profiles"] for o in profile["plan"]["offers"]
+                  if o["kind"] == kind and o["disposition"] == "selected"]
+        assert offer["readView"] and offer["publishes"]
+        assert offer["fallback"] == {"mode": "scalar", "entry": offer["entry"]}
+        if kind == "linearFold":
+            assert offer["exit"]["mode"] == "complete"
+        else:
+            assert offer["shortRow"] == offer["fallback"]
+
     with TemporaryDirectory() as tmp:
         status, sobel = report(binary, sobel_source(CORE.parent, Path(tmp)), "sobel_icl", "sobel_row", "c")
     assert status == 0

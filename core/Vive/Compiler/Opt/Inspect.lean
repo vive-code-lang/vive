@@ -60,13 +60,6 @@ def selectedSite (p : CheckedProc) (pc : Nat) (atSite : Option String) := atSite
   if let some n := sel.toNat? then n == pc else
     (p.decl.body[pc]?).any fun line => line.location == sel || ((String.intercalate " " line.words).splitOn sel).length > 1
 
-private def rewrite (p : CheckedProc) (inputs : InputPlan) (r : Request) : Result CheckedProc := do
-  let p := rewriteBorrows p inputs r.options
-  if r.stage == "borrows" then return p
-  let p := rewriteConstants p inputs r.options
-  if r.stage == "constants" then return p
-  return (← rewriteAccesses p inputs r.options).1
-
 def cSource (p : Checked) (r : Request) : Result String := do
   let emit ← prepareExports p r.trusted (policy := r.policy) (options := r.options)
   return (← emit r.root "vive_probe" .external).code
@@ -138,21 +131,22 @@ private def wordGuards (w : Procedure) (r : Request) := Id.run do
       return Json.mkObj [("upper",toJson upper),("origins",toJson origins)]
     rows := rows.push <| Json.mkObj [("pc",toJson pc),
       ("location",toJson (p.decl.body[pc]?.map (·.location))),
-      ("left",operand x),("right",operand y),("decision",toJson (table.comparison? pc cmp x y))]
+      ("left",operand x),("right",operand y),("decision",toJson (w.wordDecisions[pc]? <|> (if w.wordGuards then w.storedWords.comparison? pc cmp x y else none)))]
   return Json.mkObj [("boundsAvailableInProduction",toJson w.storedWords.isSome),("guards",toJson rows)]
 
 def report (source : Checked) (r : Request) : Result Json := do
   let (graph,resolved,instances) ← concreteWorker source r
   let stage := r.stage
-  let (p,rows,stats) ← if ["input","borrows","constants","accesses"].contains stage then do
+  let (p,rows,stats) ← if let some boundary := RewriteStage.parse? stage then do
     let input ← graph.procedure resolved
-    let p ← if stage == "input" then pure input else rewrite input (Optimizer.retainedInputs graph) r
+    let retained := Optimizer.retainedInputs graph
+    let (p,_) ← rewriteThrough input retained (Loops.EffectPlan.build graph retained) r.options boundary
     pure (p,[],Json.null)
   else if stage == "calls" then do
     let plan ← throughCalls graph r.root true r.options
     pure (← plan.called.graph.procedure resolved,[],Json.null)
   else do
-    let plan ← Optimizer.run graph r.root (policy := r.policy) (options := {r.options with inspect := true})
+    let plan ← Optimizer.run graph r.root (policy := r.policy) (options := {r.options with observeBounds := some resolved})
     let some w := plan.procedures.find? (·.proc.decl.name == resolved) | throw s!"unknown reachable worker '{resolved}'"
     let some t := w.inspection | throw "missing optimizer inspection"
     if stage == "guards" then pure (w.proc,[],wordGuards w r) else

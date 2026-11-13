@@ -9,6 +9,7 @@ namespace Vive.Core.Native
 
 /-- The checked program, worker ABI and runtime requirements of one C translation unit. -/
 structure Module where
+  effects : Loops.EffectPlan
   graph : Checked
   layout : Layout
   frames : Frames
@@ -86,7 +87,7 @@ def Module.lower (optimized : Optimizer.Program) (root : String) (layout : Layou
   let faulty ← graph.faultingProcs
   let runStores ← intervalStores graph root layout
   return {
-    graph, layout := {layout with runStores}, inputs, faulty, widths := widths.toList, fixedReads, fpEnvironment,
+    effects := optimized.effects, graph, layout := {layout with runStores}, inputs, faulty, widths := widths.toList, fixedReads, fpEnvironment,
     admittedByteLoans, names := graph.procs.map (·.decl.name),
     frames := Frames.lower optimized inputs faulty observe freshBanks}
 

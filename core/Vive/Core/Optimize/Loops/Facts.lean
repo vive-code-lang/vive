@@ -8,12 +8,13 @@ namespace Vive.Core.Loops
 
 /-- Index joins once for all the regions of a checked procedure. -/
 structure Definitions (p : CheckedProc) where
+  decisions : Std.HashMap Nat Bool := {}
   joins : Std.HashMap SSA.Value SSA.Parameter := {}
   headers : Std.HashMap Nat (Array SSA.Parameter) := {}
   deriving Inhabited
 
-def Definitions.build (p : CheckedProc) : Definitions p := Id.run do
-  let mut d : Definitions p := {}
+def Definitions.build (p : CheckedProc) (decisions : Std.HashMap Nat Bool := {}) : Definitions p := Id.run do
+  let mut d : Definitions p := {decisions}
   for param in p.graph.parameters do
     let .param pc _ := param.value | continue
     d := { joins := d.joins.insert param.value param
@@ -102,7 +103,9 @@ private def Projection.reachable (q : Projection p) : StateM Cache Paths := do
     if paths.members.contains pc then continue
     paths := { paths with members := paths.members.insert pc }
     let mut next := SSA.successors p.code[pc]!
-    if let .step (.cmp cmp left right) .. := p.graph.sites[pc]!.instruction then
+    if let some take := q.defs.decisions[pc]? then
+      next := next.filter (·.2 == (if take then .success else .refusal))
+    else if let .step (.cmp cmp left right) .. := p.graph.sites[pc]!.instruction then
       if let some a := wordValue left then
         if let some b := wordValue right then
           if let some ⟨none,_,x⟩ ← q.linear a then
@@ -291,7 +294,7 @@ private def Projection.build {p : CheckedProc} (defs : Definitions p) (r : Regio
         constants := constants.insert v n
         required := (home,n) :: required
   let initial : Projection p := {region := r, defs, constants}
-  let q := if constants.isEmpty then initial else
+  let q := if constants.isEmpty && (defs.decisions.isEmpty || !r.members.any defs.decisions.contains) then initial else
     {initial with paths := some (initial.reachable.run' {})}
   return (q,required.reverse)
 

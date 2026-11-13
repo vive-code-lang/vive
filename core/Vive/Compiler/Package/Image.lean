@@ -127,6 +127,7 @@ deriving instance ToJson, FromJson for Source.Declaration
 deriving instance ToJson, FromJson for Source.Module
 deriving instance ToJson for Core.Admission.Inputs
 deriving instance ToJson, FromJson for Core.Loops.Footprint
+deriving instance ToJson, FromJson for Core.Loops.ExactRead
 deriving instance ToJson, FromJson for Core.Loops.CallSummary
 
 namespace Compiler.Package

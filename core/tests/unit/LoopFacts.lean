@@ -1,4 +1,5 @@
 import Vive.Core.Optimize.Loops.Facts
+import Vive.Core.SSA.WordFacts
 
 open Vive.Core Vive.Core.Loops
 
@@ -9,6 +10,18 @@ private def check (code : Array Instr) : CheckedProc :=
   let args := [word "i", word "stop", word "side", word "tmp",
     ({name := "view", ty := .bytes, live := true} : Slot), word "out"]
   CheckedProc.ofCode {(default : Proc) with args, yes := args.map (·.name)} code
+
+-- The input reaching the join through a copy is small only on the taken edge.
+private def joinedGuard (high : Arg) := check #[
+  .step (.cmp .lt (.reg 0) (.lit 4)) 3 1,
+  step 1 (.set 3 high), .jump 4, step 3 (.set 3 (.reg 0)),
+  .step (.cmp .lt (.reg 3) (.lit 4)) 5 6, .ret true, .ret false]
+
+#guard Id.run do
+  let decide : Arg → Std.HashMap Nat Bool := fun high =>
+    let c := SSA.WordFacts.contextOf (joinedGuard high) #[]
+    (SSA.WordFacts.decisions c).run' {}
+  return (decide (.lit 3))[4]? == some true && ((decide (.reg 0))[4]?).isNone
 
 -- Two latches advance by equal expressions through different temporary homes.
 -- A two-byte access uses a scaled, shifted index on one arm.
