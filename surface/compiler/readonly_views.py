@@ -1,4 +1,6 @@
 """Source identity and exact Core carriers for synchronous incoming views."""
+from dataclasses import dataclass
+
 from .model import HostCaptureType, HostType, MutableBytesType, Type, fail
 from .profiles import SourceProfile
 
@@ -44,12 +46,22 @@ def is_readonly_type(checked, kind):
     return readonly_core_kind(checked, kind) is not None
 
 
-def prepare_word_spans(checked, parser):
+def prepare_word_spans(checked, parser, groups):
     kinds = {readonly_core_kind(checked, annotation)
              for fn in checked.functions.values() for annotation in fn.annotations.values()}
     checked.has_word_spans = 'span' in kinds
     if not checked.has_word_spans:
         return
+    from .pattern_bindings import nodes
+    window = next((node for fn in checked.functions.values() for node in nodes(fn.body)
+                   if node.kind == 'byte_window'), None)
+    if window is not None:
+        if len(groups) != 1:
+            fail('S_VIEW', 'Words windows require one standalone Source graph', window.token)
+        group, = groups
+        if (group.public is None or group.imports is None or group.imports or
+                group.projections is None or group.projections):
+            fail('S_VIEW', 'Words windows require complete standalone module authority', window.token)
     token = next(param for fn in checked.functions.values() for param, _ in fn.params
                  if is_word_span_type(checked, fn.annotations.get(param.text)))
     if 'bytes' in kinds:
@@ -62,10 +74,39 @@ def prepare_word_spans(checked, parser):
             fail('S_VIEW', 'the first Words profile admits at most one incoming root per function', fn.token)
 
 
-def word_span_argument(checked, node, scopes):
-    if node.kind != 'name':
+def word_span_argument(checked, node, fn, scopes):
+    root = node
+    if node.kind == 'byte_window':
+        # Only the existing checked span binder supplies provider authority.
+        from .core_calls import OutcomeCall
+        plan = checked.externals.get(fn.name)
+        if fn.body is not None or not isinstance(plan, OutcomeCall):
+            fail('S_VIEW', 'Words arguments must name their whole incoming root', node.token)
+        if len(plan.readonly_inputs) != 1 or plan.readonly_types != ((plan.readonly_inputs[0], 'span'),):
+            fail('S_VIEW', 'Words windows require an exact retained Core span provider', node.token)
+        root = node.children[0]
+    if root.kind != 'name':
         fail('S_VIEW', 'Words arguments must name their whole incoming root', node.token)
-    binding = checked.lookup(scopes, node)
+    binding = checked.lookup(scopes, root)
     if not is_word_span_type(checked, binding.type.root().name):
         fail('S_VIEW', 'Words requires its exact incoming read-only word-span root', node.token)
+    root.binding, root.type = binding, Type('Words')
     node.binding, node.type = binding, Type('Words')
+    if node.kind == 'byte_window':
+        from .byte_calls import window_bounds
+        window_bounds(checked, node, scopes, noun='word-span')
+
+
+@dataclass(frozen=True)
+class SpanWindow:
+    """Internal snapshots; creating this value does not open a Core child."""
+    parent: str
+    first: str
+    count: str
+
+
+def word_span_actual(emitter, node, env):
+    if node.kind != 'byte_window':
+        return env[node.binding]
+    from .byte_calls import window_geometry
+    return SpanWindow(*window_geometry(emitter, node, env, core_kind='span'))

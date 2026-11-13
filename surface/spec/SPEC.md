@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.139 / contract 150.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.140 / contract 151.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 The [captured-root ordering composition](../tests/host-ordering/captured/README.md) additionally replays those
@@ -3043,8 +3043,8 @@ pub run(view words:Words,index:Index)->Reply{return read_at(words,index);}
 Each function MUST have at most one incoming root, an explicit `Words` type and
 `view` access. An acyclic helper MAY forward the same whole root. Storing,
 returning, rebinding, mutating or converting the view to a scalar is forbidden.
-Words windows, contextual byte-position rules, resource mixtures, inferred view
-parameters and generic Source admission are excluded. The first profile rejects
+Provider windows require S-LIBRARY-015; Source helper windows, resource mixtures,
+inferred view parameters and generic Source admission remain excluded. The first profile rejects
 both builtin Bytes and Words anywhere in the checked Source module graph,
 including imported/unreachable functions and prototypes. Nominal names and
 unselected neighboring Core declarations MUST NOT count as builtin mixtures.
@@ -3062,8 +3062,8 @@ zero-to-three scalar fields of each `Ok`/`Err` alternative. Binding MUST preserv
 the physical span kind, formal names and exit occupancies. Byte or scalar
 metadata cannot supply span authority.
 
-Input elements have no narrower application-domain promise. Source scalar
-domains retain their current `2**32-1` cap. Scalar entry guards run before body
+Input elements have no narrower application-domain promise. Source numeric-
+domain bounds follow S-NUMERIC-001 separately. Scalar entry guards run before body
 effects; every selected returned payload runs its declared guard after provider
 effects, including ignored success/error fields. For raw `[7,256]`, selecting
 seven under a `0..255` result contract may succeed while selecting 256 traps.
@@ -3089,6 +3089,36 @@ translations. Its frozen independent contracts and failed receiver attempts
 retain their own revisions. This finite evidence does not freeze production
 syntax or prove general native correctness, no-copy or efficiency. Core's
 existing span interfaces, ABI and proof boundaries are unchanged.
+
+<a id="s-library-015"></a>
+**S-LIBRARY-015 - Provider-only readonly word windows.** In one normal standalone
+Source graph, `input[first..last]` MAY fill an exact retained Core span provider's
+Words formal. Require the explicit incoming readonly builtin Words root, one per
+function. Existing whole-root helper admission and nominal Words identities stay.
+Source helper window actuals, stored/returned/rebound/mutable views, extra roots/
+imports and Bytes/resource/host mixtures remain excluded.
+
+Snapshot first, then last, with existing numeric-domain guards and contextual
+unsigned literals through 2^64-1. Check first <= last <= span.len(parent), in
+elements, before later arguments. Subtract only after geometry succeeds. Invalid
+geometry traps before provider entry or later effects; endpoint errors retain
+exact propagation, including zero. Evaluate remaining arguments before creating
+a child, so their early return or trap leaves no live child.
+
+A private retained outcome adapter MUST use local span.open, an ordinary child
+span call and drop on every ordinary post-open exit before payload guards or
+publication. Core bracket call operands remain byte-only. Require exact provider
+retention on both exits; bytes/scalar/changed-origin metadata cannot grant span
+authority. Open failure takes the adapter's trap edge without a child or invented
+provider error. Preserve the parent extent and existing host liveness/alignment/
+readonly-alias duties. Raw elements stay unsigned64; no element scan is implied.
+
+The historical window-on-Words fixture is a helper call and stays refused; the
+provider derivative is an informed new case. The [window study](../tests/libraries/word-spans/windows/README.md)
+separates Core-only open refusal, Source histories, reused controls, native NULL-
+empty and normal tools. Ordinary cleanup is distinct from Fault unwinding. No
+Core source/ABI/default change, general lifetime/Fault-finalization/native theorem
+or performance/whole-agent claim follows.
 
 <a id="s-library-002"></a>
 **S-LIBRARY-002 - Explicit private Core instances.** A private, explicitly typed

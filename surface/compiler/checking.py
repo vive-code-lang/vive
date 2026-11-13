@@ -84,8 +84,12 @@ class Checked:
         mutable_token = next((param for fn in functions.values() for param, _ in fn.params
             if fn.annotations.get(param.text) == 'Bytes' and fn.modes.get(param.text) == 'edit' and
             'Bytes' not in (set(domains) | set(parser.sums) | set(parser.resources) | set(records))), None)
+        from .pattern_bindings import nodes
+        word_window_token = next((node.token for fn in functions.values()
+            if 'Words' in fn.annotations.values() for node in nodes(fn.body)
+            if node.kind == 'byte_window'), None)
         groups = groups_for_parser(module, domains, functions, parser,
-            required_token=taking[0].token if taking else record_token or mutable_token)
+            required_token=taking[0].token if taking else record_token or mutable_token or word_window_token)
         if taking:
             for group in groups:
                 if group.public is None:
@@ -134,7 +138,7 @@ class Checked:
         self.core_instances, self.resource_core_types = {}, {}
         from .host_views import prepare as prepare_hosts
         prepare_hosts(self, parser)
-        prepare_word_spans(self, parser)
+        prepare_word_spans(self, parser, groups)
         from .byte_calls import prepare as prepare_bytes
         prepare_bytes(self,parser)
         from .operation_units import prepare
@@ -724,7 +728,7 @@ class Checked:
                 from .byte_calls import argument
                 argument(self,arg,fn,scopes)
             elif is_word_span_type(self,expected):
-                word_span_argument(self, arg, scopes)
+                word_span_argument(self, arg, fn, scopes)
             elif expected in self.resources:
                 if arg.kind != 'name':
                     fail('S_RESOURCE', 'owner argument must name its original local', arg.token)

@@ -1,5 +1,17 @@
 # Specification changes
 
+## Draft140, contract151 — provider-only Words windows
+
+S-LIBRARY-015 admits half-open actuals only to exact retained Core span providers
+in a standalone readonly graph. Ordered geometry precedes later arguments, but
+child creation waits until they finish. Existing span.open/call/drop adapters
+release children before ordinary publication and payload guards. Helper windows
+stay refused; historical cases are not relabeled. Core source, ABI, grammar and
+reviewed lock remain unchanged. Core-only open refusal, reused controls, Source
+routes, native NULL-empty and tools remain separate. No Fault-finalization or
+native theorem follows. Original word-span scalar corpus bounds are historical;
+current numeric-domain admission is separately ruled.
+
 ## Draft139, contract150 — exact mutable byte forwarding
 
 S-MODULE-004 derives canonical unbound signatures and exact builtin Bytes target

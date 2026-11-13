@@ -8,8 +8,8 @@ class ByteAdapters:
         self.helpers = {}
         self.serial = 0
 
-    def bind(self, plan, tags, token):
-        key = (plan, tuple(tags))
+    def bind(self, plan, tags, token, *, span_window=None):
+        key = (plan, tuple(tags), span_window)
         if key in self.helpers:
             return self.helpers[key][0]
         if len(self.helpers) >= 128:
@@ -17,6 +17,8 @@ class ByteAdapters:
         width = 1 + max(len(plan.success), len(plan.error))
         # Retain inputs and carriers; copy only scalar inputs for the provider.
         slots = len(plan.inputs) + width + len(plan.formals) - len(plan.readonly_inputs)
+        if span_window is not None:
+            slots += 3  # Retained geometry and one local child descriptor.
         if slots > 256:
             fail('S_LIMIT', 'byte outcome adapter slot budget exceeds 256', token)
         prefix = ('surface_span_outcome' if any(kind == 'span' for _, kind in plan.readonly_types)
@@ -31,8 +33,8 @@ class ByteAdapters:
         return name
 
     def append(self, lines, mapping):
-        for (plan, tags), (name, token) in self.helpers.items():
-            part = self.render(name, plan, tags)
+        for (plan, tags, span_window), (name, token) in self.helpers.items():
+            part = self.render(name, plan, tags, span_window=span_window)
             if len(lines) + len(part) > 8192:
                 fail('S_LIMIT', 'emitted program with byte adapters exceeds 8192 lines', token)
             mapping.extend(dict(core_line=len(lines) + index + 1,
@@ -42,7 +44,7 @@ class ByteAdapters:
             lines.extend(part)
 
     @staticmethod
-    def render(name, plan, tags):
+    def render(name, plan, tags, *, span_window=None):
         inputs = {field: f'p{index}' for index, field in enumerate(plan.inputs)}
         explicit_types = dict(plan.readonly_types)
         readonly_types = {field: explicit_types.get(field, 'bytes') for field in plan.readonly_inputs}
@@ -60,11 +62,17 @@ class ByteAdapters:
         carriers = [f'r{index}' for index in range(1 + max(len(plan.success), len(plan.error)))]
         formal = [f'{slot}:{readonly_types.get(field, "word")}'
                   for field, slot in inputs.items()]
-        formal.extend(f'{slot}:word' for slot in carriers)
-        retained = ' '.join([*inputs.values(), *carriers])
+        geometry = ['wfirst', 'wcount'] if span_window is not None else []
+        formal.extend(f'{slot}:word' for slot in [*geometry, *carriers])
+        retained = ' '.join([*inputs.values(), *geometry, *carriers])
+        if span_window is not None:
+            locals_.append('wchild?:span')
+            actuals[span_window] = 'wchild'
         lines = [f'private proc {name} in {" ".join(formal)} ok {retained} err {retained}']
         if locals_:
             lines.append('  locals ' + ' '.join(locals_))
+        if span_window is not None:
+            lines.append(f'  span.open wchild {inputs[span_window]} wfirst wcount else unopened')
         lines.extend(copies)
         lines.append(f'  call {plan.procedure} {" ".join(actuals[f] for f in plan.formals)} -> selected refused')
         for variant, label, edge, fields in (('Ok', 'selected', 1, plan.success),
@@ -73,6 +81,8 @@ class ByteAdapters:
             lines.extend(f'  set {destination} {actuals[field]}'
                          for destination, field in zip(carriers[1:], fields))
             lines.extend(f'  set {destination} 0' for destination in carriers[1 + len(fields):])
+            if span_window is not None:
+                lines.append('  drop wchild')
             for field, occupancy in zip(plan.formals, plan.occupancy):
                 if field in plan.readonly_inputs:
                     continue
@@ -84,4 +94,6 @@ class ByteAdapters:
             # Both ordinary provider outcomes use success. Window preflight
             # refusal stays on the helper's error edge; Fault still unwinds.
             lines.append('  return ok')
+        if span_window is not None:
+            lines.extend(['unopened:', '  return err'])
         return [*lines, 'end', '']

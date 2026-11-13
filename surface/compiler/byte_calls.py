@@ -89,6 +89,31 @@ def prepare(checked, parser):
                 fail('S_VIEW','byte experiment admits one incoming root per function',fn.token)
 
 
+def window_bounds(checked, node, scopes, *, noun='byte'):
+    """Check shared half-open endpoint syntax without granting root authority."""
+    _, first, last = node.children
+    ordinary = []
+    for bound in (first, last):
+        if checked.source_profile is SourceProfile.READONLY_BYTES and bound.kind == 'int':
+            if bound.value > MAX_POSITION:
+                fail('S_CONSTANT', f'literal {noun} position must be within 0..{MAX_POSITION}', bound.token)
+            # Contextual operands do not infer a stored/default numeric domain.
+            bound.kind = 'byte_position'
+        else:
+            checked.expression(bound, scopes)
+            ordinary.append(bound)
+    if len(ordinary) == 2:
+        left, right = ordinary
+        if left.type.root().name is None:
+            unify(left.type, right.type, left.token)
+        if right.type.root().name is None:
+            unify(right.type, left.type, right.token)
+    for bound in ordinary:
+        if bound.type.root().name not in checked.domains:
+            fail('S_VIEW', f'{noun} window bounds require determined numeric domains', bound.token)
+        checked.stored.append(bound)
+
+
 def argument(checked, node, fn, scopes, *, mutable=False):
     """Only an explicit root or a call-local half-open window may fill Bytes."""
     if node.kind=='byte_window':
@@ -97,24 +122,7 @@ def argument(checked, node, fn, scopes, *, mutable=False):
         root,first,last=node.children
         if root.kind!='name':
             fail('S_VIEW','a byte window must name its incoming root',node.token)
-        ordinary=[]
-        for bound in (first,last):
-            if checked.source_profile is SourceProfile.READONLY_BYTES and bound.kind=='int':
-                if bound.value>MAX_POSITION:
-                    fail('S_CONSTANT',f'literal byte position must be within 0..{MAX_POSITION}',bound.token)
-                # This is a contextual operand, not a stored or inferred value.
-                bound.kind='byte_position'
-            else:
-                checked.expression(bound,scopes)
-                ordinary.append(bound)
-        if len(ordinary)==2:
-            left,right=ordinary
-            if left.type.root().name is None:unify(left.type,right.type,left.token)
-            if right.type.root().name is None:unify(right.type,left.type,right.token)
-        for bound in ordinary:
-            if bound.type.root().name not in checked.domains:
-                fail('S_VIEW','byte window bounds require determined numeric domains',bound.token)
-            checked.stored.append(bound)
+        window_bounds(checked, node, scopes)
     else:
         root=node
     if root.kind!='name':
@@ -135,9 +143,8 @@ def argument(checked, node, fn, scopes, *, mutable=False):
         checked.window_callers.add(checked.current.name)
 
 
-def actual(emitter, node, env):
+def window_geometry(emitter, node, env, *, core_kind='bytes'):
     root=env[node.binding]
-    if node.kind!='byte_window':return root
     _,first,last=node.children
     values=[]
     for bound in (first,last):
@@ -150,7 +157,14 @@ def actual(emitter, node, env):
     start,end=values
     size,length=emitter.slot(),emitter.slot()
     emitter.emit(f'le {start} {end} else {emitter.trap}',node.token)
-    emitter.emit(f'bytes.len {size} {root}',node.token)
+    emitter.emit(f'{core_kind}.len {size} {root}',node.token)
     emitter.emit(f'le {end} {size} else {emitter.trap}',node.token)
     emitter.emit(f'sub {length} {end} {start}',node.token)
+    return root, start, length
+
+
+def actual(emitter, node, env):
+    if node.kind != 'byte_window':
+        return env[node.binding]
+    root, start, length = window_geometry(emitter, node, env)
     return f'{root}[{start},{length}]'

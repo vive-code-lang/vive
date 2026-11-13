@@ -327,7 +327,10 @@ class Emitter:
             if is_byte_view_type(self.checked,child.type.root().name):
                 from .byte_calls import actual
                 args.append(actual(self,child,env));continue
-            if is_word_span_type(self.checked, child.type.root().name) or isinstance(child.type.root().name, HostType):
+            if is_word_span_type(self.checked, child.type.root().name):
+                from .readonly_views import word_span_actual
+                args.append(word_span_actual(self, child, env)); continue
+            if isinstance(child.type.root().name, HostType):
                 args.append(env[child.binding]); continue
             if isinstance(child.type.root().name, (OutcomeType, RecordType)):
                 values = self.result_value(child, env)
@@ -422,7 +425,8 @@ class Emitter:
                 self.guard(value, kind.root().name, token)
         # Metadata cannot authorize the mutable backing: the adapter's bytes
         # formal is required even for a bare loan or an outcome with no Err word.
-        if reborrowed or (windowed and plan.readonly_inputs and plan.error):
+        from .readonly_views import SpanWindow
+        if reborrowed or any(isinstance(arg, SpanWindow) for arg in args) or (windowed and plan.readonly_inputs and plan.error):
             return self.window_outcome_call(fn, plan, args, result, token)
         self.call_outputs(plan, actuals, token)
         good, bad, done = self.label(), self.label(), self.label()
@@ -445,7 +449,14 @@ class Emitter:
 
     def window_outcome_call(self, fn, plan, args, result, token):
         tags = [name for name, _ in fn.result.variants()]
-        helper = self.byte_adapters.bind(plan, tags, token)
+        from .readonly_views import SpanWindow
+        windows = [(field, arg) for field, arg in zip(plan.inputs, args) if isinstance(arg, SpanWindow)]
+        span_window = windows[0][0] if windows else None
+        helper = self.byte_adapters.bind(plan, tags, token, span_window=span_window)
+        args = [arg.parent if isinstance(arg, SpanWindow) else arg for arg in args]
+        if windows:
+            _, window = windows[0]
+            args.extend((window.first, window.count))
         # Live in/out carriers survive a before-entry refusal without inventing
         # a provider payload. Argument snapshots were taken before these writes.
         for destination in result:
