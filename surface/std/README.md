@@ -6,6 +6,7 @@ module visibility, capabilities and Core lowering as application code.
 | Module | Public contracts | Operations |
 | --- | --- | --- |
 | [std.bytes](bytes.vive) | `Count`, `Byte`, explicit `edit Bytes` | `fill`, `reverse` |
+| [std.be](be.vive) | `Width`, `Word`, `Error`, explicit view/edit Bytes | Big-endian `read`, `write` |
 
 `fill` replaces every selected byte and returns the selected length. `reverse`
 reverses the selected bytes and returns that length. Empty inputs return zero;
@@ -43,3 +44,9 @@ no edit authority. Include the module source in later authoring/deployment costs
 answers, exact module bytes, normal tools and actual Core/Reference/native scope.
 Original project licensing applies; preserve the repository's LICENSE and NOTICE
 when redistributing these sources.
+
+`std.be` handles one through eight leading bytes, including existing caller
+windows. Short input/output is ordinary Err(0); a value that cannot fit is
+Err(1), with short taking precedence. Neither refusal writes. Invalid widths
+or caller windows trap separately. [Field and real consumer qualification](../tests/stdlib/be/README.md)
+keeps DefraDB storage policy and FFmpeg FORM policy with their clients.
