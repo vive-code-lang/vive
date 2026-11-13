@@ -1,0 +1,26 @@
+module document_key;
+import be_storage_keys as keys;
+import std.be as be;
+pub domain Mode = 0..1;
+
+pub build(edit output:Bytes,id:be.Word,alias:Mode)->Result[be.Word,be.Error] {
+    size:be.Word := 4+be.Word(alias);
+    if id != 0 { size=size+1+be.Word(keys.width(id)); }
+    if be.Word(output.len) < size { return Err(be.Error(0)); }
+    tag:be.Word := 0x2f642f73;
+    if alias == 1 { tag=0x2f642f72; }
+    match be.write(output,be.Width(4),tag) {
+        Err(code) => { return Err(code); }
+        Ok(written) => {
+            if id != 0 {
+                output[4]=47;
+                match keys.write(output[5..size],id) {
+                    Err(code) => { return Err(code); }
+                    Ok(count) => {}
+                }
+            }
+            if alias == 1 { output[size-1]=47; }
+            return Ok(size);
+        }
+    }
+}

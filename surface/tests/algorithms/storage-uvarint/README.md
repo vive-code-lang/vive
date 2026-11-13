@@ -46,3 +46,5 @@ python3 -O "$packet/review_saved.py" "$packet"
 
 The [canonical writer](writer/README.md) uses the same Rust receiver with
 `--writer` to exercise both ends of the storage format.
+The [document-index receiver](document-index/README.md) uses `--document-index`
+to exercise composed byte modules in the actual primary and alias key constructors.

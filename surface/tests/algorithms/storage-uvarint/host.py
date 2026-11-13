@@ -45,7 +45,7 @@ def install(storage, route, work, writer, be):
     reader, writer_source, append = HERE / "source.vive", HERE / "writer/source.vive", HERE / "writer/append.rs"
     if be:
         source = ROOT / "surface/tests/stdlib/be/keys.vive"
-        reader = writer_source = work / "keys.vive"
+        reader = writer_source = work / "be_storage_keys.vive"
         shutil.copyfile(source, reader)
         (work / "std").mkdir()
         shutil.copyfile(ROOT / "surface/std/be.vive", work / "std/be.vive")
@@ -74,12 +74,31 @@ def install(storage, route, work, writer, be):
     utils.write_text(text)
 
 
+def install_document_key(storage, route, work):
+    bindings = storage / "vive-bindings"
+    module = storage / "src/keys/vive_doc_index_key.rs"
+    port = PORT / "doc_index_key"
+    subprocess.run(["git", "apply", port / "upstream.patch"], cwd=work, check=True)
+    if route == "core":
+        with (bindings / "vive_doc_index_key.c").open("w") as unit:
+            subprocess.run([CORE / ".lake/build/bin/nativeC", "export", port / "key.vive",
+                            "doc_index_key", "vive_doc_index_key"], stdout=unit, check=True)
+        shutil.copyfile(port / "binding.rs", module)
+        return
+    source = work / "document_key.vive"
+    shutil.copyfile(HERE / "document-index/source.vive", source)
+    declaration = generate(bindings, work, route, "vive_doc_builder", surface=(source, "build"))
+    module.write_text(declaration + "\n" + (HERE / "document-index/binding.rs").read_text())
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("upstream", type=Path, help="Git checkout containing the pinned Rust revision")
     parser.add_argument("route", choices=("stock", "core", "inline", "shared"))
     parser.add_argument("--writer", action="store_true", help="also substitute and test canonical writes")
     parser.add_argument("--be", action="store_true", help="exercise the two-module std.be reader and writer")
+    parser.add_argument("--document-index", action="store_true",
+                        help="also substitute the document key and alias-prefix constructors using std.be")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="vive-storage-reader-") as directory:
         work = Path(directory)
@@ -91,11 +110,14 @@ def main():
         shutil.copyfile(PORT / "tests/upstream/uvarint.rs", storage / "tests/vive_uvarint.rs")
         shutil.copyfile(HERE / "consumer.rs", storage / "tests/vive_borrowed_suffix.rs")
         tests = ["--test", "vive_uvarint", "--test", "vive_borrowed_suffix"]
-        if args.writer or args.be:
+        be = args.be or args.document_index
+        if args.writer or be:
             shutil.copyfile(HERE / "writer/consumer.rs", storage / "tests/vive_key_roundtrip.rs")
             tests.extend(["--test", "vive_key_roundtrip"])
         if args.route != "stock":
-            install(storage, args.route, work, args.writer or args.be, args.be)
+            install(storage, args.route, work, args.writer or be, be)
+            if args.document_index:
+                install_document_key(storage, args.route, work)
         cargo = ["cargo", "test", "--locked", "-p", "storage"]
         subprocess.run([*cargo, *tests], cwd=work, check=True)
         for selected in ("keys::utils::tests", "keys::doc_id_index::tests"):
