@@ -1,0 +1,208 @@
+{
+  "pin": "76e33a06a85d4e5108a59f2aac92070df70e51de",
+  "wire": [
+    {
+      "id": "empty",
+      "hex": "",
+      "answer": null
+    },
+    {
+      "id": "zero",
+      "hex": "00",
+      "answer": [
+        1,
+        0
+      ]
+    },
+    {
+      "id": "single-max",
+      "hex": "ef",
+      "answer": [
+        1,
+        239
+      ]
+    },
+    {
+      "id": "single-with-tail",
+      "hex": "7ffeff",
+      "answer": [
+        1,
+        127
+      ]
+    },
+    {
+      "id": "compact-low",
+      "hex": "f000",
+      "answer": [
+        2,
+        240
+      ]
+    },
+    {
+      "id": "compact-next-page",
+      "hex": "f100",
+      "answer": [
+        2,
+        496
+      ]
+    },
+    {
+      "id": "compact-end",
+      "hex": "f7ff002a",
+      "answer": [
+        2,
+        2287
+      ]
+    },
+    {
+      "id": "compact-short",
+      "hex": "f3",
+      "answer": null
+    },
+    {
+      "id": "long-one-zero",
+      "hex": "f800",
+      "answer": [
+        2,
+        0
+      ]
+    },
+    {
+      "id": "long-one-high",
+      "hex": "f8ff",
+      "answer": [
+        2,
+        255
+      ]
+    },
+    {
+      "id": "long-first-canonical",
+      "hex": "f908f0ff",
+      "answer": [
+        3,
+        2288
+      ]
+    },
+    {
+      "id": "long-leading-zero",
+      "hex": "fa0001ab",
+      "answer": [
+        4,
+        427
+      ]
+    },
+    {
+      "id": "long-four",
+      "hex": "fb89abcdef",
+      "answer": [
+        5,
+        2309737967
+      ]
+    },
+    {
+      "id": "long-five",
+      "hex": "fc0102030405",
+      "answer": [
+        6,
+        4328719365
+      ]
+    },
+    {
+      "id": "long-six",
+      "hex": "fd000102030405",
+      "answer": [
+        7,
+        4328719365
+      ]
+    },
+    {
+      "id": "long-seven",
+      "hex": "fe01020304050607",
+      "answer": [
+        8,
+        283686952306183
+      ]
+    },
+    {
+      "id": "full-sign",
+      "hex": "ff8000000000000000",
+      "answer": [
+        9,
+        9223372036854775808
+      ]
+    },
+    {
+      "id": "full-max-tail",
+      "hex": "ffffffffffffffffff80",
+      "answer": [
+        9,
+        18446744073709551615
+      ]
+    },
+    {
+      "id": "wide-leading-zero",
+      "hex": "ff0000000000000000",
+      "answer": [
+        9,
+        0
+      ]
+    },
+    {
+      "id": "truncated-one",
+      "hex": "f8",
+      "answer": null
+    },
+    {
+      "id": "truncated-long",
+      "hex": "fa01ab",
+      "answer": null
+    },
+    {
+      "id": "truncated-full",
+      "hex": "ff00ffffffffffff",
+      "answer": null
+    }
+  ],
+  "windows": [
+    {
+      "id": "subrange",
+      "hex": "a5f908f07e",
+      "answer": [
+        3,
+        2288
+      ],
+      "first": 1,
+      "last": 4
+    },
+    {
+      "id": "short-window",
+      "hex": "a5f908f07e",
+      "answer": null,
+      "first": 1,
+      "last": 3
+    },
+    {
+      "id": "empty-inside",
+      "hex": "a5ef7e",
+      "answer": null,
+      "first": 1,
+      "last": 1
+    },
+    {
+      "id": "reversed",
+      "hex": "a5ef7e",
+      "answer": null,
+      "first": 2,
+      "last": 1,
+      "trap": true
+    },
+    {
+      "id": "outside",
+      "hex": "a5ef7e",
+      "answer": null,
+      "first": 1,
+      "last": 4,
+      "trap": true
+    }
+  ]
+}
