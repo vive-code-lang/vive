@@ -1,0 +1,268 @@
+import provider.vive
+import ../mutable-bytes/controls-result.vive
+
+# Actual readonly frame; map named provider outcomes explicitly to Result0/1.
+private proc reborrow_read in input:bytes tag?:word payload?:word ok input tag payload err input
+  locals result:word
+  call observe input result else refused
+  le result 255 else bad_result
+  set tag 0
+  move result payload
+  return ok
+refused:
+  le result 31 else bad_result
+  set tag 1
+  move result payload
+  return ok
+bad_result:
+  drop result
+  return err
+end
+
+private proc reborrow_nested_view in input:bytes tag?:word payload?:word ok input tag payload err input
+  call reborrow_read input[1,1] tag payload else trapped
+  return ok
+trapped:
+  return err
+end
+
+private proc reborrow_first in input:bytes result?:word ok input result err input
+  call first input result else refused
+  return ok
+refused:
+  return err
+end
+
+proc reborrow_whole in input:mutbytes val a:word val b:word tag?:word payload?:word ok input a b tag payload err input a b
+  locals t:word p:word seen:word length:word span:word
+  le a 511 else trapped
+  le b 511 else trapped
+  call core_store input 0 a t p else trapped
+  eq t 0 else finished
+  drop t
+  drop p
+  call reborrow_read input t p else trapped
+  eq t 0 else finished
+  move p seen
+  drop t
+  call core_store input 0 b t p else trapped_seen
+  eq t 0 else finished_seen
+  mul payload seen 100
+  add payload payload p
+  drop seen
+  drop t
+  drop p
+  set tag 0
+  return ok
+finished_seen:
+  drop seen
+finished:
+  move t tag
+  move p payload
+  return ok
+trapped_seen:
+  drop seen
+  jump trapped
+trapped:
+  return err
+end
+
+proc reborrow_windowed in input:mutbytes val first:word val last:word val a:word val b:word tag?:word payload?:word ok input first last a b tag payload err input first last a b
+  locals t:word p:word seen:word length:word span:word
+  le first 4294967295 else trapped
+  le last 4294967295 else trapped
+  le a 511 else trapped
+  le b 511 else trapped
+  call core_store input 0 a t p else trapped
+  eq t 0 else finished
+  drop t
+  drop p
+  bytes.len length input
+  le first last else bad_length
+  le last length else bad_length
+  sub span last first
+  drop length
+  call reborrow_read input[first,span] t p -> read_done read_trapped
+read_done:
+  drop span
+  eq t 0 else finished
+  move p seen
+  drop t
+  call core_store input 0 b t p else trapped_seen
+  eq t 0 else finished_seen
+  mul payload seen 100
+  add payload payload p
+  drop seen
+  drop t
+  drop p
+  set tag 0
+  return ok
+finished_seen:
+  drop seen
+finished:
+  move t tag
+  move p payload
+  return ok
+trapped_seen:
+  drop seen
+  jump trapped
+read_trapped:
+  drop span
+  jump trapped
+bad_length:
+  drop length
+  jump trapped
+trapped:
+  return err
+end
+
+proc reborrow_nested in input:mutbytes val first:word val last:word val a:word val b:word tag?:word payload?:word ok input first last a b tag payload err input first last a b
+  locals t:word p:word seen:word length:word span:word
+  le first 4294967295 else trapped
+  le last 4294967295 else trapped
+  le a 511 else trapped
+  le b 511 else trapped
+  call core_store input 0 a t p else trapped
+  eq t 0 else finished
+  drop t
+  drop p
+  bytes.len length input
+  le first last else bad_length
+  le last length else bad_length
+  sub span last first
+  drop length
+  call reborrow_nested_view input[first,span] t p -> read_done read_trapped
+read_done:
+  drop span
+  eq t 0 else finished
+  move p seen
+  drop t
+  call core_store input 0 b t p else trapped_seen
+  eq t 0 else finished_seen
+  mul payload seen 100
+  add payload payload p
+  drop seen
+  drop t
+  drop p
+  set tag 0
+  return ok
+finished_seen:
+  drop seen
+finished:
+  move t tag
+  move p payload
+  return ok
+trapped_seen:
+  drop seen
+  jump trapped
+read_trapped:
+  drop span
+  jump trapped
+bad_length:
+  drop length
+  jump trapped
+trapped:
+  return err
+end
+
+proc reborrow_recover in input:mutbytes val first:word val last:word val value:word tag?:word payload?:word ok input first last value tag payload err input first last value
+  locals t:word p:word st:word sp:word length:word span:word
+  le first 4294967295 else trapped
+  le last 4294967295 else trapped
+  le value 511 else trapped
+  bytes.len length input
+  le first last else bad_length
+  le last length else bad_length
+  sub span last first
+  drop length
+  call reborrow_read input[first,span] t p -> read_done read_trapped
+read_done:
+  drop span
+  call core_store input 0 value st sp else trapped_read
+  eq st 0 else store_refused
+  drop st
+  drop sp
+  move t tag
+  move p payload
+  return ok
+store_refused:
+  drop t
+  drop p
+  move st tag
+  move sp payload
+  return ok
+trapped_read:
+  drop t
+  drop p
+  jump trapped
+read_trapped:
+  drop span
+  jump trapped
+bad_length:
+  drop length
+trapped:
+  return err
+end
+
+proc reborrow_ordered in input:mutbytes val first:word val last:word val value:word val guard:word tag?:word payload?:word ok input first last value guard tag payload err input first last value guard
+  locals t:word p:word right_value:word length:word span:word
+  le first 4294967295 else trapped
+  le last 4294967295 else trapped
+  le value 511 else trapped
+  le guard 15 else trapped
+  call core_store input 0 value t p else trapped
+  eq t 0 else finished
+  drop t
+  drop p
+  add right_value value 1
+  le right_value 511 else bad_value
+  call core_store input 1 right_value t p -> right_done right_trapped
+right_done:
+  drop right_value
+  eq t 0 else finished
+  drop t
+  drop p
+  le guard 7 else trapped
+  bytes.len length input
+  le first last else bad_length
+  le last length else bad_length
+  sub span last first
+  drop length
+  call reborrow_read input[first,span] t p -> read_done read_trapped
+read_done:
+  drop span
+finished:
+  move t tag
+  move p payload
+  return ok
+right_trapped:
+  drop right_value
+  jump trapped
+bad_value:
+  drop right_value
+  jump trapped
+read_trapped:
+  drop span
+  jump trapped
+bad_length:
+  drop length
+trapped:
+  return err
+end
+
+# Named First={Err,Ok(Byte)} retains its distinct declaration-order tags.
+proc reborrow_nullary in input:mutbytes tag?:word payload?:word ok input tag payload err input
+  locals result:word
+  call reborrow_first input result else refused
+  le result 255 else bad_result
+  set tag 1
+  move result payload
+  return ok
+refused:
+  set tag 0
+  set payload 0
+  return ok
+bad_result:
+  drop result
+  return err
+end

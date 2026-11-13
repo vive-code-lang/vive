@@ -1,0 +1,869 @@
+{
+  "schema": "one-call-byte-reborrow/1",
+  "status": "independent semantic/output/API/admission freeze before implementation or Core execution",
+  "contract": "a79249e44",
+  "partial_freeze": "d433f32b4",
+  "entries": {
+    "whole": {
+      "parameters": [
+        [
+          "input",
+          "Bytes"
+        ],
+        [
+          "a",
+          "Value"
+        ],
+        [
+          "b",
+          "Value"
+        ]
+      ],
+      "core": "reborrow_whole",
+      "result": "Word",
+      "transport": "builtin Result Ok0Err1"
+    },
+    "windowed": {
+      "parameters": [
+        [
+          "input",
+          "Bytes"
+        ],
+        [
+          "first",
+          "Index"
+        ],
+        [
+          "last",
+          "Index"
+        ],
+        [
+          "a",
+          "Value"
+        ],
+        [
+          "b",
+          "Value"
+        ]
+      ],
+      "core": "reborrow_windowed",
+      "result": "Word",
+      "transport": "builtin Result Ok0Err1"
+    },
+    "nested": {
+      "parameters": [
+        [
+          "input",
+          "Bytes"
+        ],
+        [
+          "first",
+          "Index"
+        ],
+        [
+          "last",
+          "Index"
+        ],
+        [
+          "a",
+          "Value"
+        ],
+        [
+          "b",
+          "Value"
+        ]
+      ],
+      "core": "reborrow_nested",
+      "result": "Word",
+      "transport": "builtin Result Ok0Err1"
+    },
+    "recover": {
+      "parameters": [
+        [
+          "input",
+          "Bytes"
+        ],
+        [
+          "first",
+          "Index"
+        ],
+        [
+          "last",
+          "Index"
+        ],
+        [
+          "value",
+          "Value"
+        ]
+      ],
+      "core": "reborrow_recover",
+      "result": "Byte",
+      "transport": "builtin Result Ok0Err1"
+    },
+    "ordered": {
+      "parameters": [
+        [
+          "input",
+          "Bytes"
+        ],
+        [
+          "first",
+          "Index"
+        ],
+        [
+          "last",
+          "Index"
+        ],
+        [
+          "value",
+          "Value"
+        ],
+        [
+          "guard",
+          "Guard"
+        ]
+      ],
+      "core": "reborrow_ordered",
+      "result": "Byte",
+      "transport": "builtin Result Ok0Err1"
+    },
+    "nullary": {
+      "parameters": [
+        [
+          "input",
+          "Bytes"
+        ]
+      ],
+      "core": "reborrow_nullary",
+      "result": "First",
+      "transport": "named First Err0Ok1"
+    }
+  },
+  "api_literals": {
+    "whole": {
+      "profile": "scalar-0-mutable-bytes",
+      "module": "byte_reborrow",
+      "domains": {
+        "Code": [
+          0,
+          31
+        ],
+        "Value": [
+          0,
+          511
+        ],
+        "Word": [
+          0,
+          65535
+        ]
+      },
+      "functions": {
+        "whole": {
+          "parameters": [
+            [
+              "input",
+              "Bytes"
+            ],
+            [
+              "a",
+              "Value"
+            ],
+            [
+              "b",
+              "Value"
+            ]
+          ],
+          "result": {
+            "Result": [
+              "Word",
+              "Code"
+            ]
+          },
+          "access": {
+            "input": "edit"
+          }
+        }
+      },
+      "fingerprint": "df6bea2460908c52fd98526ee528faddf1528c3048b767a21dd0401e41ba2d2d"
+    },
+    "windowed": {
+      "profile": "scalar-0-mutable-bytes",
+      "module": "byte_reborrow",
+      "domains": {
+        "Code": [
+          0,
+          31
+        ],
+        "Index": [
+          0,
+          4294967295
+        ],
+        "Value": [
+          0,
+          511
+        ],
+        "Word": [
+          0,
+          65535
+        ]
+      },
+      "functions": {
+        "windowed": {
+          "parameters": [
+            [
+              "input",
+              "Bytes"
+            ],
+            [
+              "first",
+              "Index"
+            ],
+            [
+              "last",
+              "Index"
+            ],
+            [
+              "a",
+              "Value"
+            ],
+            [
+              "b",
+              "Value"
+            ]
+          ],
+          "result": {
+            "Result": [
+              "Word",
+              "Code"
+            ]
+          },
+          "access": {
+            "input": "edit"
+          }
+        }
+      },
+      "fingerprint": "d8ad80dcb70bf486921eccab7c0eddd2d16032ea33d49c16a40f4e211e66205c"
+    },
+    "nested": {
+      "profile": "scalar-0-mutable-bytes",
+      "module": "byte_reborrow",
+      "domains": {
+        "Code": [
+          0,
+          31
+        ],
+        "Index": [
+          0,
+          4294967295
+        ],
+        "Value": [
+          0,
+          511
+        ],
+        "Word": [
+          0,
+          65535
+        ]
+      },
+      "functions": {
+        "nested": {
+          "parameters": [
+            [
+              "input",
+              "Bytes"
+            ],
+            [
+              "first",
+              "Index"
+            ],
+            [
+              "last",
+              "Index"
+            ],
+            [
+              "a",
+              "Value"
+            ],
+            [
+              "b",
+              "Value"
+            ]
+          ],
+          "result": {
+            "Result": [
+              "Word",
+              "Code"
+            ]
+          },
+          "access": {
+            "input": "edit"
+          }
+        }
+      },
+      "fingerprint": "59c2f3534bc725716afd69c0a97d2e45eccfc5b8db3dc88b4e4532f03ba8883a"
+    },
+    "recover": {
+      "profile": "scalar-0-mutable-bytes",
+      "module": "byte_reborrow",
+      "domains": {
+        "Byte": [
+          0,
+          255
+        ],
+        "Code": [
+          0,
+          31
+        ],
+        "Index": [
+          0,
+          4294967295
+        ],
+        "Value": [
+          0,
+          511
+        ]
+      },
+      "functions": {
+        "recover": {
+          "parameters": [
+            [
+              "input",
+              "Bytes"
+            ],
+            [
+              "first",
+              "Index"
+            ],
+            [
+              "last",
+              "Index"
+            ],
+            [
+              "value",
+              "Value"
+            ]
+          ],
+          "result": {
+            "Result": [
+              "Byte",
+              "Code"
+            ]
+          },
+          "access": {
+            "input": "edit"
+          }
+        }
+      },
+      "fingerprint": "936e2391b770153bd98cb5df4cd219630581f9fbb5c4faad006aafde76f539bf"
+    },
+    "ordered": {
+      "profile": "scalar-0-mutable-bytes",
+      "module": "byte_reborrow",
+      "domains": {
+        "Byte": [
+          0,
+          255
+        ],
+        "Code": [
+          0,
+          31
+        ],
+        "Guard": [
+          0,
+          15
+        ],
+        "Index": [
+          0,
+          4294967295
+        ],
+        "Value": [
+          0,
+          511
+        ]
+      },
+      "functions": {
+        "ordered": {
+          "parameters": [
+            [
+              "input",
+              "Bytes"
+            ],
+            [
+              "first",
+              "Index"
+            ],
+            [
+              "last",
+              "Index"
+            ],
+            [
+              "value",
+              "Value"
+            ],
+            [
+              "guard",
+              "Guard"
+            ]
+          ],
+          "result": {
+            "Result": [
+              "Byte",
+              "Code"
+            ]
+          },
+          "access": {
+            "input": "edit"
+          }
+        }
+      },
+      "fingerprint": "7cd8ff7b92537c1c083ce6e2994624707f741a14ebf9804c9ce83792438db405"
+    },
+    "nullary": {
+      "profile": "scalar-0-mutable-bytes",
+      "module": "byte_reborrow",
+      "domains": {
+        "Byte": [
+          0,
+          255
+        ]
+      },
+      "functions": {
+        "nullary": {
+          "parameters": [
+            [
+              "input",
+              "Bytes"
+            ]
+          ],
+          "result": "First",
+          "access": {
+            "input": "edit"
+          }
+        }
+      },
+      "sums": {
+        "First": [
+          [
+            "Err",
+            []
+          ],
+          [
+            "Ok",
+            [
+              "Byte"
+            ]
+          ]
+        ]
+      },
+      "fingerprint": "ec7dc1dfe10e32c45172d65409b4fdeee59bd7897c759e769e7cd38d6cac5ba1"
+    }
+  },
+  "original_rows": [
+    {
+      "id": "R01-whole-write-read-write",
+      "entry": "whole",
+      "initial_bytes": [
+        0,
+        204
+      ],
+      "inputs": [
+        5,
+        7
+      ],
+      "expected": {
+        "status": "ok",
+        "reply": "Ok",
+        "value": 507
+      },
+      "expected_words": [
+        0,
+        507
+      ],
+      "final_bytes": [
+        7,
+        204
+      ],
+      "manual": "read observes firstwrite5, then parent writes7; 5*100+7"
+    },
+    {
+      "id": "R02-window-parent-restoration",
+      "entry": "windowed",
+      "initial_bytes": [
+        10,
+        20,
+        30,
+        40
+      ],
+      "inputs": [
+        1,
+        3,
+        5,
+        7
+      ],
+      "expected": {
+        "status": "ok",
+        "reply": "Ok",
+        "value": 2007
+      },
+      "expected_words": [
+        0,
+        2007
+      ],
+      "final_bytes": [
+        7,
+        20,
+        30,
+        40
+      ],
+      "manual": "readonly child startsroot1 reads20; finalwrite uses parentroot0"
+    },
+    {
+      "id": "R03-nested-readonly-helper",
+      "entry": "nested",
+      "initial_bytes": [
+        10,
+        20,
+        30,
+        40,
+        50
+      ],
+      "inputs": [
+        1,
+        4,
+        5,
+        7
+      ],
+      "expected": {
+        "status": "ok",
+        "reply": "Ok",
+        "value": 3007
+      },
+      "expected_words": [
+        0,
+        3007
+      ],
+      "final_bytes": [
+        7,
+        20,
+        30,
+        40,
+        50
+      ],
+      "manual": "outerwindow root1..4; readonly inner1..2 readsroot2=30; parentwrite root0"
+    },
+    {
+      "id": "R04-parent-after-read-Ok",
+      "entry": "recover",
+      "initial_bytes": [
+        10,
+        20,
+        30
+      ],
+      "inputs": [
+        1,
+        3,
+        9
+      ],
+      "expected": {
+        "status": "ok",
+        "reply": "Ok",
+        "value": 20
+      },
+      "expected_words": [
+        0,
+        20
+      ],
+      "final_bytes": [
+        9,
+        20,
+        30
+      ],
+      "manual": "write root0 after completed readonly Ok"
+    },
+    {
+      "id": "R05-parent-after-read-Err",
+      "entry": "recover",
+      "initial_bytes": [
+        10,
+        20,
+        30
+      ],
+      "inputs": [
+        1,
+        1,
+        9
+      ],
+      "expected": {
+        "status": "ok",
+        "reply": "Err",
+        "value": 11
+      },
+      "expected_words": [
+        1,
+        11
+      ],
+      "final_bytes": [
+        9,
+        20,
+        30
+      ],
+      "manual": "empty valid readonly window returns actual Err11; later rootwrite succeeds; preserve Err11"
+    },
+    {
+      "id": "R06-first-store-refusal",
+      "entry": "whole",
+      "initial_bytes": [],
+      "inputs": [
+        5,
+        7
+      ],
+      "expected": {
+        "status": "ok",
+        "reply": "Err",
+        "value": 7
+      },
+      "expected_words": [
+        1,
+        7
+      ],
+      "final_bytes": [],
+      "manual": "firststore refuses; readonly call and laterwrite skipped"
+    },
+    {
+      "id": "R07-window-trap-after-write",
+      "entry": "windowed",
+      "initial_bytes": [
+        10,
+        20,
+        30
+      ],
+      "inputs": [
+        3,
+        2,
+        5,
+        7
+      ],
+      "expected": {
+        "status": "trap"
+      },
+      "expected_words": [],
+      "final_bytes": [
+        5,
+        20,
+        30
+      ],
+      "manual": "reversed endpoints trap after firstwrite, before readonlyprovider"
+    },
+    {
+      "id": "R08-ordered-endpoint-writes",
+      "entry": "ordered",
+      "initial_bytes": [
+        10,
+        20,
+        30
+      ],
+      "inputs": [
+        0,
+        2,
+        5,
+        0
+      ],
+      "expected": {
+        "status": "ok",
+        "reply": "Ok",
+        "value": 5
+      },
+      "expected_words": [
+        0,
+        5
+      ],
+      "final_bytes": [
+        5,
+        6,
+        30
+      ],
+      "manual": "leftendpoint writes5 at0; right writes6 at1; read sees5"
+    },
+    {
+      "id": "R09-endpoint-writes-before-window-trap",
+      "entry": "ordered",
+      "initial_bytes": [
+        10,
+        20,
+        30
+      ],
+      "inputs": [
+        2,
+        1,
+        5,
+        0
+      ],
+      "expected": {
+        "status": "trap"
+      },
+      "expected_words": [],
+      "final_bytes": [
+        5,
+        6,
+        30
+      ],
+      "manual": "bothendpoint effects precede failed bounds; no readonly provider entry"
+    },
+    {
+      "id": "R10-right-endpoint-later-trap",
+      "entry": "ordered",
+      "initial_bytes": [
+        10,
+        20,
+        30
+      ],
+      "inputs": [
+        0,
+        2,
+        5,
+        8
+      ],
+      "expected": {
+        "status": "trap"
+      },
+      "expected_words": [],
+      "final_bytes": [
+        5,
+        6,
+        30
+      ],
+      "manual": "right mark writes6 then Small guard8 traps before loan"
+    },
+    {
+      "id": "R11-nullary-Err-on-empty-root",
+      "entry": "nullary",
+      "initial_bytes": [],
+      "inputs": [],
+      "expected": {
+        "status": "ok",
+        "reply": "Err",
+        "value": null
+      },
+      "expected_words": [
+        0,
+        0
+      ],
+      "final_bytes": [],
+      "manual": "First declaration-order Err0, inactive payload0; bare-root adapter required"
+    },
+    {
+      "id": "R12-nullary-shape-Ok-high-byte",
+      "entry": "nullary",
+      "initial_bytes": [
+        128
+      ],
+      "inputs": [],
+      "expected": {
+        "status": "ok",
+        "reply": "Ok",
+        "value": 128
+      },
+      "expected_words": [
+        1,
+        128
+      ],
+      "final_bytes": [
+        128
+      ],
+      "manual": "First declaration-order Ok1, payload128; no mutation"
+    }
+  ],
+  "native_only": [
+    {
+      "id": "N01-null-empty-bare-loan",
+      "entry": "nullary",
+      "duplicate_of": "R11-nullary-Err-on-empty-root",
+      "pointer": "NULL",
+      "length": 0,
+      "inputs": [],
+      "expected_words": [
+        0,
+        0
+      ],
+      "final_bytes": [],
+      "expected_outer_ok": true
+    }
+  ],
+  "source_refusals": [
+    {
+      "id": "S01-readonly-helper-to-mutable-call",
+      "source": "module rejected;pub domain Byte=0..255;pub domain Code=0..31;pub domain Index=0..4294967295;pub domain Value=0..511;store_byte(edit input:Bytes,index:Index,value:Value)->Result[Byte,Code];bad(view input:Bytes)->Result[Byte,Code]{return store_byte(input,0,1);}pub run(edit input:Bytes)->Result[Byte,Code]{return bad(input);}",
+      "proposed_code": "S_TYPE"
+    },
+    {
+      "id": "S02-readonly-Result-prototype-remains-excluded",
+      "source": "module rejected;pub domain Byte=0..255;pub domain Code=0..31;pub domain Index=0..4294967295;pub domain Value=0..511;observe(view input:Bytes)->Result[Byte,Code];pub run(edit input:Bytes)->Result[Byte,Code]{return observe(input);}",
+      "proposed_code": "S_LIBRARY"
+    },
+    {
+      "id": "S03-store-descriptor-local",
+      "source": "module rejected;pub domain Byte=0..255;pub domain Code=0..31;pub domain Index=0..4294967295;pub domain Value=0..511;pub run(edit input:Bytes)->Bool{saved:=input;return true;}",
+      "proposed_code": "S_VIEW"
+    },
+    {
+      "id": "S04-return-descriptor",
+      "source": "module rejected;pub domain Byte=0..255;pub domain Code=0..31;pub domain Index=0..4294967295;pub domain Value=0..511;pub run(edit input:Bytes)->Bytes{return input;}",
+      "proposed_code": "S_VIEW"
+    },
+    {
+      "id": "S05-two-roots-one-function",
+      "source": "module rejected;pub domain Byte=0..255;pub domain Code=0..31;pub domain Index=0..4294967295;pub domain Value=0..511;pub run(edit left:Bytes,view right:Bytes)->Bool{return true;}",
+      "proposed_code": "S_VIEW"
+    },
+    {
+      "id": "S06-readonly-caller-to-edit-helper",
+      "source": "module rejected;pub domain Byte=0..255;pub domain Code=0..31;pub domain Index=0..4294967295;pub domain Value=0..511;store_byte(edit input:Bytes,index:Index,value:Value)->Result[Byte,Code];pub run(view input:Bytes)->Result[Byte,Code]{return store_byte(input,0,1);}",
+      "proposed_code": "S_TYPE"
+    }
+  ],
+  "provider_admission_actors": [
+    {
+      "id": "A-payload",
+      "source": "admission/bare-payload.vive",
+      "readonly_target": "observe",
+      "actual_provider": "mutable-provider.vive",
+      "fresh_metadata": "actual mutbytes input on observe",
+      "fresh_source": "rejected S_LIBRARY",
+      "forged_readonly_fact": "same scalar exit shape; change only claimed input carrier to bytes",
+      "forged_source": "may check under explicit readonly shape fact, not execution authority",
+      "required_emission": "actual retained bytes-typed adapter between mutable caller and provider even for bare root and nullary Err",
+      "required_final_Core": "reject actual mutable-provider call from bytes adapter; never execute unadmitted graph",
+      "handwritten_Core_control": "admission/reject-mutable-payload.vive"
+    },
+    {
+      "id": "A-nullary",
+      "source": "admission/bare-nullary.vive",
+      "readonly_target": "first",
+      "actual_provider": "mutable-provider.vive",
+      "fresh_metadata": "actual mutbytes input on first",
+      "fresh_source": "rejected S_LIBRARY",
+      "forged_readonly_fact": "same scalar exit shape; change only claimed input carrier to bytes",
+      "forged_source": "may check under explicit readonly shape fact, not execution authority",
+      "required_emission": "actual retained bytes-typed adapter between mutable caller and provider even for bare root and nullary Err",
+      "required_final_Core": "reject actual mutable-provider call from bytes adapter; never execute unadmitted graph",
+      "handwritten_Core_control": "admission/reject-mutable-nullary.vive"
+    }
+  ],
+  "normal_provider": "provider.vive (imports exact parent mutable provider and adds actual bytes-typed observe/first)",
+  "core_controls": "controls.vive; imports existing checked whole-root workers, adds real bytes helper frames",
+  "positive_Core_admission_control": "admission/readonly-payload-control.vive",
+  "adoption": "ADOPTION.json promotes only exact old S14-unused-readonly-root; parent CASES immutable and prior S03window adoption separate",
+  "semantic_boundaries": [
+    "Caller retains edit and original extent after Ok/Err; callee view is per-function capability, never substituted mutable slot",
+    "Private readonly Source helper returning Result has a body translating namedRead explicitly; no readonly Result prototype admission",
+    "Builtin Result tags Ok0Err1; named First/Read declaration order Err0Ok1; no invented provider codes or implicit error map",
+    "Endpoint effects before actual readonlyloan and provider; later traps publish no output but retain completed writes",
+    "No runtime of any Core-rejected forged-metadata graph, even actual provider always returns nullary Err"
+  ],
+  "scope_limits": [
+    "one standalone root per function; no imports/resources/records/host/Words/stored aliases/capture/escape/multiple roots",
+    "Fresh actual mutable metadata must fail readonly binding independently of final Core adapter refusal with forged facts",
+    "No global Byte type unification, deep snapshot, allocator, function value or mandatory runtime",
+    "No native theorem, cryptographic metadata authentication, physical operation counts, performance/deployment/complete-agent2x claim"
+  ]
+}
