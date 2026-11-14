@@ -21,14 +21,16 @@ structure Module where
   fpEnvironment : Bool
   admittedByteLoans : Bool
 
-def procName (namePrefix : String) (id : Nat) := namePrefix ++ "p_" ++ toString id
+private def symbolAt (namePrefix : String) (id : Nat) := namePrefix ++ "p_" ++ toString id
+
+def procName (namePrefix : String) (names : List String) (name : String) := symbolAt namePrefix (names.idxOf name)
 
 def Module.procedureId (m : Module) (name : String) :=
   match m.procedureIds[name]? with
   | some i => i
   | none => m.graph.procs.length
 
-def Module.symbol (m : Module) (name : String) := procName m.layout.namePrefix (m.procedureId name)
+def Module.symbol (m : Module) (name : String) := symbolAt m.layout.namePrefix (m.procedureId name)
 
 /-- Allocate internal C names outside the module's foreign symbols. -/
 def Module.helperSymbols (m : Module) : String → String :=
