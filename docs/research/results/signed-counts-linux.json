@@ -1,0 +1,168 @@
+{
+  "schema": "signed-counts-linux-retained/1",
+  "issue": 420,
+  "scope": "Bounded pure-scalar signed data in existing zero-based count loops; inherited full-word endpoint qualification remains separate.",
+  "artifact_conventions": "docs/artifacts/README.md",
+  "producing_revision": "8c8fa6fc1dbfd9df10868f040651934f0ba24af0",
+  "receiver_invocation_template": "python3 surface/tests/numeric/signed/counts/check.py OUTPUT --revision 8c8fa6fc1dbfd9df10868f040651934f0ba24af0 --lake ABSOLUTE_PINNED_LAKE --cc cc",
+  "conditions": "Original report retains actual per-command argv/cwd/tool hashes and output. Invocation is a template, not a separately saved outer command receipt.",
+  "implementation": "c35c39ce2",
+  "receiver": "5713d9363",
+  "fixture_pins": {
+    "original8_and_three_static_controls": "0d4b9c7df",
+    "chronology": "Original8 pure-scalar signed/count histories and three static controls frozen before admission. Historical419 sum/count source reused exactly, and inherited full-word25 cohort not rerun/counted here.",
+    "frozen_fixture_comparisons": 6
+  },
+  "source_packaging": {
+    "classification": "Lossless original captures; no new target capture or qualification.",
+    "archive": "raw-sources.tar.gz",
+    "original_captured_sources": 266,
+    "source_bytes": 2021518,
+    "nested_bytes": 545818,
+    "nested_sha256": "704958dd0b78df6db676cfd63b7e0665528ce0476f6e0f118fb3688e030ede6e",
+    "saved_Git_blob_comparisons": 266,
+    "interpretation": "Original selected APIs, emitted Core, generated C/value headers, authored pointer contracts, callers and full report hash/stat identities retained. Exact-Git historical full-word25/419 static packet and component source, plus syntax-only preparation, identified separately. No .olean/cache/private or ELF payload; restored files do not reproduce original inode/device/time."
+  },
+  "runtime_receipts": {
+    "status": "passed",
+    "runner_exit_sidecar": 0,
+    "supervisor_exit_sidecar": 0,
+    "commands": 96,
+    "command_exits": {
+      "0": 91,
+      "2": 3,
+      "1": 2
+    },
+    "expected_nonzero": "Three Source refusal2 commands; one mathematical CLI trap1 and one unchanged-oracle accumulator-sign assertion1; no overall runner failure."
+  },
+  "cohorts": {
+    "original": {
+      "histories": 8,
+      "mathematical_CLI": 8,
+      "physical_Reference": 16,
+      "pointer_native": 32,
+      "generated_value_native": 32
+    },
+    "static_controls": 3,
+    "historical419_static_Source_reuse": 1,
+    "admitted_accumulator_fault": 1,
+    "historical_full_word_histories": 25,
+    "historical_full_word_execution": "inherited and not replayed; excluded from new8 history counts",
+    "meaning": "8 independent signed scalar count histories; route/optimization repeats reuse frozen mathematical values and physical words. Three static controls include exact historical signed-sum/count refusal reuse; one accumulator fault reuses an original oracle. The historical full-word25 cohort is preserved, not rerun or counted here."
+  },
+  "endpoint_policy": {
+    "exercised_Count": [
+      0,
+      4
+    ],
+    "existing_eligibility": "Zero-based nonnegative nominal endpoint/index domains through18446744073709551615, not a u32 ceiling;2^32 is not a new refusal.",
+    "signed_endpoint": "Negative-bearing endpoint domain itself refusesS_TYPE; the from_signed actor explicitly converts to eligible Count before capture.",
+    "above_carrier": "Domain upper bound2^64 refusesS_UNSUPPORTED, distinct from in-carrier full-word endpoints.",
+    "historical_control": {
+      "record": {
+        "path": "surface/tests/count-iteration/full-word/README.md",
+        "cases": "surface/tests/count-iteration/full-word/CASES.json",
+        "histories": 25,
+        "relationship": "Existing qualified full-word endpoint cohort is preserved, not rerun or counted among these eight new histories. No rejection at2^32 is selected."
+      },
+      "execution": "not replayed; inherited qualification, outside new8 histories"
+    },
+    "limits": "Eight new finite histories do not execute huge endpoints. Supplemental old25 manual histories remain inherited bytes/qualification, not a fresh full-word runtime."
+  },
+  "semantic_physical_boundary": {
+    "original_behaviors": "Zero-trip negative start, positive explicit endpoint conversion, negative accumulation, negative-only result, required body trap before cancellation, continue/break values and pure signed helper retain independent literals.",
+    "body_and_index": "Signed data/result domains remain distinct from nonnegative Count index; signed index arithmetic uses explicit S(i). No new Count default or arithmetic relaxation.",
+    "CLI": "Exact mathematical JSON and independent physical uint64 literals remain separate.",
+    "physical": "Reference trap outputs empty; failed pointer calls preserve sentinel987654321; generated value-root failures expose zero payload.",
+    "bare_pointer": "Authored reviewed uint64 test prototypes, not a generated C signed declaration header.",
+    "value": "Actual generated uint64 value-root headers/field mapping; no C signed ABI.",
+    "products": 4,
+    "consumer_receipts": 8,
+    "selected_APIs": 6,
+    "raw_consumer_exit_correspondence": true,
+    "limits": "No observed helper-call-count/temporal order, native loop theorem or broader profile grant."
+  },
+  "accumulator_sign_mutation": {
+    "Source_and_Core_admitted": true,
+    "unchanged_API": true,
+    "unchanged_original_oracle": true,
+    "native_assertion_exit": 1,
+    "Reference_and_native_wrong_words": [
+      8
+    ],
+    "unchanged_expected_words": [
+      18446744073709551612
+    ],
+    "meaning": "One separate admitted total-plus-amount to total-minus-amount fault returns positive8 rather than unchanged mathematical-4 for three trips/start2/amount-2. Actual native assertion1 and Reference catch it; no new numerical history."
+  },
+  "boundaries_preserved": {
+    "static": "Three exact Source refusals: negative-bearing endpointS_TYPE, beyond-u64 carrier domainS_UNSUPPORTED and byte-identical reused419 signed-sum/countS_UNSUPPORTED. No Core artifacts.",
+    "reused419": "Original95857cf9b outcome NEGATIVES.json retained byte-identically; the old sum/count actor stays a historical static control, not another runtime history.",
+    "scope": "Whole signed/count graph remains pure scalar; record/outcome/owner/provider/host/view composition remains excluded in this gate."
+  },
+  "saved_checks": {
+    "baseline": "Actual old signed/count S_UNSUPPORTED diagnostic JSON retained; no separate baseline process receipt invented.",
+    "initial_test_selection": {
+      "attempted_unittest_entries": 23,
+      "exit_sidecar": 1,
+      "errors": 2,
+      "missing_modules": [
+        "surface.tests.component.test_count_iteration",
+        "surface.tests.component.test_full_word_count_iteration"
+      ],
+      "meaning": "Two nonexistent test-module paths, not a production regression or23 successful test methods."
+    },
+    "corrected_Source_methods_per_normal_optimized": 35,
+    "development_Core_checks": 12,
+    "development_mathematical_CLI": 8,
+    "receiver_static": {
+      "receipt_exit": 0,
+      "AST_and_frozen_bytes": "passed",
+      "normalized_literal_cases": 8,
+      "pointer_syntax_only_exit": 0,
+      "original_classification": "target_runtime unrun at syntax-only preparation; distinct from later full gate.",
+      "C_and_header_correspondence": "Saved pointer consumer/header match actual target after mechanical symbol-prefix replacement."
+    },
+    "spec_write_check_exit_sidecars": 0,
+    "full_component_receipt_included": false,
+    "retention_new_CLI_browser_or_benchmark_executions": 0
+  },
+  "Lean_import_guard": {
+    "project_modules": 161,
+    "before_after_hash_stat_identities_equal": true,
+    "SDK_version": "Lean (version 4.19.0, x86_64-unknown-linux-gnu, commit 6caaee842e94, Release)",
+    "compiled_import_bytes_bundled": 0,
+    "limits": "Actual project source-header closure, not source/artifact consistency attestation. SDK separately version/tool-hash bounded; no automatic builds or cache bundling."
+  },
+  "Core_executable_build_provenance": "UNKNOWN: exact prebuilt executable hashes; no matching/fresh Core build attestation",
+  "cleanup": {
+    "retired_ELF": 9,
+    "logical_bytes": 177960,
+    "allocated_bytes": 180224,
+    "retention_agent_recovered_bytes": 0,
+    "owned_Rust_outputs": 0,
+    "retained": "Original raw outputs and shared active Core/tool cache untouched after verified restore/inspection."
+  },
+  "limits": "Existing uint64 transport only, with interpretation determined by Source domain. Pointer prototypes are authored tests; value carriers include actual generated headers. Exercised Count0..4 does not narrow existing zero-based u64 endpoint eligibility or restore a u32 ceiling. Signed/count graphs stay pure scalar; no record/outcome/owner/provider/host/view grant. No observed helper-call-count/temporal order, C signed ABI, native loop theorem, packaging requalification, timing, size or whole-agent claim.",
+  "retention": {
+    "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05",
+    "files": 110,
+    "bytes": 1335304,
+    "compressed_bytes": 694494,
+    "sha256": "bc9ee335cd42447b55d816714e96e06a269f3424008b9175ef769dc26b6166ea",
+    "asset": "signed-counts-linux-20261114.tar.gz",
+    "tag": "evidence-2026-11-05",
+    "group": "signed-counts-linux",
+    "restore_directory": ".research-cache/evidence/pattern-in-scope/signed-counts-linux-20261114",
+    "repository_private_verified": true,
+    "upload_exit": 0,
+    "download_exit": 0,
+    "exact_download_inventory_verification_exit": 0,
+    "isolated_standard_restore_exit": 0,
+    "exact_restored_inventory_exit": 0,
+    "optimized_saved_reader_exit": 0,
+    "target_runtime_reruns": 0,
+    "retention_builds": 0,
+    "original_raw_captures_retained": true
+  }
+}

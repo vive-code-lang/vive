@@ -2332,5 +2332,15 @@
       "inventory": "docs/artifacts/inventories/signed-outcomes-linux.json",
       "restore_format": "evidence-cache-v1"
     }
+  ],
+  "signed-counts-linux": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "signed-counts-linux-20261114.tar.gz",
+      "bytes": 1335304,
+      "directory": ".research-cache/evidence/pattern-in-scope/signed-counts-linux-20261114",
+      "inventory": "docs/artifacts/inventories/signed-counts-linux.json",
+      "restore_format": "evidence-cache-v1"
+    }
   ]
 }
