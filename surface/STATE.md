@@ -19,9 +19,15 @@ declaration shapes agree. Source and both emitters admit run3/run4 and an import
 four-binding body. Seventy-seven focused methods pass normally and with optimized
 Python. Three actual file-development cases match results, event order and final
 counts, including success value zero. D159/C170 paired specs generate/check.
-Full 31-history Core/reference/native qualification is prepared but unrun.
-Next publish this clean checkpoint and run the guarded receiver at fixed HEAD.
-No active guard or owner pause; no Core source/ABI/trust or Rust build changes.
+The first full receiver at `c6d5beae6` stops at command45 before execution:
+`incomplete case` while projecting live inputs from a loaded procedure. Mixed
+Nov14 IR and Nov7 reference/loader Lean artifacts were confirmed by phase probes.
+A targeted `lake build +Vive.Core.Run +Vive.Compiler.Load` exits0; the unchanged
+first call now returns the expected `[0,9]`. Preserve the original failed report
+at `/tmp/vive-owner-stack-runtime-408/report.json`. Add the actual project Lean
+import inventory to the receiver guard, then retry the full31 histories at a
+committed revision. No active guard or owner pause; no source/oracle, Core ABI or
+Rust build changes.
 
 Root owns integration/qualification; fixture, provider and receiver roles are
 complete with no pending edits. Initial wrong-parser/reserved test-module name
