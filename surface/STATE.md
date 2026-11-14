@@ -6,34 +6,33 @@ Continue autonomously on `main`; no owner pause. Read root/Surface `AGENTS.md`,
 Conventional Commits and independent full-flow checks. See
 [checkpoint history](history/README.md) for retired chronology and exact Git pins.
 
-## Active work: bounded signed scalar domains (#412)
+## Active work: signed multiplication controls (#413)
 
-Implementation `202f51d84`; original20 histories frozen at `4fb35371d` before
-production. Separate boundary forecasts `daa8bcbf7` were authored independently
-while implementation began, before target refusal execution. See
-[contract](tests/numeric/signed/CONTRACT.md) and [boundaries](tests/numeric/signed/NEGATIVES.json).
+#412 bounded signed scalar gate passes at `fdb4f5184`:20 original histories,
+20 mathematical CLI/40 Reference/80 pointer/80 value-root native observations.
+Six static/four wire refusals and six historical assertions stay separate.
+184 expected command statuses, runner/supervisor0,161 compiled imports unchanged;
+prebuilt Core build provenance remains unknown. [Receipt](tests/numeric/signed/QUALIFICATION.json).
+12 owned ELF retired262,144 allocated bytes. Guard released; raw retention pending.
 
-Negative-bearing intervals within signed64 mathematical bounds use existing Core
-uint64 words. Unary negation/add/sub/order/conversion and pure helpers are checked;
-every nominal intermediate and cross-sign conversion remains guarded. Nonnegative
-domains through U64_MAX retain their unsigned meaning. Signed mul/divmod/bits/shifts
-and mixed count/resource/record/outcome/host/provider graphs stay refused.
-42 focused methods pass normal/-O,30 Core checks and20 CLI development observations
-match. Eight unsigned emission identities are exact. D163/C174 paired generation
-and check pass; Core ABI/source review lock remain unchanged. Historical no-function
-fixtures now refuse S_ENTRY after admitting their domains; originals remain intact.
+Implementation202f51d84; adapter fix9f463f9d3; shift fix6ca2802a3; receiver9dd8ce3bc.
+Original20 histories4fb35371d precede production. Independent boundarydaa8bcbf7
+was written during implementation before target refusal runs. Initial full suite
+failed3 original negative-position refusals; unchanged oracles caught the defect.
+Corrected1962-method baseline passes at9f; later negative-shift guard passes53
+focused methods normal/-O. Both specs D163/C174 generate/check, Core lock unchanged.
+Signed scalar values and uint64 transport remain distinct; unsigned API/emission
+controls stay exact. Count/resource/record/outcome/host/provider graphs remain
+excluded from signed admission. Root `./vive` stays a separate numeric control.
 
-The first full suite exits1 (1,961 methods,three negative-position admissions).
-Fix `9f463f9d3` restores negative positions/data in byte/word/window/host adapters;
-original expectations stay unchanged.24 focused methods and44 optimized methods
-pass. Corrected full suite passes1,962 methods/305.502s at `9f463f9d3`, exit0.
-Later negative-shift guard `6ca2802a3` passes53 focused methods normal/-O; receiver
-`9dd8ce3bc` is committed.
-Inspect its actual status/summary before claiming a pass. Next publish and run the committed
-receiver `tests/numeric/signed/check.py` at fixed HEAD:
-20 CLI/40 Reference/80 pointer/80 value observations; refusals/reuse separate.
-No native guard yet. Do not overlap qualification with process-control tests.
-Root owns integration; delegates have no pending edits.
+Next#413 checked signed multiplication over existing mul/mulhi. Independent
+packet role writes12 literal histories under `/tmp/vive-signed-product-packet-next`;
+receiver role prepares a bounded gate under `/tmp/vive-signed-product-receiver-next`.
+Freeze before production. Compare signed-high correction with a reduced-width
+magnitude control; later cancellation cannot rescue an overflowing intermediate.
+No new Core ABI/instruction or numeric default. Signed divmod/bits/shifts and
+compound profiles remain excluded. Root integrates; retention role owns only new
+412 summary/inventory/catalog. No active guard or source/build overlap.
 
 #411 passed at `948344a7d`:original17 histories34 Reference/68 pointer/68 value;
 informed4 give8/16/16; misuse/reuse/mutation separate. All161 import identities

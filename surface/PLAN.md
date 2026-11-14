@@ -13,18 +13,20 @@ record API fingerprints intentionally migrate; scalar APIs remain exact. Raw
 release retention is in progress. Follow the owning guide instead of re-running
 completed integration gates without a relevant change.
 
-Next:#412 [bounded signed scalar domains](../docs/research/signed-domain-admission.md).
-Freeze independently authored mathematical values and physical words before
-implementation. Admit negative-bearing intervals within[-2^63,2^63-1], checked
-negation/add/subtract, comparison, conversion and pure helpers over the existing
-unsigned Core carrier. Keep nonnegative domains through2^64-1 unchanged. Signed
-carrier overflow and every nominal intermediate must fail before cancellation;
-contextual U64_MAX must never silently mean-1. Public JSON stays exact, with signed
-CLI decoding separate from raw Core/native words. Explicitly refuse signed
-multiply/divmod/bitwise/shifts and mixed count/resource/record/outcome/host/provider
-graphs in this initial slice. No new numeric default is selected. Reduced-width
-algebra checks can support implementation review but do not replace the frozen
-Surface→Core→Reference/native behavior gate or establish a theorem.
+[Signed scalar domains](tests/numeric/signed/README.md) (#412) now pass at
+`fdb4f5184`:20 original CLI/40 Reference/80 pointer/80 value-root observations,
+with refusal/reuse controls separate. Negative-bearing int64-range domains keep
+mathematical values distinct from uint64 bits; nonnegative domains remain exact.
+Every intermediate and conversion stays checked. Initial literal-role regressions
+are retained/fixed; the1962-method baseline and later53focused methods pass.
+No new numeric default or compound-profile grant follows; raw retention is pending.
+
+Next:#413 checked signed multiplication, independently frozen before production.
+Use existing mul/mulhi; compare signed high correction to an independent magnitude
+control at reduced widths, then qualify literal extrema, high products, contextual
+constants and intermediate cancellation through actual Core/native execution.
+Avoid new runtime/ABI or duplicated historical qualification. Signed division,
+remainder, bitwise/shifts and mixed profiles retain their separate obligations.
 
 [All-marked count scopes](tests/resources/count-four/scopes/README.md) (#410)
 now admit the compact and informed complete-assignment propagation clients, with

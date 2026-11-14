@@ -2,7 +2,7 @@
   "schema_version": 2,
   "layer": "Surface",
   "owner": "Shahzad team",
-  "phase": "s2-signed-scalar-domains",
+  "phase": "s2-signed-product-controls",
   "implementation_status": "scalar-0-development-subset",
   "implemented_surface_features": [
     "bounded nonnegative nominal domains and Bool",
@@ -2869,7 +2869,7 @@
       "issue": 412,
       "runtime_freeze": "4fb35371d",
       "boundary_freeze": "daa8bcbf7",
-      "status": "Full component baseline1962 passes at9f; later negative-shift guard53focused normal/-O passes; prepared full native receiver pending",
+      "status": "Full signed CLI/Core/Reference/pointer/value-root gate passed; immutable raw retention pending",
       "guide": "surface/tests/numeric/signed/CONTRACT.md",
       "unsigned_emission_controls": 8,
       "baseline": "/tmp/vive-signed-baseline-412.json",
@@ -2904,7 +2904,44 @@
         "normal": 53,
         "optimized": 53,
         "exit": 0
+      },
+      "qualification": {
+        "revision": "fdb4f518461228f3596851b9d0bb4fe58b6c2966",
+        "original_histories": 20,
+        "mathematical_cli": 20,
+        "reference_observations": 40,
+        "pointer_native": 80,
+        "value_native": 80,
+        "reused_scalar_bool_assertions": 6,
+        "retired_logical_bytes": 230088,
+        "retired_allocated_bytes": 262144,
+        "limits": "Existing uint64 transport only, with interpretation determined by Source domain. Pointer prototypes are authored tests; value carriers include actual generated headers. No C signed ABI, packaging requalification, native theorem, timing, size or whole-agent claim.",
+        "schema": "vive-signed-scalar-qualification/1",
+        "issue": 412,
+        "status": "passed",
+        "implementation": "202f51d84",
+        "adapter_fix": "9f463f9d3",
+        "shift_fix": "6ca2802a3",
+        "receiver": "9dd8ce3bc",
+        "runner_exit": 0,
+        "supervisor_exit": 0,
+        "commands": 184,
+        "command_exits": {
+          "0": 166,
+          "2": 10,
+          "1": 8
+        },
+        "unchanged_project_imports": 161,
+        "retired_ELF": 12,
+        "raw_retention": "pending independent verified release",
+        "Core_build_provenance": "UNKNOWN: exact prebuilt executable hashes; no matching/fresh Core build attestation"
       }
+    },
+    "signed_product": {
+      "issue": 413,
+      "status": "Independent12-history packet and bounded native receiver preparation; implementation unstarted",
+      "Core_boundary": "Existing mul/mulhi word operations; compare signed-high correction to independent magnitude model",
+      "deferred": "Signeddivmod/bits/shifts and compound graphs remain excluded"
     }
   },
   "history": {
