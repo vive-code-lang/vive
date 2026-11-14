@@ -24,171 +24,67 @@ inductive OwnsParam (records : List Record) (name : String) : Ty → Prop where
   | here : OwnsParam records name (.var name)
   | next : OwnedEdge records t child → OwnsParam records name child → OwnsParam records name t
 
-private inductive ResourceHere (records : List Record) : Ty → Prop where
-  | atRecord (found : records.find? (·.name == name) = some decl)
-      (mandatory : decl.isResource = true) : ResourceHere records (.named name args)
+private abbrev children (records : List Record) := ParamStep.children (Ty.dropStep records)
 
-/-- A finite ownership path to a chosen terminal. Record fields use their actual
-    type arguments. Each nominal specialization appears at most once on the path.
-    Borrowed views and opaque host-owned records have no traversable fields. -/
-private inductive SimplePath (records : List Record) (atEnd : Ty → Prop) : List Ty → Ty → Prop where
-  | stop : atEnd t → SimplePath records atEnd active t
-  | buffer : SimplePath records atEnd active t → SimplePath records atEnd active (.buf t)
-  | slots : SimplePath records atEnd active t → SimplePath records atEnd active (.slots t)
-  | compact : SimplePath records atEnd active t → SimplePath records atEnd active (.compact t)
-  | field (found : records.find? (·.name == name) = some decl)
-      (ordinary : decl.isResource = false) (visible : decl.isHostOwned = false)
-      (fresh : .named name args ∉ active) (member : f ∈ decl.fieldsAt args)
-      (child : SimplePath records atEnd (.named name args :: active) f.ty) :
-      SimplePath records atEnd active (.named name args)
-
-private theorem SimplePath.restrict (path : SimplePath records atEnd active t)
-    (within : ∀ x ∈ smaller, x ∈ active) : SimplePath records atEnd smaller t := by
-  induction path generalizing smaller with
-  | stop here => exact .stop here
-  | buffer _ ih => exact .buffer (ih within)
-  | slots _ ih => exact .slots (ih within)
-  | compact _ ih => exact .compact (ih within)
-  | field found ordinary visible fresh member _ ih =>
-    apply SimplePath.field found ordinary visible (fun present => fresh (within _ present)) member
-    apply ih
-    intro x hx
-    rcases List.mem_cons.mp hx with rfl | rest
-    · exact List.mem_cons_self
-    · exact List.mem_cons_of_mem _ (within x rest)
-
-/-- Insert an ancestor into an existing simple path. Encountering that ancestor
-    again gives a direct suffix back to the resource, so the cycle can be erased. -/
-private theorem SimplePath.insertAncestor (path : SimplePath records atEnd active t)
-    (split : active = before ++ after) (ancestor : Ty) :
-    SimplePath records atEnd (before ++ ancestor :: after) t ∨ SimplePath records atEnd after ancestor := by
-  induction path generalizing before after with
-  | stop here => exact .inl (.stop here)
-  | buffer _ ih => exact (ih split).imp SimplePath.buffer id
-  | slots _ ih => exact (ih split).imp SimplePath.slots id
-  | compact _ ih => exact (ih split).imp SimplePath.compact id
-  | @field name decl active args f found ordinary visible fresh member child ih =>
-    subst active
-    by_cases same : Ty.named name args = ancestor
-    · subst ancestor
-      right
-      apply (SimplePath.field found ordinary visible fresh member child).restrict
-      exact fun x hx => List.mem_append.mpr (.inr hx)
-    · rcases ih (before := .named name args :: before) (after := after) rfl with rest | cycle
-      · left
-        apply SimplePath.field found ordinary visible _ member rest
-        simpa [List.mem_append, same] using fresh
-      · exact .inr cycle
-
-private theorem OwnedEdge.prepend (edge : OwnedEdge records t child)
-    (suffix : SimplePath records atEnd [] child) : SimplePath records atEnd [] t := by
+private theorem OwnedEdge.expands (edge : OwnedEdge rs t child) :
+    ∃ cs, children rs t = .ok cs ∧ child ∈ cs := by
   cases edge with
-  | buffer => exact .buffer suffix
-  | slots => exact .slots suffix
-  | compact => exact .compact suffix
-  | @field name decl args f found ordinary visible member =>
-    rcases suffix.insertAncestor (before := []) (after := []) rfl (.named name args) with child | cycle
-    · exact .field found ordinary visible (by simp) member child
-    · exact cycle
+  | buffer | slots | compact => exact ⟨_, rfl, List.mem_cons_self⟩
+  | field found ordinary visible member =>
+    exact ⟨_, by simp [children,ParamStep.children,Ty.dropStep,found,ordinary,visible],
+      List.mem_map_of_mem member⟩
 
-private theorem OwnsResource.simple (owned : OwnsResource records t) :
-    SimplePath records (ResourceHere records) [] t := by
+private theorem OwnsResource.reaches (owned : OwnsResource rs t)
+    (current : Analysis.Reachable.Reach roots (children rs) t) :
+    ∃ u, Analysis.Reachable.Reach roots (children rs) u ∧ children rs u = .error "" := by
   induction owned with
-  | here found mandatory => exact .stop (.atRecord found mandatory)
-  | next edge _ ih => exact edge.prepend ih
+  | here found mandatory => exact ⟨_,current,by simp [children,ParamStep.children,Ty.dropStep,found,mandatory]⟩
+  | next edge _ ih =>
+    obtain ⟨cs,step,member⟩ := edge.expands
+    exact ih (.step current step member)
 
-private theorem OwnsParam.simple (path : OwnsParam records n t) :
-    SimplePath records (· = .var n) [] t := by
-  induction path with
-  | here => exact .stop rfl
-  | next edge _ ih => exact edge.prepend ih
+private theorem OwnsResource.scans (owned : OwnsResource rs t) :
+    (Ty.dropStep rs t).any (fun | .done _ => true | _ => false) = false := by
+  cases owned with
+  | here found mandatory => simp [Ty.dropStep,found,mandatory]
+  | next edge _ => cases edge with
+    | buffer | slots | compact => rfl
+    | field found ordinary visible _ => simp [Ty.dropStep,found,ordinary,visible]
 
-private theorem failed_member {f : α → Option β} {xs : List α}
-    (member : x ∈ xs) (failed : f x = none) : xs.mapM f = none := by
-  induction xs with
-  | nil => cases member
-  | cons a rest ih =>
-    rw [List.mapM_cons]
-    rcases List.mem_cons.mp member with same | later
-    · subst x
-      simp [failed]
-    · cases head : f a <;> simp [head, ih later]
+theorem owned_resource_no_disposer (owned : OwnsResource rs t) : t.dropParams rs = none := by
+  obtain ⟨u,reach,bad⟩ := owned.reaches (roots := [t]) (.root List.mem_cons_self)
+  have terminal := owned.scans
+  unfold Ty.dropParams Ty.collectParams
+  cases h : Ty.dropStep rs t with
+  | none => rfl
+  | some step =>
+    cases step
+    case done => simp [h] at terminal
+    all_goals
+      cases ran : Analysis.Reachable.reachableFromRoots [t] (ParamStep.children (Ty.dropStep rs)) with
+      | error => rfl
+      | ok found =>
+        obtain ⟨_,members,closed⟩ := Analysis.Reachable.reachableFromRoots_exact ran
+        obtain ⟨_,good,_⟩ := closed u ((members u).2 reach)
+        change ParamStep.children (Ty.dropStep rs) u = .error "" at bad
+        rw [bad] at good
+        contradiction
 
-private theorem collect_resource_path (step : Ty → Option ParamStep)
-    (resource : ∀ {name args r}, records.find? (·.name == name) = some r →
-        r.isResource = true → step (.named name args) = none)
-    (buffer : ∀ t, step (.buf t) = some (.element t))
-    (slots : ∀ t, step (.slots t) = some (.element t))
-    (compact : ∀ t, step (.compact t) = some (.element t))
-    (fields : ∀ {name args r}, records.find? (·.name == name) = some r →
-        r.isResource = false → r.isHostOwned = false →
-        step (.named name args) = some (.fields (r.fieldsAt args)))
-    (path : SimplePath records (ResourceHere records) active t) : t.collectParams step active = none := by
-  induction path with
-  | stop here =>
-    obtain ⟨found,mandatory⟩ := here
-    rw [Ty.collectParams.eq_1,resource found mandatory]
-    rfl
-  | buffer _ ih =>
-    rw [Ty.collectParams.eq_1,buffer]
-    exact ih
-  | slots _ ih =>
-    rw [Ty.collectParams.eq_1,slots]
-    exact ih
-  | compact _ ih =>
-    rw [Ty.collectParams.eq_1,compact]
-    exact ih
-  | @field name decl active args f found ordinary visible fresh member _ ih =>
-    rw [Ty.collectParams.eq_1,fields found ordinary visible]
-    have refused := failed_member
-      (f := fun (field : Field) => field.ty.collectParams step (.named name args :: active)) member ih
-    simp [fresh, refused]
-
-/-- Implicit disposal cannot discard an owned resource through a container or
-    an instantiated field. The classifier is the one used by the checker. -/
-private theorem resource_path_no_disposer (path : SimplePath records (ResourceHere records) [] t) :
-    t.dropParams records = none := by
-  unfold Ty.dropParams
-  apply collect_resource_path _ _ _ _ _ _ path
-  · intro name args r found mandatory
-    simp [found,mandatory]
-  · intro t; rfl
-  · intro t; rfl
-  · intro t; rfl
-  · intro name args r found ordinary visible
-    simp [found,ordinary,visible]
-
-/-- Every finite owned route to a resource prevents implicit disposal, even if
-    the route revisits the same nominal specialization. -/
-theorem owned_resource_no_disposer (owned : OwnsResource records t) : t.dropParams records = none :=
-  resource_path_no_disposer owned.simple
-
-/-- An admitted disposer excludes an owned mandatory resource at any depth. -/
-theorem admitted_has_no_owned_resource (admitted : ∃ deps, t.dropParams records = some deps) :
-    ¬ OwnsResource records t := by
+theorem admitted_has_no_owned_resource (admitted : ∃ deps, t.dropParams rs = some deps) :
+    ¬ OwnsResource rs t := by
   rintro owned
-  obtain ⟨deps, ok⟩ := admitted
+  obtain ⟨deps,ok⟩ := admitted
   rw [owned_resource_no_disposer owned] at ok
   contradiction
 
-private theorem mapped_value {f : α → Option β} {xs : List α} {ys : List β}
-    (member : x ∈ xs) (returned : xs.mapM f = some ys) : ∃ b ∈ ys, f x = some b := by
-  induction xs generalizing ys with
-  | nil => cases member
-  | cons a rest ih =>
-    rw [List.mapM_cons] at returned
-    cases head : f a with
-    | none => simp [head] at returned
-    | some b =>
-      cases tail : rest.mapM f with
-      | none => simp [head,tail] at returned
-      | some bs =>
-        have same : b :: bs = ys := by simpa [head,tail] using returned
-        subst ys
-        rcases List.mem_cons.mp member with rfl | later
-        · exact ⟨b,List.mem_cons_self,head⟩
-        · obtain ⟨v,seen,found⟩ := ih later tail
-          exact ⟨v,List.mem_cons_of_mem _ seen,found⟩
+private theorem OwnsParam.reaches (path : OwnsParam rs n t)
+    (current : Analysis.Reachable.Reach roots (children rs) t) :
+    Analysis.Reachable.Reach roots (children rs) (.var n) := by
+  induction path with
+  | here => exact current
+  | next edge _ ih =>
+    obtain ⟨cs,step,member⟩ := edge.expands
+    exact ih (.step current step member)
 
 private theorem keep_name {n : String} (xs seen : List String) (present : n ∈ xs ∨ n ∈ seen) :
     n ∈ List.eraseDups.loop xs seen := by
@@ -213,51 +109,36 @@ private theorem keep_name {n : String} (xs seen : List String) (present : n ∈ 
         · exact .inl tail
       · exact .inr (List.mem_cons_of_mem _ prior)
 
-private theorem collect_parameter (step : Ty → Option ParamStep)
-    (paramCase : ∀ name, step (.var name) = some (.done [name]))
-    (buffer : ∀ t, step (.buf t) = some (.element t))
-    (slots : ∀ t, step (.slots t) = some (.element t))
-    (compact : ∀ t, step (.compact t) = some (.element t))
-    (fields : ∀ {name args r}, records.find? (·.name == name) = some r →
-        r.isResource = false → r.isHostOwned = false →
-        step (.named name args) = some (.fields (r.fieldsAt args)))
-    (path : SimplePath records (· = .var n) active t) :
-    ∀ deps, t.collectParams step active = some deps → n ∈ deps := by
-  induction path with
-  | stop same =>
-    subst_vars
-    intro deps ok
-    rw [Ty.collectParams.eq_1,paramCase] at ok
-    have eq : [n] = deps := Option.some.inj ok
-    simp [← eq]
-  | buffer _ ih =>
-    rwa [Ty.collectParams.eq_1,buffer]
-  | slots _ ih =>
-    rwa [Ty.collectParams.eq_1,slots]
-  | compact _ ih =>
-    rwa [Ty.collectParams.eq_1,compact]
-  | @field name decl active args field found ordinary visible fresh member _ ih =>
-    intro deps ok
-    rw [Ty.collectParams.eq_1,fields found ordinary visible] at ok
-    let classify := fun (f : Field) => f.ty.collectParams step (.named name args :: active)
-    cases scanned : (decl.fieldsAt args).mapM classify with
-    | none =>
-      dsimp [classify] at scanned
-      simp [fresh,scanned] at ok
-    | some rows =>
-      obtain ⟨one,seen,atField⟩ := mapped_value member scanned
-      dsimp [classify] at scanned
-      have same : rows.flatten.eraseDups = deps := by simpa [fresh,scanned] using ok
-      rw [← same,List.eraseDups]
-      apply keep_name _ _ (.inl (List.mem_flatten_of_mem seen (ih one atField)))
-
-/-- A variable reached through owned fields or container elements contributes
-    its name to every successful disposal summary of the containing type. -/
-theorem owned_parameter_in_summary (path : OwnsParam records n t)
-    (admitted : t.dropParams records = some deps) : n ∈ deps := by
-  unfold Ty.dropParams at admitted
-  exact collect_parameter _ (fun _ => rfl) (fun _ => rfl) (fun _ => rfl) (fun _ => rfl)
-    (fun found ordinary visible => by simp [found,ordinary,visible]) path.simple deps admitted
+theorem owned_parameter_in_summary (path : OwnsParam rs n t)
+    (admitted : t.dropParams rs = some deps) : n ∈ deps := by
+  cases path with
+  | here =>
+    have same : [n] = deps := Option.some.inj admitted
+    simp [← same]
+  | next edge path =>
+    obtain ⟨cs,step,member⟩ := edge.expands
+    have start : Analysis.Reachable.Reach [t] (children rs) t := .root List.mem_cons_self
+    have reach := path.reaches (.step start step member)
+    have scanned : (Ty.dropStep rs t).any (fun | .done _ => true | _ => false) = false := by
+      cases edge with
+      | buffer | slots | compact => rfl
+      | field found ordinary visible _ => simp [Ty.dropStep,found,ordinary,visible]
+    unfold Ty.dropParams Ty.collectParams at admitted
+    cases h : Ty.dropStep rs t with
+    | none => simp [h] at admitted
+    | some value =>
+      cases value
+      case done => simp [h] at scanned
+      all_goals
+        cases ran : Analysis.Reachable.reachableFromRoots [t] (ParamStep.children (Ty.dropStep rs)) with
+        | error => simp [h,ran,Except.toOption] at admitted
+        | ok found =>
+          have seen := ((Analysis.Reachable.reachableFromRoots_exact ran).2.1 (.var n)).2 reach
+          have leaf : n ∈ ParamStep.parameters (Ty.dropStep rs) (.var n) := List.mem_cons_self
+          have all := List.mem_flatMap.mpr ⟨_,seen,leaf⟩
+          simp [h,ran,Except.toOption] at admitted
+          subst deps
+          exact keep_name _ _ (.inl all)
 
 /-- An accepted explicit drop never consumes a nested mandatory resource. -/
 theorem checked_drop_no_owned_resource {p : Checked} {instances : List ProcInstance} {proc : CheckedProc}

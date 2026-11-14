@@ -3,15 +3,15 @@ import Vive.SourceSlots
 
 namespace Vive.Core
 
+inductive TypeExpr where
+  | app (name : String) (args : List TypeExpr)
+  deriving Inhabited
+
 structure Alias where
   name : String
   params : List String
-  rhs : String
+  rhs : TypeExpr
   location : String
-  deriving Repr, Inhabited
-
-private inductive TypeExpr where
-  | app (name : String) (args : List TypeExpr)
   deriving Inhabited
 
 /-- Commas separate arguments only in the current pair of angle brackets. -/
@@ -106,71 +106,106 @@ def parseAlias (location : String) (words : List String) : Result Alias := do
   let ["type", lhs, "=", rhs] := words | throw s!"{location}: expected 'type Name<parameters> = Type'"
   let (name, params) ← declaredName lhs
   if reservedTypeName name then throw s!"{location}: reserved type name '{name}'"
-  discard <| expr rhs
-  return ⟨name, params, rhs, location⟩
+  return ⟨name, params, ← expr rhs, location⟩
 
 abbrev RecordArities := List (String × Nat)
 
 private def arity (name : String) (expected actual : Nat) : Result Unit := do
   unless actual == expected do throw s!"'{name}' expects {expected} type arguments, got {actual}"
 
-/-- Resolve every argument in the caller's scope before entering an alias body,
-    even when an alias does not use all its parameters. The source linker passes
-    a record catalog; the checker can parse normalized names and check their
-    declarations against the checked program separately. -/
-private partial def resolve (hosts : List String) (aliases : List Alias) (records : Option RecordArities) (path : List String)
-    (bound : List (String × Ty)) : TypeExpr → Result Ty
-  | .app n args => do
-    let ts ← args.mapM (resolve hosts aliases records path bound)
-    if let some t := bound.lookup n then
-      arity n 0 ts.length
-      return t
-    if hosts.contains n then
-      arity n 0 ts.length
-      return .host (.record n)
-    if let some t := builtinAtom n then
-      arity n 0 ts.length
-      return t
-    if ["buffer", "slots", "compact", "ref", "slice", "mutslice"].contains n then
-      let [t] := ts | throw s!"expected {n}<type>"
-      return match n with
-        | "buffer" => .buf t
-        | "slots" => .slots t
-        | "compact" => .compact t
-        | "slice" => match t with
-          | .host (.record r) => .host (.slice (.record r))
-          | .host .text => .host (.slice .text)
-          | _ => .slice t
-        | "mutslice" => .named n [t]
-        | _ => .ref t
-    if let some a := aliases.find? (·.name == n) then
-      arity n a.params.length ts.length
-      if path.contains n then throw s!"{a.location}: cyclic type alias '{n}'"
-      return ← resolve hosts aliases records (n :: path) (a.params.zip ts) (← expr a.rhs)
-    if let some known := records then
-      let some count := known.lookup n |
-        if ts.isEmpty then throw s!"unknown record '{n}'" else throw s!"unknown type constructor '{n}'"
-      arity n count ts.length
-    return .named n ts
+/-- A prepared alias has been validated in its own binder scope. -/
+private abbrev Aliases := Std.HashMap String (List String × Ty)
 
-private def variables (params : List String) : List (String × Ty) :=
-  params.map fun n => (n, .var n)
+structure TypeScope where
+  private aliases : Aliases := {}
+  private records : Option (Std.HashMap String Nat) := none
+  private hosts : Std.HashSet String := {}
+  deriving Inhabited
 
-def parseTy (params : List String) (source : String) : Result Ty := do
-  resolve [] [] none [] (variables params) (← expr source)
+/-- Normalize after substitution. A scalar type variable can specialize to a
+    host record, whose slice has a distinct checked representation. -/
+private def sliceType : Ty → Ty
+  | .host (.record n) => .host (.slice (.record n))
+  | .host .text => .host (.slice .text)
+  | other => .slice other
 
-def resolveType (aliases : List Alias) (records : RecordArities) (params : List String) (source : String) (hosts : List String := []) : Result Ty := do
-  resolve hosts aliases (some records) [] (variables params) (← expr source)
+private partial def instantiate (bindings : List (String × Ty)) : Ty → Ty
+  | .var n => (bindings.lookup n).getD (.var n)
+  | .named n args => .named n (args.map (instantiate bindings))
+  | .buf e => .buf (instantiate bindings e)
+  | .slots e => .slots (instantiate bindings e)
+  | .compact e => .compact (instantiate bindings e)
+  | .ref e => .ref (instantiate bindings e)
+  | .slice e => sliceType (instantiate bindings e)
+  | other => other
 
-def validateAliases (aliases : List Alias) (records : RecordArities) (hosts : List String := []) : Result Unit := do
-  let mut seen := []
+private def resolveApp (scope : TypeScope) (bound : List (String × Ty)) (n : String) (ts : List Ty) : Result Ty := do
+  if let some t := bound.lookup n then
+    arity n 0 ts.length
+    return t
+  if scope.hosts.contains n then
+    arity n 0 ts.length
+    return .host (.record n)
+  if let some t := builtinAtom n then
+    arity n 0 ts.length
+    return t
+  if ["buffer","slots","compact","ref","slice","mutslice"].contains n then
+    let [t] := ts | throw s!"expected {n}<type>"
+    return match n with
+      | "buffer" => .buf t | "slots" => .slots t | "compact" => .compact t
+      | "slice" => sliceType t | "mutslice" => .named n [t] | _ => .ref t
+  if let some (params,template) := scope.aliases[n]? then
+    arity n params.length ts.length
+    return if params.isEmpty then template else instantiate (params.zip ts) template
+  if let some records := scope.records then
+    let some count := records[n]? |
+      if ts.isEmpty then throw s!"unknown record '{n}'" else throw s!"unknown type constructor '{n}'"
+    arity n count ts.length
+  return .named n ts
+
+private partial def TypeScope.resolveExpr (scope : TypeScope) (bound : List (String × Ty)) : TypeExpr → Result Ty
+  | .app n args => do resolveApp scope bound n (← args.mapM (scope.resolveExpr bound))
+
+def TypeScope.resolve (scope : TypeScope) (params : List String) (source : String) : Result Ty := do
+  scope.resolveExpr (params.map fun n => (n,.var n)) (← expr source)
+
+def parseTy (params : List String) (source : String) : Result Ty :=
+  ({} : TypeScope).resolve params source
+
+/-- Resolve definitions depth first, retaining completed symbolic bodies.
+    Argument expressions are validated even for unused formals. -/
+partial def TypeScope.prepare (aliases : List Alias) (records : RecordArities) (hosts : List String) : Result TypeScope := do
+  let scope : TypeScope := { records := some (.ofList records.reverse), hosts := .ofList hosts }
+  let mut declarations : Std.HashMap String Alias := {}
   for a in aliases do
-    if seen.contains a.name then throw s!"{a.location}: duplicate type alias '{a.name}'"
-    if (records.lookup a.name).isSome then throw s!"{a.location}: '{a.name}' names both a record and an alias"
-    seen := a.name :: seen
+    if declarations.contains a.name then throw s!"{a.location}: duplicate type alias '{a.name}'"
+    if (scope.records.get!)[a.name]?.isSome then throw s!"{a.location}: '{a.name}' names both a record and an alias"
+    declarations := declarations.insert a.name a
+  let mut result := scope
   for a in aliases do
-    let rhs ← expr a.rhs
-    let r := resolve hosts aliases (some records) [a.name] (variables a.params) rhs
-    discard <| r.mapError (fun msg => if msg.startsWith (a.location ++ ":") then msg else s!"{a.location}: {msg}")
+    result ← (visit declarations {} result a).mapError fun msg =>
+      if msg.startsWith (a.location ++ ":") then msg else s!"{a.location}: {msg}"
+  return result
+where
+  visit (decls : Std.HashMap String Alias) (active : Std.HashSet String) (scope : TypeScope) (a : Alias) : Result TypeScope := do
+    if scope.aliases.contains a.name then return scope
+    if active.contains a.name then throw s!"{a.location}: cyclic type alias '{a.name}'"
+    let bound := a.params.map fun n => (n,Ty.var n)
+    let (body, scope) ← bodyAt decls (active.insert a.name) bound a.rhs scope
+    return {scope with aliases := scope.aliases.insert a.name (a.params,body)}
+  bodyAt (decls : Std.HashMap String Alias) (active : Std.HashSet String) (bound : List (String × Ty))
+      (node : TypeExpr) (scope : TypeScope) : Result (Ty × TypeScope) := do
+    let .app n args := node
+    let mut scope := scope
+    let mut ts := #[]
+    for arg in args do
+      let (t,next) ← bodyAt decls active bound arg scope
+      scope := next
+      ts := ts.push t
+    if (bound.lookup n).isNone && !scope.hosts.contains n then
+      if let some a := decls[n]? then
+        arity n a.params.length ts.size
+        scope ← visit decls active scope a
+    return (← resolveApp scope bound n ts.toList,scope)
 
 end Vive.Core

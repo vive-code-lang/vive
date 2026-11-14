@@ -80,6 +80,11 @@ private theorem Scan.exec (run : Scan callees pending seen found) (idx : Index s
       simp only [evaluated]
       exact ⟨_,rfl,hit⟩
 
+theorem result_of_scan (scan : Scan callees roots [] found) :
+    reachableFromRoots roots callees = .ok found := by
+  obtain ⟨out,run,hit⟩ := scan.exec Index.empty
+  simpa [reachableFromRoots,run] using hit
+
 /-- A finite path from a root along the actual selected calls. It may revisit a procedure. -/
 inductive Reach {α : Type} (roots : List α) (callees : α → Except String (List α)) :
     α → Prop where

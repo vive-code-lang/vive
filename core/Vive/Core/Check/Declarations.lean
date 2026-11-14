@@ -15,37 +15,79 @@ private partial def recordDeps : Ty → List String
   | .buf e | .slots e | .compact e | .ref e | .slice e => recordDeps e
   | _ => []
 
+/-- Stable dependency levels reproduce declaration order within each ready batch. -/
+private def declarationOrder (records : List Record) : Option (List Record) := Id.run do
+  let rows := records.toArray
+  let ids := Std.HashMap.ofList ((records.map (·.name)).zipIdx)
+  let mut users : Array (List Nat) := Array.replicate rows.size []
+  let mut counts := Array.replicate rows.size 0
+  let mut ready := #[]
+  for h : i in [:rows.size] do
+    let deps := rows[i].fields.flatMap (fun f => recordDeps f.ty)
+    for name in deps do
+      let some j := ids[name]? | return none
+      users := users.modify j (i :: ·)
+    counts := counts.set! i deps.length
+    if deps.isEmpty then ready := ready.push i
+  let mut rank := Array.replicate rows.size 0
+  let mut head := 0
+  while head < ready.size do
+    let i := ready[head]!
+    head := head+1
+    for j in users[i]! do
+      counts := counts.modify j (·-1)
+      rank := rank.modify j (max (rank[i]!+1))
+      if counts[j]! == 0 then ready := ready.push j
+  if ready.size != rows.size then return none
+  let mut levels : Array (List Record) := Array.replicate rows.size []
+  for (r,i) in records.zipIdx do levels := levels.modify rank[i]! (r :: ·)
+  return some (levels.toList.flatMap List.reverse)
+
 /-- Size dependencies of one field. An inline generic record needs the size
     only of the arguments it actually stores inline. -/
-private partial def inlineParams (known : List (String × List Bool)) : Ty → Option (List String)
-  | .var n => some [n]
+private partial def inlineParams (known : Std.HashMap String (List Bool)) : Ty → Except String (List String)
+  | .var n => pure [n]
   | .named name args => do
-    let needed ← known.lookup name
-    return (← (needed.zip args).mapM fun (uses,arg) => if uses then inlineParams known arg else some []).flatten
+    let some needed := known[name]? | throw name
+    return (← (needed.zip args).mapM fun (uses,arg) => if uses then inlineParams known arg else pure []).flatten
   | .ref e | .slice e => inlineParams known e
-  | _ => some []
+  | _ => pure []
 
-private def orderRecords {α} (records : List Record)
-    (classify : List (String × α) → Record → Option α) : Result (List Record) := do
-  let mut sorted : List Record := []
-  let mut known := []
-  let mut pending := records
-  for _ in [:records.length] do
-    if pending.isEmpty then break
-    let candidates := pending.map fun r => (r,classify known r)
-    let ready := candidates.filterMap fun (r,shape) => shape.map (r,·)
-    if ready.isEmpty then throw s!"cyclic record layout: {String.intercalate ", " (pending.map (·.name))}"
-    sorted := sorted ++ ready.map (·.1)
-    known := (ready.map fun (r,shape) => (r.name,shape)) ++ known
-    pending := candidates.filterMap fun (r,shape) => if shape.isNone then some r else none
-  return sorted
+/-- A layout suspends on its first unresolved inline prerequisite. Providers
+    wake only their waiting declarations, at the next dependency level. -/
+private def inlineOrder (records : List Record) : Result (List Record) := do
+  let rows := records.toArray
+  let mut pending := Array.range rows.size
+  let mut known : Std.HashMap String (List Bool) := {}
+  let mut waiting : Std.HashMap String (List Nat) := {}
+  let mut sorted := #[]
+  while !pending.isEmpty do
+    let mut ready := #[]
+    for i in pending do
+      let r := rows[i]!
+      match r.fields.mapM (inlineParams known ·.ty) with
+      | .error name => waiting := waiting.alter name fun ws => some (i :: ws.getD [])
+      | .ok fields =>
+        let used := Std.HashSet.ofList fields.flatten
+        ready := ready.push (r,r.params.map used.contains)
+    let mut next := #[]
+    for (r,shape) in ready do
+      sorted := sorted.push r
+      known := known.insert r.name shape
+      for i in waiting.getD r.name [] do next := next.push i
+      waiting := waiting.erase r.name
+    pending := next.qsort (· < ·)
+  unless sorted.size == rows.size do
+    let blocked := records.filter fun r => !known.contains r.name
+    throw s!"cyclic record layout: {String.intercalate ", " (blocked.map (·.name))}"
+  return sorted.toList
 
-private partial def fieldInstances (p : Program) (caller : String) (edges : List TypeGrowth.Edge) : Ty → List TypeGrowth.Edge
+private partial def fieldInstances (records : Std.HashMap String Record) (caller : String) (edges : List TypeGrowth.Edge) : Ty → List TypeGrowth.Edge
   | .named name args =>
-    let params := (p.records.find? (·.name == name)).map Record.params
+    let params := (records[name]?).map Record.params
     let edges := TypeGrowth.add edges caller name (params.getD []) args
-    args.foldl (fieldInstances p caller) edges
-  | .buf e | .slots e | .compact e | .ref e | .slice e => fieldInstances p caller edges e
+    args.foldl (fieldInstances records caller) edges
+  | .buf e | .slots e | .compact e | .ref e | .slice e => fieldInstances records caller edges e
   | _ => edges
 
 private def checkHostKind (p : Program) : HostView.Kind → Result Unit
@@ -56,6 +98,8 @@ private def checkHostKind (p : Program) : HostView.Kind → Result Unit
 
 private def checkRecords (p : Program) : Result (List Record) := do
   unique "record name" (p.records.map (·.name))
+  let names := Std.HashMap.ofList (p.records.map fun r => (r.name,r))
+  let find := fun n => names[n]?.elim (.error s!"unknown record '{n}'") .ok
   for r in p.records do
     if reservedTypeName r.name then throw s!"reserved record name '{r.name}'"
     checkParams r.params
@@ -65,9 +109,9 @@ private def checkRecords (p : Program) : Result (List Record) := do
     if let some root := r.anchor then
       unless r.isPrivate && !r.isResource && !r.isHostOwned do throw "an anchored record must be private"
       match root with
-      | .slice elem => validTy p r.params false elem
+      | .slice elem => validType find r.params false elem
       | .bytes | .mutbytes => pure ()
-      | _ => validTy p r.params false root
+      | _ => validType find r.params false root
     unique s!"field in '{r.name}'" (r.fields.map (·.name))
     if r.anchorField.isSome then
       let [inner] := r.fields | throw "a scoped projection requires one nested position"
@@ -90,24 +134,20 @@ private def checkRecords (p : Program) : Result (List Record) := do
         | _ => throw "host fields must refer to declared records, supported slices or scalars"
         else if !r.cases.isEmpty && r.anchor.isSome then
           match f.ty with
-          | .ref t | .slice t => validTy p r.params false t
+          | .ref t | .slice t => validType find r.params false t
           | t => do
             if let some roots := t.scopedRoots? p.records then
               let .single root := roots | throw "a stored position needs each of its exact roots"
               unless some root == r.anchor do throw "a stored position must share the variant's exact root type"
-            validTy p r.params true t
-        else validTy p r.params position f.ty
+            validType find r.params true t
+        else validType find r.params position f.ty
       atSource (f.location.getD s!"{r.name}.{f.name}") validate
   -- Keep ordinary declarations in their existing dependency order. Only an
   -- ownership cycle needs separate layout and specialization checks.
-  let fullOrder := orderRecords p.records fun (known : List (String × Unit)) r =>
-    if r.fields.all (fun f => (recordDeps f.ty).all (fun n => (known.lookup n).isSome)) then some () else none
-  if let .ok sorted := fullOrder then return sorted
-  let sorted ← orderRecords p.records fun known r => do
-    let fields ← r.fields.mapM fun f => inlineParams known f.ty
-    return r.params.map fields.flatten.contains
+  if let some sorted := declarationOrder p.records then return sorted
+  let sorted ← inlineOrder p.records
   let edges := p.records.foldl (fun acc r =>
-    r.fields.foldl (fun acc f => fieldInstances p r.name acc f.ty) acc) []
+    r.fields.foldl (fun acc f => fieldInstances names r.name acc f.ty) acc) []
   TypeGrowth.check edges
   return sorted
 

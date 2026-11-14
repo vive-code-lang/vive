@@ -14,7 +14,7 @@ def Check.findRecord (p : Program) (name : String) : Result Record :=
 
 open Check
 
-partial def Check.validTy (p : Program) (params : List String) (scopedSlot : Bool) : Ty → Result Unit
+partial def Check.validType (record : String → Result Record) (params : List String) (scopedSlot : Bool) : Ty → Result Unit
   | .word | .octet | .fp _ | .owner => pure ()
   | .boolean => pure ()
   | .host _ => throw "a borrowed host view cannot be stored or used as a type argument"
@@ -24,13 +24,15 @@ partial def Check.validTy (p : Program) (params : List String) (scopedSlot : Boo
   | .slice _ => throw "a borrowed slice cannot be stored or used as a type argument"
   | .var n => unless params.contains n do throw s!"unknown type parameter '{n}'"
   | .named n args => do
-    let r ← findRecord p n
+    let r ← record n
     if r.isHostView then throw "borrowed host records require a call-scoped slot"
     unless args.length == r.params.length do throw s!"'{n}' expects {r.params.length} type arguments"
     if r.isScoped && !scopedSlot then
       throw s!"scoped record '{n}' cannot be stored or used as a type argument"
-    args.forM (validTy p params false)
-  | .buf e | .slots e | .compact e => validTy p params false e
+    args.forM (validType record params false)
+  | .buf e | .slots e | .compact e => validType record params false e
+
+def Check.validTy (p : Program) := validType (findRecord p)
 
 private def withNamedSlot (d : Proc) (name : String) (found : Nat → Slot → Result α) : Result α :=
   search d.args 0 fun i => search d.locals i fun _ => throw s!"unknown slot '{name}'"
@@ -101,6 +103,47 @@ def Check.localRef (d : Proc) (n : String) (elem : Ty) := loanTarget d n (.ref e
 
 def Check.malformedInstruction (words : List String) : Result Op :=
   throw s!"unknown or malformed instruction '{String.intercalate " " words}'"
+
+/-- One slot namespace for all operands resolved in a procedure body. -/
+structure Check.OperandScope where
+  decl : Proc
+  slots : Array Slot
+  arguments : Nat
+  private names : Std.HashMap String Nat
+
+namespace Check.OperandScope
+
+def ofProc (d : Proc) : OperandScope :=
+  let slots := d.slots.toArray
+  ⟨d,slots,d.args.length,Std.HashMap.ofList ((slots.toList.map (·.name)).zipIdx.reverse)⟩
+
+def index (scope : OperandScope) (name : String) : Result Nat :=
+  scope.names[name]?.elim (.error s!"unknown slot '{name}'") pure
+
+def slot (scope : OperandScope) (i : Nat) := scope.slots[i]!
+
+def typed (scope : OperandScope) (name : String) (ty : Ty) : Result Nat := do
+  let i ← scope.index name
+  expectTy (scope.slot i) ty
+  return i
+
+def word (scope : OperandScope) (text : String) : Result Arg := do
+  if let some n ← wordLiteral? text then return .lit n
+  return .reg (← scope.typed text .word)
+
+def float (scope : OperandScope) (name : String) : Result (Nat × IEEE.Precision) := do
+  let i ← scope.index name
+  let .fp prec := (scope.slot i).ty | throw s!"'{name}' must have type f32 or f64"
+  return (i,prec)
+
+def loan (scope : OperandScope) (name : String) (ty : Ty) : Result Nat := do
+  let i ← scope.typed name ty
+  if i < scope.arguments && (scope.slot i).origins.isNone then throw "a borrowed parameter cannot be rebound"
+  return i
+
+def ref (scope : OperandScope) (name : String) (ty : Ty) := scope.loan name (.ref ty)
+
+end Check.OperandScope
 
 /-- Check a single slot against the permission of a call formal. -/
 def Check.checkCallType (d : Proc) (i : Nat) (formal : Ty) : Result Unit :=

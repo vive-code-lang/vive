@@ -47,7 +47,10 @@ structure Fact where
   use : Use
   deriving DecidableEq, Inhabited
 
-instance : Hashable Fact := ⟨fun f => hash f.procedure⟩
+private abbrev Semantic := String × Predicate × Option Application
+private def Fact.semantic (f : Fact) : Semantic := (f.procedure,f.use.goal,f.use.selectedBody)
+
+instance : Hashable Fact := ⟨fun f => hash (f.procedure,f.use.goal,f.use.selectedBody,f.use.location)⟩
 
 abbrev Table := Std.HashMap String (List Use)
 
@@ -121,13 +124,84 @@ def Call.forward (c : Call) (p : Context) (fact : Fact) : Result (List Fact) := 
 def Graph.consequences (g : Graph) (p : Context) (fact : Fact) : Result (List Fact) := do
   return (← (g.callers[fact.procedure]?.getD []).mapM (·.forward p fact)).flatten
 
+private theorem sameConsequences (g : Graph) (p : Context) {a b : Fact}
+    (same : a.semantic = b.semantic) : g.consequences p a = g.consequences p b := by
+  obtain ⟨name,⟨goal,loc,origin,selected⟩⟩ := a
+  obtain ⟨name',⟨goal',loc',origin',selected'⟩⟩ := b
+  simp only [Fact.semantic,Prod.mk.injEq] at same
+  obtain ⟨rfl,rfl,rfl⟩ := same
+  rfl
+
+private structure Seen (facts : List Fact) where
+  set : Std.HashSet Fact
+  exact : ∀ f, set.contains f = facts.contains f
+
+private def Seen.add (seen : Seen fs) (f : Fact) : Seen (f :: fs) :=
+  ⟨seen.set.insert f, fun x => by
+    by_cases same : f = x <;> simp [Std.HashSet.contains_insert,List.contains_cons,seen.exact,same,Ne.symm]⟩
+
+private abbrev Expanded (g : Graph) (p : Context) (key : Semantic) :=
+  { children : List Fact // ∀ f : Fact, f.semantic = key → g.consequences p f = .ok children }
+
+private abbrev Traversal (g : Graph) (p : Context) (pending visited : List Fact) :=
+  { out : Result (List Fact) // ∀ fs, out = .ok fs →
+    Analysis.Reachable.Scan (g.consequences p) pending visited fs }
+
+private def expand (g : Graph) (p : Context) (f : Fact)
+    (cache : Std.DHashMap Semantic (Expanded g p)) :
+    Result (Expanded g p f.semantic × Std.DHashMap Semantic (Expanded g p)) := do
+  if let some saved := cache.get? f.semantic then return (saved,cache)
+  match h : g.consequences p f with
+  | .error err => throw err
+  | .ok children =>
+    let item : Expanded g p f.semantic := ⟨children,fun x same => (sameConsequences g p same).trans h⟩
+    return (item,cache.insert f.semantic item)
+
+/-- Two source witnesses can establish the same obligation. Preserve both in
+    discovery order and expand their shared semantic consequences once. -/
+private def traverse (g : Graph) (p : Context) (pending visited : List Fact) (seen : Seen visited)
+    (cache : Std.DHashMap Semantic (Expanded g p)) : Option (Traversal g p pending visited) := do
+  match pending with
+  | [] => return ⟨.ok visited.reverse,fun _ h => by cases h; exact .finish⟩
+  | f :: rest =>
+    if known : seen.set.contains f then
+      let tail ← traverse g p rest visited seen cache
+      return ⟨tail.val,fun fs ok => .skip ((seen.exact f) ▸ known) (tail.property fs ok)⟩
+    else
+      match expand g p f cache with
+      | .error err => return ⟨.error err,fun _ impossible => by cases impossible⟩
+      | .ok (value,cache) =>
+        let tail ← traverse g p (value.val ++ rest) (f :: visited) (seen.add f) cache
+        return ⟨tail.val,fun fs ok => .visit ((seen.exact f) ▸ Bool.eq_false_iff.mpr known)
+          (value.property f rfl) (tail.property fs ok)⟩
+partial_fixpoint
+
+private def Graph.facts (g : Graph) (p : Context) : Result (List Fact) :=
+  ((traverse g p g.roots [] ⟨{},fun _ => by simp⟩ {}).getD
+    ⟨.error "",fun _ h => by cases h⟩).val
+
+theorem Graph.facts_scan (g : Graph) (p : Context) (ok : g.facts p = .ok fs) :
+    Analysis.Reachable.Scan (g.consequences p) g.roots [] fs :=
+  ((traverse g p g.roots [] ⟨{},fun _ => by simp⟩ {}).getD
+    ⟨.error "",fun _ h => by cases h⟩).property _ ok
+
+private instance : Hashable (Sum Predicate Application) where
+  hash
+    | .inl p => mixHash 0 (hash p)
+    | .inr a => mixHash 1 (hash a)
+
 def Table.ofFacts (facts : List Fact) : Table :=
-  facts.foldl (init := {}) fun rows f =>
-    rows.alter f.procedure fun prior =>
-      let row := prior.getD []
-      some (Use.insertReported row f.use)
+  Id.run do
+    let mut rows : Table := {}
+    let mut seen : Std.HashSet (String × Sum Predicate Application) := {}
+    for f in facts do
+      let key := (f.procedure,f.use.reported)
+      unless seen.contains key do
+        seen := seen.insert key
+        rows := rows.alter f.procedure fun prior => some (f.use :: prior.getD [])
+    return rows
 
 def Graph.solve (g : Graph) (p : Context) : Result Table := do
-  return Table.ofFacts (← Analysis.Reachable.reachableFromRoots g.roots (g.consequences p))
+  return Table.ofFacts (← g.facts p)
 
 end Vive.Core.Requirements

@@ -135,20 +135,22 @@ private def recordDecl (resolve : Resolve) (r : RecordSource) : Result Record :=
   if !suffix.isEmpty && (derives.isEmpty || derives.eraseDups.length != derives.length) then
     throw "expected distinct operations after derive"
   if r.isVariant then
-    let mut cases := []
-    let mut members := []
+    let mut cases := #[]
+    let mut members := #[]
+    let mut tags : Std.HashSet String := {}
     let tokens := if tokens.head? == some "=" then tokens.drop 1 else tokens
     for words in Syntax.Variants.alternatives tokens do
       let arm :: payload := words | throw "expected a named alternative"
       let arm ← identifier arm
-      if cases.any (fun (entry : String × Nat) => entry.1 == arm) then throw s!"duplicate case '{arm}'"
+      if tags.contains arm then throw s!"duplicate case '{arm}'"
+      tags := tags.insert arm
       let fs ← payload.mapM (slot resolve r.params r.location)
       distinct "payload field" (fs.map (·.name))
       unless fs.all (fun f => f.live && f.origins.isNone) do throw "a variant payload must be initialized"
-      members := members ++ fs.map (fun f => {f.toField with name := arm ++ "." ++ f.name})
-      cases := cases ++ [(arm,fs.length)]
+      for f in fs do members := members.push {f.toField with name := arm ++ "." ++ f.name}
+      cases := cases.push (arm,fs.length)
     return {
-      name := r.name, params := r.params, fields := members, cases := cases, derives := derives, openCases := r.openCases
+      name := r.name, params := r.params, fields := members.toList, cases := cases.toList, derives := derives, openCases := r.openCases
       origin := r.origin, isPrivate := r.isPrivate, anchor, anchorField, pairedFields }
   let mut fields := #[]
   let mut readable := #[]
@@ -258,13 +260,7 @@ private def appendStatement (resolve : Resolve) (records : List Record) (p : Pro
     let width ← tableWidth storage
     let some n := count.toNat? | throw s!"expected a decimal table count, got '{count}'"
     return { p with tabulate := some { count := n, width, sourceName := p.name, location := ln.location } }
-  | "locals" :: ws =>
-    unless p.body.isEmpty && p.labels.isEmpty do throw "locals must precede instructions and labels"
-    let extra ← (← listOrDash ws).mapM fun token => do
-      let s ← slot resolve p.params ln.location token
-      return { s with live := false }
-    distinct "slot name" ((p.slots ++ extra).map (·.name))
-    return { p with locals := p.locals ++ extra }
+  | "locals" :: _ => throw "locals must precede instructions and labels"
   | first :: _ =>
     if ["end", "import", "proc", "table", "map", "record", "resource"].contains first then throw s!"unexpected '{first}' in {p.name}"
     return ← appendInstruction resolve p ln
@@ -356,8 +352,20 @@ private def procedure (resolve : Resolve) (records : List Record) (fields : List
   if raw.isMethod then return { p with isMethod := true }
   if let some leaf := raw.nativeLeaf then
     return { p with nativeLeaf := some leaf, foreignMode := raw.foreignMode }
+  let mut names := Std.HashSet.ofList (p.slots.map (·.name))
+  let mut locals := p.locals.toArray
   let mut sourceLabels := {}
   for ln in raw.body do
+    if sourceLabels.isEmpty && p.body.isEmpty then
+      if let "locals" :: ws := ln.words then
+        let extra ← problemAt ln.location do
+          (← listOrDash ws).mapM (slot resolve p.params ln.location)
+        for s in extra do
+          if names.contains s.name then throw s!"{ln.location}: duplicate slot name"
+          names := names.insert s.name
+          locals := locals.push {s with live := false}
+        continue
+      p := {p with locals := locals.toList}
     let (next,labels) ← problemAt ln.location do
       let line ← if fields.isEmpty then pure ln else
         ByteFields.resolveLine fields (FieldProjection.recordReceiver p) ln
@@ -381,8 +389,8 @@ private def parseLinked (modules : List Vive.Source.Module) : Result SourceDecla
       problemAt ln.location (recordHeader f.path ln)
     let arities := rawRecords.map fun r => (r.name, r.params.length)
     let hosts := (rawRecords.filter (·.isHostView)).map (·.name)
-    validateAliases aliases arities hosts
-    let resolve := fun params text => resolveType aliases arities params text hosts
+    let types ← TypeScope.prepare aliases arities hosts
+    let resolve := types.resolve
     let mut declared : Std.HashSet String := {}
     let mut parsedRecords := #[]
     for r in rawRecords do

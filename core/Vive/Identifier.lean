@@ -6,9 +6,8 @@ import Std.Data.HashSet
   | xs => Id.run do
     let mut seen : Std.HashSet α := {}
     for x in xs do
-      let (present, next) := seen.containsThenInsert x
-      if present then return false
-      seen := next
+      if seen.contains x then return false
+      seen := seen.insert x
     return true
 
 namespace Vive.Identifier
