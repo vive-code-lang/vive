@@ -2625,7 +2625,7 @@
       "contract_freeze": "77ee6d3a2",
       "source_control_freeze": "188b50db0",
       "paired_provider_freeze": "e0c564168",
-      "status": "implemented; first full receiver fails before execution from mixed Lean artifacts; targeted refresh and unchanged first-call replay pass; full retry pending",
+      "status": "full real Core/Reference/native receiver passed; immutable retention pending",
       "guide": "surface/tests/resources/stack-four/README.md",
       "focused_normal": 77,
       "focused_optimized": 77,
@@ -2643,6 +2643,31 @@
         "reference_observations": 0,
         "native_observations": 0,
         "diagnosis": "Live-input projection failed with mixed IR/reference/loader .oleans; targeted Run/Load dependency build exits0; same failing argv now returns expected [0,9]. No oracle/source changes."
+      },
+      "qualification": {
+        "revision": "3bb5b899005f4725195e1c880a08ac36befc3195",
+        "report": "/tmp/vive-owner-stack-runtime-408-second/report.json",
+        "runner_exit": 0,
+        "supervisor_exit": 0,
+        "commands": 407,
+        "command_exits": {
+          "0": 388,
+          "2": 19
+        },
+        "reference": 62,
+        "native": 124,
+        "mutation_reference": 1,
+        "mutation_native": 1,
+        "mutation_detection": "exact native events differ while words match",
+        "new_negatives": 8,
+        "new_positives": 2,
+        "historical_adoption_source_only": 1,
+        "retained_old_refusals": 11,
+        "Lean_project_artifacts_unchanged": 161,
+        "retired_ELF": 5,
+        "retired_logical_bytes": 152896,
+        "retired_allocated_bytes": 167936,
+        "separate_smoke_retired_allocated_bytes": 28672
       }
     }
   },

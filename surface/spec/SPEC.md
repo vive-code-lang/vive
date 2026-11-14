@@ -1928,8 +1928,11 @@ The later [four-file packet](../tests/resources/stack-four/CONTRACT.md) preserve
 of the old third-owner refusal. It uses the existing `keep` policy: public cause
 selection and the complete observer event log are separate. This rule adds no
 implicit packing of an operation plus four finalizer causes into a three-field
-outcome. Source checks and initial physical-file probes pass; full reference and
-native qualification remains pending in this edition. The original two-file
+outcome. The full receiver at `3bb5b8990` passes62 Reference/124 native
+observations across both call strategies and two C optimization levels; the
+separate admitted read-order mutation preserves words but fails exact events.
+Runner and supervisor exit0; the earlier mixed-Lean-cache failure remains
+retained. These finite observations establish no native refinement. The original two-file
 model/observer and their frozen error/identity controls remain unchanged.
 
 The [frozen two-file corpus and later join holdouts](../tests/resources/nested/README.md)

@@ -5,9 +5,17 @@ to four. The
 actual Core wrapper checks12 procedures; Source rejects the third acquisition
 with S_RESOURCE, as expected. Baseline receipt: `/tmp/vive-owner-stack-baseline-408.json`.
 Source admission and three initial physical-file development probes now pass.
-The first full receiver at `c6d5beae6` fails before execution (command45) from
+The first full receiver at `c6d5beae6` failed before execution (command45) from
 mixed local Lean IR/reference artifacts. A targeted Run/Load dependency refresh
-and the unchanged failing call now pass; the complete retry remains pending.
+and the unchanged failing call passed. The complete retry at `3bb5b8990` passes
+with actual runner and isolated supervisor exit0:407 commands (388zero,19expected2),
+62 Reference/124 native observations from the29 manual+2 entry histories.
+Eight new negatives/two positives, one explicit historical Source-only adoption
+and11 old refusals pass. The separate admitted read-order mutation preserves
+words but fails the native event oracle (one additional Reference/native run).
+All161 project Lean import artifacts remain unchanged before/after. Five ELF
+outputs retired:152,896 logical/167,936 allocated bytes; the earlier smoke ELF
+was retired separately,28,672 allocated bytes.
 The failed receipt stays at `/tmp/vive-owner-stack-runtime-408/report.json`;
 no source or oracle was adjusted to repair the tool installation.
 
@@ -24,4 +32,6 @@ limits, LIFO and no-copy rules. [Adoption](ADOPTION.json) preserves the historic
 third-owner refusal and the untouched42 two-owner histories/model/observer.
 No new default error policy, native owner ABI, concurrency or OS-adapter theorem
 is proposed. The 77 affected Source methods pass normally and under optimized Python.
-Next qualify all frozen histories through actual Core/reference/native execution.
+Full raw receipts: `/tmp/vive-owner-stack-runtime-408-second/report.json`.
+These finite tests establish no native/OS refinement, cancellation, performance
+or whole-agent token result. Immutable release retention is being prepared.

@@ -12,9 +12,14 @@ independent observer logs every actual callback result. No implicit five-cause
 packing or new runtime policy is selected. The 29 manual histories and two
 separate entry guards precede production changes. Seventy-seven focused methods
 pass in both Python modes; D159/C170 changes no Core source/ABI/trust grant.
-Next execute the complete frozen Core/reference/native gate at a stable revision,
-including malformed ordinary cleanup versus already-trapped no-reguard cleanup,
-consumed-prefix traps, exact native events and the admitted read-order mutation.
+The complete gate at `3bb5b8990` passes62 Reference/124 native observations,
+407 expected command statuses and runner/supervisor exit0, including malformed
+ordinary versus already-trapped cleanup, consumed-prefix traps and exact events.
+A separate admitted read-order mutation is detected despite unchanged words.
+The first mixed-Lean-cache failure is preserved; a targeted reference dependency
+refresh repaired it without Source/model/oracle changes. Next freeze counted
+work with up tofour ordinary standalone owners, keeping explicit instances and
+imported opaque count helpers within their existing one-owner qualifications.
 
 [Frozen-provider native groups](tests/build/library-provider-group/README.md)
 (#406) now compose existing snapshots and ordered group selection. Two actual

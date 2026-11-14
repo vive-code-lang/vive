@@ -11,7 +11,10 @@ slots, calls, private grants and ABI. Original 42 two-owner histories and their
 model/observer remain historical; the third-owner refusal has an explicit
 Source-only adoption, including its imported assertion. Independent four-file
 histories and observer are frozen; initial Source and physical probes pass, with
-complete qualification still pending. No Core source/review-lock refresh.
+complete qualification initially pending. The later fixed-HEAD `3bb5b8990` receiver
+passes62 Reference/124 native observations plus a separate event-order mutation,
+with407 expected command statuses and runner/supervisor exit0. The first
+mixed-Lean-cache failure remains retained. No Core source/review-lock refresh.
 
 ## Draft158, contract169 — frozen-provider native groups
 

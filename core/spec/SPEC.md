@@ -1752,8 +1752,10 @@ controls. Counted and separately single-owner Source profiles stay at one, as do
 incoming ordinary helper/provider-call owner bounds. Explicit `keep` retains its
 existing cause policy; a complete fixture event log is separate from the public
 error value. New Source admission changes no Core operation, nominal layout,
-private grant, native ABI or historical review lock. Full four-file functional
-qualification remains pending; no native-refinement theorem follows.
+private grant, native ABI or historical review lock. The full four-file receiver
+at `3bb5b8990` passes62 Reference/124 native observations plus a separately
+detected event-order mutation, with runner/supervisor exit0. The original
+mixed-cache failure remains retained; no native-refinement theorem follows.
 This bounded connector does not acquire borrowed/paired support or a guarantee
 for Core/native/provider faults, cancellation or external completion.
 
