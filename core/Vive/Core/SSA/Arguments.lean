@@ -20,7 +20,7 @@ def assignArguments (before : Environment) (moves : List (Value × Value)) : Env
   moves.foldr (fun (dst,src) out => assign out dst (before.read src)) before
 
 @[inline] def Graph.enter (g : Graph) (edge : Edge) (before : Environment) :=
-  assignArguments before (g.arguments.getD edge [])
+  assignArguments before (g.edgeArguments edge)
 
 /-- Looking up any destination after a parallel transfer gives the value
     of its source *before* the transfer, including cyclic loop arguments. -/

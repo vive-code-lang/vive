@@ -121,7 +121,7 @@ mutual
     return known
 
   private partial def onEdge (c : Context p) (dst : Nat) (edge : SSA.Edge) (goal : Goal) : StateM Memo Bool := do
-    let args := p.graph.arguments.getD edge []
+    let args := p.graph.edgeArguments edge
     let g := goal.map fun v => match v with
       | .param pc _ => if pc == dst then (args.lookup v).getD v else v
       | _ => v

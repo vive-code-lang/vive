@@ -48,7 +48,7 @@ private inductive ReadState where
     every incoming value has that meaning. Resolve demanded block arguments once. -/
 private def readResults (p : CheckedProc) (loads : Std.HashSet SSA.Value) (returns : List SSA.Value) : Bool := Id.run do
   if returns.all loads.contains then return true
-  let params := Std.HashMap.ofList (p.graph.parameters.toList.map fun phi => (phi.value,phi.incoming))
+  let params := Std.HashMap.ofList (p.graph.parameters.toList.map fun phi => (phi.value,phi.inputs))
   let mut known := loads
   let mut active : Std.HashSet SSA.Value := {}
   let mut work := returns.map (·,false)
@@ -60,7 +60,7 @@ private def readResults (p : CheckedProc) (loads : Std.HashSet SSA.Value) (retur
     let some incoming := params[value]? | return false
     if incoming.isEmpty || active.contains value then return false
     active := active.insert value
-    work := incoming.foldl (fun ws (_,v) => (v,false) :: ws) ((value,true) :: work)
+    work := incoming.foldl (fun ws v => (v,false) :: ws) ((value,true) :: work)
   return true
 
 /-- A body has the meaning of a single fallible read when every path
@@ -340,15 +340,26 @@ private abbrev Summaries := Std.HashMap String (Thunk CallSummary)
 private def recursiveSummaries (members : List CheckedProc) (inputs : InputPlan)
     (read : String → Option ExactRead) (outside : Lookup) : Std.HashMap String CallSummary := Id.run do
   let mut rows := Std.HashMap.ofList (members.map fun p => (p.decl.name, {mayDiverge := true : CallSummary}))
-  repeat
-    let mut changed := false
-    for p in members do
-      let s := summarize p inputs read fun n k => (rows[n]?).getD (outside n k)
-      let s := {s with mayDiverge := true}
-      if rows[p.decl.name]! != s then
-        rows := rows.insert p.decl.name s
-        changed := true
-    unless changed do break
+  let bodies := members.toArray
+  let mut callers : Std.HashMap String (List Nat) := {}
+  for (p,i) in members.zipIdx do
+    for (callee,_) in (p.graph.flow.get.toOption.map (·.calls)).getD [] do
+      if rows.contains callee then callers := callers.alter callee fun uses => some (i :: uses.getD [])
+  let mut pending := List.range bodies.size
+  let mut queued := Array.replicate bodies.size true
+  while true do
+    let i :: rest := pending | break
+    pending := rest
+    queued := queued.set! i false
+    let p := bodies[i]!
+    let s := summarize p inputs read fun n k => (rows[n]?).getD (outside n k)
+    let s := {s with mayDiverge := true}
+    if rows[p.decl.name]! != s then
+      rows := rows.insert p.decl.name s
+      for caller in callers.getD p.decl.name [] do
+        unless queued[caller]! do
+          queued := queued.set! caller true
+          pending := caller :: pending
   return rows
 
 private def indexSummaries (graph : Checked) (inputs : InputPlan) (imported : Lookup) (read : String → Option ExactRead) : Summaries := Id.run do

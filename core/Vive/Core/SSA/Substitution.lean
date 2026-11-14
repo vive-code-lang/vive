@@ -16,24 +16,74 @@ def Value.commonIncoming? (self : Value) (values : List Value) : Option Value :=
   guard <| values.all fun v => v == self || v == first
   return first
 
-/-- Fold trivial loop parameters, then share parameters with exactly the same
-    ordered operands at the same block. Success and refusal remain distinct. -/
+private abbrev Signature := Nat × Value × List (Edge × Value)
+
+/-- Canonicalize an incoming column without expanding its common value on
+    every edge. A change of default traverses the edge list only when at
+    least half of its entries already have explicit overrides. -/
+private def incomingSignature (p : Parameter) (aliases : Substitution) (pc : Nat) :
+    Signature × Option Value := Id.run do
+  let base := aliases.resolve p.common
+  let mut freq : Std.HashMap Value Nat := {}
+  let mut edits := []
+  for (e,raw) in p.overrides.toList do
+    let v := aliases.resolve raw
+    if v != base then
+      edits := (e,v) :: edits
+      freq := freq.alter v fun k => some (k.getD 0 + 1)
+  freq := freq.insert base (p.arity-edits.length)
+  let nonself := freq.toList.filter fun (v,k) => v != p.value && k != 0
+  let common := if let [(one,_)] := nonself then some one else none
+  if common.isSome then return ((pc,base,[]),common)
+  let defaultValue := freq.toList.foldl (fun best next =>
+    if next.2 > best.2 || (next.2 == best.2 && compare next.1 best.1 == .lt) then next else best) (base,0)
+  if defaultValue.1 != base then
+    edits := p.edges.filterMap fun e =>
+      let v := aliases.resolve (p.onEdge e)
+      if v == defaultValue.1 then none else some (e,v)
+  return ((pc,defaultValue.1,edits.mergeSort (fun a b => compare a.1 b.1 != .gt)),none)
+
+/-- Wake the parameters using a merged value and keep a source-order leader
+    for each equal, edge-labelled incoming column. -/
 def Substitution.simplify (initial : Substitution) (parameters : Array Parameter) : Substitution := Id.run do
+  if parameters.isEmpty then return initial
   let mut aliases := initial
-  for _ in [:parameters.size+1] do
-    let size := aliases.size
-    let mut leaders : Std.HashMap (Nat × List Value) Value := {}
-    for p in parameters do
-      if aliases.contains p.value then continue
-      let .param pc _ := p.value | continue
-      let values := p.incoming.map (aliases.resolve ·.2)
-      match p.value.commonIncoming? values with
-      | some v => aliases := aliases.insert p.value v
-      | none =>
-        if let some other := leaders[(pc,values)]? then aliases := aliases.insert p.value other
-        else leaders := leaders.insert (pc,values) p.value
-    if aliases.size == size then break
-  return aliases
+  let mut users : Std.HashMap Value (List Nat) := {}
+  let mut leaders : Std.HashMap Signature Nat := {}
+  let mut pending : Std.TreeSet Nat := {}
+  for (p,i) in parameters.toList.zipIdx do
+    pending := pending.insert i
+    let inputs := p.overrides.toList.foldl (fun (vs : Std.HashSet Value) (_,v) => vs.insert (aliases.resolve v))
+      (({} : Std.HashSet Value).insert (aliases.resolve p.common))
+    for v in inputs.toList do users := users.alter v fun us => some (i :: us.getD [])
+  while true do
+    let some i := pending.min? | break
+    pending := pending.erase i
+    let p := parameters[i]!
+    if aliases.contains p.value then continue
+    let .param pc _ := p.value | continue
+    let (key,common) := incomingSignature p aliases pc
+    let (loser,winner) ← match common with
+      | some v => pure (p.value,v)
+      | none => do
+        if let some j := leaders[key]? then
+          let other := parameters[j]!
+          if i != j && !aliases.contains other.value && (incomingSignature other aliases pc).1 == key then
+            if j < i then pure (p.value,other.value) else
+              leaders := leaders.insert key i
+              pure (other.value,p.value)
+          else
+            leaders := leaders.insert key i
+            continue
+        else
+          leaders := leaders.insert key i
+          continue
+    aliases := aliases.insert loser winner
+    let waiting := users.getD loser []
+    users := users.erase loser
+    users := users.alter winner fun us => some (waiting ++ us.getD [])
+    for j in waiting do pending := pending.insert j
+  return aliases.map fun _ v => aliases.resolve v
 
 /-- A retained formal returns its incoming value on either ordinary edge.
     Rename those results and any resulting trivial block parameters without
