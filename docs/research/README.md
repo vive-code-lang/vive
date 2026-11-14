@@ -8,6 +8,7 @@ guarantees and proposed work. The implementation plans remain with their layers.
 | --- | --- |
 | [Native library layout](native-library-layout.md) | Same-object linker size controls: 14,736 to 5,832 bytes in one word worker; mapping policy differs, no default/performance/deployment claim |
 | [Core compiler design review](core-compiler-design-review.md) | Checked loop semantics, typed lowering plans, SSA fact ownership and the Core/LLVM boundary, informed by the measured byte-fold change. |
+| [Linear-space compiler algorithms](compiler-scaling-design.md) | Proposed algorithms for declaration checking, SSA and ownership, bounds and loop optimization, package invalidation and multi-root emission, with separate time, memory and output bounds. |
 | [Embedded build inputs](embedded-build-inputs/README.md) | Six isolated warm/cold/fix controls reproduce missing include invalidation; focused Core fix owned by Jeff, no existing-artifact staleness or speed claim |
 | [Qualification dependencies](qualification-footprints.md) | Proposed command-specific installation/provider profiles and causal invalidation controls; existing exact-tree policy remains unchanged |
 | [Generated control depth](generated-control-depth.md) | Retained rustc parser-stack failure on checked Surface/Core output; explicit tool-envelope replay and proposed renderer-depth controls, without performance or default-stack qualification |
