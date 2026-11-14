@@ -24,18 +24,26 @@ private def typeDependencies (p : Checked) (t : Ty) : Result (List Ty) := do
       throw s!"{t.spelling}: first host profile rejects inline opaque record fields"
     return fields.map (·.ty)
 
-private structure TypeOrder where
-  types : List Ty := []
-  cyclic : Bool := false
-
-/-- Postorder preserves the layout numbers of acyclic programs. An active type
-    already has a visit in progress and will be emitted once by that visit. -/
-private partial def visitType (dependencies : Ty → Result (List Ty)) (active : List Ty)
-    (order : TypeOrder) (t : Ty) : Result TypeOrder := do
-  if order.types.contains t then return order
-  if active.contains t then return { order with cyclic := true }
-  let order ← (← dependencies t).foldlM (visitType dependencies (t :: active)) order
-  return { order with types := order.types ++ [t] }
+/-- Ordered postorder retains the first visit's C layout number. -/
+private def typeOrder (roots : List Ty) (dependencies : Ty → Result (List Ty)) : Result (List Ty × Bool) := do
+  let mut finished : Std.HashSet Ty := {}
+  let mut active : Std.HashSet Ty := {}
+  let mut result := #[]
+  let mut cyclic := false
+  let mut pending := roots.map (·,false)
+  while true do
+    let (t,endVisit) :: rest := pending | break
+    pending := rest
+    if endVisit then
+      active := active.erase t
+      finished := finished.insert t
+      result := result.push t
+    else if !finished.contains t then
+      if active.contains t then cyclic := true
+      else
+        active := active.insert t
+        pending := (← dependencies t).foldr (fun x xs => (x,false) :: xs) ((t,true) :: pending)
+  return (result.toList,cyclic)
 
 structure Layout where
   types : List Ty
@@ -48,8 +56,7 @@ structure Layout where
   projectedHost : Bool := false
 
 def reachableTypes (p : Checked) (roots : List Ty) : Result (List Ty) := do
-  let order ← roots.foldlM (visitType (typeDependencies p) []) {}
-  return order.types
+  return (← typeOrder roots (typeDependencies p)).1
 
 /-- Indexed cell types whose membership metadata can be observed through a
     native argument, including an owning record or a reference to one. -/
@@ -57,19 +64,19 @@ def exposedSlotTypes (p : Checked) (roots : List Ty) : Result (List Ty) := do
   return (← reachableTypes p roots).filterMap fun | .slots elem => some elem | _ => none
 
 def Layout.make (p : Checked) (roots : List Ty) : Result Layout := do
-  let order ← roots.foldlM (visitType (typeDependencies p) []) {}
-  let mut types := order.types
-  if order.cyclic then
+  let (roots,cyclic) ← typeOrder roots (typeDependencies p)
+  let mut types := roots
+  if cyclic then
     -- Store descriptors have a fixed C type. A record's inline fields and
     -- a typed reference's C typedef still have to precede their user.
-    let declarations ← types.foldlM (visitType (fun t => match t with
+    let (declarations,inlineCycle) ← typeOrder types fun t => match t with
       | .named .. | .ref _ => typeDependencies p t
-      | _ => pure []) []) {}
-    if declarations.cyclic then throw "recursive inline native layout"
-    types := declarations.types
+      | _ => pure []
+    if inlineCycle then throw "recursive inline native layout"
+    types := declarations
   let hosts := types.filterMap fun t => (t.hostOwnedBinding p.records).map fun binding => (t, binding)
   let hostViews := HostView.schema p.records types
-  return { types, hosts, hostViews, recursiveDrops := order.cyclic }
+  return { types, hosts, hostViews, recursiveDrops := cyclic }
 
 def Layout.hostBinding (l : Layout) (t : Ty) : Option HostOwnedBinding :=
   (l.hosts.find? fun pair => pair.1 == t).map Prod.snd

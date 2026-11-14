@@ -132,8 +132,9 @@ def prepareExports (p : Checked) (trusted : List String) (shareTables := false) 
     (policy : Loops.PolicyFile := {}) (options : Optimizer.Options := {}) (workspaceRoots : List String := []) (binding : Option Native.BorrowedABI.Request := none) : Result (String → String → C.Placement → Result C.Export) := do
   let tables := PreparedTables.forExports p shareTables
   let prepared := tables.mapSuccess LinearByteFold.Analysis.ofWords
+  let program := if shareTables then p.prepareRoots else p.reachable
   return fun proc symbol placement => do
-    renderSpecialized (← p.reachable proc) proc symbol trusted placement tables prepared.find? (valueRoots.contains symbol) policy options (workspaceRoots.contains symbol) binding
+    renderSpecialized (← program proc) proc symbol trusted placement tables prepared.find? (valueRoots.contains symbol) policy options (workspaceRoots.contains symbol) binding
 
 def emitExport (p : Checked) (proc symbol : String) (trustedModules : List String := []) : Result String := do
   return (← renderExport p proc symbol trustedModules .external).code

@@ -1,3 +1,4 @@
+import Vive.ControlFlow
 import Vive.Core.CLayout.Types
 
 /-! Allocation-free, bounded-stack native destruction of cyclic owning stores.
@@ -28,13 +29,6 @@ private def children (p : Checked) (t : Ty) : List Ty :=
     ((p.records.find? (·.name == n)).toList.filter (!·.isHostOwned)).flatMap fun r =>
       (r.fieldsAt args).map Field.ty
   | _ => []
-
-private partial def reaches (graph : List (Ty × List Ty)) (target : Ty) : List Ty → List Ty → Bool
-  | [], _ => false
-  | t :: todo, seen =>
-    if t == target then true
-    else if seen.contains t then reaches graph target todo seen
-    else reaches graph target ((graph.lookup t).getD [] ++ todo) (t :: seen)
 
 private inductive Part where
   | arm (path : List Nat) (tag : Nat)
@@ -68,8 +62,13 @@ structure Plan where
 
 def plans (p : Checked) (l : Layout) (dropTypes : List Ty) : Result (List Plan) := do
   if !l.recursiveDrops then return []
-  let graph := l.types.map fun t => (t, children p t)
-  let stores := dropTypes.filter fun t => (store t).any fun (_,e) => reaches graph t [e] []
+  let ids := Std.HashMap.ofList l.types.zipIdx
+  let graph := l.types.toArray.map fun t => (children p t).filterMap (ids[·]?)
+  let mut component := Array.replicate graph.size 0
+  for (members,k) in (Vive.ControlFlow.components? graph).get!.zipIdx do
+    for i in members do component := component.set! i k
+  let stores := dropTypes.filter fun t => (store t).any fun (_,e) =>
+    (ids[t]?).any fun i => (ids[e]?).any fun j => component[i]! == component[j]!
   let mut result := []
   let mut tag := 1
   for (t,id) in stores.zipIdx do

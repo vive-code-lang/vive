@@ -42,26 +42,35 @@ private def exportMany (path : String) (out : System.FilePath) (args : List Stri
   let .ok pairs := Compiler.exportPairs entries | IO.eprintln "expected PROCEDURE C_SYMBOL pairs"; return 2
   if pairs.isEmpty then IO.eprintln "expected at least one export"; return 2
   let filenames := pairs.map fun (_, symbol) => symbol.toLower
-  unless filenames.eraseDups.length == filenames.length do
+  unless (Std.HashSet.ofList filenames).size == filenames.length do
     IO.eprintln "export filenames must be distinct ignoring case"; return 2
   let binding := match bindings with | .borrowed request => some request | _ => none
   withExports (binding := binding) path (pairs.map (·.2)) flags fun emit => do
-    let jobs := pairs.map fun (proc, symbol) =>
-      (out / (symbol ++ ".c"), Task.spawn (fun _ => emit proc symbol))
-    let units ← jobs.mapM fun (file, task) => do
-      return (file, ← IO.ofExcept task.get)
-    IO.ofExcept (Compiler.checkExternalProviders (units.map Prod.snd))
-    IO.FS.createDirAll out
-    for (file, unit) in units do
-      IO.FS.writeFile file (unit.code ++ "\n")
-      writeCompanion (file.withExtension "h") [Core.Native.HostABI.resultHeaderStart unit.symbol, Core.Native.HostABI.hostHeaderStart unit.symbol] unit.header
-      writeCompanion (file.withExtension "providers.h") [Core.Native.providerHeaderStart unit.symbol]
-        (Core.Native.providerHeader? unit.symbol unit.providers)
-      let binding := match bindings with
-        | .none => none
-        | .raw => unit.valueSignature.map (Core.Native.RustBindings.render unit.symbol unit.requiresUnsafe)
-        | .borrowed _ => unit.rustBinding.map (Core.Native.RustBindings.opening unit.symbol ++ ·)
-      writeCompanion (file.withExtension "rs") [Core.Native.RustBindings.opening unit.symbol] binding
+    IO.FS.withTempDir fun dir => do
+      let jobs ← pairs.mapM fun (proc,symbol) => IO.asTask do
+        let unit ← IO.ofExcept (emit proc symbol)
+        IO.FS.writeFile (dir / (symbol ++ ".c")) (unit.code ++ "\n")
+        let binding := match bindings with
+          | .none => none
+          | .raw => unit.valueSignature.map (Core.Native.RustBindings.render symbol unit.requiresUnsafe)
+          | .borrowed _ => unit.rustBinding.map (Core.Native.RustBindings.opening symbol ++ ·)
+        let companions := [
+          (".h", [Core.Native.HostABI.resultHeaderStart symbol, Core.Native.HostABI.hostHeaderStart symbol], unit.header),
+          (".providers.h", [Core.Native.providerHeaderStart symbol], Core.Native.providerHeader? symbol unit.providers),
+          (".rs", [Core.Native.RustBindings.opening symbol], binding)]
+        for (ext,_,contents) in companions do
+          if let some contents := contents then IO.FS.writeFile (dir / (symbol ++ ext)) contents
+        return (Compiler.ExportNames.ofUnit unit, companions.map fun (ext,starts,data) => (ext,starts,data.isSome))
+      let products ← Compiler.finishExports jobs
+      IO.ofExcept (Compiler.checkExternalProviders (products.map Prod.fst))
+      IO.FS.createDirAll out
+      let publish := fun (file : String) => IO.FS.withFile (out / file) .write fun handle =>
+        Compiler.copyTo (dir / file) (IO.FS.Stream.ofHandle handle)
+      for (unit,companions) in products do
+        publish (unit.symbol ++ ".c")
+        for (ext,starts,present) in companions do
+          let file := unit.symbol ++ ext
+          if present then publish file else writeCompanion (out / file) starts none
 
 private def executable (path : String) (flags : List String) (observe := false) : IO UInt32 := do
   try
@@ -82,7 +91,17 @@ def main : List String → IO UInt32
   | "bind-rust" :: path :: out :: args => exportMany path out args (.borrowed {})
   | "export-local" :: args => Compiler.exportLocal args
   | "--observe" :: path :: flags => executable path flags true
-  | ["tables", path] => process path Vive.Core.tableRows
+  | ["tables", path] => do
+    try
+      let graph ← Compiler.load path
+      IO.FS.withTempFile fun file name => do
+        Core.writeTableRows graph file
+        file.flush
+        let out ← IO.getStdout
+        Compiler.copyTo name out
+        out.putStr "\n"
+      return 0
+    catch e => IO.eprintln (toString e); return 1
   | "reference" :: path :: flags => process path fun p => Compiler.reference p flags
   | "export" :: path :: proc :: symbol :: flags => do
     withExports path [symbol] flags fun emit => do IO.println (← IO.ofExcept <| emit proc symbol).code
