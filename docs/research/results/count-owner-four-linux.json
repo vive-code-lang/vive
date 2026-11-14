@@ -1,0 +1,176 @@
+{
+  "schema": "count-owner-four-linux-retained/1",
+  "issue": 409,
+  "scope": "Bounded standalone implicit one-family counted four-owner Source/Core/Reference/native qualification; saved evidence retention only.",
+  "producing_revision": "330b8ab8ad00d3d2cf64264ecd03bebc44c79c49",
+  "fixture_freezes": [
+    "1b40c7981",
+    "d41bb48d9"
+  ],
+  "Source_guard_revision": "5a560221dab2106b6a919aec40b2d8f2aa64c20c",
+  "receiver_revision": "764fa5f7bda02a61aed2d87c864c89a4fed6b3ab",
+  "runtime_receipts": {
+    "report_status": "passed",
+    "child_exit_sidecar": 0,
+    "supervisor_exit_sidecar": 0,
+    "captured_commands": 159,
+    "command_exits": {
+      "0": 151,
+      "2": 8
+    }
+  },
+  "source_packaging": {
+    "classification": "Lossless original captures; no new target capture or qualification.",
+    "archive": "raw-sources.tar.gz",
+    "original_captured_sources": 292,
+    "source_bytes": 2108580,
+    "nested_bytes": 556000,
+    "nested_sha256": "b1cbfef07a3152d4a8d0c91d07bfc0dad7709c647b271d94bb5d71879cab42d4",
+    "saved_Git_blob_comparisons": 292,
+    "frozen_fixture_comparisons": 29,
+    "provider_source_correspondences": 5,
+    "supplemental_test_source": {
+      "path": "supplemental-source/surface/tests/component/test_pattern_providers.py",
+      "Git_revision": "330b8ab8ad00d3d2cf64264ecd03bebc44c79c49",
+      "Git_blob": "a6be937ac9bdfe04a9fc73b67bab3dfdaeb42f84",
+      "test": "test_fake_startup_failure_retains_streams_and_refuses_overwrite",
+      "meaning": "The printed TimeoutExpired git180seconds is deliberately constructed and injected by this test, not an actual180second Git timeout in the full suite."
+    },
+    "interpretation": "Full original report hashes/stat identities retained byte-for-byte; restored files do not reproduce original inode/device/time. Four original path-dependent provider snapshots retained. No .olean/cache/private files bundled."
+  },
+  "qualification": {
+    "child_exit": 0,
+    "supervisor_exit": 0,
+    "captured_commands": 159,
+    "command_exits": {
+      "0": 151,
+      "2": 8
+    },
+    "manual_histories": 12,
+    "Reference_observations": 24,
+    "native_observations": 48,
+    "routes": [
+      "inline",
+      "shared"
+    ],
+    "native_optimization_levels": [
+      "O0",
+      "O2"
+    ],
+    "separate_mutant_Reference": 1,
+    "separate_mutant_native": 1,
+    "Source_only_neighbors": {
+      "negative": 7,
+      "positive": 1,
+      "historical_adoptions": 2,
+      "preserved_imported_N02_refusal": 1,
+      "separate_mutant_admission": 1
+    },
+    "observations": "Exact frozen values, read events, finalizations/live flags and unpublished trap sentinels checked from saved records. Repeated route/optimization observations are not new manual histories."
+  },
+  "mutation": {
+    "id": "swap-first-two-read-routes",
+    "admitted": true,
+    "defined_after_manual_packet_freeze": true,
+    "original_oracle_unchanged": true,
+    "differing_fields": [
+      "events"
+    ],
+    "public_words_and_pure_Reference_unchanged": true,
+    "meaning": "Separate receiver-authored wrong policy actor reuses four-distinct-reads oracle; event-order mismatch catches it without extra normal-history credit."
+  },
+  "adoptions": {
+    "Source_only_accepted": 2,
+    "old_one_file_observers_executed": false,
+    "original_sources_and_recipes_unchanged": true,
+    "preserved_N02": "Second acquisition before first release remains Source2; unsupported imported explicit profile is not admitted by standalone counted cap4."
+  },
+  "original_receipts": {
+    "preproduction_Source_cap1_refusal_exit": 2,
+    "later_Source_admission_exit": 0,
+    "later_Source_Core_admission": "not-run",
+    "separate_Core_smoke": "Actual inline13-procedure and shared14-procedure checks, four emit/check commands all0; generated Core files retained.",
+    "scope_boundary_failure": "First one-method boundary test fails1; corrected six-method scope suite passes0.",
+    "first_spec_write": {
+      "owner_reported_exit": 1,
+      "owner_reported_session": 35276,
+      "reason": "Missed PROGRESS edition alignment in initial spec write.",
+      "original_log_retained": false,
+      "original_exit_sidecar": null,
+      "limits": "Prior owner/tool history only; no independent initial log/exit sidecar survives. Later actual successful write/check/runtime receipts retained separately; no first failure relabeling."
+    }
+  },
+  "saved_suite_checks": {
+    "initial_focused_methods_per_normal_optimized": 156,
+    "corrected_focused_methods_per_normal_optimized": 157,
+    "Source_methods": 17,
+    "corrected_scope_methods": 6,
+    "metadata_methods": 7,
+    "unit_methods": 81,
+    "full_component_methods": 1944,
+    "full_component_elapsed_seconds": 353.131,
+    "full_component_child_exit_sidecar": 0,
+    "mocked_timeout": {
+      "path": "supplemental-source/surface/tests/component/test_pattern_providers.py",
+      "Git_revision": "330b8ab8ad00d3d2cf64264ecd03bebc44c79c49",
+      "Git_blob": "a6be937ac9bdfe04a9fc73b67bab3dfdaeb42f84",
+      "test": "test_fake_startup_failure_retains_streams_and_refuses_overwrite",
+      "meaning": "The printed TimeoutExpired git180seconds is deliberately constructed and injected by this test, not an actual180second Git timeout in the full suite."
+    },
+    "later_spec_write_check_runtime_exits": 0
+  },
+  "Lean_import_guard": {
+    "project_modules": 161,
+    "roots": [
+      "Vive.Core.Run",
+      "Vive.Compiler.Load",
+      "Lean"
+    ],
+    "SDK_import_boundaries": [
+      "Init.Data.Array.Lemmas",
+      "Lean",
+      "Std",
+      "Std.Data.HashSet",
+      "Std.Data.TreeMap.AdditionalOperations"
+    ],
+    "SDK_version": "Lean (version 4.19.0, x86_64-unknown-linux-gnu, commit 6caaee842e94, Release)",
+    "original_before_after_hash_stat_identities_equal": true,
+    "raw_metadata": "runtime/report.json lean_import_closure and final_input_identities/final_tool_identities retain every recorded hash/stat field.",
+    "compiled_import_files_bundled": 0,
+    "limits": "Pinned408 source-header import inventory, not artifact/source consistency attestation. Standard SDK is separate version/tool-hash boundary. No automatic rebuild or cache bundling."
+  },
+  "boundaries": {
+    "shim": "Authored caller contract and test-only entry4 forwarding; original408 model/observer/provider contracts remain pinned unchanged. Entry3 stub aborts and is never executed evidence.",
+    "Core_executable_build_provenance": "UNKNOWN: prebuilt executable hashes; no matching/fresh Core build claim",
+    "meaning": "Reuses exact408 provider/model/native observer contracts. Authored caller headers and test-only entry4 shim are not generated provider ABI headers. Pure Reference establishes values/custody; native observer establishes tested physical event histories. No generalized streaming/native refinement claim."
+  },
+  "cleanup": {
+    "retired_ELF": 5,
+    "logical_bytes": 119368,
+    "allocated_bytes": 135168,
+    "retention_agent_recovered_bytes": 0,
+    "owned_Rust_outputs": 0,
+    "retained": "Original raw captures and shared active Core/tool caches untouched."
+  },
+  "limits": "Standalone implicit one-family counted grant only. No provider/native-owner ABI/default policy/runtime change, generalized streaming, performance/whole-agent or native theorem claim.",
+  "retention": {
+    "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05",
+    "files": 74,
+    "bytes": 1788572,
+    "compressed_bytes": 764402,
+    "sha256": "9e63b8fc018be8a20329cbb6c5db47098def36e18a863580beebb122b604f738",
+    "asset": "count-owner-four-linux-20261114.tar.gz",
+    "tag": "evidence-2026-11-05",
+    "group": "count-owner-four-linux",
+    "restore_directory": ".research-cache/evidence/pattern-in-scope/count-owner-four-linux-20261114",
+    "repository_private_verified": true,
+    "upload_exit": 0,
+    "download_exit": 0,
+    "exact_download_inventory_verification_exit": 0,
+    "isolated_standard_restore_exit": 0,
+    "exact_restored_inventory_exit": 0,
+    "optimized_saved_reader_exit": 0,
+    "target_runtime_reruns": 0,
+    "original_raw_captures_retained": true
+  }
+}

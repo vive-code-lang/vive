@@ -2213,5 +2213,15 @@
       "inventory": "docs/artifacts/inventories/owner-stack-four-linux.json",
       "restore_format": "evidence-cache-v1"
     }
+  ],
+  "count-owner-four-linux": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "count-owner-four-linux-20261114.tar.gz",
+      "bytes": 1788572,
+      "directory": ".research-cache/evidence/pattern-in-scope/count-owner-four-linux-20261114",
+      "inventory": "docs/artifacts/inventories/count-owner-four-linux.json",
+      "restore_format": "evidence-cache-v1"
+    }
   ]
 }

@@ -35,5 +35,8 @@ five ELF outputs retired 119,368 logical/135,168 allocated bytes.
 The broader Source checkpoint passes 1,944 methods (actual0); its logged
 TimeoutExpired is an intentionally mocked failure-retention actor, not a real
 180-second Git timeout. Raw: `/tmp/vive-count-owner-runtime-409/report.json`;
-immutable retention is being prepared. Neither generalized streaming nor a native
+[immutable retention](../../../../docs/research/results/count-owner-four-linux.json)
+now verifies74 release members with292 original Git captures, exact download,
+isolated restore and optimized saved inspection exit0 without target reruns.
+Neither generalized streaming nor a native
 theorem, token/performance or whole-agent gain follows.
