@@ -6,35 +6,39 @@ Continue autonomously on `main`; no owner pause. Read root/Surface `AGENTS.md`,
 Conventional Commits and independent full-flow checks. See
 [checkpoint history](history/README.md) for retired chronology and exact Git pins.
 
-## Active work: all-marked counted scopes (#410)
+## Active work: native plain-record entries (#411)
 
-Implementation `ed1ee2868`, receiver `48d862d1d`. Source/runtime packet
-`11b21466f`, admission/cost controls `49539c1be`, separately informed propagation
-client and N12 adoption `b83b7c615`. Actual pre-change S_SCOPE2 is saved in
-`/tmp/vive-count-scope-baseline-410.json`. Both clients admit Source and Core
-(13 procedures per emitter) with the explicit selected API unchanged.
-163 count-focused methods pass normal/-O,19 failure-scope methods and81 units
-pass. D161/C172 paired generation/check pass; Core ABI/source lock unchanged.
+Implementation `80d75bd3a`, independent receiver `df4d5dff0`. The original
+17-case packet is frozen at `71a1902a1`, boundary controls at `2c793a68c`.
+Four declaration-order/lower-bound controls are separately informed at
+`eae1fdc06`; mixed-module fixture corrections end at `013c964e1`. First syntax
+and import failures remain recorded; no original expected values changed.
+See [the owning guide](tests/records/native/README.md).
 
-Only actual count-bearing functions may have2..4 lexical markers, under the
-already-admitted standalone implicit one-family graph with every acquisition
-marked. Unmarked, while-only, explicit/imported and helper bounds remain.
-Original N12 keep/replace failures are preserved and explicitly adopted Source-only.
-Complete authored Source695→422→346 lexical units (not model tokens, Core or
-whole-agent costs). See [packet guide](tests/resources/count-four/scopes/README.md).
+Plain copyable scalar-leaf record entries now expose a factored
+`word-leaves-v1` plan over the existing Core word ABI. Scalar APIs remain exact;
+eligible record API fingerprints intentionally change. Record-bearing outcomes,
+resources, views and standalone record JSON remain outside this native boundary.
+D162/C173 paired specs generate/check; historical Core source lock is unchanged.
 
-Next publish a clean checkpoint and run both prepared receivers at the same
-fixed HEAD in separate fresh directories: `check.py --scopes` and
-`check.py --scopes --propagation`. Each selects12 reused+1 independent histories,
-26Ref/52native plus a separate event-order mutant. Do not count repeated clients
-as new histories. Both full receivers now pass at `573e169d9`:each26Ref/52native,169 expected statuses and runner/supervisor0; separate event-only mutation caught. Guard released. Root owns integration/qualification;
-all delegates finished with no pending edits. No active guard or owner pause.
+Checks:120 record-focused methods pass normally and under optimized Python,
+34 build/export methods,81 units and the full1,956-method Source component suite
+all exit0. The logged mock TimeoutExpired in that suite is intentional. Two
+actual development libraries compile/run against generated headers. These smoke
+calls do not substitute for independent native qualification.
 
-#409 at `330b8ab8a` passed24Ref/48native,159 expected statuses and
-runner/supervisor0; [retention](../docs/research/results/count-owner-four-linux.json)
-verifies74 members/292 Git captures. Source1944-method checkpoint0 is prior to
-#410; its TimeoutExpired diagnostic is intentionally mocked. #408 separately
-passed62Ref/124native and retained165 members. All owned ELF retired; no Rust outputs.
+Next: publish the clean checkpoint, then run `tests/records/native/check.py`
+at a fixed HEAD. Expected cohorts:17 original histories /34 Reference /68 native
+pointer /68 native value-root; four separately informed histories /8 Reference
+/16 native per form. Pointer misuse, historical callers, mixed reuse and the
+admitted wrong-child fault stay separate. No active qualification guard yet.
+Do not run the process-control component suite alongside this receiver.
+
+#410 both compact-count clients pass separately at `573e169d9`, each26 Reference,
+52 native,169 expected command statuses and runner/supervisor0. Its verified
+[retention](../docs/research/results/count-scopes-four-linux.json) has114 members.
+The Source695→422→346 lexical counts are not model tokens or a whole-agent gain.
+#409 and#408 are separately qualified and retained; do not recreate those gates.
 
 ## Delivered work: use the owning guides
 
@@ -67,7 +71,7 @@ application/deployment parity. Preserve SSH among all resource profiles.
 - Core tools are `core/.lake/build/bin/{vive,nativeC,declarations}`; pinned Lake:
   `.local/spec-tools/lean-4.19.0-linux/bin/lake`. The independent proof project uses
   Lean4.35. Core is mainly Jeff's responsibility; small integration fixes are allowed.
-- D161/C172 paired specs reflect all-marked counted scopes; inspect current check receipts. Historical interface review lock
+- D162/C173 paired specs reflect native plain-record entries; inspect current check receipts. Historical interface review lock
   `48ee9ea17` /807 paths remains; tool receipts are separate. Generate both HTML
   editions through `scripts/specs.py`, never by editing generated HTML.
 - Atlas currently serves D161 at **http://localhost:8791**. Port8787 belongs to another project:

@@ -2808,7 +2808,7 @@
       "boundary_freeze": "2c793a68c",
       "informed_order": "eae1fdc06",
       "mixed_correction": "013c964e1",
-      "status": "Source/16Core checks and two real library/generated-header smoke consumers pass; full qualification pending",
+      "status": "Implemented and full Source regression passed; independent native receiver prepared, full runtime unrun",
       "baseline": "/tmp/vive-native-record-baseline-411/report.json:flip/expand/raw oldS_ENTRY2",
       "guide": "surface/tests/records/native/README.md",
       "focused_normal": 120,
@@ -2820,7 +2820,14 @@
         "/tmp/vive-native-record-mixed-second-411.json:S_IMPORT2"
       ],
       "migration": "Eligible plain-record API fingerprints intentionally change; scalar APIs preserved",
-      "companion": "D162/C173; existing Core word/value-root ABI and historical source lock unchanged"
+      "companion": "D162/C173; existing Core word/value-root ABI and historical source lock unchanged",
+      "implementation_revision": "80d75bd3a",
+      "receiver_revision": "df4d5dff0",
+      "component_methods": 1956,
+      "component_exit": 0,
+      "component_seconds": 298.061,
+      "build_export_methods": 34,
+      "unit_methods": 81
     }
   },
   "history": {

@@ -5,26 +5,24 @@ Read [surface/STATE.md](surface/STATE.md), [active progress](surface/PROGRESS.js
 and `.local/LOCAL_AGENTS.md` when present. Small Conventional Commits and
 independent behavior/full-flow checks remain required.
 
-Current:#410 all-marked count scopes, implementation `ed1ee2868`, prepared receiver
-`48d862d1d`. Two Source clients preserve selected APIs and admit Core13procedures
-in either emitter.163 count methods pass normal/-O,19 scope methods and81 units
-pass. D161/C172 paired specs generate/check. Original N12 keep/replace profile
-failures are explicitly adopted without changing old packets. Core ABI/source
-review lock remain unchanged. Lexical counts695→422→346 measure authored text,
-not model tokens, Source/Core or whole-agent efficiency.
+Current:#411 native plain-record entries, implementation `80d75bd3a`, prepared
+receiver `df4d5dff0`. Frozen original17 cases at `71a1902a1`; informed four-case
+order/lower-bound cohort and historical compatibility controls remain separate.
+Full1,956-method component suite exits0;120 focused methods pass normal/-O,
+34 build/export methods and81 units pass. Two real library/header smoke clients
+pass. D162/C173 generated specs check; Core ABI/source review lock unchanged.
+Record APIs have an intentional fingerprint migration; scalar APIs stay exact.
 
-Next publish then run both fixed-HEAD gates: count-four/check.py --scopes and
---scopes --propagation, separate output directories, each12reused+1additive cases,
-26Ref/52native plus event-only mutation. Both full receivers now pass at `573e169d9`, each26Ref/52native and runner/supervisor0. Guard released. Root owns
-integration; delegates finished. No active qualification guard. Next freeze the independent native plain-record entry packet; implementation remains pending.
+Next publish, then run the receiver at fixed HEAD with pinned Lake. Expected
+34 original Reference,68 pointer and68 value-root observations; informed8/16/16,
+misuse/reuse/mutation separate. Full receiver remains unrun. No active guard.
+Root owns integration; receiver delegate finished and has no pending edits.
 
-#409 full gate passes24Ref/48native and159 expected statuses, runner/supervisor0;
-verified74-member retention. Its1944-method broad Source baseline is prior to
-#410; the logged TimeoutExpired is intentionally mocked. #408 is also qualified
-and retained. Do not recreate delivered slices; follow STATE's owning guides.
+#410 both compact-count clients passed separately and are retained;#409 and#408
+also qualified/retained. Follow owning guides, not historical next-step prose.
 Broader resources/concurrency/traversal, native refinement, minimum whole-agent2x
 and complete deployment parity remain open.
 
-Local atlas8791 serves D161;8787 belongs to another project.
-No Rust outputs; preserve active Core `.lake` and other teams' processes.
-Private config/credentials stay in `.local/` and never enter Git/release bundles.
+Local atlas8791 serves D161 (repo specs nowD162);8787 is another project.
+No owned Rust outputs; preserve active shared Core `.lake` and peers' processes.
+Private configuration and credentials stay under `.local/`, never published.
