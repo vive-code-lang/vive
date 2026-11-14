@@ -1,0 +1,64 @@
+{
+  "revision": "3255c124640ebb14a3171997c97e596fef53ca2e",
+  "original_histories": 6,
+  "reference_observations": 12,
+  "grouped_native": 24,
+  "single_deep8_reused": 1,
+  "separate_inline_refusals": 4,
+  "admitted_wrong_actuals": 1,
+  "retired_logical_bytes": 186160,
+  "retired_allocated_bytes": 196608,
+  "limits": "No standalone run-auto, new ABI, temporal order/call-count observation, packaging framework requalification, native theorem, timing/compiler-performance/default-optimality or whole-agent claim. Core lines and actual library bytes are descriptive observations.",
+  "schema": "vive-call-planning-qualification/1",
+  "issue": 414,
+  "status": "passed",
+  "implementation": "43b2ed345",
+  "receiver": "3255c1246",
+  "original_receiver": "fce4fb74a",
+  "freeze": "e9914b08b",
+  "runner_exit": 0,
+  "supervisor_exit": 0,
+  "commands": 82,
+  "command_exits": {
+    "0": 77,
+    "2": 4,
+    "1": 1
+  },
+  "actual_inner_CC": 6,
+  "unchanged_project_imports": 161,
+  "retired_ELF": 12,
+  "Core_build_provenance": "UNKNOWN: exact prebuilt executable hashes; no matching/fresh Core build attestation",
+  "first_failure": {
+    "revision": "4e67af37f",
+    "runner_exit": 1,
+    "supervisor_exit": 1,
+    "cause": "Harness mutated Source and emitted Core used same filename; finalfaultbuildreadCoreasSourceS_SYNTAX; fixedreceiverpathonly",
+    "partial_reference": 12,
+    "partial_grouped_native": 24,
+    "full_qualification": false
+  },
+  "sizes": [
+    {
+      "label": "auto-O2",
+      "library_bytes": 15408,
+      "recorded_bundle_file_bytes": 37296
+    },
+    {
+      "label": "auto-Os",
+      "library_bytes": 15648,
+      "recorded_bundle_file_bytes": 37536
+    },
+    {
+      "label": "shared-O2",
+      "library_bytes": 15408,
+      "recorded_bundle_file_bytes": 36507
+    },
+    {
+      "label": "shared-Os",
+      "library_bytes": 15648,
+      "recorded_bundle_file_bytes": 36747
+    }
+  ],
+  "size_conclusion": "Libraries match shared control; recordedauto bundles are789byteslarger atO2/Os due selectionmanifest overhead. Notfullinstalleddeployment/timing/token gain.",
+  "retention": "pending independent verified release"
+}
