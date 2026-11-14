@@ -2359,7 +2359,11 @@ compact and informed forms (no synthetic EOF). These are not model-token, loaded
 context or whole-agent measurements. The historical sequential two-marker N12
 keep/replace refusals have a separately informed Source-only adoption; original
 templates and receipts remain unchanged. Both forms admit Source/Core and keep
-the explicit client's selected API; full new Reference/native gates remain pending.
+the explicit client's selected API. At `573e169d9`, each client separately passes
+26 Reference/52 native observations,169 expected statuses and runner/supervisor0.
+Twelve reused histories and one new holdout are not multiplied into new cases.
+Each also detects a separate admitted routing mutation by exact events despite
+unchanged sums and custody. These finite results establish no native theorem.
 
 The normal Source profile is forwarded only after the
 complete parsed graph selects that composition; it does not widen no-count

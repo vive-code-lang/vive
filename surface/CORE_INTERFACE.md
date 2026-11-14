@@ -781,6 +781,7 @@ The all-marked count/scope composition uses the same calls/slots/finalizers.
 It admits two to four lexical markers in actual count-bearing functions only
 when every graph acquisition is marked; while-only and unmarked forms retain
 older bounds. Both compact and informed propagation clients preserve the explicit
-selected API and admit13 Core procedures in either mode. Their separate
-[qualification](tests/resources/count-four/scopes/README.md) remains pending.
+selected API and admit13 Core procedures in either mode. Each separate
+[qualification](tests/resources/count-four/scopes/README.md) now passes26
+Reference/52 native observations at `573e169d9`, with runner/supervisor0.
 No Core ABI, source-lock, provider authority or default policy changes.

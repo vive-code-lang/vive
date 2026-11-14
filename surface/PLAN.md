@@ -12,8 +12,12 @@ measures695 explicit /422 initial compact /346 informed lexical units, excluding
 EOF; this is not a Surface/Core, model-token or whole-agent gate. Every acquisition
 must be marked; unmarked and while-only forms retain old limits. Historical N12
 keep/replace source refusals have an informed adoption after two focused failures;
-the originals remain unchanged. Next qualify both clients separately through the
-existing physical provider/observer, exact events and admitted routing mutation.
+the originals remain unchanged. Each client now separately passes26 Reference/52
+native observations,169 expected statuses and runner/supervisor0 at `573e169d9`;
+the admitted routing mutation is caught by exact events. Same O2 fixture sizes
+remain21,224 bytes, but shared O0 grows25,832→29,864; no timing/deployment gain
+follows. Next prepare native plain-record entry leaf layouts, retaining signed
+numeric semantics as a separate researched follow-up.
 
 
 [Counted four-owner work](tests/resources/count-four/README.md) (#409) now passes

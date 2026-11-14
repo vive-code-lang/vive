@@ -9,7 +9,10 @@ budget. Unmarked and while-only forms retain old limits; typed/custody rechecks,
 private provider authority and existing helper/ABI boundaries remain. The twelve
 reused histories and one independent holdout precede implementation. An informed
 complete-assignment propagation client and explicit historical N12 adoption remain
-separate. Source/Core admission and selected API parity pass; native gates pending.
+separate. Source/Core admission and selected API parity pass. Both clients
+separately pass26 Reference/52 native observations at `573e169d9`,169 expected
+statuses, runner/supervisor0 and an admitted event-order mutation. Repeated
+clients do not add independent histories.
 Both specs preserve existing Core operations, ABI, trust and historical source lock.
 Authored lexical counts 695/422/346 establish no model-token or whole-agent gate.
 

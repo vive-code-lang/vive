@@ -20,4 +20,15 @@ clients (13 procedures each), preserving the explicit client's selected API.
 pass. The two old N12 keep/replace profile refusals are deliberately adopted in
 [ADOPTION.json](ADOPTION.json), after their original focused failures were saved.
 These Source-only adoptions are separate from the frozen13 runtime histories.
-Full primary/informed Reference/native receivers are prepared but unrun.
+Both receivers at `573e169d9` pass actual runner/supervisor0,169 expected
+commands each (158zero/11rejection2),26 Reference/52 native observations, and a
+separate event-only routing mutant. Each uses the same12 reused+1 new histories;
+repetition across clients is not more independent evidence. Both161-project-import
+inventories stay unchanged. Each retires five ELF files:123,400 logical/139,264
+allocated bytes. Raw receipts are `/tmp/vive-count-scopes-runtime-410-primary`
+and `/tmp/vive-count-scopes-runtime-410-propagation`; retention is being prepared.
+
+Matched fixture ELF sizes are21,224 bytes at O2 for explicit409, primary and
+informed forms. Shared O0 grows from25,832 explicit to29,864 for either scope
+form; inline O0 is29,864 throughout. These are physical-observer executables,
+not libraries/deployments or timing results. Preserve this negative O0 result.

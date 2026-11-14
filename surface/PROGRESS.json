@@ -2725,7 +2725,7 @@
       "admission_freeze": "49539c1be",
       "informed_source_and_adoption": "b83b7c615",
       "baseline": "/tmp/vive-count-scope-baseline-410.json:actual2/S_SCOPE oldmarkerlimit",
-      "status": "Both clients Source/Core admitted; selected API parity; full primary/informed runtime pending",
+      "status": "Both compact/informed Core/Reference/native receivers passed; immutable retention pending",
       "Core_procedures": {
         "compact_inline": 13,
         "compact_shared": 13,
@@ -2744,7 +2744,58 @@
       "focused_optimized": 163,
       "failure_scope_methods": 19,
       "unit_methods": 81,
-      "paired_specs": "D161/C172 write/check pass; Core source/review lock unchanged"
+      "paired_specs": "D161/C172 write/check pass; Core source/review lock unchanged",
+      "qualification": {
+        "primary": {
+          "revision": "573e169d997b958024bb41aa2b0869f7f56c4f91",
+          "report": "/tmp/vive-count-scopes-runtime-410-primary/report.json",
+          "runner_exit": 0,
+          "supervisor_exit": 0,
+          "commands": 169,
+          "command_exits": {
+            "0": 158,
+            "2": 11
+          },
+          "reused_histories": 12,
+          "additive_histories": 1,
+          "reference": 26,
+          "native": 52,
+          "mutation_reference": 1,
+          "mutation_native": 1,
+          "unchanged_project_imports": 161,
+          "retired_ELF": 5,
+          "retired_logical_bytes": 123400,
+          "retired_allocated_bytes": 139264
+        },
+        "propagation": {
+          "revision": "573e169d997b958024bb41aa2b0869f7f56c4f91",
+          "report": "/tmp/vive-count-scopes-runtime-410-propagation/report.json",
+          "runner_exit": 0,
+          "supervisor_exit": 0,
+          "commands": 169,
+          "command_exits": {
+            "0": 158,
+            "2": 11
+          },
+          "reused_histories": 12,
+          "additive_histories": 1,
+          "reference": 26,
+          "native": 52,
+          "mutation_reference": 1,
+          "mutation_native": 1,
+          "unchanged_project_imports": 161,
+          "retired_ELF": 5,
+          "retired_logical_bytes": 123400,
+          "retired_allocated_bytes": 139264
+        }
+      },
+      "native_fixture_comparison": {
+        "O2_bytes_all_three_Source_forms": 21224,
+        "inline_O0_bytes_all_three": 29864,
+        "shared_O0_explicit_bytes": 25832,
+        "shared_O0_marked_bytes": 29864,
+        "limits": "Observer executables only, no library/deployment/timing or whole-agent result; signed review separate."
+      }
     }
   },
   "history": {
