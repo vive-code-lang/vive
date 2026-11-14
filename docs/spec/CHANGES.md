@@ -1,5 +1,20 @@
 # Specification changes
 
+## Draft162, contract173 — callable plain-record word layouts
+
+S-RECORD-006 admits pure public plain-record/scalar callable boundaries with
+declaration-order depth-first word leaves, shared factored field offsets and
+physical formal maps. Bool/singletons retain one guarded word. Both emitters
+validate one layout plan; Core word ABI/headers/host checks remain unchanged.
+Existing scalar-only API/emission bytes remain. Eligible record APIs intentionally
+replace surface_only with native_words/record_words; refresh cached record API
+fingerprints and consume actual generated value-root headers. Bare pointer test
+prototypes remain authored/forcechecked. Standalone record JSON, record-bearing
+outcomes, provider/owner/host/view and mixed operation profiles stay excluded.
+Independent17-history/eight-layout packet precedes implementation; informed
+order/lower-bound/group controls remain distinct. Source/Core and development
+C consumers pass; full Reference/native gate pending. No Core lock refresh.
+
 ## Draft161, contract172 — all-marked count scopes
 
 S-OWNER-012 composes two to four existing same-policy markers with an actual

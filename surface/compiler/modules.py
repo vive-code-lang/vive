@@ -531,7 +531,10 @@ class Graph:
                 if fn.body is None:
                     bindings[fn.name] = name
                 local_export = public and module is entry
-                source_only = bool(owners) or any(contains_record(ty) for ty in (*annotations.values(), fn.result))
+                signature = (*annotations.values(), fn.result)
+                plain_records = (any(isinstance(ty, str) and ty in records for ty in signature)
+                                 and not any(isinstance(ty, OutcomeType) for ty in signature))
+                source_only = bool(owners) or (any(contains_record(ty) for ty in signature) and not plain_records)
                 fn.public = local_export and not source_only
                 fn.module_only = local_export and source_only
                 functions[fn.name] = fn

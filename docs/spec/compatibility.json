@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.161",
+  "edition": "0.1-draft.162",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 172,
+  "contract_revision": 173,
   "core_reviewed_commit": "48ee9ea173ce7321427f14081b182f074b37d02d",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -6074,6 +6074,21 @@
       "lexical_cost": "Complete authored Source695explicit/422compact/346informed, EOFexcluded; not model tokens/loaded-context/whole-agent gate",
       "companion_review": "Both references reviewed: existing Core calls/slots/finalizers/loop masks and ABI; no Core source/lock/trust change",
       "guide": "surface/tests/resources/count-four/scopes/README.md"
+    },
+    "native_record_entries": {
+      "rule": "S-RECORD-006 / S-RECORD-002",
+      "contract": "surface/tests/records/native/CONTRACT.md",
+      "layout": "surface/tests/records/native/LAYOUT.json",
+      "cases": "surface/tests/records/native/CASES.json",
+      "adoption": "surface/tests/records/native/ADOPTION.json",
+      "runtime_freeze": "71a1902a1",
+      "boundary_freeze": "2c793a68c",
+      "informed_freeze": "eae1fdc06; mixed-module correction013c964e1",
+      "status": "Source/both Core emitters8entries pass;120record-focusednormal/-O+3snapshot methods pass; initial two library/generated-header consumers pass; full Reference/native pending",
+      "scope": "Pure Source public plain-record/scalar signatures with declaration-order depth-first word leaves; Bool/singletons one guarded word. Factored native_words/record_words mapping; scalar-only API/emission bytes preserved. Standalone JSON and record-bearing outcomes/providers/resources/host/views excluded.",
+      "companion_review": "Existing Core word entry/value-root header/pointer checks; no Core source/ABI/grant/source-lock change. Bare pointer test headers are authored and forcechecked, not generated.",
+      "migration": "Eligible record API fingerprints change: replace surface_only with native_words and record_words; refresh cached record APIs/use generated value-root headers.",
+      "guide": "surface/tests/records/native/README.md"
     }
   }
 }

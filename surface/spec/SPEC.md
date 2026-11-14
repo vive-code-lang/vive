@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.161 / contract 172.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.162 / contract 173.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 The [captured-root ordering composition](../tests/host-ordering/captured/README.md) additionally replays those
@@ -336,7 +336,7 @@ Smaller artifacts are a goal, not a guarantee for every input or toolchain.
 entry admitted by normal export groups. Inputs are supplied at runtime;
 nonempty `--inputs` specialization rejects. Scalar/Bool and copyable outcome
 contracts and normal readonly Bytes/Words retain their existing checks. Explicit Core providers require S-BUILD-003; opaque owners, host roots, mutable
-views and native record signatures receive no grant. Existing standalone `build`, `run` and callable emissions keep
+views remain excluded. Pure native record signatures require S-RECORD-006. Existing standalone `build`, `run` and callable emissions keep
 their meanings and default transports.
 
 The command MUST use Core's existing checked `export-many --value-root` path and
@@ -412,7 +412,7 @@ All entries MUST pass the existing complete Source-only export-group and host
 entry gates before backend work. Selecting a subset MUST NOT erase unsupported
 unused declarations or dependency-private visibility. Closed scalar/outcome and
 normal readonly Bytes/Words inputs retain their current guards. Owning, host,
-mutable and native-record interfaces receive no new admission. Native symbols
+mutable interfaces receive no new admission. Pure record entries require S-RECORD-006. Native symbols
 are `vive_<entry>`; generated header filenames MUST be distinct ignoring case.
 
 The builder emits the existing named roots and importing Core module from the
@@ -977,10 +977,11 @@ have the same read-only semantics, for example `sh.copy(value).left`,
 mutable field authority is implied. Nonrecord projections still reject; previously
 invalid call/group projections may now reach S_TYPE instead of a syntax refusal.
 
-Record-valued public helpers are Source-only: API metadata MUST mark
-`surface_only: true`, and selecting them as native entries MUST reject S_ENTRY
-for either record inputs or results. The existing scalar wrapper ABI is unchanged.
-No Core-record prototype or native/public record representation is selected.
+Pure callable plain-record signatures MAY use S-RECORD-006's explicit word-leaf
+entry carrier. Other record-bearing signatures remain Source-only and expose
+`surface_only: true`; selecting those as native entries rejects S_ENTRY.
+The existing scalar wrapper ABI remains unchanged. No Core-record prototype or
+C application-record representation is selected.
 Results and public inputs remain explicit; private input inference does not
 supply public signature facts.
 
@@ -997,6 +998,52 @@ The earlier private-Pair public signature remains refused; its historical
 S_UNSUPPORTED profile diagnostic is explicitly adopted as S_VISIBILITY under
 this visibility contract. Owner/outcome/loan/host/generic fields, field mutation,
 foreign nested record fields and native record ABI remain outside the slice.
+
+<a id="s-record-006"></a>
+**S-RECORD-006 - Native plain-record word entries.** In a pure Source graph,
+a public callable boundary MAY contain ordinary scalar and public closed
+copyable record parameters and a scalar or plain-record result. At least one
+boundary position MUST be a record for this profile. Recursively flatten fields
+in declaration order, depth first; parameters retain declaration order. Every
+numeric or Bool leaf occupies one uint64 word, including singleton domains.
+There is no logical record tag or native application-record C struct.
+
+All record input leaves MUST be guarded before the body, including unused fields.
+Bool accepts only0/1. Domain conversion/arithmetic and output guards retain their
+existing semantics. Parameter reassignment/copying preserves snapshots. Equal
+physical leaf layouts MUST NOT unify nominal types or expose private contracts.
+Record-bearing outcomes, providers/externals, resources, host/view/mutable roots
+and private operation units remain outside this native boundary. Source helpers
+retain their separately admitted capabilities. Standalone `emit-core`, `run` and
+`build` MUST refuse record boundaries as S_UNSUPPORTED; this rule defines neither
+nested record JSON inputs nor a standalone record observation decoder.
+
+For admitted record entries, selected APIs replace the old `surface_only` flag
+with `native_words`: carrier `word-leaves-v1`, logical parameter name/start/width
+triples, result word count and physical input/output Core formal names. The
+shared `record_words` table maps each canonical record's declared field to its
+relative offset/width. Combine those offsets with the existing ordered logical
+`records` schemas to recover any leaf path/type/word position. Factor shared
+schemas rather than repeat every expanded path. Both emitters MUST agree with
+this one layout plan. Scalar-only selected API bytes and emission remain unchanged;
+stored plain-record API fingerprints must be refreshed for this new capability.
+
+`build-lib` and its provider-free groups use existing Core-generated value-root
+headers. The generated C result carrier contains a Core success flag plus words;
+that flag is not a Source record tag. On false, value-root payload words are zero.
+Bare pointer-root exports may have no generated header: their test-only reviewed
+caller declarations MUST be force-checked against emitted C and must not be
+labelled generated product headers. On false, pointer result places retain their
+initial values; null/overlapping places retain Core's existing host checks.
+
+The [independent packet](../tests/records/native/CONTRACT.md) freezes17 histories,
+eight entry layouts and caller intent before implementation. Separately informed
+nonalphabetic/nonzero-minimum controls and a mixed scalar/record group remain
+labelled apart. Historical public plain-record S_ENTRY/API and build-lib refusals
+have explicit adoptions, preserving their original Source and receipts. Source,
+both Core paths and initial generated-header C consumers pass; complete Reference/
+native qualification remains pending. Core rendering/C/platform ABI stay trusted;
+no native theorem, optimal storage, performance or whole-agent gain follows.
 
 <a id="s-record-003"></a>
 **S-RECORD-003 - Irrefutable copyable record bindings.**

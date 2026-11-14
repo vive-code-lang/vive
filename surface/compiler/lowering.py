@@ -933,6 +933,9 @@ class Emitter:
         if self.checked.externals:
             fail('S_UNSUPPORTED', 'Core library calls require emit-core-export', Token('', 1, 1))
         fn = self.checked.host_entry(entry)
+        from .entry_layout import boundary_records
+        if boundary_records(fn):
+            fail('S_UNSUPPORTED', 'record boundaries require emit-core-export; standalone execution is scalar-only', fn.token)
         if any(is_readonly_type(self.checked,kind.root().name) for kind in fn.parameter_types):
             fail('S_VIEW','byte roots require a checked typed export',fn.token)
         if isinstance(fn.result, OutcomeType) or any(isinstance(kind.root().name, OutcomeType) for kind in fn.parameter_types):
@@ -967,6 +970,8 @@ class Emitter:
 
     def program_export(self, entry, *, export_name=None):
         fn = self.checked.host_entry(entry)
+        from .entry_layout import plan as entry_plan
+        layout = entry_plan(self.checked, fn)
         # A Source helper's view needs a real Core window frame. Substituting
         # the actual operand into its inline body would lose that scope.
         window_callers = getattr(self.checked, 'window_callers', ())
@@ -984,13 +989,16 @@ class Emitter:
             pending.extend(self.checked.calls.get(name, ()))
         target = export_target(self.checked, export_name)
         self.byte_adapters.reserved.add(target)
-        outputs = (self.result, *(self.slot() for _ in range(fn.result.width - 1))) if isinstance(fn.result, OutcomeType) else (self.result,)
-        arguments = [tuple(self.slot() for _ in range(kind.root().name.width))
-                     if isinstance(kind.root().name, OutcomeType) else self.slot(readonly_core_kind(self.checked,kind.root().name) or 'word')
-                     for kind in fn.parameter_types]
+        result_width = layout.result_words if layout is not None else fn.result.width if isinstance(fn.result, OutcomeType) else 1
+        outputs = (self.result, *(self.slot() for _ in range(result_width - 1)))
+        arguments = [tuple(self.slot() for _ in range(layout.parameters[index][2] if layout is not None else kind.root().name.width))
+                     if isinstance(kind.root().name, (OutcomeType, RecordType)) else self.slot(readonly_core_kind(self.checked,kind.root().name) or 'word')
+                     for index, kind in enumerate(fn.parameter_types)]
         values = [slot for argument in arguments for slot in (argument if isinstance(argument, tuple) else (argument,))]
+        if layout is not None and (tuple(values) != layout.input_formals or tuple(outputs) != layout.output_formals):
+            raise ValueError('record entry allocation differs from its canonical word layout')
         self.guard_outcome_inputs(fn, arguments)
-        self.function(fn, arguments, outputs if isinstance(fn.result, OutcomeType) else self.result)
+        self.function(fn, arguments, outputs if isinstance(fn.result, (OutcomeType, RecordType)) else self.result)
         scratch = [slot for slot in self.slots if slot not in (*values, *outputs)]
         for slot in scratch:
             if not self.lazy_locals and self.persistent_word(slot):

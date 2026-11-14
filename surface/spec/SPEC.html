@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html" aria-current="page">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li><a href="#reading-this-specification">Reading this specification</a></li><li><a href="#implemented-scalar-development-profile">Implemented scalar development profile</a></li><li><a href="#a-complete-source-example">A complete source example</a></li><li><a href="#source-text-and-grammar">Source text and grammar</a></li><li><a href="#values-domains-and-representation">Values, domains and representation</a></li><li><a href="#bindings-expressions-and-control-flow">Bindings, expressions and control flow</a></li><li><a href="#functions-outcomes-and-failure">Functions, outcomes and failure</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#access-dependencies-and-validity">Access, dependencies and validity</a></li><li><a href="#records-sums-and-generic-code">Records, sums and generic code</a></li><li><a href="#tasks-observations-and-results">Tasks, observations and results</a></li><li><a href="#cancellation-and-quiescence">Cancellation and quiescence</a></li><li><a href="#communication-and-synchronization">Communication and synchronization</a></li><li><a href="#libraries-and-resource-protocols">Libraries and resource protocols</a></li><li><a href="#modules-effects-and-interfaces">Modules, effects and interfaces</a></li><li><a href="#host-data-and-foreign-calls">Host data and foreign calls</a></li><li><a href="#traversal-and-parallel-work">Traversal and parallel work</a></li><li><a href="#elaboration-and-admission">Elaboration and admission</a></li><li><a href="#optimization-and-observable-behavior">Optimization and observable behavior</a></li><li><a href="#deployment-and-implementation-limits">Deployment and implementation limits</a></li><li><a href="#diagnostics-and-tooling">Diagnostics and tooling</a></li><li><a href="#compilation-budgets-and-agent-cost">Compilation budgets and agent cost</a></li><li><a href="#compatibility-and-editions">Compatibility and editions</a></li><li><a href="#resource-coverage-appendix">Resource coverage appendix</a></li><li><a href="#recovered-feature-coverage-appendix">Recovered-feature coverage appendix</a></li><li><a href="#conformance-and-open-boundaries">Conformance and open boundaries</a></li></ol>
 <div class="rail-bottom"><a href="SPEC.md" download>Markdown source</a><a href="../../core/spec/SPEC.html">Companion Core spec</a><a href="../../docs/spec/README.md">Maintenance and checks</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.161 / contract 172<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/48ee9ea173ce7321427f14081b182f074b37d02d">48ee9ea</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.162 / contract 173<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/48ee9ea173ce7321427f14081b182f074b37d02d">48ee9ea</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>The <a href="../tests/host-ordering/captured/README.md">captured-root ordering composition</a> additionally replays those
 same36 stable histories using explicit leading captures:180 Reference/360 safe
 native observations. Public API is unchanged; eager root selection differs from
@@ -286,7 +286,7 @@ Smaller artifacts are a goal, not a guarantee for every input or toolchain.
 entry admitted by normal export groups. Inputs are supplied at runtime;
 nonempty <code>--inputs</code> specialization rejects. Scalar/Bool and copyable outcome
 contracts and normal readonly Bytes/Words retain their existing checks. Explicit Core providers require S-BUILD-003; opaque owners, host roots, mutable
-views and native record signatures receive no grant. Existing standalone <code>build</code>, <code>run</code> and callable emissions keep
+views remain excluded. Pure native record signatures require S-RECORD-006. Existing standalone <code>build</code>, <code>run</code> and callable emissions keep
 their meanings and default transports.</p>
 <p>The command MUST use Core's existing checked <code>export-many --value-root</code> path and
 its generated C header. The default C symbol is <code>vive_entry</code>; <code>--export-name</code>
@@ -353,7 +353,7 @@ unchanged, including its separately admitted frozen-provider profile.</p>
 entry gates before backend work. Selecting a subset MUST NOT erase unsupported
 unused declarations or dependency-private visibility. Closed scalar/outcome and
 normal readonly Bytes/Words inputs retain their current guards. Owning, host,
-mutable and native-record interfaces receive no new admission. Native symbols
+mutable interfaces receive no new admission. Pure record entries require S-RECORD-006. Native symbols
 are <code>vive_&lt;entry&gt;</code>; generated header filenames MUST be distinct ignoring case.</p>
 <p>The builder emits the existing named roots and importing Core module from the
 captured Source graph. Core MUST admit that module and generate each selected
@@ -879,10 +879,11 @@ have the same read-only semantics, for example <code>sh.copy(value).left</code>,
 <code>sh.wrap(value).item.left</code> and <code>(value).left</code>. No method call, host access or
 mutable field authority is implied. Nonrecord projections still reject; previously
 invalid call/group projections may now reach S_TYPE instead of a syntax refusal.</p>
-<p>Record-valued public helpers are Source-only: API metadata MUST mark
-<code>surface_only: true</code>, and selecting them as native entries MUST reject S_ENTRY
-for either record inputs or results. The existing scalar wrapper ABI is unchanged.
-No Core-record prototype or native/public record representation is selected.
+<p>Pure callable plain-record signatures MAY use S-RECORD-006's explicit word-leaf
+entry carrier. Other record-bearing signatures remain Source-only and expose
+<code>surface_only: true</code>; selecting those as native entries rejects S_ENTRY.
+The existing scalar wrapper ABI remains unchanged. No Core-record prototype or
+C application-record representation is selected.
 Results and public inputs remain explicit; private input inference does not
 supply public signature facts.</p>
 <p>Selected Source record APIs MUST serialize nominal type strings plus an ordered
@@ -897,6 +898,47 @@ The earlier private-Pair public signature remains refused; its historical
 S_UNSUPPORTED profile diagnostic is explicitly adopted as S_VISIBILITY under
 this visibility contract. Owner/outcome/loan/host/generic fields, field mutation,
 foreign nested record fields and native record ABI remain outside the slice.</p>
+<p><a id="s-record-006"></a>
+<strong>S-RECORD-006 - Native plain-record word entries.</strong> In a pure Source graph,
+a public callable boundary MAY contain ordinary scalar and public closed
+copyable record parameters and a scalar or plain-record result. At least one
+boundary position MUST be a record for this profile. Recursively flatten fields
+in declaration order, depth first; parameters retain declaration order. Every
+numeric or Bool leaf occupies one uint64 word, including singleton domains.
+There is no logical record tag or native application-record C struct.</p>
+<p>All record input leaves MUST be guarded before the body, including unused fields.
+Bool accepts only0/1. Domain conversion/arithmetic and output guards retain their
+existing semantics. Parameter reassignment/copying preserves snapshots. Equal
+physical leaf layouts MUST NOT unify nominal types or expose private contracts.
+Record-bearing outcomes, providers/externals, resources, host/view/mutable roots
+and private operation units remain outside this native boundary. Source helpers
+retain their separately admitted capabilities. Standalone <code>emit-core</code>, <code>run</code> and
+<code>build</code> MUST refuse record boundaries as S_UNSUPPORTED; this rule defines neither
+nested record JSON inputs nor a standalone record observation decoder.</p>
+<p>For admitted record entries, selected APIs replace the old <code>surface_only</code> flag
+with <code>native_words</code>: carrier <code>word-leaves-v1</code>, logical parameter name/start/width
+triples, result word count and physical input/output Core formal names. The
+shared <code>record_words</code> table maps each canonical record's declared field to its
+relative offset/width. Combine those offsets with the existing ordered logical
+<code>records</code> schemas to recover any leaf path/type/word position. Factor shared
+schemas rather than repeat every expanded path. Both emitters MUST agree with
+this one layout plan. Scalar-only selected API bytes and emission remain unchanged;
+stored plain-record API fingerprints must be refreshed for this new capability.</p>
+<p><code>build-lib</code> and its provider-free groups use existing Core-generated value-root
+headers. The generated C result carrier contains a Core success flag plus words;
+that flag is not a Source record tag. On false, value-root payload words are zero.
+Bare pointer-root exports may have no generated header: their test-only reviewed
+caller declarations MUST be force-checked against emitted C and must not be
+labelled generated product headers. On false, pointer result places retain their
+initial values; null/overlapping places retain Core's existing host checks.</p>
+<p>The <a href="../tests/records/native/CONTRACT.md">independent packet</a> freezes17 histories,
+eight entry layouts and caller intent before implementation. Separately informed
+nonalphabetic/nonzero-minimum controls and a mixed scalar/record group remain
+labelled apart. Historical public plain-record S_ENTRY/API and build-lib refusals
+have explicit adoptions, preserving their original Source and receipts. Source,
+both Core paths and initial generated-header C consumers pass; complete Reference/
+native qualification remains pending. Core rendering/C/platform ABI stay trusted;
+no native theorem, optimal storage, performance or whole-agent gain follows.</p>
 <p><a id="s-record-003"></a>
 <strong>S-RECORD-003 - Irrefutable copyable record bindings.</strong>
 <code>(left,ready) := expression;</code> opens an exact closed copyable record in declaration

@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.161 / contract 172.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.162 / contract 173.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 The [captured-root ordering composition](../../surface/tests/host-ordering/captured/README.md) additionally replays those
@@ -594,8 +594,18 @@ before ordinary checking from calls or closed contexts; that adds no Core
 inference, transport change or public signature inference. Core typed record
 storage is a separate capability, not implicitly selected by this product connector. Public Source copyable record contracts may
 share these internal word calls across Surface modules; their record-valued
-helpers remain Source-only and native entry selection rejects S_ENTRY. Closed
-Source record metadata does not select a public Core/native record ABI.
+helpers use Source's separate entry rules. S-RECORD-006 adds pure public plain
+record entries through declaration-order flattened word formals, using this
+existing Core ABI rather than Core application-record transport. Source's
+factored logical field offsets and Core formal mapping must agree with emitted
+entries; both renderers check that association. Record-bearing outcomes and
+resource/provider/view/host mixtures remain Source-only at this new boundary.
+Core-generated value-root headers retain status plus fresh words, with zero
+payload on false. Bare pointer roots publish no result on false and may have no
+generated header; reviewed authored test headers are not generated artifacts.
+Standalone Surface JSON remains scalar-only. No Core operation, source lock,
+foreign grant or native theorem changes. The [new packet](../../surface/tests/records/native/CONTRACT.md)
+has Source/Core and initial C consumer checks; full target qualification remains pending.
 Irrefutable Surface record bindings evaluate their RHS once and copy the selected
 scalar/child snapshots through existing word operations, preserving ordinary
 call custody and trap behavior. Private Surface outcomes may carry a single

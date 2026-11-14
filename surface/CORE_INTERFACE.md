@@ -785,3 +785,13 @@ selected API and admit13 Core procedures in either mode. Each separate
 [qualification](tests/resources/count-four/scopes/README.md) now passes26
 Reference/52 native observations at `573e169d9`, with runner/supervisor0.
 No Core ABI, source-lock, provider authority or default policy changes.
+
+S-RECORD-006 adds pure public plain-record callable boundaries through the same
+word formals/value-root headers. [Native packet](tests/records/native/README.md).
+A canonical entry plan allocates both emitters and supplies factored native_words
+parameter intervals/formals plus record_words field offsets against logical
+record schemas. Singleton/Bool leaves remain one guarded word; all inputs are
+checked even when unused. Scalar-only API/emission bytes stay unchanged; eligible
+record API fingerprints intentionally change and must be refreshed. Standalone
+record JSON, record-bearing outcomes and provider/resource/view/host mixtures
+remain outside this boundary. No new Core operation or source-lock change.

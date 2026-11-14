@@ -67,13 +67,19 @@ class ProcedureEmitter(Emitter):
             self.trap = failure
 
     def procedure(self, fn, entry, private=False):
-        outputs = (self.result, *(self.slot() for _ in range(fn.result.width - 1))) if isinstance(fn.result, (OutcomeType, RecordType)) else (self.result,)
-        arguments = [tuple(self.slot() for _ in range(kind.root().name.width))
+        from .entry_layout import plan as entry_plan
+        layout = entry_plan(self.checked, fn) if entry else None
+        result_width = layout.result_words if layout is not None else fn.result.width if isinstance(fn.result, (OutcomeType, RecordType)) else 1
+        outputs = (self.result, *(self.slot() for _ in range(result_width - 1)))
+        arguments = [tuple(self.slot() for _ in range(layout.parameters[index][2] if layout is not None else kind.root().name.width))
                      if isinstance(kind.root().name, (OutcomeType, RecordType)) else
                      self.slot(readonly_core_kind(self.checked,kind.root().name) or
                                (kind.root().name if kind.root().name in self.checked.resources else 'word'))
-                     for kind in fn.parameter_types]
+                     for index, kind in enumerate(fn.parameter_types)]
         values = [slot for arg in arguments for slot in (arg if isinstance(arg, tuple) else (arg,))]
+        if entry:
+            if layout is not None and (tuple(values) != layout.input_formals or tuple(outputs) != layout.output_formals):
+                raise ValueError('record entry allocation differs from its canonical word layout')
         taken = self.taken_owner(fn, arguments)
         if taken is not None:
             owner, nominal = taken

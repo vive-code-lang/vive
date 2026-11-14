@@ -4,6 +4,18 @@ This is the active Surface plan consolidated from the original brief, later owne
 
 ## Current checkpoint and immediate priority
 
+[Native plain-record entries](tests/records/native/README.md) (#411) now emit
+admitted Core for eight independently frozen entries in both modes. One canonical
+factored word plan drives argument/result allocation and public API mapping,
+without a C application-record representation. Source snapshots, nominality,
+Bool/singleton guards and failure nonpublication remain. Scalar-only APIs stay
+byte-identical; eligible record API fingerprints intentionally change.120 record
+methods pass normal/-O,34 build-tool methods and81 units pass; two development
+libraries/generated-header consumers run successfully. Full Reference/native
+qualification of17 original histories plus informed controls remains pending.
+Next commit the checked boundary/specs and run the independent receiver.
+
+
 [All-marked count scopes](tests/resources/count-four/scopes/README.md) (#410)
 now admit the compact and informed complete-assignment propagation clients, with
 selected API parity and13 Core procedures in either emitter. Frozen12 reused

@@ -76,7 +76,7 @@ class PublicRecords(unittest.TestCase):
                 self.assertEqual(row.get(key), previous.get(key))
         self.assertEqual([row['expected']['value'] for row in self.cases['behaviors']], [0, 8, 7, 18, None])
 
-    def test_public_source_record_apis_close_fields_without_native_record_transport(self):
+    def test_public_record_apis_preserve_logical_fields_and_close_native_layouts(self):
         files = fixture(self.cases['accepted'][0], self.cases)
         with self.checked(files) as checked:
             self.assertEqual(checked.api('run'), scalar_api())
@@ -86,8 +86,10 @@ class PublicRecords(unittest.TestCase):
             for name, expected in self.cases['selected_source_api'].items():
                 with self.subTest(helper=name):
                     api = checked.api(name)
-                    self.assertEqual(api['functions'][name], {
-                        key: expected[key] for key in ('parameters', 'result', 'surface_only')})
+                    self.assertEqual({key: api['functions'][name][key] for key in ('parameters', 'result')},
+                                     {key: expected[key] for key in ('parameters', 'result')})
+                    self.assertNotIn('surface_only', api['functions'][name])
+                    self.assertIn('native_words', api['functions'][name])
                     self.assertEqual(api['records'], expected['records'])
                     self.assertEqual(api['domains'], expected['domains'])
                     self.assertNotIn('resources', api)
@@ -97,16 +99,18 @@ class PublicRecords(unittest.TestCase):
             self.assertNotIn('shapes.Hidden', default['records'])
             # Do not impose unrelated changes on legacy default domain tables.
 
-    def test_record_input_output_helpers_refuse_native_entry_in_both_emitters(self):
+    def test_historical_plain_record_refusals_have_explicit_native_adoption(self):
         files = fixture(self.cases['accepted'][0], self.cases)
+        adoption = json.loads((PACKET.parent / 'native/ADOPTION.json').read_text())['adoptions'][0]
+        self.assertEqual(self.cases['native_record_entry_refusals'], adoption['original_row'])
+        self.assertEqual(files['shapes.vive'], adoption['original_source'])
         with self.checked(files, entry='shapes.vive') as checked:
             for name in self.cases['native_record_entry_refusals']['functions']:
                 with self.subTest(helper=name):
-                    self.assertTrue(checked.api(name)['functions'][name]['surface_only'])
+                    self.assertNotIn('surface_only', checked.api(name)['functions'][name])
                     for emit in (lambda: Emitter(checked).program_export(name), lambda: emit_shared(checked, name)):
-                        with self.assertRaises(Diagnostic) as caught:
-                            emit()
-                        self.assertEqual(caught.exception.code, 'S_ENTRY')
+                        core, _ = emit()
+                        self.assertTrue(core)
 
     def test_imported_constructors_snapshots_and_scalar_wrapper_emit_with_module_maps(self):
         files = fixture(self.cases['accepted'][0], self.cases)

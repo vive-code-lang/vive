@@ -1027,6 +1027,9 @@ class Checked:
                     fail('S_CONSTANT', f'constant is outside domain {name}', node.token)
 
     def source_only(self, fn):
+        from .entry_layout import boundary_records, eligible
+        if boundary_records(fn):
+            return fn.module_only or not eligible(self, fn)
         return fn.module_only or any(
             isinstance(kind, RecordType) or self.record_outcome(kind)
             for kind in (fn.result, *(kind.root().name for kind in fn.parameter_types)))
@@ -1034,7 +1037,7 @@ class Checked:
     def host_entry(self, entry):
         fn = self.functions.get(entry)
         if fn is not None and self.source_only(fn):
-            fail('S_ENTRY', f'{entry} has a Source-only signature; native entries cannot carry records or opaque resources', fn.token)
+            fail('S_ENTRY', f'{entry} has a Source-only signature; no admitted native layout is available', fn.token)
         if fn is None or not fn.public:
             fail('S_ENTRY', 'entry must name a public function', Token(entry, 1, 1))
         return fn
@@ -1114,13 +1117,22 @@ class Checked:
             contract['records'] = dict(sorted(public_records.items()))
         if resources:
             contract['resources'] = sorted(resources)
+        from .entry_layout import plan as entry_plan
+        native_records = {}
         for name, fn in functions.items():
+            layout = entry_plan(self, fn)
+            if layout is not None and not self.source_only(fn):
+                contract['functions'][name]['native_words'] = layout.api()
+                native_records.update({record: [list(field) for field in fields]
+                                       for record, fields in layout.records})
             if self.source_only(fn):
                 contract['functions'][name]['surface_only'] = True
                 if fn.modes:
                     contract['functions'][name]['access'] = dict(fn.modes)
             if any(is_readonly_type(self,kind.root().name) for kind in fn.parameter_types):
                 contract['functions'][name]['access']=dict(fn.modes)
+        if native_records:
+            contract['record_words'] = dict(sorted(native_records.items()))
         if sums:
             contract['sums'] = {name: [[tag, list(types)] for tag, types in kind.variants()]
                                 for name, kind in sorted(sums.items())}

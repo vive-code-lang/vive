@@ -2,7 +2,7 @@
   "schema_version": 2,
   "layer": "Surface",
   "owner": "Shahzad team",
-  "phase": "s2-all-marked-count-scopes",
+  "phase": "s2-native-plain-record-entries",
   "implementation_status": "scalar-0-development-subset",
   "implemented_surface_features": [
     "bounded nonnegative nominal domains and Bool",
@@ -79,7 +79,8 @@
     "standalone Source copyable scalar/Bool records and Source-only record outcomes with explicit byte roots, existing snapshots and scalar native wrappers (S-RECORD-004)",
     "complete all-Source record/byte DAGs with defining-record/value-only modules, exact library reuse and unchanged scalar native ABI (S-RECORD-005)",
     "Standalone implicit one-family count graphs retain up to four ordinary owners with exact continuing custody; explicit instances/imported opaque/count-scope and helper budgets remain separate (S-ITER-002 / S-OWNER-006).",
-    "All-marked standalone count graphs compose two to four same-policy failure scopes with complete graph/typed/custody checks; unmarked and while-only forms retain older bounds (S-OWNER-012)."
+    "All-marked standalone count graphs compose two to four same-policy failure scopes with complete graph/typed/custody checks; unmarked and while-only forms retain older bounds (S-OWNER-012).",
+    "Pure public plain-record callable entries use factored declaration-order word-leaf layout metadata and existing Core native transport; standalone JSON and compound/provider/resource/view boundaries remain separate (S-RECORD-006)."
   ],
   "entry_document": "surface/README.md",
   "plan": "surface/PLAN.md",
@@ -245,8 +246,8 @@
     "new_evidence_scope": "Finite standalone and callable scalar reference/native conformance; no new theorem, agent-token or deployment-win claim"
   },
   "specifications": {
-    "edition": "0.1-draft.161",
-    "contract_revision": 172,
+    "edition": "0.1-draft.162",
+    "contract_revision": 173,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
@@ -589,11 +590,15 @@
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
     "paths": [
-      "surface/compiler/failure_scopes.py",
-      "surface/tests/component/test_count_scope_stack.py",
-      "surface/tests/component/test_count_scope_source.py",
-      "surface/tests/resources/count-four/check.py",
-      "surface/tests/resources/count-four/scopes/",
+      "surface/compiler/entry_layout.py",
+      "surface/compiler/modules.py",
+      "surface/compiler/checking.py",
+      "surface/compiler/lowering.py",
+      "surface/compiler/shared.py",
+      "surface/compiler/authored_sites.py",
+      "surface/tests/records/native/",
+      "surface/tests/component/test_native_records.py",
+      "surface/tests/component/test_public_records.py",
       "surface/spec/",
       "core/spec/",
       "docs/spec/",
@@ -2796,6 +2801,26 @@
         "shared_O0_marked_bytes": 29864,
         "limits": "Observer executables only, no library/deployment/timing or whole-agent result; signed review separate."
       }
+    },
+    "native_record_entries": {
+      "issue": 411,
+      "runtime_freeze": "71a1902a1",
+      "boundary_freeze": "2c793a68c",
+      "informed_order": "eae1fdc06",
+      "mixed_correction": "013c964e1",
+      "status": "Source/16Core checks and two real library/generated-header smoke consumers pass; full qualification pending",
+      "baseline": "/tmp/vive-native-record-baseline-411/report.json:flip/expand/raw oldS_ENTRY2",
+      "guide": "surface/tests/records/native/README.md",
+      "focused_normal": 120,
+      "focused_optimized": 120,
+      "snapshot_methods": 3,
+      "native_smoke": "/tmp/vive-native-record-consumers-smoke-411/report.json:four original flip calls and group reusedflip+scalar identity; actual C compile/run0",
+      "first_informed_fixture_failures": [
+        "/tmp/vive-native-record-mixed-first-411.json:S_SYNTAX2",
+        "/tmp/vive-native-record-mixed-second-411.json:S_IMPORT2"
+      ],
+      "migration": "Eligible plain-record API fingerprints intentionally change; scalar APIs preserved",
+      "companion": "D162/C173; existing Core word/value-root ABI and historical source lock unchanged"
     }
   },
   "history": {

@@ -80,7 +80,7 @@ def _checked_snapshot(checked):
                 _fail('profile', 'unsupported checked metadata in custody index')
         return tuple(output)
 
-    names = ('source', 'module', 'domains', 'sums', 'resources', 'source_profile',
+    names = ('source', 'module', 'domains', 'sums', 'records', 'resources', 'source_profile',
              'count_resource_profile', 'count_resource_owner_limit', 'functions', 'externals', 'calls',
              'variant_bindings', 'variant_providers', 'variant_types',
              'host_schemas', 'core_instances', 'has_word_spans', 'window_callers',
