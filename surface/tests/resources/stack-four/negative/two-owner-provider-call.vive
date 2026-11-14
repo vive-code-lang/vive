@@ -1,0 +1,24 @@
+module cursor_merge;
+domain Byte = 0..63;
+domain Code = 0..63;
+domain Done = 0..0;
+domain Flow = 0..3;
+domain Small = 0..3;
+resource Lease using finish;
+open_a() -> Result[Lease,Code];
+open_b() -> Result[Lease,Code];
+open_c() -> Result[Lease,Code];
+open_d() -> Result[Lease,Code];
+read(edit owner:Lease) -> Result[Byte,Code];
+finish(take owner:Lease) -> Result[Done,Code];
+
+
+pair(edit first:Lease,edit second:Lease) -> Result[Byte,Code];
+pub probe() -> Result[Byte,Code] {
+  using keep a := open_a();
+  using keep b := open_b();
+  observed := pair(a,b)?;
+  done_b := finish(b)?;
+  done_a := finish(a)?;
+  return Ok(observed);
+}
