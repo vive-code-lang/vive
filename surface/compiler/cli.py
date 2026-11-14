@@ -46,7 +46,7 @@ def main(argv=None):
         if args.select is not None and args.command != 'core-api':
             raise ValueError('--select requires core-api')
         if args.export_name is not None and args.command not in ('emit-core-export', 'build-lib'):
-            raise ValueError('--export-name requires emit-core-export or build-lib')
+            raise ValueError('--export-name is supported only by emit-core-export or build-lib')
         if args.command == 'core-api':
             from surface.tools.core_api import run
             return run(args)
@@ -55,7 +55,7 @@ def main(argv=None):
         if args.core_query and not args.core_library:
             raise ValueError('--core-query requires core-api or --core-library')
         if args.calls == 'shared' and args.command not in ('emit-core-export', 'build-lib'):
-            raise ValueError('--calls shared requires emit-core-export or build-lib')
+            raise ValueError('--calls shared is supported only by emit-core-export or build-lib')
         if args.command == 'build-lib':
             from surface.tools.native_library import run
             return run(args)

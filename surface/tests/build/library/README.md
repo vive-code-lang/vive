@@ -10,7 +10,7 @@ with runtime inputs, Core's generated C header and the selected Source API.
 
 Choose a new destination whose parent exists. The bundle contains `libvive.so`,
 `vive_entry.h`, `api.json`, Vive license/notices and final `manifest.json`.
-`--export-name citrus` changes the public C symbol/header; `--calls shared` and
+`--export-name vive_citrus` changes the public C symbol/header; `--calls shared` and
 `--opt s` select existing lowering and size controls. The ordinary `build`
 command keeps its input-specialized observation-executable behavior.
 

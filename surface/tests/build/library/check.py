@@ -70,7 +70,7 @@ def main():
         tools=tool_ids, core_tool_build_provenance='UNKNOWN: prebuilt binaries; exact hashes only',
         commands=[], bundles=[], refusals=[], retired_binaries=[],
         limits='14 manually checked frozen C calls reused per inline/shared x O2/Os profile; '
-               'explicit citrus reuses scalar calls. Exit zero proves C assertions; individual values '
+               'explicit vive_citrus reuses scalar calls. Exit zero proves C assertions; individual values '
                'are not logged. No new holdouts, native theorem, performance or whole-agent claim.')
 
     def save():
@@ -173,18 +173,22 @@ sys.exit(code)
                         run([readelf, '-d', destination / 'libvive.so'])
                         run([readelf, '-d', consumer])
                     save()
-        destination = out / 'scalar-citrus'
-        build(HERE / 'scalar.vive', destination, symbol='citrus')
-        consumer = out / 'citrus-consumer'
-        run([cc, '-std=c11', '-O2', '-I', destination, '-DVIVE_HEADER="citrus.h"', '-DVIVE_FN=citrus',
-             '-DVIVE_RESULT=citrus_result', HERE / 'scalar.c', '-L', destination, '-lvive',
+        destination = out / 'scalar-vive-citrus'
+        build(HERE / 'scalar.vive', destination, symbol='vive_citrus')
+        consumer = out / 'vive-citrus-consumer'
+        run([cc, '-std=c11', '-O2', '-I', destination, '-DVIVE_HEADER="vive_citrus.h"', '-DVIVE_FN=vive_citrus',
+             '-DVIVE_RESULT=vive_citrus_result', HERE / 'scalar.c', '-L', destination, '-lvive',
              '-Wl,-rpath,' + str(destination), '-o', consumer])
         run([consumer])
-        report['explicit_symbol'] = dict(symbol='citrus', reused_scalar_calls=3, assertion_exit=0,
+        report['explicit_symbol'] = dict(symbol='vive_citrus', reused_scalar_calls=3, assertion_exit=0,
             files={p.name: identity(p) for p in destination.iterdir()}, consumer=identity(consumer))
         if readelf:
             run([readelf, '-d', destination / 'libvive.so'])
             run([readelf, '-d', consumer])
+        report['symbol_correction'] = dict(frozen_requested_symbol='citrus', adopted_symbol='vive_citrus',
+            reason='Existing Core export namespace requires an ASCII C identifier starting vive_; Core is unchanged',
+            original_failure_preserved='/tmp/vive-native-library-runtime-403/report.json',
+            frozen_fixtures_unchanged=True, numerical_expectations_unchanged=True)
         negatives = out / 'negative'
         negatives.mkdir()
         for kind in ('file', 'emptydir', 'nonemptydir', 'symlink', 'danglinglink'):
@@ -215,6 +219,7 @@ sys.exit(code)
                 require('intentional C compiler failure 7' in result.stderr, 'missing actual compiler failure')
             report['refusals'].append(dict(kind=mode, completed_bundle=False, source_before=before, source_after=identity(source)))
         for name, source, entry, extra, expected in [
+            ('unprefixed-citrus', HERE / 'scalar.vive', 'run', ['--export-name', 'citrus'], 3),
             ('inputs', HERE / 'scalar.vive', 'run', ['--inputs', '[1]'], 3),
             ('mutable', mutable, 'snapshot', [], 2),
             ('public-record', records, 'make', [], 2),
@@ -243,7 +248,7 @@ sys.exit(code)
         report['retired_logical_bytes'] = sum(row['bytes'] for row in report['retired_binaries'])
         report['retired_allocated_bytes'] = sum(row['allocated_bytes'] for row in report['retired_binaries'])
         save()
-    print('PASS: 20 native bundles; 14 frozen C calls reused per profile; citrus and publication failures checked')
+    print('PASS: 20 native bundles; 14 frozen C calls reused per profile; vive_citrus and publication failures checked')
     return 0
 
 

@@ -291,7 +291,7 @@ receive no grant. Existing standalone <code>build</code>, <code>run</code> and c
 their meanings and default transports.</p>
 <p>The command MUST use Core's existing checked <code>export-many --value-root</code> path and
 its generated C header. The default C symbol is <code>vive_entry</code>; <code>--export-name</code>
-selects another valid symbol. <code>--calls inline|shared</code> selects existing Source
+selects another ASCII C identifier in Core's <code>vive_</code> namespace. <code>--calls inline|shared</code> selects existing Source
 lowering, and <code>--opt 0|2|s</code> selects C optimization. This selects an artifact ABI,
 not a new Source object model or per-type passing annotation. Callers MUST use
 the generated header. The result's <code>ok</code> flag distinguishes normal Source returns

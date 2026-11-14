@@ -342,7 +342,7 @@ their meanings and default transports.
 
 The command MUST use Core's existing checked `export-many --value-root` path and
 its generated C header. The default C symbol is `vive_entry`; `--export-name`
-selects another valid symbol. `--calls inline|shared` selects existing Source
+selects another ASCII C identifier in Core's `vive_` namespace. `--calls inline|shared` selects existing Source
 lowering, and `--opt 0|2|s` selects C optimization. This selects an artifact ABI,
 not a new Source object model or per-type passing annotation. Callers MUST use
 the generated header. The result's `ok` flag distinguishes normal Source returns

@@ -70,6 +70,14 @@ class NativeLibraryPublication(unittest.TestCase):
             self.assertEqual(list(output.iterdir()),[output/'other-writer'])
             self.assertEqual((output/'other-writer').read_bytes(),b'keep')
 
+    def test_invalid_core_symbol_refuses_before_tools(self):
+        args=SimpleNamespace(output=Path('/uncreated-bundle'),inputs='[]',core_library=None,
+            source_map=None,export_name='citrus')
+        with patch.object(native_library.sys,'platform','linux'),patch.object(native_library,'command') as tool:
+            with self.assertRaisesRegex(ValueError, "starting with 'vive_'"):
+                native_library.build(args)
+            tool.assert_not_called()
+
     def test_unsupported_platform_and_specialization_fail_before_tools(self):
         args=SimpleNamespace(output=Path('/uncreated-bundle'),inputs='[]',core_library=None,
             source_map=None,export_name=None)

@@ -54,8 +54,8 @@ def build(args):
     if args.core_library or args.source_map:
         raise ValueError('build-lib requires closed Source exports without --core-library or --map')
     symbol = args.export_name or 'vive_entry'
-    if not re.fullmatch(r'[A-Za-z_][A-Za-z_0-9]*', symbol):
-        raise ValueError('build-lib export name must be one C identifier')
+    if not re.fullmatch(r'vive_[A-Za-z_0-9]*', symbol):
+        raise ValueError("build-lib export name must be an ASCII C identifier starting with 'vive_'")
     output = args.output.absolute()
     if output.exists() or output.is_symlink():
         raise FileExistsError('build-lib never replaces an existing destination')
