@@ -13,28 +13,9 @@ structure Dominance where
 @[inline] def Dominance.dominates (d : Dominance) (a b : Nat) : Bool :=
   d.first[a]! ≤ d.first[b]! && d.first[b]! < d.stop[a]!
 
-private def intersect (layout : Layout edges) (idom : Array Nat) (a b : Nat) : Nat := Id.run do
-  let mut x := a
-  let mut y := b
-  while x != y do
-    if layout.position x > layout.position y then x := idom[x]! else y := idom[y]!
-  return x
-
-private def dominance (layout : Layout edges) (preds : Array (List Nat)) : Dominance := Id.run do
-  let n := preds.size
-  let mut idom := (Array.replicate n n).set! 0 0
-  let mut changed := true
-  while changed do
-    changed := false
-    for i in [1:layout.order.size] do
-      let b := layout.order[i]!
-      let mut common := n
-      for a in preds[b]! do
-        if idom[a]! != n then
-          common := if common == n then a else intersect layout idom common a
-      if common != idom[b]! then
-        idom := idom.set! b common
-        changed := true
+private def dominance (edges : Array (List Nat)) (layout : Layout edges) (preds : Array (List Nat)) : Dominance := Id.run do
+  let n := edges.size
+  let idom := immediateDominators edges preds 0
   let mut children := Array.replicate n ([] : List Nat)
   for b in layout.order do
     if b != 0 then children := children.modify idom[b]! (b :: ·)
@@ -130,7 +111,7 @@ def LoopForest.discover (edges : Array (List Nat)) : LoopForest := Id.run do
   let mut preds := Array.replicate edges.size ([] : List Nat)
   for a in layout.order do
     for b in edges[a]! do preds := preds.modify b (a :: ·)
-  let dom := dominance layout preds
+  let dom := dominance edges layout preds
   let mut latches := Array.replicate edges.size ([] : List Nat)
   let mut residual := false
   for a in layout.order do

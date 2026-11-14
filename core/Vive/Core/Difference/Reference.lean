@@ -5,7 +5,7 @@ import Vive.Core.RangeHistory
 import Vive.Core.CopyBytes.Writes
 
 namespace Vive.Core.GapPlan
-open Vive.Analysis.Difference (Action Facts Valid transfer_sound meet_right bound_sound)
+open Vive.Analysis.Difference (Action Facts Valid transfer_sound covered_valid bound_sound)
 open Reference
 
 /-- Use the reference length observation for every admitted storage kind,
@@ -248,16 +248,15 @@ private theorem edge_valid (b : Slice) (valid : ∃ old, Valid (observe (b.atPC 
 theorem Plan.gap_sound (plan : Plan p) (trace : History prog policy p start pc s)
     (admit : plan.proveGap pc high low width = true) :
     values s low + width ≤ values s high := by
-  obtain ⟨cert,_,conditions⟩ := List.any_eq_true.mp admit
+  obtain ⟨cert,conditions⟩ := plan.witness admit
   obtain ⟨⟨lo,hi⟩,found⟩ := (Bool.and_eq_true_iff.mp conditions).imp_left Bool.and_eq_true_iff.mp
   obtain ⟨facts,hf,hit⟩ := of_any found
   let holds := fun pc f s => ∃ old, Valid (observe (cert.basis.atPC pc) s old) f
   have init : holds 0 {} start := ⟨fun _ => 0,by constructor <;> simp⟩
-  obtain ⟨f,atPC,old,valid⟩ := Analysis.closed_facts_at_visit (meaning := holds) cert.closed init
-    (fun eq ⟨env,v⟩ => ⟨env,beq_iff_eq.mp eq ▸ meet_right rfl v⟩)
+  obtain ⟨f,atPC,old,valid⟩ := Analysis.closedBy_facts_at_visit (meaning := holds) cert.closed init
+    (fun eq ⟨env,v⟩ => ⟨env,covered_valid rfl v eq⟩)
     (fun h e => edge_valid cert.basis h e) (Range.history_visit trace)
-  change cert.table[pc]?.join = some f at atPC
-  rw [atPC] at hf; cases hf
+  rw [cert.states.lookup atPC] at hf; cases hf
   obtain ⟨n,hn,fit⟩ := of_any hit
   have bound := bound_sound rfl valid hn
   have resolve (v : Analysis.Difference.Value) (tracked : cert.basis.tracks v = true) :

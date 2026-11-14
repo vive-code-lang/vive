@@ -156,7 +156,7 @@ def analyze (p : CheckedProc) (info : Info p) (effects : EffectPlan) (gaps : Gap
     (inputWords : Region → List (Nat × UInt64)) (proved : Nat → Bool)
     (decisions : Std.HashMap Nat Bool := {}) : Analysis p := Id.run do
   if info.regions.isEmpty then return ⟨info,{},#[],#[],{},{}⟩
-  let defs := Definitions.build p decisions
+  let defs := Definitions.build p decisions (some info.ranks)
   let context := Thunk.mk fun _ => EntrySpan.prepare p effects gaps
   let mut facts := #[]
   let mut ordinary := #[]

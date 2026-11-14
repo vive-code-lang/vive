@@ -65,8 +65,8 @@ def cSource (p : Checked) (r : Request) : Result String := do
   return (← emit r.root "vive_probe" .external).code
 
 private def facts (p : CheckedProc) (g : GapPlan.Plan p) (q : GapPlan.Demand) :=
-  g.certificates.flatMap fun c =>
-    (c.table[q.pc]?.join).toList.flatMap fun f =>
+  g.allCertificates.flatMap fun c =>
+    (c.states.atPC q.pc).toList.flatMap fun f =>
       let name := GapPlan.atNames (c.basis.atPC q.pc)
       let toHigh := f.gaps.filter (·.high == name q.high)
       (toHigh ++ f.gaps.filter (fun e => e.low == name q.low && toHigh.any (·.low == e.high))).map fun e =>

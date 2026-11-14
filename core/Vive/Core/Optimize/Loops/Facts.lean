@@ -9,17 +9,37 @@ namespace Vive.Core.Loops
 /-- Index joins once for all the regions of a checked procedure. -/
 structure Definitions (p : CheckedProc) where
   decisions : Std.HashMap Nat Bool := {}
+  accessSites : Array (Nat × Nat) := #[]
   joins : Std.HashMap SSA.Value SSA.Parameter := {}
   headers : Std.HashMap Nat (Array SSA.Parameter) := {}
   deriving Inhabited
 
-def Definitions.build (p : CheckedProc) (decisions : Std.HashMap Nat Bool := {}) : Definitions p := Id.run do
-  let mut d : Definitions p := {decisions}
+def Definitions.build (p : CheckedProc) (decisions : Std.HashMap Nat Bool := {})
+    (positions : Option (Array Nat) := none) : Definitions p := Id.run do
+  let mut accessPCs := #[]
+  for h : pc in [:p.code.size] do
+    if (Optimizer.Access.atInstr p.code[pc]).isSome then accessPCs := accessPCs.push pc
+  let mut sites := #[]
+  unless accessPCs.isEmpty do
+    let ranks := positions.getD ((discover p).ranks)
+    sites := (accessPCs.map fun pc => (ranks[pc]!,pc)).qsort (fun a b => a.1 < b.1)
+  let mut d : Definitions p := {decisions, accessSites := sites}
   for param in p.graph.parameters do
     let .param pc _ := param.value | continue
-    d := { joins := d.joins.insert param.value param
-           headers := d.headers.alter pc fun old => some ((old.getD #[]).push param) }
+    d := {d with joins := d.joins.insert param.value param
+                 headers := d.headers.alter pc fun old => some ((old.getD #[]).push param)}
   return d
+
+private def Definitions.accesses (d : Definitions p) (r : Region) : Array Nat := Id.run do
+  if d.accessSites.isEmpty then return #[]
+  let lower := fun (key : Nat) => Id.run do
+    let mut lo := 0
+    let mut hi := d.accessSites.size
+    while lo < hi do
+      let mid := (lo+hi)/2
+      if d.accessSites[mid]!.1 < key then lo := mid+1 else hi := mid
+    return lo
+  return ((d.accessSites.extract (lower r.first) (lower r.stop)).map Prod.snd).qsort (· < ·)
 
 private def invariant (r : Region) : SSA.Value → Bool
   | .input _ | .literal _ | .boolean _ => true
@@ -294,7 +314,7 @@ private def Projection.build {p : CheckedProc} (defs : Definitions p) (r : Regio
         constants := constants.insert v n
         required := (home,n) :: required
   let initial : Projection p := {region := r, defs, constants}
-  let q := if constants.isEmpty && (defs.decisions.isEmpty || !r.members.any defs.decisions.contains) then initial else
+  let q := if constants.isEmpty && (defs.decisions.isEmpty || !defs.decisions.toList.any (fun e => r.contains e.1)) then initial else
     {initial with paths := some (initial.reachable.run' {})}
   return (q,required.reverse)
 
@@ -318,14 +338,14 @@ def Definitions.facts {p : CheckedProc} (defs : Definitions p) (r : Region)
     for param in defs.headers.getD r.header #[] do
       if let some rec ← q.recurrence? param then recurs := recurs.push rec
     let mut trip := none
-    for pc in r.members do
-      if p.graph.heads[pc]! == r.header then
-        if let some t ← q.tripAt? recurs pc false then
-          trip := some t
-          break
+    for pc in [r.header:p.code.size] do
+      if p.graph.heads[pc]! != r.header then break
+      if let some t ← q.tripAt? recurs pc false then
+        trip := some t
+        break
     if trip.isNone && r.latches.size == 1 then trip ← q.tripAt? recurs r.latches[0]! true
     let mut spans := #[]
-    for pc in r.members do
+    for pc in defs.accesses r do
       if q.paths.any (!·.members.contains pc) then continue
       -- A pre-test block executes once more on the final failed comparison.
       if trip.any (fun t => !t.postTest && p.graph.heads[pc]! == r.header && pc < t.test) then continue
