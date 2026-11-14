@@ -42,12 +42,11 @@ def main():
         require(path.read_bytes() == subprocess.check_output(['git', 'show', f'{revision}:{path.relative_to(ROOT)}'], cwd=ROOT), f'frozen bytes differ: {path}')
     helper, reuse = load('index_guard_helpers', STACK), load('index_value_helpers', RECORD)
     identity, guarded_identity, stat_identity = helper.identity, helper.guarded_identity, helper.stat_identity
-    inventory = out / 'inventory-reader.lean'; inventory.write_text('import Vive.Core.Run\nimport Vive.Compiler.Load\nimport Vive.Core.Declarations\n')
-    roots, modules, sdk = helper.lean_project_closure(reader=inventory)
+    roots, modules, sdk = helper.lean_project_closure()
     require(len(modules) == 161, 'actual project import closure changed; review deliberately')
     guarded = [ROOT / p for p in git('ls-files', 'surface/compiler', 'surface/tools').splitlines() if Path(p).suffix in ('.py', '.lean')]
     guarded += [p for _, p in pins] + [v['source'] for v in modules.values()] + list((CORE / 'runtime').glob('*.h'))
-    guarded += [Path(__file__), HERE / 'README.md', helper.REFERENCE, CORE / 'tools/declarations.lean', CORE / 'lean-toolchain', ROOT / 'surface/vive', ROOT / 'LICENSE', ROOT / 'NOTICE']
+    guarded += [Path(__file__), HERE / 'README.md', helper.REFERENCE, CORE / 'lean-toolchain', ROOT / 'surface/vive', ROOT / 'LICENSE', ROOT / 'NOTICE']
     identities = {str(p.relative_to(ROOT)): guarded_identity(p) for p in sorted(set(guarded))}
     require(not git('status', '--porcelain', '--', *identities), 'guarded inputs must be committed and clean')
     artifacts = {n: dict(path=str(v['artifact']), **guarded_identity(v['artifact'])) for n, v in modules.items()}
