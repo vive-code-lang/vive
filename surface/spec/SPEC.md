@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.167 / contract 178.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.168 / contract 179.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 The [captured-root ordering composition](../tests/host-ordering/captured/README.md) additionally replays those
@@ -318,7 +318,7 @@ If any negative-bearing domain is declared, the initial whole graph MUST remain
 pure scalar: records, outcomes, resources, providers/prototypes, host/view inputs
 and count iteration refuse S_UNSUPPORTED, even for unused signed declarations.
 S-NUMERIC-006 separately adds checked signed multiplication. S-NUMERIC-007/008 separately add checked signed division/remainder and bitwise
-operations; signed shifts remain unsupported. Unsigned-only graphs keep their existing capabilities and
+operations; S-NUMERIC-009 separately adds checked signed shifts. Unsigned-only graphs keep their existing capabilities and
 emitted bytes; the presence of a signed domain does not reinterpret an unsigned
 function's values. These exclusions are admission limits, not permanent language
 choices or a native correctness theorem.
@@ -427,8 +427,8 @@ domain still traps. Numeric Bool operands remain invalid.
 Evaluate both numeric operands eagerly and once, left-to-right, preserving their
 work and failures. An identity such as `-1 | x` does not authorize skipping a
 fallible x. Contextual literals retain their signed carrier budget: literal-1 is
-a valid mask; U64_MAX never silently becomes -1. No unary complement, signed shift,
-compound profile, new ABI/default or physical width-named Source type follows.
+a valid mask; U64_MAX never silently becomes -1. No unary complement, compound profile, new ABI/default or physical width-named
+Source type follows. S-NUMERIC-009 separately adds checked signed shifts.
 
 [Ten independent histories](../tests/numeric/signed/bits/CASES.json) and
 [two carrier refusals](../tests/numeric/signed/bits/NEGATIVES.json) precede admission.
@@ -440,6 +440,40 @@ fixed-revision qualification passes at `5c16646d0`:10 CLI/20 Reference/40 pointe
 /40 value observations, two carrier refusals and unchanged-API AND-to-OR fault
 separate.106 expected statuses,runner/supervisor0,161 compiled imports unchanged.
 Prebuilt Core provenance unknown; [receipt](../tests/numeric/signed/bits/QUALIFICATION.json).
+
+<a id="s-numeric-009"></a>
+**S-NUMERIC-009 - Checked signed shifts.** The pure scalar signed profile admits
+`<<` and `>>`. Signed right shift computes floor(a/2^count), with sign extension;
+this differs from signed `/` truncation toward zero. Signed left shift computes
+the mathematical product a*2^count, checking carrier and nominal intermediate
+fit before any later operation. Unsigned data keeps its logical shift semantics,
+including when its separately typed count domain is signed.
+
+Count must have an independently determined nominal numeric domain or the existing
+literal-count role; the data type MUST NOT invent a count default. Evaluate both
+operands once, then require count within0..63 before any Core shift, even for zero
+data. A negative signed runtime count encodes a high word and fails the same
+unsigned <=63 guard. Direct negative count literals retain S_UNSUPPORTED. Both
+compile-time operands with an invalid converted count reject S_CONSTANT before
+host shifting; no modulo-count or count64 zero-data exception is introduced.
+
+After count admission, use existing Core sar with width64 for signed right shift.
+For signed left shift, emit shl and arithmetic-shift the result back by the same
+count; recovery MUST equal the original word before nominal guarding. This detects
+lost sign/magnitude without using C signed-overflow arithmetic. Minimum>>63 is-1;
+-1<<63 is minimum; 1<<63 and minimum<<1 trap. A later reverse shift cannot erase an
+earlier nominal failure. No new Core ABI/default, unary complement, wider count or
+compound-profile permission follows.
+
+[Fourteen independent histories](../tests/numeric/signed/shifts/CASES.json) and
+[two static count refusals](../tests/numeric/signed/shifts/NEGATIVES.json) precede
+implementation. [Core semantic review](../tests/numeric/signed/shifts/CONTRACT.md)
+requires the Source guard before Core's modulo-count operations.41 focused tests
+normal/-O,20 Core admissions and14 CLI development observations pass. Fourteen
+unsigned shift emissions match the pinned old emitter on the same current checked
+graphs; this is not an old checker/native rerun. Full native qualification pending.
+The prior deferred-shift refusal has an explicit Source-only
+[adoption](../tests/numeric/signed/shifts/ADOPTION.json), retaining original bytes.
 
 <a id="s-tool-001"></a>
 **S-TOOL-001 - Exact integer data in public Surface tool JSON.** Encode JSON

@@ -1012,7 +1012,7 @@ class Checked:
             a, b = (c.constant for c in node.children)
             if a is not None and b is not None:
                 if node.value in ('<<', '>>'):
-                    if b >= 64:
+                    if not 0 <= b < 64:
                         fail('S_CONSTANT', 'constant shift count must be within 0..63', node.token)
                     if node.value == '<<' and a > MAX_NUMERIC >> b:
                         fail('S_CONSTANT', 'constant left shift loses unsigned word bits', node.token)

@@ -1,0 +1,12 @@
+{
+  "classification": "Explicit Source-only promotion of prior412 deferredshift; original packet unchanged",
+  "original_freeze": "daa8bcbf7",
+  "original_row": {
+    "id": "signed-shift-deferred",
+    "source": "module signed_shift; domain S=-10..10; pub run(x:S)->S{return x>>1;}",
+    "expected_code": "S_UNSUPPORTED",
+    "reason": "Logical versus arithmetic signed right-shift semantics are not selected; reject rather than borrowing unsigned behavior."
+  },
+  "current": "Admit checked pure signed shifts/count guards; original14runtimehistories separately frozen d15d9f39c",
+  "limits": "One historical Source admission is not a new numerical/native history; counts and compound profiles retain bounds"
+}

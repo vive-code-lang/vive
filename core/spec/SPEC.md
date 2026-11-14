@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.167 / contract 178.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.168 / contract 179.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 The [captured-root ordering composition](../../surface/tests/host-ordering/captured/README.md) additionally replays those
@@ -299,7 +299,7 @@ slice. Existing xor/and/add/sub/unsigned comparisons suffice for sign-biased
 ordering, checked overflow and cross-sign conversion guards; negative values
 travel modulo2^64. No Core instruction, C signed ABI, source lock or trust grant
 changes. Surface CLI decoding is separate from raw Core observation JSON. S-NUMERIC-006/007 separately add multiplication and division/remainder; signed
-shifts and compound profiles remain excluded; S-NUMERIC-008 adds signed bitwise. The
+compound profiles remain excluded; S-NUMERIC-008/009 add signed bitwise and shifts. The
 [twenty-case packet](../../surface/tests/numeric/signed/CONTRACT.md) precedes
 implementation; separate refusal forecasts and legacy diagnostic adoption stay
 explicit. The fixed `fdb4f5184` qualification passes20 CLI/40 Reference/80 pointer
@@ -356,6 +356,15 @@ admission; fixed `5c16646d0` gate passes10 CLI/20 Reference/40 pointer/40 value
 observations with carrier/fault controls separate. Both runner/supervisor exit0;
 161 imports unchanged,prebuilt Core provenance unknown. No wider operand, unary
 complement, shift or compound-profile grant.
+
+Surface S-NUMERIC-009 uses existing sar64 for arithmetic right shift and shl plus
+sar-recovery equality for checked signed left shift. Source admits count0..63
+BEFORE Core's modulo-count operations; negative signed counts and count64 still
+fail for zero data. Existing unsigned data paths remain logical and byte-identical
+on retained emitter controls. No Core operation/source/ABI/lock/trust change.
+The [fourteen-case packet](../../surface/tests/numeric/signed/shifts/CONTRACT.md)
+precedes production; Source/Core/CLI checks pass, full native qualification pending.
+Arithmetic-right floor differs from the selected signed division truncation.
 
 Surface S-NUMERIC-004 uses existing shl/shr after checking count<64, with
 independently typed count operands. Left shifts additionally check actual data

@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html" aria-current="page">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li><a href="#reading-this-specification">Reading this specification</a></li><li><a href="#implemented-scalar-development-profile">Implemented scalar development profile</a></li><li><a href="#a-complete-source-example">A complete source example</a></li><li><a href="#source-text-and-grammar">Source text and grammar</a></li><li><a href="#values-domains-and-representation">Values, domains and representation</a></li><li><a href="#bindings-expressions-and-control-flow">Bindings, expressions and control flow</a></li><li><a href="#functions-outcomes-and-failure">Functions, outcomes and failure</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#access-dependencies-and-validity">Access, dependencies and validity</a></li><li><a href="#records-sums-and-generic-code">Records, sums and generic code</a></li><li><a href="#tasks-observations-and-results">Tasks, observations and results</a></li><li><a href="#cancellation-and-quiescence">Cancellation and quiescence</a></li><li><a href="#communication-and-synchronization">Communication and synchronization</a></li><li><a href="#libraries-and-resource-protocols">Libraries and resource protocols</a></li><li><a href="#modules-effects-and-interfaces">Modules, effects and interfaces</a></li><li><a href="#host-data-and-foreign-calls">Host data and foreign calls</a></li><li><a href="#traversal-and-parallel-work">Traversal and parallel work</a></li><li><a href="#elaboration-and-admission">Elaboration and admission</a></li><li><a href="#optimization-and-observable-behavior">Optimization and observable behavior</a></li><li><a href="#deployment-and-implementation-limits">Deployment and implementation limits</a></li><li><a href="#diagnostics-and-tooling">Diagnostics and tooling</a></li><li><a href="#compilation-budgets-and-agent-cost">Compilation budgets and agent cost</a></li><li><a href="#compatibility-and-editions">Compatibility and editions</a></li><li><a href="#resource-coverage-appendix">Resource coverage appendix</a></li><li><a href="#recovered-feature-coverage-appendix">Recovered-feature coverage appendix</a></li><li><a href="#conformance-and-open-boundaries">Conformance and open boundaries</a></li></ol>
 <div class="rail-bottom"><a href="SPEC.md" download>Markdown source</a><a href="../../core/spec/SPEC.html">Companion Core spec</a><a href="../../docs/spec/README.md">Maintenance and checks</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.167 / contract 178<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/48ee9ea173ce7321427f14081b182f074b37d02d">48ee9ea</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.168 / contract 179<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/48ee9ea173ce7321427f14081b182f074b37d02d">48ee9ea</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>The <a href="../tests/host-ordering/captured/README.md">captured-root ordering composition</a> additionally replays those
 same36 stable histories using explicit leading captures:180 Reference/360 safe
 native observations. Public API is unchanged; eager root selection differs from
@@ -269,7 +269,7 @@ interval. Representation equality alone never authorizes reinterpretation.</p>
 pure scalar: records, outcomes, resources, providers/prototypes, host/view inputs
 and count iteration refuse S_UNSUPPORTED, even for unused signed declarations.
 S-NUMERIC-006 separately adds checked signed multiplication. S-NUMERIC-007/008 separately add checked signed division/remainder and bitwise
-operations; signed shifts remain unsupported. Unsigned-only graphs keep their existing capabilities and
+operations; S-NUMERIC-009 separately adds checked signed shifts. Unsigned-only graphs keep their existing capabilities and
 emitted bytes; the presence of a signed domain does not reinterpret an unsigned
 function's values. These exclusions are admission limits, not permanent language
 choices or a native correctness theorem.</p>
@@ -366,8 +366,8 @@ domain still traps. Numeric Bool operands remain invalid.</p>
 <p>Evaluate both numeric operands eagerly and once, left-to-right, preserving their
 work and failures. An identity such as <code>-1 | x</code> does not authorize skipping a
 fallible x. Contextual literals retain their signed carrier budget: literal-1 is
-a valid mask; U64_MAX never silently becomes -1. No unary complement, signed shift,
-compound profile, new ABI/default or physical width-named Source type follows.</p>
+a valid mask; U64_MAX never silently becomes -1. No unary complement, compound profile, new ABI/default or physical width-named
+Source type follows. S-NUMERIC-009 separately adds checked signed shifts.</p>
 <p><a href="../tests/numeric/signed/bits/CASES.json">Ten independent histories</a> and
 <a href="../tests/numeric/signed/bits/NEGATIVES.json">two carrier refusals</a> precede admission.
 The <a href="../tests/numeric/signed/bits/CONTRACT.md">contract</a> bounds finite/infinite
@@ -378,6 +378,36 @@ fixed-revision qualification passes at <code>5c16646d0</code>:10 CLI/20 Referenc
 /40 value observations, two carrier refusals and unchanged-API AND-to-OR fault
 separate.106 expected statuses,runner/supervisor0,161 compiled imports unchanged.
 Prebuilt Core provenance unknown; <a href="../tests/numeric/signed/bits/QUALIFICATION.json">receipt</a>.</p>
+<p><a id="s-numeric-009"></a>
+<strong>S-NUMERIC-009 - Checked signed shifts.</strong> The pure scalar signed profile admits
+<code>&lt;&lt;</code> and <code>&gt;&gt;</code>. Signed right shift computes floor(a/2^count), with sign extension;
+this differs from signed <code>/</code> truncation toward zero. Signed left shift computes
+the mathematical product a*2^count, checking carrier and nominal intermediate
+fit before any later operation. Unsigned data keeps its logical shift semantics,
+including when its separately typed count domain is signed.</p>
+<p>Count must have an independently determined nominal numeric domain or the existing
+literal-count role; the data type MUST NOT invent a count default. Evaluate both
+operands once, then require count within0..63 before any Core shift, even for zero
+data. A negative signed runtime count encodes a high word and fails the same
+unsigned &lt;=63 guard. Direct negative count literals retain S_UNSUPPORTED. Both
+compile-time operands with an invalid converted count reject S_CONSTANT before
+host shifting; no modulo-count or count64 zero-data exception is introduced.</p>
+<p>After count admission, use existing Core sar with width64 for signed right shift.
+For signed left shift, emit shl and arithmetic-shift the result back by the same
+count; recovery MUST equal the original word before nominal guarding. This detects
+lost sign/magnitude without using C signed-overflow arithmetic. Minimum&gt;&gt;63 is-1;
+-1&lt;&lt;63 is minimum; 1&lt;&lt;63 and minimum&lt;&lt;1 trap. A later reverse shift cannot erase an
+earlier nominal failure. No new Core ABI/default, unary complement, wider count or
+compound-profile permission follows.</p>
+<p><a href="../tests/numeric/signed/shifts/CASES.json">Fourteen independent histories</a> and
+<a href="../tests/numeric/signed/shifts/NEGATIVES.json">two static count refusals</a> precede
+implementation. <a href="../tests/numeric/signed/shifts/CONTRACT.md">Core semantic review</a>
+requires the Source guard before Core's modulo-count operations.41 focused tests
+normal/-O,20 Core admissions and14 CLI development observations pass. Fourteen
+unsigned shift emissions match the pinned old emitter on the same current checked
+graphs; this is not an old checker/native rerun. Full native qualification pending.
+The prior deferred-shift refusal has an explicit Source-only
+<a href="../tests/numeric/signed/shifts/ADOPTION.json">adoption</a>, retaining original bytes.</p>
 <p><a id="s-tool-001"></a>
 <strong>S-TOOL-001 - Exact integer data in public Surface tool JSON.</strong> Encode JSON
 integer data within -(2^53-1)..(2^53-1) as numbers. Encode integers outside that

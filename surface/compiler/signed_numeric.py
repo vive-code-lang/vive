@@ -38,10 +38,6 @@ def validate(checked):
                      'operation literal exceeds its numeric carrier', node.token)
         if node.kind == 'neg' and not signed(checked, kind):
             fail('S_UNSUPPORTED', 'unary negation requires a negative-bearing domain', node.token)
-        if node.kind == 'binary':
-            operands = [child.type.root().name for child in node.children]
-            if any(signed(checked, k) for k in operands) and node.value in ('<<', '>>'):
-                fail('S_UNSUPPORTED', 'signed operation requires a separate arithmetic contract', node.token)
         if node.kind == 'shift_count' and node.value < 0:
             fail('S_UNSUPPORTED', 'shift count cannot be negative', node.token)
 

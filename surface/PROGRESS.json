@@ -2,7 +2,7 @@
   "schema_version": 2,
   "layer": "Surface",
   "owner": "Shahzad team",
-  "phase": "s2-signed-bitwise",
+  "phase": "s2-signed-shifts",
   "implementation_status": "scalar-0-development-subset",
   "implemented_surface_features": [
     "bounded nonnegative nominal domains and Bool",
@@ -246,8 +246,8 @@
     "new_evidence_scope": "Finite standalone and callable scalar reference/native conformance; no new theorem, agent-token or deployment-win claim"
   },
   "specifications": {
-    "edition": "0.1-draft.167",
-    "contract_revision": 178,
+    "edition": "0.1-draft.168",
+    "contract_revision": 179,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
@@ -3165,8 +3165,15 @@
       }
     },
     "signed_shifts": {
-      "status": "Independent14-history packet/design preparation; production unmodified",
-      "scope": "Arithmetic right floor,checkedleft SARrecovery; count0..63 beforeboth, independentnominalcountdomains, unsigneddata unchanged; no~profile/default"
+      "status": "Implemented draft:41focusednormal/-O,20Core,14CLI pass; fullnativepending",
+      "scope": "Arithmetic right floor,checkedleft SARrecovery; count0..63 beforeboth, independentnominalcountdomains, unsigneddata unchanged; no~profile/default",
+      "issue": 417,
+      "freeze": "d15d9f39c",
+      "guide": "surface/tests/numeric/signed/shifts/CONTRACT.md",
+      "baseline": "/tmp/vive-signed-shifts-baseline-417.json:S_UNSUPPORTED",
+      "unsigned_arithmetic_controls": 8,
+      "unsigned_shift_controls": 14,
+      "control_limits": "Same current checked unsigned graph with emitter loaded from old5c16646d0 Git blob; notfresholdchecker/nativequalification"
     }
   },
   "history": {

@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.167",
+  "edition": "0.1-draft.168",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 178,
+  "contract_revision": 179,
   "core_reviewed_commit": "48ee9ea173ce7321427f14081b182f074b37d02d",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -6149,6 +6149,18 @@
       "scope": "Pure signed &,|,^ infinite-sign-extension semantics overadmittedwordcarrier; existinglowering/constantops unchanged; nominal/eagerguards retained.",
       "companion_review": "Existing Corewordops/uint64ABI/source/reviewlock/trust unchanged",
       "limits": "No~signedshift/compoundprofile/default/performance/native theorem or token claim"
+    },
+    "signed_scalar_shifts": {
+      "rule": "S-NUMERIC-009 / S-NUMERIC-004",
+      "contract": "surface/tests/numeric/signed/shifts/CONTRACT.md",
+      "cases": "surface/tests/numeric/signed/shifts/CASES.json",
+      "refusals": "surface/tests/numeric/signed/shifts/NEGATIVES.json",
+      "adoption": "surface/tests/numeric/signed/shifts/ADOPTION.json",
+      "freeze": "d15d9f39c",
+      "status": "41focusednormal/-O,20Core and14CLI development observations pass;14unsigned shift emitter controls exact; nativegatepending",
+      "scope": "Pure signed arithmetic>>floor/checked<<SARrecovery; independent count0..63 beforeCoreop evenzero/negativeIcount; unsigneddata stayslogical.",
+      "companion_review": "Existing Core sar/shl/shr/eq/guards anduint64ABI/source/reviewlock/trust unchanged",
+      "limits": "No~count64 exception/compoundprofile/default/native theorem/performance/token gain"
     }
   }
 }

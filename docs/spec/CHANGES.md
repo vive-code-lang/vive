@@ -1,5 +1,18 @@
 # Specification changes
 
+## Draft168, contract179 — checked signed shifts
+
+S-NUMERIC-009 admits arithmetic >> (floor) and checked << using existing sar64/
+shl recovery. Independent count guard0..63 precedes Core modulo-count shifts,
+even zero data/negative signed counts. Unsigned data stays logical with signed
+counts. Direct negative literal remains Unsupported; both-constant invalid count
+is Constant before Python shifting. Fourteen histories/two static refusals
+ d15d9f39c precede production; prior deferred-shift has explicit Source-only adoption.
+41 focused normal/-O,20Core/14CLI pass;14 unsigned shift emitter controls exact
+against pinned old emitter on same current checked graph, not an old checker/
+native rerun. Full gate pending. Both specs review existing Core ops/ABI with no
+source-lock/trust/default change; no wider counts/~or compound-profile grant.
+
 ## Draft167, contract178 — signed numeric bitwise operations
 
 S-NUMERIC-008 admits &,|,^ for the pure signed graph by removing only their

@@ -277,11 +277,20 @@ class Emitter:
                     self.guard(result, node.type.root().name, token)
                 elif op in ('<<', '>>'):
                     self.emit(f'le {right} 63 else {self.trap}', token)
-                    if op == '<<':
-                        threshold = self.slot()
-                        self.emit(f'shr {threshold} {MAX_WORD} {right}', token)
-                        self.emit(f'le {left} {threshold} else {self.trap}', token)
-                    self.emit(f'{"shl" if op == "<<" else "shr"} {result} {left} {right}', token)
+                    if signed_operands:
+                        if op == '<<':
+                            recovered = self.slot()
+                            self.emit(f'shl {result} {left} {right}', token)
+                            self.emit(f'sar {recovered} {result} {right} 64', token)
+                            self.emit(f'eq {recovered} {left} else {self.trap}', token)
+                        else:
+                            self.emit(f'sar {result} {left} {right} 64', token)
+                    else:
+                        if op == '<<':
+                            threshold = self.slot()
+                            self.emit(f'shr {threshold} {MAX_WORD} {right}', token)
+                            self.emit(f'le {left} {threshold} else {self.trap}', token)
+                        self.emit(f'{"shl" if op == "<<" else "shr"} {result} {left} {right}', token)
                     self.guard(result, node.type.root().name, token)
                 elif op in ('&', '|', '^'):
                     self.emit(f'{ {"&":"and", "|":"or", "^":"xor"}[op]} {result} {left} {right}', token)
