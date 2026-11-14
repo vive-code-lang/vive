@@ -1,0 +1,9 @@
+{
+  "format": "bounded-signed-divmod-static-refusals-1",
+  "status": "independent-before-implementation-unrun",
+  "cases": [
+    {"id":"constant-zero-division","source":"module bad;domain Small=-9..9;pub run()->Small{return -7/0;}","expected_code":"S_CONSTANT","reason":"Both operands are compile-time constants; reject a provable zero divisor before execution."},
+    {"id":"constant-zero-remainder","source":"module bad;domain Small=-9..9;pub run()->Small{return -7%0;}","expected_code":"S_CONSTANT","reason":"Constant zero remainder divisor is likewise a compile-time refusal; distinct from the dynamic-left runtime histories."}
+  ],
+  "preserved": "Whole-program pure-scalar signed eligibility, unsigned-only behavior, bitwise/shift exclusions, existing native uint64 ABI and numeric defaults remain unchanged."
+}

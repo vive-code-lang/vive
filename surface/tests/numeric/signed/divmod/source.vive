@@ -1,0 +1,10 @@
+module signed_divmod_packet;
+pub domain I = -9223372036854775808..9223372036854775807;
+pub domain Small = -9..9;
+pub domain Negative = -9..-2;
+pub quotient(a:I,b:I) -> I { return a/b; }
+pub remainder(a:I,b:I) -> I { return a%b; }
+pub zero_quotient(x:I) -> I { return x/0; }
+pub zero_remainder(x:I) -> I { return x%0; }
+pub negative_quotient(x:Negative) -> Negative { return x/2; }
+pub negative_remainder(x:Negative) -> Negative { return x%-3; }
