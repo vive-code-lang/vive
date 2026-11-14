@@ -1,0 +1,52 @@
+{
+  "schema": "vive.inference-index.manual.v1",
+  "provenance": "Independently authored before target execution or lazy-index implementation; two original histories only.",
+  "count_status": "All round and lookup-build counts below are manual forecasts, not observations. Preserve them if baseline instrumentation refutes them.",
+  "cases": [
+    {
+      "id": "late-chain-seven",
+      "source": "chain.vive",
+      "entry": "run",
+      "semantic_inputs": [7],
+      "input_words": [7],
+      "semantic_result": 7,
+      "output_words": [7],
+      "inferred_private_inputs": [
+        {"function": "first", "parameter": "value", "type": "Result[Pair,Code]"},
+        {"function": "second", "parameter": "value", "type": "Result[Pair,Code]"},
+        {"function": "third", "parameter": "value", "type": "Result[Pair,Code]"}
+      ],
+      "forecast": {
+        "inference_invocations": 1,
+        "rounds": 3,
+        "new_contracts_by_round": [["third.value"], ["second.value"], ["first.value"]],
+        "known_record_field_projections": 6,
+        "record_field_dictionary_builds_before": 6,
+        "record_field_dictionary_builds_after": 1
+      }
+    },
+    {
+      "id": "late-diamond-seven",
+      "source": "diamond.vive",
+      "entry": "run",
+      "semantic_inputs": [7],
+      "input_words": [7],
+      "semantic_result": 14,
+      "output_words": [14],
+      "inferred_private_inputs": [
+        {"function": "top", "parameter": "value", "type": "Result[Pair,Code]"},
+        {"function": "left", "parameter": "value", "type": "Result[Pair,Code]"},
+        {"function": "right", "parameter": "value", "type": "Result[Pair,Code]"},
+        {"function": "join", "parameter": "value", "type": "Result[Pair,Code]"}
+      ],
+      "forecast": {
+        "inference_invocations": 1,
+        "rounds": 3,
+        "new_contracts_by_round": [["join.value"], ["left.value", "right.value"], ["top.value"]],
+        "known_record_field_projections": 6,
+        "record_field_dictionary_builds_before": 6,
+        "record_field_dictionary_builds_after": 1
+      }
+    }
+  ]
+}

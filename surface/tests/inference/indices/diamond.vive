@@ -1,0 +1,18 @@
+module late_record_lookup;
+domain N = 0..17;
+domain Code = 0..0;
+record Pair { left:N; ready:Bool; }
+top(value)->N { a := left(value); b := right(value); return a + b; }
+left(value)->N { return join(value); }
+right(value)->N { return join(value); }
+join(value)->N { return anchor(value); }
+anchor(value:Result[Pair,Code])->N {
+    match value {
+        Ok(row) => {
+            if row.ready { return row.left; }
+            return 0;
+        }
+        Err(e) => { return N(e); }
+    }
+}
+pub run(n:N)->N { return top(Ok(Pair(n,true))); }
