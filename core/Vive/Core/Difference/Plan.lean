@@ -27,7 +27,7 @@ def access (pc : Nat) (ins : Instr) : Option Demand := do
 structure Slice where
   words : Std.HashSet Nat
   extents : Std.HashSet Nat
-  names : Array Names := #[]
+  names : SSA.Values := #[]
 
 private structure Projection extends Slice where
   complete : Bool
@@ -53,7 +53,7 @@ private def slice (p : CheckedProc) (uses : Array Demand) : Option Projection :=
       | _ => false) do return none
   let dependencies := SSA.Dependencies.build p.graph extents
   let (tracked,complete) := dependencies.slice roots words (Analysis.factLimit - extents.size)
-  return some ⟨⟨tracked,extents,coordinates p.graph tracked⟩,complete⟩
+  return some ⟨⟨tracked,extents,p.graph.values⟩,complete⟩
 
 def Slice.tracks (s : Slice) : Value → Bool
   | .zero => true | .word i => s.words.contains i | .extent i => s.extents.contains i
@@ -78,7 +78,7 @@ def operation (names : Names) (ok : Bool) : Op → Action
   | .cmp c (.lit k) (.reg a) => .establish .zero (key names a) ((c.edge ok).flip.lowerBound k.toNat)
   | _ => .keep
 
-def Slice.atPC (s : Slice) (pc : Nat) : Names := s.names[pc]?.getD {}
+@[inline] def Slice.atPC (s : Slice) (pc : Nat) : Names := ⟨s.names.size,s.names[pc]?.getD {}⟩
 
 def Slice.transfer (s : Slice) (pc dst : Nat) (op : Op) (ok : Bool) : EdgeTransfer :=
   let writes := Range.writtenSlots ok op

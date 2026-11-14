@@ -9,14 +9,9 @@ open Analysis.Difference
 /-- Facts at a PC name incoming SSA definitions. A demanded home without an
     SSA binding uses its frame coordinate. Including the home makes transport
     independently certifiable even for coalesced uses and programmatic graphs. -/
-abbrev Names := Std.TreeMap Nat Nat
-
-def key (names : Names) (i : Nat) : Value :=
-  (names[i]?).elim (.word i) (.version i)
-
-def atNames (names : Names) : Value → Value
-  | .word i => key names i
-  | v => v
+structure Names where
+  sites : Nat
+  row : Std.TreeMap Nat SSA.Value
 
 private def stamp (sites : Nat) : SSA.Value → Option Nat
   | .input i => some (4*i)
@@ -24,9 +19,14 @@ private def stamp (sites : Nat) : SSA.Value → Option Nat
   | .param pc i => some (4*(sites*i + pc) + 3)
   | _ => none
 
-def coordinates (g : SSA.Graph) (words : Std.HashSet Nat) : Array Names :=
-  g.values.map fun row => row.foldl (init := {}) fun names home value =>
-    if words.contains home then (stamp g.sites.size value).elim names (names.insert home) else names
+@[inline] def Names.stamp? (names : Names) (i : Nat) := (names.row[i]?).bind (stamp names.sites)
+
+@[inline] def key (names : Names) (i : Nat) : Value :=
+  (names.stamp? i).elim (.word i) (.version i)
+
+def atNames (names : Names) : Value → Value
+  | .word i => key names i
+  | v => v
 
 /-- Arithmetic consumes entry names and defines a fresh result. Transfer to a
     successor publishes the result under its next SSA name (including a phi).

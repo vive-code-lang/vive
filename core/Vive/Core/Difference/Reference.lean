@@ -32,10 +32,10 @@ private def intermediate (prior : Values) (t : Slots) : Values
   | v => prior v
 
 @[simp] private theorem observe_key : observe n s old (key n i) = Range.word s i := by
-  cases h : n[i]? <;> simp [observe,key,h]
+  cases h : n.stamp? i <;> simp [observe,key,h]
 
 @[simp] private theorem intermediate_key : intermediate before t (key n i) = before (key n i) := by
-  cases h : n[i]? <;> simp [intermediate,key,h]
+  cases h : n.stamp? i <;> simp [intermediate,key,h]
 
 private theorem of_any {o : Option α} (h : o.any f = true) : ∃ x, o = some x ∧ f x = true := by
   cases o <;> simp_all

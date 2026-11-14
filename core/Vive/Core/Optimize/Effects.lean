@@ -59,10 +59,12 @@ def effects (p : CheckedProc) (inputs : InputPlan) (summary : EffectPlan) (obser
     | _ => pure ()
     let exit := if ok then SSA.Exit.success else .refusal
     if let .call name _ args windows := op then
+      let writes := inputs.writes name args
+      if observation == .extent && writes.all (fun i => slots[i]!.ty.isScalar) then return frame writes
       let e := summary.onOp slots op exit
       if observation == .cells && (e.external || e.writes != 0) then return .unknown
       let vacant := callVacancies p name args windows exit
-      let changed := (writes inputs slots.size op ok).filter fun i =>
+      let changed := writes.filter fun i =>
         e.external || slots[i]!.ty.isScalar || vacant.testBit i || e.descriptors.testBit i
       return frame changed
     if observation == .extent then

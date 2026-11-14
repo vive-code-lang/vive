@@ -10,14 +10,16 @@ namespace Vive.Core.Check.Elaboration
 /-- Slots and source labels have one allocator for each elaborated procedure.
     Instructions introduced by a call inherit the location of that call. -/
 private structure Builder extends PlaceOperands.Builder where
+  originalArity : Nat
   initializers : Array Line := #[]
   byteLiterals : Array Slot := #[]
   wordLiterals : Std.HashSet UInt64 := {}
+  discards : Bool := false
   lines : Array Line := #[]
   calls : Std.TreeMap Nat (Op × Continuation) := {}
 
 private def Builder.frame (b : Builder) (visible : Proc) : Proc :=
-  if b.slots.size == visible.slots.length then visible else
+  if b.slots.size == b.originalArity then visible else
     {visible with locals := b.slots.extract visible.args.length b.slots.size |>.toList}
 
 private def Builder.addLine (b : Builder) (line : Line) :=
@@ -31,7 +33,6 @@ private def Builder.literal (b : Builder) (d : Proc) (line : Line) (token : Stri
   let some n ← wordLiteral? token | return (b,token)
   let name := ScalarInputs.literalSlot n
   if b.wordLiterals.contains n then return (b,name)
-  unless !d.slots.any (·.name == name) do throw "reserved call literal name in procedure"
   return ({b with slots := b.slots.push {name, ty := .word, location := some d.location}
                   wordLiterals := b.wordLiterals.insert n
                   initializers := b.initializers.push {location := d.location, words := ["set",name,toString n]}},name)
@@ -55,22 +56,26 @@ private def call (p : Program) (scope : ProcedureScope) (methods : MethodTable) 
   let tokens ← source.bind name (ValueInputs.bindings d) callee.args.length
   let spelled ← line.resolvedCall.elim (spellings.mapM (parseTy d.params)) pure
   let mut b := b
-  let mut operands := #[]
-  for ((token,formal),pos) in (tokens.zip callee.args).zipIdx do
+  let mut boundNames : Array (Option String) := #[]
+  for (token,formal) in tokens.zip callee.args do
     if token == "_" && !visible.slots.any (·.name == "_") then
-      operands := operands.push .discard
+      boundNames := boundNames.push none
     else
       let (state,token) ← b.literal d line token
       let (places,token) ← PlaceOperands.actual p.records d line state.toBuilder token (some formal)
         (callee.valueInputs.contains formal.name)
       b := {state with toBuilder := places}
-      let (i,w) ← callActual (b.frame visible) token pos
-      operands := operands.push (.place token i w)
-  let types ← callTypes callee (b.frame visible) spelled (operands.toList.map Operand.actual?)
+      boundNames := boundNames.push (some token)
+  let frame := b.frame visible
+  let operands : List Operand ← boundNames.toList.zipIdx.mapM fun (actual,pos) => do
+    let some n := actual | return .discard
+    let (i,w) ← callActual frame n pos
+    return .place n i w
+  let types ← callTypes callee frame spelled (operands.map Operand.actual?)
   let mut names := #[]
   let mut actuals := #[]
   let mut drops : Array Line := #[]
-  for ((operand,formal),pos) in (operands.toList.zip callee.args).zipIdx do
+  for ((operand,formal),pos) in (operands.zip callee.args).zipIdx do
     match operand with
     | .place n i w => names := names.push n; actuals := actuals.push (i,w)
     | .discard =>
@@ -78,9 +83,8 @@ private def call (p : Program) (scope : ProcedureScope) (methods : MethodTable) 
       unless ty.isScalar && callee.isFreshSuccessResult formal do
         throw s!"cannot discard '{name}.{formal.name}': expected a vacant scalar returned only on success"
       let n := s!"unused result {pc}.{pos}"
-      if d.slots.any (·.name == n) then throw "reserved discarded result name in procedure"
       actuals := actuals.push (b.slots.size, none)
-      b := {b with slots := b.slots.push {name := n, ty, location := some line.location}}
+      b := {b with discards := true, slots := b.slots.push {name := n, ty, location := some line.location}}
       names := names.push n
       drops := drops.push {location := line.location, words := ["drop",n]}
   for n in tokens do
@@ -90,7 +94,7 @@ private def call (p : Program) (scope : ProcedureScope) (methods : MethodTable) 
       let s := b.slots[i]!
       let slot := {s with origins := s.origins.map (·.map rename)}
       b := {b with slots := b.slots.set! i slot}
-  let op ← resolveCall p methods (b.frame visible) callee types actuals.toList
+  let op ← resolveCall p methods (if drops.isEmpty then frame else b.frame visible) callee types actuals.toList
   let next := edge.success?.elim (some (pc+1)) (d.labels.lookup ·)
   let returning := (next.bind (d.body[·]?)).any fun l => l.words == ["return","ok"] || l.words == ["return","err"]
   let cleanup := !drops.isEmpty && !returning
@@ -117,7 +121,8 @@ def prepare (p : Program) (scope : ProcedureScope) (methods : MethodTable) (d : 
     (matchResults : Std.HashSet String) : Result Body := do
   unless d.body.any (fun l => l.words.head? == some "call" || PlaceOperands.relevant d l) do return {decl := d}
   let visible := ValueInputs.bodyScope d
-  let mut b : Builder := {slots := visible.slots.toArray}
+  let slots := visible.slots.toArray
+  let mut b : Builder := {slots, originalArity := slots.size}
   let mut starts := #[]
   for h : pc in [:d.body.size] do
     let line := d.body[pc]
@@ -127,6 +132,11 @@ def prepare (p : Program) (scope : ProcedureScope) (methods : MethodTable) (d : 
         return ← call p scope methods d visible b line pc spec rest matchResults
       let (places,line) ← PlaceOperands.operation p.records d line b.toBuilder
       return ({b with toBuilder := places} : Builder).addLine line
+  let reserved := fun (test : String → Bool) =>
+    d.slots.any (test ·.name) || d.body.any (fun l => l.words.any test)
+  if (!b.wordLiterals.isEmpty || !b.byteLiterals.isEmpty) && reserved ScalarInputs.isLiteralSlot then
+    throw "reserved call literal name in procedure"
+  if b.discards && reserved ("unused result ".isPrefixOf ·) then throw "reserved discarded result name in procedure"
   let labels := d.labels.map fun (label,pc) =>
     (label,b.initializers.size + starts[pc]?.getD (b.lines.size + (pc - d.body.size)))
   let decl := PlaceOperands.finish {d with labels} b.toBuilder matchResults (b.initializers ++ b.lines)
