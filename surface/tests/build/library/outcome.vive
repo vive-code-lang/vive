@@ -1,0 +1,1 @@
+module lib_outcome;pub domain N=0..9;pub sum Choice {Missing,Found(N)} pub run(n:N)->Choice{if n==0 {return Missing();}return Found(n);}

@@ -1,0 +1,106 @@
+{
+  "positive": {
+    "scalar": [
+      [
+        4,
+        "ok",
+        5
+      ],
+      [
+        10,
+        "trap"
+      ],
+      [
+        11,
+        "trap"
+      ]
+    ],
+    "boolean": [
+      [
+        0,
+        "ok",
+        1
+      ],
+      [
+        1,
+        "ok",
+        0
+      ],
+      [
+        2,
+        "trap"
+      ]
+    ],
+    "outcome": [
+      [
+        0,
+        "ok",
+        0,
+        0
+      ],
+      [
+        7,
+        "ok",
+        1,
+        7
+      ],
+      [
+        10,
+        "trap"
+      ]
+    ],
+    "words": [
+      [
+        "relative[1,2,3]",
+        "ok",
+        6
+      ],
+      [
+        "null-empty",
+        "ok",
+        0
+      ],
+      [
+        "MAX,1",
+        "trap"
+      ]
+    ],
+    "bytes": [
+      [
+        "relative[128]",
+        "ok",
+        128
+      ],
+      [
+        "null-empty",
+        "trap"
+      ]
+    ]
+  },
+  "publication": [
+    "refuse existing file,emptydir,nonemptydir,symlink,danglinglink without mutation",
+    "compiler/linker failure leaves no completed bundle",
+    "freshness failure leaves no completed bundle",
+    "only a final manifest marks completion"
+  ],
+  "refusals": [
+    "nonempty --inputs",
+    "mutable roots",
+    "public record ABI",
+    "providers/owners/host profiles",
+    "unsupported platform"
+  ],
+  "profiles": [
+    "inline",
+    "shared"
+  ],
+  "optimization": [
+    "2",
+    "s"
+  ],
+  "symbol": [
+    "default vive_entry",
+    "explicit citrus"
+  ],
+  "limits": "14 manual calls reused across routes/optimization/symbol controls; no full deployment or performance/agent-cost result."
+}

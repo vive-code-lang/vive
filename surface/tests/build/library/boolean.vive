@@ -1,0 +1,1 @@
+module lib_boolean;pub run(v:Bool)->Bool{return !v;}

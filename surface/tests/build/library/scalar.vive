@@ -1,0 +1,1 @@
+module lib_scalar;pub domain N=0..10;pub run(n:N)->N{return n+1;}

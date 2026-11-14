@@ -1,0 +1,1 @@
+module lib_bytes;pub domain Byte=0..255;pub run(view input:Bytes)->Byte{return Byte(input[0]);}
