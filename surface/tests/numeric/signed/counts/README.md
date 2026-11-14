@@ -16,5 +16,6 @@ inherited and is not counted as new execution of huge endpoints.
 O0/O2. Three Source controls and an admitted accumulator-sign fault are separate.
 All 96 expected statuses match; runner/supervisor exit 0, 161 imports unchanged.
 Prebuilt Core provenance is unknown. Nine owned ELF outputs retired, recovering
-180,224 allocated bytes. Raw release retention is in progress. Core source/ABI/
+180,224 allocated bytes. [Verified110-member retention](../../../../../docs/research/results/signed-counts-linux.json)
+preserves exact captures, observations and inherited controls. Core source/ABI/
 defaults stay unchanged; no native loop theorem, timing or whole-agent gain follows.

@@ -22,7 +22,7 @@ The current signed feature map is:
 | [Shifts](shifts/README.md) | Qualified; arithmetic right shift, checked left shift, independent count0..63 guard. |
 | [Copyable records](records/README.md) | Qualified; signed/unsigned/Bool leaves, nested snapshots and existing word-leaf transport. |
 | [Copyable outcomes](outcomes/README.md) | Qualified; active payload bounds, inactive zero padding, matching and exact-error propagation. |
-| [Scalar count loops](counts/README.md) | Qualified; pure scalar data only, existing full nonnegative endpoint range. Raw retention is in progress. |
+| [Scalar count loops](counts/README.md) | Qualified; pure scalar data only, existing full nonnegative endpoint range. Raw retention is verified. |
 
 Signed resources/providers/host/views and record/outcome count graphs remain
 excluded. These finite gates do not establish the minimum whole-agent token

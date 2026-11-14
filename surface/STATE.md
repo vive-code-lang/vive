@@ -19,7 +19,7 @@ No other signed resource/provider/host/view profile is granted. Core source/ABI/
 review lock unchanged. Full fixedHEAD gate passes at `8c8fa6fc1`:8CLI16Ref32pointer/32value, three
 refusals and admitted accumulator fault separate;96expected statusesrunner/
 supervisor0,161imports unchanged. Nine ownELF retired180,224 allocated bytes.
-Raw retention is in progress; guard released. Next evaluate opt-in automatic
+110-member raw retention is verified; guard released. Next evaluate opt-in automatic
 planning for already checked pure copyable record/outcome/count graphs.
 
 #419 signed outcomes passed at `815b66bf4`:original10outputs20Ref/40pointer/40value
@@ -111,7 +111,7 @@ application/deployment parity. Preserve SSH among all resource profiles.
 - D171/C182 paired specs reflect signed scalar count loops; inspect current check receipts. Historical interface review lock
   `48ee9ea17` /807 paths remains; tool receipts are separate. Generate both HTML
   editions through `scripts/specs.py`, never by editing generated HTML.
-- Atlas currently serves D168 at **http://localhost:8791**. Port8787 belongs to another project:
+- Atlas currently serves D171 at **http://localhost:8791**. Port8787 belongs to another project:
   leave it alone. Reader/CSS/JS/artwork are unchanged; no new browser/full-WCAG claim.
 - No owned Rust outputs. Shared active `core/.lake` was2.0GiB before the targeted
   dependency refresh; preserve it. Retire owned inactive native executables only

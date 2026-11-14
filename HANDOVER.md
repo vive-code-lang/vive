@@ -51,13 +51,13 @@ Current #420 signed scalar count implementation `c35c39ce2`, receiver `5713d9363
 8+3 independent freeze `0d4b9c7df`.35focusednormal/-O,12Core8CLI and D171/C182
 specwrite/check0. Full gate passes at8c8fa6fc1:8CLI16Ref32ptr32value,
 three refusals and fault separate;96expected statusesrunner/supervisor0,161imports
-unchanged. Nine ELF180224allocated retired. Raw retention in progress; guard released.
+unchanged. Nine ELF180224allocated retired. 110-member raw retention is verified; guard released.
 Next evaluate opt-in auto planning for existing pure copyable graphs.
 Preserve actual full nonnegative u64 endpoint eligibility, not retiredu32 ceiling;
 signed record/outcome count graphs remain excluded. Root integrates.
 
 #411 records are qualified and299-member retained;#410/#409/#408 separately
 qualified/retained. Follow owning guides, not superseded next steps.
-Local atlas8791 serves D168;8787 belongs to another project.
+Local atlas8791 serves D171;8787 belongs to another project.
 No owned Rust outputs; preserve shared active Core `.lake`. Private credentials
 and configuration stay under `.local/`, never published.
