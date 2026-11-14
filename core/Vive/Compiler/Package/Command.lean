@@ -49,40 +49,64 @@ private def loadSources (r : SourceRequest) : IO (List Source.Module × List Str
         modules := modules.push {m with dependencies := (files.dependencies.getD path []).map origin}
   return (modules.toList,paths.toList.eraseDups)
 
-def command : List String → IO UInt32
-  | [mode,input,output] => do
-    try
-      let data ← match mode with
-        | "admit" => do
-          let r : SourceRequest ← read input
-          let (modules,paths) ← loadSources r
-          let deps ← r.imports.mapM (fun f => read (α := Unit) f)
-          let old ← r.previous.elim (pure []) (fun f => read f)
-          let result ← IO.ofExcept (admit r.identity modules deps old)
-          pure <| (toJson result).mergeObj (Json.mkObj [("files",toJson paths)])
-        | "refresh" => do
-          let paths : List String ← read input
-          let source :: imports := paths | throw (IO.userError "missing package for summary refresh")
-          let units ← imports.mapM (fun f => read (α := Unit) f)
-          pure <| toJson (← IO.ofExcept (refresh (← read source) units))
-        | "plan" => do
-          let r : LinkRequest ← read input
-          let units ← r.packages.mapM (fun f => read (α := Unit) f)
-          let checked ← IO.ofExcept (link units)
-          let facts := Std.HashMap.ofList <| (units.flatMap (·.members)).filterMap fun m => m.effects.map (m.abi.symbol,·)
-          let (recipes,reads) ← IO.ofExcept (plan checked r.exports r.trusted facts r.optimize (.ofList r.objectCalls)
-            (.ofList r.archiveWorkers))
-          pure (Json.mkObj [("units",toJson recipes),("reads",toJson reads)])
-        | "emit" => do
-          let r : Recipe ← read input
-          let (c,remarks) ← IO.ofExcept (render r)
-          IO.FS.writeFile output c
-          IO.FS.writeFile (output ++ ".remarks") (toJson remarks).compress
-          return (0 : UInt32)
-        | _ => throw (IO.userError s!"unknown package compiler operation '{mode}'")
-      IO.FS.writeFile output data.compress
-      return (0 : UInt32)
-    catch e => IO.eprintln (toString e); return (1 : UInt32)
-  | _ => do IO.eprintln "packageCore admit|plan|emit REQUEST OUTPUT"; return (2 : UInt32)
+private def run (mode input output : String) : IO PUnit := do
+  let data ← match mode with
+    | "admit" => do
+      let r : SourceRequest ← read input
+      let (modules,paths) ← loadSources r
+      let deps ← r.imports.mapM (fun f => read (α := Unit) f)
+      let old ← r.previous.elim (pure []) (fun f => read f)
+      let result ← IO.ofExcept (admit r.identity modules deps old)
+      pure <| (toJson result).mergeObj (Json.mkObj [("files",toJson paths)])
+    | "refresh" => do
+      let paths : List String ← read input
+      let source :: imports := paths | throw (IO.userError "missing package for summary refresh")
+      let units ← imports.mapM (fun f => read (α := Unit) f)
+      pure <| toJson (← IO.ofExcept (refresh (← read source) units))
+    | "plan" => do
+      let r : LinkRequest ← read input
+      let units ← r.packages.mapM (fun f => read (α := Unit) f)
+      let checked ← IO.ofExcept (link units)
+      let facts := Std.HashMap.ofList <| (units.flatMap (·.members)).filterMap fun m => m.effects.map (m.abi.symbol,·)
+      let (recipes,reads) ← IO.ofExcept (plan checked r.exports r.trusted facts r.optimize (.ofList r.objectCalls)
+        (.ofList r.archiveWorkers))
+      pure (Json.mkObj [("units",toJson recipes),("reads",toJson reads)])
+    | "emit" => do
+      let r : Recipe ← read input
+      let (c,remarks) ← IO.ofExcept (render r)
+      IO.FS.writeFile output c
+      IO.FS.writeFile (output ++ ".remarks") (toJson remarks).compress
+      return
+    | _ => throw (IO.userError s!"unknown package compiler operation '{mode}'")
+  IO.FS.writeFile output data.compress
+  return
+
+/-- A build may submit successive operations to the same compiler process.
+    Each request still opens its own inputs and publishes its own output. -/
+private def serve : IO PUnit := do
+  let input ← IO.getStdin
+  let output ← IO.getStdout
+  repeat
+    let line ← input.getLine
+    if line.isEmpty then break
+    let reply ← try
+      let args : List String ← IO.ofExcept ((JsonInput.parse line).bind fromJson?)
+      let [mode,src,dst] := args | throw (IO.userError "expected operation, input and output")
+      run mode src dst
+      pure Json.null
+    catch e => pure (Json.str (toString e))
+    output.putStrLn reply.compress
+    output.flush
+
+def command (args : List String) : IO UInt32 := do
+  try
+    match args with
+    | ["serve"] => serve
+    | [mode,input,output] => run mode input output
+    | _ =>
+      IO.eprintln "packageCore serve | admit|refresh|plan|emit REQUEST OUTPUT"
+      return (2 : UInt32)
+    return (0 : UInt32)
+  catch e => IO.eprintln (toString e); return (1 : UInt32)
 
 end Vive.Compiler.Package

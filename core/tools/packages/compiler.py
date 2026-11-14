@@ -1,4 +1,7 @@
 """Run the Core and native compilers with deterministic diagnostics."""
+from contextlib import contextmanager
+import json
+from queue import Empty, SimpleQueue
 import subprocess
 
 from manifest import encode
@@ -8,6 +11,44 @@ def execute(argv):
     run = subprocess.run(argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
     if run.returncode:
         raise ValueError(run.stderr.strip() or run.stdout.strip() or f"{argv[0]} failed")
+
+
+@contextmanager
+def package_compiler(binary):
+    """Reuse idle Core processes across a build's independent package operations."""
+    idle = SimpleQueue()
+
+    def invoke(mode, source, output):
+        try:
+            worker = idle.get_nowait()
+        except Empty:
+            worker = subprocess.Popen([binary, "serve"], stdin=subprocess.PIPE,
+                                      stdout=subprocess.PIPE, text=True, encoding="utf-8")
+        try:
+            worker.stdin.write(json.dumps([mode, str(source), str(output)]) + "\n")
+            worker.stdin.flush()
+            reply = worker.stdout.readline()
+            if not reply:
+                raise ValueError(f"{binary} exited during {mode} with status {worker.wait()}")
+            error = json.loads(reply)
+        except BaseException:
+            with worker:
+                worker.kill()
+            raise
+        idle.put(worker)
+        if error is not None:
+            raise ValueError(error)
+
+    try:
+        yield invoke
+    finally:
+        while True:
+            try:
+                worker = idle.get_nowait()
+            except Empty:
+                break
+            with worker:
+                worker.stdin.close()
 
 
 def write(path, data):

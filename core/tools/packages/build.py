@@ -16,18 +16,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import distribution
 from admission import admit, public_contracts
 from cache import CacheRace, Store, file_stamps, publish, stamp
-from compiler import execute, write
+from compiler import execute, package_compiler, write
 from manifest import encode, lock, resolve
 
 CORE = Path(__file__).resolve().parents[2]
 
 
-def build(args, packages, store, work):
+def build(args, packages, store, work, compiler, compiler_id):
     root = packages[-1]
-    compiler = Path(os.environ.get("VIVE_PACKAGE_CORE", CORE / ".lake/build/bin/packageCore")).resolve()
-    if not compiler.is_file():
-        raise ValueError(f"build the Core package compiler with 'cd {CORE} && lake build packageCore'")
-    compiler_id = [str(compiler), stamp(compiler)]
     stats = dict(checked=[], reused=[], admitted_packages=[], refreshed_packages=[], optimized=[], objects=[], imported_bodies={},
                  linked=False, plan_rebuilt=False, packages=[p.identity for p in packages])
     images, indices, installed, body_versions, structure = admit(packages, compiler, compiler_id, store, work, stats)
@@ -84,7 +80,7 @@ def build(args, packages, store, work):
                    trusted=root.trusted, optimize=args.profile=="release", archiveWorkers=archive_workers,
                    objectCalls=[(name, record["calls"]) for name, (_, _, record) in installed.items() if record["calls"]])
         dest = work / "plan.json"
-        execute([compiler, "plan", write(work / "link-request", req), dest])
+        compiler("plan", write(work / "link-request", req), dest)
         result = json.loads(dest.read_bytes())
         plan = result["units"]
         versions = reads(result["reads"])
@@ -111,7 +107,7 @@ def build(args, packages, store, work):
     def compile_unit(task):
         i, name, key, recipe, obj, generation = task
         c = work / f"unit{i}.c"
-        execute([compiler, "emit", write(work / f"unit{i}.input", recipe), c])
+        compiler("emit", write(work / f"unit{i}.input", recipe), c)
         execute([cc, *flags, "-c", c, "-o", obj])
         return task, c.read_text(), Path(str(c) + ".remarks").read_text()
 
@@ -239,11 +235,14 @@ def main(args=None):
             return 0
         if ns.locked and json.loads(lockfile.read_text()) != lock(packages):
             raise ValueError(f"{lockfile} disagrees with the selected package graph")
+        binary = Path(os.environ.get("VIVE_PACKAGE_CORE", CORE / ".lake/build/bin/packageCore")).resolve()
+        if not binary.is_file():
+            raise ValueError(f"build the Core package compiler with 'cd {CORE} && lake build packageCore'")
         while True:
             store = Store(ns.cache)
             try:
-                with tempfile.TemporaryDirectory(prefix="vive-package-") as tmp:
-                    result, library = build(ns, packages, store, Path(tmp))
+                with tempfile.TemporaryDirectory(prefix="vive-package-") as tmp, package_compiler(binary) as compiler:
+                    result, library = build(ns, packages, store, Path(tmp), compiler, [str(binary), stamp(binary)])
                 expected = store.expected("library",library) if ns.action == "build" else None
                 store.commit()
                 if ns.action == "build":

@@ -6,7 +6,7 @@ import time
 
 import distribution
 from cache import file_stamps, stamp
-from compiler import execute, write
+from compiler import write
 from images import Images, method_targets
 from manifest import closure, encode
 
@@ -152,7 +152,7 @@ def admit(packages, compiler, compiler_id, store, work, stats):
             if same_admission:
                 paths = [images.admission_path(p, full=True), *[images.admission_path(d) for d in deps]]
                 dest = work / f"{idx}.refreshed"
-                execute([compiler,"refresh",write(work / f"{idx}.refresh-request",paths),dest])
+                compiler("refresh", write(work / f"{idx}.refresh-request", paths), dest)
                 image = json.loads(dest.read_bytes())
                 files, uses = old["files"], old["uses"]
                 observed = {n: facts.get(n) for n in observed}
@@ -172,14 +172,14 @@ def admit(packages, compiler, compiler_id, store, work, stats):
                 while True:
                     start = time.time_ns()
                     try:
-                        execute([compiler, "admit", request, dest])
+                        compiler("admit", request, dest)
                     except ValueError:
                         # Compile-time execution of an imported initializer can
                         # require its body. Give the checker the available definitions.
                         if not deps:
                             raise
                         full = dict(req, imports=[images.admission_path(d, full=True) for d in deps])
-                        execute([compiler, "admit", write(work / f"{idx}.full", full), dest])
+                        compiler("admit", write(work / f"{idx}.full", full), dest)
                     result = json.loads(dest.read_bytes())
                     files = file_stamps(result["files"])
                     if all(st[4] <= start for st in files.values()):
@@ -227,7 +227,8 @@ def admit(packages, compiler, compiler_id, store, work, stats):
         levels.setdefault(depth[pkg.key], []).append(pair)
     with ThreadPoolExecutor() as pool:
         for batch in levels.values():
-            for checked, reused, admitted, refreshed in pool.map(admit_one, batch):
+            results = map(admit_one, batch) if len(batch) == 1 else pool.map(admit_one, batch)
+            for checked, reused, admitted, refreshed in results:
                 stats["checked"].extend(checked)
                 stats["reused"].extend(reused)
                 stats["admitted_packages"].extend(admitted)
