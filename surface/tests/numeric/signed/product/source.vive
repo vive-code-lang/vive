@@ -1,0 +1,8 @@
+module signed_product_packet;
+pub domain I = -9223372036854775808..9223372036854775807;
+pub domain Small = -9..9;
+pub domain Negative = -9..-2;
+pub product(a:I,b:I) -> I { return a*b; }
+pub zero_after(a:I,b:I) -> I { return (a*b)*0; }
+pub bounded(a:Small,b:Small) -> Small { return (a*b)-9; }
+pub negative(x:Negative) -> Negative { return x*2; }

@@ -1,0 +1,21 @@
+{
+  "format": "bounded-signed-product-manual-1",
+  "status": "independent-before-signed-product-admission-no-target-execution",
+  "source": "source.vive",
+  "policy": "Checked mathematical multiplication in the contextual signed carrier, then the nominal domain at every intermediate; existing uint64 two-complement transport unchanged.",
+  "json_policy": "Safe mathematical integers are JSON numbers; unsafe-magnitude integers and physical words are exact canonical decimal strings. Never round through floating point.",
+  "failure_publication": {"pointer_words":[987654321],"value_root_words":[0],"cli":{"exit":1,"json":{"status":"trap"}}},
+  "cases": [
+    {"id":"minimum-times-zero","entry":"product","semantic_inputs":["-9223372036854775808",0],"physical_inputs":["9223372036854775808",0],"expected":{"status":"ok","semantic_value":0,"physical_words":[0]},"reason":"MIN*0 is exactly0; a sign correction must not incorrectly reject zero."},
+    {"id":"minimum-times-one","entry":"product","semantic_inputs":["-9223372036854775808",1],"physical_inputs":["9223372036854775808",1],"expected":{"status":"ok","semantic_value":"-9223372036854775808","physical_words":["9223372036854775808"]},"reason":"MIN*1 is the admitted signed minimum, with high word all ones and low sign bit set."},
+    {"id":"minimum-times-minus-one-overflow","entry":"product","semantic_inputs":["-9223372036854775808",-1],"physical_inputs":["9223372036854775808","18446744073709551615"],"expected":{"status":"trap","semantic_value":null,"physical_words":[]},"reason":"Mathematical +9223372036854775808 exceeds signed maximum; the low minimum bit pattern is not an admitted wrapped result."},
+    {"id":"maximum-times-one","entry":"product","semantic_inputs":["9223372036854775807",1],"physical_inputs":["9223372036854775807",1],"expected":{"status":"ok","semantic_value":"9223372036854775807","physical_words":["9223372036854775807"]},"reason":"Signed maximum*1 remains exact maximum."},
+    {"id":"maximum-times-two-overflow","entry":"product","semantic_inputs":["9223372036854775807",2],"physical_inputs":["9223372036854775807",2],"expected":{"status":"trap","semantic_value":null,"physical_words":[]},"reason":"The mathematical product exceeds signed maximum despite fitting one unsigned word."},
+    {"id":"negative-times-positive","entry":"product","semantic_inputs":[-3,2],"physical_inputs":["18446744073709551613",2],"expected":{"status":"ok","semantic_value":-6,"physical_words":["18446744073709551610"]},"reason":"Manually -3*2=-6; the independently authored result word is18446744073709551610."},
+    {"id":"negative-times-negative","entry":"product","semantic_inputs":[-3,-2],"physical_inputs":["18446744073709551613","18446744073709551614"],"expected":{"status":"ok","semantic_value":6,"physical_words":[6]},"reason":"Two negative operands produce positive6, not an unsigned-overflow failure."},
+    {"id":"negative-times-negative-whole-high-word-overflow","entry":"product","semantic_inputs":["-9223372036854775808",-2],"physical_inputs":["9223372036854775808","18446744073709551614"],"expected":{"status":"trap","semantic_value":null,"physical_words":[]},"reason":"Mathematical +18446744073709551616 has low word0 and nonzero high word; low sign alone cannot establish fit."},
+    {"id":"zero-after-earlier-carrier-overflow","entry":"zero_after","semantic_inputs":["9223372036854775807",2],"physical_inputs":["9223372036854775807",2],"expected":{"status":"trap","semantic_value":null,"physical_words":[]},"reason":"The first multiplication overflows before a later multiplication by0 could erase it. Do not reassociate or eliminate required checked evaluation."},
+    {"id":"nominal-product-before-cancellation","entry":"bounded","semantic_inputs":[4,3],"physical_inputs":[4,3],"expected":{"status":"trap","semantic_value":null,"physical_words":[]},"reason":"Small[-9,9] rejects intermediate product12 before subtraction9 could produce admitted3."},
+    {"id":"negative-only-contextual-positive-literal","entry":"negative","semantic_inputs":[-3],"physical_inputs":["18446744073709551613"],"expected":{"status":"ok","semantic_value":-6,"physical_words":["18446744073709551610"]},"reason":"Contextual literal2 is outside Negative[-9,-2] but fits the signed carrier; -3*2=-6 fits the declared nominal result."}
+  ]
+}

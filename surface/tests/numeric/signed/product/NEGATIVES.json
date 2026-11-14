@@ -1,0 +1,9 @@
+{
+  "format": "bounded-signed-product-static-refusals-1",
+  "status": "independent-before-implementation-unrun",
+  "cases": [
+    {"id":"unsigned-maximum-right-signed-product-literal","source":"module bad;domain S=-9..9;pub run(x:S)->S{return x*18446744073709551615;}","expected_code":"S_CONSTANT","reason":"Right contextual literal exceeds signed carrier; it must not become mathematical -1."},
+    {"id":"unsigned-maximum-left-signed-product-literal","source":"module bad;domain S=-9..9;pub run(x:S)->S{return 18446744073709551615*x;}","expected_code":"S_CONSTANT","reason":"Left contextual literal has the same carrier bound; operand position cannot silently select unsigned reinterpretation."}
+  ],
+  "preserved": "Signed division/remainder/bitwise/shifts and the existing signed whole-program scalar fence remain excluded; this followup grants multiplication only."
+}
