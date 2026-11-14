@@ -4,6 +4,15 @@ This is the active Surface plan consolidated from the original brief, later owne
 
 ## Current checkpoint and immediate priority
 
+[Frozen-provider native groups](tests/build/library-provider-group/README.md)
+(#406) now compose existing snapshots and ordered group selection. Two actual
+development libraries pass 17 reused/subset C assertions; 41 affected methods
+pass normally and under optimized Python. All selected entry/API pairs and exact
+binding plans must agree after relocation; no first-entry shortcut is permitted.
+D158/C169 changes no Core source, ABI or trust grant. Next execute the frozen
+all-root ABA/freshness/UTF8 receiver at a clean fixed revision, preserving the
+original #405 refusal and explicit bounded adoption.
+
 [Frozen-provider builds](tests/build/library-provider/README.md) (#404) now pass
 the corrected native receiver at `85d1edac8`: thirteen library consumers assert
 171 reused calls, and all 74 command statuses match expectations. Original and

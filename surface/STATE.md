@@ -5,6 +5,26 @@ Continue autonomously on `main`; no owner pause. Read root/Surface `AGENTS.md`,
 [PROGRESS.json](PROGRESS.json). Keep small Conventional Commits and real independent
 behavior/full-flow checks. Coordinate shared HEAD and overlapping paths.
 
+## Active work: frozen-provider native groups (#406)
+
+Implementation `767ee19f1` composes existing snapshots with the entire ordered
+entry selection. The independent packet was frozen at `3e82b4c34`; Source checks
+against actual providers pass before implementation. Native generation consumes
+staged closures, checks every selected entry/API and exact binding plan, and
+retains original/staged freshness through publication. Structural flag/name/count
+errors refuse before provider query. Core source, ABI and trust stay unchanged.
+
+Two development libraries and independent C consumers pass 17 reused/subset
+assertions; 41 focused methods pass normally and under optimized Python, and
+81 units pass. Synthetic tests independently reject a changed second API, entry
+identity or binding table. D158/C169 paired specs generate/check successfully.
+The full frozen all-root ABA/freshness/UTF8 receiver is prepared but unrun.
+Next publish this clean checkpoint and run it at a fixed HEAD with captured tools.
+No active guard or owner pause. No Rust outputs; shared Core cache stays active.
+
+Root owns implementation/specs and qualification; both fixture/receiver roles are
+complete and have no pending edits. Continue autonomously after qualification.
+
 ## Completed: native export groups (#405)
 
 The independent 22-assertion mixed-entry/module packet was frozen at `8cdac0e74`;
@@ -23,7 +43,8 @@ assert 88 repeated calls; old scalar adds three reused assertions. The wrong-ent
 control builds and correctly fails with consumer exit 6. All 80 command statuses
 match (56 zero, eleven 2, twelve 3, one 6), with 24 controls. All 20 ELF outputs
 retired: 303,952 logical / 327,680 allocated bytes. Raw receipts are in
-`/tmp/vive-native-group-runtime-405`; release retention is in progress.
+`/tmp/vive-native-group-runtime-405`; retention at `0429be6b9` preserves
+171 verified release members, isolated restore and saved-reader exit 0.
 Next freeze complete multi-entry provider authority/API/freshness controls before
 reusing #404 snapshots in group mode. The current group mode stays Source-only.
 Root owns production/specs; the receiver role is complete. NativeRetention
