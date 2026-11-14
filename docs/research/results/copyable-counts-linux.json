@@ -1,0 +1,172 @@
+{
+  "schema": "copyable-counts-linux-retained/1",
+  "issue": 422,
+  "scope": "Copyable signed/unsigned/Bool records and scalar-payload outcomes in existing count loops; fixed-HEAD native gate separate from stable-source component runs.",
+  "artifact_conventions": "docs/artifacts/README.md",
+  "producing_revision": "eb9cc376535c6e64d1e84819969359cd18280b53",
+  "receiver_invocation_template": "python3 surface/tests/numeric/signed/copyable-counts/check.py OUTPUT --revision eb9cc376535c6e64d1e84819969359cd18280b53 --lake ABSOLUTE_PINNED_LAKE --cc cc",
+  "conditions": "Original native report retains actual per-command argv/cwd/tool hashes and output. Invocation is a template, not a separately saved outer command receipt.",
+  "implementation": "5b86ede06",
+  "receiver": "0cfaf9b80",
+  "fixture_pins": {
+    "original8_and_three_static_actors": "3ff1552e8",
+    "chronology": "Eight original copyable-count histories and three static controls frozen before admission; inline/shared and O0/O2 repeats reuse the eight literal oracles. Source-only historical adoptions are separate metadata.",
+    "frozen_fixture_comparisons": 6
+  },
+  "source_packaging": {
+    "classification": "Lossless original native captures; no new target capture or qualification.",
+    "archive": "raw-sources.tar.gz",
+    "original_captured_sources": 266,
+    "source_bytes": 2024571,
+    "nested_bytes": 546729,
+    "nested_sha256": "25b9f5eb0a9bf93da97e7f3645528a82bb28fb908ab479ce01d0c9ec2e22f80a",
+    "saved_Git_blob_comparisons": 266,
+    "interpretation": "Original selected schemas, emitted Core, generated C/value headers, authored pointer contracts, callers and full hash/stat identities retained. Exact-Git component/mock/adoption/older static packets and separate component contexts/logs are identified independently. No .olean/cache/private or ELF payload; restored files do not reproduce original inode/device/time."
+  },
+  "runtime_receipts": {
+    "status": "passed",
+    "runner_exit_sidecar": 0,
+    "supervisor_exit_sidecar": 0,
+    "commands": 79,
+    "command_exits": {
+      "0": 74,
+      "2": 4,
+      "1": 1
+    },
+    "expected_nonzero": "Four Source refusal2 commands across three actors, one unchanged-oracle record-update assertion1; no overall runner failure."
+  },
+  "cohorts": {
+    "original_histories": 8,
+    "Reference": 16,
+    "pointer_native": 32,
+    "generated_value_native": 32,
+    "static_actors": 3,
+    "static_refusal_commands": 4,
+    "admitted_record_update_fault": 1,
+    "Source_only_adoption_rows": 3,
+    "meaning": "8 new independent copyable-count histories; inline/shared and O0/O2 repeat frozen physical words. Three static actors/four refusal commands and one admitted record-update fault are separate. Old Source-only adoptions are metadata, not new native histories."
+  },
+  "logical_and_physical_boundary": {
+    "public_APIs": 4,
+    "record": "State(value:S,raw:U,ready:Bool), with Count input followed by declaration-order record leaves; exact parameter offsets/native formals and signed/unsigned/Bool domains checked.",
+    "outcomes": "Existing Result Ok0/Err1 and Report Empty0/Value1/Failed2 tag/payload layouts. Stored Source Err0 and padding zeros remain distinct from outer native false.",
+    "native_widths": "Inputs4/3/2/2 and outputs3/2/3/1 for records/results/named/wrapper.",
+    "original_behaviors": "Zero-trip record snapshot, two-lap update preserving full unsigned/Bool fields, second-lap signed trap, stored Result snapshot/Err0, named value/padding/active Bool and record-outcome helper through scalar wrapper retain exact independent words.",
+    "headers": "Authored reviewed uint64 pointer prototypes plus actual generated value-root headers/field mapping; failed calls preserve complete per-width sentinel sequences and zero value-root payloads.",
+    "products": 4,
+    "consumer_receipts": 8,
+    "raw_consumer_exit_correspondence": true,
+    "limits": "No compound CLI JSON, application C struct/padding contract, temporal order/helper-call-count proof or native loop theorem."
+  },
+  "record_update_mutation": {
+    "Source_and_Core_admitted": true,
+    "unchanged_API": true,
+    "unchanged_original_oracle": true,
+    "native_assertion_exit": 1,
+    "Reference_and_native_wrong_words": [
+      18446744073709551609,
+      18446744073709551615,
+      1
+    ],
+    "unchanged_expected_words": [
+      18446744073709551613,
+      18446744073709551615,
+      1
+    ],
+    "meaning": "One separate admitted update-sign fault returns signed-7 rather than unchanged expected-3 after two laps, preserving unsigned UMAX and Bool1. Actual native assertion1 and Reference catch it; no new normal history."
+  },
+  "boundaries_preserved": {
+    "endpoint": "Negative-bearing endpoint remainsS_TYPE; zero-based nonnegative u64 endpoint eligibility is not narrowed to u32. Finite fixture Count0..3 is not a huge-endpoint runtime.",
+    "nominal": "Same-layout record nominals still refuseS_TYPE inside loop.",
+    "native_record_outcome": "Direct record-bearing outcome export refusesS_ENTRY in both inline/shared; Source helper through scalar wrapper remains admitted. Two modes are one static actor.",
+    "old_adoptions": "Explicit Source-only promotion of unused record/Result and old419/420 signed-sum/count actors; original frozen refusal packets/receipts unchanged. Metadata adds no native histories.",
+    "scope": "No ownership/provider/host/view authority or broader profile grant."
+  },
+  "focused_and_development_receipts": {
+    "baseline": "Actual old scalar-only signed-count S_UNSUPPORTED diagnostic JSON retained; no separate baseline process receipt invented.",
+    "first_Source": {
+      "attempted_methods": 28,
+      "exit_sidecar": 1,
+      "errors": 1,
+      "cause": "Raw Checked/profile used in a Source-only adoption test; count syntax requires normal checked Source profile.",
+      "correction": "Use normal Source admission path in test; no compiler or numerical-oracle fix."
+    },
+    "corrected_Source_methods_per_normal_optimized": 28,
+    "development_Core_checks": 8,
+    "separate_units": "81-unit pass is owner-reported only; no separate saved unit log/exit is included or invented.",
+    "receiver_static": {
+      "receipt_exit": 0,
+      "AST_and_frozen_bytes": "passed",
+      "normalized_literal_cases": 8,
+      "output_widths": [
+        1,
+        2,
+        3
+      ],
+      "pointer_syntax_only_exit": 0,
+      "original_classification": "target_runtime unrun during static preparation; separate from later complete native gate.",
+      "C_and_header_correspondence": "Authored syntax consumer/header match target after mechanical symbol-prefix replacement."
+    },
+    "spec_write_check_exit_sidecars": 0
+  },
+  "completed_detached_component": {
+    "methods": 2004,
+    "saved_summary": "Ran 2004 tests in 330.530s",
+    "elapsed_seconds": 330.53,
+    "runner_exit_sidecar": 0,
+    "start_revision": "0cfaf9b80b7628d41183fc707594114a7d65fe28",
+    "scope": "Full component regression with compiler/tools held stable; editorial HEAD advances allowed. Separate from immutable fixed-HEAD native gate.",
+    "initial_context_status": "running, preserved verbatim as startup context; actual later log/exit establish completion.",
+    "committed_compiler_tools_equal_at_start_and_native_revision": true,
+    "comparison_limit": "Saved Git endpoint comparison is not a transient-edit/source-identity attestation for every moment of the detached run.",
+    "printed_TimeoutExpired": "Intentional test_pattern_providers.test_fake_startup_failure mock, not an actual180-second timeout."
+  },
+  "interrupted_prior_component": {
+    "status": "incomplete",
+    "start_revision": "a0a48068a7a38a2c408be936d361cd42712595a8",
+    "tool_process_exit_recorded": 143,
+    "runner_exit_sidecar_present": false,
+    "summary_present": false,
+    "cause": "Unknown; interrupted tool/shell did not save completion. Neither test success nor compiler regression inferred.",
+    "original_log_context_interruption_receipt_retained": true,
+    "runner_exit_synthesized": false
+  },
+  "Lean_import_guard": {
+    "project_modules": 161,
+    "before_after_hash_stat_identities_equal": true,
+    "SDK_version": "Lean (version 4.19.0, x86_64-unknown-linux-gnu, commit 6caaee842e94, Release)",
+    "compiled_import_bytes_bundled": 0,
+    "limits": "Actual project source-header closure, not source/artifact consistency attestation. SDK separately version/tool-hash bounded; no automatic builds or cache bundling."
+  },
+  "Core_executable_build_provenance": "UNKNOWN: exact prebuilt executable hashes; no matching/fresh Core build attestation",
+  "cleanup": {
+    "retired_ELF": 9,
+    "logical_bytes": 176776,
+    "allocated_bytes": 180224,
+    "retention_agent_recovered_bytes": 0,
+    "owned_Rust_outputs": 0,
+    "retained": "Original raw outputs and shared active Core/tool cache untouched after verified restore/inspection."
+  },
+  "limits": "Existing uint64 transport only, with interpretation determined by Source domain. Pointer prototypes are authored tests; value carriers include actual generated headers. Leaf domains retain signed/unsigned/Bool meaning; Source Err0 and padding zeros are distinct from outer native false. No compound CLI JSON, record-bearing native-outcome grant, ownership/provider/host/view authority, u32 endpoint ceiling, application C struct, call-count/order proof, native loop theorem, timing, size or whole-agent claim.",
+  "retention": {
+    "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05",
+    "files": 95,
+    "bytes": 1342047,
+    "compressed_bytes": 701059,
+    "sha256": "ead215586e3105efbd2f7dd158c73a0c097d79ab4c873f1493751522d19ec309",
+    "asset": "copyable-counts-linux-20261114.tar.gz",
+    "tag": "evidence-2026-11-05",
+    "group": "copyable-counts-linux",
+    "restore_directory": ".research-cache/evidence/pattern-in-scope/copyable-counts-linux-20261114",
+    "repository_private_verified": true,
+    "upload_exit": 0,
+    "download_exit": 0,
+    "exact_download_inventory_verification_exit": 0,
+    "isolated_standard_restore_exit": 0,
+    "exact_restored_inventory_exit": 0,
+    "optimized_saved_reader_exit": 0,
+    "target_runtime_reruns": 0,
+    "retention_builds": 0,
+    "original_raw_captures_retained": true
+  }
+}
