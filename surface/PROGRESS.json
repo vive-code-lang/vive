@@ -3215,7 +3215,7 @@
       "issue": 418,
       "freeze": "beab91a89",
       "boundary_freeze": "4be2a7859",
-      "status": "Source regression1986 passes; native receiver ready;165 actual compiled-import closure",
+      "status": "Full finite runtime gate passed; independent evidence retention in progress",
       "guide": "surface/tests/numeric/signed/records/CONTRACT.md",
       "baseline": "/tmp/vive-signed-record-baseline-418.json:S_UNSUPPORTED",
       "limits": "Other signed compound profiles and auto records excluded; no Core ABI/source-lock/default change",
@@ -3226,7 +3226,39 @@
         "log": "/tmp/vive-signed-record-component-418.log",
         "limits": "Stable implementation sources after ddb831b7a; editorial commits advanced HEAD during broad Source run; not a fixed-HEAD native gate"
       },
-      "receiver": "surface/tests/numeric/signed/records/check.py"
+      "receiver": "surface/tests/numeric/signed/records/check.py",
+      "qualification": {
+        "revision": "f8602f72f5445ee3200725fe958c06fe87ce6ce3",
+        "original_histories": 12,
+        "reference_observations": 24,
+        "pointer_native": 48,
+        "value_native": 48,
+        "separate_source_controls": 4,
+        "admitted_wrong_route": 1,
+        "retired_logical_bytes": 196552,
+        "retired_allocated_bytes": 212992,
+        "limits": "Existing uint64 transport only, with interpretation determined by Source domain. Pointer prototypes are authored tests; value carriers include actual generated headers. Leaf domains retain separate signed/unsigned/Bool meaning. No standalone record JSON, application C record/padding layout, first-guard ordering, native theorem, timing, size or whole-agent claim. Actual host negative uses the normal CLI mandatory declaration-dependency refresh; receiver performs no separate builds.",
+        "schema": "vive-signed-record-qualification/1",
+        "issue": 418,
+        "status": "passed",
+        "implementation": "ddb831b7a",
+        "receiver": "992aae893",
+        "freeze": "beab91a89",
+        "boundary_freeze": "4be2a7859",
+        "runner_exit": 0,
+        "supervisor_exit": 0,
+        "commands": 107,
+        "command_exits": {
+          "0": 102,
+          "2": 4,
+          "1": 1
+        },
+        "retired_ELF": 9,
+        "unchanged_project_imports": 165,
+        "Core_build_provenance": "UNKNOWN: exact prebuilt executable hashes; dependency Declarations refreshed separately, no matching/fresh vive/nativeC build attestation",
+        "retention": "pending independent verified private release"
+      },
+      "receiver_revision": "992aae893"
     }
   },
   "history": {

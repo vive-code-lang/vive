@@ -1,0 +1,23 @@
+# Signed leaves in copyable records
+
+Existing record snapshots, nominal fields and nested declaration order now
+compose with bounded signed domains. Each leaf retains its own interpretation:
+unsigned siblings remain unsigned. Existing word-leaves-v1 transport is reused.
+
+[Contract](CONTRACT.md), [12 original histories](CASES.json), [four boundaries](NEGATIVES.json)
+and [receiver](check.py). The original histories at `beab91a89` precede admission;
+independent boundary forecasts at `4be2a7859` were written during implementation
+before target refusal execution. [Adoption](ADOPTION.json) retains the earlier
+resource-provider diagnosis and historical Source-only record promotion.
+
+[Qualification](QUALIFICATION.json) passes at `f8602f72f`: 24 Reference, 48 pointer
+and 48 generated-value-header observations across both emitters and O0/O2. Four
+Source refusals and an admitted nested-route fault are separate. All 107 expected
+statuses match; runner/supervisor exit 0. The full component suite passes 1,986
+methods. All 165 compiled imports, including the declaration reader, stayed
+unchanged during the native run after its standard pre-refresh. Core executables'
+build provenance remains unknown. Nine owned ELF outputs retired, recovering
+212,992 allocated bytes. Independent raw retention is in progress.
+
+No application C struct, signed C ABI, standalone record JSON, general signed
+resource/outcome profile, native theorem or performance/token gain is asserted.
