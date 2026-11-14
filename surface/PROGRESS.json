@@ -3548,7 +3548,7 @@
         },
         "Core_build_provenance": "UNKNOWN: exact prebuilt executable hashes; no matching/fresh Core build attestation or automatic build",
         "spec_review": "Internal lookup reuse only; paired D173/C184 rules, Core transport/admission and reviewed interface lock unchanged. No new contract edition required.",
-        "retention": "pending",
+        "retention": "docs/research/results/inference-index-linux.json:42members verified download/restore/inspection0",
         "limits": "Pure scalar public entries with private record/outcome inference. No pointer, mutation, historical runtime replay, performance, size, whole-agent or native theorem claim."
       }
     },

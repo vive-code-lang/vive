@@ -14,7 +14,7 @@ record-map construction falls from six builds to one. All 56 targeted methods
 pass normally and under optimized Python. This is a structural work observation,
 not measured whole-compiler time or memory improvement. Finite native follow-up passes at `f362e4fe4`: four Reference/eight generated-
 value-header calls, all 34 commands and runner/supervisor exit 0. The first
-preflight failure is retained separately; raw retention is pending. No active
+preflight failure is retained separately; 42-member raw retention is verified. No active
 native guard. Jeff owns broader scaling edits to inference/shared/call planning;
 Root's tiny inference change is handed off, so coordinate further overlap.
 

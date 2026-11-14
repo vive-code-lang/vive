@@ -8,7 +8,7 @@ Current implementation: `d0a140338` (#423), invocation-local inference indices.
 Frozen `3111065e4` probes keep exact contracts/API/Core/maps and three rounds,
 while record-map construction falls from six to one. Targeted 56 tests pass
 normal/-O; finite native follow-up passes at `f362e4fe4` (4 Reference/8 value, 34 commands
-exit 0); first preflight failure is separate and raw retention pending. This is not a timing/memory claim.
+exit 0); first preflight failure is separate and 42-member raw retention verified. This is not a timing/memory claim.
 Jeff has the inference handoff and owns broader scaling changes in inference.py,
 shared.py and call_planning.py. Coordinate overlaps; Root integrates our work.
 

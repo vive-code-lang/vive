@@ -23,4 +23,5 @@ before target commands because its inventory included an unused declarations
 module; the harness was corrected without changing implementation or oracles.
 All 161 actual compiled imports remained unchanged; prebuilt Core provenance
 remains unknown. Eight temporary ELF files retired 131,072 allocated bytes.
-Raw retention is pending; Source instrumentation remains a separate observation.
+[Verified 42-member retention](../../../../docs/research/results/inference-index-linux.json)
+includes both attempts and Source instrumentation as separate observations.
