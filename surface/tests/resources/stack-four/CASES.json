@@ -1,0 +1,274 @@
+{
+  "format": "surface-owner-stack-408-manual-1",
+  "status": "prospective-manual-packet-no-runtime-execution",
+  "source_revision": "e59a00ee80642c35fab644fcc9866fd07e8f8f92",
+  "policy": "explicit existing using keep; first admitted scalar error wins",
+  "oracle_origin": "Human-readable arithmetic, custody and event histories authored independently of target execution; author_cases.py only serializes literals.",
+  "output_contract": {"outer_false":"modeled trap, no writes to scalar output pointers","outer_true":"ordinary result words [tag,payload], tag0=Ok, tag1=Err","trap_output_sentinels":[987654321,987654322]},
+  "identity_order": ["A","B","C","D"],
+  "handle_ids": [1,2,3,4],
+  "model_scope": "Pure checked Core provider gives ordinary values/custody only; event order, physical files, finalization counts and live flags require an independent native observer.",
+  "cases": [
+    {
+      "id": "three-minimum-success",
+      "cohort": "new-manual-408",
+      "entry": "run3",
+      "inputs": [0,2],
+      "provider": {"bytes":[17,9,25,4],"open_a":{"ok":null},"open_b":{"ok":null},"open_c":{"ok":null},"open_d":{"ok":null},"read_a":{"ok":null},"read_b":{"ok":null},"read_c":{"ok":null},"read_d":{"ok":null},"close_a":{"ok":0},"close_b":{"ok":0},"close_c":{"ok":0},"close_d":{"ok":0}},
+      "expected": {"status":"returned","words":[0,9],"events":["open:A:ok:1","open:B:ok:2","open:C:ok:3","read:A:ok:17","read:B:ok:9","read:C:ok:25","close:C:ok:0","close:B:ok:0","close:A:ok:0"],"finalizations":[1,1,1,0],"live":[false,false,false,false]},
+      "manual_reason": "The smallest of the three literal bytes 17,9,25 is 9; D never opens."
+    },
+    {
+      "id": "four-minimum-success",
+      "cohort": "new-manual-408",
+      "entry": "run4",
+      "inputs": [0,2],
+      "provider": {"bytes":[17,9,25,4],"open_a":{"ok":null},"open_b":{"ok":null},"open_c":{"ok":null},"open_d":{"ok":null},"read_a":{"ok":null},"read_b":{"ok":null},"read_c":{"ok":null},"read_d":{"ok":null},"close_a":{"ok":0},"close_b":{"ok":0},"close_c":{"ok":0},"close_d":{"ok":0}},
+      "expected": {"status":"returned","words":[0,4],"events":["open:A:ok:1","open:B:ok:2","open:C:ok:3","open:D:ok:4","read:A:ok:17","read:B:ok:9","read:C:ok:25","read:D:ok:4","close:D:ok:0","close:C:ok:0","close:B:ok:0","close:A:ok:0"],"finalizations":[1,1,1,1],"live":[false,false,false,false]},
+      "manual_reason": "The smallest of the four literal bytes 17,9,25,4 is 4."
+    },
+    {
+      "id": "four-zero-is-success",
+      "cohort": "new-manual-408",
+      "entry": "run4",
+      "inputs": [0,2],
+      "provider": {"bytes":[17,9,25,0],"open_a":{"ok":null},"open_b":{"ok":null},"open_c":{"ok":null},"open_d":{"ok":null},"read_a":{"ok":null},"read_b":{"ok":null},"read_c":{"ok":null},"read_d":{"ok":null},"close_a":{"ok":0},"close_b":{"ok":0},"close_c":{"ok":0},"close_d":{"ok":0}},
+      "expected": {"status":"returned","words":[0,0],"events":["open:A:ok:1","open:B:ok:2","open:C:ok:3","open:D:ok:4","read:A:ok:17","read:B:ok:9","read:C:ok:25","read:D:ok:0","close:D:ok:0","close:C:ok:0","close:B:ok:0","close:A:ok:0"],"finalizations":[1,1,1,1],"live":[false,false,false,false]},
+      "manual_reason": "Byte zero is a valid minimum and an Ok payload, distinct from Err0."
+    },
+    {
+      "id": "ordinary-keep-cleanup-malformed-error",
+      "cohort": "new-manual-408",
+      "entry": "run4",
+      "inputs": [0,2],
+      "provider": {"bytes":[17,9,25,4],"open_a":{"ok":null},"open_b":{"ok":null},"open_c":{"ok":null},"open_d":{"ok":null},"read_a":{"err":0},"read_b":{"ok":null},"read_c":{"ok":null},"read_d":{"ok":null},"close_a":{"ok":0},"close_b":{"ok":0},"close_c":{"ok":0},"close_d":{"err":64}},
+      "expected": {"status":"trap","words":[],"events":["open:A:ok:1","open:B:ok:2","open:C:ok:3","open:D:ok:4","read:A:err:0","close:D:err:64","close:C:ok:0","close:B:ok:0","close:A:ok:0"],"finalizations":[1,1,1,1],"live":[false,false,false,false]},
+      "manual_reason": "Ordinary keep cleanup must guard D error64 even though a valid primary Err0 was carried. D consumes before the trap; remaining trap cleanup is C/B/A."
+    },
+    {
+      "id": "acquire-c-error-zero-keep",
+      "cohort": "new-manual-408",
+      "entry": "run4",
+      "inputs": [0,2],
+      "provider": {"bytes":[17,9,25,4],"open_a":{"ok":null},"open_b":{"ok":null},"open_c":{"err":0},"open_d":{"ok":null},"read_a":{"ok":null},"read_b":{"ok":null},"read_c":{"ok":null},"read_d":{"ok":null},"close_a":{"err":11},"close_b":{"err":13},"close_c":{"ok":0},"close_d":{"ok":0}},
+      "expected": {"status":"returned","words":[1,0],"events":["open:A:ok:1","open:B:ok:2","open:C:err:0","close:B:err:13","close:A:err:11"],"finalizations":[1,1,0,0],"live":[false,false,false,false]},
+      "manual_reason": "No C owner exists on Err0. Keep preserves C acquisition Err0 over B/A refusals."
+    },
+    {
+      "id": "acquire-c-error-distinct",
+      "cohort": "new-manual-408",
+      "entry": "run4",
+      "inputs": [0,2],
+      "provider": {"bytes":[17,9,25,4],"open_a":{"ok":null},"open_b":{"ok":null},"open_c":{"err":17},"open_d":{"ok":null},"read_a":{"ok":null},"read_b":{"ok":null},"read_c":{"ok":null},"read_d":{"ok":null},"close_a":{"ok":0},"close_b":{"ok":0},"close_c":{"ok":0},"close_d":{"ok":0}},
+      "expected": {"status":"returned","words":[1,17],"events":["open:A:ok:1","open:B:ok:2","open:C:err:17","close:B:ok:0","close:A:ok:0"],"finalizations":[1,1,0,0],"live":[false,false,false,false]},
+      "manual_reason": "Depth-three refusal leaves exactly A/B to close; no reads or D acquisition."
+    },
+    {
+      "id": "acquire-d-error-zero-keep",
+      "cohort": "new-manual-408",
+      "entry": "run4",
+      "inputs": [0,2],
+      "provider": {"bytes":[17,9,25,4],"open_a":{"ok":null},"open_b":{"ok":null},"open_c":{"ok":null},"open_d":{"err":0},"read_a":{"ok":null},"read_b":{"ok":null},"read_c":{"ok":null},"read_d":{"ok":null},"close_a":{"err":11},"close_b":{"err":13},"close_c":{"err":0},"close_d":{"ok":0}},
+      "expected": {"status":"returned","words":[1,0],"events":["open:A:ok:1","open:B:ok:2","open:C:ok:3","open:D:err:0","close:C:err:0","close:B:err:13","close:A:err:11"],"finalizations":[1,1,1,0],"live":[false,false,false,false]},
+      "manual_reason": "Keep preserves D acquisition Err0; each earlier owner finalizes despite ordinary close refusals."
+    },
+    {
+      "id": "acquire-d-error-distinct",
+      "cohort": "new-manual-408",
+      "entry": "run4",
+      "inputs": [0,2],
+      "provider": {"bytes":[17,9,25,4],"open_a":{"ok":null},"open_b":{"ok":null},"open_c":{"ok":null},"open_d":{"err":19},"read_a":{"ok":null},"read_b":{"ok":null},"read_c":{"ok":null},"read_d":{"ok":null},"close_a":{"ok":0},"close_b":{"ok":0},"close_c":{"ok":0},"close_d":{"ok":0}},
+      "expected": {"status":"returned","words":[1,19],"events":["open:A:ok:1","open:B:ok:2","open:C:ok:3","open:D:err:19","close:C:ok:0","close:B:ok:0","close:A:ok:0"],"finalizations":[1,1,1,0],"live":[false,false,false,false]},
+      "manual_reason": "Depth-four refusal closes only C/B/A."
+    },
+    {
+      "id": "read-a-error-zero-all-cleanup-refuse",
+      "cohort": "new-manual-408",
+      "entry": "run4",
+      "inputs": [0,2],
+      "provider": {"bytes":[17,9,25,4],"open_a":{"ok":null},"open_b":{"ok":null},"open_c":{"ok":null},"open_d":{"ok":null},"read_a":{"err":0},"read_b":{"ok":null},"read_c":{"ok":null},"read_d":{"ok":null},"close_a":{"err":11},"close_b":{"err":13},"close_c":{"err":17},"close_d":{"err":19}},
+      "expected": {"status":"returned","words":[1,0],"events":["open:A:ok:1","open:B:ok:2","open:C:ok:3","open:D:ok:4","read:A:err:0","close:D:err:19","close:C:err:17","close:B:err:13","close:A:err:11"],"finalizations":[1,1,1,1],"live":[false,false,false,false]},
+      "manual_reason": "First read Err0 is the keep cause. Every close result remains in the event log."
+    },
+    {
+      "id": "read-b-error-distinct",
+      "cohort": "new-manual-408",
+      "entry": "run4",
+      "inputs": [0,2],
+      "provider": {"bytes":[17,9,25,4],"open_a":{"ok":null},"open_b":{"ok":null},"open_c":{"ok":null},"open_d":{"ok":null},"read_a":{"ok":null},"read_b":{"err":23},"read_c":{"ok":null},"read_d":{"ok":null},"close_a":{"ok":0},"close_b":{"ok":0},"close_c":{"ok":0},"close_d":{"ok":0}},
+      "expected": {"status":"returned","words":[1,23],"events":["open:A:ok:1","open:B:ok:2","open:C:ok:3","open:D:ok:4","read:A:ok:17","read:B:err:23","close:D:ok:0","close:C:ok:0","close:B:ok:0","close:A:ok:0"],"finalizations":[1,1,1,1],"live":[false,false,false,false]},
+      "manual_reason": "A reads successfully; B refuses with 23; C/D are not read, then D/C/B/A close."
+    },
+    {
+      "id": "read-c-error-zero",
+      "cohort": "new-manual-408",
+      "entry": "run4",
+      "inputs": [0,2],
+      "provider": {"bytes":[17,9,25,4],"open_a":{"ok":null},"open_b":{"ok":null},"open_c":{"ok":null},"open_d":{"ok":null},"read_a":{"ok":null},"read_b":{"ok":null},"read_c":{"err":0},"read_d":{"ok":null},"close_a":{"ok":0},"close_b":{"ok":0},"close_c":{"ok":0},"close_d":{"ok":0}},
+      "expected": {"status":"returned","words":[1,0],"events":["open:A:ok:1","open:B:ok:2","open:C:ok:3","open:D:ok:4","read:A:ok:17","read:B:ok:9","read:C:err:0","close:D:ok:0","close:C:ok:0","close:B:ok:0","close:A:ok:0"],"finalizations":[1,1,1,1],"live":[false,false,false,false]},
+      "manual_reason": "C retains its owner on ordinary Err0; all four owners still close."
+    },
+    {
+      "id": "read-d-error-distinct",
+      "cohort": "new-manual-408",
+      "entry": "run4",
+      "inputs": [0,2],
+      "provider": {"bytes":[17,9,25,4],"open_a":{"ok":null},"open_b":{"ok":null},"open_c":{"ok":null},"open_d":{"ok":null},"read_a":{"ok":null},"read_b":{"ok":null},"read_c":{"ok":null},"read_d":{"err":29},"close_a":{"ok":0},"close_b":{"ok":0},"close_c":{"ok":0},"close_d":{"ok":0}},
+      "expected": {"status":"returned","words":[1,29],"events":["open:A:ok:1","open:B:ok:2","open:C:ok:3","open:D:ok:4","read:A:ok:17","read:B:ok:9","read:C:ok:25","read:D:err:29","close:D:ok:0","close:C:ok:0","close:B:ok:0","close:A:ok:0"],"finalizations":[1,1,1,1],"live":[false,false,false,false]},
+      "manual_reason": "D is the fourth ordinary edit/read. Its Err29 leaves D live until the one consuming close."
+    },
+    {
+      "id": "close-d-error-zero-keep",
+      "cohort": "new-manual-408",
+      "entry": "run4",
+      "inputs": [0,2],
+      "provider": {"bytes":[17,9,25,4],"open_a":{"ok":null},"open_b":{"ok":null},"open_c":{"ok":null},"open_d":{"ok":null},"read_a":{"ok":null},"read_b":{"ok":null},"read_c":{"ok":null},"read_d":{"ok":null},"close_a":{"err":11},"close_b":{"err":13},"close_c":{"err":17},"close_d":{"err":0}},
+      "expected": {"status":"returned","words":[1,0],"events":["open:A:ok:1","open:B:ok:2","open:C:ok:3","open:D:ok:4","read:A:ok:17","read:B:ok:9","read:C:ok:25","read:D:ok:4","close:D:err:0","close:C:err:17","close:B:err:13","close:A:err:11"],"finalizations":[1,1,1,1],"live":[false,false,false,false]},
+      "manual_reason": "Explicit D close consumes D and supplies first Err0; keep settles C/B/A without replacing it."
+    },
+    {
+      "id": "close-d-error-distinct",
+      "cohort": "new-manual-408",
+      "entry": "run4",
+      "inputs": [0,2],
+      "provider": {"bytes":[17,9,25,4],"open_a":{"ok":null},"open_b":{"ok":null},"open_c":{"ok":null},"open_d":{"ok":null},"read_a":{"ok":null},"read_b":{"ok":null},"read_c":{"ok":null},"read_d":{"ok":null},"close_a":{"ok":0},"close_b":{"ok":0},"close_c":{"ok":0},"close_d":{"err":31}},
+      "expected": {"status":"returned","words":[1,31],"events":["open:A:ok:1","open:B:ok:2","open:C:ok:3","open:D:ok:4","read:A:ok:17","read:B:ok:9","read:C:ok:25","read:D:ok:4","close:D:err:31","close:C:ok:0","close:B:ok:0","close:A:ok:0"],"finalizations":[1,1,1,1],"live":[false,false,false,false]},
+      "manual_reason": "D supplies first close error 31; D is not finalized a second time."
+    },
+    {
+      "id": "close-c-error-zero-keep",
+      "cohort": "new-manual-408",
+      "entry": "run4",
+      "inputs": [0,2],
+      "provider": {"bytes":[17,9,25,4],"open_a":{"ok":null},"open_b":{"ok":null},"open_c":{"ok":null},"open_d":{"ok":null},"read_a":{"ok":null},"read_b":{"ok":null},"read_c":{"ok":null},"read_d":{"ok":null},"close_a":{"err":11},"close_b":{"err":13},"close_c":{"err":0},"close_d":{"ok":0}},
+      "expected": {"status":"returned","words":[1,0],"events":["open:A:ok:1","open:B:ok:2","open:C:ok:3","open:D:ok:4","read:A:ok:17","read:B:ok:9","read:C:ok:25","read:D:ok:4","close:D:ok:0","close:C:err:0","close:B:err:13","close:A:err:11"],"finalizations":[1,1,1,1],"live":[false,false,false,false]},
+      "manual_reason": "D is already closed; C supplies first Err0; only B/A remain eligible cleanup."
+    },
+    {
+      "id": "close-c-error-distinct",
+      "cohort": "new-manual-408",
+      "entry": "run4",
+      "inputs": [0,2],
+      "provider": {"bytes":[17,9,25,4],"open_a":{"ok":null},"open_b":{"ok":null},"open_c":{"ok":null},"open_d":{"ok":null},"read_a":{"ok":null},"read_b":{"ok":null},"read_c":{"ok":null},"read_d":{"ok":null},"close_a":{"ok":0},"close_b":{"ok":0},"close_c":{"err":37},"close_d":{"ok":0}},
+      "expected": {"status":"returned","words":[1,37],"events":["open:A:ok:1","open:B:ok:2","open:C:ok:3","open:D:ok:4","read:A:ok:17","read:B:ok:9","read:C:ok:25","read:D:ok:4","close:D:ok:0","close:C:err:37","close:B:ok:0","close:A:ok:0"],"finalizations":[1,1,1,1],"live":[false,false,false,false]},
+      "manual_reason": "C supplies first close error 37 after successful D consumption."
+    },
+    {
+      "id": "close-b-error-zero-keep",
+      "cohort": "new-manual-408",
+      "entry": "run4",
+      "inputs": [0,2],
+      "provider": {"bytes":[17,9,25,4],"open_a":{"ok":null},"open_b":{"ok":null},"open_c":{"ok":null},"open_d":{"ok":null},"read_a":{"ok":null},"read_b":{"ok":null},"read_c":{"ok":null},"read_d":{"ok":null},"close_a":{"err":11},"close_b":{"err":0},"close_c":{"ok":0},"close_d":{"ok":0}},
+      "expected": {"status":"returned","words":[1,0],"events":["open:A:ok:1","open:B:ok:2","open:C:ok:3","open:D:ok:4","read:A:ok:17","read:B:ok:9","read:C:ok:25","read:D:ok:4","close:D:ok:0","close:C:ok:0","close:B:err:0","close:A:err:11"],"finalizations":[1,1,1,1],"live":[false,false,false,false]},
+      "manual_reason": "B supplies first Err0 after D/C settle; A refusal is observed without replacing cause."
+    },
+    {
+      "id": "close-b-error-distinct",
+      "cohort": "new-manual-408",
+      "entry": "run4",
+      "inputs": [0,2],
+      "provider": {"bytes":[17,9,25,4],"open_a":{"ok":null},"open_b":{"ok":null},"open_c":{"ok":null},"open_d":{"ok":null},"read_a":{"ok":null},"read_b":{"ok":null},"read_c":{"ok":null},"read_d":{"ok":null},"close_a":{"ok":0},"close_b":{"err":41},"close_c":{"ok":0},"close_d":{"ok":0}},
+      "expected": {"status":"returned","words":[1,41],"events":["open:A:ok:1","open:B:ok:2","open:C:ok:3","open:D:ok:4","read:A:ok:17","read:B:ok:9","read:C:ok:25","read:D:ok:4","close:D:ok:0","close:C:ok:0","close:B:err:41","close:A:ok:0"],"finalizations":[1,1,1,1],"live":[false,false,false,false]},
+      "manual_reason": "B supplies first close error 41; A closes exactly once."
+    },
+    {
+      "id": "close-a-error-zero",
+      "cohort": "new-manual-408",
+      "entry": "run4",
+      "inputs": [0,2],
+      "provider": {"bytes":[17,9,25,4],"open_a":{"ok":null},"open_b":{"ok":null},"open_c":{"ok":null},"open_d":{"ok":null},"read_a":{"ok":null},"read_b":{"ok":null},"read_c":{"ok":null},"read_d":{"ok":null},"close_a":{"err":0},"close_b":{"ok":0},"close_c":{"ok":0},"close_d":{"ok":0}},
+      "expected": {"status":"returned","words":[1,0],"events":["open:A:ok:1","open:B:ok:2","open:C:ok:3","open:D:ok:4","read:A:ok:17","read:B:ok:9","read:C:ok:25","read:D:ok:4","close:D:ok:0","close:C:ok:0","close:B:ok:0","close:A:err:0"],"finalizations":[1,1,1,1],"live":[false,false,false,false]},
+      "manual_reason": "Final A Err0 remains an ordinary returned error after all four owners are consumed."
+    },
+    {
+      "id": "close-a-error-distinct",
+      "cohort": "new-manual-408",
+      "entry": "run4",
+      "inputs": [0,2],
+      "provider": {"bytes":[17,9,25,4],"open_a":{"ok":null},"open_b":{"ok":null},"open_c":{"ok":null},"open_d":{"ok":null},"read_a":{"ok":null},"read_b":{"ok":null},"read_c":{"ok":null},"read_d":{"ok":null},"close_a":{"err":43},"close_b":{"ok":0},"close_c":{"ok":0},"close_d":{"ok":0}},
+      "expected": {"status":"returned","words":[1,43],"events":["open:A:ok:1","open:B:ok:2","open:C:ok:3","open:D:ok:4","read:A:ok:17","read:B:ok:9","read:C:ok:25","read:D:ok:4","close:D:ok:0","close:C:ok:0","close:B:ok:0","close:A:err:43"],"finalizations":[1,1,1,1],"live":[false,false,false,false]},
+      "manual_reason": "A supplies last possible first close error 43."
+    },
+    {
+      "id": "trap-four-live",
+      "cohort": "new-manual-408",
+      "entry": "run4",
+      "inputs": [1,9],
+      "provider": {"bytes":[17,9,25,4],"open_a":{"ok":null},"open_b":{"ok":null},"open_c":{"ok":null},"open_d":{"ok":null},"read_a":{"ok":null},"read_b":{"ok":null},"read_c":{"ok":null},"read_d":{"ok":null},"close_a":{"ok":0},"close_b":{"ok":0},"close_c":{"ok":0},"close_d":{"ok":0}},
+      "expected": {"status":"trap","words":[],"events":["open:A:ok:1","open:B:ok:2","open:C:ok:3","open:D:ok:4","close:D:ok:0","close:C:ok:0","close:B:ok:0","close:A:ok:0"],"finalizations":[1,1,1,1],"live":[false,false,false,false]},
+      "manual_reason": "Small(9) traps before reads while A/B/C/D are live; cleanup is D/C/B/A and no result publishes."
+    },
+    {
+      "id": "trap-after-explicit-d",
+      "cohort": "new-manual-408",
+      "entry": "run4",
+      "inputs": [2,9],
+      "provider": {"bytes":[17,9,25,4],"open_a":{"ok":null},"open_b":{"ok":null},"open_c":{"ok":null},"open_d":{"ok":null},"read_a":{"ok":null},"read_b":{"ok":null},"read_c":{"ok":null},"read_d":{"ok":null},"close_a":{"ok":0},"close_b":{"ok":0},"close_c":{"ok":0},"close_d":{"ok":0}},
+      "expected": {"status":"trap","words":[],"events":["open:A:ok:1","open:B:ok:2","open:C:ok:3","open:D:ok:4","read:A:ok:17","read:B:ok:9","read:C:ok:25","read:D:ok:4","close:D:ok:0","close:C:ok:0","close:B:ok:0","close:A:ok:0"],"finalizations":[1,1,1,1],"live":[false,false,false,false]},
+      "manual_reason": "Small(9) traps after D explicit success; cleanup closes C/B/A, without repeating D."
+    },
+    {
+      "id": "trap-after-explicit-dc",
+      "cohort": "new-manual-408",
+      "entry": "run4",
+      "inputs": [3,9],
+      "provider": {"bytes":[17,9,25,4],"open_a":{"ok":null},"open_b":{"ok":null},"open_c":{"ok":null},"open_d":{"ok":null},"read_a":{"ok":null},"read_b":{"ok":null},"read_c":{"ok":null},"read_d":{"ok":null},"close_a":{"ok":0},"close_b":{"ok":0},"close_c":{"ok":0},"close_d":{"ok":0}},
+      "expected": {"status":"trap","words":[],"events":["open:A:ok:1","open:B:ok:2","open:C:ok:3","open:D:ok:4","read:A:ok:17","read:B:ok:9","read:C:ok:25","read:D:ok:4","close:D:ok:0","close:C:ok:0","close:B:ok:0","close:A:ok:0"],"finalizations":[1,1,1,1],"live":[false,false,false,false]},
+      "manual_reason": "Small(9) traps after D/C explicit success; cleanup closes B/A, without repeating D/C."
+    },
+    {
+      "id": "malformed-acquire-d-error",
+      "cohort": "new-manual-408",
+      "entry": "run4",
+      "inputs": [0,2],
+      "provider": {"bytes":[17,9,25,4],"open_a":{"ok":null},"open_b":{"ok":null},"open_c":{"ok":null},"open_d":{"err":64},"read_a":{"ok":null},"read_b":{"ok":null},"read_c":{"ok":null},"read_d":{"ok":null},"close_a":{"ok":0},"close_b":{"ok":0},"close_c":{"ok":0},"close_d":{"ok":0}},
+      "expected": {"status":"trap","words":[],"events":["open:A:ok:1","open:B:ok:2","open:C:ok:3","open:D:err:64","close:C:ok:0","close:B:ok:0","close:A:ok:0"],"finalizations":[1,1,1,0],"live":[false,false,false,false]},
+      "manual_reason": "D Err64 is outside Code0..63 and traps; only C/B/A exist for cleanup."
+    },
+    {
+      "id": "malformed-read-c-success",
+      "cohort": "new-manual-408",
+      "entry": "run4",
+      "inputs": [0,2],
+      "provider": {"bytes":[17,9,64,4],"open_a":{"ok":null},"open_b":{"ok":null},"open_c":{"ok":null},"open_d":{"ok":null},"read_a":{"ok":null},"read_b":{"ok":null},"read_c":{"ok":null},"read_d":{"ok":null},"close_a":{"ok":0},"close_b":{"ok":0},"close_c":{"ok":0},"close_d":{"ok":0}},
+      "expected": {"status":"trap","words":[],"events":["open:A:ok:1","open:B:ok:2","open:C:ok:3","open:D:ok:4","read:A:ok:17","read:B:ok:9","read:C:ok:64","close:D:ok:0","close:C:ok:0","close:B:ok:0","close:A:ok:0"],"finalizations":[1,1,1,1],"live":[false,false,false,false]},
+      "manual_reason": "Physical byte64 is valid provider transport but outside Source Byte0..63; trap closes all four."
+    },
+    {
+      "id": "malformed-read-d-error",
+      "cohort": "new-manual-408",
+      "entry": "run4",
+      "inputs": [0,2],
+      "provider": {"bytes":[17,9,25,4],"open_a":{"ok":null},"open_b":{"ok":null},"open_c":{"ok":null},"open_d":{"ok":null},"read_a":{"ok":null},"read_b":{"ok":null},"read_c":{"ok":null},"read_d":{"err":64},"close_a":{"ok":0},"close_b":{"ok":0},"close_c":{"ok":0},"close_d":{"ok":0}},
+      "expected": {"status":"trap","words":[],"events":["open:A:ok:1","open:B:ok:2","open:C:ok:3","open:D:ok:4","read:A:ok:17","read:B:ok:9","read:C:ok:25","read:D:err:64","close:D:ok:0","close:C:ok:0","close:B:ok:0","close:A:ok:0"],"finalizations":[1,1,1,1],"live":[false,false,false,false]},
+      "manual_reason": "D ordinary error payload64 is guarded into a modeled trap, never a returned Err64."
+    },
+    {
+      "id": "malformed-explicit-d-close-error",
+      "cohort": "new-manual-408",
+      "entry": "run4",
+      "inputs": [0,2],
+      "provider": {"bytes":[17,9,25,4],"open_a":{"ok":null},"open_b":{"ok":null},"open_c":{"ok":null},"open_d":{"ok":null},"read_a":{"ok":null},"read_b":{"ok":null},"read_c":{"ok":null},"read_d":{"ok":null},"close_a":{"ok":0},"close_b":{"ok":0},"close_c":{"ok":0},"close_d":{"err":64}},
+      "expected": {"status":"trap","words":[],"events":["open:A:ok:1","open:B:ok:2","open:C:ok:3","open:D:ok:4","read:A:ok:17","read:B:ok:9","read:C:ok:25","read:D:ok:4","close:D:err:64","close:C:ok:0","close:B:ok:0","close:A:ok:0"],"finalizations":[1,1,1,1],"live":[false,false,false,false]},
+      "manual_reason": "D is consumed before its malformed error is guarded; trap cleanup starts at C."
+    },
+    {
+      "id": "malformed-explicit-c-close-success",
+      "cohort": "new-manual-408",
+      "entry": "run4",
+      "inputs": [0,2],
+      "provider": {"bytes":[17,9,25,4],"open_a":{"ok":null},"open_b":{"ok":null},"open_c":{"ok":null},"open_d":{"ok":null},"read_a":{"ok":null},"read_b":{"ok":null},"read_c":{"ok":null},"read_d":{"ok":null},"close_a":{"ok":0},"close_b":{"ok":0},"close_c":{"ok":1},"close_d":{"ok":0}},
+      "expected": {"status":"trap","words":[],"events":["open:A:ok:1","open:B:ok:2","open:C:ok:3","open:D:ok:4","read:A:ok:17","read:B:ok:9","read:C:ok:25","read:D:ok:4","close:D:ok:0","close:C:ok:1","close:B:ok:0","close:A:ok:0"],"finalizations":[1,1,1,1],"live":[false,false,false,false]},
+      "manual_reason": "Done admits only zero. C consumes before Ok1 guard traps; remaining cleanup is B/A."
+    },
+    {
+      "id": "trap-cleanup-malformed-results-not-reguarded",
+      "cohort": "new-manual-408",
+      "entry": "run4",
+      "inputs": [1,9],
+      "provider": {"bytes":[17,9,25,4],"open_a":{"ok":null},"open_b":{"ok":null},"open_c":{"ok":null},"open_d":{"ok":null},"read_a":{"ok":null},"read_b":{"ok":null},"read_c":{"ok":null},"read_d":{"ok":null},"close_a":{"ok":2},"close_b":{"err":65},"close_c":{"ok":1},"close_d":{"err":64}},
+      "expected": {"status":"trap","words":[],"events":["open:A:ok:1","open:B:ok:2","open:C:ok:3","open:D:ok:4","close:D:err:64","close:C:ok:1","close:B:err:65","close:A:ok:2"],"finalizations":[1,1,1,1],"live":[false,false,false,false]},
+      "manual_reason": "Already trapped. Generated cleanup ignores its raw payloads and attempts D/C/B/A once, retaining unpublished outputs."
+    }
+  ]
+}

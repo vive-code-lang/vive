@@ -1,0 +1,46 @@
+{
+  "format": "surface-owner-stack-408-provider-1",
+  "status": "prospective-contract-no-provider-implementation-or-runtime-qualification",
+  "surface": "program.vive",
+  "core_wrapper_shape": "library.vive",
+  "per_owner": [
+    {"name":"A","id":1,"open":"open_a","native":"vstack408_a","read_control":"read_a","close_control":"close_a","byte_index":0},
+    {"name":"B","id":2,"open":"open_b","native":"vstack408_b","read_control":"read_b","close_control":"close_b","byte_index":1},
+    {"name":"C","id":3,"open":"open_c","native":"vstack408_c","read_control":"read_c","close_control":"close_c","byte_index":2},
+    {"name":"D","id":4,"open":"open_d","native":"vstack408_d","read_control":"read_d","close_control":"close_d","byte_index":3}
+  ],
+  "controls": {
+    "open": "Exactly one explicit key: {ok:null} creates its fixed owner identity; {err:word} creates none.",
+    "read": "Exactly one explicit key per actual owner: {ok:null} returns that owner's physical byte; {err:word} retains the owner without reading.",
+    "close": "Exactly one explicit key per actual owner: {ok:word} or {err:word}; both physically finalize once and consume the owner before returning.",
+    "word": "An actual JSON integer in0..18446744073709551615; booleans are invalid. Raw malformed Source-domain payloads remain legal provider words.",
+    "bytes": "Four actual integers0..255, one byte in each independent file. Bytes64..255 are useful malformed Source Byte0..63 successes.",
+    "unused": "All cases carry complete controls; unused outcomes produce no events or effects. In run3 D stays unopened."
+  },
+  "core_model": {
+    "inputs": "case.provider only; no expected values, compiler imports or emitted-source analysis",
+    "acquire": "pack Lease(handle1/2/3/4) on the corresponding success; return only scalar on refusal",
+    "read": "unpack the actual handle, branch by identity, choose its configured byte/error, repack that exact identity on both ordinary exits",
+    "finish": "unpack the actual handle, branch by identity, return its configured ordinary payload after consuming; no owner on either exit",
+    "scope": "Checked custody and returned/trapped scalar behavior only; no physical files, event order, close counts or leak evidence"
+  },
+  "native_observer": {
+    "inputs": "Same complete case.provider only, separate from Core model and target compiler",
+    "files": "Four independent tempfiles, seeded and rewound on successful open; ordinary injected read refusal does not read",
+    "finalize": "fclose, clear actual file, increment actual identity's count, then report configured ordinary close result",
+    "fatal_provider_failure": "Real tmpfile/fputc/fgetc/fclose failure, invalid identity, duplicate open or use of a closed file aborts qualification",
+    "event_capacity": 32,
+    "max_events_per_case": 12,
+    "event_forms": ["open:A:ok:1","open:C:err:0","read:B:ok:9","read:D:err:29","close:C:ok:0","close:A:err:0"],
+    "output": "Exact status, two ordinary words or empty trap words, ordered events, finalizations[A,B,C,D], live[A,B,C,D]",
+    "trap_sentinels": [987654321,987654322],
+    "scope": "Physical fixture effects and event order from actual callbacks; foreign provider behavior remains trusted outside this fixture"
+  },
+  "preserved_boundaries": [
+    "No more than four ordinary simultaneous acquisitions after the proposed change",
+    "No more than one owner in the existing counted profile",
+    "One ordinary incoming owner per private helper and per checked Core provider call",
+    "Strict LIFO consumption; edit any live owner retains that exact identity",
+    "No runtime registry, sharing, owner copy, native owner export ABI, concurrency or implicit cleanup policy"
+  ]
+}

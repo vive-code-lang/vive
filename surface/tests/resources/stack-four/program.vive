@@ -1,0 +1,56 @@
+module cursor_merge;
+domain Byte = 0..63;
+domain Code = 0..63;
+domain Done = 0..0;
+domain Flow = 0..3;
+domain Small = 0..3;
+resource Lease using finish;
+open_a() -> Result[Lease,Code];
+open_b() -> Result[Lease,Code];
+open_c() -> Result[Lease,Code];
+open_d() -> Result[Lease,Code];
+read(edit owner:Lease) -> Result[Byte,Code];
+finish(take owner:Lease) -> Result[Done,Code];
+
+lesser(left:Byte,right:Byte) -> Byte {
+  if left < right { return left; }
+  return right;
+}
+
+// A single bounded lookahead step, not a complete merge or an EOF protocol.
+pub run4(flow:Flow,value:Byte) -> Result[Byte,Code] {
+  using keep a := open_a();
+  using keep b := open_b();
+  using keep c := open_c();
+  using keep d := open_d();
+  if flow == 1 { guard := Small(value); }
+  va := read(a)?;
+  vb := read(b)?;
+  vc := read(c)?;
+  vd := read(d)?;
+  first := lesser(va,vb);
+  second := lesser(vc,vd);
+  selected := lesser(first,second);
+  closed_d := finish(d)?;
+  if flow == 2 { guard := Small(value); }
+  closed_c := finish(c)?;
+  if flow == 3 { guard := Small(value); }
+  closed_b := finish(b)?;
+  closed_a := finish(a)?;
+  return Ok(selected);
+}
+
+pub run3(flow:Flow,value:Byte) -> Result[Byte,Code] {
+  using keep a := open_a();
+  using keep b := open_b();
+  using keep c := open_c();
+  va := read(a)?;
+  vb := read(b)?;
+  vc := read(c)?;
+  first := lesser(va,vb);
+  selected := lesser(first,vc);
+  closed_c := finish(c)?;
+  closed_b := finish(b)?;
+  closed_a := finish(a)?;
+  return Ok(selected);
+}

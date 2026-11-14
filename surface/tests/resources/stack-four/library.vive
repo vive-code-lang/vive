@@ -1,0 +1,59 @@
+resource Lease handle:word
+private foreign trusted nounwind proc raw_a c vstack408_a in handle?:word data?:word ok handle data err data
+private foreign trusted nounwind proc raw_b c vstack408_b in handle?:word data?:word ok handle data err data
+private foreign trusted nounwind proc raw_c c vstack408_c in handle?:word data?:word ok handle data err data
+private foreign trusted nounwind proc raw_d c vstack408_d in handle?:word data?:word ok handle data err data
+private foreign trusted nounwind proc raw_read c vstack408_read in handle:word data?:word ok handle data err handle data
+private foreign trusted nounwind proc raw_finish c vstack408_finish in handle:word data?:word ok data err data
+
+proc open_a in owner?:Lease data?:word ok owner data err data
+  locals handle:word
+  call raw_a handle data else refused
+  pack owner handle
+  return ok
+refused:
+  return err
+end
+proc open_b in owner?:Lease data?:word ok owner data err data
+  locals handle:word
+  call raw_b handle data else refused
+  pack owner handle
+  return ok
+refused:
+  return err
+end
+proc open_c in owner?:Lease data?:word ok owner data err data
+  locals handle:word
+  call raw_c handle data else refused
+  pack owner handle
+  return ok
+refused:
+  return err
+end
+proc open_d in owner?:Lease data?:word ok owner data err data
+  locals handle:word
+  call raw_d handle data else refused
+  pack owner handle
+  return ok
+refused:
+  return err
+end
+proc read in owner:Lease data?:word ok owner data err owner data
+  locals handle:word
+  unpack owner handle
+  call raw_read handle data -> good failed
+good:
+  pack owner handle
+  return ok
+failed:
+  pack owner handle
+  return err
+end
+proc finish in owner:Lease data?:word ok data err data
+  locals handle:word
+  unpack owner handle
+  call raw_finish handle data else refused
+  return ok
+refused:
+  return err
+end
