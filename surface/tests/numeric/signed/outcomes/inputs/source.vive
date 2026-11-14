@@ -1,0 +1,12 @@
+module signed_outcome_inputs;
+pub domain S = -9..9;
+pub domain Negative = -9..-2;
+pub domain Code = -3..3;
+pub sum Report { Empty, Item(Negative), Failure(Code,Bool) }
+pub accept(value:Report) -> S {
+  match value {
+    Empty => { return 0; }
+    Item(item) => { return S(item); }
+    Failure(code,ready) => { return S(code); }
+  }
+}

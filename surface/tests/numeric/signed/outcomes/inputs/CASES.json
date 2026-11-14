@@ -1,0 +1,19 @@
+{
+  "format": "signed-outcome-native-inputs-419-1",
+  "status": "separate-independent-before-production-no-target-execution",
+  "source": "source.vive",
+  "entry": "accept",
+  "relationship": "Exactly four new native input histories; separate from the unchanged original ten signed-outcome output/wrapper histories.",
+  "input_layout": {"kind":"Report","words":3,"tags":{"Empty":0,"Item":1,"Failure":2},"rule":"Existing outcome tag, active payload words and inactive zero padding; active signed payload bounds and padding zero are independently required."},
+  "result_layout": {"kind":"S","words":1},
+  "json_policy": "Logical_input describes the selected Source alternative; physical_inputs is the actual native uint64 wire, including invalid padding/payload tests. Large words are exact canonical decimal strings, never floating-point values. No standalone outcome JSON admission.",
+  "failure_publication": {"pointer_words":[987654321],"value_root_words":[0]},
+  "cases": [
+    {"id":"empty-zero-padding-valid","logical_input":{"tag":"Empty","payloads":[]},"physical_inputs":[0,0,0],"expected":{"status":"ok","semantic_value":0,"physical_words":[0]},"reason":"The Empty alternative has no active payload, so zero padding succeeds even though0 is outside inactive Negative[-9,-2]."},
+    {"id":"empty-nonzero-padding-refused","logical_input":{"tag":"Empty","payloads":[]},"physical_inputs":[0,1,0],"expected":{"status":"trap","semantic_value":null,"physical_words":[]},"reason":"Tag0 does not authorize nonzero inactive padding. Refuse malformed storage before the match body, retaining the pointer sentinel."},
+    {"id":"item-negative-seven-valid","logical_input":{"tag":"Item","payloads":[-7]},"physical_inputs":[1,"18446744073709551609",0],"expected":{"status":"ok","semantic_value":-7,"physical_words":["18446744073709551609"]},"reason":"Active Negative payload-7 and zero final padding are valid; explicit nominal conversion to S preserves mathematical-7 and its word."},
+    {"id":"item-negative-one-outside-active-domain","logical_input":{"tag":"Item","payloads":[-1]},"physical_inputs":[1,"18446744073709551615",0],"expected":{"status":"trap","semantic_value":null,"physical_words":[]},"reason":"The active payload is mathematical-1, above Negative's upper bound-2. Tag and padding validity cannot bypass the active signed domain guard."}
+  ],
+  "scope": "Pure native OutcomeType input to scalar output only, using existing transport/generated headers. No added fields, profiles, target runs, compilation, builds, tracked edits, HEAD/index changes or commits. Original ten-case packet remains immutable.",
+  "suggested_fixture_subject": "test(surface): freeze signed outcome input guards"
+}
