@@ -1,0 +1,15 @@
+{
+  "format":"copyable-signed-count-boundaries-422-1",
+  "status":"independent-before-target-refusal-runs",
+  "cases":[
+    {"id":"negative-bearing-endpoint-still-invalid","source":"module bad;domain S=-9..9;pub run(n:S)->S{for i in 0..n{}return 0;}","expected_code":"S_TYPE","reason":"Copyable loop data does not change existing zero-based nonnegative endpoint/index nominal rules."},
+    {"id":"record-nominal-mismatch-in-loop","source":"module bad;pub domain Count=0..3;pub domain S=-9..9;pub record First{value:S;}pub record Second{value:S;}pub run(n:Count,value:First)->First{for i in 0..n{wrong:Second:=value;}return value;}","expected_code":"S_TYPE","reason":"Same signed leaf layout cannot equate First and Second when binding a record inside a loop."},
+    {"id":"record-bearing-outcome-native-still-excluded","source_path":"source.vive","entry":"record_boundary","route":"inline/shared callable native export","expected_code":"S_ENTRY","reason":"Count helpers may carry copyable record outcomes within Source, but the existing native record-bearing outcome exclusion remains."}
+  ],
+  "source_only_adoptions":[
+    {"origin":"surface/tests/component/test_signed_counts.py::test_record_and_unnamed_result_graphs_keep_their_count_exclusion","source":"module bad;domain S=-9..9;domain Count=0..3;record Pair{value:S;}pub run(n:Count)->S{for i in 0..n{}return 0;}","old":"S_UNSUPPORTED","new":"admit Source only","reason":"An unused ordinary record no longer independently excludes the pure copyable signed/count graph; no new runtime history."},
+    {"origin":"surface/tests/component/test_signed_counts.py::test_record_and_unnamed_result_graphs_keep_their_count_exclusion","source":"module bad;domain S=-9..9;domain Count=0..3;private(x:S)->Result[S,S]{return Ok(x);}pub run(n:Count)->S{for i in 0..n{}return 0;}","old":"S_UNSUPPORTED","new":"admit Source only","reason":"A pure scalar-payload Result helper does not exclude the graph merely because a count exists elsewhere; no new native call claimed."},
+    {"origins":["surface/tests/numeric/signed/counts/NEGATIVES.json#signed-sum-count-stays-excluded","surface/tests/numeric/signed/outcomes/NEGATIVES.json#signed-outcome-count-mixture"],"source":"module bad;domain S=-9..9;domain Count=0..3;sum Reply{Good(S)}pub run(x:S,n:Count)->S{for i in 0..n{}return x;}","old":"S_UNSUPPORTED","new":"admit Source only","reason":"Preserve the original420/419 source/refusal receipts, adding this explicit new adoption instead of inverting their frozen packets."}
+  ],
+  "preserved":"Resources, providers/foreign prototypes, hosts/views and private operation profiles remain excluded in signed graphs; existing full-u64 nonnegative count endpoint eligibility remains unchanged."
+}
