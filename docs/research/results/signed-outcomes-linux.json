@@ -1,0 +1,152 @@
+{
+  "schema": "signed-outcomes-linux-retained/1",
+  "issue": 419,
+  "scope": "Bounded copyable signed scalar Result/named-outcome payloads using existing tag/payload word transport; original output and separate input cohorts.",
+  "artifact_conventions": "docs/artifacts/README.md",
+  "producing_revision": "815b66bf4522e90f26c390186b614aca20fe0801",
+  "receiver_invocation_template": "python3 surface/tests/numeric/signed/outcomes/check.py OUTPUT --revision 815b66bf4522e90f26c390186b614aca20fe0801 --lake ABSOLUTE_PINNED_LAKE --cc cc",
+  "conditions": "Original report retains actual per-command argv/cwd/tool hashes and output. Invocation is a template, not a separately saved outer command receipt.",
+  "implementation": "b7782d906",
+  "receiver": "a71a8b874",
+  "fixture_pins": {
+    "original_outputs_and_static_packet": "95857cf9b",
+    "separate_inputs": "aa322e766",
+    "chronology": "Original10 output/wrapper histories frozen95857cf9b; four separate preproduction native input histories frozenaa322e766. Neither route repeats nor static actors/mutation add history credit.",
+    "frozen_fixture_comparisons": 8
+  },
+  "source_packaging": {
+    "classification": "Lossless original captures; no new target capture or qualification.",
+    "archive": "raw-sources.tar.gz",
+    "original_captured_sources": 269,
+    "source_bytes": 2030193,
+    "nested_bytes": 549089,
+    "nested_sha256": "61a4931dcb529fc6423057203c70490718a1aa4580058080a1440454fa9f621e",
+    "saved_Git_blob_comparisons": 269,
+    "interpretation": "Original logical APIs, independent tag/payload/padding layouts, emitted Core, generated C/value headers, authored pointer contracts, callers and full report hash/stat identities retained. Saved syntax-only C/headers and supplemental exact-Git component source identified separately. No .olean/cache/private or ELF payload; restored files do not reproduce original inode/device/time."
+  },
+  "runtime_receipts": {
+    "status": "passed",
+    "runner_exit_sidecar": 0,
+    "supervisor_exit_sidecar": 0,
+    "commands": 132,
+    "command_exits": {
+      "0": 126,
+      "2": 5,
+      "1": 1
+    },
+    "expected_nonzero": "Five Source refusal2 commands across four static actors, one unchanged-oracle payload-sign assertion1; no overall runner failure."
+  },
+  "cohorts": {
+    "original_outputs": {
+      "histories": 10,
+      "Reference": 20,
+      "pointer_native": 40,
+      "generated_value_native": 40
+    },
+    "separate_inputs": {
+      "histories": 4,
+      "Reference": 8,
+      "pointer_native": 16,
+      "generated_value_native": 16
+    },
+    "static_actors": 4,
+    "static_refusal_commands": 5,
+    "admitted_payload_sign_fault": 1,
+    "historical418_Source_only_adoption": 1,
+    "meaning": "10 original output/wrapper histories plus four separately frozen input histories; route/optimization repeats reuse frozen physical words. One admitted payload-route mutation and four static actors are separate, including both callable modes for the record-bearing outcome exclusion. No standalone outcome JSON or historical native replays."
+  },
+  "logical_and_physical_boundary": {
+    "original_selected_APIs": 5,
+    "separate_input_APIs": 1,
+    "Result": "Ok tag0 and Err tag1, each with one active scalar payload; signed error zero remains ordinary Source Err0, not an outer native failure.",
+    "named": "Report tags Empty0/Item1/Failure2; maximum two payload words. Active signed/Bool fields and inactive zero padding remain distinct.",
+    "outer_success": "Native bool ok/Reference ok indicate completed Source execution, independently of Source Ok/Err tags. Trap paths publish no Reference words, preserve all pointer sentinels and retain zero value-carrier payloads by width.",
+    "input_controls": "Exactly four separate Report-input-to-S histories: Empty zero padding succeeds; Empty nonzero padding traps; Item negative-seven succeeds; Item negative-one outside active Negative domain traps.",
+    "original_behaviors": "Negative success/error, snapshot/private inference, exact Err0 propagation, active payload guards, named empty/item/failure cases and signed record payload through scalar wrapper retain literal oracles.",
+    "headers": "Authored reviewed uint64 pointer prototypes and actual generated value-root headers/field mappings checked against frozen word widths. Output/wrapper widths1/2/3; separate input width3 to scalar output1.",
+    "products": 8,
+    "consumer_receipts": 16,
+    "raw_consumer_exit_correspondence": true,
+    "limits": "No standalone outcome/record JSON, record-bearing native outcome, application C struct, temporal-order/call-count or universal untested-input qualification."
+  },
+  "payload_sign_mutation": {
+    "Source_and_Core_admitted": true,
+    "unchanged_API": true,
+    "unchanged_original_oracle": true,
+    "native_assertion_exit": 1,
+    "Reference_and_native_wrong_words": [
+      0,
+      7
+    ],
+    "unchanged_expected_words": [
+      0,
+      18446744073709551609
+    ],
+    "meaning": "One admitted payload-sign-route fault retains Ok tag0 but returns positive7 rather than mathematical-7. Unchanged native oracle and actual Reference catch it; excluded from both original/separate history counts."
+  },
+  "boundaries_preserved": {
+    "nominal": "S_TYPE for different outcome nominals despite equal signed leaves/tags.",
+    "record_bearing": "Direct native Result[Pair,Code] export refusesS_ENTRY in both inline/shared; scalar record_wrapper remains admitted. Two modes are one static actor.",
+    "count": "Signed-outcome/count mixture refusesS_UNSUPPORTED in this frozen gate.",
+    "resource": "Unbound resource refuses earlierS_LIBRARY as prospectively recorded; actor does not independently exercise signed-resource fence.",
+    "prior418": "Explicit Source-only promotion of prior signed-sum-still-excluded row; original4be2a7859 packet and receipts unchanged. No additional numerical/native history."
+  },
+  "saved_checks": {
+    "baseline": "Actual old signed-outcome S_UNSUPPORTED diagnostic JSON retained; no separate baseline process receipt invented.",
+    "Source_methods_per_normal_optimized": 58,
+    "Source_first_filename": "First58-method Source receipt passes0; no initial failure.",
+    "development_Core_checks": 12,
+    "receiver_static": {
+      "receipt_exit": 0,
+      "AST_and_frozen_bytes": "passed",
+      "pointer_syntax_only_commands": 2,
+      "syntax_command_exits": [
+        0,
+        0
+      ],
+      "original_classification": "target_runtime unrun at syntax-only preparation; distinct from later full gate.",
+      "C_and_header_correspondence": "Both cohorts match actual target pointer caller/header after mechanical symbol-prefix replacement."
+    },
+    "spec_write_check_exit_sidecars": 0,
+    "full_component_receipt_included": false,
+    "retention_new_CLI_browser_or_benchmark_executions": 0
+  },
+  "Lean_import_guard": {
+    "project_modules": 161,
+    "before_after_hash_stat_identities_equal": true,
+    "SDK_version": "Lean (version 4.19.0, x86_64-unknown-linux-gnu, commit 6caaee842e94, Release)",
+    "compiled_import_bytes_bundled": 0,
+    "limits": "Actual project source-header closure, not source/artifact consistency attestation. SDK separately version/tool-hash bounded; no automatic builds or cache bundling."
+  },
+  "Core_executable_build_provenance": "UNKNOWN: exact prebuilt executable hashes; no matching/fresh Core build attestation",
+  "cleanup": {
+    "retired_ELF": 17,
+    "logical_bytes": 303320,
+    "allocated_bytes": 319488,
+    "retention_agent_recovered_bytes": 0,
+    "owned_Rust_outputs": 0,
+    "retained": "Original raw outputs and shared active Core/tool cache untouched after verified restore/inspection."
+  },
+  "limits": "Existing uint64 transport only, with interpretation determined by Source domain. Pointer prototypes are authored tests; value carriers include actual generated headers. Outer native success is distinct from Source Ok/Err; Err0 is ordinary and inactive padding is physical zero. No standalone outcome/record JSON, record-bearing native outcome, application C struct, temporal-order/call-count, native theorem, timing, size or whole-agent claim.",
+  "retention": {
+    "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05",
+    "files": 110,
+    "bytes": 1429567,
+    "compressed_bytes": 697962,
+    "sha256": "fe99b0a260232ae1fb6855e506aa457493dad1b94f9e875dee65840ea9247e1e",
+    "asset": "signed-outcomes-linux-20261114.tar.gz",
+    "tag": "evidence-2026-11-05",
+    "group": "signed-outcomes-linux",
+    "restore_directory": ".research-cache/evidence/pattern-in-scope/signed-outcomes-linux-20261114",
+    "repository_private_verified": true,
+    "upload_exit": 0,
+    "download_exit": 0,
+    "exact_download_inventory_verification_exit": 0,
+    "isolated_standard_restore_exit": 0,
+    "exact_restored_inventory_exit": 0,
+    "optimized_saved_reader_exit": 0,
+    "target_runtime_reruns": 0,
+    "retention_builds": 0,
+    "original_raw_captures_retained": true
+  }
+}
