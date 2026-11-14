@@ -3355,11 +3355,13 @@
     "automatic_copyable_planning": {
       "issue": 421,
       "freeze": "99b04e109",
-      "status": "Implemented eligibility;24focusednormal/-O6exactselectedemitters12Core admissions pass; runtimepending",
+      "status": "Source/Core/spec checks pass; committed compact native receiver ready",
       "guide": "surface/tests/build/auto-copyable/CONTRACT.md",
       "baseline": "/tmp/vive-auto-copyable-baseline-421.json:S_UNSUPPORTED",
       "scope": "Purecheckedcopyablegraphs only; currentplanner algorithm/API/ABI/default unchanged",
-      "limits": "6Source control rows/zero new numericaloracles; prior414+789metadata loss retained; no performance/whole-agentclaim"
+      "limits": "6Source control rows/zero new numericaloracles; prior414+789metadata loss retained; no performance/whole-agentclaim",
+      "implementation_revision": "02f32e9e2",
+      "receiver_revision": "64dcb5025"
     }
   },
   "history": {

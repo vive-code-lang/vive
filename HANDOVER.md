@@ -47,14 +47,12 @@ separate;106expected statusesrunner/supervisor0,161imports unchanged. Verified
 and nested-route fault separate;107expected statuses,runner/supervisor0,165imports
 unchanged. Full Source1,986methods335.436s0. 130-member raw retention is verified at `b2b5186b9`.
 #419 signed outcomes qualify at `815b66bf4`, with110-member verified retention.
-Current #420 signed scalar count implementation `c35c39ce2`, receiver `5713d9363`,
-8+3 independent freeze `0d4b9c7df`.35focusednormal/-O,12Core8CLI and D171/C182
-specwrite/check0. Full gate passes at8c8fa6fc1:8CLI16Ref32ptr32value,
-three refusals and fault separate;96expected statusesrunner/supervisor0,161imports
-unchanged. Nine ELF180224allocated retired. 110-member raw retention is verified; guard released.
-Next evaluate opt-in auto planning for existing pure copyable graphs.
-Preserve actual full nonnegative u64 endpoint eligibility, not retiredu32 ceiling;
-signed record/outcome count graphs remain excluded. Root integrates.
+#420 passes at `8c8fa6fc1` and110-member retention is verified23218c60e.
+Current #421 auto-copyable planning implementation `02f32e9e2`, six-row freeze
+`99b04e109`.24focusednormal/-O28build12Core and D172/C183specwrite/check0.
+Exact chosenCore/maps and expected2/129/3/1/2/1counts match. Receiver is committed. Next compact auto/shared12Ref12nativevalues across8O2bundles;
+no active guard. Default/explicit controls and prior414+789metadata loss stay.
+Root integrates; no Core source/ABI/lock change or whole-agent/performance claim.
 
 #411 records are qualified and299-member retained;#410/#409/#408 separately
 qualified/retained. Follow owning guides, not superseded next steps.

@@ -6,21 +6,26 @@ Continue autonomously on `main`; no owner pause. Read root/Surface `AGENTS.md`,
 Conventional Commits and independent full-flow checks. See
 [checkpoint history](history/README.md) for retired chronology and exact Git pins.
 
-## Active work: signed scalar count loops (#420)
+## Active work: opt-in planning for pure copyable graphs (#421)
 
-Implementation `c35c39ce2`, receiver `5713d9363`, independent eight-history/
-three-control freeze `0d4b9c7df`. All35focused methods pass normal/-O,12 actual
-Core admissions and8 CLI observations match manual mathematical values/trap.
-D171/C182 specs write/check pass; corrected the stale u32 endpoint sentence.
-Existing zero-based nonnegative full-u64 endpoints remain; signed endpoints and
-index arithmetic use explicit checked conversions. Signed count graphs remain
-pure scalar, with all record/outcome declarations/signatures excluded evenunused.
-No other signed resource/provider/host/view profile is granted. Core source/ABI/
-review lock unchanged. Full fixedHEAD gate passes at `8c8fa6fc1`:8CLI16Ref32pointer/32value, three
-refusals and admitted accumulator fault separate;96expected statusesrunner/
-supervisor0,161imports unchanged. Nine ownELF retired180,224 allocated bytes.
-110-member raw retention is verified; guard released. Next evaluate opt-in automatic
-planning for already checked pure copyable record/outcome/count graphs.
+Implementation `02f32e9e2` extends only auto eligibility; the capped occurrence
+algorithm, fallback, selected emitters, type/API/ABI authority and defaults remain.
+Six control rows were frozen at `99b04e109`: two new record Source variants reuse
+one418 numerical oracle; four unchanged419/420 rows retain their original answers.
+Expected capped counts2/129/3/1/2/1 match; chosen Core and maps are byte/metadata
+exact.24focused methods normal/-O,28 build/export methods and12Core admissions
+pass. Both specs D172/C183 write/check pass; Core review lock unchanged.
+Receiver `64dcb5025` is committed. Next publish clean then qualify compact auto/strong-
+shared12Reference/12generated-value observations across8O2bundles, exact headers/
+APIs, default/explicit controls and deep inline refusals. No active guard yet.
+No pointer/O0/Os/full-old-history replay or new numerical oracle; prior414's
++789metadata-byte loss stays explicit. No default/performance/whole-agent claim.
+
+#420 signed scalar count loops pass at `8c8fa6fc1`:8CLI16Ref32pointer32value,
+three refusals and accumulatorfault separate;96expected statuses,runner/supervisor0,
+161imports unchanged. Nine ELF retired180,224 allocated bytes. [Verified110-member retention](../docs/research/results/signed-counts-linux.json)
+at `23218c60e`. Existing full-u64 endpoints remain; signed record/outcome count
+profiles still refuse. No new Core operation, ABI or native theorem.
 
 #419 signed outcomes passed at `815b66bf4`:original10outputs20Ref/40pointer/40value
 and separate4inputs8/16/16;132expected statuses,runner/supervisor0,161imports same.
@@ -108,7 +113,7 @@ application/deployment parity. Preserve SSH among all resource profiles.
 - Core tools are `core/.lake/build/bin/{vive,nativeC,declarations}`; pinned Lake:
   `.local/spec-tools/lean-4.19.0-linux/bin/lake`. The independent proof project uses
   Lean4.35. Core is mainly Jeff's responsibility; small integration fixes are allowed.
-- D171/C182 paired specs reflect signed scalar count loops; inspect current check receipts. Historical interface review lock
+- D172/C183 paired specs reflect opt-in copyable planning; inspect current check receipts. Historical interface review lock
   `48ee9ea17` /807 paths remains; tool receipts are separate. Generate both HTML
   editions through `scripts/specs.py`, never by editing generated HTML.
 - Atlas currently serves D171 at **http://localhost:8791**. Port8787 belongs to another project:
