@@ -1,0 +1,15 @@
+{
+  "format": "prospective-count-four-owner-baseline-1",
+  "status": "static-anticipated-cause-not-an-executed-baseline",
+  "reviewed_revision": "3bb5b899005f4725195e1c880a08ac36befc3195",
+  "source": "program.vive",
+  "expected_first_diagnostic": {
+    "code": "S_RESOURCE",
+    "message": "at most 1 simultaneous Source owners are admitted",
+    "line": 34,
+    "site": "second pre-loop acquisition open_b"
+  },
+  "current_checker": "surface/compiler/ownership.py: ordinary limit4 but limit1 when count_resources is selected; first A is live at open_b.",
+  "not_run_reason": "Root408 qualification guard3bb5b8990 remains active. This role performs no Source/Core/native target execution or builds.",
+  "next": "Root records an actual current-cap1 Source baseline after its guard is released and before production count-cap changes."
+}

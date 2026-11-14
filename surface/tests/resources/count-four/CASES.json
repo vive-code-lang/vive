@@ -1,0 +1,120 @@
+{
+  "format": "prospective-count-four-owner-manual-1",
+  "status": "scratch-prospective-no-typecheck-or-runtime",
+  "policy": "Explicit ordinary matches and scalar keep helper; no using marker or implicit error default.",
+  "provider": "Reuse stack-four/library.vive and PROVIDER.json unchanged; same callbacks/data schema.",
+  "output_words": "[tag,payload] where0=Ok and1=Err; traps leave both caller words unpublished.",
+  "trap_sentinels": [987654321, 987654322],
+  "review_base_revision": "3bb5b899005f4725195e1c880a08ac36befc3195",
+  "provider_provenance": {"revision": "3bb5b899005f4725195e1c880a08ac36befc3195", "library": "surface/tests/resources/stack-four/library.vive", "contract": "surface/tests/resources/stack-four/PROVIDER.json", "model": "surface/tests/resources/stack-four/model.py", "observer": "surface/tests/resources/stack-four/observer.c", "required": "Reuse these exact provider/model/observer inputs unchanged; only a separately authored caller shim forwards the existing two scalar inputs to the new count worker."},
+  "cases": [
+    {
+      "id": "zero-iterations-four-live",
+      "cohort": "new-manual-count-owner-next",
+      "entry": "run",
+      "inputs": [0, 0],
+      "provider": {"bytes": [17, 9, 25, 4], "open_a": {"ok": null}, "open_b": {"ok": null}, "open_c": {"ok": null}, "open_d": {"ok": null}, "read_a": {"ok": null}, "read_b": {"ok": null}, "read_c": {"ok": null}, "read_d": {"ok": null}, "close_a": {"ok": 0}, "close_b": {"ok": 0}, "close_c": {"ok": 0}, "close_d": {"ok": 0}},
+      "expected": {"status": "returned", "words": [0, 0], "events": ["open:A:ok:1", "open:B:ok:2", "open:C:ok:3", "open:D:ok:4", "close:D:ok:0", "close:C:ok:0", "close:B:ok:0", "close:A:ok:0"], "finalizations": [1, 1, 1, 1], "live": [false, false, false, false]},
+      "manual_reason": "Zero iterations read no file. All four pre-acquired owners close once in D/C/B/A order; empty sum is0."
+    },
+    {
+      "id": "one-iteration-four-live",
+      "cohort": "new-manual-count-owner-next",
+      "entry": "run",
+      "inputs": [1, 0],
+      "provider": {"bytes": [17, 9, 25, 4], "open_a": {"ok": null}, "open_b": {"ok": null}, "open_c": {"ok": null}, "open_d": {"ok": null}, "read_a": {"ok": null}, "read_b": {"ok": null}, "read_c": {"ok": null}, "read_d": {"ok": null}, "close_a": {"ok": 0}, "close_b": {"ok": 0}, "close_c": {"ok": 0}, "close_d": {"ok": 0}},
+      "expected": {"status": "returned", "words": [0, 17], "events": ["open:A:ok:1", "open:B:ok:2", "open:C:ok:3", "open:D:ok:4", "read:A:ok:17", "close:D:ok:0", "close:C:ok:0", "close:B:ok:0", "close:A:ok:0"], "finalizations": [1, 1, 1, 1], "live": [false, false, false, false]},
+      "manual_reason": "The single iteration reads A17 with four owners live; only its literal17 is summed."
+    },
+    {
+      "id": "four-distinct-reads",
+      "cohort": "new-manual-count-owner-next",
+      "entry": "run",
+      "inputs": [4, 0],
+      "provider": {"bytes": [17, 9, 25, 4], "open_a": {"ok": null}, "open_b": {"ok": null}, "open_c": {"ok": null}, "open_d": {"ok": null}, "read_a": {"ok": null}, "read_b": {"ok": null}, "read_c": {"ok": null}, "read_d": {"ok": null}, "close_a": {"ok": 0}, "close_b": {"ok": 0}, "close_c": {"ok": 0}, "close_d": {"ok": 0}},
+      "expected": {"status": "returned", "words": [0, 55], "events": ["open:A:ok:1", "open:B:ok:2", "open:C:ok:3", "open:D:ok:4", "read:A:ok:17", "read:B:ok:9", "read:C:ok:25", "read:D:ok:4", "close:D:ok:0", "close:C:ok:0", "close:B:ok:0", "close:A:ok:0"], "finalizations": [1, 1, 1, 1], "live": [false, false, false, false]},
+      "manual_reason": "17+9+25+4 is manually55. Four indices select four distinct one-byte cursors, each once."
+    },
+    {
+      "id": "continue-before-b",
+      "cohort": "new-manual-count-owner-next",
+      "entry": "run",
+      "inputs": [4, 1],
+      "provider": {"bytes": [17, 9, 25, 4], "open_a": {"ok": null}, "open_b": {"ok": null}, "open_c": {"ok": null}, "open_d": {"ok": null}, "read_a": {"ok": null}, "read_b": {"ok": null}, "read_c": {"ok": null}, "read_d": {"ok": null}, "close_a": {"ok": 0}, "close_b": {"ok": 0}, "close_c": {"ok": 0}, "close_d": {"ok": 0}},
+      "expected": {"status": "returned", "words": [0, 46], "events": ["open:A:ok:1", "open:B:ok:2", "open:C:ok:3", "open:D:ok:4", "read:A:ok:17", "read:C:ok:25", "read:D:ok:4", "close:D:ok:0", "close:C:ok:0", "close:B:ok:0", "close:A:ok:0"], "finalizations": [1, 1, 1, 1], "live": [false, false, false, false]},
+      "manual_reason": "Continue at index1 skips B and advances once. 17+25+4 is46; all four owners remain live until post-loop cleanup."
+    },
+    {
+      "id": "break-before-c",
+      "cohort": "new-manual-count-owner-next",
+      "entry": "run",
+      "inputs": [4, 2],
+      "provider": {"bytes": [17, 9, 25, 4], "open_a": {"ok": null}, "open_b": {"ok": null}, "open_c": {"ok": null}, "open_d": {"ok": null}, "read_a": {"ok": null}, "read_b": {"ok": null}, "read_c": {"ok": null}, "read_d": {"ok": null}, "close_a": {"ok": 0}, "close_b": {"ok": 0}, "close_c": {"ok": 0}, "close_d": {"ok": 0}},
+      "expected": {"status": "returned", "words": [0, 26], "events": ["open:A:ok:1", "open:B:ok:2", "open:C:ok:3", "open:D:ok:4", "read:A:ok:17", "read:B:ok:9", "close:D:ok:0", "close:C:ok:0", "close:B:ok:0", "close:A:ok:0"], "finalizations": [1, 1, 1, 1], "live": [false, false, false, false]},
+      "manual_reason": "Break at index2 stops before C. 17+9 is26; C/D remain live and unread until cleanup."
+    },
+    {
+      "id": "guard-trap-inside-second-iteration",
+      "cohort": "new-manual-count-owner-next",
+      "entry": "run",
+      "inputs": [4, 3],
+      "provider": {"bytes": [17, 9, 25, 4], "open_a": {"ok": null}, "open_b": {"ok": null}, "open_c": {"ok": null}, "open_d": {"ok": null}, "read_a": {"ok": null}, "read_b": {"ok": null}, "read_c": {"ok": null}, "read_d": {"ok": null}, "close_a": {"ok": 0}, "close_b": {"ok": 0}, "close_c": {"ok": 0}, "close_d": {"ok": 0}},
+      "expected": {"status": "trap", "words": [], "events": ["open:A:ok:1", "open:B:ok:2", "open:C:ok:3", "open:D:ok:4", "read:A:ok:17", "read:B:ok:9", "close:D:ok:0", "close:C:ok:0", "close:B:ok:0", "close:A:ok:0"], "finalizations": [1, 1, 1, 1], "live": [false, false, false, false]},
+      "manual_reason": "Small(9) traps after the second retained read. Every owner is still live; generated trap cleanup closes D/C/B/A and publishes nothing."
+    },
+    {
+      "id": "read-c-error-zero-secondary-closers",
+      "cohort": "new-manual-count-owner-next",
+      "entry": "run",
+      "inputs": [4, 0],
+      "provider": {"bytes": [17, 9, 25, 4], "open_a": {"ok": null}, "open_b": {"ok": null}, "open_c": {"ok": null}, "open_d": {"ok": null}, "read_a": {"ok": null}, "read_b": {"ok": null}, "read_c": {"err": 0}, "read_d": {"ok": null}, "close_a": {"err": 11}, "close_b": {"err": 13}, "close_c": {"err": 17}, "close_d": {"err": 19}},
+      "expected": {"status": "returned", "words": [1, 0], "events": ["open:A:ok:1", "open:B:ok:2", "open:C:ok:3", "open:D:ok:4", "read:A:ok:17", "read:B:ok:9", "read:C:err:0", "close:D:err:19", "close:C:err:17", "close:B:err:13", "close:A:err:11"], "finalizations": [1, 1, 1, 1], "live": [false, false, false, false]},
+      "manual_reason": "C Err0 takes a custody-preserving break. Explicit scalar keep retains0 over every later ordinary close error; all close events survive."
+    },
+    {
+      "id": "read-b-error-nonzero",
+      "cohort": "new-manual-count-owner-next",
+      "entry": "run",
+      "inputs": [4, 0],
+      "provider": {"bytes": [17, 9, 25, 4], "open_a": {"ok": null}, "open_b": {"ok": null}, "open_c": {"ok": null}, "open_d": {"ok": null}, "read_a": {"ok": null}, "read_b": {"err": 23}, "read_c": {"ok": null}, "read_d": {"ok": null}, "close_a": {"ok": 0}, "close_b": {"ok": 0}, "close_c": {"ok": 0}, "close_d": {"ok": 0}},
+      "expected": {"status": "returned", "words": [1, 23], "events": ["open:A:ok:1", "open:B:ok:2", "open:C:ok:3", "open:D:ok:4", "read:A:ok:17", "read:B:err:23", "close:D:ok:0", "close:C:ok:0", "close:B:ok:0", "close:A:ok:0"], "finalizations": [1, 1, 1, 1], "live": [false, false, false, false]},
+      "manual_reason": "B Err23 breaks before C/D reads and returns23 after all four explicit closes."
+    },
+    {
+      "id": "post-loop-close-zero-keeps-secondary-errors",
+      "cohort": "new-manual-count-owner-next",
+      "entry": "run",
+      "inputs": [4, 0],
+      "provider": {"bytes": [17, 9, 25, 4], "open_a": {"ok": null}, "open_b": {"ok": null}, "open_c": {"ok": null}, "open_d": {"ok": null}, "read_a": {"ok": null}, "read_b": {"ok": null}, "read_c": {"ok": null}, "read_d": {"ok": null}, "close_a": {"err": 11}, "close_b": {"err": 13}, "close_c": {"err": 17}, "close_d": {"err": 0}},
+      "expected": {"status": "returned", "words": [1, 0], "events": ["open:A:ok:1", "open:B:ok:2", "open:C:ok:3", "open:D:ok:4", "read:A:ok:17", "read:B:ok:9", "read:C:ok:25", "read:D:ok:4", "close:D:err:0", "close:C:err:17", "close:B:err:13", "close:A:err:11"], "finalizations": [1, 1, 1, 1], "live": [false, false, false, false]},
+      "manual_reason": "Work succeeds with55; the first explicit close refusal is D Err0. Later C/B/A errors remain observable but do not replace0."
+    },
+    {
+      "id": "fourth-acquisition-error-zero",
+      "cohort": "new-manual-count-owner-next",
+      "entry": "run",
+      "inputs": [4, 0],
+      "provider": {"bytes": [17, 9, 25, 4], "open_a": {"ok": null}, "open_b": {"ok": null}, "open_c": {"ok": null}, "open_d": {"err": 0}, "read_a": {"ok": null}, "read_b": {"ok": null}, "read_c": {"ok": null}, "read_d": {"ok": null}, "close_a": {"err": 11}, "close_b": {"err": 13}, "close_c": {"err": 17}, "close_d": {"ok": 0}},
+      "expected": {"status": "returned", "words": [1, 0], "events": ["open:A:ok:1", "open:B:ok:2", "open:C:ok:3", "open:D:err:0", "close:C:err:17", "close:B:err:13", "close:A:err:11"], "finalizations": [1, 1, 1, 0], "live": [false, false, false, false]},
+      "manual_reason": "D refusal precedes loop entry. Only C/B/A exist and close; explicit keep preserves the acquisition Err0."
+    },
+    {
+      "id": "malformed-read-c-success",
+      "cohort": "new-manual-count-owner-next",
+      "entry": "run",
+      "inputs": [4, 0],
+      "provider": {"bytes": [17, 9, 64, 4], "open_a": {"ok": null}, "open_b": {"ok": null}, "open_c": {"ok": null}, "open_d": {"ok": null}, "read_a": {"ok": null}, "read_b": {"ok": null}, "read_c": {"ok": null}, "read_d": {"ok": null}, "close_a": {"ok": 0}, "close_b": {"ok": 0}, "close_c": {"ok": 0}, "close_d": {"ok": 0}},
+      "expected": {"status": "trap", "words": [], "events": ["open:A:ok:1", "open:B:ok:2", "open:C:ok:3", "open:D:ok:4", "read:A:ok:17", "read:B:ok:9", "read:C:ok:64", "close:D:ok:0", "close:C:ok:0", "close:B:ok:0", "close:A:ok:0"], "finalizations": [1, 1, 1, 1], "live": [false, false, false, false]},
+      "manual_reason": "Physical byte64 is outside declared Byte0..63. Provider-payload guard traps before the body handles sample; all four owner identities remain available for cleanup."
+    },
+    {
+      "id": "guard-accepts-second-byte-two",
+      "cohort": "new-manual-count-owner-next",
+      "entry": "run",
+      "inputs": [4, 3],
+      "provider": {"bytes": [17, 2, 25, 4], "open_a": {"ok": null}, "open_b": {"ok": null}, "open_c": {"ok": null}, "open_d": {"ok": null}, "read_a": {"ok": null}, "read_b": {"ok": null}, "read_c": {"ok": null}, "read_d": {"ok": null}, "close_a": {"ok": 0}, "close_b": {"ok": 0}, "close_c": {"ok": 0}, "close_d": {"ok": 0}},
+      "expected": {"status": "returned", "words": [0, 48], "events": ["open:A:ok:1", "open:B:ok:2", "open:C:ok:3", "open:D:ok:4", "read:A:ok:17", "read:B:ok:2", "read:C:ok:25", "read:D:ok:4", "close:D:ok:0", "close:C:ok:0", "close:B:ok:0", "close:A:ok:0"], "finalizations": [1, 1, 1, 1], "live": [false, false, false, false]},
+      "manual_reason": "Small(2) succeeds. 17+2+25+4 is manually48, establishing that mode3 can continue after its guard."
+    }
+  ]
+}

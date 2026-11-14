@@ -1,0 +1,96 @@
+module counted_cursor_sum;
+domain Count = 0..4;
+domain Mode = 0..3;
+domain Byte = 0..63;
+domain Small = 0..3;
+domain Total = 0..255;
+domain Code = 0..63;
+domain Done = 0..0;
+resource Lease using finish;
+open_a() -> Result[Lease,Code];
+open_b() -> Result[Lease,Code];
+open_c() -> Result[Lease,Code];
+open_d() -> Result[Lease,Code];
+read(edit owner:Lease) -> Result[Byte,Code];
+finish(take owner:Lease) -> Result[Done,Code];
+
+// Explicit scalar policy, not an implicit finalization default.
+keep(work:Result[Total,Code],closed:Result[Done,Code]) -> Result[Total,Code] {
+  match work {
+    Err(e) => { return Err(e); }
+    Ok(v) => {
+      match closed {
+        Err(e) => { return Err(e); }
+        Ok(_) => { return Ok(v); }
+      }
+    }
+  }
+}
+
+pub run(limit:Count,mode:Mode) -> Result[Total,Code] {
+  match open_a() {
+    Err(e) => { return Err(e); }
+    Ok(a) => {
+      match open_b() {
+        Err(e) => {
+          work:Result[Total,Code] := Err(e);
+          closed_a := finish(a);
+          return keep(work,closed_a);
+        }
+        Ok(b) => {
+          match open_c() {
+            Err(e) => {
+              work:Result[Total,Code] := Err(e);
+              closed_b := finish(b);
+              work = keep(work,closed_b);
+              closed_a := finish(a);
+              return keep(work,closed_a);
+            }
+            Ok(c) => {
+              match open_d() {
+                Err(e) => {
+                  work:Result[Total,Code] := Err(e);
+                  closed_c := finish(c);
+                  work = keep(work,closed_c);
+                  closed_b := finish(b);
+                  work = keep(work,closed_b);
+                  closed_a := finish(a);
+                  return keep(work,closed_a);
+                }
+                Ok(d) => {
+                  total:Total := 0;
+                  work:Result[Total,Code] := Ok(0);
+                  for i in 0..limit {
+                    if mode == 1 && i == 1 { continue; }
+                    if mode == 2 && i == 2 { break; }
+                    sample:Result[Byte,Code] := Ok(0);
+                    if i == 0 { sample = read(a); }
+                    else if i == 1 { sample = read(b); }
+                    else if i == 2 { sample = read(c); }
+                    else { sample = read(d); }
+                    match sample {
+                      Ok(v) => {
+                        if mode == 3 && i == 1 { guard := Small(v); }
+                        total = total + Total(v);
+                        work = Ok(total);
+                      }
+                      Err(e) => { work = Err(e); break; }
+                    }
+                  }
+                  closed_d := finish(d);
+                  work = keep(work,closed_d);
+                  closed_c := finish(c);
+                  work = keep(work,closed_c);
+                  closed_b := finish(b);
+                  work = keep(work,closed_b);
+                  closed_a := finish(a);
+                  return keep(work,closed_a);
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
