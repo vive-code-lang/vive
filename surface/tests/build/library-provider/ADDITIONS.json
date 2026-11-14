@@ -1,0 +1,14 @@
+{
+  "scope": "Additional control refinement before provider runtime qualification",
+  "provider_ABA": {
+    "moment": "immediately before actual nativeC export-many, restored immediately afterward",
+    "mutation": "original provider left constant11 ->91 ->11",
+    "expected": "staged binary still returns42/44; compiling live originals would return122/124"
+  },
+  "source_ABA": {
+    "moment": "during CC",
+    "mutation": "original Source A->B->A",
+    "expected": "frozen Source A behavior"
+  },
+  "reuse": "UTF8 window helper reuses exactly six original #401 window histories, no new numericalholdouts"
+}
