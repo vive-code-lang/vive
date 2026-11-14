@@ -14,7 +14,7 @@ class ProcedureEmitter(Emitter):
         self.names = names
 
     def call(self, node, env, result):
-        if node.value in self.checked.externals:
+        if node.value not in self.names:
             return super().call(node, env, result)
         actuals, arguments = [], []
         # Distinct snapshots preserve left-to-right order and Core's alias rules.
@@ -124,7 +124,7 @@ class ProcedureEmitter(Emitter):
         return prefix + body + ['end', ''], mapping
 
 
-def emit_shared(checked, entry, *, export_name=None, temporary_outputs=False, lazy_locals=False):
+def emit_shared(checked, entry, *, export_name=None, temporary_outputs=False, lazy_locals=False, inline=frozenset()):
     fn = checked.host_entry(entry)
     target = export_target(checked, export_name)
     reachable, pending = set(), [entry]
@@ -135,7 +135,7 @@ def emit_shared(checked, entry, *, export_name=None, temporary_outputs=False, la
             pending.extend(sorted(checked.calls[name]))
     if len(reachable) > 128:
         fail('S_LIMIT', 'shared procedure budget exceeds 128', fn.token)
-    order = [entry, *sorted(reachable - {entry} - set(checked.externals))]
+    order = [entry, *sorted(reachable - {entry} - set(checked.externals) - inline)]
     reserved = (checked.library.names if checked.externals or checked.host_schemas else set()) | {target}
     names, serial = {entry: target}, 1
     for name in order[1:]:

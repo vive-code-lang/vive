@@ -105,6 +105,7 @@ def infer_and_lower(source):
         return v
 
     def block(statements,env,result,locals_):
+        bindings=[]
         for s in statements:
             kind=s[0]
             if kind=='bind':
@@ -112,7 +113,7 @@ def infer_and_lower(source):
                 if name in env:raise Diagnostic('E0104',f'Duplicate or shadowed binding {name}')
                 inferred=expression(value,env)
                 if annotation:unify(inferred,variable(annotation))
-                env[name]=(inferred,mutable);locals_.append((name,inferred))
+                env[name]=(inferred,mutable);locals_.append((name,inferred));bindings.append(name)
             elif kind=='assign':
                 if s[1] not in env:raise Diagnostic('E0101',f'Unknown binding {s[1]}')
                 target,mutable=env[s[1]]
@@ -121,9 +122,10 @@ def infer_and_lower(source):
             elif kind=='return':unify(result,expression(s[1],env))
             elif kind in ('if','while'):
                 unify(expression(s[1],env),variable('bool'))
-                block(s[2],env.copy(),result,locals_)
-                if kind=='if':block(s[3],env.copy(),result,locals_)
+                block(s[2],env,result,locals_)
+                if kind=='if':block(s[3],env,result,locals_)
             else:expression(s[1],env)
+        for name in bindings:del env[name]
 
     for name,entry in functions.items():
         env={};f=entry['source'];locals_=[]
@@ -179,16 +181,18 @@ def infer_and_lower(source):
 
     def lower_block(statements,env,result):
         lowered=[]
+        bindings=[]
         for s in statements:
             k=s[0]
             if k=='bind':
-                label=node_types[id(s[4])].root().label;env[s[1]]=label
+                label=node_types[id(s[4])].root().label;env[s[1]]=label;bindings.append(s[1])
                 lowered.append(('bind',s[1],s[2],'bool' if label=='bool' else 'i64',guard(lower_expression(s[4]),label)))
             elif k=='assign':lowered.append(('assign',s[1],guard(lower_expression(s[2]),env[s[1]])))
             elif k=='return':lowered.append(('return',guard(lower_expression(s[1]),result)))
-            elif k=='if':lowered.append(('if',lower_expression(s[1]),lower_block(s[2],env.copy(),result),lower_block(s[3],env.copy(),result)))
-            elif k=='while':lowered.append(('while',lower_expression(s[1]),lower_block(s[2],env.copy(),result)))
+            elif k=='if':lowered.append(('if',lower_expression(s[1]),lower_block(s[2],env,result),lower_block(s[3],env,result)))
+            elif k=='while':lowered.append(('while',lower_expression(s[1]),lower_block(s[2],env,result)))
             else:lowered.append(('expr',lower_expression(s[1])))
+        for name in bindings:del env[name]
         return lowered
 
     lowered=Program(guard_functions)

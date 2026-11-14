@@ -11,13 +11,19 @@ def infer_outcome_inputs(checked):
     if all(kind.root().name is not None for kind in parameters):
         return
 
+    subscribers = {}
+    changed = set()
+
     def closed(kind):
         return isinstance(kind, RecordType) or (isinstance(kind, OutcomeType) and not checked.owns(kind))
 
     def learn(target, kind, token):
-        if ((target.root().name is None and closed(kind)) or
+        previous = target.root().name
+        if ((previous is None and closed(kind)) or
                 (isinstance(target.root().name, RecordType) and isinstance(kind, RecordType))):
             unify(target, Type(kind), token)
+            if previous is None:
+                changed.update(subscribers.get(target, ()))
 
     def annotation(kind):
         return checked.records.get(kind, checked.sums.get(kind, kind)) if isinstance(kind, str) else kind
@@ -83,6 +89,7 @@ def infer_outcome_inputs(checked):
             fn = checked.functions.get(node.value)
             if fn is not None:
                 for arg, formal in zip(node.children, fn.parameter_types):
+                    subscribers.setdefault(formal, set()).add(current)
                     actual = expression(arg, scopes, formal.root().name, depth=depth + 1)
                     learn(formal, actual.root().name, arg.token)
                     learn(actual, formal.root().name, arg.token)
@@ -156,14 +163,19 @@ def infer_outcome_inputs(checked):
 
     # Only unresolved input contracts can change, and each changes once to one
     # exact closed type. Fixed-point discovery is capped independently of source size.
+    functions = [fn for fn in checked.functions.values() if fn.body is not None]
+    for current, fn in enumerate(functions):
+        for formal in fn.parameter_types:
+            subscribers.setdefault(formal, set()).add(current)
+    pending = range(len(functions))
     for _ in range(64):
-        before = tuple(kind.root().name for kind in parameters)
-        for fn in checked.functions.values():
-            if fn.body is not None:
-                scope = {token.text:kind for (token, _), kind in zip(fn.params, fn.parameter_types)}
-                block(fn.body, [scope], fn.result, nested=False)
-        after = tuple(kind.root().name for kind in parameters)
-        if before == after or all(kind is not None for kind in after):
+        changed.clear()
+        for current in pending:
+            fn = functions[current]
+            scope = {token.text:kind for (token, _), kind in zip(fn.params, fn.parameter_types)}
+            block(fn.body, [scope], fn.result, nested=False)
+        if not changed or all(kind.root().name is not None for kind in parameters):
             return
+        pending = sorted(changed)
     fail('S_LIMIT', 'private outcome inference exceeds 64 passes; add annotations',
          next(iter(checked.functions.values())).token)

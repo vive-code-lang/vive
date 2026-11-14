@@ -8,10 +8,9 @@ EMISSION_LIMITS = frozenset(('generated slot budget exceeded',
                             'call expansion budget exceeded'))
 
 
-def expansion_counts(checked, entry):
+def expansion(checked, entry):
     """Count authored call occurrences on the DAG, saturating without expansion."""
     fn = checked.host_entry(entry)
-    bodies = {name: tuple(nodes(f.body)) for name, f in checked.functions.items()}
     def copyable(kind):
         return isinstance(kind, (RecordType, OutcomeType)) or kind == 'Bool' or kind in checked.domains
     if (checked.library is not None or checked.externals or checked.resources or
@@ -24,24 +23,41 @@ def expansion_counts(checked, entry):
         name = pending.pop()
         if name not in reachable:
             reachable.add(name); pending.extend(checked.calls[name])
-    counts = {}
+    counts, sites = {}, {}
     for name in sorted(reachable, key=lambda n: checked.call_heights[n]):
         count = 1
-        for node in bodies[name]:
+        for node in nodes(checked.functions[name].body):
             if node.kind == 'call' and node.value in checked.functions:
+                sites[node.value] = sites.get(node.value, 0) + 1
                 count = min(LIMIT + 1, count + counts[node.value])
         counts[name] = count
-    return counts
+    return counts, sites
+
+
+def expansion_counts(checked, entry):
+    return expansion(checked, entry)[0]
 
 
 def emit_auto(checked, entry, *, export_name=None):
     from .lowering import Emitter
     from .shared import emit_shared
-    counts = expansion_counts(checked, entry)
+    counts, sites = expansion(checked, entry)
+    def shared():
+        # Folding a singly used helper changes no other caller's frame.
+        # If the fused frame hits a profile limit the complete shared plan
+        # remains available with its original diagnostics.
+        inline = {n for n, uses in sites.items() if uses == 1 and counts[n] == 1}
+        if inline:
+            try:
+                return emit_shared(checked, entry, export_name=export_name, inline=inline)
+            except Diagnostic as error:
+                if error.code != 'S_LIMIT':
+                    raise
+        return emit_shared(checked, entry, export_name=export_name)
     count = counts[entry]
     reason = 'within-budget'
     if count > LIMIT:
-        text, mapping = emit_shared(checked, entry, export_name=export_name)
+        text, mapping = shared()
         selected, reason = 'shared', 'expansion-limit'
     else:
         try:
@@ -51,7 +67,7 @@ def emit_auto(checked, entry, *, export_name=None):
             if inline_error.code != 'S_LIMIT' or inline_error.message not in EMISSION_LIMITS:
                 raise
             try:
-                text, mapping = emit_shared(checked, entry, export_name=export_name)
+                text, mapping = shared()
             except Diagnostic as shared_error:
                 if shared_error.code != 'S_LIMIT':
                     raise
