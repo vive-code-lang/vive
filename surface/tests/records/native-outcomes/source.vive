@@ -1,0 +1,37 @@
+module native_compound_packet;
+pub domain S = -9..9;
+pub domain Negative = -9..-2;
+pub domain U = 0..18446744073709551615;
+pub domain Code = 0..3;
+pub domain Mode = 0..2;
+pub record Payload { value:Negative; raw:U; ready:Bool; }
+pub sum Report { Empty, Have(Payload), Mixed(Code,Payload,Bool) }
+
+copy_payload(value:S,raw:U,ready:Bool) -> Payload {
+  built := Payload(Negative(value),raw,ready);
+  saved := built;
+  built = Payload(Negative(-2),0,false);
+  return Payload(saved.value,saved.raw,saved.ready);
+}
+private_result(value:S,raw:U,ready:Bool,ok:Bool) -> Result[Payload,Code] {
+  if ok { return Ok(copy_payload(value,raw,ready)); }
+  return Err(0);
+}
+pub produce_result(value:S,raw:U,ready:Bool,ok:Bool) -> Result[Payload,Code] {
+  item := private_result(value,raw,ready,ok);
+  saved := item;
+  item = Err(0);
+  return saved;
+}
+pub produce_reverse(value:S,raw:U,ready:Bool,ok:Bool) -> Result[Code,Payload] {
+  if ok { return Ok(0); }
+  return Err(copy_payload(value,raw,ready));
+}
+pub produce_named(value:S,raw:U,ready:Bool,mode:Mode) -> Report {
+  if mode == 0 { return Empty(); }
+  if mode == 1 { return Have(copy_payload(value,raw,ready)); }
+  return Mixed(3,copy_payload(value,raw,ready),true);
+}
+
+// Source-only boundary actor: this packet does not promote compound inputs.
+pub input_boundary(value:Result[Payload,Code]) -> Code { return 0; }
