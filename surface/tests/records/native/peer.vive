@@ -1,0 +1,3 @@
+module peer;
+import shapes as sh;
+pub record Pair { left:sh.Count; ready:Bool; }

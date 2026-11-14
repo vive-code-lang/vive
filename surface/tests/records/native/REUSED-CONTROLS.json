@@ -1,0 +1,55 @@
+{
+  "format": "native-plain-record-reused-controls-1",
+  "revision": "573e169d997b958024bb41aa2b0869f7f56c4f91",
+  "scalar_api_control": {
+    "source": "surface/tests/records/public/source.vive",
+    "entry": "run",
+    "basis": "surface/tests/component/test_public_records.py::scalar_api",
+    "expected_api": {
+      "profile": "scalar-0",
+      "module": "application",
+      "domains": {
+        "shapes.Wide": [
+          0,
+          63
+        ]
+      },
+      "functions": {
+        "run": {
+          "parameters": [
+            [
+              "n",
+              "shapes.Wide"
+            ],
+            [
+              "flag",
+              "Bool"
+            ]
+          ],
+          "result": "shapes.Wide"
+        }
+      },
+      "fingerprint": "7447758d11dd5e806ad4dd054796653dfeed2220b271cf794c48d9b2744ec920"
+    },
+    "byte_requirement": "Preserve existing selected scalar API JSON bytes/fingerprint and absence of body-only records/native record mapping; compare actual pre/post bytes in Root integration.",
+    "behavior_source": "surface/tests/records/public/CASES.json#behaviors",
+    "histories": 5,
+    "classification": "Explicit reuse only, not five new record-native numerical histories"
+  },
+  "native_scalar_bytes_controls": {
+    "contract": "surface/tests/build/library/CONTRACT.md",
+    "cases": "surface/tests/build/library/CASES.json",
+    "sources_and_callers": [
+      "scalar.vive/scalar.c",
+      "boolean.vive/boolean.c",
+      "bytes.vive/bytes.c",
+      "words.vive/words.c",
+      "outcome.vive/outcome.c"
+    ],
+    "directory": "surface/tests/build/library",
+    "requirement": "Keep exact old scalar/Bool/readonly-byte/word/scalar-outcome callable values, guards and generated-header consumers; no numerical changes or new record/view mixing granted.",
+    "classification": "Historical control replay remains explicitly reused, separate from17 new record-native cases."
+  },
+  "sources_not_modified": true,
+  "target_execution": false
+}

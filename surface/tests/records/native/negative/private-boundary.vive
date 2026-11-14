@@ -1,0 +1,4 @@
+module private_boundary;
+pub domain Count=0..17;
+record Hidden { left:Count; ready:Bool; }
+pub run(value:Hidden) -> Count { return value.left; }

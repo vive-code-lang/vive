@@ -1,0 +1,4 @@
+module private_selection;
+import shapes as sh;
+hidden(value:sh.Pair) -> sh.Pair { return value; }
+pub run(n:sh.Count) -> sh.Count { return n; }

@@ -1,0 +1,3 @@
+module empty_record;
+pub record Empty { }
+pub run() -> Bool { return true; }

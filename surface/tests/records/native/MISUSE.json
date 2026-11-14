@@ -1,0 +1,101 @@
+{
+  "format": "native-plain-record-refusals-1",
+  "status": "prospective-source-and-caller-intent-no-execution",
+  "sources": [
+    {
+      "id": "private-boundary",
+      "source": "negative/private-boundary.vive",
+      "entry": "run",
+      "expected": "S_VISIBILITY",
+      "reason": "Native flattening must not expose a private logical record in a public Source signature."
+    },
+    {
+      "id": "foreign-equal-layout-nominal",
+      "source": "negative/foreign-nominal.vive",
+      "package": {
+        "source.vive": "negative/foreign-nominal.vive",
+        "shapes.vive": "shapes.vive",
+        "peer.vive": "peer.vive"
+      },
+      "entry": "run",
+      "expected": "S_TYPE",
+      "reason": "peer.Pair and shapes.Pair have equal scalar field types/order but remain distinct public nominal records."
+    },
+    {
+      "id": "private-helper-selection",
+      "source": "negative/private-selection.vive",
+      "package": {
+        "source.vive": "negative/private-selection.vive",
+        "shapes.vive": "shapes.vive"
+      },
+      "entry": "hidden",
+      "expected": "S_ENTRY",
+      "reason": "A plain public record type does not make a private Source function an exportable public entry."
+    },
+    {
+      "id": "empty-record",
+      "source": "negative/empty-record.vive",
+      "entry": "run",
+      "expected": "S_UNSUPPORTED",
+      "reason": "The existing parser rejects empty scalar products; no zero-leaf record admission is selected."
+    },
+    {
+      "id": "standalone-record-json",
+      "source": "source.vive",
+      "entry": "flip",
+      "route": "ordinary standalone emit-core/run/build input observation",
+      "expected": "refuse; proposed S_UNSUPPORTED aligned with existing scalar-only standalone outcome boundary",
+      "reason": "Public native callable record support does not define JSON application records, flattened standalone inputs or a standalone record decoder."
+    }
+  ],
+  "deferred_existing_boundary": {
+    "revision": "573e169d997b958024bb41aa2b0869f7f56c4f91",
+    "source": "surface/tests/records/outcomes/errors/failures.vive",
+    "entry": "make_wide",
+    "expected": "S_ENTRY for callable native export of Result[Four,Fault]",
+    "reason": "Public plain record boundaries do not admit record-bearing outcomes; preserve the existing Source-only record-outcome fixture and receipts."
+  },
+  "pointer_caller_misuse": [
+    {
+      "id": "null-second-result",
+      "entry": "project",
+      "flat_inputs": [
+        2,
+        1,
+        13,
+        0,
+        99
+      ],
+      "outputs": [
+        "allocated word initialized987654321",
+        "null"
+      ],
+      "expected": {
+        "ok": false,
+        "surviving_word": 987654321
+      },
+      "reason": "Existing Core host pointer validation rejects a missing result place without publishing the first result."
+    },
+    {
+      "id": "overlapping-result-places",
+      "entry": "project",
+      "flat_inputs": [
+        2,
+        1,
+        13,
+        0,
+        99
+      ],
+      "outputs": [
+        "same allocated word initialized987654321",
+        "same allocated word"
+      ],
+      "expected": {
+        "ok": false,
+        "shared_word": 987654321
+      },
+      "reason": "Existing output-place separation rejects the aliased two-leaf destinations; no partial publication."
+    }
+  ],
+  "consumer_rule": "Actual Core-generated value-root header; bare word-pointer route uses reviewed authored test-only prototypes force-checked against emitted C when Core emits no header. No C application-record structs or inferred padding; no pointer-misuse claim for by-value carriers."
+}

@@ -1,0 +1,4 @@
+module wrong_nominal;
+import shapes as sh;
+import peer as p;
+pub run(value:sh.Pair) -> p.Pair { return value; }

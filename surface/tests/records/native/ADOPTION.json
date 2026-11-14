@@ -1,0 +1,44 @@
+{
+  "format": "native-plain-record-historical-adoption-1",
+  "status": "prospective-before-native-record-admission",
+  "original_revision": "573e169d997b958024bb41aa2b0869f7f56c4f91",
+  "adoptions": [
+    {
+      "id": "old-public-plain-record-helper-entries",
+      "original_manifest": "surface/tests/records/public/CASES.json",
+      "original_row": {
+        "module": "shapes.vive",
+        "functions": [
+          "make",
+          "copy",
+          "wrap",
+          "unwrap"
+        ],
+        "code": "S_ENTRY",
+        "reason": "record inputs/results remain Source-only; existing scalar caller ABI is unchanged"
+      },
+      "source_path": "surface/tests/records/public/shapes.vive",
+      "original_source": "module shapes;\npub domain Wide = 0..63;\npub domain Count = 0..17;\npub record Pair { left:Count; ready:Bool; }\npub record Bundle { item:Pair; bonus:Count; }\nrecord Hidden { value:Count; }\n\npub make(n:Wide,flag:Bool)->Pair { return Pair(Count(n),flag); }\npub copy(value:Pair)->Pair {\n    saved := value;\n    value = Pair(0,false);\n    return saved;\n}\npub wrap(value:Pair)->Bundle { return Bundle(value,1); }\npub unwrap(value:Bundle)->Pair { return value.item; }\nhidden(value:Pair)->Pair { return value; }\n",
+      "old": "make/copy/wrap/unwrap refuse S_ENTRY in inline and shared callable emitters; selected logical APIs carry surface_only:true",
+      "future": "Those same public plain-record callable selections deliberately admit; Root freezes deliberate native mapping/API metadata changes. This does not admit standalone JSON execution.",
+      "preserve": "Original CASES, Source, Source-only receipts and old qualification descriptions remain unchanged; overlay this explicit adoption in new checks.",
+      "limits": "Source/admission adoption only, no added numerical runtime cohort or reinterpretation of historical success"
+    },
+    {
+      "id": "old-build-lib-public-record-refusal",
+      "original_harness": "surface/tests/build/library/check.py",
+      "original_recipe": "('public-record', records, 'make', [], 2)",
+      "source_path": "surface/tests/records/public/shapes.vive",
+      "entry": "make",
+      "old": "build-lib rejects with exit2 and publishes no bundle",
+      "future": "Pure callable plain-record build-lib may admit using existing Core generated value-root transport/header; preserve historical receipt as historical",
+      "limits": "No owner/provider/host/record-outcome or standalone admission follows"
+    }
+  ],
+  "not_adopted": [
+    "Private record public-signature visibility refusals, including old N06-public-record-input, remain refused.",
+    "Private function selection remains S_ENTRY.",
+    "Record-bearing Result/named outcomes remain Source-only/native S_ENTRY.",
+    "Old scalar API schemas and fingerprints remain unchanged."
+  ]
+}
