@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.168 / contract 179.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.169 / contract 180.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 The [captured-root ordering composition](../../surface/tests/host-ordering/captured/README.md) additionally replays those
@@ -299,7 +299,8 @@ slice. Existing xor/and/add/sub/unsigned comparisons suffice for sign-biased
 ordering, checked overflow and cross-sign conversion guards; negative values
 travel modulo2^64. No Core instruction, C signed ABI, source lock or trust grant
 changes. Surface CLI decoding is separate from raw Core observation JSON. S-NUMERIC-006/007 separately add multiplication and division/remainder; signed
-compound profiles remain excluded; S-NUMERIC-008/009 add signed bitwise and shifts. The
+S-NUMERIC-010 separately admits plain copyable record leaves; other compound
+profiles remain excluded. S-NUMERIC-008/009 add signed bitwise and shifts. The
 [twenty-case packet](../../surface/tests/numeric/signed/CONTRACT.md) precedes
 implementation; separate refusal forecasts and legacy diagnostic adoption stay
 explicit. The fixed `fdb4f5184` qualification passes20 CLI/40 Reference/80 pointer
@@ -363,8 +364,21 @@ BEFORE Core's modulo-count operations; negative signed counts and count64 still
 fail for zero data. Existing unsigned data paths remain logical and byte-identical
 on retained emitter controls. No Core operation/source/ABI/lock/trust change.
 The [fourteen-case packet](../../surface/tests/numeric/signed/shifts/CONTRACT.md)
-precedes production; Source/Core/CLI checks pass, full native qualification pending.
+precedes production; fixed `540de79c5` passes 14 CLI/28 Reference/56 pointer/56
+value observations, with refusal/rounding-fault controls separate. Runner/supervisor
+exit 0 and 161 compiled imports unchanged; prebuilt provenance remains unknown.
 Arithmetic-right floor differs from the selected signed division truncation.
+
+Surface S-NUMERIC-010 composes signed numeric leaves with existing copyable
+records. Existing per-leaf guards, recursive snapshots and declaration-order
+word-leaf formals suffice; neither Core source nor its ABI changes. Signed and
+unsigned siblings retain distinct Source contracts over the same uint64 carrier.
+The [twelve-case packet](../../surface/tests/numeric/signed/records/CONTRACT.md)
+precedes admission; four independent boundary forecasts were authored during
+implementation before target refusal execution. Source and 16 Core admissions
+pass; native qualification remains pending. Existing generated value-root failure
+zeroing and pointer publication remain separate. No application C struct layout,
+source-lock refresh, new trust grant or signed resource/outcome profile follows.
 
 Surface S-NUMERIC-004 uses existing shl/shr after checking count<64, with
 independently typed count operands. Left shifts additionally check actual data

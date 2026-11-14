@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.168 / contract 179.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.169 / contract 180.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 The [captured-root ordering composition](../tests/host-ordering/captured/README.md) additionally replays those
@@ -315,7 +315,8 @@ unsigned and unsigned-at-least2^63-to-signed conversion, then check the target
 interval. Representation equality alone never authorizes reinterpretation.
 
 If any negative-bearing domain is declared, the initial whole graph MUST remain
-pure scalar: records, outcomes, resources, providers/prototypes, host/view inputs
+pure scalar or plain copyable records under S-NUMERIC-010: outcomes, resources,
+providers/prototypes, host/view inputs
 and count iteration refuse S_UNSUPPORTED, even for unused signed declarations.
 S-NUMERIC-006 separately adds checked signed multiplication. S-NUMERIC-007/008 separately add checked signed division/remainder and bitwise
 operations; S-NUMERIC-009 separately adds checked signed shifts. Unsigned-only graphs keep their existing capabilities and
@@ -471,9 +472,46 @@ implementation. [Core semantic review](../tests/numeric/signed/shifts/CONTRACT.m
 requires the Source guard before Core's modulo-count operations.41 focused tests
 normal/-O,20 Core admissions and14 CLI development observations pass. Fourteen
 unsigned shift emissions match the pinned old emitter on the same current checked
-graphs; this is not an old checker/native rerun. Full native qualification pending.
+graphs; this is not an old checker/native rerun. Fixed `540de79c5` qualification
+passes 14 CLI/28 Reference/56 pointer/56 value observations, with two static count
+refusals and the admitted wrong-rounding fault separate. All 133 expected statuses
+match; runner/supervisor exit 0, 161 imports unchanged.
+[Receipt](../tests/numeric/signed/shifts/QUALIFICATION.json).
 The prior deferred-shift refusal has an explicit Source-only
 [adoption](../tests/numeric/signed/shifts/ADOPTION.json), retaining original bytes.
+
+<a id="s-numeric-010"></a>
+**S-NUMERIC-010 - Signed leaves in copyable records.** The bounded signed Source
+profile MAY contain the existing plain copyable scalar-leaf and nested records.
+Each leaf retains its nominal numeric domain or Bool contract. Negative-bearing
+leaves use S-NUMERIC-005 through 009; their unsigned siblings retain the full
+unsigned range. Record identity remains nominal even when leaf layouts match.
+
+Construction, input admission, helper arguments, arithmetic intermediates and
+result publication MUST retain every leaf's domain guard. Copies and whole-value
+assignment preserve independent snapshots. Nested leaves follow recursive field
+declaration order, with no record tag. Private monomorphic inference may determine
+an exact record argument as in existing S-RECORD-001; no structural conversion or
+polymorphism is introduced.
+
+Callable plain-record entries use S-RECORD-006's existing factored word-leaf plan.
+Negative leaves travel modulo 2^64 through uint64 formals. The API retains exact
+signed endpoints and each logical field type; physical words do not replace that
+contract. This adds no C application-record struct or signed C ABI. Failed pointer
+calls publish no result words; generated value-root failure fields are zero.
+Standalone record JSON, signed outcomes, resources, providers, host/view roots
+and count iteration remain excluded. Opt-in auto call planning still excludes
+records; explicit inline/shared modes remain available.
+
+[Twelve independent histories](../tests/numeric/signed/records/CASES.json) and
+[contract](../tests/numeric/signed/records/CONTRACT.md) were frozen at `beab91a89`
+before admission. Four [boundary forecasts](../tests/numeric/signed/records/NEGATIVES.json)
+were independently written during implementation, before target refusal execution.
+The [adoption record](../tests/numeric/signed/records/ADOPTION.json) preserves an
+earlier resource-provider refusal diagnosis and the historical Source-only record
+promotion. Focused Source checks and 16 actual Core admissions pass; full native
+qualification is pending. Existing Core operations, ABI, source lock and trust
+boundary remain unchanged; no native theorem or cost improvement is asserted.
 
 <a id="s-tool-001"></a>
 **S-TOOL-001 - Exact integer data in public Surface tool JSON.** Encode JSON

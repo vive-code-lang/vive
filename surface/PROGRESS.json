@@ -2,7 +2,7 @@
   "schema_version": 2,
   "layer": "Surface",
   "owner": "Shahzad team",
-  "phase": "s2-signed-shifts",
+  "phase": "s2-signed-record-leaves",
   "implementation_status": "scalar-0-development-subset",
   "implemented_surface_features": [
     "bounded nonnegative nominal domains and Bool",
@@ -89,7 +89,7 @@
   "research_map": "surface/RESEARCH.md",
   "reviewed_core_revision": "48ee9ea173ce7321427f14081b182f074b37d02d",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Qualify four ordinary opaque acquisitions with independent Core model and real-file observer, preserving stricter one-owner profiles.",
+  "next_milestone": "Qualify signed copyable records through existing checked Core and native word-leaf interfaces",
   "milestones": [
     {
       "id": "S0",
@@ -246,8 +246,8 @@
     "new_evidence_scope": "Finite standalone and callable scalar reference/native conformance; no new theorem, agent-token or deployment-win claim"
   },
   "specifications": {
-    "edition": "0.1-draft.168",
-    "contract_revision": 179,
+    "edition": "0.1-draft.169",
+    "contract_revision": 180,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
@@ -3210,6 +3210,15 @@
         "retention": "docs/research/results/signed-shifts-linux.json:141 members; verified restore/saved inspection exit0"
       },
       "retention_revision": "48f37e062"
+    },
+    "signed_record_leaves": {
+      "issue": 418,
+      "freeze": "beab91a89",
+      "boundary_freeze": "4be2a7859",
+      "status": "Implemented admission;31 Source methods normal/-O and16Core admissions pass; native pending",
+      "guide": "surface/tests/numeric/signed/records/CONTRACT.md",
+      "baseline": "/tmp/vive-signed-record-baseline-418.json:S_UNSUPPORTED",
+      "limits": "Other signed compound profiles and auto records excluded; no Core ABI/source-lock/default change"
     }
   },
   "history": {

@@ -1,5 +1,21 @@
 # Specification changes
 
+## Draft169, contract180 — signed leaves in copyable records
+
+S-NUMERIC-010 admits existing scalar-leaf/nested copyable records in the signed
+Source graph. Existing leaf guards, snapshots, field order and word-leaves-v1
+transport are reused; unsigned siblings retain their unsigned interpretation.
+Twelve histories beab91a89 precede admission. Four independent boundaries4be2a7859
+were written during implementation before target refusal execution; the early
+resource-provider diagnosis is explicitly adopted without rewriting its forecast.
+31 focused Source methods normal/-O and16 Core admissions pass; native pending.
+Both specs review unchanged Core operations/ABI/source lock/trust. No standalone
+record JSON, signed outcome/resource/host/count profile or cost claim is added.
+
+The prior signed-shift gate now passes at540de79c5 and retains141 release members;
+14 CLI/28 Reference/56 pointer/56 value,133 expected statuses,runner/supervisor0.
+
+
 ## Draft168, contract179 — checked signed shifts
 
 S-NUMERIC-009 admits arithmetic >> (floor) and checked << using existing sar64/

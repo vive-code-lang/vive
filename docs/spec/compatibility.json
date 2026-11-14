@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.168",
+  "edition": "0.1-draft.169",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 179,
+  "contract_revision": 180,
   "core_reviewed_commit": "48ee9ea173ce7321427f14081b182f074b37d02d",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -6157,10 +6157,24 @@
       "refusals": "surface/tests/numeric/signed/shifts/NEGATIVES.json",
       "adoption": "surface/tests/numeric/signed/shifts/ADOPTION.json",
       "freeze": "d15d9f39c",
-      "status": "41focusednormal/-O,20Core and14CLI development observations pass;14unsigned shift emitter controls exact; nativegatepending",
+      "status": "Full540de79c5 passed:14 CLI/28 Reference/56 pointer/56 value,2Source refusals and wrong-rounding fault separate;133 expected statuses,runner/supervisor0,161 imports unchanged;141-member retention verified.",
       "scope": "Pure signed arithmetic>>floor/checked<<SARrecovery; independent count0..63 beforeCoreop evenzero/negativeIcount; unsigneddata stayslogical.",
       "companion_review": "Existing Core sar/shl/shr/eq/guards anduint64ABI/source/reviewlock/trust unchanged",
       "limits": "No~count64 exception/compoundprofile/default/native theorem/performance/token gain"
+    },
+    "signed_record_leaves": {
+      "rule": "S-NUMERIC-010 / S-RECORD-006",
+      "contract": "surface/tests/numeric/signed/records/CONTRACT.md",
+      "cases": "surface/tests/numeric/signed/records/CASES.json",
+      "refusals": "surface/tests/numeric/signed/records/NEGATIVES.json",
+      "adoption": "surface/tests/numeric/signed/records/ADOPTION.json",
+      "freeze": "beab91a89",
+      "boundary_freeze": "4be2a7859",
+      "chronology": "12 original histories before production; four independent boundary forecasts during implementation before target refusal execution",
+      "status": "31 focused Source methods normal/-O and16 actual Core admissions pass; full runtime pending",
+      "scope": "Plain copyable signed/unsigned/Bool and nested records, exact nominal guards/snapshots and existing word-leaves-v1 transport",
+      "companion_review": "Existing Core word guards, checked frames and uint64 value/pointer ABI; source/review lock/trust unchanged",
+      "limits": "No standalone record JSON, signed outcomes/resources/providers/host/views/counts/auto records, application C struct layout, native theorem or cost claim"
     }
   }
 }

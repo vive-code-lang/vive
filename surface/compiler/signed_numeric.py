@@ -1,5 +1,5 @@
 """Bounded signed mathematical values over the existing unsigned word carrier."""
-from .model import Token, fail
+from .model import RecordType, Token, fail
 
 SIGN = 1 << 63
 MIN = -SIGN
@@ -20,12 +20,15 @@ def validate(checked):
     from .pattern_bindings import nodes
     active = any(low < 0 for low, _ in checked.domains.values())
     if active:
+        def copyable(kind):
+            # Record preparation has already resolved and validated every leaf.
+            return isinstance(kind, RecordType) or kind == 'Bool' or kind in checked.domains
         token = next((f.token for f in checked.functions.values()), Token('', 1, 1))
-        if (checked.library is not None or checked.records or checked.sums or checked.resources or
+        if (checked.library is not None or checked.sums or checked.resources or
                 checked.host_schemas or any(f.body is None or
-                any(k.root().name != 'Bool' and k.root().name not in checked.domains for k in f.parameter_types) or
-                f.result != 'Bool' and f.result not in checked.domains for f in checked.functions.values())):
-            fail('S_UNSUPPORTED', 'signed domains currently require a pure scalar Source graph', token)
+                any(not copyable(k.root().name) for k in f.parameter_types) or
+                not copyable(f.result) for f in checked.functions.values())):
+            fail('S_UNSUPPORTED', 'signed domains require a pure scalar/record Source graph', token)
         for f in checked.functions.values():
             if any(n.kind == 'for' for n in nodes(f.body)):
                 fail('S_UNSUPPORTED', 'signed-domain graphs exclude count iteration', f.token)

@@ -49,10 +49,11 @@ class SignedDomains(unittest.TestCase):
     def test_independent_boundary_refusals(self):
         controls = json.loads((HERE / 'NEGATIVES.json').read_text())
         for row in controls['static_refusals']:
-            if row['id'] in ('signed-multiplication-deferred', 'signed-division-deferred', 'signed-shift-deferred'):
-                # #413/#415/#417 explicitly adopt old Source-only refusals; frozen packet stays unchanged.
+            if row['id'] in ('signed-multiplication-deferred', 'signed-division-deferred', 'signed-shift-deferred', 'unused-signed-declaration-with-record-mix'):
+                # #413/#415/#417/#418 explicitly adopt Source-only refusals; frozen packet stays unchanged.
                 checked = Checked(row['source'])
-                self.assertEqual(checked.api('run')['functions']['run']['result'], 'S')
+                self.assertEqual(checked.api('run')['functions']['run']['result'],
+                                 'U' if row['id'] == 'unused-signed-declaration-with-record-mix' else 'S')
                 continue
             with self.subTest(case=row['id']), self.assertRaises(Diagnostic) as caught:
                 Checked(row['source'])

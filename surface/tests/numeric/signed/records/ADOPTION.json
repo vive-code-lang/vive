@@ -1,0 +1,20 @@
+{
+  "classification": "Explicit Source-only adoption; original historical packet and runtime histories unchanged",
+  "original_freeze": "daa8bcbf7",
+  "original_row": {
+    "id": "unused-signed-declaration-with-record-mix",
+    "source": "module signed_record_mix; domain S=-1..1; domain U=0..10; record Cell{value:U;} pub run(x:U)->U{return x;}",
+    "expected_code": "S_UNSUPPORTED",
+    "reason": "Whole-program signed-bearing eligibility applies even though signed S and record Cell are unused; the initial graph must remain pure scalar without records."
+  },
+  "current": "Admit scalar-leaf copyable records under S-NUMERIC-010; original12 histories frozen beab91a89; four separate boundaries4be2a7859 independently written during implementation before target refusal execution",
+  "limits": "Historical unused declaration admission adds no numerical/native history or permission for outcomes/resources/hosts/views/providers/count iteration",
+  "boundary_diagnostic_adoption": {
+    "freeze": "4be2a7859",
+    "id": "signed-resource-still-excluded",
+    "forecast": "S_UNSUPPORTED",
+    "actual": "S_LIBRARY",
+    "meaning": "The ordinary resource-without-Core-provider requirement rejects earlier than signed graph validation. This actor proves only that earlier admission refusal; it does not separately exercise the signed resource fence. Original prospective packet unchanged."
+  },
+  "first_source_failure": "/tmp/vive-signed-record-source-first-418.log: 31 methods fail with one wrong private helper key and one independently forecast diagnostic mismatch; no runtime histories executed"
+}
