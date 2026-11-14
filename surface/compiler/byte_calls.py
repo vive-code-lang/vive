@@ -99,6 +99,8 @@ def window_bounds(checked, node, scopes, *, noun='byte'):
     ordinary = []
     for bound in (first, last):
         if checked.source_profile is SourceProfile.READONLY_BYTES and bound.kind == 'int':
+            if bound.value < 0:
+                fail('S_UNSUPPORTED', 'negative literal positions and byte data are outside this adapter', bound.token)
             if bound.value > MAX_POSITION:
                 fail('S_CONSTANT', f'literal {noun} position must be within 0..{MAX_POSITION}', bound.token)
             # Contextual operands do not infer a stored/default numeric domain.

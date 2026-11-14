@@ -27,6 +27,8 @@ def conversion(checked, node, scopes, depth):
         operation = family + '_load'
         index = projection.children[1]
         if index.kind == 'int':
+            if index.value < 0:
+                fail('S_UNSUPPORTED', 'negative literal positions and byte data are outside this adapter', index.token)
             if index.value > MAX_NUMERIC:
                 fail('S_CONSTANT', f'{noun} position literal exceeds unsigned word transport', index.token)
             index.kind = family + '_position'
@@ -86,6 +88,8 @@ def check_store(checked, node, scopes):
     for operand, limit, noun in zip(node.children, (MAX_NUMERIC, 255),
                                     ('Bytes index', 'Bytes store value')):
         if operand.kind == 'int':
+            if operand.value < 0:
+                fail('S_UNSUPPORTED', 'negative literal positions and byte data are outside this adapter', operand.token)
             if operand.value > limit:
                 fail('S_CONSTANT', f'{noun} literal must be within 0..{limit}', operand.token)
             # Physical operand context is not a Source nominal/default domain.

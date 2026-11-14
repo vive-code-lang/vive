@@ -165,6 +165,8 @@ def validate_indices(checked, descriptor, scopes):
     from .byte_calls import MAX_POSITION
     for index, index_depth in descriptor[3]:
         if index.kind in ('int', 'host_position'):
+            if index.value < 0:
+                fail('S_UNSUPPORTED', 'negative literal positions and byte data are outside this adapter', index.token)
             if index.value > MAX_POSITION:
                 fail('S_CONSTANT', f'literal host position must be within 0..{MAX_POSITION}', index.token)
             index.kind = 'host_position'

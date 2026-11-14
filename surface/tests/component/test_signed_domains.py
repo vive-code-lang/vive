@@ -59,6 +59,19 @@ class SignedDomains(unittest.TestCase):
                 Emitter(checked).program(row['entry'], values)
             self.assertEqual(caught.exception.code, row['expected']['code'])
 
+    def test_informed_negative_byte_store_literals_remain_refused(self):
+        import tempfile
+        from surface.compiler.modules import load
+        from surface.compiler.profiles import SourceProfile
+        prefix = 'module t; domain Byte=0..255; pub run(edit input:Bytes)->Byte{'
+        for statement in ('input[-1]=0;', 'input[0]=-1;'):
+            with self.subTest(statement=statement), tempfile.TemporaryDirectory() as directory:
+                source = Path(directory) / 'source.vive'
+                source.write_text(prefix + statement + 'return 0;}')
+                with self.assertRaises(Diagnostic) as caught:
+                    load(source, source_profile=SourceProfile.READONLY_BYTES)
+                self.assertEqual(caught.exception.code, 'S_UNSUPPORTED')
+
     def test_unsigned_only_api_and_emission_stay_exact(self):
         # The existing unsigned suite retains its independent expected API.
         directory = HERE.parent / 'full-word'
