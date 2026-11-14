@@ -6,6 +6,7 @@ guarantees and proposed work. The implementation plans remain with their layers.
 
 | Study | Scope and state |
 | --- | --- |
+| [Native library layout](native-library-layout.md) | Same-object linker size controls: 14,736 to 5,832 bytes in one word worker; mapping policy differs, no default/performance/deployment claim |
 | [Core compiler design review](core-compiler-design-review.md) | Checked loop semantics, typed lowering plans, SSA fact ownership and the Core/LLVM boundary, informed by the measured byte-fold change. |
 | [Embedded build inputs](embedded-build-inputs/README.md) | Six isolated warm/cold/fix controls reproduce missing include invalidation; focused Core fix owned by Jeff, no existing-artifact staleness or speed claim |
 | [Qualification dependencies](qualification-footprints.md) | Proposed command-specific installation/provider profiles and causal invalidation controls; existing exact-tree policy remains unchanged |
