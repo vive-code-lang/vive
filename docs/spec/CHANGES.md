@@ -1,5 +1,21 @@
 # Specification changes
 
+## Draft172, contract183 — opt-in planning for pure copyable graphs
+
+S-BUILD-007 broadens only auto eligibility to already admitted record/outcome/count
+Source graphs. The occurrence algorithm,129saturation, budget-only fallback,
+metadata and explicit/default modes stay. Constructors/casts/matches are not
+procedure callees and runtime looptrips do not multiply static call occurrences.
+Six control rows99b04e109 precede admission:two newrecordSources reuse418oracle,
+four unchanged outcome/count rows retain origins.24focusednormal/-O, six exact
+chosenCore/map comparisons and12 Core admissions pass; compact runtime pending.
+Both specs review unchanged Core source/ABI/lock/trust; no new native authority,
+default, speed/size/optimum or whole-agent gain. Prior414+789metadata loss stays.
+
+Prior420 passes at8c8fa6fc1 and retains110members:8CLI16Ref32ptr32value,96expected
+statusesrunner/supervisor0,161imports unchanged; staticcontrols/fault separate.
+
+
 ## Draft171, contract182 — signed scalar count loops
 
 S-NUMERIC-012 admits pure signed scalar data in existing count loops. Endpoint

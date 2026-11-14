@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.171 / contract 182.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.172 / contract 183.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 The [captured-root ordering composition](../tests/host-ordering/captured/README.md) additionally replays those
@@ -502,8 +502,8 @@ contract. This adds no C application-record struct or signed C ABI. Failed point
 calls publish no result words; generated value-root failure fields are zero.
 Standalone record JSON, resources, providers, host/view roots
 and count iteration with records remain excluded. S-NUMERIC-011 separately admits
-copyable outcomes; S-NUMERIC-012 separately admits scalar count loops. Opt-in auto call planning still excludes
-records; explicit inline/shared modes remain available.
+copyable outcomes; S-NUMERIC-012 separately admits scalar count loops. Opt-in auto
+planning for these already admitted graphs requires S-BUILD-007.
 
 [Twelve independent histories](../tests/numeric/signed/records/CASES.json) and
 [contract](../tests/numeric/signed/records/CONTRACT.md) were frozen at `beab91a89`
@@ -538,8 +538,8 @@ unsigned mathematical values. Existing arithmetic intermediate guards remain.
 Use the existing tag/payload word transport and generated native value headers.
 A private record-bearing outcome may flow through Source helpers and a scalar
 wrapper; it remains excluded from the native outcome boundary with S_ENTRY.
-Signed resource/provider/host/view profiles, outcome/count mixtures and auto-call outcome graphs
-remain excluded. No standalone outcome JSON protocol, application C layout,
+Signed resource/provider/host/view profiles and outcome/count mixtures remain
+excluded. S-BUILD-007 separately admits opt-in auto for existing outcome graphs. No standalone outcome JSON protocol, application C layout,
 new ABI/default or general linearity policy is introduced.
 
 [Ten independent output/wrapper histories](../tests/numeric/signed/outcomes/CASES.json)
@@ -575,8 +575,8 @@ This initial signed/count graph MUST contain only scalar numeric/Bool values.
 Records, named outcomes and RecordType/OutcomeType signatures anywhere in such a
 graph remain excluded, including unused declarations. Other signed resource,
 provider, host/view and private-operation exclusions remain. Unsigned-only graphs
-keep their existing broader count profiles. Auto-call count graphs remain outside
-S-BUILD-006's initial eligibility; explicit inline/shared routes remain available.
+keep their existing broader count profiles. Opt-in auto for these already checked
+graphs requires S-BUILD-007; explicit inline/shared routes remain available.
 
 [Eight independent finite histories](../tests/numeric/signed/counts/CASES.json)
 and [three static controls](../tests/numeric/signed/counts/NEGATIVES.json) were
@@ -584,8 +584,12 @@ frozen at `0d4b9c7df` before admission. The [contract](../tests/numeric/signed/c
 preserves the earlier signed-sum/count refusal and distinguishes inherited
 full-word endpoint evidence from this new Count0..4 cohort.35 focused methods
 pass normal/-O and 12 actual Core admissions pass. Full runtime qualification is
-pending. Core operations, source, ABI, review lock and native trust remain
-unchanged. No huge-loop execution, native loop theorem or cost gain is asserted.
+passes at `8c8fa6fc1`:8CLI/16Reference/32pointer/32value observations. Three
+Source controls and admitted accumulator-sign fault stay separate;96expected
+statuses,runner/supervisor0,161imports unchanged.
+[Receipt](../tests/numeric/signed/counts/QUALIFICATION.json). Core operations,
+source, ABI, review lock and native trust remain unchanged. No huge-loop execution,
+native loop theorem or cost gain is asserted.
 
 <a id="s-tool-001"></a>
 **S-TOOL-001 - Exact integer data in public Surface tool JSON.** Encode JSON
@@ -780,6 +784,7 @@ group native-library builds MAY select `--calls auto`. The default remains
 capabilities MUST remain unchanged. Auto initially requires a closed whole-program
 scalar Source graph: numeric/Bool signatures, no records, outcomes, resources,
 providers/foreign calls, host/view roots, private operation profiles or count syntax.
+S-BUILD-007 extends this initial eligibility to already checked copyable graphs.
 Unused excluded declarations still exclude the graph. Normal checking and
 inference MUST finish before selection; unsupported auto profiles refuse explicitly.
 
@@ -823,6 +828,42 @@ The [contract](../tests/build/call-planning/CONTRACT.md) distinguishes Jeff's pi
 compiler-scaling audit from separate development probes. Emitted line counts
 establish neither native speed/size nor token/whole-agent savings.
 
+
+<a id="s-build-007"></a>
+**S-BUILD-007 - Automatic planning for pure copyable graphs.** S-BUILD-006's opt-in
+planner MAY accept already checked scalar, plain-record and copyable-outcome
+signatures and ordinary count syntax. Complete normal checking, inference,
+visibility and profile admission first. Resources, Core libraries/providers,
+foreign prototypes, host/view roots and private operation profiles remain excluded
+throughout the graph, including unused declarations. The planner grants no native
+entry authority: record-bearing outcomes still reject S_ENTRY. Existing signed
+record/outcome count exclusions likewise remain authoritative.
+
+The occurrence algorithm, saturation threshold, budget-only fallback, source-map
+rules and metadata locations are unchanged. Count procedure calls in constructors'
+arguments normally, but do not count record/outcome constructors, casts or matches
+as procedure callees. A call authored once inside a loop contributes once to the
+static occurrence count, independently of runtime trips. Unreachable deep helpers
+must not change a shallow root's selection. Keep default/explicit modes and every
+selected API, generated header, guard, snapshot and outcome-publication rule.
+
+[Six selected control rows](../tests/build/auto-copyable/CASES.json),
+[independent occurrence plans](../tests/build/auto-copyable/SOURCES.json) and
+[contract](../tests/build/auto-copyable/CONTRACT.md) were frozen at `99b04e109`
+before admission. Two new record Source variants reuse the frozen418 numerical
+oracle; four unchanged outcome-input/output and count rows reuse their original
+histories. There are no new numerical oracles. Expected capped counts are
+2/129/3/1/2/1: shallow inline, deep shared before expansion, the others inline.
+24 focused methods pass normal/-O; six selected Core/map outputs exactly match
+existing chosen emitters and twelve actual Core admissions pass. The planned
+compact runtime matrix uses auto/strong-shared controls and existing generated
+value headers; it does not replay all prior pointer/O0/Os/history qualifications.
+[Adoption](../tests/build/auto-copyable/ADOPTION.json) preserves the original414
+exclusions. Full runtime qualification remains pending.
+
+No emitter, Core source, ABI, default or automatic budget is changed. Preserve the
+prior414 result that auto bundles added789 metadata bytes despite equal library
+sizes. This extension asserts no optimal strategy, speed/size or whole-agent gain.
 
 <a id="s-numeric-004"></a>
 **S-NUMERIC-004 - Checked nonnegative shifts.** Scalar-0 admits `<<` and `>>`.

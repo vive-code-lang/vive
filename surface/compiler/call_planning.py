@@ -1,5 +1,5 @@
 """Opt-in bounded call expansion; selection adds no type or ABI authority."""
-from .model import Diagnostic, fail
+from .model import Diagnostic, OutcomeType, RecordType, fail
 from .pattern_bindings import nodes
 
 LIMIT = 128
@@ -12,13 +12,13 @@ def expansion_counts(checked, entry):
     """Count authored call occurrences on the DAG, saturating without expansion."""
     fn = checked.host_entry(entry)
     bodies = {name: tuple(nodes(f.body)) for name, f in checked.functions.items()}
-    if (checked.library is not None or checked.externals or checked.resources or checked.records or
-            checked.sums or checked.host_schemas or hasattr(checked, 'operation_profile') or
-            any(f.body is None or any(k.root().name != 'Bool' and k.root().name not in checked.domains
-                for k in f.parameter_types) or f.result != 'Bool' and f.result not in checked.domains
-                for f in checked.functions.values()) or
-            any(n.kind == 'for' for body in bodies.values() for n in body)):
-        fail('S_UNSUPPORTED', 'automatic call planning requires a pure scalar Source graph without count iteration', fn.token)
+    def copyable(kind):
+        return isinstance(kind, (RecordType, OutcomeType)) or kind == 'Bool' or kind in checked.domains
+    if (checked.library is not None or checked.externals or checked.resources or
+            checked.host_schemas or hasattr(checked, 'operation_profile') or
+            any(f.body is None or any(not copyable(k.root().name) for k in f.parameter_types)
+                or not copyable(f.result) for f in checked.functions.values())):
+        fail('S_UNSUPPORTED', 'automatic call planning requires a pure copyable Source graph', fn.token)
     reachable, pending = set(), [entry]
     while pending:
         name = pending.pop()

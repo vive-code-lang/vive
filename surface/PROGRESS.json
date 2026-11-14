@@ -2,7 +2,7 @@
   "schema_version": 2,
   "layer": "Surface",
   "owner": "Shahzad team",
-  "phase": "s2-signed-scalar-counts",
+  "phase": "s2-auto-copyable-planning",
   "implementation_status": "scalar-0-development-subset",
   "implemented_surface_features": [
     "bounded nonnegative nominal domains and Bool",
@@ -89,7 +89,7 @@
   "research_map": "surface/RESEARCH.md",
   "reviewed_core_revision": "48ee9ea173ce7321427f14081b182f074b37d02d",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Qualify signed scalar count-loop composition without narrowing full-word endpoints",
+  "next_milestone": "Qualify compact opt-in auto-copyable controls against exact selected emitters and strong shared native bundles",
   "milestones": [
     {
       "id": "S0",
@@ -246,8 +246,8 @@
     "new_evidence_scope": "Finite standalone and callable scalar reference/native conformance; no new theorem, agent-token or deployment-win claim"
   },
   "specifications": {
-    "edition": "0.1-draft.171",
-    "contract_revision": 182,
+    "edition": "0.1-draft.172",
+    "contract_revision": 183,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
@@ -3351,6 +3351,15 @@
         "Core_build_provenance": "UNKNOWN: exact prebuilt executable hashes; no matching/fresh Core build attestation",
         "retention": "docs/research/results/signed-counts-linux.json:110members verified download/restore/savedinspection0"
       }
+    },
+    "automatic_copyable_planning": {
+      "issue": 421,
+      "freeze": "99b04e109",
+      "status": "Implemented eligibility;24focusednormal/-O6exactselectedemitters12Core admissions pass; runtimepending",
+      "guide": "surface/tests/build/auto-copyable/CONTRACT.md",
+      "baseline": "/tmp/vive-auto-copyable-baseline-421.json:S_UNSUPPORTED",
+      "scope": "Purecheckedcopyablegraphs only; currentplanner algorithm/API/ABI/default unchanged",
+      "limits": "6Source control rows/zero new numericaloracles; prior414+789metadata loss retained; no performance/whole-agentclaim"
     }
   },
   "history": {

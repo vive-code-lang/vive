@@ -1,0 +1,10 @@
+{
+  "classification": "Source-only promotion of initial auto414 profile exclusions; original packet and qualification unchanged",
+  "original_exclusions": "surface/tests/build/call-planning/EXCLUDED.json",
+  "original_qualification": "surface/tests/build/call-planning/QUALIFICATION.json",
+  "original_actors": "surface/tests/component/test_call_planning.py:test_auto_refuses_unused_records_views_outcomes_and_count_syntax at43b2ed345",
+  "current": "Admit already-checked pure copyable records/outcomes/count graphs for opt-in auto selection. Keep Bytes/view/resources/providers/hosts/privateoperations refused and native record-bearing outcomes S_ENTRY.",
+  "freeze": "99b04e109",
+  "reuse": "Six selected Source rows, zero new numerical oracles; preserve each origin and prior414 +789metadata-byte bundle loss",
+  "limits": "Eligibility promotion adds no Source/native type authority, emitter algorithm change, default, optimum, performance or whole-agent claim"
+}

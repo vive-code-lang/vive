@@ -72,7 +72,7 @@ class CallPlanning(unittest.TestCase):
             self.assertIn('inline: generated slot budget exceeded', caught.exception.message)
             self.assertIn('shared: shared emitted program exceeds 8192 lines', caught.exception.message)
 
-    def test_auto_refuses_unused_records_views_outcomes_and_count_syntax(self):
+    def test_auto_keeps_view_exclusion_and_adopts_copyable_profiles(self):
         sources = [
             'module t; domain N=0..10; record R{x:N;} pub run(x:N)->N{return x;}',
             'module t; domain N=0..10; pub run(view input:Bytes)->N{return N(input.len);}',
@@ -85,9 +85,16 @@ class CallPlanning(unittest.TestCase):
                 checked = load(path)
                 # These profiles keep their already-admitted explicit strategies.
                 emit_shared(checked, 'run')
-                with self.assertRaises(Diagnostic) as caught:
-                    emit_auto(checked, 'run')
-                self.assertEqual(caught.exception.code, 'S_UNSUPPORTED')
+                if 'view input:Bytes' in text:
+                    with self.assertRaises(Diagnostic) as caught:
+                        emit_auto(checked, 'run')
+                    self.assertEqual(caught.exception.code, 'S_UNSUPPORTED')
+                else:
+                    # #421 explicitly adopts these initial Source-only refusals;
+                    # the frozen #414 packet and its original receipts remain.
+                    _, _, decision = emit_auto(checked, 'run')
+                    self.assertEqual(decision, dict(selected='inline',
+                                                   reason='within-budget', expansions_capped=1))
 
 
 if __name__ == '__main__':
