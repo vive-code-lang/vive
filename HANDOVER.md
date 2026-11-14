@@ -15,11 +15,17 @@ Only standalone implicit one-family graphs get4; explicit instances/imported
 opaque/count-scope and helper/provider limits stay narrower. D160/C171 refs
 preserve existing Core source/ABI/trust/review lock.
 
-Implementation `5a560221d` and receiver `764fa5f7b` are committed. Next run the
-broad Source checkpoint, publish, then run the independent Core/Reference/native
-gate at fixed HEAD. No runtime
-pass is claimed yet. Root owns integration; delegates finished receiver, fixtures
-and #408 retention with no pending edits. No active qualification guard.
+Implementation `5a560221d` and receiver `764fa5f7b` are committed. Full receiver
+at `330b8ab8a` passes24Ref/48native,159 expected statuses and runner/supervisor0,
+plus separate event-only mutation detection. Broad Source checkpoint passes1,944
+methods; its TimeoutExpired diagnostic is an intentionally mocked failure case.
+No active guard. Retention owns #409 metadata; Root integrates its summary.
+
+Next freeze the compact using/count Source candidate in
+`/tmp/vive-count-scope-compact-next`:12 reused cases plus one Count3→51 holdout,
+three refusal neighbors,422 authored lexemes versus695 explicit. This is not a
+model-token or whole-agent gate. Preserve mixed marked/unmarked cap1 and restrict
+promotion to2..4 markers in count-bearing functions with all acquisitions marked.
 
 #408 full receiver at `3bb5b8990` passes62Ref/124native,407 expected statuses and
 separate event-order mutation, actual runner/supervisor0. The original mixed-Lean

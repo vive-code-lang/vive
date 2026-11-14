@@ -23,13 +23,22 @@ initially admitted incorrectly; preserve `/tmp/vive-count-owner-scope-boundary-4
 The correction carries the count/scope restriction through both typed passes,
 then snapshots the derived budget. D160/C171 paired generation/check pass.
 
-Root owns integration/compiler/specs and qualification. The receiver role has
-prepared `count-four/check.py`, `shim.c` and `CALLER.h`; its full runtime is unrun.
-Implementation `5a560221d` and receiver `764fa5f7b` are committed. Next run the
-broad Source checkpoint, publish, then run at fixed HEAD:12 histories,24 Reference/48 native observations, separate route mutation,
-seven new refusals, two Source-only adoptions and preserved explicit/imported
-controls. Existing four-file provider/model/observer stay pinned unchanged.
-No active guard or owner pause. All delegates have finished their assigned edits.
+The full receiver at `330b8ab8a` passes:12 new manual histories,24 Reference/48
+native observations,159 commands (151zero/eight2), runner/supervisor0. Seven new
+refusals, one explicit positive, two historical Source-only adoptions and the
+unchanged imported N02 refusal pass. The separate route mutation keeps sum55 and
+custody but fails exact events. Five ELF retired119,368 logical/135,168 allocated
+bytes;161 project import artifacts unchanged. Raw `/tmp/vive-count-owner-runtime-409`.
+The broad checkpoint passes1,944 methods/exit0 in353s; its Git TimeoutExpired line
+is intentionally mocked by a failure-retention test, not a real timeout.
+
+Root owns integration/compiler/specs. No active guard/owner pause. Retention owns
+#409 compact metadata only. Next freeze the scratch compact using/count candidate
+(`/tmp/vive-count-scope-compact-next`):same12 histories plus separately authored
+Count3→51 holdout,3 refusal neighbors, no ABI change. Complete Source shrinks
+695→422 authored lexemes (not model tokens/whole-agent costs). Preserve one-marker
+plus unmarked acquisition cap1; consider2..4 markers only in actual count functions
+with every graph acquisition marked. While-only multiple markers stay excluded.
 
 #408 passed at `3bb5b8990`:62Ref/124native,407 expected statuses, separate event
 mutation caught, runner/supervisor0. Its original mixed-Lean-cache failure is
