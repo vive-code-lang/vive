@@ -48,7 +48,7 @@ def publish(plan, output, files, manifest, *, freshness=None):
         raise
 
 
-def prepare_provider(args, stage):
+def prepare_provider(args, stage, *, entries=None, bundle=False):
     """Bind original inputs, then check and emit only an immutable staged tree."""
     from surface.compiler.core_calls import CoreLibrary
     from surface.tools.provider_stage import stage_provider
@@ -57,7 +57,8 @@ def prepare_provider(args, stage):
     provider = stage_provider(args.core_library, stage / 'provider', lake=args.lake, engine=engine)
     original_library = CoreLibrary.for_source(provider.original.requested,
                                               provider.original.interface, stage)
-    original = export_groups.prepare(args.source, [args.entry or 'main'], calls=args.calls,
+    entries = [args.entry or 'main'] if entries is None else entries
+    original = export_groups.prepare(args.source, entries, calls=args.calls, bundle=bundle,
                                       library=original_library, allow_provider=True)
     source_root = stage / 'source'
     source_root.mkdir()
@@ -71,11 +72,11 @@ def prepare_provider(args, stage):
         target.write_text(text)
     entry = source_root / original['graph'].entry.relative_to(original['graph'].root)
     staged_library = CoreLibrary.for_source(provider.staged.entry, provider.staged.interface, stage)
-    staged = export_groups.prepare(entry, [args.entry or 'main'], calls=args.calls,
+    staged = export_groups.prepare(entry, entries, calls=args.calls, bundle=bundle,
                                     library=staged_library, allow_provider=True)
     if (original['bindings'] != staged['bindings'] or
-            [item['api'] for item in original['manifest']['entries']] !=
-            [item['api'] for item in staged['manifest']['entries']]):
+            [(item['entry'], item['api']) for item in original['manifest']['entries']] !=
+            [(item['entry'], item['api']) for item in staged['manifest']['entries']]):
         raise ValueError('provider relocation changed admitted call plans or public Source contracts')
 
     def fresh():

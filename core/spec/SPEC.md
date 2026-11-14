@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.157 / contract 168.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.158 / contract 169.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 The [captured-root ordering composition](../../surface/tests/host-ordering/captured/README.md) additionally replays those
@@ -1878,10 +1878,19 @@ Each selected root retains its own generated value-root header and Source API;
 an include-only convenience header declares no alternate transport. Source
 whole-graph admission, per-entry guards and no-replace/fresh publication remain
 Surface obligations. This adds no Core source operation, visibility grant, ABI,
-foreign trust or default calling-convention change. Group mode excludes explicit
-providers; the separately admitted single-entry S-BUILD-003 profile remains.
+foreign trust or default calling-convention change. The Source-only group profile excludes explicit
+providers; S-BUILD-005 separately composes groups with S-BUILD-003 snapshots.
 Cross-root sharing, native refinement and deployment/cost improvements require
 separate evidence.
+
+Surface S-BUILD-005 applies the same authoritative captured-provider boundary to
+an ordered group of selected roots. All Source APIs and ordinary binding plans
+must agree after relocation; separate Core files retain their private grants.
+Native generation reads only staged closures, and Surface checks original plus
+staged freshness before completion. This combination changes no Core schema,
+import syntax, private visibility, operations, value-root ABI or trust grant.
+Provider group admission remains bounded to the S-BUILD-003 ordinary word and
+retained readonly view plans; it does not imply native refinement or sharing.
 
 Surface S-BUILD-002 packages this existing value-root/header interface as an
 explicit Linux `build-lib` artifact. It retains normal closed Source export

@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.157 / contract 168.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.158 / contract 169.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 The [captured-root ordering composition](../tests/host-ordering/captured/README.md) additionally replays those
@@ -404,8 +404,8 @@ no native theorem, performance or whole-agent gain follows.
 **S-BUILD-004 - Native export groups.** `build-lib FILE --entries NAME... --output
 NEW_DIR` MAY package one to eight distinct public Source entries in selection
 order into one Linux shared library. This explicit group mode MUST NOT combine
-`--entry`, `--export-name` or an explicit Core provider. Other commands MUST
-reject `--entries`. The existing single-entry mode and its manifest remain
+`--entry` or `--export-name`. An explicit Core provider requires S-BUILD-005;
+other commands MUST reject `--entries`. The existing single-entry mode and its manifest remain
 unchanged, including its separately admitted frozen-provider profile.
 
 All entries MUST pass the existing complete Source-only export-group and host
@@ -433,6 +433,39 @@ only when the generated result's `ok` is true. This packaging capability promise
 neither cross-root code sharing nor a speed, deployment-size or token reduction.
 The [independent packet](../tests/build/library-group/CONTRACT.md) preserves mixed
 entries, module visibility, wrong-entry mapping and unchanged single-entry controls.
+
+<a id="s-build-005"></a>
+**S-BUILD-005 - Frozen-provider native groups.** The S-BUILD-004 artifact mode MAY
+use one explicit checked Core provider through S-BUILD-003's frozen authority.
+Structural selection errors (count, duplicates, invalid ASCII names, case-fold
+collisions and conflicting flags) MUST refuse before provider queries. Source
+visibility and complete-graph admission remain mandatory; this early structural
+gate does not infer declaration visibility without checking the Source graph.
+
+Capture and privately stage the complete Source and authoritative provider
+closures once for the entire selected group. Recheck exact staged provider
+membership/order/text without flattening private scopes. Original and staged
+Source MUST agree on every selected `(entry, canonical API)` in selection order
+and on all admitted binding plans. Comparing only the first API, an unordered
+fingerprint set or an entry count is insufficient. Every generated root and its
+imports MUST consume staged files. Original and staged Source/provider freshness
+MUST cover final manifest publication, including changes to imported Source.
+
+The existing group manifest, generated per-entry headers and APIs remain;
+provider provenance additionally identifies the captured provider revision and
+closure scope. An A→B→A edit to an original provider cannot enter any selected
+root's emitted code. Continuing staleness refuses completed publication. The same
+ordinary word/scalar-outcome and exact retained readonly Bytes/Words boundary
+applies to the entire graph, including unselected declarations. No owner, host,
+mutable, private-operation, stored-Core-variant, native-record or foreign/assembly
+trust grant is added. Unsupported imports still refuse; public Source export
+groups remain Source-only. Single-entry and provider-free paths remain compatible.
+
+The [independent group packet](../tests/build/library-provider-group/CONTRACT.md)
+retains heterogeneous scalar/Result APIs, reused UTF-8 histories and explicit
+[adoption](../tests/build/library-provider-group/ADOPTION.json) of the earlier
+provider-group refusal. Earlier frozen negative receipts remain historical.
+No code-sharing, native theorem, speed, deployment-size or whole-agent gain follows.
 
 <a id="s-numeric-004"></a>
 **S-NUMERIC-004 - Checked nonnegative shifts.** Scalar-0 admits `<<` and `>>`.

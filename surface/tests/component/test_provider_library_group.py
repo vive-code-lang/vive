@@ -1,0 +1,96 @@
+"""Synthetic authority controls for complete ordered native provider groups."""
+from pathlib import Path
+import shutil
+from types import SimpleNamespace
+import tempfile
+import unittest
+from unittest.mock import Mock, patch
+
+from surface.tests.component.test_provider_export_groups import library
+from surface.tools import export_groups, native_library, native_library_group, provider_stage
+
+ROOT = Path(__file__).resolve().parents[3]
+HERE = ROOT / 'surface/tests/build/library-provider-group'
+PROVIDER = ROOT / 'surface/tests/build/library-provider/provider'
+
+
+def args(**changes):
+    values = dict(source=HERE / 'source.vive', entries=['run', 'raw'], entry=None,
+                  export_name=None, core_library=PROVIDER / 'root.vive', calls='inline',
+                  core_query='compiled', lake='synthetic-lake')
+    values.update(changes)
+    return SimpleNamespace(**values)
+
+
+class ProviderLibraryGroup(unittest.TestCase):
+    def stage(self, original, directory, **options):
+        # No real Core query: these independently labelled metadata controls
+        # cannot establish authoritative provider/native qualification.
+        shutil.copytree(PROVIDER, directory)
+        interface = library().interface
+        old = SimpleNamespace(requested=original, interface=interface,
+                              revision='synthetic-only', require_current=Mock())
+        new = SimpleNamespace(entry=directory / 'root.vive', interface=interface,
+                              require_current=Mock())
+        self.snapshot = provider_stage.StagedProvider(old, new, {'root': directory / 'root.vive'})
+        return self.snapshot
+
+    def prepare(self, directory, **changes):
+        with patch.object(provider_stage, 'stage_provider', side_effect=self.stage):
+            return native_library.prepare_provider(args(**changes), directory,
+                                                  entries=changes.get('entries', ['run', 'raw']), bundle=True)
+
+    def test_entire_selection_retains_each_contract_and_freshness(self):
+        for entries in (['run', 'raw'], ['raw', 'run']):
+            with self.subTest(entries=entries), tempfile.TemporaryDirectory() as directory:
+                original, staged, provenance, fresh = self.prepare(Path(directory), entries=entries)
+                self.assertEqual([i['entry'] for i in original['manifest']['entries']], entries)
+                self.assertEqual(original['manifest']['entries'], staged['manifest']['entries'])
+                self.assertNotEqual(original['manifest']['entries'][0]['api'],
+                                    original['manifest']['entries'][1]['api'])
+                self.assertEqual(staged['manifest']['core_module'], 'exports.vive')
+                self.assertEqual(provenance['provider_revision'], 'synthetic-only')
+                fresh()
+                self.snapshot.original.require_current.assert_called_with(
+                    lake='synthetic-lake', mode='sources', engine='compiled')
+                self.snapshot.staged.require_current.assert_called_with(
+                    lake='synthetic-lake', mode='sources', engine='compiled')
+
+    def test_second_api_entry_identity_or_binding_mismatch_refuses(self):
+        real_prepare = export_groups.prepare
+        for defect in ('second-api', 'second-name', 'bindings'):
+            calls = []
+            def changed(*positional, **keywords):
+                result = real_prepare(*positional, **keywords)
+                calls.append(result)
+                if len(calls) == 2:
+                    if defect == 'second-api':
+                        result['manifest']['entries'][1]['api']['fingerprint'] = 'wrong-second-contract'
+                    elif defect == 'second-name':
+                        result['manifest']['entries'][1]['entry'] = 'wrong-root'
+                    else:
+                        result['bindings']['unselected-extra'] = next(iter(result['bindings'].values()))
+                return result
+            with self.subTest(defect=defect), tempfile.TemporaryDirectory() as directory:
+                with patch.object(export_groups, 'prepare', side_effect=changed):
+                    with self.assertRaisesRegex(ValueError, 'call plans or public Source contracts'):
+                        self.prepare(Path(directory))
+                self.assertEqual(len(calls), 2)
+
+    def test_structural_errors_refuse_before_any_provider_preparation(self):
+        changes = [dict(entries=[]), dict(entries=['run', 'run']),
+                   dict(entries=['../run']), dict(entries=['run', 'Run']),
+                   dict(entries=['f' + str(i) for i in range(9)]),
+                   dict(entry='run'), dict(export_name='vive_custom')]
+        for change in changes:
+            with self.subTest(change=change), tempfile.TemporaryDirectory() as directory:
+                output = Path(directory) / 'output'
+                with patch.object(native_library, 'prepare_provider', side_effect=AssertionError('query reached')) as query:
+                    with self.assertRaises((ValueError, export_groups.ExportGroupError)):
+                        native_library_group.build(args(**change), output, 'cc')
+                query.assert_not_called()
+                self.assertFalse(output.exists())
+
+
+if __name__ == '__main__':
+    unittest.main()

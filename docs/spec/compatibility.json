@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.157",
+  "edition": "0.1-draft.158",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 168,
+  "contract_revision": 169,
   "core_reviewed_commit": "48ee9ea173ce7321427f14081b182f074b37d02d",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -6013,7 +6013,21 @@
       "companion_review": "Both references reviewed: existing Core import/export-many/value-root and generated-header contracts. No Core source/operation/schema/visibility/trust/ABI/default or historical review-lock change.",
       "limits": "No Core providers, owners, host/mutable/native records; no code-sharing, native theorem, performance/deployment/whole-agent claim.",
       "guide": "surface/tests/build/library-group/README.md",
-      "runtime_revision": "577307112"
+      "runtime_revision": "577307112",
+      "retention": "group-native-library-linux:171 verified release members, isolated restore/saved reader0",
+      "evidence": "docs/research/results/group-native-library-linux.json"
+    },
+    "staged_provider_group_build": {
+      "rule": "S-BUILD-005",
+      "contract": "surface/tests/build/library-provider-group/CONTRACT.md",
+      "cases": "surface/tests/build/library-provider-group/CASES.json",
+      "freeze": "3e82b4c34",
+      "adoption": "surface/tests/build/library-provider-group/ADOPTION.json",
+      "status": "Implemented development probes:2actualbundles17reused/assertedcalls;41focusednormal/-O+81units pass;fullguardedqualificationpending",
+      "scope": "One explicit checked provider and1..8 selected Source exports; whole captured/staged closure, ordered all-entry APIs, exact ordinary bindings and freshness before group completion.",
+      "companion_review": "Both references reviewed: existing Core snapshots/import/private grants/export-many/value-root/headers unchanged. No Core source/schema/operation/ABI/trust/default or historical review-lock change.",
+      "limits": "Same bounded ordinary word/scalar-outcome and exact retained readonlyBytes/Words asS-BUILD-003; no additional owner/host/mutable/variant/operation/foreign/nativeRecord admission or native theorem/performance/wholeagent claim.",
+      "guide": "surface/tests/build/library-provider-group/README.md"
     }
   }
 }

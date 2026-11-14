@@ -31,10 +31,14 @@ def fresh(plan):
         raise ExportGroupError('S_STALE','source or import target changed during export planning')
 
 
-def prepare(source,entries,*,calls='inline',bundle=False,library=None,allow_provider=False):
+def validate_entries(entries):
     if not 1<=len(entries)<=MAX_ENTRIES or any(not isinstance(e,str) or
             not re.fullmatch('[A-Za-z_][A-Za-z_0-9]*',e) for e in entries) or len(set(entries))!=len(entries):
         raise ExportGroupError('S_EXPORT_GROUP','select one to eight distinct public entry names')
+
+
+def prepare(source,entries,*,calls='inline',bundle=False,library=None,allow_provider=False):
+    validate_entries(entries)
     if calls not in ('inline','shared'):
         raise ExportGroupError('S_EXPORT_GROUP','unknown export call strategy')
     if not isinstance(bundle,bool):

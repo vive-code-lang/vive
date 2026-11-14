@@ -8,32 +8,44 @@ from surface.compiler.native_driver import command, tool, CORE
 from surface.tools import export_groups
 
 
-def prepare(args):
-    """Validate the complete selection and Source graph before backend work."""
+def selection(args):
+    """Refuse structural selection errors before any provider query."""
     if args.entry is not None or args.export_name is not None:
         raise ValueError('--entries cannot be combined with --entry or --export-name')
-    if args.core_library is not None:
-        raise ValueError('--entries currently requires a Source-only graph; omit --core-library')
-    entries = args.entries
-    # The existing planner owns identifier, count, duplication and entry gates.
-    plan = export_groups.prepare(args.source, entries, calls=args.calls, bundle=True)
-    symbols = ['vive_' + item['entry'] for item in plan['manifest']['entries']]
+    export_groups.validate_entries(args.entries)
+    symbols = ['vive_' + entry for entry in args.entries]
     if len(set(symbol.casefold() for symbol in symbols)) != len(symbols):
         raise export_groups.ExportGroupError('S_EXPORT_GROUP', 'native group header names must be distinct ignoring case')
+    return symbols
+
+
+def prepare(args):
+    """Plan Source-only groups; providers require the staged authority path."""
+    symbols = selection(args)
+    if args.core_library is not None:
+        raise ValueError('provider groups require frozen staged preparation')
+    plan = export_groups.prepare(args.source, args.entries, calls=args.calls, bundle=True)
     return plan, symbols
 
 
 def build(args, output, cc):
-    from surface.tools.native_library import publish
-    plan, symbols = prepare(args)
+    from surface.tools.native_library import publish, prepare_provider
+    symbols = selection(args)
+    source_plan = None if args.core_library else prepare(args)[0]
     with tempfile.TemporaryDirectory(prefix='vive-native-group-') as directory:
         stage = Path(directory)
-        for name, text in plan['files'].items():
+        provenance, freshness = None, None
+        if args.core_library:
+            plan, emitted, provenance, freshness = prepare_provider(
+                args, stage, entries=args.entries, bundle=True)
+        else:
+            plan = emitted = source_plan
+        for name, text in emitted['files'].items():
             (stage / name).write_text(text)
-        core = stage / plan['manifest']['core_module']
+        core = stage / emitted['manifest']['core_module']
         command([tool('vive'), 'check', core])
         exports = stage / 'exports'
-        pairs = [part for item, symbol in zip(plan['manifest']['entries'], symbols)
+        pairs = [part for item, symbol in zip(emitted['manifest']['entries'], symbols)
                  for part in (item['core_entry'], symbol)]
         flags = [part for symbol in symbols for part in ('--value-root', symbol)]
         command([tool('nativeC'), 'export-many', core, exports, *pairs, *flags])
@@ -52,7 +64,7 @@ def build(args, output, cc):
                  'VIVE-LICENSE.txt': CORE.parent / 'LICENSE',
                  'VIVE-NOTICE.txt': CORE.parent / 'NOTICE'}
         entries = []
-        for item, symbol, header in zip(plan['manifest']['entries'], symbols, headers):
+        for item, symbol, header in zip(emitted['manifest']['entries'], symbols, headers):
             api = stage / (symbol + '.api.json')
             api.write_text(json.dumps(item['api'], indent=2) + '\n')
             files[header.name], files[api.name] = header, api
@@ -66,7 +78,9 @@ def build(args, output, cc):
                              sha256=hashlib.sha256(path.read_bytes()).hexdigest())
                    for name, path in files.items()},
             transport='Use the generated headers; result payloads are meaningful only when result.ok is true')
-        publish(plan, output, files, manifest)
+        if provenance:
+            manifest['provider'] = provenance
+        publish(plan, output, files, manifest, freshness=freshness)
     print(json.dumps(dict(status='built', format=manifest['format'], output=str(output),
                           entries=entries, bytes=manifest['files']['libvive.so']['bytes'])))
     return 0

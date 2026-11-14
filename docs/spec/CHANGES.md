@@ -1,5 +1,17 @@
 # Specification changes
 
+## Draft158, contract169 — frozen-provider native groups
+
+S-BUILD-005 composes the existing bounded group artifact and frozen provider
+boundary. One captured/staged closure serves all selected roots, with equality
+of every ordered entry/API pair and exact admitted bindings, staged-only native
+inputs, and original/staged freshness through completion. Structural selection
+errors refuse before provider queries. The earlier Source-only provider refusal
+is explicitly adopted without rewriting its frozen packet or receipts. Both
+references reviewed: no Core schema, source operation, private grant, import rule,
+ABI, default transport or historical review-lock change. Existing unsupported
+owner/host/mutable/variant/native-record/foreign-trust shapes remain excluded.
+
 ## Draft157, contract168 — native export groups
 
 S-BUILD-004 packages one to eight explicit Source-only public entries into one

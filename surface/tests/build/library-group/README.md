@@ -14,9 +14,10 @@ the bundle, with applicable Vive license/notices. Compile against the generated
 headers and inspect result payloads only when `ok` is true. Source Err0 is an
 ordinary result, distinct from a trap.
 
-Group mode uses the existing complete Source-only gates and named export roots.
-It rejects mixed `--entry`/`--export-name`, case-insensitive filename collisions
-and explicit Core providers. The original single-entry command, including
+The provider-free group profile uses the existing complete Source-only gates
+and named export roots. It rejects mixed `--entry`/`--export-name` and
+case-insensitive filename collisions. Explicit Core providers require the
+separate [frozen-provider group profile](../library-provider-group/README.md). The original single-entry command, including
 frozen provider builds, stays available. Existing destinations remain untouched;
 continuing root/dependency edits or backend errors publish no completed bundle.
 This is manifest-last publication, not directory atomicity or crash durability.
@@ -96,3 +97,7 @@ Exact prebuilt hashes do not establish build provenance. No cross-root sharing,
 native theorem, performance/deployment or whole-agent result follows. Shared
 Core/tool caches and original raw captures remain untouched; retention generated
 no Rust outputs.
+
+The original #405 receiver retains its Source-only provider refusal. Its saved
+qualification belongs to `577307112`; S-BUILD-005 explicitly adopts that one
+applicability control in the new provider-group receiver, preserving old receipts.
