@@ -1025,7 +1025,12 @@ class Checked:
                               '<': lambda: a<b, '<=': lambda: a<=b, '>': lambda: a>b,
                               '>=': lambda: a>=b, '==': lambda: a==b, '!=': lambda: a!=b,
                               '&&': lambda: a and b, '||': lambda: a or b}
-                node.constant = operations[node.value]()
+                from .signed_numeric import signed, constant_divmod
+                if node.value in ('/', '%') and signed(self, node.type.root().name):
+                    quotient, remainder = constant_divmod(a, b)
+                    node.constant = quotient if node.value == '/' else remainder
+                else:
+                    node.constant = operations[node.value]()
                 self.check_constant_range(node)
 
     def check_constant_range(self, node):

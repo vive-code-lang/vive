@@ -264,13 +264,16 @@ class Emitter:
                 self.mark(done)
             else:
                 right = self.expression(node.children[1], env)
-                from .signed_numeric import signed, arithmetic, bias, product
+                from .signed_numeric import signed, arithmetic, bias, product, division
                 signed_operands = signed(self.checked, node.children[0].type.root().name)
                 if signed_operands and op in ('+', '-'):
                     arithmetic(self, op, result, left, right, token)
                     self.guard(result, node.type.root().name, token)
                 elif signed_operands and op == '*':
                     product(self, result, left, right, token)
+                    self.guard(result, node.type.root().name, token)
+                elif signed_operands and op in ('/', '%'):
+                    division(self, op, result, left, right, token)
                     self.guard(result, node.type.root().name, token)
                 elif op in ('<<', '>>'):
                     self.emit(f'le {right} 63 else {self.trap}', token)

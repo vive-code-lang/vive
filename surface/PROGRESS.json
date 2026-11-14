@@ -2,7 +2,7 @@
   "schema_version": 2,
   "layer": "Surface",
   "owner": "Shahzad team",
-  "phase": "s6-bounded-call-expansion",
+  "phase": "s2-signed-divmod",
   "implementation_status": "scalar-0-development-subset",
   "implemented_surface_features": [
     "bounded nonnegative nominal domains and Bool",
@@ -246,8 +246,8 @@
     "new_evidence_scope": "Finite standalone and callable scalar reference/native conformance; no new theorem, agent-token or deployment-win claim"
   },
   "specifications": {
-    "edition": "0.1-draft.165",
-    "contract_revision": 176,
+    "edition": "0.1-draft.166",
+    "contract_revision": 177,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
@@ -2994,7 +2994,7 @@
       "retention_revision": "a1c3c8336"
     },
     "call_expansion": {
-      "status": "Implemented draft:52focusednormal/-O,12Core checks and oneactualsingledeep8 library/header consumer pass; full gate pending",
+      "status": "Full call-planning gate passed; raw retention pending; budgetrecovery notbinarysizegain",
       "research": "benchmarks/results/2026-11-14-compiler-scaling/README.md",
       "scope": "Preserve explicitinline/shared controls/default; evaluate bounded opt-in automaticcallselection on pure scalar graphs, all behavior/ABI/guard controls unchanged",
       "issue": 414,
@@ -3009,7 +3009,81 @@
       "focused_optimized_exit": 0,
       "implementation_revision": "43b2ed345",
       "receiver_revision": "fce4fb74a",
-      "next": "Publishclean andrunfixedHEAD receiver:12Reference/24groupnative +1reusedsingle +4inlineSource refusals +wrongargumentfault; O2/Os bytesobservational"
+      "next": "Publishclean andrunfixedHEAD receiver:12Reference/24groupnative +1reusedsingle +4inlineSource refusals +wrongargumentfault; O2/Os bytesobservational",
+      "qualification": {
+        "revision": "3255c124640ebb14a3171997c97e596fef53ca2e",
+        "original_histories": 6,
+        "reference_observations": 12,
+        "grouped_native": 24,
+        "single_deep8_reused": 1,
+        "separate_inline_refusals": 4,
+        "admitted_wrong_actuals": 1,
+        "retired_logical_bytes": 186160,
+        "retired_allocated_bytes": 196608,
+        "limits": "No standalone run-auto, new ABI, temporal order/call-count observation, packaging framework requalification, native theorem, timing/compiler-performance/default-optimality or whole-agent claim. Core lines and actual library bytes are descriptive observations.",
+        "schema": "vive-call-planning-qualification/1",
+        "issue": 414,
+        "status": "passed",
+        "implementation": "43b2ed345",
+        "receiver": "3255c1246",
+        "original_receiver": "fce4fb74a",
+        "freeze": "e9914b08b",
+        "runner_exit": 0,
+        "supervisor_exit": 0,
+        "commands": 82,
+        "command_exits": {
+          "0": 77,
+          "2": 4,
+          "1": 1
+        },
+        "actual_inner_CC": 6,
+        "unchanged_project_imports": 161,
+        "retired_ELF": 12,
+        "Core_build_provenance": "UNKNOWN: exact prebuilt executable hashes; no matching/fresh Core build attestation",
+        "first_failure": {
+          "revision": "4e67af37f",
+          "runner_exit": 1,
+          "supervisor_exit": 1,
+          "cause": "Harness mutated Source and emitted Core used same filename; finalfaultbuildreadCoreasSourceS_SYNTAX; fixedreceiverpathonly",
+          "partial_reference": 12,
+          "partial_grouped_native": 24,
+          "full_qualification": false
+        },
+        "sizes": [
+          {
+            "label": "auto-O2",
+            "library_bytes": 15408,
+            "recorded_bundle_file_bytes": 37296
+          },
+          {
+            "label": "auto-Os",
+            "library_bytes": 15648,
+            "recorded_bundle_file_bytes": 37536
+          },
+          {
+            "label": "shared-O2",
+            "library_bytes": 15408,
+            "recorded_bundle_file_bytes": 36507
+          },
+          {
+            "label": "shared-Os",
+            "library_bytes": 15648,
+            "recorded_bundle_file_bytes": 36747
+          }
+        ],
+        "size_conclusion": "Libraries match shared control; recordedauto bundles are789byteslarger atO2/Os due selectionmanifest overhead. Notfullinstalleddeployment/timing/token gain.",
+        "retention": "pending independent verified release"
+      }
+    },
+    "signed_divmod": {
+      "issue": 415,
+      "freeze": "ab7d7205a",
+      "status": "Implemented draft:43focusednormal/-O,12Corechecks and15CLI pass; fixedHEADnativepending",
+      "guide": "surface/tests/numeric/signed/divmod/CONTRACT.md",
+      "baseline": "/tmp/vive-signed-divmod-baseline-415.json:S_UNSUPPORTED",
+      "unsigned_controls": 8,
+      "scope": "Pure signed trunc0/remainder; unused quotient neverSourceguard; temporaryq/r clearedbeforeguard",
+      "companion": "D166/C177, no CoreABI/source/reviewlock change"
     }
   },
   "history": {

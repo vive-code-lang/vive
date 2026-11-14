@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html" aria-current="page">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li><a href="#reading-this-specification">Reading this specification</a></li><li><a href="#implemented-scalar-development-profile">Implemented scalar development profile</a></li><li><a href="#a-complete-source-example">A complete source example</a></li><li><a href="#source-text-and-grammar">Source text and grammar</a></li><li><a href="#values-domains-and-representation">Values, domains and representation</a></li><li><a href="#bindings-expressions-and-control-flow">Bindings, expressions and control flow</a></li><li><a href="#functions-outcomes-and-failure">Functions, outcomes and failure</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#access-dependencies-and-validity">Access, dependencies and validity</a></li><li><a href="#records-sums-and-generic-code">Records, sums and generic code</a></li><li><a href="#tasks-observations-and-results">Tasks, observations and results</a></li><li><a href="#cancellation-and-quiescence">Cancellation and quiescence</a></li><li><a href="#communication-and-synchronization">Communication and synchronization</a></li><li><a href="#libraries-and-resource-protocols">Libraries and resource protocols</a></li><li><a href="#modules-effects-and-interfaces">Modules, effects and interfaces</a></li><li><a href="#host-data-and-foreign-calls">Host data and foreign calls</a></li><li><a href="#traversal-and-parallel-work">Traversal and parallel work</a></li><li><a href="#elaboration-and-admission">Elaboration and admission</a></li><li><a href="#optimization-and-observable-behavior">Optimization and observable behavior</a></li><li><a href="#deployment-and-implementation-limits">Deployment and implementation limits</a></li><li><a href="#diagnostics-and-tooling">Diagnostics and tooling</a></li><li><a href="#compilation-budgets-and-agent-cost">Compilation budgets and agent cost</a></li><li><a href="#compatibility-and-editions">Compatibility and editions</a></li><li><a href="#resource-coverage-appendix">Resource coverage appendix</a></li><li><a href="#recovered-feature-coverage-appendix">Recovered-feature coverage appendix</a></li><li><a href="#conformance-and-open-boundaries">Conformance and open boundaries</a></li></ol>
 <div class="rail-bottom"><a href="SPEC.md" download>Markdown source</a><a href="../../core/spec/SPEC.html">Companion Core spec</a><a href="../../docs/spec/README.md">Maintenance and checks</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.165 / contract 176<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/48ee9ea173ce7321427f14081b182f074b37d02d">48ee9ea</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.166 / contract 177<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/48ee9ea173ce7321427f14081b182f074b37d02d">48ee9ea</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>The <a href="../tests/host-ordering/captured/README.md">captured-root ordering composition</a> additionally replays those
 same36 stable histories using explicit leading captures:180 Reference/360 safe
 native observations. Public API is unchanged; eager root selection differs from
@@ -268,8 +268,8 @@ interval. Representation equality alone never authorizes reinterpretation.</p>
 <p>If any negative-bearing domain is declared, the initial whole graph MUST remain
 pure scalar: records, outcomes, resources, providers/prototypes, host/view inputs
 and count iteration refuse S_UNSUPPORTED, even for unused signed declarations.
-S-NUMERIC-006 separately adds checked signed multiplication. Signed division/
-remainder, bitwise and shift operations remain unsupported. Unsigned-only graphs keep their existing capabilities and
+S-NUMERIC-006 separately adds checked signed multiplication. S-NUMERIC-007 separately adds checked signed division/remainder; bitwise and
+shift operations remain unsupported. Unsigned-only graphs keep their existing capabilities and
 emitted bytes; the presence of a signed domain does not reinterpret an unsigned
 function's values. These exclusions are admission limits, not permanent language
 choices or a native correctness theorem.</p>
@@ -300,8 +300,8 @@ carrier fit. This does not permit wrapping Source multiplication or a signed C A
 <p>Minimum<em>0 and minimum</em>1 succeed; minimum<em>(-1), maximum</em>2 and minimum*(-2) trap.
 A negative-only domain can use contextual positive literal2 when its product fits.
 Unsigned multiplication and previously qualified caller/API behavior remain
-unchanged. All compound signed-profile exclusions and deferred division/remainder,
-bitwise and shift contracts remain. No new Core operation, numeric default or
+unchanged. S-NUMERIC-007 separately adds signed division/remainder. All compound
+signed-profile exclusions and deferred bitwise/shift contracts remain. No new Core operation, numeric default or
 resource/host authority is granted.</p>
 <p><a href="../tests/numeric/signed/product/CASES.json">Eleven independently frozen histories</a>
 and <a href="../tests/numeric/signed/product/NEGATIVES.json">two carrier refusals</a> precede
@@ -316,6 +316,40 @@ compiled imports unchanged; prebuilt Core provenance remains unknown.
 <a href="../tests/numeric/signed/product/QUALIFICATION.json">Receipt</a>.
 The earlier multiplication refusal has an explicit Source-only
 <a href="../tests/numeric/signed/product/ADOPTION.json">adoption</a>, preserving original bytes.</p>
+<p><a id="s-numeric-007"></a>
+<strong>S-NUMERIC-007 - Checked signed division and remainder.</strong> The pure scalar signed
+profile admits <code>/</code> and <code>%</code>. Compute quotient q by truncating mathematical a/b
+toward zero; remainder r=a-q*b has the dividend's sign or is zero. Evaluate left
+then right once and retain every operand/intermediate guard. Zero divisor traps
+after dynamic operand evaluation. Both compile-time operands with zero divisor
+refuse S_CONSTANT before host arithmetic.</p>
+<p>Only the selected Source result receives the carrier and nominal-domain guard.
+Minimum/-1 quotient exceeds signed maximum and traps, but minimum%-1 is valid0;
+the unused physical quotient is not a Source intermediate. Likewise, a quotient
+may fit a negative-only domain while its unused remainder does not; do not reject
+that quotient by guarding both physical outputs. This follows S0's mathematical
+remainder and preserves the old root numeric-control observations as a separate
+control, not the selected Surface rule.</p>
+<p>Use existing unsigned Core divmod on unsigned magnitudes derived from sign masks.
+Magnitude2^63 for the signed minimum remains a legal internal word. Fresh quotient
+and remainder destinations MUST remain vacant on zero refusal. On success copy
+the selected magnitude and settle BOTH temporary outputs before any later Source
+carrier/domain guard. For a positive quotient require magnitude&lt;=signed maximum;
+then encode the selected sign with wrapping internal word operations. A remainder
+uses the dividend's sign without checking overflow of its unselected quotient.
+Those internal operations are not additional Source-domain intermediates.</p>
+<p>Constant evaluation MUST use the same truncation/remainder rules, not Python's
+negative floor-division policy. Contextual literals, nominality, exact JSON and
+native uint64 transport remain unchanged. No new Core instruction, runtime, ABI,
+default, compound profile, bitwise or shift permission follows.</p>
+<p><a href="../tests/numeric/signed/divmod/CASES.json">Fifteen independent histories</a> and
+<a href="../tests/numeric/signed/divmod/NEGATIVES.json">two static zero refusals</a> precede
+implementation. The <a href="../tests/numeric/signed/divmod/CONTRACT.md">contract</a> reviews
+Core std's wrapped minimum quotient as a control; Surface adds its own selected-
+result guards.43 focused methods normal/-O,12 Core checks and15 CLI development
+observations pass; full fixed-revision Reference/native qualification is pending.
+The earlier deferred-division refusal has an explicit Source-only
+<a href="../tests/numeric/signed/divmod/ADOPTION.json">adoption</a>, retaining original bytes.</p>
 <p><a id="s-tool-001"></a>
 <strong>S-TOOL-001 - Exact integer data in public Surface tool JSON.</strong> Encode JSON
 integer data within -(2^53-1)..(2^53-1) as numbers. Encode integers outside that
@@ -515,7 +549,13 @@ implementation: repeated helpers, two deep DAGs, intermediate failure before zer
 argument positions/snapshots and private Bool inference. Pure values do not prove
 temporal callback order or actual call counts.52 focused normal/-O methods and12
 Core admissions pass; a development deep8 library/generated-header consumer passes.
-Full fixed-revision behavior, packaging and O2/Os size observations remain pending.
+Fixed <code>3255c1246</code> qualification passes12 Reference/24 grouped native observations,
+one reused single call, four no-output inline refusals and an unchanged-oracle
+argument-swap fault.82 expected statuses, runner/supervisor0; six actual internal
+CC commands exit0. First harness filename-collision failure is retained separately.
+Libraries match shared controls (15,408 O2/15,648 Os bytes); recorded auto bundles
+are789 metadata bytes larger. This is not a deployment or binary-size win.
+<a href="../tests/build/call-planning/QUALIFICATION.json">Receipt</a>.
 The <a href="../tests/build/call-planning/CONTRACT.md">contract</a> distinguishes Jeff's pinned
 compiler-scaling audit from separate development probes. Emitted line counts
 establish neither native speed/size nor token/whole-agent savings.</p>

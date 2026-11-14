@@ -40,7 +40,7 @@ def validate(checked):
             fail('S_UNSUPPORTED', 'unary negation requires a negative-bearing domain', node.token)
         if node.kind == 'binary':
             operands = [child.type.root().name for child in node.children]
-            if any(signed(checked, k) for k in operands) and node.value in ('/', '%', '&', '|', '^', '<<', '>>'):
+            if any(signed(checked, k) for k in operands) and node.value in ('&', '|', '^', '<<', '>>'):
                 fail('S_UNSUPPORTED', 'signed operation requires a separate arithmetic contract', node.token)
         if node.kind == 'shift_count' and node.value < 0:
             fail('S_UNSUPPORTED', 'shift count cannot be negative', node.token)
@@ -86,3 +86,39 @@ def product(emitter, result, left, right, token):
     emitter.emit(f'sub {high} {high} {correction}', token)
     emitter.emit(f'sar {sign} {result} 63 64', token)
     emitter.emit(f'eq {high} {sign} else {emitter.trap}', token)
+
+
+def constant_divmod(left, right):
+    quotient = abs(left) // abs(right)
+    if (left < 0) != (right < 0):
+        quotient = -quotient
+    return quotient, left - quotient * right
+
+
+def division(emitter, operator, result, left, right, token):
+    a_sign, b_sign, numerator, denominator = (emitter.slot() for _ in range(4))
+    emitter.emit(f'sar {a_sign} {left} 63 64', token)
+    emitter.emit(f'sar {b_sign} {right} 63 64', token)
+    emitter.emit(f'xor {numerator} {left} {a_sign}', token)
+    emitter.emit(f'sub {numerator} {numerator} {a_sign}', token)
+    emitter.emit(f'xor {denominator} {right} {b_sign}', token)
+    emitter.emit(f'sub {denominator} {denominator} {b_sign}', token)
+    quotient, remainder = emitter.slot(), emitter.slot()
+    emitter.temporary_words.update((quotient, remainder))
+    emitter.emit(f'clear {quotient}', token)
+    emitter.emit(f'clear {remainder}', token)
+    emitter.emit(f'divmod {quotient} {remainder} {numerator} {denominator} else {emitter.trap}', token)
+    emitter.emit(f'set {result} {quotient if operator == "/" else remainder}', token)
+    # Both destinations are vacant before any later Source failure. In
+    # particular an overflowing selected quotient must not leak live scratch.
+    emitter.emit(f'clear {quotient}', token)
+    emitter.emit(f'clear {remainder}', token)
+    if operator == '/':
+        sign, limit = emitter.slot(), emitter.slot()
+        emitter.emit(f'xor {sign} {a_sign} {b_sign}', token)
+        emitter.emit(f'or {limit} {sign} {MAX}', token)
+        emitter.emit(f'le {result} {limit} else {emitter.trap}', token)
+    else:
+        sign = a_sign
+    emitter.emit(f'xor {result} {result} {sign}', token)
+    emitter.emit(f'sub {result} {result} {sign}', token)

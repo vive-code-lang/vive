@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.165 / contract 176.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.166 / contract 177.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 The [captured-root ordering composition](../tests/host-ordering/captured/README.md) additionally replays those
@@ -317,8 +317,8 @@ interval. Representation equality alone never authorizes reinterpretation.
 If any negative-bearing domain is declared, the initial whole graph MUST remain
 pure scalar: records, outcomes, resources, providers/prototypes, host/view inputs
 and count iteration refuse S_UNSUPPORTED, even for unused signed declarations.
-S-NUMERIC-006 separately adds checked signed multiplication. Signed division/
-remainder, bitwise and shift operations remain unsupported. Unsigned-only graphs keep their existing capabilities and
+S-NUMERIC-006 separately adds checked signed multiplication. S-NUMERIC-007 separately adds checked signed division/remainder; bitwise and
+shift operations remain unsupported. Unsigned-only graphs keep their existing capabilities and
 emitted bytes; the presence of a signed domain does not reinterpret an unsigned
 function's values. These exclusions are admission limits, not permanent language
 choices or a native correctness theorem.
@@ -353,8 +353,8 @@ carrier fit. This does not permit wrapping Source multiplication or a signed C A
 Minimum*0 and minimum*1 succeed; minimum*(-1), maximum*2 and minimum*(-2) trap.
 A negative-only domain can use contextual positive literal2 when its product fits.
 Unsigned multiplication and previously qualified caller/API behavior remain
-unchanged. All compound signed-profile exclusions and deferred division/remainder,
-bitwise and shift contracts remain. No new Core operation, numeric default or
+unchanged. S-NUMERIC-007 separately adds signed division/remainder. All compound
+signed-profile exclusions and deferred bitwise/shift contracts remain. No new Core operation, numeric default or
 resource/host authority is granted.
 
 [Eleven independently frozen histories](../tests/numeric/signed/product/CASES.json)
@@ -370,6 +370,45 @@ compiled imports unchanged; prebuilt Core provenance remains unknown.
 [Receipt](../tests/numeric/signed/product/QUALIFICATION.json).
 The earlier multiplication refusal has an explicit Source-only
 [adoption](../tests/numeric/signed/product/ADOPTION.json), preserving original bytes.
+
+<a id="s-numeric-007"></a>
+**S-NUMERIC-007 - Checked signed division and remainder.** The pure scalar signed
+profile admits `/` and `%`. Compute quotient q by truncating mathematical a/b
+toward zero; remainder r=a-q*b has the dividend's sign or is zero. Evaluate left
+then right once and retain every operand/intermediate guard. Zero divisor traps
+after dynamic operand evaluation. Both compile-time operands with zero divisor
+refuse S_CONSTANT before host arithmetic.
+
+Only the selected Source result receives the carrier and nominal-domain guard.
+Minimum/-1 quotient exceeds signed maximum and traps, but minimum%-1 is valid0;
+the unused physical quotient is not a Source intermediate. Likewise, a quotient
+may fit a negative-only domain while its unused remainder does not; do not reject
+that quotient by guarding both physical outputs. This follows S0's mathematical
+remainder and preserves the old root numeric-control observations as a separate
+control, not the selected Surface rule.
+
+Use existing unsigned Core divmod on unsigned magnitudes derived from sign masks.
+Magnitude2^63 for the signed minimum remains a legal internal word. Fresh quotient
+and remainder destinations MUST remain vacant on zero refusal. On success copy
+the selected magnitude and settle BOTH temporary outputs before any later Source
+carrier/domain guard. For a positive quotient require magnitude<=signed maximum;
+then encode the selected sign with wrapping internal word operations. A remainder
+uses the dividend's sign without checking overflow of its unselected quotient.
+Those internal operations are not additional Source-domain intermediates.
+
+Constant evaluation MUST use the same truncation/remainder rules, not Python's
+negative floor-division policy. Contextual literals, nominality, exact JSON and
+native uint64 transport remain unchanged. No new Core instruction, runtime, ABI,
+default, compound profile, bitwise or shift permission follows.
+
+[Fifteen independent histories](../tests/numeric/signed/divmod/CASES.json) and
+[two static zero refusals](../tests/numeric/signed/divmod/NEGATIVES.json) precede
+implementation. The [contract](../tests/numeric/signed/divmod/CONTRACT.md) reviews
+Core std's wrapped minimum quotient as a control; Surface adds its own selected-
+result guards.43 focused methods normal/-O,12 Core checks and15 CLI development
+observations pass; full fixed-revision Reference/native qualification is pending.
+The earlier deferred-division refusal has an explicit Source-only
+[adoption](../tests/numeric/signed/divmod/ADOPTION.json), retaining original bytes.
 
 <a id="s-tool-001"></a>
 **S-TOOL-001 - Exact integer data in public Surface tool JSON.** Encode JSON
@@ -596,7 +635,13 @@ implementation: repeated helpers, two deep DAGs, intermediate failure before zer
 argument positions/snapshots and private Bool inference. Pure values do not prove
 temporal callback order or actual call counts.52 focused normal/-O methods and12
 Core admissions pass; a development deep8 library/generated-header consumer passes.
-Full fixed-revision behavior, packaging and O2/Os size observations remain pending.
+Fixed `3255c1246` qualification passes12 Reference/24 grouped native observations,
+one reused single call, four no-output inline refusals and an unchanged-oracle
+argument-swap fault.82 expected statuses, runner/supervisor0; six actual internal
+CC commands exit0. First harness filename-collision failure is retained separately.
+Libraries match shared controls (15,408 O2/15,648 Os bytes); recorded auto bundles
+are789 metadata bytes larger. This is not a deployment or binary-size win.
+[Receipt](../tests/build/call-planning/QUALIFICATION.json).
 The [contract](../tests/build/call-planning/CONTRACT.md) distinguishes Jeff's pinned
 compiler-scaling audit from separate development probes. Emitted line counts
 establish neither native speed/size nor token/whole-agent savings.

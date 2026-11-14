@@ -1,5 +1,18 @@
 # Specification changes
 
+## Draft166, contract177 — checked signed division and remainder
+
+S-NUMERIC-007 admits pure signed /,% with trunc0 and dividend-signed remainder.
+Only selected Source result is guarded: MIN/-1 quotient traps, MIN%-1=0 succeeds.
+Existing unsigned divmod consumes sign-derived magnitudes; copyselected thenclear
+bothtemporary outputs before laterSourceguards preserves error vacancy. Constants
+use the same math, not Pythonnegativefloor. Fifteen independent histories and two
+constantzero refusals ab7d7205a precede implementation; old deferred-division has
+explicit Source-only adoption without changing412 originals or rootnumericcontrol.
+43focusednormal/-O,12Core and15CLI development observations pass; full gatepending.
+Core operation/source/ABI/lock/trust and all remaining profile/bits/shift exclusions
+stay. Both HTML editions regenerate; no native theorem or size/token claim.
+
 ## Draft165, contract176 — opt-in bounded call planning
 
 S-BUILD-006 adds --callsauto for pure scalar callable exports and native single/
@@ -11,7 +24,10 @@ retain causes. Auto-only toolmetadata records selected/reason/capped count; publ
 APIs/fingerprints/ABI/Core text contracts remain unchanged. Existing publication
 freshness/no-overwrite applies. Six independent cases e9914b08b precede production;
 52 focused normal/-O,12 Core checks and one generated-header development consumer
-pass; full native/packaging/size gate pending. No default, optimality, native theorem
+pass. Full3255c1246 gate passes12 Reference/24 groupnative +single/refusal/mutation
+controls, runner/supervisor0 and six actual CC commands0. First harness path
+collision failure remains separate. Libraries match shared; auto recorded bundles
+add789 metadata bytes, so no size-win claim. No default, optimality, native theorem
 or token/performance gain follows. Core operations/source lock/trust unchanged;
 both HTML editions regenerate. Jeff's pinned scaling audit and new probes remain
 distinct evidence.

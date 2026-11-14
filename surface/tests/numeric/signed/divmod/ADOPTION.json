@@ -1,0 +1,12 @@
+{
+  "classification": "Explicit Source-only promotion of prior412 deferreddivision; original packet unchanged",
+  "original_freeze": "daa8bcbf7",
+  "original_row": {
+    "id": "signed-division-deferred",
+    "source": "module signed_div; domain S=-10..10; pub run(x:S)->S{return x/1;}",
+    "expected_code": "S_UNSUPPORTED",
+    "reason": "Do not inherit unsigned or Python floor-division semantics for signed operands; signed division remains deferred."
+  },
+  "current": "Admit checked pure signed /,% with existing ABI; independent15runtimehistories separately frozenab7d7205a",
+  "limits": "One historical Source admission is not a new numerical/native history; old root numeric-control MIN behavior unchanged"
+}
