@@ -34,5 +34,5 @@
     "scope": "Stable compiler/tools after0cfaf9b80; editorialHEAD advances, separate from fixedHEADnativequalification",
     "prior421": "Interruptedtool143 attempt has no summary/sidecar and remains incomplete, not a testpass or inferredcompilerregression"
   },
-  "retention": "pending independent verified private release"
+  "retention": "docs/research/results/copyable-counts-linux.json:95members verified download/restore/savedinspection0"
 }

@@ -3449,7 +3449,7 @@
     "signed_copyable_counts": {
       "issue": 422,
       "freeze": "3ff1552e8",
-      "status": "Full finite runtime and2004component checks pass; independent release retention in progress",
+      "status": "Qualified and95-member verified release retained",
       "guide": "surface/tests/numeric/signed/copyable-counts/CONTRACT.md",
       "baseline": "/tmp/vive-copyable-count-baseline-422.json:S_UNSUPPORTED",
       "first_source_failure": "/tmp/vive-copyable-count-source-first-422.log: adoption actor accidentally used raw Checked profile, corrected to normal profile; original28methods attempt/1error retained, no compiler/oracle correction",
@@ -3499,7 +3499,7 @@
           "scope": "Stable compiler/tools after0cfaf9b80; editorialHEAD advances, separate from fixedHEADnativequalification",
           "prior421": "Interruptedtool143 attempt has no summary/sidecar and remains incomplete, not a testpass or inferredcompilerregression"
         },
-        "retention": "pending independent verified private release"
+        "retention": "docs/research/results/copyable-counts-linux.json:95members verified download/restore/savedinspection0"
       }
     }
   },

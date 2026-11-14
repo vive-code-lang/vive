@@ -18,5 +18,6 @@ and32generated-value observations across both emitters/O0/O2. Three static actor
 expected statuses match; runner/supervisor exit0. All161compiled imports unchanged,
 prebuilt Core provenance unknown. Nine owned ELF files retired180,224allocated
 bytes. Detached full component suite passes2,004methods330.530s exit0; the earlier
-421interrupted attempt remains incomplete and separate. Raw retention is in progress.
+421interrupted attempt remains incomplete and separate. [Verified95-member retention](../../../../../docs/research/results/copyable-counts-linux.json)
+preserves the native pass, stable component pass and interrupted prior attempt separately.
 No Core/source/ABI/default or authority change, native theorem or cost gain follows.
