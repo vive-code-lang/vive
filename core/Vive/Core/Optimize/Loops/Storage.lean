@@ -2,7 +2,7 @@
 import Vive.Core.IR.Program
 import Vive.Core.Optimize.Loops.Storage.Reference
 import Vive.Core.Optimize.Loops.Storage.Producers
-import Vive.Core.Optimize.Loops.Effects
+import Vive.Core.Optimize.EffectSummary
 
 namespace Vive.Core.Loops.Storage
 

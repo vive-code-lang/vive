@@ -9,7 +9,7 @@ import Vive.Core.Check.MatchCalls
 import Vive.Core.Check.Resolve
 import Vive.Core.ExclusiveSlices
 import Vive.Core.ScalarInputs
-import Vive.Core.ScalarOutputs
+import Vive.Core.Check.Elaboration
 import Vive.Core.Requirements
 import Vive.Core.TableCheck
 import Vive.Core.Methods
@@ -94,19 +94,19 @@ private def prepareBindings (p : Program) (rechecking : Bool)
       return (d, #[], d)
     let d ← Check.dispatch bodyCalls d
     let (d, matchResults) ← matchCalls p.records bodyCalls d
-    let (d, places) ← PlaceOperands.prepare p.records bodyCalls d matchResults
-    let d ← ScalarInputs.expandLiterals d
-    let d ← ScalarOutputs.expand bodyCalls d
+    let prepared ← Elaboration.prepare p bodyCalls methods d matchResults
+    let d := prepared.decl
     let sourceSize := d.body.size -- success cannot fall through into an appended refusal
     let d := Check.expandRefusals d
     let resolvedUses := Slot.resolveUses p.records
     let d := {d with args := d.args.map resolvedUses, locals := d.locals.map resolvedUses}
     let body := ValueInputs.bodyScope d
     let projected := body.locals.any (FieldProjection.isActual ·.name)
+    let labels := body.labels.foldr (fun (name,pc) table => table.insert name pc) ({} : Std.HashMap String Nat)
     let mut code := #[]
     for h : pc in [:d.body.size] do
       let line := d.body[pc]
-      let ins ← atSource line.location (resolveLine p bodyCalls methods body sourceSize pc line)
+      let ins ← atSource line.location (resolveLine p body labels sourceSize pc line (prepared.callAt pc))
       if let .step op .. := ins then
         if projected && !["read place","borrow place"].contains (line.words.headD "") then
           let bad := op.foldOperands none (fun found role i =>
@@ -114,7 +114,7 @@ private def prepareBindings (p : Program) (rechecking : Bool)
               some (slotAt body i).name else found) (fun f _ => f)
           if let some field := bad then throw s!"{line.location}: {field} is read-only"
       code := code.push ins
-    let (placed, graph) := PlaceOperands.lower places bodyCalls d code
+    let (placed, graph) := PlaceOperands.lower prepared.places bodyCalls d code
     return (placed, graph, body)
   let mut withoutErr := Std.HashSet.ofList ((imports.members.filter (·.withoutRefusal)).map (·.signature.name))
   for result in resolved do

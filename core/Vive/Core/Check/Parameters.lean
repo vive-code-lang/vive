@@ -4,8 +4,8 @@ import Vive.Core.SourceScope
 /-! Validate declaration parameters and instantiate private float families. -/
 namespace Vive.Core.Check
 
-def unique [BEq α] (what : String) (xs : List α) : Result Unit := do
-  unless xs.eraseDups.length == xs.length do throw s!"duplicate {what}"
+def unique [BEq α] [Hashable α] (what : String) (xs : List α) : Result Unit := do
+  unless Vive.allDistinct xs do throw s!"duplicate {what}"
 
 def checkParams (params : List String) : Result Unit := do
   unique "type parameter" params

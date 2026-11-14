@@ -127,7 +127,7 @@ private partial def analyze (p : Checked) (stack : List String) (name : String)
   if proc.decl.nativeLeaf.isSome || !proc.decl.params.isEmpty then failure
   if let some i := selected then
     let slot ← ofOption proc.decl.args[i]?
-    if initial || slot.live || slot.loanFrom.isSome then failure
+    if initial || slot.live || slot.origins.isSome then failure
   let stack := name :: stack
   let mut pending : List State := [⟨0, initial⟩]
   let mut seen : List State := []

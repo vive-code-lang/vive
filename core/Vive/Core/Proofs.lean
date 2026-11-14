@@ -32,7 +32,7 @@ import Vive.Core.Optimize.Loops.ElementSemantics
 import Vive.Core.StoredWordBounds
 import Vive.Core.SignedProductArithmetic
 import Vive.Core.WordProductBounds
-import Vive.Core.Native.RecordFieldsProof
+import Vive.Core.Optimize.RecordFieldsProof
 import Vive.Core.ByteInputsProof
 import Vive.Core.LowWordBounds
 import Vive.Core.WordDemandBounds

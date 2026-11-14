@@ -477,3 +477,33 @@ joined:
   return ok
 failed: return err
 end
+
+proc reused_extent in data:bytes i:word out?:word ok = out err =
+  locals n:word
+  bytes.len n data
+  le i n ?
+  sub n n i
+  le 4 n ?
+  bytes.read out data i u32le ?
+  return ok
+end
+
+private proc repaint in cells:owner status:word ok = err =
+  store cells 0 88 ?
+  eq status 1 ?
+  return ok
+end
+
+proc repainted in seed:word status:word out?:word ok = out err =
+  locals cells:owner prior:word
+  owner.from cells seed ?
+  load prior cells 0 else empty
+  call repaint cells status -> done done
+done:
+  load out cells 0 else empty
+  drop cells
+  return ok
+empty:
+  drop cells
+  return err
+end

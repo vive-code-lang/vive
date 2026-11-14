@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Optimize.Loops.Effects
+import Vive.Core.Optimize.EffectSummary
 import Vive.Core.Check.CallAccess
 
 namespace Vive.Core.Loops
@@ -91,7 +91,7 @@ private def generated? (p : CheckedProc) (slots : Array Slot) (pc : Nat)
     can be derived. Each join can lose an exact offset, extent, or root once.
     A failed preflight preserves the original row, even if the callee's
     ordinary refusal replaces a descriptor at the very same destination. -/
-def EffectPlan.backings (effects : EffectPlan) (p : CheckedProc) (wanted : Array Nat) : Backings p := Id.run do
+def _root_.Vive.Core.EffectPlan.backings (effects : EffectPlan) (p : CheckedProc) (wanted : Array Nat) : Backings p := Id.run do
   let slots := p.decl.slots.toArray
   let selected := dependencies p wanted
   let mut indices : Array (Option Nat) := Array.replicate slots.size none
@@ -109,7 +109,7 @@ def EffectPlan.backings (effects : EffectPlan) (p : CheckedProc) (wanted : Array
     for (dst,exit) in SSA.successors ins do
       let mut out := incoming
       if let .step op .. := ins then
-        let changed := effects.onEdge p pc exit
+        let changed := effects.onOp slots op exit
         if changed.external then out := Array.replicate selected.size none
         else
           let invalid := match op with

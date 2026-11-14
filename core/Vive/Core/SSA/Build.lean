@@ -29,10 +29,10 @@ private def SiteEffects.definition (s : SiteEffects) (exit : Exit) (i : Nat) :=
   | .preflight => none
 
 private def footprint (pc : Nat) (ins : Core.Instr)
-    (returns cleanup : List Nat) (calls : Signatures) (retained : String → List Nat) : SiteEffects := Id.run do
+    (returns : List Nat) (cleanup : Thunk (List Nat)) (calls : Signatures) (retained : String → List Nat) : SiteEffects := Id.run do
   let .step op .. := ins | return {reads := returns}
   if let .bank .cleanup := op then
-    return {success := cleanup.map fun i => (i,.value .vacant)}
+    return {success := cleanup.get.map fun i => (i,.value .vacant)}
   if let .call name _ args windows := op then
     let formals := calls.get! name
     let kept := retained name
@@ -115,7 +115,7 @@ private structure Renaming (s : Type) where
     before following its backedges. Single predecessors forward directly. -/
 private partial def Renaming.read (r : Renaming s) (pc slot : Nat) : ST s Value := do
   if r.cfg.fixedInputs[slot]! then return .input slot
-  if let some v := (← r.values.get).lookup pc slot then return v
+  if let some v := (← r.values.get)[pc]![slot]? then return v
   let head := r.cfg.heads[pc]!
   let fromEdge : Edge → ST s Value
     | .entry => pure (if r.cfg.entry[slot]! then .input slot else .vacant)
@@ -141,10 +141,6 @@ private partial def Renaming.read (r : Renaming s) (pc slot : Nat) : ST s Value 
   r.values.modify (·.record pc slot v)
   return v
 
-private def returnsAt (d : Proc) (formals : List (Slot × Nat)) : Core.Instr → List Nat
-  | .ret ok => formals.filterMap fun (s,i) => if d.liveOnExit ok s then some i else none
-  | _ => []
-
 /-- Name slot contents independently of their storage. An address operand
     observes those contents in its original home. A declined preflight keeps
     every incoming value, including the caller's loans. -/
@@ -153,7 +149,13 @@ def build (d : Proc) (code : Array Core.Instr) (calls : Signatures := {})
   if code.isEmpty then return Graph.ofSites #[] #[] #[] #[] calls
   let slots := d.slots.toArray
   let formals := d.args.zipIdx
-  let cleanup := slots.toList.zipIdx.filterMap fun (s,i) =>
+  let onExit := fun ok => Thunk.mk fun _ => formals.filterMap fun (s,i) =>
+    if d.liveOnExit ok s then some i else none
+  let onSuccess := onExit true
+  let onRefusal := onExit false
+  let returns : Core.Instr → List Nat := fun
+    | .ret true => onSuccess.get | .ret false => onRefusal.get | _ => []
+  let cleanup := Thunk.mk fun _ => slots.toList.zipIdx.filterMap fun (s,i) =>
     if (s.ty == .word || s.ty == .owner) && !ValueInputs.retained d i then some i else none
   let live := (Vive.ControlFlow.reachable code.size fun pc =>
     (Core.Instr.successors code[pc]!).filter (· < code.size)).toOption.get!
@@ -164,21 +166,25 @@ def build (d : Proc) (code : Array Core.Instr) (calls : Signatures := {})
     if !(live[pc]?.getD false) then
       effects := effects.push {}
       continue
-    effects := effects.push (footprint pc ins (returnsAt d formals ins) cleanup calls retained)
+    effects := effects.push (footprint pc ins (returns ins) cleanup calls retained)
     for (dst,exit) in successors ins do preds := preds.modify dst (.from pc exit :: ·)
   preds := preds.modify 0 (.entry :: ·)
   let cfg := CFG.index (slots.map (·.live)) code effects preds
   let names : Renaming s := ⟨cfg, ← ST.mkRef (Array.replicate code.size {}), ← ST.mkRef #[]⟩
-  for h : pc in [:effects.size] do
-    for i in effects[pc].reads do discard <| names.read pc i
-  let parameters ← names.parameters.get
-  let aliases := ({} : Substitution).simplify parameters
-  -- A copy's defining home is usable only while it still holds that name.
+  -- Only copies and block parameters can acquire a different storage home.
+  -- Remember those uses in source order while their definitions are in hand.
+  let mut homeUses := #[]
   for h : pc in [:effects.size] do
     for i in effects[pc].reads do
-      if cfg.fixedInputs[i]! then continue
-      if let some other := (aliases.resolve (((← names.values.get).lookup pc i).getD .vacant)).home? then
-        if i != other then discard <| names.read pc other
+      let v ← names.read pc i
+      if (v matches .param ..) || v.home?.any (· != i) then
+        homeUses := homeUses.push (pc,i,v)
+  let parameters ← names.parameters.get
+  let aliases := ({} : Substitution).simplify parameters
+  for (pc,i,v) in homeUses do
+    let value := if aliases.isEmpty then v else aliases.resolve v
+    if let some other := value.home? then
+      if i != other then discard <| names.read pc other
   let allParams ← names.parameters.get
   let aliases := if allParams.size == parameters.size then aliases else ({} : Substitution).simplify allParams
   let norm := aliases.resolve
@@ -214,7 +220,7 @@ def build (d : Proc) (code : Array Core.Instr) (calls : Signatures := {})
         (v,home.getD i)
       return ⟨.step (op.mapOperands binding word) yes no, homes, [], results⟩
     | .jump dst => return ⟨.jump dst, [], [], []⟩
-    | .ret ok => return ⟨.ret ok, info.reads.map (fun i => (atSlot i,i)), (returnsAt d formals ins).map use, []⟩
+    | .ret ok => return ⟨.ret ok, info.reads.map (fun i => (atSlot i,i)), (returns ins).map use, []⟩
     | .fault => return ⟨.fault, [], [], []⟩
   return Graph.ofSites sites cfg.heads params values calls cfg.fixedInputs
 

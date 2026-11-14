@@ -93,16 +93,16 @@ private def admit (p : Checked) (owners : List Owner) (method : Method) : Result
   for s in d.args do
     if s.ty.isBorrowed then
       if s.ty == .bytes then
-        unless s.live && d.liveOnExit true s && d.liveOnExit false s && s.loanFrom.isNone do
+        unless s.live && d.liveOnExit true s && d.liveOnExit false s && s.origins.isNone do
           throw s!"{d.name}.{s.name}: borrowed bytes must be incoming and remain live on both exits"
       else
         let .ref t := s.ty | throw "owning profile supports only read-only owner references and incoming bytes"
         discard <| ownerFor owners t
         if s.live then
-          unless d.liveOnExit true s && d.liveOnExit false s && s.loanFrom.isNone do
+          unless d.liveOnExit true s && d.liveOnExit false s && s.origins.isNone do
             throw s!"{d.name}.{s.name}: incoming reference must remain live"
         else
-          unless (t.hostOwnedBinding p.records).isSome && s.loanFrom.isSome do
+          unless (t.hostOwnedBinding p.records).isSome && s.origins.isSome do
             throw s!"{d.name}.{s.name}: returned loan must refer to a nominal host value"
     else if s.ty != .word then
       movable p s.ty
@@ -116,7 +116,7 @@ private def admit (p : Checked) (owners : List Owner) (method : Method) : Result
   for s in d.args do
     if s.ty.isBorrowed && !s.live then
       let some i := receiver | throw "returned loan requires a shared receiver"
-      unless mode == "shared" && s.otherOrigins.isEmpty && s.loanFrom == some d.args[i]!.name do
+      unless mode == "shared" && s.exactRoot? == some d.args[i]!.name do
         throw "returned loan must derive from the shared receiver"
   return ⟨method, lowered, d, receiver, mode⟩
 
@@ -187,7 +187,7 @@ private def slotJson (d : Proc) (arg : ABIArg) : JsonOutput.Value :=
     ("index", encode arg.index), ("name", encode s.name), ("kind", encode arg.kind),
     ("type", encode arg.apiType), ("vive_type", encode s.ty.spelling),
     ("live", encode s.live), ("ok", encode (d.liveOnExit true s)),
-    ("err", encode (d.liveOnExit false s)), ("loan_from", encode s.loanFrom),
+    ("err", encode (d.liveOnExit false s)), ("loan_from", encode s.exactRoot?),
     ("abi", JsonOutput.object [("caller", encode arg.caller.spelling),
       ("object_c_type", encode arg.objectType), ("parameter_c_type", encode arg.parameterType),
       ("shared", encode arg.shared), ("write_ok", encode arg.writeOk), ("write_err", encode arg.writeErr),

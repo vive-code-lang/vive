@@ -69,7 +69,7 @@ structure Procedure extends CallBounds.Worker where
 def Procedure.inBounds (p : Procedure) (pc : Nat) (body := Body.ordinary) : Bool :=
   (p.bounds[pc]?).any (·.admits body)
 
-private def plan (graph : Checked) (procedures : Thunk (Std.HashMap String CheckedProc)) (inputs : InputPlan) (effects : Loops.EffectPlan)
+private def plan (graph : Checked) (procedures : Thunk (Std.HashMap String CheckedProc)) (inputs : InputPlan) (effects : EffectPlan)
     (storageProofs : Thunk Loops.Storage.Prepared)
     (wordInputs : Loops.Inputs) (demands : Std.HashMap String BitDemand.Plan)
     (w : CallBounds.Worker) (info : Loops.Info w.proc) (base : Array Bool) (options : Options) : Procedure := Id.run do
@@ -111,7 +111,7 @@ private def plan (graph : Checked) (procedures : Thunk (Std.HashMap String Check
   let analysis := Loops.analyze p info effects gaps (wordInputs.atHeader p) (fun pc => bounds[pc]!.ordinary) wordDecisions
   let bounds := if analysis.entryBounds.isEmpty then bounds else bounds.mapIdx fun pc b =>
     if analysis.entryBounds.contains pc then ⟨true,true,true⟩ else b
-  let recipes := Loops.Recipes.plan p analysis.info inputs (bounds.map (·.ordinary)) storedWords low
+  let recipes := Loops.Recipes.plan p analysis.info inputs effects (bounds.map (·.ordinary)) storedWords low
   let loops := Loops.plan graph p analysis recipes effects storageProofs fun pc => bounds[pc]!.ordinary
   return {
     toWorker := w, wordDecisions, wordGuards := options.wordGuards, deriveFolds := options.deriveFolds, loopLowering := options.loopLowering,
@@ -122,7 +122,7 @@ private def plan (graph : Checked) (procedures : Thunk (Std.HashMap String Check
     cursors := if arity then cursors else [], vacancies := CursorVacancy.select p}
 
 structure Program extends CallPlan where
-  effects : Loops.EffectPlan
+  effects : EffectPlan
   inputs : InputPlan
   procedures : List Procedure
 
@@ -137,7 +137,7 @@ def RewriteStage.parse? : String → Option RewriteStage
   | "input" => some .input | "borrows" => some .borrows | "constants" => some .constants
   | "accesses" => some .accesses | _ => none
 
-private def lowerReads (q : CheckedProc) (inputs : InputPlan) (effects : Loops.EffectPlan) : CheckedProc := Id.run do
+private def lowerReads (q : CheckedProc) (inputs : InputPlan) (effects : EffectPlan) : CheckedProc := Id.run do
   let some flow := q.graph.flow.get.toOption | return q
   if flow.calls.isEmpty then return q
   let mut code := q.code
@@ -152,14 +152,14 @@ private def lowerReads (q : CheckedProc) (inputs : InputPlan) (effects : Loops.E
 
 /-- A probe stops at the same rewrite boundary used by ordinary compilation.
     The default path retains only the current graph. -/
-def rewriteThrough (q : CheckedProc) (inputs : InputPlan) (effects : Loops.EffectPlan)
+def rewriteThrough (q : CheckedProc) (inputs : InputPlan) (effects : EffectPlan)
     (o : Options) (stage := RewriteStage.accesses) : Result (CheckedProc × Array Bool) := do
   if stage == .input then return (q,#[])
   let q := if o.borrows then Borrows.lower q inputs else q
   if stage == .borrows then return (q,#[])
   let q := if o.constants then constants q inputs else q
   if stage == .constants then return (q,#[])
-  if o.accesses then simplifyAccesses (lowerReads q inputs effects) inputs else return (← prune q,#[])
+  if o.accesses then simplifyAccesses (lowerReads q inputs effects) inputs effects else return (← prune q,#[])
 
 structure CallStage where
   called : CallPlan
@@ -167,9 +167,9 @@ structure CallStage where
   bounds : Std.HashMap String (Array Bool)
 
 def throughCalls (graph : Checked) (root : String) (freshBanks : Bool) (options : Options)
-    (imported : String → Nat → Loops.CallSummary := fun _ => Loops.CallSummary.unknown) : Result CallStage := do
+    (imported : String → Nat → CallSummary := fun _ => CallSummary.unknown) : Result CallStage := do
   let retained := retainedInputs graph
-  let effects := Loops.EffectPlan.build graph retained imported
+  let effects := EffectPlan.build graph retained imported
   let mut bounds : Std.HashMap String (Array Bool) := {}
   let mut procs := #[]
   for q in graph.procs do
@@ -186,10 +186,10 @@ def throughCalls (graph : Checked) (root : String) (freshBanks : Bool) (options 
 /-- Optimize every concrete Core body at its original checked PCs. Frame and
     target choices consume this result after the interprocedural facts close. -/
 def run (graph : Checked) (root : String) (freshBanks := true) (policy : Loops.PolicyFile := {}) (options : Options := {})
-    (imported : String → Nat → Loops.CallSummary := fun _ => Loops.CallSummary.unknown) : Result Program := do
+    (imported : String → Nat → CallSummary := fun _ => CallSummary.unknown) : Result Program := do
   let ⟨called,choices,bounds⟩ ← throughCalls graph root freshBanks options imported
   let inputs := InputPlan.analyze called.graph
-  let effects := Loops.EffectPlan.build called.graph inputs imported
+  let effects := EffectPlan.build called.graph inputs imported
   let workers := (CallBounds.plan called.graph).map fun w =>
     (⟨w,Loops.discover w.proc⟩ : Sigma fun w : CallBounds.Worker => Loops.Info w.proc)
   let wordInputs := if workers.any (fun w => !w.2.regions.isEmpty || w.1.proc.code.any (fun

@@ -11,6 +11,19 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
 
 
+def worker_recovery(work):
+    request = work / "wire.json"
+    output = work / "wire.admitted"
+    request.write_text(json.dumps(dict(identity="wire@1", directory=str(HERE/"wire"), sources=["lib.vive"],
+                                       providers=[], imports=[], previous=None)))
+    commands = [["admit", str(work/"missing.json"), str(output)], ["admit", str(request), str(output)]]
+    replies = subprocess.check_output([ROOT/"core/.lake/build/bin/packageCore", "serve"],
+        input="".join(json.dumps(cmd)+"\n" for cmd in commands), text=True)
+    error, success = map(json.loads, replies.splitlines())
+    assert "missing.json" in error and success is None
+    assert "wire_read" in json.loads(output.read_text())["checked"]
+
+
 def invoke(manifest, cache, action="build", *options, success=True):
     proc = subprocess.run([ROOT/"vive", "package", action, manifest, "--cache", cache, *options],
                           capture_output=True, text=True)
@@ -403,6 +416,7 @@ end
 
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="vive-packages-") as directory:
+        worker_recovery(Path(directory))
         suite(Path(directory))
         ownership(Path(directory))
         partial_write(Path(directory))

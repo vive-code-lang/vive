@@ -1,0 +1,24 @@
+# evidence-2026-11-05/core-architecture-20261113.tar.gz
+/LICENSE
+/NOTICE
+/accessor.vive
+/build-clock.py
+/codegen-comparison.txt
+/compare.py
+/conditions.json
+/guard-clock.c
+/guard-clock.py
+/guard-oracle.c
+/guard-runtime.json
+/guard.vive
+/packages.json
+/qualification.json
+/ranker-stack-after.txt
+/ranker-stack-before.txt
+/reproducers.json
+/warm-export-before-experiments.json
+/warm-export-eager-experiment.json
+/warm-export-initial.json
+/warm-export-lazy-experiment.json
+/warm-export.json
+# end

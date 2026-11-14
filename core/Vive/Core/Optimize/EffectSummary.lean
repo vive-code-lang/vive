@@ -1,8 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Optimize.Inputs
-import Lean.Util.SCC
+import Vive.ControlFlow
 
-namespace Vive.Core.Loops
+namespace Vive.Core
 
 /-- Payload observations name storage slots. Descriptor changes are separate:
     writing a byte cannot change the extent of its view. Masks in a call
@@ -40,39 +40,84 @@ structure ExactRead where
   layout : ByteLayout
   deriving BEq, Repr, Inhabited
 
-private def readSite? (p : CheckedProc) : Nat → Nat → Option Nat
-  | 0,_ => none
-  | fuel+1,pc => do
-    match ← p.code[pc]? with
-    | .step (.byteLoad ..) .. => return pc
-    | .step (.set dst _) next _ =>
-      guard (dst ≥ p.decl.args.length && (p.decl.locals[dst-p.decl.args.length]?).any
-        fun s => s.ty == .word && s.placeHome.isNone)
-      readSite? p fuel next
-    | .jump next => readSite? p fuel next
-    | _ => none
+private inductive ReadState where
+  | before | loaded | refused
+  deriving BEq, Inhabited
 
+/-- Copies already share an SSA definition. A join carries the read only when
+    every incoming value has that meaning. Resolve demanded block arguments once. -/
+private def readResults (p : CheckedProc) (loads : Std.HashSet SSA.Value) (returns : List SSA.Value) : Bool := Id.run do
+  if returns.all loads.contains then return true
+  let params := Std.HashMap.ofList (p.graph.parameters.toList.map fun phi => (phi.value,phi.incoming))
+  let mut known := loads
+  let mut active : Std.HashSet SSA.Value := {}
+  let mut work := returns.map (·,false)
+  while !work.isEmpty do
+    let (value,leaving) :: rest := work | break
+    work := rest
+    if leaving then known := known.insert value; active := active.erase value; continue
+    if known.contains value then continue
+    let some incoming := params[value]? | return false
+    if incoming.isEmpty || active.contains value then return false
+    active := active.insert value
+    work := incoming.foldl (fun ws (_,v) => (v,false) :: ws) ((value,true) :: work)
+  return true
+
+/-- A body has the meaning of a single fallible read when every path
+    performs that read once and returns its outcome and SSA result intact.
+    Local copies and branches can occur on either side of the load. -/
 def ExactRead.ofProc? (p : CheckedProc) : Option ExactRead := do
-  guard p.decl.nativeLeaf.isNone
-  let pc ← readSite? p (p.code.size+1) 0
-  let .step (.byteLoad dst src operand layout) yes no := p.graph.sites[pc]!.instruction | none
-  guard ((p.code[yes]? matches some (.ret true)) && (p.code[no]? matches some (.ret false)))
-  let result := dst.home
-  let view := src.home
-  let index ← (match operand with
-    | .literal n | .use (.literal n) => some (.lit n)
-    | .use (.input i) => some (.reg i)
-    | _ => none : Option Arg)
+  guard (p.decl.nativeLeaf.isNone && !p.code.isEmpty)
   let args := p.decl.args.toArray
-  let dst ← args[result]?
-  let src ← args[view]?
-  guard (src.ty == .bytes && p.decl.isFreshSuccessResult dst && dst.ty == .word)
-  -- Every other argument keeps both its value and its occupancy.
-  guard (args.toList.zipIdx.all fun (s,i) => i == result ||
-    (s.live && p.decl.liveOnExit true s && p.decl.liveOnExit false s &&
-     (i == view || s.ty == .word)))
-  if let .reg i := index then guard (i != result && (args[i]?).any (·.ty == .word))
-  return ⟨view,result,index,layout⟩
+  let [result] := (List.range args.size).filter (fun i => p.decl.isFreshSuccessResult args[i]!) | none
+  let [view] := (List.range args.size).filter (fun i => args[i]!.ty == .bytes) | none
+  guard (args[result]!.ty == .word && args.toList.zipIdx.all fun (s,i) => i == result ||
+    (s.live && p.decl.liveOnExit true s && p.decl.liveOnExit false s && (i == view || s.ty == .word)))
+  let localWord := fun i => i ≥ args.size &&
+    (p.decl.locals[i-args.size]?).any fun s => s.ty == .word && s.placeHome.isNone
+  let mut found : Option ExactRead := none
+  let mut loads : Std.HashSet SSA.Value := {}
+  let mut returns := []
+  let mut seen : Std.HashMap Nat ReadState := {}
+  let mut active : Std.HashSet Nat := {}
+  let mut work := [(0, ReadState.before, false)]
+  while !work.isEmpty do
+    let (pc,state,leaving) :: rest := work | break
+    work := rest
+    if leaving then active := active.erase pc; continue
+    guard (!active.contains pc)
+    if let some previous := seen[pc]? then
+      guard (state == previous)
+      continue
+    seen := seen.insert pc state
+    active := active.insert pc
+    work := (pc,state,true) :: work
+    let site ← p.graph.sites[pc]?
+    match site.instruction with
+    | .jump next => work := (next,state,false) :: work
+    | .step (.cmp ..) yes no => work := (yes,state,false) :: (no,state,false) :: work
+    | .step (.set dst _) next _ =>
+      guard (localWord dst.home || (dst.home == result && state == .loaded))
+      work := (next,state,false) :: work
+    | .step (.byteLoad dst src operand layout) yes no =>
+      guard (state == .before && src.home == view && (dst.home == result || localWord dst.home))
+      let index ← match operand with
+        | .literal n | .use (.literal n) => some (.lit n)
+        | .use (.input i) => if (args[i]?).any (fun s => s.ty == .word && s.live) then some (.reg i) else none
+        | _ => none
+      let read : ExactRead := ⟨view,result,index,layout⟩
+      guard (found.all (· == read))
+      found := some read
+      loads := loads.insert (.result pc dst.home true)
+      work := (yes,.loaded,false) :: (no,.refused,false) :: work
+    | .ret true =>
+      guard (state == .loaded)
+      let returned ← site.returns.find? (·.home == result)
+      returns := returned.value :: returns
+    | .ret false => guard (state == .refused)
+    | _ => none
+  guard (readResults p loads returns)
+  found
 
 def ExactRead.apply (r : ExactRead) (args : List Nat) : Option Op := do
   let index ← match r.index with
@@ -107,7 +152,7 @@ def CallSummary.unknown (arity : Nat) : CallSummary :=
 
 /-- Updates to existing payload cells leave the receiver descriptor intact.
     Other operands of an exchange, for example, can receive new descriptors. -/
-private def payloadOnly (op : Op) (i : Nat) : Bool := match op with
+def Op.writesPayloadOnly (op : Op) (i : Nat) : Bool := match op with
   | .store s .. | .byteStore s .. | .exchange s .. | .swap s .. | .copyWithin s ..
   | .reverseRange s .. | .copyFromSlice s .. | .smoveWithin s .. | .srotate s ..
   | .bank (.copy s ..) => i == s
@@ -133,10 +178,10 @@ private def primitive (slots : Array Slot) (op : Op) (ok : Bool) : Footprint := 
     if role matches .read | .update | .address | .take then f := {f with reads := f.reads ||| m}
     if ok then
       if role == .update then f := {f with writes := f.writes ||| m}
-      if (role matches .write | .take | .clear) || (role == .update && !payloadOnly op i) then
+      if (role matches .write | .take | .clear) || (role == .update && !op.writesPayloadOnly i) then
         f := {f with descriptors := f.descriptors ||| m}
       if t.owns && ((role matches .take | .clear | .write) ||
-          (role == .update && !payloadOnly op i)) then f := {f with ownership := true}
+          (role == .update && !op.writesPayloadOnly i)) then f := {f with ownership := true}
     return f) fun state _ => state
   return e
 
@@ -262,7 +307,7 @@ private def returning (p : CheckedProc) (rows : Array Transfer) (live : Array Na
         work := src :: work
   return ends
 
-private def summarize (p : CheckedProc) (inputs : InputPlan) (lookup : Lookup) : CallSummary := Id.run do
+private def summarize (p : CheckedProc) (inputs : InputPlan) (read : String → Option ExactRead) (lookup : Lookup) : CallSummary := Id.run do
   if p.decl.nativeLeaf.isSome || p.code.isEmpty then return CallSummary.unknown p.decl.args.length
   let slots := p.decl.slots.toArray
   let rows := p.code.map (transfer lookup inputs slots)
@@ -286,19 +331,19 @@ private def summarize (p : CheckedProc) (inputs : InputPlan) (lookup : Lookup) :
   return {result with
     success := if ends[0]!.testBit 0 then some (formal yes) else none
     refusal := if ends[0]!.testBit 1 then some (formal no) else none
-    during := formal result.during, exactRead := ExactRead.ofProc? p}
+    during := formal result.during, exactRead := read p.decl.name}
 
 private abbrev Summaries := Std.HashMap String (Thunk CallSummary)
 
 /-- Returning paths and effects grow monotonically from the empty set. An
     intra-component call may diverge even before a returning path is known. -/
 private def recursiveSummaries (members : List CheckedProc) (inputs : InputPlan)
-    (outside : Lookup) : Std.HashMap String CallSummary := Id.run do
+    (read : String → Option ExactRead) (outside : Lookup) : Std.HashMap String CallSummary := Id.run do
   let mut rows := Std.HashMap.ofList (members.map fun p => (p.decl.name, {mayDiverge := true : CallSummary}))
   repeat
     let mut changed := false
     for p in members do
-      let s := summarize p inputs fun n k => (rows[n]?).getD (outside n k)
+      let s := summarize p inputs read fun n k => (rows[n]?).getD (outside n k)
       let s := {s with mayDiverge := true}
       if rows[p.decl.name]! != s then
         rows := rows.insert p.decl.name s
@@ -306,47 +351,51 @@ private def recursiveSummaries (members : List CheckedProc) (inputs : InputPlan)
     unless changed do break
   return rows
 
-private def indexSummaries (graph : Checked) (inputs : InputPlan) (imported : Lookup) : Summaries := Id.run do
-  let procs := graph.proceduresByName
-  let calls := fun n => (procs[n]?.bind (·.graph.flow.get.toOption)).elim [] (·.calls.map Prod.fst)
-  let components := Lean.SCC.scc (graph.procs.map (·.decl.name)) (fun n => (calls n).filter procs.contains)
+private def indexSummaries (graph : Checked) (inputs : InputPlan) (imported : Lookup) (read : String → Option ExactRead) : Summaries := Id.run do
+  let procs := graph.procs.toArray
+  let ids := Std.HashMap.ofList (graph.procs.map (·.decl.name)).zipIdx
+  let calls := procs.map fun p =>
+    (p.graph.flow.get.toOption).elim [] fun flow => flow.calls.filterMap (fun (n,_) => ids[n]?)
   let mut known : Summaries := {}
-  for component in components do
+  for component in (Vive.ControlFlow.components? calls).get! do
     let before := known
     let lookup := fun n k => (before[n]?).elim (imported n k) (·.get)
-    match component with
-    | [n] =>
-      let d := procs[n]!.decl
-      if d.nativeLeaf matches some (.linked _) then
-        known := known.insert n (Thunk.mk fun _ => imported n d.args.length)
+    if let [i] := component then
+      let p := procs[i]!
+      let name := p.decl.name
+      if p.decl.nativeLeaf matches some (.linked _) then
+        known := known.insert name (Thunk.mk fun _ => imported name p.decl.args.length)
         continue
-      if !(calls n).contains n then
-        known := known.insert n (Thunk.mk fun _ => summarize procs[n]! inputs lookup)
+      unless calls[i]!.contains i do
+        known := known.insert name (Thunk.mk fun _ => summarize p inputs read lookup)
         continue
-    | _ => pure ()
-    let fixed := Thunk.mk fun _ => recursiveSummaries (component.map (procs[·]!)) inputs lookup
-    for n in component do known := known.insert n (Thunk.mk fun _ => fixed.get[n]!)
+    let members := component.map (procs[·]!)
+    let fixed := Thunk.mk fun _ => recursiveSummaries members inputs read lookup
+    for p in members do
+      let name := p.decl.name
+      known := known.insert name (Thunk.mk fun _ => fixed.get[name]!)
   return known
 
 structure EffectPlan where
   private procedures : Thunk (Std.HashMap String CheckedProc)
+  private reads : Thunk (Std.HashMap String (Thunk (Option ExactRead)))
   private summaries : Thunk Summaries
   private inputs : InputPlan
   private imported : Lookup
 
 def EffectPlan.build (graph : Checked) (inputs : InputPlan)
     (imported : String → Nat → CallSummary := fun _ => CallSummary.unknown) : EffectPlan :=
-  ⟨Thunk.mk (fun _ => graph.proceduresByName),Thunk.mk (fun _ => indexSummaries graph inputs imported),inputs,imported⟩
+  let reads := Thunk.mk fun _ => Std.HashMap.ofList (graph.procs.map fun p =>
+    (p.decl.name,Thunk.mk fun _ => if p.decl.nativeLeaf matches some (.linked _) then
+      (imported p.decl.name p.decl.args.length).exactRead else ExactRead.ofProc? p))
+  let lookup := fun name => (reads.get[name]?).bind (·.get)
+  ⟨Thunk.mk (fun _ => graph.proceduresByName),reads,Thunk.mk (fun _ => indexSummaries graph inputs imported lookup),inputs,imported⟩
 
 def EffectPlan.procedure? (plan : EffectPlan) (name : String) := plan.procedures.get[name]?
 
-/-- The local fast path needs only the entry load and its two returns.
-    Only separately linked workers can supply the equivalent published fact. -/
-def EffectPlan.exactRead? (plan : EffectPlan) (name : String) : Option ExactRead := do
-  let q ← plan.procedure? name
-  if q.decl.nativeLeaf matches some (.linked _) then
-    return ← (plan.imported name q.decl.args.length).exactRead
-  ExactRead.ofProc? q
+/-- Local and published reads carry the same result and ordinary-exit contract. -/
+def EffectPlan.exactRead? (plan : EffectPlan) (name : String) : Option ExactRead :=
+  (plan.reads.get[name]?).bind (·.get)
 
 def EffectPlan.writtenActuals (plan : EffectPlan) (name : String) (args : List Nat) :=
   plan.inputs.writes name args
@@ -365,9 +414,12 @@ def callVacancies (p : CheckedProc) (name : String) (args : List Nat)
       vacant := vacant ||| bit actual
   return vacant
 
+def EffectPlan.onOp (plan : EffectPlan) (slots : Array Slot) (op : Op) (exit : SSA.Exit) : Footprint :=
+  (atOp (fun n k => plan.summary n k) plan.inputs slots op exit).getD {}
+
 def EffectPlan.onEdge (plan : EffectPlan) (p : CheckedProc) (pc : Nat) (exit : SSA.Exit) : Footprint :=
   match p.code[pc]? with
-  | some (.step op ..) => (atOp (fun n k => plan.summary n k) plan.inputs p.decl.slots.toArray op exit).getD {}
+  | some (.step op ..) => plan.onOp p.decl.slots.toArray op exit
   | some .fault => {release := true}
   | _ => {}
 
@@ -384,4 +436,4 @@ def EffectPlan.region (plan : EffectPlan) (p : CheckedProc) (pcs : Array Nat) : 
 def EffectPlan.stableExtent (plan : EffectPlan) (p : CheckedProc) (pcs : Array Nat) (slot : Nat) : Bool :=
   (plan.region p pcs).stableExtent slot
 
-end Vive.Core.Loops
+end Vive.Core

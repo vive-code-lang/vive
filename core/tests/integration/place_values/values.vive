@@ -193,3 +193,22 @@ absent:
   drop p
   return err
 end
+
+private proc copy_if<T> in value:T enabled:word mark:word copied?:T marker?:word ok = copied marker err =
+  eq enabled 1 ?
+  dup copied value
+  set marker mark
+  return ok
+end
+
+proc projected_discard in value:word enabled:word result?:word ok = result err =
+  locals field:word off:Offset
+  set field value
+  pack off field
+  call copy_if with off.bits enabled 17 result _ -> accepted refused
+refused:
+  return err
+accepted:
+  add result result 1
+  return ok
+end

@@ -1,8 +1,8 @@
-import Vive.Core.Native.OutputCommit
+import Vive.Core.Optimize.OutputCommit
 import Vive.Core.Reference.Machine
 import Vive.Core.Foreign
 
-namespace Vive.Core.Native.OutputCommit
+namespace Vive.Core.OutputCommit
 open Reference
 
 /-- The certified suffix agrees with the actual reference machine. Packs and
@@ -283,4 +283,4 @@ theorem selected_call_obligations (selected : preservesOnRefusal program name sl
   obtain ⟨ok,once,pos,index,value⟩ := call_requirement used rule
   exact ⟨ok,once,pos,index,children _ (edge _ value)⟩
 
-end Vive.Core.Native.OutputCommit
+end Vive.Core.OutputCommit

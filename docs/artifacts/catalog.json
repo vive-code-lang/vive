@@ -2115,5 +2115,23 @@
       "inventory": "docs/artifacts/inventories/stdlib-words-linux.json",
       "restore_format": "evidence-cache-v1"
     }
+  ],
+  "core-architecture-20261113": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "core-architecture-20261113.tar.gz",
+      "bytes": 2851761,
+      "directory": "benchmarks/results/2026-11-13-core-architecture",
+      "source_revision": "7274efb3a762bd3f6efa370700822d7efcf74097"
+    }
+  ],
+  "compiler-time-20261113": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "compiler-time-20261113.tar.gz",
+      "bytes": 57378,
+      "directory": "benchmarks/results/2026-11-13-compiler-time",
+      "source_revision": "6decdf43bb231bef808baf00d4d46dcb658d7a01"
+    }
   ]
 }

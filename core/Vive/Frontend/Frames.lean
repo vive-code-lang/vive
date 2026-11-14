@@ -18,12 +18,12 @@ structure Frame where
 def declare (origin name : String) (spec : List String) : Result Frame := do
   let fields ← spec.mapM SourceSlots.parse
   if fields.isEmpty then throw "a frame needs at least one field"
-  unless (fields.map Field.name).Nodup do throw s!"duplicate field in frame {name}"
+  unless Vive.allDistinct (fields.map Field.name) do throw s!"duplicate field in frame {name}"
   return ⟨← SourceSlots.identifier name, origin, fields, [], []⟩
 
 def clause (f : Frame) (words : List String) : Result Frame := do
   let members := fun (xs : List String) => do
-    unless xs.Nodup && xs.all (fun n => f.fields.any (·.name == n)) do
+    unless Vive.allDistinct xs && xs.all (fun n => f.fields.any (·.name == n)) do
       throw s!"unknown or repeated field in frame {f.name}"
   match words with
   | "expose" :: names =>

@@ -73,24 +73,15 @@ private theorem checked_move (admitted : Check.effect p d s (.move src dst) = .o
   obtain ⟨_,_,ran⟩ := Result.bind_ok ran
   obtain ⟨_,_,ran⟩ := Result.bind_ok ran
   refine ⟨rest,?_⟩
-  cases root : (Check.slotAt d dst).loanFrom with
+  cases root : (Check.slotAt d dst).origins with
   | none =>
     simp only [root] at ran
     exact ⟨.live, rfl, (Except.ok.inj ran).symm⟩
-  | some rootName =>
+  | some named =>
     simp only [root] at ran
-    obtain ⟨parent,_,ran⟩ := Result.bind_ok ran
-    cases companion : (Check.slotAt d dst).secondView with
-    | none =>
-      simp only [companion] at ran
-      obtain ⟨_,_,ran⟩ := Result.bind_ok ran
-      obtain ⟨_,_,final⟩ := Result.bind_ok ran
-      exact ⟨.borrowed parent, rfl, (Except.ok.inj final).symm⟩
-    | some other =>
-      simp only [companion] at ran
-      obtain ⟨second,_,ran⟩ := Result.bind_ok ran
-      obtain ⟨_,_,final⟩ := Result.bind_ok ran
-      exact ⟨.paired parent second, rfl, (Except.ok.inj final).symm⟩
+    obtain ⟨origins,_,ran⟩ := Result.bind_ok ran
+    refine ⟨.loan origins,rfl,?_⟩
+    cases origins <;> obtain ⟨_,_,final⟩ := Result.bind_ok ran <;> exact (Except.ok.inj final).symm
 
 theorem move (h : Realizes s slots) (typed : Check.effect p d s (.move src dst) = .ok (yes,no))
     (ran : runOp policy slots mem (.move src dst) = .ok out) :
@@ -121,26 +112,13 @@ theorem alloc (h : Realizes s slots) (typed : Check.effect p d s (.alloc dst siz
 
 private theorem entry_present {slot : Slot} (ran : Check.entrySlot d slot = .ok state) :
     state.present = some slot.live := by
-  cases source : slot.live <;> cases root : slot.loanFrom <;>
+  cases source : slot.live <;> cases root : slot.origins <;>
     simp [Check.entrySlot, source, root, bind, Except.bind, pure, Except.pure] at ran
   all_goals try (subst state; rfl)
-  rename_i rootName
-  cases first : slotIndex d rootName with
-  | error e => simp [first] at ran
-  | ok parent =>
-    cases companion : slot.secondView with
-    | none =>
-      cases origins : slot.otherOrigins.mapM (slotIndex d) with
-      | error e => simp [first, declaredLoan, companion, origins, bind, Except.bind, pure, Except.pure] at ran
-      | ok others =>
-        simp [first, declaredLoan, companion, origins, bind, Except.bind, pure, Except.pure] at ran
-        subst state
-        cases others <;> rfl
-    | some name =>
-      cases second : slotIndex d name <;>
-        simp [first, declaredLoan, companion, second, bind, Except.bind, pure, Except.pure] at ran
-      subst state
-      rfl
+  rename_i named
+  cases found : declaredLoan d named <;> simp [found] at ran
+  subst state
+  rfl
 
 private theorem entry_bits {xs : List Slot} (ran : xs.mapM (Check.entrySlot d) = .ok ys) :
     ys.map SlotState.present = xs.map (fun slot => some slot.live) := by
@@ -189,7 +167,7 @@ theorem declared_locals (ran : Check.checkSlotDeclarations p d = .ok ()) :
   cases source : slot.byteSource with
   | none =>
     cases live : slot.live <;>
-      by_cases loan : (slot.loanFrom.isSome && (slot.ty.scopedRoots? p.records).isNone) = true <;>
+      by_cases loan : (slot.origins.isSome && (slot.ty.scopedRoots? p.records).isNone) = true <;>
       by_cases view : slot.ty.isByteView = true <;>
       simp [source, live, loan, view, bind, Except.bind, pure, Except.pure, throw, MonadExceptOf.throw] at good ⊢ <;> exact good.symm
   | some b =>

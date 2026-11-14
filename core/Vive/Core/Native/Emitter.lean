@@ -1,16 +1,16 @@
 import Vive.Core.Native.Module
-import Vive.Core.Native.RecordFields.Transfer
-import Vive.Core.Optimize.FiniteFma
+import Vive.Core.Optimize.Workers
 
 /-! Inputs used to render a specialized C worker. -/
 namespace Vive.Core.Native
 
-structure Emitter extends Optimizer.Procedure, Module where
+structure Emitter extends Optimizer.Workers.Frame, Module where
+  slots : Array Slot := proc.decl.slots.toArray
   argumentCount : Nat := proc.decl.args.length
   /-- Leaf slots share the physical storage of their containing product. -/
   fieldHomes : Std.HashMap Nat (Nat × List Nat) := Id.run do
     unless proc.decl.locals.any (·.placeHome.isSome) do return {}
-    let addresses := Slot.addresses proc.decl.slots.toArray
+    let addresses := Slot.addresses slots
     let mut homes := {}
     for (s,i) in proc.decl.locals.zipIdx argumentCount do
       if s.placeHome.isSome then homes := homes.insert i addresses[i]!
@@ -25,18 +25,16 @@ structure Emitter extends Optimizer.Procedure, Module where
     | _ => none
   /-- Library kernels bottom out in primitive operations and the source loop. -/
   libraryScans : Bool := true
-  valueInputs : List Nat := []
-  finiteCaller : Option FiniteFma.Caller := none
-  finiteRow : Option FiniteFma.Row := none
-  recordFields : List RecordFields.Plan := []
   discardedDivResults : List Nat := []
   copySymbol : String := layout.namePrefix ++ "copy_bounded"
-  direct : List Nat := []
-
-def Emitter.banked (e : Emitter) := e.frames.banked e.proc.decl.name
 
 /-- Each worker is rendered with the module that selected its ABI. -/
 structure Lowering extends Module where
-  emitters : List Emitter
+  workerFrames : List Optimizer.Workers.Frame
+  copySymbol : String := toModule.helperSymbols "copy_bounded"
+  libraryScans : Bool := true
+
+def Lowering.emitter (l : Lowering) (frame : Optimizer.Workers.Frame) : Emitter :=
+  {toModule := l.toModule, toFrame := frame, libraryScans := l.libraryScans, copySymbol := l.copySymbol}
 
 end Vive.Core.Native

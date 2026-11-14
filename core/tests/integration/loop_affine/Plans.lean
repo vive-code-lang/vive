@@ -16,7 +16,7 @@ private def checkPairBudget (planes : Nat) (expected : Option String) : IO Unit 
   let p ← IO.ofExcept (g.entry "fill")
   let info := Loops.discover p
   let facts := info.regions.map (Loops.facts p)
-  let effects := Loops.EffectPlan.build g (InputPlan.analyze g)
+  let effects := EffectPlan.build g (InputPlan.analyze g)
   let reordered := (Loops.Affine.select g p info facts effects).any (·.kind == .interchange)
   let assessments := Loops.Affine.assess p info facts effects
   unless reordered == expected.isNone && expected.all (fun why => assessments.any (·.reason == why)) do
@@ -25,7 +25,7 @@ private def checkPairBudget (planes : Nat) (expected : Option String) : IO Unit 
 def main (args : List String) : IO Unit := do
   let [file] := args | throw (IO.userError "expected affine loop fixture")
   let g ← Vive.Compiler.load file
-  let effects := Loops.EffectPlan.build g (InputPlan.analyze g)
+  let effects := EffectPlan.build g (InputPlan.analyze g)
   for (name,kind) in [("transpose_band","tile"),("fill_columns","interchange"),
                       ("pointwise_pair","fusion"),("read_pairs","strip-mine"),
                       ("last_column_sample","interchange"),("row_pair","fusion"),

@@ -1,5 +1,6 @@
 """Resolve local packages, explicit feature choices and provider bindings."""
 from dataclasses import dataclass
+from functools import cached_property
 import json
 import os
 
@@ -34,7 +35,7 @@ class Package:
     def identity(self):
         return f"{self.name}@{self.version}"
 
-    @property
+    @cached_property
     def key(self):
         return encode([str(self.path), self.identity, self.features, self.providers])
 
@@ -53,15 +54,15 @@ def resolve(root, requested):
                 raise ValueError(f"{path} was built with features {info['features']}")
             features = info["features"]
             data = {"package": {"name": info["name"], "version": info["version"], "sources": []}}
-        else:
-            data = tomllib.loads(path.read_text())
-        decl = data["package"]
         choices = tuple(sorted(set(features)))
         if path in by_path:
             previous = by_path[path]
             if previous.features != choices:
                 raise ValueError(f"{path} selected with conflicting features {previous.features} and {choices}")
             return previous
+        if not binary:
+            data = tomllib.loads(path.read_text())
+        decl = data["package"]
         sources = list(decl.get("sources", ["lib.vive"]))
         providers = dict(data.get("providers", {}))
         for feature in (() if binary else choices):

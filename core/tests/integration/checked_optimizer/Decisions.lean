@@ -17,10 +17,18 @@ def main (args : List String) : IO Unit := do
   let source ← Vive.Compiler.load path
   for (name,wanted) in [("kept",[true]), ("retained",[true]), ("changed",[false]), ("joined",[false,false]),
                         ("widths",[false,true,true,false]), ("owner_reads",[false,true]), ("record_margin",[false,true]),
-                        ("record_field",[true,true,true]), ("record_copy_join",[true]), ("record_mixed_join",[false]), ("copied_call",[false,false]), ("chained_field",[true]), ("register_guard",[true]), ("weakening_loop",[false]),
+                        ("record_field",[true,true,true]), ("record_copy_join",[true]), ("record_mixed_join",[false]), ("copied_call",[false,false]), ("chained_field",[true]), ("reused_extent",[true]), ("repainted",[true,true]), ("register_guard",[true]), ("weakening_loop",[false]),
                         ("read_field",[true]), ("read_sized",[true]), ("rebound_window",[true,false])] do
     let decisions ← IO.ofExcept (bounds source name)
     unless decisions == wanted do throw (IO.userError s!"{name}: {decisions}, expected {wanted}")
+  let painted ← IO.ofExcept (lowerKeys source "repainted" >>= (Optimizer.run · "repainted"))
+  let entry ← IO.ofExcept (painted.graph.procedure "repainted")
+  for status in [0,1] do
+    let args : Reference.Slots := #[some (.word 37),some (.word status),none]
+    let (stop,_) ← IO.ofExcept (Reference.Scheduler.callable painted.graph entry args {} 1000 {})
+    let .returned true slots := stop | throw (IO.userError "repainted refused")
+    unless (Reference.readArg slots (.reg 2)).toOption == some 88 do
+      throw (IO.userError "forwarded the previous cell across a writing call")
   for name in ["selected_copies", "joined_literals"] do
     let graph ← IO.ofExcept (lowerKeys source name)
     let compiled ← IO.ofExcept (Optimizer.run graph name)

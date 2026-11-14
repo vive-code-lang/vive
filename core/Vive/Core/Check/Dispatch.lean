@@ -10,7 +10,8 @@ namespace Vive.Core.Check
 def dispatch (scope : ProcedureScope) (p : Proc) : Result Proc := do
   let mut code := p.body
   let mut labels := p.labels
-  for (line,pc) in p.body.toList.zipIdx do
+  for h : pc in [:p.body.size] do
+    let line := p.body[pc]
     let op :: tag :: "in" :: rest := line.words | continue
     if op != "dispatch" && op != "taildispatch" then continue
     let (arms,tail) ← if op == "dispatch" then Vive.Source.splitClause "with" rest else

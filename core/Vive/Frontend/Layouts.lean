@@ -81,11 +81,14 @@ private abbrev SlotId := Site × String
 /-- A bare formal has no declared type. Word/owner uses constrain its type
     across ordinary calls, including a recursive cycle and a fork. -/
 private def infer (modules : List Source.Module) : Except String (List Source.Module) := do
+  let needsType := fun (p : Source.Procedure) => p.frame.entry.any fun
+    | .slot f => f.type.isNone && (p.frame.resultType f.name).isNone
+    | _ => false
+  unless modules.any (fun m => m.declarations.any (fun d => d.procedure.any needsType)) do return modules
   let mut declarations : Std.HashMap Site Source.Procedure := {}
   let mut publicNames : Std.HashMap String Site := {}
   let mut facts : Std.HashMap SlotId String := {}
   let mut adjacent : Std.HashMap SlotId (List SlotId) := {}
-  let mut unresolved := false
   let mut hostFields : Std.HashMap String String := {}
   let mut hostNames : Std.HashSet String := {}
   let mut elements : Std.HashMap SlotId (List SlotId) := {}
@@ -103,8 +106,6 @@ private def infer (modules : List Source.Module) : Except String (List Source.Mo
       unless d.isPrivate do publicNames := publicNames.insert name site
       for f in p.frame.formals do
         if let some type := f.type <|> p.frame.resultType f.name then facts := facts.insert (site,f.name) type
-        else unresolved := true
-  unless unresolved do return modules
   for m in modules do
     let file := m.file.getD ""
     for d in m.declarations do

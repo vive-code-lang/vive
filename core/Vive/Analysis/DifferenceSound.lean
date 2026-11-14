@@ -113,15 +113,32 @@ theorem order_sound (zero : v .zero = 0) (valid : Valid v f) (edge : rel.holds (
     apply add_sound valid; simp only [Gap.Holds]; omega
   · exact valid
 
+theorem rename_sound (valid : Valid v f) (keeps : ∀ a b, name a = some b → w b = v a) :
+    Valid w (f.rename name) := by
+  constructor
+  · intro e h
+    obtain ⟨g,mem,h⟩ := List.mem_filterMap.mp h
+    obtain ⟨l,hl,h⟩ := Option.bind_eq_some.mp h
+    obtain ⟨r,hr,h⟩ := Option.bind_eq_some.mp h
+    cases h
+    simpa [Gap.Holds,keeps _ _ hl,keeps _ _ hr] using valid.gaps g mem
+  · intro e h
+    obtain ⟨d,mem,h⟩ := List.mem_filterMap.mp h
+    obtain ⟨x,hx,h⟩ := Option.bind_eq_some.mp h
+    obtain ⟨l,hl,h⟩ := Option.bind_eq_some.mp h
+    obtain ⟨r,hr,h⟩ := Option.bind_eq_some.mp h
+    cases h
+    simpa [Difference.Holds,keeps _ _ hx,keeps _ _ hl,keeps _ _ hr] using valid.definitions d mem
+
 def Action.Permits (s t : Values) : Action → Prop
   | .keep => True
   | .establish a b k => t a + k ≤ t b
-  | .copy d src => t (.word d) ≤ s (.word src) ∧ t (.word src) = s (.word src)
-  | .subtract d a b => s (.word a) ≤ s (.word b) → t (.word d)+t (.word a) ≤ t (.word b)
-  | .advance d src n => t (.word d) ≤ s (.word src)+n
-  | .compare a b rel => rel.holds (t (.word a)) (t (.word b))
-  | .retreat d src n => n ≤ s (.word src) → t (.word d) + n ≤ s (.word src) ∧
-      (d ≠ src → t (.word src) = s (.word src))
+  | .copy d src => t d ≤ s src ∧ t src = s src
+  | .subtract d a b => s a ≤ s b → t d+t a ≤ t b
+  | .advance d src n => t d ≤ s src+n
+  | .compare a b rel => rel.holds (t a) (t b)
+  | .retreat d src n => n ≤ s src → t d + n ≤ s src ∧
+      (d ≠ src → t src = s src)
 
 theorem transfer_sound {tr : Transfer} {before after : Values} (beforeZero : before .zero = 0) (afterZero : after .zero = 0)
     (valid : Valid before f) (same : ∀ x, x.untouched tr.writes = true → after x = before x)
@@ -148,7 +165,7 @@ theorem transfer_sound {tr : Transfer} {before after : Values} (beforeZero : bef
   case keep => exact kept
   case establish => exact resolve_sound afterZero (add_sound kept act)
   case copy dst src =>
-    have gap := add_sound kept (g := ⟨.word dst,.word src,0⟩) (by simpa [Gap.Holds,act.2] using act.1)
+    have gap := add_sound kept (g := ⟨dst,src,0⟩) (by simpa [Gap.Holds,act.2] using act.1)
     refine ⟨gap.gaps,?_⟩
     intro d hd; rcases List.mem_append.mp hd with h | h
     · obtain ⟨x,hx,h⟩ := List.mem_filterMap.mp h
@@ -171,9 +188,9 @@ theorem transfer_sound {tr : Transfer} {before after : Values} (beforeZero : bef
     split
     · exact kept
     · rename_i guard
-      have someBound : (f.bound .zero (.word src)).any (n ≤ ·) = true := by simpa using guard
-      obtain ⟨k,bound,enough⟩ : ∃ k, f.bound .zero (.word src) = some k ∧ n ≤ k := by
-        cases found : f.bound .zero (.word src) <;> simp_all
+      have someBound : (f.bound .zero src).any (n ≤ ·) = true := by simpa using guard
+      obtain ⟨k,bound,enough⟩ : ∃ k, f.bound .zero src = some k ∧ n ≤ k := by
+        cases found : f.bound .zero src <;> simp_all
       have lower := bound_sound beforeZero valid bound
       have ⟨delta,source⟩ := act (by simp only [beforeZero,Nat.zero_add] at lower; exact Nat.le_trans enough lower)
       apply fold_preserves

@@ -67,8 +67,9 @@ def cSource (p : Checked) (r : Request) : Result String := do
 private def facts (p : CheckedProc) (g : GapPlan.Plan p) (q : GapPlan.Demand) :=
   g.certificates.flatMap fun c =>
     (c.table[q.pc]?.join).toList.flatMap fun f =>
-      let toHigh := f.gaps.filter (·.high == q.high)
-      (toHigh ++ f.gaps.filter (fun e => e.low == q.low && toHigh.any (·.low == e.high))).map fun e =>
+      let name := GapPlan.atNames (c.basis.atPC q.pc)
+      let toHigh := f.gaps.filter (·.high == name q.high)
+      (toHigh ++ f.gaps.filter (fun e => e.low == name q.low && toHigh.any (·.low == e.high))).map fun e =>
         s!"{endpoint p e.low} + {e.width} <= {endpoint p e.high}"
 
 /-- Name the first producer on the actual ordinary-worker decision path. -/
@@ -140,7 +141,7 @@ def report (source : Checked) (r : Request) : Result Json := do
   let (p,rows,stats) ← if let some boundary := RewriteStage.parse? stage then do
     let input ← graph.procedure resolved
     let retained := Optimizer.retainedInputs graph
-    let (p,_) ← rewriteThrough input retained (Loops.EffectPlan.build graph retained) r.options boundary
+    let (p,_) ← rewriteThrough input retained (EffectPlan.build graph retained) r.options boundary
     pure (p,[],Json.null)
   else if stage == "calls" then do
     let plan ← throughCalls graph r.root true r.options

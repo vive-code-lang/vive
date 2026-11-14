@@ -160,7 +160,7 @@ private def lowerProc (scope : ProcedureScope) (ids edits : List (String × Stri
   if ordinary.any (fun s => (element? s.ty).isSome) || d.locals.any (fun s => (element? s.ty).isSome) then
     throw "exclusive children must be leading borrowed parameters"
   for c in cs do
-    unless c.live && d.yes.contains c.name && d.no.contains c.name && c.loanFrom.isNone do
+    unless c.live && d.yes.contains c.name && d.no.contains c.name && c.origins.isNone do
       throw s!"exclusive child '{c.name}' must stay in its parameter on both exits"
   let rewrite := fun spans => d.body.mapM fun l => (lowerLine scope ids edits n d spans l).mapError fun e => s!"{l.location}: {e}"
   if cs.isEmpty then return [{d with body := ← rewrite []}]

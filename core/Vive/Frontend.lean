@@ -25,15 +25,16 @@ private abbrev Resolve := List String → String → Result Ty
 
 private def slotType (resolve : Resolve) (params : List String) (location name spelling : String)
     (live : Bool) : Result Slot := do
-  let (spelling, origins, secondView) ← match spelling.splitOn "@" with
-    | [ty] => pure (ty, [], none)
+  let (spelling, origins) ← match spelling.splitOn "@" with
+    | [ty] => pure (ty, none)
     | [ty, roots] => match roots.splitOn "&" with
-      | [names] => do pure (ty, ← (names.splitOn "|").mapM identifier, none)
-      | [a,b] => do pure (ty, [← identifier a], some (← identifier b))
+      | [names] => do
+        let first :: rest ← (names.splitOn "|").mapM identifier | throw "expected a borrow source"
+        pure (ty, some (LoanOrigin.choices first rest ()))
+      | [a,b] => do pure (ty, some (.product (← identifier a) (← identifier b)))
       | _ => throw "a paired position requires two view names"
     | _ => throw s!"expected one borrow-source annotation in '{name}:{spelling}'"
-  return { name, ty := ← resolve params spelling, live, loanFrom := origins.head?,
-           otherOrigins := origins.tail, secondView, location := some location }
+  return { name, ty := ← resolve params spelling, live, origins, location := some location }
 
 private def slot (resolve : Resolve) (params : List String) (location token : String) : Result Slot := do
   let [raw, spelling] := token.splitOn ":" | throw s!"expected name:type, got '{token}'"
@@ -41,7 +42,7 @@ private def slot (resolve : Resolve) (params : List String) (location token : St
   slotType resolve params location name spelling (!vacant)
 
 private def distinct (kind : String) (names : List String) : Result Unit := do
-  unless names.Nodup do throw s!"duplicate {kind}"
+  unless Vive.allDistinct names do throw s!"duplicate {kind}"
 
 private def listOrDash : List String → Result (List String)
   | ["-"] => .ok []
@@ -143,7 +144,7 @@ private def recordDecl (resolve : Resolve) (r : RecordSource) : Result Record :=
       if cases.any (fun (entry : String × Nat) => entry.1 == arm) then throw s!"duplicate case '{arm}'"
       let fs ← payload.mapM (slot resolve r.params r.location)
       distinct "payload field" (fs.map (·.name))
-      unless fs.all (fun f => f.live && f.loanFrom.isNone) do throw "a variant payload must be initialized"
+      unless fs.all (fun f => f.live && f.origins.isNone) do throw "a variant payload must be initialized"
       members := members ++ fs.map (fun f => {f.toField with name := arm ++ "." ++ f.name})
       cases := cases ++ [(arm,fs.length)]
     return {
@@ -158,7 +159,7 @@ private def recordDecl (resolve : Resolve) (r : RecordSource) : Result Record :=
       markers := token :: markers
     else
       let s ← slot resolve r.params r.location token
-      if s.loanFrom.isSome then throw "only borrowed results can declare a borrow source"
+      if s.origins.isSome then throw "only borrowed results can declare a borrow source"
       unless s.live do throw s!"record field '{s.name}' cannot be vacant"
       fields := fields.push { s.toField with isOrderField := markers.contains "order" }
       if markers.contains "read" then readable := readable.push s.name
@@ -225,7 +226,7 @@ private def appendParallel (resolve : Resolve) (p : Proc) (ln : Line) (words : L
     let line := { ln with words := ws }
     if let "call" :: target :: _ := ws then resolveCall resolve p.params line target
     else pure line
-  return {p with body := p.body ++ lines.toArray, labels := p.labels ++ labels}
+  return {p with body := p.body ++ lines.toArray, labels := labels.reverse ++ p.labels}
 
 private def appendStatement (resolve : Resolve) (records : List Record) (p : Proc) (ln : Line) : Result Proc := do
   match ln.words with
@@ -248,7 +249,7 @@ private def appendStatement (resolve : Resolve) (records : List Record) (p : Pro
     let yes := s!"tail success {p.body.size}"
     let no := s!"tail refusal {p.body.size}"
     let q ← appendInstruction resolve p {ln with words := ["call", name] ++ args ++ ["->",yes,no], tailCall := true}
-    return {q with labels := q.labels ++ [(yes,q.body.size),(no,q.body.size+1)]
+    return {q with labels := (no,q.body.size+1) :: (yes,q.body.size) :: q.labels
                    body := q.body ++ #[{ln with words := ["return","ok"]},{ln with words := ["return","err"]}]}
   | "tabulate" :: config =>
     if p.tabulate.isSome then throw s!"duplicate tabulate directive in '{p.name}'"
@@ -269,25 +270,26 @@ private def appendStatement (resolve : Resolve) (records : List Record) (p : Pro
     return ← appendInstruction resolve p ln
   | [] => return p
 
-private def appendLine (resolve : Resolve) (records : List Record) (p : Proc) (ln : Line) : Result Proc := do
+private def appendLine (resolve : Resolve) (records : List Record) (p : Proc)
+    (sourceLabels : Std.HashSet String) (ln : Line) : Result (Proc × Std.HashSet String) := do
   let (label, words) := Vive.Source.statement ln.words
-  if let some raw := label then
-    let label ← identifier raw
-    if p.labels.any (fun l => l.1 == label) then throw s!"duplicate label '{label}' in {p.name}"
-    let p := {p with labels := p.labels ++ [(label, p.body.size)]}
-    if words.isEmpty then return p
-    return ← appendStatement resolve records p {ln with words}
-  appendStatement resolve records p ln
+  let some raw := label | return (← appendStatement resolve records p ln,sourceLabels)
+  let label ← identifier raw
+  let (present,sourceLabels) := sourceLabels.containsThenInsert label
+  if present then throw s!"duplicate label '{label}' in {p.name}"
+  let p := {p with labels := (label,p.body.size) :: p.labels}
+  if words.isEmpty then return (p,sourceLabels)
+  return (← appendStatement resolve records p {ln with words},sourceLabels)
 
 private structure Source where
   path : String
   imports : List Vive.Std.Library := []
-  aliases : List Line := []
-  layouts : List Line := []
-  byteFields : List Line := []
-  records : List Line := []
-  procs : List RawProc := []
-  bindings : List Line := []
+  aliases : Array Line := #[]
+  layouts : Array Line := #[]
+  byteFields : Array Line := #[]
+  records : Array Line := #[]
+  procs : Array RawProc := #[]
+  bindings : Array Line := #[]
   deriving Inhabited
 
 private def parseModule (module : Vive.Source.Module) : Result Source := do
@@ -310,34 +312,34 @@ private def parseModule (module : Vive.Source.Module) : Result Source := do
         continue
       unless dep.endsWith ".vive" && (System.FilePath.mk dep).isRelative do
         throw s!"{loc}: expected a standard library or a relative .vive import, got '{dep}'"
-    | "sealed" :: "variant" :: _ | "variant" :: _ | "private" :: "variant" :: _ | "host" :: _ | "record" :: _ | "resource" :: _ | "opaque" :: _ => doc := { doc with records := doc.records ++ [ln] }
+    | "sealed" :: "variant" :: _ | "variant" :: _ | "private" :: "variant" :: _ | "host" :: _ | "record" :: _ | "resource" :: _ | "opaque" :: _ => doc := { doc with records := doc.records.push ln }
     | "mobile" :: "resource" :: _ | "mobile" :: "record" :: _
-    | "private" :: "mobile" :: "record" :: _ | "private" :: "record" :: _ => doc := { doc with records := doc.records ++ [ln] }
-    | "type" :: _ => doc := { doc with aliases := doc.aliases ++ [ln] }
-    | "layouts" :: _ => doc := { doc with layouts := doc.layouts ++ [ln] }
-    | "bytefields" :: _ => doc := { doc with byteFields := doc.byteFields ++ [ln] }
+    | "private" :: "mobile" :: "record" :: _ | "private" :: "record" :: _ => doc := { doc with records := doc.records.push ln }
+    | "type" :: _ => doc := { doc with aliases := doc.aliases.push ln }
+    | "layouts" :: _ => doc := { doc with layouts := doc.layouts.push ln }
+    | "bytefields" :: _ => doc := { doc with byteFields := doc.byteFields.push ln }
     | "map" :: args => doc := { doc with procs := doc.procs ++ [RawProc.pendingMap ln false args] }
     | "private" :: "map" :: args => doc := { doc with procs := doc.procs ++ [RawProc.pendingMap ln true args] }
-    | "table" :: args => doc := { doc with procs := doc.procs ++ [{ (← problemAt loc (RawProc.table ln false args)) with body }] }
-    | "private" :: "table" :: args => doc := { doc with procs := doc.procs ++ [{ (← problemAt loc (RawProc.table ln true args)) with body }] }
+    | "table" :: args => doc := { doc with procs := doc.procs.push { (← problemAt loc (RawProc.table ln false args)) with body } }
+    | "private" :: "table" :: args => doc := { doc with procs := doc.procs.push { (← problemAt loc (RawProc.table ln true args)) with body } }
     | ["private", "ambient", name, spelling] =>
-      doc := { doc with procs := doc.procs ++ [← problemAt loc (RawProc.ambient ln name spelling)] }
+      doc := { doc with procs := doc.procs.push (← problemAt loc (RawProc.ambient ln name spelling)) }
     | "private" :: "asm" :: args =>
       let decl ← problemAt loc (RawProc.assembly ln args body)
-      doc := {doc with procs := doc.procs ++ [decl]}
+      doc := {doc with procs := doc.procs.push decl}
     | "private" :: "foreign" :: args =>
       let decl ← problemAt loc (RawProc.foreign ln args)
-      doc := { doc with procs := doc.procs ++ [decl] }
+      doc := { doc with procs := doc.procs.push decl }
     | "method" :: name :: sig =>
-      doc := { doc with procs := doc.procs ++ [{ header := ln, name, sig, isPrivate := false, isMethod := true }] }
+      doc := { doc with procs := doc.procs.push { header := ln, name, sig, isPrivate := false, isMethod := true } }
     | "private" :: "method" :: name :: sig =>
-      doc := { doc with procs := doc.procs ++ [{ header := ln, name, sig, isPrivate := true, isMethod := true }] }
-    | "bind" :: _ => doc := { doc with bindings := doc.bindings ++ [ln] }
+      doc := { doc with procs := doc.procs.push { header := ln, name, sig, isPrivate := true, isMethod := true } }
+    | "bind" :: _ => doc := { doc with bindings := doc.bindings.push ln }
     | "proc" :: _ | "policy" :: "proc" :: _ | "private" :: "proc" :: _ =>
       let some p := decl.procedure | throw s!"{loc}: expected a procedure signature"
       if body.isEmpty then throw s!"{loc}: empty procedure '{p.name}'"
-      doc := {doc with procs := doc.procs ++ [{
-        header := ln, name := p.name, sig := [], frame := some p.frame, cold := p.cold, isPrivate := decl.isPrivate, body }]}
+      doc := {doc with procs := doc.procs.push {
+        header := ln, name := p.name, sig := [], frame := some p.frame, cold := p.cold, isPrivate := decl.isPrivate, body }}
     | _ => throw s!"{loc}: {Syntax.expectedDeclaration}"
   return doc
 
@@ -346,21 +348,25 @@ private def procedure (resolve : Resolve) (records : List Record) (fields : List
   let loc := raw.header.location
   if let some spec := raw.byteMap then return spec.declaration raw.name file loc raw.isPrivate
   if let some width := raw.tableWidth then return ← WordTable.procedure raw.name file loc raw.isPrivate width raw.body
-  let signature ← raw.frame.elim (problemAt loc (Vive.Source.Signature.parse raw.sig)) pure
+  let signature ← match raw.frame with
+    | some signature => pure signature
+    | none => problemAt loc (Vive.Source.Signature.parse raw.sig)
   let mut p ← problemAt loc (header resolve imports loc file raw.name raw.isPrivate signature)
   p := {p with cold := raw.cold, policyDefault := raw.header.words.head? == some "policy"}
   if raw.isMethod then return { p with isMethod := true }
   if let some leaf := raw.nativeLeaf then
     return { p with nativeLeaf := some leaf, foreignMode := raw.foreignMode }
-  if fields.isEmpty then
-    for ln in raw.body do p ← problemAt ln.location (appendLine resolve records p ln)
-  else
-    for ln in raw.body do
-      p ← problemAt ln.location do
-        appendLine resolve records p (← ByteFields.resolveLine fields (FieldProjection.recordReceiver p) ln)
+  let mut sourceLabels := {}
+  for ln in raw.body do
+    let (next,labels) ← problemAt ln.location do
+      let line ← if fields.isEmpty then pure ln else
+        ByteFields.resolveLine fields (FieldProjection.recordReceiver p) ln
+      appendLine resolve records p sourceLabels line
+    p := next
+    sourceLabels := labels
   if p.body.isEmpty then throw s!"{loc}: empty procedure '{p.name}'"
   if p.labels.any (fun l => l.2 ≥ p.body.size) then throw s!"{loc}: label without an instruction in {p.name}"
-  return p
+  return {p with labels := p.labels.reverse}
 
 /-- Byte layouts describe source spelling. Checked operations and host signatures remain in the program. -/
 structure SourceDeclarations where
@@ -369,38 +375,40 @@ structure SourceDeclarations where
 
 private def parseLinked (modules : List Vive.Source.Module) : Result SourceDeclarations := do
     let files ← modules.mapM parseModule
-    let aliases ← (files.flatMap (·.aliases)).mapM fun ln =>
+    let aliases ← (files.flatMap (·.aliases.toList)).mapM fun ln =>
       problemAt ln.location (parseAlias ln.location ln.words)
-    let rawRecords ← files.flatMapM fun f => f.records.mapM fun ln =>
+    let rawRecords ← files.flatMapM fun f => f.records.toList.mapM fun ln =>
       problemAt ln.location (recordHeader f.path ln)
     let arities := rawRecords.map fun r => (r.name, r.params.length)
     let hosts := (rawRecords.filter (·.isHostView)).map (·.name)
     validateAliases aliases arities hosts
     let resolve := fun params text => resolveType aliases arities params text hosts
-    let mut declared := []
-    let mut records := []
+    let mut declared : Std.HashSet String := {}
+    let mut parsedRecords := #[]
     for r in rawRecords do
-      if declared.contains r.name then throw s!"{r.location}: duplicate record '{r.name}'"
-      declared := r.name :: declared
-      records := records ++ [← problemAt r.location (recordDecl resolve r)]
-    let sets ← (files.flatMap (·.layouts)).mapM fun ln =>
+      let (present, next) := declared.containsThenInsert r.name
+      if present then throw s!"{r.location}: duplicate record '{r.name}'"
+      declared := next
+      parsedRecords := parsedRecords.push (← problemAt r.location (recordDecl resolve r))
+    let records := parsedRecords.toList
+    let sets ← (files.flatMap (·.layouts.toList)).mapM fun ln =>
       problemAt ln.location (LayoutSet.parse ln.words)
     distinct "layout set" (sets.map (·.name))
     let mut reverseFields : List ByteFields := []
-    for ln in files.flatMap (·.byteFields) do
+    for ln in files.flatMap (·.byteFields.toList) do
       let layout ← problemAt ln.location (ByteFields.parse ln.words)
       if reverseFields.any (·.name == layout.name) then
         throw s!"{ln.location}: duplicate byte layout '{layout.name}'"
       reverseFields := layout :: reverseFields
     let fields := reverseFields.reverse
     let procs ← files.flatMapM fun f => do
-      let raw ← f.procs.flatMapM fun d => do
+      let raw ← f.procs.toList.flatMapM fun d => do
         if let some args := d.mapArgs then
           problemAt d.header.location (RawProc.expandMap sets d.header d.isPrivate args)
         else pure [d]
       raw.mapM (procedure resolve records fields f.path f.imports)
     ProcedureScope.checkNames procs
-    let bindings ← files.flatMapM fun f => f.bindings.mapM fun line => problemAt line.location do
+    let bindings ← files.flatMapM fun f => f.bindings.toList.mapM fun line => problemAt line.location do
       let ["bind", spec, target] := line.words | throw "expected 'bind method<T,...> implementation'"
       let (method, args) ← nameArg spec
       let (concrete, openArity) ← if args.contains "_" then do

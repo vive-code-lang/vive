@@ -41,6 +41,17 @@ def Record.pairIndices? (r : Record) : Option (Nat × Nat) := do
   guard (left != right)
   return (← r.fields.findIdx? (·.name == left), ← r.fields.findIdx? (·.name == right))
 
+/-- Resolve nominal roles once. Source declarations, field custody and checked
+    transfers all use the same field-to-origin association. -/
+def Record.productBindings (r : Record) (left right : α) : Option (List (Nat × α)) := do
+  let (i,j) ← r.pairIndices?
+  return [(i,left),(j,right)]
+
+def Record.fieldOrigin? (r : Record) (field : Nat) : LoanOrigin α p → Option α
+  | .exact a _ => some a
+  | .product a b => (r.productBindings a b).bind (·.lookup field)
+  | .alternatives .. => none
+
 /-- Each member retains its own exact view. A slice root names the descriptor
     slot itself, as it does for a single position. -/
 def Record.pairRoots? (r : Record) (records : List Record) (args : List Ty) : Option (Ty × Ty) := do
@@ -99,7 +110,7 @@ def checkSource (held : SlotState) (root : Nat) : Result Unit :=
 theorem same_root_transfer (held : SlotState) (inner outer : Nat) :
     (checkSource held inner = .ok () ∧ checkSource (.borrowed inner) outer = .ok ()) ↔
       inner = outer ∧ held = .borrowed outer := by
-  simp only [checkSource_ok, SlotState.borrowed.injEq, and_true]
+  simp only [checkSource_ok, SlotState.loan.injEq, LoanOrigin.exact.injEq, and_true]
   constructor
   · rintro ⟨h, rfl⟩
     exact ⟨rfl, h⟩
@@ -115,7 +126,7 @@ theorem live_protects {slots : Array SlotState} {i root : Nat} (live : slots[i]?
 
 theorem cannot_switch {held : SlotState} (first : checkSource held a = .ok ())
     (second : checkSource held b = .ok ()) : a = b := by
-  exact (SlotState.borrowed.inj ((checkSource_ok.mp first).symm.trans (checkSource_ok.mp second))).1
+  exact (LoanOrigin.exact.inj (SlotState.loan.inj ((checkSource_ok.mp first).symm.trans (checkSource_ok.mp second)))).1
 
 def checkPair (held : SlotState) (left right : Nat) : Result Unit :=
   if held = .paired left right then .ok () else .error "paired position belongs to a different ordered pair of views"
@@ -126,7 +137,7 @@ def checkPair (held : SlotState) (left right : Nat) : Result Unit :=
 
 theorem cannot_switch_pair (a : checkPair held l r = .ok ()) (b : checkPair held x y = .ok ()) :
     l = x ∧ r = y :=
-  SlotState.paired.inj ((checkPair_ok.mp a).symm.trans (checkPair_ok.mp b))
+  LoanOrigin.product.inj (SlotState.loan.inj ((checkPair_ok.mp a).symm.trans (checkPair_ok.mp b)))
 
 theorem pair_protects_both {slots : Array SlotState} {i left right : Nat}
     (held : slots[i]? = some (.paired left right)) :
@@ -146,7 +157,7 @@ def checkField (held : SlotState) (root index : Nat) : Result Unit :=
 theorem field_identifies_view_and_index {held : SlotState}
     (a : checkField held root index = .ok ()) (b : checkField held other field = .ok ()) :
     root = other ∧ index = field := by
-  have same := SlotState.borrowed.inj ((checkField_ok.mp a).symm.trans (checkField_ok.mp b))
+  have same := LoanOrigin.exact.inj (SlotState.loan.inj ((checkField_ok.mp a).symm.trans (checkField_ok.mp b)))
   exact ⟨same.1, Option.some.inj same.2⟩
 
 end ScopedRecords

@@ -9,22 +9,28 @@ namespace Vive.Core.Native
 
 /-- The checked program, worker ABI and runtime requirements of one C translation unit. -/
 structure Module where
-  effects : Loops.EffectPlan
+  effects : EffectPlan
   graph : Checked
   layout : Layout
   frames : Frames
   inputs : InputPlan
-  names : List String
+  procedureIds : Std.HashMap String Nat
   faulty : List String
   widths : List WordWidth
   fixedReads : Bool
   fpEnvironment : Bool
   admittedByteLoans : Bool
 
-def procName (namePrefix : String) (names : List String) (name : String) :=
-  namePrefix ++ "p_" ++ toString (names.idxOf name)
+private def symbolAt (namePrefix : String) (id : Nat) := namePrefix ++ "p_" ++ toString id
 
-def Module.symbol (m : Module) (name : String) := procName m.layout.namePrefix m.names name
+def procName (namePrefix : String) (names : List String) (name : String) := symbolAt namePrefix (names.idxOf name)
+
+def Module.procedureId (m : Module) (name : String) :=
+  match m.procedureIds[name]? with
+  | some i => i
+  | none => m.graph.procs.length
+
+def Module.symbol (m : Module) (name : String) := symbolAt m.layout.namePrefix (m.procedureId name)
 
 /-- Allocate internal C names outside the module's foreign symbols. -/
 def Module.helperSymbols (m : Module) : String → String :=
@@ -46,15 +52,15 @@ private def intervalStores (graph : Checked) (root : String) (layout : Layout) :
   for p in graph.procs do
     -- Relocation only after successful growth is an amortized cold use.
     -- It cannot pay for a different membership representation on every put/take.
-    if CallPlacement.relocation p then continue
-    let slots := p.decl.slots.toArray
+    let relocation := Thunk.mk fun _ => CallPlacement.relocation p
+    let slots := Thunk.mk fun _ => p.decl.slots.toArray
     for ins in p.code do
       let store : Option Nat := match ins with
         | .step (.smoveWithin i ..) .. | .step (.srotate i ..) .. => some i
         | _ => none
       if let some i := store then
-        if let .slots ty := slots[i]!.ty then
-          if (layout.hostBinding ty).isNone && !stores.contains ty then stores := ty :: stores
+        if let .slots ty := slots.get[i]!.ty then
+          if !stores.contains ty && (layout.hostBinding ty).isNone && !relocation.get then stores := ty :: stores
   if stores.isEmpty then return []
   let externals := entry :: graph.procs.filter (·.decl.nativeLeaf.isSome)
   let actuals := externals.flatMap fun p => p.decl.args.map (·.ty)
@@ -89,7 +95,7 @@ def Module.lower (optimized : Optimizer.Program) (root : String) (layout : Layou
   let runStores ← intervalStores graph root layout
   return {
     effects := optimized.effects, graph, layout := {layout with runStores}, inputs, faulty, widths := widths.toList, fixedReads, fpEnvironment,
-    admittedByteLoans, names := graph.procs.map (·.decl.name),
+    admittedByteLoans, procedureIds := graph.procs.zipIdx.foldr (fun (p,i) ids => ids.insert p.decl.name i) {},
     frames := Frames.lower optimized inputs faulty observe freshBanks}
 
 end Vive.Core.Native

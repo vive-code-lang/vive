@@ -56,8 +56,7 @@ def matchCalls (records : List Record) (scope : ProcedureScope) (d : Proc) : Res
       let actualOf := fun n => (formals.zip args).findSome? fun (s,a) => if s.name == n then some a else none
       let slot : Slot := {
         name := held, ty := result.ty.subst bindings, location := some line.location
-        loanFrom := result.loanFrom.bind actualOf, secondView := result.secondView.bind actualOf
-        otherOrigins := result.otherOrigins.filterMap actualOf }
+        origins := result.origins.bind (·.mapM actualOf id) }
       let call := {line with words := ["call",spec] ++ actuals ++ edge}
       Syntax.Variants.matchValue records {out with locals := out.locals ++ [slot], body := out.body.push call} line held arms
   return ({out with labels := out.labels ++ d.labels.map fun (n,i) => (n,starts[i]!)},results)

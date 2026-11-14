@@ -65,7 +65,7 @@ def checkWindowArgs (d : Proc) (args : List WindowActual) : Result Unit := do
 /-- A position that enters or leaves the call belongs to this exact descriptor. -/
 def Proc.positionUses (d : Proc) (root : String) : Bool :=
   d.args.any fun s =>
-    !s.ty.isByteView && (s.loanFrom == some root || s.secondView == some root || s.otherOrigins.contains root) &&
+    !s.ty.isByteView && s.roots.contains root &&
       (s.live || d.liveOnExit true s || d.liveOnExit false s)
 
 def checkPositionWindows (d : Proc) (ws : List CallWindow) : Result Unit :=
@@ -114,33 +114,24 @@ def Check.inferredCallTypes (name : String) (params : List String) (bindings : L
     | some ty => pure ty
     | none => throw s!"spell the type arguments for '{name}' (no slot determines '{param}')"
 
-def Check.resolveCall (p : Program) (scope : ProcedureScope) (methods : MethodTable) (d : Proc) (spec : String) (names : List String)
-    (resolved : Option (List Ty)) : Result Op := do
-  let (name, spellings) ← nameArg spec
-  let callee ← scope.resolve d.origin name
-  -- Keep nominal identities chosen inside aliases; a caller may bind the very
-  -- same spelling as a type parameter. Hand-built lines have only raw syntax.
-  let types ← match resolved with
-    | some ts => pure ts
-    | none => spellings.mapM (parseTy d.params)
-  let readActuals := fun () => do
-    let actuals ← (Vive.Source.Call.parse names).bind name (ValueInputs.bindings d) callee.args.length
-    actuals.zipIdx.mapM fun (token, i) => callActual d token i
-  let inferredActuals ← if !callee.params.isEmpty && types.isEmpty && spellings.isEmpty then
-    some <$> readActuals () else pure none
-  let types ← match inferredActuals with
-    | none => pure types
-    | some actuals => do
-      let bindings ← (callee.args.zip actuals).foldlM (fun bs (formal, actual) =>
-        inferCallBinding name bs formal.ty (slotAt d actual.1).ty) []
-      inferredCallTypes name callee.params bindings
+/-- Infer omitted type arguments once from the known actuals. A vacant discarded
+    result contributes no type evidence. -/
+def Check.callTypes (callee : Proc) (d : Proc) (spelled : List Ty)
+    (actuals : List (Option (Nat × Option CallWindow))) : Result (List Ty) := do
+  if callee.params.isEmpty || !spelled.isEmpty then return spelled
+  let bindings ← (callee.args.zip actuals).foldlM (init := []) fun bs (formal, actual) =>
+    match actual with
+    | some (i,_) => inferCallBinding callee.name bs formal.ty (slotAt d i).ty
+    | none => pure bs
+  inferredCallTypes callee.name callee.params bindings
+
+def Check.resolveCall (p : Program) (methods : MethodTable) (d callee : Proc) (types : List Ty)
+    (actuals : List (Nat × Option CallWindow)) : Result Op := do
+  let name := callee.name
   unless callee.params.length == types.length do throw s!"'{name}' expects {callee.params.length} type arguments"
   let bindings := callee.params.zip types
   types.forM (validTy p d.params false)
   Requirements.checkArguments p.records callee bindings
-  let actuals ← match inferredActuals with
-    | some actuals => pure actuals
-    | none => readActuals ()
   for ((i,window), formal) in actuals.zip callee.args do
     if !formal.live && formal.ty.isByteView then
       unless (slotAt d i).ty == formal.ty && window.isNone do throw "a byte view result needs its exact descriptor type"

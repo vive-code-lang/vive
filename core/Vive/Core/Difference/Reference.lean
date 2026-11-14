@@ -15,41 +15,49 @@ def extent (s : Slots) (i : Nat) := (readLength s i).toOption.getD UInt64.size
 private theorem extent_eq (same : t[i]? = s[i]?) : extent t i = extent s i := by
   simp [extent,readLength,liveAt,same]
 
-def values (s : Slots) : Vive.Analysis.Difference.Values
-  | .zero => 0 | .word i => Range.word s i | .extent i => extent s i
+open Analysis.Difference (Value Values rename_sound)
+
+def values (s : Slots) : Values
+  | .zero => 0 | .extent i => extent s i
+  | .word i | .version i _ | .result i => Range.word s i
+
+/-- Inactive SSA definitions retain their historical values. Active names
+    denote the current executable homes, including after a join/backedge. -/
+private def observe (names : Names) (s : Slots) (old : Values) : Values
+  | .zero => 0 | .extent i => extent s i | .result i => Range.word s i
+  | v@(.word i) | v@(.version i _) => if v == key names i then Range.word s i else old v
+
+private def intermediate (prior : Values) (t : Slots) : Values
+  | .zero => 0 | .extent i => extent t i | .result i => Range.word t i
+  | v => prior v
+
+@[simp] private theorem observe_key : observe n s old (key n i) = Range.word s i := by
+  cases h : n.stamp? i <;> simp [observe,key,h]
+
+@[simp] private theorem intermediate_key : intermediate before t (key n i) = before (key n i) := by
+  cases h : n.stamp? i <;> simp [intermediate,key,h]
 
 private theorem of_any {o : Option α} (h : o.any f = true) : ∃ x, o = some x ∧ f x = true := by
   cases o <;> simp_all
 
-private def projected (b : Slice) (s : Slots) (x : Analysis.Difference.Value) :=
-  if b.tracks x then values s x else 0
-
 private theorem kept_values (b : Slice) {op : Op} (ok : Bool)
     (unchanged : ∀ xs, Range.writtenSlots ok op = some xs → ∀ i, i ∉ xs → t[i]? = s[i]?) :
-    ∀ x, x.untouched (b.transfer op ok).writes = true → projected b t x = projected b s x := by
-  intro x keep; unfold projected; split <;> try rfl
-  rename_i tracked
-  cases x with
-  | zero => rfl
-  | word i =>
-    obtain ⟨xs,h,kept⟩ := of_any keep
-    obtain ⟨writes,hw,rfl⟩ := Option.map_eq_some'.mp h
-    apply Range.word_eq (unchanged writes hw i ?_)
-    simp only [Slice.tracks] at tracked
-    simpa [List.contains_iff_mem,tracked] using kept
-  | extent i =>
-    obtain ⟨xs,h,kept⟩ := of_any keep
-    obtain ⟨writes,hw,rfl⟩ := Option.map_eq_some'.mp h
-    apply extent_eq (unchanged writes hw i ?_)
-    simp only [Slice.tracks] at tracked
-    simpa [List.contains_iff_mem,tracked] using kept
+    ∀ x, x.untouched (b.transfer pc dst op ok).effect.writes = true →
+      intermediate (observe (b.atPC pc) s old) t x = observe (b.atPC pc) s old x := by
+  intro x keep
+  cases x <;> try rfl
+  all_goals
+    cases hw : Range.writtenSlots ok op with
+    | none => simp [Analysis.Difference.Value.untouched,Slice.transfer,hw] at keep
+    | some xs =>
+      first | apply extent_eq | apply Range.word_eq
+      apply unchanged xs hw _
+      intro hi
+      simp [Analysis.Difference.Value.untouched,Slice.transfer,hw,List.contains_iff_mem,
+        List.mem_flatMap,hi] at keep
 
-private theorem word_after (w : UInt64) (ne : d ≠ i) :
-    Range.word (s.set! d (some (.word w))) i = Range.word s i :=
-  Range.word_eq (Range.set_other _ _ _ (by simpa using Ne.symm ne))
-
-private theorem operation_valid (ran : runOp policy s m op = .ok out) :
-    (operation out.ok op).Permits (values s) (values out.slots) := by
+private theorem operation_valid (names : Names) (old : Values) (ran : runOp policy s m op = .ok out) :
+    (operation names out.ok op).Permits (observe names s old) (intermediate (observe names s old) out.slots) := by
   cases op <;> try exact True.intro
   case len d v =>
     simp only [operation]; split <;> try exact True.intro
@@ -79,13 +87,9 @@ private theorem operation_valid (ran : runOp policy s m op = .ok out) :
       | lit k =>
         change Except.ok k = _ at read
         cases read
-        simpa only [operation,if_true,Action.Permits,values,Nat.zero_add] using length
+        simpa only [operation,if_true,Action.Permits,intermediate,Nat.zero_add] using length
       | reg i =>
-        by_cases apart : d = i
-        · simp [operation,apart,Action.Permits]
-        · simp only [operation,Bool.true_and,bne_iff_ne.mpr apart,if_true,Action.Permits,values,Nat.add_zero]
-          rw [Range.word_eq (Range.set_other (s := s) d _ i (by simpa using Ne.symm apart)),Range.seen read]
-          exact length
+          simpa only [operation,if_true,Action.Permits,intermediate_key,observe_key,Range.seen read] using length
   case set d a =>
     cases a with
     | lit k =>
@@ -95,13 +99,10 @@ private theorem operation_valid (ran : runOp policy s m op = .ok out) :
       subst k
       obtain ⟨v,read,done⟩ := Result.bind_ok ran
       change Except.ok 0 = _ at read; cases read; cases done
-      exact by simpa [values,Action.Permits] using (Range.set_word_le (s := s) d 0)
+      exact by simpa [intermediate,Action.Permits] using (Range.set_word_le (s := s) d 0)
     | reg src =>
-      simp only [operation]; split <;> try exact True.intro
-      rename_i checked
-      have ne := bne_iff_ne.mp checked
       obtain ⟨v,read,done⟩ := Result.bind_ok ran; cases done
-      exact ⟨by simpa [values,Range.seen read] using Range.set_word_le (s := s) d v,word_after _ ne⟩
+      exact ⟨by simpa [intermediate,Range.seen read] using (Range.set_word_le (s := s) d v),by simp⟩
   case bin fn d a b =>
     cases fn <;> cases a <;> cases b <;> try exact True.intro
     all_goals simp only [operation]
@@ -109,12 +110,14 @@ private theorem operation_valid (ran : runOp policy s m op = .ok out) :
       obtain ⟨v,read,more⟩ := Result.bind_ok ran
       obtain ⟨c,lit,done⟩ := Result.bind_ok more
       change Except.ok k = _ at lit; cases lit; cases done
+      simp only [Action.Permits,intermediate,observe_key]
       change Range.word _ d ≤ Range.word s src + k.toNat
       rw [Range.seen read]; exact Nat.le_trans (Range.set_word_le ..) (Nat.mod_le ..)
     case add.lit.reg k src =>
       obtain ⟨c,lit,more⟩ := Result.bind_ok ran
       obtain ⟨v,read,done⟩ := Result.bind_ok more
       change Except.ok k = _ at lit; cases lit; cases done
+      simp only [Action.Permits,intermediate,observe_key]
       change Range.word _ d ≤ Range.word s src + k.toNat
       rw [Range.seen read,Nat.add_comm]; exact Nat.le_trans (Range.set_word_le ..) (Nat.mod_le ..)
     case sub.reg.lit src k =>
@@ -122,77 +125,125 @@ private theorem operation_valid (ran : runOp policy s m op = .ok out) :
       obtain ⟨c,lit,done⟩ := Result.bind_ok more
       change Except.ok k = _ at lit; cases lit; cases done
       intro fits
-      change k.toNat ≤ Range.word s src at fits
+      simp only [observe_key] at fits
       rw [Range.seen read] at fits
-      refine ⟨?_,fun ne => word_after _ ne⟩
+      refine ⟨?_,fun _ => by simp⟩
       have diff := Range.set_word_le (s := s) d ((.sub : Bin).eval v k)
       change _ ≤ (v-k).toNat at diff
       rw [UInt64.toNat_sub_of_le v k (UInt64.le_iff_toNat_le.mpr fits)] at diff
+      rw [observe_key]
       change Range.word (s.set! d (some (.word ((.sub : Bin).eval v k)))) d + k.toNat ≤ Range.word s src
       rw [Range.seen read]; omega
     case sub.reg.reg hi lo =>
-      split <;> try exact True.intro
-      rename_i checked
-      have ⟨dl,dh⟩ := Bool.and_eq_true_iff.mp checked
       obtain ⟨h,rh,more⟩ := Result.bind_ok ran
       obtain ⟨l,rl,done⟩ := Result.bind_ok more; cases done
       intro ordered
-      simp only [values,Range.seen rh,Range.seen rl] at ordered
-      change Range.word _ d + Range.word _ lo ≤ Range.word _ hi
-      rw [word_after _ (bne_iff_ne.mp dl),word_after _ (bne_iff_ne.mp dh),Range.seen rh,Range.seen rl]
+      simp only [observe_key,Range.seen rh,Range.seen rl] at ordered
+      rw [intermediate_key,intermediate_key,observe_key,observe_key,Range.seen rh,Range.seen rl]
+      change Range.word (s.set! d (some (.word ((.sub : Bin).eval h l)))) d + l.toNat ≤ h.toNat
       have diff := Range.set_word_le (s := s) d ((.sub : Bin).eval h l)
       change _ ≤ (h-l).toNat at diff
       rw [UInt64.toNat_sub_of_le h l (UInt64.le_iff_toNat_le.mpr ordered)] at diff
-      dsimp only; omega
+      omega
   case cmp fn a b =>
     obtain ⟨same,x,y,rx,ry,result⟩ := Range.cmp_values ran
     cases a <;> cases b <;> try exact True.intro
     all_goals simp only [operation]
-    case reg.reg => simpa [Action.Permits,values,same,Range.seen rx,Range.seen ry,result] using fn.edge_sound x y
+    case reg.reg => simpa only [Action.Permits,intermediate_key,observe_key,Range.seen rx,Range.seen ry,result] using fn.edge_sound x y
     case reg.lit _ k =>
       change Except.ok k = _ at ry; cases ry
-      simpa [Action.Permits,values,same,Range.seen rx,result] using IR.WordRelation.lower_sound (fn.edge_sound x y)
+      simp only [Action.Permits,intermediate_key,observe_key,Range.seen rx,result]
+      simpa [intermediate] using IR.WordRelation.lower_sound (fn.edge_sound x y)
     case lit.reg k _ =>
       change Except.ok k = _ at rx; cases rx
-      simpa [Action.Permits,values,same,Range.seen ry,result] using IR.WordRelation.lower_sound (IR.WordRelation.flip_sound (fn.edge_sound x y))
+      simp only [Action.Permits,intermediate_key,observe_key,Range.seen ry,result]
+      simpa [intermediate] using IR.WordRelation.lower_sound (IR.WordRelation.flip_sound (fn.edge_sound x y))
 
-private theorem action_valid (b : Slice) (ran : runOp policy s m op = .ok out) :
-    (b.transfer op out.ok).action.Permits (projected b s) (projected b out.slots) := by
-  have ordinary := operation_valid ran
-  simp only [Slice.transfer]; split <;> try exact True.intro
-  rename_i tracked
-  cases h : operation out.ok op <;> simp_all [Action.operands,Action.Permits,projected]
+private theorem rename_valid (before after : Names) (effect : Analysis.Difference.Transfer) (writes : Option (List Nat))
+    (unchanged : ∀ xs, writes = some xs → ∀ i, i ∉ xs → t[i]? = s[i]?) :
+    let edge := (⟨effect,writes,before,after⟩ : EdgeTransfer)
+    let pre := observe before s old
+    let mid := intermediate pre t
+    ∀ x y, edge.rename x = some y → observe after t mid y = mid x := by
+  dsimp only
+  intro x y h
+  have transport (i : Nat) (v : Analysis.Difference.Value) (hv : v = .word i ∨ (∃ n, v = .version i n) ∨ v = .result i)
+      (h : ((⟨effect,writes,before,after⟩ : EdgeTransfer)).renameWord i v = some y) :
+      observe after t (intermediate (observe before s old) t) y =
+        intermediate (observe before s old) t v := by
+    let edge := (⟨effect,writes,before,after⟩ : EdgeTransfer)
+    let src := if edge.wrote i then Analysis.Difference.Value.result i else key before i
+    change (if v == src then some (key after i) else
+      if v == key after i || v == .result i then none else some v) = some y at h
+    by_cases same : v = src
+    · simp [same] at h
+      subst y; rw [same,observe_key]
+      by_cases changed : edge.wrote i = true
+      · simp [src,changed,intermediate]
+      · obtain ⟨xs,hw,miss⟩ : ∃ xs, writes = some xs ∧ i ∉ xs := by
+          cases hw : writes <;> simp_all [edge,EdgeTransfer.wrote,List.contains_iff_mem]
+        simpa [src,changed,intermediate_key,observe_key] using Range.word_eq (unchanged xs hw i miss)
+    · simp only [beq_eq_false_iff_ne.mpr same,Bool.false_eq_true,if_false] at h
+      split at h <;> try contradiction
+      rename_i different; have sameY := Option.some.inj h; subst y
+      have ne : v ≠ key after i ∧ v ≠ .result i := by simpa using different
+      rcases hv with rfl | ⟨n,rfl⟩ | rfl <;> simp_all [observe]
+  cases x with
+  | zero | extent => cases h; rfl
+  | word i => exact transport i _ (Or.inl rfl) h
+  | version i n => exact transport i _ (Or.inr (Or.inl ⟨n,rfl⟩)) h
+  | result i => exact transport i _ (Or.inr (Or.inr rfl)) h
 
-private theorem call_valid (b : Slice) (valid : Valid (projected b s) f)
-    (same : ∀ i, i ∉ args → t[i]? = s[i]?) :
-    Valid (projected b t) ((b.transfer (.call name types args windows) ok).apply f) :=
-  transfer_sound rfl rfl valid (kept_values b ok (by intro xs h; cases h; exact same)) True.intro
+private theorem step_valid (b : Slice) (valid : Valid (observe (b.atPC pc) s old) f)
+    (unchanged : ∀ xs, Range.writtenSlots ok op = some xs → ∀ i, i ∉ xs → t[i]? = s[i]?)
+    (act : (operation (b.atPC pc) ok op).Permits (observe (b.atPC pc) s old)
+      (intermediate (observe (b.atPC pc) s old) t)) :
+    ∃ history, Valid (observe (b.atPC dst) t history) ((b.transfer pc dst op ok).apply f) := by
+  refine ⟨intermediate (observe (b.atPC pc) s old) t,rename_sound ?_ (rename_valid _ _ _ _ unchanged)⟩
+  apply transfer_sound rfl rfl valid (kept_values b ok unchanged)
+  simp only [Slice.transfer]; split <;> first | exact act | exact True.intro
 
 private theorem exit_mem (b : Slice) (op : Op) (yes no : Nat) (ok : Bool) :
-    (if ok then yes else no,b.transfer op ok) ∈ b.exits op yes no := by
-  by_cases eq : (yes == no && b.transfer op true == b.transfer op false) = true
-  · rw [Slice.exits,if_pos eq]
-    obtain ⟨dst,edge⟩ := Bool.and_eq_true_iff.mp eq
-    cases ok <;> simp [beq_iff_eq.mp dst,beq_iff_eq.mp edge]
-  · rw [Slice.exits,if_neg eq]; cases ok <;> simp
+    let dst := if ok then yes else no
+    (dst,b.transfer pc dst op ok) ∈ b.exits pc op yes no := by
+  cases ok <;> simp only [Bool.false_eq_true,if_false,if_true,Slice.exits]
+  all_goals split
+  all_goals first | simp | skip
+  rename_i merged
+  obtain ⟨⟨same,e⟩,w⟩ := (Bool.and_eq_true_iff.mp merged).imp_left Bool.and_eq_true_iff.mp
+  subst_vars
+  have eq := beq_iff_eq.mp same
+  subst no
+  simp_all [Slice.transfer,EdgeTransfer.mk.injEq]
 
-private theorem edge_valid (b : Slice) (valid : Valid (projected b s) f)
+private theorem edge_valid (b : Slice) (valid : ∃ old, Valid (observe (b.atPC pc) s old) f)
     (step : Reference.RawStep p policy pc s dst t) :
-    ∃ out, (dst,out) ∈ propagate (b.project p) pc f ∧ Valid (projected b t) out := by
+    ∃ out, (dst,out) ∈ propagate (b.project p) pc f ∧ ∃ old, Valid (observe (b.atPC dst) t old) out := by
+  obtain ⟨history,h⟩ := valid
   cases step with
-  | jump atPC => exact ⟨f,by simp [propagate,Slice.project,Array.getElem?_map,atPC,Analysis.Difference.Transfer.apply,Analysis.Difference.Facts.kill],valid⟩
+  | jump atPC =>
+    let pre := observe (b.atPC pc) s history
+    let mid := intermediate pre s
+    refine ⟨(b.jump pc dst).apply f,?_,mid,rename_sound ?_ (rename_valid _ _ _ _ (by intros; rfl))⟩
+    · simp [propagate,Slice.project,Array.getElem?_mapIdx,atPC]
+    · exact transfer_sound rfl rfl h (fun x _ => by cases x <;> rfl) True.intro
   | @op m instr out yes no atPC ran =>
-    refine ⟨(b.transfer instr out.ok).apply f,?_,transfer_sound rfl rfl valid (kept_values b out.ok (fun xs h => Range.reference_writes ran h)) (action_valid b ran)⟩
-    simp only [propagate,Slice.project,Array.getElem?_map,atPC,Option.map_some,Option.getD_some]
-    exact List.mem_map.mpr ⟨_,exit_mem b instr yes no out.ok,rfl⟩
+    let dst := if out.ok then yes else no
+    refine ⟨(b.transfer pc dst instr out.ok).apply f,?_,step_valid b h
+      (fun xs hw => Range.reference_writes ran hw) (operation_valid _ history ran)⟩
+    simp only [propagate,Slice.project,Array.getElem?_mapIdx,atPC,Option.map_some,Option.getD_some]
+    exact List.mem_map.mpr ⟨_,exit_mem b _ _ _ _,rfl⟩
   | @windowRefused _ name types args w ws yes atPC =>
-    refine ⟨(b.transfer (.call name types args (w :: ws)) false).apply f,?_,call_valid b valid (fun _ _ => rfl)⟩
-    simp only [propagate,Slice.project,Array.getElem?_map,atPC,Option.map_some,Option.getD_some]
+    refine ⟨(b.transfer pc dst (.call name types args (w :: ws)) false).apply f,?_,
+      step_valid b h (by intro; simp) True.intro⟩
+    simp only [propagate,Slice.project,Array.getElem?_mapIdx,atPC,Option.map_some,Option.getD_some]
     exact List.mem_map.mpr ⟨_,exit_mem b _ yes dst false,rfl⟩
   | @call yes no args name types windows atPC ok returned =>
-    refine ⟨(b.transfer (.call name types args windows) ok).apply f,?_,call_valid b valid (Range.call_other _ returned args)⟩
-    simp only [propagate,Slice.project,Array.getElem?_map,atPC,Option.map_some,Option.getD_some]
-    exact List.mem_map.mpr ⟨_,exit_mem b _ yes no ok,rfl⟩
+    let dst := if ok then yes else no
+    refine ⟨(b.transfer pc dst (.call name types args windows) ok).apply f,?_,
+      step_valid b h (fun xs hw => by cases hw; exact Range.call_other _ returned args) True.intro⟩
+    simp only [propagate,Slice.project,Array.getElem?_mapIdx,atPC,Option.map_some,Option.getD_some]
+    exact List.mem_map.mpr ⟨_,exit_mem b _ _ _ _,rfl⟩
 
 theorem Plan.gap_sound (plan : Plan p) (trace : History prog policy p start pc s)
     (admit : plan.proveGap pc high low width = true) :
@@ -200,14 +251,19 @@ theorem Plan.gap_sound (plan : Plan p) (trace : History prog policy p start pc s
   obtain ⟨cert,_,conditions⟩ := List.any_eq_true.mp admit
   obtain ⟨⟨lo,hi⟩,found⟩ := (Bool.and_eq_true_iff.mp conditions).imp_left Bool.and_eq_true_iff.mp
   obtain ⟨facts,hf,hit⟩ := of_any found
-  have init : Valid (projected cert.basis start) {} := ⟨by simp,by simp⟩
-  obtain ⟨f,atPC,valid⟩ := Analysis.closed_facts_on_visit cert.closed init
-    (fun eq v => beq_iff_eq.mp eq ▸ meet_right rfl v) (fun h e => edge_valid cert.basis h e) (Range.history_visit trace)
+  let holds := fun pc f s => ∃ old, Valid (observe (cert.basis.atPC pc) s old) f
+  have init : holds 0 {} start := ⟨fun _ => 0,by constructor <;> simp⟩
+  obtain ⟨f,atPC,old,valid⟩ := Analysis.closed_facts_at_visit (meaning := holds) cert.closed init
+    (fun eq ⟨env,v⟩ => ⟨env,beq_iff_eq.mp eq ▸ meet_right rfl v⟩)
+    (fun h e => edge_valid cert.basis h e) (Range.history_visit trace)
   change cert.table[pc]?.join = some f at atPC
   rw [atPC] at hf; cases hf
   obtain ⟨n,hn,fit⟩ := of_any hit
-  have h := bound_sound rfl valid hn
-  simp only [projected,lo,hi,if_true] at h
+  have bound := bound_sound rfl valid hn
+  have resolve (v : Analysis.Difference.Value) (tracked : cert.basis.tracks v = true) :
+      observe (cert.basis.atPC pc) s old (atNames (cert.basis.atPC pc) v) = values s v := by
+    cases v <;> first | exact observe_key | rfl | simp [Slice.tracks] at tracked
+  rw [resolve _ lo, resolve _ hi] at bound
   have := of_decide_eq_true fit
   omega
 

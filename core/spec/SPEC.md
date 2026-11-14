@@ -2582,9 +2582,9 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/Vive/Core/Check/SlotDeclarations.lean](../Vive/Core/Check/SlotDeclarations.lean) |
 | [core/Vive/Core/Parallel.lean](../Vive/Core/Parallel.lean) |
 | [core/Vive/Core/Optimize/Inputs.lean](../Vive/Core/Optimize/Inputs.lean) |
-| [core/Vive/Core/Native/Workers.lean](../Vive/Core/Native/Workers.lean) |
-| [core/Vive/Core/Native/RecordFields.lean](../Vive/Core/Native/RecordFields.lean) |
-| [core/Vive/Core/Native/RecordFieldsProof.lean](../Vive/Core/Native/RecordFieldsProof.lean) |
+| [core/Vive/Core/Native/Workers.lean](https://github.com/vive-code-lang/vive/blob/48ee9ea173ce7321427f14081b182f074b37d02d/core/Vive/Core/Native/Workers.lean) |
+| [core/Vive/Core/Native/RecordFields.lean](https://github.com/vive-code-lang/vive/blob/48ee9ea173ce7321427f14081b182f074b37d02d/core/Vive/Core/Native/RecordFields.lean) |
+| [core/Vive/Core/Native/RecordFieldsProof.lean](https://github.com/vive-code-lang/vive/blob/48ee9ea173ce7321427f14081b182f074b37d02d/core/Vive/Core/Native/RecordFieldsProof.lean) |
 | [core/runtime/owned_channel.c](../runtime/owned_channel.c) |
 | [core/std/owned_channel.vive](../std/owned_channel.vive) |
 | [core/std/buffer_session.vive](../std/buffer_session.vive) |
@@ -2934,7 +2934,7 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/bench/static-methods/nested-disposal.vive](../bench/static-methods/nested-disposal.vive) |
 | [core/Vive/Core/Disposal/Issued.lean](../Vive/Core/Disposal/Issued.lean) |
 | [core/bench/static-methods/Aliases.lean](../bench/static-methods/Aliases.lean) |
-| [core/Vive/Core/ScalarOutputs.lean](../Vive/Core/ScalarOutputs.lean) |
+| [core/Vive/Core/ScalarOutputs.lean](https://github.com/vive-code-lang/vive/blob/48ee9ea173ce7321427f14081b182f074b37d02d/core/Vive/Core/ScalarOutputs.lean) |
 | [core/spec/examples/discarded-owned-result.vive](examples/discarded-owned-result.vive) |
 | [core/spec/examples/discarded-scalar-result.vive](examples/discarded-scalar-result.vive) |
 | [core/Vive/Core/Disposal/InstanceReach.lean](../Vive/Core/Disposal/InstanceReach.lean) |

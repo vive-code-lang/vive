@@ -73,9 +73,28 @@ def host_probes(tmp):
     assert run['match'] and run['native']['result'][0] == 1
 
 
+def loan_snapshot(tmp):
+    source = CORE / 'bench/paired-positions/walk.vive'
+    snap = tmp / 'loans.vir'
+    opt('repro', source, 'pair_run', '--out', snap)
+    saved = json.loads(snap.read_text())
+    roles = [slot for frame in saved['frames'] for slot in frame['slots'] if slot.get('pairedFrom')]
+    assert roles
+    for slot in roles:
+        left, right = slot.pop('pairedFrom')
+        assert slot['origins'] == [left, right]
+        slot['origins'] = [left]
+    snap.write_text(json.dumps(saved))
+    opt('replay', snap, 'pair_run', '--through', 'input')
+    roles[0]['origins'] = []
+    snap.write_text(json.dumps(saved))
+    assert 'frame disagrees' in opt('replay', snap, 'pair_run', fail=True)
+
+
 def main():
     with tempfile.TemporaryDirectory() as directory:
         tmp = Path(directory)
+        loan_snapshot(tmp)
         src, dep = tmp/'input.vive', tmp/'read.vive'
         dep.write_text('proc plus in x:word y?:word ok = y err =\n  add y x 7\n  return ok\nend\n')
         src.write_text('import read.vive\nproc apply in x:word y?:word ok = y err =\n'

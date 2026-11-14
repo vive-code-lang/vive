@@ -28,8 +28,8 @@ open Lean Vive.Core Vive.Core.Loops
     for region in w.loops.info.regions do count := count + (words.atHeader w.proc region).length
   return count
 
-@[noinline] private def recipes (inputs : InputPlan) (w : Optimizer.Procedure) : Nat :=
-  let found := Recipes.plan w.proc w.loops.info inputs (w.bounds.map (·.ordinary)) w.storedWords w.lowCandidates
+@[noinline] private def recipes (inputs : InputPlan) (effects : EffectPlan) (w : Optimizer.Procedure) : Nat :=
+  let found := Recipes.plan w.proc w.loops.info inputs effects (w.bounds.map (·.ordinary)) w.storedWords w.lowCandidates
   found.offers.size + found.peeled.size
 
 @[noinline] private def ordered (graph : Checked) (effects : EffectPlan) (w : Optimizer.Procedure) : Nat := Id.run do
@@ -99,8 +99,9 @@ def main (args : List String) : IO Unit := do
     (r.header, known.get.atHeader w.proc r))
   let atHeader := fun (r : Region) => words.getD r.header []
   let retained := InputPlan.analyze concrete
+  let sourceEffects := EffectPlan.build concrete retained
   let simplified ← IO.ofExcept <| concrete.procs.mapM fun q =>
-    Prod.fst <$> Optimizer.simplifyAccesses (Optimizer.constants q retained) retained
+    Prod.fst <$> Optimizer.simplifyAccesses (Optimizer.constants q retained) retained sourceEffects
   let contextInput ← IO.mkRef {concrete with procs := simplified}
   let byName := Thunk.mk fun _ => program.graph.proceduresByName
   let rows := [
@@ -114,7 +115,7 @@ def main (args : List String) : IO Unit := do
       let w ← input.get
       return (Channels.select effects w.proc w.loops.info).foldl (fun n a => n+a.carried.size+a.body.terms.size) 0),
     ← clock rounds "scalar-facts" (do return scalarFacts (← input.get)),
-    ← clock rounds "recipes" (do return recipes program.inputs (← input.get)),
+    ← clock rounds "recipes" (do return recipes program.inputs effects (← input.get)),
     ← clock rounds "ordered-schedules" (do return ordered program.graph effects (← input.get)),
     ← clock rounds "lane-schedules" (do return lanes effects (← input.get) atHeader),
     ← clock rounds "affine-schedules" (do return schedule program.graph effects (← input.get) atHeader),

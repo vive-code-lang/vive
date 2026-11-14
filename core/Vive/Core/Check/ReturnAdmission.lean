@@ -51,11 +51,10 @@ private theorem checked_slots (d : Proc) (s : Live) (ok : Bool) (accepted : chec
       · change ((if s[i]!.present == some (d.liveOnExit ok arg) then pure () else throw _) : Result Unit) = .ok u at required
         simp [known] at required
     refine ⟨?_, present⟩
-    cases root : arg.loanFrom with
+    cases root : arg.origins with
     | none => simpa [root, bind, Except.bind, pure, Except.pure] using ran.symm
     | some name =>
       simp only [root] at ran
-      obtain ⟨_,_,ran⟩ := Result.bind_ok ran
       obtain ⟨_,_,ran⟩ := Result.bind_ok ran
       split at ran
       · simp [bind, Except.bind, throw, MonadExceptOf.throw] at ran

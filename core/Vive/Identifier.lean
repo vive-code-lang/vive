@@ -1,3 +1,16 @@
+import Std.Data.HashSet
+
+/-- Check declaration names and slot indices once each, in source order. -/
+@[specialize] def Vive.allDistinct [BEq α] [Hashable α] : List α → Bool
+  | [] | [_] => true
+  | xs => Id.run do
+    let mut seen : Std.HashSet α := {}
+    for x in xs do
+      let (present, next) := seen.containsThenInsert x
+      if present then return false
+      seen := next
+    return true
+
 namespace Vive.Identifier
 
 /-- ASCII identifier spelling. Vive source also permits hyphens after the first character. -/

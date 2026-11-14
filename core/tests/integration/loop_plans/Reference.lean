@@ -146,7 +146,7 @@ end")
     "parallel parameter reconstruction lost a value"
 
 private def planAt (graph : Checked) (p : CheckedProc) (r : Loops.Region) :=
-  Loops.Lanes.plan? (Loops.EffectPlan.build graph (InputPlan.analyze graph)) p r (Loops.facts p r)
+  Loops.Lanes.plan? (EffectPlan.build graph (InputPlan.analyze graph)) p r (Loops.facts p r)
 
 /-- Allocation attempts and releases are observable even though the temporary
     owner never escapes its callee. Replaying an already executed callee would

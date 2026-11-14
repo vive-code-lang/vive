@@ -14,7 +14,11 @@ inductive Value where
   | literal (n : UInt64)
   | boolean (b : Bool)
   | vacant
-  deriving DecidableEq, Hashable, Inhabited, Repr
+  deriving BEq, DecidableEq, Hashable, Inhabited, Repr
+
+instance : LawfulBEq Value where
+  eq_of_beq := by intro a b h; cases a <;> cases b <;> simp_all! [BEq.beq, instBEqValue]
+  rfl := by intro a; cases a <;> simp! [BEq.beq, instBEqValue]
 
 def Value.home? : Value → Option Nat
   | .input i | .result _ i _ | .param _ i => some i
