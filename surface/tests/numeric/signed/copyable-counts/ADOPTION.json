@@ -1,0 +1,31 @@
+{
+  "classification": "Explicit Source-only adoption of prior signed scalar-count fences; no original packet or numerical oracle rewritten",
+  "freeze": "3ff1552e8",
+  "source_only_adoptions": [
+    {
+      "origin": "surface/tests/component/test_signed_counts.py::test_record_and_unnamed_result_graphs_keep_their_count_exclusion",
+      "source": "module bad;domain S=-9..9;domain Count=0..3;record Pair{value:S;}pub run(n:Count)->S{for i in 0..n{}return 0;}",
+      "old": "S_UNSUPPORTED",
+      "new": "admit Source only",
+      "reason": "An unused ordinary record no longer independently excludes the pure copyable signed/count graph; no new runtime history."
+    },
+    {
+      "origin": "surface/tests/component/test_signed_counts.py::test_record_and_unnamed_result_graphs_keep_their_count_exclusion",
+      "source": "module bad;domain S=-9..9;domain Count=0..3;private(x:S)->Result[S,S]{return Ok(x);}pub run(n:Count)->S{for i in 0..n{}return 0;}",
+      "old": "S_UNSUPPORTED",
+      "new": "admit Source only",
+      "reason": "A pure scalar-payload Result helper does not exclude the graph merely because a count exists elsewhere; no new native call claimed."
+    },
+    {
+      "origins": [
+        "surface/tests/numeric/signed/counts/NEGATIVES.json#signed-sum-count-stays-excluded",
+        "surface/tests/numeric/signed/outcomes/NEGATIVES.json#signed-outcome-count-mixture"
+      ],
+      "source": "module bad;domain S=-9..9;domain Count=0..3;sum Reply{Good(S)}pub run(x:S,n:Count)->S{for i in 0..n{}return x;}",
+      "old": "S_UNSUPPORTED",
+      "new": "admit Source only",
+      "reason": "Preserve the original420/419 source/refusal receipts, adding this explicit new adoption instead of inverting their frozen packets."
+    }
+  ],
+  "limits": "These three declaration/signature actors add no native histories. Eight independently frozen compound-loop histories are separate; nominal/endpoint/native record-outcome refusals retain their own controls."
+}

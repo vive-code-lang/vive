@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.172 / contract 183.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.173 / contract 184.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 The [captured-root ordering composition](../../surface/tests/host-ordering/captured/README.md) additionally replays those
@@ -398,7 +398,7 @@ Surface S-NUMERIC-012 permits signed scalar data in existing ordinary count
 loops. Source retains captured zero-based nonnegative endpoints through the full
 word ceiling, immutable nominal indices, continue latches and every signed
 intermediate guard. It adds no Core loop operation, source/ABI/source-lock or
-trust change. Record/outcome graphs remain excluded from this signed/count slice;
+trust change. S-NUMERIC-013 separately admits existing copyable record/outcome graphs;
 unsigned count profiles retain their existing admission. The [eight-case packet](../../surface/tests/numeric/signed/counts/CONTRACT.md)
 precedes production;35focusednormal/-O and12 Core admissions pass. Fixed
 `8c8fa6fc1` passes8CLI/16Reference/32pointer/32value, with refusal/accumulatorfault
@@ -412,9 +412,20 @@ entry gates retain their authority; providers/resources/host/views/private
 operations remain excluded. Static occurrence counts do not multiply loop trips
 or count constructors as procedure calls. The [six-control packet](../../surface/tests/build/auto-copyable/CONTRACT.md)
 precedes production, with all numerical answers explicitly reused.24 Source
-methods normal/-O and12 actual Core admissions pass; runtime qualification is
-pending. No Core source/lock/trust change or size/performance claim follows;
+methods normal/-O and12 actual Core admissions pass; runtime qualification
+passes at `8f7cc2d0f`:12Reference/12nativevalue across8O2bundles,106expected
+statusesrunner/supervisor0,8actualCC0,161imports unchanged. No Core source/lock/
+trust change or size/performance claim follows;
 prior414's auto manifest-size loss remains a separate measured control.
+
+Surface S-NUMERIC-013 composes existing copyable record/outcome storage with
+ordinary signed count loops. Existing word slots, per-leaf/tag/padding guards,
+snapshots and checked control flow suffice. Source Err0 stays distinct from native
+false. Record-bearing outcomes keep native S_ENTRY; scalar wrappers and existing
+plain-record/scalar-outcome boundaries retain their layouts. No Core source,
+ABI, review lock or trust change. The [eight-case packet](../../surface/tests/numeric/signed/copyable-counts/CONTRACT.md)
+precedes production;28 focused methods normal/-O and8Core admissions pass. Native
+qualification remains pending; no resource/custody/host grant or cost claim follows.
 
 Surface S-NUMERIC-004 uses existing shl/shr after checking count<64, with
 independently typed count operands. Left shifts additionally check actual data

@@ -17,7 +17,6 @@ def word(value):
 
 def validate(checked):
     """Admission facts, never an optimizer promise or an ABI signed-C type."""
-    from .pattern_bindings import nodes
     active = any(low < 0 for low, _ in checked.domains.values())
     if active:
         def copyable(kind):
@@ -29,13 +28,6 @@ def validate(checked):
                 any(not copyable(k.root().name) for k in f.parameter_types) or
                 not copyable(f.result) for f in checked.functions.values())):
             fail('S_UNSUPPORTED', 'signed domains require a pure copyable Source graph', token)
-        loop = next((n for f in checked.functions.values() for n in nodes(f.body)
-                     if n.kind == 'for'), None)
-        if loop is not None and (checked.records or checked.sums or any(
-                isinstance(kind, (RecordType, OutcomeType))
-                for f in checked.functions.values()
-                for kind in (f.result, *(p.root().name for p in f.parameter_types)))):
-            fail('S_UNSUPPORTED', 'signed count graphs require only scalar values', loop.token)
     for node in checked.nodes:
         kind = node.type.root().name
         if node.kind == 'int':

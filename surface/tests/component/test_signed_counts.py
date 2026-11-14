@@ -23,8 +23,14 @@ class SignedCounts(unittest.TestCase):
                     self.assertTrue(mapping)
                     self.assertIn('return err', core)
 
-    def test_three_independent_refusals(self):
+    def test_independent_refusals_and_explicit_sum_count_adoption(self):
         for row in json.loads((HERE / 'NEGATIVES.json').read_text())['cases']:
+            if row['id'] == 'signed-sum-count-stays-excluded':
+                from surface.compiler.frontend import Checked
+                from surface.compiler.profiles import SourceProfile
+                Checked(row['source'], source_profile=SourceProfile.READONLY_BYTES)
+                # #422 Source-only adoption in the normal profile; frozen packet unchanged.
+                continue
             with self.subTest(case=row['id']), tempfile.TemporaryDirectory() as temporary:
                 path = Path(temporary) / 'source.vive'; path.write_text(row['source'])
                 with self.assertRaises(Diagnostic) as caught:
@@ -42,7 +48,7 @@ class SignedCounts(unittest.TestCase):
                              [0, '18446744073709551615'])
             Emitter(checked).program_export('first'); emit_shared(checked, 'first')
 
-    def test_record_and_unnamed_result_graphs_keep_their_count_exclusion(self):
+    def test_record_and_unnamed_result_count_graphs_are_explicitly_adopted(self):
         prefix = 'module bad;domain S=-9..9;domain Count=0..3;'
         bodies = (
             'record Pair{value:S;}pub run(n:Count)->S{for i in 0..n{}return 0;}',
@@ -51,9 +57,9 @@ class SignedCounts(unittest.TestCase):
         for body in bodies:
             with self.subTest(body=body), tempfile.TemporaryDirectory() as temporary:
                 path = Path(temporary) / 'source.vive'; path.write_text(prefix + body)
-                with self.assertRaises(Diagnostic) as caught:
-                    load(path)
-                self.assertEqual(caught.exception.code, 'S_UNSUPPORTED')
+                checked = load(path)
+                Emitter(checked).program_export('run')
+                emit_shared(checked, 'run')
 
 
 if __name__ == '__main__':

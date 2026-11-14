@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.172",
+  "edition": "0.1-draft.173",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 183,
+  "contract_revision": 184,
   "core_reviewed_commit": "48ee9ea173ce7321427f14081b182f074b37d02d",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -6208,10 +6208,22 @@
       "occurrences": "surface/tests/build/auto-copyable/SOURCES.json",
       "adoption": "surface/tests/build/auto-copyable/ADOPTION.json",
       "freeze": "99b04e109",
-      "status": "24focusednormal/-O,6exactchosenCore/map comparisons and12Core admissions pass; runtimepending",
+      "status": "Compact8f7cc2d0f gate passed6reusedrows/zero neworacles,12Ref12nativevalue8O2bundles,106expectedstatusesrunner/supervisor0,8actualCC0,161imports unchanged;168-member verified retention.",
       "scope": "Opt-in eligibility for already checked pure copyable record/outcome/count graphs; unchanged capped occurrence/budgetfallback algorithm",
       "companion_review": "Existing checked emitters, Core word/header ABI, normal entry/profile gates; source/lock/trust unchanged",
       "limits": "Six selectedSource rows reuse allnumericalanswers, nofulloldhistory replay. No resource/provider/host/view/privateoperation grant, default/budget/optimality/native theorem/performance/token gain; old414+789metadata loss retained"
+    },
+    "signed_copyable_counts": {
+      "rule": "S-NUMERIC-013 / S-ITER-001 / S-RECORD-006 / S-OUTCOME-013",
+      "contract": "surface/tests/numeric/signed/copyable-counts/CONTRACT.md",
+      "cases": "surface/tests/numeric/signed/copyable-counts/CASES.json",
+      "refusals": "surface/tests/numeric/signed/copyable-counts/NEGATIVES.json",
+      "adoption": "surface/tests/numeric/signed/copyable-counts/ADOPTION.json",
+      "freeze": "3ff1552e8",
+      "status": "28focusednormal/-O and8actualCore admissions pass; nativepending",
+      "scope": "Existing copyable records/Result/named state in signedcountloops; perleaf/tag/padding guards,snapshots,nominality,loop rules unchanged",
+      "companion_review": "Existing Coreword/frames/controlflow andnativewordlayouts; source/ABI/reviewlock/trust unchanged",
+      "limits": "No record-bearing nativeoutcome, compoundCLIJSON, owner/provider/host/view permission, cleanupauthority, default/native theorem/performance/token gain"
     }
   }
 }

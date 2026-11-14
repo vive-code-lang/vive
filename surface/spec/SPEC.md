@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.172 / contract 183.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.173 / contract 184.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 The [captured-root ordering composition](../tests/host-ordering/captured/README.md) additionally replays those
@@ -500,8 +500,9 @@ Negative leaves travel modulo 2^64 through uint64 formals. The API retains exact
 signed endpoints and each logical field type; physical words do not replace that
 contract. This adds no C application-record struct or signed C ABI. Failed pointer
 calls publish no result words; generated value-root failure fields are zero.
-Standalone record JSON, resources, providers, host/view roots
-and count iteration with records remain excluded. S-NUMERIC-011 separately admits
+Standalone record JSON, resources, providers and host/view roots remain
+excluded from this signed composition. S-NUMERIC-013 separately admits
+copyable record/outcome count loops. S-NUMERIC-011 separately admits
 copyable outcomes; S-NUMERIC-012 separately admits scalar count loops. Opt-in auto
 planning for these already admitted graphs requires S-BUILD-007.
 
@@ -538,8 +539,9 @@ unsigned mathematical values. Existing arithmetic intermediate guards remain.
 Use the existing tag/payload word transport and generated native value headers.
 A private record-bearing outcome may flow through Source helpers and a scalar
 wrapper; it remains excluded from the native outcome boundary with S_ENTRY.
-Signed resource/provider/host/view profiles and outcome/count mixtures remain
-excluded. S-BUILD-007 separately admits opt-in auto for existing outcome graphs. No standalone outcome JSON protocol, application C layout,
+Signed resource/provider/host/view profiles remain excluded. S-NUMERIC-013
+separately admits copyable outcome/count mixtures. S-BUILD-007 separately admits
+opt-in auto for existing outcome graphs. No standalone outcome JSON protocol, application C layout,
 new ABI/default or general linearity policy is introduced.
 
 [Ten independent output/wrapper histories](../tests/numeric/signed/outcomes/CASES.json)
@@ -571,9 +573,10 @@ runtime value is positive; explicit checked conversion to a zero-based domain ma
 supply the endpoint. Index arithmetic in a distinct signed data domain likewise
 requires ordinary nominal conversion, with its existing bounds.
 
-This initial signed/count graph MUST contain only scalar numeric/Bool values.
-Records, named outcomes and RecordType/OutcomeType signatures anywhere in such a
-graph remain excluded, including unused declarations. Other signed resource,
+The initial signed/count slice contains only scalar numeric/Bool values;
+S-NUMERIC-013 extends it to existing copyable record/outcome values.
+Without that extension, records, named outcomes and RecordType/OutcomeType
+signatures remain excluded, including unused declarations. Other signed resource,
 provider, host/view and private-operation exclusions remain. Unsigned-only graphs
 keep their existing broader count profiles. Opt-in auto for these already checked
 graphs requires S-BUILD-007; explicit inline/shared routes remain available.
@@ -583,13 +586,38 @@ and [three static controls](../tests/numeric/signed/counts/NEGATIVES.json) were
 frozen at `0d4b9c7df` before admission. The [contract](../tests/numeric/signed/counts/CONTRACT.md)
 preserves the earlier signed-sum/count refusal and distinguishes inherited
 full-word endpoint evidence from this new Count0..4 cohort.35 focused methods
-pass normal/-O and 12 actual Core admissions pass. Full runtime qualification is
+pass normal/-O and 12 actual Core admissions pass. Full runtime qualification
 passes at `8c8fa6fc1`:8CLI/16Reference/32pointer/32value observations. Three
 Source controls and admitted accumulator-sign fault stay separate;96expected
 statuses,runner/supervisor0,161imports unchanged.
 [Receipt](../tests/numeric/signed/counts/QUALIFICATION.json). Core operations,
 source, ABI, review lock and native trust remain unchanged. No huge-loop execution,
 native loop theorem or cost gain is asserted.
+
+<a id="s-numeric-013"></a>
+**S-NUMERIC-013 - Copyable state in signed count loops.** Existing plain records,
+copyable Result and named outcomes MAY occur in signed count graphs. Preserve
+all ordinary construction, assignment, snapshot, matching, helper and propagation
+contracts. Stored copies remain independent across loop iterations and complete
+value reassignment; matching a saved outcome observes the saved alternative.
+Each active signed leaf retains its guard, and every inactive outcome word must
+be zero. Ordinary Err0 is a Source outcome, not a native refusal or trap.
+
+All count endpoint, index, capture, continue and intermediate-failure rules remain.
+A later lap cannot repair an earlier failed arithmetic intermediate or constructor.
+Record/scalar-outcome native entries use their existing word layouts. Record-bearing
+outcomes remain Source-only at the native boundary; a scalar wrapper may project
+them. This adds no standalone compound JSON protocol, resource/provider/host/view
+permission, Core operation, ABI, numeric default or cleanup authority.
+
+[Eight independent histories](../tests/numeric/signed/copyable-counts/CASES.json)
+and [three static controls](../tests/numeric/signed/copyable-counts/NEGATIVES.json)
+were frozen at `3ff1552e8` before admission. The [contract](../tests/numeric/signed/copyable-counts/CONTRACT.md)
+and [Source-only adoptions](../tests/numeric/signed/copyable-counts/ADOPTION.json)
+preserve original scalar-only refusal receipts without rewriting them.28 focused
+methods pass normal/-O and eight actual Core admissions pass. Full native
+qualification remains pending. Existing auto planning also reuses exact inline
+Core/maps for these roots; no performance or whole-agent gain follows.
 
 <a id="s-tool-001"></a>
 **S-TOOL-001 - Exact integer data in public Surface tool JSON.** Encode JSON
@@ -859,7 +887,11 @@ existing chosen emitters and twelve actual Core admissions pass. The planned
 compact runtime matrix uses auto/strong-shared controls and existing generated
 value headers; it does not replay all prior pointer/O0/Os/history qualifications.
 [Adoption](../tests/build/auto-copyable/ADOPTION.json) preserves the original414
-exclusions. Full runtime qualification remains pending.
+exclusions. Compact qualification passes at `8f7cc2d0f`:12Reference/12nativevalue
+observations across8O2bundles,106expected statuses,runner/supervisor0,actual8CC0
+and161compiled imports unchanged. Exact selected Core/maps/default controls,
+headers/APIs and two deep inline refusals pass.
+[Receipt](../tests/build/auto-copyable/QUALIFICATION.json).
 
 No emitter, Core source, ABI, default or automatic budget is changed. Preserve the
 prior414 result that auto bundles added789 metadata bytes despite equal library

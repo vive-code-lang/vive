@@ -52,9 +52,12 @@ class SignedOutcomes(unittest.TestCase):
             else:
                 with tempfile.TemporaryDirectory() as temporary:
                     path = Path(temporary) / 'source.vive'; path.write_text(row['source'])
-                    with self.subTest(case=row['id']), self.assertRaises(Diagnostic) as caught:
-                        load(path)
-                    self.assertEqual(caught.exception.code, row['expected_code'])
+                    if row['id'] == 'signed-outcome-count-mixture':
+                        load(path)  # #422 Source-only adoption; frozen forecast stays historical.
+                    else:
+                        with self.subTest(case=row['id']), self.assertRaises(Diagnostic) as caught:
+                            load(path)
+                        self.assertEqual(caught.exception.code, row['expected_code'])
 
     def test_separate_input_contract_and_four_frozen_wire_histories(self):
         packet = json.loads((HERE / 'inputs/CASES.json').read_text())

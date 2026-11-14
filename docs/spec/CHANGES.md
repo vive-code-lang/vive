@@ -1,5 +1,22 @@
 # Specification changes
 
+## Draft173, contract184 — copyable signed loop state
+
+S-NUMERIC-013 removes only the signed pure-scalar count fence. Existing records,
+Result/named outcomes and Source-only record payload helpers now compose with
+ordinary count loops. Preserve every nominal/snapshot/active-leaf/padding guard,
+Err0 distinction and count endpoint/latch rule. Eight independent histories and
+three static controls3ff1552e8 precede admission; old419/420Source refusals have
+explicit adoptions with original packets unchanged.28 focused normal/-O and8Core
+admissions pass; full native pending. Both specs review unchanged Core source/
+ABI/lock/trust. Record-bearing native outcomes stillS_ENTRY; no authority/default
+change or native theorem/performance/whole-agent claim.
+
+Prior421compact gate passes8f7cc2d0f with168-member verified retention. Actual
+report12Ref12nativevalue8O2bundles,106expectedstatusesrunner/supervisor0,8CC0;
+original misleading completion banner is retained and explicitly withdrawn.
+
+
 ## Draft172, contract183 — opt-in planning for pure copyable graphs
 
 S-BUILD-007 broadens only auto eligibility to already admitted record/outcome/count
