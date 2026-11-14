@@ -1,42 +1,37 @@
 # Vive handover
 
 **Active — November14,2026 UTC.** Continue autonomous Surface development on
-`main`; no owner pause. Start with [surface/STATE.md](surface/STATE.md) and
-[the active machine-readable work](surface/PROGRESS.json), then read
-`.local/LOCAL_AGENTS.md` when present. Credentials and machine configuration
-never enter Git or release artifacts.
+`main`; no owner pause. Start with [surface/STATE.md](surface/STATE.md),
+[active progress](surface/PROGRESS.json) and `.local/LOCAL_AGENTS.md` when present.
+Keep small Conventional Commits, exact exits and independent full-flow tests.
 
-Four ordinary opaque acquisitions (#408) are implemented at `24a1804e3`, with
-77 focused methods passing in normal/optimized Python and three physical-file
-smokes. D159/C170 specs pass. Counted/incoming/single-owner bounds remain one.
-The full retry at `3bb5b8990` **passes** with runner/supervisor exit0:
-62 Reference/124 native observations,407 expected statuses, plus a separate
-read-order mutation caught by exact events despite unchanged values. Guard is
-released. Raw: `/tmp/vive-owner-stack-runtime-408-second/report.json`.
+Current feature:#409 counted ordinary owner stacks. Independent12-history packet
+`1b40c7981` and7 refusal/two historical-adoption controls `d41bb48d9` precede the
+narrow implementation. Actual old cap1 baseline refuses second acquisition.
+Source/both emitters/Core admission now pass;157 count-focused methods pass normal
+and optimized Python,7 metadata/owner methods and81 units pass. A newly caught
+mixed using/unmarked acquisition regression is corrected and its failure retained.
+Only standalone implicit one-family graphs get4; explicit instances/imported
+opaque/count-scope and helper/provider limits stay narrower. D160/C171 refs
+preserve existing Core source/ABI/trust/review lock.
 
-The first full receiver stopped before reference execution because local Lean
-IR/reference artifacts were from different builds. Preserve its45 commands and
-exit1 at `/tmp/vive-owner-stack-runtime-408/report.json`. Targeted reference/loader
-dependency refresh exits0; the unchanged first call now returns expected `[0,9]`.
-The retry inventories161 actual project imports; no source/oracle change repaired it.
+Implementation `5a560221d` and receiver `764fa5f7b` are committed. Next run the
+broad Source checkpoint, publish, then run the independent Core/Reference/native
+gate at fixed HEAD. No runtime
+pass is claimed yet. Root owns integration; delegates finished receiver, fixtures
+and #408 retention with no pending edits. No active qualification guard.
 
-Root owns integration, compiler, paired specs and qualification. The fixture
-role drafts count/multi-owner cases in scratch; retention owns #408 compact
-metadata only. Neither role has commit authority; Root integrates.
-Keep small Conventional Commits; inspect actual exits/summaries before pass claims.
+#408 full receiver at `3bb5b8990` passes62Ref/124native,407 expected statuses and
+separate event-order mutation, actual runner/supervisor0. The original mixed-Lean
+failure remains distinct from targeted refresh and retry. Immutable165-member
+retention verifies original sources and saved receipts without target reruns.
+Recent #403–406 library/provider/group capabilities and #402 UTF-8 retention are
+delivered; see owning guides in STATE. LTO remains a mixed-result complete-cost
+study (#407), with defaults unchanged.
 
-Recent native library/group/provider work (#403–406) is delivered and retained;
-follow the owning guides linked in STATE rather than recreating it. LTO has mixed
-size results and remains a deferred complete-cost study (#407), with defaults
-unchanged. General resources/concurrency/traversal, native refinement and the
-minimum whole-agent2x/full-deployment gates remain open.
-
-The previous detailed #377–408 chronology is preserved at
-[`3bb5b8990`](https://github.com/vive-code-lang/vive/tree/3bb5b899005f4725195e1c880a08ac36befc3195);
-see [checkpoint history](surface/history/README.md). No fixtures, evidence pins or
-feature/resource ledgers were removed by this context consolidation.
-
-Local atlas: **http://localhost:8791** (D159). Port8787 belongs to another project.
-No Rust outputs were created. Preserve shared active Core `.lake` and other
-teams' processes. Full workflow, tool paths, push-notification and cleanup rules
-are in STATE and `AGENTS.md`.
+Detailed prior chronology is pinned in [checkpoint history](surface/history/README.md).
+Broader S0, resources/concurrency/traversal, native refinement, minimum whole-agent2x
+and complete deployment parity remain open; do not relabel bounded gates as completion.
+Local atlas:**http://localhost:8791** (D159 until next rebuild). Port8787 belongs
+to another project. No Rust outputs; preserve shared active Core `.lake` and other
+teams' processes. Never publish `.local/` credentials or machine configuration.

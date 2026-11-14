@@ -6,40 +6,37 @@ Continue autonomously on `main`; no owner pause. Read root/Surface `AGENTS.md`,
 Conventional Commits and independent full-flow checks. See
 [checkpoint history](history/README.md) for retired chronology and exact Git pins.
 
-## Active work: four ordinary opaque acquisitions (#408)
+## Active work: counted four-owner work (#409)
 
-Implementation `24a1804e3` changes the ordinary direct-acquisition bound from two
-to four. Counted/single-owner and incoming helper/provider-call bounds remain one;
-LIFO, no-copy, exact joins and pending/borrowed restrictions are unchanged.
-Frozen runtime packet `145c1ed6a`: 29 manual histories plus two additive entry
-controls. Contracts/adoption `77ee6d3a2`, Source controls `188b50db0`, checked
-pair-provider control `e0c564168`. Original two-file corpus/model/observer remain.
+Frozen runtime packet `1b40c7981` and boundaries/adoptions `d41bb48d9` precede
+production edits. The actual cap1 baseline exits2/S_RESOURCE at the second
+acquisition (`/tmp/vive-count-owner-baseline-409.json`). The narrow implementation
+now admits four owners only in standalone implicit one-family count graphs.
+Explicit instances/imported opaque graphs/helpers and count/scope profiles keep
+one. Exact backedge/break/continue custody and terminal consume-return/zero-trip
+rules remain; no acquisition inside active loops or ABI grant is added.
 
-Core checks the native wrapper (12 procedures) and pure model (6); selected public
-declaration shapes agree. Source and both emitters admit run3/run4 and an imported
-four-binding body. Seventy-seven focused methods pass normally and with optimized
-Python. Three actual file-development cases match results, event order and final
-counts, including success value zero. D159/C170 paired specs generate/check.
-The first full receiver at `c6d5beae6` stops at command45 before execution:
-`incomplete case` while projecting live inputs from a loaded procedure. Mixed
-Nov14 IR and Nov7 reference/loader Lean artifacts were confirmed by phase probes.
-A targeted `lake build +Vive.Core.Run +Vive.Compiler.Load` exits0; the unchanged
-first call now returns the expected `[0,9]`. Preserve the original failed report
-at `/tmp/vive-owner-stack-runtime-408/report.json`. Receiver `3bb5b8990` inventories161 project Lean imports and guards their compiled
-artifacts. The full retry at that HEAD passes with runner/supervisor exit0:407 commands
-(388zero/19expected2),62 Reference/124 native observations, plus a separate1/1
-read-order mutation detected by exact events despite unchanged public words.
-All161 project artifacts remain unchanged; five ELF retired152,896 logical /
-167,936 allocated bytes, plus a separate28,672-byte smoke cleanup. Raw receipts:
-`/tmp/vive-owner-stack-runtime-408-second`. Guard released; no source/oracle or
-Core ABI change. Next freeze standalone counted multi-owner histories; preserve
-explicit-instance/imported-helper one-owner bounds. Retention owns #408 metadata.
+Source, both emitters and actual Core admission pass (13 inline/14 shared
+procedures);157 count-focused methods pass normal/-O, seven metadata/owner
+methods and81 units pass. The new mixed using/unmarked acquisition counterexample
+initially admitted incorrectly; preserve `/tmp/vive-count-owner-scope-boundary-409.log`.
+The correction carries the count/scope restriction through both typed passes,
+then snapshots the derived budget. D160/C171 paired generation/check pass.
 
-Root owns integration/qualification; the receiver role is complete. The fixture role
-is drafting a separate count/multi-owner packet in scratch; retention owns only
-#408 metadata. Initial wrong-parser/reserved test-module name
-errors and the old imported-third assertion failure remain in saved logs; fixes
-change test setup and explicit Source-only adoption, not frozen oracles.
+Root owns integration/compiler/specs and qualification. The receiver role has
+prepared `count-four/check.py`, `shim.c` and `CALLER.h`; its full runtime is unrun.
+Implementation `5a560221d` and receiver `764fa5f7b` are committed. Next run the
+broad Source checkpoint, publish, then run at fixed HEAD:12 histories,24 Reference/48 native observations, separate route mutation,
+seven new refusals, two Source-only adoptions and preserved explicit/imported
+controls. Existing four-file provider/model/observer stay pinned unchanged.
+No active guard or owner pause. All delegates have finished their assigned edits.
+
+#408 passed at `3bb5b8990`:62Ref/124native,407 expected statuses, separate event
+mutation caught, runner/supervisor0. Its original mixed-Lean-cache failure is
+preserved; targeted reference dependency refresh repaired the unchanged call.
+Immutable retention now verifies165 release members/404 original Git captures;
+[summary](../docs/research/results/owner-stack-four-linux.json). Five ELF retired
+167,936 allocated bytes plus28,672 smoke bytes. No owned Rust outputs.
 
 ## Delivered work: use the owning guides
 
@@ -72,10 +69,10 @@ application/deployment parity. Preserve SSH among all resource profiles.
 - Core tools are `core/.lake/build/bin/{vive,nativeC,declarations}`; pinned Lake:
   `.local/spec-tools/lean-4.19.0-linux/bin/lake`. The independent proof project uses
   Lean4.35. Core is mainly Jeff's responsibility; small integration fixes are allowed.
-- D159/C170 paired specs pass generation/check. Historical interface review lock
+- D160/C171 paired specs reflect counted ordinary owners; inspect current check receipts. Historical interface review lock
   `48ee9ea17` /807 paths remains; tool receipts are separate. Generate both HTML
   editions through `scripts/specs.py`, never by editing generated HTML.
-- Atlas serves D159 at **http://localhost:8791**. Port8787 belongs to another project:
+- Atlas currently serves D159 at **http://localhost:8791**. Port8787 belongs to another project:
   leave it alone. Reader/CSS/JS/artwork are unchanged; no new browser/full-WCAG claim.
 - No owned Rust outputs. Shared active `core/.lake` was2.0GiB before the targeted
   dependency refresh; preserve it. Retire owned inactive native executables only
