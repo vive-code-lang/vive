@@ -27,5 +27,5 @@
   "retired_ELF": 9,
   "unchanged_project_imports": 165,
   "Core_build_provenance": "UNKNOWN: exact prebuilt executable hashes; dependency Declarations refreshed separately, no matching/fresh vive/nativeC build attestation",
-  "retention": "pending independent verified private release"
+  "retention": "docs/research/results/signed-records-linux.json:130members verified restore/savedinspection0"
 }

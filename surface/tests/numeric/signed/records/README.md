@@ -17,7 +17,8 @@ statuses match; runner/supervisor exit 0. The full component suite passes 1,986
 methods. All 165 compiled imports, including the declaration reader, stayed
 unchanged during the native run after its standard pre-refresh. Core executables'
 build provenance remains unknown. Nine owned ELF outputs retired, recovering
-212,992 allocated bytes. Independent raw retention is in progress.
+212,992 allocated bytes. [Verified130-member retention](../../../../../docs/research/results/signed-records-linux.json)
+preserves raw observations and captured inputs.
 
 No application C struct, signed C ABI, standalone record JSON, general signed
 resource/outcome profile, native theorem or performance/token gain is asserted.
