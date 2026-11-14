@@ -18,20 +18,49 @@ retain their original scope; superseded next steps are historical, not new work.
   the default. The measured auto bundle adds 789 metadata bytes versus shared;
   this is an admission capability, not a performance or whole-agent gain.
 
-Next compose signed domains with plain copyable scalar-leaf and nested records
-(#418). Preserve record nominality, snapshots, field order, private inference and
-each leaf's signed/domain guard. Freeze independent cases before admission and
-qualify actual Reference plus pointer/value native output. Existing factored
-word transport and Core ABI should suffice; no C application struct layout is
-promised. Keep signed outcomes, resources, providers, hosts/views and count-loop
-composition outside this bounded step. Explicitly adopt the prior Source-only
-record refusal while preserving its original bytes.
+Signed copyable records (#418), outcomes (#419) and pure scalar count loops
+(#420) now have separate finite Reference/native gates and verified raw retention.
+Their owning guides retain exclusions and original/informed/reused distinctions.
+#421 extends only opt-in automatic planning eligibility to already admitted
+copyable graphs. Its selected Core/maps match the exact chosen emitters; compact
+public native-bundle qualification is in progress. Default inline remains.
 
-After this composition, choose the next unmet feature from the phase acceptance
-criteria below. Broader outcomes/resources, concurrency, traversal and general
-polymorphism remain real work; repeated qualification of completed prerequisites
-must not replace implementation. Collect stable-checkpoint regression evidence
-and matched whole-agent costs without weakening the minimum 2x target.
+### Compiler scaling follow-ups
+
+Jeff's [linear working-memory proposal](../docs/research/compiler-scaling-design.md)
+was reviewed and merged intact at `8f7cc2d0f`. It is a design and finite-model
+comparison, not a completed compiler optimization. Surface follows three bounded
+steps after the current eligibility gate:
+
+1. Keep whole-entry auto/shared as controls while evaluating per-call-context
+   materialization. Preserve the complete incumbent plan, hot constant-driven
+   inline opportunities, actual snapshots, guards, lexical cleanup, native ABI
+   and explicit view frames. Compare final generated behavior and representative
+   native runtime, including builds without ThinLTO. A lower estimated cost alone
+   does not establish faster output or a smaller complete deployment.
+2. Replace repeated inference scans only with a subscriber worklist that preserves
+   exact nominal equality, delayed field/pattern readiness, conflict diagnostics,
+   lexical scope and any public finite refusal bound. Measure actual constraints
+   visited on independent late-information chains and diamonds; retain successful
+   answers and rejection behavior before claiming an incremental improvement.
+3. Stream large products and maps with bounded retained fragments only after
+   preserving file publication, deterministic naming, source-map associations and
+   failure cleanup. Charge expanded output, scratch high-water, bytes read/written
+   and re-analysis separately. Source-linear resident memory does not make required
+   expanded output or arbitrary proof replay linear in time or total storage.
+
+Core's admission/layout/window/loan algorithms remain primarily Jeff's workstream.
+Coordinate shared contracts before changing them. For each Surface experiment,
+record compiler stage time, edited rebuild time, aggregate peak memory, scratch
+and emitted bytes separately from native speed. Preserve matched strong Core and
+shared controls, prior414's +789metadata-byte bundle loss, and complete agent-task
+costs. No default, optimum or minimum whole-agent2x result follows from the new
+proposal or from smaller intermediate text.
+
+Choose subsequent feature work from the unmet phase acceptance criteria below.
+Broader resource/concurrency/traversal and general polymorphism remain real work;
+completed prerequisites should not be recreated. Keep independent behavior tests
+and stable-checkpoint regression runs proportional to the changed boundary.
 
 [All-marked count scopes](tests/resources/count-four/scopes/README.md) (#410)
 now admit the compact and informed complete-assignment propagation clients, with
