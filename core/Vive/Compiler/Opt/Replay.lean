@@ -19,6 +19,7 @@ structure FrameSlot where
   success : Bool
   refusal : Bool
   origins : List String
+  pairedFrom : Option (String × String) := none
   deriving FromJson, ToJson, Inhabited, BEq
 
 structure Frame where
@@ -85,7 +86,7 @@ private def frameOf (p : CheckedProc) : Frame :=
   let slots := ((ValueInputs.bodyScope p.decl).slots.zip p.decl.slots).zipIdx.map fun ((inner,s),i) =>
     let formal := i < p.decl.args.length
     ⟨n.print.get! inner.name,s.ty.spelling,formal && s.live,formal && p.decl.liveOnExit true s,
-      formal && p.decl.liveOnExit false s,s.roots⟩
+      formal && p.decl.liveOnExit false s,s.roots,s.productRoots?⟩
   ⟨p.decl.name,slots,p.code.mapIdx (blockOf p n)⟩
 
 private def wordsOf (text : String) : Result (List String) := do
@@ -139,6 +140,13 @@ private def Frame.declaration (f original : Frame) (p : CheckedProc) : Result Pr
     for op in ops do body := body.push {words := op,location := (old.map (·.location)).getD s!"{f.name}:{pc}"}
   return {p.decl with body,labels := labels.reverse,valueInputs := [],stagedResults := []}
 
+private def FrameSlot.agrees (issued saved : FrameSlot) : Bool :=
+  if issued == saved then true else
+    -- Earlier snapshots recorded the first field role. The embedded, checked
+    -- declaration supplies the complete association when reading that layout.
+    issued.pairedFrom.any fun (left,_) =>
+      saved == {issued with origins := [left], pairedFrom := none}
+
 def Snapshot.admit (s : Snapshot) : Result Checked := do
   let source ← s.source
   let graph ← source.reachable s.root
@@ -147,7 +155,7 @@ def Snapshot.admit (s : Snapshot) : Result Checked := do
   let mut edits : Std.HashMap String Proc := {}
   for (f,p) in s.frames.toList.zip graph.procs do
     let original := frameOf p
-    unless original.slots == f.slots do throw s!"{f.name}: frame disagrees with its linked declaration"
+    unless original.slots.length == f.slots.length && (original.slots.zip f.slots).all (fun (a,b) => a.agrees b) do throw s!"{f.name}: frame disagrees with its linked declaration"
     if original.blocks != f.blocks then edits := edits.insert f.name (← f.declaration original p)
   if edits.isEmpty then return source
   let procs ← graph.procs.mapM fun p => do
