@@ -49,5 +49,6 @@ Reference,80 pointer native and80 generated-header value-root observations.
 Six static and four wire refusals plus six historical scalar/Bool assertions stay
 separate. All161 compiled project import identities are unchanged; prebuilt Core
 build provenance remains unknown. Twelve own ELF outputs were retired, recovering
-262,144 allocated bytes. Verified raw retention is pending. No timing/deployment,
+262,144 allocated bytes. [Verified raw retention](../../../../docs/research/results/signed-scalar-linux.json)
+has225 members and passes download/restore/saved inspection. No timing/deployment,
 native theorem or whole-agent gain follows.

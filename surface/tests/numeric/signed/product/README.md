@@ -12,8 +12,8 @@ multiply-to-add fault remain separate. The fault preserves the exact API and is
 caught by the unchanged oracle.100 expected command statuses, runner/supervisor0.
 
 All161 compiled project imports remain unchanged; prebuilt Core build provenance
-is unknown.11 own ELF outputs were retired (196,608 allocated bytes). Verified
-raw retention is pending. No C signed ABI, complete deployment/timing result,
+is unknown.11 own ELF outputs were retired (196,608 allocated bytes). [Verified raw retention](../../../../../docs/research/results/signed-product-linux.json)
+has83 members and passes download/restore/saved inspection. No C signed ABI, complete deployment/timing result,
 native theorem or whole-agent gain follows. Reduced-width signed-high/magnitude
 agreement is supporting algebra evidence, not a target run.
 

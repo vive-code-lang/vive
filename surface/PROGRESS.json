@@ -2,7 +2,7 @@
   "schema_version": 2,
   "layer": "Surface",
   "owner": "Shahzad team",
-  "phase": "s2-signed-product",
+  "phase": "s6-bounded-call-expansion",
   "implementation_status": "scalar-0-development-subset",
   "implemented_surface_features": [
     "bounded nonnegative nominal domains and Bool",
@@ -2940,7 +2940,7 @@
     },
     "signed_product": {
       "issue": 413,
-      "status": "Full native/Reference/CLI/portable gate passed; verified raw retention pending",
+      "status": "Full signed product gate passed and83-member immutable release retained",
       "Core_boundary": "Existing mul/mulhi word operations; compare signed-high correction to independent magnitude model",
       "deferred": "Signeddivmod/bits/shifts and compound graphs remain excluded",
       "freeze": "409377bb0",
@@ -2989,13 +2989,16 @@
         "unchanged_project_imports": 161,
         "retired_ELF": 11,
         "Core_build_provenance": "UNKNOWN: exact prebuilt executable hashes; no matching/fresh Core build attestation",
-        "retention": "pending independent verified release"
-      }
+        "retention": "docs/research/results/signed-product-linux.json"
+      },
+      "retention_revision": "a1c3c8336"
     },
     "call_expansion": {
       "status": "Independent packet/design preparation after Jeffauditb737037a7; production unchanged",
       "research": "benchmarks/results/2026-11-14-compiler-scaling/README.md",
-      "scope": "Preserve explicitinline/shared controls/default; evaluate bounded opt-in automaticcallselection on pure scalar graphs, all behavior/ABI/guard controls unchanged"
+      "scope": "Preserve explicitinline/shared controls/default; evaluate bounded opt-in automaticcallselection on pure scalar graphs, all behavior/ABI/guard controls unchanged",
+      "issue": 414,
+      "development_probe": "/tmp/vive-call-expansion-probe/report.json:5levels1181inline/245sharedlines,6and8inlineS_LIMIT/sharedpass; distinctfreshgenerator, noCore/nativeclaim"
     }
   },
   "history": {

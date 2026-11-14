@@ -6,38 +6,32 @@ Continue autonomously on `main`; no owner pause. Read root/Surface `AGENTS.md`,
 Conventional Commits and independent full-flow checks. See
 [checkpoint history](history/README.md) for retired chronology and exact Git pins.
 
-## Active work: signed multiplication controls (#413)
+## Active work: bounded callable helper expansion (#414)
 
-#412 bounded signed scalar gate passes at `fdb4f5184`:20 original histories,
-20 mathematical CLI/40 Reference/80 pointer/80 value-root native observations.
-Six static/four wire refusals and six historical assertions stay separate.
-184 expected command statuses, runner/supervisor0,161 compiled imports unchanged;
-prebuilt Core build provenance remains unknown. [Receipt](tests/numeric/signed/QUALIFICATION.json).
-12 owned ELF retired262,144 allocated bytes. Guard released; raw retention pending.
+#413 signed product gate passes at `22abcb041`:11 original CLI/22 Reference
+/44 pointer/44 value observations; portable O2 pointer22 reused, two Source
+refusals and admitted wrong-operation fault separate.100 expected statuses,
+runner/supervisor0,161 imports unchanged; prebuilt Core build provenance unknown.
+11 owned ELF retired196,608 allocated bytes. [Verified83-member retention](../docs/research/results/signed-product-linux.json).
+Implementation9c4eb4617; receiver0fe4bc2d3; original freeze409377bb0. Core ABI/lock
+unchanged; D164/C175 specs generate/check. Guard released.
 
-Implementation202f51d84; adapter fix9f463f9d3; shift fix6ca2802a3; receiver9dd8ce3bc.
-Original20 histories4fb35371d precede production. Independent boundarydaa8bcbf7
-was written during implementation before target refusal runs. Initial full suite
-failed3 original negative-position refusals; unchanged oracles caught the defect.
-Corrected1962-method baseline passes at9f; later negative-shift guard passes53
-focused methods normal/-O. Both specs D163/C174 generate/check, Core lock unchanged.
-Signed scalar values and uint64 transport remain distinct; unsigned API/emission
-controls stay exact. Count/resource/record/outcome/host/provider graphs remain
-excluded from signed admission. Root `./vive` stays a separate numeric control.
+#412 separately passes atfdb4f5184:20 CLI/40 Reference/80 pointer/80 value;
+refusals/reuse separate. [Verified225-member retention](../docs/research/results/signed-scalar-linux.json).
+The original1961-suite negative-position failures are preserved/fixed9f463f9d3
+(1962methods0), followed by53focused normal/-O after shift guard6ca2802a3.
+Original20 histories precede production; boundarypacket chronology stays explicit.
 
-#413 checked signed multiplication is implemented `9c4eb4617`; receiver
-`0fe4bc2d3`, preimplementation freeze `409377bb0` (11 original histories and
-two separate carrier refusals). Source44 normal/-O,8 Core,11 CLI pass;8 unsigned
-emission controls remain exact. D164/C175 generate/check with unchanged Core lock.
-Signed-high and magnitude algebra agree at widths4/8, not a native theorem.
-The prior412 deferred-multiply refusal has explicit Source-only adoption.
-
-Next publish and run the prepared fixed-HEAD product receiver:11 CLI/22 Reference
-/44 pointer/44 value; portable pointer O2 adds22 reused observations. Two Source
-refusals and admitted wrong-operation fault stay separate. Avoid unrelated broad
-reruns after the existing1962 baseline/53followup; selected44 include relevant
-unsigned arithmetic controls. Root integrates; retention role owns only new412
-summary/inventory/catalog. No active guard; delegates have no pending source edits.
+Next#414 addresses shared-helper expansion from Jeff's merged compiler-scaling
+auditb737037a7. Independent packet role writes `/tmp/vive-call-expansion-packet-next`;
+production auto selection remains unimplemented. Preserve explicit inline/shared
+controls and inline default; first optionalauto scope is pure scalar graphs only.
+Compare bounded DAG-cost selection and narrow S_LIMIT fallback with behavior,
+source-map, packaging and native size controls. Root's separately informed probe
+at `/tmp/vive-call-expansion-probe/report.json` emits1181inline/245shared lines at
+five doubling levels; six/eight inline failS_LIMIT while shared emits. No new
+Core/native, time/binary or whole-agent claim follows. Root integrates; no active
+qualification guard or other pending tracked edits.
 
 #411 passed at `948344a7d`:original17 histories34 Reference/68 pointer/68 value;
 informed4 give8/16/16; misuse/reuse/mutation separate. All161 import identities

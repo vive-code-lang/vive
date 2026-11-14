@@ -21,12 +21,22 @@ Every intermediate and conversion stays checked. Initial literal-role regression
 are retained/fixed; the1962-method baseline and later53focused methods pass.
 No new numeric default or compound-profile grant follows; raw retention is pending.
 
-Next:#413 checked signed multiplication, independently frozen before production.
-Use existing mul/mulhi; compare signed high correction to an independent magnitude
-control at reduced widths, then qualify literal extrema, high products, contextual
-constants and intermediate cancellation through actual Core/native execution.
-Avoid new runtime/ABI or duplicated historical qualification. Signed division,
-remainder, bitwise/shifts and mixed profiles retain their separate obligations.
+[Signed multiplication](tests/numeric/signed/product/README.md) (#413) passes at
+`22abcb041`:11 original CLI/22 Reference/44 pointer/44 value observations, with22
+portable fallback repeats and refusal/mutation controls separate.83-member raw
+retention is verified. Existing mul/mulhi and unsigned correction need no Core ABI
+change. Signed division/remainder/bits/shifts retain their own future obligations.
+
+Next:#414 bounds callable helper expansion, prompted by
+[Jeff's compiler-scaling audit](../benchmarks/results/2026-11-14-compiler-scaling/README.md).
+Preserve current inline default and explicit inline/shared controls. Evaluate an
+opt-in automatic strategy for pure scalar graphs: bounded memoized DAG-cost
+selection and a narrow emission-limit fallback, reusing existing checked shared
+lowering. Freeze literal behavior, intermediate traps, inference and limits before
+production; validate source maps, final native results and O2/Os size controls.
+No globally optimal strategy, default change, performance or whole-agent gain
+follows from emitted line counts. Keep stronger shared Core controls in token
+comparisons. Root's fresh probe is distinct from the pinned audit measurements.
 
 [All-marked count scopes](tests/resources/count-four/scopes/README.md) (#410)
 now admit the compact and informed complete-assignment propagation clients, with

@@ -17,21 +17,23 @@ failed3 negative-position refusals; originals preserved, fix passes1962methods.
 Later shift guard passes53focused normal/-O. Both specs D163/C174 check; Core
 ABI/lock unchanged. Unsigned emission/API controls remain exact.
 
-Current#413 checked signed multiplication is implemented `9c4eb4617`, receiver
-`0fe4bc2d3`, independent11-history/two-refusal freeze `409377bb0`. Actual old
-S_UNSUPPORTED is saved.44 focused methods normal/-O,8 Core checks and11 CLI
-observations pass;8 unsigned emission identities remain exact. D164/C175 specs
-check. Signed-high and magnitude controls agree exhaustively at widths4/8;
-that is review evidence, not a native theorem. Prior412 deferred-mul forecast
-has explicit Source-only adoption, original packet unchanged.
+#413 signed multiplication passes at `22abcb041`:11 original CLI/22 Reference
+/44 pointer/44 value observations;22 portable O2 pointer repeats, two Source
+refusals and wrong-operation mutation separate.100 expected statuses,
+runner/supervisor0,161 imports unchanged.11 ELF retired196,608 allocated bytes.
+Implementation9c4eb4617, receiver0fe4bc2d3, preimplementation freeze409377bb0.
+Verified83-member retentiona1c3c8336;#412 separately retains225members22abcb041.
+Both specs D164/C175 check. Guard released; no active build/source owner overlap.
 
-Next publish then run product/check.py at fixed HEAD:11 CLI/22 Reference/44
-pointer/44 value plus22 separately reused portable pointer O2 observations;
-two Source carrier refusals and an admitted mul-to-add mutation stay separate.
-No broad component rerun needed for this local operator change after the prior
-1962 baseline/53followup; selected44 include unsigned arithmetic/shift controls.
-No active guard yet. Root integrates; retention role owns only new412 metadata.
-Other delegates finished; no pending source/tool edits.
+Next#414 bounded automatic callable helper expansion from Jeff's merged
+compiler-scaling audit `b737037a7`. Independent packet role prepares under
+`/tmp/vive-call-expansion-packet-next`; production auto mode is unimplemented.
+Preserve explicit inline/shared controls and the current inline default; evaluate
+opt-in auto only for pure scalar graphs. Root's separate informed probe emits
+1181inline/245shared lines at depth5; depths6/8 inlineS_LIMIT/shared succeed.
+These are fresh development shapes, not Jeff's pinned results, Core/native,
+performance, binary-size or whole-agent evidence. Root owns compiler/tools/specs;
+all other roles finished with no pending edits. No qualification guard.
 
 #411 records are qualified and299-member retained;#410/#409/#408 separately
 qualified/retained. Follow owning guides, not superseded next steps.
