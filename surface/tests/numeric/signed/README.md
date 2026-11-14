@@ -9,8 +9,24 @@ Negative-bearing domains carry mathematical signed values over the existing
 uint64 Core ABI. Nonnegative domains retain unsigned meaning. Every arithmetic
 intermediate checks its declared domain; cancellation cannot rescue a failure.
 Negation, addition/subtraction, comparisons, conversions and pure helpers are
-admitted. Signed multiply/divmod/bitwise/shifts and compound profiles remain
-outside this first slice. No built-in width-named type or numeric default is added.
+admitted by the initial slice. Later qualified slices below add operators and
+bounded composition. No built-in width-named type or numeric default is added.
+
+The current signed feature map is:
+
+| Slice | Status and boundary |
+| --- | --- |
+| [Products](product/README.md) | Qualified; carrier and nominal overflow checked, including portable multiplication. |
+| [Division/remainder](divmod/README.md) | Qualified; truncation toward zero, dividend-signed remainder and selected-result checks. |
+| [Bitwise](bits/README.md) | Qualified; eager operands and signed nominal bounds. |
+| [Shifts](shifts/README.md) | Qualified; arithmetic right shift, checked left shift, independent count0..63 guard. |
+| [Copyable records](records/README.md) | Qualified; signed/unsigned/Bool leaves, nested snapshots and existing word-leaf transport. |
+| [Copyable outcomes](outcomes/README.md) | Qualified; active payload bounds, inactive zero padding, matching and exact-error propagation. |
+| [Scalar count loops](counts/README.md) | Qualified; pure scalar data only, existing full nonnegative endpoint range. Raw retention is in progress. |
+
+Signed resources/providers/host/views and record/outcome count graphs remain
+excluded. These finite gates do not establish the minimum whole-agent token
+result, performance superiority or a native compiler theorem.
 
 Try the frozen example from the repository root:
 
