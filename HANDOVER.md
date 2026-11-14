@@ -15,8 +15,8 @@ not model tokens, Source/Core or whole-agent efficiency.
 
 Next publish then run both fixed-HEAD gates: count-four/check.py --scopes and
 --scopes --propagation, separate output directories, each12reused+1additive cases,
-26Ref/52native plus event-only mutation. No new native pass yet. Root owns
-integration; delegates finished. No active qualification guard.
+26Ref/52native plus event-only mutation. Both full receivers now pass at `573e169d9`, each26Ref/52native and runner/supervisor0. Guard released. Root owns
+integration; delegates finished. No active qualification guard. Next freeze the independent native plain-record entry packet; implementation remains pending.
 
 #409 full gate passes24Ref/48native and159 expected statuses, runner/supervisor0;
 verified74-member retention. Its1944-method broad Source baseline is prior to
@@ -25,6 +25,6 @@ and retained. Do not recreate delivered slices; follow STATE's owning guides.
 Broader resources/concurrency/traversal, native refinement, minimum whole-agent2x
 and complete deployment parity remain open.
 
-Local atlas8791 stillservesD159 until rebuild;8787 belongs to another project.
+Local atlas8791 serves D161;8787 belongs to another project.
 No Rust outputs; preserve active Core `.lake` and other teams' processes.
 Private config/credentials stay in `.local/` and never enter Git/release bundles.

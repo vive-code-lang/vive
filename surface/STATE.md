@@ -27,7 +27,7 @@ Next publish a clean checkpoint and run both prepared receivers at the same
 fixed HEAD in separate fresh directories: `check.py --scopes` and
 `check.py --scopes --propagation`. Each selects12 reused+1 independent histories,
 26Ref/52native plus a separate event-order mutant. Do not count repeated clients
-as new histories. No new runtime pass yet. Root owns integration/qualification;
+as new histories. Both full receivers now pass at `573e169d9`:each26Ref/52native,169 expected statuses and runner/supervisor0; separate event-only mutation caught. Guard released. Root owns integration/qualification;
 all delegates finished with no pending edits. No active guard or owner pause.
 
 #409 at `330b8ab8a` passed24Ref/48native,159 expected statuses and
@@ -70,7 +70,7 @@ application/deployment parity. Preserve SSH among all resource profiles.
 - D161/C172 paired specs reflect all-marked counted scopes; inspect current check receipts. Historical interface review lock
   `48ee9ea17` /807 paths remains; tool receipts are separate. Generate both HTML
   editions through `scripts/specs.py`, never by editing generated HTML.
-- Atlas currently serves D159 at **http://localhost:8791**. Port8787 belongs to another project:
+- Atlas currently serves D161 at **http://localhost:8791**. Port8787 belongs to another project:
   leave it alone. Reader/CSS/JS/artwork are unchanged; no new browser/full-WCAG claim.
 - No owned Rust outputs. Shared active `core/.lake` was2.0GiB before the targeted
   dependency refresh; preserve it. Retire owned inactive native executables only
