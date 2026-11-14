@@ -419,6 +419,12 @@ def check_parsed(source, library, parsed, *, tokens, experimental_loops=False, t
             result._scope_origin_ledger = origins.finish(result)
         return result
 
+    # Keep the original count/scope budget through both typed passes, even
+    # after expansion removes markers. An unmarked acquisition must not widen
+    # this separate profile. This flag can only restrict normal admission.
+    if any(n.kind == 'for' for f in functions.values() for n in walk(f.body)):
+        parsed._count_single_owner = True
+
     # Private preparation turns a pattern into ordinary matches, but its
     # selected payload belongs to the enclosing block. Cleaning that match and
     # rechecking it would lose the payload's continuing-predecessor scope.

@@ -81,7 +81,7 @@ def _checked_snapshot(checked):
         return tuple(output)
 
     names = ('source', 'module', 'domains', 'sums', 'resources', 'source_profile',
-             'count_resource_profile', 'functions', 'externals', 'calls',
+             'count_resource_profile', 'count_resource_owner_limit', 'functions', 'externals', 'calls',
              'variant_bindings', 'variant_providers', 'variant_types',
              'host_schemas', 'core_instances', 'has_word_spans', 'window_callers',
              'pending_resources', 'operation_sinks', 'operation_functions',

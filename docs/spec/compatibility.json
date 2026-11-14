@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.159",
+  "edition": "0.1-draft.160",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 170,
+  "contract_revision": 171,
   "core_reviewed_commit": "48ee9ea173ce7321427f14081b182f074b37d02d",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -4744,7 +4744,7 @@
     "three_cause_evidence": "docs/spec/results/surface-three-causes.json",
     "nested_owner_corpus": "surface/tests/resources/nested/program.vive",
     "nested_owner_evidence": "docs/spec/results/surface-nested-owners.json",
-    "nested_owner_scope": "At most four ordinary directly acquired synchronous unanchored owners; strict LIFO and per-continuation modeled-trap cleanup. Counted/single-owner/helper/provider-call limits unchanged; stored-duty accounting remains separate.",
+    "nested_owner_scope": "At most four ordinary directly acquired owners, including S-ITER-002 standalone implicit one-family count graphs; LIFO/exact continuing custody/modeled-trap cleanup. Explicit-instance/imported count graphs, single-owner functions and helper/provider-call bounds stay1.",
     "module_corpus": "surface/tests/modules/fixtures/entry.vive",
     "module_evidence": "docs/spec/results/surface-modules-after-lexical.json",
     "module_scope": "Entry-directory root, qualified public domain/copyable-outcome contracts, private resource bindings through one explicit checked Core provider, 32 files, 16 dependency edges, 256 KiB source; explicit public copyable outcome inputs; public opaque resource signatures only under S-MODULE-005; no resource-bearing host entries, imported transitions, runtime loader, separate compilation, new Core ABI or host grant",
@@ -6047,6 +6047,20 @@
       "scope": "Four ordinary nested opaque acquisitions, same-nominal identities, explicit keep first-cause and complete native event log; count/single-owner/helper/provider-call and pending/borrowed/native-resource boundaries unchanged.",
       "limits": "29manual+2additive entry histories; oldthirdSourceadoption notoldtwofileobserver runtime. Authoredtestheaders checked against emittedC, notnewproductABI. No general resource/native/OS fault/cancellation or token/performance theorem.",
       "guide": "surface/tests/resources/stack-four/README.md"
+    },
+    "count_owner_stack_four": {
+      "rule": "S-ITER-002 / S-OWNER-006",
+      "contract": "surface/tests/resources/count-four/CONTRACT.md",
+      "cases": "surface/tests/resources/count-four/CASES.json",
+      "refusals": "surface/tests/resources/count-four/NEGATIVES.json",
+      "adoption": "surface/tests/resources/count-four/ADOPTION.json",
+      "runtime_freeze": "1b40c7981",
+      "admission_freeze": "d41bb48d9",
+      "status": "Source/both emitters/Core13inline14shared admitted;157 count-focused methods normal/-O,7metadata/owner and81units pass; full Reference/native gate pending",
+      "scope": "At most4 live owners only in already-admitted standalone implicit ordinary one-family count graphs. Explicit-instance/imported opaque count and single-owner/helper/provider limits unchanged. Exact backedge/break/continue custody; terminal consume-return/zero-trip duties preserved. No failure-scope-loop expansion.",
+      "companion_review": "Both references reviewed: unchanged Core count/slot/call/finalizer rules, owner ABI and historical source lock; derived admission budget is snapshotted.",
+      "limits": "12 independent histories,7 misuse neighbors,2 explicit historical Source-only adoptions. Existing physical provider/observer reuse requires fresh client qualification; no native theorem, performance, implicit error policy or whole-agent claim.",
+      "guide": "surface/tests/resources/count-four/README.md"
     }
   }
 }

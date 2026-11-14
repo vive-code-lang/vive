@@ -1,5 +1,17 @@
 # Specification changes
 
+## Draft160, contract171 — counted ordinary owner stacks
+
+S-ITER-002 admits up to four live ordinary owners in an already-admitted standalone
+implicit one-family graph. Exact loop custody and terminal consume-return/zero-trip
+duties remain; explicit instances, imported opaque graphs, helpers and mixed using
+profiles keep their existing limits. A derived budget is tracked in checked
+metadata snapshots, with two explicit historical Source-only adoptions. Twelve
+independent histories/seven misuse actors precede implementation;157 count-focused
+methods pass normal/-O, with separate Reference/native verification pending.
+Both references review unchanged Core operations, ABI, trust and historical source
+lock; no new provider layout or implicit finalization policy follows.
+
 ## Draft159, contract170 — four ordinary opaque acquisitions
 
 S-OWNER-006 admits four ordinary nested opaque acquisitions with existing LIFO,

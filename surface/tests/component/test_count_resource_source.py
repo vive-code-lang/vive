@@ -68,6 +68,13 @@ class CountResourceSource(unittest.TestCase):
         for packet in packets:
             for case in json.loads(packet.read_text())['cases']:
                 with self.subTest(case=case['id']):
+                    if case['id'] == 'two-simultaneous-owners-one-family':
+                        record = json.loads((PACKET.parent / 'count-four/ADOPTION.json').read_text())
+                        migration = record['additional_historical_adoptions'][0]
+                        self.assertEqual(case, migration['original_case'])
+                        checked = self.checked_files(case['files'], self.library())
+                        self.assertEqual(checked.count_resource_owner_limit, 4)
+                        continue
                     if case['id'] in adopted:
                         self.assertEqual(case['intended_R1'], adopted[case['id']]['historical'])
                         self.assertEqual(adopted[case['id']]['R2_with_matching_provider'], {'status': 'checked'})

@@ -4,6 +4,21 @@ This is the active Surface plan consolidated from the original brief, later owne
 
 ## Current checkpoint and immediate priority
 
+[Counted four-owner work](tests/resources/count-four/README.md) (#409) now passes
+Source checks, both emitters and actual Core admission (13 inline/14 shared
+procedures). The independent12-history packet and seven refusal actors precede
+implementation. Only standalone implicit one-family graphs receive a derived
+budget of four; explicit instances, imported opaque graphs, helpers and mixed
+count/scope profiles retain their existing narrower bounds. Exact continuing
+custody and the terminal consume-return/zero-trip exception remain. A newly
+caught mixed using/unmarked acquisition counterexample is fixed by preserving
+the count/scope restriction through both typed passes; its original failed test
+is retained separately.157 count-focused methods pass normally and with optimized
+Python; seven metadata/owner methods and81 units pass. D160/C171 changes no Core
+operation/ABI/source lock. Next run the committed independent Source→Core→
+Reference/native receiver, with existing physical providers and exact events.
+
+
 [Four ordinary opaque acquisitions](tests/resources/stack-four/README.md)
 (#408) now have Source admission and initial physical-file probes. The ordinary
 bound is four; counted/single-owner and incoming helper/provider-call bounds stay

@@ -2,7 +2,7 @@
   "schema_version": 2,
   "layer": "Surface",
   "owner": "Shahzad team",
-  "phase": "s2-four-ordinary-acquisitions",
+  "phase": "s2-counted-four-ordinary-owners",
   "implementation_status": "scalar-0-development-subset",
   "implemented_surface_features": [
     "bounded nonnegative nominal domains and Bool",
@@ -77,7 +77,8 @@
     "Source-only readonly Words helper-window DAGs with shared dependencies and complete original/Linked authority under existing checked frames (S-MODULE-011)",
     "ordinary vendored std.search lower/upper/bounds over caller-sorted readonly word spans and checked windows",
     "standalone Source copyable scalar/Bool records and Source-only record outcomes with explicit byte roots, existing snapshots and scalar native wrappers (S-RECORD-004)",
-    "complete all-Source record/byte DAGs with defining-record/value-only modules, exact library reuse and unchanged scalar native ABI (S-RECORD-005)"
+    "complete all-Source record/byte DAGs with defining-record/value-only modules, exact library reuse and unchanged scalar native ABI (S-RECORD-005)",
+    "Standalone implicit one-family count graphs retain up to four ordinary owners with exact continuing custody; explicit instances/imported opaque/count-scope and helper budgets remain separate (S-ITER-002 / S-OWNER-006)."
   ],
   "entry_document": "surface/README.md",
   "plan": "surface/PLAN.md",
@@ -243,8 +244,8 @@
     "new_evidence_scope": "Finite standalone and callable scalar reference/native conformance; no new theorem, agent-token or deployment-win claim"
   },
   "specifications": {
-    "edition": "0.1-draft.159",
-    "contract_revision": 170,
+    "edition": "0.1-draft.160",
+    "contract_revision": 171,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
@@ -587,11 +588,13 @@
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
     "paths": [
+      "surface/compiler/count_iteration.py",
+      "surface/compiler/checking.py",
       "surface/compiler/ownership.py",
-      "surface/tests/resources/stack-four/",
-      "surface/tests/component/test_owner_stack.py",
-      "surface/tests/component/test_nested_owners.py",
-      "surface/tests/component/test_resource_modules.py",
+      "surface/compiler/authored_sites.py",
+      "surface/compiler/failure_scopes.py",
+      "surface/tests/resources/count-four/",
+      "surface/tests/component/test_count_owner_stack.py",
       "surface/spec/",
       "core/spec/",
       "docs/spec/",
@@ -2625,7 +2628,7 @@
       "contract_freeze": "77ee6d3a2",
       "source_control_freeze": "188b50db0",
       "paired_provider_freeze": "e0c564168",
-      "status": "full real Core/Reference/native receiver passed; immutable retention pending",
+      "status": "full real Core/Reference/native receiver passed; immutable retention verified",
       "guide": "surface/tests/resources/stack-four/README.md",
       "focused_normal": 77,
       "focused_optimized": 77,
@@ -2668,7 +2671,25 @@
         "retired_logical_bytes": 152896,
         "retired_allocated_bytes": 167936,
         "separate_smoke_retired_allocated_bytes": 28672
-      }
+      },
+      "evidence": "docs/research/results/owner-stack-four-linux.json",
+      "retention": "165 release members;404 exact Git source captures;download/restore/savedinspection0"
+    },
+    "count_owner_stack_four": {
+      "issue": 409,
+      "runtime_freeze": "1b40c7981",
+      "admission_freeze": "d41bb48d9",
+      "status": "Source/both emitters and actual Core admission pass; full runtime pending",
+      "guide": "surface/tests/resources/count-four/README.md",
+      "baseline": "/tmp/vive-count-owner-baseline-409.json: actual second-acquisition cap1 S_RESOURCE2 at d41bb48d9",
+      "focused_normal": 157,
+      "focused_optimized": 157,
+      "metadata_methods": 7,
+      "unit_methods": 81,
+      "Core_smoke": "/tmp/vive-count-owner-core-smoke-409/commands.json: inline13/shared14 procedures admitted",
+      "scope": "Standalone implicit one-family counted owner budget4. Explicit instances/imported opaque graphs/single-owner helper/provider and count/scope bounds remain1; terminal return/zero-trip and exact continuing custody preserved.",
+      "first_scope_counterexample": "/tmp/vive-count-owner-scope-boundary-409.log: unintended mixed using+ordinary acquisition admitted; now explicit restriction survives both typed passes; original failed receipt preserved",
+      "companion": "D160/C171; Core source/ABI/review lock unchanged"
     }
   },
   "history": {

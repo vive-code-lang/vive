@@ -18,4 +18,11 @@ Cases use compact JSON formatting with parsed values identical to the original
 independent author's packet. The base Source parser admitted11 fixtures; this
 is not semantic admission or execution. BASELINE.json is explicitly an unrun
 anticipated cause; Root must save the actual pre-change refusal before edits.
-Full Source/Core/Reference/native qualification remains pending.
+Actual pre-change Source check exits2/S_RESOURCE at the second acquisition,
+matching the frozen anticipated cause (`/tmp/vive-count-owner-baseline-409.json`).
+The narrow implementation passes Source and both emitters, with actual Core
+admission of13 inline/14 shared procedures.157 count-focused methods pass in
+normal/optimized Python, plus seven metadata/owner methods and81 units. The
+separate mixed using/unmarked acquisition regression was caught and corrected;
+its original failed receipt is retained. Full Reference/native qualification
+remains pending; neither a generalized stream nor token/performance gain follows.

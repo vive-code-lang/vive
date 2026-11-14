@@ -6,6 +6,11 @@ Surface work covers source syntax, parsing, names, elaboration/inference, diagno
 
 This directory holds the [Surface S0 specification](spec/SPEC.md), its [local HTML edition](spec/SPEC.html), the development compiler and decision record. The **scalar-0** profile checks and lowers a bounded scalar subset into Core and its native C path. One explicit read-only `Words` input also composes through whole-root helpers; see the [word-span guide](tests/libraries/word-spans/README.md). One explicit read-only `Bytes` input and call-local windows can flow through Source helpers and checked Core calls; see the [bounded byte guide](tests/libraries/borrowed-bytes/admission/NORMAL-TOOLS.md) and [helper composition](tests/libraries/borrowed-bytes/helpers/README.md). The experimental opaque-owner connector adds explicit finalization, immediately matched owner transitions and modeled-trap cleanup. Broader S0, resource/concurrency integration and production syntax remain open. Root `./vive` is still the separate numeric research frontend.
 
+The [counted four-owner profile](tests/resources/count-four/README.md) admits
+standalone implicit one-family resource graphs with exact loop custody; explicit
+instances and imported count helpers keep their narrower budgets. Source checks
+pass; its separate full-flow verification is pending.
+
 The bounded [mutable-byte connector](tests/libraries/mutable-bytes/README.md)
 adds one explicit `edit input:Bytes` root, checked call-local windows and
 [readonly reborrows](tests/libraries/byte-reborrows/README.md). Readonly calls

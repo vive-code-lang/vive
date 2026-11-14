@@ -399,6 +399,26 @@ def preflight(groups, profile):
     return True
 
 
+def ordinary_owner_limit(groups):
+    """Bound only already-admitted standalone implicit ordinary resource counts.
+
+    Explicit instances and imported opaque helpers retain their separate
+    one-owner qualification. This function supplies no profile admission.
+    """
+    if len(groups) != 1:
+        return 1
+    group = groups[0]
+    if (len(group.resources) != 1 or group.imports or
+            group.public is None or group.public & group.resources.keys()):
+        return 1
+    owns = lambda kind: isinstance(kind, str) and kind in group.resources
+    if any(fn.core_target is not None and any(_has(kind, owns)
+           for kind in (*fn.annotations.values(), fn.result))
+           for fn in group.functions.values()):
+        return 1
+    return 4
+
+
 def check(checked, node, scopes, loop_depth):
     """Check endpoint before index scope; body constraints may resolve its Type.
 

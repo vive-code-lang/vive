@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html" aria-current="page">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li><a href="#reading-this-specification">Reading this specification</a></li><li><a href="#implemented-scalar-development-profile">Implemented scalar development profile</a></li><li><a href="#a-complete-source-example">A complete source example</a></li><li><a href="#source-text-and-grammar">Source text and grammar</a></li><li><a href="#values-domains-and-representation">Values, domains and representation</a></li><li><a href="#bindings-expressions-and-control-flow">Bindings, expressions and control flow</a></li><li><a href="#functions-outcomes-and-failure">Functions, outcomes and failure</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#access-dependencies-and-validity">Access, dependencies and validity</a></li><li><a href="#records-sums-and-generic-code">Records, sums and generic code</a></li><li><a href="#tasks-observations-and-results">Tasks, observations and results</a></li><li><a href="#cancellation-and-quiescence">Cancellation and quiescence</a></li><li><a href="#communication-and-synchronization">Communication and synchronization</a></li><li><a href="#libraries-and-resource-protocols">Libraries and resource protocols</a></li><li><a href="#modules-effects-and-interfaces">Modules, effects and interfaces</a></li><li><a href="#host-data-and-foreign-calls">Host data and foreign calls</a></li><li><a href="#traversal-and-parallel-work">Traversal and parallel work</a></li><li><a href="#elaboration-and-admission">Elaboration and admission</a></li><li><a href="#optimization-and-observable-behavior">Optimization and observable behavior</a></li><li><a href="#deployment-and-implementation-limits">Deployment and implementation limits</a></li><li><a href="#diagnostics-and-tooling">Diagnostics and tooling</a></li><li><a href="#compilation-budgets-and-agent-cost">Compilation budgets and agent cost</a></li><li><a href="#compatibility-and-editions">Compatibility and editions</a></li><li><a href="#resource-coverage-appendix">Resource coverage appendix</a></li><li><a href="#recovered-feature-coverage-appendix">Recovered-feature coverage appendix</a></li><li><a href="#conformance-and-open-boundaries">Conformance and open boundaries</a></li></ol>
 <div class="rail-bottom"><a href="SPEC.md" download>Markdown source</a><a href="../../core/spec/SPEC.html">Companion Core spec</a><a href="../../docs/spec/README.md">Maintenance and checks</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.159 / contract 170<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/48ee9ea173ce7321427f14081b182f074b37d02d">48ee9ea</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.160 / contract 171<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/48ee9ea173ce7321427f14081b182f074b37d02d">48ee9ea</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>The <a href="../tests/host-ordering/captured/README.md">captured-root ordering composition</a> additionally replays those
 same36 stable histories using explicit leading captures:180 Reference/360 safe
 native observations. Public API is unchanged; eager root selection differs from
@@ -655,9 +655,23 @@ private Source resource family and a checked consuming terminal. Implicit bindin
 uses an opaque nongeneric unanchored Core nominal. The R3 development extension
 also admits S-LIBRARY-002's closed explicit word-buffer or ordinary nominal
 instances; it does not add general Source generics or new owner transport.
-Zero or one Source owner may be live. Private <code>edit</code> helpers retain their exact
+Up to four Source owners may be live only in the standalone implicit ordinary
+one-family profile. Explicit-instance graphs and the opaque-module composition
+below retain their one-live-owner budgets. All acquisitions remain outside active
+loops; count/failure-scope composition retains its separate one-marker/one-owner
+limits under S-OWNER-012. Private <code>edit</code> helpers retain their exact
 input on either ordinary outcome. The standalone profile keeps public boundaries
 scalar/copyable; the following opaque-module composition is a separate exception.</p>
+<p>The <a href="../tests/resources/count-four/CONTRACT.md">counted four-file packet</a> freezes
+12 independent histories before the admission change:empty/full prefixes,
+continue/break, modeled traps, error zero and exact finalization events. It uses
+existing explicit matches and scalar error joins; no implicit policy or provider
+ABI changes. Seven misuse neighbors preserve loop custody, LIFO and the explicit
+instance cap. Two historical ordinary cap-one refusal actors have explicit
+Source-only adoptions; their original packets and runtime receipts remain.
+Source admission and both emitters pass; full Reference/native verification of
+this separate packet remains pending. A derived budget is included in checked
+metadata snapshots; it is not an optimizer hint or authority from a cached flag.</p>
 <p>The bounded opaque-module composition additionally permits canonical public
 resource families under S-MODULE-005 and one checked provider. Every count-bearing
 function MUST be an ordinary retained-<code>edit</code> helper with exactly one explicit
@@ -1632,7 +1646,8 @@ its owner and return from the body. That terminal path MUST NOT remove the
 cleanup responsibility from the separate zero-iteration or condition-false exit.
 After the loop, the entry owner and its selected modeled-trap handler remain
 available. Break and continue target the nearest enclosing loop.</p>
-<p>S-ITER-002 adds count loops under its narrower one-Source-owner profile. Its
+<p>S-ITER-002 adds count loops with a derived budget: four for standalone implicit
+ordinary one-family graphs, one for explicit-instance or imported opaque graphs. Its
 active-loop acquisition restriction also covers transitive helpers and repeated
 while conditions in that profile; it does not narrow older non-count profiles.</p>
 <p>Modeled condition and body traps use the active owner handler, or propagate from
@@ -1651,8 +1666,9 @@ All other original owner refusals are preserved.</p>
 <p><a id="s-owner-006"></a>
 <strong>S-OWNER-006 - Bounded nested synchronous owners.</strong> Up to four directly
 acquired opaque, unanchored owners may be live together in the ordinary profile.
-Count-bearing graphs and separately single-owner functions retain their one-owner
-limits. Stored duties and variants keep their separate admission and accounting. The source checker tracks their bindings in
+S-ITER-002 separately admits four in standalone implicit ordinary one-family
+count graphs; explicit-instance/imported count graphs and separately single-owner
+functions remain at one. Stored duties and variants retain separate admission and accounting. The source checker tracks their bindings in
 acquisition order. A consuming <code>take</code> call or immediate owner transition MUST
 select the innermost live owner. Retained <code>edit</code> calls may select any live owner,
 including through a private S-OWNER-004 helper. A transition replaces its selected

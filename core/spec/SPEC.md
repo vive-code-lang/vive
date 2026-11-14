@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.159 / contract 170.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.160 / contract 171.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 The [captured-root ordering composition](../../surface/tests/host-ordering/captured/README.md) additionally replays those
@@ -55,8 +55,12 @@ limit, and fixed Reference-fuel outcomes need not be identical. The independent
 guarded baseline and changed-output qualification remain separate evidence.
 
 Surface [S-ITER-002](../../surface/spec/SPEC.md#s-iter-002) composes its existing
-count AST with one ordinary synchronous Source owner and a selected consuming
-terminal. Exact continuing custody, terminal function exits, zero-trip cleanup
+count AST with ordinary synchronous Source owners and selected consuming
+terminals. Its standalone implicit one-family extension admits up to four;
+explicit-instance and imported opaque count graphs retain one. The new
+[counted packet](../../surface/tests/resources/count-four/CONTRACT.md) has Source
+admission and frozen independent histories; its separate Reference/native gate
+remains pending. Exact continuing custody, terminal function exits, zero-trip cleanup
 and inherited acquisition context lower through existing Core calls, slots,
 branches and finalizers. Core admission and both ordinary exit masks remain
 required. Source-visible acquisition analysis grants no provider purity or
@@ -1748,8 +1752,9 @@ checks physical identity and event order separately from reference values and
 Core admission; a wrong same-nominal handle can admit while violating behavior.
 The [four-file extension](../../surface/tests/resources/stack-four/CONTRACT.md)
 uses the same typed-slot/call boundary and preserves the historical two-file
-controls. Counted and separately single-owner Source profiles stay at one, as do
-incoming ordinary helper/provider-call owner bounds. Explicit `keep` retains its
+controls. S-ITER-002 separately admits four for standalone implicit one-family
+count graphs; explicit-instance/imported count graphs and separately single-owner
+profiles stay at one, as do incoming ordinary helper/provider-call owner bounds. Explicit `keep` retains its
 existing cause policy; a complete fixture event log is separate from the public
 error value. New Source admission changes no Core operation, nominal layout,
 private grant, native ABI or historical review lock. The full four-file receiver

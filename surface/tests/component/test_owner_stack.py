@@ -41,7 +41,13 @@ class OrdinaryOwnerStack(unittest.TestCase):
     def test_new_refusals_keep_their_specific_boundaries(self):
         rows = json.loads((HERE / 'NEIGHBORS.json').read_text())['negative']
         self.assertEqual(len(rows), 8)
+        adoption = json.loads((HERE.parent / 'count-four/ADOPTION.json').read_text())
         for row in rows:
+            if row['id'] == 'count-two-owners':
+                self.assertEqual((HERE / row['source']).read_text(), adoption['original_source'])
+                checked = load(HERE / row['source'], library())
+                self.assertEqual(checked.count_resource_owner_limit, 4)
+                continue
             with self.subTest(case=row['id']), self.assertRaises(Diagnostic) as caught:
                 load(HERE / row['source'], library(pair='provider' in row['id']))
             self.assertEqual(caught.exception.code, row['expected_diagnostic'])

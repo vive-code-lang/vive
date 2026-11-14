@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.159 / contract 170.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.160 / contract 171.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 The [captured-root ordering composition](../tests/host-ordering/captured/README.md) additionally replays those
@@ -726,9 +726,24 @@ private Source resource family and a checked consuming terminal. Implicit bindin
 uses an opaque nongeneric unanchored Core nominal. The R3 development extension
 also admits S-LIBRARY-002's closed explicit word-buffer or ordinary nominal
 instances; it does not add general Source generics or new owner transport.
-Zero or one Source owner may be live. Private `edit` helpers retain their exact
+Up to four Source owners may be live only in the standalone implicit ordinary
+one-family profile. Explicit-instance graphs and the opaque-module composition
+below retain their one-live-owner budgets. All acquisitions remain outside active
+loops; count/failure-scope composition retains its separate one-marker/one-owner
+limits under S-OWNER-012. Private `edit` helpers retain their exact
 input on either ordinary outcome. The standalone profile keeps public boundaries
 scalar/copyable; the following opaque-module composition is a separate exception.
+
+The [counted four-file packet](../tests/resources/count-four/CONTRACT.md) freezes
+12 independent histories before the admission change:empty/full prefixes,
+continue/break, modeled traps, error zero and exact finalization events. It uses
+existing explicit matches and scalar error joins; no implicit policy or provider
+ABI changes. Seven misuse neighbors preserve loop custody, LIFO and the explicit
+instance cap. Two historical ordinary cap-one refusal actors have explicit
+Source-only adoptions; their original packets and runtime receipts remain.
+Source admission and both emitters pass; full Reference/native verification of
+this separate packet remains pending. A derived budget is included in checked
+metadata snapshots; it is not an optimizer hint or authority from a cached flag.
 
 The bounded opaque-module composition additionally permits canonical public
 resource families under S-MODULE-005 and one checked provider. Every count-bearing
@@ -1868,7 +1883,8 @@ cleanup responsibility from the separate zero-iteration or condition-false exit.
 After the loop, the entry owner and its selected modeled-trap handler remain
 available. Break and continue target the nearest enclosing loop.
 
-S-ITER-002 adds count loops under its narrower one-Source-owner profile. Its
+S-ITER-002 adds count loops with a derived budget: four for standalone implicit
+ordinary one-family graphs, one for explicit-instance or imported opaque graphs. Its
 active-loop acquisition restriction also covers transitive helpers and repeated
 while conditions in that profile; it does not narrow older non-count profiles.
 
@@ -1890,8 +1906,9 @@ All other original owner refusals are preserved.
 <a id="s-owner-006"></a>
 **S-OWNER-006 - Bounded nested synchronous owners.** Up to four directly
 acquired opaque, unanchored owners may be live together in the ordinary profile.
-Count-bearing graphs and separately single-owner functions retain their one-owner
-limits. Stored duties and variants keep their separate admission and accounting. The source checker tracks their bindings in
+S-ITER-002 separately admits four in standalone implicit ordinary one-family
+count graphs; explicit-instance/imported count graphs and separately single-owner
+functions remain at one. Stored duties and variants retain separate admission and accounting. The source checker tracks their bindings in
 acquisition order. A consuming `take` call or immediate owner transition MUST
 select the innermost live owner. Retained `edit` calls may select any live owner,
 including through a private S-OWNER-004 helper. A transition replaces its selected

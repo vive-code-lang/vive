@@ -60,6 +60,7 @@ class Checked:
         self.public_sum_names = set()
         self.source_profile = source_profile
         self.count_resource_profile = False
+        self.count_resource_owner_limit = 1
         self.single_owner_functions = ()
         self.externals, self.api_resource_names = {}, set()
         self.host_schemas = []
@@ -104,6 +105,11 @@ class Checked:
         self._initialize_module(source, library, module, domains, functions, parser.sums,
                                 parser.resources, source_profile)
         self.count_resource_profile = bool(count_resources)
+        if count_resources:
+            from .count_iteration import ordinary_owner_limit
+            self.count_resource_owner_limit = ordinary_owner_limit(groups)
+            if getattr(parser, '_count_single_owner', False) is True:
+                self.count_resource_owner_limit = 1
         self.records = dict(getattr(parser, 'records', {}))
         self.prepare_records(getattr(parser, 'declaration_tokens', {}), record_token)
         public_names = {name for group in groups for name in (group.public or ())}
