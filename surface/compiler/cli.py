@@ -34,6 +34,8 @@ def main(argv=None):
     parser.add_argument('--map', dest='source_map', type=Path)
     parser.add_argument('--opt', choices=['0', '2', 's'], default='2',
                         help='build: C optimization level; s optimizes for size')
+    parser.add_argument('--link-layout', choices=['compact'],
+                        help='build-lib: opt-in stripped compact ELF layout; default unchanged')
     parser.add_argument('--calls', choices=['inline', 'shared', 'auto'], default='inline',
                         help='callable export strategy; auto bounds pure scalar helper expansion; default inline')
     parser.add_argument('--within', action='store_true', help='core-api: query the entry module lexical scope')
@@ -45,6 +47,8 @@ def main(argv=None):
     parser.add_argument('--core-library', type=Path, help='checked Core provider for private scalar or owner binding declarations')
     args = parser.parse_args(arguments)
     try:
+        if args.link_layout is not None and args.command != 'build-lib':
+            raise ValueError('--link-layout requires build-lib')
         if args.entries is not None and args.command != 'build-lib':
             raise ValueError('--entries requires build-lib')
         if args.select is not None and args.command != 'core-api':

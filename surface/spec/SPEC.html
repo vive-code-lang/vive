@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html" aria-current="page">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li><a href="#reading-this-specification">Reading this specification</a></li><li><a href="#implemented-scalar-development-profile">Implemented scalar development profile</a></li><li><a href="#a-complete-source-example">A complete source example</a></li><li><a href="#source-text-and-grammar">Source text and grammar</a></li><li><a href="#values-domains-and-representation">Values, domains and representation</a></li><li><a href="#bindings-expressions-and-control-flow">Bindings, expressions and control flow</a></li><li><a href="#functions-outcomes-and-failure">Functions, outcomes and failure</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#access-dependencies-and-validity">Access, dependencies and validity</a></li><li><a href="#records-sums-and-generic-code">Records, sums and generic code</a></li><li><a href="#tasks-observations-and-results">Tasks, observations and results</a></li><li><a href="#cancellation-and-quiescence">Cancellation and quiescence</a></li><li><a href="#communication-and-synchronization">Communication and synchronization</a></li><li><a href="#libraries-and-resource-protocols">Libraries and resource protocols</a></li><li><a href="#modules-effects-and-interfaces">Modules, effects and interfaces</a></li><li><a href="#host-data-and-foreign-calls">Host data and foreign calls</a></li><li><a href="#traversal-and-parallel-work">Traversal and parallel work</a></li><li><a href="#elaboration-and-admission">Elaboration and admission</a></li><li><a href="#optimization-and-observable-behavior">Optimization and observable behavior</a></li><li><a href="#deployment-and-implementation-limits">Deployment and implementation limits</a></li><li><a href="#diagnostics-and-tooling">Diagnostics and tooling</a></li><li><a href="#compilation-budgets-and-agent-cost">Compilation budgets and agent cost</a></li><li><a href="#compatibility-and-editions">Compatibility and editions</a></li><li><a href="#resource-coverage-appendix">Resource coverage appendix</a></li><li><a href="#recovered-feature-coverage-appendix">Recovered-feature coverage appendix</a></li><li><a href="#conformance-and-open-boundaries">Conformance and open boundaries</a></li></ol>
 <div class="rail-bottom"><a href="SPEC.md" download>Markdown source</a><a href="../../core/spec/SPEC.html">Companion Core spec</a><a href="../../docs/spec/README.md">Maintenance and checks</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.173 / contract 184<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/48ee9ea173ce7321427f14081b182f074b37d02d">48ee9ea</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.174 / contract 185<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/48ee9ea173ce7321427f14081b182f074b37d02d">48ee9ea</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>The <a href="../tests/host-ordering/captured/README.md">captured-root ordering composition</a> additionally replays those
 same36 stable histories using explicit leading captures:180 Reference/360 safe
 native observations. Public API is unchanged; eager root selection differs from
@@ -611,6 +611,25 @@ unresolved required providers. The <a href="../tests/build/library/CONTRACT.md">
 define independent runtime outcomes and publication controls. Native rendering,
 C compilation and platform ABI remain trusted boundaries. No fresh Core build,
 portable deployment-size win, runtime speedup or whole-agent token gain follows.</p>
+<p><a id="s-build-008"></a>
+<strong>S-BUILD-008 - Optional compact ELF layout.</strong> <code>build-lib --link-layout compact</code>
+selects a Linux ELF packaging recipe for single entries and groups, independently
+of <code>--opt</code> and call strategy. Omitting the option MUST preserve the existing
+link flags and manifest schema. Other commands and unknown layouts reject.</p>
+<p>The compact recipe adds <code>--strip-all</code> and <code>-z noseparate-code</code> to the linker,
+with <code>--fatal-warnings</code> as separate diagnostic enforcement. An unsupported or
+ignored option MUST fail without a fallback or completed bundle manifest.
+Existing no-replacement/freshness rules still apply. Explicit compact manifests
+record <code>link_layout</code> with its name, transformation flags and diagnostic flags;
+public Source APIs, fingerprints, generated headers and calling transport remain
+unchanged. The build uses existing admitted exports and grants no new authority.</p>
+<p>The layout can place readonly data on executable pages; it MUST NOT introduce
+writable-executable loads or weaken the existing stack/RELRO policy. Stripping
+removes ordinary symbol/debug information; callers use retained dynamic exports.
+This is an artifact choice, not a memory-safety proof or portable size guarantee.
+The <a href="../tests/build/compact-layout/CONTRACT.md">frozen paired controls</a> require
+complete bundle accounting, loaded-library identity and dynamic-interface checks.
+Native qualification and load-time/RSS/full-deployment costs remain separate.</p>
 <p><a id="s-build-003"></a>
 <strong>S-BUILD-003 - Frozen checked provider builds.</strong> <code>build-lib --core-library FILE</code>
 MAY admit an explicit checked Core provider through existing Source binding

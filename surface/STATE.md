@@ -25,10 +25,11 @@ remain separate. Verified [95-member retention](../docs/research/results/copyabl
 is published. The detached component suite passed 2,004 tests in 330.530 seconds,
 exit 0; the earlier interrupted attempt remains incomplete and preserved.
 All guards/holds are released. Nine owned ELF files retired 180,224 allocated
-bytes. D173/C184 and the historical Core interface lock remain unchanged.
+bytes. D174/C185 and the historical Core interface lock remain unchanged.
 
-Next: implement #424 optional compact ELF linker layout; its paired controls
-are frozen at `82015fcd6`. Preserve default flags/manifest shape and report
+Next: qualify #424 optional compact ELF linker layout; controls are frozen at
+`82015fcd6`. Production and 20 focused normal/-O tests pass; the paired native
+receiver is being prepared. Both specs are D174/C185; Core source/ABI/lock stay. Preserve default flags/manifest shape and report
 complete bundle costs, including metadata; no automatic default change.
 
 #421 auto-copyable compact gate passes at `8f7cc2d0f`, with168-member verified
@@ -130,10 +131,10 @@ application/deployment parity. Preserve SSH among all resource profiles.
 - Core tools are `core/.lake/build/bin/{vive,nativeC,declarations}`; pinned Lake:
   `.local/spec-tools/lean-4.19.0-linux/bin/lake`. The independent proof project uses
   Lean4.35. Core is mainly Jeff's responsibility; small integration fixes are allowed.
-- D173/C184 paired specs reflect copyable signed count loops; inspect current check receipts. Historical interface review lock
+- D174/C185 paired specs reflect copyable signed count loops; inspect current check receipts. Historical interface review lock
   `48ee9ea17` /807 paths remains; tool receipts are separate. Generate both HTML
   editions through `scripts/specs.py`, never by editing generated HTML.
-- Atlas currently serves D171 at **http://localhost:8791**. Port8787 belongs to another project:
+- Atlas currently serves D174 at **http://localhost:8791**. Port8787 belongs to another project:
   leave it alone. Reader/CSS/JS/artwork are unchanged; no new browser/full-WCAG claim.
 - No owned Rust outputs. Shared active `core/.lake` was2.0GiB before the targeted
   dependency refresh; preserve it. Retire owned inactive native executables only

@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.173 / contract 184.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.174 / contract 185.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 The [captured-root ordering composition](../tests/host-ordering/captured/README.md) additionally replays those
@@ -702,6 +702,28 @@ unresolved required providers. The [frozen C consumers](../tests/build/library/C
 define independent runtime outcomes and publication controls. Native rendering,
 C compilation and platform ABI remain trusted boundaries. No fresh Core build,
 portable deployment-size win, runtime speedup or whole-agent token gain follows.
+
+<a id="s-build-008"></a>
+**S-BUILD-008 - Optional compact ELF layout.** `build-lib --link-layout compact`
+selects a Linux ELF packaging recipe for single entries and groups, independently
+of `--opt` and call strategy. Omitting the option MUST preserve the existing
+link flags and manifest schema. Other commands and unknown layouts reject.
+
+The compact recipe adds `--strip-all` and `-z noseparate-code` to the linker,
+with `--fatal-warnings` as separate diagnostic enforcement. An unsupported or
+ignored option MUST fail without a fallback or completed bundle manifest.
+Existing no-replacement/freshness rules still apply. Explicit compact manifests
+record `link_layout` with its name, transformation flags and diagnostic flags;
+public Source APIs, fingerprints, generated headers and calling transport remain
+unchanged. The build uses existing admitted exports and grants no new authority.
+
+The layout can place readonly data on executable pages; it MUST NOT introduce
+writable-executable loads or weaken the existing stack/RELRO policy. Stripping
+removes ordinary symbol/debug information; callers use retained dynamic exports.
+This is an artifact choice, not a memory-safety proof or portable size guarantee.
+The [frozen paired controls](../tests/build/compact-layout/CONTRACT.md) require
+complete bundle accounting, loaded-library identity and dynamic-interface checks.
+Native qualification and load-time/RSS/full-deployment costs remain separate.
 
 <a id="s-build-003"></a>
 **S-BUILD-003 - Frozen checked provider builds.** `build-lib --core-library FILE`

@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.173",
+  "edition": "0.1-draft.174",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 184,
+  "contract_revision": 185,
   "core_reviewed_commit": "48ee9ea173ce7321427f14081b182f074b37d02d",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -6224,6 +6224,17 @@
       "scope": "Existing copyable records/Result/named state in signedcountloops; perleaf/tag/padding guards,snapshots,nominality,loop rules unchanged",
       "companion_review": "Existing Coreword/frames/controlflow andnativewordlayouts; source/ABI/reviewlock/trust unchanged",
       "limits": "No record-bearing nativeoutcome, compoundCLIJSON, owner/provider/host/view permission, cleanupauthority, default/native theorem/performance/token gain"
+    },
+    "compact_native_library_layout": {
+      "rule": "S-BUILD-008",
+      "issue": 424,
+      "freeze": "82015fcd6",
+      "contract": "surface/tests/build/compact-layout/CONTRACT.md",
+      "cases": "surface/tests/build/compact-layout/CASES.json",
+      "status": "implementation underway; paired native qualification pending",
+      "scope": "Explicit build-lib single/group Linux ELF recipe only; default argv/manifest unchanged; exact transformation/diagnostic metadata",
+      "companion_review": "Both references reviewed existing checked exports/value headers. No Core source/ABI/admission/provider/default or historical interface-lock change.",
+      "limits": "No new numerical oracle, native theorem, portable size/runtime/RSS/whole-agent or deployment claim; readonly data may be executable."
     }
   }
 }

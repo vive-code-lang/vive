@@ -17,10 +17,11 @@ shared.py and call_planning.py. Coordinate overlaps; Root integrates our work.
 exit 0; the earlier interrupted attempt is preserved separately. No active guard
 or source hold. Earlier delivered slices are linked from Surface state/history.
 
-Next: implement #424 opt-in compact linker layout; controls frozen at
+Next: qualify #424 implemented opt-in compact linker layout; 20 focused tests
+pass normal/-O. Controls frozen at
 `82015fcd6`. CLI/native-library delegate owns production/tests; Root owns specs
 and integration. Default recipe remains unchanged.
-D173/C184 paired specs and historical Core interface lock remain unchanged.
-Local atlas http://localhost:8791 serves D171 and needs a stable-checkpoint rebuild;
+D174/C185 paired specs and historical Core interface lock remain unchanged.
+Local atlas http://localhost:8791 serves D174; static site checks pass;
 port 8787 belongs to another project. No owned Rust outputs; preserve shared
 active Core `.lake`. Credentials/configuration remain private under `.local/`.

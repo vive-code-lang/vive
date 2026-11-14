@@ -1,5 +1,21 @@
 # Specification changes
 
+## Draft174, contract185 — opt-in compact ELF packaging
+
+S-BUILD-008 adds explicit `build-lib --link-layout compact` for single/group
+bundles. Omitted-option flags and manifest shape remain unchanged. The recipe
+records strip-all/noseparate-code separately from fatal-warning enforcement and
+fails without silent fallback. Readonly data may share executable pages; existing
+stack/RELRO and no-writable-executable conditions remain. Both specs review the
+unchanged checked Core/value-header boundary; no Core source/ABI/authority/default
+or historical lock change. Controls frozen82015fcd6; implementation and paired
+native qualification are in progress, not a measured size or runtime claim.
+
+#423 internal structural indices separately pass two frozen histories through
+four Reference/eight value observations atf362e4fe4, all34commands0. The initial
+unused-module inventory failure is preserved; no semantic edition change arose
+from the internal lookup reuse. #422 is now qualified and95-member retained.
+
 ## Draft173, contract184 — copyable signed loop state
 
 S-NUMERIC-013 removes only the signed pure-scalar count fence. Existing records,

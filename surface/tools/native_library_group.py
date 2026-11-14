@@ -5,7 +5,7 @@ from pathlib import Path
 import tempfile
 
 from surface.compiler.native_driver import command, tool, CORE
-from surface.tools import export_groups
+from surface.tools import export_groups, native_link_layout
 
 
 def selection(args):
@@ -31,6 +31,8 @@ def prepare(args):
 def build(args, output, cc):
     from surface.tools.native_library import publish, prepare_provider
     symbols = selection(args)
+    layout = getattr(args, 'link_layout', None)
+    link_flags = native_link_layout.flags(layout)
     source_plan = None if args.core_library else prepare(args)[0]
     with tempfile.TemporaryDirectory(prefix='vive-native-group-') as directory:
         stage = Path(directory)
@@ -58,6 +60,7 @@ def build(args, output, cc):
         library = stage / 'libvive.so'
         command([cc, '-std=c11', '-O' + args.opt, '-fPIC', '-shared',
                  '-ffunction-sections', '-fdata-sections', '-Wl,--gc-sections', '-Wl,-z,defs',
+                 *link_flags,
                  '-I', CORE / 'runtime', '-include', umbrella,
                  *(exports / (symbol + '.c') for symbol in symbols), '-o', library])
         files = {'libvive.so': library, 'vive.h': umbrella,
@@ -81,6 +84,7 @@ def build(args, output, cc):
             transport='Use the generated headers; result payloads are meaningful only when result.ok is true')
         if provenance:
             manifest['provider'] = provenance
+        manifest.update(native_link_layout.metadata(layout))
         publish(plan, output, files, manifest, freshness=freshness)
     print(json.dumps(dict(status='built', format=manifest['format'], output=str(output),
                           entries=entries, bytes=manifest['files']['libvive.so']['bytes'])))
