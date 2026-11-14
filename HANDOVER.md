@@ -45,12 +45,14 @@ separate;106expected statusesrunner/supervisor0,161imports unchanged. Verified
 #417 signed shifts are qualified at `540de79c5` and141-member retained48f37e062.
 #418 signed records qualify at `f8602f72f`:24Ref/48pointer/48value, four refusals
 and nested-route fault separate;107expected statuses,runner/supervisor0,165imports
-unchanged. Full Source1,986methods335.436s0. Raw retention is in progress.
+unchanged. Full Source1,986methods335.436s0. 130-member raw retention is verified at `b2b5186b9`.
 Current #419 implementation `b7782d906`:ten output histories95857cf9b plus four
 separate input historiesaa322e766 precede production.58focusednormal/-O,12Core,
-81units and D170/C181specwrite/check0. Receiver is committed, native gate next:
-original20Ref/40pointer/40value and separateinputs8/16/16, staticactors/fault separate.
-No active guard yet; Root integrates, CountCases prepares prospective420scratch.
+81units and D170/C181specwrite/check0. Native gate passes at815b66bf4:
+original20Ref/40pointer/40value and separateinputs8/16/16, staticactors/fault separate;
+132expected statusesrunner/supervisor0,161imports unchanged.17ELF319488allocated retired.
+Guard released;419retention in progress. CountCases prepares420scratch; preserve
+existing full nonnegative u64 endpoint eligibility, not stale u32 assumptions.
 
 #411 records are qualified and299-member retained;#410/#409/#408 separately
 qualified/retained. Follow owning guides, not superseded next steps.

@@ -17,14 +17,18 @@ The committed receiver validates independent tag/payload/domain metadata, ordina
 Err0 versus trap, active signed bounds and inactive zero padding. Planned native
 gate: original20Ref/40pointer/40value, separateinputs8/16/16; four static actors
 (five commands) and admitted payload-sign fault separate. Actual161 import closure.
-Root owns integration; no active qualification guard yet. CountCases prepares only
+Native gate now passes at `815b66bf4`: original20Ref/40pointer/40value and
+separate inputs8/16/16;132expectedstatuses,runner/supervisor0,161imports unchanged.
+17 own ELF retired319,488allocated bytes. Raw retention is in progress.
+Root owns integration; guard released. CountCases prepares only
 an independent prospective #420 packet; no count admission has changed.
 
 #418 signed records passed at `f8602f72f`:12original histories24Ref/48pointer/
 48value, four refusals and nested-route fault separate.107expected statuses,
 runner/supervisor0;165 compiled imports unchanged after declaration pre-refresh.
 Full component suite1,986methods335.436s exit0; nine ELF retired212,992 allocated
-bytes. Independent release retention is in progress. Original resource-provider
+bytes. [Verified130-member release](../docs/research/results/signed-records-linux.json)
+at `b2b5186b9` retains exact evidence. Original resource-provider
 forecast/correction and Source-only sum promotion remain explicit in adoptions.
 
 #417 signed shifts passed at `540de79c5`: 14 original CLI/28 Reference/56 pointer/
