@@ -1,0 +1,165 @@
+{
+  "schema": "native-record-linux-retained/1",
+  "issue": 411,
+  "scope": "Bounded copyable plain-record native entry leaf transport over existing Core uint64; original/informed/reused cohorts separate.",
+  "artifact_conventions": "docs/artifacts/README.md",
+  "producing_revision": "948344a7dc86d5617712d4785b3e060cb75c8c00",
+  "implementation": "80d75bd3a",
+  "receiver": "df4d5dff0",
+  "fixture_pins": [
+    "013c964e1",
+    "2c793a68c",
+    "3bb5b8990",
+    "61835b376",
+    "71a1902a1",
+    "eae1fdc06"
+  ],
+  "source_packaging": {
+    "classification": "Lossless original captures; no new target capture or qualification.",
+    "archive": "raw-sources.tar.gz",
+    "original_captured_sources": 291,
+    "source_bytes": 2021503,
+    "nested_bytes": 548389,
+    "nested_sha256": "507fe261411113553859fcc1bed028fb11f66a19027a182cd0c7e4ca9ebc9979",
+    "saved_Git_blob_comparisons": 291,
+    "frozen_fixture_comparisons": 29,
+    "interpretation": "Original source/API/layout/generated C/header/caller/manifest bytes and full report hash/stat identities retained. No .olean/cache/private or ELF payload; restored files do not reproduce original inode/device/time."
+  },
+  "runtime_receipts": {
+    "report_status": "passed",
+    "child_exit_sidecar": 0,
+    "supervisor_exit_sidecar": 0,
+    "commands": 226,
+    "command_exits": {
+      "0": 217,
+      "2": 8,
+      "1": 1
+    }
+  },
+  "cohorts": {
+    "original": {
+      "manual_histories": 17,
+      "Reference": 34,
+      "pointer_native": 68,
+      "value_native": 68
+    },
+    "informed_order": {
+      "histories": 4,
+      "Reference": 8,
+      "pointer_native": 16,
+      "value_native": 16,
+      "classification": "Independent literal expectations authored after initial native-entry draft; not part of original17 freeze."
+    },
+    "pointer_misuse_observations": 8,
+    "historical_scalar_readonly_outcome_assertions_reused": 14,
+    "mixed_reused_calls": 3,
+    "admitted_wrong_child_controls": 1,
+    "meaning": "Call-route/optimization repeats and historical consumers do not create new record histories. Pointer null/overlapping output checks remain separate from value carriers; mixed value records add no new expected numeric cases."
+  },
+  "layout_and_carrier_checks": {
+    "original_entries": 8,
+    "informed_entries": 1,
+    "independent_expected_layout": "Original LAYOUT.json declaration-order recursive depth-first leaf paths/types/domain ranges, plus separate informed z/a and lower-bound2 controls.",
+    "logical_before_physical": "Saved reader expands independent schemas, validates API native_words/record_words and canonical domains, then checks selected symbol/header/API mappings and actual generated uint64 value-carrier fields.",
+    "bare_pointer": "Reviewed authored test-only prototypes matched to independent word counts and emitted C; no generated bare-pointer declaration header.",
+    "value": "Actual Core-generated value-root headers; field extraction per named scalar leaves, no struct-padding comparison or application C record shape.",
+    "complete_value_bundles": 8,
+    "mixed_reuse_bundle": 1,
+    "retained_consumer_receipts": 18,
+    "raw_consumer_exit_correspondence": true
+  },
+  "boundaries_preserved": {
+    "Source_refusals": 8,
+    "selected_scalar_API": "Exact historical bytes/fingerprint retained.",
+    "record_outcomes": "Source-only S_ENTRY remains; standalone record JSON, private selection and equal-layout foreign nominal misuse retain exact refusals.",
+    "historical_plain_record_adoption": "Old source/core record entries and old single build-lib admitted explicitly; no new independent numerical history."
+  },
+  "wrong_child_mutation": {
+    "source_core_admitted": true,
+    "unchanged_API": true,
+    "native_assertion_exit": 1,
+    "native_and_Reference_wrong_words": [
+      2,
+      1
+    ],
+    "unchanged_original_expected_words": [
+      13,
+      0
+    ],
+    "no_expected_rewrite": true,
+    "meaning": "One separate wrong-child control is caught by unchanged native oracle and actual Reference words; excluded from original/informed record observation counts."
+  },
+  "development_failures": {
+    "original_baseline": "Three entry refusals2/S_ENTRY at2c793a68c retained.",
+    "mixed_sequence": [
+      "S_SYNTAX2 at eae1fdc06",
+      "S_IMPORT2 at69cf178a2",
+      "corrected Source check0 after013c964e1 package/module repair; Core admission not-run"
+    ],
+    "oracle_corrections": 0,
+    "lost_receipts_invented": false
+  },
+  "saved_checks": {
+    "Source_methods": 13,
+    "focused_methods_per_normal_optimized": 120,
+    "snapshot_methods": 3,
+    "final_layout_methods": 26,
+    "tool_unit_methods": 34,
+    "unit_methods": 81,
+    "full_component_methods": 1956,
+    "full_component_elapsed_seconds": 298.061,
+    "full_component_exit_sidecar": 0,
+    "printed_TimeoutExpired": {
+      "path": "supplemental-source/surface/tests/component/test_pattern_providers.py",
+      "Git_revision": "948344a7dc86d5617712d4785b3e060cb75c8c00",
+      "Git_blob": "a6be937ac9bdfe04a9fc73b67bab3dfdaeb42f84",
+      "meaning": "Full component printed TimeoutExpired is intentionally injected by test_fake_startup_failure_retains_streams_and_refuses_overwrite, not a real180second Git timeout."
+    },
+    "spec_write_check_exit_sidecars": 0,
+    "smoke": "Actual single/group build logs0 and two C compile/consumer pairs0, plus authored static consumer source retained without inventing an extra execution."
+  },
+  "Lean_import_guard": {
+    "project_modules": 161,
+    "before_after_hash_stat_identities_equal": true,
+    "SDK_version": "Lean (version 4.19.0, x86_64-unknown-linux-gnu, commit 6caaee842e94, Release)",
+    "compiled_import_bytes_bundled": 0,
+    "limits": "Project source-header inventory only; SDK separately version/tool-hash bounded; no automatic rebuild, cache bundling or source/artifact consistency attestation."
+  },
+  "Core_executable_build_provenance": "UNKNOWN: exact prebuilt executable hashes; no matching/fresh Core build attestation",
+  "cleanup": {
+    "main": {
+      "retired_ELF": 38,
+      "logical_bytes": 637376,
+      "allocated_bytes": 679936
+    },
+    "separate_owner_smoke": {
+      "retired_ELF": 4,
+      "logical_bytes": 60576,
+      "allocated_bytes": 65536
+    },
+    "retention_agent_recovered_bytes": 0,
+    "owned_Rust_outputs": 0,
+    "retained": "Original raw outputs and shared active Core/tool cache untouched after verified restore/inspection."
+  },
+  "limits": "Existing Core uint64 leaf transport only. Pointer prototypes are authored test contracts; value carriers use actual generated headers. No application C record/padding/packed-layout, first-constructor-failure-order, native theorem, size/performance or whole-agent claim.",
+  "retention": {
+    "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05",
+    "files": 299,
+    "bytes": 1971164,
+    "compressed_bytes": 786871,
+    "sha256": "84698418f055bfcaf0dfe0034df79410516e8bbbebc16f578433d56ea4c1010b",
+    "asset": "native-record-linux-20261114.tar.gz",
+    "tag": "evidence-2026-11-05",
+    "group": "native-record-linux",
+    "restore_directory": ".research-cache/evidence/pattern-in-scope/native-record-linux-20261114",
+    "repository_private_verified": true,
+    "upload_exit": 0,
+    "download_exit": 0,
+    "exact_download_inventory_verification_exit": 0,
+    "isolated_standard_restore_exit": 0,
+    "exact_restored_inventory_exit": 0,
+    "optimized_saved_reader_exit": 0,
+    "target_runtime_reruns": 0,
+    "original_raw_captures_retained": true
+  }
+}

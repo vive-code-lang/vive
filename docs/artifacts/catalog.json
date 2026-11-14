@@ -2233,5 +2233,15 @@
       "inventory": "docs/artifacts/inventories/count-scopes-four-linux.json",
       "restore_format": "evidence-cache-v1"
     }
+  ],
+  "native-record-linux": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "native-record-linux-20261114.tar.gz",
+      "bytes": 1971164,
+      "directory": ".research-cache/evidence/pattern-in-scope/native-record-linux-20261114",
+      "inventory": "docs/artifacts/inventories/native-record-linux.json",
+      "restore_format": "evidence-cache-v1"
+    }
   ]
 }
