@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.SlotUse
 
-namespace Vive.Core.Native.OutputCommit
+namespace Vive.Core.OutputCommit
 
 /-- These instructions select only the success edge when they execute. -/
 def returnsOk (p : CheckedProc) (pc : Nat) : Nat → Bool
@@ -78,4 +78,4 @@ def preservesOnRefusal (program : Checked) (name : String) (slot : Nat) : Bool :
   let budget := program.procs.foldl (fun n p => n+p.decl.args.length) 0
   (close program [key] [key] budget).isSome
 
-end Vive.Core.Native.OutputCommit
+end Vive.Core.OutputCommit

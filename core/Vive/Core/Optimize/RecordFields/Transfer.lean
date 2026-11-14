@@ -1,6 +1,6 @@
 import Vive.Core.IR.Program
 
-namespace Vive.Core.Native.RecordFields
+namespace Vive.Core.RecordFields
 
 /-- While a checked input record is open, its local fields can occupy the
     caller's original storage. A closing pack must restore the same order. -/
@@ -39,4 +39,4 @@ def Plan.separate (plan : Plan) (opens : List Plan) (field : Nat) : Bool :=
   opens.countP (·.root == plan.root) == 1 && opens.all (fun q => q.root == plan.root ||
     (q.root != field && !q.fields.contains plan.root && !q.fields.contains field))
 
-end Vive.Core.Native.RecordFields
+end Vive.Core.RecordFields

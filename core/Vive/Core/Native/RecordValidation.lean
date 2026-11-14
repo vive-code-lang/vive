@@ -3,12 +3,6 @@ import Vive.Core.Optimize.RecordValidation
 
 namespace Vive.Core.Native
 
-/-- A native worker can expose changes to word parameters on either exit.
-    Parameters already passed by value have no caller-visible storage. -/
-def Emitter.recordWords (e : Emitter) : List Nat :=
-  e.proc.decl.args.zipIdx.filterMap fun (s,i) =>
-    if s.ty == .word && !e.valueInputs.contains i then some i else none
-
 /-- Evaluate all published words before changing any caller-visible slot.
     Unchanged words need no read or write, including vacant outputs. -/
 private def Emitter.recordReturn (e : Emitter) (words : List Nat) (exit : TerminalWords.Exit) : String :=

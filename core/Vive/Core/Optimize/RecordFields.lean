@@ -1,7 +1,7 @@
-import Vive.Core.Native.OutputCommit
-import Vive.Core.Native.RecordFields.Transfer
+import Vive.Core.Optimize.OutputCommit
+import Vive.Core.Optimize.RecordFields.Transfer
 
-namespace Vive.Core.Native.RecordFields
+namespace Vive.Core.RecordFields
 
 private def terminal (p : CheckedProc) (pc : Nat) : Bool :=
   match p.code[pc]? with
@@ -112,4 +112,4 @@ def plans (program : Checked) (p : CheckedProc) (lowWords : List Nat) : List Pla
     | _ => return []
   return []
 
-end Vive.Core.Native.RecordFields
+end Vive.Core.RecordFields

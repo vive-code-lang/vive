@@ -38,6 +38,8 @@ open Vive.C (Statement)
 namespace Vive.Core
 namespace Native
 
+open Optimizer.Workers (SelectedFrame)
+
 open Instructions
 
 private def Emitter.tabulation (e : Emitter) (tableWords : TableReader) : Result (List String) := do
@@ -269,7 +271,7 @@ private def Emitter.emitBody (e : Emitter) (tableWords : TableReader) (code : Li
   let mut body := blocks
   for (target,choice) in alternatives do
     if choice.chosenIds != base.chosenIds then
-      body := (← lower choice).under (LoopTarget.test target) body
+      body := (← lower choice).under (if target == .speed then Target.speed else "") body
   let entry := entry.map Statement.text
   let entry := (e.finiteCaller.map e.finitePrelude).toList ++ entry
   let entry := match e.bytePrefix with
@@ -312,7 +314,7 @@ private def WorkerPlan.emitWorker (w : WorkerPlan) (read : LinearByteFold.ReadTa
     else []
   let mut definitions := #[]
   for body in w.bodies do
-    let frame := body.variant.frame e
+    let frame := variantFrame body.variant e
     let signature := match body.variant with
       | .ordinary => prototype
       | .range => w.prototype .range "_range"

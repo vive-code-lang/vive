@@ -1,9 +1,9 @@
-import Vive.Core.Native.RecordFields.Transfer
-import Vive.Core.Native.OutputCommitProof
+import Vive.Core.Optimize.RecordFields.Transfer
+import Vive.Core.Optimize.OutputCommitProof
 import Vive.Core.Reference.Machine
 import Vive.Core.RangeReference
 
-namespace Vive.Core.Native.RecordFields
+namespace Vive.Core.RecordFields
 open Reference
 
 private def scatter (s : Slots) (entries : List (Nat × Value)) : Slots :=
@@ -255,4 +255,4 @@ theorem transferTail_returns {p : CheckedProc} {input : Slot}
                   simpa [Machine.exec,Machine.advance,ins,runOp,gathered,bind,Except.bind,pure,Except.pure,frame,moveArgs] using actual
                 exact ih cert (by rw [size]; exact rr) (by rw [size]; exact ff) step.1 step.2 run
 
-end Vive.Core.Native.RecordFields
+end Vive.Core.RecordFields

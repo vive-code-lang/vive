@@ -7,11 +7,12 @@ import Vive.Core.Native.WorkerSelection
 namespace Vive.Core.Native
 
 open HostABI (cParameters)
+open Optimizer.Workers (WorkerVariant)
 
 def WorkerPlan.prototype (w : WorkerPlan) (v : WorkerVariant := .ordinary)
     (suffix : String := "") (outlined : Bool := false)
     (inlineRoot : Bool := false) : String :=
-  let e := v.frame w.toEmitter
+  let e := variantFrame v w.toEmitter
   let binder := e.proc.decl.foreignSymbol.elim "a" foreignLocalPrefix
   let params := e.proc.decl.args.zipIdx.map fun (s,i) =>
     let ty := e.layout.ctype s.ty
