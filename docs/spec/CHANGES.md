@@ -1,5 +1,16 @@
 # Specification changes
 
+## Draft156, contract167 — frozen checked provider builds
+
+S-BUILD-003 adds explicit ordinary word/readonly Core providers to build-lib.
+Original/staged Source contracts and admitted call plans agree; authoritative
+staged closure bytes/topology match captured Core files. Generated code reads
+private snapshots, preserving lexical scopes and preventing original ABA edits
+from entering the binary. Final original freshness still refuses ongoing edits.
+Relative regular imports only; no owner/host/mutable/variant/native-record or
+foreign-trust expansion. Existing export groups remain Source-only. Core source,
+value-root/header ABI and historical review lock are unchanged.
+
 ## Draft155, contract166 — callable native library bundles
 
 S-BUILD-002 exposes closed Source exports as native Linux library bundles using

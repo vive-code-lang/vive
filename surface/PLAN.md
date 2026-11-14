@@ -4,6 +4,14 @@ This is the active Surface plan consolidated from the original brief, later owne
 
 ## Current checkpoint and immediate priority
 
+[Frozen-provider builds](tests/build/library-provider/README.md) (#404) are
+implemented7aed37482 with separate staged files and authoritative closure checks.
+Original/staged APIs and eligible call plans agree; generated Core consumes only
+snapshots. Initial private-scope andUTF8 Cprobes pass,22focused normal/-O pass.
+The full ABA/staleness/closure and reused UTF8 receiver is next at a stable HEAD.
+Preserve explicit Result prototype correction and all frozen numerical outcomes.
+No owner/host/mutable/variant/native-record or foreign-trust widening is intended.
+
 [Native library bundles](tests/build/library/README.md) (#403) are implemented
 with existing Core-generated value-root headers and Source export-group gates.
 The clean native gate passes20matrix+custom bundles,21independent consumers

@@ -6,6 +6,23 @@ Read `AGENTS.md`, `.local/LOCAL_AGENTS.md` when present, and
 tildes). Small Conventional Commits, independent answers and real full-flow
 checks remain required. Do not leave long mixed changes waiting for one dump.
 
+## Active work: frozen provider library builds (#404)
+
+Production7aed37482, stagehelper568f99f13, fixturesb3f1579bb correctededbe6f2b9,
+strong provider-ABA exportcontrol133cc812d. Native builds now stage authoritative
+Core closure and captured Source files, recheck exact admitted plans/publicAPI,
+and emit only fromstage. Original Source/provider freshness gates finalmanifest.
+Source-only group command staysclosed. Initialactual private-helper library and
+four-call Cconsumer pass; stagedstd.utf8 build andthree reused Cchecks pass.
+22focusedmethods pass normal/-O. D156/C167 generation/check inprogress; full
+provider runtime receiver prepared, notyetexecuted. Do notclaim fullqualification.
+
+Providerquery triggered the required one-time Core declaration refresh after
+merging2b54c2ea1. No Core source edits orRustbuilds. Core.lake remainsactive~2GiB;
+otherprojectsrunonthishost,neverstoptheirprocesses. No activeHEAD/runtimeguard.
+Next commit/publish spec+receiver, then stableHEAD fullprovider/ABA/closure/UTF8
+qualification. Read surface/tests/build/library-provider/README.md.
+
 ## Current checkpoint: callable native library builds (#403)
 
 Implementationdd7f4d3d7; fixture61835b376; namespacecorrection/finalrunf5cc5a65a.

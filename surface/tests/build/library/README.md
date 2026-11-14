@@ -22,9 +22,8 @@ No second ABI is inferred from emitted C. API metadata retains Source nominal
 domains/capabilities independently of this selected native calling convention.
 
 Closed Source scalar/outcome and normal readonly Bytes/Words exports are admitted.
-Core providers, owning/host/mutable/native-record interfaces remain outside this
-initial command. In particular std.utf8's explicit Core binding remains a separate
-connector; this command does not silently include it. Existing output files,
+Core providers require the separate [frozen-provider mode](../library-provider/README.md);
+owning/host/mutable/native-record interfaces remain outside this initial command. std.utf8's explicit Core binding uses that separate mode; it is never silently included. Existing output files,
 directories and symlinks always refuse. Compiler/freshness failure publishes no
 completed bundle; manifest-last publication does not promise directory atomicity
 or crash durability. The bundle carries applicable Vive compiler/runtime notices;

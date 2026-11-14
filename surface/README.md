@@ -18,8 +18,9 @@ byte profiles.
 The [native library builder](tests/build/library/README.md) exposes closed Source
 scalar/outcome and readonly byte/word entries as Linux shared libraries with
 Core-generated C headers and selected API metadata. Inputs remain runtime values;
-`build-lib` preserves the existing standalone `build` command. Provider/owning/
-host/mutable/native-record library builds remain outside this initial slice.
+`build-lib` preserves the existing standalone `build` command. The [frozen-provider extension](tests/build/library-provider/README.md) separately
+admits explicit checked readonly Core providers. Owning/host/mutable/native-record
+library interfaces remain outside these profiles.
 
 Surface targets **at least 2x token efficiency versus equivalent direct Core authoring**, preserving guarantees and execution efficiency. The first six-task source probe misses this floor; whole-agent cost is unmeasured. Improvement must continue beyond the minimum. Routine instruction/cleanup/capture details should be inferred or lowered, with necessary boundary contracts kept explicit.
 

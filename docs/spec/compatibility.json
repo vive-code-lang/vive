@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.155",
+  "edition": "0.1-draft.156",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 166,
+  "contract_revision": 167,
   "core_reviewed_commit": "48ee9ea173ce7321427f14081b182f074b37d02d",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -5986,6 +5986,19 @@
       "guide": "surface/tests/build/library/README.md",
       "evidence": "docs/research/results/native-library-linux.json",
       "retention": "208002435:353members; exactdownload/isolatedrestore/optimizedreader0;allfirstfailures retained"
+    },
+    "staged_provider_build": {
+      "rule": "S-BUILD-003",
+      "contract": "surface/tests/build/library-provider/CONTRACT.md",
+      "cases": "surface/tests/build/library-provider/CASES.json",
+      "freeze": "b3f1579bb",
+      "prototype_correction": "edbe6f2b9",
+      "export_ABA_control": "133cc812d",
+      "status": "First private-scope and UTF8 C probes pass; full guarded qualification pending",
+      "companion_review": "Both references reviewed: existing Core snapshots, lexical file grants and value-root/generated headers. No Core operation/schema/ABI/default or historical review-lock refresh.",
+      "scope": "Exact staged Core closure, frozen logical Source files, equal admitted WordCall/OutcomeCall plans/public APIs; original freshness and manifest-last publication.",
+      "limits": "Relative regular provider imports only; no owner/host/mutable/VariantCall/native-record/private-operation/foreigntrust grant. Original plain-N prototype and angle-bracket correction failures retained; no numerical expected changes or native theorem/performance/wholeagent result.",
+      "guide": "surface/tests/build/library-provider/README.md"
     }
   }
 }

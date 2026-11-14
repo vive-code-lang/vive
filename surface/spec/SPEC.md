@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.155 / contract 166.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.156 / contract 167.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 The [captured-root ordering composition](../tests/host-ordering/captured/README.md) additionally replays those
@@ -335,9 +335,8 @@ Smaller artifacts are a goal, not a guarantee for every input or toolchain.
 --output DIR` builds a Linux shared library for a closed Source-defined public
 entry admitted by normal export groups. Inputs are supplied at runtime;
 nonempty `--inputs` specialization rejects. Scalar/Bool and copyable outcome
-contracts and normal readonly Bytes/Words retain their existing checks. Core
-providers, opaque owners, host roots, mutable views and native record signatures
-receive no grant. Existing standalone `build`, `run` and callable emissions keep
+contracts and normal readonly Bytes/Words retain their existing checks. Explicit Core providers require S-BUILD-003; opaque owners, host roots, mutable
+views and native record signatures receive no grant. Existing standalone `build`, `run` and callable emissions keep
 their meanings and default transports.
 
 The command MUST use Core's existing checked `export-many --value-root` path and
@@ -365,6 +364,41 @@ unresolved required providers. The [frozen C consumers](../tests/build/library/C
 define independent runtime outcomes and publication controls. Native rendering,
 C compilation and platform ABI remain trusted boundaries. No fresh Core build,
 portable deployment-size win, runtime speedup or whole-agent token gain follows.
+
+<a id="s-build-003"></a>
+**S-BUILD-003 - Frozen checked provider builds.** `build-lib --core-library FILE`
+MAY admit an explicit checked Core provider through existing Source binding
+rules. The normal export-group command remains Source-only. This build profile
+permits ordinary word calls and scalar Result/named outcomes, plus exact retained
+readonly Bytes/Words inputs. Every binding, including unused declarations, MUST use only ordinary word or
+scalar-outcome transport and exact readonly view inputs. Owning and stored Core
+variant plans, host roots, mutable carriers, private operation units and native-record
+entries remain excluded. Source entry and payload guards remain unchanged.
+
+The builder MUST capture the authoritative checked Core closure and interface,
+materialize separate private files preserving relative topology, and reload that
+staged provider through Core. Staged closure membership, file order and bytes
+MUST match the captured mapping exactly. The first profile admits regular
+relative provider imports; absolute/symlink imports or unsupported relocation
+MUST refuse rather than guess a new import resolver. Files MUST NOT be flattened:
+separate private grants and duplicate helper names retain distinct lexical scopes.
+
+The complete Source graph MUST also be materialized from captured logical import
+filenames. Check both the original and staged Source against their corresponding
+checked provider metadata. Public Source APIs and exact admitted call plans MUST
+remain equal; full private-origin metadata is not assumed path-independent.
+Core checking, export and C compilation consume staged inputs. Rechecking live
+original files alone does not prevent an A→B→A edit from contaminating generation.
+Original Source/provider freshness is still checked before the final manifest;
+continuing staleness refuses without completed publication. Manifest provider
+provenance identifies the authoritative captured revision and staged closure scope.
+
+The existing Core value-root header/ABI, trust boundary and Source-only defaults
+remain. No foreign/assembly trust flags are added. The
+[frozen provider packet](../tests/build/library-provider/CONTRACT.md) separates
+private-scope and ABA controls from reused UTF-8 numerical histories. Source
+and tool provenance, modeled guarantees and native observations stay distinct;
+no native theorem, performance or whole-agent gain follows.
 
 <a id="s-numeric-004"></a>
 **S-NUMERIC-004 - Checked nonnegative shifts.** Scalar-0 admits `<<` and `>>`.
