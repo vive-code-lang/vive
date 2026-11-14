@@ -103,15 +103,23 @@ def compare(before, after):
     require(before['stack'] == after['stack'] and (not before['relro'] or after['relro']), 'stack/RELRO weakened')
 
 
-def package_licenses(path, label, run, dpkg):
-    result = run(label + '-owner', [dpkg, '--search', path], expected=(0, 1))
-    packages = sorted({line.rsplit(': ', 1)[0] for line in result.stdout.splitlines() if ': ' in line})
-    if not packages and str(path).startswith('/usr/lib/'):
-        result = run(label + '-alias-owner', [dpkg, '--search', str(path)[4:]], expected=(0, 1))
-        packages = sorted({line.rsplit(': ', 1)[0] for line in result.stdout.splitlines() if ': ' in line})
+def package_licenses(path, label, run, pacman):
+    """Read the installed Arch package inventory; missing text remains explicit."""
+    result = run(label + '-owner', [pacman, '-Qo', path], expected=(0, 1))
+    owners = re.findall(r' is owned by (\S+) (.+)$', result.stdout, re.M)
     records = []
-    for index, package in enumerate(packages):
-        listing = run(label + '-package-' + str(index), [dpkg, '--listfiles', package]).stdout.splitlines()
-        licenses = sorted({Path(p) for p in listing if p.endswith('/copyright') and Path(p).is_file()})
-        records.append(dict(package=package, version=run(label + '-version-' + str(index), [dpkg, '--show', '--showformat=${binary:Package}\t${Version}\t${source:Package}\t${source:Version}', package]).stdout, license_paths=licenses))
+    for index, (package, version) in enumerate(owners):
+        listing = run(label + '-files-' + str(index), [pacman, '-Ql', package]).stdout.splitlines()
+        paths = [line.split(' ', 1)[1] for line in listing if line.startswith(package + ' ')]
+        candidates = [p for p in paths if '/usr/share/licenses/' in p or re.search(r'/(?:copying|copyright|license)(?:[./_-]|$)', p, re.I)]
+        licenses = sorted({Path(p) for p in candidates if Path(p).is_file()})
+        info = run(label + '-info-' + str(index), [pacman, '-Qi', package]).stdout
+        actual_version = re.search(r'^Version\s*:\s*(.+)$', info, re.M)
+        declared = re.search(r'^Licenses\s*:\s*(.+)$', info, re.M)
+        require(actual_version is not None and actual_version[1] == version, 'package owner/version changed')
+        records.append(dict(backend='pacman', package=package, version=version,
+                            declared_licenses=declared[1] if declared else None, ownership_query_exit=result.returncode,
+                            listed_license_candidates=candidates, package_license_directory='/usr/share/licenses/' + package,
+                            package_license_directory_exists=Path('/usr/share/licenses', package).exists(),
+                            license_text_status='installed-text-inventoried' if licenses else 'MISSING-installed-license-text', license_paths=licenses))
     return records

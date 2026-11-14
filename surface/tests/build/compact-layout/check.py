@@ -55,16 +55,16 @@ def main():
     inputs = {str(p.relative_to(ROOT)): guarded_identity(p) for p in sorted(set(guarded))}; require(not git('status', '--porcelain', '--', *inputs), 'guarded inputs must be committed and clean')
     artifacts = {n: dict(path=str(v['artifact']), **guarded_identity(v['artifact'])) for n, v in modules.items()}
     tools = {n: CORE / '.lake/build/bin' / n for n in ('vive', 'nativeC')}
-    for name, command in [('cc', args.cc), ('readelf', 'readelf'), ('dpkg', 'dpkg-query')]:
+    for name, command in [('cc', args.cc), ('readelf', 'readelf'), ('pacman', '/usr/sbin/pacman')]:
         found = shutil.which(command); require(found is not None, 'required qualification tool missing: ' + command); tools[name] = Path(found).absolute()
     require(args.lake.is_absolute(), 'require absolute pinned Lake'); tools.update(lake=args.lake, lean=args.lake.parent / 'lean', python=Path(sys.executable).resolve())
     tool_ids = {n: dict(path=str(p), **guarded_identity(p)) for n, p in tools.items()}; platform_inputs = {}
     component = {n: args.component_evidence / n for n in ('normal.json', 'normal.log', 'optimized.json', 'optimized.log')}; component_ids = {n: guarded_identity(p) for n, p in component.items()}
-    report = dict(status='running', revision=head, commands=[], inputs=inputs, tools=tool_ids, bundles=[], pairs=[], native=[], separate_false=[], retired_binaries=[], platform_files=platform_inputs,
+    report = dict(status='running', revision=head, commands=[], inputs=inputs, tools=tool_ids, bundles=[], pairs=[], native=[], separate_false=[], retired_binaries=[], platform_files=platform_inputs, package_backend='pacman', bounded_native_layout='running', platform_license_text_complete=True, platform_license_text='pending-observation',
         component_evidence=dict(classification='Separate earlier20normal/-O component methods, not rerun or new native histories', files=component_ids),
         freezes=[dict(revision=r, path=str(p.relative_to(ROOT))) for r, p in pins], core_tool_build_provenance='UNKNOWN: exact prebuilt bytes, no source/build attestation or automatic Core build',
         lean_import_closure=dict(roots=roots, modules={n: dict(source=str(v['source'].relative_to(ROOT)), imports=v['imports']) for n, v in modules.items()}, artifacts_before=artifacts, sdk_import_boundaries=sdk),
-        limits='Zero new numerical histories;24success+4separate Boolfalse calls across16O2bundles. File/bundle observations only; runtime/load-time/RSS/PSS/page-fault/application/deployment/default-optimality/whole-agent gates remain open. Read-only data may be executable in compact RX segments. Platform dependencies are inventoried separately, not delivered or relicensed.')
+        limits='Zero new numerical histories;24success+4separate Boolfalse calls across16O2bundles. File/bundle observations only; runtime/load-time/RSS/PSS/page-fault/application/deployment/default-optimality/whole-agent gates remain open. Read-only data may be executable in compact RX segments. Platform dependencies are inventoried separately, not delivered or relicensed; missing installed license text leaves platform license/deployment completeness OPEN, even if bounded native/layout checks pass.')
     def save():
         (out / 'report.tmp').write_text(json.dumps(report, indent=2) + '\n'); (out / 'report.tmp').replace(out / 'report.json')
     def guard():
@@ -75,7 +75,7 @@ def main():
         require(all(stat_identity(Path(n)) == v['stat'] for n, v in platform_inputs.items()), 'platform file stat changed')
         require(all(stat_identity(component[n]) == v['stat'] for n, v in component_ids.items()), 'component evidence stat changed')
         require(all(stat_identity(wrappers / n) == v['stat'] for n, v in recorder_ids.items()), 'recorder stat changed')
-    environment = dict(os.environ, PATH=str(args.lake.parent) + os.pathsep + os.environ.get('PATH', ''))
+    environment = dict(os.environ, LC_ALL='C', PATH=str(args.lake.parent) + os.pathsep + os.environ.get('PATH', ''))
     def run(label, argv, expected=(0,)):
         guard(); argv = list(map(str, argv))
         try: result = subprocess.run(argv, cwd=CORE, env=environment, capture_output=True, text=True, timeout=600)
@@ -130,10 +130,12 @@ sys.stdout.buffer.write(r.stdout);sys.stderr.buffer.write(r.stderr);sys.exit(r.r
                 records.append(dict(path=str(path), classification='test-consumer' if path == binary.resolve() else 'delivered-library', identity=identity(path), needed=re.findall(r'\(NEEDED\).*\[(.*?)\]', dynamic))); continue
             if str(path) not in dependency_cache:
                 platform_file(path); dynamic = run(label + '-dep' + str(index) + '-dynamic', [tools['readelf'], '-W', '-d', path]).stdout
-                licenses = elf.package_licenses(path, label + '-dep' + str(index), run, tools['dpkg'])
+                licenses = elf.package_licenses(path, label + '-dep' + str(index), run, tools['pacman'])
                 for item in licenses:
                     item['licenses'] = [dict(path=platform_file(p), **identity(p)) for p in item.pop('license_paths')]
-                require(licenses and all(item['licenses'] for item in licenses), 'platform license inventory unresolved: ' + str(path))
+                require(licenses and all(item.get('declared_licenses') and item['declared_licenses'] != 'None' for item in licenses), 'platform owner/version/license declarations unresolved: ' + str(path))
+                if not all(item['licenses'] for item in licenses):
+                    report.setdefault('license_inventory_gaps', []).append(dict(path=str(path), backend='pacman', packages=licenses, status='missing-installed-license-text')); report.update(platform_license_text_complete=False, platform_license_text='open-missing-installed-text'); save()
                 dependency_cache[str(path)] = dict(path=str(path), classification='platform-provided-not-delivered', identity=identity(path), needed=re.findall(r'\(NEEDED\).*\[(.*?)\]', dynamic), soname=(re.findall(r'\(SONAME\).*\[(.*?)\]', dynamic) or [path.name])[0], packages=licenses)
             records.append(dependency_cache[str(path)])
         sonames = {r.get('soname', Path(r['path']).name): r['path'] for r in records}
@@ -190,9 +192,10 @@ sys.stdout.buffer.write(r.stdout);sys.stderr.buffer.write(r.stderr);sys.exit(r.r
                 elf.compare(a['elf'], b['elf']); require(a['runtime']['equality_partition'] == b['runtime']['equality_partition'], 'function identity partition changed')
                 require(a['runtime']['protected_dynamic_sections'] == b['runtime']['protected_dynamic_sections'], 'actual readonly dynamic-section coverage changed')
                 report['pairs'].append(dict(group=group['id'], calls=mode, library_byte_delta=b['library']['bytes'] - a['library']['bytes'], bundle_byte_delta=b['logical_bytes'] - a['logical_bytes'], bundle_allocated_delta=b['allocated_bytes'] - a['allocated_bytes'])); save()
-        require(len(report['bundles']) == 16 and len(report['native']) == 24 and len(report['separate_false']) == 4 and len(report['pairs']) == 8, 'bounded cohort incomplete'); guard(); report['status'] = 'passed'
+        require(len(report['bundles']) == 16 and len(report['native']) == 24 and len(report['separate_false']) == 4 and len(report['pairs']) == 8, 'bounded cohort incomplete'); guard(); report.update(status='passed', bounded_native_layout='passed')
+        if report['platform_license_text_complete']: report['platform_license_text'] = 'installed-text-inventoried'
     except BaseException as error:
-        report.update(status='failed', error=repr(error)); raise
+        report.update(status='failed', bounded_native_layout='failed', error=repr(error)); raise
     finally:
         prior_pass, closing_error = report['status'] == 'passed', None
         try:
@@ -200,14 +203,14 @@ sys.stdout.buffer.write(r.stdout);sys.stderr.buffer.write(r.stderr);sys.exit(r.r
             report.update(final_inputs=final_inputs, final_tools=final_tools); report['lean_import_closure']['artifacts_after'] = final_artifacts
             require(final_inputs == inputs and all(v == {k: w for k, w in tool_ids[n].items() if k != 'path'} for n, v in final_tools.items()) and all(v == {k: w for k, w in artifacts[n].items() if k != 'path'} for n, v in final_artifacts.items()), 'closing input/tool/import guard failed')
             require(all(guarded_identity(Path(n)) == v for n, v in platform_inputs.items()), 'closing platform bytes/stat changed'); require(all(guarded_identity(component[n]) == v for n, v in component_ids.items()), 'component evidence bytes/stat changed'); require(all(guarded_identity(wrappers / n) == v for n, v in recorder_ids.items()), 'recorder bytes/stat changed'); guard()
-        except BaseException as error: closing_error = error; report.update(status='failed', final_guard_error=repr(error))
+        except BaseException as error: closing_error = error; report.update(status='failed', bounded_native_layout='failed', final_guard_error=repr(error))
         for path in sorted(out.rglob('*')):
             if path.is_file() and not path.is_symlink():
                 with path.open('rb') as stream: is_elf = stream.read(4) == b'\x7fELF'
                 if is_elf: report['retired_binaries'].append(dict(path=str(path.relative_to(out)), **identity(path))); path.unlink()
         report['retired_logical_bytes'] = sum(r['bytes'] for r in report['retired_binaries']); report['retired_allocated_bytes'] = sum(r['allocated_bytes'] for r in report['retired_binaries']); save()
         if prior_pass and closing_error is not None: raise closing_error
-    print('PASS:16 paired O2 bundles,24 reused success and4 separate Boolfalse generated-header native calls')
+    print('PASS:16 paired O2 bundles,24 reused success and4 separate Boolfalse generated-header native calls; platform license text: ' + report['platform_license_text'])
     return 0
 
 
