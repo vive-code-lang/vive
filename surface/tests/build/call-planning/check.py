@@ -157,7 +157,7 @@ def main():
         destination, bindings = bundle(HERE / 'source.vive', ['deep8'], 'auto', '2', 'auto-single-deep8')
         rows = consumer(destination, bindings, [next(c for c in physical if c['entry'] == 'deep8')], 'auto-single-deep8'); report['single'] = rows; save()
         text = (HERE / 'source.vive').read_text(); require(text.count('combine(left(x),right(x))') == 1, 'mutation selector changed')
-        source = out / 'wrong-actuals.vive'; source.write_text(text.replace('combine(left(x),right(x))', 'combine(right(x),left(x))', 1))
+        source = out / 'wrong-actuals-source.vive'; source.write_text(text.replace('combine(left(x),right(x))', 'combine(right(x),left(x))', 1))
         api = json.loads(run('mutation-api', [ROOT / 'surface/vive', 'api', source, '--entry', 'ordered']).stdout)
         require(exact(api) == exact(report['api']['ordered']), 'wrong-actuals mutation changed public API')
         core = emit(source, 'ordered', 'auto', 'wrong-actuals'); original = next(c for c in cases if c['entry'] == 'ordered'); case = next(c for c in physical if c['entry'] == 'ordered')
