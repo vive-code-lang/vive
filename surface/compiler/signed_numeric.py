@@ -40,7 +40,7 @@ def validate(checked):
             fail('S_UNSUPPORTED', 'unary negation requires a negative-bearing domain', node.token)
         if node.kind == 'binary':
             operands = [child.type.root().name for child in node.children]
-            if any(signed(checked, k) for k in operands) and node.value in ('*', '/', '%', '&', '|', '^', '<<', '>>'):
+            if any(signed(checked, k) for k in operands) and node.value in ('/', '%', '&', '|', '^', '<<', '>>'):
                 fail('S_UNSUPPORTED', 'signed operation requires a separate arithmetic contract', node.token)
         if node.kind == 'shift_count' and node.value < 0:
             fail('S_UNSUPPORTED', 'shift count cannot be negative', node.token)
@@ -70,3 +70,19 @@ def arithmetic(emitter, operator, result, left, right, token):
     emitter.emit(f'xor {b} {right if operator == "+" else left} {result}', token)
     emitter.emit(f'and {a} {a} {b}', token)
     emitter.emit(f'lt {a} {SIGN} else {emitter.trap}', token)
+
+
+def product(emitter, result, left, right, token):
+    # Correct the unsigned high product modulo the word carrier. The low word
+    # fits signed transport exactly when the high word is its sign extension.
+    high, sign, correction = emitter.slot(), emitter.slot(), emitter.slot()
+    emitter.emit(f'mul {result} {left} {right}', token)
+    emitter.emit(f'mulhi {high} {left} {right}', token)
+    emitter.emit(f'sar {sign} {left} 63 64', token)
+    emitter.emit(f'and {correction} {sign} {right}', token)
+    emitter.emit(f'sub {high} {high} {correction}', token)
+    emitter.emit(f'sar {sign} {right} 63 64', token)
+    emitter.emit(f'and {correction} {sign} {left}', token)
+    emitter.emit(f'sub {high} {high} {correction}', token)
+    emitter.emit(f'sar {sign} {result} 63 64', token)
+    emitter.emit(f'eq {high} {sign} else {emitter.trap}', token)

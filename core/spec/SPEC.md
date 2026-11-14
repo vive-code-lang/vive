@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.163 / contract 174.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.164 / contract 175.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 The [captured-root ordering composition](../../surface/tests/host-ordering/captured/README.md) additionally replays those
@@ -298,14 +298,24 @@ Surface S-NUMERIC-005 uses the same word carrier for a bounded pure-scalar signe
 slice. Existing xor/and/add/sub/unsigned comparisons suffice for sign-biased
 ordering, checked overflow and cross-sign conversion guards; negative values
 travel modulo2^64. No Core instruction, C signed ABI, source lock or trust grant
-changes. Surface CLI decoding is separate from raw Core observation JSON. Signed
-multiply/divmod/bits/shifts and compound profiles remain excluded. The
+changes. Surface CLI decoding is separate from raw Core observation JSON. S-NUMERIC-006 separately adds checked multiplication; signed
+divmod/bits/shifts and compound profiles remain excluded. The
 [twenty-case packet](../../surface/tests/numeric/signed/CONTRACT.md) precedes
 implementation; separate refusal forecasts and legacy diagnostic adoption stay
 explicit. The fixed `fdb4f5184` qualification passes20 CLI/40 Reference/80 pointer
 /80 value-root observations, with refusal/reuse controls separate. Both runner
 and supervisor exit0;161 compiled imports remain unchanged. Prebuilt Core build
 provenance stays unknown and no native theorem is asserted.
+
+Surface S-NUMERIC-006 combines existing mul/mulhi with sar-derived sign masks,
+and/sub correction and an equality check of the signed high product against the
+low word's sign extension. Only after that check may Source apply its nominal
+result guard. All correction arithmetic is internal wrapping word work, with no
+C signed-overflow computation or ABI change. The
+[eleven-case packet](../../surface/tests/numeric/signed/product/CONTRACT.md)
+precedes implementation; original/informed/reused evidence stays separate. Source,
+Core and CLI development checks pass; full native and forced portable-product
+qualification remain pending. Core source, review lock and trust remain unchanged.
 
 Surface S-NUMERIC-004 uses existing shl/shr after checking count<64, with
 independently typed count operands. Left shifts additionally check actual data

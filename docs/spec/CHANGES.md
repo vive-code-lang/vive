@@ -1,5 +1,19 @@
 # Specification changes
 
+## Draft164, contract175 — checked signed products
+
+S-NUMERIC-006 admits multiplication within the existing pure signed scalar graph.
+Correct unsigned mulhi with sign-mask contributions, require sign-extension fit,
+then check every nominal intermediate. MIN*0/1 succeed; MIN*-1/MAX*2 trap before
+later cancellation. Core uses existing word operations/ABI, no source-lock change.
+Eleven independent histories and two carrier refusals409377bb0 precede production;
+prior signed-multiply refusal has an explicit Source-only adoption without changing
+the frozen412 packet.44 focused methods normal/-O,8 Core admissions and11 CLI
+development observations pass. Full Reference/native and portable-fallback gate
+remain pending. Reduced-width signed-high/magnitude agreement is review evidence,
+not a native theorem or performance result. Both references retain all remaining
+signed compound/operator exclusions and unchanged unsigned controls.
+
 ## Draft163, contract174 — bounded signed scalar domains
 
 S-NUMERIC-005 admits negative-bearing int64-range nominal intervals in pure

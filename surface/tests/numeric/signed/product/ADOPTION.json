@@ -1,0 +1,12 @@
+{
+  "classification": "Explicit Source-only promotion of prior412 deferred multiplication; original packet unchanged",
+  "original_freeze": "daa8bcbf7",
+  "original_row": {
+    "id": "signed-multiplication-deferred",
+    "source": "module signed_mul; domain S=-10..10; pub run(x:S)->S{return x*1;}",
+    "expected_code": "S_UNSUPPORTED",
+    "reason": "Signed multiplication is outside the selected initial slice, including a seemingly harmless multiplication by1."
+  },
+  "current": "Admit pure scalar signed product with preserved ABI; productruntime11histories separately frozen409377bb0",
+  "limits": "This one historical Source admission adds no new numerical history or native observation"
+}

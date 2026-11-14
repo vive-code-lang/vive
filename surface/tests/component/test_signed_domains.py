@@ -49,6 +49,11 @@ class SignedDomains(unittest.TestCase):
     def test_independent_boundary_refusals(self):
         controls = json.loads((HERE / 'NEGATIVES.json').read_text())
         for row in controls['static_refusals']:
+            if row['id'] == 'signed-multiplication-deferred':
+                # #413 explicitly adopts this old Source-only refusal; frozen packet stays unchanged.
+                checked = Checked(row['source'])
+                self.assertEqual(checked.api('run')['functions']['run']['result'], 'S')
+                continue
             with self.subTest(case=row['id']), self.assertRaises(Diagnostic) as caught:
                 Checked(row['source'])
             self.assertEqual(caught.exception.code, row['expected_code'])

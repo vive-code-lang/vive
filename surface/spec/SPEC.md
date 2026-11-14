@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.163 / contract 174.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.164 / contract 175.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 The [captured-root ordering composition](../tests/host-ordering/captured/README.md) additionally replays those
@@ -317,8 +317,8 @@ interval. Representation equality alone never authorizes reinterpretation.
 If any negative-bearing domain is declared, the initial whole graph MUST remain
 pure scalar: records, outcomes, resources, providers/prototypes, host/view inputs
 and count iteration refuse S_UNSUPPORTED, even for unused signed declarations.
-Signed multiplication/division/remainder, bitwise and shift operations likewise
-remain unsupported. Unsigned-only graphs keep their existing capabilities and
+S-NUMERIC-006 separately adds checked signed multiplication. Signed division/
+remainder, bitwise and shift operations remain unsupported. Unsigned-only graphs keep their existing capabilities and
 emitted bytes; the presence of a signed domain does not reinterpret an unsigned
 function's values. These exclusions are admission limits, not permanent language
 choices or a native correctness theorem.
@@ -333,6 +333,39 @@ pointer/80 generated-value-header observations over the original20 histories.
 Six static/four wire refusals and six historical assertions remain separate;
 runner/supervisor0,161 compiled import identities unchanged. Prebuilt Core build
 provenance remains unknown; [receipt](../tests/numeric/signed/QUALIFICATION.json).
+
+<a id="s-numeric-006"></a>
+**S-NUMERIC-006 - Checked signed products.** Within S-NUMERIC-005's existing pure
+scalar profile, `a * b` MUST compute the mathematical signed product, check signed
+carrier fit and then check the resolved nominal domain. Evaluate both operands
+once in order. Every intermediate remains checked: a later multiplication by zero,
+subtraction or conversion cannot erase an earlier overflow. Contextual constants
+on either side MUST fit the signed carrier; U64_MAX does not become -1.
+
+Existing Core `mul`/`mulhi` can obtain two unsigned product words. For unsigned
+operand words A/B, their sign flags sa/sb and n=2^64, the signed product has the
+same low word and a corrected high word `(hi - sa*B - sb*A) mod n`. It fits one
+signed word exactly when the corrected high word is the low word's sign extension
+(0 or n-1). Internal correction operations are wrapping Core word operations,
+not Source-domain intermediates. Apply the declared result guard only after
+carrier fit. This does not permit wrapping Source multiplication or a signed C ABI.
+
+Minimum*0 and minimum*1 succeed; minimum*(-1), maximum*2 and minimum*(-2) trap.
+A negative-only domain can use contextual positive literal2 when its product fits.
+Unsigned multiplication and previously qualified caller/API behavior remain
+unchanged. All compound signed-profile exclusions and deferred division/remainder,
+bitwise and shift contracts remain. No new Core operation, numeric default or
+resource/host authority is granted.
+
+[Eleven independently frozen histories](../tests/numeric/signed/product/CASES.json)
+and [two carrier refusals](../tests/numeric/signed/product/NEGATIVES.json) precede
+implementation. The [algorithm review](../tests/numeric/signed/product/CONTRACT.md)
+compares signed-high correction with a magnitude alternative. Exhaustive reduced-
+width checks support review but establish neither native behavior nor a theorem.
+44 focused methods normal/-O,8 Core admissions and11 CLI development observations
+pass; full fixed-revision Reference/native/portable qualification remains pending.
+The earlier multiplication refusal has an explicit Source-only
+[adoption](../tests/numeric/signed/product/ADOPTION.json), preserving original bytes.
 
 <a id="s-tool-001"></a>
 **S-TOOL-001 - Exact integer data in public Surface tool JSON.** Encode JSON
