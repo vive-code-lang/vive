@@ -22,10 +22,11 @@ def main (args : List String) : IO Unit := do
   let [path] := args | throw (IO.userError "expected PCM packet source")
   let g ← IO.ofExcept (lowerKeys (← Vive.Compiler.load path) "pcm_packet")
   let inputs := InputPlan.analyze g
+  let effects := EffectPlan.build g inputs
   let mut maps := 0
   for original in g.procs do
     let some spec := original.decl.byteMap | continue
-    let (p,_) ← IO.ofExcept (Optimizer.simplifyAccesses (Optimizer.constants original inputs) inputs)
+    let (p,_) ← IO.ofExcept (Optimizer.simplifyAccesses (Optimizer.constants original inputs) inputs effects)
     for variant in [p,reversedLayout p] do
       let some actual := selected g variant | throw (IO.userError s!"lost element map {p.decl.name}")
       unless actual.input == spec.input && actual.output == spec.output &&

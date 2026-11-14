@@ -71,7 +71,7 @@ private def Source.kernel? (p : Checked) (read : ReadTable) (prepared : Prepared
       let .ret true ← proc.code[yes]? | none
       Kernel.ofWords? table.words
 
-def planAt? (p : Checked) (effects : Loops.EffectPlan) (read : ReadTable) (prepared : PreparedKernels)
+def planAt? (p : Checked) (effects : EffectPlan) (read : ReadTable) (prepared : PreparedKernels)
     (proc : CheckedProc) (info : Loops.Info proc) (region : Loops.Region) (live : Thunk (Array Nat)) (derive : Bool) : Option Plan := do
   let (loop,cap) ← match find? proc region.header with
     | some loop => pure (loop,0xffffffffffffffff)

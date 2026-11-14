@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Optimize.LinearByteFold.Formula
 import Vive.Core.Optimize.Loops.Info
-import Vive.Core.Optimize.Loops.Effects
+import Vive.Core.Optimize.EffectSummary
 import Vive.Core.Optimize.LinearByteFold.Loop
 import Vive.Core.IR.Comparison
 
@@ -68,7 +68,7 @@ private def merge (f : Form) (a b : Frame) : Frame :=
 
 /-- A window call can stand for a byte read only if the actual callee is the
     transparent checked load, retaining the view and publishing one fresh word. -/
-private def readCall (effects : Loops.EffectPlan) (view : Nat) (frame : Frame)
+private def readCall (effects : EffectPlan) (view : Nat) (frame : Frame)
     (name : String) (args : List Nat) (windows : List CallWindow) : Option Nat := do
   let r ← effects.exactRead? name
   let [w] := windows | none
@@ -79,7 +79,7 @@ private def readCall (effects : Loops.EffectPlan) (view : Nat) (frame : Frame)
   return dst
 
 private structure Context where
-  effects : Loops.EffectPlan
+  effects : EffectPlan
   proc : CheckedProc
   region : Loops.Region
   view : Nat
@@ -175,7 +175,7 @@ private def liveIn (p : CheckedProc) (readFits : Nat → Bool) : Array Nat := Id
     return reads[pc]! ||| after
 
 
-private def writes? (p : CheckedProc) (region : Loops.Region) (effects : Loops.EffectPlan) : Option (Nat × Nat) := do
+private def writes? (p : CheckedProc) (region : Loops.Region) (effects : EffectPlan) : Option (Nat × Nat) := do
   let slots := p.decl.slots.toArray
   let mut written := 0
   let mut view := none
@@ -205,7 +205,7 @@ private def writes? (p : CheckedProc) (region : Loops.Region) (effects : Loops.E
 structure Derived extends Loop where
   cap : UInt64
 
-def find? (effects : Loops.EffectPlan) (p : CheckedProc) (outer inner : Loops.Region) (live : Thunk (Array Nat)) : Option Derived := do
+def find? (effects : EffectPlan) (p : CheckedProc) (outer inner : Loops.Region) (live : Thunk (Array Nat)) : Option Derived := do
   let .step (.cmp cmp (.reg index) bound) yes no ← p.code[outer.header]? | none
   let body ← match cmp with | .lt => some yes | .eq => some no | _ => none
   let exit := if body == yes then no else yes

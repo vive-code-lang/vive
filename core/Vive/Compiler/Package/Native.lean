@@ -23,7 +23,7 @@ structure Recipe where
   bodies : List Body
   records : List Record
   residents : List (String × ResidentCall)
-  effects : List (String × Loops.CallSummary)
+  effects : List (String × CallSummary)
   imports : List String
   deriving ToJson, FromJson
 
@@ -89,7 +89,7 @@ private def objectRoots (byName : Std.HashMap String CheckedProc) (workers : Lis
     !byName[n]!.decl.isPrivate || required.contains n || callers[n]?.join.isNone
 
 def plan (program : Checked) (exports : List Export) (trusted : List String)
-    (summaries : Std.HashMap String Loops.CallSummary := {}) (optimize := true)
+    (summaries : Std.HashMap String CallSummary := {}) (optimize := true)
     (objects : Std.HashMap String (List String) := {}) (archiveWorkers : Std.HashSet String := {}) :
     Result (List Recipe × List String) := do
   let (g,named) ← program.specializeRoots (exports.map (·.name))
@@ -116,7 +116,7 @@ def plan (program : Checked) (exports : List Export) (trusted : List String)
     residentEdits := g.residentEdits.map fun (n,e) => (change n,{e with target := change e.target})}
   let byName := g.proceduresByName
   let input := InputPlan.analyze g
-  let effects := Loops.EffectPlan.build g input (fun n k => (summaries[n]?).getD (Loops.CallSummary.unknown k))
+  let effects := EffectPlan.build g input (fun n k => (summaries[n]?).getD (CallSummary.unknown k))
   let faulty ← g.faultingProcs
   let env := environment g
   let grants := originGrants g
@@ -150,7 +150,7 @@ def plan (program : Checked) (exports : List Export) (trusted : List String)
         used := imported ++ used
         body := body.push localBody
         if let some (.linked w) := localBody.decl.nativeLeaf then
-          facts := (n,(summaries[w.symbol]?).getD (Loops.CallSummary.unknown q.decl.args.length)) :: facts
+          facts := (n,(summaries[w.symbol]?).getD (CallSummary.unknown q.decl.args.length)) :: facts
         pending := dependencies localBody ++ pending
     let records := ← Native.reachableTypes g (body.toList.flatMap fun q => q.decl.slots.map (·.ty))
     let recordNames := records.filterMap fun | .named n _ => some n | _ => none
@@ -205,7 +205,7 @@ def render (recipe : Recipe) : Result (String × Array AccessRemark) := do
     {contexts := false, variants := false, differenceBounds := false, loopLowering := false, accesses := false}
   let l ← Native.Lowering.prepare graph root "vv_" (!recipe.host) (freshBanks := recipe.host)
     (admittedByteLoans := true) (separate := true) (options := options)
-    (imported := fun n k => (effects[n]?).getD (Loops.CallSummary.unknown k))
+    (imported := fun n k => (effects[n]?).getD (CallSummary.unknown k))
   let mut decls := [Native.exportHeader l.fpEnvironment]
   if l.frames.runtime || recipe.runtime then decls := "#include \"vive_frame.h\"" :: decls
   let concurrent := graph.procs.any fun q => Parallel.hasGate q || q.decl.threadSafeForeign ||

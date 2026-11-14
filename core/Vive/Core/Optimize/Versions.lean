@@ -70,15 +70,16 @@ structure Version (p : CheckedProc) where
   guard : Guard
   admission : Admission p header region.first guard
   private inputs : InputPlan
+  private summary : EffectPlan
   private source : Bounds.Graph
-  private origin : source = effects p inputs .extent
+  private origin : source = effects p inputs summary .extent
   private facts : VersionFacts (region.graph source) guard
 
 def Version.unchecked (v : Version p) (pc : Nat) := (v.region.position? pc).any fun i =>
   (p.code[pc]?.bind Access.atInstr).any fun a => a.width == 1 && v.facts.admits i a.owner a.index
 
 theorem Version.unchecked_sound (v : Version p) (entered : v.facts.Holds start)
-    (path : v.region.Path (effects p v.inputs .extent) start pc x)
+    (path : v.region.Path (effects p v.inputs v.summary .extent) start pc x)
     (atPC : p.code[pc]?.bind Access.atInstr = some a)
     (argument : ∃ w, a.index.eval x = some w) (elided : v.unchecked pc = true) :
     a.width = 1 ∧ Bounds.InBounds x a.owner a.index := by
@@ -128,8 +129,8 @@ private def operands (a b : Arg) (reversed : Bool) :
   | _,_,_ => none
 
 private def version (p : CheckedProc) (r : Loops.Region) (slots : Array Slot)
-    (inputs : InputPlan) (base : Array Bool) (graph : Thunk Bounds.Graph)
-    (origin : graph.get = effects p inputs .extent) (iteration reversed : Bool) : Option (Version p) := do
+    (inputs : InputPlan) (summary : EffectPlan) (base : Array Bool) (graph : Thunk Bounds.Graph)
+    (origin : graph.get = effects p inputs summary .extent) (iteration reversed : Bool) : Option (Version p) := do
   let pc := r.header
   let test ← Test.read? p pc
   let live := fun s => (p.occupied[pc]?.getD 0).testBit s
@@ -167,20 +168,20 @@ private def version (p : CheckedProc) (r : Loops.Region) (slots : Array Slot)
       none)
   let region ← Loops.Projection.ofPCs first members
   let facts ← VersionFacts.solve (region.val.graph graph.get) g.val
-  let plan : Version p := ⟨pc,region.val,g.val,region.property.symm ▸ g.property,inputs,graph.get,origin,facts⟩
+  let plan : Version p := ⟨pc,region.val,g.val,region.property.symm ▸ g.property,inputs,summary,graph.get,origin,facts⟩
   let count := members.countP fun k => !base[k]?.getD false && plan.unchecked k
   guard (if iteration then count ≥ 2 else count > 0)
   return plan
 
 /-- Each header offers its own guarded version. Sparse membership, local solver
     numbering and exits all refer to this particular natural loop. -/
-def loopVersions (p : CheckedProc) (info : Loops.Info p) (inputs : InputPlan) (base : Array Bool) :
+def loopVersions (p : CheckedProc) (info : Loops.Info p) (inputs : InputPlan) (summary : EffectPlan) (base : Array Bool) :
     List (Version p) :=
   let slots := p.decl.slots.toArray
   if info.regions.isEmpty || !slots.any (·.ty == .owner) then [] else
-    let graph := Thunk.mk fun _ => effects p inputs .extent
+    let graph := Thunk.mk fun _ => effects p inputs summary .extent
     info.regions.toList.flatMap fun r =>
-      let tryGuard := version p r slots inputs base graph rfl
+      let tryGuard := version p r slots inputs summary base graph rfl
       (tryGuard true false).toList ++ (tryGuard true true).toList ++ (tryGuard false false).toList
 
 end Vive.Core.Optimizer

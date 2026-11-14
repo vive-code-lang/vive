@@ -99,8 +99,9 @@ def main (args : List String) : IO Unit := do
     (r.header, known.get.atHeader w.proc r))
   let atHeader := fun (r : Region) => words.getD r.header []
   let retained := InputPlan.analyze concrete
+  let sourceEffects := EffectPlan.build concrete retained
   let simplified ← IO.ofExcept <| concrete.procs.mapM fun q =>
-    Prod.fst <$> Optimizer.simplifyAccesses (Optimizer.constants q retained) retained
+    Prod.fst <$> Optimizer.simplifyAccesses (Optimizer.constants q retained) retained sourceEffects
   let contextInput ← IO.mkRef {concrete with procs := simplified}
   let byName := Thunk.mk fun _ => program.graph.proceduresByName
   let rows := [

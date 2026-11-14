@@ -33,7 +33,7 @@ private def check (rows cols : Nat) (priorColumn postTest : Bool) : IO Unit := d
   let p ← IO.ofExcept (graph.entry "permute")
   let info := Loops.discover p
   let facts := info.regions.map (Loops.facts p)
-  let effects := Loops.EffectPlan.build graph (InputPlan.analyze graph)
+  let effects := EffectPlan.build graph (InputPlan.analyze graph)
   let plans := Loops.Affine.select graph p info facts effects
   let reordered := plans.any fun plan => plan.kind == .interchange || plan.kind == .tile
   unless reordered == (rows > 0 && cols > 0 && !priorColumn) do

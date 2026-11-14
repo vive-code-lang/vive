@@ -21,6 +21,14 @@ def main (args : List String) : IO Unit := do
                         ("read_field",[true]), ("read_sized",[true]), ("rebound_window",[true,false])] do
     let decisions ← IO.ofExcept (bounds source name)
     unless decisions == wanted do throw (IO.userError s!"{name}: {decisions}, expected {wanted}")
+  let painted ← IO.ofExcept (lowerKeys source "repainted" >>= (Optimizer.run · "repainted"))
+  let entry ← IO.ofExcept (painted.graph.procedure "repainted")
+  for status in [0,1] do
+    let args : Reference.Slots := #[some (.word 37),some (.word status),none]
+    let (stop,_) ← IO.ofExcept (Reference.Scheduler.callable painted.graph entry args {} 1000 {})
+    let .returned true slots := stop | throw (IO.userError "repainted refused")
+    unless (Reference.readArg slots (.reg 2)).toOption == some 88 do
+      throw (IO.userError "forwarded the previous cell across a writing call")
   for name in ["selected_copies", "joined_literals"] do
     let graph ← IO.ofExcept (lowerKeys source name)
     let compiled ← IO.ofExcept (Optimizer.run graph name)

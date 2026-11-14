@@ -1,7 +1,10 @@
 proc wire_read in data:bytes index:word out?:word ok = out err =
-  locals offset:word
+  locals offset:word loaded:word
   set offset index
-  bytes.read out data offset u32le ?
+  bytes.read loaded data offset u32le ?
+  set out loaded
+  jump done
+done:
   return ok
 end
 

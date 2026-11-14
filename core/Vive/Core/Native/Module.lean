@@ -9,7 +9,7 @@ namespace Vive.Core.Native
 
 /-- The checked program, worker ABI and runtime requirements of one C translation unit. -/
 structure Module where
-  effects : Loops.EffectPlan
+  effects : EffectPlan
   graph : Checked
   layout : Layout
   frames : Frames

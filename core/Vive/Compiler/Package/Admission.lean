@@ -12,7 +12,7 @@ structure Member where
   withoutRefusal : Bool
   body : Option Body
   abi : LinkedWorker
-  effects : Option Loops.CallSummary
+  effects : Option CallSummary
   retained : List Nat
   requirements : List Requirements.Use
   calls : List String
@@ -133,7 +133,7 @@ private def describeMember (p : Checked) (dependencies : List Unit) :
     Result (Proc → CheckedProc → Bool → List Requirements.Use → Member) := do
   let inputs := InputPlan.analyze p
   let known := Std.HashMap.ofList <| (dependencies.flatMap (·.members)).filterMap fun m => m.effects.map (m.signature.name,·)
-  let effects := Loops.EffectPlan.build p inputs (fun n k => (known[n]?).getD (Loops.CallSummary.unknown k))
+  let effects := EffectPlan.build p inputs (fun n k => (known[n]?).getD (CallSummary.unknown k))
   let env := environment p
   let origins := originGrants p
   let faulty ← p.callRestrictions [] false

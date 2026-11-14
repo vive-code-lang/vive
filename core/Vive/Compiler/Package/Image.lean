@@ -2,7 +2,7 @@
 import Lean.Data.Json.FromToJson
 import Vive.Source.Module
 import Vive.Core.Check
-import Vive.Core.Optimize.Loops.Effects
+import Vive.Core.Optimize.EffectSummary
 
 /-! The compiler cache stores resolved instructions and checked frame facts.
     Reconstruct SSA from the current signature table when a native consumer
@@ -126,9 +126,9 @@ deriving instance ToJson, FromJson for Source.Procedure
 deriving instance ToJson, FromJson for Source.Declaration
 deriving instance ToJson, FromJson for Source.Module
 deriving instance ToJson for Core.Admission.Inputs
-deriving instance ToJson, FromJson for Core.Loops.Footprint
-deriving instance ToJson, FromJson for Core.Loops.ExactRead
-deriving instance ToJson, FromJson for Core.Loops.CallSummary
+deriving instance ToJson, FromJson for Core.Footprint
+deriving instance ToJson, FromJson for Core.ExactRead
+deriving instance ToJson, FromJson for Core.CallSummary
 
 namespace Compiler.Package
 open Core
