@@ -477,3 +477,13 @@ joined:
   return ok
 failed: return err
 end
+
+proc reused_extent in data:bytes i:word out?:word ok = out err =
+  locals n:word
+  bytes.len n data
+  le i n ?
+  sub n n i
+  le 4 n ?
+  bytes.read out data i u32le ?
+  return ok
+end

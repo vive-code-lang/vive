@@ -75,17 +75,17 @@ inductive Visit (step : Nat → σ → Nat → σ → Prop) (initial : σ) : Nat
 /-- Local justifications for the entry, transfer, and join are sufficient to
     establish all facts used by codegen, including unreachability of a block
     marked `none`. No assumption on scheduler order or loop trip count. -/
-theorem closed_facts_on_visit [BEq α] [LawfulBEq α] {meaning : α → σ → Prop}
+theorem closed_facts_at_visit [BEq α] [LawfulBEq α] {meaning : Nat → α → σ → Prop}
     (accepted : closed entry join transfer a = true)
-    (initialOK : meaning entry initial)
-    (joinOK : ∀ {old out x}, join old out == old → meaning out x → meaning old x)
-    (edgeOK : ∀ {pc f x dst y}, meaning f x → step pc x dst y →
-      ∃ out, (dst, out) ∈ transfer pc f ∧ meaning out y)
+    (initialOK : meaning 0 entry initial)
+    (joinOK : ∀ {pc old out x}, join old out == old → meaning pc out x → meaning pc old x)
+    (edgeOK : ∀ {pc f x dst y}, meaning pc f x → step pc x dst y →
+      ∃ out, (dst, out) ∈ transfer pc f ∧ meaning dst out y)
     (visit : Visit step initial pc x) :
-    ∃ f, factAt a pc = some f ∧ meaning f x := by
+    ∃ f, factAt a pc = some f ∧ meaning pc f x := by
   have valid := Bool.and_eq_true_iff.mp accepted
   have obtainFact : ∀ {pc out x}, containsFact join (factAt a pc) out = true →
-      meaning out x → ∃ f, factAt a pc = some f ∧ meaning f x := by
+      meaning pc out x → ∃ f, factAt a pc = some f ∧ meaning pc f x := by
     intro pc out x stored correct
     cases h : factAt a pc with
     | none => simp [containsFact, h] at stored
@@ -106,6 +106,16 @@ theorem closed_facts_on_visit [BEq α] [LawfulBEq α] {meaning : α → σ → P
     have block := List.all_eq_true.mp valid.2 pc (List.mem_range.mpr bounded)
     rw [atPC] at block
     exact obtainFact (List.all_eq_true.mp block _ outgoing) fit'
+
+theorem closed_facts_on_visit [BEq α] [LawfulBEq α] {meaning : α → σ → Prop}
+    (accepted : closed entry join transfer a = true)
+    (initialOK : meaning entry initial)
+    (joinOK : ∀ {old out x}, join old out == old → meaning out x → meaning old x)
+    (edgeOK : ∀ {pc f x dst y}, meaning f x → step pc x dst y →
+      ∃ out, (dst, out) ∈ transfer pc f ∧ meaning out y)
+    (visit : Visit step initial pc x) :
+    ∃ f, factAt a pc = some f ∧ meaning f x :=
+  closed_facts_at_visit (meaning := fun _ => meaning) accepted initialOK joinOK edgeOK visit
 
 theorem facts_on_visit [BEq α] [LawfulBEq α] {meaning : α → σ → Prop}
     (accepted : forward size entry join transfer = some a)

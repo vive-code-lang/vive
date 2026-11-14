@@ -8,6 +8,8 @@ open Core Lean Analysis.Difference
 def endpoint (p : CheckedProc) : Value → String
   | .zero => "0"
   | .word i => (p.decl.slots[i]?).elim (toString i) (·.name)
+  | .version i stamp => s!"{(p.decl.slots[i]?).elim (toString i) (·.name)}@{stamp}"
+  | .result i => s!"result({i})"
   | .extent i => "extent(" ++ (p.decl.slots[i]?).elim (toString i) (·.name) ++ ")"
 
 private def relation (p : CheckedProc) (e : Gap) :=
@@ -24,42 +26,46 @@ def evidence (p : CheckedProc) (plan : GapPlan.Plan p) (q : GapPlan.Demand) : Li
     let mut incoming := Array.replicate graph.size []
     for h : src in [:graph.size] do
       for (dst,t) in graph[src] do incoming := incoming.modify dst ((src,t) :: ·)
+    let low := GapPlan.atNames (cert.basis.atPC q.pc) q.low
+    let high := GapPlan.atNames (cert.basis.atPC q.pc) q.high
     let atUse := cert.table[q.pc]?.join.getD {}
     let incomingBounds := incoming[q.pc]!.filterMap fun (src,t) => do
       let before ← cert.table[src]?.join
-      return Json.mkObj [("from",toJson src),("gap",toJson ((t.apply before).bound q.low q.high))]
+      return Json.mkObj [("from",toJson src),("gap",toJson ((t.apply before).bound low high))]
     groups := groups.push (Json.mkObj [("words",toJson cert.basis.words.size),
-      ("extents",toJson cert.basis.extents.size),("gap",toJson (atUse.bound q.low q.high)),
+      ("extents",toJson cert.basis.extents.size),("gap",toJson (atUse.bound low high)),
       ("incoming",toJson incomingBounds)])
-    let intermediate := atUse.gaps.filter fun e => e.high == q.high
+    let intermediate := atUse.gaps.filter fun e => e.high == high
     let supporting := intermediate ++ atUse.gaps.filter fun e =>
-      e.low == q.low && intermediate.any (fun next => next.low == e.high)
-    for goal in (⟨q.low,q.high,q.width⟩ :: supporting).eraseDups do
-      let fit := fun (f : Facts) => (f.bound goal.low goal.high).any (goal.width ≤ ·)
-      let mut pending := [q.pc]
-      let mut visited : Std.HashSet Nat := {}
+      e.low == low && intermediate.any (fun next => next.low == e.high)
+    for goal in (⟨low,high,q.width⟩ :: supporting).eraseDups do
+      let fit := fun (g : Gap) (f : Facts) => (f.bound g.low g.high).any (g.width ≤ ·)
+      let mut pending := [(q.pc,goal.low,goal.high)]
+      let mut visited : Std.HashSet (Nat × Value × Value) := {}
       while !pending.isEmpty do
-        let pc :: rest := pending | break
+        let item@(pc,lo,hi) :: rest := pending | break
         pending := rest
-        if visited.contains pc then continue
-        visited := visited.insert pc
+        if visited.contains item then continue
+        visited := visited.insert item
+        let current := {goal with low := lo, high := hi}
         let joined := cert.table[pc]?.join
         for (src,t) in incoming[pc]! do
           let some before := cert.table[src]?.join | continue
           let after := t.apply before
+          let previous := {goal with low := t.source lo, high := t.source hi}
           let edge := match p.code[src]! with
             | .step _ yes no => if yes == no then "shared" else if yes == pc then "success" else "refusal"
             | _ => "jump"
-          let change := if fit before != fit after then
-              some (if fit after then "established" else "invalidated")
-            else if fit after && !(joined.any fit) then some "weakened at join"
+          let change := if fit previous before != fit current after then
+              some (if fit current after then "established" else "invalidated")
+            else if fit current after && !(joined.any (fit current)) then some "weakened at join"
             else none
           if let some kind := change then
             let line := p.decl.body[src]!
             result := result.push (Json.mkObj [("pc",toJson src),("next",toJson pc),("edge",toJson edge),
-              ("effect",toJson kind),("relation",toJson (relation p goal)),("location",toJson line.location),
+              ("effect",toJson kind),("relation",toJson (relation p current)),("location",toJson line.location),
               ("source",toJson (String.intercalate " " line.words))])
-          else pending := src :: pending
+          else pending := (src,previous.low,previous.high) :: pending
   return (result.toList.eraseDups,groups.toList)
 
 /-- Inspection only. Walk backwards while the selected bound already held;

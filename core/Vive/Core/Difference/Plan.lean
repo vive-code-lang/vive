@@ -3,7 +3,7 @@ import Vive.Analysis.Difference
 import Vive.Analysis.Flow
 import Vive.Core.WrittenSlots
 import Vive.Core.Optimize.IndexedAccess
-import Vive.Core.SSA.Dependencies
+import Vive.Core.Difference.Coordinates
 
 namespace Vive.Core.GapPlan
 open Vive.Analysis.Difference
@@ -27,6 +27,7 @@ def access (pc : Nat) (ins : Instr) : Option Demand := do
 structure Slice where
   words : Std.HashSet Nat
   extents : Std.HashSet Nat
+  names : Array Names := #[]
 
 private structure Projection extends Slice where
   complete : Bool
@@ -45,52 +46,62 @@ private def slice (p : CheckedProc) (uses : Array Demand) : Option Projection :=
         words := words.insert i
         if let some root := SSA.dependencyAt p.graph u.pc i then roots := root :: roots
       | .extent i => extents := extents.insert i
-      | .zero => pure ()
+      | _ => pure ()
     unless u.high matches .extent _ do scalarGoal := true
   unless scalarGoal || p.graph.sites.any (fun site => match site.instruction with
       | .step (.len _ b) .. | .step (.openWindow b ..) .. => extents.contains b.home
       | _ => false) do return none
   let dependencies := SSA.Dependencies.build p.graph extents
   let (tracked,complete) := dependencies.slice roots words (Analysis.factLimit - extents.size)
-  return some ⟨⟨tracked,extents⟩,complete⟩
+  return some ⟨⟨tracked,extents,coordinates p.graph tracked⟩,complete⟩
 
 def Slice.tracks (s : Slice) : Value → Bool
   | .zero => true | .word i => s.words.contains i | .extent i => s.extents.contains i
+  | _ => false
 
-def operation (ok : Bool) : Op → Action
-  | .len d v => if d != v then .establish (.word d) (.extent v) 0 else .keep
+private def Slice.tracksOperand (s : Slice) : Value → Bool
+  | .result i | .version i _ => s.words.contains i
+  | v => s.tracks v
+
+def operation (names : Names) (ok : Bool) : Op → Action
+  | .len d v => if d != v then .establish (.result d) (.extent v) 0 else .keep
   | .openWindow d _ _ (.lit n) => if ok then .establish .zero (.extent d) n.toNat else .keep
-  | .openWindow d _ _ (.reg n) => if ok && d != n then .establish (.word n) (.extent d) 0 else .keep
-  | .set d (.lit k) => if k == 0 then .establish (.word d) .zero 0 else .keep
-  | .set d (.reg src) => if d != src then .copy d src else .keep
-  | .bin .sub d (.reg src) (.lit k) => .retreat d src k.toNat
-  | .bin .sub d (.reg hi) (.reg lo) => if d != lo && d != hi then .subtract d lo hi else .keep
-  | .bin .add d (.reg src) (.lit k) | .bin .add d (.lit k) (.reg src) => .advance d src k.toNat
-  | .cmp c (.reg a) (.reg b) => .compare a b (c.edge ok)
-  | .cmp c (.reg a) (.lit k) => .establish .zero (.word a) ((c.edge ok).lowerBound k.toNat)
-  | .cmp c (.lit k) (.reg a) => .establish .zero (.word a) ((c.edge ok).flip.lowerBound k.toNat)
+  | .openWindow d _ _ (.reg n) => if ok then .establish (key names n) (.extent d) 0 else .keep
+  | .set d (.lit k) => if k == 0 then .establish (.result d) .zero 0 else .keep
+  | .set d (.reg src) => .copy (.result d) (key names src)
+  | .bin .sub d (.reg src) (.lit k) => .retreat (.result d) (key names src) k.toNat
+  | .bin .sub d (.reg hi) (.reg lo) => .subtract (.result d) (key names lo) (key names hi)
+  | .bin .add d (.reg src) (.lit k) | .bin .add d (.lit k) (.reg src) =>
+    .advance (.result d) (key names src) k.toNat
+  | .cmp c (.reg a) (.reg b) => .compare (key names a) (key names b) (c.edge ok)
+  | .cmp c (.reg a) (.lit k) => .establish .zero (key names a) ((c.edge ok).lowerBound k.toNat)
+  | .cmp c (.lit k) (.reg a) => .establish .zero (key names a) ((c.edge ok).flip.lowerBound k.toNat)
   | _ => .keep
 
-/-- Project both reads and writes once. An unrelated frame write becomes
-    an identity transfer in the worklist and its closure check. -/
-def Slice.transfer (s : Slice) (op : Op) (ok : Bool) : Transfer :=
-  let writes := (Range.writtenSlots ok op).map fun xs =>
-    xs.filter fun i => s.words.contains i || s.extents.contains i
-  let a := operation ok op
-  ⟨writes,if a.operands.all s.tracks then a else .keep⟩
+def Slice.atPC (s : Slice) (pc : Nat) : Names := s.names[pc]?.getD {}
 
-def Slice.exits (s : Slice) (op : Op) (yes no : Nat) :=
-  let good := s.transfer op true
-  let bad := s.transfer op false
-  if yes == no && good == bad then [(yes,good)] else [(yes,good),(no,bad)]
+def Slice.transfer (s : Slice) (pc dst : Nat) (op : Op) (ok : Bool) : EdgeTransfer :=
+  let writes := Range.writtenSlots ok op
+  let before := s.atPC pc
+  let action := operation before ok op
+  ⟨⟨writes.map (·.flatMap fun i => [.result i,.extent i]),
+    if action.operands.all s.tracksOperand then action else .keep⟩,writes,before,s.atPC dst⟩
 
-def Slice.project (s : Slice) (p : CheckedProc) := p.code.map fun ins =>
+def Slice.exits (s : Slice) (pc : Nat) (op : Op) (yes no : Nat) :=
+  let good := s.transfer pc yes op true
+  let bad := s.transfer pc no op false
+  if yes == no && good.effect == bad.effect && good.writes == bad.writes then [(yes,good)] else [(yes,good),(no,bad)]
+
+def Slice.jump (s : Slice) (pc dst : Nat) : EdgeTransfer :=
+  ⟨⟨some [],.keep⟩,some [],s.atPC pc,s.atPC dst⟩
+
+def Slice.project (s : Slice) (p : CheckedProc) := p.code.mapIdx fun pc ins =>
   match ins with
-  | .jump dst => [(dst, (⟨some [],.keep⟩ : Transfer))]
-  | .step op yes no => s.exits op yes no
+  | .jump dst => [(dst,s.jump pc dst)]
+  | .step op yes no => s.exits pc op yes no
   | _ => []
 
-def propagate (graph : Array (List (Nat × Transfer))) (pc : Nat) (input : Facts) :=
+def propagate (graph : Array (List (Nat × EdgeTransfer))) (pc : Nat) (input : Facts) :=
   (graph[pc]?.getD []).map fun (dst,t) => (dst,t.apply input)
 
 structure Certificate (p : CheckedProc) where
@@ -105,7 +116,7 @@ structure Plan (p : CheckedProc) where
 
 def Plan.proveGap (plan : Plan p) (pc : Nat) (high low : Value) (width : Nat) : Bool :=
   plan.certificates.any fun c => c.basis.tracks low && c.basis.tracks high &&
-    c.table[pc]?.join.any (fun f => (f.bound low high).any (width ≤ ·))
+    c.table[pc]?.join.any (fun f => (f.bound (atNames (c.basis.atPC pc) low) (atNames (c.basis.atPC pc) high)).any (width ≤ ·))
 
 def Plan.proves (plan : Plan p) (q : Demand) := plan.proveGap q.pc q.high q.low q.width
 

@@ -5,12 +5,11 @@ namespace Vive.Analysis.Difference
 
 /-- Scalar words and descriptor extents have separate identities. -/
 inductive Value where
-  | zero | word (slot : Nat) | extent (slot : Nat)
+  | zero | word (slot : Nat) | version (home stamp : Nat) | result (home : Nat) | extent (slot : Nat)
   deriving DecidableEq, Hashable, Inhabited, Repr
 
-def Value.untouched (writes : Option (List Nat)) : Value → Bool
-  | .zero => true
-  | .word i | .extent i => writes.any (!·.contains i)
+def Value.untouched (writes : Option (List Value)) (v : Value) :=
+  v == .zero || writes.any (!·.contains v)
 
 structure Gap where
   low : Value
@@ -58,7 +57,7 @@ def widen (widths : List Nat) (old incoming : Facts) : Facts :=
       {e with width := widths.foldl (fun n w => if w ≤ e.width then max n w else n) 0}
     else e}
 
-def Facts.kill (f : Facts) (writes : Option (List Nat)) : Facts :=
+def Facts.kill (f : Facts) (writes : Option (List Value)) : Facts :=
   if writes == some [] then f else
     ⟨f.gaps.filter fun e => e.low.untouched writes && e.high.untouched writes,
      f.definitions.filter fun d => d.result.untouched writes && d.low.untouched writes && d.high.untouched writes⟩
@@ -93,24 +92,30 @@ def Facts.order (f : Facts) (a b : Value) (rel : Core.IR.WordRelation) : Facts :
   | .different => if (f.bound a b).isSome then f.add ⟨a,b,1⟩ else f
   | _ => f
 
+/-- Parallel copy at a control-flow edge. A reused destination loses its previous
+    dynamic definition. Apply all substitutions to the same incoming facts. -/
+def Facts.rename (f : Facts) (name : Value → Option Value) : Facts :=
+  ⟨f.gaps.filterMap fun e => do return ⟨← name e.low, ← name e.high, e.width⟩,
+   f.definitions.filterMap fun e => do return ⟨← name e.result, ← name e.low, ← name e.high⟩⟩
+
 inductive Action where
   | keep
   | establish (low high : Value) (width : Nat)
-  | copy (dst src : Nat)
-  | subtract (dst low high : Nat)
-  | retreat (dst src amount : Nat)
-  | advance (dst src amount : Nat)
-  | compare (a b : Nat) (relation : Core.IR.WordRelation)
+  | copy (dst src : Value)
+  | subtract (dst low high : Value)
+  | retreat (dst src : Value) (amount : Nat)
+  | advance (dst src : Value) (amount : Nat)
+  | compare (a b : Value) (relation : Core.IR.WordRelation)
   deriving DecidableEq, Inhabited
 
 def Action.operands : Action → List Value
   | .keep => []
   | .establish a b _ => [a,b]
-  | .copy d s | .retreat d s _ | .advance d s _ | .compare d s _ => [.word d,.word s]
-  | .subtract d a b => [.word d,.word a,.word b]
+  | .copy d s | .retreat d s _ | .advance d s _ | .compare d s _ => [d,s]
+  | .subtract d a b => [d,a,b]
 
 structure Transfer where
-  writes : Option (List Nat)
+  writes : Option (List Value)
   action : Action
   deriving DecidableEq
 
@@ -121,23 +126,23 @@ def Transfer.apply (t : Transfer) (input : Facts) : Facts :=
   | .establish low high k => (f.add ⟨low,high,k⟩).resolve
   | .copy d s =>
     let defs := input.definitions.filterMap fun x =>
-      if x.result == .word s && x.low.untouched t.writes && x.high.untouched t.writes
-      then some {x with result := .word d} else none
-    {(f.add ⟨.word d,.word s,0⟩) with definitions := defs ++ f.definitions}
+      if x.result == s && x.low.untouched t.writes && x.high.untouched t.writes
+      then some {x with result := d} else none
+    {(f.add ⟨d,s,0⟩) with definitions := defs ++ f.definitions}
   | .subtract d a b =>
-    if (input.bound (.word a) (.word b)).isSome then
-      {f with definitions := ⟨.word d,.word a,.word b⟩ :: f.definitions}
+    if (input.bound a b).isSome then
+      {f with definitions := ⟨d,a,b⟩ :: f.definitions}
     else f
   | .retreat d s n =>
-    if !(input.bound .zero (.word s)).any (n ≤ ·) then f else
-      let shifted := if d == s then f else f.add ⟨.word d,.word s,n⟩
+    if !(input.bound .zero s).any (n ≤ ·) then f else
+      let shifted := if d == s then f else f.add ⟨d,s,n⟩
       input.gaps.foldl (fun acc e =>
-        if e.low == .word s && e.high.untouched t.writes
-        then acc.add ⟨.word d,e.high,e.width+n⟩ else acc) shifted
+        if e.low == s && e.high.untouched t.writes
+        then acc.add ⟨d,e.high,e.width+n⟩ else acc) shifted
   | .advance d s n =>
     input.gaps.foldl (fun acc e =>
-      if e.low == .word s && n ≤ e.width && e.high.untouched t.writes
-      then acc.add ⟨.word d,e.high,e.width-n⟩ else acc) f
-  | .compare a b rel => ((f.order (.word a) (.word b) rel).order (.word b) (.word a) rel.flip).resolve
+      if e.low == s && n ≤ e.width && e.high.untouched t.writes
+      then acc.add ⟨d,e.high,e.width-n⟩ else acc) f
+  | .compare a b rel => ((f.order a b rel).order b a rel.flip).resolve
 
 end Vive.Analysis.Difference
