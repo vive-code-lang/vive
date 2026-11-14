@@ -183,8 +183,34 @@ private theorem orderedWindows_sound {p : WindowPrefix} {xs : List WindowActual}
               omega
             · simpa [WindowPrefix.push,Std.HashMap.getD_insert,same,Ne.symm same] using after
 
+private theorem compatible_symmetric {a b : WindowActual} (h : a.compatible b = true) :
+    b.compatible a = true := by
+  cases aw : a.window <;> cases bw : b.window <;>
+    simp only [WindowActual.compatible,aw,bw,windowsApart,Bool.or_eq_true,Bool.and_eq_true,
+      bne_iff_ne,beq_iff_eq,decide_eq_true_eq] at *
+    <;> grind
+
+private def orderedByStart (xs : List WindowActual) :=
+  xs.mergeSort fun a b => (literalStart a).getD 0 ≤ (literalStart b).getD 0
+
+private def windowPairs (xs : List WindowActual) : Bool :=
+  if xs.all (fun a => (literalEnd a).isSome) then
+    orderedWindows {} xs || orderedWindows {} (orderedByStart xs) || compatibleWindows {} xs
+  else compatibleWindows {} xs
+
+private theorem windowPairs_sound {xs : List WindowActual} (ok : windowPairs xs = true) :
+    xs.Pairwise (fun a b => a.compatible b = true) := by
+  unfold windowPairs at ok
+  split at ok
+  · rcases Bool.or_eq_true_iff.mp ok with sweeps | byHome
+    · rcases Bool.or_eq_true_iff.mp sweeps with ordered | sorted
+      · exact (orderedWindows_sound ordered).1
+      · exact (List.mergeSort_perm xs _).pairwise (orderedWindows_sound sorted).1 (fun hit => compatible_symmetric hit)
+    · exact (compatibleWindows_sound byHome).1
+  · exact (compatibleWindows_sound ok).1
+
 def checkWindowArgs (d : Proc) (args : List WindowActual) : Result Unit := do
-  unless orderedWindows {} args || compatibleWindows {} args do throw (duplicateMessage d args)
+  unless windowPairs args do throw (duplicateMessage d args)
   args.forM fun a => checkCallType d a.slot a.formal
 
 /-- A position that enters or leaves the call belongs to this exact descriptor. -/
@@ -208,10 +234,8 @@ theorem checked_position_unprojected {d : Proc} {ws : List CallWindow} {j : Nat}
 
 theorem checkWindowArgs_pairs {d : Proc} {args : List WindowActual}
     (ok : checkWindowArgs d args = .ok ()) : args.Pairwise (fun a b => a.compatible b = true) := by
-  by_cases h : orderedWindows {} args || compatibleWindows {} args
-  · rcases Bool.or_eq_true_iff.mp h with ordered | grouped
-    · exact (orderedWindows_sound ordered).1
-    · exact (compatibleWindows_sound grouped).1
+  by_cases h : windowPairs args
+  · exact windowPairs_sound h
   · simp [checkWindowArgs,h,bind,Except.bind] at ok
 
 /-- An owning or reference actual stays unique even in a windowed call. -/
