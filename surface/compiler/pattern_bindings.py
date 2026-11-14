@@ -10,7 +10,9 @@ def nodes(value):
         item = pending.pop()
         if isinstance(item, Node):
             yield item
-            pending.extend((item.value, item.children))
+            if item.value is not None:
+                pending.append(item.value)
+            pending.extend(reversed(item.children))
         elif isinstance(item, list):
             pending.extend(reversed(item))
 

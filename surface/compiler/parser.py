@@ -1,31 +1,37 @@
 """Parse Surface source into declarations and located syntax nodes."""
 import re
 
-from .model import (CoreTarget, Diagnostic, Forwarding, Function, HostType, MAX_NUMERIC, Node,
+from .model import (CoreTarget, Forwarding, Function, HostType, MAX_NUMERIC, Node,
                     RecordType, ResultType, SumType, Token, fail)
 
 
-def lex(source):
+# Trivia is the only matched text that can contain a newline.
+TOKEN = re.compile(r'(\s+|//[^\n]*|/\*[\s\S]*?\*/)|0x[0-9a-fA-F](?:_?[0-9a-fA-F])*|[0-9](?:_?[0-9])*|[A-Za-z_][A-Za-z_0-9]*|:=|->|=>|\.\.|==|!=|<<|>>|<=|>=|&&|\|\||[{}();,:.+*<>=!?/%&|^\[\]-]')
+
+
+def lex(source, source_name=None):
     if len(source.encode()) > 65536:
-        fail('S_LIMIT', 'source exceeds the 64 KiB development budget', Token('', 1, 1))
-    pattern = re.compile(r'\s+|//[^\n]*|/\*[\s\S]*?\*/|0x[0-9a-fA-F](?:_?[0-9a-fA-F])*|[0-9](?:_?[0-9])*|[A-Za-z_][A-Za-z_0-9]*|:=|->|=>|\.\.|==|!=|<<|>>|<=|>=|&&|\|\||[{}();,:.+*<>=!?/%&|^\[\]-]')
+        fail('S_LIMIT', 'source exceeds the 64 KiB development budget', Token('', 1, 1, source_name))
     tokens, offset, line, column = [], 0, 1, 1
-    while offset < len(source):
-        match = pattern.match(source, offset)
-        if not match:
-            fail('S_SYNTAX', 'unexpected character or unsupported literal', Token(source[offset], line, column))
+    for match in TOKEN.finditer(source):
+        if match.start() != offset:
+            break
         text = match[0]
-        if not text.isspace() and not text.startswith(('//', '/*')):
-            tokens.append(Token(text, line, column))
-        if '\n' in text:
-            line += text.count('\n')
-            column = len(text.rsplit('\n', 1)[1]) + 1
-        else:
-            column += len(text)
         offset = match.end()
-        if len(tokens) > 8192:
-            fail('S_LIMIT', 'token budget exceeded', tokens[-1])
-    tokens.append(Token('<eof>', line, column))
+        if match.lastindex:
+            newline = text.rfind('\n')
+            if newline >= 0:
+                line += text.count('\n')
+                column = len(text) - newline
+                continue
+        else:
+            tokens.append(Token(text, line, column, source_name))
+            if len(tokens) > 8192:
+                fail('S_LIMIT', 'token budget exceeded', tokens[-1])
+        column += len(text)
+    if offset != len(source):
+        fail('S_SYNTAX', 'unexpected character or unsupported literal', Token(source[offset], line, column, source_name))
+    tokens.append(Token('<eof>', line, column, source_name))
     return tokens
 
 
@@ -40,13 +46,7 @@ PRECEDENCE = {'||': 1, '&&': 2, '==': 3, '!=': 3, '<': 4, '<=': 4,
 class Parser:
     def __init__(self, source, *, allow_imports=False, source_name=None, experimental_nested=False,
                  experimental_lexical=False, experimental_byte_views=False):
-        try:
-            self.tokens = lex(source)
-        except Diagnostic as error:
-            error.token.source = source_name
-            raise
-        for token in self.tokens:
-            token.source = source_name
+        self.tokens = lex(source, source_name)
         self.pos, self.depth = 0, 0
         self.allow_imports = allow_imports
         self.experimental_nested = experimental_nested
