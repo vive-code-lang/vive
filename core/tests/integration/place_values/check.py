@@ -40,6 +40,10 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         projected = native(root, 'projected', U)
+        discarded = native(root, 'projected_discard', U, U)
+        for enabled, expected in [(1, 43), (0, 91)]:
+            dest = U(91)
+            assert discarded(42, enabled, c.byref(dest)) == bool(enabled) and dest.value == expected
         held = native(root, 'held', U, U)
         whole = native(root, 'whole_then_field', U)
         borrowed = native(root, 'read_held_field', U)

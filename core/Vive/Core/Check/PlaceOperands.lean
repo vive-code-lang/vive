@@ -19,12 +19,12 @@ structure Plan where
   products : List Product := []
   deriving Inhabited
 
-private structure Builder where
+structure Builder where
   slots : Array Slot
   plan : Plan := {}
   before : Array Line := #[]
 
-private def Builder.index (b : Builder) (name : String) : Result Nat :=
+def Builder.index (b : Builder) (name : String) : Result Nat :=
   (b.slots.findIdx? (·.name == name)).elim (.error s!"unknown slot '{name}'") .ok
 
 private def Builder.expose (b : Builder) (records : List Record) (d : Proc) (root : Nat) :
@@ -52,7 +52,7 @@ private def Builder.place (b : Builder) (rs : List Record) (d : Proc) (root : Na
     let (state,children) ← state.expose rs d parent
     return (state,children[i]!)
 
-private def actual (records : List Record) (d : Proc) (site : Line) (b : Builder)
+def actual (records : List Record) (d : Proc) (site : Line) (b : Builder)
     (token : String) (formal : Option Slot) (byValue : Bool) : Result (Builder × String) := do
   let some (name,fields) := FieldProjection.path? token | return (b,token)
   let some base := b.slots.find? (·.name == name) | return (b,token)
@@ -80,60 +80,27 @@ private def actual (records : List Record) (d : Proc) (site : Line) (b : Builder
   let op := {site with words := ["read place",temp,name] ++ fields}
   return ({b with slots := b.slots.push slot, before := b.before.push op},temp)
 
-def prepare (records : List Record) (scope : ProcedureScope) (d : Proc) (matchResults : Std.HashSet String) : Result (Proc × Plan) := do
-  let relevant := fun (l : Line) => match l.words with
-    | "read place" :: _ | "borrow place" :: _ | "end loans" :: _ => false
-    | _ :: args => args.any fun a => (FieldProjection.path? a).any fun (root,_) =>
-        FieldProjection.recordReceiver d root && !d.slots.any (·.name == a)
-    | [] => false
-  if !d.body.any relevant then return (d,{})
-  let mut b : Builder := ⟨(ValueInputs.bodyScope d).slots.toArray,{},#[]⟩
-  let mut starts := #[]
-  let mut lines := #[]
-  for line in d.body do
-    starts := starts.push lines.size
-    if !relevant line then
-      lines := lines.push line
-      continue
-    let (next,words) ← problemAt line.location do
-      match line.words with
-      | "call" :: callee :: rest =>
-        let name := (← nameArg callee).1
-        let target ← scope.resolve d.origin name
-        let (head,tail) := rest.span fun a => a != "else" && a != "->" && a != "?"
-        let call := Vive.Source.Call.parse head
-        let tokens ← call.bind name (ValueInputs.bindings d) target.args.length
-        let mut state := {b with before := #[]}
-        let mut args := #[]
-        for (s,f) in tokens.zip target.args do
-          let (next,token) ← actual records d line state s (some f) (target.valueInputs.contains f.name)
-          state := next
-          args := args.push token
-        for name in tokens do
-          if matchResults.contains name then
-            let index ← state.index name
-            let rename := fun n => (tokens.zip args.toList).lookup n |>.getD n
-            let slot := state.slots[index]!
-            let result := {slot with loanFrom := slot.loanFrom.map rename, secondView := slot.secondView.map rename
-                                     otherOrigins := slot.otherOrigins.map rename}
-            state := {state with slots := state.slots.set! index result}
-        return (state,["call",callee] ++ args.toList ++ call.grants ++ tail)
-      | [op,dst,arg] => do
-        if ["ref.local","set","dup"].contains op && !(FieldProjection.candidate dst) then
-          if let some (root,fields) := FieldProjection.path? arg then
-            return ({b with before := #[]},[if op == "ref.local" then "borrow place" else "read place",dst,root] ++ fields)
-        let (state,out) ← actual records d line {b with before := #[]} dst none false
-        let (state,input) ← actual records d line state arg none (op == "set" || op == "dup")
-        return (state,[op,out,input])
-      | cmd :: args =>
-        let (state,args) ← args.zipIdx.foldlM (init := ({b with before := #[]},[])) fun (state,names) (tok,pos) => do
-          let snapshot := (cmd == "set" || cmd == "dup") && pos == 1
-          let (state,n) ← actual records d line state tok none snapshot
-          return (state,n :: names)
-        return (state,cmd :: args.reverse)
-      | [] => return (b,[])
-    b := next
-    lines := (lines ++ b.before).push {line with words}
+def relevant (d : Proc) (line : Line) : Bool := match line.words with
+  | "read place" :: _ | "borrow place" :: _ | "end loans" :: _ => false
+  | _ :: args => args.any fun a => (FieldProjection.path? a).any fun (root,_) =>
+      FieldProjection.recordReceiver d root && !d.slots.any (·.name == a)
+  | [] => false
+
+def operation (records : List Record) (d : Proc) (line : Line) (b : Builder) : Result (Builder × Line) := do
+  unless relevant d line do return (b,line)
+  if let [op,dst,arg] := line.words then
+    if ["ref.local","set","dup"].contains op && !FieldProjection.candidate dst then
+      if let some (root,fields) := FieldProjection.path? arg then
+        let read := if op == "ref.local" then "borrow place" else "read place"
+        return (b,{line with words := [read,dst,root] ++ fields})
+  let cmd :: args := line.words | return (b,line)
+  let (b,names) ← args.zipIdx.foldlM (init := (b,[])) fun (state,names) (tok,pos) => do
+    let snapshot := (cmd == "set" || cmd == "dup") && pos == 1
+    let (state,n) ← actual records d line state tok none snapshot
+    return (state,n :: names)
+  return (b,{line with words := cmd :: names.reverse})
+
+def finish (d : Proc) (b : Builder) (matchResults : Std.HashSet String) (lines : Array Line) : Proc := Id.run do
   let normalized := if b.plan.products.isEmpty then lines else lines.map fun l => Id.run do
     let op :: name :: root :: fields := l.words | return l
     unless op == "read place" || op == "borrow place" do return l
@@ -148,9 +115,7 @@ def prepare (records : List Record) (scope : ProcedureScope) (d : Proc) (matchRe
   let locals := if matchResults.isEmpty then d.locals else d.locals.zipIdx.map fun (s,i) =>
     if matchResults.contains s.name then b.slots[d.args.length+i]! else s
   let extra := b.slots.extract d.slots.length b.slots.size
-  return ({d with
-    locals := locals ++ extra.toList, body := normalized
-    labels := d.labels.map fun (label,pc) => (label,starts[pc]!)},b.plan)
+  return {d with locals := locals ++ extra.toList, body := normalized}
 
 private structure Transfer where
   parent : Nat

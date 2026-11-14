@@ -1,5 +1,3 @@
-import Vive.Core.WordLiteral
-import Vive.Core.ByteLiterals
 import Vive.Core.FieldProjection
 import Vive.Core.SourceScope
 import Vive.Core.ScalarInputs.Forwarding
@@ -7,46 +5,6 @@ import Vive.Core.ScalarInputs.WordActual
 import Vive.Core.ValueInputs
 
 namespace Vive.Core.ScalarInputs
-
-/-- Materialize each distinct literal in an unspellable local at entry. Branches
-    to the original first line skip that prelude, and the caller's instructions
-    keep their original source locations. Checked calls cannot write this local. -/
-def expandLiterals (d : Proc) : Result Proc := do
-  let hasLiteral := d.body.any fun line => match line.words with
-    | "call" :: _ :: actuals => actuals.any fun token => token.front.isDigit || token.front == '"'
-    | _ => false
-  unless hasLiteral do return d
-  let mut values : Array UInt64 := #[]
-  let mut byteSlots : Array Slot := #[]
-  let mut body := #[]
-  for line in d.body do
-    match line.words with
-    | "call" :: callee :: rest =>
-      let (actuals, suffix) := rest.span (fun s => s != "?" && s != "->" && s != "else")
-      let mut names := #[]
-      for actual in actuals do
-        if actual.front == '"' then
-          let data ← problemAt line.location (ByteLiterals.decode actual)
-          let (name, slots) := ByteLiterals.bind byteSlots data line.location
-          byteSlots := slots
-          names := names.push name
-        else if let some value ← problemAt line.location (wordLiteral? actual) then
-          unless values.contains value do values := values.push value
-          names := names.push (literalSlot value)
-        else names := names.push actual
-      body := body.push { line with words := "call" :: callee :: (names.toList ++ suffix) }
-    | _ => body := body.push line
-  if values.isEmpty && byteSlots.isEmpty then return d
-  let slots : List Slot := values.toList.map fun value =>
-    { name := literalSlot value, ty := .word, location := some d.location }
-  if d.slots.any (fun slot => isLiteralSlot slot.name) || d.body.any (fun line => line.words.any isLiteralSlot) then
-    throw "reserved call literal name in procedure"
-  let initializers : Array Line := values.map fun value =>
-    { location := d.location, words := ["set", literalSlot value, toString value] }
-  return { d with
-    locals := d.locals ++ byteSlots.toList ++ slots
-    body := initializers ++ body
-    labels := d.labels.map fun (label, pc) => (label, pc + values.size) }
 
 /-- Callable language-level permission also covers scalars carried in an
     address ABI. A published worker owns the evidence for its formals. -/

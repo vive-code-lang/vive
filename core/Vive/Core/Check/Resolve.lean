@@ -2,6 +2,7 @@ import Vive.Std.Primitives
 import Vive.HostView.Resolve
 import Vive.Core.ByteLayout
 import Vive.Core.Aliases
+import Vive.Core.Check.Continuation
 import Vive.Core.Check.Arguments
 import Vive.Core.Check.Declarations
 import Vive.Core.FieldProjection
@@ -72,7 +73,7 @@ private def resolveStorageOp (records : List Record) (d : Proc) (words : List St
     properties.forM (fun k => k.check records elem)
   return op
 
-private def resolveOp (p : Program) (scope : ProcedureScope) (methods : MethodTable) (d : Proc) (words : List String) (callTypes : Option (List Ty)) : Result Op := do
+private def resolveOp (p : Program) (d : Proc) (words : List String) : Result Op := do
   let i := slotIndex d
   let w := wordArg d
   let dst := fun n => typedSlot d n .word
@@ -150,7 +151,6 @@ private def resolveOp (p : Program) (scope : ProcedureScope) (methods : MethodTa
     return if op == "inject" then .inject target tag fields else .caseOf target tag fields borrowed
   | "pack" :: name :: names => let r ← i name; return .pack r (← fieldsFor p d r names)
   | "unpack" :: name :: names => let r ← i name; return .unpack r (← fieldsFor p d r names)
-  | "call" :: spec :: names => resolveCall p scope methods d spec names callTypes
   | ["alloc", a, b] | ["owner.new", a, b] => return .alloc (← typedSlot d a .owner) (← w b)
   | ["grow", a, b] | ["owner.grow", a, b] => return .reserve (← typedSlot d a .owner) (← w b)
   | "owner.from" :: target :: values => return .fromWords (← typedSlot d target .owner) (← values.mapM w)
@@ -271,10 +271,12 @@ private def resolveOp (p : Program) (scope : ProcedureScope) (methods : MethodTa
     return .cmp op (← w a) (← w b)
   | _ => resolveStorageOp p.records d words
 
-def Check.resolveLine (p : Program) (scope : ProcedureScope) (methods : MethodTable) (d : Proc) (sourceSize pc : Nat) (line : Line) : Result Instr := do
+def Check.resolveLine (p : Program) (d : Proc) (sourceSize pc : Nat) (line : Line)
+    (call : Option (Op × Continuation)) : Result Instr := do
   let label := fun (s : String) =>
     (d.labels.lookup s).elim (.error s!"unknown label '{s}'") (pure : Nat → Result Nat)
   let next : Result Nat := if pc+1 < sourceSize then pure (pc+1) else throw "control falls off the end of the procedure"
+  if let some (op,edge) := call then return ← edge.resolve op label next
   match line.words with
   | ["return", "ok"] => return .ret true
   | ["return", "err"] => return .ret false
@@ -288,19 +290,7 @@ def Check.resolveLine (p : Program) (scope : ProcedureScope) (methods : MethodTa
         let ["table.lookup", index] := words | throw "expected an indexed literal lookup"
         table.check
         pure (.lookup (← typedSlot d index .word) table)
-      | none => resolveOp p scope methods d words line.resolvedCall
-    match suffix with
-    | [] =>
-      if op.mayFail then throw "a fallible operation requires a failure edge"
-      let n ← next; return .step op n n
-    | ["->", target] =>
-      if let .call .. := op then return .step op (← label target) (← label target)
-      throw "expected two continuations"
-    | ["->", yes, no] =>
-      return .step op (← label yes) (← label no)
-    | ["else", no] =>
-      if no == refusalLabel && !op.mayFail then throw "infallible operation cannot branch with '?'"
-      return .step op (← next) (← label no)
-    | _ => throw "expected '-> success failure' or 'else failure'"
+      | none => resolveOp p d words
+    (← Continuation.parse suffix).resolve op label next
 
 end Vive.Core
