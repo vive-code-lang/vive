@@ -42,12 +42,14 @@ statusesrunner/supervisor0,161imports unchanged. Verified100-member retention
 separate;106expected statusesrunner/supervisor0,161imports unchanged. Verified
 108-member retention74ab3d6b1; eager RHS/nominal traps and unsigned controls stay.
 
-#417 signed shifts pass at `540de79c5`: 14 original CLI, 28 Reference, 56 pointer
-and 56 value observations; two static refusals and admitted wrong-rounding fault
-separate. All 133 expected statuses match; runner/supervisor exit 0, 161 compiled
-imports unchanged. Nine own ELF outputs retired (196,608 allocated bytes).
-Guard released; 141-member raw retention is verified at `48f37e062`. D168/C179 specs pass;
-Core ABI/source/lock unchanged. Next: signed leaves in copyable scalar records.
+#417 signed shifts are qualified at `540de79c5` and141-member retained48f37e062.
+Current #418 signed copyable records implementation `ddb831b7a`, original12-history
+freeze `beab91a89`, independent during-production boundaries `4be2a7859`. Existing
+lowering/ABI reused;31 focused normal/-O,59 record methods and16 Core admissions
+pass. D169/C180 specs write/check0; Core source/lock unchanged. Full component
+suite runs at this stable checkpoint; separate native receiver is being prepared.
+Next publish clean receiver then guarded24Ref/48pointer/48value gate, four refusal
+controls and admitted routing mutation. No active guard yet.
 
 #411 records are qualified and299-member retained;#410/#409/#408 separately
 qualified/retained. Follow owning guides, not superseded next steps.

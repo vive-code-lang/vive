@@ -6,17 +6,26 @@ Continue autonomously on `main`; no owner pause. Read root/Surface `AGENTS.md`,
 Conventional Commits and independent full-flow checks. See
 [checkpoint history](history/README.md) for retired chronology and exact Git pins.
 
-## Active work: checked signed shifts (#417)
+## Active work: signed leaves in copyable records (#418)
 
-Qualified at `540de79c5`: 14 original CLI, 28 Reference, 56 pointer and 56 value
-observations. Two static count refusals and admitted wrong-rounding fault remain
-separate. All 133 expected command statuses match; runner/supervisor exit 0.
-All 161 compiled imports are unchanged; Core build provenance remains unknown.
-Nine own ELF outputs retired, recovering 196,608 allocated bytes. Guard released.
-Implementation `479132254`, receiver `63631638e`, freeze `d15d9f39c`.
-[Qualification](tests/numeric/signed/shifts/QUALIFICATION.json); [141-member raw retention](../docs/research/results/signed-shifts-linux.json)
-is verified. D168/C179 specs pass; Core ABI/source/lock unchanged.
-Next: signed scalar-leaf record composition, with independent cases before code.
+Implementation `ddb831b7a` reuses existing record leaf guards, snapshots and
+word-leaves-v1 transport. Twelve histories were frozen at `beab91a89` before
+production; four separate boundary forecasts at `4be2a7859` were independently
+authored during implementation before target refusal execution. The resource
+actor rejects earlier with S_LIBRARY; original S_UNSUPPORTED forecast is retained
+with explicit adoption and no claim it exercises the signed-resource fence.
+31 signed/transport methods pass normal/-O; 59 record methods and 16 actual Core
+admissions pass. Both specs D169/C180 write/check pass; Core ABI/source/lock stay.
+The full component suite is running at the stable implementation checkpoint.
+Root owns integration; RecordReceiver owns only the bounded native receiver.
+Next commit receiver, publish clean, then qualify 24 Reference/48 pointer/48 value
+observations, four refusals and an admitted routing fault. No active guard yet.
+
+#417 signed shifts passed at `540de79c5`: 14 original CLI/28 Reference/56 pointer/
+56 value observations; two static refusals and wrong-rounding fault separate.
+133 expected statuses, runner/supervisor 0, 161 imports unchanged. Nine own ELF
+retired196,608 allocated bytes. [Verified141-member retention](../docs/research/results/signed-shifts-linux.json)
+at `48f37e062`. No native theorem or performance/whole-agent claim.
 
 #416 qualified at5c16646d0:10originalCLI10/Ref20/ptr40/value40, two carrier and
 AND-to-OR fault separate;106expectedstatusesrunner/supervisor0,161imports same.
@@ -84,7 +93,7 @@ application/deployment parity. Preserve SSH among all resource profiles.
 - Core tools are `core/.lake/build/bin/{vive,nativeC,declarations}`; pinned Lake:
   `.local/spec-tools/lean-4.19.0-linux/bin/lake`. The independent proof project uses
   Lean4.35. Core is mainly Jeff's responsibility; small integration fixes are allowed.
-- D168/C179 paired specs reflect checked signed shifts; inspect current check receipts. Historical interface review lock
+- D169/C180 paired specs reflect signed copyable records; inspect current check receipts. Historical interface review lock
   `48ee9ea17` /807 paths remains; tool receipts are separate. Generate both HTML
   editions through `scripts/specs.py`, never by editing generated HTML.
 - Atlas currently serves D168 at **http://localhost:8791**. Port8787 belongs to another project:
