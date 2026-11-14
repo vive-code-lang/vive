@@ -15,6 +15,12 @@ edit roots are qualified separately in the [byte-store guide](tests/libraries/by
 General stored/escaping views and resource/host mixtures remain outside these
 byte profiles.
 
+The [native library builder](tests/build/library/README.md) exposes closed Source
+scalar/outcome and readonly byte/word entries as Linux shared libraries with
+Core-generated C headers and selected API metadata. Inputs remain runtime values;
+`build-lib` preserves the existing standalone `build` command. Provider/owning/
+host/mutable/native-record library builds remain outside this initial slice.
+
 Surface targets **at least 2x token efficiency versus equivalent direct Core authoring**, preserving guarantees and execution efficiency. The first six-task source probe misses this floor; whole-agent cost is unmeasured. Improvement must continue beyond the minimum. Routine instruction/cleanup/capture details should be inferred or lowered, with necessary boundary contracts kept explicit.
 
 The experimental [private typed-unit connector](tests/operations/retire/README.md)

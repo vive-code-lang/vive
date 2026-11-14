@@ -4,6 +4,18 @@ This is the active Surface plan consolidated from the original brief, later owne
 
 ## Current checkpoint and immediate priority
 
+[Native library bundles](tests/build/library/README.md) (#403) are implemented
+with existing Core-generated value-root headers and Source export-group gates.
+Five independent C callers pass the initial CLI smoke; full inline/shared/O2/Os,
+custom symbol and failed/stale publication gates are next at a stable revision.
+No handwritten ABI, Core changes or default transport policy is introduced.
+Core-provider/owning/host/mutable/native-record builds remain separate work.
+
+UTF8 standalone and imported std.utf8 gates (#401/#402) now pass103commands each,
+144Ref/288native plus8/16separate controls; all28ELF pergate retired. Imported
+numeric cohorts are explicitly reused. Standalone evidence is retained at8ca0cbc06;
+module retention remains pending. This actual integration needed no Core changes.
+
 Next [existing Core UTF-8 validation](tests/libraries/utf8/CONTRACT.md) (#401)
 uses the established readonly byte-provider bridge, preserving ordinary error
 prefix and continuation ordinal, including zero. Freeze1e1b1e4b9 has33 manual

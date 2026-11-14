@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.154 / contract 165.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.155 / contract 166.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 The [captured-root ordering composition](../../surface/tests/host-ordering/captured/README.md) additionally replays those
@@ -1871,6 +1871,15 @@ In the default pointer form, an entry with no vacant results returns only C `boo
 A copied word input can select `--workspace-root SYMBOL`. Its first C argument is an exclusive `vv_word_workspace *` from `vive_frame.h`. Zero-initialize it, or supply disjoint caller-owned word storage with a capacity and a null release callback. Growth uses the export’s allocator. Call `vv_word_workspace_dispose` when the caller is finished. Every invocation copies the input into private storage. A warmed workspace can satisfy the copy without a fresh heap allocation. A denied admission or failed growth preserves the workspace and result. The compiler admits this ABI when the checked procedure preserves the input owner header and has ordinary exits. The input, result and workspace storage must be disjoint.
 
 A public procedure whose first formal is a live `slots<T>` store can carry that store across C calls. Both ordinary exits must return it. Its elements must support disposal and contain no call-scoped loans, including inside records and nested stores. The remaining inputs and results use the scalar and borrowed status ABI. Zero-initialize an exclusive `vv_slot_state`, pass its address to one exported operation and call `vv_slot_state_dispose` to release its residents. A fault releases live state and disables further calls on that handle until disposal. Keep the handle and its owned storage disjoint from the input and result buffers and dispose it before unloading the generated module. This boundary admits unbanked procedures.
+
+Surface S-BUILD-002 packages this existing value-root/header interface as an
+explicit Linux `build-lib` artifact. It retains normal closed Source export
+admission, runtime input guards and readonly views; Source Err is a normal
+returned tag, distinct from the Core result's false status. C compilation checks
+the generated header and bundle publication uses a final manifest marker. This
+adds no Core source operation, ABI default or native-correctness theorem. The
+Source profile still excludes providers, owning/host/mutable/native-record
+signatures; existing pointer-result exports remain available unchanged.
 
 A typed export may select `--value-root SYMBOL` in its current source group. Its C11 return type is `struct SYMBOL_result`: `bool ok` followed by one `uint64_t` for each vacant word formal in declaration order. A member is `out_NAME` when the source name starts with an ASCII letter or underscore and continues with letters, digits or underscores; otherwise it is `outN`, using its zero-based result index. C keywords are safe after the `out_` prefix. An outputless entry has the status field alone.
 

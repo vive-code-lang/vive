@@ -1,5 +1,15 @@
 # Specification changes
 
+## Draft155, contract166 — callable native library bundles
+
+S-BUILD-002 exposes closed Source exports as native Linux library bundles using
+Core-generated value-root C headers. Runtime inputs, current guards and readonly
+views remain; the explicit artifact mode keeps existing pointer exports and
+standalone builds unchanged. Manifest-last publication refuses existing outputs
+and checks Source freshness. Providers/owners/host/mutable/native records remain
+excluded. Core HostABI/operations/defaults/review lock are unchanged; renderer/CC
+and platform ABI remain trusted, without a performance or deployment-size claim.
+
 ## Draft154, contract165 — counted readonly word spans
 
 S-ITER-003 composes existing counts and readonly Words in standalone or complete

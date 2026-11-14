@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.154 / contract 165.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.155 / contract 166.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 The [captured-root ordering composition](../tests/host-ordering/captured/README.md) additionally replays those
@@ -329,6 +329,42 @@ target's bytes and permissions unchanged; unsupported flags MUST NOT silently
 downgrade. This adds no byte-input CLI host, native ABI or Source representation.
 Smaller artifacts are a goal, not a guarantee for every input or toolchain.
 [Independent size gate](../tests/build/size/README.md)
+
+<a id="s-build-002"></a>
+**S-BUILD-002 - Callable native library bundle.** `build-lib FILE --entry NAME
+--output DIR` builds a Linux shared library for a closed Source-defined public
+entry admitted by normal export groups. Inputs are supplied at runtime;
+nonempty `--inputs` specialization rejects. Scalar/Bool and copyable outcome
+contracts and normal readonly Bytes/Words retain their existing checks. Core
+providers, opaque owners, host roots, mutable views and native record signatures
+receive no grant. Existing standalone `build`, `run` and callable emissions keep
+their meanings and default transports.
+
+The command MUST use Core's existing checked `export-many --value-root` path and
+its generated C header. The default C symbol is `vive_entry`; `--export-name`
+selects another valid symbol. `--calls inline|shared` selects existing Source
+lowering, and `--opt 0|2|s` selects C optimization. This selects an artifact ABI,
+not a new Source object model or per-type passing annotation. Callers MUST use
+the generated header. The result's `ok` flag distinguishes normal Source returns
+from trap; an ordinary Source Err remains a normal tagged return. Result payloads
+are meaningful only when `ok` is true.
+
+The new destination contains `libvive.so`, the generated header, selected
+`api.json`, applicable Vive license/notices and `manifest.json`. The manifest
+records the Source revision/fingerprint, symbol, strategy and artifact byte
+identities; it is published last with no replacement. Readers MUST treat a
+missing manifest as incomplete. The destination's parent MUST exist. Every
+existing destination, including an empty directory or symlink, rejects without
+mutation. Compilation, linking or stale-Source failure MUST NOT publish a
+completed bundle. Source graph freshness is rechecked before publication;
+cleanup retires only the producer's owned files. No whole-directory atomicity,
+concurrent-writer exclusion or crash-durability guarantee is introduced.
+
+Generated C MUST compile against its generated header; Linux linking MUST reject
+unresolved required providers. The [frozen C consumers](../tests/build/library/CONTRACT.md)
+define independent runtime outcomes and publication controls. Native rendering,
+C compilation and platform ABI remain trusted boundaries. No fresh Core build,
+portable deployment-size win, runtime speedup or whole-agent token gain follows.
 
 <a id="s-numeric-004"></a>
 **S-NUMERIC-004 - Checked nonnegative shifts.** Scalar-0 admits `<<` and `>>`.

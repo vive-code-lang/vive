@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.154",
+  "edition": "0.1-draft.155",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 165,
+  "contract_revision": 166,
   "core_reviewed_commit": "48ee9ea173ce7321427f14081b182f074b37d02d",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -5969,6 +5969,17 @@
       "module_fixture": "5c83348da:modules/client.vive",
       "module_runtime": "pending; explicitly reuses33validation+6window+33Bool histories",
       "limits": "No duplicate decoder, implicit resolver/runtime, Unicode ownership/normalization, new numerical holdout, native theorem or performance/whole-agent result; executable build provenance unknown, provider sources separately pinned456c5f342."
+    },
+    "native_library_build": {
+      "rule": "S-BUILD-002",
+      "contract": "surface/tests/build/library/CONTRACT.md",
+      "cases": "surface/tests/build/library/CASES.json",
+      "freeze": "61835b376",
+      "implementation": "dd7f4d3d7",
+      "status": "CLI/publication implementation and initial five C callers pass; full matrix pending",
+      "companion_review": "Existing Core export-many --value-root and generated header; HostABI source unchanged by incoming Core refactors. Declaration projection retains exact byte roots; existing reviewed48ee9ea17/807paths remains historical. No Core source/operation/default ABI or review-lock change.",
+      "scope": "Linux closed Source scalar/outcome and normal readonly Bytes/Words; no providers/owners/host/mutable/native records. Dynamic runtime inputs; manifest-last no-overwrite publication with Source freshness.",
+      "limits": "Native renderer/CC/platform ABI trusted; fourteen manually authored calls reused across lowering/optimization controls. No new holdout/performance/deployment/whole-agent result."
     }
   }
 }

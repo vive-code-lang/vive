@@ -2,7 +2,7 @@
   "schema_version": 2,
   "layer": "Surface",
   "owner": "Shahzad team",
-  "phase": "s4-existing-core-utf8-connector",
+  "phase": "s4-callable-native-library-build",
   "implementation_status": "scalar-0-development-subset",
   "implemented_surface_features": [
     "bounded nonnegative nominal domains and Bool",
@@ -243,8 +243,8 @@
     "new_evidence_scope": "Finite standalone and callable scalar reference/native conformance; no new theorem, agent-token or deployment-win claim"
   },
   "specifications": {
-    "edition": "0.1-draft.154",
-    "contract_revision": 165,
+    "edition": "0.1-draft.155",
+    "contract_revision": 166,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
@@ -616,11 +616,11 @@
       "Broader resource/concurrency/host/native and complete deployment guarantees remain separate gates.",
       "Normal public promotion must use owned Git per-body/interface observations, preserving exact-byte association and selected Git/runtime trust; no custom normal identity algorithm."
     ],
-    "status": "Core UTF8 connector #401 frozen, runtime next;399/400 qualified and retained",
+    "status": "Native build-lib #403 implemented; fullmatrix runtime pending;401/402 UTF8 standalone/module gates pass",
     "published_checkpoint": "867033063",
     "summary": "S-ITER-003 normal readonly word counts:20 manual histories40Reference80native98commands28retired;57focused normal/-O and81units;D154/C165, no Core/ABI change",
     "next_design": "surface/PLAN.md",
-    "next": "Execute frozen readonly UTF8 provider bridge, preserve both ordinary payloads/error0 and trap nonpublication; no decoder duplication",
+    "next": "Qualify native library bundles with frozen C callers and publication/failed-compiler controls, then continue unblocked Surface features",
     "qualified_code_checkpoint": "dab143457",
     "public_inspection_signature_context": {
       "command": "./surface/vive edit inspect FILE --entry NAME --core-library PROVIDER --context",
@@ -2464,12 +2464,21 @@
       "issue": 401,
       "freeze": "1e1b1e4b9",
       "contract": "surface/tests/libraries/utf8/CONTRACT.md",
-      "status": "frozen;runtime unrun",
+      "status": "standalone and imported runtime gates passed; Source formal correction/controlsc4f6ca93c",
       "manual_whole_root": 33,
       "manual_windows": 6,
       "reused_bool_projection": 33,
       "provider": "core/std/utf8.vive:utf8_validate",
-      "provider_revision": "456c5f34233272603682a0841a7f4a7317a10857"
+      "provider_revision": "456c5f34233272603682a0841a7f4a7317a10857",
+      "standalone_revision": "04c6e6aec",
+      "module_revision": "df5f4c13a",
+      "commands_per_gate": 103,
+      "real_reference_per_gate": 144,
+      "real_native_per_gate": 288,
+      "controls_reference_per_gate": 8,
+      "controls_native_per_gate": 16,
+      "evidence": "docs/research/results/utf8-provider-linux.json",
+      "retention": "standalone8ca0cbc06;modulepending"
     },
     "latest_source_checkpoint": {
       "first_component_exit": 1,
@@ -2484,6 +2493,14 @@
       "site_check_exit": 0,
       "site_pages": 991,
       "site_links": 172987
+    },
+    "native_library_build": {
+      "issue": 403,
+      "implementation": "dd7f4d3d7",
+      "fixture_freeze": "61835b376",
+      "guide": "surface/tests/build/library/README.md",
+      "status": "initialfiveCLI/Cconsumers and5publicationnormal/-O plus81units pass;fullmatrixpending",
+      "core_dependency": "Existing Core export-many/value-root/generatedheader, no Core changes"
     }
   },
   "history": {
