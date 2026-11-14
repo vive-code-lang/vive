@@ -1,0 +1,92 @@
+{
+  "format": "bounded-signed-scalar-refusals-412-1",
+  "status": "independently-authored-prospective-refusals-before-target-refusal-execution",
+  "relationship": "Six static refusals and four CLI-only wire-input refusals, separate from the frozen20 mathematical/native histories. Scope deliberately bounded by Root; other deferred controls remain later informed work.",
+  "static_refusals": [
+    {
+      "id": "signed-multiplication-deferred",
+      "source": "module signed_mul; domain S=-10..10; pub run(x:S)->S{return x*1;}",
+      "expected_code": "S_UNSUPPORTED",
+      "reason": "Signed multiplication is outside the selected initial slice, including a seemingly harmless multiplication by1."
+    },
+    {
+      "id": "signed-division-deferred",
+      "source": "module signed_div; domain S=-10..10; pub run(x:S)->S{return x/1;}",
+      "expected_code": "S_UNSUPPORTED",
+      "reason": "Do not inherit unsigned or Python floor-division semantics for signed operands; signed division remains deferred."
+    },
+    {
+      "id": "signed-shift-deferred",
+      "source": "module signed_shift; domain S=-10..10; pub run(x:S)->S{return x>>1;}",
+      "expected_code": "S_UNSUPPORTED",
+      "reason": "Logical versus arithmetic signed right-shift semantics are not selected; reject rather than borrowing unsigned behavior."
+    },
+    {
+      "id": "out-of-signed-carrier-interval",
+      "source": "module signed_range; domain S=-9223372036854775809..0; pub run(x:S)->S{return x;}",
+      "expected_code": "S_UNSUPPORTED",
+      "reason": "A negative-bearing nominal interval may not extend below the mathematical i64 minimum."
+    },
+    {
+      "id": "uint64-maximum-is-not-signed-minus-one-literal",
+      "source": "module signed_literal; domain S=-10..10; pub run(x:S)->S{return x+18446744073709551615;}",
+      "expected_code": "S_CONSTANT",
+      "reason": "The contextual operation literal is outside signed carrier range and must reject rather than being encoded as mathematical -1. S_CONSTANT is the proposed carrier-literal diagnosis for Root's preimplementation freeze."
+    },
+    {
+      "id": "unused-signed-declaration-with-record-mix",
+      "source": "module signed_record_mix; domain S=-1..1; domain U=0..10; record Cell{value:U;} pub run(x:U)->U{return x;}",
+      "expected_code": "S_UNSUPPORTED",
+      "reason": "Whole-program signed-bearing eligibility applies even though signed S and record Cell are unused; the initial graph must remain pure scalar without records."
+    }
+  ],
+  "cli_wire_refusals": [
+    {
+      "id": "unsafe-negative-json-number",
+      "entry": "identity",
+      "input_json_text": "[-9223372036854775808]",
+      "expected": {
+        "exit": 2,
+        "code": "S_INPUT"
+      },
+      "reason": "Unsafe-magnitude semantic integers require canonical decimal strings, not JSON number tokens even if the local JSON parser can retain their digits.",
+      "native_equivalent": null
+    },
+    {
+      "id": "malformed-negative-bigint-string",
+      "entry": "identity",
+      "input_json_text": "[\"-09223372036854775808\"]",
+      "expected": {
+        "exit": 2,
+        "code": "S_INPUT"
+      },
+      "reason": "A large negative decimal string with a leading zero is not canonical.",
+      "native_equivalent": null
+    },
+    {
+      "id": "positive-two-to63-is-not-signed-input",
+      "entry": "identity",
+      "input_json_text": "[\"9223372036854775808\"]",
+      "expected": {
+        "exit": 2,
+        "code": "S_INPUT"
+      },
+      "reason": "This mathematical value exceeds the signed carrier. Passing native word9223372036854775808 to I instead means the signed minimum and is a different, valid history.",
+      "native_equivalent": null
+    },
+    {
+      "id": "negative-is-not-unsigned-semantic-input",
+      "entry": "unsigned_identity",
+      "input_json_text": "[-1]",
+      "expected": {
+        "exit": 2,
+        "code": "S_INPUT"
+      },
+      "reason": "Negative mathematical input is outside unsigned U transport. Native U64MAX instead means its positive unsigned maximum, never semantic -1.",
+      "native_equivalent": null
+    }
+  ],
+  "deferred_contract": "Signed modulo/other bitwise/left shifts and other mixed-profile fences remain excluded by the selected contract; this reduced packet does not claim a concrete actor for every deferred mechanism.",
+  "unchanged": "Do not change the frozen source.vive, CASES.json or CONTRACT.md. No additional original native histories or numerical oracles are introduced.",
+  "chronology": "Original20 histories frozen before production. This separate boundary packet was written while production work began; no target refusal run informed these forecasts."
+}
