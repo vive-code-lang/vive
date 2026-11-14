@@ -243,8 +243,8 @@
     "new_evidence_scope": "Finite standalone and callable scalar reference/native conformance; no new theorem, agent-token or deployment-win claim"
   },
   "specifications": {
-    "edition": "0.1-draft.156",
-    "contract_revision": 167,
+    "edition": "0.1-draft.157",
+    "contract_revision": 168,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
@@ -617,11 +617,11 @@
       "Broader resource/concurrency/host/native and complete deployment guarantees remain separate gates.",
       "Normal public promotion must use owned Git per-body/interface observations, preserving exact-byte association and selected Git/runtime trust; no custom normal identity algorithm."
     ],
-    "status": "Frozen provider native qualification passed; next bounded native export groups #405",
-    "published_checkpoint": "85d1edac8",
+    "status": "Native export group implementation passes development consumers and23focusednormal/-O; full frozen receiver pending",
+    "published_checkpoint": "14a110048",
     "summary": "Frozen provider builds: 13 consumers, 171 reused calls, 74 expected commands, actual child/supervisor0; separate original failure retained.",
     "next_design": "surface/PLAN.md",
-    "next": "Freeze #405 independent mixed-entry and module consumers, then implement Source-only group library mode.",
+    "next": "Execute frozen native group receiver at stable HEAD; preserve first declaration failure and all independent expected values.",
     "qualified_code_checkpoint": "85d1edac8",
     "public_inspection_signature_context": {
       "command": "./surface/vive edit inspect FILE --entry NAME --core-library PROVIDER --context",
@@ -2537,7 +2537,7 @@
       "focused_normal": 22,
       "focused_optimized": 22,
       "core_change": "none;query dependency refresh after upstreammerge observed",
-      "retention": "pending agent retention; original and corrected receipts preserved",
+      "retention": "provider-library-linux:262 verified release members, isolated restore and optimized saved reader0",
       "qualification_revision": "85d1edac8",
       "commands": 74,
       "expected_exit_histogram": {
@@ -2552,7 +2552,20 @@
       "retired_logical_bytes": 418424,
       "retired_allocated_bytes": 450560,
       "runtime": "/tmp/vive-provider-build-runtime-404-second/report.json",
-      "original_failure": "First receiver exits1: absolute import already refused by Core grammar; corrected marker only."
+      "original_failure": "First receiver exits1: absolute import already refused by Core grammar; corrected marker only.",
+      "broad_component_tests": 1924,
+      "evidence": "docs/research/results/provider-library-linux.json"
+    },
+    "native_export_group_build": {
+      "issue": 405,
+      "freeze": "8cdac0e74",
+      "module_correction": "89518cd9b",
+      "status": "implemented,22manual C assertions pass in two development bundles; full guarded receiver pending",
+      "guide": "surface/tests/build/library-group/README.md",
+      "focused_normal": 23,
+      "focused_optimized": 23,
+      "companion": "D157/C168; no Core source/ABI/trust/review-lock change",
+      "implementation": "14a110048"
     }
   },
   "history": {

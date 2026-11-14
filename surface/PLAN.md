@@ -13,9 +13,11 @@ absolute-import diagnostic failure and correction, frozen numerical outcomes,
 and separate staged-closure unit controls. D156/C167 changes no Core source/ABI.
 
 [Native library bundles](tests/build/library/README.md) (#403) retain their
-qualified single-entry behavior. Next, #405 packages existing Source-only export
+qualified single-entry behavior. #405 now packages existing Source-only export
 groups into one native library with Core-generated headers and per-entry APIs.
-Freeze independent mixed-entry/module consumers before implementation. Keep
+Its 22 frozen mixed-entry/module assertions pass two development consumers;
+23 affected methods pass normally and with optimized Python. The full frozen
+native/refusal/wrong-mapping qualification is next. Keep
 providers, owners, host/mutable carriers and native records outside this initial
 group mode; the separately qualified single-entry provider command remains.
 This is a packaging capability. The earlier matched export-group study's mixed

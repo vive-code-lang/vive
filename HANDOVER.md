@@ -6,6 +6,24 @@ Read `AGENTS.md`, `.local/LOCAL_AGENTS.md` when present, and
 tildes). Small Conventional Commits, independent answers and real full-flow
 checks remain required. Do not leave long mixed changes waiting for one dump.
 
+## Active work: native export groups (#405)
+
+The independent 22-assertion mixed-entry/module packet was frozen at `8cdac0e74`;
+`89518cd9b` corrects only the imported module declaration after an actual S_IMPORT
+refusal. Implementation `14a110048`: the explicit `build-lib --entries NAME...` mode packages one to eight
+public Source exports with per-entry Core-generated headers/APIs and one library.
+Single-entry and explicit provider builds remain available unchanged. Core source,
+operations, trust and ABI remain unchanged; group mode is Source-only.
+
+Two development bundles and unchanged independent C consumers pass all 22 calls.
+Twenty-three focused methods pass normally and under optimized Python; 81 units
+pass. The broad pre-group checkpoint passes 1,924 methods (its internal Git timeout
+diagnostic is retained). D157/C168 paired specifications generated successfully;
+full frozen native/refusal/wrong-mapping qualification is next at a clean revision.
+Root owns production/specs; Codex-NativeReceiver owns only the new receiver and
+NativeRetention owns #404 scratch/release metadata. No active runtime guard.
+Continue autonomously after the next checkpoint.
+
 ## Completed: frozen provider library builds (#404)
 
 The provider-aware `build-lib` mode stages authoritative Core and captured Source
@@ -26,7 +44,8 @@ was later than Core's actual syntax refusal; preserve it and the correction.
 
 All 26 owned native outputs were retired: 418,424 logical / 450,560 allocated
 bytes. Raw receipts: `/tmp/vive-provider-build-runtime-404-second`; immutable
-retention is in progress. D156/C167 specifications pass; Core source, ABI and
+retention has 262 verified release members, isolated restore and saved reader 0
+([summary](docs/research/results/provider-library-linux.json)). D156/C167 specifications pass; Core source, ABI and
 historical review lock remain unchanged. Core tools are captured prebuilt inputs,
 not a fresh qualified build. No native theorem, speed, size or whole-agent gain
 is claimed. Shared active Core `.lake` stays intact; no Rust outputs were made.
