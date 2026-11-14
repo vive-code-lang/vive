@@ -2,6 +2,8 @@
 
 These studies invoke the normal `nativeC` executable. Each row retains its checked source, root, exported symbol and any trusted foreign provider. The clock includes process startup, source loading, checking, optimization and C emission. Clang compiles emitted units outside that clock. The counter profiles an independent whole compiler process with Valgrind Callgrind's `Ir` event.
 
+The [compiler scaling audit](../../../results/2026-11-14-compiler-scaling/README.md) measures which stages grow with declaration depth, frame width, shared dependencies and export count.
+
 The resource-equation, label-condition and foreign-worker defaults collect every paired process clock serially, then profile independent inputs concurrently on up to four available CPUs. Issuers for a given input run in their original order. `--jobs 1` runs one profile at a time. `--full` restores the complete serial request schedule.
 
 | Study | Historical sources | Measured request |

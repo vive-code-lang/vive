@@ -2243,5 +2243,14 @@
       "inventory": "docs/artifacts/inventories/native-record-linux.json",
       "restore_format": "evidence-cache-v1"
     }
+  ],
+  "compiler-scaling-20261114": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "compiler-scaling-20261114.tar.gz",
+      "bytes": 72519,
+      "directory": "benchmarks/results/2026-11-14-compiler-scaling",
+      "source_revision": "906e94512b876a5c07895a12c3c2824ec3881d94"
+    }
   ]
 }
