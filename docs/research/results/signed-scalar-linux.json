@@ -1,0 +1,141 @@
+{
+  "schema": "signed-scalar-linux-retained/1",
+  "issue": 412,
+  "scope": "Bounded signed Source scalar intervals over existing uint64 Core transport.",
+  "artifact_conventions": "docs/artifacts/README.md",
+  "producing_revision": "fdb4f518461228f3596851b9d0bb4fe58b6c2966",
+  "command": "python3 surface/tests/numeric/signed/check.py /tmp/vive-signed-runtime-412",
+  "implementation": "202f51d84",
+  "negative_position_correction": "9f463f9d3",
+  "informed_shift_correction": "6ca2802a3",
+  "receiver": "9dd8ce3bc",
+  "fixture_pins": {
+    "original20": "4fb35371d",
+    "boundary_packet": "daa8bcbf7",
+    "chronology": "Original20 Source/cases/contract frozen before production. Six static/four CLI-wire refusal forecasts written while production began, before target refusal execution; not a preproduction boundary freeze.",
+    "frozen_fixture_comparisons": 12
+  },
+  "source_packaging": {
+    "classification": "Lossless original captures; no new target capture or qualification.",
+    "archive": "raw-sources.tar.gz",
+    "original_captured_sources": 272,
+    "source_bytes": 2047301,
+    "nested_bytes": 550652,
+    "nested_sha256": "c8adc991239b4ba29f918528c84272c6ea65a36eedfc1802ce20c36b7600b37f",
+    "saved_Git_blob_comparisons": 272,
+    "interpretation": "Original mathematical API, generated C/value headers, authored pointer contracts, callers, manifests and full report hash/stat identities retained. No .olean/cache/private or ELF payload; restored files do not reproduce original inode/device/time."
+  },
+  "runtime_receipts": {
+    "status": "passed",
+    "runner_exit_sidecar": 0,
+    "supervisor_exit_sidecar": 0,
+    "commands": 184,
+    "command_exits": {
+      "0": 166,
+      "2": 10,
+      "1": 8
+    },
+    "expected_nonzero": "Ten refusal2 statuses and eight mathematical CLI trap1 statuses; no overall runner failure."
+  },
+  "cohorts": {
+    "original": {
+      "histories": 20,
+      "mathematical_CLI": 20,
+      "physical_Reference": 40,
+      "pointer_native": 80,
+      "generated_value_native": 80
+    },
+    "static_refusals": 6,
+    "CLI_wire_only_refusals": 4,
+    "historical_scalar_Bool_assertions_reused": 6,
+    "informed_negative_byte_store_controls": 2,
+    "informed_negative_shift_controls": 2,
+    "meaning": "20 independent mathematical/physical histories; two call modes and two C optimization settings repeat those histories. Historical unsigned API and six scalar/Bool assertions are explicit reuse. Informed store/shift controls and development CLI/Core checks do not add original histories."
+  },
+  "semantic_physical_boundary": {
+    "Source": "Declared signed I/S/Small/Negative intervals retain mathematical signed values; full unsigned U remains distinct.",
+    "CLI": "Exact JSON types and canonical decimal strings distinguish mathematical negative values from positive uint64 words; unsafe negative JSON numbers and malformed bigints refuse.",
+    "physical": "Independent frozen uint64 input/output literals; sign interpretation comes from Source domain. Failed pointer calls preserve sentinel987654321; generated value-root failures expose zero payload.",
+    "conversion": "UMAX to signed and signed minus-one to unsigned trap rather than reinterpret.",
+    "bare_pointer": "Authored test-only uint64 prototypes; no generated pointer declaration header or C signed ABI claim.",
+    "value": "Actual generated uint64 value-root headers/field mapping; no C signed ABI.",
+    "products": 4,
+    "consumers": 8,
+    "selected_APIs": 15,
+    "raw_consumer_exit_correspondence": true
+  },
+  "boundaries_preserved": {
+    "static": "Six exact S_UNSUPPORTED/S_CONSTANT refusals, no Core artifact.",
+    "wire": "Four S_INPUT refusals have no native equivalent; not native numeric histories.",
+    "legacy_diagnostic": "Original full-word N02 source unchanged; signed domain now valid and declaration-only source refuses S_ENTRY. Informed diagnostic adoption retained separately.",
+    "unsigned_control": "Exact historical selected API bytes/fingerprint and eight pre-change emission hashes retained; no fresh emission or source-parity claim."
+  },
+  "development_failures": {
+    "baseline": "Two original unsigned-only Source refusals2/S_UNSUPPORTED.",
+    "source_first": "Four methods/eight textual false-positive subtests matched existing Core err-dash syntax; original log/exit1 retained.",
+    "legacy_focused": "29 methods/one legacy N02 diagnostic failure, exit1 retained.",
+    "byte_refusal_first": "One F07-negative-position refusal method fails1 because Diagnostic not raised.",
+    "first_full_component": {
+      "methods": 1961,
+      "elapsed_seconds": 316.989,
+      "exit": 1,
+      "failures": 3,
+      "meaning": "Actual negative-position admissions in byte, literal-position and word controls; distinct from textual false positives."
+    },
+    "corrected_full_component": {
+      "methods": 1962,
+      "elapsed_seconds": 305.502,
+      "exit": 0,
+      "revision": "9f463f9d3",
+      "meaning": "Subsequent informed shift guard has separate focused receipts; no claim this earlier suite ran the later shift code."
+    },
+    "informed_shift_first": "First x<<-1 admitted; first0>>-1 raised Python ValueError. Exact source/control/observed JSON retained; no lost receipt synthesized.",
+    "oracle_expected_values_rewritten": false,
+    "lost_receipts_invented": false
+  },
+  "saved_checks": {
+    "final_focused_methods_per_normal_optimized": 53,
+    "development_Core_checks": 30,
+    "development_mathematical_CLI": 20,
+    "prechange_unsigned_emission_hashes": 8,
+    "spec_write_check_and_preruntime_exit_sidecars": 0,
+    "printed_TimeoutExpired": "Intentional test_pattern_providers.test_fake_startup_failure mock in corrected full-suite log; not a real180-second timeout."
+  },
+  "Lean_import_guard": {
+    "project_modules": 161,
+    "before_after_hash_stat_identities_equal": true,
+    "SDK_version": "Lean (version 4.19.0, x86_64-unknown-linux-gnu, commit 6caaee842e94, Release)",
+    "compiled_import_bytes_bundled": 0,
+    "limits": "Actual project source-header closure, not source/artifact consistency attestation. SDK separately version/tool-hash bounded; no automatic builds or cache bundling."
+  },
+  "Core_executable_build_provenance": "UNKNOWN: exact prebuilt executable hashes; no matching/fresh Core build attestation",
+  "cleanup": {
+    "retired_ELF": 12,
+    "logical_bytes": 230088,
+    "allocated_bytes": 262144,
+    "retention_agent_recovered_bytes": 0,
+    "owned_Rust_outputs": 0,
+    "retained": "Original raw outputs and shared active Core/tool cache untouched after verified restore/inspection."
+  },
+  "limits": "Existing uint64 transport only, with interpretation determined by Source domain. Pointer prototypes are authored tests; value carriers include actual generated headers. No C signed ABI, packaging requalification, native theorem, timing, size or whole-agent claim.",
+  "retention": {
+    "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05",
+    "files": 225,
+    "bytes": 1519512,
+    "compressed_bytes": 714013,
+    "sha256": "254185f5f3b917860b31b14e84332094df5c1aefbcf97f2dcdc5ac5b039358f2",
+    "asset": "signed-scalar-linux-20261114.tar.gz",
+    "tag": "evidence-2026-11-05",
+    "group": "signed-scalar-linux",
+    "restore_directory": ".research-cache/evidence/pattern-in-scope/signed-scalar-linux-20261114",
+    "repository_private_verified": true,
+    "upload_exit": 0,
+    "download_exit": 0,
+    "exact_download_inventory_verification_exit": 0,
+    "isolated_standard_restore_exit": 0,
+    "exact_restored_inventory_exit": 0,
+    "optimized_saved_reader_exit": 0,
+    "target_runtime_reruns": 0,
+    "original_raw_captures_retained": true
+  }
+}

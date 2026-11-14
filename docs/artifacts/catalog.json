@@ -2252,5 +2252,15 @@
       "directory": "benchmarks/results/2026-11-14-compiler-scaling",
       "source_revision": "906e94512b876a5c07895a12c3c2824ec3881d94"
     }
+  ],
+  "signed-scalar-linux": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "signed-scalar-linux-20261114.tar.gz",
+      "bytes": 1519512,
+      "directory": ".research-cache/evidence/pattern-in-scope/signed-scalar-linux-20261114",
+      "inventory": "docs/artifacts/inventories/signed-scalar-linux.json",
+      "restore_format": "evidence-cache-v1"
+    }
   ]
 }
