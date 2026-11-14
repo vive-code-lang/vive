@@ -2262,5 +2262,15 @@
       "inventory": "docs/artifacts/inventories/signed-scalar-linux.json",
       "restore_format": "evidence-cache-v1"
     }
+  ],
+  "signed-product-linux": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "signed-product-linux-20261114.tar.gz",
+      "bytes": 1242981,
+      "directory": ".research-cache/evidence/pattern-in-scope/signed-product-linux-20261114",
+      "inventory": "docs/artifacts/inventories/signed-product-linux.json",
+      "restore_format": "evidence-cache-v1"
+    }
   ]
 }
