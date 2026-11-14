@@ -13,10 +13,12 @@ Full1,956-method component suite exits0;120 focused methods pass normal/-O,
 pass. D162/C173 generated specs check; Core ABI/source review lock unchanged.
 Record APIs have an intentional fingerprint migration; scalar APIs stay exact.
 
-Next publish, then run the receiver at fixed HEAD with pinned Lake. Expected
-34 original Reference,68 pointer and68 value-root observations; informed8/16/16,
-misuse/reuse/mutation separate. Full receiver remains unrun. No active guard.
-Root owns integration; receiver delegate finished and has no pending edits.
+The independent full receiver passes at `948344a7d`:226 expected statuses,
+runner/supervisor0; original34 Reference/68 pointer/68 value, informed8/16/16.
+Misuse/reuse/wrong-child mutation remain separate. All161 import identities
+unchanged; prebuilt Core provenance unknown. Guard released;38 ELF retired,
+679,936 allocated bytes. Independent raw retention is in progress. Root proceeds
+with bounded signed-domain semantics and independent controls next.
 
 #410 both compact-count clients passed separately and are retained;#409 and#408
 also qualified/retained. Follow owning guides, not historical next-step prose.

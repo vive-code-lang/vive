@@ -27,12 +27,15 @@ all exit0. The logged mock TimeoutExpired in that suite is intentional. Two
 actual development libraries compile/run against generated headers. These smoke
 calls do not substitute for independent native qualification.
 
-Next: publish the clean checkpoint, then run `tests/records/native/check.py`
-at a fixed HEAD. Expected cohorts:17 original histories /34 Reference /68 native
-pointer /68 native value-root; four separately informed histories /8 Reference
-/16 native per form. Pointer misuse, historical callers, mixed reuse and the
-admitted wrong-child fault stay separate. No active qualification guard yet.
-Do not run the process-control component suite alongside this receiver.
+The independent fixed-HEAD receiver passes at `948344a7d`:226 expected command
+statuses, runner/supervisor0. Original17 histories give34 Reference/68 pointer
+/68 value-root observations; informed four give8/16/16. Misuse8, historical14,
+mixed reuse3 and wrong-child mutation remain separate. All161 compiled import
+identities are unchanged; prebuilt Core build provenance stays unknown.
+[Receipt](tests/records/native/QUALIFICATION.json). Guard released;38 owned ELF
+outputs retired (679,936 allocated bytes). Independent raw retention is in progress.
+Next useful capability: bounded signed domains; freeze semantic/transport controls
+before changing unsigned behavior. No new numeric default is selected.
 
 #410 both compact-count clients pass separately at `573e169d9`, each26 Reference,
 52 native,169 expected command statuses and runner/supervisor0. Its verified
