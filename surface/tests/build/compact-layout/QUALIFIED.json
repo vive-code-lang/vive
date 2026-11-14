@@ -1,0 +1,246 @@
+{
+  "schema": "vive-compact-layout-qualification/1",
+  "issue": 424,
+  "status": "passed-bounded-native-layout",
+  "revision": "8a31168be1a025abfc28e1c88f1e2d3a681a943a",
+  "implementation": "e65dcf602",
+  "receiver": "e7d1295d5",
+  "host_inventory_correction": "8a31168be",
+  "freeze": "82015fcd6",
+  "bundles": 16,
+  "success_calls": 24,
+  "separate_false_calls": 4,
+  "new_numerical_histories": 0,
+  "commands": 190,
+  "command_exits": {
+    "0": 190
+  },
+  "runner_exit": 0,
+  "supervisor_exit": 0,
+  "component_tests_per_mode": 20,
+  "unchanged_project_imports": 161,
+  "actual_CC_records": 16,
+  "actual_ld_records": 16,
+  "instrumentation": "Same owned -B linker-recorder lookup in both arms; actual argv/exits/raw output retained, not reconstructed templates.",
+  "pairs": [
+    {
+      "group": "records",
+      "calls": "auto",
+      "library_byte_delta": -8976,
+      "bundle_byte_delta": -8781,
+      "bundle_allocated_delta": -8192
+    },
+    {
+      "group": "records",
+      "calls": "shared",
+      "library_byte_delta": -8976,
+      "bundle_byte_delta": -8781,
+      "bundle_allocated_delta": -8192
+    },
+    {
+      "group": "result-output",
+      "calls": "auto",
+      "library_byte_delta": -8904,
+      "bundle_byte_delta": -8709,
+      "bundle_allocated_delta": -8192
+    },
+    {
+      "group": "result-output",
+      "calls": "shared",
+      "library_byte_delta": -8904,
+      "bundle_byte_delta": -8709,
+      "bundle_allocated_delta": -8192
+    },
+    {
+      "group": "outcome-input",
+      "calls": "auto",
+      "library_byte_delta": -8904,
+      "bundle_byte_delta": -8709,
+      "bundle_allocated_delta": -8192
+    },
+    {
+      "group": "outcome-input",
+      "calls": "shared",
+      "library_byte_delta": -8904,
+      "bundle_byte_delta": -8709,
+      "bundle_allocated_delta": -8192
+    },
+    {
+      "group": "counts",
+      "calls": "auto",
+      "library_byte_delta": -8984,
+      "bundle_byte_delta": -8789,
+      "bundle_allocated_delta": -8192
+    },
+    {
+      "group": "counts",
+      "calls": "shared",
+      "library_byte_delta": -8984,
+      "bundle_byte_delta": -8789,
+      "bundle_allocated_delta": -8192
+    }
+  ],
+  "bundle_rows": [
+    {
+      "label": "records-auto-default",
+      "library_bytes": 14808,
+      "bundle_bytes": 33743,
+      "bundle_allocated_bytes": 61440,
+      "text_bytes": 304,
+      "rodata_bytes": 0,
+      "rodata_executable": false
+    },
+    {
+      "label": "records-auto-compact",
+      "library_bytes": 5832,
+      "bundle_bytes": 24962,
+      "bundle_allocated_bytes": 53248,
+      "text_bytes": 304,
+      "rodata_bytes": 0,
+      "rodata_executable": false
+    },
+    {
+      "label": "records-shared-default",
+      "library_bytes": 14808,
+      "bundle_bytes": 33479,
+      "bundle_allocated_bytes": 61440,
+      "text_bytes": 304,
+      "rodata_bytes": 0,
+      "rodata_executable": false
+    },
+    {
+      "label": "records-shared-compact",
+      "library_bytes": 5832,
+      "bundle_bytes": 24698,
+      "bundle_allocated_bytes": 53248,
+      "text_bytes": 304,
+      "rodata_bytes": 0,
+      "rodata_executable": false
+    },
+    {
+      "label": "result-output-auto-default",
+      "library_bytes": 14736,
+      "bundle_bytes": 30247,
+      "bundle_allocated_bytes": 49152,
+      "text_bytes": 284,
+      "rodata_bytes": 0,
+      "rodata_executable": false
+    },
+    {
+      "label": "result-output-auto-compact",
+      "library_bytes": 5832,
+      "bundle_bytes": 21538,
+      "bundle_allocated_bytes": 40960,
+      "text_bytes": 284,
+      "rodata_bytes": 0,
+      "rodata_executable": false
+    },
+    {
+      "label": "result-output-shared-default",
+      "library_bytes": 14736,
+      "bundle_bytes": 30138,
+      "bundle_allocated_bytes": 49152,
+      "text_bytes": 281,
+      "rodata_bytes": 0,
+      "rodata_executable": false
+    },
+    {
+      "label": "result-output-shared-compact",
+      "library_bytes": 5832,
+      "bundle_bytes": 21429,
+      "bundle_allocated_bytes": 40960,
+      "text_bytes": 281,
+      "rodata_bytes": 0,
+      "rodata_executable": false
+    },
+    {
+      "label": "outcome-input-auto-default",
+      "library_bytes": 14736,
+      "bundle_bytes": 30338,
+      "bundle_allocated_bytes": 49152,
+      "text_bytes": 305,
+      "rodata_bytes": 0,
+      "rodata_executable": false
+    },
+    {
+      "label": "outcome-input-auto-compact",
+      "library_bytes": 5832,
+      "bundle_bytes": 21629,
+      "bundle_allocated_bytes": 40960,
+      "text_bytes": 305,
+      "rodata_bytes": 0,
+      "rodata_executable": false
+    },
+    {
+      "label": "outcome-input-shared-default",
+      "library_bytes": 14736,
+      "bundle_bytes": 30229,
+      "bundle_allocated_bytes": 49152,
+      "text_bytes": 305,
+      "rodata_bytes": 0,
+      "rodata_executable": false
+    },
+    {
+      "label": "outcome-input-shared-compact",
+      "library_bytes": 5832,
+      "bundle_bytes": 21520,
+      "bundle_allocated_bytes": 40960,
+      "text_bytes": 305,
+      "rodata_bytes": 0,
+      "rodata_executable": false
+    },
+    {
+      "label": "counts-auto-default",
+      "library_bytes": 14816,
+      "bundle_bytes": 32012,
+      "bundle_allocated_bytes": 61440,
+      "text_bytes": 492,
+      "rodata_bytes": 0,
+      "rodata_executable": false
+    },
+    {
+      "label": "counts-auto-compact",
+      "library_bytes": 5832,
+      "bundle_bytes": 23223,
+      "bundle_allocated_bytes": 53248,
+      "text_bytes": 492,
+      "rodata_bytes": 0,
+      "rodata_executable": false
+    },
+    {
+      "label": "counts-shared-default",
+      "library_bytes": 14816,
+      "bundle_bytes": 31752,
+      "bundle_allocated_bytes": 61440,
+      "text_bytes": 508,
+      "rodata_bytes": 0,
+      "rodata_executable": false
+    },
+    {
+      "label": "counts-shared-compact",
+      "library_bytes": 5832,
+      "bundle_bytes": 22963,
+      "bundle_allocated_bytes": 53248,
+      "text_bytes": 508,
+      "rodata_bytes": 0,
+      "rodata_executable": false
+    }
+  ],
+  "checks": "Exact paired generated Core/C/header/map inputs, APIs/fingerprints/call selection and ordinary flags; complete delivered membership including metadata/licenses; dynamic exports/undefined/versioned symbols, dependencies, relocations, function identity partition and actual loaded paths; no RWE, stack/RELRO/key-section protection unchanged.",
+  "compact_metadata_extra_bytes": 195,
+  "platform_license_text": "open-missing-installed-text",
+  "platform_license_text_complete": false,
+  "platform_inventory": "Actual glibc owner/version/declared GPL-2.0-or-later and LGPL-2.1-or-later resolved with pacman; installed text absent. Platform libraries are separate, not delivered or relicensed. See HOST-INVENTORY.md.",
+  "first_attempt": {
+    "supervisor_exit": 1,
+    "target_commands": 0,
+    "report_present": false,
+    "reason": "Harness incorrectly required dpkg-query on Manjaro; pacman adaptation and explicit missing-text policy precede the successful target run."
+  },
+  "retired_ELF": 32,
+  "retired_logical_bytes": 421968,
+  "retired_allocated_bytes": 458752,
+  "Core_build_provenance": "UNKNOWN: exact prebuilt bytes, no source/build attestation or automatic Core build",
+  "retention": "pending",
+  "limits": "Zero new numerical histories;24success+4separate Boolfalse calls across16O2bundles. File/bundle observations only; runtime/load-time/RSS/PSS/page-fault/application/deployment/default-optimality/whole-agent gates remain open. Read-only data may be executable in compact RX segments. Platform dependencies are inventoried separately, not delivered or relicensed; missing installed license text leaves platform license/deployment completeness OPEN, even if bounded native/layout checks pass."
+}

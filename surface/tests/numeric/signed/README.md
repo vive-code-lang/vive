@@ -22,10 +22,11 @@ The current signed feature map is:
 | [Shifts](shifts/README.md) | Qualified; arithmetic right shift, checked left shift, independent count0..63 guard. |
 | [Copyable records](records/README.md) | Qualified; signed/unsigned/Bool leaves, nested snapshots and existing word-leaf transport. |
 | [Copyable outcomes](outcomes/README.md) | Qualified; active payload bounds, inactive zero padding, matching and exact-error propagation. |
-| [Scalar count loops](counts/README.md) | Qualified; pure scalar data only, existing full nonnegative endpoint range. Raw retention is verified. |
+| [Scalar count loops](counts/README.md) | Qualified; existing full nonnegative endpoint range; the initial scalar gate is retained. |
 
-Signed resources/providers/host/views and record/outcome count graphs remain
-excluded. These finite gates do not establish the minimum whole-agent token
+[Copyable count-loop state](copyable-counts/README.md) separately composes records
+and outcomes with existing count rules. Signed resources/providers/host/views
+remain excluded. These finite gates do not establish the minimum whole-agent token
 result, performance superiority or a native compiler theorem.
 
 Try the frozen example from the repository root:

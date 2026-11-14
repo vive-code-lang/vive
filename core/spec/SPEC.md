@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.173 / contract 184.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.174 / contract 185.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 The [captured-root ordering composition](../../surface/tests/host-ordering/captured/README.md) additionally replays those
@@ -2074,6 +2074,18 @@ closure checks and equal raw-word/readonly call plans. Private files remain
 separate; a path relocation is not assumed to preserve all private-origin
 metadata. Owning/host/mutable/native-record entries stay excluded. Existing
 pointer-result exports and Core value-root semantics remain unchanged.
+
+Surface S-BUILD-008 optionally packages these same checked exports with an
+explicit compact Linux ELF linker recipe. It changes neither Core source nor
+generated C/header/value transport, admission, provider grants or the reviewed
+interface lock. The omitted-option recipe is unchanged. Compact manifests record
+strip-all/noseparate-code and fatal-warning diagnostics; unsupported linking
+fails without fallback. Readonly data can share executable pages, while writable-
+executable loads and stack/RELRO weakening remain excluded. This packaging policy
+has its own paired behavior/dynamic-interface and complete-cost qualification;
+its finite 16-bundle/28-call [layout gate](../../surface/tests/build/compact-layout/QUALIFIED.json)
+passes with platform license text incomplete. It supplies no Core/native theorem,
+universal size, complete deployment or runtime-memory claim.
 
 A typed export may select `--value-root SYMBOL` in its current source group. Its C11 return type is `struct SYMBOL_result`: `bool ok` followed by one `uint64_t` for each vacant word formal in declaration order. A member is `out_NAME` when the source name starts with an ASCII letter or underscore and continues with letters, digits or underscores; otherwise it is `outN`, using its zero-based result index. C keywords are safe after the `out_` prefix. An outputless entry has the status field alone.
 

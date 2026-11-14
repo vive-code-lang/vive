@@ -12,7 +12,7 @@ retain their original scope; superseded next steps are historical, not new work.
   qualified and their raw evidence is retained. Existing word transport stays.
 - Signed multiplication, division/remainder and bitwise operations (#413,
   #415–416) are qualified and retained. Signed shifts (#417) pass their finite
-  Source/Core/reference/native gate; independent release retention is underway.
+  Source/Core/reference/native gate and verified release retention.
 - Opt-in auto call planning (#414) is qualified and retained. It avoids bounded
   recursive expansion failures using the existing shared emitter. Inline remains
   the default. The measured auto bundle adds 789 metadata bytes versus shared;
@@ -22,8 +22,19 @@ Signed copyable records (#418), outcomes (#419) and pure scalar count loops
 (#420) now have separate finite Reference/native gates and verified raw retention.
 Their owning guides retain exclusions and original/informed/reused distinctions.
 #421 extends only opt-in automatic planning eligibility to already admitted
-copyable graphs. Its selected Core/maps match the exact chosen emitters; compact
-public native-bundle qualification is in progress. Default inline remains.
+copyable graphs. Its selected Core/maps match the exact chosen emitters and its
+finite public native-bundle gate is qualified/retained. #422 separately qualifies
+copyable signed loop state. Default inline remains.
+
+#423 now reuses lazy invocation-local structural inference indices, preserving
+three rounds and exact contracts/API/Core/maps in both independent probes while
+record-map construction falls from six to one. Targeted and finite native gates
+pass; it makes no overall timing/memory claim. Jeff owns the broader scaling
+implementation below. Root's next bounded implementation is #424 optional compact
+ELF packaging, frozen at `82015fcd6`: preserve default flags/manifest, compare
+complete bundles and actual dynamic interfaces across matched layout arms, and
+retain the readonly-data executable-page tradeoff. Broader runtime/deployment
+costs remain separate; no minimum token gate is inferred from file size.
 
 ### Compiler scaling follow-ups
 

@@ -2,7 +2,7 @@
   "schema_version": 2,
   "layer": "Surface",
   "owner": "Shahzad team",
-  "phase": "s2-copyable-signed-counts",
+  "phase": "s6-optional-compact-native-layout",
   "implementation_status": "scalar-0-development-subset",
   "implemented_surface_features": [
     "bounded nonnegative nominal domains and Bool",
@@ -89,7 +89,7 @@
   "research_map": "surface/RESEARCH.md",
   "reviewed_core_revision": "48ee9ea173ce7321427f14081b182f074b37d02d",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Qualify independent copyable signed loop histories through Core/reference/both native forms",
+  "next_milestone": "Native record-bearing outcome producers after #424 evidence retention",
   "milestones": [
     {
       "id": "S0",
@@ -246,8 +246,8 @@
     "new_evidence_scope": "Finite standalone and callable scalar reference/native conformance; no new theorem, agent-token or deployment-win claim"
   },
   "specifications": {
-    "edition": "0.1-draft.173",
-    "contract_revision": 184,
+    "edition": "0.1-draft.174",
+    "contract_revision": 185,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
@@ -625,11 +625,11 @@
       "Broader resource/concurrency/host/native and complete deployment guarantees remain separate gates.",
       "Normal public promotion must use owned Git per-body/interface observations, preserving exact-byte association and selected Git/runtime trust; no custom normal identity algorithm."
     ],
-    "status": "Four-owner Source admission and first three physical-file probes pass; full independent reference/native gate pending",
-    "published_checkpoint": "14a110048",
+    "status": "Compact native layout qualified; retention underway; native compound producer packet next",
+    "published_checkpoint": "d0a140338",
     "summary": "Frozen provider builds: 13 consumers, 171 reused calls, 74 expected commands, actual child/supervisor0; separate original failure retained.",
     "next_design": "surface/PLAN.md",
-    "next": "Commit D159/C170, model/observer and receiver, then run frozen31history fullflow at stableHEAD; preserve original parser/naming/legacy failures.",
+    "next": "Retain #424 raw receipts, freeze independent #425 compound producer oracles, then implement pure native outcome layout without Core/ABI or shared-emitter changes.",
     "qualified_code_checkpoint": "e59a00ee8",
     "public_inspection_signature_context": {
       "command": "./surface/vive edit inspect FILE --entry NAME --core-library PROVIDER --context",
@@ -3449,14 +3449,124 @@
     "signed_copyable_counts": {
       "issue": 422,
       "freeze": "3ff1552e8",
-      "status": "Implemented admission;28focusednormal/-O and8Core admissions pass; nativepending",
+      "status": "Qualified and95-member verified release retained",
       "guide": "surface/tests/numeric/signed/copyable-counts/CONTRACT.md",
       "baseline": "/tmp/vive-copyable-count-baseline-422.json:S_UNSUPPORTED",
       "first_source_failure": "/tmp/vive-copyable-count-source-first-422.log: adoption actor accidentally used raw Checked profile, corrected to normal profile; original28methods attempt/1error retained, no compiler/oracle correction",
       "limits": "No Core/source/ABI/lock/default/authority or native theorem/cost claim",
       "implementation_revision": "5b86ede06",
       "receiver_revision": "0cfaf9b80",
-      "component_regression": "Detached supervised run in progress:/tmp/vive-copyable-stable-component-422.{log,exit}; prior421interruption preserved separately"
+      "component_regression": {
+        "methods": 2004,
+        "seconds": 330.53,
+        "supervisor_exit": 0,
+        "scope": "Stable compiler/tools after0cfaf9b80; editorialHEAD advances, separate from fixedHEADnativequalification",
+        "prior421": "Interruptedtool143 attempt has no summary/sidecar and remains incomplete, not a testpass or inferredcompilerregression"
+      },
+      "qualification": {
+        "revision": "eb9cc376535c6e64d1e84819969359cd18280b53",
+        "original_histories": 8,
+        "reference_observations": 16,
+        "pointer_native": 32,
+        "value_native": 32,
+        "static_actors": 3,
+        "static_refusal_commands": 4,
+        "admitted_update_fault": 1,
+        "retired_logical_bytes": 176776,
+        "retired_allocated_bytes": 180224,
+        "limits": "Existing uint64 transport only, with interpretation determined by Source domain. Pointer prototypes are authored tests; value carriers include actual generated headers. Leaf domains retain signed/unsigned/Bool meaning; Source Err0 and padding zeros are distinct from outer native false. No compound CLI JSON, record-bearing native-outcome grant, ownership/provider/host/view authority, u32 endpoint ceiling, application C struct, call-count/order proof, native loop theorem, timing, size or whole-agent claim.",
+        "schema": "vive-copyable-counts-qualification/1",
+        "issue": 422,
+        "status": "passed",
+        "implementation": "5b86ede06",
+        "receiver": "0cfaf9b80",
+        "freeze": "3ff1552e8",
+        "runner_exit": 0,
+        "supervisor_exit": 0,
+        "commands": 79,
+        "command_exits": {
+          "0": 74,
+          "2": 4,
+          "1": 1
+        },
+        "retired_ELF": 9,
+        "unchanged_project_imports": 161,
+        "Core_build_provenance": "UNKNOWN: exact prebuilt executable hashes; no matching/fresh Core build attestation",
+        "source_regression": {
+          "methods": 2004,
+          "seconds": 330.53,
+          "supervisor_exit": 0,
+          "scope": "Stable compiler/tools after0cfaf9b80; editorialHEAD advances, separate from fixedHEADnativequalification",
+          "prior421": "Interruptedtool143 attempt has no summary/sidecar and remains incomplete, not a testpass or inferredcompilerregression"
+        },
+        "retention": "docs/research/results/copyable-counts-linux.json:95members verified download/restore/savedinspection0"
+      }
+    },
+    "structural_inference_indices": {
+      "issue": 423,
+      "freeze": "3111065e4",
+      "implementation": "d0a140338",
+      "guide": "surface/tests/inference/indices/README.md",
+      "targeted_tests_per_mode": 56,
+      "rounds_each": 3,
+      "record_map_builds_before": 6,
+      "record_map_builds_after": 1,
+      "native": "passed",
+      "limits": "Exact per-round contracts/API/Core/maps; no timing, peak-memory, complexity or whole-agent claim.",
+      "qualification": {
+        "schema": "vive-inference-index-qualification/1",
+        "issue": 423,
+        "status": "passed",
+        "revision": "f362e4fe47ea7f4d9323136f3422762920d01128",
+        "freeze": "3111065e4",
+        "implementation": "d0a140338",
+        "initial_receiver": "dac17208d",
+        "receiver_correction": "f362e4fe4",
+        "original_histories": 2,
+        "reference_observations": 4,
+        "native_value_observations": 8,
+        "commands": 34,
+        "command_exits": {
+          "0": 34
+        },
+        "runner_exit": 0,
+        "supervisor_exit": 0,
+        "unchanged_project_imports": 161,
+        "retired_ELF": 8,
+        "retired_allocated_bytes": 131072,
+        "source_work": {
+          "tests_per_mode": 56,
+          "rounds_each": 3,
+          "record_map_builds_before": 6,
+          "record_map_builds_after": 1,
+          "same": "Per-round private contracts, APIs, generated Core and source maps"
+        },
+        "first_attempt": {
+          "supervisor_exit": 1,
+          "target_commands": 0,
+          "reason": "Harness inventory included unused declarations module; corrected to actual Reference/native project closure. No implementation/oracle change."
+        },
+        "Core_build_provenance": "UNKNOWN: exact prebuilt executable hashes; no matching/fresh Core build attestation or automatic build",
+        "spec_review": "Internal lookup reuse only; paired D173/C184 rules, Core transport/admission and reviewed interface lock unchanged. No new contract edition required.",
+        "retention": "docs/research/results/inference-index-linux.json:42members verified download/restore/inspection0",
+        "limits": "Pure scalar public entries with private record/outcome inference. No pointer, mutation, historical runtime replay, performance, size, whole-agent or native theorem claim."
+      }
+    },
+    "compact_native_library_layout": {
+      "issue": 424,
+      "freeze": "82015fcd6",
+      "contract": "surface/tests/build/compact-layout/CONTRACT.md",
+      "status": "Bounded native layout qualified; raw retention pending; platform license text open",
+      "scope": "Opt-in Linux ELF packaging; default recipe/API/ABI/authority unchanged",
+      "limits": "16 paired bundles/28 reused calls prospective; no measured size/runtime/deployment claim",
+      "component_tests_per_mode": 20,
+      "component_modes": [
+        0,
+        1
+      ],
+      "implementation": "e65dcf602",
+      "qualification": "surface/tests/build/compact-layout/QUALIFIED.json",
+      "runtime_revision": "8a31168be"
     }
   },
   "history": {

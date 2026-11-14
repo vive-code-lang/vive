@@ -1,0 +1,38 @@
+{
+  "schema": "vive-inference-index-qualification/1",
+  "issue": 423,
+  "status": "passed",
+  "revision": "f362e4fe47ea7f4d9323136f3422762920d01128",
+  "freeze": "3111065e4",
+  "implementation": "d0a140338",
+  "initial_receiver": "dac17208d",
+  "receiver_correction": "f362e4fe4",
+  "original_histories": 2,
+  "reference_observations": 4,
+  "native_value_observations": 8,
+  "commands": 34,
+  "command_exits": {
+    "0": 34
+  },
+  "runner_exit": 0,
+  "supervisor_exit": 0,
+  "unchanged_project_imports": 161,
+  "retired_ELF": 8,
+  "retired_allocated_bytes": 131072,
+  "source_work": {
+    "tests_per_mode": 56,
+    "rounds_each": 3,
+    "record_map_builds_before": 6,
+    "record_map_builds_after": 1,
+    "same": "Per-round private contracts, APIs, generated Core and source maps"
+  },
+  "first_attempt": {
+    "supervisor_exit": 1,
+    "target_commands": 0,
+    "reason": "Harness inventory included unused declarations module; corrected to actual Reference/native project closure. No implementation/oracle change."
+  },
+  "Core_build_provenance": "UNKNOWN: exact prebuilt executable hashes; no matching/fresh Core build attestation or automatic build",
+  "spec_review": "Internal lookup reuse only; paired D173/C184 rules, Core transport/admission and reviewed interface lock unchanged. No new contract edition required.",
+  "retention": "docs/research/results/inference-index-linux.json:42members verified upload/download/inventory/restore/optimizedinspection0",
+  "limits": "Pure scalar public entries with private record/outcome inference. No pointer, mutation, historical runtime replay, performance, size, whole-agent or native theorem claim."
+}

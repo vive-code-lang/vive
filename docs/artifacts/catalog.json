@@ -2352,5 +2352,25 @@
       "inventory": "docs/artifacts/inventories/auto-copyable-linux.json",
       "restore_format": "evidence-cache-v1"
     }
+  ],
+  "copyable-counts-linux": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "copyable-counts-linux-20261114.tar.gz",
+      "bytes": 1342047,
+      "directory": ".research-cache/evidence/pattern-in-scope/copyable-counts-linux-20261114",
+      "inventory": "docs/artifacts/inventories/copyable-counts-linux.json",
+      "restore_format": "evidence-cache-v1"
+    }
+  ],
+  "inference-index-linux": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "inference-index-linux-20261114.tar.gz",
+      "bytes": 1224587,
+      "directory": ".research-cache/evidence/pattern-in-scope/inference-index-linux-20261114",
+      "inventory": "docs/artifacts/inventories/inference-index-linux.json",
+      "restore_format": "evidence-cache-v1"
+    }
   ]
 }

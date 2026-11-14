@@ -1,0 +1,154 @@
+{
+  "schema": "inference-index-linux-retained/1",
+  "issue": 423,
+  "scope": "Tiny invocation-local inference lookup reuse; separate Source-work observations and finite scalar-entry native follow-up.",
+  "artifact_conventions": "docs/artifacts/README.md",
+  "producing_revision": "f362e4fe47ea7f4d9323136f3422762920d01128",
+  "receiver_invocation_template": "python3 surface/tests/inference/indices/check.py OUTPUT --revision f362e4fe47ea7f4d9323136f3422762920d01128 --lake ABSOLUTE_PINNED_LAKE --source-evidence /tmp/vive-inference-index-dev-423 --cc cc",
+  "conditions": "Original report retains actual per-command argv/cwd/tool hashes and output. Invocation is a template, not a separately saved outer command receipt.",
+  "implementation": "d0a140338",
+  "initial_receiver": "dac17208d",
+  "receiver_correction": "f362e4fe4",
+  "fixture_pins": {
+    "originals": "3111065e4",
+    "current_inference_source": "d0a140338",
+    "frozen_fixture_comparisons": 7
+  },
+  "source_packaging": {
+    "classification": "Lossless original native captures and separately identified Source-work/first-preflight evidence; no new target capture or qualification.",
+    "archive": "raw-sources.tar.gz",
+    "original_captured_sources": 267,
+    "source_bytes": 2014044,
+    "nested_bytes": 542600,
+    "nested_sha256": "8ab6ea02577e0a884c1c5ab325d1d8dfad29705b905ca4eb226e80066dd04beb",
+    "saved_Git_blob_comparisons": 267,
+    "original_inference": "runtime/source-evidence/inference-baseline.py is exact frozen3111065e4 Git source and matches report identity.",
+    "current_inference": "Original native guarded capture is exactd0a140338 implementation source.",
+    "interpretation": "Original source/headers, generated Core/C/value headers/callers and full report hash/stat identities retained. Baseline/candidate/observe copies match original dev files and recorded identities. Initial receiver and Root summary/guide snapshots have explicit Git pins. No .olean/cache/private or ELF payload; restored files do not reproduce original inode/device/time."
+  },
+  "runtime_receipts": {
+    "status": "passed",
+    "runner_exit_sidecar": 0,
+    "supervisor_exit_sidecar": 0,
+    "commands": 34,
+    "command_exits": {
+      "0": 34
+    },
+    "original_histories": 2,
+    "Reference": 4,
+    "generated_value_native": 8
+  },
+  "cohorts": {
+    "original_histories": 2,
+    "Reference": 4,
+    "generated_value_native": 8,
+    "value_products": 4,
+    "call_modes": [
+      "inline",
+      "shared"
+    ],
+    "C_optimizations": [
+      "0",
+      "2"
+    ],
+    "literal_oracles": {
+      "late-chain-seven": {
+        "inputs": [
+          7
+        ],
+        "outputs": [
+          7
+        ]
+      },
+      "late-diamond-seven": {
+        "inputs": [
+          7
+        ],
+        "outputs": [
+          14
+        ]
+      }
+    },
+    "pointer_observations": 0,
+    "mutation_actors": 0,
+    "meaning": "2 original histories,4 Reference,8 generated-value-header native observations; inline/shared and O0/O2 reuse literal oracles"
+  },
+  "Source_work": {
+    "classification": "Separate pre-native instrumentation, not additional runtime histories or a timing/memory measurement.",
+    "probes": 2,
+    "inference_invocations_per_probe": 1,
+    "rounds_per_probe_before_after": 3,
+    "record_dictionary_constructions_per_invocation_before": 6,
+    "record_dictionary_constructions_per_invocation_after": 1,
+    "unchanged": "Per-round and final private-input contracts, public API/fingerprint, generated inline/shared Core and source maps.",
+    "manual_forecasts": "Original CASES round/lookup-build counts remain labeled manual forecasts; retained instrumentation is a separate observation and agrees here.",
+    "recorded_baseline_and_candidate_revision": "3111065e483ad58b4611a5b20af57835d27eb9dc",
+    "candidate_revision_limit": "Candidate JSON retains precommit base revision, not a claim candidate code was committed at3111065e4. Native follow-up independently captures committed currentd0a140338 source.",
+    "old_and_current_source_captures": true
+  },
+  "first_preflight": {
+    "status": "failed",
+    "runner_exit_sidecar": 1,
+    "supervisor_exit_sidecar": 1,
+    "report_present": false,
+    "qualification_target_commands": 0,
+    "original_inventory": "import Vive.Core.Run;import Vive.Compiler.Load;import Vive.Core.Declarations",
+    "reason": "Unused declarations module in harness inventory caused actual-project-closure guard failure before report/target commands. Corrected receiver selects intended Reference/native closure; no implementation/oracle change. Initial observed module count was not saved."
+  },
+  "preflight_correction": {
+    "correction_scope": "Harness inventory only: remove unused Declarations from intended Reference/native project closure. No implementation or literal-oracle change.",
+    "original_files": "Real inventory-reader.lean, child exit-code.txt1 and supervisor log/exit1 retained; report remains absent.",
+    "module_count_limit": "First observed closure count was not separately saved; do not invent an original count or target-command transcript.",
+    "successful_closure": 161
+  },
+  "value_header_boundary": {
+    "public_entry": "run(n:N)->N, N0..17; private record/outcome inference is internal.",
+    "public_API_equality": "Verified in separate Source-work snapshots; no native API command is invented.",
+    "generated_carrier": "Actual Core-generated uint64 value header, symbolvive_i423_run, one input/one out_v0 payload; four saved products and raw consumer outputs retained.",
+    "limits": "Pure scalar public entries only; no public record/outcome JSON or C record ABI grant."
+  },
+  "saved_checks": {
+    "Source_methods_per_normal_optimized": 56,
+    "owner_summary_revision": "39f515b10",
+    "owner_summary": "Exact committed QUALIFIED.json and native guide snapshots retained separately from producing-revision captures. Their retentionpending field is the original pre-retention state; current publication status is below.",
+    "spec_review": "Owner summary records internal lookup reuse only, unchanged D173/C184 rules/Core transport/admission/interface lock; no new contract edition or fresh spec execution claimed here."
+  },
+  "Lean_import_guard": {
+    "project_modules": 161,
+    "before_after_hash_stat_identities_equal": true,
+    "SDK_version": "Lean (version 4.19.0, x86_64-unknown-linux-gnu, commit 6caaee842e94, Release)",
+    "compiled_import_bytes_bundled": 0,
+    "limits": "Actual161 project source-header closure; source/artifact consistency is not attested. SDK is separately tool/version bounded."
+  },
+  "Core_executable_build_provenance": "UNKNOWN: exact prebuilt executable hashes; no matching/fresh Core build attestation or automatic build",
+  "cleanup": {
+    "retired_ELF": 8,
+    "logical_bytes_from_saved_records": 125440,
+    "allocated_bytes": 131072,
+    "retention_agent_recovered_bytes": 0,
+    "owned_Rust_outputs": 0,
+    "retained": "Original raw outputs and shared active Core/tool cache untouched after verified restore/inspection."
+  },
+  "limits": "Pure scalar public entries with private record/outcome inference. No pointer, mutation, historical runtime replay, performance, size, whole-agent or native theorem claim.",
+  "retention": {
+    "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05",
+    "files": 42,
+    "bytes": 1224587,
+    "compressed_bytes": 672147,
+    "sha256": "8d25acb34917841635d1a2ec64e86245bf8ace99e2bb6586f4168538e25b000e",
+    "asset": "inference-index-linux-20261114.tar.gz",
+    "tag": "evidence-2026-11-05",
+    "group": "inference-index-linux",
+    "restore_directory": ".research-cache/evidence/pattern-in-scope/inference-index-linux-20261114",
+    "repository_private_verified": true,
+    "upload_exit": 0,
+    "download_exit": 0,
+    "exact_download_inventory_verification_exit": 0,
+    "isolated_standard_restore_exit": 0,
+    "exact_restored_inventory_exit": 0,
+    "optimized_saved_reader_exit": 0,
+    "target_runtime_reruns": 0,
+    "retention_builds": 0,
+    "original_raw_captures_retained": true
+  }
+}

@@ -1,5 +1,18 @@
 # Native library layout: a bounded size lead
 
+## Qualified opt-in follow-up
+
+The later [compact bundle gate](../../surface/tests/build/compact-layout/README.md)
+at `8a31168be` qualifies an explicit `build-lib --link-layout compact` option,
+with defaults unchanged. Eight matched pairs (16 O2 bundles) preserve generated
+inputs, API/headers, dynamic interfaces and mapping/protection checks through
+28 reused generated-header calls. Complete delivered bundles save 8,709–8,789
+bytes after 195 additional metadata bytes. This is separate from the historical
+object-only probe below. Platform license text is missing on the measured host
+and remains open, as do load/runtime/RSS and complete deployment costs.
+
+## Historical identical-object probe
+
 The first callable-library work exposed substantial ELF overhead in tiny workers.
 A local linker-only probe reused **one identical `-Os` PIC object** for the checked
 word-sum worker; no Source, Core procedure or machine-code optimization changed.

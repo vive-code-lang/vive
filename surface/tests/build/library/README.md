@@ -14,6 +14,10 @@ Choose a new destination whose parent exists. The bundle contains `libvive.so`,
 `--opt s` select existing lowering and size controls. The ordinary `build`
 command keeps its input-specialized observation-executable behavior.
 
+Optional [`--link-layout compact`](../compact-layout/README.md) selects a separate
+ELF packaging recipe; omitted-option behavior remains unchanged. Its qualification
+and complete bundle costs are tracked separately from this original cohort.
+
 Compile callers against the generated header. Core's existing value-root ABI
 returns a struct containing `ok` and result words. Read payloads only when `ok`
 is true; a tagged Source error is still a normal return. The compiler builds C

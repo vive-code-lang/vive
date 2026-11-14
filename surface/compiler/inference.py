@@ -13,6 +13,21 @@ def infer_outcome_inputs(checked):
 
     subscribers = {}
     changed = set()
+    schema_names, record_fields = None, {}
+
+    def schemas():
+        nonlocal schema_names
+        if schema_names is None:
+            schema_names = {row['name']: row for row in checked.host_schemas}
+        return schema_names
+
+    def field_type(record, name):
+        # Retain the immutable record with its identity-keyed table. Neither
+        # evolving Type facts nor lookups from another invocation are cached.
+        key = id(record)
+        if key not in record_fields:
+            record_fields[key] = (record, dict(record.fields))
+        return record_fields[key][1].get(name)
 
     def closed(kind):
         return isinstance(kind, RecordType) or (isinstance(kind, OutcomeType) and not checked.owns(kind))
@@ -53,7 +68,7 @@ def infer_outcome_inputs(checked):
                 fields, cursor = [], node
                 while cursor.kind in ('field', 'host_index'):
                     fields.append(cursor); cursor = cursor.children[0]
-                schemas = {row['name']: row for row in checked.host_schemas}
+                schema_index = schemas()
                 ty = {'kind': 'host-record', 'name': root.name}
                 for offset, item in enumerate(reversed(fields)):
                     if item.kind == 'host_index':
@@ -63,12 +78,12 @@ def infer_outcome_inputs(checked):
                     elif ty.get('kind') == 'host-slice' and item.value == 'len':
                         ty = {'kind': 'word'}
                     else:
-                        schema = schemas.get(ty.get('name')) if ty.get('kind') == 'host-record' else None
+                        schema = schema_index.get(ty.get('name')) if ty.get('kind') == 'host-record' else None
                         field = next((row for row in schema['fields'] if row['name'] == item.value), None) if schema else None
                         ty = field['type'] if field is not None else {}
                 return Type('Bool' if ty == {'kind': 'bool'} else None)
             record = annotation(expression(node.children[0], scopes, depth=depth + 1).root().name)
-            return Type(annotation(dict(record.fields).get(node.value)) if isinstance(record, RecordType) else None)
+            return Type(annotation(field_type(record, node.value)) if isinstance(record, RecordType) else None)
         if node.kind == 'call':
             if isinstance(expected, OutcomeType) and expected.payloads(node.constructor_name) is not None:
                 for arg, kind in zip(node.children, expected.payloads(node.constructor_name)):

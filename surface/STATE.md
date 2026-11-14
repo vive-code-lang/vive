@@ -6,20 +6,39 @@ Continue autonomously on `main`; no owner pause. Read root/Surface `AGENTS.md`,
 Conventional Commits and independent full-flow checks. See
 [checkpoint history](history/README.md) for retired chronology and exact Git pins.
 
-## Active work: copyable signed count loops (#422)
+## Active work: structural inference lookup indices (#423)
 
-Implementation `5b86ede06`, receiver `0cfaf9b80`, independent8-history/3-control
-freeze `3ff1552e8`. Existing copyable records/Result/named state now composes with
-count loops; no lowering, ABI or authority grant changes. Snapshots, active bounds,
-padding, Err0, nominal types and loop endpoint/latch rules remain. Record-bearing
-outcomes retain native S_ENTRY; ordinary scalar wrappers stay admitted.
-28focused methods pass normal/-O,8actualCore admissions,81units and D173/C184
-specwrite/check pass. Source-only historical adoptions are explicit; the first
-adoption test's accidental raw profile failure stays separate. Root integrates.
-Detached supervised full component run is active at stable compiler/tools; hold
-those paths until its `/tmp/vive-copyable-stable-component-422.exit` appears.
-Next publishclean then native8histories16Ref32pointer32value,3static actors
-(fourcommands) and admitted updatefault. No active native guard yet.
+Implementation `d0a140338`, two independent probes frozen at `3111065e4`.
+Each keeps three inference rounds and exact per-round contracts/API/Core/maps;
+record-map construction falls from six builds to one. All 56 targeted methods
+pass normally and under optimized Python. This is a structural work observation,
+not measured whole-compiler time or memory improvement. Finite native follow-up passes at `f362e4fe4`: four Reference/eight generated-
+value-header calls, all 34 commands and runner/supervisor exit 0. The first
+preflight failure is retained separately; 42-member raw retention is verified. No active
+native guard. Jeff owns broader scaling edits to inference/shared/call planning;
+Root's tiny inference change is handed off, so coordinate further overlap.
+
+#422 copyable signed count loops are qualified at `eb9cc3765`, implementation
+`5b86ede06`, receiver `0cfaf9b80`, independent 8+3 freeze `3ff1552e8`.
+16 Reference/32 pointer/32 value observations pass; static and update-fault actors
+remain separate. Verified [95-member retention](../docs/research/results/copyable-counts-linux.json)
+is published. The detached component suite passed 2,004 tests in 330.530 seconds,
+exit 0; the earlier interrupted attempt remains incomplete and preserved.
+All guards/holds are released. Nine owned ELF files retired 180,224 allocated
+bytes. D174/C185 and the historical Core interface lock remain unchanged.
+
+#424 optional compact ELF layout is qualified at `8a31168be`, implementation
+`e65dcf602`, controls frozen `82015fcd6`. Sixteen paired O2 bundles/28 reused calls
+pass, all 190 commands and runner/supervisor exit 0. Complete delivered bundles
+save 8,709–8,789 bytes after metadata; allocated savings are 8,192 bytes each.
+First dpkg preflight failure is separate; this host's missing glibc license text
+remains an open platform/deployment item. Raw retention is underway. No active
+guard. D174/C185; Core source/ABI/lock and default recipe stay unchanged.
+
+Next: freeze #425 independent raw compound-output oracles, then admit bounded
+pure scalar-input record-bearing outcome producers. Existing emitters appear to
+handle widths; no shared.py edit is expected. Preserve all Source-only/authority
+and standalone compound-JSON exclusions. Coordinate any unexpected Jeff overlap.
 
 #421 auto-copyable compact gate passes at `8f7cc2d0f`, with168-member verified
 retention `681be567a`. Six reused-answer rows12Ref12nativevalue8O2bundles,
@@ -32,7 +51,7 @@ and its Surface followups are linked in PLAN/RESEARCH. Defaults/costlimits stay.
 three refusals and accumulatorfault separate;96expected statuses,runner/supervisor0,
 161imports unchanged. Nine ELF retired180,224 allocated bytes. [Verified110-member retention](../docs/research/results/signed-counts-linux.json)
 at `23218c60e`. Existing full-u64 endpoints remain; signed record/outcome count
-profiles still refuse. No new Core operation, ABI or native theorem.
+profiles were later admitted and separately qualified under #422. No new Core operation, ABI or native theorem.
 
 #419 signed outcomes passed at `815b66bf4`:original10outputs20Ref/40pointer/40value
 and separate4inputs8/16/16;132expected statuses,runner/supervisor0,161imports same.
@@ -120,10 +139,10 @@ application/deployment parity. Preserve SSH among all resource profiles.
 - Core tools are `core/.lake/build/bin/{vive,nativeC,declarations}`; pinned Lake:
   `.local/spec-tools/lean-4.19.0-linux/bin/lake`. The independent proof project uses
   Lean4.35. Core is mainly Jeff's responsibility; small integration fixes are allowed.
-- D173/C184 paired specs reflect copyable signed count loops; inspect current check receipts. Historical interface review lock
+- D174/C185 paired specs reflect copyable signed count loops; inspect current check receipts. Historical interface review lock
   `48ee9ea17` /807 paths remains; tool receipts are separate. Generate both HTML
   editions through `scripts/specs.py`, never by editing generated HTML.
-- Atlas currently serves D171 at **http://localhost:8791**. Port8787 belongs to another project:
+- Atlas currently serves D174 at **http://localhost:8791**. Port8787 belongs to another project:
   leave it alone. Reader/CSS/JS/artwork are unchanged; no new browser/full-WCAG claim.
 - No owned Rust outputs. Shared active `core/.lake` was2.0GiB before the targeted
   dependency refresh; preserve it. Retire owned inactive native executables only
@@ -132,7 +151,6 @@ application/deployment parity. Preserve SSH among all resource profiles.
   higher-level frontend connected to checked Core. Proposed language features and
   measured subset behavior remain distinct; keep improving beyond the2x target.
 
-The later broad component attempt ended tool143 without a completion summary;
-it is incomplete, separate from the qualified native/targeted checks. Preserve
-`/tmp/vive-copyable-stable-component-421-interruption.json` and rerun under a
-detached supervisor at the next stable checkpoint. Compiler hold is released.
+The earlier broad component attempt ended tool 143 without a completion summary.
+It remains incomplete; the separate detached 2,004-test run passed with exit 0.
+Its original receipt is retained with #422, rather than relabeled as a pass.

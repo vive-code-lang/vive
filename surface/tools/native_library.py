@@ -9,7 +9,7 @@ import sys
 import tempfile
 
 from surface.compiler.native_driver import command, tool, CORE
-from surface.tools import export_groups
+from surface.tools import export_groups, native_link_layout
 
 
 def publish(plan, output, files, manifest, *, freshness=None):
@@ -100,6 +100,8 @@ def build(args):
         raise ValueError('build-lib requires --output DIR')
     if not sys.platform.startswith('linux'):
         raise ValueError('build-lib currently supports native Linux shared libraries')
+    layout = getattr(args, 'link_layout', None)
+    link_flags = native_link_layout.flags(layout)
     if json.loads(args.inputs) != []:
         raise ValueError('build-lib takes runtime inputs; omit --inputs')
     if args.source_map:
@@ -137,6 +139,7 @@ def build(args):
         library = stage / 'libvive.so'
         command([cc, '-std=c11', '-O' + args.opt, '-fPIC', '-shared',
                  '-ffunction-sections', '-fdata-sections', '-Wl,--gc-sections', '-Wl,-z,defs',
+                 *link_flags,
                  '-I', CORE / 'runtime', '-include', header,
                  exports / (symbol + '.c'), '-o', library])
         export_groups.fresh(plan)
@@ -158,6 +161,7 @@ def build(args):
             manifest['call_selection'] = product['call_selection']
         if provenance:
             manifest['provider'] = provenance
+        manifest.update(native_link_layout.metadata(layout))
         publish(plan, output, files, manifest, freshness=freshness)
     print(json.dumps(dict(status='built', format=manifest['format'],
         output=str(output), symbol=symbol, bytes=manifest['files']['libvive.so']['bytes'])))
