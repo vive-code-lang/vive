@@ -23,10 +23,10 @@ def main(argv=None):
     from .core_interface import CoreSourceRejected
     parser = argparse.ArgumentParser(description='Vive Surface scalar-0 development frontend',
                                      epilog="For grouped pure exports, use 'emit-core-exports --help'. For body edits, use 'edit inspect' or 'edit apply'.")
-    parser.add_argument('command', choices=['check', 'api', 'core-api', 'emit-core', 'emit-core-export', 'emit-core-unit', 'run', 'build'])
+    parser.add_argument('command', choices=['check', 'api', 'core-api', 'emit-core', 'emit-core-export', 'emit-core-unit', 'run', 'build', 'build-lib'])
     parser.add_argument('source', type=Path)
     parser.add_argument('--entry', help='public function, or private typed-unit body; defaults to main for execution, all exports for api')
-    parser.add_argument('--export-name', help='emit-core-export: opt-in public Core name with private shared helpers')
+    parser.add_argument('--export-name', help='emit-core-export: public Core name; build-lib: public C symbol')
     parser.add_argument('--inputs', default='[]', help='JSON array of input integers/booleans')
     parser.add_argument('--output', type=Path)
     parser.add_argument('--map', dest='source_map', type=Path)
@@ -45,8 +45,8 @@ def main(argv=None):
     try:
         if args.select is not None and args.command != 'core-api':
             raise ValueError('--select requires core-api')
-        if args.export_name is not None and args.command != 'emit-core-export':
-            raise ValueError('--export-name is supported only by emit-core-export')
+        if args.export_name is not None and args.command not in ('emit-core-export', 'build-lib'):
+            raise ValueError('--export-name requires emit-core-export or build-lib')
         if args.command == 'core-api':
             from surface.tools.core_api import run
             return run(args)
@@ -54,8 +54,11 @@ def main(argv=None):
             raise ValueError('--within requires core-api; --lake requires core-api or --core-library')
         if args.core_query and not args.core_library:
             raise ValueError('--core-query requires core-api or --core-library')
-        if args.calls == 'shared' and args.command != 'emit-core-export':
-            raise ValueError('--calls shared is supported only by emit-core-export')
+        if args.calls == 'shared' and args.command not in ('emit-core-export', 'build-lib'):
+            raise ValueError('--calls shared requires emit-core-export or build-lib')
+        if args.command == 'build-lib':
+            from surface.tools.native_library import run
+            return run(args)
         library = None
         if args.core_library:
             if args.command in ('emit-core-export', 'emit-core-unit') and not args.output:
