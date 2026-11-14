@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.170 / contract 181.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.171 / contract 182.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 The [captured-root ordering composition](../../surface/tests/host-ordering/captured/README.md) additionally replays those
@@ -388,9 +388,21 @@ remains distinct from native false. Source-only record-bearing outcomes keep the
 existing native export refusal; scalar wrappers may project them. No Core source,
 ABI, reviewed lock or trust grant changes. The [ten output/wrapper histories](../../surface/tests/numeric/signed/outcomes/CONTRACT.md)
 and separately frozen four input histories precede production; 58 Source methods
-normal/-O and 12 Core admissions pass. Runtime qualification remains pending.
-Other signed resource/host/provider/view/count profiles remain excluded; no native
+normal/-O and 12 Core admissions pass. Fixed `815b66bf4` passes original20Ref/40
+pointer/40value and separate inputs8/16/16;132expected statuses,runner/supervisor0
+and161 compiled imports unchanged. Refusal/payload-fault controls remain separate.
+Other signed resource/host/provider/view and outcome/count profiles remain excluded; no native
 theorem or cost result follows from this composition.
+
+Surface S-NUMERIC-012 permits signed scalar data in existing ordinary count
+loops. Source retains captured zero-based nonnegative endpoints through the full
+word ceiling, immutable nominal indices, continue latches and every signed
+intermediate guard. It adds no Core loop operation, source/ABI/source-lock or
+trust change. Record/outcome graphs remain excluded from this signed/count slice;
+unsigned count profiles retain their existing admission. The [eight-case packet](../../surface/tests/numeric/signed/counts/CONTRACT.md)
+precedes production;35focusednormal/-O and12 Core admissions pass. Runtime
+qualification remains pending. Historical full-word count evidence is not rerun
+or counted as new; no huge iteration, termination, native theorem or cost follows.
 
 Surface S-NUMERIC-004 uses existing shl/shr after checking count<64, with
 independently typed count operands. Left shifts additionally check actual data

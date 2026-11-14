@@ -1,5 +1,21 @@
 # Specification changes
 
+## Draft171, contract182 — signed scalar count loops
+
+S-NUMERIC-012 admits pure signed scalar data in existing count loops. Endpoint
+capture, nominal immutable index, continue latch and signed intermediate guards
+are unchanged. Preserve the actual full nonnegative u64 endpoint contract; the
+stale numeric-001 u32 sentence is corrected. Signed endpoints require explicit
+checked conversion; record/outcome signed count graphs remain excluded. Eight
+manual histories and three static controls0d4b9c7df precede admission.35focused
+normal/-O and12Core admissions pass; full runtime pending. Both specs review
+unchanged Core source/ABI/lock/trust; no default/native theorem/cost claim.
+
+Prior signed outcomes pass at815b66bf4:original10output20Ref40ptr40value and
+separate4input8Ref16ptr16value;132expectedstatusesrunner/supervisor0,161imports
+unchanged. Static actors/fault remain separate.
+
+
 ## Draft170, contract181 — signed copyable outcomes
 
 S-NUMERIC-011 admits signed leaves in existing copyable Result/named outcomes.

@@ -2,7 +2,7 @@
   "schema_version": 2,
   "layer": "Surface",
   "owner": "Shahzad team",
-  "phase": "s2-signed-copyable-outcomes",
+  "phase": "s2-signed-scalar-counts",
   "implementation_status": "scalar-0-development-subset",
   "implemented_surface_features": [
     "bounded nonnegative nominal domains and Bool",
@@ -89,7 +89,7 @@
   "research_map": "surface/RESEARCH.md",
   "reviewed_core_revision": "48ee9ea173ce7321427f14081b182f074b37d02d",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Qualify signed copyable outcomes and separately frozen native-input guards",
+  "next_milestone": "Qualify signed scalar count-loop composition without narrowing full-word endpoints",
   "milestones": [
     {
       "id": "S0",
@@ -246,8 +246,8 @@
     "new_evidence_scope": "Finite standalone and callable scalar reference/native conformance; no new theorem, agent-token or deployment-win claim"
   },
   "specifications": {
-    "edition": "0.1-draft.170",
-    "contract_revision": 181,
+    "edition": "0.1-draft.171",
+    "contract_revision": 182,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
@@ -3307,6 +3307,16 @@
         "Core_build_provenance": "UNKNOWN: exact prebuilt executable hashes; no matching/fresh Core build attestation",
         "retention": "pending independent verified private release"
       }
+    },
+    "signed_scalar_counts": {
+      "issue": 420,
+      "freeze": "0d4b9c7df",
+      "status": "Implemented admission;35focusednormal/-O and12Core admissions pass; runtime pending",
+      "guide": "surface/tests/numeric/signed/counts/CONTRACT.md",
+      "baseline": "/tmp/vive-signed-count-baseline-420.json:S_UNSUPPORTED",
+      "scope": "Pure scalar signed data only; existing nonnegative full-u64 endpoints; records/sums/OutcomeType signatures excluded evenunused",
+      "first_invocation_failure": "/tmp/vive-signed-count-source-first-420.log: two guessed module paths did not exist,23methods attempted; original implementation tests pass and corrected35methods pass",
+      "limits": "No unsigned-profile narrowing, Core/source/ABI/lock/default/native theorem/cost claim"
     }
   },
   "history": {

@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.170",
+  "edition": "0.1-draft.171",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 181,
+  "contract_revision": 182,
   "core_reviewed_commit": "48ee9ea173ce7321427f14081b182f074b37d02d",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -6185,10 +6185,21 @@
       "output_freeze": "95857cf9b",
       "separate_input_freeze": "aa322e766",
       "input_cases": "surface/tests/numeric/signed/outcomes/inputs/CASES.json",
-      "status": "58focusednormal/-O and12 actual Core admissions pass; runtimepending",
+      "status": "Full815b66bf4 passed original10output20Ref40ptr40value +separate4input8Ref16ptr16value;132expectedstatuses runner/supervisor0,161imports unchanged;4staticactors5commands andfaultseparate.",
       "scope": "Pure copyable Result/named signed payloads, snapshots/matching/exacterror propagation, activepayloadguards and inactivezero padding; ordinaryErr0 != trap",
       "companion_review": "Existing Core word/tag/frame guards and uint64 value/pointer transport; source/ABI/lock/trust unchanged",
       "limits": "Record-bearing outcomes Source-only atnativeboundary; signedresources/hosts/providers/views/counts and autooutcomes excluded; no newABI/default/native theorem/cost claim"
+    },
+    "signed_scalar_counts": {
+      "rule": "S-NUMERIC-012 / S-ITER-001",
+      "contract": "surface/tests/numeric/signed/counts/CONTRACT.md",
+      "cases": "surface/tests/numeric/signed/counts/CASES.json",
+      "refusals": "surface/tests/numeric/signed/counts/NEGATIVES.json",
+      "freeze": "0d4b9c7df",
+      "status": "35focusednormal/-O,12 actual Core admissions pass; runtimepending",
+      "scope": "Pure scalar signed data/count graph; existing zero-based nonnegative full-u64 endpoint contract; signed endpoint/index conversions explicit; all intermediate/latch guards retained",
+      "companion_review": "Existing Core scalar words/loops/frames; source/ABI/reviewlock/trust unchanged",
+      "limits": "Record/namedoutcome/OutcomeType graphs excluded evenunused; other signedresource/provider/host/view profiles excluded; no fullword25rerun or huge-loop/native theorem/cost claim"
     }
   }
 }

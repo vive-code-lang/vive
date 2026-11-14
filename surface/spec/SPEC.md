@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.170 / contract 181.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.171 / contract 182.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 The [captured-root ordering composition](../tests/host-ordering/captured/README.md) additionally replays those
@@ -278,8 +278,8 @@ or conversion cannot repair an earlier failed operation.
 
 Existing narrow-domain emitted Core/API bytes remain unchanged. This extension
 MUST NOT widen count-loop endpoint, raw operation-adapter literal, collection
-capacity, allocation extent, byte/window or resource limits. S-ITER-001 still has
-its zero-based u32 ceiling; a wider named count domain is not admitted there.
+capacity, allocation extent, byte/window or resource limits. S-ITER-001 retains its zero-based nonnegative full-word endpoint contract;
+raw adapter and capacity roles keep their separately declared bounds.
 Existing capture/resource trap continuations retain their specific cleanup rules;
 no general cleanup or native refinement theorem is added.
 
@@ -317,7 +317,8 @@ interval. Representation equality alone never authorizes reinterpretation.
 If any negative-bearing domain is declared, the initial whole graph MUST remain
 pure copyable values under S-NUMERIC-010/011: resources,
 providers/prototypes, host/view inputs
-and count iteration refuse S_UNSUPPORTED, even for unused signed declarations.
+and count iteration outside S-NUMERIC-012 refuse S_UNSUPPORTED, even for unused
+signed declarations.
 S-NUMERIC-006 separately adds checked signed multiplication. S-NUMERIC-007/008 separately add checked signed division/remainder and bitwise
 operations; S-NUMERIC-009 separately adds checked signed shifts. Unsigned-only graphs keep their existing capabilities and
 emitted bytes; the presence of a signed domain does not reinterpret an unsigned
@@ -500,7 +501,8 @@ signed endpoints and each logical field type; physical words do not replace that
 contract. This adds no C application-record struct or signed C ABI. Failed pointer
 calls publish no result words; generated value-root failure fields are zero.
 Standalone record JSON, resources, providers, host/view roots
-and count iteration remain excluded. S-NUMERIC-011 separately admits copyable outcomes. Opt-in auto call planning still excludes
+and count iteration with records remain excluded. S-NUMERIC-011 separately admits
+copyable outcomes; S-NUMERIC-012 separately admits scalar count loops. Opt-in auto call planning still excludes
 records; explicit inline/shared modes remain available.
 
 [Twelve independent histories](../tests/numeric/signed/records/CASES.json) and
@@ -536,7 +538,7 @@ unsigned mathematical values. Existing arithmetic intermediate guards remain.
 Use the existing tag/payload word transport and generated native value headers.
 A private record-bearing outcome may flow through Source helpers and a scalar
 wrapper; it remains excluded from the native outcome boundary with S_ENTRY.
-Signed resource/provider/host/view/count profiles and auto-call outcome graphs
+Signed resource/provider/host/view profiles, outcome/count mixtures and auto-call outcome graphs
 remain excluded. No standalone outcome JSON protocol, application C layout,
 new ABI/default or general linearity policy is introduced.
 
@@ -548,8 +550,42 @@ retain nominal identity, record-bearing native refusal, count exclusion and the
 earlier resource-provider prerequisite. The [contract](../tests/numeric/signed/outcomes/CONTRACT.md)
 and [Source-only historical adoption](../tests/numeric/signed/outcomes/ADOPTION.json)
 keep these cohorts distinct.58 focused methods pass normally and under optimized
-Python; 12 actual Core admissions pass. Full runtime qualification is pending.
+Python; 12 actual Core admissions pass. Fixed `815b66bf4` runtime qualification
+passes original20 Reference/40 pointer/40 value and separate input8/16/16
+observations. Four static actors (five commands) and admitted payload-sign fault
+remain separate;132expected statuses,runner/supervisor0,161imports unchanged.
+[Receipt](../tests/numeric/signed/outcomes/QUALIFICATION.json).
 Existing Core source, ABI, review lock and native trust boundary remain unchanged.
+
+<a id="s-numeric-012"></a>
+**S-NUMERIC-012 - Signed scalar data in count loops.** A pure signed scalar graph
+MAY use existing `for index in 0..endpoint` loops. Keep S-ITER-001's captured
+endpoint, immutable nominal index, serial body order and dedicated continue latch.
+All signed data, accumulator, helper and arithmetic-intermediate guards remain.
+A later operation cannot repair an earlier failed iteration or intermediate.
+
+The endpoint/index domain MUST retain lower bound zero and upper bound within
+0..18446744073709551615. This is the existing full-word endpoint contract, not a
+new u32 ceiling. A negative-bearing endpoint domain is ineligible even when one
+runtime value is positive; explicit checked conversion to a zero-based domain may
+supply the endpoint. Index arithmetic in a distinct signed data domain likewise
+requires ordinary nominal conversion, with its existing bounds.
+
+This initial signed/count graph MUST contain only scalar numeric/Bool values.
+Records, named outcomes and RecordType/OutcomeType signatures anywhere in such a
+graph remain excluded, including unused declarations. Other signed resource,
+provider, host/view and private-operation exclusions remain. Unsigned-only graphs
+keep their existing broader count profiles. Auto-call count graphs remain outside
+S-BUILD-006's initial eligibility; explicit inline/shared routes remain available.
+
+[Eight independent finite histories](../tests/numeric/signed/counts/CASES.json)
+and [three static controls](../tests/numeric/signed/counts/NEGATIVES.json) were
+frozen at `0d4b9c7df` before admission. The [contract](../tests/numeric/signed/counts/CONTRACT.md)
+preserves the earlier signed-sum/count refusal and distinguishes inherited
+full-word endpoint evidence from this new Count0..4 cohort.35 focused methods
+pass normal/-O and 12 actual Core admissions pass. Full runtime qualification is
+pending. Core operations, source, ABI, review lock and native trust remain
+unchanged. No huge-loop execution, native loop theorem or cost gain is asserted.
 
 <a id="s-tool-001"></a>
 **S-TOOL-001 - Exact integer data in public Surface tool JSON.** Encode JSON
