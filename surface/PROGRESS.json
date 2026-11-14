@@ -3355,13 +3355,88 @@
     "automatic_copyable_planning": {
       "issue": 421,
       "freeze": "99b04e109",
-      "status": "Source/Core/spec checks pass; committed compact native receiver ready",
+      "status": "Compact runtime gate passed; independent release retention in progress",
       "guide": "surface/tests/build/auto-copyable/CONTRACT.md",
       "baseline": "/tmp/vive-auto-copyable-baseline-421.json:S_UNSUPPORTED",
       "scope": "Purecheckedcopyablegraphs only; currentplanner algorithm/API/ABI/default unchanged",
       "limits": "6Source control rows/zero new numericaloracles; prior414+789metadata loss retained; no performance/whole-agentclaim",
       "implementation_revision": "02f32e9e2",
-      "receiver_revision": "64dcb5025"
+      "receiver_revision": "64dcb5025",
+      "qualification": {
+        "revision": "8f7cc2d0f1590f0c6623df34057c8ba6e2aaa01c",
+        "selected_rows": 6,
+        "new_numerical_oracles": 0,
+        "reference_observations": 12,
+        "native_value_observations": 12,
+        "O2_bundles": 8,
+        "deep_inline_refusals": 2,
+        "retired_logical_bytes": 243160,
+        "retired_allocated_bytes": 262144,
+        "limits": "Existing pure-copyable Source admission remains authoritative; no owner/provider/host/view or record-bearing native-outcome grant. No standalone compound JSON, default/ABI change, temporal-call-count, native theorem, compiler-performance/default-optimality or whole-agent claim. Prior414 matched native bytes plus789 metadata-byte loss remains historical. New Core lines/library bytes are observations only.",
+        "schema": "vive-auto-copyable-qualification/1",
+        "issue": 421,
+        "status": "passed",
+        "implementation": "02f32e9e2",
+        "receiver": "64dcb5025",
+        "freeze": "99b04e109",
+        "runner_exit": 0,
+        "supervisor_exit": 0,
+        "commands": 106,
+        "command_exits": {
+          "0": 104,
+          "2": 2
+        },
+        "retired_ELF": 16,
+        "unchanged_project_imports": 161,
+        "internal_CC_commands": 8,
+        "internal_CC_exits": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "Core_build_provenance": "UNKNOWN: exact prebuilt executable hashes; no matching/fresh Core build attestation",
+        "library_length_observations": [
+          {
+            "label": "group0-auto",
+            "bytes": 14808
+          },
+          {
+            "label": "group0-shared",
+            "bytes": 14808
+          },
+          {
+            "label": "group1-auto",
+            "bytes": 14736
+          },
+          {
+            "label": "group1-shared",
+            "bytes": 14736
+          },
+          {
+            "label": "group2-auto",
+            "bytes": 14736
+          },
+          {
+            "label": "group2-shared",
+            "bytes": 14736
+          },
+          {
+            "label": "group3-auto",
+            "bytes": 14816
+          },
+          {
+            "label": "group3-shared",
+            "bytes": 14816
+          }
+        ],
+        "size_limit": "Four auto/shared library lengths equal; not binary identity, complete bundle, speed or optimum. Historical414+789metadata-byte loss remains.",
+        "retention": "pending independent verified private release"
+      }
     }
   },
   "history": {
