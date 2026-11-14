@@ -1,0 +1,44 @@
+{
+  "format": "surface-owner-stack-408-adoption-1",
+  "status": "prospective-only-before-cap-change",
+  "base_revision": "e59a00ee80642c35fab644fcc9866fd07e8f8f92",
+  "preserve_unchanged": [
+    {
+      "path": "surface/tests/resources/nested/cases.json",
+      "count": 42,
+      "meaning": "Original manual two-owner histories and historical receipts remain unchanged."
+    },
+    {
+      "path": "surface/tests/resources/nested/rejections.json",
+      "count": 12,
+      "meaning": "Original complete historical refusal corpus stays byte-identical; use this adoption only in new current-source qualification."
+    },
+    {
+      "path": "surface/tests/resources/nested/model.py",
+      "meaning": "Two-handle pure model remains a two-handle control, not extended in place."
+    },
+    {
+      "path": "surface/tests/resources/nested/observer.c",
+      "meaning": "Two-file observer remains a two-file control, not extended in place."
+    }
+  ],
+  "adoptions": [
+    {
+      "id": "ordinary-third-owner-under-new-cap4",
+      "original_path": "surface/tests/resources/nested/rejections.json",
+      "original_case": {
+        "id": "third-live-owner",
+        "source": "module reject; domain N=0..63; domain Done=0..0; resource Lease using finish; open_outer()->Result[Lease,N]; open_inner()->Result[Lease,N]; read(edit owner:Lease)->Result[N,N]; finish(take owner:Lease)->Result[Done,N]; pub run(flag:Bool)->Result[N,N]{match open_outer(){Err(e)=>{return Err(e);}Ok(a)=>{match open_inner(){Err(e)=>{closed:=finish(a);return Err(e);}Ok(b)=>{match open_inner(){Err(e)=>{inner:=finish(b);outer:=finish(a);return Err(e);}Ok(c)=>{third:=finish(c);inner:=finish(b);outer:=finish(a);return Ok(0);}}}}}}}",
+        "diagnostic": "S_RESOURCE"
+      },
+      "old_expected": "S_RESOURCE: at most2 simultaneous Source owners",
+      "new_expected": "admit Source only after proposed ordinary cap4",
+      "reason": "Old Source closes c/b/a on success and b/a when the third acquisition refuses; its only intended former cause was ordinary cap2.",
+      "provider": "surface/tests/resources/nested/library.vive",
+      "runtime_limit": "Do not run the old two-file observer with duplicate open_inner. This adoption is Source admission only; the new three/four-file histories establish separate runtime evidence.",
+      "counted_profile": "unchanged cap1",
+      "helpers_and_provider_calls": "unchanged one incoming owner per call"
+    }
+  ],
+  "harness_rule": "Do not silently remove or invert a historical refusal. A current-source replay identifies the one adopted actor through this record and reports its deliberate new acceptance separately; the other11 stay refused."
+}

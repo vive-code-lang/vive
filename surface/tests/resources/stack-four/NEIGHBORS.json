@@ -1,0 +1,90 @@
+{
+  "format": "surface-owner-stack-408-neighbors-1",
+  "status": "prospective-source-only-no-runtime",
+  "negative": [
+    {
+      "id": "five-live-owners",
+      "source": "negative/five-live-owners.vive",
+      "provider": "library.vive",
+      "expected_diagnostic": "S_RESOURCE",
+      "reason": "Fifth ordinary acquisition exceeds proposed cap4. This is an admission actor, never a native provider run.",
+      "status": "prospective-not-checked"
+    },
+    {
+      "id": "wrong-order-outer-close",
+      "source": "negative/wrong-order-outer-close.vive",
+      "provider": "library.vive",
+      "expected_diagnostic": "S_RESOURCE",
+      "reason": "A cannot be consumed while newer B/C/D owners remain live.",
+      "status": "prospective-not-checked"
+    },
+    {
+      "id": "copy-live-owner",
+      "source": "negative/copy-live-owner.vive",
+      "provider": "library.vive",
+      "expected_diagnostic": "S_RESOURCE",
+      "reason": "Opaque a is not copyable merely because all four owner types have the same nominal name.",
+      "status": "prospective-not-checked"
+    },
+    {
+      "id": "double-close-d",
+      "source": "negative/double-close-d.vive",
+      "provider": "library.vive",
+      "expected_diagnostic": "S_RESOURCE",
+      "reason": "First close consumes D on both ordinary exits; a second close cannot reuse it.",
+      "status": "prospective-not-checked"
+    },
+    {
+      "id": "two-owner-helper",
+      "source": "negative/two-owner-helper.vive",
+      "provider": "library.vive",
+      "expected_diagnostic": "S_RESOURCE",
+      "reason": "Private ordinary helpers still accept at most one owner; acquisition cap4 is no helper-signature grant.",
+      "status": "prospective-not-checked"
+    },
+    {
+      "id": "two-owner-provider-call",
+      "source": "negative/two-owner-provider-call.vive",
+      "provider": "two-owner-call-provider.vive",
+      "expected_diagnostic": "S_RESOURCE",
+      "reason": "One owner per ordinary checked Core call remains; even a Core provider retaining two independent owner parameters grants no Source admission.",
+      "status": "prospective-not-checked"
+    },
+    {
+      "id": "acquiring-helper-with-live-caller",
+      "source": "negative/acquiring-helper-with-live-caller.vive",
+      "provider": "library.vive",
+      "expected_diagnostic": "S_RESOURCE",
+      "reason": "Calling an acquiring private helper while its caller has a live owner remains refused.",
+      "status": "prospective-not-checked"
+    },
+    {
+      "id": "count-two-owners",
+      "source": "negative/count-two-owners.vive",
+      "provider": "library.vive",
+      "expected_diagnostic": "S_RESOURCE",
+      "reason": "An actual for statement selects the existing count profile; its owner cap remains1 even outside the loop. No failure-scope/loop diagnostic can mask this actor.",
+      "status": "prospective-not-checked"
+    }
+  ],
+  "positive_controls": [
+    {
+      "id": "single-owner-helper",
+      "source": "controls/single-owner-helper.vive",
+      "provider": "library.vive",
+      "expected": "admit",
+      "reason": "One incoming edit owner in an ordinary private helper remains supported.",
+      "status": "prospective-not-checked",
+      "runtime": "No new numerical history; Source admission control only."
+    },
+    {
+      "id": "count-single-owner",
+      "source": "controls/count-single-owner.vive",
+      "provider": "library.vive",
+      "expected": "admit",
+      "reason": "Single ordinary owner in the actual count profile remains supported; explicit close follows read before returning.",
+      "status": "prospective-not-checked",
+      "runtime": "No new numerical history; Source admission control only."
+    }
+  ]
+}

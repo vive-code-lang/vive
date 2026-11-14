@@ -1,0 +1,20 @@
+{
+  "status": "prospective-admitted-control-before-implementation",
+  "cases": [
+    {
+      "id": "swap-first-two-reads",
+      "source": "program.vive",
+      "replace": "va := read(a)?;\n  vb := read(b)?;",
+      "with_source": "va := read(b)?;\n  vb := read(a)?;",
+      "count": 1,
+      "case": "four-minimum-success",
+      "requires": "Source and actual Core admission; four distinct native files",
+      "expected_words_unchanged": [
+        0,
+        4
+      ],
+      "expected_mismatch": "Native read events B/A replace A/B; original frozen event oracle must reject it. Each file is still read once.",
+      "limits": "Separate admitted wrong-policy actor, not a new normal history or a provider failure."
+    }
+  ]
+}
