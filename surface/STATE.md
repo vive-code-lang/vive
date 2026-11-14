@@ -6,22 +6,24 @@ Continue autonomously on `main`; no owner pause. Read root/Surface `AGENTS.md`,
 Conventional Commits and independent full-flow checks. See
 [checkpoint history](history/README.md) for retired chronology and exact Git pins.
 
-## Active work: signed copyable outcomes (#419)
+## Active work: signed scalar count loops (#420)
 
-Implementation `b7782d906` admits existing Result/named copyable payloads without
-changing lowering or ABI. Original ten output/wrapper histories at `95857cf9b`
-and four separate native-input histories at `aa322e766` precede production.
-58 focused methods pass normal/-O, 12 actual Core admissions and 81 units pass.
-D170/C181 paired specs write/check pass; historical Core review lock unchanged.
-The committed receiver validates independent tag/payload/domain metadata, ordinary
-Err0 versus trap, active signed bounds and inactive zero padding. Planned native
-gate: original20Ref/40pointer/40value, separateinputs8/16/16; four static actors
-(five commands) and admitted payload-sign fault separate. Actual161 import closure.
-Native gate now passes at `815b66bf4`: original20Ref/40pointer/40value and
-separate inputs8/16/16;132expectedstatuses,runner/supervisor0,161imports unchanged.
-17 own ELF retired319,488allocated bytes. Raw retention is in progress.
-Root owns integration; guard released. CountCases prepares only
-an independent prospective #420 packet; no count admission has changed.
+Implementation `c35c39ce2`, receiver `5713d9363`, independent eight-history/
+three-control freeze `0d4b9c7df`. All35focused methods pass normal/-O,12 actual
+Core admissions and8 CLI observations match manual mathematical values/trap.
+D171/C182 specs write/check pass; corrected the stale u32 endpoint sentence.
+Existing zero-based nonnegative full-u64 endpoints remain; signed endpoints and
+index arithmetic use explicit checked conversions. Signed count graphs remain
+pure scalar, with all record/outcome declarations/signatures excluded evenunused.
+No other signed resource/provider/host/view profile is granted. Core source/ABI/
+review lock unchanged. Next publish clean then fixedHEAD gate:8CLI16Ref32pointer/
+32value, three refusal controls and admitted accumulator fault. No active guard.
+
+#419 signed outcomes passed at `815b66bf4`:original10outputs20Ref/40pointer/40value
+and separate4inputs8/16/16;132expected statuses,runner/supervisor0,161imports same.
+[Verified110-member retention](../docs/research/results/signed-outcomes-linux.json)
+preserves cohorts, Err0, padding, first pass and static/fault controls.17 ownELF
+retired319,488 allocated bytes. Whole-agent/performance/native theorem remain open.
 
 #418 signed records passed at `f8602f72f`:12original histories24Ref/48pointer/
 48value, four refusals and nested-route fault separate.107expected statuses,
@@ -103,7 +105,7 @@ application/deployment parity. Preserve SSH among all resource profiles.
 - Core tools are `core/.lake/build/bin/{vive,nativeC,declarations}`; pinned Lake:
   `.local/spec-tools/lean-4.19.0-linux/bin/lake`. The independent proof project uses
   Lean4.35. Core is mainly Jeff's responsibility; small integration fixes are allowed.
-- D170/C181 paired specs reflect signed copyable outcomes; inspect current check receipts. Historical interface review lock
+- D171/C182 paired specs reflect signed scalar count loops; inspect current check receipts. Historical interface review lock
   `48ee9ea17` /807 paths remains; tool receipts are separate. Generate both HTML
   editions through `scripts/specs.py`, never by editing generated HTML.
 - Atlas currently serves D168 at **http://localhost:8791**. Port8787 belongs to another project:

@@ -46,13 +46,13 @@ separate;106expected statusesrunner/supervisor0,161imports unchanged. Verified
 #418 signed records qualify at `f8602f72f`:24Ref/48pointer/48value, four refusals
 and nested-route fault separate;107expected statuses,runner/supervisor0,165imports
 unchanged. Full Source1,986methods335.436s0. 130-member raw retention is verified at `b2b5186b9`.
-Current #419 implementation `b7782d906`:ten output histories95857cf9b plus four
-separate input historiesaa322e766 precede production.58focusednormal/-O,12Core,
-81units and D170/C181specwrite/check0. Native gate passes at815b66bf4:
-original20Ref/40pointer/40value and separateinputs8/16/16, staticactors/fault separate;
-132expected statusesrunner/supervisor0,161imports unchanged.17ELF319488allocated retired.
-Guard released;419retention in progress. CountCases prepares420scratch; preserve
-existing full nonnegative u64 endpoint eligibility, not stale u32 assumptions.
+#419 signed outcomes qualify at `815b66bf4`, with110-member verified retention.
+Current #420 signed scalar count implementation `c35c39ce2`, receiver `5713d9363`,
+8+3 independent freeze `0d4b9c7df`.35focusednormal/-O,12Core8CLI and D171/C182
+specwrite/check0. Next publishclean then guarded8CLI16Ref32ptr32value gate,
+three static refusals and unchanged-oracle accumulator fault. No active guard.
+Preserve actual full nonnegative u64 endpoint eligibility, not retiredu32 ceiling;
+signed record/outcome count graphs remain excluded. Root integrates.
 
 #411 records are qualified and299-member retained;#410/#409/#408 separately
 qualified/retained. Follow owning guides, not superseded next steps.

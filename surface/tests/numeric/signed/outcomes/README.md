@@ -16,5 +16,6 @@ Four static actors (five commands) and an admitted payload-sign mutation are
 separate. All 132 expected statuses match; runner/supervisor exit 0. All 161
 compiled imports remained unchanged; prebuilt Core provenance stays unknown.
 Seventeen owned ELF outputs retired, recovering 319,488 allocated bytes.
-Independent raw retention is in progress. Core source/ABI/defaults stay unchanged;
+[Verified110-member retention](../../../../../docs/research/results/signed-outcomes-linux.json)
+preserves exact captured inputs and raw observations. Core source/ABI/defaults stay unchanged;
 no general signed resource/count profile, native theorem or cost gain follows.

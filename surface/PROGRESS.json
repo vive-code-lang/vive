@@ -3263,7 +3263,7 @@
     },
     "signed_copyable_outcomes": {
       "issue": 419,
-      "status": "Full finite runtime passed; independent evidence retention in progress",
+      "status": "Qualified and110-member verified private retention complete",
       "output_freeze": "95857cf9b",
       "separate_input_freeze": "aa322e766",
       "guide": "surface/tests/numeric/signed/outcomes/CONTRACT.md",
@@ -3305,7 +3305,7 @@
         "retired_ELF": 17,
         "unchanged_project_imports": 161,
         "Core_build_provenance": "UNKNOWN: exact prebuilt executable hashes; no matching/fresh Core build attestation",
-        "retention": "pending independent verified private release"
+        "retention": "docs/research/results/signed-outcomes-linux.json:110 members verified download/restore/saved inspection exit0"
       }
     },
     "signed_scalar_counts": {
@@ -3316,7 +3316,10 @@
       "baseline": "/tmp/vive-signed-count-baseline-420.json:S_UNSUPPORTED",
       "scope": "Pure scalar signed data only; existing nonnegative full-u64 endpoints; records/sums/OutcomeType signatures excluded evenunused",
       "first_invocation_failure": "/tmp/vive-signed-count-source-first-420.log: two guessed module paths did not exist,23methods attempted; original implementation tests pass and corrected35methods pass",
-      "limits": "No unsigned-profile narrowing, Core/source/ABI/lock/default/native theorem/cost claim"
+      "limits": "No unsigned-profile narrowing, Core/source/ABI/lock/default/native theorem/cost claim",
+      "implementation_revision": "c35c39ce2",
+      "receiver_revision": "5713d9363",
+      "cli_development_observations": 8
     }
   },
   "history": {

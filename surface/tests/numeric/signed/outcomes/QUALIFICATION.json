@@ -32,5 +32,5 @@
   "retired_ELF": 17,
   "unchanged_project_imports": 161,
   "Core_build_provenance": "UNKNOWN: exact prebuilt executable hashes; no matching/fresh Core build attestation",
-  "retention": "pending independent verified private release"
+  "retention": "docs/research/results/signed-outcomes-linux.json:110 members verified download/restore/saved inspection exit0"
 }
