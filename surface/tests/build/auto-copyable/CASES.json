@@ -1,0 +1,206 @@
+{
+  "format": "auto-copyable-minimal-reuse-1",
+  "status": "prospective-no-target-execution",
+  "cases": [
+    {
+      "id": "record-shallow-snapshot",
+      "source": "records.vive",
+      "entry": "shallow",
+      "classification": "new Source variant, explicitly reused frozen numerical oracle",
+      "reused_from": "surface/tests/numeric/signed/records/CASES.json#mixed-snapshot-reassignment",
+      "oracle_revision": "beab91a89",
+      "semantic_inputs": [
+        -5,
+        "18446744073709551615",
+        true
+      ],
+      "physical_inputs": [
+        "18446744073709551611",
+        "18446744073709551615",
+        1
+      ],
+      "expected": {
+        "status": "ok",
+        "semantic_leaves": [
+          -5,
+          "18446744073709551615",
+          true
+        ],
+        "physical_words": [
+          "18446744073709551611",
+          "18446744073709551615",
+          1
+        ]
+      },
+      "call_selection": {
+        "selected": "inline",
+        "reason": "within-budget",
+        "expansions_capped": 2
+      }
+    },
+    {
+      "id": "record-deep-snapshot",
+      "source": "records.vive",
+      "entry": "deep",
+      "classification": "new Source variant, explicitly reused frozen numerical oracle",
+      "reused_from": "surface/tests/numeric/signed/records/CASES.json#mixed-snapshot-reassignment",
+      "oracle_revision": "beab91a89",
+      "semantic_inputs": [
+        -5,
+        "18446744073709551615",
+        true
+      ],
+      "physical_inputs": [
+        "18446744073709551611",
+        "18446744073709551615",
+        1
+      ],
+      "expected": {
+        "status": "ok",
+        "semantic_leaves": [
+          -5,
+          "18446744073709551615",
+          true
+        ],
+        "physical_words": [
+          "18446744073709551611",
+          "18446744073709551615",
+          1
+        ]
+      },
+      "call_selection": {
+        "selected": "shared",
+        "reason": "expansion-limit",
+        "expansions_capped": 129
+      }
+    },
+    {
+      "id": "reused-signed-result-output",
+      "source": "surface/tests/numeric/signed/outcomes/source.vive",
+      "source_revision": "815b66bf4522e90f26c390186b614aca20fe0801",
+      "entry": "snapshot",
+      "classification": "unchanged Source and numerical history reuse",
+      "reused_from": "surface/tests/numeric/signed/outcomes/CASES.json#negative-error-snapshot-and-private-inference",
+      "oracle_revision": "815b66bf4522e90f26c390186b614aca20fe0801",
+      "physical_inputs": [
+        "18446744073709551613",
+        0
+      ],
+      "expected": {
+        "status": "ok",
+        "logical": {
+          "tag": "Err",
+          "payloads": [
+            -3
+          ]
+        },
+        "physical_words": [
+          1,
+          "18446744073709551613"
+        ]
+      },
+      "call_selection": {
+        "selected": "inline",
+        "reason": "within-budget",
+        "expansions_capped": 3
+      },
+      "semantic_inputs": [
+        -3,
+        false
+      ]
+    },
+    {
+      "id": "reused-signed-outcome-input",
+      "source": "surface/tests/numeric/signed/outcomes/inputs/source.vive",
+      "source_revision": "aa322e766",
+      "entry": "accept",
+      "classification": "unchanged Source and numerical history reuse",
+      "reused_from": "surface/tests/numeric/signed/outcomes/inputs/CASES.json#item-negative-seven-valid",
+      "oracle_revision": "aa322e766",
+      "physical_inputs": [
+        1,
+        "18446744073709551609",
+        0
+      ],
+      "expected": {
+        "status": "ok",
+        "semantic_value": -7,
+        "physical_words": [
+          "18446744073709551609"
+        ]
+      },
+      "call_selection": {
+        "selected": "inline",
+        "reason": "within-budget",
+        "expansions_capped": 1
+      },
+      "logical_input": {
+        "tag": "Item",
+        "payloads": [
+          -7
+        ]
+      }
+    },
+    {
+      "id": "reused-count-body-call",
+      "source": "surface/tests/numeric/signed/counts/source.vive",
+      "source_revision": "0d4b9c7df",
+      "entry": "helper",
+      "classification": "unchanged Source and numerical history reuse",
+      "reused_from": "surface/tests/numeric/signed/counts/CASES.json#pure-signed-helper-in-loop",
+      "oracle_revision": "0d4b9c7df",
+      "physical_inputs": [
+        3,
+        1
+      ],
+      "expected": {
+        "status": "ok",
+        "semantic_value": -2,
+        "physical_words": [
+          "18446744073709551614"
+        ]
+      },
+      "call_selection": {
+        "selected": "inline",
+        "reason": "within-budget",
+        "expansions_capped": 2
+      },
+      "semantic_inputs": [
+        3,
+        1
+      ]
+    },
+    {
+      "id": "reused-count-continue",
+      "source": "surface/tests/numeric/signed/counts/source.vive",
+      "source_revision": "0d4b9c7df",
+      "entry": "control",
+      "classification": "unchanged Source and numerical history reuse",
+      "reused_from": "surface/tests/numeric/signed/counts/CASES.json#continue-advances-once",
+      "oracle_revision": "0d4b9c7df",
+      "physical_inputs": [
+        4,
+        "18446744073709551613",
+        1
+      ],
+      "expected": {
+        "status": "ok",
+        "semantic_value": 2,
+        "physical_words": [
+          2
+        ]
+      },
+      "call_selection": {
+        "selected": "inline",
+        "reason": "within-budget",
+        "expansions_capped": 1
+      },
+      "semantic_inputs": [
+        4,
+        -3,
+        1
+      ]
+    }
+  ],
+  "limits": "Six selected Source/control rows, zero new independent numerical oracles. Source variants and unchanged signed cohorts stay separately classified."
+}

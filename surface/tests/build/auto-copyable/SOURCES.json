@@ -1,0 +1,183 @@
+{
+  "format": "auto-copyable-source-plan-1",
+  "status": "independent-prospective-no-target-execution",
+  "record_source": "records.vive",
+  "source_function_names": "Names below are actual authored Source identifiers, not guessed generated Core/C names. Counts are independently specified from call sites, not queried from the planner.",
+  "record_occurrences": {
+    "leaf": {
+      "procedure_calls": [],
+      "record_constructors": [
+        "Mixed"
+      ],
+      "exact_expansions": 1,
+      "capped": 1
+    },
+    "d1": {
+      "procedure_calls": [
+        "leaf",
+        "leaf"
+      ],
+      "record_constructors": [
+        "Mixed"
+      ],
+      "exact_expansions": 3,
+      "capped": 3
+    },
+    "d2": {
+      "procedure_calls": [
+        "d1",
+        "d1"
+      ],
+      "record_constructors": [
+        "Mixed"
+      ],
+      "exact_expansions": 7,
+      "capped": 7
+    },
+    "d3": {
+      "procedure_calls": [
+        "d2",
+        "d2"
+      ],
+      "record_constructors": [
+        "Mixed"
+      ],
+      "exact_expansions": 15,
+      "capped": 15
+    },
+    "d4": {
+      "procedure_calls": [
+        "d3",
+        "d3"
+      ],
+      "record_constructors": [
+        "Mixed"
+      ],
+      "exact_expansions": 31,
+      "capped": 31
+    },
+    "d5": {
+      "procedure_calls": [
+        "d4",
+        "d4"
+      ],
+      "record_constructors": [
+        "Mixed"
+      ],
+      "exact_expansions": 63,
+      "capped": 63
+    },
+    "d6": {
+      "procedure_calls": [
+        "d5",
+        "d5"
+      ],
+      "record_constructors": [
+        "Mixed"
+      ],
+      "exact_expansions": 127,
+      "capped": 127
+    },
+    "d7": {
+      "procedure_calls": [
+        "d6",
+        "d6"
+      ],
+      "record_constructors": [
+        "Mixed"
+      ],
+      "exact_expansions": 255,
+      "capped": 129
+    },
+    "d8": {
+      "procedure_calls": [
+        "d7",
+        "d7"
+      ],
+      "record_constructors": [
+        "Mixed"
+      ],
+      "exact_expansions": 511,
+      "capped": 129
+    },
+    "shallow": {
+      "procedure_calls": [
+        "leaf"
+      ],
+      "exact_expansions": 2,
+      "capped": 2
+    },
+    "deep": {
+      "procedure_calls": [
+        "d8"
+      ],
+      "exact_expansions": 512,
+      "capped": 129
+    }
+  },
+  "reused_occurrences": [
+    {
+      "source": "surface/tests/numeric/signed/outcomes/source.vive",
+      "revision": "815b66bf4522e90f26c390186b614aca20fe0801",
+      "entry": "snapshot",
+      "calls": {
+        "snapshot": [
+          "produce",
+          "save"
+        ],
+        "produce": [],
+        "save": []
+      },
+      "root_expansions": 3,
+      "reason": "Ok/Err constructors are not callees. Exact private input inference finishes before planning."
+    },
+    {
+      "source": "surface/tests/numeric/signed/outcomes/inputs/source.vive",
+      "revision": "aa322e766",
+      "entry": "accept",
+      "calls": {
+        "accept": []
+      },
+      "root_expansions": 1,
+      "reason": "Match and S nominal conversions do not introduce procedure calls."
+    },
+    {
+      "source": "surface/tests/numeric/signed/counts/source.vive",
+      "revision": "0d4b9c7df",
+      "entry": "helper",
+      "calls": {
+        "helper": [
+          "step"
+        ],
+        "step": []
+      },
+      "root_expansions": 2,
+      "reason": "One syntactic step call in the for body, not one expansion per runtime iteration; S(index) is a conversion."
+    },
+    {
+      "source": "surface/tests/numeric/signed/counts/source.vive",
+      "revision": "0d4b9c7df",
+      "entry": "control",
+      "calls": {
+        "control": []
+      },
+      "root_expansions": 1,
+      "reason": "Count, continue and S(i) conversions add no Source procedure callees."
+    }
+  ],
+  "historical_admission_overlay": {
+    "origin": "surface/tests/component/test_call_planning.py::test_auto_refuses_unused_records_views_outcomes_and_count_syntax",
+    "adopt_after_new_gate": [
+      "unused ordinary record declaration",
+      "ordinary scalar-payload outcome",
+      "ordinary count syntax"
+    ],
+    "still_refused": "readonly Bytes/view graph; resources/providers/hosts/private operations remain excluded",
+    "preserve": "Record old auto414 exclusions/qualification as historical; use a new explicit adoption in current tests rather than rewriting old packet receipts."
+  },
+  "record_oracle": {
+    "revision": "beab91a89",
+    "path": "surface/tests/numeric/signed/records/CASES.json",
+    "id": "mixed-snapshot-reassignment"
+  }
+}

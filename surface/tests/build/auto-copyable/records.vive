@@ -1,0 +1,43 @@
+module auto_copy_records;
+pub domain S = -9..9;
+pub domain U = 0..18446744073709551615;
+pub record Mixed { value:S; counter:U; ready:Bool; }
+leaf(value:Mixed) -> Mixed {
+  saved := value;
+  value = Mixed(0,0,false);
+  return saved;
+}
+d1(value:Mixed) -> Mixed {
+  first := leaf(value); second := leaf(value);
+  return Mixed(first.value,second.counter,first.ready);
+}
+d2(value:Mixed) -> Mixed {
+  first := d1(value); second := d1(value);
+  return Mixed(first.value,second.counter,first.ready);
+}
+d3(value:Mixed) -> Mixed {
+  first := d2(value); second := d2(value);
+  return Mixed(first.value,second.counter,first.ready);
+}
+d4(value:Mixed) -> Mixed {
+  first := d3(value); second := d3(value);
+  return Mixed(first.value,second.counter,first.ready);
+}
+d5(value:Mixed) -> Mixed {
+  first := d4(value); second := d4(value);
+  return Mixed(first.value,second.counter,first.ready);
+}
+d6(value:Mixed) -> Mixed {
+  first := d5(value); second := d5(value);
+  return Mixed(first.value,second.counter,first.ready);
+}
+d7(value:Mixed) -> Mixed {
+  first := d6(value); second := d6(value);
+  return Mixed(first.value,second.counter,first.ready);
+}
+d8(value:Mixed) -> Mixed {
+  first := d7(value); second := d7(value);
+  return Mixed(first.value,second.counter,first.ready);
+}
+pub shallow(value:Mixed) -> Mixed { return leaf(value); }
+pub deep(value:Mixed) -> Mixed { return d8(value); }
