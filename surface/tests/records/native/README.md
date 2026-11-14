@@ -42,6 +42,7 @@ mixed-record/scalar reused calls pass separately. An admitted nested-child
 selector fault keeps the exact API and is detected by the unchanged Reference
 and native oracle. All161 compiled project Lean import identities remain unchanged;
 prebuilt Core executable build provenance remains unknown. The C compiler and
-native renderer remain trusted. Raw retention is pending;38 owned ELF outputs
+native renderer remain trusted. [Verified release retention](../../../../docs/research/results/native-record-linux.json)
+has299 members and passes exact download, restore and saved inspection.38 owned ELF outputs
 were retired, recovering679,936 allocated bytes. No timing, complete-deployment,
 application-record C layout, native correctness theorem or whole-agent gain follows.

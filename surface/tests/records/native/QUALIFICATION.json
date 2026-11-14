@@ -30,6 +30,6 @@
   },
   "retired_ELF": 38,
   "unchanged_project_imports": 161,
-  "raw_retention": "pending independent verified release",
+  "raw_retention": "docs/research/results/native-record-linux.json:299members upload/download/restore/saved inspection0",
   "Core_build_provenance": "UNKNOWN: exact prebuilt executable hashes; no matching/fresh Core build attestation"
 }

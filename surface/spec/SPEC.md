@@ -1090,8 +1090,11 @@ eight entry layouts and caller intent before implementation. Separately informed
 nonalphabetic/nonzero-minimum controls and a mixed scalar/record group remain
 labelled apart. Historical public plain-record S_ENTRY/API and build-lib refusals
 have explicit adoptions, preserving their original Source and receipts. Source,
-both Core paths and initial generated-header C consumers pass; complete Reference/
-native qualification remains pending. Core rendering/C/platform ABI stay trusted;
+both Core paths and generated-header C consumers pass. Full fixed-revision
+qualification at `948344a7d` passes34 Reference/68 pointer/68 value observations
+for the original17 histories; informed4 give8/16/16. Misuse/reuse/mutation remain
+separate. [Raw retention](../../docs/research/results/native-record-linux.json)
+verifies299 members and exact restore. Core rendering/C/platform ABI stay trusted;
 no native theorem, optimal storage, performance or whole-agent gain follows.
 
 <a id="s-record-003"></a>

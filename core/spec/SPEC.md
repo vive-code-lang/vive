@@ -616,7 +616,10 @@ payload on false. Bare pointer roots publish no result on false and may have no
 generated header; reviewed authored test headers are not generated artifacts.
 Standalone Surface JSON remains scalar-only. No Core operation, source lock,
 foreign grant or native theorem changes. The [new packet](../../surface/tests/records/native/CONTRACT.md)
-has Source/Core and initial C consumer checks; full target qualification remains pending.
+passes at `948344a7d`:17 original histories34 Reference/68 pointer/68 value-root
+observations, with four informed histories and misuse/reuse/mutation controls
+separate. Its299-member [retention](../../docs/research/results/native-record-linux.json)
+verifies exact restore; no broader native correctness or performance follows.
 Irrefutable Surface record bindings evaluate their RHS once and copy the selected
 scalar/child snapshots through existing word operations, preserving ordinary
 call custody and trap behavior. Private Surface outcomes may carry a single
