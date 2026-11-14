@@ -226,7 +226,7 @@ def main():
                 (base / 'provider/alias.vive').symlink_to('left.vive'); text = text.replace('import left.vive', 'import alias.vive')
             provider.write_text(text); destination = out / (mode + '-bundle')
             result = build(source, provider, destination, expected=(2, 3))
-            marker = {'private-sibling': 'private', 'absolute-import': 'exact relocated source closure', 'symlink-import': 'cannot load'}[mode]
+            marker = {'private-sibling': 'private', 'absolute-import': 'relative .vive import', 'symlink-import': 'cannot load'}[mode]
             require(not destination.exists() and marker in result.stderr, f'{mode} refusal missing')
             report['controls'].append(dict(mode=mode, exit=result.returncode, completed_bundle=False, diagnostic=result.stderr)); save()
         destination = out / 'source-only-403'
