@@ -1,0 +1,9 @@
+{
+  "format": "bounded-signed-bitwise-carrier-refusals-1",
+  "status": "independent-before-implementation-unrun",
+  "cases": [
+    {"id":"unsigned-maximum-right-signed-bitwise-literal","source":"module bad;domain S=-9..9;pub run(x:S)->S{return x|18446744073709551615;}","expected_code":"S_CONSTANT","reason":"Positive U64MAX exceeds signed contextual carrier and cannot become literal-1."},
+    {"id":"unsigned-maximum-left-signed-bitwise-literal","source":"module bad;domain S=-9..9;pub run(x:S)->S{return 18446744073709551615^x;}","expected_code":"S_CONSTANT","reason":"Carrier validation applies equally when the out-of-carrier literal precedes the signed domain operand."}
+  ],
+  "preserved": "No unary bitwise complement, signed shifts, new numeric defaults or compound-profile admission. Existing unsigned-only bitwise behavior/bytes remain unchanged."
+}

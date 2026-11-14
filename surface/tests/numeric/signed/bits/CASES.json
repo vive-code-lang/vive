@@ -1,0 +1,213 @@
+{
+  "format": "bounded-signed-bitwise-manual-1",
+  "status": "independent-before-admission-no-target-execution",
+  "source": "source.vive",
+  "policy": "Mathematical infinite-two-complement &,|,^ on admitted i64-valued operands, interpreted in the resolved signed nominal domain. Full I has no bitwise carrier overflow; nominal guards and eager operand work remain.",
+  "json_policy": "Safe semantic integers are JSON numbers; unsafe magnitudes and physical uint64 words use exact canonical decimal strings, never floating-point rounding.",
+  "failure_publication": {
+    "pointer_words": [
+      987654321
+    ],
+    "value_root_words": [
+      0
+    ],
+    "cli": {
+      "exit": 1,
+      "json": {
+        "status": "trap"
+      }
+    }
+  },
+  "cases": [
+    {
+      "id": "minimum-and-maximum",
+      "entry": "bit_and",
+      "semantic_inputs": [
+        "-9223372036854775808",
+        "9223372036854775807"
+      ],
+      "physical_inputs": [
+        "9223372036854775808",
+        "9223372036854775807"
+      ],
+      "expected": {
+        "status": "ok",
+        "semantic_value": 0,
+        "physical_words": [
+          0
+        ]
+      },
+      "reason": "MIN has only bit63 set in its word and MAX has bits0..62 set; mathematical infinite-width AND is0."
+    },
+    {
+      "id": "minimum-or-maximum",
+      "entry": "bit_or",
+      "semantic_inputs": [
+        "-9223372036854775808",
+        "9223372036854775807"
+      ],
+      "physical_inputs": [
+        "9223372036854775808",
+        "9223372036854775807"
+      ],
+      "expected": {
+        "status": "ok",
+        "semantic_value": -1,
+        "physical_words": [
+          "18446744073709551615"
+        ]
+      },
+      "reason": "MIN's negative sign extension OR MAX's low ones yields mathematical-1, not positive U64MAX."
+    },
+    {
+      "id": "minimum-xor-maximum",
+      "entry": "bit_xor",
+      "semantic_inputs": [
+        "-9223372036854775808",
+        "9223372036854775807"
+      ],
+      "physical_inputs": [
+        "9223372036854775808",
+        "9223372036854775807"
+      ],
+      "expected": {
+        "status": "ok",
+        "semantic_value": -1,
+        "physical_words": [
+          "18446744073709551615"
+        ]
+      },
+      "reason": "The disjoint low bits and MIN sign extension XOR to mathematical-1."
+    },
+    {
+      "id": "negative-and-positive",
+      "entry": "bit_and",
+      "semantic_inputs": [
+        -7,
+        3
+      ],
+      "physical_inputs": [
+        "18446744073709551609",
+        3
+      ],
+      "expected": {
+        "status": "ok",
+        "semantic_value": 1,
+        "physical_words": [
+          1
+        ]
+      },
+      "reason": "Low bits of-7 are1001; AND0011 selects1 and the result sign is nonnegative."
+    },
+    {
+      "id": "negative-or-positive",
+      "entry": "bit_or",
+      "semantic_inputs": [
+        -7,
+        2
+      ],
+      "physical_inputs": [
+        "18446744073709551609",
+        2
+      ],
+      "expected": {
+        "status": "ok",
+        "semantic_value": -5,
+        "physical_words": [
+          "18446744073709551611"
+        ]
+      },
+      "reason": "OR changes low1001 to1011 while preserving negative sign extension, giving-5."
+    },
+    {
+      "id": "negative-xor-overlapping-positive",
+      "entry": "bit_xor",
+      "semantic_inputs": [
+        -7,
+        3
+      ],
+      "physical_inputs": [
+        "18446744073709551609",
+        3
+      ],
+      "expected": {
+        "status": "ok",
+        "semantic_value": -6,
+        "physical_words": [
+          "18446744073709551610"
+        ]
+      },
+      "reason": "Low1001 XOR0011 is1010, giving-6. The overlapping low bit distinguishes XOR from OR(-5) and AND(1); the separate negative-only case retains-7^2=-5."
+    },
+    {
+      "id": "negative-only-contextual-xor",
+      "entry": "negative_xor",
+      "semantic_inputs": [
+        -7
+      ],
+      "physical_inputs": [
+        "18446744073709551609"
+      ],
+      "expected": {
+        "status": "ok",
+        "semantic_value": -5,
+        "physical_words": [
+          "18446744073709551611"
+        ]
+      },
+      "reason": "Contextual literal2 is outside Negative[-9,-2] but fits signed carrier; selected-5 is within the nominal interval."
+    },
+    {
+      "id": "negative-only-or-result-guard",
+      "entry": "negative_or",
+      "semantic_inputs": [
+        -3
+      ],
+      "physical_inputs": [
+        "18446744073709551613"
+      ],
+      "expected": {
+        "status": "trap",
+        "semantic_value": null,
+        "physical_words": []
+      },
+      "reason": "-3|2 is mathematical-1, outside Negative[-9,-2]. A carrier-valid bit pattern still requires its nominal guard."
+    },
+    {
+      "id": "numeric-or-preserves-fallible-right-work",
+      "entry": "eager",
+      "semantic_inputs": [
+        7,
+        0
+      ],
+      "physical_inputs": [
+        7,
+        0
+      ],
+      "expected": {
+        "status": "trap",
+        "semantic_value": null,
+        "physical_words": []
+      },
+      "reason": "Numeric OR is eager: literal-1 cannot skip or erase RHS7/0. The required division trap occurs rather than publishing-1."
+    },
+    {
+      "id": "negative-one-mask-is-valid-literal",
+      "entry": "mask",
+      "semantic_inputs": [
+        -7
+      ],
+      "physical_inputs": [
+        "18446744073709551609"
+      ],
+      "expected": {
+        "status": "ok",
+        "semantic_value": -7,
+        "physical_words": [
+          "18446744073709551609"
+        ]
+      },
+      "reason": "Mathematical-1 is an admitted signed literal mask; -7 & -1 remains-7. It is not an accepted positive U64MAX contextual literal."
+    }
+  ]
+}

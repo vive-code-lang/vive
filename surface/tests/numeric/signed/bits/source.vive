@@ -1,0 +1,10 @@
+module signed_bits_packet;
+pub domain I = -9223372036854775808..9223372036854775807;
+pub domain Negative = -9..-2;
+pub bit_and(a:I,b:I) -> I { return a&b; }
+pub bit_or(a:I,b:I) -> I { return a|b; }
+pub bit_xor(a:I,b:I) -> I { return a^b; }
+pub negative_xor(x:Negative) -> Negative { return x^2; }
+pub negative_or(x:Negative) -> Negative { return x|2; }
+pub eager(x:I,z:I) -> I { return -1|(x/z); }
+pub mask(x:I) -> I { return x&-1; }
