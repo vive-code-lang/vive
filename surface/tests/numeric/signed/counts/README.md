@@ -1,0 +1,20 @@
+# Signed scalar count loops
+
+Existing zero-based count loops now compose with signed scalar data and checked
+accumulators. Endpoint capture, nominal immutable indices, continue latches and
+all intermediate guards remain. Endpoints retain full nonnegative u64 eligibility;
+a signed endpoint requires explicit checked conversion. Record/outcome count
+graphs remain excluded from this initial signed composition.
+
+[Contract](CONTRACT.md), [eight independent histories](CASES.json),
+[three static controls](NEGATIVES.json) and [receiver](check.py). All four were
+frozen at `0d4b9c7df` before production. Historical full-word count evidence stays
+inherited and is not counted as new execution of huge endpoints.
+
+[Qualification](QUALIFICATION.json) passes at `8c8fa6fc1`: 8 CLI, 16 Reference,
+32 pointer and 32 generated-value-header observations across both emitters and
+O0/O2. Three Source controls and an admitted accumulator-sign fault are separate.
+All 96 expected statuses match; runner/supervisor exit 0, 161 imports unchanged.
+Prebuilt Core provenance is unknown. Nine owned ELF outputs retired, recovering
+180,224 allocated bytes. Raw release retention is in progress. Core source/ABI/
+defaults stay unchanged; no native loop theorem, timing or whole-agent gain follows.

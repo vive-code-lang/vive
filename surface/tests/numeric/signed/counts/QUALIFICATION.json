@@ -1,0 +1,31 @@
+{
+  "revision": "8c8fa6fc1dbfd9df10868f040651934f0ba24af0",
+  "original_histories": 8,
+  "mathematical_cli": 8,
+  "reference_observations": 16,
+  "pointer_native": 32,
+  "value_native": 32,
+  "separate_source_refusals": 3,
+  "admitted_accumulator_fault": 1,
+  "retired_logical_bytes": 177960,
+  "retired_allocated_bytes": 180224,
+  "limits": "Existing uint64 transport only, with interpretation determined by Source domain. Pointer prototypes are authored tests; value carriers include actual generated headers. Exercised Count0..4 does not narrow existing zero-based u64 endpoint eligibility or restore a u32 ceiling. Signed/count graphs stay pure scalar; no record/outcome/owner/provider/host/view grant. No observed helper-call-count/temporal order, C signed ABI, native loop theorem, packaging requalification, timing, size or whole-agent claim.",
+  "schema": "vive-signed-counts-qualification/1",
+  "issue": 420,
+  "status": "passed",
+  "implementation": "c35c39ce2",
+  "receiver": "5713d9363",
+  "freeze": "0d4b9c7df",
+  "runner_exit": 0,
+  "supervisor_exit": 0,
+  "commands": 96,
+  "command_exits": {
+    "0": 91,
+    "2": 3,
+    "1": 2
+  },
+  "retired_ELF": 9,
+  "unchanged_project_imports": 161,
+  "Core_build_provenance": "UNKNOWN: exact prebuilt executable hashes; no matching/fresh Core build attestation",
+  "retention": "pending independent verified private release"
+}
