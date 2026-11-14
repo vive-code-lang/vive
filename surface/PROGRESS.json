@@ -617,12 +617,12 @@
       "Broader resource/concurrency/host/native and complete deployment guarantees remain separate gates.",
       "Normal public promotion must use owned Git per-body/interface observations, preserving exact-byte association and selected Git/runtime trust; no custom normal identity algorithm."
     ],
-    "status": "Native export group implementation passes development consumers and23focusednormal/-O; full frozen receiver pending",
+    "status": "Native export groups #405 full receiver passed; next design frozen-provider groups",
     "published_checkpoint": "14a110048",
     "summary": "Frozen provider builds: 13 consumers, 171 reused calls, 74 expected commands, actual child/supervisor0; separate original failure retained.",
     "next_design": "surface/PLAN.md",
-    "next": "Execute frozen native group receiver at stable HEAD; preserve first declaration failure and all independent expected values.",
-    "qualified_code_checkpoint": "85d1edac8",
+    "next": "Extend existing frozen-provider planning to an entire selected native group only after an independent multi-entry provider/ABA/freshness freeze.",
+    "qualified_code_checkpoint": "577307112",
     "public_inspection_signature_context": {
       "command": "./surface/vive edit inspect FILE --entry NAME --core-library PROVIDER --context",
       "status": "implemented-signature-context-only",
@@ -2560,12 +2560,31 @@
       "issue": 405,
       "freeze": "8cdac0e74",
       "module_correction": "89518cd9b",
-      "status": "implemented,22manual C assertions pass in two development bundles; full guarded receiver pending",
+      "status": "qualified frozen receiver; actual child/supervisor0",
       "guide": "surface/tests/build/library-group/README.md",
       "focused_normal": 23,
       "focused_optimized": 23,
       "companion": "D157/C168; no Core source/ABI/trust/review-lock change",
-      "implementation": "14a110048"
+      "implementation": "14a110048",
+      "runtime_revision": "577307112",
+      "runtime": "/tmp/vive-native-group-runtime-405/report.json",
+      "main_bundles": 8,
+      "main_repeated_assertions": 88,
+      "manual_histories": 22,
+      "old_scalar_assertions": 3,
+      "wrong_mapping_consumer_exit": 6,
+      "commands": 80,
+      "expected_exit_histogram": {
+        "0": 56,
+        "2": 11,
+        "3": 12,
+        "6": 1
+      },
+      "controls": 24,
+      "retired": 20,
+      "retired_logical_bytes": 303952,
+      "retired_allocated_bytes": 327680,
+      "retention": "pending bounded agent retention"
     }
   },
   "history": {

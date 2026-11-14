@@ -5,7 +5,7 @@ Continue autonomously on `main`; no owner pause. Read root/Surface `AGENTS.md`,
 [PROGRESS.json](PROGRESS.json). Keep small Conventional Commits and real independent
 behavior/full-flow checks. Coordinate shared HEAD and overlapping paths.
 
-## Active work: native export groups (#405)
+## Completed: native export groups (#405)
 
 The independent 22-assertion mixed-entry/module packet was frozen at `8cdac0e74`;
 `89518cd9b` corrects only the imported module declaration after an actual S_IMPORT
@@ -18,9 +18,16 @@ Two development bundles and unchanged independent C consumers pass all 22 calls.
 Twenty-three focused methods pass normally and under optimized Python; 81 units
 pass. The broad pre-group checkpoint passes 1,924 methods (its internal Git timeout
 diagnostic is retained). D157/C168 paired specifications generated successfully;
-full frozen native/refusal/wrong-mapping qualification is next at a clean revision.
-Root owns production/specs; Codex-NativeReceiver owns only the new receiver and
-NativeRetention owns #404 scratch/release metadata. No active runtime guard.
+full receiver at `577307112` passes child/supervisor 0. Eight matrix bundles
+assert 88 repeated calls; old scalar adds three reused assertions. The wrong-entry
+control builds and correctly fails with consumer exit 6. All 80 command statuses
+match (56 zero, eleven 2, twelve 3, one 6), with 24 controls. All 20 ELF outputs
+retired: 303,952 logical / 327,680 allocated bytes. Raw receipts are in
+`/tmp/vive-native-group-runtime-405`; release retention is in progress.
+Next freeze complete multi-entry provider authority/API/freshness controls before
+reusing #404 snapshots in group mode. The current group mode stays Source-only.
+Root owns production/specs; the receiver role is complete. NativeRetention
+owns #405 scratch/release metadata only. No active runtime guard.
 Continue autonomously after the next checkpoint.
 
 ## Completed: frozen provider library builds (#404)

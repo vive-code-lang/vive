@@ -33,7 +33,20 @@ controls; new literals are manual, and repeated profiles add no new histories.
 Both development bundles and independent generated-header C consumers pass:
 sixteen mixed scalar/Bool/Result/readonly-byte calls and six module calls.
 Twenty-three affected methods pass normally and with optimized Python. The full
-frozen native/refusal/wrong-mapping receiver is next at a stable revision.
+receiver at `577307112` passes with actual child and isolated supervisor exit 0.
+Eight inline/shared × O2/Os group bundles assert 88 repeated calls from the
+22 manual histories; the old single-entry consumer passes its three reused calls.
+The admitted swapped-export control builds successfully, then the unchanged
+consumer correctly fails its first assertion with exit 6. All 80 command statuses
+match expectations (56 zero, eleven rejection 2, twelve tool-error 3, one expected
+6). Twenty-four controls cover selection/visibility, destinations, compiler
+failure, root/dependency staleness and wrong mapping. All 20 owned ELF outputs
+were retired: 303,952 logical / 327,680 allocated bytes.
+
+Raw receipts: `/tmp/vive-native-group-runtime-405`; immutable retention is in
+progress. Eight earlier owned smoke outputs were separately retired after their
+consumers finished, recovering another 131,072 allocated bytes. No Rust outputs
+were made and the shared active Core cache remains intact.
 Prebuilt Core build provenance, renderer/CC/platform trust and native refinement
 remain separate. No cross-root sharing, compile-speed, deployment-size or
 whole-agent token improvement is claimed. Compare performance against the

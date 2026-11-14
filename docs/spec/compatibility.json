@@ -6008,11 +6008,12 @@
       "cases": "surface/tests/build/library-group/CASES.json",
       "freeze": "8cdac0e74",
       "module_correction": "89518cd9b",
-      "status": "Implemented; two development native consumers pass22manual assertions; full guarded qualification pending",
+      "status": "Qualified577307112 child/supervisor0:8matrixbundles88repeatedassertions,oldscalar3,wrongmappingconsumer6;80expectedcommands24controls",
       "scope": "Explicit one-to-eight public Source-only entries, named bundle roots, per-entry Core value-root headers and APIs, one Linux library; existing single-entry/provider mode unchanged.",
       "companion_review": "Both references reviewed: existing Core import/export-many/value-root and generated-header contracts. No Core source/operation/schema/visibility/trust/ABI/default or historical review-lock change.",
       "limits": "No Core providers, owners, host/mutable/native records; no code-sharing, native theorem, performance/deployment/whole-agent claim.",
-      "guide": "surface/tests/build/library-group/README.md"
+      "guide": "surface/tests/build/library-group/README.md",
+      "runtime_revision": "577307112"
     }
   }
 }

@@ -15,9 +15,12 @@ and separate staged-closure unit controls. D156/C167 changes no Core source/ABI.
 [Native library bundles](tests/build/library/README.md) (#403) retain their
 qualified single-entry behavior. #405 now packages existing Source-only export
 groups into one native library with Core-generated headers and per-entry APIs.
-Its 22 frozen mixed-entry/module assertions pass two development consumers;
-23 affected methods pass normally and with optimized Python. The full frozen
-native/refusal/wrong-mapping qualification is next. Keep
+Its full receiver at `577307112` passes eight matrix bundles / 88 repeated
+assertions from 22 manual histories, 80 expected command statuses and 24 controls;
+the wrong-export mapping builds but fails the unchanged consumer as required.
+Twenty-three affected methods pass normally and with optimized Python. Next
+consider complete frozen-provider groups using #404's staged authority; freeze
+multi-entry selection/API and original/staged freshness controls first. Keep
 providers, owners, host/mutable carriers and native records outside this initial
 group mode; the separately qualified single-entry provider command remains.
 This is a packaging capability. The earlier matched export-group study's mixed
