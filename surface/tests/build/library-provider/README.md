@@ -31,12 +31,30 @@ invalid under existing Source rules; [the correction](CORRECTIONS.md) at
 `edbe6f2b9` uses explicit `Result[N,Error]` and leaves expected values unchanged.
 The stronger pre-export provider ABA control is frozen at `133cc812d`.
 
-The first actual private-helper build and independent C caller pass: results42
-and44, output-range trap at30, input-range trap at101. A staged std.utf8 build and
-three reused C checks also pass, including ordinary truncation/error0. These are
-development probes, not the complete qualification. Six staging unit methods,
-four provider-gate methods and existing boundary controls pass; the full receiver
-is ready and remains pending until its report/actual exit are inspected.
+The corrected native receiver at `85d1edac8` passes with actual child and isolated
+supervisor exit 0. Thirteen library/C consumers assert 171 reused calls: sixteen
+word-profile assertions, 144 UTF-8 assertions, eight ABA assertions and three
+Source-only regression assertions. All 74 command statuses match expectations
+(68 zero, four rejection 2, two tool-error 3). The private helper results remain
+42 and 44; input/output range guards trap independently.
+
+The provider ABA actor changes an original dependency before real C export,
+then restores it. The Source ABA actor changes the original during C compilation.
+Both binaries retain frozen behavior. Continuing edits refuse final publication.
+Private sibling, absolute/symlink import and C namespace controls also refuse.
+Six helper unit methods separately cover staged closure mismatches; these are
+not additional independent native histories. Twenty-two focused methods pass
+normally and with optimized Python, and 81 units pass.
+
+The first full run exits 1 after twelve successful consumers because it expected
+the absolute-import refusal to occur during staging. Core rejects that syntax
+earlier; [the correction](CORRECTIONS.md) changes only the receiver diagnostic.
+Original receipts remain under `/tmp/vive-provider-build-runtime-404`; the clean
+second run is `/tmp/vive-provider-build-runtime-404-second`. Prebuilt Core tool
+build provenance remains unknown. No native theorem, performance, deployment or
+whole-agent claim follows. All 26 owned ELF outputs were retired after use:
+418,424 logical / 450,560 allocated bytes. Immutable retention is in progress.
+
 
 ```sh
 python3 -B surface/tests/build/library-provider/check.py /tmp/vive-provider-build-check \

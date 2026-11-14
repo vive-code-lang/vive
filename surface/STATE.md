@@ -5,22 +5,35 @@ Continue autonomously on `main`; no owner pause. Read root/Surface `AGENTS.md`,
 [PROGRESS.json](PROGRESS.json). Keep small Conventional Commits and real independent
 behavior/full-flow checks. Coordinate shared HEAD and overlapping paths.
 
-## Active work: frozen provider library builds (#404)
+## Completed: frozen provider library builds (#404)
 
-Production7aed37482, stagehelper568f99f13, fixturesb3f1579bb correctededbe6f2b9,
-strong provider-ABA exportcontrol133cc812d. Native builds now stage authoritative
-Core closure and captured Source files, recheck exact admitted plans/publicAPI,
-and emit only fromstage. Original Source/provider freshness gates finalmanifest.
-Source-only group command staysclosed. Initialactual private-helper library and
-four-call Cconsumer pass; stagedstd.utf8 build andthree reused Cchecks pass.
-22focusedmethods pass normal/-O. D156/C167 generation/check inprogress; full
-provider runtime receiver prepared, notyetexecuted. Do notclaim fullqualification.
+The provider-aware `build-lib` mode stages authoritative Core and captured Source
+closures, preserves separate private scopes, and rechecks exact admitted call
+plans and public APIs. Production `7aed37482`, staging `568f99f13`; original
+fixtures `b3f1579bb`, prototype correction `edbe6f2b9`, stronger export-time ABA
+control `133cc812d`. Source-only export groups retain their existing boundary.
 
-Providerquery triggered the required one-time Core declaration refresh after
-merging2b54c2ea1. No Core source edits orRustbuilds. Core.lake remainsactive~2GiB;
-otherprojectsrunonthishost,neverstoptheirprocesses. No activeHEAD/runtimeguard.
-Next commit/publish spec+receiver, then stableHEAD fullprovider/ABA/closure/UTF8
-qualification. Read surface/tests/build/library-provider/README.md.
+The corrected receiver at `85d1edac8` passes with actual child and isolated
+supervisor exit 0: thirteen library/C-consumer bundles assert 171 reused calls;
+74 commands have expected exits (68 zero, four rejection 2, two tool-error 3).
+This includes four word-profile bundles, six UTF-8 bundles, both ABA controls,
+continuing Source/provider staleness, private visibility and unsupported imports.
+The six staged-closure unit controls remain separate from native observations.
+Twenty-two focused methods pass normally and under optimized Python; 81 units
+pass. The first run exits 1 because its absolute-import diagnostic assumption
+was later than Core's actual syntax refusal; preserve it and the correction.
+
+All 26 owned native outputs were retired: 418,424 logical / 450,560 allocated
+bytes. Raw receipts: `/tmp/vive-provider-build-runtime-404-second`; immutable
+retention is in progress. D156/C167 specifications pass; Core source, ABI and
+historical review lock remain unchanged. Core tools are captured prebuilt inputs,
+not a fresh qualified build. No native theorem, speed, size or whole-agent gain
+is claimed. Shared active Core `.lake` stays intact; no Rust outputs were made.
+
+Next: #405, a bounded Source-only multi-entry native library using existing
+checked export groups and generated headers. Root owns implementation/specs;
+Codex-NativeGroupCases drafts independent fixtures in scratch. No runtime guard
+or owner pause remains. Continue autonomous development.
 
 ## Current checkpoint: callable native library builds (#403)
 
@@ -38,11 +51,9 @@ D155/C166 pairedspecs maintained; CoreHostABI unchanged and historical48ee9ea17
 review retained. IncomingCore/lexer2b54c2ea1 merged withoutconflicts; peer M5
 measurements are not new local results. Native render/CC/platform ABI remain
 trusted; no universal size/performance/whole-agent claim. Existing standalone
-build/pointer exports unchanged. Providers/owners/host/mutable/native records
-remain outside build-lib. Evidence retained208002435:353members,download/isolatedrestore/savedreader0.
-Next implement
-a bounded provider-aware build using authoritative frozen snapshots rather than
-race-prone original-file reuse. No active runtime guard or owner pause.
+build/pointer exports unchanged. Owning/host/mutable/native records remain outside build-lib; explicit readonly
+providers use the separately qualified #404 mode. Evidence retained208002435:353members,download/isolatedrestore/savedreader0.
+The later #404 mode stages authoritative snapshots rather than live paths. No active runtime guard or owner pause.
 
 #401/#402 UTF8 gates pass103commands each,144Ref/288native plus8/16controls,
 with imported numericalhistories explicitly reused. #401 retained8ca0cbc06;

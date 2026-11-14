@@ -4,23 +4,22 @@ This is the active Surface plan consolidated from the original brief, later owne
 
 ## Current checkpoint and immediate priority
 
-[Frozen-provider builds](tests/build/library-provider/README.md) (#404) are
-implemented7aed37482 with separate staged files and authoritative closure checks.
-Original/staged APIs and eligible call plans agree; generated Core consumes only
-snapshots. Initial private-scope andUTF8 Cprobes pass,22focused normal/-O pass.
-The full ABA/staleness/closure and reused UTF8 receiver is next at a stable HEAD.
-Preserve explicit Result prototype correction and all frozen numerical outcomes.
-No owner/host/mutable/variant/native-record or foreign-trust widening is intended.
+[Frozen-provider builds](tests/build/library-provider/README.md) (#404) now pass
+the corrected native receiver at `85d1edac8`: thirteen library consumers assert
+171 reused calls, and all 74 command statuses match expectations. Original and
+staged Source APIs/call plans agree, private Core scopes stay separate, ABA uses
+captured bytes, and continuing edits refuse publication. Preserve the original
+absolute-import diagnostic failure and correction, frozen numerical outcomes,
+and separate staged-closure unit controls. D156/C167 changes no Core source/ABI.
 
-[Native library bundles](tests/build/library/README.md) (#403) are implemented
-with existing Core-generated value-root headers and Source export-group gates.
-The clean native gate passes20matrix+custom bundles,21independent consumers
-asserting59reusedcalls,118expectedprocessstatuses and12publication/refusal controls.
-The broad Source checkpoint passes1914methods. Existing provider-aware snapshots
-are the next bounded route to expose std.utf8 through native builds; freeze
-staging/grant/freshness controls before allowing explicit Core providers.
-No handwritten ABI, Core changes or default transport policy is introduced.
-Core-provider/owning/host/mutable/native-record builds remain separate work.
+[Native library bundles](tests/build/library/README.md) (#403) retain their
+qualified single-entry behavior. Next, #405 packages existing Source-only export
+groups into one native library with Core-generated headers and per-entry APIs.
+Freeze independent mixed-entry/module consumers before implementation. Keep
+providers, owners, host/mutable carriers and native records outside this initial
+group mode; the separately qualified single-entry provider command remains.
+This is a packaging capability. The earlier matched export-group study's mixed
+small workflow gains and unchanged library sizes remain the performance control.
 
 A separate [same-object linker probe](../docs/research/native-library-layout.md)
 finds14,736 versus5,832bytes for one library under compact mapping. Keep it an
@@ -32,13 +31,6 @@ UTF8 standalone and imported std.utf8 gates (#401/#402) now pass103commands each
 144Ref/288native plus8/16separate controls; all28ELF pergate retired. Imported
 numeric cohorts are explicitly reused. Standalone evidence is retained at8ca0cbc06;
 module retention remains pending. This actual integration needed no Core changes.
-
-Next [existing Core UTF-8 validation](tests/libraries/utf8/CONTRACT.md) (#401)
-uses the established readonly byte-provider bridge, preserving ordinary error
-prefix and continuation ordinal, including zero. Freeze1e1b1e4b9 has33 manual
-whole-root/six window histories; Boolean projection reuses the33. Execute both
-normal routes through actual Core/Reference/native before any qualification claim.
-Avoid duplicating Core's decoder or widening string ownership/Unicode guarantees.
 
 [std.words](std/README.md) (#400) delivers ordinary checked total, equality count
 and first-match lookup;24 manual cases pass48Ref/96native in85commands. Distinct
