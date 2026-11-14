@@ -1,6 +1,6 @@
 # Core loop optimizer
 
-Core plans loops on the final checked SSA graph. An ordered loop, a grouped byte operation and a tiled nest compete for the same source instructions. Native lowering chooses from those plans using the target capabilities and the observable values on each exit. C and Rust callers enter the same workers. The checked interpreter supplies the original execution. [Optimizer pipeline](../Vive/Core/Optimize/Pipeline.lean) · [Original implementation scope](https://github.com/vive-code-lang/vive/blob/794e55638a51ff818b74737e46f91f20947b2721/core/design/loop-optimizer.md)
+Core plans loops on the final checked SSA graph. An ordered loop, a grouped byte operation and a tiled nest compete for the same source instructions. The worker planner selects regions for each frame and optimization goal using the outputs visible on each exit. Native lowering renders the selected regions and their fallback edges. C and Rust callers enter the same workers. The checked interpreter supplies the original execution. [Optimizer pipeline](../Vive/Core/Optimize/Pipeline.lean) · [Original implementation scope](https://github.com/vive-code-lang/vive/blob/794e55638a51ff818b74737e46f91f20947b2721/core/design/loop-optimizer.md)
 
 ```text
 checked procedures after scalar, access and call specialization
@@ -28,7 +28,7 @@ checked procedures after scalar, access and call specialization
 | Selection | `Loops.choose` uses weighted interval selection over canonical loop ranks. An outer plan competes with the sum of its best disjoint children. The size goal prefers smaller bodies. The speed goal credits eliminated work and charges setup. A budget limits cloning. Diagnostics distinguish target, ABI availability, cost, growth and overlap. |
 | Lowering | C emission and inspection consume the same winning recipe, including its selected lane width, certified operations and continuations. Rust bindings use these native selections. Scalar tails, failed entry guards and checked refusals return to original continuations. Backedges entering an existing scalar fallback skip the speculative entry guard. |
 
-[Loop regions](../Vive/Core/Optimize/Loops/Info.lean) · [Recurrences and spans](../Vive/Core/Optimize/Loops/Facts.lean) · [Original-path entry bounds](../Vive/Core/Optimize/Loops/EntrySpan.lean) · [Call access summaries](../Vive/Core/Optimize/Loops/AccessSummary.lean) · [Typed recipes](../Vive/Core/Optimize/Loops/Implementation.lean) · [Plans](../Vive/Core/Optimize/Loops/Plan.lean) · [Selection](../Vive/Core/Optimize/Loops/Select.lean) · [C worker selection](../Vive/Core/Native/WorkerSelection.lean)
+[Loop regions](../Vive/Core/Optimize/Loops/Info.lean) · [Recurrences and spans](../Vive/Core/Optimize/Loops/Facts.lean) · [Original-path entry bounds](../Vive/Core/Optimize/Loops/EntrySpan.lean) · [Call access summaries](../Vive/Core/Optimize/Loops/AccessSummary.lean) · [Typed recipes](../Vive/Core/Optimize/Loops/Implementation.lean) · [Plans](../Vive/Core/Optimize/Loops/Plan.lean) · [Selection](../Vive/Core/Optimize/Loops/Select.lean) · [Worker planning](../Vive/Core/Optimize/Workers.lean)
 
 ## Which schedules share an implementation
 
