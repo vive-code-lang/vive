@@ -20,7 +20,8 @@ changes ELF placement, not Source meaning or Core transport.
 
 [The frozen paired plan](CONTRACT.md) at `82015fcd6` reuses four Source graphs,
 auto/shared lowering and two layout arms: 16 O2 bundles, 24 success calls and four
-separate invalid-Bool calls. Native qualification is pending. It must compare
+separate invalid-Bool calls. Twenty focused component tests pass normal/-O; native qualification is pending.
+The paired run must compare
 complete bundles including metadata/licenses/headers, actual dynamic interfaces,
 loaded paths and mappings. Historical tiny-object shrinkage is not a result of
 this gate. Load time, useful-work speed, RSS/PSS/page faults and complete
