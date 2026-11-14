@@ -6,46 +6,35 @@ Continue autonomously on `main`; no owner pause. Read root/Surface `AGENTS.md`,
 Conventional Commits and independent full-flow checks. See
 [checkpoint history](history/README.md) for retired chronology and exact Git pins.
 
-## Active work: counted four-owner work (#409)
+## Active work: all-marked counted scopes (#410)
 
-Frozen runtime packet `1b40c7981` and boundaries/adoptions `d41bb48d9` precede
-production edits. The actual cap1 baseline exits2/S_RESOURCE at the second
-acquisition (`/tmp/vive-count-owner-baseline-409.json`). The narrow implementation
-now admits four owners only in standalone implicit one-family count graphs.
-Explicit instances/imported opaque graphs/helpers and count/scope profiles keep
-one. Exact backedge/break/continue custody and terminal consume-return/zero-trip
-rules remain; no acquisition inside active loops or ABI grant is added.
+Implementation `ed1ee2868`, receiver `48d862d1d`. Source/runtime packet
+`11b21466f`, admission/cost controls `49539c1be`, separately informed propagation
+client and N12 adoption `b83b7c615`. Actual pre-change S_SCOPE2 is saved in
+`/tmp/vive-count-scope-baseline-410.json`. Both clients admit Source and Core
+(13 procedures per emitter) with the explicit selected API unchanged.
+163 count-focused methods pass normal/-O,19 failure-scope methods and81 units
+pass. D161/C172 paired generation/check pass; Core ABI/source lock unchanged.
 
-Source, both emitters and actual Core admission pass (13 inline/14 shared
-procedures);157 count-focused methods pass normal/-O, seven metadata/owner
-methods and81 units pass. The new mixed using/unmarked acquisition counterexample
-initially admitted incorrectly; preserve `/tmp/vive-count-owner-scope-boundary-409.log`.
-The correction carries the count/scope restriction through both typed passes,
-then snapshots the derived budget. D160/C171 paired generation/check pass.
+Only actual count-bearing functions may have2..4 lexical markers, under the
+already-admitted standalone implicit one-family graph with every acquisition
+marked. Unmarked, while-only, explicit/imported and helper bounds remain.
+Original N12 keep/replace failures are preserved and explicitly adopted Source-only.
+Complete authored Source695→422→346 lexical units (not model tokens, Core or
+whole-agent costs). See [packet guide](tests/resources/count-four/scopes/README.md).
 
-The full receiver at `330b8ab8a` passes:12 new manual histories,24 Reference/48
-native observations,159 commands (151zero/eight2), runner/supervisor0. Seven new
-refusals, one explicit positive, two historical Source-only adoptions and the
-unchanged imported N02 refusal pass. The separate route mutation keeps sum55 and
-custody but fails exact events. Five ELF retired119,368 logical/135,168 allocated
-bytes;161 project import artifacts unchanged. Raw `/tmp/vive-count-owner-runtime-409`.
-The broad checkpoint passes1,944 methods/exit0 in353s; its Git TimeoutExpired line
-is intentionally mocked by a failure-retention test, not a real timeout.
+Next publish a clean checkpoint and run both prepared receivers at the same
+fixed HEAD in separate fresh directories: `check.py --scopes` and
+`check.py --scopes --propagation`. Each selects12 reused+1 independent histories,
+26Ref/52native plus a separate event-order mutant. Do not count repeated clients
+as new histories. No new runtime pass yet. Root owns integration/qualification;
+all delegates finished with no pending edits. No active guard or owner pause.
 
-Root owns integration/compiler/specs. No active guard/owner pause. Retention owns
-#409 compact metadata only. Next freeze the scratch compact using/count candidate
-(`/tmp/vive-count-scope-compact-next`):same12 histories plus separately authored
-Count3→51 holdout,3 refusal neighbors, no ABI change. Complete Source shrinks
-695→422 authored lexemes (not model tokens/whole-agent costs). Preserve one-marker
-plus unmarked acquisition cap1; consider2..4 markers only in actual count functions
-with every graph acquisition marked. While-only multiple markers stay excluded.
-
-#408 passed at `3bb5b8990`:62Ref/124native,407 expected statuses, separate event
-mutation caught, runner/supervisor0. Its original mixed-Lean-cache failure is
-preserved; targeted reference dependency refresh repaired the unchanged call.
-Immutable retention now verifies165 release members/404 original Git captures;
-[summary](../docs/research/results/owner-stack-four-linux.json). Five ELF retired
-167,936 allocated bytes plus28,672 smoke bytes. No owned Rust outputs.
+#409 at `330b8ab8a` passed24Ref/48native,159 expected statuses and
+runner/supervisor0; [retention](../docs/research/results/count-owner-four-linux.json)
+verifies74 members/292 Git captures. Source1944-method checkpoint0 is prior to
+#410; its TimeoutExpired diagnostic is intentionally mocked. #408 separately
+passed62Ref/124native and retained165 members. All owned ELF retired; no Rust outputs.
 
 ## Delivered work: use the owning guides
 
@@ -78,7 +67,7 @@ application/deployment parity. Preserve SSH among all resource profiles.
 - Core tools are `core/.lake/build/bin/{vive,nativeC,declarations}`; pinned Lake:
   `.local/spec-tools/lean-4.19.0-linux/bin/lake`. The independent proof project uses
   Lean4.35. Core is mainly Jeff's responsibility; small integration fixes are allowed.
-- D160/C171 paired specs reflect counted ordinary owners; inspect current check receipts. Historical interface review lock
+- D161/C172 paired specs reflect all-marked counted scopes; inspect current check receipts. Historical interface review lock
   `48ee9ea17` /807 paths remains; tool receipts are separate. Generate both HTML
   editions through `scripts/specs.py`, never by editing generated HTML.
 - Atlas currently serves D159 at **http://localhost:8791**. Port8787 belongs to another project:
