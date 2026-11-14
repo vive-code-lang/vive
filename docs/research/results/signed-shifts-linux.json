@@ -1,0 +1,139 @@
+{
+  "schema": "signed-shifts-linux-retained/1",
+  "issue": 417,
+  "scope": "Bounded arithmetic signed right shift, checked left shift and independent count guards over existing uint64 Core transport.",
+  "artifact_conventions": "docs/artifacts/README.md",
+  "producing_revision": "540de79c518f6457a45eecd8f5d9cdd1b4ef1119",
+  "receiver_invocation_template": "python3 surface/tests/numeric/signed/shifts/check.py OUTPUT --revision 540de79c518f6457a45eecd8f5d9cdd1b4ef1119 --lake ABSOLUTE_PINNED_LAKE --cc cc",
+  "conditions": "Original report retains actual per-command argv/cwd/tool hashes and output. Invocation is a template, not a separately saved outer command receipt.",
+  "implementation": "479132254",
+  "receiver": "63631638e",
+  "fixture_pins": {
+    "original14_and_two_refusals": "d15d9f39c",
+    "chronology": "Original14 histories and two static count Source refusals frozen before implementation. Prior412 deferred shift has explicit Source-only adoption, not a new numerical history.",
+    "frozen_fixture_comparisons": 6
+  },
+  "source_packaging": {
+    "classification": "Lossless original captures; no new target capture or qualification.",
+    "archive": "raw-sources.tar.gz",
+    "original_captured_sources": 266,
+    "source_bytes": 2021902,
+    "nested_bytes": 545688,
+    "nested_sha256": "0bce86889df1ae90368e1604c2c4e1a1ac5c393017bd9f1fc70f733ece41553c",
+    "saved_Git_blob_comparisons": 266,
+    "interpretation": "Original mathematical APIs, emitted Core, generated C/value headers, authored pointer contracts, callers and full report hash/stat identities retained. Supplemental exact-Git test/adoption sources are separately identified, not original runtime guards. No .olean/cache/private or ELF payload; restored files do not reproduce original inode/device/time."
+  },
+  "runtime_receipts": {
+    "status": "passed",
+    "runner_exit_sidecar": 0,
+    "supervisor_exit_sidecar": 0,
+    "commands": 133,
+    "command_exits": {
+      "0": 125,
+      "1": 6,
+      "2": 2
+    },
+    "expected_nonzero": "Five mathematical CLI trap1 statuses, one unchanged-oracle right-shift-to-truncating-division assertion1, two static count Source refusal2 statuses; no overall runner failure."
+  },
+  "cohorts": {
+    "original": {
+      "histories": 14,
+      "mathematical_CLI": 14,
+      "physical_Reference": 28,
+      "pointer_native": 56,
+      "generated_value_native": 56
+    },
+    "static_count_refusals": 2,
+    "admitted_wrong_rounding_control": 1,
+    "historical412_Source_only_adoption": 1,
+    "meaning": "14 independent signed shift histories; route/optimization repeats reuse frozen mathematical values and physical words. Mutation and two static count Source refusals are separate. Earlier unsigned/packaging evidence is inherited, not reexecuted or counted here."
+  },
+  "semantic_physical_boundary": {
+    "Source": "Signed data >> is floor(a/2^count); signed data << is checked mathematical a*2^count with carrier then nominal guards at every intermediate. Arithmetic right shift differs from signed division truncating toward zero.",
+    "counts": "Independent role0..63, without modulo/default changes. Data domain selects interpretation even when count domain is signed; unsigned data stays logical.",
+    "boundary_histories": "MIN/MAX right63, minus-one left63=>MIN, positive-one left63 and MIN left1 overflow, zero left63, zero data with count64 or negative count traps at runtime, negative-only results and nominal intermediate before undo.",
+    "Core_std": "Core SAR/SHL/SHR modulo-count behavior is not the Source contract; Source count guards remain required. Frozen recovery reasoning is not a compiler/native theorem.",
+    "CLI": "Exact JSON types and canonical decimal strings remain distinct from independent physical uint64 literals.",
+    "physical": "Reference trap outputs empty; failed pointer calls preserve sentinel987654321; generated value-root failures expose zero payload.",
+    "bare_pointer": "Authored test-only uint64 prototypes; no generated pointer declaration header or C signed ABI.",
+    "value": "Actual generated uint64 value-root headers/field mapping; no C signed ABI.",
+    "products": 4,
+    "consumer_receipts": 8,
+    "selected_APIs": 10,
+    "raw_consumer_exit_correspondence": true
+  },
+  "wrong_rounding_mutation": {
+    "Source_and_Core_admitted": true,
+    "unchanged_API": true,
+    "unchanged_oracle": true,
+    "native_assertion_exit": 1,
+    "Reference_and_native_wrong_words": [
+      18446744073709551613
+    ],
+    "unchanged_expected_words": [
+      18446744073709551612
+    ],
+    "meaning": "One separate >>1-to-/2 control returns mathematical-3 rather than unchanged expected-4 for input-7. Actual native assertion exits1; Reference returns the same wrong word. Excluded from original observations."
+  },
+  "boundaries_preserved": {
+    "static_refusals": "Direct negative count literal remains S_UNSUPPORTED; both-constant invalid converted negative count refuses S_CONSTANT. No Core artifacts.",
+    "zero_data": "Zero does not waive dynamic count guard;64 and negative signed count trap.",
+    "unsigned_data": "UMAX with signed count1 remains logical result9223372036854775807.",
+    "prior412": "Explicit Source-only promotion of deferred shift; original daa8bcbf7 packet unchanged. Supplemental adoption/test snapshots add no numerical/native observations.",
+    "open": "Complement, broader profiles, temporal-order/call-count observations and new defaults remain outside this gate."
+  },
+  "saved_checks": {
+    "baseline": "Actual old S_UNSUPPORTED diagnostic JSON retained; no separate baseline process receipt invented.",
+    "Source_methods_per_normal_optimized": 41,
+    "development_Core_checks": 20,
+    "development_mathematical_CLI": 14,
+    "unsigned_arithmetic_emission_hashes": 8,
+    "unsigned_arithmetic_emission_exact": true,
+    "unsigned_shift_emitter_comparison": {
+      "rows": 14,
+      "exact": true,
+      "old_lowering_revision": "5c16646d0",
+      "limits": "Same current checked unsigned graph; only emitter code loaded from exact old Git blob. Not a fresh old compiler/checker/native qualification."
+    },
+    "spec_write_check_exit_sidecars": 0,
+    "full_component_receipt_included": false,
+    "retention_new_CLI_browser_or_benchmark_executions": 0
+  },
+  "Lean_import_guard": {
+    "project_modules": 161,
+    "before_after_hash_stat_identities_equal": true,
+    "SDK_version": "Lean (version 4.19.0, x86_64-unknown-linux-gnu, commit 6caaee842e94, Release)",
+    "compiled_import_bytes_bundled": 0,
+    "limits": "Actual project source-header closure, not source/artifact consistency attestation. SDK separately version/tool-hash bounded; no automatic builds or cache bundling."
+  },
+  "Core_executable_build_provenance": "UNKNOWN: exact prebuilt executable hashes; no matching/fresh Core build attestation",
+  "cleanup": {
+    "retired_ELF": 9,
+    "logical_bytes": 166184,
+    "allocated_bytes": 196608,
+    "retention_agent_recovered_bytes": 0,
+    "owned_Rust_outputs": 0,
+    "retained": "Original raw outputs and shared active Core/tool cache untouched after verified restore/inspection."
+  },
+  "limits": "Existing uint64 transport only, with interpretation determined by Source domain. Pointer prototypes are authored tests; value carriers include actual generated headers. Arithmetic signed right shift, checked left shift, nominal intermediates and independent count0..63 guards remain observable, including unsigned data with signed counts. No temporal-order/call-count claim, complement, C signed ABI, packaging requalification, native theorem, timing, size or whole-agent claim.",
+  "retention": {
+    "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05",
+    "files": 141,
+    "bytes": 1339349,
+    "compressed_bytes": 684484,
+    "sha256": "a97a4c91a744fe2fd1bc05190636df42fc4ff2c01f0452462de279d0ed71bf6b",
+    "asset": "signed-shifts-linux-20261114.tar.gz",
+    "tag": "evidence-2026-11-05",
+    "group": "signed-shifts-linux",
+    "restore_directory": ".research-cache/evidence/pattern-in-scope/signed-shifts-linux-20261114",
+    "repository_private_verified": true,
+    "upload_exit": 0,
+    "download_exit": 0,
+    "exact_download_inventory_verification_exit": 0,
+    "isolated_standard_restore_exit": 0,
+    "exact_restored_inventory_exit": 0,
+    "optimized_saved_reader_exit": 0,
+    "target_runtime_reruns": 0,
+    "original_raw_captures_retained": true
+  }
+}
