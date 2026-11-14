@@ -302,8 +302,10 @@ changes. Surface CLI decoding is separate from raw Core observation JSON. Signed
 multiply/divmod/bits/shifts and compound profiles remain excluded. The
 [twenty-case packet](../../surface/tests/numeric/signed/CONTRACT.md) precedes
 implementation; separate refusal forecasts and legacy diagnostic adoption stay
-explicit. Development Source/Core/CLI checks pass; full fixed-revision native
-qualification is pending and no native theorem is asserted.
+explicit. The fixed `fdb4f5184` qualification passes20 CLI/40 Reference/80 pointer
+/80 value-root observations, with refusal/reuse controls separate. Both runner
+and supervisor exit0;161 compiled imports remain unchanged. Prebuilt Core build
+provenance stays unknown and no native theorem is asserted.
 
 Surface S-NUMERIC-004 uses existing shl/shr after checking count<64, with
 independently typed count operands. Left shifts additionally check actual data

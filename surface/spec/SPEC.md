@@ -328,7 +328,11 @@ before implementation. [Separate refusal forecasts](../tests/numeric/signed/NEGA
 were authored independently while implementation began, before target refusal
 execution; [historical diagnostic adoption](../tests/numeric/signed/ADOPTION.json)
 retains original no-function fixtures. Source,30 Core checks and20 CLI development
-observations pass; full fixed-revision Reference/native qualification remains pending.
+observations pass. Full qualification at `fdb4f5184` passes20 CLI/40 Reference/80
+pointer/80 generated-value-header observations over the original20 histories.
+Six static/four wire refusals and six historical assertions remain separate;
+runner/supervisor0,161 compiled import identities unchanged. Prebuilt Core build
+provenance remains unknown; [receipt](../tests/numeric/signed/QUALIFICATION.json).
 
 <a id="s-tool-001"></a>
 **S-TOOL-001 - Exact integer data in public Surface tool JSON.** Encode JSON

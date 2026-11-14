@@ -40,5 +40,14 @@ admissions. The first broad suite found three negative-position admissions;
 `9f463f9d3` restores the original refusals and passes the full1,962-method suite.
 The subsequent informed negative-shift-count fix `6ca2802a3` passes53 focused
 methods normally and under optimized Python. Receiver `9dd8ce3bc` is committed;
-full fixed-revision native qualification remains pending. Both specs D163/C174
+full fixed-revision native qualification passes at `fdb4f5184`. Both specs D163/C174
 check against the unchanged historical Core source lock.
+
+[Independent qualification](QUALIFICATION.json):184 expected command statuses,
+runner/supervisor0. Original20 histories produce20 mathematical CLI,40 raw-word
+Reference,80 pointer native and80 generated-header value-root observations.
+Six static and four wire refusals plus six historical scalar/Bool assertions stay
+separate. All161 compiled project import identities are unchanged; prebuilt Core
+build provenance remains unknown. Twelve own ELF outputs were retired, recovering
+262,144 allocated bytes. Verified raw retention is pending. No timing/deployment,
+native theorem or whole-agent gain follows.

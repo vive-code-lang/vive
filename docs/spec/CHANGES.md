@@ -13,8 +13,11 @@ histories precede implementation; separate boundary forecasts were authored whil
 production began, before target refusal runs. Legacy declaration-only sources
 still refuse for missing functions, now S_ENTRY; originals are unchanged.
 Both specs review existing Core operations/ABI/trust with no source-lock refresh.
-Development42 focused methods/30 Core checks/20 CLI observations pass; full native
-qualification remains pending. Draft162 record gate has since passed at948344a7d;
+Development42 focused methods/30 Core checks/20 CLI observations pass. Fixed
+fdb4f5184 native qualification passes20 CLI/40 Reference/80 pointer/80 value
+observations, refusals/reuse separate; runner/supervisor0. The original full-suite
+negative-position failures are fixed9f463f9d3 (1962methods0); later shift guard
+6ca2802a3 passes53focused normal/-O. Draft162 record gate passed at948344a7d;
 original/informed/reused cohorts remain distinct.
 
 ## Draft162, contract173 — callable plain-record word layouts

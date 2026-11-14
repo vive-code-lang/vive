@@ -6098,7 +6098,7 @@
       "adoption": "surface/tests/numeric/signed/ADOPTION.json",
       "runtime_freeze": "4fb35371d",
       "boundary_freeze": "daa8bcbf7",
-      "status": "42 focused methods,30 Core checks and20 CLI development observations pass; independent full native qualification pending",
+      "status": "Fullfdb4f5184 gatepassed runner/supervisor0:20originalCLI20/Reference40/pointer80/value80;6static+4wire refusals and6historical assertions separate.184expected commands,161unchangedcompiledimports. Source1962baseline0 then53focusednormal/-O0 aftershiftguard; rawretentionpending.",
       "scope": "Pure scalar negative-bearing intervals within int64 mathematical bounds; unaryneg/add/sub/order/conversion/helpers over existing unsigned word transport. Existing nonnegative intervals remain unsigned through U64MAX.",
       "companion_review": "Existing Core word operations, checked graph/frames, unsigned C ABI and raw observation JSON remain unchanged; no source-lock refresh or native theorem",
       "limits": "No signed mul/divmod/bits/shifts or mixed count/resource/record/outcome/host/provider/view graphs; no new default or performance/whole-agent claim"
