@@ -1,0 +1,38 @@
+{
+  "revision": "eb9cc376535c6e64d1e84819969359cd18280b53",
+  "original_histories": 8,
+  "reference_observations": 16,
+  "pointer_native": 32,
+  "value_native": 32,
+  "static_actors": 3,
+  "static_refusal_commands": 4,
+  "admitted_update_fault": 1,
+  "retired_logical_bytes": 176776,
+  "retired_allocated_bytes": 180224,
+  "limits": "Existing uint64 transport only, with interpretation determined by Source domain. Pointer prototypes are authored tests; value carriers include actual generated headers. Leaf domains retain signed/unsigned/Bool meaning; Source Err0 and padding zeros are distinct from outer native false. No compound CLI JSON, record-bearing native-outcome grant, ownership/provider/host/view authority, u32 endpoint ceiling, application C struct, call-count/order proof, native loop theorem, timing, size or whole-agent claim.",
+  "schema": "vive-copyable-counts-qualification/1",
+  "issue": 422,
+  "status": "passed",
+  "implementation": "5b86ede06",
+  "receiver": "0cfaf9b80",
+  "freeze": "3ff1552e8",
+  "runner_exit": 0,
+  "supervisor_exit": 0,
+  "commands": 79,
+  "command_exits": {
+    "0": 74,
+    "2": 4,
+    "1": 1
+  },
+  "retired_ELF": 9,
+  "unchanged_project_imports": 161,
+  "Core_build_provenance": "UNKNOWN: exact prebuilt executable hashes; no matching/fresh Core build attestation",
+  "source_regression": {
+    "methods": 2004,
+    "seconds": 330.53,
+    "supervisor_exit": 0,
+    "scope": "Stable compiler/tools after0cfaf9b80; editorialHEAD advances, separate from fixedHEADnativequalification",
+    "prior421": "Interruptedtool143 attempt has no summary/sidecar and remains incomplete, not a testpass or inferredcompilerregression"
+  },
+  "retention": "pending independent verified private release"
+}
