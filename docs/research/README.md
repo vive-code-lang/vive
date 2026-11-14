@@ -55,3 +55,5 @@ bundles. Broad new research goes here and links to the relevant development phas
 
 [Native code ownership and runtime qualification](native-code-boundary.md) covers Core, the standard library and the application ports.
 
+
+- [Signed domain admission](signed-domain-admission.md): source-reviewed Core support, Surface semantic/transport gaps and required independent cases; no new signed default or implementation.
