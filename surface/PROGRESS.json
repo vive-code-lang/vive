@@ -2480,7 +2480,8 @@
       "controls_reference_per_gate": 8,
       "controls_native_per_gate": 16,
       "evidence": "docs/research/results/utf8-provider-linux.json",
-      "retention": "standalone8ca0cbc06;modulepending"
+      "retention": "standalone8ca0cbc06; imported utf8-modules-linux:55 outer members,3393 lossless source captures, download/restore/savedinspection0",
+      "module_evidence": "docs/research/results/utf8-modules-linux.json"
     },
     "latest_source_checkpoint": {
       "first_component_exit": 1,

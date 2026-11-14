@@ -84,7 +84,14 @@ and controls; three Source/API tests pass normal/-O. The module runtime at df5f4
 103 commands,144 Reference/288 native observations from the explicitly reused
 cohorts, plus8/16 separate provider controls. All28 private libraries retired:
 443,904 logical/483,328 allocated bytes. These receipts remain separate from the
-standalone gate at `/tmp/vive-utf8-modules-runtime-402`; module retention pending.
+standalone gate at `/tmp/vive-utf8-modules-runtime-402`. The imported gate is now
+retained separately: [summary](../../../../docs/research/results/utf8-modules-linux.json)
+and [restore inventory](../../../../docs/artifacts/inventories/utf8-modules-linux.json).
+All3393 original captures remain lossless in a nested source archive;55 outer
+release members download, verify, restore and pass optimized saved inspection
+with exit0, without target reruns. The original report retains103 command exits0;
+overall0 is prior owner tool history, with no original process sidecar surviving.
+Prebuilt tool identities remain run-specific with unknown build provenance.
 
 Existing S-LIBRARY-003/S-MODULE-002 and Core byte/outcome/frame contracts suffice
 under D154/C165. Core source/ABI/review lock are unchanged. No Unicode ownership,

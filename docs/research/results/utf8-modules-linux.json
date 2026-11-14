@@ -1,0 +1,130 @@
+{
+  "schema": "utf8-modules-linux-retained/1",
+  "issue": 402,
+  "scope": "Delivered imported std.utf8 changed module/helper-window graph; unchanged #401 standalone evidence remains separate.",
+  "runner": "df5f4c13ae6b922634c1681eca84e3fc6b262cd4",
+  "module_client_freeze": "5c83348da",
+  "oracle_freeze": "1e1b1e4b9",
+  "source_and_provider_controls": "c4f6ca93c",
+  "source_packaging": {
+    "classification": "Lossless packaging of original captures; no new capture or target qualification.",
+    "archive": "raw-sources.tar.gz",
+    "original_captured_sources": 3393,
+    "source_bytes": 14025379,
+    "nested_compressed_bytes": 3783459,
+    "nested_sha256": "192c137652e26d40f25855d8211ebc33a2d7b0ed814077d70c8f8b1c09dda2b7",
+    "modes": {
+      "0644": 3391,
+      "0755": 2
+    },
+    "direct_original_Git_blob_matches": 3391,
+    "resolved_Git_aliases": [
+      {
+        "path": "core/bench/collections/check.py",
+        "Git_link": "../../std/tests/collections/check.py",
+        "resolved_source": "core/std/tests/collections/check.py",
+        "sha256": "780a769e543328c7fddf7b834271e9040261a99d32c79a33568330112040a328"
+      },
+      {
+        "path": "core/bench/optimizer/fixed-byte-bounds/check.py",
+        "Git_link": "../../../tests/integration/fixed_byte_reads.py",
+        "resolved_source": "core/tests/integration/fixed_byte_reads.py",
+        "sha256": "1d28649035a286003b60a67b3aaa29e7c8266b14fd84826b5bb32aa88f55e8aa"
+      }
+    ],
+    "integrity": "All3393 original captured paths/bytes/modes preserved. Original two Git aliases were followed by copy2 and are retained as regular target contents. Reader checks original target Git objects, not a new checkout."
+  },
+  "outer_exit": {
+    "owner_reported_overall_exit": 0,
+    "confirmation": "Root confirms prior history had real tool0; no independent original process/enclosing sidecar survives.",
+    "saved_process_sidecar": null,
+    "report_status": "passed",
+    "saved_captured_command_exits": {
+      "0": 103
+    }
+  },
+  "qualification": {
+    "saved_report_status": "passed",
+    "captured_commands": 103,
+    "all_captured_command_exits": 0,
+    "real_Reference": 144,
+    "real_native": 288,
+    "separate_control_Reference": 8,
+    "separate_control_native": 16,
+    "reused_validation_histories": 33,
+    "reused_window_histories": 6,
+    "reused_Bool_histories": 33,
+    "new_independent_histories": 0,
+    "wrong_length_mismatches": 6,
+    "interpretation": "Original numerical cohorts/control expectations explicitly reused under changed imported helper-window graph. All exact Reference outcomes/read-only bytes and native outputs/trap sentinels/backing/canaries checked from saved records. Faulty-provider prediction [0,1,0] stays separate from unchanged empty oracle[0,0,0]; six contradictions retained. Last-control aliases are duplicates, not extra observations."
+  },
+  "module_authority": {
+    "staged_inputs": 2,
+    "actual_public_API_queries": 7,
+    "client_nominal_module": "utf8_client",
+    "defining_public_types": [
+      "std.utf8.Count",
+      "std.utf8.Step",
+      "std.utf8.Validation"
+    ],
+    "private_provider_binding": "utf8_validate src formal, explicit Core provider supplied by caller",
+    "saved_reader": "Checks frozen importing client, current-at-run canonical module and exact staged copies, Source API nominal identities, all original numerical records/control contradictions and source/Git lineage."
+  },
+  "provider_source_review": {
+    "Git_revision": "456c5f34233272603682a0841a7f4a7317a10857",
+    "loaded_sources": [
+      "core/std/utf8.vive",
+      "core/std/word_byte_search.vive",
+      "core/std/word_byte_window.vive",
+      "core/std/word_byte_lanes.vive",
+      "core/std/byte_vector.vive",
+      "core/std/owned_vector.vive",
+      "core/std/compaction.vive",
+      "core/std/utf8_scalar.vive"
+    ],
+    "recorded_snapshot_revision_token": "67a0845368baef3ac8ef133057cdcbd5d6fa4584",
+    "interpretation": "Eight loaded provider source texts match independently reviewed Git source. The source snapshot token is path-dependent, not an executable build revision."
+  },
+  "Core_executable_build_provenance": {
+    "status": "unknown-prebuilt",
+    "statement": "Exact executable bytes captured by hash; build revision is unknown. Provider loaded-source pins do not certify these executable builds."
+  },
+  "tool_identity_gap": "Original declarations executable SHA256 c8c5f3ffb4e48d65f855ad919ebd9f35a83b808ff59a13d5a99af1605ad08684 differs from later #404 captures. Preserved as run-specific exact evidence; build provenance unknown and no current-tool requalification.",
+  "other_saved_checks": {
+    "Source_API_methods_per_normal_optimized": 3,
+    "saved_log_outcomes": "Both logs end OK.",
+    "original_mode_suite_exit_policy": "Three Source/API methods normal/-O saved logs end OK; no independent original enclosing-exit sidecars retained."
+  },
+  "original_evidence_gaps": [
+    "No independent original process/enclosing exit sidecar survives. Root confirms prior real tool0; distinguish owner history from report-passed and all103 saved command exits0."
+  ],
+  "cleanup": {
+    "retired_shared_libraries": 28,
+    "logical_bytes": 443904,
+    "allocated_bytes": 483328,
+    "retention_agent_recovered_bytes": 0,
+    "owned_Rust_outputs": 0,
+    "retained": "Original captures and active shared Core/tool caches untouched."
+  },
+  "limits": "Prebuilt tool build provenance unknown. Original declarations executable hash differs from later #404 captures; identities are run-specific, no current-tool recertification or fresh Core build claim. No Unicode ownership, normalization/grapheme guarantee, native theorem, performance/size or whole-agent improvement.",
+  "retention": {
+    "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05",
+    "files": 55,
+    "bytes": 5127617,
+    "compressed_bytes": 4007576,
+    "sha256": "6d25d2767aa1aa98c98b1b68a1fbdb8d1859dacd52b1629b7502905f0794e6e0",
+    "asset": "utf8-modules-linux-20261114.tar.gz",
+    "tag": "evidence-2026-11-05",
+    "group": "utf8-modules-linux",
+    "restore_directory": ".research-cache/evidence/pattern-in-scope/utf8-modules-linux-20261114",
+    "repository_private_verified": true,
+    "upload_exit": 0,
+    "download_exit": 0,
+    "exact_download_inventory_verification_exit": 0,
+    "isolated_standard_restore_exit": 0,
+    "exact_restored_inventory_exit": 0,
+    "optimized_saved_reader_exit": 0,
+    "target_runtime_reruns": 0,
+    "original_raw_captures_retained": true
+  }
+}
