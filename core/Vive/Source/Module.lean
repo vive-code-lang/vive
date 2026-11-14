@@ -131,13 +131,16 @@ abbrev Implementations := Std.HashMap String String
 private def implementation (choices : Implementations) (path : System.FilePath) : System.FilePath :=
   (choices[path.toString]?).elim path System.FilePath.mk
 
-private partial def visit (path : System.FilePath) (input : Files) (supplied : Texts) (choices : Implementations)
-    (site : Option String := none) : IO Files := do
-  if (input.texts.lookup path.toString).isSome then return input
-  let source ← match supplied.lookup path.toString with
+private structure Snapshot extends Files where
+  seen : Std.HashSet String := {}
+
+private partial def visit (path : System.FilePath) (input : Snapshot) (supplied : Std.HashMap String String) (choices : Implementations)
+    (site : Option String := none) : IO Snapshot := do
+  if input.seen.contains path.toString then return input
+  let source ← match supplied[path.toString]? with
     | some text => pure text
     | none => readAt path site (IO.FS.readFile path)
-  let mut input := { input with texts := (path.toString, source) :: input.texts }
+  let mut input := { input with seen := input.seen.insert path.toString, texts := (path.toString, source) :: input.texts }
   let mut start : String.Pos := 0
   let mut number := 1
   while !source.atEnd start do
@@ -158,10 +161,16 @@ private partial def visit (path : System.FilePath) (input : Files) (supplied : T
   return input
 
 /-- Keep canonical origins and source order, even around an import cycle. -/
-def load (path : System.FilePath) (supplied : Texts := []) (choices : Implementations := {}) : IO Files := do
-  let path ← readAt path none (IO.FS.realPath path)
-  let input ← visit (implementation choices path) {} supplied choices
-  return { input with texts := input.texts.reverse }
+def loadRoots (paths : List System.FilePath) (supplied : Texts := []) (choices : Implementations := {}) : IO Files := do
+  let overlay := Std.HashMap.ofList supplied.reverse
+  let mut snapshot : Snapshot := {}
+  for path in paths do
+    let path ← readAt path none (IO.FS.realPath path)
+    snapshot ← visit (implementation choices path) snapshot overlay choices
+  return {snapshot.toFiles with texts := snapshot.texts.reverse}
+
+def load (path : System.FilePath) (supplied : Texts := []) (choices : Implementations := {}) :=
+  loadRoots [path] supplied choices
 
 def Files.modules (files : Files) : Except String (List Module) :=
   files.texts.mapM fun (path, text) => do

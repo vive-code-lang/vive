@@ -43,9 +43,11 @@ class Package:
 def resolve(root, requested):
     ordered, by_path, identities = [], {}, {}
 
-    def visit(path, features, ancestors):
+    active = set()
+
+    def load(path, features):
         path = manifest_path(path)
-        if path in ancestors:
+        if path in active:
             raise ValueError("package dependency cycle through " + str(path))
         binary = path.suffix == ".vpkg"
         if binary:
@@ -59,7 +61,7 @@ def resolve(root, requested):
             previous = by_path[path]
             if previous.features != choices:
                 raise ValueError(f"{path} selected with conflicting features {previous.features} and {choices}")
-            return previous
+            return previous, None
         if not binary:
             data = tomllib.loads(path.read_text())
         decl = data["package"]
@@ -71,39 +73,52 @@ def resolve(root, requested):
             configuration = data["features"][feature]
             sources.extend(configuration.get("sources", []))
             providers.update(configuration.get("providers", {}))
-        deps = []
-        for name, item in sorted(data.get("dependencies", {}).items()):
-            item = {"path": item} if isinstance(item, str) else item
-            dep = visit(path.parent / (item.get("artifact") or item["path"]), item.get("features", []), (*ancestors, path))
-            if dep.name != name or ("version" in item and dep.version != item["version"]):
-                raise ValueError(f"{path} expects {name} {item.get('version', '')}, found {dep.identity}")
-            if "revision" in item and revision(dep) != item["revision"]:
-                raise ValueError(f"{dep.identity} does not match the pinned Git revision {item['revision']}")
-            deps.append(dep)
-        pkg = Package(path, decl["name"], decl["version"], choices, sources, providers, deps,
+        pkg = Package(path, decl["name"], decl["version"], choices, sources, providers, [],
                       data.get("exports", {}), data.get("native", {}).get("trust", []), binary)
-        if pkg.identity in identities:
-            raise ValueError(f"{pkg.identity} resolves to both {identities[pkg.identity]} and {path}")
-        identities[pkg.identity] = path
-        by_path[path] = pkg
-        ordered.append(pkg)
-        return pkg
+        active.add(path)
+        return pkg, iter(sorted(data.get("dependencies", {}).items()))
 
-    visit(root, requested, ())
+    first, edges = load(root, requested)
+    stack = [(first, edges, None)]
+    while stack:
+        pkg, edges, incoming = stack[-1]
+        child = next(edges, None) if edges is not None else None
+        if child is not None:
+            name, item = child
+            item = {"path": item} if isinstance(item, str) else item
+            dep, more = load(pkg.path.parent / (item.get("artifact") or item["path"]), item.get("features", []))
+            stack.append((dep, more, (name, item)))
+            continue
+        stack.pop()
+        if edges is not None:
+            active.remove(pkg.path)
+            if pkg.identity in identities:
+                raise ValueError(f"{pkg.identity} resolves to both {identities[pkg.identity]} and {pkg.path}")
+            identities[pkg.identity] = pkg.path
+            by_path[pkg.path] = pkg
+            ordered.append(pkg)
+        if incoming is not None:
+            parent = stack[-1][0]
+            name, item = incoming
+            if pkg.name != name or ("version" in item and pkg.version != item["version"]):
+                raise ValueError(f"{parent.path} expects {name} {item.get('version', '')}, found {pkg.identity}")
+            if "revision" in item and revision(pkg) != item["revision"]:
+                raise ValueError(f"{pkg.identity} does not match the pinned Git revision {item['revision']}")
+            parent.dependencies.append(pkg)
     return ordered
 
 
 def closure(pkg):
     seen, deps = set(), []
-    def visit(node):
-        if node.key in seen:
-            return
-        seen.add(node.key)
-        for child in node.dependencies:
-            visit(child)
-        deps.append(node)
-    for child in pkg.dependencies:
-        visit(child)
+    pending = [(d, False) for d in reversed(pkg.dependencies)]
+    while pending:
+        node, leaving = pending.pop()
+        if leaving:
+            deps.append(node)
+        elif node.key not in seen:
+            seen.add(node.key)
+            pending.append((node, True))
+            pending.extend((child, False) for child in reversed(node.dependencies))
     return deps
 
 
