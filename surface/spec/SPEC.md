@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.166 / contract 177.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.167 / contract 178.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 The [captured-root ordering composition](../tests/host-ordering/captured/README.md) additionally replays those
@@ -317,8 +317,8 @@ interval. Representation equality alone never authorizes reinterpretation.
 If any negative-bearing domain is declared, the initial whole graph MUST remain
 pure scalar: records, outcomes, resources, providers/prototypes, host/view inputs
 and count iteration refuse S_UNSUPPORTED, even for unused signed declarations.
-S-NUMERIC-006 separately adds checked signed multiplication. S-NUMERIC-007 separately adds checked signed division/remainder; bitwise and
-shift operations remain unsupported. Unsigned-only graphs keep their existing capabilities and
+S-NUMERIC-006 separately adds checked signed multiplication. S-NUMERIC-007/008 separately add checked signed division/remainder and bitwise
+operations; signed shifts remain unsupported. Unsigned-only graphs keep their existing capabilities and
 emitted bytes; the presence of a signed domain does not reinterpret an unsigned
 function's values. These exclusions are admission limits, not permanent language
 choices or a native correctness theorem.
@@ -354,7 +354,8 @@ Minimum*0 and minimum*1 succeed; minimum*(-1), maximum*2 and minimum*(-2) trap.
 A negative-only domain can use contextual positive literal2 when its product fits.
 Unsigned multiplication and previously qualified caller/API behavior remain
 unchanged. S-NUMERIC-007 separately adds signed division/remainder. All compound
-signed-profile exclusions and deferred bitwise/shift contracts remain. No new Core operation, numeric default or
+signed-profile exclusions and deferred shift contracts remain; S-NUMERIC-008
+separately adds signed bitwise operations. No new Core operation, numeric default or
 resource/host authority is granted.
 
 [Eleven independently frozen histories](../tests/numeric/signed/product/CASES.json)
@@ -413,6 +414,29 @@ remaindersign fault stay separate.116 expected statuses, runner/supervisor0,
 [Receipt](../tests/numeric/signed/divmod/QUALIFICATION.json).
 The earlier deferred-division refusal has an explicit Source-only
 [adoption](../tests/numeric/signed/divmod/ADOPTION.json), retaining original bytes.
+
+<a id="s-numeric-008"></a>
+**S-NUMERIC-008 - Signed numeric bitwise operations.** The existing pure signed
+scalar profile admits `&`, `|` and `^` with mathematical infinite-sign-extension
+integer semantics. Operands remain within the signed carrier; Core's corresponding
+word operation encodes the same signed result. For these admitted operands, upper
+sign extensions remain uniform and no additional carrier overflow is possible.
+Apply the declared nominal result guard; a bitwise result outside a negative-only
+domain still traps. Numeric Bool operands remain invalid.
+
+Evaluate both numeric operands eagerly and once, left-to-right, preserving their
+work and failures. An identity such as `-1 | x` does not authorize skipping a
+fallible x. Contextual literals retain their signed carrier budget: literal-1 is
+a valid mask; U64_MAX never silently becomes -1. No unary complement, signed shift,
+compound profile, new ABI/default or physical width-named Source type follows.
+
+[Ten independent histories](../tests/numeric/signed/bits/CASES.json) and
+[two carrier refusals](../tests/numeric/signed/bits/NEGATIVES.json) precede admission.
+The [contract](../tests/numeric/signed/bits/CONTRACT.md) bounds finite/infinite
+bitwise equivalence to the admitted signed carrier, not wider operands. Existing
+lowering and mathematical constant operations are reused unchanged.47 focused
+methods normal/-O,14 Core checks and10 CLI development observations pass; full
+fixed-revision Reference/native qualification remains pending.
 
 <a id="s-tool-001"></a>
 **S-TOOL-001 - Exact integer data in public Surface tool JSON.** Encode JSON

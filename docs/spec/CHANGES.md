@@ -1,5 +1,16 @@
 # Specification changes
 
+## Draft167, contract178 — signed numeric bitwise operations
+
+S-NUMERIC-008 admits &,|,^ for the pure signed graph by removing only their
+explicit admission fence. Existing word lowering, signed nominal guards and
+mathematical constant bitops stay. Both operands remain eager even for -1 OR;
+U64_MAX contextual literals still refuse, -1 masks remainvalid. Ten independent
+histories/two carrier refusals b6e5fade5 precede admission.47 focused normal/-O,
+14 Core checks and10 CLI development observations pass; full nativegatepending.
+Both specs review existing Core wordops/ABI, no source-lock/default/trust change.
+No unary~,signedshift,compound-profile,native theorem,performance or token claim.
+
 ## Draft166, contract177 — checked signed division and remainder
 
 S-NUMERIC-007 admits pure signed /,% with trunc0 and dividend-signed remainder.

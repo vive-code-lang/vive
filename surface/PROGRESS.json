@@ -2,7 +2,7 @@
   "schema_version": 2,
   "layer": "Surface",
   "owner": "Shahzad team",
-  "phase": "s2-signed-divmod",
+  "phase": "s2-signed-bitwise",
   "implementation_status": "scalar-0-development-subset",
   "implemented_surface_features": [
     "bounded nonnegative nominal domains and Bool",
@@ -246,8 +246,8 @@
     "new_evidence_scope": "Finite standalone and callable scalar reference/native conformance; no new theorem, agent-token or deployment-win claim"
   },
   "specifications": {
-    "edition": "0.1-draft.166",
-    "contract_revision": 177,
+    "edition": "0.1-draft.167",
+    "contract_revision": 178,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
@@ -3120,8 +3120,14 @@
       }
     },
     "signed_bits": {
-      "status": "Independent~9case packet/design preparation; production unmodified",
-      "scope": "Signed &,|,^ mathematicaltwo-comp overexistingwordops+nominalguards; preserveeagerfallibleoperand eval, no~or shifts/newprofile"
+      "status": "Admitted draft:47focusednormal/-O,14Core,10CLI pass; fullgatepending",
+      "scope": "Signed &,|,^ mathematicaltwo-comp overexistingwordops+nominalguards; preserveeagerfallibleoperand eval, no~or shifts/newprofile",
+      "issue": 416,
+      "freeze": "b6e5fade5",
+      "guide": "surface/tests/numeric/signed/bits/CONTRACT.md",
+      "baseline": "/tmp/vive-signed-bits-baseline-416.json:S_UNSUPPORTED",
+      "unsigned_emission_controls": 8,
+      "companion": "D167/C178; unchangedCoreABI/source/reviewlock"
     }
   },
   "history": {

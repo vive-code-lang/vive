@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.166",
+  "edition": "0.1-draft.167",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 177,
+  "contract_revision": 178,
   "core_reviewed_commit": "48ee9ea173ce7321427f14081b182f074b37d02d",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -6138,6 +6138,17 @@
       "scope": "Pure signed /,% trunc0/dividend remainder; selectedresultguardonly,MIN/-1qtrap butMIN%-1=0. Magnitudesunsigned; freshq/r copied+cleared beforeSourceguards.",
       "companion_review": "Existing Coredivmod/sar/xor/sub/or/le anduint64ABI;Corestdwrappedquotient remainscontrol; no source/lock/trust/default change",
       "limits": "No signedbits/shifts,compoundprofiles,native theorem,performance/deployment/token gain"
+    },
+    "signed_scalar_bits": {
+      "rule": "S-NUMERIC-008",
+      "contract": "surface/tests/numeric/signed/bits/CONTRACT.md",
+      "cases": "surface/tests/numeric/signed/bits/CASES.json",
+      "refusals": "surface/tests/numeric/signed/bits/NEGATIVES.json",
+      "freeze": "b6e5fade5",
+      "status": "47focusednormal/-O,14Core checks,10CLI development observations pass; nativegatepending",
+      "scope": "Pure signed &,|,^ infinite-sign-extension semantics overadmittedwordcarrier; existinglowering/constantops unchanged; nominal/eagerguards retained.",
+      "companion_review": "Existing Corewordops/uint64ABI/source/reviewlock/trust unchanged",
+      "limits": "No~signedshift/compoundprofile/default/performance/native theorem or token claim"
     }
   }
 }

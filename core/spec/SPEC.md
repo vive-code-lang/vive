@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.166 / contract 177.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.167 / contract 178.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 The [captured-root ordering composition](../../surface/tests/host-ordering/captured/README.md) additionally replays those
@@ -299,7 +299,7 @@ slice. Existing xor/and/add/sub/unsigned comparisons suffice for sign-biased
 ordering, checked overflow and cross-sign conversion guards; negative values
 travel modulo2^64. No Core instruction, C signed ABI, source lock or trust grant
 changes. Surface CLI decoding is separate from raw Core observation JSON. S-NUMERIC-006/007 separately add multiplication and division/remainder; signed
-bits/shifts and compound profiles remain excluded. The
+shifts and compound profiles remain excluded; S-NUMERIC-008 adds signed bitwise. The
 [twenty-case packet](../../surface/tests/numeric/signed/CONTRACT.md) precedes
 implementation; separate refusal forecasts and legacy diagnostic adoption stay
 explicit. The fixed `fdb4f5184` qualification passes20 CLI/40 Reference/80 pointer
@@ -346,6 +346,14 @@ precedes production; fixed `7c13df9ed` qualification passes15 CLI/30 Reference
 /60 pointer/60 value observations with refusal/signfault controls separate. Both
 runner/supervisor exit0,161 imports unchanged; prebuilt Core provenance unknown.
 No native theorem or general resource/compound grant follows.
+
+Surface S-NUMERIC-008 uses the existing and/or/xor word operations with signed
+interpretation and nominal guards for the pure signed graph. No Core source,
+ABI, review lock or trust changes. Operand work/refusals remain observable even
+when the final bit mask is an identity. The
+[ten-case packet](../../surface/tests/numeric/signed/bits/CONTRACT.md) precedes
+admission; Source/Core/CLI development checks pass, full native qualification
+pending. No wider operand, unary complement, shift or compound-profile grant.
 
 Surface S-NUMERIC-004 uses existing shl/shr after checking count<64, with
 independently typed count operands. Left shifts additionally check actual data
