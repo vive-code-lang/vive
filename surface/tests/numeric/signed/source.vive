@@ -1,0 +1,22 @@
+module signed_packet;
+pub domain I = -9223372036854775808..9223372036854775807;
+pub domain U = 0..18446744073709551615;
+pub domain S = -10..10;
+pub domain Small = -3..3;
+pub domain Negative = -9..-2;
+pub identity(x:I) -> I { return x; }
+pub minimum() -> I { return -9223372036854775808; }
+pub negate(x:I) -> I { return -x; }
+pub add(a:I,b:I) -> I { return a+b; }
+pub subtract(a:I,b:I) -> I { return a-b; }
+pub less(a:I,b:I) -> Bool { return a<b; }
+pub equal(a:I,b:I) -> Bool { return a==b; }
+pub intermediate(x:Small) -> Small { return (x+3)-3; }
+pub negative_only(x:Negative) -> Negative { return x+2; }
+pub literal_left(x:Negative) -> Negative { return 2+x; }
+pub narrow(x:I) -> Negative { return Negative(x); }
+pub to_signed(x:U) -> I { return I(x); }
+pub to_unsigned(x:I) -> U { return U(x); }
+step(x:S,amount:S) -> S { return x+amount; }
+pub helper(x:S) -> S { return step(x,2); }
+pub unsigned_identity(x:U) -> U { return x; }
