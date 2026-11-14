@@ -4,39 +4,34 @@ This is the active Surface plan consolidated from the original brief, later owne
 
 ## Current checkpoint and immediate priority
 
-[Native plain-record entries](tests/records/native/README.md) (#411) are now
-qualified at `948344a7d`:17 original histories /34 Reference /68 pointer and68
-value-root native observations; informed controls and historical reuse remain
-separate. One factored word plan drives allocation/API mapping; no C application
-record layout or Core ABI change. Full1,956-method Source suite passes. Eligible
-record API fingerprints intentionally migrate; scalar APIs remain exact. Raw
-release retention is in progress. Follow the owning guide instead of re-running
-completed integration gates without a relevant change.
+The current implementation and qualification status is maintained in
+[STATE.md](STATE.md) and [PROGRESS.json](PROGRESS.json). The milestone notes below
+retain their original scope; superseded next steps are historical, not new work.
 
-[Signed scalar domains](tests/numeric/signed/README.md) (#412) now pass at
-`fdb4f5184`:20 original CLI/40 Reference/80 pointer/80 value-root observations,
-with refusal/reuse controls separate. Negative-bearing int64-range domains keep
-mathematical values distinct from uint64 bits; nonnegative domains remain exact.
-Every intermediate and conversion stays checked. Initial literal-role regressions
-are retained/fixed; the1962-method baseline and later53focused methods pass.
-No new numeric default or compound-profile grant follows; raw retention is pending.
+- Native plain-record entries (#411) and signed scalar domains (#412) are
+  qualified and their raw evidence is retained. Existing word transport stays.
+- Signed multiplication, division/remainder and bitwise operations (#413,
+  #415–416) are qualified and retained. Signed shifts (#417) pass their finite
+  Source/Core/reference/native gate; independent release retention is underway.
+- Opt-in auto call planning (#414) is qualified and retained. It avoids bounded
+  recursive expansion failures using the existing shared emitter. Inline remains
+  the default. The measured auto bundle adds 789 metadata bytes versus shared;
+  this is an admission capability, not a performance or whole-agent gain.
 
-[Signed multiplication](tests/numeric/signed/product/README.md) (#413) passes at
-`22abcb041`:11 original CLI/22 Reference/44 pointer/44 value observations, with22
-portable fallback repeats and refusal/mutation controls separate.83-member raw
-retention is verified. Existing mul/mulhi and unsigned correction need no Core ABI
-change. Signed division/remainder/bits/shifts retain their own future obligations.
+Next compose signed domains with plain copyable scalar-leaf and nested records
+(#418). Preserve record nominality, snapshots, field order, private inference and
+each leaf's signed/domain guard. Freeze independent cases before admission and
+qualify actual Reference plus pointer/value native output. Existing factored
+word transport and Core ABI should suffice; no C application struct layout is
+promised. Keep signed outcomes, resources, providers, hosts/views and count-loop
+composition outside this bounded step. Explicitly adopt the prior Source-only
+record refusal while preserving its original bytes.
 
-Next:#414 bounds callable helper expansion, prompted by
-[Jeff's compiler-scaling audit](../benchmarks/results/2026-11-14-compiler-scaling/README.md).
-Preserve current inline default and explicit inline/shared controls. Evaluate an
-opt-in automatic strategy for pure scalar graphs: bounded memoized DAG-cost
-selection and a narrow emission-limit fallback, reusing existing checked shared
-lowering. Freeze literal behavior, intermediate traps, inference and limits before
-production; validate source maps, final native results and O2/Os size controls.
-No globally optimal strategy, default change, performance or whole-agent gain
-follows from emitted line counts. Keep stronger shared Core controls in token
-comparisons. Root's fresh probe is distinct from the pinned audit measurements.
+After this composition, choose the next unmet feature from the phase acceptance
+criteria below. Broader outcomes/resources, concurrency, traversal and general
+polymorphism remain real work; repeated qualification of completed prerequisites
+must not replace implementation. Collect stable-checkpoint regression evidence
+and matched whole-agent costs without weakening the minimum 2x target.
 
 [All-marked count scopes](tests/resources/count-four/scopes/README.md) (#410)
 now admit the compact and informed complete-assignment propagation clients, with
