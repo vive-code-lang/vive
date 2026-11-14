@@ -1,0 +1,10 @@
+{
+  "format": "signed-scalar-count-boundaries-420-1",
+  "status": "independent-before-target-refusal-runs",
+  "cases": [
+    {"id":"negative-bearing-endpoint-is-not-zero-based","source":"module bad;domain S=-20..20;pub run(n:S)->S{total:S:=0;for i in 0..n{total=total+1;}return total;}","expected_code":"S_TYPE","reason":"Existing count endpoint/index nominal must have lower bound0. A signed value needs an explicit checked conversion to an eligible nonnegative nominal, as in from_signed."},
+    {"id":"beyond-unsigned-carrier-domain","source":"module bad;domain S=-20..20;domain TooWide=0..18446744073709551616;pub run(n:TooWide)->S{for i in 0..n{}return 0;}","expected_code":"S_UNSUPPORTED","reason":"The declared endpoint domain exceeds the existing u64 carrier. This is not a reinstated u32 ceiling;2^32 and U64MAX remain within the existing nonnegative endpoint contract."},
+    {"id":"signed-sum-count-stays-excluded","source":"module bad;domain S=-9..9;domain Count=0..3;sum Reply{Good(S)}pub run(x:S,n:Count)->S{for i in 0..n{}return x;}","expected_code":"S_UNSUPPORTED","reused_from":"surface/tests/numeric/signed/outcomes/NEGATIVES.json#signed-outcome-count-mixture","reason":"Preserve the exact earlier #419 Source refusal. Initial signed/count graph is pure scalar only; even an unused sum declaration confers no loop/outcome composition grant."}
+  ],
+  "scope": "Three static controls, no added numerical histories. Resource/provider/host/view and record/outcome mixtures remain outside this initial signed/count graph; diagnostic prerequisites are not bypassed."
+}

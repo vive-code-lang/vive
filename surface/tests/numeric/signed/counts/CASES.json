@@ -1,0 +1,19 @@
+{
+  "format": "signed-scalar-count-manual-420-1",
+  "status": "independent-before-admission-no-target-execution",
+  "source": "source.vive",
+  "scope": "Eight bounded pure-scalar signed-data count histories. All exercised Count values are0..4; existing general zero-based nonnegative u64 endpoint eligibility is preserved, not narrowed to u32.",
+  "failure_publication": {"pointer_words":[987654321],"value_root_words":[0],"cli":{"exit":1,"json":{"status":"trap"}}},
+  "json_policy": "Semantic integer inputs/results and independently authored physical uint64 words are separate. Unsafe physical words use exact canonical decimal strings. No model or target computes numerical expectations.",
+  "cases": [
+    {"id":"zero-trip-preserves-negative-start","entry":"accumulate","semantic_inputs":[0,-7,2],"physical_inputs":[0,"18446744073709551609",2],"expected":{"status":"ok","semantic_value":-7,"physical_words":["18446744073709551609"]},"reason":"The zero-trip path skips all arithmetic and retains the signed starting value-7."},
+    {"id":"positive-accumulation-explicit-signed-endpoint-conversion","entry":"from_signed","semantic_inputs":[3,1],"physical_inputs":[3,1],"expected":{"status":"ok","semantic_value":4,"physical_words":[4]},"reason":"Signed S(3) is explicitly converted to Count(3) before capture. Three increments from1 produce manually4; no implicit signed endpoint is admitted."},
+    {"id":"negative-accumulation","entry":"accumulate","semantic_inputs":[3,2,-2],"physical_inputs":[3,2,"18446744073709551614"],"expected":{"status":"ok","semantic_value":-4,"physical_words":["18446744073709551612"]},"reason":"The three checked totals are0,-2,-4, all in S[-20,20]."},
+    {"id":"negative-only-result","entry":"negative","semantic_inputs":[2,-3],"physical_inputs":[2,"18446744073709551613"],"expected":{"status":"ok","semantic_value":-5,"physical_words":["18446744073709551611"]},"reason":"Two decrements from-3 give-5 in Negative[-20,-2]. Contextual literal1 is carrier-valid although outside the stored negative-only nominal interval."},
+    {"id":"checked-body-before-later-cancellation","entry":"cancel","semantic_inputs":[1,1],"physical_inputs":[1,1],"expected":{"status":"trap","semantic_value":null,"physical_words":[]},"reason":"In the first body, Small intermediate1+3=4 exceeds[-3,3] before subtraction3 can restore1. The loop must preserve this existing arithmetic trap."},
+    {"id":"continue-advances-once","entry":"control","semantic_inputs":[4,-3,1],"physical_inputs":[4,"18446744073709551613",1],"expected":{"status":"ok","semantic_value":2,"physical_words":[2]},"reason":"Index1 is skipped; explicit S(i) adds0,2,3 to initial-3, giving manually2 with the existing continue latch."},
+    {"id":"break-before-index-two","entry":"control","semantic_inputs":[4,-3,2],"physical_inputs":[4,"18446744073709551613",2],"expected":{"status":"ok","semantic_value":-2,"physical_words":["18446744073709551614"]},"reason":"Only indices0 and1 are added before break at2: -3+0+1=-2."},
+    {"id":"pure-signed-helper-in-loop","entry":"helper","semantic_inputs":[3,1],"physical_inputs":[3,1],"expected":{"status":"ok","semantic_value":-2,"physical_words":["18446744073709551614"]},"reason":"Private step explicitly converts Count indices to S and subtracts0,1,2 from1, yielding-2. Pure values do not independently prove call counts or temporal side effects."}
+  ],
+  "historical_control": {"path":"surface/tests/count-iteration/full-word/README.md","cases":"surface/tests/count-iteration/full-word/CASES.json","histories":25,"relationship":"Existing qualified full-word endpoint cohort is preserved, not rerun or counted among these eight new histories. No rejection at2^32 is selected."}
+}

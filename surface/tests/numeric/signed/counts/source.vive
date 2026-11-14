@@ -1,0 +1,41 @@
+module signed_count_packet;
+pub domain Count = 0..4;
+pub domain Mode = 0..2;
+pub domain S = -20..20;
+pub domain Negative = -20..-2;
+pub domain Small = -3..3;
+pub accumulate(n:Count,start:S,amount:S) -> S {
+  total:S := start;
+  for i in 0..n { total = total+amount; }
+  return total;
+}
+pub from_signed(n:S,start:S) -> S {
+  total:S := start;
+  for i in 0..Count(n) { total = total+1; }
+  return total;
+}
+pub negative(n:Count,start:Negative) -> Negative {
+  total:Negative := start;
+  for i in 0..n { total = total-1; }
+  return total;
+}
+pub cancel(n:Count,start:Small) -> Small {
+  total:Small := start;
+  for i in 0..n { total = (total+3)-3; }
+  return total;
+}
+pub control(n:Count,start:S,mode:Mode) -> S {
+  total:S := start;
+  for i in 0..n {
+    if mode == 1 && i == 1 { continue; }
+    if mode == 2 && i == 2 { break; }
+    total = total+S(i);
+  }
+  return total;
+}
+step(value:S,index:Count) -> S { return value-S(index); }
+pub helper(n:Count,start:S) -> S {
+  total:S := start;
+  for i in 0..n { total = step(total,i); }
+  return total;
+}
