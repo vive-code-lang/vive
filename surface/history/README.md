@@ -66,3 +66,10 @@ N07/late-worker, tool and cleanup records. The current active context keeps
 compact result links and the unfinished public-custody gates. Its history index
 names every retired/replaced field; no fixtures, raw evidence, feature/resource
 ledgers or proof boundaries were removed or relabeled.
+
+The pre-counted-owner recovery narrative is retained at
+[`3bb5b8990`](https://github.com/vive-code-lang/vive/tree/3bb5b899005f4725195e1c880a08ac36befc3195).
+Its `HANDOVER.md` and `surface/STATE.md` retain the full #377–408 chronology,
+original failures and completed native-library/provider checkpoints replaced by
+the concise active context. No raw receipt, fixture, guarantee or producing
+revision is removed or relabeled by that editorial consolidation.
