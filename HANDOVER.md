@@ -7,7 +7,8 @@ Use small Conventional Commits and independent behavior/full-flow checks.
 Current implementation: `d0a140338` (#423), invocation-local inference indices.
 Frozen `3111065e4` probes keep exact contracts/API/Core/maps and three rounds,
 while record-map construction falls from six to one. Targeted 56 tests pass
-normal/-O; finite native follow-up is pending. This is not a timing/memory claim.
+normal/-O; finite native follow-up passes at `f362e4fe4` (4 Reference/8 value, 34 commands
+exit 0); first preflight failure is separate and raw retention pending. This is not a timing/memory claim.
 Jeff has the inference handoff and owns broader scaling changes in inference.py,
 shared.py and call_planning.py. Coordinate overlaps; Root integrates our work.
 
@@ -16,8 +17,9 @@ shared.py and call_planning.py. Coordinate overlaps; Root integrates our work.
 exit 0; the earlier interrupted attempt is preserved separately. No active guard
 or source hold. Earlier delivered slices are linked from Surface state/history.
 
-Next: finish #423's four Reference/eight value calls, then freeze the optional
-compact linker-layout packet and implement with default recipe unchanged.
+Next: implement #424 opt-in compact linker layout; controls frozen at
+`82015fcd6`. CLI/native-library delegate owns production/tests; Root owns specs
+and integration. Default recipe remains unchanged.
 D173/C184 paired specs and historical Core interface lock remain unchanged.
 Local atlas http://localhost:8791 serves D171 and needs a stable-checkpoint rebuild;
 port 8787 belongs to another project. No owned Rust outputs; preserve shared

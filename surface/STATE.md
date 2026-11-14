@@ -12,8 +12,9 @@ Implementation `d0a140338`, two independent probes frozen at `3111065e4`.
 Each keeps three inference rounds and exact per-round contracts/API/Core/maps;
 record-map construction falls from six builds to one. All 56 targeted methods
 pass normally and under optimized Python. This is a structural work observation,
-not measured whole-compiler time or memory improvement. Finite native follow-up
-(four Reference/eight generated-value-header calls) is being prepared. No active
+not measured whole-compiler time or memory improvement. Finite native follow-up passes at `f362e4fe4`: four Reference/eight generated-
+value-header calls, all 34 commands and runner/supervisor exit 0. The first
+preflight failure is retained separately; raw retention is pending. No active
 native guard. Jeff owns broader scaling edits to inference/shared/call planning;
 Root's tiny inference change is handed off, so coordinate further overlap.
 
@@ -26,8 +27,8 @@ exit 0; the earlier interrupted attempt remains incomplete and preserved.
 All guards/holds are released. Nine owned ELF files retired 180,224 allocated
 bytes. D173/C184 and the historical Core interface lock remain unchanged.
 
-Next: finish the small #423 native gate, then freeze and implement the optional
-compact ELF linker-layout plan. Preserve default flags/manifest shape and report
+Next: implement #424 optional compact ELF linker layout; its paired controls
+are frozen at `82015fcd6`. Preserve default flags/manifest shape and report
 complete bundle costs, including metadata; no automatic default change.
 
 #421 auto-copyable compact gate passes at `8f7cc2d0f`, with168-member verified

@@ -16,5 +16,11 @@ identical per-round contracts, APIs, Core and maps, but builds that table once.
 This measures structural construction work only, not overall compile time or peak
 memory. Per-invocation caches may retain more tables than the old temporary lookup.
 No language grammar, inference budget, admission, Core ABI, native output, default
-or whole-agent guarantee changes. Finite native behavior follow-up is pending;
-raw observations remain separate from these maintained sources.
+or whole-agent guarantee changes. [Finite native follow-up](QUALIFIED.json) passes at `f362e4fe4`: two frozen histories,
+four Reference and eight generated-value-header observations (inline/shared,
+O0/O2), all 34 commands and runner/supervisor exit 0. The first attempt failed
+before target commands because its inventory included an unused declarations
+module; the harness was corrected without changing implementation or oracles.
+All 161 actual compiled imports remained unchanged; prebuilt Core provenance
+remains unknown. Eight temporary ELF files retired 131,072 allocated bytes.
+Raw retention is pending; Source instrumentation remains a separate observation.
