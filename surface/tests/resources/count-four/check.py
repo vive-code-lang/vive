@@ -1,4 +1,4 @@
-"""Frozen counted four-owner Source/Core/reference/native receiver (#409)."""
+"""Frozen counted four-owner receiver: explicit409 or compact --scopes410."""
 import argparse
 import hashlib
 import importlib.util
@@ -34,7 +34,14 @@ def main():
     parser.add_argument('--revision', required=True)
     parser.add_argument('--lake', type=Path, required=True)
     parser.add_argument('--cc', default='cc')
+    parser.add_argument('--scopes', action='store_true', help='qualify frozen compact marked-count410 Source with12 reused+1 additive histories')
+    parser.add_argument('--propagation', action='store_true', help='with --scopes, qualify the informed post-freeze complete-assignment propagation variant')
     args = parser.parse_args()
+    if args.propagation and not args.scopes:
+        parser.error('--propagation requires --scopes')
+    scopes = HERE / 'scopes'
+    propagation = scopes / 'propagation'
+    source_path = propagation / 'program.vive' if args.propagation else scopes / 'program.vive' if args.scopes else HERE / 'program.vive'
     out = args.output.resolve(); out.mkdir(parents=True, exist_ok=False)
     def git(*argv):
         return subprocess.check_output(['git', *map(str, argv)], cwd=ROOT, text=True).strip()
@@ -51,6 +58,13 @@ def main():
     r1 = ROOT / 'surface/tests/resources/count-iteration/rejections/cases.json'
     freezes += [(PIN408, sequential / name) for name in ('CASES.json', 'source.vive', 'alpha.vive', 'beta.vive')]
     freezes += [(PIN408, r1), ('188b50db0', STACK / 'negative/count-two-owners.vive')]
+    if args.scopes:
+        freezes += [('11b21466f', scopes / name) for name in ('program.vive', 'REUSED-CASES.json', 'ADDITIVE-CASES.json', 'explicit-409.vive', 'DELTA.md')]
+        freezes += [('49539c1be', scopes / name) for name in ('PACKET.json', 'COUNTS.json', 'count_authored.py')]
+        freezes += [('49539c1be', path) for path in sorted((scopes / 'negative').glob('*.vive'))]
+        freezes += [('b83b7c615', scopes / 'ADOPTION.json')]
+    if args.propagation:
+        freezes += [('b83b7c615', propagation / name) for name in ('program.vive', 'DELTA.md', 'COUNTS.json', 'count_authored.py', 'explicit-409.vive', 'primary-410.vive')]
     for revision, path in freezes:
         require(path.read_bytes() == subprocess.check_output(['git', 'show', f'{revision}:{path.relative_to(ROOT)}'], cwd=ROOT), f'frozen input differs: {path}')
     helper = imported('count_four_stack_helpers', STACK / 'check.py')
@@ -64,6 +78,18 @@ def main():
     cases = json.loads((HERE / 'CASES.json').read_text())
     selected = cases['cases']; sentinels = cases['trap_sentinels']
     require(len(selected) == 12 and len(negatives) == 7, 'require frozen12 histories and7 refusals')
+    additive_ids = set()
+    if args.scopes:
+        require((scopes / 'REUSED-CASES.json').read_bytes() == (HERE / 'CASES.json').read_bytes(), 'reused409 cases must remain byte-exact')
+        require((scopes / 'explicit-409.vive').read_bytes() == (HERE / 'program.vive').read_bytes(), 'explicit409 Source control changed')
+        additive = json.loads((scopes / 'ADDITIVE-CASES.json').read_text())['cases']
+        require(len(additive) == 1 and additive[0]['inputs'] == [3, 0] and additive[0]['expected']['words'] == [0, 51], 'require separate frozen Count3 additive history')
+        additive_ids = {case['id'] for case in additive}
+        require(not additive_ids & {case['id'] for case in selected}, 'additive history must remain separate from reused cases')
+        selected = [*selected, *additive]
+    if args.propagation:
+        require((propagation / 'primary-410.vive').read_bytes() == (scopes / 'program.vive').read_bytes(), 'informed variant primary comparison Source changed')
+        require((propagation / 'explicit-409.vive').read_bytes() == (HERE / 'program.vive').read_bytes(), 'informed variant explicit comparison Source changed')
     providers = {ROOT / row['provider'] for row in negatives}
     providers |= {ROOT / boundaries['explicit_control']['provider'], ROOT / boundaries['opaque_imported_refusal']['provider'], ROOT / adoption['additional_historical_adoptions'][0]['original_case']['provider']['path']}
     guarded = [ROOT / p for p in git('ls-files', 'surface/compiler', 'surface/tools').splitlines() if Path(p).suffix in ('.py', '.lean')]
@@ -77,7 +103,8 @@ def main():
     tools.update(cc=Path(cc), lake=args.lake, lean=args.lake.parent / 'lean', python=Path(sys.executable).resolve())
     if readelf: tools['readelf'] = Path(readelf)
     tool_ids = {name: dict(path=str(path), **guarded_identity(path)) for name, path in tools.items()}
-    report = dict(status='running', revision=head, inputs=identities, tools=tool_ids, commands=[], providers=[], provider_models=[], reference=[], native=[], admission=[], controls=[], retired_binaries=[],
+    report = dict(status='running', mode='informed-propagation-count-scopes-410' if args.propagation else 'compact-count-scopes-410' if args.scopes else 'explicit-count-four-409',
+        main_source=str(source_path.relative_to(ROOT)), revision=head, inputs=identities, tools=tool_ids, commands=[], providers=[], provider_models=[], reference=[], native=[], admission=[], controls=[], retired_binaries=[],
         freezes=[dict(revision=r, path=str(p.relative_to(ROOT))) for r, p in freezes],
         core_tool_build_provenance='UNKNOWN: prebuilt executable hashes; no matching/fresh Core build claim',
         lean_import_closure=dict(roots=lean_roots, modules={n: dict(source=str(v['source'].relative_to(ROOT)), imports=v['imports']) for n, v in lean_modules.items()}, artifacts_before=lean_artifacts, sdk_import_boundaries=sdk_imports,
@@ -86,6 +113,25 @@ def main():
         cohorts='12 new frozen manual counted histories; inline/shared24 Reference and O0/O2 native48 are repeated route checks, not new histories. Adoptions and admission neighbors are Source-only. Mutation reuses unchanged four-distinct-reads oracle.',
         shim='Authored caller contract and test-only entry4 forwarding; original408 model/observer/provider contracts remain pinned unchanged. Entry3 stub aborts and is never executed evidence.',
         limits='Standalone implicit one-family counted grant only. No provider/native-owner ABI/default policy/runtime change, generalized streaming, performance/whole-agent or native theorem claim.')
+    if args.scopes:
+        report.update(
+            baseline='Original409 cap1 baseline remains /tmp/vive-count-owner-baseline-409.json; compact pre-promotion admission is a separate Root receipt, not supplied by this receiver.',
+            cohorts='12 byte-exact reused409 histories plus1 independent additive Count3=>51 holdout. Both call strategies give26 Reference observations; O0/O2 give52 native observations. Repeated routes are not new histories; routing mutation reuses the original full-sum/event oracle.',
+            scopes_packet=json.loads((scopes / 'PACKET.json').read_text()),
+            informed_scope_adoption=dict(record=json.loads((scopes / 'ADOPTION.json').read_text()),
+                classification='Informed historical N12 keep/replace Source-only adoption after focused-test discovery; not an initial/preimplementation freeze',
+                receiver_executed=False, verification_boundary='Separate Source-only component gate checks both policies against its recorded interface; no synthetic provider metadata or additional runtime history claimed here'),
+            authored_source_counts=json.loads((scopes / 'COUNTS.json').read_text()),
+            authored_count_boundary='Frozen complete-authored-source lexical counts only; this receiver does not rerun the scanner or measure model tokens, loaded context, runtime cost or whole-agent savings.',
+            limits='Selected standalone implicit same-policy marked-count composition only; mixed/unmarked, fifth marker and active-loop acquisitions remain refused. Existing full rechecks/custody and409 boundaries remain. No grammar/default-policy/provider/ABI/shim/runtime or general while-only grant, performance or whole-agent theorem.')
+    if args.propagation:
+        report.update(
+            cohorts='Informed propagation Source reruns the same12 reused409 histories and same1 primary410 additive Count3=>51 history:26 Reference/52 native. No new expected values or independent histories; routing mutation still uses unchanged original event oracle.',
+            informed_source_variant=dict(freeze='b83b7c615', classification='Authored after primary11b21466f freeze; informed Source variant, not a fresh holdout', new_independent_histories=0, primary_source=str((scopes / 'program.vive').relative_to(ROOT)),
+                delta=str((propagation / 'DELTA.md').relative_to(ROOT))),
+            authored_source_counts=json.loads((propagation / 'COUNTS.json').read_text()),
+            complete_authored_lexical_units=dict(propagation=346, frozen_primary=422, explicit409=695),
+            authored_count_boundary='Frozen independent complete-authored-Source lexical counts346/422/695 only; no model-token, loaded-provider/context/tool/edit, runtime or whole-agent claim. Scanner is not rerun by receiver.')
     def save():
         (out / 'report.tmp').write_text(json.dumps(report, indent=2) + '\n'); (out / 'report.tmp').replace(out / 'report.json')
     def guard():
@@ -145,7 +191,7 @@ def main():
         return json.loads(run(label, [binary, '4', *case['inputs'], *controls]).stdout)
     model_cache, clients = {}, {}
     native_interface = None
-    def reference_case(case, calls, source=HERE / 'program.vive', treatment='normal'):
+    def reference_case(case, calls, source=source_path, treatment='normal'):
         key = hashlib.sha256(json.dumps(case['provider'], sort_keys=True, separators=(',', ':')).encode()).hexdigest()
         if key not in model_cache:
             directory = out / 'models' / key; directory.mkdir(parents=True)
@@ -160,7 +206,8 @@ def main():
             clients[cache_key] = emit('model-' + treatment + '-' + calls + '-' + case['id'], source, model_cache[key], calls, path)
         observed = json.loads(run('reference-' + treatment + '-' + calls + '-' + case['id'], [args.lake, 'env', 'lean', '--run', reference_reader, clients[cache_key], 'count409_run', ','.join(map(str, case['inputs']))]).stdout)
         expected = helper.expected_reference(case); require(observed == expected, 'Reference disagrees with frozen words/trap')
-        return dict(id=case['id'], calls=calls, cohort=case['cohort'], observed=observed, expected=expected, client=str(clients[cache_key].relative_to(out)), client_file=identity(clients[cache_key]))
+        return dict(id=case['id'], calls=calls, cohort=case['cohort'], observed=observed, expected=expected, client=str(clients[cache_key].relative_to(out)), client_file=identity(clients[cache_key]),
+            **({'history_origin': 'additive-410' if case['id'] in additive_ids else 'reused-409'} if args.scopes else {}))
     save()
     try:
         for name in identities:
@@ -171,6 +218,15 @@ def main():
             if provider == STACK / 'library.vive': native_interface = captured.interface
         require(native_interface is not None, 'missing native provider authority')
         for row in negatives: check_source(row['id'], HERE / row['source'], ROOT / row['provider'], row['expected_diagnostic'], row.get('message_contains'))
+        if args.scopes:
+            packet = report['scopes_packet']
+            expected_neighbors = {'fifth-count-scope-owner', 'marked-acquisition-inside-count', 'mixed-marked-unmarked-preserved'}
+            require({row['id'] for row in packet['refusal_neighbors']} == expected_neighbors, 'compact scope neighbor ledger changed')
+            for row in packet['refusal_neighbors']:
+                mixed = row['id'] == 'mixed-marked-unmarked-preserved'
+                check_source('scopes-' + row['id'], scopes / row['source'], STACK / 'library.vive',
+                    'S_RESOURCE' if mixed else 'S_SCOPE', 'at most 1 simultaneous' if mixed else None)
+            check_source('scopes-explicit409-source-control', scopes / 'explicit-409.vive', STACK / 'library.vive')
         explicit = boundaries['explicit_control']; expected_explicit = explicit['origin_seed']['full_source']
         before, after = explicit['origin_control']['replace_once']; require(expected_explicit.count(before) == 1, 'explicit control recipe drift')
         require((HERE / explicit['source']).read_text() == expected_explicit.replace(before, after, 1), 'explicit control differs from original recipe')
@@ -193,16 +249,18 @@ def main():
         source.write_text(text); check_source('preserved-imported-N02', source, ROOT / opaque['provider'], recipe['expected']['code'])
         report['controls'].append(dict(id=recipe['id'], source_recipe=recipe, checked_source_only=True, no_new_runtime_history=True)); save()
         for calls in ('inline', 'shared'):
-            products = exports('native-' + calls, HERE / 'program.vive', calls)
+            products = exports('native-' + calls, source_path, calls)
             for case in selected: report['reference'].append(reference_case(case, calls)); save()
             for opt in ('0', '2'):
                 label = calls + '-O' + opt; binary = compile_native(label, products, opt)
                 for case in selected:
                     observed = observe(label + '-' + case['id'], binary, case)
                     require(helper.native_projection(observed, case, sentinels) == case['expected'], 'native values/events/custody disagree with unchanged oracle')
-                    report['native'].append(dict(id=case['id'], calls=calls, optimization=opt, cohort=case['cohort'], observed=observed)); save()
+                    report['native'].append(dict(id=case['id'], calls=calls, optimization=opt, cohort=case['cohort'], observed=observed,
+                        **({'history_origin': 'additive-410' if case['id'] in additive_ids else 'reused-409'} if args.scopes else {}))); save()
         case = next(c for c in selected if c['id'] == 'four-distinct-reads')
-        text = (HERE / 'program.vive').read_text(); a, b = 'sample = read(a);', 'sample = read(b);'
+        text = source_path.read_text()
+        a, b = ('sample = read(a)?;', 'sample = read(b)?;') if args.propagation else ('sample = read(a);', 'sample = read(b);')
         require(text.count(a) == text.count(b) == 1, 'wrong-route mutation selector drift')
         mutant = out / 'wrong-read-routes.vive'; mutant.write_text(text.replace(a, 'sample = read(ROUTE_TEMP);', 1).replace(b, a, 1).replace('sample = read(ROUTE_TEMP);', b, 1))
         check_source('wrong-route-source-admitted', mutant, STACK / 'library.vive')
@@ -213,8 +271,15 @@ def main():
         reference = reference_case(case, 'inline', mutant, 'mutation')
         report['controls'].append(dict(id='swap-first-two-read-routes', defined_in='receiver after manual packet freeze; no new independent holdout', admitted=True,
             original_expected=case['expected'], observed=observed, differing_fields=differences, reference=reference, public_words_unchanged=True, original_oracle_unchanged=True)); save()
-        guard(); report.update(status='passed', manual_histories=12, reference_observations=24, native_observations=48,
-            source_negative_controls=7, source_positive_controls=1, preserved_imported_source_refusal=1, source_only_adoptions=2, mutation_reference_observations=1, mutation_native_observations=1)
+        guard(); report.update(status='passed', reference_observations=2 * len(selected), native_observations=4 * len(selected),
+            source_negative_controls=10 if args.scopes else 7, source_positive_controls=2 if args.scopes else 1,
+            preserved_imported_source_refusal=1, source_only_adoptions=2, mutation_reference_observations=1, mutation_native_observations=1)
+        if args.scopes:
+            report.update(reused_histories=12, additive_histories=1, total_histories=13,
+                reused_reference_observations=24, additive_reference_observations=2,
+                reused_native_observations=48, additive_native_observations=4,
+                original409_negative_controls=7, scope_negative_controls=3, explicit409_source_control=1)
+        else: report['manual_histories'] = 12
     except BaseException as error:
         report.update(status='failed', error=repr(error)); raise
     finally:
@@ -236,7 +301,12 @@ def main():
                 if elf: report['retired_binaries'].append(dict(path=str(path.relative_to(out)), **identity(path))); path.unlink()
         report['retired_logical_bytes'] = sum(r['bytes'] for r in report['retired_binaries']); report['retired_allocated_bytes'] = sum(r['allocated_bytes'] for r in report['retired_binaries']); save()
         if prior_pass and closing_error is not None: raise closing_error
-    print('PASS:12 manual counted histories,24 Reference/48 native observations; preserved boundaries/adoptions; wrong routing detected')
+    if args.propagation:
+        print('PASS:informed propagation variant; same12 reused+1 additive histories,26 Reference/52 native observations; wrong routing detected')
+    elif args.scopes:
+        print('PASS:12 reused+1 additive compact counted histories,26 Reference/52 native observations; preserved scope boundaries; wrong routing detected')
+    else:
+        print('PASS:12 manual counted histories,24 Reference/48 native observations; preserved boundaries/adoptions; wrong routing detected')
     return 0
 
 
