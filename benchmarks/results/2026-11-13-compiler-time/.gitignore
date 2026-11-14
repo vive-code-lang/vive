@@ -1,0 +1,34 @@
+# evidence-2026-11-05/compiler-time-20261113.tar.gz
+/Components.lean
+/LICENSE
+/NOTICE
+/TokenParity.lean
+/build-clock.py
+/catalog-products.json
+/catalog-samples.json
+/catalog-time.py
+/compare.py
+/compiler-axioms.txt
+/conditions.json
+/experiment-Flow.lean
+/experiment-Plan.lean
+/index.vive
+/numeric-samples.json
+/numeric-time.py
+/package-fresh.json
+/package-fresh.py
+/package-products.json
+/package-ranker-after.asm
+/package-ranker-before.asm
+/package-readers-after.asm
+/package-readers-before.asm
+/packages.json
+/products.txt
+/qualification.json
+/stage-samples.json
+/summarize.py
+/surface-samples.json
+/surface-time.py
+/test.c
+/transfer-cache-ablation.json
+# end
