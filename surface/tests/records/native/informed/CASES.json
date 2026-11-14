@@ -1,0 +1,66 @@
+{
+  "classification": "Separately informed controls after native-entry implementation draft; independent literal expectations, not part of original17 freeze",
+  "source": "order.vive",
+  "entry": "project",
+  "input_paths": [
+    [
+      "value",
+      "z"
+    ],
+    [
+      "value",
+      "a"
+    ]
+  ],
+  "input_types": [
+    "N",
+    "N"
+  ],
+  "record_field_order": [
+    "z",
+    "a"
+  ],
+  "cases": [
+    {
+      "id": "unsorted-fields",
+      "inputs": [
+        13,
+        2
+      ],
+      "ok": true,
+      "words": [
+        13
+      ]
+    },
+    {
+      "id": "lower-edge",
+      "inputs": [
+        2,
+        17
+      ],
+      "ok": true,
+      "words": [
+        2
+      ]
+    },
+    {
+      "id": "invalid-first-lower",
+      "inputs": [
+        1,
+        2
+      ],
+      "ok": false,
+      "words": []
+    },
+    {
+      "id": "invalid-unused-lower",
+      "inputs": [
+        13,
+        1
+      ],
+      "ok": false,
+      "words": []
+    }
+  ],
+  "failure": "pointer result sentinel unchanged; generated value-root payload zero; no padding comparison"
+}

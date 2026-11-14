@@ -1,0 +1,4 @@
+module field_order;
+pub domain N = 2..17;
+pub record Odd { z:N; a:N; }
+pub project(value:Odd)->N { return value.z; }
