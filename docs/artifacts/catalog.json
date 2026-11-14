@@ -2203,5 +2203,15 @@
       "inventory": "docs/artifacts/inventories/utf8-modules-linux.json",
       "restore_format": "evidence-cache-v1"
     }
+  ],
+  "owner-stack-four-linux": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "owner-stack-four-linux-20261114.tar.gz",
+      "bytes": 3709236,
+      "directory": ".research-cache/evidence/pattern-in-scope/owner-stack-four-linux-20261114",
+      "inventory": "docs/artifacts/inventories/owner-stack-four-linux.json",
+      "restore_format": "evidence-cache-v1"
+    }
   ]
 }

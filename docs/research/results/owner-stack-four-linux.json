@@ -1,0 +1,194 @@
+{
+  "schema": "owner-stack-four-linux-retained/1",
+  "issue": 408,
+  "scope": "Bounded ordinary three/four-owner explicit using keep Source/Core/Reference/native qualification; saved evidence retention only.",
+  "producing_revisions": {
+    "first": "c6d5beae61b4a1ba0796761a290297e38622a60c",
+    "second": "3bb5b899005f4725195e1c880a08ac36befc3195"
+  },
+  "source_packaging": {
+    "classification": "Lossless original captures; no new target capture or qualification.",
+    "archive": "raw-sources.tar.gz",
+    "original_captured_sources": 404,
+    "source_bytes": 3002714,
+    "nested_bytes": 773699,
+    "nested_sha256": "1a6806c3c299638552f9c79725d1042f0a245dc45b5754b8afd6e053ee05d09e",
+    "per_run": {
+      "first": {
+        "original_Git_revision": "c6d5beae61b4a1ba0796761a290297e38622a60c",
+        "source_members": 121,
+        "source_bytes": 989877,
+        "all_source_bytes_match_original_Git": true
+      },
+      "second": {
+        "original_Git_revision": "3bb5b899005f4725195e1c880a08ac36befc3195",
+        "source_members": 283,
+        "source_bytes": 2012837,
+        "all_source_bytes_match_original_Git": true
+      }
+    },
+    "saved_Git_blob_comparisons": 404,
+    "frozen_fixture_comparisons": 40,
+    "interpretation": "Original121 first-attempt and283 retry input captures retain bytes/modes. Full raw reports retain every actual recorded hash/stat dictionary unchanged; restoring regular files does not reproduce original inodes/devices/times."
+  },
+  "first_attempt": {
+    "report_status": "failed",
+    "child_exit": 1,
+    "supervisor_exit": 1,
+    "commands": 45,
+    "command_exits": {
+      "0": 25,
+      "2": 19,
+      "1": 1
+    },
+    "reference": 0,
+    "native": 0
+  },
+  "reference_diagnosis": {
+    "original_error": "ValueError('reference-normal-inline-three-minimum-success exited 1: incomplete case\\n')",
+    "phase_attempt_exits": {
+      "phase": 1,
+      "lowerKeys": 1,
+      "prepare": 1
+    },
+    "targeted_local_reference_dependency_refresh_exit": 0,
+    "repaired_unchanged_original_call_exit": 0,
+    "repaired_words": [
+      0,
+      9
+    ],
+    "meaning": "Original first reference call fails incomplete case. Three saved phase attempts retain exit1; separate targeted local reference dependency refresh records exit0, then unchanged original call returns expected[0,9] at exit0. This is not a fresh/matching build claim for prebuilt vive/nativeC/declarations.",
+    "limits": "Separate local compiled reference dependency refresh. No source/oracle relabeling or fresh/matching build assertion for prebuilt vive/nativeC/declarations. Original failed receipt and all phases remain retained."
+  },
+  "retry": {
+    "report_status": "passed",
+    "child_exit": 0,
+    "supervisor_exit": 0,
+    "commands": 407,
+    "command_exits": {
+      "0": 388,
+      "2": 19
+    },
+    "reference": 62,
+    "native": 124
+  },
+  "qualification": {
+    "original_manual_histories": 29,
+    "additive_raw_entry_guards": 2,
+    "Reference_observations": 62,
+    "original_Reference": 58,
+    "additive_Reference": 4,
+    "native_observations": 124,
+    "original_native": 116,
+    "additive_native": 8,
+    "routes": [
+      "inline",
+      "shared"
+    ],
+    "native_optimization_levels": [
+      "O0",
+      "O2"
+    ],
+    "Source_admission_only": {
+      "new_negative": 8,
+      "positive": 2,
+      "adopted_historical": 1,
+      "retained_historical_refusals": 11,
+      "separate_mutant_admission": 1,
+      "total": 23
+    },
+    "observations": "Exact frozen values/events/finalizations/live flags and unpublished trap output sentinels checked from saved records. Repeated route/optimization observations are not new histories."
+  },
+  "mutation": {
+    "id": "swap-first-two-reads",
+    "admitted": true,
+    "separate_Reference": 1,
+    "separate_native": 1,
+    "mismatching_original_fields": [
+      "events"
+    ],
+    "public_words_unchanged": true,
+    "pure_Reference_unchanged": true,
+    "original_oracle_unchanged": true,
+    "meaning": "Native event oracle catches reversed A/B read policy; pure value/custody reference still matches. No extra normal-history credit."
+  },
+  "adoption": {
+    "accepted_Source_only": true,
+    "old_two_file_observer_executed": false,
+    "meaning": "Original historical third-owner Source actor now admitted under bounded ordinary cap4; eleven other old refusals retained. Counted cap1 and one incoming owner per helper/provider call remain outside the new grant."
+  },
+  "Lean_import_guard": {
+    "project_modules": 161,
+    "roots": [
+      "Vive.Core.Run",
+      "Vive.Compiler.Load",
+      "Lean"
+    ],
+    "SDK_import_boundaries": [
+      "Init.Data.Array.Lemmas",
+      "Lean",
+      "Std",
+      "Std.Data.HashSet",
+      "Std.Data.TreeMap.AdditionalOperations"
+    ],
+    "SDK_version": "Lean (version 4.19.0, x86_64-unknown-linux-gnu, commit 6caaee842e94, Release)",
+    "original_before_after_hash_stat_identities_equal": true,
+    "raw_metadata": "runtime-second/report.json: lean_import_closure.artifacts_before/artifacts_after; full original recorded hashes, paths, resolved paths and stat identities preserved.",
+    "scope": "Retry captures161 project source-declared Lean modules and compiled artifact path/hash/stat identities before/after, with per-command stat guards. Metadata only; no .olean or .lake cache bundled. Does not certify artifact/source consistency or dynamic/plugin imports; Lean SDK4.19 is a separate pinned version boundary.",
+    "closure_inventory_selfcheck_exit": 0,
+    "unknown_project_import_refused": true,
+    "compiled_artifacts_bundled": 0,
+    "limitations": "Source-declared import inventory assumes the ordinary project search path; it does not certify artifact/source consistency or dynamic/plugin imports. Standard Lean SDK modules are a separate pinned toolchain/version boundary, not hashed transitively."
+  },
+  "boundaries": {
+    "Reference": "Existing multiword runHostObserved reader receives raw uint64 inputs, including4/64, without Source --inputs specialization. Pure provider depends only on case.provider; no file/event/count claims.",
+    "native": "Actual four temporary files/callbacks. Force-included CALLER.h and PROVIDERS.h are authored reviewed ABI test contracts, not Core-generated callback headers. Explicit trust names only frozen library.vive.",
+    "provider_models": "25 checked pure provider inputs in retry, derived only from case.provider; each retained model/client hash and public provider shape remains saved.",
+    "Core_executable_build_provenance": "UNKNOWN: exact prebuilt tool bytes; no matching/fresh Core build claim",
+    "source_artifact_consistency": "Not established by source-declared import inventory or unchanged compiled-import hashes; SDK transitive/plugin imports remain outside this guard."
+  },
+  "other_saved_checks": {
+    "focused_first": "77 methods, one failure, saved child1.",
+    "focused_corrected_normal_optimized": "77 methods each OK, saved child0 each.",
+    "Source_tests": "Original4-method failures/errors and interim syntax error retained; final4 methods OK.",
+    "units": "81 methods OK.",
+    "baselines": "Original Core12-procedure0/cap2 third-owner Source2 and real two-owner-provider-call Core13-procedure0/Source2 retained. Baseline receipt source copies are as found; no extra original-source hash authentication inferred."
+  },
+  "cleanup": {
+    "first_retired_ELF": 0,
+    "retry": {
+      "retired_ELF": 5,
+      "logical_bytes": 152896,
+      "allocated_bytes": 167936
+    },
+    "separate_owner_smoke": {
+      "retired_ELF": 1,
+      "logical_bytes": 25384,
+      "allocated_bytes": 28672
+    },
+    "retention_agent_recovered_bytes": 0,
+    "owned_Rust_outputs": 0,
+    "retained": "Original captures and active shared Core/tool caches untouched."
+  },
+  "limits": "Bounded explicit using keep and modeled Surface guards; no pending-duty/count/public-owner/borrowing grant, arbitrary foreign fault/cancellation theorem, performance or whole-agent claim.",
+  "retention": {
+    "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05",
+    "files": 165,
+    "bytes": 3709236,
+    "compressed_bytes": 1103984,
+    "sha256": "17143481421e250adabbdb325fc5de91491782cbbda6aa498883ee64431523f9",
+    "asset": "owner-stack-four-linux-20261114.tar.gz",
+    "tag": "evidence-2026-11-05",
+    "group": "owner-stack-four-linux",
+    "restore_directory": ".research-cache/evidence/pattern-in-scope/owner-stack-four-linux-20261114",
+    "repository_private_verified": true,
+    "upload_exit": 0,
+    "download_exit": 0,
+    "exact_download_inventory_verification_exit": 0,
+    "isolated_standard_restore_exit": 0,
+    "exact_restored_inventory_exit": 0,
+    "optimized_saved_reader_exit": 0,
+    "target_runtime_reruns": 0,
+    "original_raw_captures_retained": true
+  }
+}

@@ -34,4 +34,9 @@ No new default error policy, native owner ABI, concurrency or OS-adapter theorem
 is proposed. The 77 affected Source methods pass normally and under optimized Python.
 Full raw receipts: `/tmp/vive-owner-stack-runtime-408-second/report.json`.
 These finite tests establish no native/OS refinement, cancellation, performance
-or whole-agent token result. Immutable release retention is being prepared.
+or whole-agent token result. [Immutable retention](../../../../docs/research/results/owner-stack-four-linux.json)
+preserves165 release members,404 exact source/Git captures and161 compiled-import
+identity records as metadata. Fresh download, exact inventory, isolated restore
+and optimized saved inspection exit0 without target reruns. No compiled Lean
+cache, private configuration or credentials are bundled; original failure and
+repair receipts remain distinct from the successful retry.
