@@ -15,9 +15,12 @@ one418 numerical oracle; four unchanged419/420 rows retain their original answer
 Expected capped counts2/129/3/1/2/1 match; chosen Core and maps are byte/metadata
 exact.24focused methods normal/-O,28 build/export methods and12Core admissions
 pass. Both specs D172/C183 write/check pass; Core review lock unchanged.
-Receiver `64dcb5025` is committed. Next publish clean then qualify compact auto/strong-
-shared12Reference/12generated-value observations across8O2bundles, exact headers/
-APIs, default/explicit controls and deep inline refusals. No active guard yet.
+Compact gate passes at `8f7cc2d0f`:12Reference/12nativevalue observations across
+8O2bundles;106expected statuses,runner/supervisor0. Exact headers/APIs/chosen
+Core/maps/default controls and two deep inline refusals pass. Actual8internalCC
+commands0,161imports unchanged.16ELF retired262,144allocated bytes. Raw retention
+is in progress; guard released. Next freeze bounded record/outcome count-loop
+composition, preserving every existing type/profile/native boundary.
 No pointer/O0/Os/full-old-history replay or new numerical oracle; prior414's
 +789metadata-byte loss stays explicit. No default/performance/whole-agent claim.
 

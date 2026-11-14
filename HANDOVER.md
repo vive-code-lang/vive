@@ -50,8 +50,9 @@ unchanged. Full Source1,986methods335.436s0. 130-member raw retention is verifie
 #420 passes at `8c8fa6fc1` and110-member retention is verified23218c60e.
 Current #421 auto-copyable planning implementation `02f32e9e2`, six-row freeze
 `99b04e109`.24focusednormal/-O28build12Core and D172/C183specwrite/check0.
-Exact chosenCore/maps and expected2/129/3/1/2/1counts match. Receiver is committed. Next compact auto/shared12Ref12nativevalues across8O2bundles;
-no active guard. Default/explicit controls and prior414+789metadata loss stay.
+Exact chosenCore/maps and expected2/129/3/1/2/1counts match. Compact gate passes at8f7cc2d0f:12Ref12nativevalue8O2bundles,106expectedstatuses
+runner/supervisor0,8internalCC0,161imports unchanged.16ELF262144allocated retired;
+rawretention in progress, guard released. Next independent copyable-count packet. Default/explicit controls and prior414+789metadata loss stay.
 Root integrates; no Core source/ABI/lock change or whole-agent/performance claim.
 
 #411 records are qualified and299-member retained;#410/#409/#408 separately
