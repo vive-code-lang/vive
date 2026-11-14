@@ -69,7 +69,8 @@ def build(args, output, cc):
             api.write_text(json.dumps(item['api'], indent=2) + '\n')
             files[header.name], files[api.name] = header, api
             entries.append(dict(entry=item['entry'], symbol=symbol, header=header.name,
-                                api=api.name, fingerprint=item['api']['fingerprint']))
+                                api=api.name, fingerprint=item['api']['fingerprint'],
+                                **({'call_selection':item['call_selection']} if 'call_selection' in item else {})))
         manifest = dict(schema_version=1, status='built-native-library-group',
             format='Linux shared library with Core-generated per-entry value-root C headers',
             library='libvive.so', header='vive.h', entries=entries,

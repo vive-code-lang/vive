@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.164",
+  "edition": "0.1-draft.165",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 175,
+  "contract_revision": 176,
   "core_reviewed_commit": "48ee9ea173ce7321427f14081b182f074b37d02d",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -6114,6 +6114,18 @@
       "scope": "Mathematical signed product with unsigned high-product correction, carrier and nominal intermediate guards; existing pure signed graph only",
       "companion_review": "Existing mul/mulhi/sar/and/sub/eq and uint64 ABI; no Core source/lock/default/trust change",
       "limits": "No signed divmod/bits/shifts, compound profile, native theorem, performance/whole-agent result"
+    },
+    "automatic_call_planning": {
+      "rule": "S-BUILD-006",
+      "contract": "surface/tests/build/call-planning/CONTRACT.md",
+      "cases": "surface/tests/build/call-planning/CASES.json",
+      "excluded": "surface/tests/build/call-planning/EXCLUDED.json",
+      "freeze": "e9914b08b",
+      "scope": "Opt-in auto for closed pure scalar callable exports/native single+groups; defaultinline and explicitcontrols unchanged. Memoized occurrence counts capped129 and narrow emission-budget fallback; no semantic/API/ABI grant.",
+      "metadata": "Auto-only call_selection selected/reason/expansions_capped in emit map or perentry group/top single manifest; explicitmodes omit.",
+      "status": "52 focused normal/-O and12 Core checks pass; one development library/header consumer passes; full target/packaging/size gate pending",
+      "companion_review": "Existing checked inline/shared graphs and Core wordABI; source/review lock/trust unchanged",
+      "limits": "No count/record/outcome/resource/host/view/provider/privateoperation graph grant, globally optimal choice, default/performance/native theorem or whole-agent result"
     }
   }
 }

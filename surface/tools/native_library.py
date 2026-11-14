@@ -154,6 +154,8 @@ def build(args):
                              sha256=hashlib.sha256(path.read_bytes()).hexdigest())
                    for name, path in files.items()},
             transport='Use the generated header; result payloads are meaningful only when result.ok is true')
+        if 'call_selection' in product:
+            manifest['call_selection'] = product['call_selection']
         if provenance:
             manifest['provider'] = provenance
         publish(plan, output, files, manifest, freshness=freshness)

@@ -34,8 +34,8 @@ def main(argv=None):
     parser.add_argument('--map', dest='source_map', type=Path)
     parser.add_argument('--opt', choices=['0', '2', 's'], default='2',
                         help='build: C optimization level; s optimizes for size')
-    parser.add_argument('--calls', choices=['inline', 'shared'], default='inline',
-                        help='experimental callable export strategy; default inline')
+    parser.add_argument('--calls', choices=['inline', 'shared', 'auto'], default='inline',
+                        help='callable export strategy; auto bounds pure scalar helper expansion; default inline')
     parser.add_argument('--within', action='store_true', help='core-api: query the entry module lexical scope')
     parser.add_argument('--select', action='append', metavar='NAME',
                         help='core-api: retain selected declarations and dependent types; repeat for multiple names')
@@ -58,8 +58,8 @@ def main(argv=None):
             raise ValueError('--within requires core-api; --lake requires core-api or --core-library')
         if args.core_query and not args.core_library:
             raise ValueError('--core-query requires core-api or --core-library')
-        if args.calls == 'shared' and args.command not in ('emit-core-export', 'build-lib'):
-            raise ValueError('--calls shared is supported only by emit-core-export or build-lib')
+        if args.calls != 'inline' and args.command not in ('emit-core-export', 'build-lib'):
+            raise ValueError('--calls ' + args.calls + ' is supported only by emit-core-export or build-lib')
         if args.command == 'build-lib':
             from surface.tools.native_library import run
             return run(args)
@@ -90,6 +90,7 @@ def main(argv=None):
             raise ValueError('--inputs must be a JSON array')
         token = checked.functions[args.entry].token if args.entry in checked.functions else Token(args.entry, 1, 1)
         inputs = decode_inputs(inputs, token)
+        call_selection = None
         if args.command == 'emit-core-unit':
             if inputs:
                 raise ValueError('emit-core-unit binds typed inputs at runtime; omit --inputs')
@@ -98,13 +99,17 @@ def main(argv=None):
         elif args.command == 'emit-core-export':
             if inputs:
                 raise ValueError('emit-core-export binds inputs at runtime; omit --inputs')
-            generated, mapping = (emit_shared(checked, args.entry, export_name=args.export_name) if args.calls == 'shared'
-                                  else Emitter(checked).program_export(args.entry, export_name=args.export_name))
+            if args.calls == 'auto':
+                from .call_planning import emit_auto
+                generated, mapping, call_selection = emit_auto(checked, args.entry, export_name=args.export_name)
+            else:
+                generated, mapping = (emit_shared(checked, args.entry, export_name=args.export_name) if args.calls == 'shared'
+                                      else Emitter(checked).program_export(args.entry, export_name=args.export_name))
         else:
             generated, mapping = Emitter(checked).program(args.entry, inputs)
         if args.source_map:
             args.source_map.write_text(json.dumps(encode({'source': args.source.name,
-                'mappings': mapping}), indent=2) + '\n')
+                'mappings': mapping, **({'call_selection': call_selection} if call_selection is not None else {})}), indent=2) + '\n')
         if args.command in ('emit-core', 'emit-core-export', 'emit-core-unit'):
             if args.output:
                 args.output.write_text(generated)

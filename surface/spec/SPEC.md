@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.164 / contract 175.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.165 / contract 176.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 The [captured-root ordering composition](../tests/host-ordering/captured/README.md) additionally replays those
@@ -557,6 +557,51 @@ retains heterogeneous scalar/Result APIs, reused UTF-8 histories and explicit
 provider-group refusal. Earlier frozen negative receipts remain historical.
 No code-sharing, native theorem, speed, deployment-size or whole-agent gain follows.
 
+<a id="s-build-006"></a>
+**S-BUILD-006 - Opt-in bounded call planning.** Callable exports and pure single/
+group native-library builds MAY select `--calls auto`. The default remains
+`inline`; explicit `inline`/`shared` behavior, emitted bytes and existing profile
+capabilities MUST remain unchanged. Auto initially requires a closed whole-program
+scalar Source graph: numeric/Bool signatures, no records, outcomes, resources,
+providers/foreign calls, host/view roots, private operation profiles or count syntax.
+Unused excluded declarations still exclude the graph. Normal checking and
+inference MUST finish before selection; unsupported auto profiles refuse explicitly.
+
+For each reachable procedure f, count authored call occurrences using
+`E(f)=1+sum(E(callee))`. Memoize the acyclic graph and saturate each count at129;
+do not construct an expanded call tree or unbounded integers. Above128, choose
+existing shared emission directly. Otherwise attempt inline emission. Only a
+Diagnostic S_LIMIT raised inside that emission with the existing slot, instruction
+or call-expansion budget cause may retry fresh shared emission. Never retry normal
+checking/inference/admission failures, unrelated limits, Core refusal, IO/link
+failure or runtime traps. Keep all original budgets. Discard partial inline text
+and mappings; if both emitters refuse for budget reasons, retain both causes.
+
+Selection is per root; unused deep helpers do not force a shallow root to share.
+The planner changes no public language API/fingerprint, native ABI, domain guards,
+argument snapshots or evaluation contract. It is a bounded strategy, not a runtime
+or binary-size optimum. The shared lowering retains its separate checked/trusted
+boundaries. Current scalar-0 standalone run/build are not auto commands.
+
+Only auto adds `call_selection` metadata: selected mode (`inline`/`shared`), reason
+(`within-budget`, `expansion-limit`, `inline-limit`) and `expansions_capped` (at129).
+An emit-core-export source-map file carries it at top level; export/native group
+manifests carry it per entry; a single native-library manifest carries it at top
+level. Explicit modes omit it. The Core text is exactly the selected emitter's
+output; source-map line positions MUST remain accurate. Existing no-overwrite,
+complete-graph freshness and manifest-last publication remain unchanged.
+
+[Six independent histories](../tests/build/call-planning/CASES.json) precede
+implementation: repeated helpers, two deep DAGs, intermediate failure before zero,
+argument positions/snapshots and private Bool inference. Pure values do not prove
+temporal callback order or actual call counts.52 focused normal/-O methods and12
+Core admissions pass; a development deep8 library/generated-header consumer passes.
+Full fixed-revision behavior, packaging and O2/Os size observations remain pending.
+The [contract](../tests/build/call-planning/CONTRACT.md) distinguishes Jeff's pinned
+compiler-scaling audit from separate development probes. Emitted line counts
+establish neither native speed/size nor token/whole-agent savings.
+
+
 <a id="s-numeric-004"></a>
 **S-NUMERIC-004 - Checked nonnegative shifts.** Scalar-0 admits `<<` and `>>`.
 The data and result share one resolved numeric domain. A nonliteral count MUST
@@ -664,6 +709,8 @@ Old +,-,* Core/API bytes, exact tool JSON, count/adapter/capacity limits and Cor
 source/ABI/review lock stay unchanged. Native pointer and by-value carrier
 observations remain separate; no native theorem, broad resource guarantee,
 performance/deployment win or whole-agent minimum2x result follows.
+
+
 
 ## Bindings, expressions and control flow
 

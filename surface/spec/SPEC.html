@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html" aria-current="page">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li><a href="#reading-this-specification">Reading this specification</a></li><li><a href="#implemented-scalar-development-profile">Implemented scalar development profile</a></li><li><a href="#a-complete-source-example">A complete source example</a></li><li><a href="#source-text-and-grammar">Source text and grammar</a></li><li><a href="#values-domains-and-representation">Values, domains and representation</a></li><li><a href="#bindings-expressions-and-control-flow">Bindings, expressions and control flow</a></li><li><a href="#functions-outcomes-and-failure">Functions, outcomes and failure</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#access-dependencies-and-validity">Access, dependencies and validity</a></li><li><a href="#records-sums-and-generic-code">Records, sums and generic code</a></li><li><a href="#tasks-observations-and-results">Tasks, observations and results</a></li><li><a href="#cancellation-and-quiescence">Cancellation and quiescence</a></li><li><a href="#communication-and-synchronization">Communication and synchronization</a></li><li><a href="#libraries-and-resource-protocols">Libraries and resource protocols</a></li><li><a href="#modules-effects-and-interfaces">Modules, effects and interfaces</a></li><li><a href="#host-data-and-foreign-calls">Host data and foreign calls</a></li><li><a href="#traversal-and-parallel-work">Traversal and parallel work</a></li><li><a href="#elaboration-and-admission">Elaboration and admission</a></li><li><a href="#optimization-and-observable-behavior">Optimization and observable behavior</a></li><li><a href="#deployment-and-implementation-limits">Deployment and implementation limits</a></li><li><a href="#diagnostics-and-tooling">Diagnostics and tooling</a></li><li><a href="#compilation-budgets-and-agent-cost">Compilation budgets and agent cost</a></li><li><a href="#compatibility-and-editions">Compatibility and editions</a></li><li><a href="#resource-coverage-appendix">Resource coverage appendix</a></li><li><a href="#recovered-feature-coverage-appendix">Recovered-feature coverage appendix</a></li><li><a href="#conformance-and-open-boundaries">Conformance and open boundaries</a></li></ol>
 <div class="rail-bottom"><a href="SPEC.md" download>Markdown source</a><a href="../../core/spec/SPEC.html">Companion Core spec</a><a href="../../docs/spec/README.md">Maintenance and checks</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.164 / contract 175<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/48ee9ea173ce7321427f14081b182f074b37d02d">48ee9ea</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.165 / contract 176<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/48ee9ea173ce7321427f14081b182f074b37d02d">48ee9ea</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>The <a href="../tests/host-ordering/captured/README.md">captured-root ordering composition</a> additionally replays those
 same36 stable histories using explicit leading captures:180 Reference/360 safe
 native observations. Public API is unchanged; eager root selection differs from
@@ -480,6 +480,45 @@ retains heterogeneous scalar/Result APIs, reused UTF-8 histories and explicit
 <a href="../tests/build/library-provider-group/ADOPTION.json">adoption</a> of the earlier
 provider-group refusal. Earlier frozen negative receipts remain historical.
 No code-sharing, native theorem, speed, deployment-size or whole-agent gain follows.</p>
+<p><a id="s-build-006"></a>
+<strong>S-BUILD-006 - Opt-in bounded call planning.</strong> Callable exports and pure single/
+group native-library builds MAY select <code>--calls auto</code>. The default remains
+<code>inline</code>; explicit <code>inline</code>/<code>shared</code> behavior, emitted bytes and existing profile
+capabilities MUST remain unchanged. Auto initially requires a closed whole-program
+scalar Source graph: numeric/Bool signatures, no records, outcomes, resources,
+providers/foreign calls, host/view roots, private operation profiles or count syntax.
+Unused excluded declarations still exclude the graph. Normal checking and
+inference MUST finish before selection; unsupported auto profiles refuse explicitly.</p>
+<p>For each reachable procedure f, count authored call occurrences using
+<code>E(f)=1+sum(E(callee))</code>. Memoize the acyclic graph and saturate each count at129;
+do not construct an expanded call tree or unbounded integers. Above128, choose
+existing shared emission directly. Otherwise attempt inline emission. Only a
+Diagnostic S_LIMIT raised inside that emission with the existing slot, instruction
+or call-expansion budget cause may retry fresh shared emission. Never retry normal
+checking/inference/admission failures, unrelated limits, Core refusal, IO/link
+failure or runtime traps. Keep all original budgets. Discard partial inline text
+and mappings; if both emitters refuse for budget reasons, retain both causes.</p>
+<p>Selection is per root; unused deep helpers do not force a shallow root to share.
+The planner changes no public language API/fingerprint, native ABI, domain guards,
+argument snapshots or evaluation contract. It is a bounded strategy, not a runtime
+or binary-size optimum. The shared lowering retains its separate checked/trusted
+boundaries. Current scalar-0 standalone run/build are not auto commands.</p>
+<p>Only auto adds <code>call_selection</code> metadata: selected mode (<code>inline</code>/<code>shared</code>), reason
+(<code>within-budget</code>, <code>expansion-limit</code>, <code>inline-limit</code>) and <code>expansions_capped</code> (at129).
+An emit-core-export source-map file carries it at top level; export/native group
+manifests carry it per entry; a single native-library manifest carries it at top
+level. Explicit modes omit it. The Core text is exactly the selected emitter's
+output; source-map line positions MUST remain accurate. Existing no-overwrite,
+complete-graph freshness and manifest-last publication remain unchanged.</p>
+<p><a href="../tests/build/call-planning/CASES.json">Six independent histories</a> precede
+implementation: repeated helpers, two deep DAGs, intermediate failure before zero,
+argument positions/snapshots and private Bool inference. Pure values do not prove
+temporal callback order or actual call counts.52 focused normal/-O methods and12
+Core admissions pass; a development deep8 library/generated-header consumer passes.
+Full fixed-revision behavior, packaging and O2/Os size observations remain pending.
+The <a href="../tests/build/call-planning/CONTRACT.md">contract</a> distinguishes Jeff's pinned
+compiler-scaling audit from separate development probes. Emitted line counts
+establish neither native speed/size nor token/whole-agent savings.</p>
 <p><a id="s-numeric-004"></a>
 <strong>S-NUMERIC-004 - Checked nonnegative shifts.</strong> Scalar-0 admits <code>&lt;&lt;</code> and <code>&gt;&gt;</code>.
 The data and result share one resolved numeric domain. A nonliteral count MUST

@@ -246,8 +246,8 @@
     "new_evidence_scope": "Finite standalone and callable scalar reference/native conformance; no new theorem, agent-token or deployment-win claim"
   },
   "specifications": {
-    "edition": "0.1-draft.164",
-    "contract_revision": 175,
+    "edition": "0.1-draft.165",
+    "contract_revision": 176,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
@@ -2994,11 +2994,19 @@
       "retention_revision": "a1c3c8336"
     },
     "call_expansion": {
-      "status": "Independent packet/design preparation after Jeffauditb737037a7; production unchanged",
+      "status": "Implemented draft:52focusednormal/-O,12Core checks and oneactualsingledeep8 library/header consumer pass; full gate pending",
       "research": "benchmarks/results/2026-11-14-compiler-scaling/README.md",
       "scope": "Preserve explicitinline/shared controls/default; evaluate bounded opt-in automaticcallselection on pure scalar graphs, all behavior/ABI/guard controls unchanged",
       "issue": 414,
-      "development_probe": "/tmp/vive-call-expansion-probe/report.json:5levels1181inline/245sharedlines,6and8inlineS_LIMIT/sharedpass; distinctfreshgenerator, noCore/nativeclaim"
+      "development_probe": "/tmp/vive-call-expansion-probe/report.json:5levels1181inline/245sharedlines,6and8inlineS_LIMIT/sharedpass; distinctfreshgenerator, noCore/nativeclaim",
+      "freeze": "e9914b08b",
+      "policy": "Capped129 exactcall-occurrence DAGcount; >128sharedpreflight elseinline +specificemissionS_LIMITfallback; optinautopurescalaronly",
+      "first_failure": "/tmp/vive-call-planning-source-first-414.log:informed exclusion fixture used invalidfor syntax, correctedto0..x; no frozenbehavior changes",
+      "expanded_focused": "/tmp/vive-call-planning-expanded-414.{log,exit}",
+      "development": "/tmp/vive-call-planning-dev-414/{core-report,consumer-report}.json",
+      "focused_methods": 52,
+      "focused_normal_exit": 0,
+      "focused_optimized_exit": 0
     }
   },
   "history": {

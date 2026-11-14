@@ -39,7 +39,7 @@ def validate_entries(entries):
 
 def prepare(source,entries,*,calls='inline',bundle=False,library=None,allow_provider=False):
     validate_entries(entries)
-    if calls not in ('inline','shared'):
+    if calls not in ('inline','shared','auto'):
         raise ExportGroupError('S_EXPORT_GROUP','unknown export call strategy')
     if not isinstance(bundle,bool):
         raise ExportGroupError('S_EXPORT_GROUP','bundle selection must be boolean')
@@ -69,13 +69,19 @@ def prepare(source,entries,*,calls='inline',bundle=False,library=None,allow_prov
     files={};products=[]
     for index,entry in enumerate(entries):
         export_name='bundle_entry_'+str(index) if bundle else None
-        text,mappings=(Emitter(checked).program_export(entry,export_name=export_name) if calls=='inline'
-            else emit_shared(checked,entry,export_name=export_name))
+        call_selection = None
+        if calls == 'auto':
+            from surface.compiler.call_planning import emit_auto
+            text,mappings,call_selection = emit_auto(checked,entry,export_name=export_name)
+        else:
+            text,mappings=(Emitter(checked).program_export(entry,export_name=export_name) if calls=='inline'
+                else emit_shared(checked,entry,export_name=export_name))
         stem=str(index)+'-'+entry;core=stem+'.vive';mapping=stem+'.map.json'
         files[core]=text
         files[mapping]=json.dumps(dict(source=logical.name,mappings=mappings),indent=2)+'\n'
         products.append(dict(entry=entry,core=core,source_map=mapping,
-            core_entry=export_name or 'surface_export',api=checked.api(entry)))
+            core_entry=export_name or 'surface_export',api=checked.api(entry),
+            **({'call_selection':call_selection} if call_selection is not None else {})))
     manifest=dict(schema_version=1,status='emitted-core-exports',profile=PROFILE,source=logical.name,
         revision=source_revision(graph,root),calls=calls,core_admission='not-run',entries=products,**revision_scope(root))
     if bundle:
@@ -127,7 +133,7 @@ def main(argv=None):
     parser.add_argument('source',type=Path)
     parser.add_argument('--entry',action='append',required=True)
     parser.add_argument('--output-dir',type=Path,required=True)
-    parser.add_argument('--calls',choices=('inline','shared'),default='inline')
+    parser.add_argument('--calls',choices=('inline','shared','auto'),default='inline')
     parser.add_argument('--bundle',action='store_true',help='emit one importing Core module with distinct named roots')
     args=parser.parse_args(argv)
     try:

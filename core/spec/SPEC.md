@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.164 / contract 175.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.165 / contract 176.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 The [captured-root ordering composition](../../surface/tests/host-ordering/captured/README.md) additionally replays those
@@ -319,6 +319,17 @@ Core and CLI checks pass. Fixed `22abcb041` qualification passes11 CLI/22 Refere
 repeats and refusal/mutation controls separate. Runner/supervisor0,161 imports
 unchanged. Prebuilt Core provenance remains unknown; Core source, review lock
 and trust remain unchanged.
+
+Surface S-BUILD-006 optionally selects existing inline/shared lowering for closed
+pure scalar call graphs. Saturating call-occurrence counts avoid expanding a DAG
+past the existing128-call budget; a narrow inline-emission budget fallback may
+retry existing shared emission. Type/admission failures and runtime traps are
+never retry triggers. No Core operation, calling convention, source lock or trust
+changes. Public Source APIs and native headers remain unchanged; only opt-in tool
+metadata records selection. The [six-case packet](../../surface/tests/build/call-planning/CONTRACT.md)
+precedes production. Source/Core and one generated-header development consumer
+pass; full native/packaging and size observations remain pending, with no default,
+optimality, performance or whole-agent claim.
 
 Surface S-NUMERIC-004 uses existing shl/shr after checking count<64, with
 independently typed count operands. Left shifts additionally check actual data

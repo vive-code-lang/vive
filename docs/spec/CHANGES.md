@@ -1,5 +1,21 @@
 # Specification changes
 
+## Draft165, contract176 — opt-in bounded call planning
+
+S-BUILD-006 adds --callsauto for pure scalar callable exports and native single/
+group packaging. Defaultinline and explicitinline/shared profiles/bytes stay.
+Memoized call-occurrence DAG counts capped129 selectshared above128; only specific
+inline-emission slot/instruction/call-expansion S_LIMIT may retryshared. Normal
+checking, unrelated errors and runtime traps never trigger retry. Both failures
+retain causes. Auto-only toolmetadata records selected/reason/capped count; public
+APIs/fingerprints/ABI/Core text contracts remain unchanged. Existing publication
+freshness/no-overwrite applies. Six independent cases e9914b08b precede production;
+52 focused normal/-O,12 Core checks and one generated-header development consumer
+pass; full native/packaging/size gate pending. No default, optimality, native theorem
+or token/performance gain follows. Core operations/source lock/trust unchanged;
+both HTML editions regenerate. Jeff's pinned scaling audit and new probes remain
+distinct evidence.
+
 ## Draft164, contract175 — checked signed products
 
 S-NUMERIC-006 admits multiplication within the existing pure signed scalar graph.
