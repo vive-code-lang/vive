@@ -22,16 +22,21 @@ The original1961-suite negative-position failures are preserved/fixed9f463f9d3
 (1962methods0), followed by53focused normal/-O after shift guard6ca2802a3.
 Original20 histories precede production; boundarypacket chronology stays explicit.
 
-Next#414 addresses shared-helper expansion from Jeff's merged compiler-scaling
-auditb737037a7. Independent packet role writes `/tmp/vive-call-expansion-packet-next`;
-production auto selection remains unimplemented. Preserve explicit inline/shared
-controls and inline default; first optionalauto scope is pure scalar graphs only.
-Compare bounded DAG-cost selection and narrow S_LIMIT fallback with behavior,
-source-map, packaging and native size controls. Root's separately informed probe
-at `/tmp/vive-call-expansion-probe/report.json` emits1181inline/245shared lines at
-five doubling levels; six/eight inline failS_LIMIT while shared emits. No new
-Core/native, time/binary or whole-agent claim follows. Root integrates; no active
-qualification guard or other pending tracked edits.
+#414 opt-in call planning is implemented `43b2ed345`; receiver `fce4fb74a`,
+six-case preimplementation freeze `e9914b08b`. Memoized reachable occurrence counts
+cap129; above128 selects shared, else inline with narrow emission-budget fallback.
+Pure scalar graphs only; no default/explicit-mode/API/ABI or publication changes.
+Auto metadata is recorded only in source maps/manifests.52 affected methods pass
+normal/-O;12 Core admissions and one real generated-header consumer pass.
+D165/C176 specs generate/check with unchanged Core source lock.
+
+Next publish then fixed-HEAD receiver:12 Reference/24 grouped native +one reused
+single, four inline/default no-output refusals, wrong-argument fault and internal
+CC command receipts. O2/Os native bytes and emitted lines remain descriptive;
+compare strong shared controls without claiming a default/optimality or token win.
+Initial exclusion-fixture syntax failure is retained; six original oracles stay.
+No broad audit rebuild is needed after the1962 baseline and targeted followups.
+All delegates finished; Root integrates. No active qualification guard.
 
 #411 passed at `948344a7d`:original17 histories34 Reference/68 pointer/68 value;
 informed4 give8/16/16; misuse/reuse/mutation separate. All161 import identities
@@ -77,7 +82,7 @@ application/deployment parity. Preserve SSH among all resource profiles.
 - Core tools are `core/.lake/build/bin/{vive,nativeC,declarations}`; pinned Lake:
   `.local/spec-tools/lean-4.19.0-linux/bin/lake`. The independent proof project uses
   Lean4.35. Core is mainly Jeff's responsibility; small integration fixes are allowed.
-- D164/C175 paired specs reflect checked signed products; inspect current check receipts. Historical interface review lock
+- D165/C176 paired specs reflect opt-in call planning; inspect current check receipts. Historical interface review lock
   `48ee9ea17` /807 paths remains; tool receipts are separate. Generate both HTML
   editions through `scripts/specs.py`, never by editing generated HTML.
 - Atlas currently serves D163 at **http://localhost:8791**. Port8787 belongs to another project:

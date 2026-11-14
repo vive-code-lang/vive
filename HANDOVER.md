@@ -25,18 +25,25 @@ Implementation9c4eb4617, receiver0fe4bc2d3, preimplementation freeze409377bb0.
 Verified83-member retentiona1c3c8336;#412 separately retains225members22abcb041.
 Both specs D164/C175 check. Guard released; no active build/source owner overlap.
 
-Next#414 bounded automatic callable helper expansion from Jeff's merged
-compiler-scaling audit `b737037a7`. Independent packet role prepares under
-`/tmp/vive-call-expansion-packet-next`; production auto mode is unimplemented.
-Preserve explicit inline/shared controls and the current inline default; evaluate
-opt-in auto only for pure scalar graphs. Root's separate informed probe emits
-1181inline/245shared lines at depth5; depths6/8 inlineS_LIMIT/shared succeed.
-These are fresh development shapes, not Jeff's pinned results, Core/native,
-performance, binary-size or whole-agent evidence. Root owns compiler/tools/specs;
-all other roles finished with no pending edits. No qualification guard.
+Current#414 opt-in automatic callable expansion is implemented `43b2ed345`,
+receiver `fce4fb74a`, six-case preimplementation freeze `e9914b08b`. Exact DAG
+call-occurrence counts cap129; >128 selects shared, else inline with only three
+specific emission-budget S_LIMIT fallback causes. Pure scalar graph only;
+defaultinline, explicitinline/shared, public API/ABI and publication guards stay.
+Auto-only selection metadata lives in maps/manifests.52 focused methods pass
+normal/-O;12 Core checks and one development generated-header consumer pass.
+D165/C176 both specs generate/check with unchanged Core source lock.
+
+Next publish and run the committed fixed-HEAD call-planning receiver:
+12 Reference/24 grouped native observations +one reused single deep8, four exact
+inline/default no-output refusals, an admitted argument-swap fault and actual
+internal CC command receipts. O2/Os library bytes and emitted lines are only
+observations, not optimality/performance/default or whole-agent claims.
+No broad historical audit rebuild; source-specialized checks cover affected tools.
+No active guard yet. All delegates finished, Root owns integration.
 
 #411 records are qualified and299-member retained;#410/#409/#408 separately
 qualified/retained. Follow owning guides, not superseded next steps.
-Local atlas8791 serves D163 (repo D164);8787 belongs to another project.
+Local atlas8791 serves D163 (repo D165);8787 belongs to another project.
 No owned Rust outputs; preserve shared active Core `.lake`. Private credentials
 and configuration stay under `.local/`, never published.

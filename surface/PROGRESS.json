@@ -3006,7 +3006,10 @@
       "development": "/tmp/vive-call-planning-dev-414/{core-report,consumer-report}.json",
       "focused_methods": 52,
       "focused_normal_exit": 0,
-      "focused_optimized_exit": 0
+      "focused_optimized_exit": 0,
+      "implementation_revision": "43b2ed345",
+      "receiver_revision": "fce4fb74a",
+      "next": "Publishclean andrunfixedHEAD receiver:12Reference/24groupnative +1reusedsingle +4inlineSource refusals +wrongargumentfault; O2/Os bytesobservational"
     }
   },
   "history": {
