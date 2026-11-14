@@ -1,0 +1,22 @@
+{
+  "classification": "informed historical Source-only adoption after new focused-test discovery; not part of initial frozen packet",
+  "original_revision": "49539c1be4c4ae01b3a1a64ec46960fcb25af62c",
+  "original_packet": "surface/tests/resources/count-iteration/scopes/refusals/cases.json",
+  "original_case": {
+    "id": "N12",
+    "source": "N12.vive.in",
+    "provider": "Reader",
+    "baseline": "S_SCOPE",
+    "candidate": "S_SCOPE",
+    "reason": "The bounded loop-bearing profile permits one marker per function, even for sequential owners."
+  },
+  "original_source": "module r2_refusal_neighbor;\ndomain Count=0..3;\ndomain Total=0..255;\ndomain Code=0..63;\ndomain Done=0..0;\nresource Reader using close_reader;\nopen_reader()->Result[Reader,Code];\nclose_reader(take reader:Reader)->Result[Done,Code];\npub run(limit:Count)->Result[Total,Code]{\n using @POLICY@ first:=open_reader();\n done:=close_reader(first)?;\n using @POLICY@ second:=open_reader();\n for i in 0..limit{}\n done:=close_reader(second)?;\n return Ok(0);\n}\n",
+  "policies": [
+    "keep",
+    "replace"
+  ],
+  "new_status": "Source-only admitted under all-marked count stack; sequential markers count toward lexical budget",
+  "prior_qualification": "157 count-focused tests at330b8ab8a passed both policies under old one-marker refusal",
+  "first_new_failures": "/tmp/vive-count-scope-counts-410.log and optimized counterpart: two N12 Diagnostic-not-raised failures",
+  "preserve": "Original template, metadata and historical receipts unchanged; no new numerical/physical history inferred."
+}

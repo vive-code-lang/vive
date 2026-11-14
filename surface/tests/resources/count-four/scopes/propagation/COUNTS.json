@@ -1,0 +1,29 @@
+{
+  "format": "informed-propagation-authored-lexical-count-1",
+  "status": "independent-authored-source-counts-only",
+  "unit": "Identifiers/keywords, integers, compound operators and punctuation; comments/whitespace omitted; no syntheticEOF.",
+  "input_scope": "Complete authored client Sources including all declarations, signatures, private helper where present and public body.",
+  "sources": [
+    {
+      "source": "explicit-409.vive",
+      "bytes": 3065,
+      "lines": 96,
+      "authored_lexical_units": 695
+    },
+    {
+      "source": "primary-410.vive",
+      "bytes": 1369,
+      "lines": 51,
+      "authored_lexical_units": 422
+    },
+    {
+      "source": "program.vive",
+      "bytes": 1107,
+      "lines": 39,
+      "authored_lexical_units": 346
+    }
+  ],
+  "lexical_units_removed_from_primary": 76,
+  "lexical_units_removed_from_explicit": 349,
+  "limits": "No compiler-derived counts, provider/context/tool/edit cost, model tokens, runtime or whole-agent gain measured."
+}

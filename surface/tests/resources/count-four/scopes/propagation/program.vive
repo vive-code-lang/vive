@@ -1,0 +1,39 @@
+module counted_cursor_sum;
+domain Count = 0..4;
+domain Mode = 0..3;
+domain Byte = 0..63;
+domain Small = 0..3;
+domain Total = 0..255;
+domain Code = 0..63;
+domain Done = 0..0;
+resource Lease using finish;
+open_a() -> Result[Lease,Code];
+open_b() -> Result[Lease,Code];
+open_c() -> Result[Lease,Code];
+open_d() -> Result[Lease,Code];
+read(edit owner:Lease) -> Result[Byte,Code];
+finish(take owner:Lease) -> Result[Done,Code];
+
+pub run(limit:Count,mode:Mode) -> Result[Total,Code] {
+  using keep a := open_a();
+  using keep b := open_b();
+  using keep c := open_c();
+  using keep d := open_d();
+  total:Total := 0;
+  for i in 0..limit {
+    if mode == 1 && i == 1 { continue; }
+    if mode == 2 && i == 2 { break; }
+    sample:Byte := 0;
+    if i == 0 { sample = read(a)?; }
+    else if i == 1 { sample = read(b)?; }
+    else if i == 2 { sample = read(c)?; }
+    else { sample = read(d)?; }
+    if mode == 3 && i == 1 { guard := Small(sample); }
+    total = total + Total(sample);
+  }
+  closed_d := finish(d)?;
+  closed_c := finish(c)?;
+  closed_b := finish(b)?;
+  closed_a := finish(a)?;
+  return Ok(total);
+}
