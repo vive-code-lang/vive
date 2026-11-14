@@ -16,8 +16,11 @@ Existing zero-based nonnegative full-u64 endpoints remain; signed endpoints and
 index arithmetic use explicit checked conversions. Signed count graphs remain
 pure scalar, with all record/outcome declarations/signatures excluded evenunused.
 No other signed resource/provider/host/view profile is granted. Core source/ABI/
-review lock unchanged. Next publish clean then fixedHEAD gate:8CLI16Ref32pointer/
-32value, three refusal controls and admitted accumulator fault. No active guard.
+review lock unchanged. Full fixedHEAD gate passes at `8c8fa6fc1`:8CLI16Ref32pointer/32value, three
+refusals and admitted accumulator fault separate;96expected statusesrunner/
+supervisor0,161imports unchanged. Nine ownELF retired180,224 allocated bytes.
+Raw retention is in progress; guard released. Next evaluate opt-in automatic
+planning for already checked pure copyable record/outcome/count graphs.
 
 #419 signed outcomes passed at `815b66bf4`:original10outputs20Ref/40pointer/40value
 and separate4inputs8/16/16;132expected statuses,runner/supervisor0,161imports same.

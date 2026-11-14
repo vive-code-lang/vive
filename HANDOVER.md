@@ -49,8 +49,10 @@ unchanged. Full Source1,986methods335.436s0. 130-member raw retention is verifie
 #419 signed outcomes qualify at `815b66bf4`, with110-member verified retention.
 Current #420 signed scalar count implementation `c35c39ce2`, receiver `5713d9363`,
 8+3 independent freeze `0d4b9c7df`.35focusednormal/-O,12Core8CLI and D171/C182
-specwrite/check0. Next publishclean then guarded8CLI16Ref32ptr32value gate,
-three static refusals and unchanged-oracle accumulator fault. No active guard.
+specwrite/check0. Full gate passes at8c8fa6fc1:8CLI16Ref32ptr32value,
+three refusals and fault separate;96expected statusesrunner/supervisor0,161imports
+unchanged. Nine ELF180224allocated retired. Raw retention in progress; guard released.
+Next evaluate opt-in auto planning for existing pure copyable graphs.
 Preserve actual full nonnegative u64 endpoint eligibility, not retiredu32 ceiling;
 signed record/outcome count graphs remain excluded. Root integrates.
 
