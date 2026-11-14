@@ -1,0 +1,165 @@
+{
+  "schema": "provider-group-native-library-linux-retained/1",
+  "issue": 406,
+  "scope": "Bounded frozen-provider multi-entry build-lib Linux qualification; saved evidence retention only.",
+  "producing_revision": "e59a00ee80642c35fab644fcc9866fd07e8f8f92",
+  "fixture_freeze": "3e82b4c34",
+  "production": "767ee19f18eef0af41b9bde6d51c056ec6e7434d",
+  "runtime_receipts": {
+    "child_exit_sidecar": 0,
+    "isolated_supervisor_exit_sidecar": 0,
+    "report_status": "passed"
+  },
+  "source_packaging": {
+    "classification": "Lossless packaging of original captures, not a new capture or qualification.",
+    "archive": "raw-sources.tar.gz",
+    "original_captured_sources": 121,
+    "source_bytes": 1013788,
+    "nested_nodes": 167,
+    "nested_node_types": {
+      "directory": 45,
+      "file": 121,
+      "symlink": 1
+    },
+    "nested_bytes": 251869,
+    "nested_sha256": "2041c8d12c3c4bd1a40a67bad2bca6156781a2abd737616a707ea94c8a00fb59",
+    "source_integrity": {
+      "source_members": 121,
+      "source_bytes": 1013788,
+      "Git_revision": "e59a00ee80642c35fab644fcc9866fd07e8f8f92",
+      "all_source_bytes_match_Git": true
+    },
+    "saved_Git_blob_comparisons": 121,
+    "frozen_fixture_comparisons": 17,
+    "provider_source_correspondences": 17,
+    "captured_public_APIs": 7,
+    "interpretation": "Complete original Source/compiler/provider/runtime-header/generator captures retain report identities. Raw directory/symlink nodes remain metadata and are never extracted or followed."
+  },
+  "qualification": {
+    "child_exit": 0,
+    "isolated_supervisor_exit": 0,
+    "captured_commands": 99,
+    "command_exits": {
+      "0": 86,
+      "2": 10,
+      "3": 3
+    },
+    "C_consumer_invocations": 16,
+    "distinct_libraries": 10,
+    "total_reused_subset_assertions": 220,
+    "word_assertions": 32,
+    "UTF8_assertions": 162,
+    "UTF8_original_reused_assertions": 144,
+    "UTF8_original_raw_result_rows": 144,
+    "UTF8_subset_repeated_assertions": 18,
+    "ABA_reused_assertions": 16,
+    "old_Source_group_reused_assertions": 6,
+    "old_single_provider_reused_assertions": 4,
+    "controls": 15,
+    "provider_and_Source_ABA_controls": 2,
+    "continuing_root_dependency_provider_staleness_controls": 3,
+    "provider_private_absolute_symlink_misuse_controls": 3,
+    "structural_early_controls": 7,
+    "real_CC_receipts_exit0": 13,
+    "meaning": "Word/subset/control values are established by frozen C assertions; the144 original UTF8 rows additionally retain actual words/outcomes and unchanged backing. Repeated consumer invocations and subset reuse are not independent numerical histories."
+  },
+  "cohorts": "Four word inputs reused across scalar/Result roots:8 assertions x4 routes=32. UTF8:9 subset assertions x2 plus original33+6+33 x2=162; additive window context reuses U03 numerical answer. No new UTF8 holdouts.",
+  "optimization_assignment": "Word run/raw uses O2, raw/run uses Os in each call mode; order/optimization co-vary, with no isolated optimization claim. UTF8 uses O2.",
+  "provider_authority": {
+    "snapshots": [
+      {
+        "scope": "original word provider; surface/tests/build/library-provider/provider/root.vive",
+        "path_dependent_revision": "b82a5869ac6dc23d511f5faa36d5632b148921ee",
+        "source_files": 3
+      },
+      {
+        "scope": "original UTF8 provider; core/std/utf8.vive",
+        "path_dependent_revision": "67a0845368baef3ac8ef133057cdcbd5d6fa4584",
+        "source_files": 8
+      },
+      {
+        "scope": "temporary original provider-ABA project",
+        "path_dependent_revision": "5cc743088e1dd867abe6261586c50adaa183294e",
+        "source_files": 3
+      },
+      {
+        "scope": "temporary original source-ABA project",
+        "path_dependent_revision": "adf2b96fc8a330b41002545deada196b4965ab45",
+        "source_files": 3
+      }
+    ],
+    "coverage": "One whole-group snapshot covers every ordered selected entry; not independent per-entry captures.",
+    "saved_reader": "Checks all four original path-dependent source-snapshot identities, all17 provider source correspondences, and mapped group provider revision/membership with selected entry/API/header/symbol order where captured."
+  },
+  "consumer_generator": {
+    "path": "surface/tests/build/library-provider/check.py",
+    "git_revision": "e59a00ee80642c35fab644fcc9866fd07e8f8f92",
+    "blob": "c467173d46b0e158ff89caef47902f8e39e0e3b0",
+    "adaptation": "Only replace vive_entry with selected vive_validate/window/valid; preserve every frozen literal and canary assertion"
+  },
+  "canonical_std": {
+    "path": "surface/std/utf8.vive",
+    "git_revision": "e59a00ee80642c35fab644fcc9866fd07e8f8f92",
+    "blob": "71bbbfafd76e9e586ed0e06870755a712963bde4",
+    "statement": "Current committed canonical module; no inferred historical freeze"
+  },
+  "generator_validation": "Captured exact generator Git blob retained, with six generated C consumers; saved reader checks selected header/result identifier and row counts plus144 full original frozen raw outputs. No target generator/compiler rerun.",
+  "adoption": {
+    "issue": 406,
+    "frozen_path": "surface/tests/build/library-provider-group/ADOPTION.json",
+    "freeze": "3e82b4c34",
+    "previous_freeze": "8cdac0e74",
+    "previous_runtime": "577307112",
+    "history": "Frozen ADOPTION retains its original prospective wording. Earlier Source-only #405 provider refusal remains historical; current bounded provider-group applicability is qualified separately. Original Source/C/case expectations remain unchanged."
+  },
+  "first_attempts": "No failed target runtime in this slice; original two Source probes before freeze both exit0 with core_admission not-run.",
+  "other_saved_checks": {
+    "focused_methods_per_normal_optimized": 41,
+    "unit_methods": 81,
+    "earlier_focused_methods": 38,
+    "new_synthetic_methods": 3,
+    "new_synthetic_authority": "Prepared synthetic provider/API identity, binding and early-refusal doubles; separate from actual CLI/C runtime. Source:surface/tests/component/test_provider_library_group.py at producing revision.",
+    "pre_freeze_Source_probes": "Two checks exit0 with core_admission not-run; original source/std module and checks.json retained.",
+    "smoke": "Two actual C builds/consumers, four commands exit0; separate owner cleanup4 outputs.",
+    "exit_policy": "Focused logs record their own suite outcomes; no absent child/enclosing exit sidecar is synthesized."
+  },
+  "omitted_reused_controls": "Original #403/#405 publication/destination/namespace receipts and #404 staged-closure helper units retained, not rerun here. Broader unsupported profiles remain separate focused unit gates.",
+  "Core_executable_build_provenance": "UNKNOWN: exact prebuilt executable hashes only",
+  "Core_boundary": "Exact prebuilt tool hashes retained; source/Git/snapshot checks do not authenticate executable builds. No fresh Core build or expanded proof boundary.",
+  "cleanup": {
+    "runtime": {
+      "retired_ELF": 26,
+      "logical_bytes": 430408,
+      "allocated_bytes": 458752
+    },
+    "separate_owner_smoke_cleanup": {
+      "retired_ELF": 4,
+      "logical_bytes": 64904,
+      "allocated_bytes": 69632
+    },
+    "retention_agent_recovered_bytes": 0,
+    "owned_Rust_outputs": 0,
+    "retained": "Original raw captures and shared active Core/tool cache untouched."
+  },
+  "limits": "16 C consumer invocations across10 distinct libraries establish220 repeated/reused/subset assertions:32word+162UTF8+16ABA+6old Source group+4old provider single. Original33validation/6window/33Bool and nine subset including additive two-byte window context retain explicit origins, no new UTF8 holdouts. Group provider snapshots are path-dependent whole-group authorities, not independent per-entry captures. Unknown executable build provenance; no fresh Core/ABI/native theorem/sharing/performance/deployment/whole-agent result.",
+  "retention": {
+    "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05",
+    "files": 178,
+    "bytes": 1015273,
+    "compressed_bytes": 376964,
+    "sha256": "600fc737a64d2adfe9ee1f28846d12448a0affd0eee1f174f999136ec7e74bbc",
+    "asset": "provider-group-native-library-linux-20261114.tar.gz",
+    "tag": "evidence-2026-11-05",
+    "group": "provider-group-native-library-linux",
+    "restore_directory": ".research-cache/evidence/pattern-in-scope/provider-group-native-library-linux-20261114",
+    "repository_private_verified": true,
+    "upload_exit": 0,
+    "download_exit": 0,
+    "exact_download_inventory_verification_exit": 0,
+    "isolated_standard_restore_exit": 0,
+    "exact_restored_inventory_exit": 0,
+    "optimized_saved_reader_exit": 0,
+    "target_runtime_reruns": 0,
+    "original_raw_captures_retained": true
+  }
+}
