@@ -1,0 +1,177 @@
+{
+  "schema": "provider-library-linux-retained/1",
+  "issue": 404,
+  "scope": "Bounded frozen-provider Source build-lib Linux qualification; saved evidence retention only.",
+  "producing_revisions": {
+    "first": "35a69ddf0c23d7ae6cc2f679f47375972368b839",
+    "second": "85d1edac8e6c4413198886d5b10ee77a2579f4bf"
+  },
+  "fixture_freeze": "b3f1579bb",
+  "prototype_correction": "edbe6f2b9",
+  "additive_controls_freeze": "133cc812d",
+  "production": "7aed374825ed7f6f2ebb148d83d7494db5519737",
+  "staging": "568f99f13501f495a3a14f3434c58c816e965a24",
+  "harness_marker_correction": "85d1edac8",
+  "source_packaging": {
+    "classification": "Lossless packaging of original source captures, not a new capture or qualification.",
+    "archive": "raw-sources.tar.gz",
+    "original_captured_sources": 230,
+    "source_bytes": 1951653,
+    "nested_nodes": 318,
+    "nested_node_types": {
+      "directory": 86,
+      "file": 230,
+      "symlink": 2
+    },
+    "nested_bytes": 481804,
+    "nested_sha256": "7749f9d8356445c48e69cd5e8e5709f5965478d82d84b1c0d490e61155e55661",
+    "per_run": {
+      "first": {
+        "source_members": 115,
+        "source_bytes": 975541,
+        "Git_revision": "35a69ddf0c23d7ae6cc2f679f47375972368b839",
+        "all_source_bytes_match_Git": true
+      },
+      "second": {
+        "source_members": 115,
+        "source_bytes": 976112,
+        "Git_revision": "85d1edac8e6c4413198886d5b10ee77a2579f4bf",
+        "all_source_bytes_match_Git": true
+      }
+    },
+    "saved_Git_blob_comparisons": 230,
+    "frozen_fixture_comparisons": 24,
+    "provider_source_correspondences": 22,
+    "interpretation": "Full original guarded Source/provider/runtime-header dependency identities remain in each report. Nested symlinks are raw metadata only and are never extracted or followed."
+  },
+  "run_receipts": {
+    "first": {
+      "child_exit_sidecar": 1,
+      "isolated_supervisor_exit_sidecar": 1,
+      "report_status": "failed"
+    },
+    "second": {
+      "child_exit_sidecar": 0,
+      "isolated_supervisor_exit_sidecar": 0,
+      "report_status": "passed"
+    }
+  },
+  "run_observations": {
+    "first": {
+      "status": "failed",
+      "child_exit": 1,
+      "isolated_supervisor_exit": 1,
+      "commands": 67,
+      "command_exits": {
+        "0": 63,
+        "2": 4
+      },
+      "bundles": 12,
+      "reused_asserted_calls": 168,
+      "raw_UTF8_observations": 144,
+      "retired_ELF": 24
+    },
+    "second": {
+      "status": "passed",
+      "child_exit": 0,
+      "isolated_supervisor_exit": 0,
+      "commands": 74,
+      "command_exits": {
+        "0": 68,
+        "2": 4,
+        "3": 2
+      },
+      "bundles": 13,
+      "reused_asserted_calls": 171,
+      "raw_UTF8_observations": 144,
+      "retired_ELF": 26
+    }
+  },
+  "corrected_qualification": {
+    "captured_commands": 74,
+    "command_exits": {
+      "0": 68,
+      "2": 4,
+      "3": 2
+    },
+    "library_bundles_and_C_consumers": 13,
+    "word_matrix_bundles": 4,
+    "word_matrix_reused_asserted_calls": 16,
+    "UTF8_bundles": 6,
+    "UTF8_reused_asserted_calls": 144,
+    "UTF8_raw_result_rows": 144,
+    "ABA_consumers": 2,
+    "ABA_reused_word_calls": 8,
+    "original_Source_only_consumer": 1,
+    "original_Source_only_reused_calls": 3,
+    "total_reused_asserted_calls": 171,
+    "word_raw_values_logged": false,
+    "controls": {
+      "provider_ABA": "Actual provider mutation before nativeC export-many, restoration and frozen assertions.",
+      "source_ABA": "Actual Source mutation during CC, restoration and frozen assertions.",
+      "continuing_staleness": "Source/provider2 refusals with no completed publication.",
+      "negative_admission": "Private sibling2; absolute-import2; symlink-import3; unprefixed export3."
+    },
+    "limits": "Four original word literals and UTF8 33 validation+6 windows+33 Boolean projections remain reused. Repeated runs are not independent holdouts. Six stage helper unit methods are reused controls, not additional independent runtime histories."
+  },
+  "first_failures": {
+    "prototype": "Original plain numeric Core prototype fails S_LIBRARY in three of four synthetic group methods. Interim malformed Result syntax fails S_SYNTAX; corrected explicit Result source then passes four. Original frozen b3 source and all three logs retained.",
+    "runtime": "Original35a69ddf0 child/supervisor1 after67 commands/12 bundles/168 reused assertions. Absolute import correctly refused2 by Core grammar before publication; harness incorrectly expected later staging diagnostic.85d1edac8 changes only that marker/correction text.",
+    "symlink_probe": {
+      "receipt_exit": 3,
+      "completed_bundle": false,
+      "original_validator_expected_exit": 2,
+      "owner_reported_validator_tool_exit": 1,
+      "interpretation": "Validator expectation mismatch only; actual declaration query refused3 before publishing. No production defect."
+    }
+  },
+  "other_saved_checks": {
+    "component_first_methods": 18,
+    "focused_final_methods_per_normal_optimized": 22,
+    "legacy_methods_per_run": 12,
+    "unit_methods": 81,
+    "explicit_group_corrected_methods": 4,
+    "broad_components_log": "Partial capture only; internal git timeout, no final unittest summary. No broad-suite pass claim.",
+    "smoke": "Two original built receipts plus nonbinary bundle manifests/headers/API/notices retained. Smoke libraries/consumers left untouched; no added runtime/cleanup claim.",
+    "specs": "Original write/write-ready/write-final/check logs retained; check records20 contracts,42 retained features,24 profiles,807 reviewed sources,15 candidate examples.",
+    "exit_policy": "Only explicit saved sidecars establish statuses; focused logs record their own suite outcomes. components-all is a partial log with internal git timeout and no final suite outcome, not a passing broad-suite receipt."
+  },
+  "Core_executable_build_provenance": "UNKNOWN: exact prebuilt executable hashes only",
+  "Core_boundary": "Exact prebuilt executable identities and actual authoritative declaration snapshots preserved; source-byte comparisons do not authenticate executable builds.",
+  "cleanup": {
+    "first": {
+      "retired_ELF": 24,
+      "logical_bytes": 388256,
+      "allocated_bytes": 417792
+    },
+    "second": {
+      "retired_ELF": 26,
+      "logical_bytes": 418424,
+      "allocated_bytes": 450560
+    },
+    "retention_agent_recovered_bytes": 0,
+    "owned_Rust_outputs": 0,
+    "retained": "Original captures, smoke outputs and shared active Core/tool cache untouched."
+  },
+  "limits": "Four original word calls reused across four profiles; two ABA controls reuse four each; UTF8 33 validation+6 windows+33 Boolean projections reused per inline/shared mode; source-only #403 reuses3 calls. 171 total reused asserted calls, not171 independent cases. UTF8 raw outcomes logged separately from word assertion-only exits. No target rerun, new UTF8 holdouts, native theorem, performance/deployment/whole-agent result.",
+  "retention": {
+    "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05",
+    "files": 262,
+    "bytes": 1793419,
+    "compressed_bytes": 680628,
+    "sha256": "f3fbd196bc671654a6a5b7c2b5928ffeb9c11070bd167cd63053e6dcba0893f7",
+    "asset": "provider-library-linux-20261114.tar.gz",
+    "tag": "evidence-2026-11-05",
+    "group": "provider-library-linux",
+    "restore_directory": ".research-cache/evidence/pattern-in-scope/provider-library-linux-20261114",
+    "repository_private_verified": true,
+    "upload_exit": 0,
+    "download_exit": 0,
+    "exact_download_inventory_verification_exit": 0,
+    "isolated_standard_restore_exit": 0,
+    "exact_restored_inventory_exit": 0,
+    "optimized_saved_reader_exit": 0,
+    "target_runtime_reruns": 0,
+    "original_raw_captures_retained": true
+  }
+}
