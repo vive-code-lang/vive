@@ -1,5 +1,5 @@
 module mixed_record_entries;
-import source as records;
+import native_records as records;
 import shapes as sh;
 pub flip(value:sh.Pair)->sh.Pair { return records.flip(value); }
 pub scalar(value:sh.Count)->sh.Count { return value; }
