@@ -1,0 +1,148 @@
+{
+  "format": "pure-scalar-call-dag-manual-1",
+  "status": "independent-prospective-no-target-execution",
+  "source": "source.vive",
+  "mode_contract": "Reuse these six semantic histories for explicit inline/shared controls and an evaluated opt-in auto mode. Inline emission may refuse a deep root at an existing structural budget; that is not a semantic trap or a failed runtime observation.",
+  "trap_publication": {
+    "pointer_words": [
+      987654321
+    ],
+    "value_root_words": [
+      0
+    ],
+    "cli": {
+      "exit": 1,
+      "json": {
+        "status": "trap"
+      }
+    }
+  },
+  "cases": [
+    {
+      "id": "one-helper-called-twice",
+      "entry": "repeat",
+      "inputs": [
+        2
+      ],
+      "expected": {
+        "status": "ok",
+        "semantic_value": 6,
+        "physical_words": [
+          6
+        ]
+      },
+      "reason": "Both authored calls to leaf return3; their sum is manually6. Pure values alone do not prove the number of executed helper calls.",
+      "physical_inputs": [
+        2
+      ],
+      "semantic_inputs": [
+        2
+      ]
+    },
+    {
+      "id": "doubling-dag-six-levels",
+      "entry": "deep6",
+      "inputs": [
+        2
+      ],
+      "expected": {
+        "status": "ok",
+        "semantic_value": 192,
+        "physical_words": [
+          192
+        ]
+      },
+      "reason": "Starting from leaf(2)=3, six exact doublings yield192. Intermediate values remain within N; compiler expansion budgets and semantic range are separate.",
+      "physical_inputs": [
+        2
+      ],
+      "semantic_inputs": [
+        2
+      ]
+    },
+    {
+      "id": "doubling-dag-eight-levels",
+      "entry": "deep8",
+      "inputs": [
+        0
+      ],
+      "expected": {
+        "status": "ok",
+        "semantic_value": 256,
+        "physical_words": [
+          256
+        ]
+      },
+      "reason": "Starting from leaf(0)=1, eight exact doublings yield256 within N. There is no recursive Source call or runtime cycle.",
+      "physical_inputs": [
+        0
+      ],
+      "semantic_inputs": [
+        0
+      ]
+    },
+    {
+      "id": "helper-trap-before-later-zero",
+      "entry": "zero_after",
+      "inputs": [
+        65535
+      ],
+      "expected": {
+        "status": "trap",
+        "semantic_value": null,
+        "physical_words": []
+      },
+      "reason": "The first leaf computes65536 outside N before twice or the later multiplication by0 can complete. Inlining/sharing/auto must preserve the checked failure.",
+      "physical_inputs": [
+        65535
+      ],
+      "semantic_inputs": [
+        65535
+      ]
+    },
+    {
+      "id": "argument-position-and-snapshots",
+      "entry": "ordered",
+      "inputs": [
+        2
+      ],
+      "expected": {
+        "status": "ok",
+        "semantic_value": 304,
+        "physical_words": [
+          304
+        ]
+      },
+      "reason": "Left helper returns3 and right returns4; noncommutative weighting gives3*100+4=304, distinguishing swapped actuals or bad snapshots. This pure value does not by itself prove temporal evaluation order.",
+      "physical_inputs": [
+        2
+      ],
+      "semantic_inputs": [
+        2
+      ]
+    },
+    {
+      "id": "private-bool-parameter-inference",
+      "entry": "boolean",
+      "inputs": [
+        1
+      ],
+      "expected": {
+        "status": "ok",
+        "semantic_value": true,
+        "physical_words": [
+          1
+        ]
+      },
+      "reason": "Private flip's omitted parameter type resolves to Bool. Two nested calls invert true twice; planning must use the completed inferred signature.",
+      "physical_inputs": [
+        1
+      ],
+      "semantic_inputs": [
+        true
+      ]
+    }
+  ],
+  "ordered_arguments_obligation": "Retain existing left-to-right argument evaluation and independent snapshots. If temporal guard ordering is claimed, add separately frozen first-failure evidence; native false/value equality alone is insufficient. No provider/effect profile is admitted to fabricate observable ordering.",
+  "input_contract": "inputs/physical_inputs are raw uint64 callable words; semantic_inputs are CLI mathematical values, with true for the Bool input rather than JSON integer1."
+}

@@ -1,0 +1,21 @@
+{
+  "format": "auto-call-initial-profile-boundary-1",
+  "status": "proposal-no-target-execution",
+  "auto_excludes": [
+    "record or record-bearing outcome graphs",
+    "scalar outcomes/sums in the initial pure-scalar gate",
+    "resources/ownership/failure-scope profiles",
+    "Core provider/foreign graphs",
+    "hosts/views/Bytes/Words or mutable roots",
+    "count iteration even in pure scalar functions, and all operation/specialized profile combinations"
+  ],
+  "preserve_explicit_modes": "These exclusions govern only the new opt-in auto selection; preserve all already-admitted explicit inline/shared profile capabilities.",
+  "api_abi": "All six selected public APIs, signed/unsigned domain interpretation, Bool guards, pointer nonpublication and existing value-root zero-on-false contracts stay the same. Planner bookkeeping is not new language/native carrier metadata.",
+  "control_refusals": [
+    "Unsupported auto profile must refuse before strategy selection.",
+    "Invalid scalar Source still fails its original normal check; auto cannot retry admission failures.",
+    "A runtime trap is not an emission-limit fallback trigger.",
+    "Shared procedure/line budget remains enforced; no unbounded recursion or automatic budget growth."
+  ],
+  "planner_metadata": "Requested/selected mode and planning reasons appear only under explicit --calls auto; existing default/inline/shared API and artifact contracts remain unchanged."
+}

@@ -1,0 +1,23 @@
+module call_dag;
+pub domain N = 0..65535;
+pub domain Out = 0..65535;
+leaf(x:N) -> N { return x+1; }
+twice(x:N) -> N { return leaf(x)+leaf(x); }
+d1(x:N) -> N { return leaf(x)+leaf(x); }
+d2(x:N) -> N { return d1(x)+d1(x); }
+d3(x:N) -> N { return d2(x)+d2(x); }
+d4(x:N) -> N { return d3(x)+d3(x); }
+d5(x:N) -> N { return d4(x)+d4(x); }
+d6(x:N) -> N { return d5(x)+d5(x); }
+d7(x:N) -> N { return d6(x)+d6(x); }
+d8(x:N) -> N { return d7(x)+d7(x); }
+left(x:N) -> N { return x+1; }
+right(x:N) -> N { return x+2; }
+combine(a:N,b:N) -> Out { return Out(a)*100+Out(b); }
+flip(value) -> Bool { return !value; }
+pub repeat(x:N) -> N { return twice(x); }
+pub deep6(x:N) -> N { return d6(x); }
+pub deep8(x:N) -> N { return d8(x); }
+pub zero_after(x:N) -> N { return twice(x)*0; }
+pub ordered(x:N) -> Out { return combine(left(x),right(x)); }
+pub boolean(flag:Bool) -> Bool { return flip(flip(flag)); }
