@@ -18,8 +18,19 @@ Both compact Source forms admit checked Core and each pass their separate
 26 Reference/52 native gate with exact physical events. Broader resource/ABI and whole-agent token guarantees remain open.
 
 Pure public plain records now have a [callable word-leaf boundary](tests/records/native/README.md)
-with explicit layout metadata and generated-header libraries. Source/Core and
-development C callers pass; the full record-native gate remains pending.
+with explicit layout metadata and generated-header libraries. Its finite
+Reference/pointer/value qualification and retained evidence pass.
+
+Declared [signed and nonnegative domains](tests/numeric/signed/README.md) support
+checked arithmetic, bitwise operations and shifts over the existing word carrier.
+Signed [copyable records](tests/numeric/signed/records/README.md),
+[outcomes](tests/numeric/signed/outcomes/README.md) and
+[compound count-loop state](tests/numeric/signed/copyable-counts/README.md) have
+separate finite Reference/native gates. Keep nominal types, intermediate failures,
+snapshots, active payload bounds, padding and ordinary Err0 distinct from traps.
+Opt-in [`--calls auto`](tests/build/auto-copyable/README.md) chooses existing
+inline/shared lowering for pure copyable graphs; inline remains the default.
+Broader resource/host profiles and whole-agent token gains remain open.
 
 The bounded [mutable-byte connector](tests/libraries/mutable-bytes/README.md)
 adds one explicit `edit input:Bytes` root, checked call-local windows and
@@ -37,8 +48,9 @@ Core-generated C headers and selected API metadata. Inputs remain runtime values
 public exports in one library with per-entry generated headers/APIs; see
 [native export groups](tests/build/library-group/README.md).
 `build-lib` preserves the existing standalone `build` command. The [frozen-provider extension](tests/build/library-provider/README.md) separately
-admits explicit checked readonly Core providers. Owning/host/mutable/native-record
-library interfaces remain outside these profiles.
+admits explicit checked readonly Core providers. Provider-free plain records use
+the qualified word-leaf path above. Owning/host/mutable library interfaces and
+provider-native-record combinations remain outside these profiles.
 
 Surface targets **at least 2x token efficiency versus equivalent direct Core authoring**, preserving guarantees and execution efficiency. The first six-task source probe misses this floor; whole-agent cost is unmeasured. Improvement must continue beyond the minimum. Routine instruction/cleanup/capture details should be inferred or lowered, with necessary boundary contracts kept explicit.
 
