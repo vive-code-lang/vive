@@ -2,7 +2,7 @@
   "schema_version": 2,
   "layer": "Surface",
   "owner": "Shahzad team",
-  "phase": "s2-native-plain-record-entries",
+  "phase": "s2-signed-scalar-domains",
   "implementation_status": "scalar-0-development-subset",
   "implemented_surface_features": [
     "bounded nonnegative nominal domains and Bool",
@@ -246,8 +246,8 @@
     "new_evidence_scope": "Finite standalone and callable scalar reference/native conformance; no new theorem, agent-token or deployment-win claim"
   },
   "specifications": {
-    "edition": "0.1-draft.162",
-    "contract_revision": 173,
+    "edition": "0.1-draft.163",
+    "contract_revision": 174,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
@@ -2863,6 +2863,20 @@
         "raw_retention": "pending independent verified release",
         "Core_build_provenance": "UNKNOWN: exact prebuilt executable hashes; no matching/fresh Core build attestation"
       }
+    },
+    "signed_scalar_domains": {
+      "issue": 412,
+      "runtime_freeze": "4fb35371d",
+      "boundary_freeze": "daa8bcbf7",
+      "status": "Implemented draft:42 focused methods,30 Core checks and20 CLI observations pass; full fixed-HEAD native receiver pending",
+      "guide": "surface/tests/numeric/signed/CONTRACT.md",
+      "unsigned_emission_controls": 8,
+      "baseline": "/tmp/vive-signed-baseline-412.json",
+      "first_failures": [
+        "/tmp/vive-signed-source-first-412.log:bad assertion mistook Core arrows/empty error lists for negative operands",
+        "/tmp/vive-signed-focused-412.log:N02 old no-function diagnostic nowS_ENTRY, original fixture preserved"
+      ],
+      "Core_boundary": "Existing uint64 word ABI; semantic signed results separately decoded; no Core lock change"
     }
   },
   "history": {

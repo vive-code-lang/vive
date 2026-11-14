@@ -1,5 +1,22 @@
 # Specification changes
 
+## Draft163, contract174 — bounded signed scalar domains
+
+S-NUMERIC-005 admits negative-bearing int64-range nominal intervals in pure
+scalar graphs. Checked unary negation/add/sub/order/conversion and helpers use
+existing Core unsigned words with explicit sign-overflow/interval guards; native
+C remains uint64_t. Nonnegative domains and eight unsigned emission controls
+remain byte-identical. S-TOOL-001 admits canonical negative large decimal inputs
+and CLI signed result decoding; raw Core observation stays physical words.
+Signed mul/divmod/bits/shifts and compound profiles remain refused. Original20
+histories precede implementation; separate boundary forecasts were authored while
+production began, before target refusal runs. Legacy declaration-only sources
+still refuse for missing functions, now S_ENTRY; originals are unchanged.
+Both specs review existing Core operations/ABI/trust with no source-lock refresh.
+Development42 focused methods/30 Core checks/20 CLI observations pass; full native
+qualification remains pending. Draft162 record gate has since passed at948344a7d;
+original/informed/reused cohorts remain distinct.
+
 ## Draft162, contract173 — callable plain-record word layouts
 
 S-RECORD-006 admits pure public plain-record/scalar callable boundaries with

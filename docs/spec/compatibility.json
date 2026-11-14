@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.162",
+  "edition": "0.1-draft.163",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 173,
+  "contract_revision": 174,
   "core_reviewed_commit": "48ee9ea173ce7321427f14081b182f074b37d02d",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -6084,11 +6084,24 @@
       "runtime_freeze": "71a1902a1",
       "boundary_freeze": "2c793a68c",
       "informed_freeze": "eae1fdc06; mixed-module correction013c964e1",
-      "status": "Source/both Core emitters8entries pass;120record-focusednormal/-O+3snapshot methods pass; initial two library/generated-header consumers pass; full Reference/native pending",
+      "status": "Fixed948344a7d fullpassed:17original34Reference/68pointer/68value;4informed8/16/16,misuse/reuse/mutation separate;226commands runner/supervisor0. Full1956Source0; verified raw retention separately.",
       "scope": "Pure Source public plain-record/scalar signatures with declaration-order depth-first word leaves; Bool/singletons one guarded word. Factored native_words/record_words mapping; scalar-only API/emission bytes preserved. Standalone JSON and record-bearing outcomes/providers/resources/host/views excluded.",
       "companion_review": "Existing Core word entry/value-root header/pointer checks; no Core source/ABI/grant/source-lock change. Bare pointer test headers are authored and forcechecked, not generated.",
       "migration": "Eligible record API fingerprints change: replace surface_only with native_words and record_words; refresh cached record APIs/use generated value-root headers.",
       "guide": "surface/tests/records/native/README.md"
+    },
+    "signed_scalar_domains": {
+      "rule": "S-NUMERIC-005 / S-TOOL-001",
+      "contract": "surface/tests/numeric/signed/CONTRACT.md",
+      "cases": "surface/tests/numeric/signed/CASES.json",
+      "refusals": "surface/tests/numeric/signed/NEGATIVES.json",
+      "adoption": "surface/tests/numeric/signed/ADOPTION.json",
+      "runtime_freeze": "4fb35371d",
+      "boundary_freeze": "daa8bcbf7",
+      "status": "42 focused methods,30 Core checks and20 CLI development observations pass; independent full native qualification pending",
+      "scope": "Pure scalar negative-bearing intervals within int64 mathematical bounds; unaryneg/add/sub/order/conversion/helpers over existing unsigned word transport. Existing nonnegative intervals remain unsigned through U64MAX.",
+      "companion_review": "Existing Core word operations, checked graph/frames, unsigned C ABI and raw observation JSON remain unchanged; no source-lock refresh or native theorem",
+      "limits": "No signed mul/divmod/bits/shifts or mixed count/resource/record/outcome/host/provider/view graphs; no new default or performance/whole-agent claim"
     }
   }
 }

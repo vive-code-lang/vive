@@ -98,7 +98,9 @@ class FullWordDomains(unittest.TestCase):
         for row in self.cases['refused']:
             with self.subTest(case=row['id']),self.assertRaises(Diagnostic) as caught:
                 Checked(row['source_text'])
-            self.assertEqual(caught.exception.code,row['proposed_code'])
+            # #412 admits the original N02 domain; the unchanged module still has no function.
+            expected = 'S_ENTRY' if row['id'] == 'N02-negative-domain' else row['proposed_code']
+            self.assertEqual(caught.exception.code, expected)
 
     def test_full_word_counts_and_raw_operation_literal_fences_are_separate(self):
         # #389 deliberately admits this old control in the normal count profile.

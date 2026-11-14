@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.162 / contract 173.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.163 / contract 174.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 The [captured-root ordering composition](../../surface/tests/host-ordering/captured/README.md) additionally replays those
@@ -293,6 +293,17 @@ carriers and confirms both integer-product runtime paths. S-TOOL-001 encodes lar
 Surface tool values as decimal strings before API hashing; raw Core observation
 JSON, C/Rust ABI, source and review lock remain unchanged. No new Core/native theorem
 or wider count/capacity/resource permission follows.
+
+Surface S-NUMERIC-005 uses the same word carrier for a bounded pure-scalar signed
+slice. Existing xor/and/add/sub/unsigned comparisons suffice for sign-biased
+ordering, checked overflow and cross-sign conversion guards; negative values
+travel modulo2^64. No Core instruction, C signed ABI, source lock or trust grant
+changes. Surface CLI decoding is separate from raw Core observation JSON. Signed
+multiply/divmod/bits/shifts and compound profiles remain excluded. The
+[twenty-case packet](../../surface/tests/numeric/signed/CONTRACT.md) precedes
+implementation; separate refusal forecasts and legacy diagnostic adoption stay
+explicit. Development Source/Core/CLI checks pass; full fixed-revision native
+qualification is pending and no native theorem is asserted.
 
 Surface S-NUMERIC-004 uses existing shl/shr after checking count<64, with
 independently typed count operands. Left shifts additionally check actual data

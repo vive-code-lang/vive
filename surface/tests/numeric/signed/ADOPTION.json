@@ -1,0 +1,21 @@
+{
+  "issue": 412,
+  "classification": "Informed historical diagnostic adoption after focused regression failure; original fixtures unchanged",
+  "rows": [
+    {
+      "source": "surface/tests/numeric/full-word/CASES.json",
+      "id": "N02-negative-domain",
+      "original_source": "module reject; domain N=-1..10;",
+      "original_code": "S_UNSUPPORTED",
+      "current_code": "S_ENTRY",
+      "reason": "Signed domain admitted; unchanged historical module still has no function"
+    },
+    {
+      "source": "surface/tests/component/test_scalar_pipeline.py",
+      "original_fragment": "domain Signed = -1..10;",
+      "original_code": "S_UNSUPPORTED",
+      "current_code": "S_ENTRY",
+      "reason": "Original declaration-only source has no function; positive signed fixture is independently frozen"
+    }
+  ]
+}

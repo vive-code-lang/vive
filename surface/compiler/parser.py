@@ -195,8 +195,9 @@ class Parser:
                 self.take(';')
                 if low > high:
                     fail('S_DOMAIN', 'domain lower bound exceeds upper bound', name)
-                if low < 0 or high > MAX_NUMERIC:
-                    fail('S_UNSUPPORTED', 'scalar-0 admits domains within 0..18446744073709551615', name)
+                if ((low < 0 and (low < -(1 << 63) or high > (1 << 63) - 1)) or
+                        (low >= 0 and high > MAX_NUMERIC)):
+                    fail('S_UNSUPPORTED', 'domain exceeds its signed or unsigned word carrier', name)
                 obj = (low, high)
                 target = domains
             elif self.accept('resource'):
@@ -477,8 +478,10 @@ class Parser:
         token = self.token
         if self.accept('!'):
             left = Node('not', token, children=[self.expression(max(PRECEDENCE.values()) + 1, depth + 1)])
-        elif token.text == '-':
-            fail('S_UNSUPPORTED', 'signed unary operations are outside scalar-0', token)
+        elif self.accept('-'):
+            operand = self.expression(max(PRECEDENCE.values()) + 1, depth + 1)
+            left = (Node('int', token, value=-operand.value) if operand.kind == 'int' and operand.value >= 0
+                    else Node('neg', token, children=[operand]))
         elif self.accept('('):
             left = self.expression(0, depth + 1); self.take(')')
         elif token.text in ('true', 'false'):

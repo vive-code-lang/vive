@@ -97,6 +97,10 @@ class Emitter:
 
     def guard(self, value, kind, token):
         low, high = (0, 1) if kind == 'Bool' else self.checked.domains[kind]
+        if low < 0:
+            from .signed_numeric import guard
+            guard(self, value, (low, high), token)
+            return
         if low:
             self.emit(f'le {low} {value} else {self.trap}', token)
         self.emit(f'le {value} {high} else {self.trap}', token)
@@ -213,7 +217,7 @@ class Emitter:
             self.emit(f'set {result} {values[0]}', token)
             return result
         if node.kind in ('int', 'bool', 'shift_count'):
-            return str(int(node.value))
+            return str(int(node.value) & MAX_WORD)
         if node.kind == 'name':
             return env[node.binding]
         result = self.slot()
@@ -228,11 +232,22 @@ class Emitter:
             source_bounds = self.checked.domains.get(node.children[0].type.root().name)
             target = node.type.root().name
             low, high = self.checked.domains[target]
+            if source_bounds is not None and (source_bounds[0] < 0) != (low < 0):
+                from .signed_numeric import MAX
+                self.emit(f'le {value} {MAX} else {self.trap}', token)
             # The operand has already run, including its entry/provider,
             # arithmetic and narrowing guards. Containment proves only this
             # final conversion; it must never bypass evaluation of the operand.
             if source_bounds is None or not (low <= source_bounds[0] and source_bounds[1] <= high):
                 self.guard(result, target, token)
+        elif node.kind == 'neg':
+            from .signed_numeric import SIGN
+            value = self.expression(node.children[0], env)
+            valid = self.label()
+            self.emit(f'eq {value} {SIGN} -> {self.trap} {valid}', token)
+            self.mark(valid)
+            self.emit(f'sub {result} 0 {value}', token)
+            self.guard(result, node.type.root().name, token)
         elif node.kind == 'not':
             value = self.expression(node.children[0], env)
             self.emit(f'xor {result} {value} 1', token)
@@ -249,7 +264,12 @@ class Emitter:
                 self.mark(done)
             else:
                 right = self.expression(node.children[1], env)
-                if op in ('<<', '>>'):
+                from .signed_numeric import signed, arithmetic, bias
+                signed_operands = signed(self.checked, node.children[0].type.root().name)
+                if signed_operands and op in ('+', '-'):
+                    arithmetic(self, op, result, left, right, token)
+                    self.guard(result, node.type.root().name, token)
+                elif op in ('<<', '>>'):
                     self.emit(f'le {right} 63 else {self.trap}', token)
                     if op == '<<':
                         threshold = self.slot()
@@ -296,6 +316,8 @@ class Emitter:
                 else:
                     yes, no, done = self.label(), self.label(), self.label()
                     inst = {'==': 'eq', '!=': 'eq', '<': 'lt', '<=': 'le', '>': 'lt', '>=': 'le'}[op]
+                    if signed_operands and op not in ('==', '!='):
+                        left, right = bias(self, left, token), bias(self, right, token)
                     if op in ('>', '>='):
                         left, right = right, left
                     self.emit(f'{inst} {left} {right} -> {yes} {no}', token)
@@ -947,9 +969,13 @@ class Emitter:
             if kind.text == 'Bool':
                 if type(arg) is not bool:
                     fail('S_INPUT', 'Bool input requires JSON true or false', fn.token)
-            elif type(arg) is not int or not 0 <= arg <= MAX_WORD:
-                fail('S_INPUT', 'input is outside unsigned word transport', fn.token)
-            values.append(str(int(arg)))
+            else:
+                from .signed_numeric import MIN, MAX
+                signed_input = self.checked.domains[kind.text][0] < 0
+                low, high = (MIN, MAX) if signed_input else (0, MAX_WORD)
+                if type(arg) is not int or not low <= arg <= high:
+                    fail('S_INPUT', 'input is outside its numeric word carrier', fn.token)
+            values.append(str(int(arg) & MAX_WORD))
         self.function(fn, values, self.result)
         for slot in self.slots:
             if slot != self.result:

@@ -453,6 +453,8 @@ class Checked:
             if node.kind == 'binary' and node.value in ('+', '-', '*', '/', '%', '&', '|', '^', '<<', '>>', '<', '<=', '>', '>='):
                 if node.children[0].type.root().name == 'Bool':
                     fail('S_TYPE', 'numeric operation on Bool', node.token)
+        from .signed_numeric import validate as validate_signed
+        validate_signed(self)
         from .count_iteration import validate as validate_counts
         validate_counts(self)
         for node in reversed(self.nodes):
@@ -634,6 +636,9 @@ class Checked:
             if kind.err != self.current.result.err:
                 fail('S_TYPE', 'propagated error contracts must match exactly', node.token)
             unify(node.type, self.named_type(kind.ok, node.token), node.token)
+        elif node.kind == 'neg':
+            self.expression(node.children[0], scopes, depth + 1)
+            unify(node.type, node.children[0].type, node.token)
         elif node.kind == 'not':
             self.expression(node.children[0], scopes, depth + 1)
             unify(node.children[0].type, Type('Bool'), node.token)
@@ -991,6 +996,9 @@ class Checked:
     def constant_value(self, node):
         if node.kind in ('int', 'bool'):
             node.constant = node.value
+        elif node.kind == 'neg' and node.children[0].constant is not None:
+            node.constant = -node.children[0].constant
+            self.check_constant_range(node)
         elif node.kind == 'not' and node.children[0].constant is not None:
             node.constant = not node.children[0].constant
         elif node.kind == 'convert':

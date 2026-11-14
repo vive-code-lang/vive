@@ -21,7 +21,7 @@ class SourceContracts(unittest.TestCase):
             ('pub f(n:N)->N { break; }', 'S_CONTROL'),
             ('pub f(n:N)->N { if n == 0 { return n; } }', 'S_RETURN'),
             ('domain Other = 0..10; pub f(n:N)->Other { return n; }', 'S_TYPE'),
-            ('domain Signed = -1..10;', 'S_UNSUPPORTED'),
+            ('domain Signed = -1..10;', 'S_ENTRY'),
             ('domain Bad = 10..0;', 'S_DOMAIN'),
             ('import std.files;', 'S_UNSUPPORTED'),
             ('pub f(n:N)->N { if n == 0 { x := n; } return x; }', 'S_NAME'),

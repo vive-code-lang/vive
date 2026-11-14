@@ -24,10 +24,11 @@ def decode_inputs(values, token):
             result.append(value)
             continue
         if (isinstance(value, str) and len(value) <= 20 and
-                re.fullmatch(r'[1-9][0-9]*', value)):
+                re.fullmatch(r'-?[1-9][0-9]*', value)):
             number = int(value)
-            if SAFE_INTEGER < number <= MAX_INTEGER:
+            if (SAFE_INTEGER < number <= MAX_INTEGER or
+                    -(1 << 63) <= number < -SAFE_INTEGER):
                 result.append(number)
                 continue
-        fail('S_INPUT', 'JSON inputs require safe integer numbers, Bool, or canonical large unsigned decimal strings', token)
+        fail('S_INPUT', 'JSON inputs require safe integer numbers, Bool, or canonical large decimal strings', token)
     return result

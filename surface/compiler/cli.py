@@ -112,7 +112,8 @@ def main(argv=None):
                 print(generated, end='')
             return 0
         from .native_driver import execute
-        return execute(args, generated, checked.functions[args.entry].result)
+        result_type = checked.functions[args.entry].result
+        return execute(args, generated, result_type, checked.domains.get(result_type))
     except (Diagnostic, CoreSourceRejected) as error:
         print(json.dumps(encode({'status': 'rejected', 'diagnostic': error.record()})), file=sys.stderr)
         return 2

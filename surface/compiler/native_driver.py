@@ -28,7 +28,7 @@ def command(args, *, timeout=60):
     return result.stdout
 
 
-def observe(text, result_type):
+def observe(text, result_type, result_bounds=None):
     data = json.loads(text)
     if data.get('status') == 'err':
         return {'status': 'trap'}
@@ -39,10 +39,13 @@ def observe(text, result_type):
         raise RuntimeError('unexpected Core result shape')
     if result_type == 'Bool' and values[0] not in (0, 1):
         raise RuntimeError('invalid Bool result from Core')
-    return encode({'status': 'ok', 'value': bool(values[0]) if result_type == 'Bool' else values[0]})
+    value = values[0]
+    if result_bounds is not None and result_bounds[0] < 0 and value >= 1 << 63:
+        value -= 1 << 64
+    return encode({'status': 'ok', 'value': bool(value) if result_type == 'Bool' else value})
 
 
-def execute(args, generated, result_type):
+def execute(args, generated, result_type, result_bounds=None):
     if args.command == 'build' and not args.output:
         raise ValueError('build requires --output')
     size_flags = []
@@ -58,7 +61,7 @@ def execute(args, generated, result_type):
         core = directory / 'program.vive'; core.write_text(generated)
         command([tool('vive'), 'check-exe', core])
         if args.command == 'run':
-            result = observe(command([tool('vive'), 'run', core, '--observe']), result_type)
+            result = observe(command([tool('vive'), 'run', core, '--observe']), result_type, result_bounds)
             print(json.dumps(result)); return 0 if result['status'] == 'ok' else 1
         c = directory / 'program.c'; c.write_text(command([tool('nativeC'), '--observe', core]))
         cc = os.environ.get('CC') or shutil.which('cc') or shutil.which('clang')

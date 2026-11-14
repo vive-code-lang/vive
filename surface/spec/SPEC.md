@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.162 / contract 173.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.163 / contract 174.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 The [captured-root ordering composition](../tests/host-ordering/captured/README.md) additionally replays those
@@ -47,7 +47,7 @@ The language reference describes observable behavior and accepted contracts. Opt
 
 ## Implemented scalar development profile
 
-**scalar-0** uses `./surface/vive` from the repository root. It supports declared modules, bounded value imports in S-MODULE-001/S-MODULE-002 and private resource modules in S-MODULE-003, static forwarding in S-MODULE-004 and opaque resource interfaces in S-MODULE-005, nonnegative nominal integer domains within `0..18446744073709551615`, `Bool`, explicit public contracts, monomorphic private-parameter inference, domain-directed local inference, lexical bindings/shadowing, assignment, `if`/`else`, `while`, checked serial count iteration under S-ITER-001, `break`/`continue`, returns, acyclic calls, explicit domain conversion, `+`, `-`, `*`, `/`, `%`, numeric `&`, `|`, `^`, checked `<<`/`>>`, comparisons and short-circuit boolean operations. Checked arithmetic preserves intermediate failures. Possible physical carry and nonzero high products trap before the declared result guard; proven narrow operand bounds omit only these additional checks. Numeric operation literals beyond the admitted unsigned transport are unsupported. S-NUMERIC-001 and S-TOOL-001 define the implemented range and exact public tool JSON.
+**scalar-0** uses `./surface/vive` from the repository root. It supports declared modules, bounded value imports in S-MODULE-001/S-MODULE-002 and private resource modules in S-MODULE-003, static forwarding in S-MODULE-004 and opaque resource interfaces in S-MODULE-005, nonnegative nominal integer domains within `0..18446744073709551615`, `Bool`, explicit public contracts, monomorphic private-parameter inference, domain-directed local inference, lexical bindings/shadowing, assignment, `if`/`else`, `while`, checked serial count iteration under S-ITER-001, `break`/`continue`, returns, acyclic calls, explicit domain conversion, `+`, `-`, `*`, `/`, `%`, numeric `&`, `|`, `^`, checked `<<`/`>>`, comparisons and short-circuit boolean operations. Checked arithmetic preserves intermediate failures. Possible physical carry and nonzero high products trap before the declared result guard; proven narrow operand bounds omit only these additional checks. Numeric operation literals beyond the admitted unsigned transport are unsupported. S-NUMERIC-005 separately admits a bounded pure-scalar signed slice. S-NUMERIC-001 and S-TOOL-001 define the unsigned range and exact public tool JSON.
 
 Calls use bounded inlining by default; recursion is unsupported. A standalone generated Core `main` binds the supplied inputs, checks domain contracts and uses Core's public executable admission. A private terminal `err` path transports a scalar trap; Surface has no recovery handler for it. The native development executable reports Core observation JSON, including `status: err` for a trap, and exits zero after a completed observation. The Surface `run` command maps this to `status: trap` and exit 1. Host transport errors, tool failures and timeouts are distinct from language traps.
 
@@ -283,6 +283,53 @@ its zero-based u32 ceiling; a wider named count domain is not admitted there.
 Existing capture/resource trap continuations retain their specific cleanup rules;
 no general cleanup or native refinement theorem is added.
 
+<a id="s-numeric-005"></a>
+**S-NUMERIC-005 - Bounded signed scalar values.** A negative-bearing domain
+(`lo < 0`) MAY use inclusive bounds within -9223372036854775808..9223372036854775807.
+Nonnegative domains retain S-NUMERIC-001's unsigned interpretation through
+18446744073709551615. Domains remain nominal; neither declaration selects an
+implicit numeric default. Mixed negative-to-unsigned-maximum intervals are refused.
+
+```vive
+pub domain Balance = -1000..1000;
+pub adjust(value:Balance, delta:Balance)->Balance { return value + delta; }
+```
+
+This bounded connector admits pure scalar Source procedures, Bool, acyclic calls,
+ordinary control flow, unary negation, checked addition/subtraction, comparison
+and explicit conversion. Every operation checks its mathematical intermediate
+against its resolved domain; later cancellation never rescues an earlier failure.
+Signed carrier overflow traps before domain checking. The literal
+`-9223372036854775808` is valid; dynamic negation of that value traps. Contextual
+operation literals may lie outside their nominal interval but MUST fit the signed
+carrier when their resolved domain is negative-bearing; an out-of-carrier signed
+literal rejects S_CONSTANT. U64_MAX MUST NOT silently become mathematical -1.
+
+Core/native transport remains unsigned 64-bit words. Encode mathematical negative
+values modulo2^64 and interpret the high bit only for negative-bearing domains.
+The declared domain endpoints determine interpretation; native C parameters stay
+uint64_t, with existing status/result publication contracts. Signed ordering uses
+sign-bit-biased unsigned comparison. Addition/subtraction MUST check sign overflow
+before publication. Conversions evaluate the source first, reject negative-to-
+unsigned and unsigned-at-least2^63-to-signed conversion, then check the target
+interval. Representation equality alone never authorizes reinterpretation.
+
+If any negative-bearing domain is declared, the initial whole graph MUST remain
+pure scalar: records, outcomes, resources, providers/prototypes, host/view inputs
+and count iteration refuse S_UNSUPPORTED, even for unused signed declarations.
+Signed multiplication/division/remainder, bitwise and shift operations likewise
+remain unsupported. Unsigned-only graphs keep their existing capabilities and
+emitted bytes; the presence of a signed domain does not reinterpret an unsigned
+function's values. These exclusions are admission limits, not permanent language
+choices or a native correctness theorem.
+
+[Twenty independent histories](../tests/numeric/signed/CASES.json) were frozen
+before implementation. [Separate refusal forecasts](../tests/numeric/signed/NEGATIVES.json)
+were authored independently while implementation began, before target refusal
+execution; [historical diagnostic adoption](../tests/numeric/signed/ADOPTION.json)
+retains original no-function fixtures. Source,30 Core checks and20 CLI development
+observations pass; full fixed-revision Reference/native qualification remains pending.
+
 <a id="s-tool-001"></a>
 **S-TOOL-001 - Exact integer data in public Surface tool JSON.** Encode JSON
 integer data within -(2^53-1)..(2^53-1) as numbers. Encode integers outside that
@@ -294,9 +341,11 @@ metadata, Surface CLI run results and existing source-map data. Previously safe
 APIs/fingerprints remain byte-identical. Semantic checker values and native ABI
 stay exact integer words; this is a tool wire rule, not Source text coercion.
 
-CLI --inputs retains safe integer-number/Bool behavior. Large unsigned input
-values MUST be canonical decimal strings, outside the safe interval and no greater
-than the word ceiling. Bare unsafe JSON numbers, small numeric strings, floats,
+CLI --inputs retains safe integer-number/Bool behavior. Large input values MUST
+be canonical decimal strings, outside the safe interval. Positive values are at
+most the unsigned word ceiling; negative values are at least -2^63. The declared
+entry domain then selects signed or unsigned carrier admission. S-NUMERIC-005
+CLI run results decode signed mathematical values; raw native words stay unsigned. Bare unsafe JSON numbers, small numeric strings, floats,
 noncanonical strings and over-word values refuse S_INPUT/exit2. Decode before
 nominal input checks. The internal semantic Emitter may accept exact Python
 integers directly; it does not gain general string coercion.
