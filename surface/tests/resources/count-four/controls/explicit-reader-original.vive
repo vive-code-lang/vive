@@ -1,0 +1,8 @@
+module mixed_reader_targets;
+domain Count=0..4;
+domain Code=0..63;
+domain Done=0..0;
+resource Reader using finalize;
+open_reader() -> Result[Reader,Code] = open_reader;
+finalize(take reader:Reader) -> Result[Done,Done] = close_reader;
+pub run(limit:Count) -> Count { for i in 0..limit {} return 0; }

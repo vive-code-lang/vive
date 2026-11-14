@@ -1,0 +1,54 @@
+{
+  "format": "prospective-count-four-owner-boundaries-1",
+  "reviewed_revision": "3bb5b899005f4725195e1c880a08ac36befc3195",
+  "grant": "Only a standalone implicit ordinary one-family counted graph may reach4 live owners; all other already-admitted count profiles retain their existing cap1.",
+  "explicit_control": {
+    "source": "controls/explicit-reader-original.vive",
+    "status": "reuse-exact-existing-declaration-control-only-unrun-here",
+    "origin_path": "surface/tests/collections/counted/cases.json",
+    "origin_control": {
+      "id": "C01-fully-explicit-mixed-neighbor-control",
+      "source_from": "R06-mixed-owner-prototypes",
+      "replace_once": [
+        "open_reader() -> Result[Reader,Code];",
+        "open_reader() -> Result[Reader,Code] = open_reader;"
+      ],
+      "expected_status": "checked",
+      "cause": "All owner prototypes now explicitly select matching actual nongeneric Reader procedures; no vector names or physical word-width assumption."
+    },
+    "origin_seed": {
+      "id": "R06-mixed-owner-prototypes",
+      "provider": "surface/tests/resources/count-iteration/representations/providers/reader.vive",
+      "full_source": "module mixed_reader_targets;\ndomain Count=0..4;\ndomain Code=0..63;\ndomain Done=0..0;\nresource Reader using finalize;\nopen_reader() -> Result[Reader,Code];\nfinalize(take reader:Reader) -> Result[Done,Done] = close_reader;\npub run(limit:Count) -> Count { for i in 0..limit {} return 0; }\n",
+      "expected_code": "S_LIBRARY",
+      "cause": "Actual nongeneric open_reader exists and is valid in the ordinary implicit family; mixing it with an explicit Reader terminal remains excluded. This avoids a missing vector procedure/type-argument confound. Preserve the old direct while refusal separately."
+    },
+    "provider": "surface/tests/resources/count-iteration/representations/providers/reader.vive",
+    "expected": "admit existing fully-explicit unused Reader declaration/control; no owner is acquired",
+    "negative": "negative/explicit-instance-two-owners.vive is new, not a historical actor"
+  },
+  "opaque_imported_refusal": {
+    "origin_path": "surface/tests/collections/counted/sequential/CASES.json",
+    "case": {
+      "id": "N02-second-acquisition-before-first-release",
+      "positive": "P01-sequential-public-count-helpers",
+      "file": "source.vive",
+      "replace_once": [
+        [
+          "            closed := a.release(left);",
+          "            match b.acquire(b.Count(capacity)) {\n                Err(_) => {}\n                Ok(extra) => { settled := b.release(extra); }\n            }\n            closed := a.release(left);"
+        ]
+      ],
+      "expected": {
+        "code": "S_RESOURCE",
+        "reason": "second acquisition occurs while left is still live, even though extra would be promptly released; remains outside selected profile"
+      }
+    },
+    "source_package": "surface/tests/collections/counted/sequential/{source.vive,alpha.vive,beta.vive}",
+    "provider": "core/std/owned_vector.vive",
+    "expected": "retain original S_RESOURCE and cap1; do not broaden opaque imported counted helpers",
+    "scope": "Reused source recipe, actual unchanged providers; no new numerical/runtime history or rerun"
+  },
+  "shim": "A test-only wrapper can forward vive_stack408_run4(limit,mode,tag,payload) to the new count worker; entry4 uses unchanged stack-four native observer/model and real files. Unused run3 stub must not be presented as executed evidence.",
+  "unchanged": "No provider ABI, Source helper/provider multiowner call, loop acquisition, failure-scope/loop, runtime or concurrency grant."
+}

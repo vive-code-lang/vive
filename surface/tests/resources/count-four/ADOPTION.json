@@ -1,0 +1,47 @@
+{
+  "format": "prospective-count-four-owner-adoption-1",
+  "status": "freeze-before-any-future-count-cap-change",
+  "original_revision": "188b50db0",
+  "original_path": "surface/tests/resources/stack-four/negative/count-two-owners.vive",
+  "original_source": "module cursor_merge;\ndomain Byte = 0..63;\ndomain Code = 0..63;\ndomain Done = 0..0;\ndomain Flow = 0..3;\ndomain Small = 0..3;\nresource Lease using finish;\nopen_a() -> Result[Lease,Code];\nopen_b() -> Result[Lease,Code];\nopen_c() -> Result[Lease,Code];\nopen_d() -> Result[Lease,Code];\nread(edit owner:Lease) -> Result[Byte,Code];\nfinish(take owner:Lease) -> Result[Done,Code];\n\ndomain Count = 0..2;\n\npub probe(n:Count) -> Result[Byte,Code] {\n  for i in 0..n { observed:Byte := Byte(i); }\n  match open_a() {\n    Err(e) => { return Err(e); }\n    Ok(a) => {\n      match open_b() {\n        Err(e) => { closed_a := finish(a); return Err(e); }\n        Ok(b) => {\n          closed_b := finish(b);\n          closed_a := finish(a);\n          return Ok(0);\n        }\n      }\n    }\n  }\n}\n",
+  "copied_source": "adopted-count-two.vive",
+  "old_expected": "S_RESOURCE: at most1 simultaneous Source owners",
+  "future_expected": "admit Source only after independently reviewed counted cap4 grant",
+  "reason": "This existing actor acquires two owners outside its actual count loop and consumes B/A explicitly. Its intended profile-only refusal was cap1, not an unsafe loop edge.",
+  "preserve": "Do not edit the original408 negative, NEIGHBORS.json, old count corpora or their historical rejection evidence. Record this one deliberate adoption in the future packet.",
+  "runtime": "Source admission actor only; no new numerical runtime history derived from it.",
+  "additional_historical_adoptions": [
+    {
+      "original_revision": "3bb5b899005f4725195e1c880a08ac36befc3195",
+      "original_path": "surface/tests/resources/count-iteration/rejections/cases.json",
+      "original_case": {
+        "id": "two-simultaneous-owners-one-family",
+        "classification": "unsupported-profile",
+        "files": {
+          "source.vive": "module count_resource_rejection;\ndomain Count = 0..3;\ndomain Mode = 0..5;\ndomain Byte = 0..63;\ndomain Small = 0..3;\ndomain Total = 0..255;\ndomain Code = 0..63;\ndomain Done = 0..0;\nresource Reader using close_reader;\nsum Report { Ok(Total), Read(Code), Cleanup(Code), Both(Code,Code), Open(Code) }\nopen_reader() -> Result[Reader,Code];\nread_reader(edit reader:Reader) -> Result[Byte,Code];\nclose_reader(take reader:Reader) -> Result[Done,Code];\n\njoin(work:Result[Total,Code], final:Result[Done,Code]) -> Report {\n  match final {\n    Ok(_) => { match work { Ok(v) => { return Ok(v); } Err(e) => { return Read(e); } } }\n    Err(c) => { match work { Ok(_) => { return Cleanup(c); } Err(e) => { return Both(e,c); } } }\n  }\n}\npub run(limit:Count,mode:Mode,value:Byte)->Report {\n match open_reader() {\n  Err(e)=>{return Open(e);}\n  Ok(h)=>{\n   match open_reader() {\n    Err(e)=>{return join(Err(e),close_reader(h));}\n    Ok(other)=>{\n     for i in 0..limit {}\n     final_other:=close_reader(other);\n     return join(Ok(0),close_reader(h));\n    }\n   }\n  }\n }\n}\n"
+        },
+        "provider": {
+          "path": "surface/tests/resources/loops/provider.vive",
+          "revision": "06aa8304156b8ad72d89c4e811441ad3e972fe1d",
+          "declaring_foreign_grant": "the exact materialized provider module, never the Surface client"
+        },
+        "old_scalar_only_expectation": {
+          "status": "rejected",
+          "code": "S_RESOURCE",
+          "basis": "Intended whole-graph scalar-only preflight at reviewed Core0e/Source9c; unrun here."
+        },
+        "intended_R1": {
+          "status": "rejected",
+          "code": "S_RESOURCE"
+        },
+        "reason": "The initial R1 live-owner budget is one, even for two acquisitions of the same ordinary resource nominal outside all loops."
+      },
+      "copied_source": "adopted-r1-count-two.vive",
+      "old_expected": "S_RESOURCE: original ordinary one-family R1 live-owner cap1",
+      "future_expected": "admit Source only under the reviewed standalone implicit cap4 grant",
+      "reason": "Two ordinary implicit same-family owners acquired before for, explicit LIFO settlement, no acquisition in active loop; stated historical exclusion is cardinality only.",
+      "preserve": "Keep original R1 source, intended_R1 metadata and old receipts unchanged; report new acceptance as deliberate adoption.",
+      "runtime_limit": "Source admission actor only. Reusing an existing one-file provider for two opens is not a new physical runtime qualification."
+    }
+  ]
+}

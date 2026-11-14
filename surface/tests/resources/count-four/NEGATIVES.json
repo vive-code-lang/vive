@@ -1,0 +1,64 @@
+{
+  "format": "prospective-count-four-owner-refusals-1",
+  "status": "scratch-source-only-no-target-execution",
+  "cases": [
+    {
+      "id": "fifth-counted-owner",
+      "source": "negative/fifth-counted-owner.vive",
+      "expected_diagnostic": "S_RESOURCE",
+      "reason": "An actual count statement selects the counted profile; fifth pre-loop acquisition exceeds proposed cap4. The Source settles all five on success; never execute this admission actor against a duplicate-open physical provider.",
+      "provider": "surface/tests/resources/stack-four/library.vive",
+      "status": "prospective-source-only-no-check"
+    },
+    {
+      "id": "acquire-in-active-loop",
+      "source": "negative/acquire-in-active-loop.vive",
+      "expected_diagnostic": "S_RESOURCE",
+      "reason": "Acquisition remains excluded inside an active loop even if its new inner owner would be settled before the continuing edge. Constant-zero actual limits confer no static exemption.",
+      "provider": "surface/tests/resources/stack-four/library.vive",
+      "status": "prospective-source-only-no-check"
+    },
+    {
+      "id": "consume-before-continue",
+      "source": "negative/consume-before-continue.vive",
+      "expected_diagnostic": "S_RESOURCE",
+      "reason": "This continuing loop edge must retain exactly its entry owner tuple; consuming a before this edge cannot be reconciled with the zero-trip path. The existing terminal consume-and-return exception is separate and preserved.",
+      "provider": "surface/tests/resources/stack-four/library.vive",
+      "status": "prospective-source-only-no-check"
+    },
+    {
+      "id": "consume-before-break",
+      "source": "negative/consume-before-break.vive",
+      "expected_diagnostic": "S_RESOURCE",
+      "reason": "This continuing loop edge must retain exactly its entry owner tuple; consuming a before this edge cannot be reconciled with the zero-trip path. The existing terminal consume-and-return exception is separate and preserved.",
+      "provider": "surface/tests/resources/stack-four/library.vive",
+      "status": "prospective-source-only-no-check"
+    },
+    {
+      "id": "consume-before-backedge",
+      "source": "negative/consume-before-backedge.vive",
+      "expected_diagnostic": "S_RESOURCE",
+      "reason": "This continuing loop edge must retain exactly its entry owner tuple; consuming a before this edge cannot be reconciled with the zero-trip path. The existing terminal consume-and-return exception is separate and preserved.",
+      "provider": "surface/tests/resources/stack-four/library.vive",
+      "status": "prospective-source-only-no-check"
+    },
+    {
+      "id": "outer-first-inside-count",
+      "source": "negative/outer-first-inside-count.vive",
+      "expected_diagnostic": "S_RESOURCE",
+      "reason": "After future count cap4 admission, LIFO still refuses outer A consumption while inner B is live; the later loop edge does not excuse wrong order.",
+      "provider": "surface/tests/resources/stack-four/library.vive",
+      "status": "prospective-source-only-no-check"
+    },
+    {
+      "id": "explicit-instance-two-owners",
+      "source": "negative/explicit-instance-two-owners.vive",
+      "expected_diagnostic": "S_RESOURCE",
+      "message_contains": "at most 1 simultaneous",
+      "reason": "The proposed4-owner grant applies only to standalone implicit families. Both owner prototypes here are real fully-explicit Reader selections and remain in the cap1 profile.",
+      "provider": "surface/tests/resources/count-iteration/representations/providers/reader.vive",
+      "status": "new-source-neighbor-unchecked",
+      "basis": "Existing R3 fully-explicit C01 control, original actual Reader provider; newly authored two-owner body, never run with its one-file observer."
+    }
+  ]
+}

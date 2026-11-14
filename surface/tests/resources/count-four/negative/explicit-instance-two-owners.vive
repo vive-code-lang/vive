@@ -1,0 +1,24 @@
+module mixed_reader_targets;
+domain Count=0..4;
+domain Code=0..63;
+domain Done=0..0;
+resource Reader using finalize;
+open_reader() -> Result[Reader,Code] = open_reader;
+finalize(take reader:Reader) -> Result[Done,Done] = close_reader;
+
+pub probe(limit:Count) -> Result[Count,Code] {
+  match open_reader() {
+    Err(e) => { return Err(e); }
+    Ok(a) => {
+      match open_reader() {
+        Err(e) => { closed_a := finalize(a); return Err(e); }
+        Ok(b) => {
+          for i in 0..limit {}
+          closed_b := finalize(b);
+          closed_a := finalize(a);
+          return Ok(0);
+        }
+      }
+    }
+  }
+}
