@@ -6,23 +6,26 @@ Continue autonomously on `main`; no owner pause. Read root/Surface `AGENTS.md`,
 Conventional Commits and independent full-flow checks. See
 [checkpoint history](history/README.md) for retired chronology and exact Git pins.
 
-## Active work: checked signed divmod (#415)
+## Active work: signed bitwise scalar operations (#416)
 
-Implementation `95fc70c4c`, receiver `7b0d53801`, original15-history/two-refusal
-freeze `ab7d7205a` precedes admission.43 focused methods normal/-O,12 actual Core
-checks and15 CLI development observations pass.8 unsigned emission controls stay
-exact. D166/C177 specs generate/check with unchanged Core source lock.
+Implementation `9729ae1b2`, receiver `865f1e8ce`, original10-history/two-carrier-
+refusal freeze `b6e5fade5` precedes admission.47focused methods normal/-O,14 actual
+Core checks and10 CLI observations pass;8 unsigned emission identities exact.
+D167/C178 specs generate/check, unchanged Core source/ABI/review lock.
 
-Signed quotient truncates0; remainder follows dividend. Guard only selected
-Source result:MIN/-1quotient traps,MIN%-1=0 valid. Sign-derived unsignedmagnitudes
-feedexistingCoredivmod; copyselected thenclearboth temporaryq/rbeforeanySourceguard
-preserves errorvacancy. Oldrootnumericcontrol/Corestdwrappedquotient remain separate.
-No bits/shifts,compound-profile,CoreABI/default or native theorem grant.
+Signed &,|,^ use existing word ops/constants and signed nominal guards. Full
+signed-carrier values preserve infinite sign-extension semantics; literal-1 masks
+valid, U64_MAX never becomes-1. Numeric operands remain eager despite ORidentity;
+fallible RHS musttrap. No~signedshift/compound-profile/default/native theorem grant.
+Next publish thenfixedHEADgate:10CLI/20Reference/40pointer/40value; two carrier
+refusals and admitted AND-to-OR fault separate. All delegates finished; Root owns
+integration. No active guard or unrelated broad build.
 
-Next publish then fixed-HEAD receiver:15CLI/30Reference/60pointer/60value, two
-staticconstantzero refusals and unchangedAPIremainder-signfault. No unrelated
-broad audit rebuild after1962baseline and focused followups. Root integrates;
-all delegates finished, no active guard or pending tracked Source edits.
+#415 qualified at7c13df9ed:15originalCLI15/Ref30/ptr60/value60, two staticzero
+refusals and signfault separate;116expectedstatusesrunner/supervisor0,161imports
+unchanged. [Verified100-member retention](../docs/research/results/signed-divmod-linux.json).
+MIN/-1qtrap andMIN%-1r0 onlyselectedSourceguard; oldroot/Corestd remain separate.
+9ownELF180224allocated retired. No generalnative/resource/performance/tokenclaim.
 
 #414 passes at3255c1246:6originalRef12/groupnative24+single1reuse,4Sourceinline
 refusals,wrongargumentfault,actualCC6all0;82expected statusesrunner/supervisor0.
@@ -79,7 +82,7 @@ application/deployment parity. Preserve SSH among all resource profiles.
 - Core tools are `core/.lake/build/bin/{vive,nativeC,declarations}`; pinned Lake:
   `.local/spec-tools/lean-4.19.0-linux/bin/lake`. The independent proof project uses
   Lean4.35. Core is mainly Jeff's responsibility; small integration fixes are allowed.
-- D166/C177 paired specs reflect checked signed divmod; inspect current check receipts. Historical interface review lock
+- D167/C178 paired specs reflect signed bitwise admission; inspect current check receipts. Historical interface review lock
   `48ee9ea17` /807 paths remains; tool receipts are separate. Generate both HTML
   editions through `scripts/specs.py`, never by editing generated HTML.
 - Atlas currently serves D163 at **http://localhost:8791**. Port8787 belongs to another project:

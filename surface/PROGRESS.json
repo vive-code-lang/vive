@@ -3078,7 +3078,7 @@
     "signed_divmod": {
       "issue": 415,
       "freeze": "ab7d7205a",
-      "status": "Full signeddivmod gate passed; verified raw retention pending",
+      "status": "Qualified and100-member retained with verifiedrestore/savedinspection",
       "guide": "surface/tests/numeric/signed/divmod/CONTRACT.md",
       "baseline": "/tmp/vive-signed-divmod-baseline-415.json:S_UNSUPPORTED",
       "unsigned_controls": 8,
@@ -3116,8 +3116,9 @@
         "retired_ELF": 9,
         "unchanged_project_imports": 161,
         "Core_build_provenance": "UNKNOWN: exact prebuilt executable hashes; no matching/fresh Core build attestation",
-        "retention": "pending independent verified release"
-      }
+        "retention": "docs/research/results/signed-divmod-linux.json"
+      },
+      "retention_revision": "8535272bd"
     },
     "signed_bits": {
       "status": "Admitted draft:47focusednormal/-O,14Core,10CLI pass; fullgatepending",
@@ -3127,7 +3128,10 @@
       "guide": "surface/tests/numeric/signed/bits/CONTRACT.md",
       "baseline": "/tmp/vive-signed-bits-baseline-416.json:S_UNSUPPORTED",
       "unsigned_emission_controls": 8,
-      "companion": "D167/C178; unchangedCoreABI/source/reviewlock"
+      "companion": "D167/C178; unchangedCoreABI/source/reviewlock",
+      "implementation_revision": "9729ae1b2",
+      "receiver_revision": "865f1e8ce",
+      "next": "Publishclean thenfixedHEAD10CLI20Reference40pointer40value+2Source+ANDtoORfault"
     }
   },
   "history": {

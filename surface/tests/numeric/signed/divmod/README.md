@@ -15,7 +15,8 @@ both emitters/O0/O2. Two staticzero refusals and an admitted wrong-remainder-sig
 fault remain separate; exact API/oracle unchanged.116 expected command statuses,
 runner/supervisor0. All161 compiled project imports unchanged; prebuilt Core
 build provenance unknown. Nine owned ELF outputs retired180,224 allocated bytes.
-Verified raw retention pending; no native theorem, performance/deployment/token gain.
+[Verified100-member retention](../../../../../docs/research/results/signed-divmod-linux.json)
+passes download/restore/savedinspection; no native theorem or deployment/token gain.
 
 Unsigned emission controls remain exact. Root numeric-control old minimum
 receipts and Corestd wrapped quotient remain their own contracts. Signed bits,

@@ -32,20 +32,22 @@ First harness path collision failure at4e67 remains separate. Verified281-member
 retention462ab4f53 preserves both attempts. Libraries match shared15408O2/15648Os;
 recorded auto bundle files add789 metadata bytes, no binary/perf/whole-agent win.
 
-Current#415 signed division/remainder implementation `95fc70c4c`, receiver
-`7b0d53801`, independent15-history/two-static-refusal freeze `ab7d7205a`.
-Trunc0 quotient/dividend-signed remainder; only selectedresult guarded:MIN/-1
-quotient traps,MIN%-1=0 valid. Existing Coredivmod magnitudes; clearbothq/rbefore
-Sourceguards.43focusednormal/-O,12Core,15CLI development observations pass;
-8unsigned emission controls exact. D166/C177 generated specs check, Corelock same.
+#415 passes at `7c13df9ed`:15 original CLI/30 Reference/60 pointer/60 value
+observations, two staticzero and unchanged-oracle signfault separate;116expected
+statusesrunner/supervisor0,161imports unchanged. Verified100-member retention
+8535272bd; MIN/-1quotienttrap and MIN%-1zero remain distinct from historical controls.
 
-Next publish then run prepared fixed-HEAD receiver:15CLI/30Reference/60pointer
-/60value, two constant-zero refusals and unchanged-oracle remainder-sign fault.
-No Core/source ABI/default or compound-profile grant; bits/shifts remain open.
-Root owns integration; all delegates done, no pending source edits. No active guard.
+Current#416 signed &,|,^ admission `9729ae1b2`, receiver `865f1e8ce`, original
+10-history/two-carrier-refusal freeze `b6e5fade5`. Existing lowering/constants and
+signed nominal guards unchanged; preserve eager RHS failure even -1 OR.47focused
+normal/-O,14Core and10CLI pass;8unsigned emission controls exact. D167/C178 paired
+specs generate/check with unchanged Core lock. No~shifts/compound-profile/default.
+Next publish thenfixedHEADgate:10CLI/20Reference/40pointer/40value, two Source
+carrier refusals and admitted AND-to-OR fault. No active guard; delegates done,
+Root integrates. Avoid unrelated broad audit rebuilds after targeted followups.
 
 #411 records are qualified and299-member retained;#410/#409/#408 separately
 qualified/retained. Follow owning guides, not superseded next steps.
-Local atlas8791 serves D163 (repo D166);8787 belongs to another project.
+Local atlas8791 serves D163 (repo D167);8787 belongs to another project.
 No owned Rust outputs; preserve shared active Core `.lake`. Private credentials
 and configuration stay under `.local/`, never published.
