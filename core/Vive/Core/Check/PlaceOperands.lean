@@ -188,7 +188,8 @@ def lower (plan : Plan) (scope : ProcedureScope) (d : Proc) (code : Array Instr)
     ops := entry.zipIdx.toArray.map fun (op,i) => .step op (i+1) (i+1)
     lines := (entry.map (source slots d.location)).toArray }
   let mut starts := #[]
-  for (ins,pc) in code.toList.zipIdx do
+  for h : pc in [:code.size] do
+    let ins := code[pc]
     starts := starts.push b.ops.size
     let line := d.body[pc]!
     let ts := transfers plan scope frame ins

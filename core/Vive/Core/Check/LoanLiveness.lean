@@ -122,12 +122,13 @@ private def liveBefore (canRefuse : Op → Bool) (code : Array Instr) (info : Ar
     keeps its parent, including on a refusal or backedge. -/
 def elaborate (callees : Std.HashMap String Proc) (withoutErr : Std.HashSet String) (d : Proc) (code : Array Instr) : Proc × Array Instr := Id.run do
   if !d.locals.any (·.ty.isLoan) then return (d,code)
-  let slots := (ValueInputs.bodyScope d).slots.toArray
+  let body := ValueInputs.bodyScope d
+  let slots := body.slots.toArray
   let locals := slots.toList.zipIdx.filterMap fun (s,i) =>
     if i ≥ d.args.length && s.ty.isLoan && s.byteSource.isNone then some i else none
   let mask := locals.foldl (fun b i => b ||| bit i) 0
-  let info := code.map (uses callees (ValueInputs.bodyScope d) slots)
-  let parents := (parentsOf (ValueInputs.bodyScope d) slots info).toList.zipIdx.filterMap fun (bits,i) =>
+  let info := code.map (uses callees body slots)
+  let parents := (parentsOf body slots info).toList.zipIdx.filterMap fun (bits,i) =>
     if bits != 0 then some (i,bits) else none
   -- Word calculations and unrelated ownership never change a loan's last use.
   let mut tracked := mask
@@ -146,7 +147,8 @@ def elaborate (callees : Std.HashMap String Proc) (withoutErr : Std.HashSet Stri
   let live := liveBefore canRefuse code info parents.toArray
   let mut ops := code
   let mut lines := d.body
-  for (ins,pc) in code.toList.zipIdx do
+  for h : pc in [:code.size] do
+    let ins := code[pc]
     let u := info[pc]!
     let edge := fun (dst : Nat) (e : Edge) (ops : Array Instr) (lines : Array Line) =>
       let ends := mask &&& without ((without live[pc]! e.written) ||| e.live) live[dst]!
