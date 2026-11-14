@@ -5,30 +5,32 @@ Continue autonomously on `main`; no owner pause. Read root/Surface `AGENTS.md`,
 [PROGRESS.json](PROGRESS.json). Keep small Conventional Commits and real independent
 behavior/full-flow checks. Coordinate shared HEAD and overlapping paths.
 
-## Active work: native library bundles (#403)
+## Current checkpoint: callable native library builds (#403)
 
-Implementation `dd7f4d3d7`, fixtures/independent C consumers `61835b376`.
-`build-lib` uses existing Core export-many/value-root and generated headers for
-closed Source scalar/outcome and readonly Bytes/Words. Five initial actual CLI
-builds/C consumers pass;5publication normal/-O and81units pass. Full matrix and
-failure/staleness receiver is ready, not yet executed. Core providers/owners/
-host/mutable/native-record builds remain excluded; existing builds/exports keep
-semantics. Paired D155/C166 generated/check pass using the existing historical
-48ee9ea17 review record; Core HostABI source unchanged by incoming refactors.
+Implementationdd7f4d3d7; fixture61835b376; namespacecorrection/finalrunf5cc5a65a.
+Core-generated value-root headers now build closed Source Linux libraries with
+runtime scalar/outcome and readonly byte/word inputs. Clean standalone receiver
+exits0:20matrix bundles+custom,21Cconsumers assert59reusedcalls,118expected
+commandstatuses,12refusals,42ELF634720logical688128allocated retired.12targeted
+normal/-O and81units pass; corrected broad Source suite passes1914methods.
+Firstnamespacefence failure and secondcomplete-report/outer143 remain separate
+from thirdcleanchild/supervisor0. Read tests/build/library/README.md and original
+reports under /tmp/vive-native-library-runtime-403{,-second,-third}.
 
-Jeff's Core/lexer changes through2b54c2ea1 are merged without conflicts. His M5
-compile/runtime numbers remain peer measurements, not fresh local claims. Run
-new qualification only at stable HEAD, and do not advance it during guarded runs.
+D155/C166 pairedspecs maintained; CoreHostABI unchanged and historical48ee9ea17
+review retained. IncomingCore/lexer2b54c2ea1 merged withoutconflicts; peer M5
+measurements are not new local results. Native render/CC/platform ABI remain
+trusted; no universal size/performance/whole-agent claim. Existing standalone
+build/pointer exports unchanged. Providers/owners/host/mutable/native records
+remain outside build-lib. Evidence retained208002435:353members,download/isolatedrestore/savedreader0.
+Next implement
+a bounded provider-aware build using authoritative frozen snapshots rather than
+race-prone original-file reuse. No active runtime guard or owner pause.
 
-#401 standalone UTF8 at04c6e6aec and #402 imported std.utf8 atdf5f4c13a both pass
-103commands each, real144Ref/288native plus separate8/16controls. Module cases
-are explicitly reused, not new holdouts.28ELF each retired435520/475136 and
-443904/483328logical/allocated respectively. Tool build provenance unknown;
-actual executable hashes and providerclosure456c5f342 are distinct. #401 retained
-at8ca0cbc06 (69outermembers,lossless3389-source nestedarchive); module retention
-pending. No ownedRust builds; active shared Core.lake2.0GiB deliberately retained.
-Next execute #403 receiver, inspect actual exits/report, retain at stable checkpoint
-and continue implementation. User requests efficient autonomous work, no pause.
+#401/#402 UTF8 gates pass103commands each,144Ref/288native plus8/16controls,
+with imported numericalhistories explicitly reused. #401 retained8ca0cbc06;
+module retention pending. No ownedRust outputs; shared Core.lake2.0GiB active.
+Continue autonomous implementation; avoid audits that postpone useful changes.
 
 ## Completed: counted readonly Words (#399)
 

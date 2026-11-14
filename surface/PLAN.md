@@ -6,10 +6,19 @@ This is the active Surface plan consolidated from the original brief, later owne
 
 [Native library bundles](tests/build/library/README.md) (#403) are implemented
 with existing Core-generated value-root headers and Source export-group gates.
-Five independent C callers pass the initial CLI smoke; full inline/shared/O2/Os,
-custom symbol and failed/stale publication gates are next at a stable revision.
+The clean native gate passes20matrix+custom bundles,21independent consumers
+asserting59reusedcalls,118expectedprocessstatuses and12publication/refusal controls.
+The broad Source checkpoint passes1914methods. Existing provider-aware snapshots
+are the next bounded route to expose std.utf8 through native builds; freeze
+staging/grant/freshness controls before allowing explicit Core providers.
 No handwritten ABI, Core changes or default transport policy is introduced.
 Core-provider/owning/host/mutable/native-record builds remain separate work.
+
+A separate [same-object linker probe](../docs/research/native-library-layout.md)
+finds14,736 versus5,832bytes for one library under compact mapping. Keep it an
+S6 candidate: it changes segmentation and has not qualified complete bundle,
+loading, dependency or broader policy costs. It is not a new default or a reason
+to delay the next provider-aware implementation.
 
 UTF8 standalone and imported std.utf8 gates (#401/#402) now pass103commands each,
 144Ref/288native plus8/16separate controls; all28ELF pergate retired. Imported

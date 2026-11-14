@@ -616,11 +616,11 @@
       "Broader resource/concurrency/host/native and complete deployment guarantees remain separate gates.",
       "Normal public promotion must use owned Git per-body/interface observations, preserving exact-byte association and selected Git/runtime trust; no custom normal identity algorithm."
     ],
-    "status": "Native build-lib #403 implemented; fullmatrix runtime pending;401/402 UTF8 standalone/module gates pass",
+    "status": "Native library #403 fullflow qualified; retain+continue provider-aware builds/controlledlayout investigations",
     "published_checkpoint": "867033063",
     "summary": "S-ITER-003 normal readonly word counts:20 manual histories40Reference80native98commands28retired;57focused normal/-O and81units;D154/C165, no Core/ABI change",
     "next_design": "surface/PLAN.md",
-    "next": "Qualify native library bundles with frozen C callers and publication/failed-compiler controls, then continue unblocked Surface features",
+    "next": "Integrate verified native evidence; freeze bounded explicit Core-provider build extension using authoritative snapshot staging before implementation",
     "qualified_code_checkpoint": "dab143457",
     "public_inspection_signature_context": {
       "command": "./surface/vive edit inspect FILE --entry NAME --core-library PROVIDER --context",
@@ -2499,8 +2499,30 @@
       "implementation": "dd7f4d3d7",
       "fixture_freeze": "61835b376",
       "guide": "surface/tests/build/library/README.md",
-      "status": "initialfiveCLI/Cconsumers and5publicationnormal/-O plus81units pass;fullmatrixpending",
-      "core_dependency": "Existing Core export-many/value-root/generatedheader, no Core changes"
+      "status": "qualified:cleanthirdrun0/reportpassed",
+      "core_dependency": "Existing Core export-many/value-root/generatedheader, no Core changes",
+      "qualification_revision": "f5cc5a65a",
+      "matrix_bundles": 20,
+      "custom_symbol": "vive_citrus",
+      "consumers": 21,
+      "reused_asserted_calls": 59,
+      "commands": 118,
+      "expected_exit_histogram": {
+        "0": 106,
+        "3": 9,
+        "2": 3
+      },
+      "refusals": 12,
+      "retired": 42,
+      "retired_logical_bytes": 634720,
+      "retired_allocated_bytes": 688128,
+      "component_methods": 1914,
+      "targeted_normal": 12,
+      "targeted_optimized": 12,
+      "units": 81,
+      "retention": "208002435:353members,exactdownload/isolatedrestore/optimizedreader0",
+      "original_attempts": "Firstnamespacefence1;secondreportcompletebutouter143;thirdcleanchild/supervisor0. Preserveall.",
+      "evidence": "docs/research/results/native-library-linux.json"
     }
   },
   "history": {

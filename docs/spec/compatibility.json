@@ -5976,10 +5976,16 @@
       "cases": "surface/tests/build/library/CASES.json",
       "freeze": "61835b376",
       "implementation": "dd7f4d3d7",
-      "status": "CLI/publication implementation and initial five C callers pass; full matrix pending",
+      "status": "cleanstandalone runtimeexit0/reportpassed:20matrix+custom;59frozenreusedcalls via21Cconsumers;118expectedstatuses;12refusals;42ELFretired",
       "companion_review": "Existing Core export-many --value-root and generated header; HostABI source unchanged by incoming Core refactors. Declaration projection retains exact byte roots; existing reviewed48ee9ea17/807paths remains historical. No Core source/operation/default ABI or review-lock change.",
       "scope": "Linux closed Source scalar/outcome and normal readonly Bytes/Words; no providers/owners/host/mutable/native records. Dynamic runtime inputs; manifest-last no-overwrite publication with Source freshness.",
-      "limits": "Native renderer/CC/platform ABI trusted; fourteen manually authored calls reused across lowering/optimization controls. No new holdout/performance/deployment/whole-agent result."
+      "limits": "Firstnamespacefailure retained; secondreportcomplete/outersignal143/missingsidecar, thirdisolatedchild+supervisor0. Prebuilttoolbuildprovenanceunknown; no newholdout/native theorem/performance/deployment/wholeagent result.",
+      "runtime_revision": "f5cc5a65a",
+      "symbol_correction": "surface/tests/build/library/SYMBOL-CORRECTION.md",
+      "component_checks": "1914broadmethods pass;12targetednormal/-O;81units",
+      "guide": "surface/tests/build/library/README.md",
+      "evidence": "docs/research/results/native-library-linux.json",
+      "retention": "208002435:353members; exactdownload/isolatedrestore/optimizedreader0;allfirstfailures retained"
     }
   }
 }
