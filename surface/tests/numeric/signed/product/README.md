@@ -1,0 +1,22 @@
+# Checked signed multiplication
+
+[Contract](CONTRACT.md), [11 independent histories](CASES.json),
+[two carrier refusals](NEGATIVES.json), [prior Source adoption](ADOPTION.json)
+and [receiver](check.py). Original packet409377bb0 precedes implementation9c4eb4617.
+
+[Qualification](QUALIFICATION.json) passes at22abcb041:11 mathematical CLI,
+22 raw-word Reference,44 pointer and44 actual-generated-header value observations.
+Portable split-product O2 pointer checks add22 separately reused observations;
+they repeat the same11 histories. Two Source carrier refusals and an admitted
+multiply-to-add fault remain separate. The fault preserves the exact API and is
+caught by the unchanged oracle.100 expected command statuses, runner/supervisor0.
+
+All161 compiled project imports remain unchanged; prebuilt Core build provenance
+is unknown.11 own ELF outputs were retired (196,608 allocated bytes). Verified
+raw retention is pending. No C signed ABI, complete deployment/timing result,
+native theorem or whole-agent gain follows. Reduced-width signed-high/magnitude
+agreement is supporting algebra evidence, not a target run.
+
+Signed multiplication checks carrier and nominal intermediate fit before later
+zeroing or cancellation. Unsigned emission controls remain byte-identical. Signed
+division/remainder/bits/shifts and compound profiles retain separate obligations.

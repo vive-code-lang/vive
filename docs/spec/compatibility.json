@@ -6110,7 +6110,7 @@
       "refusals": "surface/tests/numeric/signed/product/NEGATIVES.json",
       "adoption": "surface/tests/numeric/signed/product/ADOPTION.json",
       "freeze": "409377bb0",
-      "status": "44 focusednormal/-O,8 Core checks,11 CLI development observations pass; fixed native/portable gate pending",
+      "status": "Full22abcb041 passed runner/supervisor0:11 originalCLI11/Reference22/pointer44/value44;22portable repeats,2Source refusals,unchangedAPIwrongproductfault separate.100expected statuses,161imports unchanged.",
       "scope": "Mathematical signed product with unsigned high-product correction, carrier and nominal intermediate guards; existing pure signed graph only",
       "companion_review": "Existing mul/mulhi/sar/and/sub/eq and uint64 ABI; no Core source/lock/default/trust change",
       "limits": "No signed divmod/bits/shifts, compound profile, native theorem, performance/whole-agent result"

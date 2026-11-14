@@ -2869,7 +2869,7 @@
       "issue": 412,
       "runtime_freeze": "4fb35371d",
       "boundary_freeze": "daa8bcbf7",
-      "status": "Full signed CLI/Core/Reference/pointer/value-root gate passed; immutable raw retention pending",
+      "status": "Qualified and225-member release retained with verified restore/saved inspection",
       "guide": "surface/tests/numeric/signed/CONTRACT.md",
       "unsigned_emission_controls": 8,
       "baseline": "/tmp/vive-signed-baseline-412.json",
@@ -2933,13 +2933,14 @@
         },
         "unchanged_project_imports": 161,
         "retired_ELF": 12,
-        "raw_retention": "pending independent verified release",
+        "raw_retention": "docs/research/results/signed-scalar-linux.json",
         "Core_build_provenance": "UNKNOWN: exact prebuilt executable hashes; no matching/fresh Core build attestation"
-      }
+      },
+      "retention_revision": "22abcb041"
     },
     "signed_product": {
       "issue": 413,
-      "status": "Implemented and prepared native receiver;44 focusednormal/-O,8Core,11CLI pass; full runtimepending",
+      "status": "Full native/Reference/CLI/portable gate passed; verified raw retention pending",
       "Core_boundary": "Existing mul/mulhi word operations; compare signed-high correction to independent magnitude model",
       "deferred": "Signeddivmod/bits/shifts and compound graphs remain excluded",
       "freeze": "409377bb0",
@@ -2957,7 +2958,44 @@
         "portable_reused": 22,
         "Source_refusals": 2,
         "mutation": 1
+      },
+      "qualification": {
+        "revision": "22abcb0415f9567eee33d9a6f6c286b3b2242bb3",
+        "original_histories": 11,
+        "mathematical_cli": 11,
+        "reference_observations": 22,
+        "pointer_native": 44,
+        "value_native": 44,
+        "portable_fallback_repeated": 22,
+        "separate_source_refusals": 2,
+        "admitted_wrong_product": 1,
+        "retired_logical_bytes": 192648,
+        "retired_allocated_bytes": 196608,
+        "limits": "Existing uint64 transport only, with interpretation determined by Source domain. Pointer prototypes are authored tests; value carriers include actual generated headers. No C signed ABI, packaging requalification, native theorem, timing, size or whole-agent claim.",
+        "schema": "vive-signed-product-qualification/1",
+        "issue": 413,
+        "status": "passed",
+        "implementation": "9c4eb4617",
+        "receiver": "0fe4bc2d3",
+        "freeze": "409377bb0",
+        "runner_exit": 0,
+        "supervisor_exit": 0,
+        "commands": 100,
+        "command_exits": {
+          "0": 92,
+          "2": 2,
+          "1": 6
+        },
+        "unchanged_project_imports": 161,
+        "retired_ELF": 11,
+        "Core_build_provenance": "UNKNOWN: exact prebuilt executable hashes; no matching/fresh Core build attestation",
+        "retention": "pending independent verified release"
       }
+    },
+    "call_expansion": {
+      "status": "Independent packet/design preparation after Jeffauditb737037a7; production unchanged",
+      "research": "benchmarks/results/2026-11-14-compiler-scaling/README.md",
+      "scope": "Preserve explicitinline/shared controls/default; evaluate bounded opt-in automaticcallselection on pure scalar graphs, all behavior/ABI/guard controls unchanged"
     }
   },
   "history": {

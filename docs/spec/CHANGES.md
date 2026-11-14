@@ -9,8 +9,9 @@ later cancellation. Core uses existing word operations/ABI, no source-lock chang
 Eleven independent histories and two carrier refusals409377bb0 precede production;
 prior signed-multiply refusal has an explicit Source-only adoption without changing
 the frozen412 packet.44 focused methods normal/-O,8 Core admissions and11 CLI
-development observations pass. Full Reference/native and portable-fallback gate
-remain pending. Reduced-width signed-high/magnitude agreement is review evidence,
+development observations pass. Fixed22abcb041 gate passes11 CLI/22 Reference
+/44 pointer/44 value observations,22 portable repeats and refusal/mutation
+controls separate; runner/supervisor0. Reduced-width signed-high/magnitude agreement is review evidence,
 not a native theorem or performance result. Both references retain all remaining
 signed compound/operator exclusions and unchanged unsigned controls.
 

@@ -363,7 +363,11 @@ implementation. The [algorithm review](../tests/numeric/signed/product/CONTRACT.
 compares signed-high correction with a magnitude alternative. Exhaustive reduced-
 width checks support review but establish neither native behavior nor a theorem.
 44 focused methods normal/-O,8 Core admissions and11 CLI development observations
-pass; full fixed-revision Reference/native/portable qualification remains pending.
+pass. Full `22abcb041` qualification passes11 CLI/22 Reference/44 pointer/44
+value-root observations;22 portable-fallback pointer repeats, two Source refusals
+and an admitted wrong-operation fault stay separate. Runner/supervisor0 and161
+compiled imports unchanged; prebuilt Core provenance remains unknown.
+[Receipt](../tests/numeric/signed/product/QUALIFICATION.json).
 The earlier multiplication refusal has an explicit Source-only
 [adoption](../tests/numeric/signed/product/ADOPTION.json), preserving original bytes.
 

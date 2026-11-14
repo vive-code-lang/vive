@@ -314,8 +314,11 @@ result guard. All correction arithmetic is internal wrapping word work, with no
 C signed-overflow computation or ABI change. The
 [eleven-case packet](../../surface/tests/numeric/signed/product/CONTRACT.md)
 precedes implementation; original/informed/reused evidence stays separate. Source,
-Core and CLI development checks pass; full native and forced portable-product
-qualification remain pending. Core source, review lock and trust remain unchanged.
+Core and CLI checks pass. Fixed `22abcb041` qualification passes11 CLI/22 Reference
+/44 pointer/44 value-root observations, with22 forced portable-product pointer
+repeats and refusal/mutation controls separate. Runner/supervisor0,161 imports
+unchanged. Prebuilt Core provenance remains unknown; Core source, review lock
+and trust remain unchanged.
 
 Surface S-NUMERIC-004 uses existing shl/shr after checking count<64, with
 independently typed count operands. Left shifts additionally check actual data
