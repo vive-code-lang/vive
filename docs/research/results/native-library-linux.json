@@ -1,0 +1,185 @@
+{
+  "schema": "native-library-linux-retained/1",
+  "issue": 403,
+  "scope": "Bounded Source build-lib Linux bundle/publication qualification; saved evidence retention only.",
+  "implementation": "dd7f4d3d7",
+  "fixture_freeze": "61835b376",
+  "namespace_correction": "f5cc5a65a",
+  "first_base": "9e0c4ab714b7f046276eaf0a3e1440b6215f490f",
+  "clean_runtime_base": "f5cc5a65abc34d0aa7e57484b4111257501dc045",
+  "source_packaging": {
+    "classification": "Lossless repackaging of original captures, not new capture or qualification.",
+    "archive": "raw-sources.tar.gz",
+    "original_captured_sources": 315,
+    "source_bytes": 2706925,
+    "nested_nodes": 426,
+    "nested_node_types": {
+      "directory": 107,
+      "file": 315,
+      "symlink": 4
+    },
+    "nested_bytes": 667725,
+    "nested_sha256": "2568ad676d38ceb945f298dacde68980721107cf92816f3dcde747d555331b82",
+    "per_run": {
+      "first": {
+        "source_members": 105,
+        "source_bytes": 901917,
+        "Git_revision": "9e0c4ab714b7f046276eaf0a3e1440b6215f490f",
+        "all_source_bytes_match_Git": true
+      },
+      "second": {
+        "source_members": 105,
+        "source_bytes": 902504,
+        "Git_revision": "f5cc5a65abc34d0aa7e57484b4111257501dc045",
+        "all_source_bytes_match_Git": true
+      },
+      "third": {
+        "source_members": 105,
+        "source_bytes": 902504,
+        "Git_revision": "f5cc5a65abc34d0aa7e57484b4111257501dc045",
+        "all_source_bytes_match_Git": true
+      }
+    },
+    "saved_reader_Git_blob_comparisons": 315,
+    "frozen_Source_C_cases_contract_comparisons": 36,
+    "notes": "All original relative source paths/bytes/modes retained. Four negative symlinks and original directory nodes remain raw nested metadata; never extracted or followed. Original reports preserve exact guarded Source/tool/header identities and dependencies."
+  },
+  "run_receipts": {
+    "first": {
+      "owner_reported_outer_tool_exit": 1,
+      "child_exit_sidecar": 1,
+      "report_status": "failed"
+    },
+    "second": {
+      "owner_reported_outer_tool_exit": 143,
+      "child_exit_sidecar": null,
+      "sidecar_absent": true,
+      "report_status": "passed",
+      "interpretation": "Completed report does not establish child exit 0; enclosing tool ended 143."
+    },
+    "third": {
+      "owner_reported_outer_tool_exit": 0,
+      "child_exit_sidecar": 0,
+      "report_status": "passed"
+    }
+  },
+  "run_observations": {
+    "first": {
+      "report_status": "failed",
+      "commands": 102,
+      "command_exits": {
+        "0": 101,
+        "3": 1
+      },
+      "C_consumer_invocations": 20,
+      "retired_ELF": 40
+    },
+    "second": {
+      "report_status": "passed",
+      "commands": 118,
+      "command_exits": {
+        "0": 106,
+        "3": 9,
+        "2": 3
+      },
+      "C_consumer_invocations": 21,
+      "retired_ELF": 42
+    },
+    "third": {
+      "report_status": "passed",
+      "commands": 118,
+      "command_exits": {
+        "0": 106,
+        "3": 9,
+        "2": 3
+      },
+      "C_consumer_invocations": 21,
+      "retired_ELF": 42
+    }
+  },
+  "qualification": {
+    "matrix_bundles": 20,
+    "explicit_custom_symbol_bundles": 1,
+    "C_consumer_invocations": 21,
+    "frozen_original_calls": 14,
+    "profiles": [
+      "inline/O2",
+      "inline/Os",
+      "shared/O2",
+      "shared/Os"
+    ],
+    "matrix_reused_asserted_calls": 56,
+    "custom_symbol_reused_scalar_calls": 3,
+    "total_reused_asserted_calls": 59,
+    "individual_raw_call_values_logged": false,
+    "captured_commands": 118,
+    "command_exits": {
+      "0": 106,
+      "3": 9,
+      "2": 3
+    },
+    "real_CC_invocations_exit0": 21,
+    "intentional_CC_failure_exit": 7,
+    "stale_control_CC_exit": 0,
+    "publication_admission_refusals": 12,
+    "interpretation": "C consumers exit0 after frozen assertions. 59 is reused asserted calls, not59 independent cases or raw individually recorded values. Second/third repeat one cohort and are not independent holdouts."
+  },
+  "first_failures": {
+    "namespace": "First run passed all20 default bundles, then unprefixed citrus failed existing Core vive_ fence. Original Source/C/cases/contract frozen61835b376 unchanged; positive corrected to vive_citrus and old citrus added negative, with no Core fence change.",
+    "broad_components": "1913 methods; one failing method with six legacy-wording subtests, saved child1. Corrected1914 methods end OK, saved child0. Both logs retain an internal git TimeoutExpired diagnostic.",
+    "publication": "Initial normal/-O five methods each OK; second log preserves transient diagnostic-quote SyntaxError, outer1 Root-reported; third six methods OK. No absent sidecars synthesized."
+  },
+  "other_checks": {
+    "targeted_corrected_methods_per_mode": 12,
+    "publication_initial_normal_optimized_methods": 5,
+    "publication_corrected_methods": 6,
+    "unit_methods": 81,
+    "broad_corrected_methods": 1914,
+    "paired_specs_saved_logs": "write/check/corrected-write all record pass:20 contracts,42 retained features,24 resource profiles,807 reviewed sources,15 candidate examples.",
+    "status_limits": "Except explicit retained .exit sidecars, suite/spec outcomes describe saved logs. They do not independently authenticate enclosing tool exit."
+  },
+  "Core_executable_build_provenance": "UNKNOWN: prebuilt binaries; exact hashes only",
+  "Core_source_merge": "2b54c2ea1",
+  "Core_boundary": "Exact prebuilt executable hashes in each report; current Core/lexer source merge separately retained, not a tool build revision or fresh Core qualification.",
+  "cleanup": {
+    "first": {
+      "retired_ELF": 40,
+      "logical_bytes": 604544,
+      "allocated_bytes": 655360
+    },
+    "second": {
+      "retired_ELF": 42,
+      "logical_bytes": 634720,
+      "allocated_bytes": 688128
+    },
+    "third": {
+      "retired_ELF": 42,
+      "logical_bytes": 634720,
+      "allocated_bytes": 688128
+    },
+    "retention_agent_recovered_bytes": 0,
+    "owned_Rust_outputs": 0,
+    "retained": "Shared active Core/tool caches and original raw captures untouched; only already retired binary identities bundled."
+  },
+  "limits": "Frozen fourteen C calls reused across four profiles plus three reused scalar custom-symbol assertions =59 asserted calls across21 consumer invocations, not individually logged raw values or new holdouts. Prebuilt Core tool build provenance UNKNOWN; exact executable hashes remain in each report. Current Core/lexer source merge is separately retained source, not executable build authentication. No runtime rerun, research, native theorem, performance, size or whole-agent claim.",
+  "retention": {
+    "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05",
+    "files": 353,
+    "bytes": 2412206,
+    "compressed_bytes": 810515,
+    "sha256": "afada1a8254697e04a428321ce763b34f9f40cb8f364110e44cbfe2078b74b67",
+    "asset": "native-library-linux-20261114.tar.gz",
+    "tag": "evidence-2026-11-05",
+    "group": "native-library-linux",
+    "restore_directory": ".research-cache/evidence/pattern-in-scope/native-library-linux-20261114",
+    "repository_private_verified": true,
+    "upload_exit": 0,
+    "download_exit": 0,
+    "exact_download_bytes_modes_hashes_exit": 0,
+    "standard_isolated_restore_exit": 0,
+    "exact_restored_inventory_exit": 0,
+    "optimized_saved_reader_exit": 0,
+    "target_runtime_reruns": 0,
+    "original_raw_captures_retained": true
+  }
+}
