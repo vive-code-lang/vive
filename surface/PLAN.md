@@ -9,9 +9,12 @@ This is the active Surface plan consolidated from the original brief, later owne
 development libraries pass 17 reused/subset C assertions; 41 affected methods
 pass normally and under optimized Python. All selected entry/API pairs and exact
 binding plans must agree after relocation; no first-entry shortcut is permitted.
-D158/C169 changes no Core source, ABI or trust grant. Next execute the frozen
-all-root ABA/freshness/UTF8 receiver at a clean fixed revision, preserving the
-original #405 refusal and explicit bounded adoption.
+D158/C169 changes no Core source, ABI or trust grant. The full receiver at
+`e59a00ee8` passes actual child/supervisor 0: sixteen C consumers across ten
+libraries assert 220 reused/subset calls; all 99 statuses and fifteen controls
+match expectations. The original #405 refusal and bounded adoption remain.
+Next inspect a scratch-only identical-C/header one-library LTO size/ABI control;
+no timings or default change follow from that first probe.
 
 [Frozen-provider builds](tests/build/library-provider/README.md) (#404) now pass
 the corrected native receiver at `85d1edac8`: thirteen library consumers assert

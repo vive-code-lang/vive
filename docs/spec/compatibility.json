@@ -6023,11 +6023,14 @@
       "cases": "surface/tests/build/library-provider-group/CASES.json",
       "freeze": "3e82b4c34",
       "adoption": "surface/tests/build/library-provider-group/ADOPTION.json",
-      "status": "Implemented development probes:2actualbundles17reused/assertedcalls;41focusednormal/-O+81units pass;fullguardedqualificationpending",
+      "status": "Qualified e59a00ee8:child/supervisor0;16consumers10libraries220reused/subsetassertions99expectedcommands15controls",
       "scope": "One explicit checked provider and1..8 selected Source exports; whole captured/staged closure, ordered all-entry APIs, exact ordinary bindings and freshness before group completion.",
       "companion_review": "Both references reviewed: existing Core snapshots/import/private grants/export-many/value-root/headers unchanged. No Core source/schema/operation/ABI/trust/default or historical review-lock change.",
       "limits": "Same bounded ordinary word/scalar-outcome and exact retained readonlyBytes/Words asS-BUILD-003; no additional owner/host/mutable/variant/operation/foreign/nativeRecord admission or native theorem/performance/wholeagent claim.",
-      "guide": "surface/tests/build/library-provider-group/README.md"
+      "guide": "surface/tests/build/library-provider-group/README.md",
+      "runtime_revision": "e59a00ee8",
+      "retention": "provider-group-native-library-linux:178 verified release members, isolated restore/saved inspection0",
+      "evidence": "docs/research/results/provider-group-native-library-linux.json"
     }
   }
 }

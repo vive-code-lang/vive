@@ -618,12 +618,12 @@
       "Broader resource/concurrency/host/native and complete deployment guarantees remain separate gates.",
       "Normal public promotion must use owned Git per-body/interface observations, preserving exact-byte association and selected Git/runtime trust; no custom normal identity algorithm."
     ],
-    "status": "Frozen-provider groups implemented; two development C consumers pass17assertions, fullguardedreceiverpending",
+    "status": "Frozen-provider native groups qualified; next bounded size/ABI LTO probe is scratch-only",
     "published_checkpoint": "14a110048",
     "summary": "Frozen provider builds: 13 consumers, 171 reused calls, 74 expected commands, actual child/supervisor0; separate original failure retained.",
     "next_design": "surface/PLAN.md",
-    "next": "Commit D158/C169 implementation and receiver, then qualify all ordered APIs, staged native roots and ABA/freshness controls.",
-    "qualified_code_checkpoint": "577307112",
+    "next": "Record #406 qualification and retain receipts; inspect identical-C/header one-library baseline vs optional LTO for size/ABI only, with no default or timing claim.",
+    "qualified_code_checkpoint": "e59a00ee8",
     "public_inspection_signature_context": {
       "command": "./surface/vive edit inspect FILE --entry NAME --core-library PROVIDER --context",
       "status": "implemented-signature-context-only",
@@ -2592,14 +2592,31 @@
       "issue": 406,
       "freeze": "3e82b4c34",
       "guide": "surface/tests/build/library-provider-group/README.md",
-      "status": "implemented development probes pass; guarded qualification pending",
+      "status": "qualified frozen receiver; actual child and isolated supervisor exit0",
       "focused_normal": 41,
       "focused_optimized": 41,
       "units": 81,
       "smoke_assertions": 17,
       "adoption": "surface/tests/build/library-provider-group/ADOPTION.json",
       "companion": "D158/C169; no Core source/ABI/trust/lock change",
-      "implementation": "767ee19f1"
+      "implementation": "767ee19f1",
+      "runtime_revision": "e59a00ee8",
+      "runtime": "/tmp/vive-provider-group-runtime-406/report.json",
+      "commands": 99,
+      "expected_exit_histogram": {
+        "0": 86,
+        "2": 10,
+        "3": 3
+      },
+      "consumers": 16,
+      "distinct_libraries": 10,
+      "reused_asserted_calls": 220,
+      "controls": 15,
+      "retired": 26,
+      "retired_logical_bytes": 430408,
+      "retired_allocated_bytes": 458752,
+      "retention": "provider-group-native-library-linux:178 verified release members, isolated restore/saved inspection0",
+      "evidence": "docs/research/results/provider-group-native-library-linux.json"
     }
   },
   "history": {

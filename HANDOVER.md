@@ -6,7 +6,7 @@ Read `AGENTS.md`, `.local/LOCAL_AGENTS.md` when present, and
 tildes). Small Conventional Commits, independent answers and real full-flow
 checks remain required. Do not leave long mixed changes waiting for one dump.
 
-## Active work: frozen-provider native groups (#406)
+## Completed: frozen-provider native groups (#406)
 
 Implementation `767ee19f1` composes existing snapshots with the entire ordered
 entry selection. The independent packet was frozen at `3e82b4c34`; Source checks
@@ -19,12 +19,20 @@ Two development libraries and independent C consumers pass 17 reused/subset
 assertions; 41 focused methods pass normally and under optimized Python, and
 81 units pass. Synthetic tests independently reject a changed second API, entry
 identity or binding table. D158/C169 paired specs generate/check successfully.
-The full frozen all-root ABA/freshness/UTF8 receiver is prepared but unrun.
-Next publish this clean checkpoint and run it at a fixed HEAD with captured tools.
+The full receiver at `e59a00ee8` passes actual child/supervisor 0: sixteen C
+consumers across ten libraries assert 220 reused/subset calls; 99 captured command
+statuses match (86 zero, ten 2, three 3), with fifteen controls. All 26 ELF outputs
+retired: 430,408 logical / 458,752 allocated bytes. Four earlier smoke outputs
+were separately retired, recovering another 69,632 allocated bytes. Raw receipts:
+`/tmp/vive-provider-group-runtime-406`; immutable retention preserves 178
+verified release members with isolated restore and saved inspection exit 0.
+Next: scratch-only identical-C/header one-library LTO size/ABI probe. No timing,
+default change or language-wide gain follows from the first size comparison.
 No active guard or owner pause. No Rust outputs; shared Core cache stays active.
 
-Root owns implementation/specs and qualification; both fixture/receiver roles are
-complete and have no pending edits. Continue autonomously after qualification.
+Root owns implementation/specs and qualification. NativeRetention owns #406
+scratch/release metadata; NativeGroupCases owns the scratch-only LTO probe.
+Neither may modify tracked source or HEAD. Continue autonomously after qualification.
 
 ## Completed: native export groups (#405)
 
