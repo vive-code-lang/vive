@@ -1,0 +1,36 @@
+{
+  "format": "signed-copyable-record-boundaries-418-1",
+  "status": "independent-static-controls-before-target-refusal-runs",
+  "cases": [
+    {
+      "id": "signed-sum-still-excluded",
+      "source": "module bad;domain S=-9..9;sum Reply{Ok(S),Bad(S)}pub run(x:S)->S{return x;}",
+      "expected_code": "S_UNSUPPORTED",
+      "reason": "The signed-record composition does not admit even an unused sum/outcome declaration."
+    },
+    {
+      "id": "signed-resource-still-excluded",
+      "source": "module bad;domain S=-9..9;resource Lease;pub run(x:S)->S{return x;}",
+      "expected_code": "S_UNSUPPORTED",
+      "reason": "An unused resource declaration remains outside the signed whole-program graph; record copyability grants no ownership profile."
+    },
+    {
+      "id": "signed-host-still-excluded",
+      "source_recipe": {
+        "base_path": "surface/tests/host-fields/candidate.vive",
+        "replace_once": ["module field_reads;", "module field_reads;\npub domain Signed=-1..1;"],
+        "core_library": "surface/tests/host-fields/provider.vive",
+        "entry": "run"
+      },
+      "expected_code": "S_UNSUPPORTED",
+      "reason": "Use the actual existing Row/Neighbor host Source and provider, adding only an unused negative-bearing declaration. Host/provider graphs remain excluded; no synthetic host schema or native host effect is invented."
+    },
+    {
+      "id": "same-leaves-different-record-nominal",
+      "source": "module bad;pub domain S=-9..9;pub record First{value:S;ready:Bool;}pub record Second{value:S;ready:Bool;}pub run(value:First)->Second{return value;}",
+      "expected_code": "S_TYPE",
+      "reason": "Signed leaves and equal flattened layouts do not make First and Second interchangeable nominal records."
+    }
+  ],
+  "scope": "Four focused static controls only; no added native histories and no compiler/target execution. Root owns provider capture, admission diagnostic validation and integration."
+}
