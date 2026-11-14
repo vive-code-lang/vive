@@ -2808,7 +2808,7 @@
       "boundary_freeze": "2c793a68c",
       "informed_order": "eae1fdc06",
       "mixed_correction": "013c964e1",
-      "status": "Independent Core/Reference/pointer/value-root gate passed; verified raw retention pending",
+      "status": "Independent native gate passed; immutable299-member raw retention verified",
       "baseline": "/tmp/vive-native-record-baseline-411/report.json:flip/expand/raw oldS_ENTRY2",
       "guide": "surface/tests/records/native/README.md",
       "focused_normal": 120,
@@ -2860,15 +2860,16 @@
         },
         "retired_ELF": 38,
         "unchanged_project_imports": 161,
-        "raw_retention": "pending independent verified release",
+        "raw_retention": "docs/research/results/native-record-linux.json",
         "Core_build_provenance": "UNKNOWN: exact prebuilt executable hashes; no matching/fresh Core build attestation"
-      }
+      },
+      "retention_revision": "83f17f8c7"
     },
     "signed_scalar_domains": {
       "issue": 412,
       "runtime_freeze": "4fb35371d",
       "boundary_freeze": "daa8bcbf7",
-      "status": "Implemented draft:42 focused methods,30 Core checks and20 CLI observations pass; full fixed-HEAD native receiver pending",
+      "status": "Full component baseline1962 passes at9f; later negative-shift guard53focused normal/-O passes; prepared full native receiver pending",
       "guide": "surface/tests/numeric/signed/CONTRACT.md",
       "unsigned_emission_controls": 8,
       "baseline": "/tmp/vive-signed-baseline-412.json",
@@ -2876,7 +2877,34 @@
         "/tmp/vive-signed-source-first-412.log:bad assertion mistook Core arrows/empty error lists for negative operands",
         "/tmp/vive-signed-focused-412.log:N02 old no-function diagnostic nowS_ENTRY, original fixture preserved"
       ],
-      "Core_boundary": "Existing uint64 word ABI; semantic signed results separately decoded; no Core lock change"
+      "Core_boundary": "Existing uint64 word ABI; semantic signed results separately decoded; no Core lock change",
+      "implementation_revision": "202f51d84",
+      "adapter_literal_fix": "9f463f9d3",
+      "first_full_component": {
+        "revision": "202f51d84",
+        "methods": 1961,
+        "seconds": 316.989,
+        "exit": 1,
+        "failures": 3,
+        "cause": "Negative literal positions bypassed normal numeric nodes in byte/word/window adapters; original refusal fixtures caught admission"
+      },
+      "position_focused_methods": 24,
+      "position_focused_exit": 0,
+      "position_optimized_methods": 44,
+      "position_optimized_exit": 0,
+      "corrected_full_component": {
+        "revision": "9f463f9d3",
+        "methods": 1962,
+        "seconds": 305.502,
+        "exit": 0
+      },
+      "negative_shift_fix": "6ca2802a3",
+      "receiver_revision": "9dd8ce3bc",
+      "final_focused": {
+        "normal": 53,
+        "optimized": 53,
+        "exit": 0
+      }
     }
   },
   "history": {

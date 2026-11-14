@@ -1,0 +1,44 @@
+# Bounded signed scalar domains
+
+```vive
+pub domain Balance = -1000..1000;
+pub adjust(value:Balance, delta:Balance)->Balance { return value + delta; }
+```
+
+Negative-bearing domains carry mathematical signed values over the existing
+uint64 Core ABI. Nonnegative domains retain unsigned meaning. Every arithmetic
+intermediate checks its declared domain; cancellation cannot rescue a failure.
+Negation, addition/subtraction, comparisons, conversions and pure helpers are
+admitted. Signed multiply/divmod/bitwise/shifts and compound profiles remain
+outside this first slice. No built-in width-named type or numeric default is added.
+
+Try the frozen example from the repository root:
+
+```sh
+./surface/vive run surface/tests/numeric/signed/source.vive --entry add --inputs '[-5,2]'
+./surface/vive run surface/tests/numeric/signed/source.vive --entry identity --inputs '["-9223372036854775808"]'
+./surface/vive emit-core-export surface/tests/numeric/signed/source.vive --entry add --calls shared
+```
+
+The first result is `{"status":"ok","value":-3}`. Unsafe-magnitude JSON integers
+use canonical decimal strings; native parameters and raw Core observations remain
+unsigned words. A negative semantic input is distinct from a high unsigned input.
+Explicit conversion never silently reinterprets one as the other.
+
+[Contract](CONTRACT.md), [20 manual histories](CASES.json),
+[separate refusal forecasts](NEGATIVES.json), [legacy adoption](ADOPTION.json)
+and [independent receiver](check.py) retain the evidence boundaries. Original
+histories were frozen at `4fb35371d` before production. Refusal forecasts were
+independently written during implementation, before target refusal execution.
+First Source and full-suite failures are retained; original unsigned fixtures and
+expected values stay unchanged. Current qualification status is in
+[STATE](../../../STATE.md). A reduced-width overflow-algebra check is supporting
+review evidence, not a proof or a target run.
+
+Implementation `202f51d84` passes20 CLI development observations and30 Core
+admissions. The first broad suite found three negative-position admissions;
+`9f463f9d3` restores the original refusals and passes the full1,962-method suite.
+The subsequent informed negative-shift-count fix `6ca2802a3` passes53 focused
+methods normally and under optimized Python. Receiver `9dd8ce3bc` is committed;
+full fixed-revision native qualification remains pending. Both specs D163/C174
+check against the unchanged historical Core source lock.

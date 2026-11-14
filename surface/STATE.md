@@ -6,41 +6,46 @@ Continue autonomously on `main`; no owner pause. Read root/Surface `AGENTS.md`,
 Conventional Commits and independent full-flow checks. See
 [checkpoint history](history/README.md) for retired chronology and exact Git pins.
 
-## Active work: native plain-record entries (#411)
+## Active work: bounded signed scalar domains (#412)
 
-Implementation `80d75bd3a`, independent receiver `df4d5dff0`. The original
-17-case packet is frozen at `71a1902a1`, boundary controls at `2c793a68c`.
-Four declaration-order/lower-bound controls are separately informed at
-`eae1fdc06`; mixed-module fixture corrections end at `013c964e1`. First syntax
-and import failures remain recorded; no original expected values changed.
-See [the owning guide](tests/records/native/README.md).
+Implementation `202f51d84`; original20 histories frozen at `4fb35371d` before
+production. Separate boundary forecasts `daa8bcbf7` were authored independently
+while implementation began, before target refusal execution. See
+[contract](tests/numeric/signed/CONTRACT.md) and [boundaries](tests/numeric/signed/NEGATIVES.json).
 
-Plain copyable scalar-leaf record entries now expose a factored
-`word-leaves-v1` plan over the existing Core word ABI. Scalar APIs remain exact;
-eligible record API fingerprints intentionally change. Record-bearing outcomes,
-resources, views and standalone record JSON remain outside this native boundary.
-D162/C173 paired specs generate/check; historical Core source lock is unchanged.
+Negative-bearing intervals within signed64 mathematical bounds use existing Core
+uint64 words. Unary negation/add/sub/order/conversion and pure helpers are checked;
+every nominal intermediate and cross-sign conversion remains guarded. Nonnegative
+domains through U64_MAX retain their unsigned meaning. Signed mul/divmod/bits/shifts
+and mixed count/resource/record/outcome/host/provider graphs stay refused.
+42 focused methods pass normal/-O,30 Core checks and20 CLI development observations
+match. Eight unsigned emission identities are exact. D163/C174 paired generation
+and check pass; Core ABI/source review lock remain unchanged. Historical no-function
+fixtures now refuse S_ENTRY after admitting their domains; originals remain intact.
 
-Checks:120 record-focused methods pass normally and under optimized Python,
-34 build/export methods,81 units and the full1,956-method Source component suite
-all exit0. The logged mock TimeoutExpired in that suite is intentional. Two
-actual development libraries compile/run against generated headers. These smoke
-calls do not substitute for independent native qualification.
+The first full suite exits1 (1,961 methods,three negative-position admissions).
+Fix `9f463f9d3` restores negative positions/data in byte/word/window/host adapters;
+original expectations stay unchanged.24 focused methods and44 optimized methods
+pass. Corrected full suite passes1,962 methods/305.502s at `9f463f9d3`, exit0.
+Later negative-shift guard `6ca2802a3` passes53 focused methods normal/-O; receiver
+`9dd8ce3bc` is committed.
+Inspect its actual status/summary before claiming a pass. Next publish and run the committed
+receiver `tests/numeric/signed/check.py` at fixed HEAD:
+20 CLI/40 Reference/80 pointer/80 value observations; refusals/reuse separate.
+No native guard yet. Do not overlap qualification with process-control tests.
+Root owns integration; delegates have no pending edits.
 
-The independent fixed-HEAD receiver passes at `948344a7d`:226 expected command
-statuses, runner/supervisor0. Original17 histories give34 Reference/68 pointer
-/68 value-root observations; informed four give8/16/16. Misuse8, historical14,
-mixed reuse3 and wrong-child mutation remain separate. All161 compiled import
-identities are unchanged; prebuilt Core build provenance stays unknown.
-[Receipt](tests/records/native/QUALIFICATION.json). Guard released;38 owned ELF
-outputs retired (679,936 allocated bytes). Independent raw retention is in progress.
-Next useful capability: bounded signed domains; freeze semantic/transport controls
-before changing unsigned behavior. No new numeric default is selected.
+#411 passed at `948344a7d`:original17 histories34 Reference/68 pointer/68 value;
+informed4 give8/16/16; misuse/reuse/mutation separate. All161 import identities
+unchanged, prebuilt Core build provenance unknown. [Retention](../docs/research/results/native-record-linux.json)
+verifies299 members, exact download/restore and saved inspection0. Main38 and
+smoke4 owned ELF retired (745,472 allocated bytes). The independent packet and
+Source privacy/layout guides remain authoritative; no application C record layout.
 
 #410 both compact-count clients pass separately at `573e169d9`, each26 Reference,
 52 native,169 expected command statuses and runner/supervisor0. Its verified
 [retention](../docs/research/results/count-scopes-four-linux.json) has114 members.
-The Source695→422→346 lexical counts are not model tokens or a whole-agent gain.
+Source695→422→346 lexical counts are not model tokens or a whole-agent gain.
 #409 and#408 are separately qualified and retained; do not recreate those gates.
 
 ## Delivered work: use the owning guides
@@ -74,7 +79,7 @@ application/deployment parity. Preserve SSH among all resource profiles.
 - Core tools are `core/.lake/build/bin/{vive,nativeC,declarations}`; pinned Lake:
   `.local/spec-tools/lean-4.19.0-linux/bin/lake`. The independent proof project uses
   Lean4.35. Core is mainly Jeff's responsibility; small integration fixes are allowed.
-- D162/C173 paired specs reflect native plain-record entries; inspect current check receipts. Historical interface review lock
+- D163/C174 paired specs reflect bounded signed scalar domains; inspect current check receipts. Historical interface review lock
   `48ee9ea17` /807 paths remains; tool receipts are separate. Generate both HTML
   editions through `scripts/specs.py`, never by editing generated HTML.
 - Atlas currently serves D161 at **http://localhost:8791**. Port8787 belongs to another project:
