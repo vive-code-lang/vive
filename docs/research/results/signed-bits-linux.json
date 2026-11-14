@@ -1,0 +1,129 @@
+{
+  "schema": "signed-bits-linux-retained/1",
+  "issue": 416,
+  "scope": "Bounded signed scalar numeric AND/OR/XOR over existing uint64 Core word operations.",
+  "artifact_conventions": "docs/artifacts/README.md",
+  "producing_revision": "5c16646d04f3abf1c550e34cf8999e5fdc36fdf6",
+  "receiver_invocation_template": "python3 surface/tests/numeric/signed/bits/check.py OUTPUT --revision 5c16646d04f3abf1c550e34cf8999e5fdc36fdf6 --lake ABSOLUTE_PINNED_LAKE --cc cc",
+  "conditions": "Original report retains actual per-command argv/cwd/tool hashes and output. Invocation is a template, not a separately saved outer command receipt.",
+  "implementation": "9729ae1b2",
+  "receiver": "865f1e8ce",
+  "fixture_pins": {
+    "original10_and_two_refusals": "b6e5fade5",
+    "chronology": "Original10 histories and two contextual-carrier Source refusals frozen before admission; route/optimization repeats and mutation add no original history credit.",
+    "frozen_fixture_comparisons": 6
+  },
+  "source_packaging": {
+    "classification": "Lossless original captures; no new target capture or qualification.",
+    "archive": "raw-sources.tar.gz",
+    "original_captured_sources": 266,
+    "source_bytes": 2021103,
+    "nested_bytes": 545114,
+    "nested_sha256": "53ff075ae60b0ffddb8e7cd7e2c46300f854e0d25459fa4f1d1e163586c5c339",
+    "saved_Git_blob_comparisons": 266,
+    "interpretation": "Original mathematical APIs, emitted Core, generated C/value headers, authored pointer contracts, callers and full report hash/stat identities retained. Supplemental exact-Git test source is separately identified. No .olean/cache/private or ELF payload; restored files do not reproduce original inode/device/time."
+  },
+  "runtime_receipts": {
+    "status": "passed",
+    "runner_exit_sidecar": 0,
+    "supervisor_exit_sidecar": 0,
+    "commands": 106,
+    "command_exits": {
+      "0": 101,
+      "1": 3,
+      "2": 2
+    },
+    "expected_nonzero": "Two mathematical CLI trap1 statuses, one unchanged-oracle AND-to-OR assertion1, two contextual-carrier Source refusal2 statuses; no overall runner failure."
+  },
+  "cohorts": {
+    "original": {
+      "histories": 10,
+      "mathematical_CLI": 10,
+      "physical_Reference": 20,
+      "pointer_native": 40,
+      "generated_value_native": 40
+    },
+    "static_contextual_carrier_refusals": 2,
+    "admitted_AND_to_OR_control": 1,
+    "meaning": "10 independent signed bitwise histories; route/optimization repeats reuse frozen mathematical values and physical words. Mutation and two contextual-carrier Source refusals are separate. Earlier unsigned/packaging evidence is inherited, not reexecuted or counted here."
+  },
+  "semantic_physical_boundary": {
+    "Source": "Mathematical infinite-two-complement numeric &,|,^ on admitted i64 values, interpreted in resolved signed nominal domains. Existing word lowering/constant operations remain controls.",
+    "CLI": "Exact JSON types and canonical decimal strings distinguish mathematical negative values from independent physical uint64 words; positive UMAX is not contextual minus-one.",
+    "eager_operand_work": "Frozen numeric OR case cannot skip or erase a division-by-zero RHS; all original routes trap instead of publishing minus-one. This is no temporal-order/call-count observation.",
+    "nominal_guard": "Negative-only OR result minus-one traps outside Negative[-9,-2]; carrier-valid words still require nominal guards.",
+    "physical": "Reference trap outputs empty; failed pointer calls preserve sentinel987654321; generated value-root failures expose zero payload.",
+    "bare_pointer": "Authored test-only uint64 prototypes; no generated pointer declaration header or C signed ABI.",
+    "value": "Actual generated uint64 value-root headers/field mapping; no C signed ABI.",
+    "products": 4,
+    "consumer_receipts": 8,
+    "selected_APIs": 7,
+    "raw_consumer_exit_correspondence": true
+  },
+  "AND_to_OR_mutation": {
+    "Source_and_Core_admitted": true,
+    "unchanged_API": true,
+    "unchanged_oracle": true,
+    "native_assertion_exit": 1,
+    "Reference_and_native_wrong_words": [
+      18446744073709551615
+    ],
+    "unchanged_expected_words": [
+      0
+    ],
+    "meaning": "One separate admitted AND-to-OR mutation is caught by unchanged minimum-and-maximum native oracle; actual Reference returns the same wrong UMAX word. Excluded from original observations."
+  },
+  "boundaries_preserved": {
+    "carrier_refusals": "Two frozen S_CONSTANT refusals reject positive UMAX contextual literal on either operand side; no Core artifacts.",
+    "literal_minus_one": "Mathematical negative-one remains a valid signed mask, distinct from refused positive UMAX.",
+    "open": "Complement/shifts, temporal-order/call-count observation and broader profiles remain outside this gate. Numeric defaults and existing uint64 ABI unchanged."
+  },
+  "saved_checks": {
+    "baseline": "Actual old S_UNSUPPORTED diagnostic JSON retained; no separate baseline process receipt invented.",
+    "Source_methods_per_normal_optimized": 47,
+    "development_Core_checks": 14,
+    "development_mathematical_CLI": 10,
+    "unsigned_emission_hashes": 8,
+    "unsigned_emission_exact": true,
+    "spec_write_check_exit_sidecars": 0,
+    "full_component_receipt_included": false,
+    "retention_new_CLI_browser_or_benchmark_executions": 0
+  },
+  "Lean_import_guard": {
+    "project_modules": 161,
+    "before_after_hash_stat_identities_equal": true,
+    "SDK_version": "Lean (version 4.19.0, x86_64-unknown-linux-gnu, commit 6caaee842e94, Release)",
+    "compiled_import_bytes_bundled": 0,
+    "limits": "Actual project source-header closure, not source/artifact consistency attestation. SDK separately version/tool-hash bounded; no automatic builds or cache bundling."
+  },
+  "Core_executable_build_provenance": "UNKNOWN: exact prebuilt executable hashes; no matching/fresh Core build attestation",
+  "cleanup": {
+    "retired_ELF": 9,
+    "logical_bytes": 162376,
+    "allocated_bytes": 180224,
+    "retention_agent_recovered_bytes": 0,
+    "owned_Rust_outputs": 0,
+    "retained": "Original raw outputs and shared active Core/tool cache untouched after verified restore/inspection."
+  },
+  "limits": "Existing uint64 transport only, with interpretation determined by Source domain. Pointer prototypes are authored tests; value carriers include actual generated headers. Eager numeric bitwise work and signed nominal guards remain observable. No temporal-order/call-count claim, complement/shifts, C signed ABI, packaging requalification, native theorem, timing, size or whole-agent claim.",
+  "retention": {
+    "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05",
+    "files": 108,
+    "bytes": 1223649,
+    "compressed_bytes": 670890,
+    "sha256": "05b0d5f4c4f492b43c76b41872a2cb5e4b64a68e599665260baed955ec7be206",
+    "asset": "signed-bits-linux-20261114.tar.gz",
+    "tag": "evidence-2026-11-05",
+    "group": "signed-bits-linux",
+    "restore_directory": ".research-cache/evidence/pattern-in-scope/signed-bits-linux-20261114",
+    "repository_private_verified": true,
+    "upload_exit": 0,
+    "download_exit": 0,
+    "exact_download_inventory_verification_exit": 0,
+    "isolated_standard_restore_exit": 0,
+    "exact_restored_inventory_exit": 0,
+    "optimized_saved_reader_exit": 0,
+    "target_runtime_reruns": 0,
+    "original_raw_captures_retained": true
+  }
+}
