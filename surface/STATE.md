@@ -16,10 +16,11 @@ actor rejects earlier with S_LIBRARY; original S_UNSUPPORTED forecast is retaine
 with explicit adoption and no claim it exercises the signed-resource fence.
 31 signed/transport methods pass normal/-O; 59 record methods and 16 actual Core
 admissions pass. Both specs D169/C180 write/check pass; Core ABI/source/lock stay.
-The full component suite is running at the stable implementation checkpoint.
+The full component suite passes 1,986 methods in335.436s, exit0.
 Root owns integration; RecordReceiver owns only the bounded native receiver.
 Next commit receiver, publish clean, then qualify 24 Reference/48 pointer/48 value
-observations, four refusals and an admitted routing fault. No active guard yet.
+observations, four refusals and an admitted routing fault. Receiver includes the actual declaration-reader closure:165 compiled modules.
+No active guard yet.
 
 #417 signed shifts passed at `540de79c5`: 14 original CLI/28 Reference/56 pointer/
 56 value observations; two static refusals and wrong-rounding fault separate.

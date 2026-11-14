@@ -47,9 +47,10 @@ Current #418 signed copyable records implementation `ddb831b7a`, original12-hist
 freeze `beab91a89`, independent during-production boundaries `4be2a7859`. Existing
 lowering/ABI reused;31 focused normal/-O,59 record methods and16 Core admissions
 pass. D169/C180 specs write/check0; Core source/lock unchanged. Full component
-suite runs at this stable checkpoint; separate native receiver is being prepared.
+suite passes1,986methods335.436s exit0; native receiver is ready.
 Next publish clean receiver then guarded24Ref/48pointer/48value gate, four refusal
-controls and admitted routing mutation. No active guard yet.
+controls and admitted routing mutation. Receiver includes the actual declaration-reader closure:165 compiled modules.
+No active guard yet.
 
 #411 records are qualified and299-member retained;#410/#409/#408 separately
 qualified/retained. Follow owning guides, not superseded next steps.

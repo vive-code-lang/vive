@@ -3215,10 +3215,18 @@
       "issue": 418,
       "freeze": "beab91a89",
       "boundary_freeze": "4be2a7859",
-      "status": "Implemented admission;31 Source methods normal/-O and16Core admissions pass; native pending",
+      "status": "Source regression1986 passes; native receiver ready;165 actual compiled-import closure",
       "guide": "surface/tests/numeric/signed/records/CONTRACT.md",
       "baseline": "/tmp/vive-signed-record-baseline-418.json:S_UNSUPPORTED",
-      "limits": "Other signed compound profiles and auto records excluded; no Core ABI/source-lock/default change"
+      "limits": "Other signed compound profiles and auto records excluded; no Core ABI/source-lock/default change",
+      "source_regression": {
+        "methods": 1986,
+        "seconds": 335.436,
+        "exit": 0,
+        "log": "/tmp/vive-signed-record-component-418.log",
+        "limits": "Stable implementation sources after ddb831b7a; editorial commits advanced HEAD during broad Source run; not a fixed-HEAD native gate"
+      },
+      "receiver": "surface/tests/numeric/signed/records/check.py"
     }
   },
   "history": {
