@@ -1,0 +1,139 @@
+{
+  "schema": "utf8-provider-linux-retained/1",
+  "issue": 401,
+  "scope": "Original complete standalone gate only; later imported std.utf8 #402 excluded.",
+  "runner": "04c6e6aec6b7f85f70c45ed9934fcb06269833e1",
+  "oracle_freeze": "1e1b1e4b9e8935a6e3ee6932e9a6b95610c63ab7",
+  "source_and_control_correction": "c4f6ca93c7baf852dd51b96bf46bbb1b82dee8e6",
+  "name_diagnostic_revision": "0b4978d1b5d3de1f8e89a2fb3f9cc47f95f14d31",
+  "source_packaging": {
+    "classification": "Lossless nested packaging after capture, not new raw capture/qualification.",
+    "outer_source_member": "runtime/captured-sources.tar.gz",
+    "original_captured_members": 3389,
+    "source_bytes": 14017863,
+    "nested_compressed_bytes": 3780817,
+    "nested_sha256": "76230dc81662b5055f54dcf9946543de2501d74115d33c808e1ffd3f5e451017",
+    "modes": {
+      "0644": 3387,
+      "0755": 2
+    },
+    "source_Git_revision": "04c6e6aec6b7f85f70c45ed9934fcb06269833e1",
+    "direct_Git_blob_matches": 3387,
+    "resolved_Git_source_aliases": [
+      {
+        "path": "core/bench/collections/check.py",
+        "Git_link": "../../std/tests/collections/check.py",
+        "resolved_source": "core/std/tests/collections/check.py",
+        "sha256": "780a769e543328c7fddf7b834271e9040261a99d32c79a33568330112040a328"
+      },
+      {
+        "path": "core/bench/optimizer/fixed-byte-bounds/check.py",
+        "Git_link": "../../../tests/integration/fixed_byte_reads.py",
+        "resolved_source": "core/tests/integration/fixed_byte_reads.py",
+        "sha256": "1d28649035a286003b60a67b3aaa29e7c8266b14fd84826b5bb32aa88f55e8aa"
+      }
+    ],
+    "integrity": "Saved reader checks all nested paths/bytes/modes against original report inputs and retained Git objects without extracting sources."
+  },
+  "provider_source_review": {
+    "Git_revision": "456c5f34233272603682a0841a7f4a7317a10857",
+    "loaded_sources": [
+      "core/std/utf8.vive",
+      "core/std/word_byte_search.vive",
+      "core/std/word_byte_window.vive",
+      "core/std/word_byte_lanes.vive",
+      "core/std/byte_vector.vive",
+      "core/std/owned_vector.vive",
+      "core/std/compaction.vive",
+      "core/std/utf8_scalar.vive"
+    ],
+    "recorded_snapshot_revision_token": "67a0845368baef3ac8ef133057cdcbd5d6fa4584",
+    "interpretation": "Loaded provider source texts compared separately with this Git revision. Snapshot revision token is not asserted to be an executable build revision."
+  },
+  "Core_executable_build_provenance": {
+    "status": "unknown-prebuilt",
+    "statement": "Exact executable bytes captured by hash; build revision is unknown. Provider loaded-source pins do not certify these executable builds."
+  },
+  "qualification": {
+    "owner_reported_outer_exit": 0,
+    "saved_status": "passed",
+    "captured_commands": 103,
+    "all_captured_command_exits": 0,
+    "manual_validation_histories": 33,
+    "manual_window_histories": 6,
+    "reused_boolean_histories": 33,
+    "real_Reference": 144,
+    "real_native_GCC_O0_O3": 288,
+    "separate_provider_control_rows": 4,
+    "control_Reference": 8,
+    "control_native": 16,
+    "wrong_length_mismatches": 6,
+    "evidence": "Complete actual outcomes, bytes/backing/canaries and unpublished trap-output sentinels. Wrong-length execution expectation remains distinct from unchanged empty literal; six mismatches retained. Last-control top-level aliases add no observations."
+  },
+  "provider_meaning": "Step0 is truncation, an ordinary Err including prefix0. Step1 also covers invalid leading bytes or first continuation, Step2/3 later continuation failure. Original frozen PROVIDER notes retained verbatim; no invented RFC error taxonomy.",
+  "initial_attempts": {
+    "first_Source": "tool-error; pinned Lake required",
+    "first_owner_reported_outer_exit": 3,
+    "second_Source_code": "S_LIBRARY",
+    "second_owner_reported_outer_exit": 2,
+    "correction": "Only private prototype input formal renamed input to exact Core src; frozen expected values unchanged.",
+    "third_Source": "checked",
+    "third_owner_reported_outer_exit": 0,
+    "manual_authoritative_Core_API_query_owner_reported_exit": 0
+  },
+  "later_checks": {
+    "name_diagnostic_methods_per_mode": 17,
+    "byte_tape_recording_methods_per_mode": 2,
+    "owner_reported_outer_exits": 0,
+    "saved_log_outcomes": "OK",
+    "spec_write_owner_reported_outer_exit": 0,
+    "spec_saved_log": "pass",
+    "contracts": 20,
+    "retained_features": 42,
+    "resource_profiles": 24,
+    "reviewed_sources": 807,
+    "candidate_grammar_examples": 15
+  },
+  "outer_exit_provenance": {
+    "evidence": "Root supplied original direct tool outer exits; not all were saved as independent sidecars. Original report command exits/log outcomes remain separate evidence.",
+    "owner_reported_exits": {
+      "runtime": 0,
+      "source_first": 3,
+      "source_second": 2,
+      "source_third": 0,
+      "manual_Core_API_query": 0,
+      "name_diagnostic": 0,
+      "name_diagnostic_optimized": 0,
+      "byte_recording": 0,
+      "byte_recording_optimized": 0,
+      "spec_write": 0
+    }
+  },
+  "cleanup": {
+    "retired_shared_libraries": 28,
+    "logical_bytes": 435520,
+    "allocated_bytes": 475136,
+    "Rust_outputs": 0,
+    "retained": "Active Core/tool caches untouched; original retired binaries not bundled."
+  },
+  "limits": "Build provenance of prebuilt executables is unknown. Provider loaded-source Git456c5f342 review does not certify executable builds. No fresh/matching Core build, Core/native theorem, Unicode ownership, normalization/grapheme or assigned-character guarantee, performance, binary size or whole-agent gain. Imported module graph #402 qualified separately.",
+  "retention": {
+    "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05",
+    "files": 69,
+    "bytes": 5171947,
+    "compressed_bytes": 4008167,
+    "sha256": "efd04e206cced6e9d3b7d0eea924a54d4f6c3bf799083039f062f477f1106f63",
+    "asset": "utf8-provider-linux-20261113.tar.gz",
+    "tag": "evidence-2026-11-05",
+    "group": "utf8-provider-linux",
+    "restore_directory": ".research-cache/evidence/pattern-in-scope/utf8-provider-linux-20261113",
+    "upload_exit": 0,
+    "fresh_download_exit": 0,
+    "exact_outer_inventory_verification_exit": 0,
+    "exact_nested_byte_mode_and_Git_source_verification_exit": 0,
+    "standard_restore_exit": 0,
+    "optimized_saved_reader_exit": 0,
+    "target_reruns": 0,
+    "standard_restore_conditions": "Isolated scratch checkout using byte-identical scripts/artifacts.py and proposed catalog/inventory; integrating owner performs actual-checkout restore. Restored optimized reader checks nested sources without extraction and exact retained Git source objects."
+  }
+}

@@ -29,7 +29,7 @@ rejects the private prototype's input name instead of Core's exact src formal.
 Only that declaration name changes; expected values remain frozen. Later
 0b4978d1b makes the name-mismatch diagnostic actionable without changing admission.
 Original attempts and exact tool/source captures remain in `/tmp/vive-utf8-runtime-401`
-and `/tmp/vive-utf8-source-{first,second,third}.log`; release retention is pending.
+and `/tmp/vive-utf8-source-{first,second,third}.log`; verified retention is linked below.
 
 ```sh
 python3 -B surface/tests/libraries/utf8/check.py /tmp/vive-utf8 \
@@ -40,6 +40,39 @@ The provider's loaded source closure is compared with456c5f342. Prebuilt compile
 executable build provenance is explicitly unknown; exact executable bytes are
 captured separately. This is no fresh/matching-Core-build or native theorem claim.
 
+### Retained standalone receipts
+
+The immutable [private release](https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05)
+retains `utf8-provider-linux-20261113.tar.gz`: 69 outer files / 5,171,947 bytes
+(4,008,167 compressed), SHA256
+`efd04e206cced6e9d3b7d0eea924a54d4f6c3bf799083039f062f477f1106f63`.
+All 3,389 original source captures remain lossless in one nested archive, with
+original relative paths/modes and the original report identity map. Two original
+Git source aliases were followed by the capture; their regular captured contents
+match the recorded Git targets. This repackaging adds no capture or qualification.
+
+Fresh download, exact outer inventory and nested bytes/modes, original runner Git
+sources, isolated catalog restore and optimized saved inspection exit 0. The saved
+reader reads archive members and retained Git objects without extracting sources
+or executing target tools. Original tool/name failures, frozen cases/controls,
+manual API output, full observations and cleanup are retained. Outer exits are
+Root-confirmed direct tool receipts, separate from saved command/log outcomes.
+[Compact standalone summary](../../../../docs/research/results/utf8-provider-linux.json).
+
+Run from the repository root:
+
+```sh
+python3 scripts/artifacts.py restore utf8-provider-linux --from release
+python3 -O .research-cache/evidence/pattern-in-scope/utf8-provider-linux-20261113/review_saved.py \
+  .research-cache/evidence/pattern-in-scope/utf8-provider-linux-20261113
+```
+
+The eight provider source files match Git `456c5f342`; prebuilt executable build
+provenance remains unknown. Step1 includes invalid leading bytes or the first
+continuation, while Step0 truncation remains an ordinary error. These standalone
+receipts add no imported-module #402 qualification, Core/native theorem, Unicode
+ownership or performance/cost result.
+
 ## Ordinary std.utf8 module (#402)
 
 The [frozen importing client](modules/client.vive) at5c83348da uses public canonical
@@ -47,7 +80,11 @@ Count/Step/Validation and private provider binding. The actual module lives in
 [surface/std](../../../std/utf8.vive). Compilation supplies Core explicitly;
 there is no implicit resolver/runtime. Its changed helper-window graph must be
 qualified separately with `--modules`. It reuses the original numerical cases
-and controls; implementation Source/API tests pass, module runtime is pending.
+and controls; three Source/API tests pass normal/-O. The module runtime at df5f4c13a exits0:
+103 commands,144 Reference/288 native observations from the explicitly reused
+cohorts, plus8/16 separate provider controls. All28 private libraries retired:
+443,904 logical/483,328 allocated bytes. These receipts remain separate from the
+standalone gate at `/tmp/vive-utf8-modules-runtime-402`; module retention pending.
 
 Existing S-LIBRARY-003/S-MODULE-002 and Core byte/outcome/frame contracts suffice
 under D154/C165. Core source/ABI/review lock are unchanged. No Unicode ownership,

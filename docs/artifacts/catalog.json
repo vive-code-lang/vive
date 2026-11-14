@@ -2133,5 +2133,15 @@
       "directory": "benchmarks/results/2026-11-13-compiler-time",
       "source_revision": "6decdf43bb231bef808baf00d4d46dcb658d7a01"
     }
+  ],
+  "utf8-provider-linux": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "utf8-provider-linux-20261113.tar.gz",
+      "bytes": 5171947,
+      "directory": ".research-cache/evidence/pattern-in-scope/utf8-provider-linux-20261113",
+      "inventory": "docs/artifacts/inventories/utf8-provider-linux.json",
+      "restore_format": "evidence-cache-v1"
+    }
   ]
 }

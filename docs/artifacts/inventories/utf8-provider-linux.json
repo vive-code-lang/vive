@@ -1,0 +1,419 @@
+{
+  "format": "vive-evidence-cache-inventory/1",
+  "files": [
+    {
+      "path": "LICENSE",
+      "bytes": 12433,
+      "mode": "0644",
+      "sha256": "646598d318eadfb0e876f84230d1a653dc4ca4a16ea9656980ac4e9ed87cc355"
+    },
+    {
+      "path": "NOTICE",
+      "bytes": 859,
+      "mode": "0644",
+      "sha256": "843efcbeb2911b9b12bed8128f498160a6fcac7aaa9ca8020fc91634ace33bbb"
+    },
+    {
+      "path": "PROVENANCE.json",
+      "bytes": 3611,
+      "mode": "0644",
+      "sha256": "114d8c30d688f38bdc835b6e0fc26bbc42f8bf04aa7a010f4642248ef57de4b2"
+    },
+    {
+      "path": "SOURCE-BUNDLE.json",
+      "bytes": 1001,
+      "mode": "0644",
+      "sha256": "4e1b3af8af3e1dfbddedafdba9956b683c7466233eaaf4beec80c5d891fb7305"
+    },
+    {
+      "path": "SOURCE-GIT.json",
+      "bytes": 914,
+      "mode": "0644",
+      "sha256": "24c8c037e567bde36656f8848123ebb7421efb6bc99fe8f7e4621c303754175d"
+    },
+    {
+      "path": "checks/vive-byte-name-diagnostic-optimized.log",
+      "bytes": 116,
+      "mode": "0644",
+      "sha256": "d15a9e91e388b1be1a4d7d0fa461c91f79a622e2517208c74192b743af800645"
+    },
+    {
+      "path": "checks/vive-byte-name-diagnostic.log",
+      "bytes": 116,
+      "mode": "0644",
+      "sha256": "06caadd2f38ec50dd1cc8369df1d8278a15d62f4026b9e5ed16ffe0cdab75497"
+    },
+    {
+      "path": "checks/vive-byte-tape-recording-optimized.log",
+      "bytes": 100,
+      "mode": "0644",
+      "sha256": "3875028b6ef296136c53caf8ed53a6a222ded274be2f9f07437b2ecf6d7cb0af"
+    },
+    {
+      "path": "checks/vive-byte-tape-recording.log",
+      "bytes": 494,
+      "mode": "0644",
+      "sha256": "cd3b76792d0f36c7235b86913b55e6dca48b735b70b57353c520e6af387aecc4"
+    },
+    {
+      "path": "checks/vive-utf8-core-api.json",
+      "bytes": 48075,
+      "mode": "0644",
+      "sha256": "938c2b7d25b18c2171e074a38fe33a33710f89422a63a1753540b21bf4dc4693"
+    },
+    {
+      "path": "checks/vive-utf8-core-api.stderr",
+      "bytes": 0,
+      "mode": "0644",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "checks/vive-utf8-runtime-401.log",
+      "bytes": 331,
+      "mode": "0644",
+      "sha256": "3443f77592e04b59a7f759429ba8fbea3ff90d4b83ea1d650a2c60a6750af460"
+    },
+    {
+      "path": "checks/vive-utf8-source-first.log",
+      "bytes": 103,
+      "mode": "0644",
+      "sha256": "1a9e00564c8e3bf985baaa3a41531c1d0ff15142d2d6b88a659c3632260422f2"
+    },
+    {
+      "path": "checks/vive-utf8-source-second.log",
+      "bytes": 180,
+      "mode": "0644",
+      "sha256": "95f08d8f48663aa4086f0e0b37306e46eea4fdece5a1825c6eb98796bff10e45"
+    },
+    {
+      "path": "checks/vive-utf8-source-third.log",
+      "bytes": 105,
+      "mode": "0644",
+      "sha256": "69bf9b8aae71918f68e4277edff9230002d692f97a05388c8586c3d21357ee3b"
+    },
+    {
+      "path": "checks/vive-utf8-spec-write.log",
+      "bytes": 190,
+      "mode": "0644",
+      "sha256": "3d6aaefd3d2e992b1d1f096a3000e945e5d061929fdfbf4a197d82c5c66dbbaa"
+    },
+    {
+      "path": "inputs/CASES.json",
+      "bytes": 4747,
+      "mode": "0644",
+      "sha256": "d438eb77401703a70d37b72a49b53599a804202184742da7c7502f1d5ef08414"
+    },
+    {
+      "path": "inputs/PROVIDER.json",
+      "bytes": 485,
+      "mode": "0644",
+      "sha256": "9a0ee634ce10750faf1435a3dcafc7b0aa902508eb8ee878ef046d091f08ddce"
+    },
+    {
+      "path": "inputs/controls/CASES.json",
+      "bytes": 909,
+      "mode": "0644",
+      "sha256": "a88c8346d39bc0a8829948ab1d26bf222bfbec09cc2381a51c68ebd22af87e23"
+    },
+    {
+      "path": "inputs/controls/error-zero.vive",
+      "bytes": 130,
+      "mode": "0644",
+      "sha256": "a6439ab1c7389c96b8b1ace0d6558df078c4719b67e00c82c5fbf3906122770d"
+    },
+    {
+      "path": "inputs/controls/invalid-step.vive",
+      "bytes": 130,
+      "mode": "0644",
+      "sha256": "b6d4fd518da0d98dd034fd46d934c214bbfd957058b85a47cd0cf9555f798ddd"
+    },
+    {
+      "path": "inputs/controls/wrong-length.vive",
+      "bytes": 115,
+      "mode": "0644",
+      "sha256": "603e809e83152eb8834b8eee1856a0c56db72f60957479333bc25186ba4ebc25"
+    },
+    {
+      "path": "inputs/source-before-formal-fix.vive",
+      "bytes": 506,
+      "mode": "0644",
+      "sha256": "f9610f35be8da0d94367d8e0bb7b421624f622131a9b4d693944fd10c1028bc7"
+    },
+    {
+      "path": "inputs/source.vive",
+      "bytes": 504,
+      "mode": "0644",
+      "sha256": "e716e872bf24376d53e7e78c9d3ee204c97fb8f41606aa72f53d707c326775ae"
+    },
+    {
+      "path": "review_saved.py",
+      "bytes": 11467,
+      "mode": "0644",
+      "sha256": "2f2574195ff108d2cef301467cf3d420a3227a1c6f10dd47ccd50cac0813cac5"
+    },
+    {
+      "path": "runtime/captured-sources.tar.gz",
+      "bytes": 3780817,
+      "mode": "0644",
+      "sha256": "76230dc81662b5055f54dcf9946543de2501d74115d33c808e1ffd3f5e451017"
+    },
+    {
+      "path": "runtime/control-0/inline/validate/export.c",
+      "bytes": 3243,
+      "mode": "0644",
+      "sha256": "eac8ca30363e8912aab7fe9abd868210565ab97d483ac5d80884c463f113d077"
+    },
+    {
+      "path": "runtime/control-0/inline/validate/inputs.json",
+      "bytes": 66,
+      "mode": "0644",
+      "sha256": "d4204963746abecba722316575b9c65915cbec226aedea4e39ffc32fa086f9b1"
+    },
+    {
+      "path": "runtime/control-0/inline/validate/program.vive",
+      "bytes": 699,
+      "mode": "0644",
+      "sha256": "5d430d54044b17705796d27b83212727341fe50072c5dea57ca9890e33134483"
+    },
+    {
+      "path": "runtime/control-0/shared/validate/export.c",
+      "bytes": 3243,
+      "mode": "0644",
+      "sha256": "eac8ca30363e8912aab7fe9abd868210565ab97d483ac5d80884c463f113d077"
+    },
+    {
+      "path": "runtime/control-0/shared/validate/inputs.json",
+      "bytes": 66,
+      "mode": "0644",
+      "sha256": "d4204963746abecba722316575b9c65915cbec226aedea4e39ffc32fa086f9b1"
+    },
+    {
+      "path": "runtime/control-0/shared/validate/program.vive",
+      "bytes": 706,
+      "mode": "0644",
+      "sha256": "93252d742007252b929218d75c310d8706c98cbb565a56ea23d50018f89e745e"
+    },
+    {
+      "path": "runtime/control-1/inline/validate/export.c",
+      "bytes": 3278,
+      "mode": "0644",
+      "sha256": "85d639a2c3b9762b479f3d3156cc4e766e925a166eb3ef360a6bbacc9d3ec5d6"
+    },
+    {
+      "path": "runtime/control-1/inline/validate/inputs.json",
+      "bytes": 68,
+      "mode": "0644",
+      "sha256": "dd4118067bc06336db0681b5da03b4bfe55fbb09e6d0acfb8fcb114cb839788c"
+    },
+    {
+      "path": "runtime/control-1/inline/validate/program.vive",
+      "bytes": 699,
+      "mode": "0644",
+      "sha256": "15a2635fb360a8366a979bfdf47b085112e6da6d901ab1d85810acce11963bd5"
+    },
+    {
+      "path": "runtime/control-1/shared/validate/export.c",
+      "bytes": 3278,
+      "mode": "0644",
+      "sha256": "85d639a2c3b9762b479f3d3156cc4e766e925a166eb3ef360a6bbacc9d3ec5d6"
+    },
+    {
+      "path": "runtime/control-1/shared/validate/inputs.json",
+      "bytes": 68,
+      "mode": "0644",
+      "sha256": "dd4118067bc06336db0681b5da03b4bfe55fbb09e6d0acfb8fcb114cb839788c"
+    },
+    {
+      "path": "runtime/control-1/shared/validate/program.vive",
+      "bytes": 706,
+      "mode": "0644",
+      "sha256": "a4b94829632cf52a4dafb0e8f6344feb42b8af2d85bcd1c16399c9ad32c62cbf"
+    },
+    {
+      "path": "runtime/control-2/inline/validate/export.c",
+      "bytes": 3278,
+      "mode": "0644",
+      "sha256": "2cd7bd0a5146e52ab5db8f473c842c2fa3cdcba72978fb1ccfd2b6fc24e74d2d"
+    },
+    {
+      "path": "runtime/control-2/inline/validate/inputs.json",
+      "bytes": 68,
+      "mode": "0644",
+      "sha256": "4463b63a68fe7f419eb57ed32b1d4be562d29ca8617fb19f88d9100ba3db1c24"
+    },
+    {
+      "path": "runtime/control-2/inline/validate/program.vive",
+      "bytes": 697,
+      "mode": "0644",
+      "sha256": "c519140a62aeb685890271658655ac4985e429ba752b8fa763766ae7a81c26cf"
+    },
+    {
+      "path": "runtime/control-2/shared/validate/export.c",
+      "bytes": 3278,
+      "mode": "0644",
+      "sha256": "2cd7bd0a5146e52ab5db8f473c842c2fa3cdcba72978fb1ccfd2b6fc24e74d2d"
+    },
+    {
+      "path": "runtime/control-2/shared/validate/inputs.json",
+      "bytes": 68,
+      "mode": "0644",
+      "sha256": "4463b63a68fe7f419eb57ed32b1d4be562d29ca8617fb19f88d9100ba3db1c24"
+    },
+    {
+      "path": "runtime/control-2/shared/validate/program.vive",
+      "bytes": 704,
+      "mode": "0644",
+      "sha256": "1c253cc6b727e5014246ff145d63e415f745900e1715119e7bdaf94122093b3c"
+    },
+    {
+      "path": "runtime/control-3/inline/valid/export.c",
+      "bytes": 2305,
+      "mode": "0644",
+      "sha256": "2303efb8fefa12d28a90072bc6a979b4fca77d447b8a4fece65ef73b6cc5a00c"
+    },
+    {
+      "path": "runtime/control-3/inline/valid/inputs.json",
+      "bytes": 68,
+      "mode": "0644",
+      "sha256": "ce95edafd1d34a77a377f25e18ca4e22d91b92f58076ac89d8a384d4c98a0914"
+    },
+    {
+      "path": "runtime/control-3/inline/valid/program.vive",
+      "bytes": 994,
+      "mode": "0644",
+      "sha256": "3669e25185be6ab138d42895588fca63813342f970a130d3dd3371b9579847d1"
+    },
+    {
+      "path": "runtime/control-3/shared/valid/export.c",
+      "bytes": 2305,
+      "mode": "0644",
+      "sha256": "2303efb8fefa12d28a90072bc6a979b4fca77d447b8a4fece65ef73b6cc5a00c"
+    },
+    {
+      "path": "runtime/control-3/shared/valid/inputs.json",
+      "bytes": 68,
+      "mode": "0644",
+      "sha256": "ce95edafd1d34a77a377f25e18ca4e22d91b92f58076ac89d8a384d4c98a0914"
+    },
+    {
+      "path": "runtime/control-3/shared/valid/program.vive",
+      "bytes": 1001,
+      "mode": "0644",
+      "sha256": "126a7481ba204f1d6ea37b1161b1483f3e33bac604f43b82143044bd2fdbc26c"
+    },
+    {
+      "path": "runtime/real/inline/valid/export.c",
+      "bytes": 11536,
+      "mode": "0644",
+      "sha256": "985485bdf19e44b38b44672bbcc3581f644d1fc7b1e421ae75f29505218de6ff"
+    },
+    {
+      "path": "runtime/real/inline/valid/inputs.json",
+      "bytes": 2562,
+      "mode": "0644",
+      "sha256": "da792fe64fa19146ce580689c776e37ccebe29afca20e2639701f5ce120a8800"
+    },
+    {
+      "path": "runtime/real/inline/valid/program.vive",
+      "bytes": 959,
+      "mode": "0644",
+      "sha256": "cf91547a63e411e2a5441cc930e9d84847c4b7d9db0746573ec6a8078a2a92f0"
+    },
+    {
+      "path": "runtime/real/inline/validate/export.c",
+      "bytes": 12509,
+      "mode": "0644",
+      "sha256": "97bea75bbeb8592e54ba57f43e11f10e139ff2f8e67f0a131636b795828fa604"
+    },
+    {
+      "path": "runtime/real/inline/validate/inputs.json",
+      "bytes": 2562,
+      "mode": "0644",
+      "sha256": "da792fe64fa19146ce580689c776e37ccebe29afca20e2639701f5ce120a8800"
+    },
+    {
+      "path": "runtime/real/inline/validate/program.vive",
+      "bytes": 662,
+      "mode": "0644",
+      "sha256": "b10a4cc2d6fe22db00838ba6051efc49b118d60bd0de79022f9797be70857598"
+    },
+    {
+      "path": "runtime/real/inline/window/export.c",
+      "bytes": 14271,
+      "mode": "0644",
+      "sha256": "8493b4315aaef39b5d5adffc43730ac3c23dfb15324ec7706c840161021b844e"
+    },
+    {
+      "path": "runtime/real/inline/window/inputs.json",
+      "bytes": 467,
+      "mode": "0644",
+      "sha256": "a9c8ad2f7ee1692f3f41e97a4f961ea5abae3def01abf8134e142e0011b17195"
+    },
+    {
+      "path": "runtime/real/inline/window/program.vive",
+      "bytes": 1496,
+      "mode": "0644",
+      "sha256": "aa7bb8a8c7d0418e80eaed72adba64facaa2e1fe68c077ac4f3c7395e52f5af6"
+    },
+    {
+      "path": "runtime/real/shared/valid/export.c",
+      "bytes": 11536,
+      "mode": "0644",
+      "sha256": "985485bdf19e44b38b44672bbcc3581f644d1fc7b1e421ae75f29505218de6ff"
+    },
+    {
+      "path": "runtime/real/shared/valid/inputs.json",
+      "bytes": 2562,
+      "mode": "0644",
+      "sha256": "da792fe64fa19146ce580689c776e37ccebe29afca20e2639701f5ce120a8800"
+    },
+    {
+      "path": "runtime/real/shared/valid/program.vive",
+      "bytes": 966,
+      "mode": "0644",
+      "sha256": "d8ccc9d7d243fa2fd62f474ee642963f8a4e998d901a6d4d655bc7d300a95b39"
+    },
+    {
+      "path": "runtime/real/shared/validate/export.c",
+      "bytes": 12509,
+      "mode": "0644",
+      "sha256": "97bea75bbeb8592e54ba57f43e11f10e139ff2f8e67f0a131636b795828fa604"
+    },
+    {
+      "path": "runtime/real/shared/validate/inputs.json",
+      "bytes": 2562,
+      "mode": "0644",
+      "sha256": "da792fe64fa19146ce580689c776e37ccebe29afca20e2639701f5ce120a8800"
+    },
+    {
+      "path": "runtime/real/shared/validate/program.vive",
+      "bytes": 669,
+      "mode": "0644",
+      "sha256": "801245f845b8b1571e755fc0a7f2ca1e97d6967b43186e214a33f3fa49283551"
+    },
+    {
+      "path": "runtime/real/shared/window/export.c",
+      "bytes": 14209,
+      "mode": "0644",
+      "sha256": "cc549f2f82dda49a8eb4dc02db72c734da3da6c628a89a5d018987321b16ec8d"
+    },
+    {
+      "path": "runtime/real/shared/window/inputs.json",
+      "bytes": 467,
+      "mode": "0644",
+      "sha256": "a9c8ad2f7ee1692f3f41e97a4f961ea5abae3def01abf8134e142e0011b17195"
+    },
+    {
+      "path": "runtime/real/shared/window/program.vive",
+      "bytes": 1507,
+      "mode": "0644",
+      "sha256": "3da306a5949ccff5c277cd6dbb4261e79a7067276cec11965fae2dd0328d65a1"
+    },
+    {
+      "path": "runtime/report.json",
+      "bytes": 1178544,
+      "mode": "0644",
+      "sha256": "8db025677cbdf4090b345e8d4bae63e71208f0c7c81e92e8040b02528c0f091c"
+    }
+  ]
+}
