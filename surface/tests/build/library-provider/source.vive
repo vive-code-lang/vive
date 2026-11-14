@@ -1,4 +1,10 @@
 module frozen_provider_client;
 pub domain N=0..100;
-mix(n:N)->N;
-pub run(n:N)->N {return mix(n);}
+domain Error=0..0;
+mix(n:N)->Result[N,Error];
+pub run(n:N)->N {
+  match mix(n) {
+    Ok(value)=>{return value;}
+    Err(code)=>{return 0;}
+  }
+}
