@@ -15,7 +15,8 @@ numeric domains, immutable indices or revision-checked source edits.
 S-ITER-002 composes count loops with up to four ordinary synchronous Source owners
 only in standalone implicit one-family graphs; explicit-instance/imported opaque
 count profiles retain one. The separate [counted packet](tests/resources/count-four/README.md)
-has Source admission, with Reference/native verification pending. Lowering uses
+passes 24 Reference/48 native observations at `330b8ab8a` with runner/supervisor0;
+a separate route mutation is detected by exact events. Lowering uses
 existing Core calls/slots/branches and selected finalizers. Exact continuing
 custody, terminal function returns and zero-trip cleanup remain distinct. There
 is no new Core instruction or ABI. The

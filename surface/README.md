@@ -8,8 +8,9 @@ This directory holds the [Surface S0 specification](spec/SPEC.md), its [local HT
 
 The [counted four-owner profile](tests/resources/count-four/README.md) admits
 standalone implicit one-family resource graphs with exact loop custody; explicit
-instances and imported count helpers keep their narrower budgets. Source checks
-pass; its separate full-flow verification is pending.
+instances and imported count helpers keep their narrower budgets. The separate
+12-history full-flow gate passes 24 Reference/48 native observations and exact
+physical events; no general lifecycle or performance claim follows.
 
 The bounded [mutable-byte connector](tests/libraries/mutable-bytes/README.md)
 adds one explicit `edit input:Bytes` root, checked call-local windows and

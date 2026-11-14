@@ -15,8 +15,12 @@ caught mixed using/unmarked acquisition counterexample is fixed by preserving
 the count/scope restriction through both typed passes; its original failed test
 is retained separately.157 count-focused methods pass normally and with optimized
 Python; seven metadata/owner methods and81 units pass. D160/C171 changes no Core
-operation/ABI/source lock. Next run the committed independent Source→Core→
-Reference/native receiver, with existing physical providers and exact events.
+operation/ABI/source lock. The committed receiver at `330b8ab8a` now passes 24
+Reference/48 native observations,159 expected statuses and runner/supervisor0.
+A separate admitted route mutation preserves sum/custody but fails exact events;
+1,944 Source component methods pass at the stable checkpoint. Next evaluate a
+shorter four-using/count Source candidate against all12 unchanged histories,
+including complete source costs and preserved mixed/unmarked restrictions.
 
 
 [Four ordinary opaque acquisitions](tests/resources/stack-four/README.md)

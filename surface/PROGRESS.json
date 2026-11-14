@@ -2679,7 +2679,7 @@
       "issue": 409,
       "runtime_freeze": "1b40c7981",
       "admission_freeze": "d41bb48d9",
-      "status": "Source/both emitters and actual Core admission pass; full runtime pending",
+      "status": "full Core/Reference/native receiver passed; retention pending",
       "guide": "surface/tests/resources/count-four/README.md",
       "baseline": "/tmp/vive-count-owner-baseline-409.json: actual second-acquisition cap1 S_RESOURCE2 at d41bb48d9",
       "focused_normal": 157,
@@ -2689,7 +2689,35 @@
       "Core_smoke": "/tmp/vive-count-owner-core-smoke-409/commands.json: inline13/shared14 procedures admitted",
       "scope": "Standalone implicit one-family counted owner budget4. Explicit instances/imported opaque graphs/single-owner helper/provider and count/scope bounds remain1; terminal return/zero-trip and exact continuing custody preserved.",
       "first_scope_counterexample": "/tmp/vive-count-owner-scope-boundary-409.log: unintended mixed using+ordinary acquisition admitted; now explicit restriction survives both typed passes; original failed receipt preserved",
-      "companion": "D160/C171; Core source/ABI/review lock unchanged"
+      "companion": "D160/C171; Core source/ABI/review lock unchanged",
+      "full_component_methods": 1944,
+      "full_component_exit": 0,
+      "full_component_log": "/tmp/vive-count-owner-component-409.log (intentional mocked Git TimeoutExpired diagnostic retained)",
+      "qualification": {
+        "revision": "330b8ab8ad00d3d2cf64264ecd03bebc44c79c49",
+        "report": "/tmp/vive-count-owner-runtime-409/report.json",
+        "runner_exit": 0,
+        "supervisor_exit": 0,
+        "commands": 159,
+        "command_exits": {
+          "0": 151,
+          "2": 8
+        },
+        "manual_histories": 12,
+        "reference": 24,
+        "native": 48,
+        "mutation_reference": 1,
+        "mutation_native": 1,
+        "negative_admissions": 7,
+        "positive_admissions": 1,
+        "source_only_historical_adoptions": 2,
+        "preserved_imported_refusal": 1,
+        "mutation_detection": "exact events only; sum55 and custody unchanged",
+        "unchanged_project_Lean_imports": 161,
+        "retired_ELF": 5,
+        "retired_logical_bytes": 119368,
+        "retired_allocated_bytes": 135168
+      }
     }
   },
   "history": {

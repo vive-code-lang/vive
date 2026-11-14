@@ -24,5 +24,16 @@ The narrow implementation passes Source and both emitters, with actual Core
 admission of13 inline/14 shared procedures.157 count-focused methods pass in
 normal/optimized Python, plus seven metadata/owner methods and81 units. The
 separate mixed using/unmarked acquisition regression was caught and corrected;
-its original failed receipt is retained. Full Reference/native qualification
-remains pending; neither a generalized stream nor token/performance gain follows.
+its original failed receipt is retained. The full receiver at `330b8ab8a` now
+passes 24 Reference/48 native observations from 12 independent histories,159
+expected command statuses (151zero/eight2), and actual runner/supervisor0. Seven
+new refusals, one explicit positive, two Source-only adoptions and the unchanged
+imported N02 refusal pass. The separate admitted A/B route swap retains sum 55 and
+custody but fails exact events. All 161 compiled project imports remain unchanged;
+five ELF outputs retired 119,368 logical/135,168 allocated bytes.
+
+The broader Source checkpoint passes 1,944 methods (actual0); its logged
+TimeoutExpired is an intentionally mocked failure-retention actor, not a real
+180-second Git timeout. Raw: `/tmp/vive-count-owner-runtime-409/report.json`;
+immutable retention is being prepared. Neither generalized streaming nor a native
+theorem, token/performance or whole-agent gain follows.

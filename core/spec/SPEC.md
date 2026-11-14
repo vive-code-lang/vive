@@ -58,9 +58,9 @@ Surface [S-ITER-002](../../surface/spec/SPEC.md#s-iter-002) composes its existin
 count AST with ordinary synchronous Source owners and selected consuming
 terminals. Its standalone implicit one-family extension admits up to four;
 explicit-instance and imported opaque count graphs retain one. The new
-[counted packet](../../surface/tests/resources/count-four/CONTRACT.md) has Source
-admission and frozen independent histories; its separate Reference/native gate
-remains pending. Exact continuing custody, terminal function exits, zero-trip cleanup
+[counted packet](../../surface/tests/resources/count-four/CONTRACT.md) has frozen independent histories and passes 24 Reference/48 native observations
+at `330b8ab8a`,159 expected statuses and runner/supervisor exit0. A separately
+admitted route mutation keeps values/custody but fails exact events. Exact continuing custody, terminal function exits, zero-trip cleanup
 and inherited acquisition context lower through existing Core calls, slots,
 branches and finalizers. Core admission and both ordinary exit masks remain
 required. Source-visible acquisition analysis grants no provider purity or

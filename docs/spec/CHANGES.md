@@ -8,7 +8,11 @@ duties remain; explicit instances, imported opaque graphs, helpers and mixed usi
 profiles keep their existing limits. A derived budget is tracked in checked
 metadata snapshots, with two explicit historical Source-only adoptions. Twelve
 independent histories/seven misuse actors precede implementation;157 count-focused
-methods pass normal/-O, with separate Reference/native verification pending.
+methods pass normal/-O. The later `330b8ab8a` receiver passes 24 Reference/48
+native observations,159 expected statuses and runner/supervisor0, plus a separate
+admitted route mutation caught by exact events despite unchanged values. The
+broader checkpoint passes 1,944 Source methods; mocked startup-timeout diagnostics
+remain retained.
 Both references review unchanged Core operations, ABI, trust and historical source
 lock; no new provider layout or implicit finalization policy follows.
 
@@ -2423,7 +2427,7 @@ preceding client, so no token-efficiency gain or acceptance gate is claimed.
 
 Core optimization follow-up at `b899412ceeaf7010d9c3094db86c63e9364e9502`: a closed compared-word upper bound can discharge a packed store's value-width test. Address/extent checks remain independently justified; bypasses, changed words and passed call arguments retain the needed value check. The reachable-reference value/store results keep readable-operand premises, ordinary refusal and prior-write behavior. Source, admission and host ABI contracts are unchanged, so D21/C20 remains current and existing programs need no migration.
 
-Six byte-layout/extent definitions also move verbatim from `ByteMap` to `ByteLayout`; parser, checker and the six consumer bodies retain their semantics. All161 prior inventory objects and58 fixture objects remain in order. Five inspected StoredWord/history/harness/fixture paths and the layout leaf bring the inventory to167; one admission-only row brings fixtures to59. Separate exact `ae38400a` and `3af029ab` owner qualifications retain their recorded tools and profiles; the19-path composition and incoming31-path Surface correspondence are source checks, without a new whole-b899 runtime, Audit or timing claim. The S-OWNER-002 status, corpus, evidence, strengthened checks and unrelated progress fields remain intact. This companion adds generation checks and focused text/source-link rendering; earlier broad reader/native evidence keeps its original pin.
+Six byte-layout/extent definitions also move verbatim from `ByteMap` to `ByteLayout`; parser, checker and the six consumer bodies retain their semantics. All 161 prior inventory objects and58 fixture objects remain in order. Five inspected StoredWord/history/harness/fixture paths and the layout leaf bring the inventory to167; one admission-only row brings fixtures to59. Separate exact `ae38400a` and `3af029ab` owner qualifications retain their recorded tools and profiles; the19-path composition and incoming31-path Surface correspondence are source checks, without a new whole-b899 runtime, Audit or timing claim. The S-OWNER-002 status, corpus, evidence, strengthened checks and unrelated progress fields remain intact. This companion adds generation checks and focused text/source-link rendering; earlier broad reader/native evidence keeps its original pin.
 
 Surface implementation-status follow-up: S-OWNER-002 admits an immediately
 matched private owning outcome with one consumed input and the same returned

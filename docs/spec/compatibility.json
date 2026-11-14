@@ -6056,7 +6056,7 @@
       "adoption": "surface/tests/resources/count-four/ADOPTION.json",
       "runtime_freeze": "1b40c7981",
       "admission_freeze": "d41bb48d9",
-      "status": "Source/both emitters/Core13inline14shared admitted;157 count-focused methods normal/-O,7metadata/owner and81units pass; full Reference/native gate pending",
+      "status": "Full receiver330b8ab8a runner/supervisor0:24Reference/48native,159expectedcommands; separate event-only mutation caught.157focusednormal/-O,7metadata,81units and1944full Source methods pass.",
       "scope": "At most4 live owners only in already-admitted standalone implicit ordinary one-family count graphs. Explicit-instance/imported opaque count and single-owner/helper/provider limits unchanged. Exact backedge/break/continue custody; terminal consume-return/zero-trip duties preserved. No failure-scope-loop expansion.",
       "companion_review": "Both references reviewed: unchanged Core count/slot/call/finalizer rules, owner ABI and historical source lock; derived admission budget is snapshotted.",
       "limits": "12 independent histories,7 misuse neighbors,2 explicit historical Source-only adoptions. Existing physical provider/observer reuse requires fresh client qualification; no native theorem, performance, implicit error policy or whole-agent claim.",

@@ -741,8 +741,11 @@ existing explicit matches and scalar error joins; no implicit policy or provider
 ABI changes. Seven misuse neighbors preserve loop custody, LIFO and the explicit
 instance cap. Two historical ordinary cap-one refusal actors have explicit
 Source-only adoptions; their original packets and runtime receipts remain.
-Source admission and both emitters pass; full Reference/native verification of
-this separate packet remains pending. A derived budget is included in checked
+The separate receiver at `330b8ab8a` passes 24 Reference/48 native observations
+over both emitters and C optimization levels, 159 expected statuses and actual
+runner/supervisor exit0. The separate admitted read-route mutation retains sum 55
+and custody but fails exact events. No native theorem or whole-agent gain follows.
+A derived budget is included in checked
 metadata snapshots; it is not an optimizer hint or authority from a cached flag.
 
 The bounded opaque-module composition additionally permits canonical public
