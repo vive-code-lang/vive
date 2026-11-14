@@ -1,0 +1,55 @@
+module signed_outcomes;
+pub domain S = -9..9;
+pub domain Code = -3..3;
+pub domain Negative = -9..-2;
+pub domain Mode = 0..2;
+pub record Pair { value:S; ready:Bool; }
+pub sum Report { Empty, Item(Negative), Failure(Code,Bool) }
+
+pub produce(value:S,ok:Bool) -> Result[S,Code] {
+  if ok { return Ok(value); }
+  return Err(Code(value));
+}
+save(reply) -> Result[S,Code] {
+  saved := reply;
+  reply = Err(0);
+  return saved;
+}
+pub snapshot(value:S,ok:Bool) -> Result[S,Code] {
+  original := produce(value,ok);
+  saved := save(original);
+  original = Err(0);
+  match saved {
+    Ok(v) => { return Ok(v); }
+    Err(e) => { return Err(e); }
+  }
+}
+pub named(value:S,mode:Mode) -> Report {
+  if mode == 0 { return Empty(); }
+  if mode == 1 { return Item(Negative(value)); }
+  return Failure(Code(value),false);
+}
+pub propagate(value:S,ok:Bool) -> Result[S,Code] {
+  item := produce(value,ok)?;
+  return Ok(item+1);
+}
+record_make(value:S,ok:Bool) -> Result[Pair,Code] {
+  if ok { return Ok(Pair(value,true)); }
+  return Err(0);
+}
+record_project(value,ok) -> Result[S,Code] {
+  row := record_make(value,ok)?;
+  saved := row;
+  row = Pair(0,false);
+  if saved.ready { return Ok(saved.value); }
+  return Ok(0);
+}
+pub record_wrapper(value:S,ok:Bool) -> S {
+  match record_project(value,ok) {
+    Ok(v) => { return v; }
+    Err(e) => { return S(e); }
+  }
+}
+pub record_boundary(value:S,ok:Bool) -> Result[Pair,Code] {
+  return record_make(value,ok);
+}

@@ -1,0 +1,34 @@
+{
+  "format": "signed-copyable-outcome-boundaries-419-1",
+  "status": "independent-before-target-refusal-runs",
+  "cases": [
+    {
+      "id": "nominal-outcome-mismatch",
+      "source": "module bad;pub domain S=-9..9;pub sum First{Good(S)}pub sum Second{Good(S)}pub run(value:First)->Second{return value;}",
+      "expected_code": "S_TYPE",
+      "reason": "Equal signed leaf layouts and tags do not equate distinct named outcome nominals."
+    },
+    {
+      "id": "record-bearing-outcome-native-exclusion",
+      "source_path": "source.vive",
+      "entry": "record_boundary",
+      "route": "callable native export, inline and shared",
+      "expected_code": "S_ENTRY",
+      "reason": "Result[Pair,Code] remains Source-only at native boundaries; the separate scalar record_wrapper is the admitted behavior actor."
+    },
+    {
+      "id": "signed-outcome-count-mixture",
+      "source": "module bad;domain S=-9..9;domain Count=0..3;sum Reply{Good(S)}pub run(x:S,n:Count)->S{for i in 0..n{}return x;}",
+      "expected_code": "S_UNSUPPORTED",
+      "reason": "Even unused signed outcome declarations do not grant count iteration in the initial signed graph."
+    },
+    {
+      "id": "signed-outcome-resource-mixture",
+      "source": "module bad;domain S=-9..9;sum Reply{Good(S)}resource Lease;pub run(x:S)->S{return x;}",
+      "expected_code": "S_LIBRARY",
+      "reason": "Existing loading of an unbound resource without a Core provider fails S_LIBRARY before numeric validation. Preserve that prerequisite diagnosis; this actor does not independently exercise the signed-resource fence.",
+      "basis": "Root supplied the actual existing admission priority; no target was executed by this role."
+    }
+  ],
+  "scope": "Four static controls only, no additional numerical histories. Existing host/view/provider fences and standalone JSON limits remain unchanged."
+}

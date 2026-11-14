@@ -1,0 +1,25 @@
+{
+  "format": "signed-copyable-outcomes-manual-419-1",
+  "status": "independent-before-admission-no-target-execution",
+  "source": "source.vive",
+  "layout": {
+    "Result[S,Code]": {"tags":{"Ok":0,"Err":1},"words":2,"payload_types":{"Ok":["S"],"Err":["Code"]}},
+    "Report": {"tags":{"Empty":0,"Item":1,"Failure":2},"words":3,"payload_types":{"Empty":[],"Item":["Negative"],"Failure":["Code","Bool"]}},
+    "S": {"words":1},
+    "rule":"Existing tag then active flattened payload then inactive zero padding; padding is not a value of any inactive signed nominal domain. Record-bearing outcomes remain native-excluded."
+  },
+  "failure_publication": {"pointer_words_by_width":{"1":[987654321],"2":[987654321,987654322],"3":[987654321,987654322,987654323]},"value_root_words_by_width":{"1":[0],"2":[0,0],"3":[0,0,0]}},
+  "json_policy": "Mathematical values describe the signed payload contracts independently. Physical uint64 words above the safe integer bound are exact canonical decimal strings. This is callable-test data, not new standalone JSON outcome/record admission.",
+  "cases": [
+    {"id":"result-negative-success","entry":"produce","semantic_inputs":[-7,true],"physical_inputs":["18446744073709551609",1],"result_kind":"Result[S,Code]","expected":{"status":"ok","logical":{"tag":"Ok","payloads":[-7]},"physical_words":[0,"18446744073709551609"]},"reason":"Source Ok carries signed-7 while outer native success is true; payload word preserves the negative representation."},
+    {"id":"negative-error-snapshot-and-private-inference","entry":"snapshot","semantic_inputs":[-3,false],"physical_inputs":["18446744073709551613",0],"result_kind":"Result[S,Code]","expected":{"status":"ok","logical":{"tag":"Err","payloads":[-3]},"physical_words":[1,"18446744073709551613"]},"reason":"Private save's omitted input annotation resolves to the exact Result[S,Code]. Its saved value and caller saved value survive reassignments to Err0, then matching returns the original negative error."},
+    {"id":"ordinary-error-zero","entry":"produce","semantic_inputs":[0,false],"physical_inputs":[0,0],"result_kind":"Result[S,Code]","expected":{"status":"ok","logical":{"tag":"Err","payloads":[0]},"physical_words":[1,0]},"reason":"Err0 is an ordinary Source outcome with tag1, not a modeled trap or native false."},
+    {"id":"active-error-payload-range-trap","entry":"produce","semantic_inputs":[-4,false],"physical_inputs":["18446744073709551612",0],"result_kind":"Result[S,Code]","expected":{"status":"trap","logical":null,"physical_words":[]},"reason":"Input-4 is valid S, but the active error Code[-3,3] conversion rejects it before any Result word publishes."},
+    {"id":"named-empty-inactive-zero-padding","entry":"named","semantic_inputs":[0,0],"physical_inputs":[0,0],"result_kind":"Report","expected":{"status":"ok","logical":{"tag":"Empty","payloads":[]},"physical_words":[0,0,0]},"reason":"The nullary alternative publishes tag0 and two zero padding words; those zeros need not inhabit inactive Negative[-9,-2]."},
+    {"id":"named-negative-payload-and-padding","entry":"named","semantic_inputs":[-7,1],"physical_inputs":["18446744073709551609",1],"result_kind":"Report","expected":{"status":"ok","logical":{"tag":"Item","payloads":[-7]},"physical_words":[1,"18446744073709551609",0]},"reason":"The one-leaf signed alternative keeps its declaration tag and zero-pads only the unused final word."},
+    {"id":"named-active-negative-domain-refusal","entry":"named","semantic_inputs":[-1,1],"physical_inputs":["18446744073709551615",1],"result_kind":"Report","expected":{"status":"trap","logical":null,"physical_words":[]},"reason":"Active Item requires Negative[-9,-2], so mathematical-1 traps despite being valid S and valid signed carrier."},
+    {"id":"named-negative-error-and-bool","entry":"named","semantic_inputs":[-3,2],"physical_inputs":["18446744073709551613",2],"result_kind":"Report","expected":{"status":"ok","logical":{"tag":"Failure","payloads":[-3,false]},"physical_words":[2,"18446744073709551613",0]},"reason":"The two-payload alternative carries signed Code-3 followed by Bool false; the final zero is active Bool, not padding."},
+    {"id":"exact-error-zero-propagation","entry":"propagate","semantic_inputs":[0,false],"physical_inputs":[0,0],"result_kind":"Result[S,Code]","expected":{"status":"ok","logical":{"tag":"Err","payloads":[0]},"physical_words":[1,0]},"reason":"Existing exact-error ? forwards ordinary Err0 and does not run the success addition or reinterpret it as a trap."},
+    {"id":"signed-record-payload-through-scalar-wrapper","entry":"record_wrapper","semantic_inputs":[-5,true],"physical_inputs":["18446744073709551611",1],"result_kind":"S","expected":{"status":"ok","logical":{"scalar":-5},"physical_words":["18446744073709551611"]},"reason":"A private record-bearing Result propagates to a saved Pair snapshot, survives Pair reassignment and projects signed-5 through a scalar public native entry. No record-bearing outcome crosses that native boundary."}
+  ]
+}
