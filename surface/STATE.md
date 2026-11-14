@@ -25,14 +25,19 @@ Signed scalar values and uint64 transport remain distinct; unsigned API/emission
 controls stay exact. Count/resource/record/outcome/host/provider graphs remain
 excluded from signed admission. Root `./vive` stays a separate numeric control.
 
-Next#413 checked signed multiplication over existing mul/mulhi. Independent
-packet role writes12 literal histories under `/tmp/vive-signed-product-packet-next`;
-receiver role prepares a bounded gate under `/tmp/vive-signed-product-receiver-next`.
-Freeze before production. Compare signed-high correction with a reduced-width
-magnitude control; later cancellation cannot rescue an overflowing intermediate.
-No new Core ABI/instruction or numeric default. Signed divmod/bits/shifts and
-compound profiles remain excluded. Root integrates; retention role owns only new
-412 summary/inventory/catalog. No active guard or source/build overlap.
+#413 checked signed multiplication is implemented `9c4eb4617`; receiver
+`0fe4bc2d3`, preimplementation freeze `409377bb0` (11 original histories and
+two separate carrier refusals). Source44 normal/-O,8 Core,11 CLI pass;8 unsigned
+emission controls remain exact. D164/C175 generate/check with unchanged Core lock.
+Signed-high and magnitude algebra agree at widths4/8, not a native theorem.
+The prior412 deferred-multiply refusal has explicit Source-only adoption.
+
+Next publish and run the prepared fixed-HEAD product receiver:11 CLI/22 Reference
+/44 pointer/44 value; portable pointer O2 adds22 reused observations. Two Source
+refusals and admitted wrong-operation fault stay separate. Avoid unrelated broad
+reruns after the existing1962 baseline/53followup; selected44 include relevant
+unsigned arithmetic controls. Root integrates; retention role owns only new412
+summary/inventory/catalog. No active guard; delegates have no pending source edits.
 
 #411 passed at `948344a7d`:original17 histories34 Reference/68 pointer/68 value;
 informed4 give8/16/16; misuse/reuse/mutation separate. All161 import identities
@@ -78,10 +83,10 @@ application/deployment parity. Preserve SSH among all resource profiles.
 - Core tools are `core/.lake/build/bin/{vive,nativeC,declarations}`; pinned Lake:
   `.local/spec-tools/lean-4.19.0-linux/bin/lake`. The independent proof project uses
   Lean4.35. Core is mainly Jeff's responsibility; small integration fixes are allowed.
-- D163/C174 paired specs reflect bounded signed scalar domains; inspect current check receipts. Historical interface review lock
+- D164/C175 paired specs reflect checked signed products; inspect current check receipts. Historical interface review lock
   `48ee9ea17` /807 paths remains; tool receipts are separate. Generate both HTML
   editions through `scripts/specs.py`, never by editing generated HTML.
-- Atlas currently serves D161 at **http://localhost:8791**. Port8787 belongs to another project:
+- Atlas currently serves D163 at **http://localhost:8791**. Port8787 belongs to another project:
   leave it alone. Reader/CSS/JS/artwork are unchanged; no new browser/full-WCAG claim.
 - No owned Rust outputs. Shared active `core/.lake` was2.0GiB before the targeted
   dependency refresh; preserve it. Retire owned inactive native executables only

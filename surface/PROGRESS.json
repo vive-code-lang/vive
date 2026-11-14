@@ -2939,14 +2939,25 @@
     },
     "signed_product": {
       "issue": 413,
-      "status": "Implemented draft:44focusednormal/-O,8Core checks,11CLI development observations pass; full native/portable gate pending",
+      "status": "Implemented and prepared native receiver;44 focusednormal/-O,8Core,11CLI pass; full runtimepending",
       "Core_boundary": "Existing mul/mulhi word operations; compare signed-high correction to independent magnitude model",
       "deferred": "Signeddivmod/bits/shifts and compound graphs remain excluded",
       "freeze": "409377bb0",
       "original_histories": 11,
       "guide": "surface/tests/numeric/signed/product/CONTRACT.md",
       "baseline": "/tmp/vive-signed-product-baseline-413.json:S_UNSUPPORTED",
-      "algorithm": "/tmp/vive-signed-product-algebra-413.json:width4/8 both signedhigh/magnitude zero mismatches; notnativeproof"
+      "algorithm": "/tmp/vive-signed-product-algebra-413.json:width4/8 both signedhigh/magnitude zero mismatches; notnativeproof",
+      "implementation_revision": "9c4eb4617",
+      "receiver_revision": "0fe4bc2d3",
+      "expected_gate": {
+        "CLI": 11,
+        "Reference": 22,
+        "pointer": 44,
+        "value": 44,
+        "portable_reused": 22,
+        "Source_refusals": 2,
+        "mutation": 1
+      }
     }
   },
   "history": {

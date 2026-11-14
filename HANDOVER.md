@@ -17,16 +17,24 @@ failed3 negative-position refusals; originals preserved, fix passes1962methods.
 Later shift guard passes53focused normal/-O. Both specs D163/C174 check; Core
 ABI/lock unchanged. Unsigned emission/API controls remain exact.
 
-Next#413 checked signed multiplication. Independent packet role writes12 literal
-histories under `/tmp/vive-signed-product-packet-next`; receiver role prepares
-under `/tmp/vive-signed-product-receiver-next`. Production remains unmodified
-for multiplication. Root owns compiler/specs/integration; retention role owns only
-new412 summary/inventory/catalog. Compare signed high correction with reduced-width
-magnitude control; freeze originals before implementing. Do not redo unrelated
-historical audits. No qualification guard is active.
+Current#413 checked signed multiplication is implemented `9c4eb4617`, receiver
+`0fe4bc2d3`, independent11-history/two-refusal freeze `409377bb0`. Actual old
+S_UNSUPPORTED is saved.44 focused methods normal/-O,8 Core checks and11 CLI
+observations pass;8 unsigned emission identities remain exact. D164/C175 specs
+check. Signed-high and magnitude controls agree exhaustively at widths4/8;
+that is review evidence, not a native theorem. Prior412 deferred-mul forecast
+has explicit Source-only adoption, original packet unchanged.
+
+Next publish then run product/check.py at fixed HEAD:11 CLI/22 Reference/44
+pointer/44 value plus22 separately reused portable pointer O2 observations;
+two Source carrier refusals and an admitted mul-to-add mutation stay separate.
+No broad component rerun needed for this local operator change after the prior
+1962 baseline/53followup; selected44 include unsigned arithmetic/shift controls.
+No active guard yet. Root integrates; retention role owns only new412 metadata.
+Other delegates finished; no pending source/tool edits.
 
 #411 records are qualified and299-member retained;#410/#409/#408 separately
 qualified/retained. Follow owning guides, not superseded next steps.
-Local atlas8791 serves D161 (repo D163);8787 belongs to another project.
+Local atlas8791 serves D163 (repo D164);8787 belongs to another project.
 No owned Rust outputs; preserve shared active Core `.lake`. Private credentials
 and configuration stay under `.local/`, never published.
