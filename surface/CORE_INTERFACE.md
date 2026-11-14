@@ -776,3 +776,11 @@ span/word transport, including scalar inputs before the span. No Core operation,
 ABI, grammar or reviewed-lock change. Window forwarding remains excluded. The
 [alias gate](tests/libraries/word-spans/forwarding/README.md) separates projected
 reused tapes, pre-repair/compatibility runs and final qualification.
+
+The all-marked count/scope composition uses the same calls/slots/finalizers.
+It admits two to four lexical markers in actual count-bearing functions only
+when every graph acquisition is marked; while-only and unmarked forms retain
+older bounds. Both compact and informed propagation clients preserve the explicit
+selected API and admit13 Core procedures in either mode. Their separate
+[qualification](tests/resources/count-four/scopes/README.md) remains pending.
+No Core ABI, source-lock, provider authority or default policy changes.

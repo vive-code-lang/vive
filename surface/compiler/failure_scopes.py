@@ -57,6 +57,28 @@ class _Parsed:
         return self.result
 
 
+def _counted_marker_stack(functions, resources):
+    """Recognize the bounded all-marked count composition before expansion.
+
+    Ordinary count preflight and both complete typed checks still apply. This
+    selects no inferred ownership, provider effect or cached admission fact.
+    """
+    acquiring = {name for name, fn in functions.items()
+                 if isinstance(fn.result, ResultType) and
+                 isinstance(fn.result.ok, str) and fn.result.ok in resources}
+    marked, candidate = set(), False
+    for fn in functions.values():
+        syntax = list(walk(fn.body))
+        markers = [node for node in syntax if node.kind == 'failure_scope']
+        marked.update(id(node.children[0]) for node in markers)
+        if (len(markers) >= 2 and
+                any(node.kind == 'for' for node in syntax)):
+            candidate = True
+    return candidate and all(
+        id(node) in marked for fn in functions.values() for node in walk(fn.body)
+        if node.kind == 'call' and node.value in acquiring)
+
+
 class _MixedPatterns:
     """Expansion-local syntax identities; never authority for final custody."""
     def __init__(self, functions, root_functions):
@@ -419,11 +441,13 @@ def check_parsed(source, library, parsed, *, tokens, experimental_loops=False, t
             result._scope_origin_ledger = origins.finish(result)
         return result
 
-    # Keep the original count/scope budget through both typed passes, even
-    # after expansion removes markers. An unmarked acquisition must not widen
-    # this separate profile. This flag can only restrict normal admission.
+    # Preserve the original restriction unless the complete graph selects the
+    # new all-marked count composition. Rechecking must retain this restriction
+    # even after expansion removes marker syntax.
+    marker_stack = (source_profile is SourceProfile.READONLY_BYTES and
+                    _counted_marker_stack(functions, parsed.resources))
     if any(n.kind == 'for' for f in functions.values() for n in walk(f.body)):
-        parsed._count_single_owner = True
+        parsed._count_single_owner = not marker_stack
 
     # Private preparation turns a pattern into ordinary matches, but its
     # selected payload belongs to the enclosing block. Cleaning that match and
@@ -451,8 +475,13 @@ def check_parsed(source, library, parsed, *, tokens, experimental_loops=False, t
             policies = {n.value[0].text for n in markers}
             if len(policies) != 1:
                 fail('S_SCOPE', 'mixed failure policies require a separate profile', markers[0].token)
-            if experimental_loops and any(n.kind in ('while', 'for') for n in walk(fn.body)) and len(markers) != 1:
-                fail('S_SCOPE', 'loop failure experiment admits one marked acquisition per function', markers[0].token)
+            if experimental_loops and any(n.kind in ('while', 'for') for n in walk(fn.body)):
+                limit = 4 if marker_stack and any(n.kind == 'for' for n in walk(fn.body)) else 1
+                if len(markers) > limit:
+                    message = ('loop failure experiment admits one marked acquisition per function'
+                               if limit == 1 else
+                               'count failure profile admits at most 4 marked acquisitions per function')
+                    fail('S_SCOPE', message, markers[limit if limit > 1 else 0].token)
             roots = {id(n.children[0]) for n in walk(fn.body)
                      if n.kind in ('bind', 'assign') and n.children[0].kind == 'propagate'}
             for node in walk(fn.body):

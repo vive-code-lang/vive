@@ -4,6 +4,18 @@ This is the active Surface plan consolidated from the original brief, later owne
 
 ## Current checkpoint and immediate priority
 
+[All-marked count scopes](tests/resources/count-four/scopes/README.md) (#410)
+now admit the compact and informed complete-assignment propagation clients, with
+selected API parity and13 Core procedures in either emitter. Frozen12 reused
+histories plus one new Count3→51 holdout remain separate. Complete authored Source
+measures695 explicit /422 initial compact /346 informed lexical units, excluding
+EOF; this is not a Surface/Core, model-token or whole-agent gate. Every acquisition
+must be marked; unmarked and while-only forms retain old limits. Historical N12
+keep/replace source refusals have an informed adoption after two focused failures;
+the originals remain unchanged. Next qualify both clients separately through the
+existing physical provider/observer, exact events and admitted routing mutation.
+
+
 [Counted four-owner work](tests/resources/count-four/README.md) (#409) now passes
 Source checks, both emitters and actual Core admission (13 inline/14 shared
 procedures). The independent12-history packet and seven refusal actors precede

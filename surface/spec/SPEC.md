@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.160 / contract 171.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.161 / contract 172.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 The [captured-root ordering composition](../tests/host-ordering/captured/README.md) additionally replays those
@@ -729,8 +729,8 @@ instances; it does not add general Source generics or new owner transport.
 Up to four Source owners may be live only in the standalone implicit ordinary
 one-family profile. Explicit-instance graphs and the opaque-module composition
 below retain their one-live-owner budgets. All acquisitions remain outside active
-loops; count/failure-scope composition retains its separate one-marker/one-owner
-limits under S-OWNER-012. Private `edit` helpers retain their exact
+loops; count/failure-scope composition follows S-OWNER-012: its all-marked count
+exception admits two to four markers; other scope graphs keep narrower limits. Private `edit` helpers retain their exact
 input on either ordinary outcome. The standalone profile keeps public boundaries
 scalar/copyable; the following opaque-module composition is a separate exception.
 
@@ -2326,7 +2326,8 @@ invalidates the old edit revision.
 
 **Standalone marked loops.** A standalone module with private synchronous
 resources MAY contain loops in a marked function. That function MUST have
-exactly one marked acquisition, outside every loop, and no incoming owner.
+exactly one marked acquisition, outside every loop, and no incoming owner,
+except for the all-marked count composition below.
 Its scalar Result and selected finalizer MUST have the same error contract.
 Conditions, backedges, `continue` and `break` MUST preserve the same loop-entry
 owner binding under S-OWNER-005. Zero trips create no extra duty. Failed
@@ -2337,8 +2338,30 @@ still requires explicit consumption. Acquisition or owner transition inside a
 loop, imported marked loops, public resources, pending duties and private
 operation units remain outside this exception.
 
-Count/scope graphs use S-ITER-002's narrower standalone, single-family,
-one-live-owner profile. The normal Source profile is forwarded only after the
+Count/scope graphs retain the standalone implicit private one-family boundary.
+The all-marked extension MAY contain two to four markers in a function that
+actually contains a `for` count loop. Every Source acquisition call in the whole
+graph, including unused helper bodies, MUST be a marker operand; an unmarked
+acquisition retains the old one-owner/one-marker profile. The per-function marker
+budget is lexical, including sequential acquisitions. Only count-bearing
+functions get this larger marker budget; another count function MUST NOT promote
+a while-only marked function. Same-policy checking, active-loop exclusion and
+both complete typed/custody rechecks remain mandatory. Explicit instances,
+imported opaque count scopes, mixed policies and helper/provider-owner arities
+receive no grant. Without this selection, the old count/scope limits remain.
+
+The [compact packet](../tests/resources/count-four/scopes/DELTA.md) freezes twelve
+unchanged #409 histories plus one independent Count3→51 holdout and three refusal
+neighbors. An informed second client uses complete assignment `?` operands inside
+the loop; its text and provenance remain separate from the initial candidate.
+Complete Source measures 695, 422 and 346 authored lexical units for explicit,
+compact and informed forms (no synthetic EOF). These are not model-token, loaded
+context or whole-agent measurements. The historical sequential two-marker N12
+keep/replace refusals have a separately informed Source-only adoption; original
+templates and receipts remain unchanged. Both forms admit Source/Core and keep
+the explicit client's selected API; full new Reference/native gates remain pending.
+
+The normal Source profile is forwarded only after the
 complete parsed graph selects that composition; it does not widen no-count
 byte/word/view or imported-scope admission. A private retained worker's return
 is still a function return. A dynamic Result return with a live owner remains

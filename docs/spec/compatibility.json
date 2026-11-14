@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.160",
+  "edition": "0.1-draft.161",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 171,
+  "contract_revision": 172,
   "core_reviewed_commit": "48ee9ea173ce7321427f14081b182f074b37d02d",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -6061,6 +6061,19 @@
       "companion_review": "Both references reviewed: unchanged Core count/slot/call/finalizer rules, owner ABI and historical source lock; derived admission budget is snapshotted.",
       "limits": "12 independent histories,7 misuse neighbors,2 explicit historical Source-only adoptions. Existing physical provider/observer reuse requires fresh client qualification; no native theorem, performance, implicit error policy or whole-agent claim.",
       "guide": "surface/tests/resources/count-four/README.md"
+    },
+    "count_scope_stack": {
+      "rule": "S-OWNER-012 / S-ITER-002",
+      "corpus": "surface/tests/resources/count-four/scopes/",
+      "source_freeze": "11b21466f",
+      "admission_freeze": "49539c1be",
+      "informed_freeze": "b83b7c615",
+      "status": "Both Source/Core paths and exact selected APIs pass; new primary/informed Reference/native gates pending",
+      "scope": "2..4 lexical markers only in actual count functions of already-admitted standalone implicit ordinary one-family graphs; every Source acquisition marked. Unmarked/while-only/mixed-policy/explicit/imported/helper bounds unchanged; both typed passes and complete custody remain.",
+      "histories": "12 unchanged reused409+one independent Count3=51 holdout;3refusal neighbors; separately informed N12 keep/replace Source-only adoption",
+      "lexical_cost": "Complete authored Source695explicit/422compact/346informed, EOFexcluded; not model tokens/loaded-context/whole-agent gate",
+      "companion_review": "Both references reviewed: existing Core calls/slots/finalizers/loop masks and ABI; no Core source/lock/trust change",
+      "guide": "surface/tests/resources/count-four/scopes/README.md"
     }
   }
 }

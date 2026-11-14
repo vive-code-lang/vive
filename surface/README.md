@@ -12,6 +12,11 @@ instances and imported count helpers keep their narrower budgets. The separate
 12-history full-flow gate passes 24 Reference/48 native observations and exact
 physical events; no general lifecycle or performance claim follows.
 
+The [marked count composition](tests/resources/count-four/scopes/README.md)
+removes manual acquisition/error-join scaffolding with existing explicit policies.
+Both compact Source forms admit checked Core; their separate native gates are
+pending. Broader resource/ABI and whole-agent token guarantees remain open.
+
 The bounded [mutable-byte connector](tests/libraries/mutable-bytes/README.md)
 adds one explicit `edit input:Bytes` root, checked call-local windows and
 [readonly reborrows](tests/libraries/byte-reborrows/README.md). Readonly calls

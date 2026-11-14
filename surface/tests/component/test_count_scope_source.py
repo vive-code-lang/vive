@@ -93,6 +93,12 @@ class CountScopeSource(unittest.TestCase):
             for policy in ('keep', 'replace'):
                 with self.subTest(case=row['id'], policy=policy):
                     text = (PACKET / 'refusals' / row['source']).read_text().replace('@POLICY@', policy)
+                    if row['id'] == 'N12':
+                        adoption = json.loads((PACKET.parent.parent / 'count-four/scopes/ADOPTION.json').read_text())
+                        self.assertEqual(row, adoption['original_case'])
+                        self.assertEqual(text, adoption['original_source'].replace('@POLICY@', policy))
+                        self.checked(text)
+                        continue
                     with self.assertRaises(Diagnostic) as caught:
                         self.checked(text)
                     self.assertEqual(caught.exception.code, row['candidate'])

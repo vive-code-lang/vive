@@ -2,7 +2,7 @@
   "schema_version": 2,
   "layer": "Surface",
   "owner": "Shahzad team",
-  "phase": "s2-counted-four-ordinary-owners",
+  "phase": "s2-all-marked-count-scopes",
   "implementation_status": "scalar-0-development-subset",
   "implemented_surface_features": [
     "bounded nonnegative nominal domains and Bool",
@@ -78,7 +78,8 @@
     "ordinary vendored std.search lower/upper/bounds over caller-sorted readonly word spans and checked windows",
     "standalone Source copyable scalar/Bool records and Source-only record outcomes with explicit byte roots, existing snapshots and scalar native wrappers (S-RECORD-004)",
     "complete all-Source record/byte DAGs with defining-record/value-only modules, exact library reuse and unchanged scalar native ABI (S-RECORD-005)",
-    "Standalone implicit one-family count graphs retain up to four ordinary owners with exact continuing custody; explicit instances/imported opaque/count-scope and helper budgets remain separate (S-ITER-002 / S-OWNER-006)."
+    "Standalone implicit one-family count graphs retain up to four ordinary owners with exact continuing custody; explicit instances/imported opaque/count-scope and helper budgets remain separate (S-ITER-002 / S-OWNER-006).",
+    "All-marked standalone count graphs compose two to four same-policy failure scopes with complete graph/typed/custody checks; unmarked and while-only forms retain older bounds (S-OWNER-012)."
   ],
   "entry_document": "surface/README.md",
   "plan": "surface/PLAN.md",
@@ -244,8 +245,8 @@
     "new_evidence_scope": "Finite standalone and callable scalar reference/native conformance; no new theorem, agent-token or deployment-win claim"
   },
   "specifications": {
-    "edition": "0.1-draft.160",
-    "contract_revision": 171,
+    "edition": "0.1-draft.161",
+    "contract_revision": 172,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
@@ -588,13 +589,11 @@
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
     "paths": [
-      "surface/compiler/count_iteration.py",
-      "surface/compiler/checking.py",
-      "surface/compiler/ownership.py",
-      "surface/compiler/authored_sites.py",
       "surface/compiler/failure_scopes.py",
-      "surface/tests/resources/count-four/",
-      "surface/tests/component/test_count_owner_stack.py",
+      "surface/tests/component/test_count_scope_stack.py",
+      "surface/tests/component/test_count_scope_source.py",
+      "surface/tests/resources/count-four/check.py",
+      "surface/tests/resources/count-four/scopes/",
       "surface/spec/",
       "core/spec/",
       "docs/spec/",
@@ -2679,7 +2678,7 @@
       "issue": 409,
       "runtime_freeze": "1b40c7981",
       "admission_freeze": "d41bb48d9",
-      "status": "full Core/Reference/native receiver passed; retention pending",
+      "status": "full runtime and immutable retention verified",
       "guide": "surface/tests/resources/count-four/README.md",
       "baseline": "/tmp/vive-count-owner-baseline-409.json: actual second-acquisition cap1 S_RESOURCE2 at d41bb48d9",
       "focused_normal": 157,
@@ -2717,7 +2716,35 @@
         "retired_ELF": 5,
         "retired_logical_bytes": 119368,
         "retired_allocated_bytes": 135168
-      }
+      },
+      "evidence": "docs/research/results/count-owner-four-linux.json"
+    },
+    "count_scope_stack": {
+      "issue": 410,
+      "source_freeze": "11b21466f",
+      "admission_freeze": "49539c1be",
+      "informed_source_and_adoption": "b83b7c615",
+      "baseline": "/tmp/vive-count-scope-baseline-410.json:actual2/S_SCOPE oldmarkerlimit",
+      "status": "Both clients Source/Core admitted; selected API parity; full primary/informed runtime pending",
+      "Core_procedures": {
+        "compact_inline": 13,
+        "compact_shared": 13,
+        "informed_inline": 13,
+        "informed_shared": 13
+      },
+      "lexical_units": {
+        "explicit": 695,
+        "compact": 422,
+        "informed": 346,
+        "unit": "authoredlexemes withoutEOF; not model tokens or whole-agent costs"
+      },
+      "first_focused_failures": "/tmp/vive-count-scope-counts-410.log and optimized:162methods2N12keep/replace admissions; informed explicitadoption retains oldtemplates/metadata",
+      "guide": "surface/tests/resources/count-four/scopes/README.md",
+      "focused_normal": 163,
+      "focused_optimized": 163,
+      "failure_scope_methods": 19,
+      "unit_methods": 81,
+      "paired_specs": "D161/C172 write/check pass; Core source/review lock unchanged"
     }
   },
   "history": {

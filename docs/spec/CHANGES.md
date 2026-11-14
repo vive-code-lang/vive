@@ -1,5 +1,18 @@
 # Specification changes
 
+## Draft161, contract172 — all-marked count scopes
+
+S-OWNER-012 composes two to four existing same-policy markers with an actual
+count-bearing function when every Source acquisition in the complete standalone
+implicit one-family graph is marked. Sequential markers count toward the lexical
+budget. Unmarked and while-only forms retain old limits; typed/custody rechecks,
+private provider authority and existing helper/ABI boundaries remain. The twelve
+reused histories and one independent holdout precede implementation. An informed
+complete-assignment propagation client and explicit historical N12 adoption remain
+separate. Source/Core admission and selected API parity pass; native gates pending.
+Both specs preserve existing Core operations, ABI, trust and historical source lock.
+Authored lexical counts 695/422/346 establish no model-token or whole-agent gate.
+
 ## Draft160, contract171 — counted ordinary owner stacks
 
 S-ITER-002 admits up to four live ordinary owners in an already-admitted standalone

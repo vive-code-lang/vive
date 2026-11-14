@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.160 / contract 171.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.161 / contract 172.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 The [captured-root ordering composition](../../surface/tests/host-ordering/captured/README.md) additionally replays those
@@ -836,10 +836,17 @@ control flow, calls, ABI and provider grants. Imported marked loops, public
 resources, pending duties and private operation units remain outside this
 Surface exception. [Surface loop rule](../../surface/spec/SPEC.md#s-owner-012)
 
-Surface's bounded count/scope development extension narrows this exception to
-one standalone ordinary private resource family and at most one live Source
-owner. Its single marked acquisition stays outside active loops, while retained
-workers preserve their incoming owner. It expands to the same Core calls,
+Surface's bounded count/scope development extension retains one standalone
+implicit ordinary private resource family. Its all-marked count exception
+admits two to four lexical markers in an actual count-bearing function only
+when every graph acquisition is a marker operand. Unmarked acquisitions and
+while-only multi-marker functions retain their previous limits. No new incoming
+owner/helper, imported-scope, explicit-instance or mixed-policy grant follows.
+All acquisitions stay outside active loops; continuing edges preserve exact
+ordered custody and terminal exits preserve separate zero-trip duties. The
+[new compact clients](../../surface/tests/resources/count-four/scopes/DELTA.md)
+have Source/Core admission and a preserved API; their separate native gates are
+pending. This changes no Core operation, ABI, grant or historical review lock. It expands to the same Core calls,
 branches and outcome masks; no Core instruction, ABI, grant or model change is
 needed. Every fresh generated graph must still pass Core admission. The separate
 [finite Source/runtime qualification](../../docs/research/results/surface-count-scopes/runtime-summary.json)

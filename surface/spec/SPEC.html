@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html" aria-current="page">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li><a href="#reading-this-specification">Reading this specification</a></li><li><a href="#implemented-scalar-development-profile">Implemented scalar development profile</a></li><li><a href="#a-complete-source-example">A complete source example</a></li><li><a href="#source-text-and-grammar">Source text and grammar</a></li><li><a href="#values-domains-and-representation">Values, domains and representation</a></li><li><a href="#bindings-expressions-and-control-flow">Bindings, expressions and control flow</a></li><li><a href="#functions-outcomes-and-failure">Functions, outcomes and failure</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#access-dependencies-and-validity">Access, dependencies and validity</a></li><li><a href="#records-sums-and-generic-code">Records, sums and generic code</a></li><li><a href="#tasks-observations-and-results">Tasks, observations and results</a></li><li><a href="#cancellation-and-quiescence">Cancellation and quiescence</a></li><li><a href="#communication-and-synchronization">Communication and synchronization</a></li><li><a href="#libraries-and-resource-protocols">Libraries and resource protocols</a></li><li><a href="#modules-effects-and-interfaces">Modules, effects and interfaces</a></li><li><a href="#host-data-and-foreign-calls">Host data and foreign calls</a></li><li><a href="#traversal-and-parallel-work">Traversal and parallel work</a></li><li><a href="#elaboration-and-admission">Elaboration and admission</a></li><li><a href="#optimization-and-observable-behavior">Optimization and observable behavior</a></li><li><a href="#deployment-and-implementation-limits">Deployment and implementation limits</a></li><li><a href="#diagnostics-and-tooling">Diagnostics and tooling</a></li><li><a href="#compilation-budgets-and-agent-cost">Compilation budgets and agent cost</a></li><li><a href="#compatibility-and-editions">Compatibility and editions</a></li><li><a href="#resource-coverage-appendix">Resource coverage appendix</a></li><li><a href="#recovered-feature-coverage-appendix">Recovered-feature coverage appendix</a></li><li><a href="#conformance-and-open-boundaries">Conformance and open boundaries</a></li></ol>
 <div class="rail-bottom"><a href="SPEC.md" download>Markdown source</a><a href="../../core/spec/SPEC.html">Companion Core spec</a><a href="../../docs/spec/README.md">Maintenance and checks</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.160 / contract 171<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/48ee9ea173ce7321427f14081b182f074b37d02d">48ee9ea</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.161 / contract 172<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/48ee9ea173ce7321427f14081b182f074b37d02d">48ee9ea</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>The <a href="../tests/host-ordering/captured/README.md">captured-root ordering composition</a> additionally replays those
 same36 stable histories using explicit leading captures:180 Reference/360 safe
 native observations. Public API is unchanged; eager root selection differs from
@@ -658,8 +658,8 @@ instances; it does not add general Source generics or new owner transport.
 Up to four Source owners may be live only in the standalone implicit ordinary
 one-family profile. Explicit-instance graphs and the opaque-module composition
 below retain their one-live-owner budgets. All acquisitions remain outside active
-loops; count/failure-scope composition retains its separate one-marker/one-owner
-limits under S-OWNER-012. Private <code>edit</code> helpers retain their exact
+loops; count/failure-scope composition follows S-OWNER-012: its all-marked count
+exception admits two to four markers; other scope graphs keep narrower limits. Private <code>edit</code> helpers retain their exact
 input on either ordinary outcome. The standalone profile keeps public boundaries
 scalar/copyable; the following opaque-module composition is a separate exception.</p>
 <p>The <a href="../tests/resources/count-four/CONTRACT.md">counted four-file packet</a> freezes
@@ -2024,7 +2024,8 @@ graph and the loaded provider sources. A changed private helper or provider
 invalidates the old edit revision.</p>
 <p><strong>Standalone marked loops.</strong> A standalone module with private synchronous
 resources MAY contain loops in a marked function. That function MUST have
-exactly one marked acquisition, outside every loop, and no incoming owner.
+exactly one marked acquisition, outside every loop, and no incoming owner,
+except for the all-marked count composition below.
 Its scalar Result and selected finalizer MUST have the same error contract.
 Conditions, backedges, <code>continue</code> and <code>break</code> MUST preserve the same loop-entry
 owner binding under S-OWNER-005. Zero trips create no extra duty. Failed
@@ -2034,8 +2035,28 @@ settle only the still-live marked owner under the selected policy. Success
 still requires explicit consumption. Acquisition or owner transition inside a
 loop, imported marked loops, public resources, pending duties and private
 operation units remain outside this exception.</p>
-<p>Count/scope graphs use S-ITER-002's narrower standalone, single-family,
-one-live-owner profile. The normal Source profile is forwarded only after the
+<p>Count/scope graphs retain the standalone implicit private one-family boundary.
+The all-marked extension MAY contain two to four markers in a function that
+actually contains a <code>for</code> count loop. Every Source acquisition call in the whole
+graph, including unused helper bodies, MUST be a marker operand; an unmarked
+acquisition retains the old one-owner/one-marker profile. The per-function marker
+budget is lexical, including sequential acquisitions. Only count-bearing
+functions get this larger marker budget; another count function MUST NOT promote
+a while-only marked function. Same-policy checking, active-loop exclusion and
+both complete typed/custody rechecks remain mandatory. Explicit instances,
+imported opaque count scopes, mixed policies and helper/provider-owner arities
+receive no grant. Without this selection, the old count/scope limits remain.</p>
+<p>The <a href="../tests/resources/count-four/scopes/DELTA.md">compact packet</a> freezes twelve
+unchanged #409 histories plus one independent Count3→51 holdout and three refusal
+neighbors. An informed second client uses complete assignment <code>?</code> operands inside
+the loop; its text and provenance remain separate from the initial candidate.
+Complete Source measures 695, 422 and 346 authored lexical units for explicit,
+compact and informed forms (no synthetic EOF). These are not model-token, loaded
+context or whole-agent measurements. The historical sequential two-marker N12
+keep/replace refusals have a separately informed Source-only adoption; original
+templates and receipts remain unchanged. Both forms admit Source/Core and keep
+the explicit client's selected API; full new Reference/native gates remain pending.</p>
+<p>The normal Source profile is forwarded only after the
 complete parsed graph selects that composition; it does not widen no-count
 byte/word/view or imported-scope admission. A private retained worker's return
 is still a function return. A dynamic Result return with a live owner remains
