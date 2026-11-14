@@ -11,4 +11,4 @@ def main (args : List String) : IO Unit := do
   let some projection := checked.findProc? "tagged_key" | throw (IO.userError "missing tagged_key")
   let some issued := program.procs.find? (fun p => p.decl.location == projection.decl.location && p.decl.origin == projection.decl.origin)
     | throw (IO.userError "missing lowered projection")
-  IO.println (Native.procName "vv_" names issued.decl.name)
+  IO.println (Native.procName "vv_" (names.idxOf issued.decl.name))

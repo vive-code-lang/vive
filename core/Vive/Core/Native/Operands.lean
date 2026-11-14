@@ -13,7 +13,7 @@ def lookupProc (p : Checked) (name : String) : Result CheckedProc := do
   return proc
 
 def Emitter.typeAt (e : Emitter) (i : Nat) : Result Ty := do
-  let some s := e.proc.decl.slots[i]? | throw s!"invalid native value slot {i}"
+  let some s := e.slots[i]? | throw s!"invalid native value slot {i}"
   return s.ty
 
 def Emitter.place (e : Emitter) (i : Nat) : String :=

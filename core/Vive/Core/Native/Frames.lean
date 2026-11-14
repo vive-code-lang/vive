@@ -64,7 +64,8 @@ def Frames.lower (optimized : Optimizer.Program) (inputs : InputPlan) (faulty : 
     if frames.banked p.decl.name && !p.decl.locals.isEmpty then
       frames := {frames with privateBanks := frames.privateBanks.insert p.decl.name p.decl.locals.length}
     unless p.decl.locals.isEmpty do continue
-    for (ins,pc) in p.code.toList.zipIdx do
+    for h : pc in [:p.code.size] do
+      let ins := p.code[pc]
       let .step (.call name _ actuals []) .. := ins | continue
       unless p.decl.body[pc]!.tailCall && actuals == List.range p.decl.args.length do continue
       let some callee := procedures[name]? | continue

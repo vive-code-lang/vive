@@ -53,7 +53,7 @@ private def pointAddress (base : String) (a : Access) (row column : String) : St
   s!"{base} + {row} * UINT64_C({a.address.row}) + {column} * UINT64_C({a.address.column})"
 
 private def packedSymbol (e : Emitter) (entry : Nat) : String :=
-  e.helperSymbols (s!"transpose_{e.names.idxOf e.proc.decl.name}_{entry}")
+  e.helperSymbols (s!"transpose_{e.procedureId e.proc.decl.name}_{entry}")
 
 /-- Zip groups of 1, 2, 4, … lanes across pairs of rows. Each stage moves one
     axis bit into the lane index. The final registers are in bit-reversed column order. -/

@@ -220,10 +220,10 @@ def render (recipe : Recipe) : Result (String × Array AccessRemark) := do
     pure [wrapper.code]
   else recipe.roots.mapM fun (n,s) => publicWorker l n s
   let mut remarks := #[]
-  for e in l.emitters do
-    for h : pc in [:e.proc.code.size] do
-      if let some a := Optimizer.Access.atInstr e.proc.code[pc] then
-        remarks := remarks.push ⟨e.proc.decl.name,pc,e.proc.decl.body[pc]!.location,a.width,e.toProcedure.inBounds pc⟩
+  for worker in l.workerFrames do
+    for h : pc in [:worker.proc.code.size] do
+      if let some a := Optimizer.Access.atInstr worker.proc.code[pc] then
+        remarks := remarks.push ⟨worker.proc.decl.name,pc,worker.proc.decl.body[pc]!.location,a.width,worker.toProcedure.inBounds pc⟩
   let code := {unit with declarations := decls ++ unit.declarations, definitions := unit.definitions ++ wrappers}
   return (code.render,remarks)
 

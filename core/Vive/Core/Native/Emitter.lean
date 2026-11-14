@@ -5,11 +5,12 @@ import Vive.Core.Optimize.Workers
 namespace Vive.Core.Native
 
 structure Emitter extends Optimizer.Workers.Frame, Module where
+  slots : Array Slot := proc.decl.slots.toArray
   argumentCount : Nat := proc.decl.args.length
   /-- Leaf slots share the physical storage of their containing product. -/
   fieldHomes : Std.HashMap Nat (Nat × List Nat) := Id.run do
     unless proc.decl.locals.any (·.placeHome.isSome) do return {}
-    let addresses := Slot.addresses proc.decl.slots.toArray
+    let addresses := Slot.addresses slots
     let mut homes := {}
     for (s,i) in proc.decl.locals.zipIdx argumentCount do
       if s.placeHome.isSome then homes := homes.insert i addresses[i]!
@@ -30,11 +31,10 @@ structure Emitter extends Optimizer.Workers.Frame, Module where
 /-- Each worker is rendered with the module that selected its ABI. -/
 structure Lowering extends Module where
   workerFrames : List Optimizer.Workers.Frame
+  copySymbol : String := toModule.helperSymbols "copy_bounded"
   libraryScans : Bool := true
 
 def Lowering.emitter (l : Lowering) (frame : Optimizer.Workers.Frame) : Emitter :=
-  {toModule := l.toModule, toFrame := frame, libraryScans := l.libraryScans, copySymbol := l.helperSymbols "copy_bounded"}
-
-def Lowering.emitters (l : Lowering) := l.workerFrames.map l.emitter
+  {toModule := l.toModule, toFrame := frame, libraryScans := l.libraryScans, copySymbol := l.copySymbol}
 
 end Vive.Core.Native

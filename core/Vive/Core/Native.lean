@@ -11,12 +11,12 @@ import Vive.Std.Native
 namespace Vive.Core
 namespace Native
 
-private def usesGeneratedSymbol (w : Emitter) (base symbol : String) : Bool := Id.run do
+private def usesGeneratedSymbol (frames : Frames) (w : Optimizer.Workers.Frame) (base symbol : String) : Bool := Id.run do
   if symbol == base then return true
   if (Parallel.gates w.proc).any (fun pc =>
     let name := base ++ "_joined_" ++ toString pc
     symbol == name || symbol == name ++ "_frame") then return true
-  if symbol == base ++ "_body" then return w.frames.privateBanks.contains w.proc.decl.name
+  if symbol == base ++ "_body" then return frames.privateBanks.contains w.proc.decl.name
   if symbol == base ++ "_finite" then return w.finiteRow.isSome
   if symbol == base ++ "_full" then return w.stores.isSome
   if symbol == base ++ "_checked" then return w.checkedInputs.isSome
@@ -28,7 +28,7 @@ private def usesGeneratedSymbol (w : Emitter) (base symbol : String) : Bool := I
 def checkForeignSymbols (l : Lowering) (exported : String) : Result (List (String × List Foreign.Param)) := do
   let p := l.graph
   let namePrefix := l.layout.namePrefix
-  let generated := l.emitters.zip (l.names.map l.toModule.symbol)
+  let generated := Thunk.mk fun _ => l.workerFrames.zip (p.procs.map (l.symbol ·.decl.name))
   let mut shapes : List (String × List Foreign.Param) := []
   for proc in p.procs do
     if let some symbol := proc.decl.foreignSymbol then
@@ -40,7 +40,7 @@ def checkForeignSymbols (l : Lowering) (exported : String) : Result (List (Strin
         throw s!"foreign C symbol '{symbol}' conflicts with the scalar runtime"
       if ["vv_clz64","vv_ctz64","vv_slots_find","vv_slots_mask"].contains symbol ||
           l.widths.any (fun width => C.signedShiftName namePrefix width == symbol) ||
-          (symbol.startsWith namePrefix && generated.any fun (w, base) => usesGeneratedSymbol w base symbol) then
+          (symbol.startsWith namePrefix && generated.get.any fun (w, base) => usesGeneratedSymbol l.frames w base symbol) then
         throw s!"foreign C symbol '{symbol}' conflicts with a generated procedure symbol"
       let shape ← proc.decl.args.mapM (fun s => Foreign.checkedParam proc.decl s p.records)
       if let some prior := shapes.lookup symbol then
