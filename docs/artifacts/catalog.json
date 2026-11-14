@@ -2282,5 +2282,15 @@
       "inventory": "docs/artifacts/inventories/call-planning-linux.json",
       "restore_format": "evidence-cache-v1"
     }
+  ],
+  "signed-divmod-linux": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "signed-divmod-linux-20261114.tar.gz",
+      "bytes": 1293564,
+      "directory": ".research-cache/evidence/pattern-in-scope/signed-divmod-linux-20261114",
+      "inventory": "docs/artifacts/inventories/signed-divmod-linux.json",
+      "restore_format": "evidence-cache-v1"
+    }
   ]
 }
