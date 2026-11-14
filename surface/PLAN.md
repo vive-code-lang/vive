@@ -26,6 +26,15 @@ group mode; the separately qualified single-entry provider command remains.
 This is a packaging capability. The earlier matched export-group study's mixed
 small workflow gains and unchanged library sizes remain the performance control.
 
+The [cross-root sharing review](../docs/research/cross-root-native-sharing.md)
+finds that `export-local` still lowers each root separately and uses internal
+wrappers without public headers. Do not switch commands or unify Surface names
+and assume native sharing follows. First measure identical current C/header units
+with an optional LTO treatment against the existing one-library control; preserve
+compile/runtime costs and all guards. Explicit sharing requires coordinated
+Source identity and Core all-roots planning, with every external root unconstrained.
+This remains an S6 experiment, separate from ongoing S4 provider-group development.
+
 A separate [same-object linker probe](../docs/research/native-library-layout.md)
 finds14,736 versus5,832bytes for one library under compact mapping. Keep it an
 S6 candidate: it changes segmentation and has not qualified complete bundle,

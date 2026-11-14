@@ -28,6 +28,7 @@ guarantees and proposed work. The implementation plans remain with their layers.
 | [Agent authoring and deployment](agent-authoring-and-deployment.md) | Prior art and experiments connecting compact agent decisions, checked editing and code sharing; candidates and measured subsets stay distinct |
 | [Staged schema maintenance](staged-schema-maintenance.md) | Source-only Surface/Core task candidate separating count, flush/sync order, consuming close and publication; no registered study or runtime result |
 | [Borrowed bytes and library outcomes](borrowed-byte-calls.md) | Internal word/byte, mutation and host-publication evidence; 432 actual FFmpeg packet histories with 288 complete checked records matching stock; normal admission and matched cost gates remain pending |
+| [Cross-root native sharing](cross-root-native-sharing.md) | Source review of separate root lowering and internal export-local wrappers; matched LTO and joint multi-root planning remain unselected experiments |
 | [Future leads](future.md) | Deferred work, including ra-jit-style incremental compilation after feature/performance gates |
 | [Read-only word-span entry](readonly-word-spans.md) | Qualified bounded Source/Core/Reference/native connector; raw carrier versus element-domain validity, scalar limits, host duties and retained independent evidence |
 | [Borrowed host contracts for ordering](host-ordering-contracts.md) | Separate S2/S5 host-schema, outcome, lifetime/stability and original-object connector plan; metadata completeness does not admit host objects into Source |
