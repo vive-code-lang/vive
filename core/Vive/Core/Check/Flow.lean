@@ -45,7 +45,7 @@ private def joinLive (slots : Array Slot) (old incoming : Live) : Result (Option
 
 @[inline] def Check.entrySlot (d : Proc) (slot : Slot) : Result SlotState := do
   if !slot.live then return .vacant
-  if let some root := slot.loanFrom then return ← declaredLoan d slot (← slotIndex d root)
+  if let some origins := slot.origins then return .loan (← declaredLoan d origins)
   return .live
 
 /-- At a join, affine occupancy and exact scoped positions must agree. A

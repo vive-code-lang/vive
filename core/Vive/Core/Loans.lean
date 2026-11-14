@@ -1,16 +1,22 @@
 import Std
+import Vive.Core.IR.LoanOrigin
 
 namespace Vive.Core
 
 /-- A local read loan retains its immediate source until the local is dropped.
     Incoming borrowed parameters are live for the entire call. -/
 inductive SlotState where
-  | vacant | live | maybeScalar | borrowed (origin : Nat) (field : Option Nat := none)
+  | vacant | live | maybeScalar
   | partitioned (roots : List Nat) (resource : Bool)
   | child (owner first : Nat)
-  | alternatives (first second : Nat) (others : List Nat)
-  | paired (left right : Nat)
+  | loan (origin : LoanOrigin Nat (Option Nat))
   deriving DecidableEq, Inhabited
+
+@[match_pattern] abbrev SlotState.borrowed (parent : Nat) (field : Option Nat := none) : SlotState :=
+  .loan (.exact parent field)
+@[match_pattern] abbrev SlotState.alternatives (first second : Nat) (rest : List Nat) : SlotState :=
+  .loan (.alternatives first second rest)
+@[match_pattern] abbrev SlotState.paired (left right : Nat) : SlotState := .loan (.product left right)
 
 def SlotState.origin? : SlotState → Option Nat
   | .borrowed origin _ => some origin
@@ -18,10 +24,8 @@ def SlotState.origin? : SlotState → Option Nat
 
 def SlotState.retains (state : SlotState) (origin : Nat) : Bool :=
   match state with
-  | .borrowed parent _ => origin == parent
+  | .loan roots => roots.contains origin
   | .child owner _ => origin == owner
-  | .alternatives first second rest => origin == first || origin == second || rest.contains origin
-  | .paired left right => origin == left || origin == right
   | .partitioned roots _ => roots.contains origin
   | _ => false
 
@@ -29,10 +33,7 @@ def SlotState.hasLoan (slots : Array SlotState) (origin : Nat) : Bool :=
   slots.any (·.retains origin)
 
 def SlotState.fromOrigins (first : Nat) (others : List Nat) (field : Option Nat := none) : SlotState :=
-  match others with
-  | [] => .borrowed first field
-  | second :: rest => .alternatives first second rest
-
+  .loan (.choices first others field)
 
 private def SlotState.isRead : SlotState → Bool
   | .borrowed .. | .child .. | .alternatives .. => true
@@ -49,7 +50,7 @@ def SlotState.joinReads? (left right : SlotState) (size : Nat) : Option SlotStat
 
 private theorem SlotState.fromOrigins_retains (first : Nat) (rest : List Nat) :
     (fromOrigins first rest).retains i = true ↔ i ∈ first :: rest := by
-  cases rest <;> simp [fromOrigins, retains, or_assoc]
+  cases rest <;> simp [fromOrigins, LoanOrigin.choices, retains, or_assoc]
 
 /-- At a merge, exactly the live immediate parents from both predecessor
     states remain protected. The slot table bounds every valid parent index. -/
@@ -104,13 +105,13 @@ theorem BorrowPath.reaches_sound {slots : Array SlotState} {root source fuel : N
       | some state =>
         cases state with
         | vacant | live | maybeScalar | child _ _ | partitioned _ _ => simp [reaches, same, edge] at h
-        | alternatives first second rest => simp [reaches, same, edge] at h
-        | paired left right => simp [reaches, same, edge] at h
-        | borrowed parent field =>
-          have prev := ih (source := parent) (by simpa [reaches, same, edge] using h)
-          rcases prev with rfl | path
-          · exact Or.inr (.direct edge)
-          · exact Or.inr (path.extend edge)
+        | loan origin => cases origin with
+          | alternatives _ _ _ | product _ _ => simp [reaches, same, edge] at h
+          | exact parent field =>
+            have prev := ih (source := parent) (by simpa [reaches, same, edge] using h)
+            rcases prev with rfl | path
+            · exact Or.inr (.direct edge)
+            · exact Or.inr (path.extend edge)
 
 /-- Every possible immediate parent of a shared result stays protected while
     the result is live. A projection of that result also retains the result. -/
@@ -154,15 +155,16 @@ private theorem grow_sound (valid : ∀ p ∈ known, CoveredBy slots roots p)
     | some state =>
       cases state with
       | vacant | live | maybeScalar | child _ _ | partitioned _ _ => simp [atSlot, parentsReady] at added
-      | paired left right => simp [atSlot, parentsReady] at added
-      | borrowed parent field =>
-        exact .projection atSlot (valid _ (by simpa [atSlot, parentsReady] using added))
-      | alternatives first second rest =>
-        apply CoveredBy.choices atSlot
-        have all : ∀ q ∈ first :: second :: rest, known.contains q = true := by
-          simpa [atSlot, parentsReady, List.all_eq_true] using added
-        intro q h
-        exact valid _ (by simpa using all q h)
+      | loan origin => cases origin with
+        | product _ _ => simp [atSlot, parentsReady] at added
+        | exact parent field =>
+          exact .projection atSlot (valid _ (by simpa [atSlot, parentsReady] using added))
+        | alternatives first second rest =>
+          apply CoveredBy.choices atSlot
+          have all : ∀ q ∈ first :: second :: rest, known.contains q = true := by
+            simpa [atSlot, parentsReady, List.all_eq_true] using added
+          intro q h
+          exact valid _ (by simpa using all q h)
 
 private def close (slots : Array SlotState) (known : List Nat) : Nat → List Nat
   | 0 => known

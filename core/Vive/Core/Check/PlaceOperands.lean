@@ -37,8 +37,8 @@ private def Builder.expose (b : Builder) (records : List Record) (d : Proc) (roo
   let fields := r.fieldsAt args
   let children := fields.zipIdx.map fun (f,j) =>
     let anchor := if (f.ty.scopeRoot? records).isNone then none
-      else if r.pairIndices?.any (·.2 == j) then parent.secondView else parent.loanFrom
-    ({ name := parent.name ++ "." ++ f.name, ty := f.ty, location := f.location, loanFrom := anchor
+      else parent.origins.bind (r.fieldOrigin? j)
+    ({ name := parent.name ++ "." ++ f.name, ty := f.ty, location := f.location, origins := anchor.map (.exact · ())
        placeHome := some (root,j) } : Slot)
   let indices := List.range' b.slots.size fields.length
   return ({b with

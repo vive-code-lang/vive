@@ -85,7 +85,7 @@ private def frameOf (p : CheckedProc) : Frame :=
   let slots := ((ValueInputs.bodyScope p.decl).slots.zip p.decl.slots).zipIdx.map fun ((inner,s),i) =>
     let formal := i < p.decl.args.length
     ⟨n.print.get! inner.name,s.ty.spelling,formal && s.live,formal && p.decl.liveOnExit true s,
-      formal && p.decl.liveOnExit false s,s.loanFrom.toList ++ s.otherOrigins⟩
+      formal && p.decl.liveOnExit false s,s.roots⟩
   ⟨p.decl.name,slots,p.code.mapIdx (blockOf p n)⟩
 
 private def wordsOf (text : String) : Result (List String) := do

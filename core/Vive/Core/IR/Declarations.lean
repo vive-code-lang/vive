@@ -1,4 +1,5 @@
 import Vive.Core.Result
+import Vive.Core.IR.LoanOrigin
 import Vive.Core.IR.Assembly
 import Vive.HostView.IR
 import Vive.Core.IR.Word
@@ -260,17 +261,19 @@ structure Slot extends Field where
   binding : Option FormalBinding := none
   brand : Option Vive.Core.IR.FieldIdentity := none
   live : Bool := false
-  loanFrom : Option String := none
-  /-- Further possible origins of a returned shared loan. Each stays live. -/
-  otherOrigins : List String := []
-  /-- The exact second view of a paired scoped position. -/
-  secondView : Option String := none
+  origins : Option (LoanOrigin String) := none
   byteSource : Option ByteSource := none
   /-- Resolved from the declared type on every admission, including specialization. -/
   derivedForget : Option (List String) := none
   /-- Parent slot and field index in a product partition issued by the checker. -/
   placeHome : Option (Nat × Nat) := none
   deriving Repr, Inhabited
+
+def Slot.roots (s : Slot) := (s.origins.map LoanOrigin.roots).getD []
+
+def Slot.exactRoot? (s : Slot) := s.origins.bind LoanOrigin.exact?
+
+def Slot.productRoots? (s : Slot) := s.origins.bind LoanOrigin.product?
 
 /-- Parents precede their fields, so all physical addresses need a single forward walk. -/
 def Slot.addresses (slots : Array Slot) : Array (Nat × List Nat) := Id.run do
@@ -296,7 +299,7 @@ def Slot.byteLiteral (slot : Slot) : Option ByteLiteral :=
 /-- An incoming shared reference cannot be rebound or consumed. Passing its
     pointer by value keeps the address and lifetime of the original object. -/
 def Slot.sharedReferenceInput (s : Slot) : Bool :=
-  s.live && s.loanFrom.isNone && (s.ty matches .ref _)
+  s.live && s.origins.isNone && (s.ty matches .ref _)
 
 def ByteSource.admitted (args : List Slot) : ByteSource → Bool
   | .literal _ => true

@@ -37,8 +37,8 @@ private def uses (callees : Std.HashMap String Proc) (d : Proc) (slots : Array S
       info := {info with yes := info.yes.define i (returned true), no :=
         if windows.isEmpty then info.no.define i (returned false) else
           {info.no with live := info.no.live ||| (if returned false then bit i else 0)}}
-      if slots[i]!.loanFrom.isNone then
-        for n in formal.loanFrom.toList ++ formal.otherOrigins do
+      if slots[i]!.origins.isNone then
+        for n in formal.roots do
           if let some parent := actual n then info := {info with parents := (i,parent) :: info.parents}
     return info
   | .step (.endLoans loans) .. =>
@@ -57,13 +57,13 @@ private def uses (callees : Std.HashMap String Proc) (d : Proc) (slots : Array S
       | .compactLast dst src | .move src dst => [(dst,src)]
       | .caseOf src _ fields _ => fields.map (·,src)
       | _ => []
-    {info with parents := parents.filter fun (i,_) => slots[i]!.ty.isLoan && slots[i]!.loanFrom.isNone}
+    {info with parents := parents.filter fun (i,_) => slots[i]!.ty.isLoan && slots[i]!.origins.isNone}
   | _ => {}
 
 private def parentsOf (d : Proc) (slots : Array Slot) (info : Array Uses) : Array Nat := Id.run do
   let mut parents := Array.replicate slots.size 0
   for (s,i) in d.slots.zipIdx do
-    for n in s.loanFrom.toList ++ s.otherOrigins ++ s.secondView.toList do
+    for n in s.roots do
       if let some j := slots.findIdx? (·.name == n) then parents := parents.modify i (· ||| bit j)
   for u in info do
     for (child,parent) in u.parents do
@@ -75,7 +75,7 @@ private def parentsOf (d : Proc) (slots : Array Slot) (info : Array Uses) : Arra
 private def retainPositions (canRefuse : Op → Bool) (d : Proc) (slots : Array Slot) (mask : Nat)
     (code : Array Instr) (info : Array Uses) : Array Uses := Id.run do
   let positions := slots.toList.zipIdx.foldl (fun bits (s,i) =>
-    if mask.testBit i && !s.ty.isLoan && s.loanFrom.isSome then bits ||| bit i else bits) 0
+    if mask.testBit i && !s.ty.isLoan && s.origins.isSome then bits ||| bit i else bits) 0
   if positions == 0 then return info
   let entry := d.args.zipIdx.foldl (fun bits (s,i) =>
     if s.live && positions.testBit i then bits ||| bit i else bits) 0

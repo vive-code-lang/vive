@@ -25,15 +25,16 @@ private abbrev Resolve := List String → String → Result Ty
 
 private def slotType (resolve : Resolve) (params : List String) (location name spelling : String)
     (live : Bool) : Result Slot := do
-  let (spelling, origins, secondView) ← match spelling.splitOn "@" with
-    | [ty] => pure (ty, [], none)
+  let (spelling, origins) ← match spelling.splitOn "@" with
+    | [ty] => pure (ty, none)
     | [ty, roots] => match roots.splitOn "&" with
-      | [names] => do pure (ty, ← (names.splitOn "|").mapM identifier, none)
-      | [a,b] => do pure (ty, [← identifier a], some (← identifier b))
+      | [names] => do
+        let first :: rest ← (names.splitOn "|").mapM identifier | throw "expected a borrow source"
+        pure (ty, some (LoanOrigin.choices first rest ()))
+      | [a,b] => do pure (ty, some (.product (← identifier a) (← identifier b)))
       | _ => throw "a paired position requires two view names"
     | _ => throw s!"expected one borrow-source annotation in '{name}:{spelling}'"
-  return { name, ty := ← resolve params spelling, live, loanFrom := origins.head?,
-           otherOrigins := origins.tail, secondView, location := some location }
+  return { name, ty := ← resolve params spelling, live, origins, location := some location }
 
 private def slot (resolve : Resolve) (params : List String) (location token : String) : Result Slot := do
   let [raw, spelling] := token.splitOn ":" | throw s!"expected name:type, got '{token}'"
@@ -143,7 +144,7 @@ private def recordDecl (resolve : Resolve) (r : RecordSource) : Result Record :=
       if cases.any (fun (entry : String × Nat) => entry.1 == arm) then throw s!"duplicate case '{arm}'"
       let fs ← payload.mapM (slot resolve r.params r.location)
       distinct "payload field" (fs.map (·.name))
-      unless fs.all (fun f => f.live && f.loanFrom.isNone) do throw "a variant payload must be initialized"
+      unless fs.all (fun f => f.live && f.origins.isNone) do throw "a variant payload must be initialized"
       members := members ++ fs.map (fun f => {f.toField with name := arm ++ "." ++ f.name})
       cases := cases ++ [(arm,fs.length)]
     return {
@@ -158,7 +159,7 @@ private def recordDecl (resolve : Resolve) (r : RecordSource) : Result Record :=
       markers := token :: markers
     else
       let s ← slot resolve r.params r.location token
-      if s.loanFrom.isSome then throw "only borrowed results can declare a borrow source"
+      if s.origins.isSome then throw "only borrowed results can declare a borrow source"
       unless s.live do throw s!"record field '{s.name}' cannot be vacant"
       fields := fields.push { s.toField with isOrderField := markers.contains "order" }
       if markers.contains "read" then readable := readable.push s.name

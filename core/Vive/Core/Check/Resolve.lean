@@ -133,7 +133,7 @@ private def resolveOp (p : Program) (d : Proc) (words : List String) : Result Op
   | ["release", name] => return .drop (← typedSlot d name .owner)
   | ["drop", name] =>
     let src ← i name
-    if (slotAt d src).ty.isBorrowed && src < d.args.length && (slotAt d src).loanFrom.isNone then
+    if (slotAt d src).ty.isBorrowed && src < d.args.length && (slotAt d src).origins.isNone then
       throw "a borrowed parameter cannot be dropped"
     return .drop src
   | (op@"inject") :: name :: arm :: names | (op@"case") :: name :: arm :: names => do
@@ -183,7 +183,7 @@ private def resolveOp (p : Program) (d : Proc) (words : List String) : Result Op
   | ["bytes.window", name, parent, start, count] =>
     let result ← byteView name
     let src ← byteView parent
-    if (result < d.args.length && (slotAt d result).loanFrom.isNone) || result == src then
+    if (result < d.args.length && (slotAt d result).origins.isNone) || result == src then
       throw "a byte window requires a local or rooted result descriptor"
     unless (slotAt d result).ty.acceptsCallArg (slotAt d src).ty do throw "a shared window cannot grant mutable access"
     return .openWindow result src (← w start) (← w count)

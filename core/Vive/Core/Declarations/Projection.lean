@@ -178,10 +178,8 @@ private def procedure (name : String) (d : Proc) (view : RequirementView) (expla
       guard (!b.receivers.isEmpty)
       return b.receivers.reverse.filterMap (receiverBinding d.params.tail view.procedures)
     formals := d.args.map fun a =>
-      let choices := if a.otherOrigins.isEmpty then none else some (a.loanFrom.toList ++ a.otherOrigins)
-      let pair := do return (← a.loanFrom, ← a.secondView)
-      ⟨a.name, a.ty, a.live, d.liveOnExit true a, d.liveOnExit false a,
-       if choices.isSome || pair.isSome then none else a.loanFrom, choices, pair,
+      let choices := a.origins.bind fun o => if o matches .alternatives .. then some o.roots else none
+      ⟨a.name, a.ty, a.live, d.liveOnExit true a, d.liveOnExit false a, a.exactRoot?, choices, a.productRoots?,
        if d.valueInputs.contains a.name then some true else none⟩ }
 
 private def nominal (records : List Record) (origin : Option String) (r : Record) : Nominal :=

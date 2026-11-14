@@ -65,7 +65,7 @@ def checkWindowArgs (d : Proc) (args : List WindowActual) : Result Unit := do
 /-- A position that enters or leaves the call belongs to this exact descriptor. -/
 def Proc.positionUses (d : Proc) (root : String) : Bool :=
   d.args.any fun s =>
-    !s.ty.isByteView && (s.loanFrom == some root || s.secondView == some root || s.otherOrigins.contains root) &&
+    !s.ty.isByteView && s.roots.contains root &&
       (s.live || d.liveOnExit true s || d.liveOnExit false s)
 
 def checkPositionWindows (d : Proc) (ws : List CallWindow) : Result Unit :=

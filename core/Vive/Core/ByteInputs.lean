@@ -11,7 +11,7 @@ def contains (plan : Plan) (name : String) (i : Nat) : Bool :=
   (plan.lookup name).any (·.contains i)
 
 private def input (s : Slot) :=
-  s.live && s.loanFrom.isNone && (s.ty.isByteView || (s.ty matches .slice _))
+  s.live && s.origins.isNone && (s.ty.isByteView || (s.ty matches .slice _))
 
 def noWrite (i : Nat) (ok : Bool) (op : Op) :=
   (Range.writtenSlots ok op).any fun changed => !changed.contains i

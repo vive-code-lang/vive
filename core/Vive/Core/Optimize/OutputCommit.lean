@@ -19,7 +19,7 @@ def descriptor : Ty → Bool
   | _ => false
 
 def carriesLoan (s : Slot) : Bool :=
-  s.ty.isBorrowed || s.loanFrom.isSome || !s.otherOrigins.isEmpty || s.secondView.isSome
+  s.ty.isBorrowed || s.origins.isSome
 
 /-- A touching instruction must either produce only on a successful suffix,
     delegate refusal to one named formal, or have no normally refusing suffix. -/

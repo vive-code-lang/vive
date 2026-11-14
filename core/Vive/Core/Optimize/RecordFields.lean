@@ -34,8 +34,7 @@ def select (program : Checked) (p : CheckedProc) (lowWords : List Nat) : Option 
   guard (yes != 0 && no != 0 && fields.length == members.length && fields == fields.eraseDups &&
     fields.all (fun i => p.decl.args.length ≤ i && !lowWords.contains i))
   -- A returned view could expose the field's address across the closing pack.
-  guard (!p.decl.args.any (fun s => s.ty.isBorrowed || s.loanFrom == some input.name ||
-    s.otherOrigins.contains input.name || s.secondView == some input.name))
+  guard (!p.decl.args.any (fun s => s.ty.isBorrowed || s.roots.contains input.name))
   let plan := { root, fields : Plan }
   for pc in [1:p.code.size] do
     guard (bodyAllows p plan p.code[pc]!)

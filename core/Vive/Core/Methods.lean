@@ -11,8 +11,7 @@ private structure Formal where
   yes : Bool
   no : Bool
   value : Bool
-  roots : List Nat
-  second : Option Nat
+  origins : Option (LoanOrigin Nat)
   brand : Option Vive.Core.IR.FieldIdentity
   deriving BEq
 
@@ -20,9 +19,14 @@ private structure Formal where
     compared in terms of the original formal positions. -/
 private def formals (d : Proc) (bindings : List (String × Ty)) : List Formal :=
   let index := (d.args.map (·.name)).idxOf
+  let canonical := fun (origins : LoanOrigin String) => match origins.map index with
+    | o@(.alternatives ..) =>
+      match o.roots.mergeSort with
+      | first :: rest => LoanOrigin.choices first rest ()
+      | [] => o
+    | o => o
   d.args.map fun s => ⟨s.ty.subst bindings, s.live, d.liveOnExit true s, d.liveOnExit false s,
-    d.valueInputs.contains s.name, ((s.loanFrom.toList ++ s.otherOrigins).map index).mergeSort,
-    s.secondView.map index, s.brand⟩
+    d.valueInputs.contains s.name, s.origins.map canonical, s.brand⟩
 
 /-- Alternate call targets agree on slot types, copies, loan origins, brands
     and the grant states visible on each ordinary outcome. -/

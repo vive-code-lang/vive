@@ -88,7 +88,7 @@ private def call (p : Program) (scope : ProcedureScope) (methods : MethodTable) 
       let i ← b.index n
       let rename := fun root => (tokens.zip names.toList).lookup root |>.getD root
       let s := b.slots[i]!
-      let slot := {s with loanFrom := s.loanFrom.map rename, otherOrigins := s.otherOrigins.map rename, secondView := s.secondView.map rename}
+      let slot := {s with origins := s.origins.map (·.map rename)}
       b := {b with slots := b.slots.set! i slot}
   let op ← resolveCall p methods (b.frame visible) callee types actuals.toList
   let next := edge.success?.elim (some (pc+1)) (d.labels.lookup ·)
