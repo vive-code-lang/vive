@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Optimize.Inputs
-import Lean.Util.SCC
+import Vive.ControlFlow
 
 namespace Vive.Core
 
@@ -352,25 +352,28 @@ private def recursiveSummaries (members : List CheckedProc) (inputs : InputPlan)
   return rows
 
 private def indexSummaries (graph : Checked) (inputs : InputPlan) (imported : Lookup) (read : String → Option ExactRead) : Summaries := Id.run do
-  let procs := graph.proceduresByName
-  let calls := fun n => (procs[n]?.bind (·.graph.flow.get.toOption)).elim [] (·.calls.map Prod.fst)
-  let components := Lean.SCC.scc (graph.procs.map (·.decl.name)) (fun n => (calls n).filter procs.contains)
+  let procs := graph.procs.toArray
+  let ids := Std.HashMap.ofList (graph.procs.map (·.decl.name)).zipIdx
+  let calls := procs.map fun p =>
+    (p.graph.flow.get.toOption).elim [] fun flow => flow.calls.filterMap (fun (n,_) => ids[n]?)
   let mut known : Summaries := {}
-  for component in components do
+  for component in (Vive.ControlFlow.components? calls).get! do
     let before := known
     let lookup := fun n k => (before[n]?).elim (imported n k) (·.get)
-    match component with
-    | [n] =>
-      let d := procs[n]!.decl
-      if d.nativeLeaf matches some (.linked _) then
-        known := known.insert n (Thunk.mk fun _ => imported n d.args.length)
+    if let [i] := component then
+      let p := procs[i]!
+      let name := p.decl.name
+      if p.decl.nativeLeaf matches some (.linked _) then
+        known := known.insert name (Thunk.mk fun _ => imported name p.decl.args.length)
         continue
-      if !(calls n).contains n then
-        known := known.insert n (Thunk.mk fun _ => summarize procs[n]! inputs read lookup)
+      unless calls[i]!.contains i do
+        known := known.insert name (Thunk.mk fun _ => summarize p inputs read lookup)
         continue
-    | _ => pure ()
-    let fixed := Thunk.mk fun _ => recursiveSummaries (component.map (procs[·]!)) inputs read lookup
-    for n in component do known := known.insert n (Thunk.mk fun _ => fixed.get[n]!)
+    let members := component.map (procs[·]!)
+    let fixed := Thunk.mk fun _ => recursiveSummaries members inputs read lookup
+    for p in members do
+      let name := p.decl.name
+      known := known.insert name (Thunk.mk fun _ => fixed.get[name]!)
   return known
 
 structure EffectPlan where
