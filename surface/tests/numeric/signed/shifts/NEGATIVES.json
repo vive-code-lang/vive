@@ -1,0 +1,9 @@
+{
+  "format": "bounded-signed-shifts-static-refusals-1",
+  "status": "independent-before-implementation-unrun",
+  "cases": [
+    {"id":"direct-negative-count-literal","source":"module bad;domain I=-9223372036854775808..9223372036854775807;pub run(x:I)->I{return x<<-1;}","expected_code":"S_UNSUPPORTED","reason":"The existing direct-negative shift-count literal boundary remains; no default signed count or modulo-count interpretation is selected."},
+    {"id":"constant-invalid-converted-count","source":"module bad;domain I=-9223372036854775808..9223372036854775807;pub run()->I{return 0>>I(-1);}","expected_code":"S_CONSTANT","reason":"Both data and explicitly converted count are compile-time constants. The invalid signed count-1 rejects before execution, even with zero data."}
+  ],
+  "preserved": "Existing both-constant count64 refusal, eager operand checks, unsigned-only bytes, pure signed scalar profile and no unary~ remain. Neither carrier nor count is widened."
+}

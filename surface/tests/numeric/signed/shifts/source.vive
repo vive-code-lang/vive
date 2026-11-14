@@ -1,0 +1,16 @@
+module signed_shift_packet;
+pub domain I = -9223372036854775808..9223372036854775807;
+pub domain U = 0..18446744073709551615;
+pub domain Count = 0..63;
+pub domain Small = -9..9;
+pub domain Negative = -9..-2;
+pub right_one(x:I) -> I { return x>>1; }
+pub right(a:I,c:Count) -> I { return a>>c; }
+pub left(a:I,c:Count) -> I { return a<<c; }
+pub right_wide_count(a:I,c:U) -> I { return a>>c; }
+pub left_signed_count(a:I,c:I) -> I { return a<<c; }
+pub right_signed_count(a:I,c:I) -> I { return a>>c; }
+pub unsigned_data(a:U,c:I) -> U { return a>>c; }
+pub negative_left(a:Negative,c:Count) -> Negative { return a<<c; }
+pub negative_right(a:Negative,c:Count) -> Negative { return a>>c; }
+pub undo(a:Small,c:Count) -> Small { return (a<<c)>>c; }
