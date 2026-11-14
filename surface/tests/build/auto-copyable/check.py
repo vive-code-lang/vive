@@ -207,7 +207,7 @@ def main():
                 if elf: report['retired_binaries'].append(dict(path=str(path.relative_to(out)), **identity(path))); path.unlink()
         report['retired_logical_bytes'] = sum(r['bytes'] for r in report['retired_binaries']); report['retired_allocated_bytes'] = sum(r['allocated_bytes'] for r in report['retired_binaries']); save()
         if prior_pass and closing_error is not None: raise closing_error
-    print('PASS:six independent call-planning histories; Reference/auto-shared groups, single entry and unchanged-oracle mutation')
+    print('PASS: six reused-answer controls, 12 Reference and 12 native value observations across eight auto/shared O2 bundles')
     return 0
 
 

@@ -23,3 +23,9 @@ Four auto/shared library lengths match; this proves no binary identity, total
 bundle-size or speed win. Preserve414's earlier +789metadata-byte bundle loss.
 Defaultinline and Core source/ABI remain unchanged; no optimum/native theorem or
 whole-agent gain is asserted.
+
+The original successful runner's final banner was copied from the earlier414
+harness and incorrectly mentioned independent histories and a mutation actor.
+Its report and command receipts establish the compact reused-answer matrix above.
+The banner is preserved in raw retention and corrected for future runs; that
+caption correction is not a new target qualification.
