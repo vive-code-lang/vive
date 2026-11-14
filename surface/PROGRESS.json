@@ -2,7 +2,7 @@
   "schema_version": 2,
   "layer": "Surface",
   "owner": "Shahzad team",
-  "phase": "s2-copyable-signed-counts",
+  "phase": "s2-inference-lookup-indices",
   "implementation_status": "scalar-0-development-subset",
   "implemented_surface_features": [
     "bounded nonnegative nominal domains and Bool",
@@ -625,11 +625,11 @@
       "Broader resource/concurrency/host/native and complete deployment guarantees remain separate gates.",
       "Normal public promotion must use owned Git per-body/interface observations, preserving exact-byte association and selected Git/runtime trust; no custom normal identity algorithm."
     ],
-    "status": "Four-owner Source admission and first three physical-file probes pass; full independent reference/native gate pending",
-    "published_checkpoint": "14a110048",
+    "status": "Inference indices implemented; finite native follow-up pending; no active guard",
+    "published_checkpoint": "d0a140338",
     "summary": "Frozen provider builds: 13 consumers, 171 reused calls, 74 expected commands, actual child/supervisor0; separate original failure retained.",
     "next_design": "surface/PLAN.md",
-    "next": "Commit D159/C170, model/observer and receiver, then run frozen31history fullflow at stableHEAD; preserve original parser/naming/legacy failures.",
+    "next": "Qualify #423 finite native follow-up, then freeze optional compact ELF linker-layout packet; coordinate Jeff scaling overlaps.",
     "qualified_code_checkpoint": "e59a00ee8",
     "public_inspection_signature_context": {
       "command": "./surface/vive edit inspect FILE --entry NAME --core-library PROVIDER --context",
@@ -3501,6 +3501,18 @@
         },
         "retention": "docs/research/results/copyable-counts-linux.json:95members verified download/restore/savedinspection0"
       }
+    },
+    "structural_inference_indices": {
+      "issue": 423,
+      "freeze": "3111065e4",
+      "implementation": "d0a140338",
+      "guide": "surface/tests/inference/indices/README.md",
+      "targeted_tests_per_mode": 56,
+      "rounds_each": 3,
+      "record_map_builds_before": 6,
+      "record_map_builds_after": 1,
+      "native": "pending",
+      "limits": "Exact per-round contracts/API/Core/maps; no timing, peak-memory, complexity or whole-agent claim."
     }
   },
   "history": {
