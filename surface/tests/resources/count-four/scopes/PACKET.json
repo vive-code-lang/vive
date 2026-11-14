@@ -1,0 +1,91 @@
+{
+  "format": "prospective-count-scope-compact-1",
+  "status": "scratch-candidate-before-any-new-admission",
+  "guard_revision": "330b8ab8ad00d3d2cf64264ecd03bebc44c79c49",
+  "candidate": "program.vive",
+  "explicit_source": {
+    "revision": "1b40c7981",
+    "path": "surface/tests/resources/count-four/program.vive",
+    "copy": "explicit-409.vive"
+  },
+  "reused_cases": {
+    "revision": "330b8ab8ad00d3d2cf64264ecd03bebc44c79c49",
+    "path": "surface/tests/resources/count-four/CASES.json",
+    "copy": "REUSED-CASES.json",
+    "histories": 12,
+    "copy_rule": "Byte-exact unchanged; no new numerical or event oracle."
+  },
+  "providers_and_physical_observer": {
+    "revision": "330b8ab8ad00d3d2cf64264ecd03bebc44c79c49",
+    "library": "surface/tests/resources/stack-four/library.vive",
+    "model": "surface/tests/resources/stack-four/model.py",
+    "observer": "surface/tests/resources/stack-four/observer.c",
+    "source_shim": "surface/tests/resources/count-four/shim.c",
+    "reuse": "All unchanged. Same two scalar inputs and two scalar output pointers; no new provider or native ABI."
+  },
+  "current_refusal": {
+    "status": "static-anticipated-no-target-check-during-active409guard",
+    "first_gate": "S_SCOPE: loop failure experiment admits one marked acquisition per function",
+    "typed_defense": "Parsed _count_single_owner remains true through failure-scope expansion and both complete typed passes, deriving count_resource_owner_limit1.",
+    "authority": [
+      "surface/compiler/failure_scopes.py: parsed count clamp and loop marker gate",
+      "surface/compiler/checking.py: count_resource_owner_limit clamp"
+    ],
+    "promotion_requirement": "Review/freeze and record actual current refusal before any implementation; expansion must still fully retype/recheck and admit real Core."
+  },
+  "refusal_neighbors": [
+    {
+      "id": "fifth-count-scope-owner",
+      "source": "negative/fifth-count-scope-owner.vive",
+      "current": "one-marker gate refusal",
+      "prospective": "S_SCOPE at fifth using marker under the proposed maximum4-marker profile; fifth success settlement is explicit and no native run is permitted",
+      "diagnostic_choice": "Proposed S_SCOPE profile-budget refusal for Root review/freeze; do not substitute a runtime provider failure"
+    },
+    {
+      "id": "marked-acquisition-inside-count",
+      "source": "negative/marked-acquisition-inside-count.vive",
+      "current": "one-marker gate refusal",
+      "prospective": "S_SCOPE: marked acquisition inside a loop requires a separate profile",
+      "reason": "Only2 lexical markers, so a prospective4-marker budget cannot hide the active-loop prohibition."
+    },
+    {
+      "id": "mixed-marked-unmarked-preserved",
+      "source": "negative/mixed-marked-unmarked-preserved.vive",
+      "origin": {
+        "revision": "330b8ab8ad00d3d2cf64264ecd03bebc44c79c49",
+        "path": "surface/tests/component/test_count_owner_stack.py",
+        "method": "test_count_scope_keeps_one_owner_even_with_unmarked_acquisition"
+      },
+      "current_and_prospective": "S_RESOURCE with at most1 simultaneous Source owners at open_b",
+      "adoption": "None. Keep the exact existing one-marker+unmarked control refused unless separately selected/frozen by Root."
+    }
+  ],
+  "nonclaims": [
+    "New grammar or default policy",
+    "New provider/runtime/ABI",
+    "Executed Source/Core/reference/native acceptance",
+    "Model-token or whole-agent efficiency result"
+  ],
+  "selected_promotion": {
+    "status": "Root proposed boundary, before implementation",
+    "marked_budget": "2..4 using keep markers only in an actual count-containing function",
+    "graph": "standalone implicit ordinary one-family Source graph only",
+    "all_acquisitions": "Every Source acquisition call throughout the graph must be one of those marker operands; any unmarked acquisition retains oldcap1, including unused helper bodies",
+    "while_only": "No new while-only multiple-marker grant",
+    "existing_rules": "Same-policy check, no active-loop acquisition, exact custody, helper/provider-call restrictions and full rechecks remain"
+  },
+  "additive_holdout": {
+    "source": "ADDITIVE-CASES.json",
+    "count": 1,
+    "status": "new-independent-manual-unrun",
+    "inputs": [
+      3,
+      0
+    ],
+    "words": [
+      0,
+      51
+    ],
+    "relationship": "Separate from unchanged twelve reused cases; no further corpus growth selected."
+  }
+}

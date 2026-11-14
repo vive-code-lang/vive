@@ -1,0 +1,28 @@
+module counted_cursor_sum;
+domain Count = 0..4;
+domain Mode = 0..3;
+domain Byte = 0..63;
+domain Small = 0..3;
+domain Total = 0..255;
+domain Code = 0..63;
+domain Done = 0..0;
+resource Lease using finish;
+open_a() -> Result[Lease,Code];
+open_b() -> Result[Lease,Code];
+open_c() -> Result[Lease,Code];
+open_d() -> Result[Lease,Code];
+read(edit owner:Lease) -> Result[Byte,Code];
+finish(take owner:Lease) -> Result[Done,Code];
+
+pub probe(limit:Count)->Result[Byte,Code] {
+          using keep a := open_a();
+          match open_b() {
+            Err(e) => { closed_a := finish(a)?; return Err(e); }
+            Ok(b) => {
+              for i in 0..limit {}
+              closed_b := finish(b)?;
+              closed_a := finish(a)?;
+              return Ok(0);
+            }
+          }
+        }
