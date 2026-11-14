@@ -1,0 +1,4 @@
+module frozen_provider_client;
+pub domain N=0..100;
+mix(n:N)->N;
+pub run(n:N)->N {return mix(n);}

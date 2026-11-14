@@ -1,0 +1,4 @@
+module frozen_utf8_client;
+import std.utf8 as u;
+pub validate(view input:Bytes)->u.Validation {return u.validate(input);}
+pub valid(view input:Bytes)->Bool {return u.valid(input);}

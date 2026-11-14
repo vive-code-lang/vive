@@ -1,0 +1,75 @@
+{
+  "calls": [
+    [
+      0,
+      "ok",
+      42
+    ],
+    [
+      1,
+      "ok",
+      44
+    ],
+    [
+      30,
+      "trap"
+    ],
+    [
+      101,
+      "trap"
+    ]
+  ],
+  "controls": [
+    {
+      "id": "source-ABA",
+      "mutation": "A->B->A during CC",
+      "expected": "success with frozen A behavior"
+    },
+    {
+      "id": "provider-ABA",
+      "mutation": "A->B->A during CC",
+      "expected": "success with frozen A behavior"
+    },
+    {
+      "id": "source-stale",
+      "mutation": "A->B during CC",
+      "expected": "stale refusal; no completed bundle"
+    },
+    {
+      "id": "provider-stale",
+      "mutation": "A->B during CC",
+      "expected": "stale refusal; no completed bundle"
+    },
+    {
+      "id": "private-sibling",
+      "mutation": "root calls sibling private piece directly",
+      "expected": "Core admission refusal"
+    },
+    {
+      "id": "stage-missing",
+      "mutation": "remove captured provider dependency",
+      "expected": "refuse stage closure"
+    },
+    {
+      "id": "stage-extra",
+      "mutation": "introduce an uncaptured provider dependency",
+      "expected": "refuse stage closure"
+    },
+    {
+      "id": "absolute-import",
+      "mutation": "temporary provider imports absolute path",
+      "expected": "unsupported closure refusal"
+    },
+    {
+      "id": "symlink-import",
+      "mutation": "temporary provider imports symlink target",
+      "expected": "unsupported closure refusal"
+    }
+  ],
+  "reuse": "UTF833+6 plus33Bool histories remain reused from original frozen cases; no numerical novelty.",
+  "profiles": [
+    "inline",
+    "shared"
+  ],
+  "limits": "First staged readonly provider build profile, no Core/model/native theorem or cost/performance result."
+}

@@ -1,0 +1,8 @@
+private proc piece in out?:word ok out err -
+  set out 31
+  return ok
+end
+proc right in out?:word ok out err -
+  call piece out ?
+  return ok
+end
