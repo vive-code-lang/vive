@@ -5,6 +5,7 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import stat
 import subprocess
@@ -27,6 +28,61 @@ def identity(path):
     info = path.stat()
     return dict(bytes=info.st_size, allocated_bytes=info.st_blocks * 512,
                 mode=stat.S_IMODE(info.st_mode), sha256=hashlib.sha256(path.read_bytes()).hexdigest())
+
+
+def stat_identity(path):
+    info = path.stat()
+    return dict(bytes=info.st_size, mtime_ns=info.st_mtime_ns, inode=info.st_ino, device=info.st_dev)
+
+
+def guarded_identity(path):
+    before = stat_identity(path)
+    result = dict(identity(path), stat=before)
+    require(stat_identity(path) == before, f'input changed while hashing: {path}')
+    return result
+
+
+def lean_imports(text):
+    """Read header imports, ignoring line and nested block comments."""
+    depth = 0
+    for line in text.splitlines():
+        code, i = '', 0
+        while i < len(line):
+            if line.startswith('/-', i): depth += 1; i += 2
+            elif depth and line.startswith('-/', i): depth -= 1; i += 2
+            elif not depth and line.startswith('--', i): break
+            elif depth: i += 1
+            else: code += line[i]; i += 1
+        code = code.strip()
+        if not code: continue
+        if code == 'prelude': continue
+        if not code.startswith('import '): break
+        names = code.split()[1:]
+        require(all(re.fullmatch(r'[A-Za-z_][A-Za-z_0-9]*(?:\.[A-Za-z_][A-Za-z_0-9]*)*', n) for n in names),
+                'unsupported Lean import header')
+        yield from names
+
+
+def lean_project_closure(reader=REFERENCE, core=CORE):
+    """Inventory source-declared imports, not an attestation of compiled freshness."""
+    roots = list(lean_imports(reader.read_text()))
+    pending, modules, sdk = list(roots), {}, set()
+    while pending:
+        name = pending.pop()
+        if name in modules or name in sdk: continue
+        relative = Path(*name.split('.'))
+        source = (core / relative).with_suffix('.lean')
+        if not source.is_file():
+            require(any(name == prefix or name.startswith(prefix + '.') for prefix in ('Init', 'Lean', 'Std')),
+                    f'missing project Lean import source or unsupported SDK boundary: {name}')
+            sdk.add(name); continue
+        artifact = (core / '.lake/build/lib/lean' / relative).with_suffix('.olean')
+        require(artifact.is_file(), f'missing project Lean import artifact: {artifact}; refresh tools separately')
+        imports = list(lean_imports(source.read_text()))
+        modules[name] = dict(source=source, artifact=artifact, imports=imports)
+        pending.extend(imports)
+    require({'Vive.Core.Run', 'Vive.Compiler.Load'} <= modules.keys(), 'reader project roots changed')
+    return roots, dict(sorted(modules.items())), sorted(sdk)
 
 
 def public_shape(interface):
@@ -77,12 +133,16 @@ def main():
     guarded = [ROOT / p for p in git('ls-files', 'surface/compiler', 'surface/tools').splitlines() if Path(p).suffix in ('.py', '.lean')]
     guarded += [p for _, p in freezes] + implementation + list(providers) + list((CORE / 'runtime').glob('*.h'))
     guarded += [Path(__file__), REFERENCE, ROOT / 'surface/vive', ROOT / 'LICENSE', ROOT / 'NOTICE', old / 'library.vive', old / 'rejections.json']
-    identities = {str(p.relative_to(ROOT)): identity(p) for p in sorted(set(guarded))}
+    lean_roots, lean_modules, sdk_imports = lean_project_closure()
+    guarded += [row['source'] for row in lean_modules.values()] + [CORE / 'lean-toolchain']
+    identities = {str(p.relative_to(ROOT)): guarded_identity(p) for p in sorted(set(guarded))}
+    lean_artifacts = {name: dict(path=str(row['artifact']), resolved_path=str(row['artifact'].resolve()),
+        **guarded_identity(row['artifact'])) for name, row in lean_modules.items()}
     require(not git('status', '--porcelain', '--', *identities), 'guarded inputs must be committed and clean')
     tools = {n: CORE / '.lake/build/bin' / n for n in ('vive', 'nativeC', 'declarations')}
     tools.update(cc=Path(cc), lake=args.lake, lean=args.lake.parent / 'lean', python=Path(sys.executable).resolve())
     if readelf: tools['readelf'] = Path(readelf)
-    tool_ids = {name: dict(path=str(path), **identity(path)) for name, path in tools.items()}
+    tool_ids = {name: dict(path=str(path), **guarded_identity(path)) for name, path in tools.items()}
     frozen = json.loads((HERE / 'CASES.json').read_text()); normal = frozen['cases']
     entry_guards = json.loads((HERE / 'ENTRY-GUARDS.json').read_text())['cases']
     require(len(normal) == 29 and len(entry_guards) == 2 and len(neighbors['negative']) == 8 and len(neighbors['positive_controls']) == 2, 'require frozen cohort counts')
@@ -93,6 +153,10 @@ def main():
         freezes=[dict(revision=r, path=str(p.relative_to(ROOT))) for r, p in freezes],
         implementation=[dict(path=str(p.relative_to(ROOT)), git_revision=head, blob=git('rev-parse', f'{head}:{p.relative_to(ROOT)}')) for p in implementation],
         core_tool_build_provenance='UNKNOWN: exact prebuilt tool bytes; no matching/fresh Core build claim',
+        lean_import_closure=dict(roots=lean_roots, modules={name: dict(source=str(row['source'].relative_to(ROOT)), imports=row['imports']) for name, row in lean_modules.items()},
+            artifacts_before=lean_artifacts, sdk_import_boundaries=sdk_imports,
+            scope='Recursive project source header imports resolved under core/.lake/build/lib/lean. Hashes before/after; stat identity guards per command. Metadata only; no .lake cache bundled or automatically rebuilt.',
+            limits='Source-declared import inventory assumes the ordinary project search path; it does not certify artifact/source consistency or dynamic/plugin imports. Standard Lean SDK modules are a separate pinned toolchain/version boundary, not hashed transitively.'),
         cohorts='29 original manual histories; two additive raw entry-domain guards. Repeated inline/shared and O0/O2 runs are not new histories. Source admission controls and admitted read-order mutation are separate.',
         baseline='Original Core12-procedure check0 and cap2 third-owner S_RESOURCE2 retained at /tmp/vive-owner-stack-baseline-408.json.',
         reference_boundary='Existing multiword runHostObserved reader receives raw uint64 inputs, including4/64, without Source --inputs specialization. Pure provider depends only on case.provider; no file/event/count claims.',
@@ -102,8 +166,9 @@ def main():
         (out / 'report.tmp').write_text(json.dumps(report, indent=2) + '\n'); (out / 'report.tmp').replace(out / 'report.json')
     def guard():
         require(git('rev-parse', 'HEAD') == head, 'HEAD changed')
-        require(all(identity(ROOT / name) == value for name, value in identities.items()), 'guarded input changed')
-        require(all(identity(tools[n]) == {k: v for k, v in value.items() if k != 'path'} for n, value in tool_ids.items()), 'tool changed')
+        require(all(stat_identity(ROOT / name) == value['stat'] for name, value in identities.items()), 'guarded input stat changed')
+        require(all(stat_identity(tools[n]) == value['stat'] for n, value in tool_ids.items()), 'tool stat changed')
+        require(all(stat_identity(lean_modules[n]['artifact']) == value['stat'] for n, value in lean_artifacts.items()), 'project Lean artifact stat changed')
     environment = dict(os.environ, PATH=str(args.lake.parent) + os.pathsep + os.environ.get('PATH', ''))
     def run(label, argv, expected=(0,), cwd=CORE):
         guard(); argv = list(map(str, argv))
@@ -185,7 +250,8 @@ def main():
     try:
         for name in identities:
             target = out / 'captured' / name; target.parent.mkdir(parents=True, exist_ok=True); shutil.copy2(ROOT / name, target)
-        run('cc-version', [cc, '--version']); run('lean-version', [args.lake, 'env', 'lean', '--version'])
+        run('cc-version', [cc, '--version'])
+        report['lean_sdk_version'] = run('lean-version', [args.lake, 'env', 'lean', '--version']).stdout.strip(); save()
         run('native-library-core', [tools['vive'], 'check', HERE / 'library.vive'])
         native_authority = snapshot('native-library-declarations', HERE / 'library.vive'); native_interface = native_authority.interface
         require({p['name'] for p in native_interface['procedures']} == {'open_a', 'open_b', 'open_c', 'open_d', 'read', 'finish'}, 'unexpected public native provider procedures')
@@ -242,6 +308,22 @@ def main():
     except BaseException as error:
         report.update(status='failed', error=repr(error)); raise
     finally:
+        # Hash exactly this project closure again, including on a failed run.
+        prior_pass = report['status'] == 'passed'
+        closing_error = None
+        try:
+            final_inputs = {name: guarded_identity(ROOT / name) for name in identities}
+            final_tools = {name: guarded_identity(path) for name, path in tools.items()}
+            final_lean = {name: guarded_identity(row['artifact']) for name, row in lean_modules.items()}
+            report['final_input_identities'] = final_inputs
+            report['final_tool_identities'] = final_tools
+            report['lean_import_closure']['artifacts_after'] = final_lean
+            require(final_inputs == identities, 'guarded input bytes/stat changed')
+            require(all(value == {k: v for k, v in tool_ids[name].items() if k != 'path'} for name, value in final_tools.items()), 'tool bytes/stat changed')
+            require(all(value == {k: v for k, v in lean_artifacts[name].items() if k not in ('path', 'resolved_path')} for name, value in final_lean.items()), 'project Lean artifact bytes/stat changed')
+        except BaseException as error:
+            closing_error = error
+            report.update(status='failed', final_guard_error=repr(error))
         # Each compiler and consumer subprocess has exited before owned ELF retirement.
         for path in sorted(out.rglob('*')):
             if path.is_file() and not path.is_symlink():
@@ -249,6 +331,7 @@ def main():
                 if elf: report['retired_binaries'].append(dict(path=str(path.relative_to(out)), **identity(path))); path.unlink()
         report['retired_logical_bytes'] = sum(row['bytes'] for row in report['retired_binaries'])
         report['retired_allocated_bytes'] = sum(row['allocated_bytes'] for row in report['retired_binaries']); save()
+        if prior_pass and closing_error is not None: raise closing_error
     print('PASS:29 original+2 additive histories;62 reference/124 native observations; separate admitted event-order fault detected')
     return 0
 
