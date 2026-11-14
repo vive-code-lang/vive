@@ -8,20 +8,15 @@ Conventional Commits and independent full-flow checks. See
 
 ## Active work: checked signed shifts (#417)
 
-Implementation `479132254`, receiver `63631638e`, original14-history/two-count-
-refusal freeze `d15d9f39c` precedes admission.41focused methods normal/-O,20Core
-checks and14CLI development observations pass.8 unsigned arithmetic and14 unsigned
-shift emitter comparisons stayexact; latter use pinned oldemitter5c on the same
-current checked graph, not an oldchecker/native rerun. D168/C179 specs check.
-
-Signed right shift floors; checked left uses SAR recovery equality before nominal
-checks. Independent numeric count domains require rawcount<=63 beforeanyCoreop,
-evenzero data/negativeIcount; unsigneddata withsignedcount stayslogical. Original
-count64/directnegative boundaries and intermediate failures remain. No~widercount,
-compoundprofile,ABI/default/Core source/lock/native theorem change.
-Next publish thenfixedHEADgate:14CLI/28Reference/56pointer/56value, twoSource
-refusals and unchanged-API >>1-to-/2 fault. Root integrates; all delegates done.
-No active guard or unrelated broadbuild.
+Qualified at `540de79c5`: 14 original CLI, 28 Reference, 56 pointer and 56 value
+observations. Two static count refusals and admitted wrong-rounding fault remain
+separate. All 133 expected command statuses match; runner/supervisor exit 0.
+All 161 compiled imports are unchanged; Core build provenance remains unknown.
+Nine own ELF outputs retired, recovering 196,608 allocated bytes. Guard released.
+Implementation `479132254`, receiver `63631638e`, freeze `d15d9f39c`.
+[Qualification](tests/numeric/signed/shifts/QUALIFICATION.json); verified raw
+retention is in progress. D168/C179 specs pass; Core ABI/source/lock unchanged.
+Next: signed scalar-leaf record composition, with independent cases before code.
 
 #416 qualified at5c16646d0:10originalCLI10/Ref20/ptr40/value40, two carrier and
 AND-to-OR fault separate;106expectedstatusesrunner/supervisor0,161imports same.

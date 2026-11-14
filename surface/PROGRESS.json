@@ -3166,7 +3166,7 @@
       "retention_revision": "74ab3d6b1"
     },
     "signed_shifts": {
-      "status": "Implemented draft:41focusednormal/-O,20Core,14CLI pass; fullnativepending",
+      "status": "Full finite runtime gate passed; independent release retention in progress",
       "scope": "Arithmetic right floor,checkedleft SARrecovery; count0..63 beforeboth, independentnominalcountdomains, unsigneddata unchanged; no~profile/default",
       "issue": 417,
       "freeze": "d15d9f39c",
@@ -3177,7 +3177,38 @@
       "control_limits": "Same current checked unsigned graph with emitter loaded from old5c16646d0 Git blob; notfresholdchecker/nativequalification",
       "implementation_revision": "479132254",
       "receiver_revision": "63631638e",
-      "next": "Publishclean thenfixedHEAD14CLI28Reference56pointer56value+2Source+rightshift_to_division_fault"
+      "next": "Retain exact raw evidence; compose signed leaves with bounded copyable records",
+      "qualification": {
+        "revision": "540de79c518f6457a45eecd8f5d9cdd1b4ef1119",
+        "original_histories": 14,
+        "mathematical_cli": 14,
+        "reference_observations": 28,
+        "pointer_native": 56,
+        "value_native": 56,
+        "separate_source_refusals": 2,
+        "admitted_wrong_rounding": 1,
+        "retired_logical_bytes": 166184,
+        "retired_allocated_bytes": 196608,
+        "limits": "Existing uint64 transport only, with interpretation determined by Source domain. Pointer prototypes are authored tests; value carriers include actual generated headers. Arithmetic signed right shift, checked left shift, nominal intermediates and independent count0..63 guards remain observable, including unsigned data with signed counts. No temporal-order/call-count claim, complement, C signed ABI, packaging requalification, native theorem, timing, size or whole-agent claim.",
+        "schema": "vive-signed-shifts-qualification/1",
+        "issue": 417,
+        "status": "passed",
+        "implementation": "479132254",
+        "receiver": "63631638e",
+        "freeze": "d15d9f39c",
+        "runner_exit": 0,
+        "supervisor_exit": 0,
+        "commands": 133,
+        "command_exits": {
+          "0": 125,
+          "2": 2,
+          "1": 6
+        },
+        "retired_ELF": 9,
+        "unchanged_project_imports": 161,
+        "Core_build_provenance": "UNKNOWN: exact prebuilt executable hashes; no matching/fresh Core build attestation",
+        "retention": "pending independent verified private release"
+      }
     }
   },
   "history": {

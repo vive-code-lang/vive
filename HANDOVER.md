@@ -42,16 +42,12 @@ statusesrunner/supervisor0,161imports unchanged. Verified100-member retention
 separate;106expected statusesrunner/supervisor0,161imports unchanged. Verified
 108-member retention74ab3d6b1; eager RHS/nominal traps and unsigned controls stay.
 
-Current#417 signed shifts implementation `479132254`, receiver `63631638e`,
-original14-history/two-count-refusal freeze `d15d9f39c`. Count0..63 guard precedes
-Core modulo shifts even zero/negative signed count. Signed right floors; left
-SAR recovery checks carrier before nominal guard. Unsigned data stayslogical.
-41 focused normal/-O,20Core and14CLI pass;8 arithmetic+14 unsigned shift emission
-controls exact (old emitter on current graph, not old checker/native rerun).
-D168/C179 specs check, CoreABI/source/lock unchanged. Explicitoldshift adoption.
-Next publish thenfixedHEADgate:14CLI/28Reference/56pointer/56value, two Source
-count refusals and admitted >>1-to-/2 fault. No active guard; all delegates done,
-Root integrates. No~widercount/compound-profile/default or native theorem grant.
+#417 signed shifts pass at `540de79c5`: 14 original CLI, 28 Reference, 56 pointer
+and 56 value observations; two static refusals and admitted wrong-rounding fault
+separate. All 133 expected statuses match; runner/supervisor exit 0, 161 compiled
+imports unchanged. Nine own ELF outputs retired (196,608 allocated bytes).
+Guard released; independent raw retention is in progress. D168/C179 specs pass;
+Core ABI/source/lock unchanged. Next: signed leaves in copyable scalar records.
 
 #411 records are qualified and299-member retained;#410/#409/#408 separately
 qualified/retained. Follow owning guides, not superseded next steps.
