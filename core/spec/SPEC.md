@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.169 / contract 180.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.170 / contract 181.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 The [captured-root ordering composition](../../surface/tests/host-ordering/captured/README.md) additionally replays those
@@ -299,7 +299,7 @@ slice. Existing xor/and/add/sub/unsigned comparisons suffice for sign-biased
 ordering, checked overflow and cross-sign conversion guards; negative values
 travel modulo2^64. No Core instruction, C signed ABI, source lock or trust grant
 changes. Surface CLI decoding is separate from raw Core observation JSON. S-NUMERIC-006/007 separately add multiplication and division/remainder; signed
-S-NUMERIC-010 separately admits plain copyable record leaves; other compound
+S-NUMERIC-010/011 separately admit copyable records and outcomes; other compound
 profiles remain excluded. S-NUMERIC-008/009 add signed bitwise and shifts. The
 [twenty-case packet](../../surface/tests/numeric/signed/CONTRACT.md) precedes
 implementation; separate refusal forecasts and legacy diagnostic adoption stay
@@ -376,9 +376,21 @@ unsigned siblings retain distinct Source contracts over the same uint64 carrier.
 The [twelve-case packet](../../surface/tests/numeric/signed/records/CONTRACT.md)
 precedes admission; four independent boundary forecasts were authored during
 implementation before target refusal execution. Source and 16 Core admissions
-pass; native qualification remains pending. Existing generated value-root failure
+pass; fixed `f8602f72f` passes 24 Reference/48 pointer/48 value observations, with
+refusal/routing-fault controls separate. Runner/supervisor exit 0, 165 compiled
+imports unchanged after declaration pre-refresh. Existing generated value-root failure
 zeroing and pointer publication remain separate. No application C struct layout,
 source-lock refresh, new trust grant or signed resource/outcome profile follows.
+
+Surface S-NUMERIC-011 uses existing tag/payload words, active-payload guards and
+inactive zero-padding checks for copyable signed outcomes. Ordinary Source Err0
+remains distinct from native false. Source-only record-bearing outcomes keep their
+existing native export refusal; scalar wrappers may project them. No Core source,
+ABI, reviewed lock or trust grant changes. The [ten output/wrapper histories](../../surface/tests/numeric/signed/outcomes/CONTRACT.md)
+and separately frozen four input histories precede production; 58 Source methods
+normal/-O and 12 Core admissions pass. Runtime qualification remains pending.
+Other signed resource/host/provider/view/count profiles remain excluded; no native
+theorem or cost result follows from this composition.
 
 Surface S-NUMERIC-004 uses existing shl/shr after checking count<64, with
 independently typed count operands. Left shifts additionally check actual data

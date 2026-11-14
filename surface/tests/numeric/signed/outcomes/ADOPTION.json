@@ -1,0 +1,14 @@
+{
+  "classification": "Explicit Source-only promotion; original record boundary forecast and receipts unchanged",
+  "original_freeze": "4be2a7859",
+  "original_row": {
+    "id": "signed-sum-still-excluded",
+    "source": "module bad;domain S=-9..9;sum Reply{Ok(S),Bad(S)}pub run(x:S)->S{return x;}",
+    "expected_code": "S_UNSUPPORTED",
+    "reason": "The signed-record composition does not admit even an unused sum/outcome declaration."
+  },
+  "current": "Admit copyable Result/named outcomes with existing signed leaf guards; no signed resource/provider/view/count profile grant",
+  "original_output_freeze": "95857cf9b",
+  "separate_input_freeze": "aa322e766",
+  "limits": "Historical unused sum admission is not an additional numerical/native history; original10 output/wrapper histories and separate4 input histories stay distinct"
+}

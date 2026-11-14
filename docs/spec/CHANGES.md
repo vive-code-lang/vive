@@ -1,5 +1,20 @@
 # Specification changes
 
+## Draft170, contract181 — signed copyable outcomes
+
+S-NUMERIC-011 admits signed leaves in existing copyable Result/named outcomes.
+Existing snapshots, matching, inference, exact error propagation, active payload
+guards and inactive zero padding are reused. Err0 remains ordinary native-success
+transport. Record-bearing outcomes retain their Source-only native boundary.
+Ten output/wrapper histories95857cf9b and four separate input historiesaa322e766
+precede production; four static controls remain separate.58 focused methods
+normal/-O and12 actual Core admissions pass; runtime pending. Both specs review
+unchanged Core word/frame ABI/source lock/trust; no other signed profile grant.
+
+The prior signed-record gate passes atf8602f72f:24Reference/48pointer/48value,
+107expected statuses,runner/supervisor0;165 compiled imports unchanged.
+
+
 ## Draft169, contract180 — signed leaves in copyable records
 
 S-NUMERIC-010 admits existing scalar-leaf/nested copyable records in the signed

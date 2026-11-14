@@ -49,6 +49,11 @@ class SignedRecords(unittest.TestCase):
     def test_four_frozen_profile_and_nominal_refusals(self):
         rows = json.loads((HERE / 'NEGATIVES.json').read_text())['cases']
         for row in rows:
+            if row['id'] == 'signed-sum-still-excluded':
+                # #419 explicitly adopts this Source-only admission; frozen bytes remain.
+                from surface.compiler.frontend import Checked
+                Checked(row['source'])
+                continue
             with self.subTest(case=row['id']), tempfile.TemporaryDirectory() as temporary:
                 directory = Path(temporary)
                 library = None

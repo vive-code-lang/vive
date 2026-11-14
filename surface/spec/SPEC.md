@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.169 / contract 180.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.170 / contract 181.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 The [captured-root ordering composition](../tests/host-ordering/captured/README.md) additionally replays those
@@ -315,7 +315,7 @@ unsigned and unsigned-at-least2^63-to-signed conversion, then check the target
 interval. Representation equality alone never authorizes reinterpretation.
 
 If any negative-bearing domain is declared, the initial whole graph MUST remain
-pure scalar or plain copyable records under S-NUMERIC-010: outcomes, resources,
+pure copyable values under S-NUMERIC-010/011: resources,
 providers/prototypes, host/view inputs
 and count iteration refuse S_UNSUPPORTED, even for unused signed declarations.
 S-NUMERIC-006 separately adds checked signed multiplication. S-NUMERIC-007/008 separately add checked signed division/remainder and bitwise
@@ -499,8 +499,8 @@ Negative leaves travel modulo 2^64 through uint64 formals. The API retains exact
 signed endpoints and each logical field type; physical words do not replace that
 contract. This adds no C application-record struct or signed C ABI. Failed pointer
 calls publish no result words; generated value-root failure fields are zero.
-Standalone record JSON, signed outcomes, resources, providers, host/view roots
-and count iteration remain excluded. Opt-in auto call planning still excludes
+Standalone record JSON, resources, providers, host/view roots
+and count iteration remain excluded. S-NUMERIC-011 separately admits copyable outcomes. Opt-in auto call planning still excludes
 records; explicit inline/shared modes remain available.
 
 [Twelve independent histories](../tests/numeric/signed/records/CASES.json) and
@@ -510,8 +510,46 @@ were independently written during implementation, before target refusal executio
 The [adoption record](../tests/numeric/signed/records/ADOPTION.json) preserves an
 earlier resource-provider refusal diagnosis and the historical Source-only record
 promotion. Focused Source checks and 16 actual Core admissions pass; full native
-qualification is pending. Existing Core operations, ABI, source lock and trust
-boundary remain unchanged; no native theorem or cost improvement is asserted.
+qualification passes at `f8602f72f`: 24 Reference/48 pointer/48 value observations
+over the original 12 histories. Four refusals and the admitted nested-route fault
+remain separate. All 107 expected statuses match; runner/supervisor exit 0, 165
+compiled imports unchanged after the standard declaration pre-refresh.
+[Receipt](../tests/numeric/signed/records/QUALIFICATION.json). Existing Core
+operations, ABI, source lock and trust boundary remain unchanged; no native
+theorem or cost improvement is asserted.
+
+<a id="s-numeric-011"></a>
+**S-NUMERIC-011 - Signed copyable outcomes.** Existing copyable `Result` and named
+outcomes MAY contain signed numeric leaves in the pure signed Source graph.
+Keep exact nominal payload contracts, declaration-order tags, snapshots, private
+monomorphic inference, exhaustive matching and exact-error propagation. An ordinary
+`Err(0)` remains a successful language outcome; its tag distinguishes it from
+`Ok(0)`. Neither is a modeled trap or native transport refusal.
+
+Guard each active payload against its own domain before publication and at a
+native input boundary. Require all inactive payload words to be zero, without
+checking them against an inactive alternative's domain. For example, a nullary
+alternative's zero padding remains valid even when another alternative contains
+only negative values. Copying or matching never reinterprets signed words as
+unsigned mathematical values. Existing arithmetic intermediate guards remain.
+
+Use the existing tag/payload word transport and generated native value headers.
+A private record-bearing outcome may flow through Source helpers and a scalar
+wrapper; it remains excluded from the native outcome boundary with S_ENTRY.
+Signed resource/provider/host/view/count profiles and auto-call outcome graphs
+remain excluded. No standalone outcome JSON protocol, application C layout,
+new ABI/default or general linearity policy is introduced.
+
+[Ten independent output/wrapper histories](../tests/numeric/signed/outcomes/CASES.json)
+were frozen at `95857cf9b`; [four separate native-input histories](../tests/numeric/signed/outcomes/inputs/CASES.json)
+at `aa322e766` exercise active signed bounds and inactive padding. Both precede
+production. [Four static controls](../tests/numeric/signed/outcomes/NEGATIVES.json)
+retain nominal identity, record-bearing native refusal, count exclusion and the
+earlier resource-provider prerequisite. The [contract](../tests/numeric/signed/outcomes/CONTRACT.md)
+and [Source-only historical adoption](../tests/numeric/signed/outcomes/ADOPTION.json)
+keep these cohorts distinct.58 focused methods pass normally and under optimized
+Python; 12 actual Core admissions pass. Full runtime qualification is pending.
+Existing Core source, ABI, review lock and native trust boundary remain unchanged.
 
 <a id="s-tool-001"></a>
 **S-TOOL-001 - Exact integer data in public Surface tool JSON.** Encode JSON

@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html" aria-current="page">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li><a href="#reading-this-specification">Reading this specification</a></li><li><a href="#implemented-scalar-development-profile">Implemented scalar development profile</a></li><li><a href="#a-complete-source-example">A complete source example</a></li><li><a href="#source-text-and-grammar">Source text and grammar</a></li><li><a href="#values-domains-and-representation">Values, domains and representation</a></li><li><a href="#bindings-expressions-and-control-flow">Bindings, expressions and control flow</a></li><li><a href="#functions-outcomes-and-failure">Functions, outcomes and failure</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#access-dependencies-and-validity">Access, dependencies and validity</a></li><li><a href="#records-sums-and-generic-code">Records, sums and generic code</a></li><li><a href="#tasks-observations-and-results">Tasks, observations and results</a></li><li><a href="#cancellation-and-quiescence">Cancellation and quiescence</a></li><li><a href="#communication-and-synchronization">Communication and synchronization</a></li><li><a href="#libraries-and-resource-protocols">Libraries and resource protocols</a></li><li><a href="#modules-effects-and-interfaces">Modules, effects and interfaces</a></li><li><a href="#host-data-and-foreign-calls">Host data and foreign calls</a></li><li><a href="#traversal-and-parallel-work">Traversal and parallel work</a></li><li><a href="#elaboration-and-admission">Elaboration and admission</a></li><li><a href="#optimization-and-observable-behavior">Optimization and observable behavior</a></li><li><a href="#deployment-and-implementation-limits">Deployment and implementation limits</a></li><li><a href="#diagnostics-and-tooling">Diagnostics and tooling</a></li><li><a href="#compilation-budgets-and-agent-cost">Compilation budgets and agent cost</a></li><li><a href="#compatibility-and-editions">Compatibility and editions</a></li><li><a href="#resource-coverage-appendix">Resource coverage appendix</a></li><li><a href="#recovered-feature-coverage-appendix">Recovered-feature coverage appendix</a></li><li><a href="#conformance-and-open-boundaries">Conformance and open boundaries</a></li></ol>
 <div class="rail-bottom"><a href="SPEC.md" download>Markdown source</a><a href="../../core/spec/SPEC.html">Companion Core spec</a><a href="../../docs/spec/README.md">Maintenance and checks</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.169 / contract 180<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/48ee9ea173ce7321427f14081b182f074b37d02d">48ee9ea</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.170 / contract 181<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/48ee9ea173ce7321427f14081b182f074b37d02d">48ee9ea</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>The <a href="../tests/host-ordering/captured/README.md">captured-root ordering composition</a> additionally replays those
 same36 stable histories using explicit leading captures:180 Reference/360 safe
 native observations. Public API is unchanged; eager root selection differs from
@@ -266,7 +266,7 @@ before publication. Conversions evaluate the source first, reject negative-to-
 unsigned and unsigned-at-least2^63-to-signed conversion, then check the target
 interval. Representation equality alone never authorizes reinterpretation.</p>
 <p>If any negative-bearing domain is declared, the initial whole graph MUST remain
-pure scalar or plain copyable records under S-NUMERIC-010: outcomes, resources,
+pure copyable values under S-NUMERIC-010/011: resources,
 providers/prototypes, host/view inputs
 and count iteration refuse S_UNSUPPORTED, even for unused signed declarations.
 S-NUMERIC-006 separately adds checked signed multiplication. S-NUMERIC-007/008 separately add checked signed division/remainder and bitwise
@@ -430,8 +430,8 @@ Negative leaves travel modulo 2^64 through uint64 formals. The API retains exact
 signed endpoints and each logical field type; physical words do not replace that
 contract. This adds no C application-record struct or signed C ABI. Failed pointer
 calls publish no result words; generated value-root failure fields are zero.
-Standalone record JSON, signed outcomes, resources, providers, host/view roots
-and count iteration remain excluded. Opt-in auto call planning still excludes
+Standalone record JSON, resources, providers, host/view roots
+and count iteration remain excluded. S-NUMERIC-011 separately admits copyable outcomes. Opt-in auto call planning still excludes
 records; explicit inline/shared modes remain available.</p>
 <p><a href="../tests/numeric/signed/records/CASES.json">Twelve independent histories</a> and
 <a href="../tests/numeric/signed/records/CONTRACT.md">contract</a> were frozen at <code>beab91a89</code>
@@ -440,8 +440,42 @@ were independently written during implementation, before target refusal executio
 The <a href="../tests/numeric/signed/records/ADOPTION.json">adoption record</a> preserves an
 earlier resource-provider refusal diagnosis and the historical Source-only record
 promotion. Focused Source checks and 16 actual Core admissions pass; full native
-qualification is pending. Existing Core operations, ABI, source lock and trust
-boundary remain unchanged; no native theorem or cost improvement is asserted.</p>
+qualification passes at <code>f8602f72f</code>: 24 Reference/48 pointer/48 value observations
+over the original 12 histories. Four refusals and the admitted nested-route fault
+remain separate. All 107 expected statuses match; runner/supervisor exit 0, 165
+compiled imports unchanged after the standard declaration pre-refresh.
+<a href="../tests/numeric/signed/records/QUALIFICATION.json">Receipt</a>. Existing Core
+operations, ABI, source lock and trust boundary remain unchanged; no native
+theorem or cost improvement is asserted.</p>
+<p><a id="s-numeric-011"></a>
+<strong>S-NUMERIC-011 - Signed copyable outcomes.</strong> Existing copyable <code>Result</code> and named
+outcomes MAY contain signed numeric leaves in the pure signed Source graph.
+Keep exact nominal payload contracts, declaration-order tags, snapshots, private
+monomorphic inference, exhaustive matching and exact-error propagation. An ordinary
+<code>Err(0)</code> remains a successful language outcome; its tag distinguishes it from
+<code>Ok(0)</code>. Neither is a modeled trap or native transport refusal.</p>
+<p>Guard each active payload against its own domain before publication and at a
+native input boundary. Require all inactive payload words to be zero, without
+checking them against an inactive alternative's domain. For example, a nullary
+alternative's zero padding remains valid even when another alternative contains
+only negative values. Copying or matching never reinterprets signed words as
+unsigned mathematical values. Existing arithmetic intermediate guards remain.</p>
+<p>Use the existing tag/payload word transport and generated native value headers.
+A private record-bearing outcome may flow through Source helpers and a scalar
+wrapper; it remains excluded from the native outcome boundary with S_ENTRY.
+Signed resource/provider/host/view/count profiles and auto-call outcome graphs
+remain excluded. No standalone outcome JSON protocol, application C layout,
+new ABI/default or general linearity policy is introduced.</p>
+<p><a href="../tests/numeric/signed/outcomes/CASES.json">Ten independent output/wrapper histories</a>
+were frozen at <code>95857cf9b</code>; <a href="../tests/numeric/signed/outcomes/inputs/CASES.json">four separate native-input histories</a>
+at <code>aa322e766</code> exercise active signed bounds and inactive padding. Both precede
+production. <a href="../tests/numeric/signed/outcomes/NEGATIVES.json">Four static controls</a>
+retain nominal identity, record-bearing native refusal, count exclusion and the
+earlier resource-provider prerequisite. The <a href="../tests/numeric/signed/outcomes/CONTRACT.md">contract</a>
+and <a href="../tests/numeric/signed/outcomes/ADOPTION.json">Source-only historical adoption</a>
+keep these cohorts distinct.58 focused methods pass normally and under optimized
+Python; 12 actual Core admissions pass. Full runtime qualification is pending.
+Existing Core source, ABI, review lock and native trust boundary remain unchanged.</p>
 <p><a id="s-tool-001"></a>
 <strong>S-TOOL-001 - Exact integer data in public Surface tool JSON.</strong> Encode JSON
 integer data within -(2^53-1)..(2^53-1) as numbers. Encode integers outside that
