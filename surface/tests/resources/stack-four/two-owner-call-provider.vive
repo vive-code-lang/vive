@@ -1,0 +1,5 @@
+import library.vive
+proc pair in first:Lease second:Lease data?:word ok first second data err first second data
+  set data 0
+  return ok
+end
