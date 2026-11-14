@@ -72,6 +72,13 @@ class SignedDomains(unittest.TestCase):
                     load(source, source_profile=SourceProfile.READONLY_BYTES)
                 self.assertEqual(caught.exception.code, 'S_UNSUPPORTED')
 
+    def test_informed_negative_shift_counts_remain_refused(self):
+        for source in ('module bad; domain N=0..10; pub run(x:N)->N{return x<<-1;}',
+                       'module bad; domain N=0..10; pub run()->N{return 0>>-1;}'):
+            with self.subTest(source=source), self.assertRaises(Diagnostic) as caught:
+                Checked(source)
+            self.assertEqual(caught.exception.code, 'S_UNSUPPORTED')
+
     def test_unsigned_only_api_and_emission_stay_exact(self):
         # The existing unsigned suite retains its independent expected API.
         directory = HERE.parent / 'full-word'

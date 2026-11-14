@@ -655,6 +655,8 @@ class Checked:
             self.expression(left, scopes, depth + 1)
             if node.value in ('<<', '>>'):
                 if right.kind in ('int', 'shift_count'):
+                    if right.value < 0:
+                        fail('S_UNSUPPORTED', 'shift count literal cannot be negative', right.token)
                     if right.value > MAX_NUMERIC:
                         fail('S_UNSUPPORTED', 'shift count literal exceeds unsigned word transport', right.token)
                     # This exact contextual operand is not a stored/inferred
