@@ -14,5 +14,5 @@ precedes admission9729ae1b2; lowering and constant operations are unchanged.
 Source carrier refusals and the admitted AND-to-OR fault remain separate; exact
 API/oracle unchanged.106 expected statuses,runner/supervisor0. Eager RHS and
 nominal trap controls pass. All161 compiled imports unchanged; prebuilt Core
-provenance unknown.9 own ELF retired180,224 allocated bytes. Raw retention pending;
+provenance unknown.9 own ELF retired180,224 allocated bytes. [Verified108-member retention](../../../../../docs/research/results/signed-bits-linux.json);
 no native theorem, complete deployment/performance or whole-agent gain follows.

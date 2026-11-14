@@ -37,17 +37,24 @@ observations, two staticzero and unchanged-oracle signfault separate;116expected
 statusesrunner/supervisor0,161imports unchanged. Verified100-member retention
 8535272bd; MIN/-1quotienttrap and MIN%-1zero remain distinct from historical controls.
 
-Current#416 signed &,|,^ admission `9729ae1b2`, receiver `865f1e8ce`, original
-10-history/two-carrier-refusal freeze `b6e5fade5`. Existing lowering/constants and
-signed nominal guards unchanged; preserve eager RHS failure even -1 OR.47focused
-normal/-O,14Core and10CLI pass;8unsigned emission controls exact. D167/C178 paired
-specs generate/check with unchanged Core lock. No~shifts/compound-profile/default.
-Next publish thenfixedHEADgate:10CLI/20Reference/40pointer/40value, two Source
-carrier refusals and admitted AND-to-OR fault. No active guard; delegates done,
-Root integrates. Avoid unrelated broad audit rebuilds after targeted followups.
+#416 signed bitwise passes at `5c16646d0`:ten original CLI/20 Reference/40 pointer
+/40 value observations, two carrier refusals and unchanged-oracle AND-to-OR fault
+separate;106expected statusesrunner/supervisor0,161imports unchanged. Verified
+108-member retention74ab3d6b1; eager RHS/nominal traps and unsigned controls stay.
+
+Current#417 signed shifts implementation `479132254`, receiver `63631638e`,
+original14-history/two-count-refusal freeze `d15d9f39c`. Count0..63 guard precedes
+Core modulo shifts even zero/negative signed count. Signed right floors; left
+SAR recovery checks carrier before nominal guard. Unsigned data stayslogical.
+41 focused normal/-O,20Core and14CLI pass;8 arithmetic+14 unsigned shift emission
+controls exact (old emitter on current graph, not old checker/native rerun).
+D168/C179 specs check, CoreABI/source/lock unchanged. Explicitoldshift adoption.
+Next publish thenfixedHEADgate:14CLI/28Reference/56pointer/56value, two Source
+count refusals and admitted >>1-to-/2 fault. No active guard; all delegates done,
+Root integrates. No~widercount/compound-profile/default or native theorem grant.
 
 #411 records are qualified and299-member retained;#410/#409/#408 separately
 qualified/retained. Follow owning guides, not superseded next steps.
-Local atlas8791 serves D163 (repo D167);8787 belongs to another project.
+Local atlas8791 serves D163 (repo D168);8787 belongs to another project.
 No owned Rust outputs; preserve shared active Core `.lake`. Private credentials
 and configuration stay under `.local/`, never published.

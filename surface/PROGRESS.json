@@ -3121,7 +3121,7 @@
       "retention_revision": "8535272bd"
     },
     "signed_bits": {
-      "status": "Full signedbitwise gate passed; verified raw retention pending",
+      "status": "Qualified and108-member retained with verifiedrestore/savedinspection",
       "scope": "Signed &,|,^ mathematicaltwo-comp overexistingwordops+nominalguards; preserveeagerfallibleoperand eval, no~or shifts/newprofile",
       "issue": 416,
       "freeze": "b6e5fade5",
@@ -3160,9 +3160,10 @@
         "retired_ELF": 9,
         "unchanged_project_imports": 161,
         "Core_build_provenance": "UNKNOWN: exact prebuilt executable hashes; no matching/fresh Core build attestation",
-        "retention": "pending independent verified release",
+        "retention": "docs/research/results/signed-bits-linux.json",
         "admitted_wrong_AND": 1
-      }
+      },
+      "retention_revision": "74ab3d6b1"
     },
     "signed_shifts": {
       "status": "Implemented draft:41focusednormal/-O,20Core,14CLI pass; fullnativepending",
@@ -3173,7 +3174,10 @@
       "baseline": "/tmp/vive-signed-shifts-baseline-417.json:S_UNSUPPORTED",
       "unsigned_arithmetic_controls": 8,
       "unsigned_shift_controls": 14,
-      "control_limits": "Same current checked unsigned graph with emitter loaded from old5c16646d0 Git blob; notfresholdchecker/nativequalification"
+      "control_limits": "Same current checked unsigned graph with emitter loaded from old5c16646d0 Git blob; notfresholdchecker/nativequalification",
+      "implementation_revision": "479132254",
+      "receiver_revision": "63631638e",
+      "next": "Publishclean thenfixedHEAD14CLI28Reference56pointer56value+2Source+rightshift_to_division_fault"
     }
   },
   "history": {

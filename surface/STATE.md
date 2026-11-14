@@ -6,20 +6,27 @@ Continue autonomously on `main`; no owner pause. Read root/Surface `AGENTS.md`,
 Conventional Commits and independent full-flow checks. See
 [checkpoint history](history/README.md) for retired chronology and exact Git pins.
 
-## Active work: signed bitwise scalar operations (#416)
+## Active work: checked signed shifts (#417)
 
-Implementation `9729ae1b2`, receiver `865f1e8ce`, original10-history/two-carrier-
-refusal freeze `b6e5fade5` precedes admission.47focused methods normal/-O,14 actual
-Core checks and10 CLI observations pass;8 unsigned emission identities exact.
-D167/C178 specs generate/check, unchanged Core source/ABI/review lock.
+Implementation `479132254`, receiver `63631638e`, original14-history/two-count-
+refusal freeze `d15d9f39c` precedes admission.41focused methods normal/-O,20Core
+checks and14CLI development observations pass.8 unsigned arithmetic and14 unsigned
+shift emitter comparisons stayexact; latter use pinned oldemitter5c on the same
+current checked graph, not an oldchecker/native rerun. D168/C179 specs check.
 
-Signed &,|,^ use existing word ops/constants and signed nominal guards. Full
-signed-carrier values preserve infinite sign-extension semantics; literal-1 masks
-valid, U64_MAX never becomes-1. Numeric operands remain eager despite ORidentity;
-fallible RHS musttrap. No~signedshift/compound-profile/default/native theorem grant.
-Next publish thenfixedHEADgate:10CLI/20Reference/40pointer/40value; two carrier
-refusals and admitted AND-to-OR fault separate. All delegates finished; Root owns
-integration. No active guard or unrelated broad build.
+Signed right shift floors; checked left uses SAR recovery equality before nominal
+checks. Independent numeric count domains require rawcount<=63 beforeanyCoreop,
+evenzero data/negativeIcount; unsigneddata withsignedcount stayslogical. Original
+count64/directnegative boundaries and intermediate failures remain. No~widercount,
+compoundprofile,ABI/default/Core source/lock/native theorem change.
+Next publish thenfixedHEADgate:14CLI/28Reference/56pointer/56value, twoSource
+refusals and unchanged-API >>1-to-/2 fault. Root integrates; all delegates done.
+No active guard or unrelated broadbuild.
+
+#416 qualified at5c16646d0:10originalCLI10/Ref20/ptr40/value40, two carrier and
+AND-to-OR fault separate;106expectedstatusesrunner/supervisor0,161imports same.
+[Verified108-member retention](../docs/research/results/signed-bits-linux.json).
+Eager OR/divzero and signed nominal traps passed.9ownELF180224allocated retired.
 
 #415 qualified at7c13df9ed:15originalCLI15/Ref30/ptr60/value60, two staticzero
 refusals and signfault separate;116expectedstatusesrunner/supervisor0,161imports
@@ -82,7 +89,7 @@ application/deployment parity. Preserve SSH among all resource profiles.
 - Core tools are `core/.lake/build/bin/{vive,nativeC,declarations}`; pinned Lake:
   `.local/spec-tools/lean-4.19.0-linux/bin/lake`. The independent proof project uses
   Lean4.35. Core is mainly Jeff's responsibility; small integration fixes are allowed.
-- D167/C178 paired specs reflect signed bitwise admission; inspect current check receipts. Historical interface review lock
+- D168/C179 paired specs reflect checked signed shifts; inspect current check receipts. Historical interface review lock
   `48ee9ea17` /807 paths remains; tool receipts are separate. Generate both HTML
   editions through `scripts/specs.py`, never by editing generated HTML.
 - Atlas currently serves D163 at **http://localhost:8791**. Port8787 belongs to another project:
