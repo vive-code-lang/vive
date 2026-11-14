@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.158 / contract 169.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.159 / contract 170.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 The [captured-root ordering composition](../tests/host-ordering/captured/README.md) additionally replays those
@@ -1670,7 +1670,7 @@ S-OWNER-004 separately permits private retained/consuming owner helpers. A consu
 precede such a return. Short-circuit paths cannot disagree about consumption.
 S-OWNER-005 permits loops that retain entry custody. Direct acquisition inside a
 loop and helper calls hiding an acquisition while a caller owner is live remain
-unsupported. S-OWNER-006 admits two simultaneous owners with nested consumption.
+unsupported. S-OWNER-006 admits four ordinary simultaneous opaque acquisitions with nested consumption.
 A new owner may also be acquired after the preceding owner has been consumed.
 
 While an owner is live, modeled Surface arithmetic/domain traps and the error
@@ -1888,15 +1888,17 @@ explicit close) is now admitted; its original refusal reports remain historical.
 All other original owner refusals are preserved.
 
 <a id="s-owner-006"></a>
-**S-OWNER-006 - Two nested synchronous owners.** At most two opaque, unanchored
-owners may be live together. The source checker tracks their bindings in
+**S-OWNER-006 - Bounded nested synchronous owners.** Up to four directly
+acquired opaque, unanchored owners may be live together in the ordinary profile.
+Count-bearing graphs and separately single-owner functions retain their one-owner
+limits. Stored duties and variants keep their separate admission and accounting. The source checker tracks their bindings in
 acquisition order. A consuming `take` call or immediate owner transition MUST
-select the innermost live owner. Retained `edit` calls may select either owner,
+select the innermost live owner. Retained `edit` calls may select any live owner,
 including through a private S-OWNER-004 helper. A transition replaces its selected
 obligation; it does not permit outer-first consumption or two returned owners.
 
 Continuing branches, short-circuit alternatives and loop edges MUST agree on
-ordered custody. A third owner, acquisition/transition inside a loop, or a helper
+ordered custody. A fifth ordinary acquisition, acquisition/transition inside a loop, or a helper
 that acquires while its caller retains an owner remains unsupported. Private
 retained helpers still take at most one owner. An owner cannot escape its
 acquisition/transition arm. A terminal path that consumes owners does not change
@@ -1921,6 +1923,15 @@ registry. It does not infer independence of borrowed/paired dependencies, handle
 cancellation, promise continuation after an arbitrary Core/native/provider fault,
 or establish remote completion. Same-nominal handles still have distinct
 identities; type and finalization count alone are insufficient behavior oracles.
+The later [four-file packet](../tests/resources/stack-four/CONTRACT.md) preserves
+29 manual histories, two separately labelled entry guards and explicit adoption
+of the old third-owner refusal. It uses the existing `keep` policy: public cause
+selection and the complete observer event log are separate. This rule adds no
+implicit packing of an operation plus four finalizer causes into a three-field
+outcome. Source checks and initial physical-file probes pass; full reference and
+native qualification remains pending in this edition. The original two-file
+model/observer and their frozen error/identity controls remain unchanged.
+
 The [frozen two-file corpus and later join holdouts](../tests/resources/nested/README.md)
 check exact outcomes, identity, events and custody through Core/reference/native
 execution. [Retained evidence](../../docs/spec/results/surface-nested-owners.json)
@@ -2252,7 +2263,7 @@ lexical block; its refusal propagates the error after settling previously live
 marked owners. `keep` and `replace` remain ordinary identifiers elsewhere.
 
 A marked function MUST return a scalar `Result` and select one policy for all
-its markers. At most two owners may be live, under S-OWNER-006. The newly mixed pattern profile
+its markers. At most four ordinary acquired owners may be live, under S-OWNER-006. The newly mixed pattern profile
 under S-OUTCOME-007 narrows this to one simultaneous owner. It MUST have no
 incoming owner. Marked loops use the standalone exception below. Every resource declaration in a graph with a marked
 body MUST be private. The loader resolves each type, call and finalizer in its
@@ -2871,7 +2882,7 @@ pub run(flow:w.Flow,value:w.Value)->w.Report {
 }
 ```
 
-Linking preserves all existing custody rules: at most two directly acquired
+Linking preserves all existing custody rules: at most four directly acquired
 live owners with strict LIFO consumption, at most one retained owner parameter
 in a private helper, and refusal of a transitive acquiring helper while any
 caller owner is live. Ordinary outcomes retain their explicit finalization
@@ -3107,7 +3118,7 @@ source call from an importer still requires public visibility.
 The type identity remains its declaring module and resource name. Separate
 modules with equal physical representations MUST NOT interchange owners; two
 aliases of the same module MUST identify the same type. Existing constraints
-remain: one owner per operation, at most two nested acquired owners, explicit
+remain: one owner per operation, at most four nested ordinary acquired owners, explicit
 ordinary finalization, no ownership inferred into private parameters, no
 owner-returning Surface bodies and no acquiring helper with a live caller owner.
 A public retained-owner helper obeys S-OWNER-004's ordinary and trap custody rules.
@@ -3119,7 +3130,7 @@ over canonical resource families, including helpers in importing modules.
 This narrower composition requires one checked provider, at most one live Source
 owner across the whole graph and exactly one explicit owner input per
 count-bearing function. Distinct families may be acquired and consumed in sequence;
-the ordinary module-only two-owner allowance does not extend to count graphs. Importers MAY define those helpers and call the family's public
+the ordinary module-only four-owner allowance does not extend to count graphs. Importers MAY define those helpers and call the family's public
 operations; naming its type does not grant access to private bindings or cleanup.
 Complete linked declaration partitions and ordinary custody,
 visibility and unused-body checks remain mandatory.

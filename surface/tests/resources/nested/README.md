@@ -1,5 +1,12 @@
 # Two nested synchronous owners
 
+This is the retained two-file qualification. The later
+[four-acquisition packet](../stack-four/README.md) extends ordinary S-OWNER-006
+admission while preserving this 42-history corpus and two-handle model/observer.
+The old third-owner refusal is explicitly adopted in the new Source checks;
+reproduce this historical receiver at its producing revision. The new receiver
+owns the current widened-profile qualification.
+
 The development checker admits two live owners with strict LIFO consumption.
 Both call strategies pass actual Core/reference/native qualification. The previous
 single-owner sources and oracles remain controls. The new source uses two opaque,

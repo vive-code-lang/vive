@@ -32,8 +32,14 @@ class NestedOwnerContracts(unittest.TestCase):
         program=checked((HERE/'program.vive').read_text())
         Emitter(program).program_export('run');emit_shared(program,'run')
 
-    def test_every_frozen_refusal_is_preserved(self):
+    def test_frozen_refusals_and_explicit_third_owner_adoption(self):
+        adoption = json.loads((HERE.parent/'stack-four/ADOPTION.json').read_text())['adoptions'][0]
         for case in json.loads((HERE/'rejections.json').read_text())['cases']:
+            if case['id'] == adoption['original_case']['id']:
+                self.assertEqual(case, adoption['original_case'])
+                program = checked(case['source'])
+                Emitter(program).program_export('run'); emit_shared(program, 'run')
+                continue  # Source-only adoption; the old observer has only two files.
             with self.subTest(case=case['id']), self.assertRaises(Diagnostic) as caught:
                 checked(case['source'])
             self.assertEqual(caught.exception.code,case['diagnostic'])

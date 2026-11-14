@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.158",
+  "edition": "0.1-draft.159",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 169,
+  "contract_revision": 170,
   "core_reviewed_commit": "48ee9ea173ce7321427f14081b182f074b37d02d",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -4744,7 +4744,7 @@
     "three_cause_evidence": "docs/spec/results/surface-three-causes.json",
     "nested_owner_corpus": "surface/tests/resources/nested/program.vive",
     "nested_owner_evidence": "docs/spec/results/surface-nested-owners.json",
-    "nested_owner_scope": "At most two synchronous unanchored owners, strict LIFO consumption and per-continuation modeled-trap cleanup; no borrowed/paired owners, acquiring helpers with live caller owners, Core/native/provider fault continuation or cancellation",
+    "nested_owner_scope": "At most four ordinary directly acquired synchronous unanchored owners; strict LIFO and per-continuation modeled-trap cleanup. Counted/single-owner/helper/provider-call limits unchanged; stored-duty accounting remains separate.",
     "module_corpus": "surface/tests/modules/fixtures/entry.vive",
     "module_evidence": "docs/spec/results/surface-modules-after-lexical.json",
     "module_scope": "Entry-directory root, qualified public domain/copyable-outcome contracts, private resource bindings through one explicit checked Core provider, 32 files, 16 dependency edges, 256 KiB source; explicit public copyable outcome inputs; public opaque resource signatures only under S-MODULE-005; no resource-bearing host entries, imported transitions, runtime loader, separate compilation, new Core ABI or host grant",
@@ -6031,6 +6031,22 @@
       "runtime_revision": "e59a00ee8",
       "retention": "provider-group-native-library-linux:178 verified release members, isolated restore/saved inspection0",
       "evidence": "docs/research/results/provider-group-native-library-linux.json"
+    },
+    "owner_stack_four": {
+      "rule": "S-OWNER-006",
+      "contract": "surface/tests/resources/stack-four/CONTRACT.md",
+      "cases": "surface/tests/resources/stack-four/CASES.json",
+      "entry_controls": "surface/tests/resources/stack-four/ENTRY-GUARDS.json",
+      "adoption": "surface/tests/resources/stack-four/ADOPTION.json",
+      "runtime_freeze": "145c1ed6a",
+      "contract_freeze": "77ee6d3a2",
+      "source_controls_freeze": "188b50db0",
+      "paired_provider_freeze": "e0c564168",
+      "status": "Source admission and three physical-file development probes pass;77focusednormal/-O,fullCoreReference/nativequalificationpending",
+      "companion_review": "Both references reviewed: unchanged Core typed-slot/call/custody rules and conditional foreign word ABI; no Core operation/schema/grant/layout/ABI/default or historical review-lock change.",
+      "scope": "Four ordinary nested opaque acquisitions, same-nominal identities, explicit keep first-cause and complete native event log; count/single-owner/helper/provider-call and pending/borrowed/native-resource boundaries unchanged.",
+      "limits": "29manual+2additive entry histories; oldthirdSourceadoption notoldtwofileobserver runtime. Authoredtestheaders checked against emittedC, notnewproductABI. No general resource/native/OS fault/cancellation or token/performance theorem.",
+      "guide": "surface/tests/resources/stack-four/README.md"
     }
   }
 }

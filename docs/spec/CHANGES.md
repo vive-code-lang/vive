@@ -1,5 +1,18 @@
 # Specification changes
 
+## Draft159, contract170 — four ordinary opaque acquisitions
+
+S-OWNER-006 admits four ordinary nested opaque acquisitions with existing LIFO,
+branch custody, consuming-before-guard and modeled-trap cleanup rules. Counted
+and separately single-owner profiles and incoming helper/provider-call arity stay
+unchanged. Existing explicit keep/replace policies remain; no implicit five-cause
+error representation is selected. Both references review unchanged Core typed
+slots, calls, private grants and ABI. Original 42 two-owner histories and their
+model/observer remain historical; the third-owner refusal has an explicit
+Source-only adoption, including its imported assertion. Independent four-file
+histories and observer are frozen; initial Source and physical probes pass, with
+complete qualification still pending. No Core source/review-lock refresh.
+
 ## Draft158, contract169 — frozen-provider native groups
 
 S-BUILD-005 composes the existing bounded group artifact and frozen provider

@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.158 / contract 169.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.159 / contract 170.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 The [captured-root ordering composition](../../surface/tests/host-ordering/captured/README.md) additionally replays those
@@ -1738,7 +1738,7 @@ keeps exact results, events and cleanup counts separate from Core admission.
 No Core instruction, ABI, owner disposal rule or general loop/native proof changes.
 
 Surface's [S-OWNER-006](../../surface/spec/SPEC.md#s-owner-006) extends this
-client profile to two simultaneous opaque owners, with strict reverse-acquisition
+client profile to four ordinary simultaneous opaque acquisitions, with strict reverse-acquisition
 consumption. Existing Core typed slots, calls and custody joins supply the
 boundary; no Core operation, public ABI or implicit disposer changes. Selected
 Surface traps chain the remaining handlers inner before outer. The continuing
@@ -1746,6 +1746,14 @@ branch's live state determines cleanup after a join. Ordinary outcomes and
 finalization policy remain explicit Surface code. The [two-file evidence](../../docs/spec/results/surface-nested-owners.json)
 checks physical identity and event order separately from reference values and
 Core admission; a wrong same-nominal handle can admit while violating behavior.
+The [four-file extension](../../surface/tests/resources/stack-four/CONTRACT.md)
+uses the same typed-slot/call boundary and preserves the historical two-file
+controls. Counted and separately single-owner Source profiles stay at one, as do
+incoming ordinary helper/provider-call owner bounds. Explicit `keep` retains its
+existing cause policy; a complete fixture event log is separate from the public
+error value. New Source admission changes no Core operation, nominal layout,
+private grant, native ABI or historical review lock. Full four-file functional
+qualification remains pending; no native-refinement theorem follows.
 This bounded connector does not acquire borrowed/paired support or a guarantee
 for Core/native/provider faults, cancellation or external completion.
 

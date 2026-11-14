@@ -105,7 +105,7 @@ def check_ownership(checked, *, failure_site=None, entry_observer=None, single_o
                 error('only the checked terminal may be called while this duty is pending', node)
             if mode == 'acquire':
                 profile(live, node, produced=1)
-                limit = 1 if count_resources else 2
+                limit = 1 if count_resources else 4
                 if len(live) >= limit:
                     error(f'at most {limit} simultaneous Source owners are admitted', node)
             elif mode in ('edit', 'take', 'transition'):

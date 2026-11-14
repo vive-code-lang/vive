@@ -67,8 +67,9 @@ class ResourceModules(unittest.TestCase):
         with self.assertRaises(Diagnostic) as caught: load(HERE/'entry.vive', library(data))
         self.assertEqual(caught.exception.code, 'S_LIBRARY')
 
-    def test_importing_does_not_relax_existing_nested_owner_refusals(self):
+    def test_importing_preserves_refusals_and_explicit_stack_adoption(self):
         cases=json.loads((PROVIDER.parent/'rejections.json').read_text())['cases']
+        adoption=json.loads((PROVIDER.parent.parent/'stack-four/ADOPTION.json').read_text())['adoptions'][0]
         for case in cases:
             with self.subTest(case=case['id']), tempfile.TemporaryDirectory() as directory:
                 root=Path(directory)
@@ -77,6 +78,10 @@ class ResourceModules(unittest.TestCase):
                 (root/'worker.vive').write_text(source)
                 entry=root/'entry.vive'
                 entry.write_text('module entry; import worker; pub domain N=0..1; pub run(n:N)->N{return n;}')
+                if case['id']==adoption['original_case']['id']:
+                    self.assertEqual(case,adoption['original_case'])
+                    load(entry,library())  # Same declared Source-only adoption through an import.
+                    continue
                 with self.assertRaises(Diagnostic) as caught:load(entry,library())
                 self.assertEqual(caught.exception.code,case['diagnostic'])
 

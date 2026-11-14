@@ -475,7 +475,7 @@ metadata. A single-anchor declaration also reports `anchorView`, the type of the
 
 ### Two nested owner obligations
 
-S-OWNER-006 admits two live unanchored owners while keeping each external call's
+S-OWNER-006 admits four directly acquired ordinary live unanchored owners while keeping each external call's
 single-owner shape. Consumption is LIFO; retained editing may select either live
 binding. Continuing joins and loop edges agree on ordered custody. Generated
 cleanup uses the remaining live continuation, including after both branches have

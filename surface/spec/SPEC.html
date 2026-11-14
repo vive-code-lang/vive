@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html" aria-current="page">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li><a href="#reading-this-specification">Reading this specification</a></li><li><a href="#implemented-scalar-development-profile">Implemented scalar development profile</a></li><li><a href="#a-complete-source-example">A complete source example</a></li><li><a href="#source-text-and-grammar">Source text and grammar</a></li><li><a href="#values-domains-and-representation">Values, domains and representation</a></li><li><a href="#bindings-expressions-and-control-flow">Bindings, expressions and control flow</a></li><li><a href="#functions-outcomes-and-failure">Functions, outcomes and failure</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#access-dependencies-and-validity">Access, dependencies and validity</a></li><li><a href="#records-sums-and-generic-code">Records, sums and generic code</a></li><li><a href="#tasks-observations-and-results">Tasks, observations and results</a></li><li><a href="#cancellation-and-quiescence">Cancellation and quiescence</a></li><li><a href="#communication-and-synchronization">Communication and synchronization</a></li><li><a href="#libraries-and-resource-protocols">Libraries and resource protocols</a></li><li><a href="#modules-effects-and-interfaces">Modules, effects and interfaces</a></li><li><a href="#host-data-and-foreign-calls">Host data and foreign calls</a></li><li><a href="#traversal-and-parallel-work">Traversal and parallel work</a></li><li><a href="#elaboration-and-admission">Elaboration and admission</a></li><li><a href="#optimization-and-observable-behavior">Optimization and observable behavior</a></li><li><a href="#deployment-and-implementation-limits">Deployment and implementation limits</a></li><li><a href="#diagnostics-and-tooling">Diagnostics and tooling</a></li><li><a href="#compilation-budgets-and-agent-cost">Compilation budgets and agent cost</a></li><li><a href="#compatibility-and-editions">Compatibility and editions</a></li><li><a href="#resource-coverage-appendix">Resource coverage appendix</a></li><li><a href="#recovered-feature-coverage-appendix">Recovered-feature coverage appendix</a></li><li><a href="#conformance-and-open-boundaries">Conformance and open boundaries</a></li></ol>
 <div class="rail-bottom"><a href="SPEC.md" download>Markdown source</a><a href="../../core/spec/SPEC.html">Companion Core spec</a><a href="../../docs/spec/README.md">Maintenance and checks</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.158 / contract 169<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/48ee9ea173ce7321427f14081b182f074b37d02d">48ee9ea</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.159 / contract 170<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/48ee9ea173ce7321427f14081b182f074b37d02d">48ee9ea</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>The <a href="../tests/host-ordering/captured/README.md">captured-root ordering composition</a> additionally replays those
 same36 stable histories using explicit leading captures:180 Reference/360 safe
 native observations. Public API is unchanged; eager root selection differs from
@@ -1461,7 +1461,7 @@ S-OWNER-004 separately permits private retained/consuming owner helpers. A consu
 precede such a return. Short-circuit paths cannot disagree about consumption.
 S-OWNER-005 permits loops that retain entry custody. Direct acquisition inside a
 loop and helper calls hiding an acquisition while a caller owner is live remain
-unsupported. S-OWNER-006 admits two simultaneous owners with nested consumption.
+unsupported. S-OWNER-006 admits four ordinary simultaneous opaque acquisitions with nested consumption.
 A new owner may also be acquired after the preceding owner has been consumed.</p>
 <p>While an owner is live, modeled Surface arithmetic/domain traps and the error
 continuation of a checked shared Surface helper invoke its selected finalizer
@@ -1649,14 +1649,16 @@ The unchanged historical <code>owner-loop</code> unsupported fixture (<code>whil
 explicit close) is now admitted; its original refusal reports remain historical.
 All other original owner refusals are preserved.</p>
 <p><a id="s-owner-006"></a>
-<strong>S-OWNER-006 - Two nested synchronous owners.</strong> At most two opaque, unanchored
-owners may be live together. The source checker tracks their bindings in
+<strong>S-OWNER-006 - Bounded nested synchronous owners.</strong> Up to four directly
+acquired opaque, unanchored owners may be live together in the ordinary profile.
+Count-bearing graphs and separately single-owner functions retain their one-owner
+limits. Stored duties and variants keep their separate admission and accounting. The source checker tracks their bindings in
 acquisition order. A consuming <code>take</code> call or immediate owner transition MUST
-select the innermost live owner. Retained <code>edit</code> calls may select either owner,
+select the innermost live owner. Retained <code>edit</code> calls may select any live owner,
 including through a private S-OWNER-004 helper. A transition replaces its selected
 obligation; it does not permit outer-first consumption or two returned owners.</p>
 <p>Continuing branches, short-circuit alternatives and loop edges MUST agree on
-ordered custody. A third owner, acquisition/transition inside a loop, or a helper
+ordered custody. A fifth ordinary acquisition, acquisition/transition inside a loop, or a helper
 that acquires while its caller retains an owner remains unsupported. Private
 retained helpers still take at most one owner. An owner cannot escape its
 acquisition/transition arm. A terminal path that consumes owners does not change
@@ -1678,7 +1680,15 @@ registry. It does not infer independence of borrowed/paired dependencies, handle
 cancellation, promise continuation after an arbitrary Core/native/provider fault,
 or establish remote completion. Same-nominal handles still have distinct
 identities; type and finalization count alone are insufficient behavior oracles.
-The <a href="../tests/resources/nested/README.md">frozen two-file corpus and later join holdouts</a>
+The later <a href="../tests/resources/stack-four/CONTRACT.md">four-file packet</a> preserves
+29 manual histories, two separately labelled entry guards and explicit adoption
+of the old third-owner refusal. It uses the existing <code>keep</code> policy: public cause
+selection and the complete observer event log are separate. This rule adds no
+implicit packing of an operation plus four finalizer causes into a three-field
+outcome. Source checks and initial physical-file probes pass; full reference and
+native qualification remains pending in this edition. The original two-file
+model/observer and their frozen error/identity controls remain unchanged.</p>
+<p>The <a href="../tests/resources/nested/README.md">frozen two-file corpus and later join holdouts</a>
 check exact outcomes, identity, events and custody through Core/reference/native
 execution. <a href="../../docs/spec/results/surface-nested-owners.json">Retained evidence</a>
 keeps failed harness attempts and successful rebuilt-Core runs distinct.</p>
@@ -1956,7 +1966,7 @@ MUST carry no owner. Successful acquisition binds the owner for the remaining
 lexical block; its refusal propagates the error after settling previously live
 marked owners. <code>keep</code> and <code>replace</code> remain ordinary identifiers elsewhere.</p>
 <p>A marked function MUST return a scalar <code>Result</code> and select one policy for all
-its markers. At most two owners may be live, under S-OWNER-006. The newly mixed pattern profile
+its markers. At most four ordinary acquired owners may be live, under S-OWNER-006. The newly mixed pattern profile
 under S-OUTCOME-007 narrows this to one simultaneous owner. It MUST have no
 incoming owner. Marked loops use the standalone exception below. Every resource declaration in a graph with a marked
 body MUST be private. The loader resolves each type, call and finalizer in its
@@ -2418,7 +2428,7 @@ pub run(flow:w.Flow,value:w.Value)-&gt;w.Report {
   return w.run(flow,value);
 }
 </code></pre>
-<p>Linking preserves all existing custody rules: at most two directly acquired
+<p>Linking preserves all existing custody rules: at most four directly acquired
 live owners with strict LIFO consumption, at most one retained owner parameter
 in a private helper, and refusal of a transitive acquiring helper while any
 caller owner is live. Ordinary outcomes retain their explicit finalization
@@ -2629,7 +2639,7 @@ source call from an importer still requires public visibility.</p>
 <p>The type identity remains its declaring module and resource name. Separate
 modules with equal physical representations MUST NOT interchange owners; two
 aliases of the same module MUST identify the same type. Existing constraints
-remain: one owner per operation, at most two nested acquired owners, explicit
+remain: one owner per operation, at most four nested ordinary acquired owners, explicit
 ordinary finalization, no ownership inferred into private parameters, no
 owner-returning Surface bodies and no acquiring helper with a live caller owner.
 A public retained-owner helper obeys S-OWNER-004's ordinary and trap custody rules.
@@ -2640,7 +2650,7 @@ over canonical resource families, including helpers in importing modules.
 This narrower composition requires one checked provider, at most one live Source
 owner across the whole graph and exactly one explicit owner input per
 count-bearing function. Distinct families may be acquired and consumed in sequence;
-the ordinary module-only two-owner allowance does not extend to count graphs. Importers MAY define those helpers and call the family's public
+the ordinary module-only four-owner allowance does not extend to count graphs. Importers MAY define those helpers and call the family's public
 operations; naming its type does not grant access to private bindings or cleanup.
 Complete linked declaration partitions and ordinary custody,
 visibility and unused-body checks remain mandatory.</p>
