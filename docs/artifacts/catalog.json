@@ -2163,5 +2163,15 @@
       "inventory": "docs/artifacts/inventories/provider-library-linux.json",
       "restore_format": "evidence-cache-v1"
     }
+  ],
+  "group-native-library-linux": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "group-native-library-linux-20261114.tar.gz",
+      "bytes": 703625,
+      "directory": ".research-cache/evidence/pattern-in-scope/group-native-library-linux-20261114",
+      "inventory": "docs/artifacts/inventories/group-native-library-linux.json",
+      "restore_format": "evidence-cache-v1"
+    }
   ]
 }

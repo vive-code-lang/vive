@@ -43,11 +43,56 @@ match expectations (56 zero, eleven rejection 2, twelve tool-error 3, one expect
 failure, root/dependency staleness and wrong mapping. All 20 owned ELF outputs
 were retired: 303,952 logical / 327,680 allocated bytes.
 
-Raw receipts: `/tmp/vive-native-group-runtime-405`; immutable retention is in
-progress. Eight earlier owned smoke outputs were separately retired after their
+Raw receipts: `/tmp/vive-native-group-runtime-405`; immutable retention is linked below. Eight earlier owned smoke outputs were separately retired after their
 consumers finished, recovering another 131,072 allocated bytes. No Rust outputs
 were made and the shared active Core cache remains intact.
 Prebuilt Core build provenance, renderer/CC/platform trust and native refinement
 remain separate. No cross-root sharing, compile-speed, deployment-size or
 whole-agent token improvement is claimed. Compare performance against the
 existing strong one-library control, not several separately packaged libraries.
+
+### Retained Linux multi-entry build receipts
+
+The immutable [private release](https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05)
+retains `group-native-library-linux-20261114.tar.gz`: 171 outer members / 703,625 bytes
+(328,330 compressed), SHA256
+`019238866efb7130d81215ec15420c2a96999dc41bd0b87a70b03c6ac92f5765`. One nested archive preserves all104 original
+Source/compiler/runtime-header captures with original paths, bytes and modes.
+Saved inspection matches104 original Git blobs,12 frozen fixture comparisons and
+six actual public APIs to their generated headers/manifests. Raw symlinks remain
+uninterpreted metadata; the reader never extracts or follows them.
+
+The `577307112` report and child/supervisor0 sidecars retain80 commands:
+56zero,11expected2,12expected3 and one expected6. Eight main bundles repeat
+22manual histories across inline/shared and O2/Os, yielding88 asserted calls;
+the old scalar consumer separately reuses3. Ten total bundles include the
+wrong-entry control: swapping compatible bodies/symbols preserves selected API
+metadata but the unchanged frozen C caller fails at assertion line6. It receives
+zero successful-call credit. Twenty-four controls retain early refusals,
+existing destinations, compiler failure and root/dependency staleness.
+
+Original module admission2/S_IMPORT and its declaration-only correction remain
+separate. The earlier pre-group broad suite completes1924 methods/child0 while
+retaining its internal git-timeout line; it supplements the partial #404 capture,
+not the current group qualification. Original unittest selection discovers0 tests
+(Root-reported exit5); corrected discovery reports81 methods OK. Focused normal/-O
+logs each report23 methods and existing gates15.
+
+Runtime retirement records20ELF,303,952 logical/327,680 allocated bytes. A separate
+owner receipt retires8 smoke ELF across #404/#405,121,304/131,072 bytes, after the
+immutable #404 release. Original smoke C-consumer receipts remain included.
+Upload, fresh download, exact bytes/modes/hashes, isolated standard restore and
+optimized saved inspection exit0, with no target rerun.
+[Compact summary](../../../../docs/research/results/group-native-library-linux.json).
+
+```sh
+python3 scripts/artifacts.py restore group-native-library-linux --from release
+python3 -O .research-cache/evidence/pattern-in-scope/group-native-library-linux-20261114/review_saved.py \
+  .research-cache/evidence/pattern-in-scope/group-native-library-linux-20261114
+```
+
+Run from the repository root so the reader can inspect retained Git objects.
+Exact prebuilt hashes do not establish build provenance. No cross-root sharing,
+native theorem, performance/deployment or whole-agent result follows. Shared
+Core/tool caches and original raw captures remain untouched; retention generated
+no Rust outputs.

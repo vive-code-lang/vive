@@ -1,0 +1,136 @@
+{
+  "schema": "group-native-library-linux-retained/1",
+  "issue": 405,
+  "scope": "Bounded Source-only multi-entry build-lib Linux qualification; saved evidence retention only.",
+  "producing_revision": "577307112258363f1ac41a52185572516bce6dac",
+  "fixture_freeze": "8cdac0e74",
+  "module_declaration_correction": "89518cd9b",
+  "production": "14a110048bce1b00fcc2a55431bb8e3e6119f45d",
+  "runtime_receipts": {
+    "child_exit_sidecar": 0,
+    "isolated_supervisor_exit_sidecar": 0,
+    "report_status": "passed"
+  },
+  "source_packaging": {
+    "classification": "Lossless packaging of original captures, not a fresh capture or qualification.",
+    "archive": "raw-sources.tar.gz",
+    "original_captured_sources": 104,
+    "source_bytes": 927980,
+    "nested_nodes": 136,
+    "nested_node_types": {
+      "directory": 30,
+      "file": 104,
+      "symlink": 2
+    },
+    "nested_bytes": 229334,
+    "nested_sha256": "764c0b96caf7777ea2e592000e2ee6a50e7baa7d88b029752ed72f7e241b4e79",
+    "source_integrity": {
+      "source_members": 104,
+      "source_bytes": 927980,
+      "Git_revision": "577307112258363f1ac41a52185572516bce6dac",
+      "all_source_bytes_match_Git": true
+    },
+    "saved_Git_blob_comparisons": 104,
+    "frozen_fixture_comparisons": 12,
+    "selected_public_API_correspondences": 6,
+    "interpretation": "Complete Source/compiler/tool/runtime-header dependency identities remain in the original report. Raw symlinks and directory metadata stay nested and are never extracted or followed."
+  },
+  "qualification": {
+    "child_exit": 0,
+    "isolated_supervisor_exit": 0,
+    "captured_commands": 80,
+    "command_exits": {
+      "0": 56,
+      "2": 11,
+      "3": 12,
+      "6": 1
+    },
+    "main_matrix_bundles": 8,
+    "manual_frozen_histories": 22,
+    "plain_calls": 16,
+    "module_calls": 6,
+    "profiles": [
+      "inline/O2",
+      "inline/Os",
+      "shared/O2",
+      "shared/Os"
+    ],
+    "main_repeated_asserted_calls": 88,
+    "total_retained_bundles": 10,
+    "successful_old_scalar_reused_calls": 3,
+    "controls": 24,
+    "early_refusals_before_native_tools": 15,
+    "existing_destination_preservation_controls": 5,
+    "continuing_staleness_controls": 2,
+    "compiler_control": {
+      "compiler_invoked": false,
+      "intentional_exit": 7,
+      "wrapper_exit": 3
+    },
+    "CC_receipts": {
+      "real_compiler_exit0": 12,
+      "intentional_without_compiler_exit7": 1
+    },
+    "wrong_entry": {
+      "consumer_exit": 6,
+      "expected_frozen_C_assertion_line": 6,
+      "successful_asserted_calls_credited": 0,
+      "mutation": "Swaps compatible-signature selected square/advance bodies and exported symbols; retains value-root flags, selected APIs/header manifests and original frozen C oracle."
+    },
+    "observations": "Nine correct consumers exit0; one intentionally mis-mapped consumer exits6. Values are frozen C assertions, not individually logged raw values. Eight profile repetitions do not create88 independent histories."
+  },
+  "first_failures": {
+    "module_baseline": "Original plain Source check0; imported module check2/S_IMPORT because declaration group_values mismatched import values.89518cd9b changes only imported module declaration; frozen C/oracles unchanged. Original8cd module file and baseline retained.",
+    "wrong_test_selection": "Original unittest package invocation discovers0 tests/NO TESTS RAN; Root-reported outer5. Corrected discovery log reports81 methods OK; no absent sidecar synthesized."
+  },
+  "other_saved_checks": {
+    "focused_methods_per_normal_optimized": 23,
+    "existing_gate_methods": 15,
+    "corrected_unit_methods": 81,
+    "earlier_pregroup_broad_methods": 1924,
+    "earlier_pregroup_child_exit_sidecar": 0,
+    "earlier_pregroup_limits": "Completed earlier pre-group provider suite1924 tests OK, child0; original internal git TimeoutExpired line retained. This supplements the partial log already immutable in #404 asset, and does not replace it or qualify current group source.",
+    "original_smoke_receipts": "Two actual C builds and consumers, all four commands exit0. Separate8-output cleanup receipt supplements earlier #404 immutable evidence.",
+    "exit_policy": "Only explicit saved sidecars establish child/supervisor statuses. Wrong unittest selection exit5 is Root-reported; its log says0 tests/NO TESTS RAN. No absent sidecar synthesized."
+  },
+  "Core_executable_build_provenance": "UNKNOWN: exact prebuilt executable hashes only",
+  "Core_boundary": "Exact prebuilt tool hashes retained; original source byte/Git checks do not authenticate executable build provenance.",
+  "cleanup": {
+    "runtime": {
+      "retired_ELF": 20,
+      "logical_bytes": 303952,
+      "allocated_bytes": 327680
+    },
+    "separate_owner_smoke_cleanup": {
+      "retired_ELF": 8,
+      "logical_bytes": 121304,
+      "allocated_bytes": 131072,
+      "active_mappings_before_cleanup": [],
+      "scope": "Four earlier #404 and four #405 smoke outputs; cleanup receipt produced after immutable #404 evidence asset."
+    },
+    "retention_agent_recovered_bytes": 0,
+    "owned_Rust_outputs": 0,
+    "retained": "Original raw captures and shared active Core/tool cache untouched."
+  },
+  "limits": "22 frozen manual histories repeated four ways yield88 main matrix asserted calls; old scalar adds3 reused calls. Wrong-entry caller exits expected6 after symbol/body swap, zero successful assertions credited. Selection/header/manifest checks do not prove cross-root sharing. No runtime rerun, fresh Core build, new ABI/native theorem, performance/deployment/whole-agent claim.",
+  "retention": {
+    "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05",
+    "files": 171,
+    "bytes": 703625,
+    "compressed_bytes": 328330,
+    "sha256": "019238866efb7130d81215ec15420c2a96999dc41bd0b87a70b03c6ac92f5765",
+    "asset": "group-native-library-linux-20261114.tar.gz",
+    "tag": "evidence-2026-11-05",
+    "group": "group-native-library-linux",
+    "restore_directory": ".research-cache/evidence/pattern-in-scope/group-native-library-linux-20261114",
+    "repository_private_verified": true,
+    "upload_exit": 0,
+    "download_exit": 0,
+    "exact_download_inventory_verification_exit": 0,
+    "isolated_standard_restore_exit": 0,
+    "exact_restored_inventory_exit": 0,
+    "optimized_saved_reader_exit": 0,
+    "target_runtime_reruns": 0,
+    "original_raw_captures_retained": true
+  }
+}
