@@ -18,7 +18,7 @@ class Diagnostic(Exception):
         return dict(code=self.code, message=self.message, byte_offset=self.offset)
 
 
-TOKEN = re.compile(r'\s+|//[^\n]*|/\*[\s\S]*?\*/|[A-Za-z_][A-Za-z_0-9]*|[0-9]+|->|\.\.|==|!=|<=|>=|&&|\|\||[{}()[\],;:.+*/%<>=!\-]')
+TOKEN = re.compile(r'(\s+|//[^\n]*|/\*[\s\S]*?\*/)|[A-Za-z_][A-Za-z_0-9]*|[0-9]+|->|\.\.|==|!=|<=|>=|&&|\|\||[{}()[\],;:.+*/%<>=!\-]')
 PREC = {'||': 1, '&&': 2, '==': 3, '!=': 3, '<': 4, '<=': 4, '>': 4, '>=': 4,
         '+': 5, '-': 5, '*': 6, '/': 6, '%': 6}
 KEYWORDS = {'fn', 'pub', 'module', 'domain', 'let', 'var', 'if', 'else', 'while', 'return', 'true', 'false', 'i64', 'bool'}
@@ -37,17 +37,22 @@ class Parser:
         self.tokens = []
         self.domains = {}
         pos = 0
-        byte_pos = 0
-        while pos < len(source):
-            match = TOKEN.match(source, pos)
-            if not match:
-                raise Diagnostic('E0001', 'Unexpected character', byte_pos)
+        extra_bytes = 0
+        for match in TOKEN.finditer(source):
+            if match.start() != pos:
+                break
             value = match[0]
-            if not value.isspace() and not value.startswith(('//', '/*')):
-                self.tokens.append((value, byte_pos))
-            byte_pos += len(value.encode())
+            if match.lastindex:
+                # Identifiers and operators are ASCII. Only trivia can make a
+                # character position differ from the byte offset in a diagnostic.
+                if not value.isascii():
+                    extra_bytes += len(value.encode()) - len(value)
+            else:
+                self.tokens.append((value, pos + extra_bytes))
             pos = match.end()
-        self.tokens.append(('<eof>', len(source.encode())))
+        if pos != len(source):
+            raise Diagnostic('E0001', 'Unexpected character', pos + extra_bytes)
+        self.tokens.append(('<eof>', pos + extra_bytes))
         self.index = 0
 
     def peek(self):
