@@ -1,0 +1,88 @@
+{
+  "format": "compact-elf-bounded-qualification-plan-1",
+  "status": "Root-approved-preimplementation-plan",
+  "public_option": [
+    "--link-layout",
+    "compact"
+  ],
+  "allowed_command": "build-lib",
+  "default_policy": "Omit the option: preserve existing CC/link recipe, flags, API/header behavior and default manifest schema; producing revision remains honest.",
+  "transformation_flags": [
+    "-Wl,--strip-all",
+    "-Wl,-z,noseparate-code"
+  ],
+  "diagnostic_enforcement": {
+    "proposed_flags": [
+      "-Wl,--fatal-warnings"
+    ],
+    "review_required": false,
+    "reason": "Some linkers warn and exit0 for ignored -z options. Compact must fail closed rather than publish a falsely labeled default-layout artifact. This is strict diagnostic policy, not LTO/ICF/code optimization.",
+    "review": "Root approved compact-only fatal warnings before production implementation"
+  },
+  "excluded_treatments": [
+    "LTO",
+    "ICF",
+    "--rosegment",
+    "Source/Core/ABI rewriting",
+    "cross-root worker sharing"
+  ],
+  "arms": [
+    {
+      "name": "default",
+      "extra_args": []
+    },
+    {
+      "name": "compact",
+      "extra_args": [
+        "--link-layout",
+        "compact"
+      ]
+    }
+  ],
+  "matrix": {
+    "groups": 4,
+    "call_modes": [
+      "auto",
+      "shared"
+    ],
+    "optimization": "2",
+    "bundles_per_arm": 8,
+    "total_bundles": 16,
+    "success_calls": 24,
+    "separate_false_calls": 4,
+    "total_value_calls": 28
+  },
+  "recipe_metadata": "Only explicit compact bundle metadata records its exact selected recipe/flags. Count those bytes in complete bundle cost; preserve SourceAPI/fingerprint/call_selection content.",
+  "same_inputs": [
+    "FixedHEAD and exact pinned Source/oracle bytes",
+    "same checked Core/generated C units per matched logical bundle",
+    "same runtime-header and actual generated public-header bytes",
+    "same selected APIs/fingerprints and auto call_selection; shared selection metadata absent",
+    "same optimization/section-GC/-z defs/PIC/shared flags and one-library goal"
+  ],
+  "required_records": [
+    "Actual CC and ld executable identities/versions, target, full argv and process exits/stdout/stderr (capture real linker execution, not a reconstructed command template)",
+    "Exact generatedC/header/runtime input identities; if optional retained-object control is used, exact object hashes. Same-object strip-only relink is diagnosis, not extra Source qualification.",
+    "Actual manifest/file membership, hashes, logical/allocated bytes and complete bundle sum including recipe metadata/APIs/headers/LICENSE/NOTICE",
+    "ELF text/rodata/section/program-header bytes; LOAD filesz/memsz/permissions, GNU_STACK and GNU_RELRO policy",
+    "Defined dynamic exports binding/type/visibility, undefined/versioned symbols, NEEDED, relocation/PLT/GOT binding, version requirements and resolved dependency inventory/bytes/licenses",
+    "Dynamic function-identity equality partition within each multi-entry library, comparing baseline/treatment partitions rather than absolute ASLR addresses",
+    "Actual generated-header consumers load intended matched library and return all frozen success/false payload words",
+    "Runtime mappings acknowledge read-only data now executable under noseparate-code; no writable-executable LOAD and no stack/RELRO weakening"
+  ],
+  "failure_policy": [
+    "Unknown/unsupported option or wrong command refuses before publishing",
+    "Compiler/linker rejection or ignored-option warning under strict diagnostics is failure, never silent fallback",
+    "Compiler/linker/product failure before publication, Source staleness detected by the existing publisher, or publication failure must leave no completed public manifest. A later qualification guard/consumer failure is retained as failed evidence and blocks release; do not relabel an already-created bundle as unpublished.",
+    "No tool install/automatic Core rebuild, arbitrary linker-flag escape hatch or new Source permission"
+  ],
+  "publish_scope": "File and complete-bundle observations on exact qualified Linux ELF compiler/linker only. Before load-time/useful-work/runtime/RSS or deployment claims, freeze and run paired idle-host costs including RSS/PSS/page faults and complete application/dependency closure. Those gates are explicitly open here.",
+  "historical_controls": [
+    "single identical-object14,736->5,832 probe is historical component-only, not rerun",
+    "LTOO2gain/Osregression and unresolved dynamic/runtime costs stay historical; no LTO here",
+    "414equal native bytes plus789auto metadata-byte loss retained; new manifest overhead measured honestly"
+  ],
+  "guard_and_retirement": "Reuse actual source/project-import closure and exact prebuilt tool hashes with UNKNOWN Core build provenance; guard fixedHEAD before/after commands. Preserve receipts before retiring only owned inactiveELF after all consumers. Execution is a separate implementation/qualification step after this Git freeze.",
+  "acceptance_policy": "Require all behavior/input/ABI/dynamic/mapping/tool checks and honest actual exits. Report every per-bundle byte delta, including regressions; no predetermined reproduction of old probe bytes/percent and no dropping losing arms. Root decides publication after reviewing the complete bounded result.",
+  "issue": 424
+}

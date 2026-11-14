@@ -1,0 +1,149 @@
+{
+  "format": "compact-elf-source-bindings-1",
+  "status": "read-only-source-pin-plan-no-target-execution",
+  "pins": [
+    {
+      "path": "surface/tests/build/auto-copyable/records.vive",
+      "revision": "99b04e109",
+      "role": "exact qualified Source"
+    },
+    {
+      "path": "surface/tests/numeric/signed/outcomes/source.vive",
+      "revision": "815b66bf4522e90f26c390186b614aca20fe0801",
+      "role": "exact qualified Source"
+    },
+    {
+      "path": "surface/tests/numeric/signed/outcomes/inputs/source.vive",
+      "revision": "aa322e766",
+      "role": "exact qualified Source"
+    },
+    {
+      "path": "surface/tests/numeric/signed/counts/source.vive",
+      "revision": "0d4b9c7df",
+      "role": "exact qualified Source"
+    },
+    {
+      "path": "surface/tests/build/auto-copyable/CASES.json",
+      "revision": "99b04e109",
+      "role": "421 corpus/origin/planning contract"
+    },
+    {
+      "path": "surface/tests/build/auto-copyable/SOURCES.json",
+      "revision": "99b04e109",
+      "role": "421 corpus/origin/planning contract"
+    },
+    {
+      "path": "surface/tests/build/auto-copyable/CONTRACT.md",
+      "revision": "99b04e109",
+      "role": "421 corpus/origin/planning contract"
+    },
+    {
+      "path": "surface/tests/numeric/signed/records/CASES.json",
+      "revision": "beab91a89",
+      "role": "original independent numerical oracle"
+    },
+    {
+      "path": "surface/tests/numeric/signed/outcomes/CASES.json",
+      "revision": "815b66bf4522e90f26c390186b614aca20fe0801",
+      "role": "original independent numerical oracle"
+    },
+    {
+      "path": "surface/tests/numeric/signed/outcomes/inputs/CASES.json",
+      "revision": "aa322e766",
+      "role": "original independent numerical oracle"
+    },
+    {
+      "path": "surface/tests/numeric/signed/counts/CASES.json",
+      "revision": "0d4b9c7df",
+      "role": "original independent numerical oracle"
+    }
+  ],
+  "baseline_provenance": "Current fixed revision after Root423; do not relabel historical421binaries as fresh controls.",
+  "groups": [
+    {
+      "id": "records",
+      "source": "surface/tests/build/auto-copyable/records.vive",
+      "entries": [
+        "shallow",
+        "deep"
+      ],
+      "success_case_ids": [
+        "record-shallow-snapshot",
+        "record-deep-snapshot"
+      ],
+      "failure_case_ids": [
+        "reused-invalid-bool-record-shallow"
+      ]
+    },
+    {
+      "id": "result-output",
+      "source": "surface/tests/numeric/signed/outcomes/source.vive",
+      "entries": [
+        "snapshot"
+      ],
+      "success_case_ids": [
+        "reused-signed-result-output"
+      ]
+    },
+    {
+      "id": "outcome-input",
+      "source": "surface/tests/numeric/signed/outcomes/inputs/source.vive",
+      "entries": [
+        "accept"
+      ],
+      "success_case_ids": [
+        "reused-signed-outcome-input"
+      ]
+    },
+    {
+      "id": "counts",
+      "source": "surface/tests/numeric/signed/counts/source.vive",
+      "entries": [
+        "helper",
+        "control"
+      ],
+      "success_case_ids": [
+        "reused-count-body-call",
+        "reused-count-continue"
+      ]
+    }
+  ],
+  "call_modes": [
+    "auto",
+    "shared"
+  ],
+  "optimization": "2",
+  "call_selection_contracts": {
+    "record-shallow-snapshot": {
+      "selected": "inline",
+      "reason": "within-budget",
+      "expansions_capped": 2
+    },
+    "record-deep-snapshot": {
+      "selected": "shared",
+      "reason": "expansion-limit",
+      "expansions_capped": 129
+    },
+    "reused-signed-result-output": {
+      "selected": "inline",
+      "reason": "within-budget",
+      "expansions_capped": 3
+    },
+    "reused-signed-outcome-input": {
+      "selected": "inline",
+      "reason": "within-budget",
+      "expansions_capped": 1
+    },
+    "reused-count-body-call": {
+      "selected": "inline",
+      "reason": "within-budget",
+      "expansions_capped": 2
+    },
+    "reused-count-continue": {
+      "selected": "inline",
+      "reason": "within-budget",
+      "expansions_capped": 1
+    }
+  },
+  "scope": "Four unchanged Source graphs. Eight logical bundles per arm. Default/compact each receives identical selected roots and runtime literal calls."
+}
