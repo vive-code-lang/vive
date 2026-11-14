@@ -3166,7 +3166,7 @@
       "retention_revision": "74ab3d6b1"
     },
     "signed_shifts": {
-      "status": "Full finite runtime gate passed; independent release retention in progress",
+      "status": "Full finite runtime gate and verified 141-member release retention passed",
       "scope": "Arithmetic right floor,checkedleft SARrecovery; count0..63 beforeboth, independentnominalcountdomains, unsigneddata unchanged; no~profile/default",
       "issue": 417,
       "freeze": "d15d9f39c",
@@ -3207,8 +3207,9 @@
         "retired_ELF": 9,
         "unchanged_project_imports": 161,
         "Core_build_provenance": "UNKNOWN: exact prebuilt executable hashes; no matching/fresh Core build attestation",
-        "retention": "pending independent verified private release"
-      }
+        "retention": "docs/research/results/signed-shifts-linux.json:141 members; verified restore/saved inspection exit0"
+      },
+      "retention_revision": "48f37e062"
     }
   },
   "history": {

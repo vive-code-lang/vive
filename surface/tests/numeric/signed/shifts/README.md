@@ -15,6 +15,6 @@ O0/O2. Two Source count refusals and an admitted arithmetic-shift-to-division
 fault are separate. The unchanged oracle distinguishes -7 >> 1 = -4 from -7 / 2
 = -3. All 133 expected statuses match; runner and supervisor exit 0. All 161
 compiled project imports remain unchanged; prebuilt Core provenance is unknown.
-Nine owned ELF outputs retired, recovering 196,608 allocated bytes. Independent
-release retention is pending. No complement, wider counts, C signed ABI, native
+Nine owned ELF outputs retired, recovering 196,608 allocated bytes. [Verified 141-member release retention](../../../../../docs/research/results/signed-shifts-linux.json)
+preserves exact captured sources and saved checks. No complement, wider counts, C signed ABI, native
 theorem, performance, complete deployment or whole-agent gain follows.

@@ -46,11 +46,11 @@ separate;106expected statusesrunner/supervisor0,161imports unchanged. Verified
 and 56 value observations; two static refusals and admitted wrong-rounding fault
 separate. All 133 expected statuses match; runner/supervisor exit 0, 161 compiled
 imports unchanged. Nine own ELF outputs retired (196,608 allocated bytes).
-Guard released; independent raw retention is in progress. D168/C179 specs pass;
+Guard released; 141-member raw retention is verified at `48f37e062`. D168/C179 specs pass;
 Core ABI/source/lock unchanged. Next: signed leaves in copyable scalar records.
 
 #411 records are qualified and299-member retained;#410/#409/#408 separately
 qualified/retained. Follow owning guides, not superseded next steps.
-Local atlas8791 serves D163 (repo D168);8787 belongs to another project.
+Local atlas8791 serves D168;8787 belongs to another project.
 No owned Rust outputs; preserve shared active Core `.lake`. Private credentials
 and configuration stay under `.local/`, never published.

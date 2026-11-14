@@ -14,8 +14,8 @@ separate. All 133 expected command statuses match; runner/supervisor exit 0.
 All 161 compiled imports are unchanged; Core build provenance remains unknown.
 Nine own ELF outputs retired, recovering 196,608 allocated bytes. Guard released.
 Implementation `479132254`, receiver `63631638e`, freeze `d15d9f39c`.
-[Qualification](tests/numeric/signed/shifts/QUALIFICATION.json); verified raw
-retention is in progress. D168/C179 specs pass; Core ABI/source/lock unchanged.
+[Qualification](tests/numeric/signed/shifts/QUALIFICATION.json); [141-member raw retention](../docs/research/results/signed-shifts-linux.json)
+is verified. D168/C179 specs pass; Core ABI/source/lock unchanged.
 Next: signed scalar-leaf record composition, with independent cases before code.
 
 #416 qualified at5c16646d0:10originalCLI10/Ref20/ptr40/value40, two carrier and
@@ -87,7 +87,7 @@ application/deployment parity. Preserve SSH among all resource profiles.
 - D168/C179 paired specs reflect checked signed shifts; inspect current check receipts. Historical interface review lock
   `48ee9ea17` /807 paths remains; tool receipts are separate. Generate both HTML
   editions through `scripts/specs.py`, never by editing generated HTML.
-- Atlas currently serves D163 at **http://localhost:8791**. Port8787 belongs to another project:
+- Atlas currently serves D168 at **http://localhost:8791**. Port8787 belongs to another project:
   leave it alone. Reader/CSS/JS/artwork are unchanged; no new browser/full-WCAG claim.
 - No owned Rust outputs. Shared active `core/.lake` was2.0GiB before the targeted
   dependency refresh; preserve it. Retire owned inactive native executables only
