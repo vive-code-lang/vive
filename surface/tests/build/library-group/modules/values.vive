@@ -1,0 +1,6 @@
+module group_values;
+pub domain N=0..20;
+pub domain R=0..400;
+helper(n:N)->R {return R(n)*R(n);}
+pub squared(n:N)->R {return helper(n);}
+pub advanced(n:N)->N {return n+3;}

@@ -1,0 +1,364 @@
+{
+  "status": "frozen-before-production-and-target-execution",
+  "oracle": "Manual arithmetic, Bool complement, explicit Result branch literals and two literal readonly bytes. No target-derived answers.",
+  "plain": {
+    "entries": [
+      "increase",
+      "flip",
+      "choose",
+      "at"
+    ],
+    "calls": [
+      {
+        "entry": "increase",
+        "input": [
+          0
+        ],
+        "expected": {
+          "ok": true,
+          "words": [
+            3
+          ]
+        }
+      },
+      {
+        "entry": "increase",
+        "input": [
+          17
+        ],
+        "expected": {
+          "ok": true,
+          "words": [
+            20
+          ]
+        }
+      },
+      {
+        "entry": "increase",
+        "input": [
+          18
+        ],
+        "expected": {
+          "ok": false
+        },
+        "reason": "output21 exceeds N20"
+      },
+      {
+        "entry": "increase",
+        "input": [
+          21
+        ],
+        "expected": {
+          "ok": false
+        },
+        "reason": "input21 exceeds N20"
+      },
+      {
+        "entry": "flip",
+        "input": [
+          0
+        ],
+        "expected": {
+          "ok": true,
+          "words": [
+            1
+          ]
+        }
+      },
+      {
+        "entry": "flip",
+        "input": [
+          1
+        ],
+        "expected": {
+          "ok": true,
+          "words": [
+            0
+          ]
+        }
+      },
+      {
+        "entry": "flip",
+        "input": [
+          2
+        ],
+        "expected": {
+          "ok": false
+        },
+        "reason": "non-Bool runtime input"
+      },
+      {
+        "entry": "choose",
+        "input": [
+          0
+        ],
+        "expected": {
+          "ok": true,
+          "words": [
+            1,
+            0
+          ]
+        },
+        "reason": "ordinary Err0, distinct from trap"
+      },
+      {
+        "entry": "choose",
+        "input": [
+          1
+        ],
+        "expected": {
+          "ok": true,
+          "words": [
+            1,
+            2
+          ]
+        }
+      },
+      {
+        "entry": "choose",
+        "input": [
+          7
+        ],
+        "expected": {
+          "ok": true,
+          "words": [
+            0,
+            7
+          ]
+        }
+      },
+      {
+        "entry": "choose",
+        "input": [
+          21
+        ],
+        "expected": {
+          "ok": false
+        }
+      },
+      {
+        "entry": "at",
+        "bytes": [
+          7,
+          254
+        ],
+        "index": 0,
+        "expected": {
+          "ok": true,
+          "words": [
+            7
+          ]
+        }
+      },
+      {
+        "entry": "at",
+        "bytes": [
+          7,
+          254
+        ],
+        "index": 1,
+        "expected": {
+          "ok": true,
+          "words": [
+            254
+          ]
+        }
+      },
+      {
+        "entry": "at",
+        "bytes": [
+          7,
+          254
+        ],
+        "index": 2,
+        "expected": {
+          "ok": false
+        }
+      },
+      {
+        "entry": "at",
+        "bytes": [
+          7,
+          254
+        ],
+        "index": 21,
+        "expected": {
+          "ok": false
+        }
+      },
+      {
+        "entry": "at",
+        "bytes": [],
+        "index": 0,
+        "expected": {
+          "ok": false
+        },
+        "reason": "zero length; no invalid nonzero-length pointer"
+      }
+    ]
+  },
+  "modules": {
+    "entries": [
+      "square",
+      "advance"
+    ],
+    "calls": [
+      {
+        "entry": "square",
+        "input": [
+          0
+        ],
+        "expected": {
+          "ok": true,
+          "words": [
+            0
+          ]
+        }
+      },
+      {
+        "entry": "square",
+        "input": [
+          6
+        ],
+        "expected": {
+          "ok": true,
+          "words": [
+            36
+          ]
+        }
+      },
+      {
+        "entry": "square",
+        "input": [
+          21
+        ],
+        "expected": {
+          "ok": false
+        }
+      },
+      {
+        "entry": "advance",
+        "input": [
+          17
+        ],
+        "expected": {
+          "ok": true,
+          "words": [
+            20
+          ]
+        }
+      },
+      {
+        "entry": "advance",
+        "input": [
+          18
+        ],
+        "expected": {
+          "ok": false
+        }
+      },
+      {
+        "entry": "advance",
+        "input": [
+          21
+        ],
+        "expected": {
+          "ok": false
+        }
+      }
+    ]
+  },
+  "reuse": "Shapes and Core result transport intentionally reuse #403 and readonly export-group control structure. These 22 literal assertions are authored manually here; repeated route/optimization runs are not new histories.",
+  "controls": [
+    {
+      "id": "empty",
+      "input": "--entries with no values",
+      "expected": "argument refusal; no output"
+    },
+    {
+      "id": "too-many",
+      "input": "nine distinct selections",
+      "expected": "bounded selection refusal; no output"
+    },
+    {
+      "id": "duplicate",
+      "input": "increase increase",
+      "expected": "selection refusal before tools"
+    },
+    {
+      "id": "unknown",
+      "input": "increase missing",
+      "expected": "Source visibility/lookup refusal before publication"
+    },
+    {
+      "id": "private",
+      "input": "increase hidden",
+      "expected": "private entry refusal before publication"
+    },
+    {
+      "id": "module-private",
+      "input": "temporary root adds a public wrapper calling v.helper, the dependency-private function",
+      "expected": "Source visibility refusal"
+    },
+    {
+      "id": "invalid-name",
+      "input": "nonidentifier/path selection",
+      "expected": "selection refusal before tools"
+    },
+    {
+      "id": "casefold-collision",
+      "input": "two public functions named read and Read",
+      "expected": "refuse C header filename collision before tools"
+    },
+    {
+      "id": "entry-mix",
+      "input": "--entries increase flip --entry increase",
+      "expected": "argument conflict refusal before tools"
+    },
+    {
+      "id": "export-name-mix",
+      "input": "--entries increase flip --export-name vive_custom",
+      "expected": "argument conflict refusal before tools"
+    },
+    {
+      "id": "provider",
+      "input": "--entries with explicit --core-library",
+      "expected": "initial Source-only group refusal before tools"
+    },
+    {
+      "id": "non-group-command",
+      "input": "--entries with check/run/emit-core-export",
+      "expected": "argument applicability refusal"
+    },
+    {
+      "id": "unselected-unsupported",
+      "input": "otherwise valid selections in graph containing unused owner/host/mutable/provider declarations",
+      "expected": "whole-graph admission refusal; selections do not erase obligations"
+    },
+    {
+      "id": "destination",
+      "input": "existing file, empty/nonempty directory, symlink or dangling symlink",
+      "expected": "preserve all existing bytes/targets; no completed replacement"
+    },
+    {
+      "id": "compiler-failure",
+      "input": "controlled CC exits7",
+      "expected": "tool failure; no completed bundle"
+    },
+    {
+      "id": "source-stale",
+      "input": "root or imported helper changes during CC",
+      "expected": "stale refusal; no completed manifest"
+    },
+    {
+      "id": "wrong-entry",
+      "input": "temporary admitted module export mapping swaps square and advance C symbols; both signatures carry one word in and one word out",
+      "expected": "independent C consumer fails; baseline oracle unchanged"
+    },
+    {
+      "id": "single-entry-compatibility",
+      "input": "old --entry mode and old fixture pairs",
+      "expected": "old manifest/header/default symbol/behavior preserved"
+    }
+  ]
+}

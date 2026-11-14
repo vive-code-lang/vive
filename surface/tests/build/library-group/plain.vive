@@ -1,0 +1,14 @@
+module native_group;
+pub domain N=0..20;
+pub domain Byte=0..255;
+pub domain Error=0..2;
+
+pub increase(n:N)->N {return n+3;}
+pub flip(flag:Bool)->Bool {return !flag;}
+pub choose(n:N)->Result[N,Error] {
+  if n==0 {return Err(0);}
+  if n==1 {return Err(2);}
+  return Ok(n);
+}
+pub at(view input:Bytes,index:N)->Byte {return Byte(input[index]);}
+hidden(n:N)->N {return n;}

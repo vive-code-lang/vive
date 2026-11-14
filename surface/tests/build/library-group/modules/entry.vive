@@ -1,0 +1,4 @@
+module group_client;
+import values as v;
+pub square(n:v.N)->v.R {return v.squared(n);}
+pub advance(n:v.N)->v.N {return v.advanced(n);}
