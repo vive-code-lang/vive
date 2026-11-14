@@ -31,7 +31,7 @@ def fresh(plan):
         raise ExportGroupError('S_STALE','source or import target changed during export planning')
 
 
-def prepare(source,entries,*,calls='inline',bundle=False):
+def prepare(source,entries,*,calls='inline',bundle=False,library=None,allow_provider=False):
     if not 1<=len(entries)<=MAX_ENTRIES or any(not isinstance(e,str) or
             not re.fullmatch('[A-Za-z_][A-Za-z_0-9]*',e) for e in entries) or len(set(entries))!=len(entries):
         raise ExportGroupError('S_EXPORT_GROUP','select one to eight distinct public entry names')
@@ -39,15 +39,26 @@ def prepare(source,entries,*,calls='inline',bundle=False):
         raise ExportGroupError('S_EXPORT_GROUP','unknown export call strategy')
     if not isinstance(bundle,bool):
         raise ExportGroupError('S_EXPORT_GROUP','bundle selection must be boolean')
+    if type(allow_provider) is not bool or (allow_provider and library is None):
+        raise ExportGroupError('S_EXPORT_GROUP','provider admission requires an explicit checked library')
     logical=Path(source).absolute();graph=Graph(logical)
-    root=graph.read(graph.entry,Token('',1,1,graph.entry.name));checked=graph.check(root)
+    root=graph.read(graph.entry,Token('',1,1,graph.entry.name));checked=graph.check(root,library=library)
     unsupported_views=any(is_readonly_type(checked,kind.root().name) and not (
         checked.source_profile is SourceProfile.READONLY_BYTES and
         fn.modes.get(token.text)=='view' and
         (is_byte_type(checked,kind.root().name) or is_word_span_type(checked,kind.root().name)))
         for fn in checked.functions.values() for (token,_),kind in zip(fn.params,fn.parameter_types))
-    if (checked.library or checked.resources or checked.externals or hasattr(checked,'operation_profile') or unsupported_views):
+    if (checked.resources or hasattr(checked,'operation_profile') or unsupported_views or
+            ((checked.library or checked.externals) and not allow_provider)):
         raise ExportGroupError('S_EXPORT_GROUP','export groups require closed copyable values or normal readonly Bytes/Words inputs')
+    if allow_provider:
+        from surface.compiler.core_calls import WordCall, OutcomeCall
+        # Exact classes matter: owning call plans subclass WordCall.
+        if (checked.host_schemas or checked.variant_providers or any(
+                type(plan) not in (WordCall,OutcomeCall) or
+                any(kind not in ('bytes','span') for _,kind in getattr(plan,'readonly_types',()))
+                for plan in checked.externals.values())):
+            raise ExportGroupError('S_EXPORT_GROUP','provider exports require ordinary words or retained readonly bytes/spans')
     # Validate every selection before emitting a prefix. Use the normal host
     # entry gate, including public visibility and closed callable values.
     for entry in entries:checked.host_entry(entry)
@@ -66,7 +77,7 @@ def prepare(source,entries,*,calls='inline',bundle=False):
     if bundle:
         manifest['core_module']='exports.vive'
         files['exports.vive']=''.join('import '+p['core']+'\n' for p in products)
-    plan=dict(logical=logical,graph=graph,files=files,manifest=manifest)
+    plan=dict(logical=logical,graph=graph,files=files,manifest=manifest,bindings=dict(checked.externals))
     fresh(plan)
     return plan
 

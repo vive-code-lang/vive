@@ -12,9 +12,11 @@ from surface.compiler.native_driver import command, tool, CORE
 from surface.tools import export_groups
 
 
-def publish(plan, output, files, manifest):
+def publish(plan, output, files, manifest, *, freshness=None):
     """Create a new bundle; a no-replace manifest link marks completion."""
     export_groups.fresh(plan)
+    if freshness:
+        freshness()
     output.mkdir()
     owned = []
     try:
@@ -31,6 +33,8 @@ def publish(plan, output, files, manifest):
             json.dump(manifest, destination, indent=2)
             destination.write('\n')
         export_groups.fresh(plan)
+        if freshness:
+            freshness()
         os.link(pending, output / 'manifest.json')
         owned.append(output / 'manifest.json')
         pending.unlink()
@@ -44,6 +48,52 @@ def publish(plan, output, files, manifest):
         raise
 
 
+def prepare_provider(args, stage):
+    """Bind original inputs, then check and emit only an immutable staged tree."""
+    from surface.compiler.core_calls import CoreLibrary
+    from surface.tools.provider_stage import stage_provider
+    from surface.tools.edit import EditError
+    engine = args.core_query or 'interpreted'
+    provider = stage_provider(args.core_library, stage / 'provider', lake=args.lake, engine=engine)
+    original_library = CoreLibrary.for_source(provider.original.requested,
+                                              provider.original.interface, stage)
+    original = export_groups.prepare(args.source, [args.entry or 'main'], calls=args.calls,
+                                      library=original_library, allow_provider=True)
+    source_root = stage / 'source'
+    source_root.mkdir()
+    sources = original['graph'].source_files()
+    for name, text in sources.items():
+        relative = Path(name)
+        if relative.is_absolute() or '..' in relative.parts:
+            raise ValueError('provider build Source snapshot must use relative import filenames')
+        target = source_root / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(text)
+    entry = source_root / original['graph'].entry.relative_to(original['graph'].root)
+    staged_library = CoreLibrary.for_source(provider.staged.entry, provider.staged.interface, stage)
+    staged = export_groups.prepare(entry, [args.entry or 'main'], calls=args.calls,
+                                    library=staged_library, allow_provider=True)
+    if (original['bindings'] != staged['bindings'] or
+            [item['api'] for item in original['manifest']['entries']] !=
+            [item['api'] for item in staged['manifest']['entries']]):
+        raise ValueError('provider relocation changed admitted call plans or public Source contracts')
+
+    def fresh():
+        export_groups.fresh(original)
+        export_groups.fresh(staged)
+        try:
+            provider.original.require_current(lake=args.lake, mode='sources', engine=engine)
+            provider.staged.require_current(lake=args.lake, mode='sources', engine=engine)
+        except EditError as error:
+            raise export_groups.ExportGroupError('S_STALE', 'Core provider snapshot changed during build') from error
+
+    fresh()
+    provenance = dict(provider_revision=provider.original.revision,
+        provider_files=len(provider.mapping), source_files=len(sources),
+        inputs='Frozen Source and Core closures; staged authority and exact admitted call plans rechecked')
+    return original, staged, provenance, fresh
+
+
 def build(args):
     if not args.output:
         raise ValueError('build-lib requires --output DIR')
@@ -51,23 +101,28 @@ def build(args):
         raise ValueError('build-lib currently supports native Linux shared libraries')
     if json.loads(args.inputs) != []:
         raise ValueError('build-lib takes runtime inputs; omit --inputs')
-    if args.core_library or args.source_map:
-        raise ValueError('build-lib requires closed Source exports without --core-library or --map')
+    if args.source_map:
+        raise ValueError('build-lib does not accept --map')
     symbol = args.export_name or 'vive_entry'
     if not re.fullmatch(r'vive_[A-Za-z_0-9]*', symbol):
         raise ValueError("build-lib export name must be an ASCII C identifier starting with 'vive_'")
     output = args.output.absolute()
     if output.exists() or output.is_symlink():
         raise FileExistsError('build-lib never replaces an existing destination')
-    plan = export_groups.prepare(args.source, [args.entry or 'main'], calls=args.calls)
-    product, = plan['manifest']['entries']
+    plan = None if args.core_library else export_groups.prepare(
+        args.source, [args.entry or 'main'], calls=args.calls)
     cc = os.environ.get('CC') or shutil.which('cc') or shutil.which('clang')
     if not cc:
         raise RuntimeError('C compiler unavailable')
     with tempfile.TemporaryDirectory(prefix='vive-native-library-') as directory:
         stage = Path(directory)
+        provenance, freshness = None, None
+        emitted = plan
+        if args.core_library:
+            plan, emitted, provenance, freshness = prepare_provider(args, stage)
+        product, = emitted['manifest']['entries']
         core = stage / 'program.vive'
-        core.write_text(plan['files'][product['core']])
+        core.write_text(emitted['files'][product['core']])
         command([tool('vive'), 'check', core])
         exports = stage / 'exports'
         command([tool('nativeC'), 'export-many', core, exports,
@@ -95,7 +150,9 @@ def build(args):
                              sha256=hashlib.sha256(path.read_bytes()).hexdigest())
                    for name, path in files.items()},
             transport='Use the generated header; result payloads are meaningful only when result.ok is true')
-        publish(plan, output, files, manifest)
+        if provenance:
+            manifest['provider'] = provenance
+        publish(plan, output, files, manifest, freshness=freshness)
     print(json.dumps(dict(status='built', format=manifest['format'],
         output=str(output), symbol=symbol, bytes=manifest['files']['libvive.so']['bytes'])))
     return 0
