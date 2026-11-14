@@ -196,6 +196,17 @@ def edges (ins : Instr) (keep : α) (transfer : Op → Bool → α) : List (Nat 
 
 def successors (ins : Instr) := (ins.edges () fun _ _ => ()).map Prod.fst
 
+private def targets : Instr → List Nat
+  | .jump dst => [dst]
+  | .step op yes no => if op.canTakeFailure then [yes,no] else [yes]
+  | _ => []
+
+@[csimp] private theorem successors_eq_targets : successors = targets := by
+  funext ins
+  cases ins with
+  | step op yes no => cases h : op.canTakeFailure <;> simp [successors, edges, targets, h]
+  | _ => rfl
+
 end Instr
 
 namespace ScalarInstr

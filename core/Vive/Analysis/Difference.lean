@@ -6,7 +6,11 @@ namespace Vive.Analysis.Difference
 /-- Scalar words and descriptor extents have separate identities. -/
 inductive Value where
   | zero | word (slot : Nat) | version (home stamp : Nat) | result (home : Nat) | extent (slot : Nat)
-  deriving DecidableEq, Hashable, Inhabited, Repr
+  deriving BEq, DecidableEq, Hashable, Inhabited, Repr
+
+instance : LawfulBEq Value where
+  eq_of_beq := by intro a b h; cases a <;> cases b <;> simp_all! [BEq.beq, instBEqValue]
+  rfl := by intro a; cases a <;> simp! [BEq.beq, instBEqValue]
 
 def Value.untouched (writes : Option (List Value)) (v : Value) :=
   v == .zero || writes.any (!·.contains v)
@@ -15,7 +19,17 @@ structure Gap where
   low : Value
   high : Value
   width : Nat
-  deriving DecidableEq, Inhabited, Repr
+  deriving BEq, DecidableEq, Inhabited, Repr
+
+instance : LawfulBEq Gap where
+  eq_of_beq := by
+    rintro ⟨l,h,w⟩ ⟨l',h',w'⟩ same
+    change (l == l' && (h == h' && w == w')) = true at same
+    simpa [and_assoc] using same
+  rfl := by
+    rintro ⟨l,h,w⟩
+    change (l == l && (h == h && w == w)) = true
+    simp
 
 /-- result + low ≤ high. A checked subtraction establishes this only when
     its operands are ordered. A later lower bound on result strengthens the gap. -/
@@ -23,12 +37,32 @@ structure Difference where
   result : Value
   low : Value
   high : Value
-  deriving DecidableEq, Inhabited, Repr
+  deriving BEq, DecidableEq, Inhabited, Repr
+
+instance : LawfulBEq Difference where
+  eq_of_beq := by
+    rintro ⟨r,l,h⟩ ⟨r',l',h'⟩ same
+    change (r == r' && (l == l' && h == h')) = true at same
+    simpa [and_assoc] using same
+  rfl := by
+    rintro ⟨r,l,h⟩
+    change (r == r && (l == l && h == h)) = true
+    simp
 
 structure Facts where
   gaps : List Gap := []
   definitions : List Difference := []
-  deriving DecidableEq, Inhabited
+  deriving BEq, DecidableEq, Inhabited
+
+instance : LawfulBEq Facts where
+  eq_of_beq := by
+    rintro ⟨g,d⟩ ⟨g',d'⟩ same
+    change (g == g' && d == d') = true at same
+    simpa [and_assoc] using same
+  rfl := by
+    rintro ⟨g,d⟩
+    change (g == g && d == d) = true
+    simp
 
 def Facts.explicit (f : Facts) (a b : Value) :=
   (f.gaps.find? fun e => e.low == a && e.high == b).map Gap.width

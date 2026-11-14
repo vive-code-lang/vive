@@ -109,7 +109,7 @@ def _root_.Vive.Core.EffectPlan.backings (effects : EffectPlan) (p : CheckedProc
     for (dst,exit) in SSA.successors ins do
       let mut out := incoming
       if let .step op .. := ins then
-        let changed := effects.onEdge p pc exit
+        let changed := effects.onOp slots op exit
         if changed.external then out := Array.replicate selected.size none
         else
           let invalid := match op with

@@ -11,13 +11,24 @@ private def factAt (a : Array (Option α)) (i : Nat) : Option α := (a[i]?).join
 def containsFact [BEq α] (join : α → α → α) (stored : Option α) (incoming : α) : Bool :=
   stored.any fun f => f == incoming || join f incoming == f
 
+/-- Visit an index range without allocating a list of labels. -/
+@[specialize] private def allIndices (p : Nat → Bool) : Nat → Bool
+  | 0 => true
+  | n+1 => p n && allIndices p n
+
+private theorem allIndices_eq (p : Nat → Bool) (n : Nat) :
+    allIndices p n = (List.range n).all p := by
+  induction n with
+  | zero => rfl
+  | succ n ih => simp [allIndices, List.range_succ, ih, Bool.and_comm]
+
 /-- Check a forward solution independently of the visitation order. A reachable
     label must account for *every* incoming edge, including loop backedges. -/
 def closed [BEq α] (entry : α) (join : α → α → α)
     (transfer : Nat → α → List (Nat × α)) (a : Array (Option α)) : Bool :=
   containsFact join (factAt a 0) entry &&
-    (List.range a.size).all fun pc => (factAt a pc).all fun f =>
-      (transfer pc f).all fun (dst, out) => containsFact join (factAt a dst) out
+    allIndices (fun pc => (factAt a pc).all fun f =>
+      (transfer pc f).all fun (dst, out) => containsFact join (factAt a dst) out) a.size
 
 /-- Visit earlier checked PCs first when joins and loop headers follow their
     incoming definitions in source order. The closure check is order-independent. -/
@@ -42,14 +53,15 @@ opaque iterate [BEq α] (size : Nat) (entry : α) (merge : Nat → Nat → α �
       -- A conservative transfer can enumerate an impossible outcome whose
       -- target was never required to exist by the checker.
       if dst ≥ size then return (visit+1,none)
-      let old := facts[dst]!
-      if old == some out then continue
-      let merged := old.elim out (merge pc dst · out)
-      if old != some merged then
-        facts := facts.set! dst (some merged)
-        unless queued[dst]! do
-          pending := enqueue dst pending
-          queued := queued.set! dst true
+      let mut next := out
+      if let some old := facts[dst]! then
+        if old == out then continue
+        next := merge pc dst old out
+        if old == next then continue
+      facts := facts.set! dst (some next)
+      unless queued[dst]! do
+        pending := enqueue dst pending
+        queued := queued.set! dst true
   return (32*size+1,none)
 
 /-- Unreached labels have no facts. Exhaustion abandons the entire analysis;
@@ -103,7 +115,7 @@ theorem closed_facts_at_visit [BEq α] [LawfulBEq α] {meaning : Nat → α → 
       by_cases h : pc < a.size
       · exact h
       · simp [factAt, getElem?_neg a pc h] at atPC
-    have block := List.all_eq_true.mp valid.2 pc (List.mem_range.mpr bounded)
+    have block := List.all_eq_true.mp ((allIndices_eq ..) ▸ valid.2) pc (List.mem_range.mpr bounded)
     rw [atPC] at block
     exact obtainFact (List.all_eq_true.mp block _ outgoing) fit'
 
