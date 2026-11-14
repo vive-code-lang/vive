@@ -2312,5 +2312,15 @@
       "inventory": "docs/artifacts/inventories/signed-shifts-linux.json",
       "restore_format": "evidence-cache-v1"
     }
+  ],
+  "signed-records-linux": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "signed-records-linux-20261114.tar.gz",
+      "bytes": 1436682,
+      "directory": ".research-cache/evidence/pattern-in-scope/signed-records-linux-20261114",
+      "inventory": "docs/artifacts/inventories/signed-records-linux.json",
+      "restore_format": "evidence-cache-v1"
+    }
   ]
 }

@@ -1,0 +1,193 @@
+{
+  "schema": "signed-records-linux-retained/1",
+  "issue": 418,
+  "scope": "Bounded signed/unsigned/Bool scalar leaves in copyable plain records over existing Core word-leaf transport.",
+  "artifact_conventions": "docs/artifacts/README.md",
+  "producing_revision": "f8602f72f5445ee3200725fe958c06fe87ce6ce3",
+  "receiver_invocation_template": "python3 surface/tests/numeric/signed/records/check.py OUTPUT --revision f8602f72f5445ee3200725fe958c06fe87ce6ce3 --lake ABSOLUTE_PINNED_LAKE --cc cc",
+  "conditions": "Original report retains actual per-command argv/cwd/tool hashes and output. Invocation is a template, not a separately saved outer command receipt.",
+  "implementation": "ddb831b7a",
+  "receiver": "992aae893",
+  "fixture_pins": {
+    "original12": "beab91a89",
+    "boundaries": "4be2a7859",
+    "chronology": "Original12 histories/Source/contract frozen before admission. Four boundaries independently written during production before target refusal execution, not a preproduction boundary freeze.",
+    "frozen_fixture_comparisons": 8
+  },
+  "source_packaging": {
+    "classification": "Lossless original captures; no new target capture or qualification.",
+    "archive": "raw-sources.tar.gz",
+    "original_captured_sources": 274,
+    "source_bytes": 2051117,
+    "nested_bytes": 554932,
+    "nested_sha256": "74d03df45e0a7c491baa19ab718ac7947b370d0736d6999fc6c437cc5601363f",
+    "saved_Git_blob_comparisons": 274,
+    "interpretation": "Original record APIs, recursive declaration-order paths, emitted Core, generated C/value headers, authored pointer contracts, callers, host Source/provider inputs and full report hash/stat identities retained. Supplemental exact-Git test/mock sources are identified separately. No .olean/cache/private or ELF payload; restored files do not reproduce original inode/device/time."
+  },
+  "runtime_receipts": {
+    "status": "passed",
+    "runner_exit_sidecar": 0,
+    "supervisor_exit_sidecar": 0,
+    "commands": 107,
+    "command_exits": {
+      "0": 102,
+      "2": 4,
+      "1": 1
+    },
+    "expected_nonzero": "Four Source refusal2 statuses and one unchanged-oracle nested field-route assertion1; no overall runner failure."
+  },
+  "cohorts": {
+    "original": {
+      "histories": 12,
+      "physical_Reference": 24,
+      "pointer_native": 48,
+      "generated_value_native": 48
+    },
+    "static_controls": 4,
+    "admitted_nested_field_route_control": 1,
+    "historical412_Source_only_adoption": 1,
+    "meaning": "12 independent signed record histories; route/optimization repeats reuse frozen physical words. One nested field-route mutation and four static controls are separate; the resource actor adopts its actual earlier S_LIBRARY diagnosis without exercising the signed-resource fence. No record CLI JSON grant or historical native replays."
+  },
+  "logical_and_physical_layout": {
+    "public_APIs": 8,
+    "record_schemas": [
+      "Mixed(value,counter,ready)",
+      "Bundle(tail,head)",
+      "Neg(value,ready)",
+      "Raw(unsigned,signed)"
+    ],
+    "order": "Frozen parameter order then recursive declaration-field order; selected record closure, factored offsets/widths, physical input/output formals and signed/unsigned/Bool domain endpoints checked before binding generated fields.",
+    "input_widths": [
+      2,
+      3,
+      4,
+      6
+    ],
+    "result_widths": [
+      1,
+      2,
+      3,
+      6
+    ],
+    "leaf_meaning": "Source leaf domains retain signed/unsigned/Bool interpretation despite all physical leaves using uint64. Same word bits do not erase nominal domain meaning.",
+    "preserved_behaviors": "Snapshot survives whole-record replacement; constructor/private helper/result/input guards, Bool input refusal, nested repeated-record routing and required nominal intermediate before cancellation retain exact literal oracles.",
+    "bare_pointer": "Authored reviewed test-only uint64 prototypes; failed calls preserve complete per-width sentinel sequences.",
+    "value": "Actual generated uint64 value-root headers and output field mapping; failed calls retain all-zero payload by width.",
+    "products": 4,
+    "consumer_receipts": 8,
+    "raw_consumer_exit_correspondence": true,
+    "limits": "No standalone record JSON, application C record/struct-padding layout or first-guard ordering claim."
+  },
+  "nested_route_mutation": {
+    "Source_and_Core_admitted": true,
+    "unchanged_API": true,
+    "unchanged_original_oracle": true,
+    "native_assertion_exit": 1,
+    "Reference_and_native_wrong_words": [
+      18446744073709551611,
+      100,
+      1,
+      4,
+      200,
+      0
+    ],
+    "unchanged_expected_words": [
+      4,
+      200,
+      0,
+      18446744073709551611,
+      100,
+      1
+    ],
+    "meaning": "One separate admitted nested-field route fault is caught by unchanged oracle; actual Reference returns same wrong ordering. Excluded from original observations."
+  },
+  "boundaries_preserved": {
+    "packet_chronology": "Four boundary forecasts were written during production before target refusal executions, not a preproduction boundary freeze.",
+    "sum": "S_UNSUPPORTED2, exact original forecast.",
+    "resource": {
+      "original_forecast": "S_UNSUPPORTED",
+      "actual": "S_LIBRARY",
+      "exit": 2,
+      "signed_resource_fence_exercised": false,
+      "meaning": "Ordinary resource-without-Core-provider requirement refuses earlier; explicit ADOPTION preserves original packet, without signed-resource fence evidence."
+    },
+    "host": "Actual frozen Row/Neighbor Source recipe plus actual provider refusesS_UNSUPPORTED2 under normal CLI declaration-dependency refresh.",
+    "nominal": "Equal flattened leaves do not equate distinct record nominals; exactS_TYPE2.",
+    "prior412": "Explicit Source-only promotion of unused signed-declaration/record mix; original daa8bcbf7 packet unchanged, no new numeric/native history.",
+    "open": "Outcomes/resources/hosts/views/providers/count iteration and standalone record JSON remain outside this signed-record gate."
+  },
+  "development_receipts": {
+    "baseline": "Actual old signed-record S_UNSUPPORTED diagnostic JSON retained; no separate baseline process receipt invented.",
+    "first_Source": {
+      "methods": 31,
+      "exit_sidecar": 1,
+      "failures": 1,
+      "errors": 1,
+      "causes": [
+        "Incorrect private helper key signed_records.step assumption",
+        "ForecastS_UNSUPPORTED versus actual earlierS_LIBRARY diagnostic assumption"
+      ],
+      "runtime_histories_executed": 0
+    },
+    "corrected_Source_methods_per_normal_optimized": 31,
+    "record_methods": 59,
+    "development_Core_checks": 16,
+    "full_component": {
+      "methods": 1986,
+      "elapsed_seconds": 335.436,
+      "exit_sidecar": 0,
+      "printed_TimeoutExpired": "Intentional test_pattern_providers.test_fake_startup_failure mock; not a real180-second timeout."
+    },
+    "spec_write_check_exit_sidecars": 0,
+    "original_numeric_oracles_rewritten": false
+  },
+  "declaration_boundary": {
+    "prequalification_targeted_refresh": "Saved Vive.Core.Declarations refresh log/exit0, distinct from prebuilt executable build provenance.",
+    "ordinary_interface": "Saved development provider-interface.json contains actual read_value/read_ready procedures and Row/Neighbor public declarations; no fresh query or invented process sidecar.",
+    "runtime_roots": [
+      "Vive.Core.Run",
+      "Vive.Compiler.Load",
+      "Vive.Core.Declarations"
+    ],
+    "runtime_host_negative": "Uses normal CLI mandatory declaration-dependency refresh; receiver does not perform separate builds.",
+    "authority": "Saved prequalification targeted Vive.Core.Declarations refresh0, then ordinary provider-interface query JSON. Runtime165-module source-header closure includes Declarations and has unchanged compiled-import metadata. Prebuilt executable build provenance remains unknown; no full matching Core build or source/artifact/SDK consistency attestation."
+  },
+  "Lean_import_guard": {
+    "project_modules": 165,
+    "before_after_hash_stat_identities_equal": true,
+    "SDK_version": "Lean (version 4.19.0, x86_64-unknown-linux-gnu, commit 6caaee842e94, Release)",
+    "compiled_import_bytes_bundled": 0,
+    "limits": "Actual project source-header closure, not source/artifact consistency attestation. SDK separately version/tool-hash bounded; no automatic builds or cache bundling."
+  },
+  "Core_executable_build_provenance": "UNKNOWN: exact prebuilt executable hashes; no matching/fresh Core build attestation",
+  "cleanup": {
+    "retired_ELF": 9,
+    "logical_bytes": 196552,
+    "allocated_bytes": 212992,
+    "retention_agent_recovered_bytes": 0,
+    "owned_Rust_outputs": 0,
+    "retained": "Original raw outputs and shared active Core/tool cache untouched after verified restore/inspection."
+  },
+  "limits": "Existing uint64 transport only, with interpretation determined by Source domain. Pointer prototypes are authored tests; value carriers include actual generated headers. Leaf domains retain separate signed/unsigned/Bool meaning. No standalone record JSON, application C record/padding layout, first-guard ordering, native theorem, timing, size or whole-agent claim. Actual host negative uses the normal CLI mandatory declaration-dependency refresh; receiver performs no separate builds.",
+  "retention": {
+    "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05",
+    "files": 130,
+    "bytes": 1436682,
+    "compressed_bytes": 711105,
+    "sha256": "c66d119b458f3c14f294ff8b742854a10b92b8890203679179bf2b3a57455232",
+    "asset": "signed-records-linux-20261114.tar.gz",
+    "tag": "evidence-2026-11-05",
+    "group": "signed-records-linux",
+    "restore_directory": ".research-cache/evidence/pattern-in-scope/signed-records-linux-20261114",
+    "repository_private_verified": true,
+    "upload_exit": 0,
+    "download_exit": 0,
+    "exact_download_inventory_verification_exit": 0,
+    "isolated_standard_restore_exit": 0,
+    "exact_restored_inventory_exit": 0,
+    "optimized_saved_reader_exit": 0,
+    "target_runtime_reruns": 0,
+    "retention_builds": 0,
+    "original_raw_captures_retained": true
+  }
+}
