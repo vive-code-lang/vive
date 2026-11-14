@@ -1,0 +1,18 @@
+# Signed numeric bitwise operations
+
+Signed &,|,^ use mathematical sign extension within the admitted carrier and
+existing Core word operations. Preserve nominal result guards and eager numeric
+operands: -1 OR a fallible expression still evaluates that expression. Literal-1
+is a valid mask; U64_MAX does not become signed-1. No~or signedshift permission.
+
+[Contract](CONTRACT.md), [ten independent histories](CASES.json),
+[two carrier refusals](NEGATIVES.json) and [receiver](check.py). Freezeb6e5fade5
+precedes admission9729ae1b2; lowering and constant operations are unchanged.
+
+[Qualification](QUALIFICATION.json) passes at5c16646d0:10 CLI,20 Reference,
+40 pointer and40 actual-header value observations, both emitters/O0/O2. Two
+Source carrier refusals and the admitted AND-to-OR fault remain separate; exact
+API/oracle unchanged.106 expected statuses,runner/supervisor0. Eager RHS and
+nominal trap controls pass. All161 compiled imports unchanged; prebuilt Core
+provenance unknown.9 own ELF retired180,224 allocated bytes. Raw retention pending;
+no native theorem, complete deployment/performance or whole-agent gain follows.

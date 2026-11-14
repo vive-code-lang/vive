@@ -1,0 +1,31 @@
+{
+  "revision": "5c16646d04f3abf1c550e34cf8999e5fdc36fdf6",
+  "original_histories": 10,
+  "mathematical_cli": 10,
+  "reference_observations": 20,
+  "pointer_native": 40,
+  "value_native": 40,
+  "separate_source_refusals": 2,
+  "retired_logical_bytes": 162376,
+  "retired_allocated_bytes": 180224,
+  "limits": "Existing uint64 transport only, with interpretation determined by Source domain. Pointer prototypes are authored tests; value carriers include actual generated headers. Eager numeric bitwise work and signed nominal guards remain observable. No temporal-order/call-count claim, complement/shifts, C signed ABI, packaging requalification, native theorem, timing, size or whole-agent claim.",
+  "schema": "vive-signed-bits-qualification/1",
+  "issue": 416,
+  "status": "passed",
+  "implementation": "9729ae1b2",
+  "receiver": "865f1e8ce",
+  "freeze": "b6e5fade5",
+  "runner_exit": 0,
+  "supervisor_exit": 0,
+  "commands": 106,
+  "command_exits": {
+    "0": 101,
+    "2": 2,
+    "1": 3
+  },
+  "retired_ELF": 9,
+  "unchanged_project_imports": 161,
+  "Core_build_provenance": "UNKNOWN: exact prebuilt executable hashes; no matching/fresh Core build attestation",
+  "retention": "pending independent verified release",
+  "admitted_wrong_AND": 1
+}

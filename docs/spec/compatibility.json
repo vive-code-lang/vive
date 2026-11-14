@@ -6145,7 +6145,7 @@
       "cases": "surface/tests/numeric/signed/bits/CASES.json",
       "refusals": "surface/tests/numeric/signed/bits/NEGATIVES.json",
       "freeze": "b6e5fade5",
-      "status": "47focusednormal/-O,14Core checks,10CLI development observations pass; nativegatepending",
+      "status": "Full5c16646d0 gate passes runner/supervisor0:10originalCLI10/Reference20/pointer40/value40,2carrierrefusals+ANDtoORfault separate;106expected statuses,161imports unchanged.",
       "scope": "Pure signed &,|,^ infinite-sign-extension semantics overadmittedwordcarrier; existinglowering/constantops unchanged; nominal/eagerguards retained.",
       "companion_review": "Existing Corewordops/uint64ABI/source/reviewlock/trust unchanged",
       "limits": "No~signedshift/compoundprofile/default/performance/native theorem or token claim"

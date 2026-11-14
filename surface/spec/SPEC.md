@@ -436,7 +436,10 @@ The [contract](../tests/numeric/signed/bits/CONTRACT.md) bounds finite/infinite
 bitwise equivalence to the admitted signed carrier, not wider operands. Existing
 lowering and mathematical constant operations are reused unchanged.47 focused
 methods normal/-O,14 Core checks and10 CLI development observations pass; full
-fixed-revision Reference/native qualification remains pending.
+fixed-revision qualification passes at `5c16646d0`:10 CLI/20 Reference/40 pointer
+/40 value observations, two carrier refusals and unchanged-API AND-to-OR fault
+separate.106 expected statuses,runner/supervisor0,161 compiled imports unchanged.
+Prebuilt Core provenance unknown; [receipt](../tests/numeric/signed/bits/QUALIFICATION.json).
 
 <a id="s-tool-001"></a>
 **S-TOOL-001 - Exact integer data in public Surface tool JSON.** Encode JSON

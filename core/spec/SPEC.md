@@ -352,8 +352,10 @@ interpretation and nominal guards for the pure signed graph. No Core source,
 ABI, review lock or trust changes. Operand work/refusals remain observable even
 when the final bit mask is an identity. The
 [ten-case packet](../../surface/tests/numeric/signed/bits/CONTRACT.md) precedes
-admission; Source/Core/CLI development checks pass, full native qualification
-pending. No wider operand, unary complement, shift or compound-profile grant.
+admission; fixed `5c16646d0` gate passes10 CLI/20 Reference/40 pointer/40 value
+observations with carrier/fault controls separate. Both runner/supervisor exit0;
+161 imports unchanged,prebuilt Core provenance unknown. No wider operand, unary
+complement, shift or compound-profile grant.
 
 Surface S-NUMERIC-004 uses existing shl/shr after checking count<64, with
 independently typed count operands. Left shifts additionally check actual data

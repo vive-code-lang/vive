@@ -7,7 +7,9 @@ explicit admission fence. Existing word lowering, signed nominal guards and
 mathematical constant bitops stay. Both operands remain eager even for -1 OR;
 U64_MAX contextual literals still refuse, -1 masks remainvalid. Ten independent
 histories/two carrier refusals b6e5fade5 precede admission.47 focused normal/-O,
-14 Core checks and10 CLI development observations pass; full nativegatepending.
+14 Core checks and10 CLI development observations pass. Fixed5c16646d0 gate
+passes10 CLI/20 Reference/40 pointer/40 value observations; carrier/fault controls
+separate,106expected statusesrunner/supervisor0,161imports unchanged.
 Both specs review existing Core wordops/ABI, no source-lock/default/trust change.
 No unary~,signedshift,compound-profile,native theorem,performance or token claim.
 
