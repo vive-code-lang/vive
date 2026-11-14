@@ -1,0 +1,217 @@
+{
+  "schema": "call-planning-linux-retained/1",
+  "issue": 414,
+  "scope": "Opt-in auto call expansion for the bounded pure scalar graph; default/explicit inline/shared behavior unchanged.",
+  "artifact_conventions": "docs/artifacts/README.md",
+  "producing_revision": "3255c124640ebb14a3171997c97e596fef53ca2e",
+  "first_revision": "4e67af37f8632c9bb6ca9d6501b3ed4a92552538",
+  "receiver_invocation_template": "python3 surface/tests/build/call-planning/check.py OUTPUT --revision REVISION --lake ABSOLUTE_PINNED_LAKE --cc cc",
+  "conditions": "Both original reports retain actual per-command argv/cwd/tool hashes and output. Invocation is a template, not a separately saved outer command receipt.",
+  "implementation": "43b2ed345",
+  "receiver": "fce4fb74a",
+  "receiver_path_fix": "3255c1246",
+  "fixture_pins": {
+    "original_six_histories_and_exclusions": "e9914b08b",
+    "per_attempt_frozen_comparisons": 6,
+    "total_frozen_comparisons": 12
+  },
+  "source_packaging": {
+    "classification": "Both original source capture trees retained losslessly; no new target capture or qualification.",
+    "archive": "raw-sources.tar.gz",
+    "total_original_captured_sources": 532,
+    "per_attempt_sources": 266,
+    "source_bytes": 4039711,
+    "nested_bytes": 1092270,
+    "nested_sha256": "f42899fe09c8320f6122101ff22c28178e57900ded9991b7e97b20fec7096c34",
+    "saved_Git_blob_comparisons": 532,
+    "interpretation": "Original APIs, emitted Core/maps, generated value headers, callers, manifests and full report hash/stat identities retained. Inner CC argv references temporary generated C paths; those publisher scratch C files were not separately captured. No .olean/cache/private or ELF payload; restored files do not reproduce original inode/device/time."
+  },
+  "runtime_receipts": {
+    "first": {
+      "status": "failed",
+      "revision": "4e67af37f8632c9bb6ca9d6501b3ed4a92552538",
+      "runner_exit_sidecar": 1,
+      "supervisor_exit_sidecar": 1,
+      "commands": 78,
+      "command_exits": {
+        "0": 73,
+        "2": 5
+      },
+      "completed_Reference": 12,
+      "completed_grouped_native": 24,
+      "single_deep8_reused": 1,
+      "inner_CC_exit0_receipts": 5,
+      "error": "ValueError('wrong-actuals-bundle-build exited 2: {\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_SYNTAX\", \"message\": \"unexpected character or unsupported literal\", \"line\": 1, \"column\": 1, \"source\": \"wrong-actuals.vive\"}}\\n')",
+      "classification": "Partial failed attempt; same original six histories, not a full pass."
+    },
+    "retry": {
+      "status": "passed",
+      "revision": "3255c124640ebb14a3171997c97e596fef53ca2e",
+      "runner_exit_sidecar": 0,
+      "supervisor_exit_sidecar": 0,
+      "commands": 82,
+      "command_exits": {
+        "0": 77,
+        "2": 4,
+        "1": 1
+      },
+      "expected_nonzero": "Four default/inline S_LIMIT2 refusals; one unchanged-oracle mutation assertion1.",
+      "inner_CC_exit0_receipts": 6
+    }
+  },
+  "first_failure": {
+    "cause": "First receiver overwrote mutant Source wrong-actuals.vive with emitted Core at the same path. Earlier12Reference/24group-native/single reuse completed; later build-lib rejected Core text as Source S_SYNTAX2. Original runner/supervisor1 retained; retry fixes receiver path only, compiler unchanged.",
+    "saved_command_identity": "First wrong-actuals-emit input Source and --output Core name the same path; following build-lib rejects overwritten Core text as Source S_SYNTAX2.",
+    "correction": "Retry uses wrong-actuals-source.vive separately from wrong-actuals.vive.",
+    "captured_source_change_only": "surface/tests/build/call-planning/check.py",
+    "compiler_capture_bytes_unchanged": true,
+    "tool_hashes_unchanged": true,
+    "original_failure_relabelled": false
+  },
+  "cohorts": {
+    "original_histories": 6,
+    "Reference_per_attempt": 12,
+    "grouped_native_per_attempt": 24,
+    "single_deep8_reuse_per_attempt": 1,
+    "default_inline_refusals": 4,
+    "admitted_wrong_actuals_control": 1,
+    "meaning": "Six independent histories reused under auto/shared and O2/Os. Single deep8 and wrong-argument control reuse unchanged original oracles. Retry/optimization routes do not add new histories; partial observations do not convert the failed first attempt into a qualification pass."
+  },
+  "selection": {
+    "auto_repeat": {
+      "selected": "inline",
+      "reason": "within-budget",
+      "expansions_capped": 4
+    },
+    "auto_deep6": {
+      "selected": "shared",
+      "reason": "inline-limit",
+      "expansions_capped": 128
+    },
+    "auto_deep8": {
+      "selected": "shared",
+      "reason": "expansion-limit",
+      "expansions_capped": 129
+    },
+    "auto_boolean": {
+      "selected": "inline",
+      "reason": "within-budget",
+      "expansions_capped": 3
+    },
+    "metadata": "Auto-only map/manifest selection; exact chosen deep6/deep8 Core bytes equal shared. Public APIs/fingerprints retain no planner metadata.",
+    "limits": "Capped DAG call occurrences are bookkeeping, not observed temporal call counts. Unsupported profiles remain excluded; runtime traps are not planning fallback triggers."
+  },
+  "headers_and_build_receipts": {
+    "public_APIs": 6,
+    "grouped_bundles_per_attempt": 4,
+    "single_reuse_bundles_per_attempt": 1,
+    "retry_mutant_bundle": 1,
+    "carriers": "Actual Core-generated uint64 value-root headers; selected entry/symbol/header/API fingerprints and original false-zero/word expectations checked.",
+    "compiler_receipts": "Six retry raw cc-commands JSON files equal report internal_cc_commands. Actual compiler path/exit0/std=c11/fPIC/shared/section/gc/defs/include/output and O2/Os argv checked; stdout/stderr hex preserved.",
+    "generated_C_capture_limit": "Temporary publisher C paths are retained in actual argv; no separately captured generated C or retired ELF bytes invented.",
+    "dependencies": "Raw consumer and library readelf receipts retained; saved inspection checks their original exit0."
+  },
+  "recorded_size_findings": {
+    "actual_library_bytes": {
+      "auto_O2": 15408,
+      "shared_O2": 15408,
+      "auto_Os": 15648,
+      "shared_Os": 15648
+    },
+    "complete_recorded_bundle_file_bytes": {
+      "auto-O2": 37296,
+      "shared-O2": 36507,
+      "auto-Os": 37536,
+      "shared-Os": 36747
+    },
+    "auto_extra_bundle_file_bytes": 789,
+    "byte_count_difference": "Only manifest.json byte counts differ by789; all other recorded file byte counts match. Auto selection metadata adds manifest overhead.",
+    "interpretation": "Complete recorded bundle-file sums include manifest, headers, API, licenses and library. Equal library lengths do not assert library byte identity. No binary-size win, full installed deployment/RSS, timing/performance or default-optimality claim."
+  },
+  "wrong_actuals_mutation": {
+    "Source_Core_and_bundle_admitted": true,
+    "unchanged_API": true,
+    "unchanged_original_oracle": true,
+    "expected_words": [
+      304
+    ],
+    "Reference_and_native_wrong_words": [
+      403
+    ],
+    "native_assertion_exit": 1,
+    "meaning": "One separate wrong-argument control caught by the unchanged noncommutative value oracle. Value equality alone does not establish temporal evaluation order."
+  },
+  "saved_checks": {
+    "first_Source": {
+      "methods": 33,
+      "exit_sidecar": 1,
+      "errors": 1,
+      "cause": "Exclusion-test Source used invalid count syntax; original S_SYNTAX expected0/foundx receipt retained."
+    },
+    "corrected_Source_methods_per_normal_optimized": 33,
+    "expanded_Source_methods_per_normal_optimized": 52,
+    "development_Core_checks": 12,
+    "development_CC_and_consumer_exits": [
+      0,
+      0
+    ],
+    "development_single_deep8": "Reuse of frozen input0=>256; not a new history.",
+    "CLI_map_and_library_smoke_exit_sidecars": 0,
+    "spec_write_check_initial_and_final_exit_sidecars": 0,
+    "informed_Root_probe": {
+      "rows": 10,
+      "revision": "a1c3c833699ed627e450be127ebb5aed47e1e90e",
+      "classification": "Root informed different-Source probe retained as development context, not a Jeff study rerun or comparative benchmark. Raw emission_seconds include file writes; not a qualification/performance claim.",
+      "separate_process_sidecar_invented": false
+    }
+  },
+  "Lean_import_guard": {
+    "project_modules_per_attempt": 161,
+    "before_after_hash_stat_identities_equal": true,
+    "SDK_version": "Lean (version 4.19.0, x86_64-unknown-linux-gnu, commit 6caaee842e94, Release)",
+    "compiled_import_bytes_bundled": 0,
+    "limits": "Actual project source-header closure, not source/artifact consistency attestation. SDK separately version/tool-hash bounded; no automatic builds or cache bundling."
+  },
+  "Core_executable_build_provenance": "UNKNOWN: exact prebuilt executable hashes; no matching/fresh Core build attestation",
+  "cleanup": {
+    "first": {
+      "retired_ELF": 10,
+      "logical_bytes": 155856,
+      "allocated_bytes": 163840
+    },
+    "retry": {
+      "retired_ELF": 12,
+      "logical_bytes": 186160,
+      "allocated_bytes": 196608
+    },
+    "separate_owner_smoke": {
+      "retired_ELF": 2,
+      "logical_bytes": 30440,
+      "allocated_bytes": 32768
+    },
+    "retention_agent_recovered_bytes": 0,
+    "owned_Rust_outputs": 0,
+    "retained": "Original raw outputs and shared active Core/tool cache untouched after verified restore/inspection."
+  },
+  "limits": "No standalone run-auto, new ABI, temporal order/call-count observation, packaging framework requalification, native theorem, timing/compiler-performance/default-optimality or whole-agent claim. Core lines and actual library bytes are descriptive observations.",
+  "retention": {
+    "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05",
+    "files": 281,
+    "bytes": 2830567,
+    "compressed_bytes": 1415705,
+    "sha256": "db38f05c74dedc2d0bbb9dd399c5710d14c3b77ab21cc6d7d256b80b21b5b9e9",
+    "asset": "call-planning-linux-20261114.tar.gz",
+    "tag": "evidence-2026-11-05",
+    "group": "call-planning-linux",
+    "restore_directory": ".research-cache/evidence/pattern-in-scope/call-planning-linux-20261114",
+    "repository_private_verified": true,
+    "upload_exit": 0,
+    "download_exit": 0,
+    "exact_download_inventory_verification_exit": 0,
+    "isolated_standard_restore_exit": 0,
+    "exact_restored_inventory_exit": 0,
+    "optimized_saved_reader_exit": 0,
+    "target_runtime_reruns": 0,
+    "original_raw_captures_retained": true
+  }
+}
