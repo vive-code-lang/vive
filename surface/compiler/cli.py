@@ -26,6 +26,8 @@ def main(argv=None):
     parser.add_argument('command', choices=['check', 'api', 'core-api', 'emit-core', 'emit-core-export', 'emit-core-unit', 'run', 'build', 'build-lib'])
     parser.add_argument('source', type=Path)
     parser.add_argument('--entry', help='public function, or private typed-unit body; defaults to main for execution, all exports for api')
+    parser.add_argument('--entries', nargs='+', metavar='NAME',
+                        help='build-lib: package one to eight public Source entries into one library')
     parser.add_argument('--export-name', help='emit-core-export: public Core name; build-lib: public C symbol')
     parser.add_argument('--inputs', default='[]', help='JSON array of input integers/booleans')
     parser.add_argument('--output', type=Path)
@@ -43,6 +45,8 @@ def main(argv=None):
     parser.add_argument('--core-library', type=Path, help='checked Core provider for private scalar or owner binding declarations')
     args = parser.parse_args(arguments)
     try:
+        if args.entries is not None and args.command != 'build-lib':
+            raise ValueError('--entries requires build-lib')
         if args.select is not None and args.command != 'core-api':
             raise ValueError('--select requires core-api')
         if args.export_name is not None and args.command not in ('emit-core-export', 'build-lib'):

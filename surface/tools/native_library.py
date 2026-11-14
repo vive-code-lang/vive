@@ -109,11 +109,14 @@ def build(args):
     output = args.output.absolute()
     if output.exists() or output.is_symlink():
         raise FileExistsError('build-lib never replaces an existing destination')
-    plan = None if args.core_library else export_groups.prepare(
-        args.source, [args.entry or 'main'], calls=args.calls)
     cc = os.environ.get('CC') or shutil.which('cc') or shutil.which('clang')
     if not cc:
         raise RuntimeError('C compiler unavailable')
+    if getattr(args, 'entries', None) is not None:
+        from surface.tools import native_library_group
+        return native_library_group.build(args, output, cc)
+    plan = None if args.core_library else export_groups.prepare(
+        args.source, [args.entry or 'main'], calls=args.calls)
     with tempfile.TemporaryDirectory(prefix='vive-native-library-') as directory:
         stage = Path(directory)
         provenance, freshness = None, None

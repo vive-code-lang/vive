@@ -18,6 +18,9 @@ byte profiles.
 The [native library builder](tests/build/library/README.md) exposes closed Source
 scalar/outcome and readonly byte/word entries as Linux shared libraries with
 Core-generated C headers and selected API metadata. Inputs remain runtime values;
+`build-lib --entries NAME...` additionally packages one to eight Source-only
+public exports in one library with per-entry generated headers/APIs; see
+[native export groups](tests/build/library-group/README.md).
 `build-lib` preserves the existing standalone `build` command. The [frozen-provider extension](tests/build/library-provider/README.md) separately
 admits explicit checked readonly Core providers. Owning/host/mutable/native-record
 library interfaces remain outside these profiles.

@@ -1,5 +1,17 @@
 # Specification changes
 
+## Draft157, contract168 — native export groups
+
+S-BUILD-004 packages one to eight explicit Source-only public entries into one
+Linux library. Existing named roots, Core admission and per-entry generated
+value-root headers/API fingerprints remain; the convenience header includes
+only those generated declarations. Group manifests inventory every entry and
+distributed member. Complete Source admission/freshness and no-replace completion
+remain, with explicit flag/case-fold collision refusals. Single-entry/provider
+commands are unchanged. Both references reviewed: no Core source, operation,
+visibility, ABI, trust grant or historical review-lock change. Packaging alone
+establishes no code-sharing, speed, size or whole-agent improvement.
+
 ## Draft156, contract167 — frozen checked provider builds
 
 S-BUILD-003 adds explicit ordinary word/readonly Core providers to build-lib.

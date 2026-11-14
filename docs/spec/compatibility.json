@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.156",
+  "edition": "0.1-draft.157",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 167,
+  "contract_revision": 168,
   "core_reviewed_commit": "48ee9ea173ce7321427f14081b182f074b37d02d",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -5994,11 +5994,25 @@
       "freeze": "b3f1579bb",
       "prototype_correction": "edbe6f2b9",
       "export_ABA_control": "133cc812d",
-      "status": "First private-scope and UTF8 C probes pass; full guarded qualification pending",
+      "status": "Corrected receiver85d1edac8: child/supervisor0,13consumers171reusedassertions74expectedcommands; original failure retained",
       "companion_review": "Both references reviewed: existing Core snapshots, lexical file grants and value-root/generated headers. No Core operation/schema/ABI/default or historical review-lock refresh.",
       "scope": "Exact staged Core closure, frozen logical Source files, equal admitted WordCall/OutcomeCall plans/public APIs; original freshness and manifest-last publication.",
       "limits": "Relative regular provider imports only; no owner/host/mutable/VariantCall/native-record/private-operation/foreigntrust grant. Original plain-N prototype and angle-bracket correction failures retained; no numerical expected changes or native theorem/performance/wholeagent result.",
-      "guide": "surface/tests/build/library-provider/README.md"
+      "guide": "surface/tests/build/library-provider/README.md",
+      "runtime_revision": "85d1edac8",
+      "component_checks": "1924 broad pre-group methods pass;22 focused normal/-O;81 units"
+    },
+    "native_export_group_build": {
+      "rule": "S-BUILD-004",
+      "contract": "surface/tests/build/library-group/CONTRACT.md",
+      "cases": "surface/tests/build/library-group/CASES.json",
+      "freeze": "8cdac0e74",
+      "module_correction": "89518cd9b",
+      "status": "Implemented; two development native consumers pass22manual assertions; full guarded qualification pending",
+      "scope": "Explicit one-to-eight public Source-only entries, named bundle roots, per-entry Core value-root headers and APIs, one Linux library; existing single-entry/provider mode unchanged.",
+      "companion_review": "Both references reviewed: existing Core import/export-many/value-root and generated-header contracts. No Core source/operation/schema/visibility/trust/ABI/default or historical review-lock change.",
+      "limits": "No Core providers, owners, host/mutable/native records; no code-sharing, native theorem, performance/deployment/whole-agent claim.",
+      "guide": "surface/tests/build/library-group/README.md"
     }
   }
 }

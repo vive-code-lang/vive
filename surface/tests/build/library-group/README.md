@@ -1,12 +1,40 @@
 # Native export groups
 
-Frozen independent Source/C packet for #405; production group mode is not yet
-implemented. Read [the contract](CONTRACT.md) for exact command and output shape.
-Twenty-two manually authored assertions cover scalar/Bool/Result/readonly bytes
-and a two-module graph. Repeated modes and optimization levels reuse these
-answers. Root reviewed the scratch packet by Codex-NativeGroupCases before
-implementation; no target execution or compiler-derived expected values.
+Package several public Source functions as one Linux library:
 
-Next: implement Source-only groups with existing checked exports and generated
-headers, then execute independent C consumers and frozen refusal controls.
-Existing single-entry provider builds and all native trust boundaries remain.
+```sh
+./surface/vive build-lib surface/tests/build/library-group/plain.vive \
+  --entries increase flip choose at --output /tmp/vive-group
+```
+
+Choose one to eight distinct public names. Each export has a Core-generated
+`vive_NAME.h` header and canonical `vive_NAME.api.json`; `vive.h` includes all
+selected headers. `libvive.so` and a manifest with ordered entry mapping complete
+the bundle, with applicable Vive license/notices. Compile against the generated
+headers and inspect result payloads only when `ok` is true. Source Err0 is an
+ordinary result, distinct from a trap.
+
+Group mode uses the existing complete Source-only gates and named export roots.
+It rejects mixed `--entry`/`--export-name`, case-insensitive filename collisions
+and explicit Core providers. The original single-entry command, including
+frozen provider builds, stays available. Existing destinations remain untouched;
+continuing root/dependency edits or backend errors publish no completed bundle.
+This is manifest-last publication, not directory atomicity or crash durability.
+
+## Independent packet and current evidence
+
+The [contract](CONTRACT.md), Source/C fixtures and 22 manually authored
+assertions were frozen at `8cdac0e74` before production changes. The original
+imported module name mismatches its path; [correction](CORRECTIONS.md)
+`89518cd9b` fixes only that declaration after actual Source refusal. No expected
+value or module admission rule changes. Shapes reuse earlier native-library
+controls; new literals are manual, and repeated profiles add no new histories.
+
+Both development bundles and independent generated-header C consumers pass:
+sixteen mixed scalar/Bool/Result/readonly-byte calls and six module calls.
+Twenty-three affected methods pass normally and with optimized Python. The full
+frozen native/refusal/wrong-mapping receiver is next at a stable revision.
+Prebuilt Core build provenance, renderer/CC/platform trust and native refinement
+remain separate. No cross-root sharing, compile-speed, deployment-size or
+whole-agent token improvement is claimed. Compare performance against the
+existing strong one-library control, not several separately packaged libraries.

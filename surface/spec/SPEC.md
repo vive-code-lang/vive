@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.156 / contract 167.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.157 / contract 168.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 The [captured-root ordering composition](../tests/host-ordering/captured/README.md) additionally replays those
@@ -399,6 +399,40 @@ remain. No foreign/assembly trust flags are added. The
 private-scope and ABA controls from reused UTF-8 numerical histories. Source
 and tool provenance, modeled guarantees and native observations stay distinct;
 no native theorem, performance or whole-agent gain follows.
+
+<a id="s-build-004"></a>
+**S-BUILD-004 - Native export groups.** `build-lib FILE --entries NAME... --output
+NEW_DIR` MAY package one to eight distinct public Source entries in selection
+order into one Linux shared library. This explicit group mode MUST NOT combine
+`--entry`, `--export-name` or an explicit Core provider. Other commands MUST
+reject `--entries`. The existing single-entry mode and its manifest remain
+unchanged, including its separately admitted frozen-provider profile.
+
+All entries MUST pass the existing complete Source-only export-group and host
+entry gates before backend work. Selecting a subset MUST NOT erase unsupported
+unused declarations or dependency-private visibility. Closed scalar/outcome and
+normal readonly Bytes/Words inputs retain their current guards. Owning, host,
+mutable and native-record interfaces receive no new admission. Native symbols
+are `vive_<entry>`; generated header filenames MUST be distinct ignoring case.
+
+The builder emits the existing named roots and importing Core module from the
+captured Source graph. Core MUST admit that module and generate each selected
+value-root C header. Every C unit MUST compile against those generated headers;
+the convenience `vive.h` contains includes only and defines no second ABI.
+`libvive.so` contains the selected exports. Each entry retains its own generated
+header, canonical API file and fingerprint in the ordered group manifest.
+The group completion status is `built-native-library-group`, distinct from the
+single-entry artifact. All distributed members, including license/notices,
+MUST be inventoried. Intermediate Core/C files are not required runtime members.
+
+Original complete-graph freshness, exclusive destination creation, owned-prefix
+cleanup and final no-replace manifest publication apply to the entire group.
+Backend failure or continuing root/dependency edits MUST NOT publish a completed
+bundle. Normal Source Err0 remains distinct from a trap; payload words are valid
+only when the generated result's `ok` is true. This packaging capability promises
+neither cross-root code sharing nor a speed, deployment-size or token reduction.
+The [independent packet](../tests/build/library-group/CONTRACT.md) preserves mixed
+entries, module visibility, wrong-entry mapping and unchanged single-entry controls.
 
 <a id="s-numeric-004"></a>
 **S-NUMERIC-004 - Checked nonnegative shifts.** Scalar-0 admits `<<` and `>>`.
