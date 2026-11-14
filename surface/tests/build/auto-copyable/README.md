@@ -16,8 +16,8 @@ native value calls across8O2bundles.106 expected statuses match; runner/supervis
 exit0. Exact selected Core/maps, default controls, generated headers/APIs and two
 deep inline refusals pass. Eight actual internal CC commands exit0;161compiled
 imports remain unchanged. Prebuilt Core provenance is unknown.16owned ELF files
-(eight libraries/eight consumers) retired262,144allocated bytes. Raw retention
-is in progress. No pointer/O0/Os/history replay is implied.
+(eight libraries/eight consumers) retired262,144allocated bytes. [Verified168-member retention](../../../../docs/research/results/auto-copyable-linux.json)
+preserves exact captured sources, outputs and compiler receipts. No pointer/O0/Os/history replay is implied.
 
 Four auto/shared library lengths match; this proves no binary identity, total
 bundle-size or speed win. Preserve414's earlier +789metadata-byte bundle loss.

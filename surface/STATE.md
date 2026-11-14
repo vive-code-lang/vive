@@ -18,8 +18,7 @@ pass. Both specs D172/C183 write/check pass; Core review lock unchanged.
 Compact gate passes at `8f7cc2d0f`:12Reference/12nativevalue observations across
 8O2bundles;106expected statuses,runner/supervisor0. Exact headers/APIs/chosen
 Core/maps/default controls and two deep inline refusals pass. Actual8internalCC
-commands0,161imports unchanged.16ELF retired262,144allocated bytes. Raw retention
-is in progress; guard released. Next freeze bounded record/outcome count-loop
+commands0,161imports unchanged.16ELF retired262,144allocated bytes. 168-member raw retention is verified; guard released. Next freeze bounded record/outcome count-loop
 composition, preserving every existing type/profile/native boundary.
 No pointer/O0/Os/full-old-history replay or new numerical oracle; prior414's
 +789metadata-byte loss stays explicit. No default/performance/whole-agent claim.
@@ -127,3 +126,8 @@ application/deployment parity. Preserve SSH among all resource profiles.
 - Root `./vive` is the separate numeric control. `./surface/vive` is the bounded
   higher-level frontend connected to checked Core. Proposed language features and
   measured subset behavior remain distinct; keep improving beyond the2x target.
+
+The later broad component attempt ended tool143 without a completion summary;
+it is incomplete, separate from the qualified native/targeted checks. Preserve
+`/tmp/vive-copyable-stable-component-421-interruption.json` and rerun under a
+detached supervisor at the next stable checkpoint. Compiler hold is released.

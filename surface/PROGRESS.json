@@ -3355,7 +3355,7 @@
     "automatic_copyable_planning": {
       "issue": 421,
       "freeze": "99b04e109",
-      "status": "Compact runtime gate passed; independent release retention in progress",
+      "status": "Qualified and168-member verified private release retained",
       "guide": "surface/tests/build/auto-copyable/CONTRACT.md",
       "baseline": "/tmp/vive-auto-copyable-baseline-421.json:S_UNSUPPORTED",
       "scope": "Purecheckedcopyablegraphs only; currentplanner algorithm/API/ABI/default unchanged",
@@ -3435,7 +3435,15 @@
           }
         ],
         "size_limit": "Four auto/shared library lengths equal; not binary identity, complete bundle, speed or optimum. Historical414+789metadata-byte loss remains.",
-        "retention": "pending independent verified private release"
+        "retention": "docs/research/results/auto-copyable-linux.json:168members verified download/restore/savedinspection0",
+        "caption_correction": "Original stale PASS banner withdrawn; current caption-only correction842323c63 is not a new native qualification"
+      },
+      "later_broad_regression": {
+        "status": "incomplete",
+        "tool_exit": 143,
+        "completion_summary": false,
+        "receipt": "/tmp/vive-copyable-stable-component-421-interruption.json",
+        "next": "Detached supervised full component run at next stable checkpoint; not included in historical421qualification"
       }
     }
   },

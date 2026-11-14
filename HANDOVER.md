@@ -52,7 +52,7 @@ Current #421 auto-copyable planning implementation `02f32e9e2`, six-row freeze
 `99b04e109`.24focusednormal/-O28build12Core and D172/C183specwrite/check0.
 Exact chosenCore/maps and expected2/129/3/1/2/1counts match. Compact gate passes at8f7cc2d0f:12Ref12nativevalue8O2bundles,106expectedstatuses
 runner/supervisor0,8internalCC0,161imports unchanged.16ELF262144allocated retired;
-rawretention in progress, guard released. Next independent copyable-count packet. Default/explicit controls and prior414+789metadata loss stay.
+168-member raw retention is verified; guard released. Next independent copyable-count packet. Default/explicit controls and prior414+789metadata loss stay.
 Root integrates; no Core source/ABI/lock change or whole-agent/performance claim.
 
 #411 records are qualified and299-member retained;#410/#409/#408 separately
@@ -60,3 +60,8 @@ qualified/retained. Follow owning guides, not superseded next steps.
 Local atlas8791 serves D171;8787 belongs to another project.
 No owned Rust outputs; preserve shared active Core `.lake`. Private credentials
 and configuration stay under `.local/`, never published.
+
+The later broad component attempt ended tool143 without a completion summary;
+it is incomplete, separate from the qualified native/targeted checks. Preserve
+`/tmp/vive-copyable-stable-component-421-interruption.json` and rerun under a
+detached supervisor at the next stable checkpoint. Compiler hold is released.
