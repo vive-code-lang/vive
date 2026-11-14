@@ -342,8 +342,10 @@ Minimum/-1 traps only for selected quotient; minimum%-1=0 does not inherit that
 unused-quotient failure. Core std's signed_divmod wrapped quotient remains its own
 library contract. No Core operation, source lock, C signed ABI or trust change.
 The [fifteen-case packet](../../surface/tests/numeric/signed/divmod/CONTRACT.md)
-precedes production; Source/Core/CLI development checks pass. Full native gate
-remains pending; no native theorem or general resource/compound grant follows.
+precedes production; fixed `7c13df9ed` qualification passes15 CLI/30 Reference
+/60 pointer/60 value observations with refusal/signfault controls separate. Both
+runner/supervisor exit0,161 imports unchanged; prebuilt Core provenance unknown.
+No native theorem or general resource/compound grant follows.
 
 Surface S-NUMERIC-004 uses existing shl/shr after checking count<64, with
 independently typed count operands. Left shifts additionally check actual data

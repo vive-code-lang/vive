@@ -9,7 +9,9 @@ bothtemporary outputs before laterSourceguards preserves error vacancy. Constant
 use the same math, not Pythonnegativefloor. Fifteen independent histories and two
 constantzero refusals ab7d7205a precede implementation; old deferred-division has
 explicit Source-only adoption without changing412 originals or rootnumericcontrol.
-43focusednormal/-O,12Core and15CLI development observations pass; full gatepending.
+43focusednormal/-O,12Core and15CLI development observations pass. Fixed7c13df9ed
+gate passes15 CLI/30 Reference/60 pointer/60 value observations, refusal/signfault
+controls separate;116expected statusesrunner/supervisor0,161imports unchanged.
 Core operation/source/ABI/lock/trust and all remaining profile/bits/shift exclusions
 stay. Both HTML editions regenerate; no native theorem or size/token claim.
 

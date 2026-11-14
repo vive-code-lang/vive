@@ -1,0 +1,31 @@
+{
+  "revision": "7c13df9ed74423e86e7502feb397af113741b4ac",
+  "original_histories": 15,
+  "mathematical_cli": 15,
+  "reference_observations": 30,
+  "pointer_native": 60,
+  "value_native": 60,
+  "separate_source_refusals": 2,
+  "admitted_wrong_remainder_sign": 1,
+  "retired_logical_bytes": 162616,
+  "retired_allocated_bytes": 180224,
+  "limits": "Existing uint64 transport only, with interpretation determined by Source domain. Pointer prototypes are authored tests; value carriers include actual generated headers. Source truncates toward zero with dividend-sign remainder; MIN/-1 quotient traps while MIN%-1 returns0. No wrapped Core std quotient contract, C signed ABI, packaging requalification, native theorem, timing, size or whole-agent claim.",
+  "schema": "vive-signed-divmod-qualification/1",
+  "issue": 415,
+  "status": "passed",
+  "implementation": "95fc70c4c",
+  "receiver": "7b0d53801",
+  "freeze": "ab7d7205a",
+  "runner_exit": 0,
+  "supervisor_exit": 0,
+  "commands": 116,
+  "command_exits": {
+    "0": 109,
+    "2": 2,
+    "1": 5
+  },
+  "retired_ELF": 9,
+  "unchanged_project_imports": 161,
+  "Core_build_provenance": "UNKNOWN: exact prebuilt executable hashes; no matching/fresh Core build attestation",
+  "retention": "pending independent verified release"
+}

@@ -6134,7 +6134,7 @@
       "refusals": "surface/tests/numeric/signed/divmod/NEGATIVES.json",
       "adoption": "surface/tests/numeric/signed/divmod/ADOPTION.json",
       "freeze": "ab7d7205a",
-      "status": "43focusednormal/-O,12Core checks and15CLI development observations pass; full Reference/native pending",
+      "status": "Full7c13df9ed passes runner/supervisor0:15originalCLI15/Reference30/pointer60/value60,twoSource refusals+signfault separate,116expected statuses,161imports unchanged;43Source normal/-O+8unsignedemissioncontrols exact.",
       "scope": "Pure signed /,% trunc0/dividend remainder; selectedresultguardonly,MIN/-1qtrap butMIN%-1=0. Magnitudesunsigned; freshq/r copied+cleared beforeSourceguards.",
       "companion_review": "Existing Coredivmod/sar/xor/sub/or/le anduint64ABI;Corestdwrappedquotient remainscontrol; no source/lock/trust/default change",
       "limits": "No signedbits/shifts,compoundprofiles,native theorem,performance/deployment/token gain"

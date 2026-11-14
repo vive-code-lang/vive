@@ -406,7 +406,11 @@ default, compound profile, bitwise or shift permission follows.
 implementation. The [contract](../tests/numeric/signed/divmod/CONTRACT.md) reviews
 Core std's wrapped minimum quotient as a control; Surface adds its own selected-
 result guards.43 focused methods normal/-O,12 Core checks and15 CLI development
-observations pass; full fixed-revision Reference/native qualification is pending.
+observations pass. Fixed `7c13df9ed` qualification passes15 CLI/30 Reference/60
+pointer/60 value observations; two staticzero refusals and unchanged-oracle
+remaindersign fault stay separate.116 expected statuses, runner/supervisor0,
+161 compiled imports unchanged; prebuilt Core build provenance unknown.
+[Receipt](../tests/numeric/signed/divmod/QUALIFICATION.json).
 The earlier deferred-division refusal has an explicit Source-only
 [adoption](../tests/numeric/signed/divmod/ADOPTION.json), retaining original bytes.
 
