@@ -20,7 +20,7 @@ or source hold. Earlier delivered slices are linked from Surface state/history.
 #424 bounded compact layout passes at `8a31168be`: 16 bundles/28 reused calls,
 190 commands/runner/supervisor exit 0; complete bundles save 8,709–8,789 bytes.
 First preflight failure is separate; platform license text and full deployment
-costs remain open. Raw retention is underway. No active guard.
+costs remain open. Verified 289-member raw retention is committed. No active guard.
 Next: freeze #425 pure record-bearing outcome producer packet, then implement
 without changing Core transport or Jeff's shared-emitter scope.
 D174/C185 paired specs and historical Core interface lock remain unchanged.

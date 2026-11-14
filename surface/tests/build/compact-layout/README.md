@@ -44,6 +44,7 @@ The [first preflight and host inventory correction](HOST-INVENTORY.md) remain
 separate. This host resolves glibc package identity and declared licenses but
 lacks installed license text; that platform/deployment item remains **open**.
 Platform libraries are inventoried separately, not delivered in the Vive bundle.
-Raw retention is pending. Load time, useful-work speed, RSS/PSS/page faults and
+[Verified 289-member retention](../../../../docs/research/results/compact-layout-linux.json)
+preserves original inputs, failed preparation and successful bounded results. Load time, useful-work speed, RSS/PSS/page faults and
 complete application/dependency deployment costs remain open. These file results
 do not establish a default optimum, native theorem or whole-agent token gain.

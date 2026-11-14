@@ -625,11 +625,11 @@
       "Broader resource/concurrency/host/native and complete deployment guarantees remain separate gates.",
       "Normal public promotion must use owned Git per-body/interface observations, preserving exact-byte association and selected Git/runtime trust; no custom normal identity algorithm."
     ],
-    "status": "Compact native layout qualified; retention underway; native compound producer packet next",
+    "status": "Compact layout qualified/retained; independent native compound producer packet next",
     "published_checkpoint": "d0a140338",
     "summary": "Frozen provider builds: 13 consumers, 171 reused calls, 74 expected commands, actual child/supervisor0; separate original failure retained.",
     "next_design": "surface/PLAN.md",
-    "next": "Retain #424 raw receipts, freeze independent #425 compound producer oracles, then implement pure native outcome layout without Core/ABI or shared-emitter changes.",
+    "next": "Freeze independent #425 compound producer oracles, then implement pure native outcome layout without Core/ABI or shared-emitter changes.",
     "qualified_code_checkpoint": "e59a00ee8",
     "public_inspection_signature_context": {
       "command": "./surface/vive edit inspect FILE --entry NAME --core-library PROVIDER --context",
@@ -3556,7 +3556,7 @@
       "issue": 424,
       "freeze": "82015fcd6",
       "contract": "surface/tests/build/compact-layout/CONTRACT.md",
-      "status": "Bounded native layout qualified; raw retention pending; platform license text open",
+      "status": "Bounded native layout qualified and289-member verified release retained; platform license text open",
       "scope": "Opt-in Linux ELF packaging; default recipe/API/ABI/authority unchanged",
       "limits": "16 paired bundles/28 reused calls prospective; no measured size/runtime/deployment claim",
       "component_tests_per_mode": 20,
@@ -3566,7 +3566,8 @@
       ],
       "implementation": "e65dcf602",
       "qualification": "surface/tests/build/compact-layout/QUALIFIED.json",
-      "runtime_revision": "8a31168be"
+      "runtime_revision": "8a31168be",
+      "retention": "docs/research/results/compact-layout-linux.json"
     }
   },
   "history": {
