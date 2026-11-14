@@ -1,0 +1,171 @@
+{
+  "schema": "native-group-lto-linux-retained/1",
+  "issue": 407,
+  "scope": "Completed scratch S6 same-generated-C stock versus optional-flto size/ABI probe only.",
+  "producing_revision": "e59a00ee80642c35fab644fcc9866fd07e8f8f92",
+  "process_exit_sidecar": 0,
+  "source_packaging": {
+    "classification": "Lossless packaging of original watched sources, not a new capture or qualification.",
+    "archive": "raw-sources.tar.gz",
+    "original_captured_sources": 97,
+    "source_bytes": 893489,
+    "nested_bytes": 217289,
+    "nested_sha256": "5e98328d9fbb1b96e2990a9c7e416010b52c2ad5fa708ee123cc1f3f9d0a031f",
+    "source_integrity": {
+      "source_members": 97,
+      "source_bytes": 893489,
+      "all_source_bytes_match_original_Git": true
+    },
+    "saved_Git_blob_comparisons": 97,
+    "provider_source_Git_comparisons": 8,
+    "generated_C_header_units": 24,
+    "interpretation": "Original generated C/header units, exact original compiler forwarding records, APIs/license/notices, manifests, process/probe/sourcepack and66 command receipts remain separate outer members."
+  },
+  "conditions": "Linux/GCC14.2.1, --calls shared, O2 and Os; same exact per-pair generated C/headers, original one-library flags plus -flto only. No runtime/compile timings collected.",
+  "observations": {
+    "recorded_commands": 66,
+    "command_exits": {
+      "0": 66
+    },
+    "forwarding_original_CC_captures_exit0": 4,
+    "paired_products": 4,
+    "unchanged_C_consumers": 8,
+    "reused_assertions": 60,
+    "manual_cohorts": "Each module consumer reuses6 existing literal calls; each UTF8 consumer reuses9 existing subset calls, repeated for stock/LTO and O2/Os. No new holdouts.",
+    "paired_inputs": "Exact same captured generated C/per-entry headers and one-library inputs for each pair. Saved reader compares original stock command flags against both arm receipts, allowing only relocated equivalent input paths/output and one added-flto flag.",
+    "public_symbols": "Per-product defined dynamic symbols match the same selected entries in both arms; all copied headers/APIs/licenses/notices are exact paired bytes.",
+    "original_guards": {
+      "producing_head": "e59a00ee80642c35fab644fcc9866fd07e8f8f92",
+      "final_head": "e59a00ee80642c35fab644fcc9866fd07e8f8f92",
+      "head_changed": false,
+      "changed_inputs": [],
+      "changed_tools": [],
+      "scope": "Original watched Source/input set and direct compiler/Core/Lake/Python tools unchanged. Additional linker/assembler/LTO identities captured separately; not a claim that every downstream component was guarded."
+    }
+  },
+  "size_findings": [
+    {
+      "name": "modules-O2",
+      "text": [
+        286,
+        286
+      ],
+      "library": [
+        14816,
+        14712
+      ],
+      "scratch_distribution": [
+        31493,
+        31389
+      ]
+    },
+    {
+      "name": "modules-Os",
+      "text": [
+        262,
+        262
+      ],
+      "library": [
+        14816,
+        14712
+      ],
+      "scratch_distribution": [
+        31493,
+        31389
+      ]
+    },
+    {
+      "name": "utf8-O2",
+      "text": [
+        5095,
+        2715
+      ],
+      "library": [
+        18984,
+        15024
+      ],
+      "scratch_distribution": [
+        38092,
+        34132
+      ]
+    },
+    {
+      "name": "utf8-Os",
+      "text": [
+        3833,
+        1863
+      ],
+      "library": [
+        14888,
+        15200
+      ],
+      "scratch_distribution": [
+        33996,
+        34308
+      ]
+    }
+  ],
+  "size_units": "All figures are literal bytes, stock then LTO; text is .text section only, library is full .so file, scratch_distribution sums actual reconstructed members including rewritten manifest.",
+  "negative_control": "Modules .text unchanged at286(O2)/262(Os). UTF8Os text3833->1863 but library14888->15200 and reconstructed distribution33996->34308 grow. Preserve this contradiction; no whole-deployment reduction claim.",
+  "dynamic_boundary": {
+    "NEEDED": "libc.so.6 in all eight arms",
+    "UTF8_LTO": "Adds PLT/relocation entries despite unchanged NEEDED. Exact original dynamic tables/sections and public symbol commands retained.",
+    "open": "Full dynamic import/symbol/version/libc call obligations and behavior remain unqualified."
+  },
+  "distribution_meaning": "Actual reconstructed scratch copies of headers/API/licenses/notices/rebuilt library and manifest, with only library bytes/hash changed in original schema. Not publisher replay, installed application, full dependency closure or performance measurement.",
+  "manifest_rule": "Each reconstructed arm uses original production schema and copied headers/API/licenses/notices; only libvive.so bytes/sha256 are changed in manifest. Extra LTO flags remain in report/compiler receipts, not a new public publisher field.",
+  "provider": {
+    "snapshot_revision": "67a0845368baef3ac8ef133057cdcbd5d6fa4584",
+    "source_files": 8,
+    "saved_snapshot_identity": {
+      "bytes": 160517,
+      "allocated_bytes": 163840,
+      "sha256": "79bef779ee59bf86e6fe97dfcf12ff8e521ac05716b8dbf11d8088160cde49b0",
+      "mode": 420
+    },
+    "comparison": {
+      "revision": "67a0845368baef3ac8ef133057cdcbd5d6fa4584",
+      "file_count": 8,
+      "builds_match": true,
+      "current_bytes_unchanged": true
+    },
+    "limits": "Authoritative saved source envelope matches producing Git bytes; it does not authenticate prebuilt Core executable build provenance."
+  },
+  "Core_executable_build_provenance": "UNKNOWN: exact prebuilt executable hashes only; source Git and authoritative provider snapshot remain distinct.",
+  "decision": "Retain bounded evidence for a possible later full compile-budget/useful-runtime study. No default/public option changes, runtime/compile timings or attribution to checked cross-root sharing.",
+  "open_gates": [
+    "Full dynamic-symbol/version/libc call obligations",
+    "Useful-work runtime and compile-budget clocks",
+    "Broader held-out clients",
+    "Native refinement and whole-agent costs"
+  ],
+  "limits": "Preserve UTF8 Os whole-library/distribution growth despite smaller text. Dynamic NEEDED remains libc.so.6 but UTF8 LTO adds PLT/relocation entries. No timing/default/public option/sharing mechanism or magnitude claim; LTO is also available to Rust/C++ controls.",
+  "cleanup": {
+    "original_probe_retired_ELF": 20,
+    "logical_bytes": 310912,
+    "allocated_bytes": 335872,
+    "retention_agent_recovered_bytes": 0,
+    "owned_Rust_outputs": 0,
+    "retained": "Original scratch captures and shared active Core/tool caches untouched."
+  },
+  "retention": {
+    "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05",
+    "files": 151,
+    "bytes": 999696,
+    "compressed_bytes": 358735,
+    "sha256": "508880b42b67b12beb68ad4ca57a052dc4804b9e361e3d355bdffd9d03b05a6e",
+    "asset": "native-group-lto-linux-20261114.tar.gz",
+    "tag": "evidence-2026-11-05",
+    "group": "native-group-lto-linux",
+    "restore_directory": ".research-cache/evidence/pattern-in-scope/native-group-lto-linux-20261114",
+    "repository_private_verified": true,
+    "upload_exit": 0,
+    "download_exit": 0,
+    "exact_download_inventory_verification_exit": 0,
+    "isolated_standard_restore_exit": 0,
+    "exact_restored_inventory_exit": 0,
+    "optimized_saved_reader_exit": 0,
+    "target_runtime_reruns": 0,
+    "original_raw_captures_retained": true
+  }
+}

@@ -123,3 +123,73 @@ Keep the previous one-library backend cost findings as controls: batching only
 reduced a stage, full gains were small/mixed and library sizes were unchanged.
 Do not compare one new library to several old libraries or claim a whole-agent,
 complete-deployment or native-refinement improvement from packaging alone.
+
+## Bounded GCC LTO result
+
+A later scratch probe at `e59a00ee8` compares identical captured C and generated
+headers, one library in both arms, with stock flags versus `-flto`. GCC 14.2.1
+on Linux passes all eight unchanged consumers (60 reused assertions) and all
+66 recorded commands. Source, APIs and public symbols agree; tools/inputs stay
+unchanged. No compile or runtime clocks were collected on the active host.
+
+| Fixture | Text, stock → LTO | Shared library, stock → LTO |
+| --- | ---: | ---: |
+| UTF-8 O2 | 5,095 → 2,715 bytes | 18,984 → 15,024 bytes |
+| UTF-8 Os | 3,833 → 1,863 bytes | 14,888 → 15,200 bytes |
+| Modules O2 | 286 → 286 bytes | 14,816 → 14,712 bytes |
+| Modules Os | 262 → 262 bytes | 14,816 → 14,712 bytes |
+
+The UTF-8 O2 library shrinks 20.9%; Os grows 2.1% despite smaller text. This
+meets the trial's 10% text threshold for a later complete-cost study,
+not a default change or language/deployment win. Reconstructed scratch member
+totals likewise improve at O2 and regress at Os; they are not a publisher replay
+or complete application/runtime closure. LTO adds PLT/relocation entries in UTF-8.
+NEEDED still names libc, but new symbol/version obligations and useful runtime
+remain unqualified. This standard compiler mechanism is available to Rust/C++
+controls too. Keep current defaults and the stronger one-library control.
+
+### Retained optional LTO scratch probe
+
+The immutable [private release](https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05)
+retains `native-group-lto-linux-20261114.tar.gz`: 151 outer members / 999,696 bytes
+(358,735 compressed), SHA256
+`508880b42b67b12beb68ad4ca57a052dc4804b9e361e3d355bdffd9d03b05a6e`. It preserves97 watched source captures, all24 exact
+generated C/header units, four original forwarding compiler records, per-arm
+API/license/manifest metadata, provider envelope, original probe and66 command
+receipts. Saved inspection matches original bytes/modes/Git sources, paired
+compiler inputs/flags, public symbols and actual reconstructed member totals.
+
+At `e59a00ee8`, process0/all66 commands0 and eight unchanged C consumers establish
+60 reused literal assertions. Stock and `-flto` use identical captured generated
+inputs and the same one-library goal under shared calls, O2/Os. No timings were
+collected and no default or public option changed.
+
+| Fixture | .text stock → LTO | Whole library | Scratch distribution |
+| --- | ---: | ---: | ---: |
+| modules O2 | 286 → 286 | 14816 → 14712 | 31493 → 31389 |
+| modules Os | 262 → 262 | 14816 → 14712 | 31493 → 31389 |
+| UTF8 O2 | 5095 → 2715 | 18984 → 15024 | 38092 → 34132 |
+| UTF8 Os | 3833 → 1863 | 14888 → 15200 | 33996 → 34308 |
+
+Figures are bytes; UTF8Os library/distribution growth remains explicit despite
+smaller text. Scratch totals reconstruct copied headers/APIs/licenses/notices,
+rebuilt library and actual manifest with only library hash/size updated. They are
+not a publisher replay, installed application or complete dependency closure.
+NEEDED remains `libc.so.6`, but UTF8LTO adds PLT/relocation entries. Dynamic
+symbol/version/libc behavior, useful-work runtime and compile-budget gates remain
+open. LTO is available to other C/Rust/C++ workflows too; this does not establish
+checked helper sharing or a language advantage.
+
+Upload, fresh download, exact inventory, isolated standard restore and optimized
+saved inspection exit0, without a target/build rerun. Compact summary:
+`docs/research/results/native-group-lto-linux.json`.
+
+```sh
+python3 scripts/artifacts.py restore native-group-lto-linux --from release
+python3 -O .research-cache/evidence/pattern-in-scope/native-group-lto-linux-20261114/review_saved.py \
+  .research-cache/evidence/pattern-in-scope/native-group-lto-linux-20261114
+```
+
+Run from the repository root for retained Git objects. Prebuilt Core build
+provenance remains unknown. Original probe retirement records20ELF,335,872 allocated
+bytes; retention itself recovers0. No Rust outputs or shared cache changes.

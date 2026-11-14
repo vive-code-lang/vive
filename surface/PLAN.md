@@ -45,7 +45,11 @@ and assume native sharing follows. First measure identical current C/header unit
 with an optional LTO treatment against the existing one-library control; preserve
 compile/runtime costs and all guards. Explicit sharing requires coordinated
 Source identity and Core all-roots planning, with every external root unconstrained.
-This remains an S6 experiment, separate from ongoing S4 provider-group development.
+The first identical-input GCC probe now reduces the UTF-8 O2 library from
+18,984 to 15,024 bytes, but increases Os from 14,888 to 15,200. Eight unchanged
+consumers pass; text size alone is insufficient. Keep defaults unchanged and
+complete compile/runtime/symbol-version/held-out gates before backend promotion.
+This S6 follow-up stays separate from ordinary resource-stack development.
 
 A separate [same-object linker probe](../docs/research/native-library-layout.md)
 finds14,736 versus5,832bytes for one library under compact mapping. Keep it an
