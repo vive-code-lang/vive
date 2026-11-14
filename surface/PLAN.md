@@ -4,6 +4,18 @@ This is the active Surface plan consolidated from the original brief, later owne
 
 ## Current checkpoint and immediate priority
 
+[Four ordinary opaque acquisitions](tests/resources/stack-four/README.md)
+(#408) now have Source admission and initial physical-file probes. The ordinary
+bound is four; counted/single-owner and incoming helper/provider-call bounds stay
+one. Existing explicit keep policy retains the first public cause while the
+independent observer logs every actual callback result. No implicit five-cause
+packing or new runtime policy is selected. The 29 manual histories and two
+separate entry guards precede production changes. Seventy-seven focused methods
+pass in both Python modes; D159/C170 changes no Core source/ABI/trust grant.
+Next execute the complete frozen Core/reference/native gate at a stable revision,
+including malformed ordinary cleanup versus already-trapped no-reguard cleanup,
+consumed-prefix traps, exact native events and the admitted read-order mutation.
+
 [Frozen-provider native groups](tests/build/library-provider-group/README.md)
 (#406) now compose existing snapshots and ordered group selection. Two actual
 development libraries pass 17 reused/subset C assertions; 41 affected methods

@@ -1,10 +1,33 @@
 # Vive Surface handover
 
-**Active — November 13, 2026 (UTC).** Continue autonomously on `main`; no pause.
+**Active — November 14, 2026 (UTC).** Continue autonomously on `main`; no pause.
 Read `AGENTS.md`, `.local/LOCAL_AGENTS.md` when present, and
 [surface/STATE.md](surface/STATE.md). Checkout: `/home/shahzad/~~/vive` (literal
 tildes). Small Conventional Commits, independent answers and real full-flow
 checks remain required. Do not leave long mixed changes waiting for one dump.
+
+## Active work: four ordinary opaque acquisitions (#408)
+
+Implementation `24a1804e3` changes the ordinary direct-acquisition bound from two
+to four. Counted/single-owner and incoming helper/provider-call bounds remain one;
+LIFO, no-copy, exact joins and pending/borrowed restrictions are unchanged.
+Frozen runtime packet `145c1ed6a`: 29 manual histories plus two additive entry
+controls. Contracts/adoption `77ee6d3a2`, Source controls `188b50db0`, checked
+pair-provider control `e0c564168`. Original two-file corpus/model/observer remain.
+
+Core checks the native wrapper (12 procedures) and pure model (6); selected public
+declaration shapes agree. Source and both emitters admit run3/run4 and an imported
+four-binding body. Seventy-seven focused methods pass normally and with optimized
+Python. Three actual file-development cases match results, event order and final
+counts, including success value zero. D159/C170 paired specs generate/check.
+Full 31-history Core/reference/native qualification is prepared but unrun.
+Next publish this clean checkpoint and run the guarded receiver at fixed HEAD.
+No active guard or owner pause; no Core source/ABI/trust or Rust build changes.
+
+Root owns integration/qualification; fixture, provider and receiver roles are
+complete with no pending edits. Initial wrong-parser/reserved test-module name
+errors and the old imported-third assertion failure remain in saved logs; fixes
+change test setup and explicit Source-only adoption, not frozen oracles.
 
 ## Completed: frozen-provider native groups (#406)
 
