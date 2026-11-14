@@ -4,17 +4,27 @@ This is the active Surface plan consolidated from the original brief, later owne
 
 ## Current checkpoint and immediate priority
 
-[Native plain-record entries](tests/records/native/README.md) (#411) now emit
-admitted Core for eight independently frozen entries in both modes. One canonical
-factored word plan drives argument/result allocation and public API mapping,
-without a C application-record representation. Source snapshots, nominality,
-Bool/singleton guards and failure nonpublication remain. Scalar-only APIs stay
-byte-identical; eligible record API fingerprints intentionally change.120 record
-methods pass normal/-O,34 build-tool methods and81 units pass; two development
-libraries/generated-header consumers run successfully. Full Reference/native
-qualification of17 original histories plus informed controls remains pending.
-Next commit the checked boundary/specs and run the independent receiver.
+[Native plain-record entries](tests/records/native/README.md) (#411) are now
+qualified at `948344a7d`:17 original histories /34 Reference /68 pointer and68
+value-root native observations; informed controls and historical reuse remain
+separate. One factored word plan drives allocation/API mapping; no C application
+record layout or Core ABI change. Full1,956-method Source suite passes. Eligible
+record API fingerprints intentionally migrate; scalar APIs remain exact. Raw
+release retention is in progress. Follow the owning guide instead of re-running
+completed integration gates without a relevant change.
 
+Next:#412 [bounded signed scalar domains](../docs/research/signed-domain-admission.md).
+Freeze independently authored mathematical values and physical words before
+implementation. Admit negative-bearing intervals within[-2^63,2^63-1], checked
+negation/add/subtract, comparison, conversion and pure helpers over the existing
+unsigned Core carrier. Keep nonnegative domains through2^64-1 unchanged. Signed
+carrier overflow and every nominal intermediate must fail before cancellation;
+contextual U64_MAX must never silently mean-1. Public JSON stays exact, with signed
+CLI decoding separate from raw Core/native words. Explicitly refuse signed
+multiply/divmod/bitwise/shifts and mixed count/resource/record/outcome/host/provider
+graphs in this initial slice. No new numeric default is selected. Reduced-width
+algebra checks can support implementation review but do not replace the frozen
+Surface→Core→Reference/native behavior gate or establish a theorem.
 
 [All-marked count scopes](tests/resources/count-four/scopes/README.md) (#410)
 now admit the compact and informed complete-assignment propagation clients, with
@@ -28,8 +38,8 @@ the originals remain unchanged. Each client now separately passes26 Reference/52
 native observations,169 expected statuses and runner/supervisor0 at `573e169d9`;
 the admitted routing mutation is caught by exact events. Same O2 fixture sizes
 remain21,224 bytes, but shared O0 grows25,832→29,864; no timing/deployment gain
-follows. Next prepare native plain-record entry leaf layouts, retaining signed
-numeric semantics as a separate researched follow-up.
+follows. Native plain-record entries have since qualified; signed numeric
+semantics are the next bounded implementation slice above.
 
 
 [Counted four-owner work](tests/resources/count-four/README.md) (#409) now passes
