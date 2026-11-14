@@ -6,37 +6,34 @@ Continue autonomously on `main`; no owner pause. Read root/Surface `AGENTS.md`,
 Conventional Commits and independent full-flow checks. See
 [checkpoint history](history/README.md) for retired chronology and exact Git pins.
 
-## Active work: bounded callable helper expansion (#414)
+## Active work: checked signed divmod (#415)
 
-#413 signed product gate passes at `22abcb041`:11 original CLI/22 Reference
-/44 pointer/44 value observations; portable O2 pointer22 reused, two Source
-refusals and admitted wrong-operation fault separate.100 expected statuses,
-runner/supervisor0,161 imports unchanged; prebuilt Core build provenance unknown.
-11 owned ELF retired196,608 allocated bytes. [Verified83-member retention](../docs/research/results/signed-product-linux.json).
-Implementation9c4eb4617; receiver0fe4bc2d3; original freeze409377bb0. Core ABI/lock
-unchanged; D164/C175 specs generate/check. Guard released.
+Implementation `95fc70c4c`, receiver `7b0d53801`, original15-history/two-refusal
+freeze `ab7d7205a` precedes admission.43 focused methods normal/-O,12 actual Core
+checks and15 CLI development observations pass.8 unsigned emission controls stay
+exact. D166/C177 specs generate/check with unchanged Core source lock.
 
-#412 separately passes atfdb4f5184:20 CLI/40 Reference/80 pointer/80 value;
-refusals/reuse separate. [Verified225-member retention](../docs/research/results/signed-scalar-linux.json).
-The original1961-suite negative-position failures are preserved/fixed9f463f9d3
-(1962methods0), followed by53focused normal/-O after shift guard6ca2802a3.
-Original20 histories precede production; boundarypacket chronology stays explicit.
+Signed quotient truncates0; remainder follows dividend. Guard only selected
+Source result:MIN/-1quotient traps,MIN%-1=0 valid. Sign-derived unsignedmagnitudes
+feedexistingCoredivmod; copyselected thenclearboth temporaryq/rbeforeanySourceguard
+preserves errorvacancy. Oldrootnumericcontrol/Corestdwrappedquotient remain separate.
+No bits/shifts,compound-profile,CoreABI/default or native theorem grant.
 
-#414 opt-in call planning is implemented `43b2ed345`; receiver `fce4fb74a`,
-six-case preimplementation freeze `e9914b08b`. Memoized reachable occurrence counts
-cap129; above128 selects shared, else inline with narrow emission-budget fallback.
-Pure scalar graphs only; no default/explicit-mode/API/ABI or publication changes.
-Auto metadata is recorded only in source maps/manifests.52 affected methods pass
-normal/-O;12 Core admissions and one real generated-header consumer pass.
-D165/C176 specs generate/check with unchanged Core source lock.
+Next publish then fixed-HEAD receiver:15CLI/30Reference/60pointer/60value, two
+staticconstantzero refusals and unchangedAPIremainder-signfault. No unrelated
+broad audit rebuild after1962baseline and focused followups. Root integrates;
+all delegates finished, no active guard or pending tracked Source edits.
 
-Next publish then fixed-HEAD receiver:12 Reference/24 grouped native +one reused
-single, four inline/default no-output refusals, wrong-argument fault and internal
-CC command receipts. O2/Os native bytes and emitted lines remain descriptive;
-compare strong shared controls without claiming a default/optimality or token win.
-Initial exclusion-fixture syntax failure is retained; six original oracles stay.
-No broad audit rebuild is needed after the1962 baseline and targeted followups.
-All delegates finished; Root integrates. No active qualification guard.
+#414 passes at3255c1246:6originalRef12/groupnative24+single1reuse,4Sourceinline
+refusals,wrongargumentfault,actualCC6all0;82expected statusesrunner/supervisor0.
+[Verified281-member retention](../docs/research/results/call-planning-linux.json)
+keeps firstpathcollisionharnessfailure separate. Libraries equalshared15408O2/
+15648Os; recordedauto bundle files+789metadata bytes. Notbinary/perf/tokenwin.
+Defaultinline/manualcontrols/API/ABI remain. No qualification guard.
+
+#413 signedproduct and#412scalar gates separately qualified/retained; see owning
+guides. Corebuildprovenanceunknown, native render/C/OS remain trusted; no general
+native theorem or whole-agent2x result follows. AllownedELFs retired afterconsumers.
 
 #411 passed at `948344a7d`:original17 histories34 Reference/68 pointer/68 value;
 informed4 give8/16/16; misuse/reuse/mutation separate. All161 import identities
@@ -82,7 +79,7 @@ application/deployment parity. Preserve SSH among all resource profiles.
 - Core tools are `core/.lake/build/bin/{vive,nativeC,declarations}`; pinned Lake:
   `.local/spec-tools/lean-4.19.0-linux/bin/lake`. The independent proof project uses
   Lean4.35. Core is mainly Jeff's responsibility; small integration fixes are allowed.
-- D165/C176 paired specs reflect opt-in call planning; inspect current check receipts. Historical interface review lock
+- D166/C177 paired specs reflect checked signed divmod; inspect current check receipts. Historical interface review lock
   `48ee9ea17` /807 paths remains; tool receipts are separate. Generate both HTML
   editions through `scripts/specs.py`, never by editing generated HTML.
 - Atlas currently serves D163 at **http://localhost:8791**. Port8787 belongs to another project:

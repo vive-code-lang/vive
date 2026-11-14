@@ -49,4 +49,5 @@ this is not a full installed-deployment measurement. Auto adds789 metadata bytes
 and has no library-size advantage here.12 owned ELF outputs were retired,
 recovering196,608 allocated bytes; the failed attempt and development smoke have
 separate cleanup receipts. All161 compiled project imports remain unchanged;
-prebuilt Core build provenance stays unknown. Verified raw retention is pending.
+prebuilt Core build provenance stays unknown. [Verified raw retention](../../../../docs/research/results/call-planning-linux.json)
+has281 members, preserving the failed and corrected attempts separately.

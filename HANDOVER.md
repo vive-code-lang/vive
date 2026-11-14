@@ -25,25 +25,27 @@ Implementation9c4eb4617, receiver0fe4bc2d3, preimplementation freeze409377bb0.
 Verified83-member retentiona1c3c8336;#412 separately retains225members22abcb041.
 Both specs D164/C175 check. Guard released; no active build/source owner overlap.
 
-Current#414 opt-in automatic callable expansion is implemented `43b2ed345`,
-receiver `fce4fb74a`, six-case preimplementation freeze `e9914b08b`. Exact DAG
-call-occurrence counts cap129; >128 selects shared, else inline with only three
-specific emission-budget S_LIMIT fallback causes. Pure scalar graph only;
-defaultinline, explicitinline/shared, public API/ABI and publication guards stay.
-Auto-only selection metadata lives in maps/manifests.52 focused methods pass
-normal/-O;12 Core checks and one development generated-header consumer pass.
-D165/C176 both specs generate/check with unchanged Core source lock.
+#414 auto call planning passes at `3255c1246`:six original histories,12 Reference
+/24 group native +one reused single, four inline/default refusals and a wrong-
+argument fault caught;82 expected statuses,runner/supervisor0,actualinnerCC6exit0.
+First harness path collision failure at4e67 remains separate. Verified281-member
+retention462ab4f53 preserves both attempts. Libraries match shared15408O2/15648Os;
+recorded auto bundle files add789 metadata bytes, no binary/perf/whole-agent win.
 
-Next publish and run the committed fixed-HEAD call-planning receiver:
-12 Reference/24 grouped native observations +one reused single deep8, four exact
-inline/default no-output refusals, an admitted argument-swap fault and actual
-internal CC command receipts. O2/Os library bytes and emitted lines are only
-observations, not optimality/performance/default or whole-agent claims.
-No broad historical audit rebuild; source-specialized checks cover affected tools.
-No active guard yet. All delegates finished, Root owns integration.
+Current#415 signed division/remainder implementation `95fc70c4c`, receiver
+`7b0d53801`, independent15-history/two-static-refusal freeze `ab7d7205a`.
+Trunc0 quotient/dividend-signed remainder; only selectedresult guarded:MIN/-1
+quotient traps,MIN%-1=0 valid. Existing Coredivmod magnitudes; clearbothq/rbefore
+Sourceguards.43focusednormal/-O,12Core,15CLI development observations pass;
+8unsigned emission controls exact. D166/C177 generated specs check, Corelock same.
+
+Next publish then run prepared fixed-HEAD receiver:15CLI/30Reference/60pointer
+/60value, two constant-zero refusals and unchanged-oracle remainder-sign fault.
+No Core/source ABI/default or compound-profile grant; bits/shifts remain open.
+Root owns integration; all delegates done, no pending source edits. No active guard.
 
 #411 records are qualified and299-member retained;#410/#409/#408 separately
 qualified/retained. Follow owning guides, not superseded next steps.
-Local atlas8791 serves D163 (repo D165);8787 belongs to another project.
+Local atlas8791 serves D163 (repo D166);8787 belongs to another project.
 No owned Rust outputs; preserve shared active Core `.lake`. Private credentials
 and configuration stay under `.local/`, never published.

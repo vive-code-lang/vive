@@ -2994,7 +2994,7 @@
       "retention_revision": "a1c3c8336"
     },
     "call_expansion": {
-      "status": "Full call-planning gate passed; raw retention pending; budgetrecovery notbinarysizegain",
+      "status": "Qualified and281-member retained; librarysizeequalshared,recordedautobundle+789bytes",
       "research": "benchmarks/results/2026-11-14-compiler-scaling/README.md",
       "scope": "Preserve explicitinline/shared controls/default; evaluate bounded opt-in automaticcallselection on pure scalar graphs, all behavior/ABI/guard controls unchanged",
       "issue": 414,
@@ -3072,7 +3072,7 @@
           }
         ],
         "size_conclusion": "Libraries match shared control; recordedauto bundles are789byteslarger atO2/Os due selectionmanifest overhead. Notfullinstalleddeployment/timing/token gain.",
-        "retention": "pending independent verified release"
+        "retention": "docs/research/results/call-planning-linux.json"
       }
     },
     "signed_divmod": {
@@ -3083,7 +3083,10 @@
       "baseline": "/tmp/vive-signed-divmod-baseline-415.json:S_UNSUPPORTED",
       "unsigned_controls": 8,
       "scope": "Pure signed trunc0/remainder; unused quotient neverSourceguard; temporaryq/r clearedbeforeguard",
-      "companion": "D166/C177, no CoreABI/source/reviewlock change"
+      "companion": "D166/C177, no CoreABI/source/reviewlock change",
+      "implementation_revision": "95fc70c4c",
+      "receiver_revision": "7b0d53801",
+      "next": "Publishclean andfixedHEADgate:15CLI30Reference60pointer60value+2Source+unchangedAPIremainder-signfault"
     }
   },
   "history": {
