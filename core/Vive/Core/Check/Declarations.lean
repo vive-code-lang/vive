@@ -137,7 +137,7 @@ private def checkDecl (p : Program) (d : Proc) (concreteImage : Bool) : Result U
     unless d.args.all (fun s => d.liveOnExit false s == s.live && (s.live || d.liveOnExit true s)) do
       throw "assembly refusal must preserve inputs and success must publish each fresh word"
     let names := d.args.flatMap fun s => if s.ty.isByteView then [s.name, s.name ++ "_len"] else [s.name]
-    unless names.all (fun n => Vive.Identifier.valid n) && names.eraseDups.length == names.length do
+    unless names.all (fun n => Vive.Identifier.valid n) && Vive.allDistinct names do
       throw "assembly operand names must be distinct register identifiers"
     for v in variants do
       let operands := v.instructions.toList.flatMap (fun line => Assembly.operands line.toList)

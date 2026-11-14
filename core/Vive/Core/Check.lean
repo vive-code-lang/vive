@@ -102,10 +102,11 @@ private def prepareBindings (p : Program) (rechecking : Bool)
     let d := {d with args := d.args.map resolvedUses, locals := d.locals.map resolvedUses}
     let body := ValueInputs.bodyScope d
     let projected := body.locals.any (FieldProjection.isActual ·.name)
+    let labels := body.labels.foldr (fun (name,pc) table => table.insert name pc) ({} : Std.HashMap String Nat)
     let mut code := #[]
     for h : pc in [:d.body.size] do
       let line := d.body[pc]
-      let ins ← atSource line.location (resolveLine p body sourceSize pc line (prepared.callAt pc))
+      let ins ← atSource line.location (resolveLine p body labels sourceSize pc line (prepared.callAt pc))
       if let .step op .. := ins then
         if projected && !["read place","borrow place"].contains (line.words.headD "") then
           let bad := op.foldOperands none (fun found role i =>

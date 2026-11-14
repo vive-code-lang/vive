@@ -271,10 +271,11 @@ private def resolveOp (p : Program) (d : Proc) (words : List String) : Result Op
     return .cmp op (← w a) (← w b)
   | _ => resolveStorageOp p.records d words
 
-def Check.resolveLine (p : Program) (d : Proc) (sourceSize pc : Nat) (line : Line)
+def Check.resolveLine (p : Program) (d : Proc) (labels : Std.HashMap String Nat) (sourceSize pc : Nat) (line : Line)
     (call : Option (Op × Continuation)) : Result Instr := do
-  let label := fun (s : String) =>
-    (d.labels.lookup s).elim (.error s!"unknown label '{s}'") (pure : Nat → Result Nat)
+  let label := fun s => match labels[s]? with
+    | some i => .ok i
+    | none => .error s!"unknown label '{s}'"
   let next : Result Nat := if pc+1 < sourceSize then pure (pc+1) else throw "control falls off the end of the procedure"
   if let some (op,edge) := call then return ← edge.resolve op label next
   match line.words with
