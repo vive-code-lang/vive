@@ -1,0 +1,259 @@
+{
+  "status": "draft-before-production, target admission and native execution unrun",
+  "provider_tree": {
+    "path": "surface/tests/build/library-provider/provider/root.vive",
+    "frozen_revision": "b3f1579bb",
+    "reuse": "Use existing three-file fixture tree verbatim; do not copy or merge file-private helpers."
+  },
+  "word_entries": [
+    "run",
+    "raw"
+  ],
+  "word_calls": [
+    {
+      "input": 0,
+      "run": {
+        "ok": true,
+        "words": [
+          42
+        ]
+      },
+      "raw": {
+        "ok": true,
+        "words": [
+          0,
+          42
+        ]
+      }
+    },
+    {
+      "input": 1,
+      "run": {
+        "ok": true,
+        "words": [
+          44
+        ]
+      },
+      "raw": {
+        "ok": true,
+        "words": [
+          0,
+          44
+        ]
+      }
+    },
+    {
+      "input": 30,
+      "run": {
+        "ok": false
+      },
+      "raw": {
+        "ok": false
+      },
+      "reason": "provider102 violates Source N100"
+    },
+    {
+      "input": 101,
+      "run": {
+        "ok": false
+      },
+      "raw": {
+        "ok": false
+      },
+      "reason": "runtime input101 violates N100"
+    }
+  ],
+  "word_reuse": "Four original #404 scalar calls reused; raw exposes their existing successful Ok0 payloads. No invented error branch or new numerical holdout.",
+  "selection_orders": [
+    [
+      "run",
+      "raw"
+    ],
+    [
+      "raw",
+      "run"
+    ]
+  ],
+  "utf8": {
+    "source": "surface/tests/build/library-provider/utf8.vive",
+    "source_freeze": "133cc812d",
+    "module": "surface/std/utf8.vive",
+    "core_provider": "core/std/utf8.vive",
+    "entries": [
+      "validate",
+      "window",
+      "valid"
+    ],
+    "full_cohort": "Reuse surface/tests/libraries/utf8/CASES.json at1e1b1e4b9: 33 whole +6 window +33 Bool projections; preserve original/additive/reused distinctions, not fresh numerical histories.",
+    "subset": [
+      {
+        "entry": "validate",
+        "origin": "U03",
+        "hex": "c280",
+        "expected": {
+          "ok": true,
+          "words": [
+            0,
+            2,
+            0
+          ]
+        }
+      },
+      {
+        "entry": "validate",
+        "origin": "U25",
+        "hex": "e282",
+        "expected": {
+          "ok": true,
+          "words": [
+            1,
+            0,
+            0
+          ]
+        }
+      },
+      {
+        "entry": "validate",
+        "origin": "U14",
+        "hex": "c080",
+        "expected": {
+          "ok": true,
+          "words": [
+            1,
+            0,
+            1
+          ]
+        }
+      },
+      {
+        "entry": "valid",
+        "origin": "U03 Boolean projection",
+        "hex": "c280",
+        "expected": {
+          "ok": true,
+          "words": [
+            1
+          ]
+        }
+      },
+      {
+        "entry": "valid",
+        "origin": "U25 Boolean projection",
+        "hex": "e282",
+        "expected": {
+          "ok": true,
+          "words": [
+            0
+          ]
+        }
+      },
+      {
+        "entry": "valid",
+        "origin": "U14 Boolean projection",
+        "hex": "c080",
+        "expected": {
+          "ok": true,
+          "words": [
+            0
+          ]
+        }
+      },
+      {
+        "entry": "window",
+        "origin": "U03 reused literal answer in an additive two-byte window context",
+        "hex": "ffc280ff",
+        "inputs": [
+          1,
+          3
+        ],
+        "expected": {
+          "ok": true,
+          "words": [
+            0,
+            2,
+            0
+          ]
+        }
+      },
+      {
+        "entry": "window",
+        "origin": "V05",
+        "hex": "4142",
+        "inputs": [
+          2,
+          1
+        ],
+        "expected": {
+          "ok": false
+        }
+      },
+      {
+        "entry": "window",
+        "origin": "V06",
+        "hex": "4142",
+        "inputs": [
+          0,
+          3
+        ],
+        "expected": {
+          "ok": false
+        }
+      }
+    ]
+  },
+  "controls": [
+    {
+      "id": "API-order",
+      "expected": "Both selection orders preserve exact per-entry API object, symbol/header/API filename and corresponding ordered manifest entry; original/staged complete ordered lists agree."
+    },
+    {
+      "id": "provider-ABA",
+      "expected": "Modify original private left helper11->91 before actual export-many; restore11 afterward. Both run and raw retain42/44, because all roots use frozen provider closure."
+    },
+    {
+      "id": "source-ABA",
+      "expected": "Modify original Source body during CC then restore; all selected outputs retain frozen behavior."
+    },
+    {
+      "id": "root-stale",
+      "expected": "Continue root edit during CC; no completed output."
+    },
+    {
+      "id": "dependency-stale",
+      "expected": "Continue imported UTF8 Source module edit during CC; no completed output."
+    },
+    {
+      "id": "provider-stale",
+      "expected": "Continue provider dependency edit during CC; no completed output."
+    },
+    {
+      "id": "private-scope",
+      "expected": "Existing sibling private piece helpers remain separate11/31; direct call from root to private piece refuses."
+    },
+    {
+      "id": "absolute-import",
+      "expected": "Existing Core relative-import grammar refuses before staging; no completed output."
+    },
+    {
+      "id": "symlink-import",
+      "expected": "Unsupported relocated symlink dependency refuses; no completed output."
+    },
+    {
+      "id": "staged-closure",
+      "expected": "Existing #404 helper units cover missing/extra/outside/changed staged closure; reused units, not independent runtime histories."
+    },
+    {
+      "id": "early-flags",
+      "expected": "Invalid count, duplicate, invalid identifier, case collision or conflicting --entry/--export-name flags refuse before any provider query."
+    },
+    {
+      "id": "unsupported",
+      "expected": "Owners/host/mutable/private operations/foreign or assembly trust/native records remain excluded, including unused declarations. Other commands receive no --entries grant."
+    },
+    {
+      "id": "old-controls",
+      "expected": "Existing single-entry provider, Source-only group, destination and namespace guards retain their contracts except the explicitly adopted supported provider combination."
+    }
+  ],
+  "limits": "No new Core/ABI/grants, cross-root sharing, cost/performance/deployment or native theorem result. No target-derived expected value."
+}

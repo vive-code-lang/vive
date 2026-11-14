@@ -1,0 +1,11 @@
+module frozen_provider_group;
+pub domain N=0..100;
+pub domain Error=0..0;
+mix(n:N)->Result[N,Error];
+pub run(n:N)->N {
+  match mix(n) {
+    Ok(value)=>{return value;}
+    Err(code)=>{return 0;}
+  }
+}
+pub raw(n:N)->Result[N,Error] {return mix(n);}

@@ -1,0 +1,16 @@
+{
+  "status": "frozen prospective applicability change; implementation remains pending",
+  "previous": "surface/tests/build/library-group/CONTRACT.md and check.py provider refusal control",
+  "change": "The previously unsupported combination --entries with explicit --core-library becomes admitted only under bounded frozen-provider #404 boundary and complete group semantics.",
+  "preserve": "Keep old frozen Source/CASES/contracts/receipts unchanged. Record old provider negative as historical; update only the current active applicability assertion with this explicit adoption. Do not relabel prior refusals as successful builds.",
+  "not_adopted": [
+    "provider graph with owners, host/mutable inputs, private operations, unsupported native records or foreign/assembly trust",
+    "unsupported relocation",
+    "invalid selection or conflicting flags",
+    "Source-only public emit-core-exports provider exclusion"
+  ],
+  "issue": 406,
+  "previous_freeze": "8cdac0e74",
+  "previous_runtime": "577307112",
+  "previous_provider_control": "surface/tests/build/library-group/check.py: provider negative"
+}
