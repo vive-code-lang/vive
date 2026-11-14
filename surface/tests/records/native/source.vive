@@ -1,0 +1,23 @@
+module native_records;
+import shapes as sh;
+
+pub flip(value:sh.Pair) -> sh.Pair {
+  saved := value;
+  value = sh.Pair(0,false);
+  return sh.Pair(saved.left,!saved.ready);
+}
+pub make(n:sh.Byte,flag:Bool) -> sh.Pair {
+  return sh.Pair(sh.Count(n),flag);
+}
+pub expand(value:sh.Pair,bonus:sh.Count,stamp:sh.Byte) -> sh.Bundle {
+  return sh.Bundle(value,sh.Pair(bonus,!value.ready),stamp);
+}
+pub project(value:sh.Bundle) -> sh.Pair { return value.right; }
+pub reduce(value:sh.Bundle) -> sh.Wide {
+  return sh.Wide(value.left.left)*100 + sh.Wide(value.right.left)*3 + sh.Wide(value.stamp);
+}
+pub token(value:sh.Token) -> sh.Token { return value; }
+pub raw(value:sh.Raw) -> sh.Raw { return value; }
+pub late(value:sh.Pair,stamp:sh.Wide) -> sh.Bundle {
+  return sh.Bundle(value,sh.Pair(1,!value.ready),sh.Byte(stamp));
+}

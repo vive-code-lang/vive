@@ -1,0 +1,59 @@
+{
+  "format": "native-plain-record-logical-layout-1",
+  "status": "independently-authored-paths-not-generated-C-identifiers",
+  "rule": "Parameter declaration order, then recursive field declaration order depth first; plain record results have no tag. Every numeric or Bool leaf occupies one word, including singleton domains.",
+  "canonical_domains": {
+    "shapes.Count": [0,17], "shapes.Byte": [0,255], "shapes.Wide": [0,4095],
+    "shapes.Word": [0,"18446744073709551615"], "shapes.Done": [0,0], "Bool": [0,1]
+  },
+  "records": {
+    "shapes.Pair": [["left","shapes.Count"],["ready","Bool"]],
+    "shapes.Bundle": [["left","shapes.Pair"],["right","shapes.Pair"],["stamp","shapes.Byte"]],
+    "shapes.Token": [["done","shapes.Done"]],
+    "shapes.Raw": [["raw","shapes.Word"]]
+  },
+  "entries": {
+    "flip": {
+      "parameters": [["value","shapes.Pair"]], "result":"shapes.Pair",
+      "input_paths": [["value","left"],["value","ready"]], "input_types":["shapes.Count","Bool"],
+      "result_paths": [["left"],["ready"]], "result_types":["shapes.Count","Bool"]
+    },
+    "make": {
+      "parameters": [["n","shapes.Byte"],["flag","Bool"]], "result":"shapes.Pair",
+      "input_paths": [["n"],["flag"]], "input_types":["shapes.Byte","Bool"],
+      "result_paths": [["left"],["ready"]], "result_types":["shapes.Count","Bool"]
+    },
+    "expand": {
+      "parameters": [["value","shapes.Pair"],["bonus","shapes.Count"],["stamp","shapes.Byte"]], "result":"shapes.Bundle",
+      "input_paths": [["value","left"],["value","ready"],["bonus"],["stamp"]], "input_types":["shapes.Count","Bool","shapes.Count","shapes.Byte"],
+      "result_paths": [["left","left"],["left","ready"],["right","left"],["right","ready"],["stamp"]], "result_types":["shapes.Count","Bool","shapes.Count","Bool","shapes.Byte"]
+    },
+    "project": {
+      "parameters": [["value","shapes.Bundle"]], "result":"shapes.Pair",
+      "input_paths": [["value","left","left"],["value","left","ready"],["value","right","left"],["value","right","ready"],["value","stamp"]], "input_types":["shapes.Count","Bool","shapes.Count","Bool","shapes.Byte"],
+      "result_paths": [["left"],["ready"]], "result_types":["shapes.Count","Bool"]
+    },
+    "reduce": {
+      "parameters": [["value","shapes.Bundle"]], "result":"shapes.Wide",
+      "input_paths": [["value","left","left"],["value","left","ready"],["value","right","left"],["value","right","ready"],["value","stamp"]], "input_types":["shapes.Count","Bool","shapes.Count","Bool","shapes.Byte"],
+      "result_paths": [[]], "result_types":["shapes.Wide"]
+    },
+    "token": {
+      "parameters": [["value","shapes.Token"]], "result":"shapes.Token",
+      "input_paths": [["value","done"]], "input_types":["shapes.Done"],
+      "result_paths": [["done"]], "result_types":["shapes.Done"]
+    },
+    "raw": {
+      "parameters": [["value","shapes.Raw"]], "result":"shapes.Raw",
+      "input_paths": [["value","raw"]], "input_types":["shapes.Word"],
+      "result_paths": [["raw"]], "result_types":["shapes.Word"]
+    },
+    "late": {
+      "parameters": [["value","shapes.Pair"],["stamp","shapes.Wide"]], "result":"shapes.Bundle",
+      "input_paths": [["value","left"],["value","ready"],["stamp"]], "input_types":["shapes.Count","Bool","shapes.Wide"],
+      "result_paths": [["left","left"],["left","ready"],["right","left"],["right","ready"],["stamp"]], "result_types":["shapes.Count","Bool","shapes.Count","Bool","shapes.Byte"]
+    }
+  },
+  "metadata_obligation": "Future API/native mapping must match these independent logical paths, canonical nominals, leaf domains and flat positions. Root owns concrete mapping schema and generated-Core-formal/header names. Do not derive these expectations from the emitter or generated C.",
+  "zero_leaf_records": "Excluded. Existing parser rejects empty scalar records; recursive nonempty acyclic scalar products have at least one leaf. Done0..0 remains one explicit word, never a zero-width optimization grant."
+}

@@ -1,0 +1,149 @@
+{
+  "format": "native-plain-record-manual-1",
+  "status": "prospective-manual-packet-no-native-record-admission-or-runtime",
+  "review_base_revision": "573e169d997b958024bb41aa2b0869f7f56c4f91",
+  "source": "source.vive",
+  "modules": ["source.vive", "shapes.vive"],
+  "flattening": "Parameter order, then recursive declaration-order depth-first scalar leaves; results likewise, with no record tag.",
+  "field_path_contract": "LAYOUT.json is independently authored from these Source declarations, not compiler output or C field guesses.",
+  "pointer_sentinels": {"1": [987654321], "2": [987654321, 987654322], "5": [987654321, 987654322, 987654323, 987654324, 987654325]},
+  "json_integer_policy": {"safe_integer_upper": 9007199254740991, "large_unsigned_words": "Canonical decimal strings for actual integer values above the safe bound, up to18446744073709551615; parse exactly without float conversion.", "u64_max": "18446744073709551615", "scope": "Existing exact public-integer policy applied to test data; no standalone record JSON input/run grant."},
+  "cases": [
+    {
+      "id": "pair-zero-false-snapshot",
+      "cohort": "new-manual-native-plain-record",
+      "entry": "flip",
+      "flat_inputs": [0, 0],
+      "expected": {"status": "returned", "flat_result": [0, 1], "pointer_root": {"ok": true, "words": [0, 1]}, "value_root": {"ok": true, "words": [0, 1]}},
+      "manual_reason": "Saved Pair remains0/false after parameter reassignment; flip returns0/true in declared left/ready order."
+    },
+    {
+      "id": "pair-upper-true-snapshot",
+      "cohort": "new-manual-native-plain-record",
+      "entry": "flip",
+      "flat_inputs": [17, 1],
+      "expected": {"status": "returned", "flat_result": [17, 0], "pointer_root": {"ok": true, "words": [17, 0]}, "value_root": {"ok": true, "words": [17, 0]}},
+      "manual_reason": "Saved Pair retains17/true despite parameter replacement; returned snapshot is17/false."
+    },
+    {
+      "id": "pair-invalid-bool-word",
+      "cohort": "new-manual-native-plain-record",
+      "entry": "flip",
+      "flat_inputs": [7, 2],
+      "expected": {"status": "trap", "flat_result": [], "pointer_root": {"ok": false, "words": [987654321, 987654322]}, "value_root": {"ok": false, "words": [0, 0]}},
+      "manual_reason": "Raw word2 is not Bool. Trap publishes no pointer words and value-root payload fields are individually zero."
+    },
+    {
+      "id": "pair-invalid-count-word",
+      "cohort": "new-manual-native-plain-record",
+      "entry": "flip",
+      "flat_inputs": [18, 0],
+      "expected": {"status": "trap", "flat_result": [], "pointer_root": {"ok": false, "words": [987654321, 987654322]}, "value_root": {"ok": false, "words": [0, 0]}},
+      "manual_reason": "Input left18 exceeds Count17; native boundary must guard the logical record contract before body use."
+    },
+    {
+      "id": "scalar-to-pair-upper",
+      "cohort": "new-manual-native-plain-record",
+      "entry": "make",
+      "flat_inputs": [17, 0],
+      "expected": {"status": "returned", "flat_result": [17, 0], "pointer_root": {"ok": true, "words": [17, 0]}, "value_root": {"ok": true, "words": [17, 0]}},
+      "manual_reason": "Accepted scalar Byte17 narrows to Count17 and pairs with false."
+    },
+    {
+      "id": "scalar-to-pair-body-narrowing-trap",
+      "cohort": "new-manual-native-plain-record",
+      "entry": "make",
+      "flat_inputs": [18, 1],
+      "expected": {"status": "trap", "flat_result": [], "pointer_root": {"ok": false, "words": [987654321, 987654322]}, "value_root": {"ok": false, "words": [0, 0]}},
+      "manual_reason": "Both input scalars are valid Byte/Bool, but Count(18) in the result constructor traps; no result leaf is published."
+    },
+    {
+      "id": "expand-distinct-repeated-leaves",
+      "cohort": "new-manual-native-plain-record",
+      "entry": "expand",
+      "flat_inputs": [2, 1, 13, 99],
+      "expected": {"status": "returned", "flat_result": [2, 1, 13, 0, 99], "pointer_root": {"ok": true, "words": [2, 1, 13, 0, 99]}, "value_root": {"ok": true, "words": [2, 1, 13, 0, 99]}},
+      "manual_reason": "Output traverses left Pair then right Pair then stamp. Right Count13 and inverted ready0 distinguish the repeated same-nominal child positions."
+    },
+    {
+      "id": "expand-opposite-bools",
+      "cohort": "new-manual-native-plain-record",
+      "entry": "expand",
+      "flat_inputs": [9, 0, 4, 0],
+      "expected": {"status": "returned", "flat_result": [9, 0, 4, 1, 0], "pointer_root": {"ok": true, "words": [9, 0, 4, 1, 0]}, "value_root": {"ok": true, "words": [9, 0, 4, 1, 0]}},
+      "manual_reason": "Independent repeated child values9/false and4/true keep all five positional leaves observable, including zero stamp."
+    },
+    {
+      "id": "project-right-child",
+      "cohort": "new-manual-native-plain-record",
+      "entry": "project",
+      "flat_inputs": [2, 1, 13, 0, 99],
+      "expected": {"status": "returned", "flat_result": [13, 0], "pointer_root": {"ok": true, "words": [13, 0]}, "value_root": {"ok": true, "words": [13, 0]}},
+      "manual_reason": "Projection chooses the second Pair at input positions2/3, discarding left Pair and stamp; input5/output2 widths differ."
+    },
+    {
+      "id": "project-opposite-right-child",
+      "cohort": "new-manual-native-plain-record",
+      "entry": "project",
+      "flat_inputs": [17, 0, 0, 1, 255],
+      "expected": {"status": "returned", "flat_result": [0, 1], "pointer_root": {"ok": true, "words": [0, 1]}, "value_root": {"ok": true, "words": [0, 1]}},
+      "manual_reason": "Right Pair0/true remains distinct from left17/false with upper Byte stamp255."
+    },
+    {
+      "id": "reduce-nested-to-scalar",
+      "cohort": "new-manual-native-plain-record",
+      "entry": "reduce",
+      "flat_inputs": [2, 1, 13, 0, 99],
+      "expected": {"status": "returned", "flat_result": [338], "pointer_root": {"ok": true, "words": [338]}, "value_root": {"ok": true, "words": [338]}},
+      "manual_reason": "Independent manual arithmetic2*100 +13*3 +99 =338; input5/output1 has no outcome tag."
+    },
+    {
+      "id": "reduce-unused-bool-still-guarded",
+      "cohort": "new-manual-native-plain-record",
+      "entry": "reduce",
+      "flat_inputs": [2, 2, 13, 0, 99],
+      "expected": {"status": "trap", "flat_result": [], "pointer_root": {"ok": false, "words": [987654321]}, "value_root": {"ok": false, "words": [0]}},
+      "manual_reason": "Although reduce does not read left.ready, native input contract still rejects its raw Bool word2."
+    },
+    {
+      "id": "reduce-last-input-leaf-guard",
+      "cohort": "new-manual-native-plain-record",
+      "entry": "reduce",
+      "flat_inputs": [2, 1, 13, 0, 256],
+      "expected": {"status": "trap", "flat_result": [], "pointer_root": {"ok": false, "words": [987654321]}, "value_root": {"ok": false, "words": [0]}},
+      "manual_reason": "Last logical input field stamp256 exceeds Byte255; the record cannot bypass its declared field guard."
+    },
+    {
+      "id": "singleton-domain-one-physical-word",
+      "cohort": "new-manual-native-plain-record",
+      "entry": "token",
+      "flat_inputs": [0],
+      "expected": {"status": "returned", "flat_result": [0], "pointer_root": {"ok": true, "words": [0]}, "value_root": {"ok": true, "words": [0]}},
+      "manual_reason": "Token.done is a real scalar leaf of domain0..0, transported as one word0; it is not a zero-width record."
+    },
+    {
+      "id": "singleton-domain-rejects-one",
+      "cohort": "new-manual-native-plain-record",
+      "entry": "token",
+      "flat_inputs": [1],
+      "expected": {"status": "trap", "flat_result": [], "pointer_root": {"ok": false, "words": [987654321]}, "value_root": {"ok": false, "words": [0]}},
+      "manual_reason": "One-word Token input1 violates Done0..0; both native failure publication contracts apply."
+    },
+    {
+      "id": "full-u64-record-leaf-identity",
+      "cohort": "new-manual-native-plain-record",
+      "entry": "raw",
+      "flat_inputs": ["18446744073709551615"],
+      "expected": {"status": "returned", "flat_result": ["18446744073709551615"], "pointer_root": {"ok": true, "words": ["18446744073709551615"]}, "value_root": {"ok": true, "words": ["18446744073709551615"]}},
+      "manual_reason": "The full unsigned64-bit leaf is copied exactly. Canonical decimal strings avoid JSON binary64 rounding; native callers use exact uint64 values."
+    },
+    {
+      "id": "late-last-result-leaf-trap",
+      "cohort": "new-manual-native-plain-record",
+      "entry": "late",
+      "flat_inputs": [5, 1, 256],
+      "expected": {"status": "trap", "flat_result": [], "pointer_root": {"ok": false, "words": [987654321, 987654322, 987654323, 987654324, 987654325]}, "value_root": {"ok": false, "words": [0, 0, 0, 0, 0]}},
+      "manual_reason": "Pair5/true and Wide256 are valid inputs. The final Bundle stamp Byte(256) traps after earlier constructor arguments; all five pointer sentinels remain and all five value-root payload members are zero. Native false alone is not a constructor-order proof."
+    }
+  ]
+}

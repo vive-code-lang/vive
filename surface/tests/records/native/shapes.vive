@@ -1,0 +1,10 @@
+module shapes;
+pub domain Count = 0..17;
+pub domain Byte = 0..255;
+pub domain Wide = 0..4095;
+pub domain Word = 0..18446744073709551615;
+pub domain Done = 0..0;
+pub record Pair { left:Count; ready:Bool; }
+pub record Bundle { left:Pair; right:Pair; stamp:Byte; }
+pub record Token { done:Done; }
+pub record Raw { raw:Word; }
