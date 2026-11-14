@@ -1,0 +1,204 @@
+{
+  "schema": "auto-copyable-linux-retained/1",
+  "issue": 421,
+  "scope": "Opt-in auto planning for already-checked pure copyable record/outcome/count graphs; compact reused-oracle O2 value gate.",
+  "artifact_conventions": "docs/artifacts/README.md",
+  "producing_revision": "8f7cc2d0f1590f0c6623df34057c8ba6e2aaa01c",
+  "producing_context": "Docs-only compiler-scaling design integration2033f43a2; actual gate remains at recorded8f7cc2d0f source/tool identities, with no fresh tool-build claim.",
+  "receiver_invocation_template": "python3 surface/tests/build/auto-copyable/check.py OUTPUT --revision 8f7cc2d0f1590f0c6623df34057c8ba6e2aaa01c --lake ABSOLUTE_PINNED_LAKE --cc cc",
+  "conditions": "Original report retains actual per-command argv/cwd/tool hashes and output. Invocation is a template, not a separately saved outer command receipt.",
+  "implementation": "02f32e9e2",
+  "receiver": "64dcb5025",
+  "fixture_pins": {
+    "primary_packet": "99b04e109",
+    "chronology": "Six selected Source rows: two new record variants reuse418 oracle; four unchanged419/420 Source/oracle rows are explicit reuse. Zero new numerical oracles; auto/shared O2 repeats remain separate from pointer/O0/Os historical gates.",
+    "frozen_comparisons": 16,
+    "unique_revision_path_pairs": 13,
+    "old_oracles": "Exact418record/beab91a89,419output/815b66bf4,input/aa322e766 and420count/0d4b9c7df packets/sources remain unchanged; duplicate comparisons are retained as originally reported."
+  },
+  "source_packaging": {
+    "classification": "Lossless original captures; no new target capture or qualification.",
+    "archive": "raw-sources.tar.gz",
+    "original_captured_sources": 273,
+    "source_bytes": 2051583,
+    "nested_bytes": 554184,
+    "nested_sha256": "c2885266111747196d480d8d2cd20f82d35e33b7aefba844aa45851c7b282b4a",
+    "saved_Git_blob_comparisons": 273,
+    "interpretation": "Original public APIs, emitted default/chosen/auto/shared Core/maps, generated value headers, callers, manifests, actual CC argv/raw streams and full hash/stat identities retained. Temporary publisher generated C paths are recorded in argv; no absent generated C files or ELF bytes reconstructed. Supplemental exact-Git tests/adoption/prior414 context identified separately. No .olean/cache/private or ELF payload; restored files do not reproduce original inode/device/time."
+  },
+  "runtime_receipts": {
+    "status": "passed",
+    "runner_exit_sidecar": 0,
+    "supervisor_exit_sidecar": 0,
+    "commands": 106,
+    "command_exits": {
+      "0": 104,
+      "2": 2
+    },
+    "expected_nonzero": "Deep default/explicit-inline S_LIMIT2 refusals only; no target mutation actor or exit1."
+  },
+  "banner_withdrawal": "Original inherited PASS banner mentions independent histories/single entry/unchanged-oracle mutation. That prose is withdrawn: actual report/commands cover six reused rows, zero new numerical oracles and no mutation actor. Original banner remains unchanged; a future caption-only correction is not a rerun.",
+  "cohorts": {
+    "selected_Source_rows": 6,
+    "new_numerical_oracles": 0,
+    "new_record_Source_variants_reusing418": 2,
+    "unchanged419_output_input_rows": 2,
+    "unchanged420_helper_continue_rows": 2,
+    "Reference": 12,
+    "native_value_O2": 12,
+    "O2_bundles": 8,
+    "actual_inner_CC_exit0_receipts": 8,
+    "default_explicit_inline_deep_refusals": 2,
+    "mutation_actors": 0,
+    "pointer_replays": 0,
+    "O0_replays": 0,
+    "Os_replays": 0,
+    "meaning": "Six selected rows, zero new numerical oracles: two new record Source variants reuse418; unchanged419 output/input and420 helper/continue rows are explicit reuse. Auto/shared O2 repeats those six rows."
+  },
+  "selection_and_public_contract": {
+    "shallow": {
+      "selected": "inline",
+      "reason": "within-budget",
+      "expansions_capped": 2
+    },
+    "deep": {
+      "selected": "shared",
+      "reason": "expansion-limit",
+      "expansions_capped": 129
+    },
+    "snapshot": {
+      "selected": "inline",
+      "reason": "within-budget",
+      "expansions_capped": 3
+    },
+    "accept": {
+      "selected": "inline",
+      "reason": "within-budget",
+      "expansions_capped": 1
+    },
+    "helper": {
+      "selected": "inline",
+      "reason": "within-budget",
+      "expansions_capped": 2
+    },
+    "control": {
+      "selected": "inline",
+      "reason": "within-budget",
+      "expansions_capped": 1
+    },
+    "exact_chosen_Core_maps": "Auto bytes equal exact chosen emitter; removing only auto call_selection reproduces chosen map. Where chosen inline, default Core/map bytes remain exact.",
+    "metadata": "Planning selection appears in auto maps/manifests, not emitted Core text or public API.",
+    "public_APIs": 6,
+    "record": "Independent Mixed(value:S,counter:U,ready:Bool) declaration order/factored offsets/native formals checked.",
+    "outcome": "Reused signed Result Err-3 and named Report input preserve tags/payload domains; no outer-native-failure or JSON grant implied.",
+    "count": "Reused helper/continue preserve typed Count/signed domains; one syntactic body call is not an observed per-iteration call count.",
+    "generated_headers": "Actual Core-generated uint64 value carriers, selected symbol/header/API fingerprints and manifest dependencies verified. Header/API bytes equal between current auto/shared strategies."
+  },
+  "compiler_and_bundle_receipts": {
+    "O2_only": true,
+    "actual_compiler_logs": 8,
+    "all_actual_compiler_exits": 0,
+    "raw_output": "Each cc-commands JSON equals report record, with argv/cwd/stdout/stderr and exact hex streams retained.",
+    "flags": "Actual standardC11/O2/PIC/shared/sections/gc/defs/include/output flags and grouped/single generated C argv names verified.",
+    "value_consumer_receipts": 8,
+    "dependencies": "Original consumer/library readelf receipts exit0; saved inspection does not rerun them.",
+    "library_lengths": {
+      "group0_auto": 14808,
+      "group0_shared": 14808,
+      "group1_auto": 14736,
+      "group1_shared": 14736,
+      "group2_auto": 14736,
+      "group2_shared": 14736,
+      "group3_auto": 14816,
+      "group3_shared": 14816
+    },
+    "length_limit": "Equal current library lengths do not establish byte identity, binary-size win, deployment parity, compiler performance or optimal default."
+  },
+  "historical414_negative": {
+    "classification": "Inherited historical evidence, not replayed by421.",
+    "library_lengths": {
+      "auto_O2": 15408,
+      "shared_O2": 15408,
+      "auto_Os": 15648,
+      "shared_Os": 15648
+    },
+    "complete_recorded_bundle_file_bytes": {
+      "auto_O2": 37296,
+      "shared_O2": 36507,
+      "auto_Os": 37536,
+      "shared_Os": 36747
+    },
+    "auto_extra_manifest_bytes": 789,
+    "meaning": "Prior414 auto added789 recorded bundle-file bytes per optimization while library lengths matched. This negative remains; no cross-fixture comparison or new size win."
+  },
+  "boundaries_preserved": {
+    "default_inline": "Deep record Source refusesS_LIMIT2 with no Core/map files for default and explicitinline; opt-in auto selects shared.",
+    "adoption": "Explicit Source-only overlay promotes initial414 record/outcome/count auto exclusions. Original e9914b08b EXCLUDED.json and prior qualification remain retained unchanged.",
+    "authority": "Source admission remains authoritative; no owner/provider/host/view/private-operation or record-bearing native-outcome grant, standalone compound JSON, default or ABI change."
+  },
+  "saved_checks": {
+    "baseline": "Actual old auto S_UNSUPPORTED diagnostic JSON retained; no separate baseline process receipt invented.",
+    "Source_methods_per_normal_optimized": 24,
+    "build_methods": 28,
+    "development_Core_checks": 12,
+    "development_exact_selection_rows": 6,
+    "receiver_static": {
+      "receipt_exit": 0,
+      "AST_freeze_recorder_AST": "passed",
+      "literal_reuse": "all6match",
+      "synthetic_header_C_syntax_commands": 4,
+      "synthetic_header_syntax_exits": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "controlled_CC_exit": 7,
+      "controlled_CC_meaning": "Expected status/stdout/stderr forwarding probe; not a target qualification failure. Original probe argv/raw hex/text retained.",
+      "original_classification": "target_runtime unrun and target generated headers unrun during synthetic preparation, distinct from actual later gate."
+    },
+    "preparation_correction_receipt": "No separate earlier wrong-input-path packet assembly correction receipt is retained; no original failing target/process status synthesized.",
+    "spec_write_check_exit_sidecars": 0,
+    "retention_new_CLI_browser_or_benchmark_executions": 0
+  },
+  "Lean_import_guard": {
+    "project_modules": 161,
+    "before_after_hash_stat_identities_equal": true,
+    "SDK_version": "Lean (version 4.19.0, x86_64-unknown-linux-gnu, commit 6caaee842e94, Release)",
+    "compiled_import_bytes_bundled": 0,
+    "limits": "Actual project source-header closure, not source/artifact consistency attestation. SDK separately version/tool-hash bounded; no automatic builds or cache bundling."
+  },
+  "Core_executable_build_provenance": "UNKNOWN: exact prebuilt executable hashes; no matching/fresh Core build attestation",
+  "cleanup": {
+    "retired_ELF": 16,
+    "consumer_ELF": 8,
+    "library_ELF": 8,
+    "logical_bytes": 243160,
+    "allocated_bytes": 262144,
+    "retention_agent_recovered_bytes": 0,
+    "owned_Rust_outputs": 0,
+    "retained": "Original raw outputs and shared active Core/tool cache untouched after verified restore/inspection."
+  },
+  "limits": "Existing pure-copyable Source admission remains authoritative; no owner/provider/host/view or record-bearing native-outcome grant. No standalone compound JSON, default/ABI change, temporal-call-count, native theorem, compiler-performance/default-optimality or whole-agent claim. Prior414 matched native bytes plus789 metadata-byte loss remains historical. New Core lines/library bytes are observations only.",
+  "retention": {
+    "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05",
+    "files": 168,
+    "bytes": 1822568,
+    "compressed_bytes": 733818,
+    "sha256": "950164c5bd5e553024449c3b8f0b6f47d3b4266731d706dde56ace3a9b5f2ec1",
+    "asset": "auto-copyable-linux-20261114.tar.gz",
+    "tag": "evidence-2026-11-05",
+    "group": "auto-copyable-linux",
+    "restore_directory": ".research-cache/evidence/pattern-in-scope/auto-copyable-linux-20261114",
+    "repository_private_verified": true,
+    "upload_exit": 0,
+    "download_exit": 0,
+    "exact_download_inventory_verification_exit": 0,
+    "isolated_standard_restore_exit": 0,
+    "exact_restored_inventory_exit": 0,
+    "optimized_saved_reader_exit": 0,
+    "target_runtime_reruns": 0,
+    "retention_builds": 0,
+    "original_raw_captures_retained": true
+  }
+}

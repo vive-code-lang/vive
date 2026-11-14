@@ -2342,5 +2342,15 @@
       "inventory": "docs/artifacts/inventories/signed-counts-linux.json",
       "restore_format": "evidence-cache-v1"
     }
+  ],
+  "auto-copyable-linux": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "auto-copyable-linux-20261114.tar.gz",
+      "bytes": 1822568,
+      "directory": ".research-cache/evidence/pattern-in-scope/auto-copyable-linux-20261114",
+      "inventory": "docs/artifacts/inventories/auto-copyable-linux.json",
+      "restore_format": "evidence-cache-v1"
+    }
   ]
 }
