@@ -3262,13 +3262,14 @@
     },
     "signed_copyable_outcomes": {
       "issue": 419,
-      "status": "Implemented admission;58focusednormal/-O and12Core admissions pass; runtime pending",
+      "status": "Source/Core/spec checks pass; committed native receiver ready",
       "output_freeze": "95857cf9b",
       "separate_input_freeze": "aa322e766",
       "guide": "surface/tests/numeric/signed/outcomes/CONTRACT.md",
       "baseline": "/tmp/vive-signed-outcomes-baseline-419.json:S_UNSUPPORTED",
       "scope": "Pure copyable Result/named/Source-only record payloads; active signed bounds and inactive zero padding distinct",
-      "limits": "No signed owner/host/provider/view/count or autooutcome grant; record-bearing native exclusion remains"
+      "limits": "No signed owner/host/provider/view/count or autooutcome grant; record-bearing native exclusion remains",
+      "receiver": "surface/tests/numeric/signed/outcomes/check.py"
     }
   },
   "history": {

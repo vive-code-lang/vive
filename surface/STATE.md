@@ -6,21 +6,26 @@ Continue autonomously on `main`; no owner pause. Read root/Surface `AGENTS.md`,
 Conventional Commits and independent full-flow checks. See
 [checkpoint history](history/README.md) for retired chronology and exact Git pins.
 
-## Active work: signed leaves in copyable records (#418)
+## Active work: signed copyable outcomes (#419)
 
-Implementation `ddb831b7a` reuses existing record leaf guards, snapshots and
-word-leaves-v1 transport. Twelve histories were frozen at `beab91a89` before
-production; four separate boundary forecasts at `4be2a7859` were independently
-authored during implementation before target refusal execution. The resource
-actor rejects earlier with S_LIBRARY; original S_UNSUPPORTED forecast is retained
-with explicit adoption and no claim it exercises the signed-resource fence.
-31 signed/transport methods pass normal/-O; 59 record methods and 16 actual Core
-admissions pass. Both specs D169/C180 write/check pass; Core ABI/source/lock stay.
-The full component suite passes 1,986 methods in335.436s, exit0.
-Root owns integration; RecordReceiver owns only the bounded native receiver.
-Next commit receiver, publish clean, then qualify 24 Reference/48 pointer/48 value
-observations, four refusals and an admitted routing fault. Receiver includes the actual declaration-reader closure:165 compiled modules.
-No active guard yet.
+Implementation `b7782d906` admits existing Result/named copyable payloads without
+changing lowering or ABI. Original ten output/wrapper histories at `95857cf9b`
+and four separate native-input histories at `aa322e766` precede production.
+58 focused methods pass normal/-O, 12 actual Core admissions and 81 units pass.
+D170/C181 paired specs write/check pass; historical Core review lock unchanged.
+The committed receiver validates independent tag/payload/domain metadata, ordinary
+Err0 versus trap, active signed bounds and inactive zero padding. Planned native
+gate: original20Ref/40pointer/40value, separateinputs8/16/16; four static actors
+(five commands) and admitted payload-sign fault separate. Actual161 import closure.
+Root owns integration; no active qualification guard yet. CountCases prepares only
+an independent prospective #420 packet; no count admission has changed.
+
+#418 signed records passed at `f8602f72f`:12original histories24Ref/48pointer/
+48value, four refusals and nested-route fault separate.107expected statuses,
+runner/supervisor0;165 compiled imports unchanged after declaration pre-refresh.
+Full component suite1,986methods335.436s exit0; nine ELF retired212,992 allocated
+bytes. Independent release retention is in progress. Original resource-provider
+forecast/correction and Source-only sum promotion remain explicit in adoptions.
 
 #417 signed shifts passed at `540de79c5`: 14 original CLI/28 Reference/56 pointer/
 56 value observations; two static refusals and wrong-rounding fault separate.
@@ -94,7 +99,7 @@ application/deployment parity. Preserve SSH among all resource profiles.
 - Core tools are `core/.lake/build/bin/{vive,nativeC,declarations}`; pinned Lake:
   `.local/spec-tools/lean-4.19.0-linux/bin/lake`. The independent proof project uses
   Lean4.35. Core is mainly Jeff's responsibility; small integration fixes are allowed.
-- D169/C180 paired specs reflect signed copyable records; inspect current check receipts. Historical interface review lock
+- D170/C181 paired specs reflect signed copyable outcomes; inspect current check receipts. Historical interface review lock
   `48ee9ea17` /807 paths remains; tool receipts are separate. Generate both HTML
   editions through `scripts/specs.py`, never by editing generated HTML.
 - Atlas currently serves D168 at **http://localhost:8791**. Port8787 belongs to another project:

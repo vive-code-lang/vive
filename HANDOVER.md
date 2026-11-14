@@ -43,14 +43,14 @@ separate;106expected statusesrunner/supervisor0,161imports unchanged. Verified
 108-member retention74ab3d6b1; eager RHS/nominal traps and unsigned controls stay.
 
 #417 signed shifts are qualified at `540de79c5` and141-member retained48f37e062.
-Current #418 signed copyable records implementation `ddb831b7a`, original12-history
-freeze `beab91a89`, independent during-production boundaries `4be2a7859`. Existing
-lowering/ABI reused;31 focused normal/-O,59 record methods and16 Core admissions
-pass. D169/C180 specs write/check0; Core source/lock unchanged. Full component
-suite passes1,986methods335.436s exit0; native receiver is ready.
-Next publish clean receiver then guarded24Ref/48pointer/48value gate, four refusal
-controls and admitted routing mutation. Receiver includes the actual declaration-reader closure:165 compiled modules.
-No active guard yet.
+#418 signed records qualify at `f8602f72f`:24Ref/48pointer/48value, four refusals
+and nested-route fault separate;107expected statuses,runner/supervisor0,165imports
+unchanged. Full Source1,986methods335.436s0. Raw retention is in progress.
+Current #419 implementation `b7782d906`:ten output histories95857cf9b plus four
+separate input historiesaa322e766 precede production.58focusednormal/-O,12Core,
+81units and D170/C181specwrite/check0. Receiver is committed, native gate next:
+original20Ref/40pointer/40value and separateinputs8/16/16, staticactors/fault separate.
+No active guard yet; Root integrates, CountCases prepares prospective420scratch.
 
 #411 records are qualified and299-member retained;#410/#409/#408 separately
 qualified/retained. Follow owning guides, not superseded next steps.
