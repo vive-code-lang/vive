@@ -17,10 +17,12 @@ shared.py and call_planning.py. Coordinate overlaps; Root integrates our work.
 exit 0; the earlier interrupted attempt is preserved separately. No active guard
 or source hold. Earlier delivered slices are linked from Surface state/history.
 
-Next: qualify #424 implemented opt-in compact linker layout; 20 focused tests
-pass normal/-O. Controls frozen at
-`82015fcd6`. CLI/native-library delegate owns production/tests; Root owns specs
-and integration. Default recipe remains unchanged.
+#424 bounded compact layout passes at `8a31168be`: 16 bundles/28 reused calls,
+190 commands/runner/supervisor exit 0; complete bundles save 8,709–8,789 bytes.
+First preflight failure is separate; platform license text and full deployment
+costs remain open. Raw retention is underway. No active guard.
+Next: freeze #425 pure record-bearing outcome producer packet, then implement
+without changing Core transport or Jeff's shared-emitter scope.
 D174/C185 paired specs and historical Core interface lock remain unchanged.
 Local atlas http://localhost:8791 serves D174; static site checks pass;
 port 8787 belongs to another project. No owned Rust outputs; preserve shared

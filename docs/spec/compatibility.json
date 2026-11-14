@@ -6231,10 +6231,14 @@
       "freeze": "82015fcd6",
       "contract": "surface/tests/build/compact-layout/CONTRACT.md",
       "cases": "surface/tests/build/compact-layout/CASES.json",
-      "status": "implementation underway; paired native qualification pending",
+      "status": "Bounded native/layout passed8a31168be:16bundles24success4Boolfalse190commands0; platform license text open",
       "scope": "Explicit build-lib single/group Linux ELF recipe only; default argv/manifest unchanged; exact transformation/diagnostic metadata",
       "companion_review": "Both references reviewed existing checked exports/value headers. No Core source/ABI/admission/provider/default or historical interface-lock change.",
-      "limits": "No new numerical oracle, native theorem, portable size/runtime/RSS/whole-agent or deployment claim; readonly data may be executable."
+      "limits": "No new numerical oracle, native theorem, portable size/runtime/RSS/whole-agent or deployment claim; readonly data may be executable.",
+      "implementation": "e65dcf602",
+      "runtime_revision": "8a31168be",
+      "evidence": "surface/tests/build/compact-layout/QUALIFIED.json",
+      "component_tests_per_mode": 20
     }
   }
 }

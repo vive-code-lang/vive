@@ -27,10 +27,18 @@ exit 0; the earlier interrupted attempt remains incomplete and preserved.
 All guards/holds are released. Nine owned ELF files retired 180,224 allocated
 bytes. D174/C185 and the historical Core interface lock remain unchanged.
 
-Next: qualify #424 optional compact ELF linker layout; controls are frozen at
-`82015fcd6`. Production and 20 focused normal/-O tests pass; the paired native
-receiver is being prepared. Both specs are D174/C185; Core source/ABI/lock stay. Preserve default flags/manifest shape and report
-complete bundle costs, including metadata; no automatic default change.
+#424 optional compact ELF layout is qualified at `8a31168be`, implementation
+`e65dcf602`, controls frozen `82015fcd6`. Sixteen paired O2 bundles/28 reused calls
+pass, all 190 commands and runner/supervisor exit 0. Complete delivered bundles
+save 8,709–8,789 bytes after metadata; allocated savings are 8,192 bytes each.
+First dpkg preflight failure is separate; this host's missing glibc license text
+remains an open platform/deployment item. Raw retention is underway. No active
+guard. D174/C185; Core source/ABI/lock and default recipe stay unchanged.
+
+Next: freeze #425 independent raw compound-output oracles, then admit bounded
+pure scalar-input record-bearing outcome producers. Existing emitters appear to
+handle widths; no shared.py edit is expected. Preserve all Source-only/authority
+and standalone compound-JSON exclusions. Coordinate any unexpected Jeff overlap.
 
 #421 auto-copyable compact gate passes at `8f7cc2d0f`, with168-member verified
 retention `681be567a`. Six reused-answer rows12Ref12nativevalue8O2bundles,

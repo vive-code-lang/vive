@@ -8,8 +8,10 @@ records strip-all/noseparate-code separately from fatal-warning enforcement and
 fails without silent fallback. Readonly data may share executable pages; existing
 stack/RELRO and no-writable-executable conditions remain. Both specs review the
 unchanged checked Core/value-header boundary; no Core source/ABI/authority/default
-or historical lock change. Controls frozen82015fcd6; implementation and paired
-native qualification are in progress, not a measured size or runtime claim.
+or historical lock change. Controls frozen82015fcd6; implementatione65dcf602 and bounded qualification
+8a31168be pass16bundles/28reusedcalls,190commands0. Complete delivered bundles
+save8,709–8,789bytes after195metadata bytes; platform license text and full
+deployment/runtime costs remain open. First dpkg preflight failure is preserved.
 
 #423 internal structural indices separately pass two frozen histories through
 four Reference/eight value observations atf362e4fe4, all34commands0. The initial

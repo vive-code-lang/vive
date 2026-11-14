@@ -723,7 +723,11 @@ removes ordinary symbol/debug information; callers use retained dynamic exports.
 This is an artifact choice, not a memory-safety proof or portable size guarantee.
 The [frozen paired controls](../tests/build/compact-layout/CONTRACT.md) require
 complete bundle accounting, loaded-library identity and dynamic-interface checks.
-Native qualification and load-time/RSS/full-deployment costs remain separate.
+The [bounded native/layout gate](../tests/build/compact-layout/QUALIFIED.json)
+passes 16 paired bundles and 28 reused calls at `8a31168be`. Complete delivered
+bundles save 8,709–8,789 bytes after recipe metadata in these cases. This host's
+missing platform license text remains open; load-time/RSS/full-deployment costs
+are separate and unmeasured.
 
 <a id="s-build-003"></a>
 **S-BUILD-003 - Frozen checked provider builds.** `build-lib --core-library FILE`

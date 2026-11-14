@@ -2083,7 +2083,9 @@ strip-all/noseparate-code and fatal-warning diagnostics; unsupported linking
 fails without fallback. Readonly data can share executable pages, while writable-
 executable loads and stack/RELRO weakening remain excluded. This packaging policy
 has its own paired behavior/dynamic-interface and complete-cost qualification;
-it supplies no Core/native theorem, universal size or runtime-memory claim.
+its finite 16-bundle/28-call [layout gate](../../surface/tests/build/compact-layout/QUALIFIED.json)
+passes with platform license text incomplete. It supplies no Core/native theorem,
+universal size, complete deployment or runtime-memory claim.
 
 A typed export may select `--value-root SYMBOL` in its current source group. Its C11 return type is `struct SYMBOL_result`: `bool ok` followed by one `uint64_t` for each vacant word formal in declaration order. A member is `out_NAME` when the source name starts with an ASCII letter or underscore and continues with letters, digits or underscores; otherwise it is `outN`, using its zero-based result index. C keywords are safe after the `out_` prefix. An outputless entry has the status field alone.
 
