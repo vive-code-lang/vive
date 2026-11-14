@@ -1,0 +1,34 @@
+{
+  "format": "compact-count-scope-independent-holdout-1",
+  "status": "new-additive-manual-history-unrun",
+  "relationship": "One newly authored holdout after the compact Source draft; keep the twelve reused409 histories byte-exact in their separate file.",
+  "cases": [
+    {
+      "id": "three-iterations-four-live",
+      "cohort": "new-independent-compact-count-scope-holdout",
+      "entry": "run",
+      "inputs": [3, 0],
+      "provider": {
+        "bytes": [17, 9, 25, 4],
+        "open_a": {"ok": null}, "open_b": {"ok": null},
+        "open_c": {"ok": null}, "open_d": {"ok": null},
+        "read_a": {"ok": null}, "read_b": {"ok": null},
+        "read_c": {"ok": null}, "read_d": {"ok": null},
+        "close_a": {"ok": 0}, "close_b": {"ok": 0},
+        "close_c": {"ok": 0}, "close_d": {"ok": 0}
+      },
+      "expected": {
+        "status": "returned",
+        "words": [0, 51],
+        "events": [
+          "open:A:ok:1", "open:B:ok:2", "open:C:ok:3", "open:D:ok:4",
+          "read:A:ok:17", "read:B:ok:9", "read:C:ok:25",
+          "close:D:ok:0", "close:C:ok:0", "close:B:ok:0", "close:A:ok:0"
+        ],
+        "finalizations": [1, 1, 1, 1],
+        "live": [false, false, false, false]
+      },
+      "manual_reason": "The three iterations read A17, B9 and C25 while D remains live but unread. The manually authored sum17+9+25 is51. Post-loop successful cleanup still closes D/C/B/A exactly once."
+    }
+  ]
+}
