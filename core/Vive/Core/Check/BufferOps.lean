@@ -3,30 +3,30 @@ import Vive.Core.Check.Operands
 /-! Resolve operations on owned buffers and borrowed buffer descriptors. -/
 namespace Vive.Core.Check
 
-def bufferElem (d : Proc) (i : Nat) : Result Ty := do
-  let slot := slotAt d i
+def bufferElem (d : OperandScope) (i : Nat) : Result Ty := do
+  let slot := d.slot i
   let .buf elem := slot.ty | throw s!"'{slot.name}' is not a buffer"
   return elem
 
-def bufferSlot (d : Proc) (name : String) : Result Nat := do
-  let i ← slotIndex d name
+def bufferSlot (d : OperandScope) (name : String) : Result Nat := do
+  let i ← d.index name
   let _ ← bufferElem d i
   return i
 
-def resolveBufferOp (d : Proc) (words : List String) : Result Op := do
-  let i := slotIndex d
-  let w := wordArg d
-  let dst := fun n => typedSlot d n .word
+def resolveBufferOp (d : OperandScope) (words : List String) : Result Op := do
+  let i := d.index
+  let w := d.word
+  let dst := fun n => d.typed n .word
   let buffer := bufferSlot d
   let correspondingSlice := fun bufName sourceName (operation : String) => do
     let buf ← buffer bufName
     let source ← i sourceName
-    unless (slotAt d source).ty == .slice (← bufferElem d buf) do
+    unless (d.slot source).ty == .slice (← bufferElem d buf) do
       throw s!"{operation} requires a slice of the same element type"
     return (buf, source)
   let readableBuffer := fun n => do
     let src ← i n
-    match (slotAt d src).ty with
+    match (d.slot src).ty with
     | .buf elem | .ref (.buf elem) => pure (src, elem)
     | _ => throw s!"'{n}' is not a buffer or a reference to one"
   match words with
@@ -37,12 +37,12 @@ def resolveBufferOp (d : Proc) (words : List String) : Result Op := do
   | ["buffer.capacity", a, b] => return .capacity (← dst a) (← readableBuffer b).1
   | ["buffer.borrow", a, b, index] =>
     let (src, elem) ← readableBuffer b
-    return .borrowCell (← localRef d a elem) src (← w index)
-  | ["buffer.put", a, b] => let j ← i a; return .put j (← typedSlot d b (← bufferElem d j))
-  | ["buffer.take", a, b] => let j ← i a; return .take j (← typedSlot d b (← bufferElem d j))
+    return .borrowCell (← d.ref a elem) src (← w index)
+  | ["buffer.put", a, b] => let j ← i a; return .put j (← d.typed b (← bufferElem d j))
+  | ["buffer.take", a, b] => let j ← i a; return .take j (← d.typed b (← bufferElem d j))
   | ["buffer.exchange", a, index, value] =>
     let j ← buffer a
-    return .exchange j (← w index) (← typedSlot d value (← bufferElem d j))
+    return .exchange j (← w index) (← d.typed value (← bufferElem d j))
   | ["buffer.swap", a, left, right] => return .swap (← buffer a) (← w left) (← w right)
   | ["buffer.copy_within", a, first, stop, dest] =>
     return .copyWithin (← buffer a) (← w first) (← w stop) (← w dest)

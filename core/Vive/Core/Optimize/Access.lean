@@ -43,7 +43,7 @@ def simplifyAccesses (p : CheckedProc) (inputs : InputPlan) (summary : EffectPla
       if owned s then
         let available := fun (a : Arg) => match a with
           | .lit _ => true
-          | .reg r => (p.occupied[pc]?.getD 0).testBit r && (slots[r]?).any (·.ty == .word)
+          | .reg r => p.occupiedAt pc r && (slots[r]?).any (·.ty == .word)
         if let some v := (forwards[pc]?).join.bind (ForwardLoads.select · available s i) then
           code := code.set! pc (.step (.set dst v) yes yes)
           changed := true

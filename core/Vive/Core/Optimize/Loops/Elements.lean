@@ -250,9 +250,9 @@ def elements? (program : Checked) (p : CheckedProc) (head : Nat) : Option Elemen
     [read,written,length].Nodup)
   let src := 0
   let dst := if spec.inPlace then 0 else 1
-  let occupied := p.occupied[head]?.getD 0
-  guard ([src,dst,read,written,length].all occupied.testBit &&
-    (spec.capture.isNone || occupied.testBit (dst+1)))
+  let occupied := p.occupiedAt head
+  guard ([src,dst,read,written,length].all occupied &&
+    (spec.capture.isNone || occupied (dst+1)))
   let mapper ← program.findProc? spec.mapper
   let (result,specialized,maximum,guarded) := mapperSummary mapper spec
   let identity := result == .input 0

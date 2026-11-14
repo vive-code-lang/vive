@@ -86,6 +86,6 @@ def atCalls (p : Checked) (caller : CheckedProc) : CheckedProc × List String :=
   let never := Std.HashSet.ofList <| p.procs.filterMap fun q =>
     if !q.code.isEmpty && !q.code.any (· matches .ret false) then some q.decl.name else none
   let .ok (unwind,occupied,forgets) := Check.flow program (ValueInputs.bodyScope decl) code never | return (caller,[])
-  return ({CheckedProc.ofCode decl code unwind occupied caller.graph.calls with implicitForgets := forgets}, imported.eraseDups)
+  return ({CheckedProc.ofFrame decl code unwind occupied caller.graph.calls with implicitForgets := forgets}, imported.eraseDups)
 
 end Vive.Core.Optimizer.ImportBody

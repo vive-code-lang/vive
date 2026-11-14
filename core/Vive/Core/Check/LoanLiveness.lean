@@ -60,14 +60,14 @@ private def uses (callees : Std.HashMap String Proc) (d : Proc) (slots : Array S
     {info with parents := parents.filter fun (i,_) => slots[i]!.ty.isLoan && slots[i]!.origins.isNone}
   | _ => {}
 
-private def parentsOf (d : Proc) (slots : Array Slot) (info : Array Uses) : Array Nat := Id.run do
-  let mut parents := Array.replicate slots.size 0
-  for (s,i) in d.slots.zipIdx do
+private def parentsOf (slots : Array Slot) (info : Array Uses) : Array (List Nat) := Id.run do
+  let byName := Std.HashMap.ofList ((slots.toList.map (·.name)).zipIdx.reverse)
+  let mut parents := Array.replicate slots.size []
+  for (s,i) in slots.toList.zipIdx do
     for n in s.roots do
-      if let some j := slots.findIdx? (·.name == n) then parents := parents.modify i (· ||| bit j)
+      if let some j := byName[n]? then parents := parents.modify i (j :: ·)
   for u in info do
-    for (child,parent) in u.parents do
-      parents := parents.modify child (· ||| bit parent)
+    for (child,parent) in u.parents do parents := parents.modify child (parent :: ·)
   return parents
 
 /-- A live scoped value retains its root even on a path that only unwinds.
@@ -97,17 +97,23 @@ private def retainPositions (canRefuse : Op → Bool) (d : Proc) (slots : Array 
     | _ => pure ()
   return info.mapIdx fun pc u => {u with read := u.read ||| seen[pc]!.getD 0}
 
-/-- Definite last use includes possible parents of live reborrows at joins. -/
-private def close (parents : Array (Nat × Nat)) (seed : Nat) : Nat := Id.run do
+/-- Expand possible parent links only from live values. A seed or a parent
+    reached twice is scheduled once, including through cyclic reborrows. -/
+private def close (parents : Array (List Nat)) (seed : Nat) : Nat := Id.run do
   let mut bits := seed
-  for _ in [:parents.size] do
-    let next := parents.foldl (fun b (i,roots) => if b.testBit i then b ||| roots else b) bits
-    if next == bits then break
-    bits := next
+  let mut pending := seed
+  while pending != 0 do
+    let lowest := pending - (pending &&& (pending-1))
+    pending := pending - lowest
+    let i := lowest.log2
+    for j in parents[i]?.getD [] do
+      unless bits.testBit j do
+        bits := bits ||| bit j
+        pending := pending ||| bit j
   return bits
 
 private def liveBefore (canRefuse : Op → Bool) (code : Array Instr) (info : Array Uses)
-    (parents : Array (Nat × Nat)) : Array Nat :=
+    (parents : Array (List Nat)) : Array Nat :=
   backwardBits code fun pc live => Id.run do
     let u := info[pc]!
     let next := match code[pc]! with
@@ -128,23 +134,22 @@ def elaborate (callees : Std.HashMap String Proc) (withoutErr : Std.HashSet Stri
     if i ≥ d.args.length && s.ty.isLoan && s.byteSource.isNone then some i else none
   let mask := locals.foldl (fun b i => b ||| bit i) 0
   let info := code.map (uses callees body slots)
-  let parents := (parentsOf body slots info).toList.zipIdx.filterMap fun (bits,i) =>
-    if bits != 0 then some (i,bits) else none
-  -- Word calculations and unrelated ownership never change a loan's last use.
-  let mut tracked := mask
-  for _ in [:parents.length] do
-    let more := parents.foldl (fun bits (i,roots) => if roots &&& bits != 0 then bits ||| bit i else bits) tracked
-    if more == tracked then break
-    tracked := more
+  let parents := parentsOf slots info
+  let mut children := Array.replicate slots.size []
+  for (roots,i) in parents.toList.zipIdx do
+    for root in roots do children := children.modify root (i :: ·)
+  -- Children can keep a local loan alive. Resolve the parent links of those
+  -- children during the backwards solve, without admitting unrelated parents.
+  let tracked := close children mask
+  let parents := parents.mapIdx fun i roots =>
+    if tracked.testBit i then roots.filter tracked.testBit else []
   let canRefuse : Op → Bool := fun op => match op with
     | .call name _ _ [] => !withoutErr.contains name
     | _ => op.canTakeFailure
   let info := retainPositions canRefuse d slots tracked code info
   let narrow := fun (e : Edge) => {written := e.written &&& tracked, live := e.live &&& tracked : Edge}
   let info := info.map fun u => {u with read := u.read &&& tracked, yes := narrow u.yes, no := narrow u.no}
-  let parents := parents.filterMap fun (i,roots) =>
-    if tracked.testBit i && roots &&& tracked != 0 then some (i,roots &&& tracked) else none
-  let live := liveBefore canRefuse code info parents.toArray
+  let live := liveBefore canRefuse code info parents
   let mut ops := code
   let mut lines := d.body
   for h : pc in [:code.size] do

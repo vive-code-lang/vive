@@ -18,41 +18,41 @@ namespace Vive.Core
 
 open Check
 
-private def compactElem (d : Proc) (i : Nat) : Result Ty := do
-  let .compact t := (slotAt d i).ty | throw "expected a compaction cursor"
+private def compactElem (d : OperandScope) (i : Nat) : Result Ty := do
+  let .compact t := (d.slot i).ty | throw "expected a compaction cursor"
   return t
 
-private def refElem (d : Proc) (i : Nat) : Result Ty := do
-  let slot := slotAt d i
+private def refElem (d : OperandScope) (i : Nat) : Result Ty := do
+  let slot := d.slot i
   let .ref elem := slot.ty | throw s!"'{slot.name}' is not a reference"
   return elem
 
-private def fieldsFor (p : Program) (d : Proc) (record : Nat) (names : List String) : Result (List Nat) := do
-  let slot := slotAt d record
+private def fieldsFor (p : Program) (d : OperandScope) (record : Nat) (names : List String) : Result (List Nat) := do
+  let slot := d.slot record
   let .named name args := slot.ty | throw s!"'{slot.name}' is not a record"
   let r ← findRecord p name
   if r.isHostOwned then throw s!"opaque host type '{name}' cannot be packed or unpacked"
-  unless r.canOpenFrom (some d.origin) do throw s!"record '{name}' is private to its module"
+  unless r.canOpenFrom (some d.decl.origin) do throw s!"record '{name}' is private to its module"
   unless r.cases.isEmpty do throw s!"use a named case of variant '{name}'"
   unless names.length == r.fields.length do throw s!"'{name}' has {r.fields.length} fields"
-  let fields ← names.mapM (slotIndex d)
+  let fields ← names.mapM (d.index)
   unique "slot in record transfer" (record :: fields)
-  for (i, f) in fields.zip (r.fieldsAt args) do expectTy (slotAt d i) f.ty
+  for (i, f) in fields.zip (r.fieldsAt args) do expectTy (d.slot i) f.ty
   return fields
 
 /-- Share the ordinary slot namespace, refusal targets and ownership checker. -/
-private def resolveScalar (d : Proc) (name dst : String) (args : List String) : Result Op := do
+private def resolveScalar (d : OperandScope) (name dst : String) (args : List String) : Result Op := do
   if name == "fp.bits" then
     let [a] := args | throw "fp.bits expects one floating operand"
-    let (i,p) ← floatSlot d a
-    return .scalar (← typedSlot d dst .word) (.bits p i)
-  let (i,p) ← floatSlot d dst
-  let r := fun n => typedSlot d n (.fp p)
+    let (i,p) ← d.float a
+    return .scalar (← d.typed dst .word) (.bits p i)
+  let (i,p) ← d.float dst
+  let r := fun n => d.typed n (.fp p)
   let instr ← match name, args with
-    | "fp.from_bits", [a] => pure (.fromBits p (← wordArg d a))
-    | "fp.of_word", [a] => pure (.ofWord p (← wordArg d a))
+    | "fp.from_bits", [a] => pure (.fromBits p (← d.word a))
+    | "fp.of_word", [a] => pure (.ofWord p (← d.word a))
     | "fp.convert", [a] => do
-      let (j,q) ← floatSlot d a
+      let (j,q) ← d.float a
       if p == q then throw "fp.convert requires two different precisions"
       pure (.convert q p j)
     | "fp.neg", [a] => pure (.neg p (← r a))
@@ -65,7 +65,7 @@ private def resolveScalar (d : Proc) (name dst : String) (args : List String) : 
     | _, _ => throw s!"unknown or malformed scalar instruction '{name}'"
   return .scalar i instr
 
-private def resolveStorageOp (records : List Record) (d : Proc) (words : List String) : Result Op := do
+private def resolveStorageOp (records : List Record) (d : OperandScope) (words : List String) : Result Op := do
   if (words.headD "").startsWith "slots." then return ← resolveSparseOp d words
   let op ← resolveBufferOp d words
   if let some (dst,properties) := Requirements.bulkUses op then
@@ -73,31 +73,31 @@ private def resolveStorageOp (records : List Record) (d : Proc) (words : List St
     properties.forM (fun k => k.check records elem)
   return op
 
-private def resolveOp (p : Program) (d : Proc) (words : List String) : Result Op := do
-  let i := slotIndex d
-  let w := wordArg d
-  let dst := fun n => typedSlot d n .word
+private def resolveOp (p : Program) (d : OperandScope) (words : List String) : Result Op := do
+  let i := d.index
+  let w := d.word
+  let dst := fun n => d.typed n .word
   let byteView := fun n => do
     let j ← i n
-    unless (slotAt d j).ty.isByteView do throw s!"'{n}' is not a byte view"
+    unless (d.slot j).ty.isByteView do throw s!"'{n}' is not a byte view"
     pure j
   let buffer := bufferSlot d
   if let name :: target :: args := words then
     if name.startsWith "fp." then return ← resolveScalar d name target args
   if let name :: _ := words then
     if name.contains '.' && (Vive.Std.Library.resolve (name.splitOn ".").head!).isOk then
-      return .protocol (← Vive.Std.Primitives.lower d.imports (d.slots.map (·.name)) words)
+      return .protocol (← Vive.Std.Primitives.lower d.decl.imports (d.decl.slots.map (·.name)) words)
   if ["save","restore","copy","views","cleanup"].contains (words.headD "") then
-    return .bank (← Frontend.bankOperation (d.slots.map (·.name)) words)
+    return .bank (← Frontend.bankOperation (d.decl.slots.map (·.name)) words)
   match words with
   | "end loans" :: loans => return .endLoans (← loans.mapM i)
   | ["clear", src] => return .clear (← i src)
   | ["dup", out, src] =>
     let source ← i src
     let target ← i out
-    let ty := (slotAt d target).ty
-    let indirect := (slotAt d source).ty == .ref ty
-    unless indirect do expectTy (slotAt d source) ty
+    let ty := (d.slot target).ty
+    let indirect := (d.slot source).ty == .ref ty
+    unless indirect do expectTy (d.slot source) ty
     Requirements.Property.duplicate.check p.records ty
     return Op.readPlace target source ty ⟨indirect,[]⟩
   | ["field", out, src, path] => return .host (← HostView.field p d out src path)
@@ -106,15 +106,15 @@ private def resolveOp (p : Program) (d : Proc) (words : List String) : Result Op
     return .len (← dst out) s
   | ["get", out, src, index] =>
     let (s,elem) ← HostView.slice d src
-    return .host (.get (← typedSlot d out (.host elem.type)) s (← w index))
-  | ["str-eq", a, b] => return .host (.textEq (← typedSlot d a (.host .text)) (← typedSlot d b (.host .text)))
-  | ["bool-eq", a, b] => return .boolEq (← typedSlot d a .boolean) (← typedSlot d b .boolean)
+    return .host (.get (← d.typed out (.host elem.type)) s (← w index))
+  | ["str-eq", a, b] => return .host (.textEq (← d.typed a (.host .text)) (← d.typed b (.host .text)))
+  | ["bool-eq", a, b] => return .boolEq (← d.typed a .boolean) (← d.typed b .boolean)
   | ["bool-xor", out, a, b] =>
-    return .scalar (← typedSlot d out .boolean) (.boolXor (← typedSlot d a .boolean) (← typedSlot d b .boolean))
-  | ["bool-word", out, src] => return .scalar (← dst out) (.wordOfBool (← typedSlot d src .boolean))
+    return .scalar (← d.typed out .boolean) (.boolXor (← d.typed a .boolean) (← d.typed b .boolean))
+  | ["bool-word", out, src] => return .scalar (← dst out) (.wordOfBool (← d.typed src .boolean))
   | ["bool-set", out, value] =>
     unless value == "true" || value == "false" do throw "expected bool literal"
-    return .scalar (← typedSlot d out .boolean) (.boolSet (value == "true"))
+    return .scalar (← d.typed out .boolean) (.boolSet (value == "true"))
   | ["parallel dispatch"] => return .joinStart
   | ["set", x, a] => return .set (← dst x) (← w a)
   | ["clz", x, a] => return .countZeros .high (← dst x) (← w a)
@@ -127,136 +127,136 @@ private def resolveOp (p : Program) (d : Proc) (words : List String) : Result Op
   | ["move", a, b] =>
     let src ← i a; let target ← i b
     if src == target then throw "a move needs distinct slots"
-    if (slotAt d src).ty.isBorrowed then throw "borrowed values cannot be moved"
-    expectTy (slotAt d target) (slotAt d src).ty
+    if (d.slot src).ty.isBorrowed then throw "borrowed values cannot be moved"
+    expectTy (d.slot target) (d.slot src).ty
     return .move src target
-  | ["release", name] => return .drop (← typedSlot d name .owner)
+  | ["release", name] => return .drop (← d.typed name .owner)
   | ["drop", name] =>
     let src ← i name
-    if (slotAt d src).ty.isBorrowed && src < d.args.length && (slotAt d src).origins.isNone then
+    if (d.slot src).ty.isBorrowed && src < d.arguments && (d.slot src).origins.isNone then
       throw "a borrowed parameter cannot be dropped"
     return .drop src
   | (op@"inject") :: name :: arm :: names | (op@"case") :: name :: arm :: names => do
     let target ← i name
-    let ty := (slotAt d target).ty
+    let ty := (d.slot target).ty
     let borrowed := op == "case" && (ty matches .ref _)
     let .named n args := if borrowed then ty.referent else ty | throw s!"'{name}' must be a variant"
     let r ← findRecord p n
-    unless r.canOpenFrom (some d.origin) || (op == "case" && r.openCases) do throw s!"variant '{n}' is private to its module"
+    unless r.canOpenFrom (some d.decl.origin) || (op == "case" && r.openCases) do throw s!"variant '{n}' is private to its module"
     let some tag := r.cases.findIdx? (·.1 == arm) | throw s!"'{n}' has no case '{arm}'"
     let members := r.caseFields args tag
     unless names.length == members.length do throw s!"case '{arm}' expects {members.length} payloads"
-    let fields ← (members.zip names).mapM fun ((f,_),s) => typedSlot d s (if borrowed then .ref f.ty else f.ty)
+    let fields ← (members.zip names).mapM fun ((f,_),s) => d.typed s (if borrowed then .ref f.ty else f.ty)
     unique "slot in variant transfer" (target :: fields)
     return if op == "inject" then .inject target tag fields else .caseOf target tag fields borrowed
   | "pack" :: name :: names => let r ← i name; return .pack r (← fieldsFor p d r names)
   | "unpack" :: name :: names => let r ← i name; return .unpack r (← fieldsFor p d r names)
-  | ["alloc", a, b] | ["owner.new", a, b] => return .alloc (← typedSlot d a .owner) (← w b)
-  | ["grow", a, b] | ["owner.grow", a, b] => return .reserve (← typedSlot d a .owner) (← w b)
-  | "owner.from" :: target :: values => return .fromWords (← typedSlot d target .owner) (← values.mapM w)
-  | ["store", a, b, c] | ["owner.store", a, b, c] => return .store (← typedSlot d a .owner) (← w b) (← w c)
-  | ["load", a, b, c] | ["owner.load", a, b, c] => return .load (← dst a) (← typedSlot d b .owner) (← w c)
-  | ["owner.len", a, b] => return .len (← dst a) (← typedSlot d b .owner)
+  | ["alloc", a, b] | ["owner.new", a, b] => return .alloc (← d.typed a .owner) (← w b)
+  | ["grow", a, b] | ["owner.grow", a, b] => return .reserve (← d.typed a .owner) (← w b)
+  | "owner.from" :: target :: values => return .fromWords (← d.typed target .owner) (← values.mapM w)
+  | ["store", a, b, c] | ["owner.store", a, b, c] => return .store (← d.typed a .owner) (← w b) (← w c)
+  | ["load", a, b, c] | ["owner.load", a, b, c] => return .load (← dst a) (← d.typed b .owner) (← w c)
+  | ["owner.len", a, b] => return .len (← dst a) (← d.typed b .owner)
   | (op@"borrow place") :: dstName :: srcName :: fields | (op@"read place") :: dstName :: srcName :: fields => do
     let src ← i srcName
-    let (path,t) ← FieldProjection.resolve p.records d.origin (slotAt d src).ty fields
-    if op == "borrow place" then return .borrow (← localRef d dstName t) src path
+    let (path,t) ← FieldProjection.resolve p.records d.decl.origin (d.slot src).ty fields
+    if op == "borrow place" then return .borrow (← d.ref dstName t) src path
     Requirements.Property.duplicate.check p.records t
-    return Op.readPlace (← typedSlot d dstName t) src t path
+    return Op.readPlace (← d.typed dstName t) src t path
   | ["ref.local", a, b] =>
     let src ← i b
-    return .borrow (← localRef d a (slotAt d src).ty) src {}
+    return .borrow (← d.ref a (d.slot src).ty) src {}
   | ["ref.field", a, b, field] =>
     let src ← i b
-    let (index, ty) ← FieldProjection.field p.records d.origin (← refElem d src) field
-    return .borrow (← localRef d a ty) src ⟨true,[index]⟩
-  | ["u8.from_word", a, b] => return .scalar (← typedSlot d a .octet) (.octetOfWord (← w b))
-  | ["u8.to_word", a, b] => return .scalar (← dst a) (.wordOfOctet (← typedSlot d b .octet))
-  | ["ref.u8", a, b] => return Op.readPlace (← typedSlot d a .octet) (← typedSlot d b (.ref .octet)) .octet ⟨true,[]⟩
-  | ["ref.word", a, b] => return Op.readPlace (← dst a) (← typedSlot d b (.ref .word)) .word ⟨true,[]⟩
-  | ["ref.len", a, b] => return .len (← dst a) (← typedSlot d b (.ref .owner))
-  | ["ref.load", a, b, index] => return .load (← dst a) (← typedSlot d b (.ref .owner)) (← w index)
+    let (index, ty) ← FieldProjection.field p.records d.decl.origin (← refElem d src) field
+    return .borrow (← d.ref a ty) src ⟨true,[index]⟩
+  | ["u8.from_word", a, b] => return .scalar (← d.typed a .octet) (.octetOfWord (← w b))
+  | ["u8.to_word", a, b] => return .scalar (← dst a) (.wordOfOctet (← d.typed b .octet))
+  | ["ref.u8", a, b] => return Op.readPlace (← d.typed a .octet) (← d.typed b (.ref .octet)) .octet ⟨true,[]⟩
+  | ["ref.word", a, b] => return Op.readPlace (← dst a) (← d.typed b (.ref .word)) .word ⟨true,[]⟩
+  | ["ref.len", a, b] => return .len (← dst a) (← d.typed b (.ref .owner))
+  | ["ref.load", a, b, index] => return .load (← dst a) (← d.typed b (.ref .owner)) (← w index)
   | [op@"ref.cmp", out, left, right] | [op@"ref.eq", out, left, right] =>
     let l ← i left; let t ← refElem d l
     if op == "ref.cmp" then Requirements.Property.order.check p.records t else Requirements.Property.key.check p.records t
-    return .relateRefs (if op == "ref.eq" then .equal else .compare) (← dst out) l (← typedSlot d right (.ref t))
+    return .relateRefs (if op == "ref.eq" then .equal else .compare) (← dst out) l (← d.typed right (.ref t))
   | ["bytes.window", name, parent, start, count] =>
     let result ← byteView name
     let src ← byteView parent
-    if (result < d.args.length && (slotAt d result).origins.isNone) || result == src then
+    if (result < d.arguments && (d.slot result).origins.isNone) || result == src then
       throw "a byte window requires a local or rooted result descriptor"
-    unless (slotAt d result).ty.acceptsCallArg (slotAt d src).ty do throw "a shared window cannot grant mutable access"
+    unless (d.slot result).ty.acceptsCallArg (d.slot src).ty do throw "a shared window cannot grant mutable access"
     return .openWindow result src (← w start) (← w count)
   | ["span.open", a, b, start, count] =>
-    let view ← typedSlot d a .span
+    let view ← d.typed a .span
     let src ← i b
-    if view < d.args.length then throw "a borrowed parameter cannot be rebound"
-    unless [.owner, .span, .ref .owner].contains (slotAt d src).ty do throw "span.open requires an owner or span"
+    if view < d.arguments then throw "a borrowed parameter cannot be rebound"
+    unless [.owner, .span, .ref .owner].contains (d.slot src).ty do throw "span.open requires an owner or span"
     return .openSpan view src (← w start) (← w count)
-  | ["span.len", a, b] => return .len (← dst a) (← typedSlot d b .span)
-  | ["span.load", a, b, c] => return .load (← dst a) (← typedSlot d b .span) (← w c)
+  | ["span.len", a, b] => return .len (← dst a) (← d.typed b .span)
+  | ["span.load", a, b, c] => return .load (← dst a) (← d.typed b .span) (← w c)
   | ["bytes.len", a, b] => return .len (← dst a) (← byteView b)
   | ["bytes.load", a, b, c] => return .byteLoad (← dst a) (← byteView b) (← w c) .u8
   | ["bytes.read", a, b, c, layout] =>
     return .byteLoad (← dst a) (← byteView b) (← w c) (← ByteLayout.parse layout)
-  | ["bytes.store", a, b, c] => return .byteStore (← typedSlot d a .mutbytes) (← w b) (← w c) .u8
+  | ["bytes.store", a, b, c] => return .byteStore (← d.typed a .mutbytes) (← w b) (← w c) .u8
   | ["bytes.write", a, b, layout, c] =>
-    return .byteStore (← typedSlot d a .mutbytes) (← w b) (← w c) (← ByteLayout.parse layout)
+    return .byteStore (← d.typed a .mutbytes) (← w b) (← w c) (← ByteLayout.parse layout)
   | ["slice.find_byte", a, b, needle] | ["slice.rfind_byte", a, b, needle] =>
-    return .octetFind (← dst a) (← typedSlot d b (.slice .octet)) (← typedSlot d needle .octet)
+    return .octetFind (← dst a) (← d.typed b (.slice .octet)) (← d.typed needle .octet)
       (words.head? == some "slice.rfind_byte")
   | ["slice.read", a, b, index, layout] =>
-    return .octetLoad (← dst a) (← typedSlot d b (.slice .octet)) (← w index) (← ByteLayout.parse layout)
+    return .octetLoad (← dst a) (← d.typed b (.slice .octet)) (← w index) (← ByteLayout.parse layout)
   | ["slice.open", a, b, start, count] =>
     let src ← i b
-    let elem ← match (slotAt d src).ty with
+    let elem ← match (d.slot src).ty with
       | .buf t | .ref (.buf t) | .compact t | .ref (.compact t) | .slice t => pure t
       | _ => throw "slice.open requires a buffer, compaction cursor, borrowed buffer or cursor, or slice"
-    return .openSlice (← loanTarget d a (.slice elem)) src (← w start) (← w count)
+    return .openSlice (← d.loan a (.slice elem)) src (← w start) (← w count)
   | ["slice.len", a, b] =>
     let src ← i b
-    unless ((slotAt d src).ty matches .slice _) do throw "slice.len requires a slice"
+    unless ((d.slot src).ty matches .slice _) do throw "slice.len requires a slice"
     return .len (← dst a) src
   | ["slice.eq_words", out, a, b] =>
-    return .equalWordSlices (← dst out) (← typedSlot d a (.slice .word)) (← typedSlot d b (.slice .word))
+    return .equalWordSlices (← dst out) (← d.typed a (.slice .word)) (← d.typed b (.slice .word))
   | ["slice.get", a, b, index] =>
     let src ← i b
-    let .slice elem := (slotAt d src).ty | throw "slice.get requires a slice"
-    return .borrowCell (← localRef d a elem) src (← w index)
+    let .slice elem := (d.slot src).ty | throw "slice.get requires a slice"
+    return .borrowCell (← d.ref a elem) src (← w index)
   | ["compact.len", out, source] =>
     let src ← i source
-    match (slotAt d src).ty with
+    match (d.slot src).ty with
     | .compact _ | .ref (.compact _) => return .len (← dst out) src
     | _ => throw "compact.len requires a compaction cursor or a reference to one"
   | ["compact.open", dst, src] =>
     let b ← buffer src
-    return .compactOpen (← typedSlot d dst (.compact (← bufferElem d b))) b (.lit 0)
+    return .compactOpen (← d.typed dst (.compact (← bufferElem d b))) b (.lit 0)
   | ["compact.open", dst, src, start] =>
     let b ← buffer src
-    return .compactOpen (← typedSlot d dst (.compact (← bufferElem d b))) b (← w start)
+    return .compactOpen (← d.typed dst (.compact (← bufferElem d b))) b (← w start)
   | ["compact.close", dst, src] =>
     let c ← i src
-    return .compactClose (← typedSlot d dst (.buf (← compactElem d c))) c
+    return .compactClose (← d.typed dst (.buf (← compactElem d c))) c
   | [op@"compact.next", src, item] | [op@"compact.next_back", src, item] | [op@"compact.keep", src, item] =>
     let c ← i src
-    let j ← typedSlot d item (← compactElem d c)
+    let j ← d.typed item (← compactElem d c)
     if op == "compact.keep" then return .compactKeep c j
     return if op == "compact.next_back" then .compactNextBack c j else .compactNext c j
   | ["compact.last", dst, src] =>
     let c ← i src
-    return .compactLast (← localRef d dst (← compactElem d c)) c
+    return .compactLast (← d.ref dst (← compactElem d c)) c
   | ["ref.hash", a, b] =>
     let src ← i b; Requirements.Property.key.check p.records (← refElem d src)
     return .hashRef (← dst a) src
   | ["value.hash", a, b] =>
-    let j ← i b; Requirements.Property.key.check p.records (slotAt d j).ty
+    let j ← i b; Requirements.Property.key.check p.records (d.slot j).ty
     return .hash (← dst a) j
   | ["value.eq", a, b] =>
-    let j ← i a; let t := (slotAt d j).ty; Requirements.Property.key.check p.records t
-    return .equal j (← typedSlot d b t)
+    let j ← i a; let t := (d.slot j).ty; Requirements.Property.key.check p.records t
+    return .equal j (← d.typed b t)
   | ["value.cmp", out, a, b] =>
-    let j ← i a; let t := (slotAt d j).ty; Requirements.Property.key.check p.records t
-    let k ← typedSlot d b t
+    let j ← i a; let t := (d.slot j).ty; Requirements.Property.key.check p.records t
+    let k ← d.typed b t
     if t == .word then return .bin .order (← dst out) (.reg j) (.reg k)
     return .compareKeys (← dst out) j k
   | [fn, x, a, b, yes, no] =>
@@ -271,7 +271,7 @@ private def resolveOp (p : Program) (d : Proc) (words : List String) : Result Op
     return .cmp op (← w a) (← w b)
   | _ => resolveStorageOp p.records d words
 
-def Check.resolveLine (p : Program) (d : Proc) (labels : Std.HashMap String Nat) (sourceSize pc : Nat) (line : Line)
+def Check.resolveLine (p : Program) (d : OperandScope) (labels : Std.HashMap String Nat) (sourceSize pc : Nat) (line : Line)
     (call : Option (Op × Continuation)) : Result Instr := do
   let label := fun s => match labels[s]? with
     | some i => .ok i
@@ -290,7 +290,7 @@ def Check.resolveLine (p : Program) (d : Proc) (labels : Std.HashMap String Nat)
       | some table => do
         let ["table.lookup", index] := words | throw "expected an indexed literal lookup"
         table.check
-        pure (.lookup (← typedSlot d index .word) table)
+        pure (.lookup (← d.typed index .word) table)
       | none => resolveOp p d words
     (← Continuation.parse suffix).resolve op label next
 

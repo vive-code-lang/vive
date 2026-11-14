@@ -430,7 +430,7 @@ private def contexts (p : CheckedProc) (effects : EffectPlan) (region : Loops.Re
   Id.run do
     let homes := p.graph.bindingsAt region.header
     let changed := (used p effects region.members).2
-    let live := fun i => (p.occupied[region.header]?.getD 0).testBit i
+    let live := fun i => p.occupiedAt region.header i
     let stable := fun i => live i && !changed.contains i
     let known := known.filter fun (i,_) => live i && (stable i || (homes[i]?).any (invariant region))
     for pc in region.members do
@@ -503,7 +503,7 @@ private def sibling? (p : CheckedProc) (effects : EffectPlan) (loops : Std.HashM
   if let .reg bound := a.trip.limit then
     unless stable bound do return none
   let known := known.filter (stable ·.1)
-  let live := (p.occupied[a.region.header]?.getD 0).testBit
+  let live := p.occupiedAt a.region.header
   let mut refusal := none
   for left in contexts p effects a.region known do
     for right in contexts p effects b.region left do

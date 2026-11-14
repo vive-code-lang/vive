@@ -14,17 +14,35 @@ open Check
 def callArguments (indices : List Nat) (formals : List Slot) (bindings : List (String × Ty)) :=
   List.zipWith (fun i (formal : Slot) => (i, formal.ty.subst bindings)) indices formals
 
+private def multiplicities (indices : List Nat) : Std.HashMap Nat Nat :=
+  indices.foldr (fun i table => table.insert i (table.getD i 0 + 1)) {}
+
+private theorem multiplicities_count (indices : List Nat) (i : Nat) :
+    (multiplicities indices).getD i 0 = indices.count i := by
+  induction indices with
+  | nil => simp [multiplicities]
+  | cons a rest ih =>
+    change ((multiplicities rest).insert a ((multiplicities rest).getD a 0 + 1)).getD i 0 = _
+    by_cases same : a = i
+    · subst a; simp [Std.HashMap.getD_insert, ih]
+    · simp [Std.HashMap.getD_insert, same, ih]
+
 def checkCallArgs (d : Proc) (indices : List Nat) (args : List (Nat × Ty)) : Result Unit :=
-  args.forM fun (i, formal) => checkCallArg d indices i formal
+  let counts := multiplicities indices
+  args.forM fun (i,formal) =>
+    if formal.requiresUniqueActual && counts.getD i 0 > 1 then .error "duplicate slot in call"
+    else checkCallType d i formal
 
 /-- Every argument in a checked call satisfied the actual slot check. -/
 theorem checkCallArgs_member {d : Proc} {indices : List Nat} {args : List (Nat × Ty)}
     (ok : checkCallArgs d indices args = .ok ()) :
     ∀ a ∈ args, checkCallArg d indices a.1 a.2 = .ok () := by
+  simp only [checkCallArgs,multiplicities_count] at ok
+  change (args.forM fun (i,t) => checkCallArg d indices i t) = .ok () at ok
   induction args with
   | nil => simp
   | cons a rest ih =>
-    change (checkCallArg d indices a.1 a.2 >>= fun _ => checkCallArgs d indices rest) = .ok () at ok
+    change (checkCallArg d indices a.1 a.2 >>= fun _ => rest.forM fun (i,t) => checkCallArg d indices i t) = .ok () at ok
     cases h : checkCallArg d indices a.1 a.2 with
     | error e => rw [h] at ok; cases ok
     | ok u =>
@@ -58,8 +76,115 @@ private def duplicateMessage (d : Proc) : List WindowActual → String
       else "duplicate slot in call"
     | none => duplicateMessage d rest
 
+private abbrev WindowsByHome := Std.HashMap Nat (List WindowActual)
+
+/-- Different homes always satisfy the separation rule. Keep each home's
+    own earlier arguments, in source order for asymmetric admission rules. -/
+private def compatibleWindows (seen : WindowsByHome) : List WindowActual → Bool
+  | [] => true
+  | a :: rest =>
+    (seen.getD a.slot []).all (fun old => old.compatible a) &&
+      compatibleWindows (seen.insert a.slot (a :: seen.getD a.slot [])) rest
+
+private theorem compatibleWindows_sound {seen : WindowsByHome} {args : List WindowActual}
+    (good : compatibleWindows seen args = true) :
+    args.Pairwise (fun a b => a.compatible b = true) ∧
+    ∀ a ∈ args, ∀ old ∈ seen.getD a.slot [], old.compatible a = true := by
+  induction args generalizing seen with
+  | nil => simp
+  | cons a rest ih =>
+    obtain ⟨first,tail⟩ := Bool.and_eq_true_iff.mp good
+    obtain ⟨pairs,previous⟩ := ih tail
+    constructor
+    · apply List.pairwise_cons.mpr
+      refine ⟨?_,pairs⟩
+      intro b member
+      by_cases same : a.slot = b.slot
+      · exact previous b member a (by simp [same,Std.HashMap.getD_insert])
+      · simp [WindowActual.compatible,same]
+    · intro b member old held
+      rcases List.mem_cons.mp member with rfl | later
+      · exact List.all_eq_true.mp first old held
+      · apply previous b later old
+        by_cases same : a.slot = b.slot
+        · simpa [Std.HashMap.getD_insert,same] using (List.mem_cons_of_mem a held)
+        · simpa [Std.HashMap.getD_insert,same,Ne.symm same] using held
+
+private def literalStart (a : WindowActual) : Option Nat :=
+  if a.formal.isByteView then
+    match a.window with
+    | some w => match w.start with | .lit i => some i.toNat | _ => none
+    | none => none
+  else none
+
+private def literalEnd (a : WindowActual) : Option Nat :=
+  match literalStart a,a.window with
+  | some i,some w => match w.count with | .lit n => some (i+n.toNat) | _ => none
+  | _,_ => none
+
+private theorem literal_before {a b : WindowActual}
+    (left : literalEnd a = some n) (right : literalStart b = some j) (order : n ≤ j) :
+    a.compatible b = true := by
+  cases av : a.formal.isByteView <;> cases bv : b.formal.isByteView <;>
+    simp [literalEnd,literalStart,av,bv] at left right
+  cases aw : a.window with
+  | none => simp [aw] at left
+  | some x =>
+    cases bw : b.window with
+    | none => simp [bw] at right
+    | some y =>
+      cases xs : x.start <;> cases xn : x.count <;> cases ys : y.start <;>
+        simp_all [WindowActual.compatible,windowsApart,windowBefore]
+
+private structure WindowPrefix where
+  /-- Greatest literal end so far in the source-order sweep for this home. -/
+  stop : Std.HashMap Nat Nat := {}
+
+private def WindowPrefix.push (p : WindowPrefix) (a : WindowActual) (end_ : Nat) :=
+  {stop := p.stop.insert a.slot (max end_ (p.stop.getD a.slot 0)) : WindowPrefix}
+
+private def orderedWindows (p : WindowPrefix) : List WindowActual → Bool
+  | [] => true
+  | a :: rest => match literalStart a,literalEnd a with
+    | some j,some n => decide (p.stop.getD a.slot 0 ≤ j) && orderedWindows (p.push a n) rest
+    | _,_ => false
+
+private theorem orderedWindows_sound {p : WindowPrefix} {xs : List WindowActual}
+    (good : orderedWindows p xs = true) :
+    xs.Pairwise (fun a b => a.compatible b = true) ∧
+    ∀ b ∈ xs, ∃ j, literalStart b = some j ∧ p.stop.getD b.slot 0 ≤ j := by
+  induction xs generalizing p with
+  | nil => simp
+  | cons a rest ih =>
+    cases st : literalStart a with
+    | none => simp [orderedWindows,st] at good
+    | some j =>
+      cases en : literalEnd a with
+      | none => simp [orderedWindows,st,en] at good
+      | some n =>
+        obtain ⟨le,tail⟩ := (show p.stop.getD a.slot 0 ≤ j ∧ orderedWindows (p.push a n) rest = true by
+          simpa [orderedWindows,st,en] using good)
+        obtain ⟨pairs,cover⟩ := ih tail
+        refine ⟨List.pairwise_cons.mpr ⟨?_,pairs⟩,?_⟩
+        · intro b member
+          by_cases same : a.slot = b.slot
+          · obtain ⟨k,start,after⟩ := cover b member
+            apply literal_before en start
+            simp [WindowPrefix.push,same,Std.HashMap.getD_insert] at after
+            omega
+          · simp [WindowActual.compatible,same]
+        · intro b member
+          rcases List.mem_cons.mp member with rfl | later
+          · exact ⟨j,st,le⟩
+          · obtain ⟨k,first,after⟩ := cover b later
+            refine ⟨k,first,?_⟩
+            by_cases same : a.slot = b.slot
+            · simp [WindowPrefix.push,same,Std.HashMap.getD_insert] at after
+              omega
+            · simpa [WindowPrefix.push,Std.HashMap.getD_insert,same,Ne.symm same] using after
+
 def checkWindowArgs (d : Proc) (args : List WindowActual) : Result Unit := do
-  unless args.Pairwise (fun a b => a.compatible b = true) do throw (duplicateMessage d args)
+  unless orderedWindows {} args || compatibleWindows {} args do throw (duplicateMessage d args)
   args.forM fun a => checkCallType d a.slot a.formal
 
 /-- A position that enters or leaves the call belongs to this exact descriptor. -/
@@ -83,9 +208,11 @@ theorem checked_position_unprojected {d : Proc} {ws : List CallWindow} {j : Nat}
 
 theorem checkWindowArgs_pairs {d : Proc} {args : List WindowActual}
     (ok : checkWindowArgs d args = .ok ()) : args.Pairwise (fun a b => a.compatible b = true) := by
-  by_cases h : args.Pairwise (fun a b => a.compatible b = true)
-  · exact h
-  · simp [checkWindowArgs, h, bind, Except.bind] at ok
+  by_cases h : orderedWindows {} args || compatibleWindows {} args
+  · rcases Bool.or_eq_true_iff.mp h with ordered | grouped
+    · exact (orderedWindows_sound ordered).1
+    · exact (compatibleWindows_sound grouped).1
+  · simp [checkWindowArgs,h,bind,Except.bind] at ok
 
 /-- An owning or reference actual stays unique even in a windowed call. -/
 theorem checkWindowArgs_distinct {d : Proc} {args : List WindowActual} {a b : WindowActual}

@@ -12,7 +12,7 @@ private def reversedLayout (p : CheckedProc) : CheckedProc := Id.run do
   let target := fun pc => if pc == 0 then 0 else p.code.size-pc
   let relocated := (Array.range p.code.size).map fun pc => p.code[target pc]!.retarget target
   return {p.withCode relocated with
-    occupied := (Array.range p.code.size).map fun pc => p.occupied[target pc]!
+    occupancy := (Array.range p.code.size).map fun pc => p.occupancy[target pc]!
     unwind := (Array.range p.code.size).map fun pc => p.unwind[target pc]!}
 
 private def selected (g : Checked) (p : CheckedProc) :=

@@ -102,16 +102,17 @@ private def prepareBindings (p : Program) (rechecking : Bool)
     let d := {d with args := d.args.map resolvedUses, locals := d.locals.map resolvedUses}
     let body := ValueInputs.bodyScope d
     let projected := body.locals.any (FieldProjection.isActual ·.name)
+    let operands := Check.OperandScope.ofProc body
     let labels := body.labels.foldr (fun (name,pc) table => table.insert name pc) ({} : Std.HashMap String Nat)
     let mut code := #[]
     for h : pc in [:d.body.size] do
       let line := d.body[pc]
-      let ins ← atSource line.location (resolveLine p body labels sourceSize pc line (prepared.callAt pc))
+      let ins ← atSource line.location (resolveLine p operands labels sourceSize pc line (prepared.callAt pc))
       if let .step op .. := ins then
         if projected && !["read place","borrow place"].contains (line.words.headD "") then
           let bad := op.foldOperands none (fun found role i =>
-            if (role matches .write | .update | .take) && FieldProjection.isActual (slotAt body i).name then
-              some (slotAt body i).name else found) (fun f _ => f)
+            if (role matches .write | .update | .take) && FieldProjection.isActual (operands.slot i).name then
+              some (operands.slot i).name else found) (fun f _ => f)
           if let some field := bad then throw s!"{line.location}: {field} is read-only"
       code := code.push ins
     let (placed, graph) := PlaceOperands.lower prepared.places bodyCalls d code
@@ -125,7 +126,7 @@ private def prepareBindings (p : Program) (rechecking : Bool)
   let admit := fun (decl : Proc) (code : Array Instr) (body : Proc) => do
     if decl.nativeLeaf.isSome || decl.isMethod then return CheckedProc.ofCode decl code #[] #[] signatures
     let (unwind, occupied, implicitForgets) ← Check.flow p {body with body := decl.body} code withoutErr
-    return {(CheckedProc.ofCode decl code unwind occupied signatures) with implicitForgets}
+    return {(CheckedProc.ofFrame decl code unwind occupied signatures) with implicitForgets}
   let mut procs := #[]
   let mut rows := #[]
   for (signature, result) in localBodies.zip resolved do

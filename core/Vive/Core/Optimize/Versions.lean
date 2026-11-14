@@ -133,7 +133,7 @@ private def version (p : CheckedProc) (r : Loops.Region) (slots : Array Slot)
     (origin : graph.get = effects p inputs summary .extent) (iteration reversed : Bool) : Option (Version p) := do
   let pc := r.header
   let test ← Test.read? p pc
-  let live := fun s => (p.occupied[pc]?.getD 0).testBit s
+  let live := fun s => p.occupiedAt pc s
   let ⟨(i,limit),order⟩ ← operands test.a test.b reversed
   let index : Arg := .reg i
   if let .reg j := limit then guard (live j)
