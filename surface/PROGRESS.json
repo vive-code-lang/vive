@@ -3453,7 +3453,10 @@
       "guide": "surface/tests/numeric/signed/copyable-counts/CONTRACT.md",
       "baseline": "/tmp/vive-copyable-count-baseline-422.json:S_UNSUPPORTED",
       "first_source_failure": "/tmp/vive-copyable-count-source-first-422.log: adoption actor accidentally used raw Checked profile, corrected to normal profile; original28methods attempt/1error retained, no compiler/oracle correction",
-      "limits": "No Core/source/ABI/lock/default/authority or native theorem/cost claim"
+      "limits": "No Core/source/ABI/lock/default/authority or native theorem/cost claim",
+      "implementation_revision": "5b86ede06",
+      "receiver_revision": "0cfaf9b80",
+      "component_regression": "Detached supervised run in progress:/tmp/vive-copyable-stable-component-422.{log,exit}; prior421interruption preserved separately"
     }
   },
   "history": {

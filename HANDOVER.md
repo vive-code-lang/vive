@@ -48,12 +48,13 @@ and nested-route fault separate;107expected statuses,runner/supervisor0,165impor
 unchanged. Full Source1,986methods335.436s0. 130-member raw retention is verified at `b2b5186b9`.
 #419 signed outcomes qualify at `815b66bf4`, with110-member verified retention.
 #420 passes at `8c8fa6fc1` and110-member retention is verified23218c60e.
-Current #421 auto-copyable planning implementation `02f32e9e2`, six-row freeze
-`99b04e109`.24focusednormal/-O28build12Core and D172/C183specwrite/check0.
-Exact chosenCore/maps and expected2/129/3/1/2/1counts match. Compact gate passes at8f7cc2d0f:12Ref12nativevalue8O2bundles,106expectedstatuses
-runner/supervisor0,8internalCC0,161imports unchanged.16ELF262144allocated retired;
-168-member raw retention is verified; guard released. Next independent copyable-count packet. Default/explicit controls and prior414+789metadata loss stay.
-Root integrates; no Core source/ABI/lock change or whole-agent/performance claim.
+#421 passes8f7cc2d0f and168-member verified retention681be567a is published.
+Current #422 implementation5b86ede06, receiver0cfaf9b80,8+3freeze3ff1552e8.
+28focusednormal/-O8Core81units and D173/C184specwrite/check0. Detached supervised
+fullcomponentrun `/tmp/vive-copyable-stable-component-422.{log,exit}` is active;
+hold compiler/tools until completion, docs/frozenpackets may proceed. Previous421
+interruption143 remains separate. Native16Ref32ptr32value +static/fault next;
+no active nativeguard. Root integrates, Core source/ABI/lock unchanged.
 
 #411 records are qualified and299-member retained;#410/#409/#408 separately
 qualified/retained. Follow owning guides, not superseded next steps.

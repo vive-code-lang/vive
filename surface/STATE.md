@@ -6,22 +6,27 @@ Continue autonomously on `main`; no owner pause. Read root/Surface `AGENTS.md`,
 Conventional Commits and independent full-flow checks. See
 [checkpoint history](history/README.md) for retired chronology and exact Git pins.
 
-## Active work: opt-in planning for pure copyable graphs (#421)
+## Active work: copyable signed count loops (#422)
 
-Implementation `02f32e9e2` extends only auto eligibility; the capped occurrence
-algorithm, fallback, selected emitters, type/API/ABI authority and defaults remain.
-Six control rows were frozen at `99b04e109`: two new record Source variants reuse
-one418 numerical oracle; four unchanged419/420 rows retain their original answers.
-Expected capped counts2/129/3/1/2/1 match; chosen Core and maps are byte/metadata
-exact.24focused methods normal/-O,28 build/export methods and12Core admissions
-pass. Both specs D172/C183 write/check pass; Core review lock unchanged.
-Compact gate passes at `8f7cc2d0f`:12Reference/12nativevalue observations across
-8O2bundles;106expected statuses,runner/supervisor0. Exact headers/APIs/chosen
-Core/maps/default controls and two deep inline refusals pass. Actual8internalCC
-commands0,161imports unchanged.16ELF retired262,144allocated bytes. 168-member raw retention is verified; guard released. Next freeze bounded record/outcome count-loop
-composition, preserving every existing type/profile/native boundary.
-No pointer/O0/Os/full-old-history replay or new numerical oracle; prior414's
-+789metadata-byte loss stays explicit. No default/performance/whole-agent claim.
+Implementation `5b86ede06`, receiver `0cfaf9b80`, independent8-history/3-control
+freeze `3ff1552e8`. Existing copyable records/Result/named state now composes with
+count loops; no lowering, ABI or authority grant changes. Snapshots, active bounds,
+padding, Err0, nominal types and loop endpoint/latch rules remain. Record-bearing
+outcomes retain native S_ENTRY; ordinary scalar wrappers stay admitted.
+28focused methods pass normal/-O,8actualCore admissions,81units and D173/C184
+specwrite/check pass. Source-only historical adoptions are explicit; the first
+adoption test's accidental raw profile failure stays separate. Root integrates.
+Detached supervised full component run is active at stable compiler/tools; hold
+those paths until its `/tmp/vive-copyable-stable-component-422.exit` appears.
+Next publishclean then native8histories16Ref32pointer32value,3static actors
+(fourcommands) and admitted updatefault. No active native guard yet.
+
+#421 auto-copyable compact gate passes at `8f7cc2d0f`, with168-member verified
+retention `681be567a`. Six reused-answer rows12Ref12nativevalue8O2bundles,
+106expectedstatusesrunner/supervisor0,8actualCC0,161imports unchanged.16ELF
+retired262,144allocated bytes. Original stale banner withdrawn; currentcaption
+fix842323c63 is not fresh qualification. Jeff's scaling proposal2033 is retained
+and its Surface followups are linked in PLAN/RESEARCH. Defaults/costlimits stay.
 
 #420 signed scalar count loops pass at `8c8fa6fc1`:8CLI16Ref32pointer32value,
 three refusals and accumulatorfault separate;96expected statuses,runner/supervisor0,
@@ -115,7 +120,7 @@ application/deployment parity. Preserve SSH among all resource profiles.
 - Core tools are `core/.lake/build/bin/{vive,nativeC,declarations}`; pinned Lake:
   `.local/spec-tools/lean-4.19.0-linux/bin/lake`. The independent proof project uses
   Lean4.35. Core is mainly Jeff's responsibility; small integration fixes are allowed.
-- D172/C183 paired specs reflect opt-in copyable planning; inspect current check receipts. Historical interface review lock
+- D173/C184 paired specs reflect copyable signed count loops; inspect current check receipts. Historical interface review lock
   `48ee9ea17` /807 paths remains; tool receipts are separate. Generate both HTML
   editions through `scripts/specs.py`, never by editing generated HTML.
 - Atlas currently serves D171 at **http://localhost:8791**. Port8787 belongs to another project:
