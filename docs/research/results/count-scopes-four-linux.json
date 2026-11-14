@@ -1,0 +1,222 @@
+{
+  "schema": "count-scopes-four-linux-retained/1",
+  "issue": 410,
+  "scope": "Selected standalone same-policy all-marked counted composition; primary and informed propagation Source qualified separately over one shared history lineage.",
+  "producing_revision": "573e169d997b958024bb41aa2b0869f7f56c4f91",
+  "Source_parents": [
+    "11b21466f",
+    "49539c1be"
+  ],
+  "informed_Source_and_N12_adoption": "b83b7c615",
+  "implementation": "ed1ee2868e7a1aab8cc9ab4b11e7874cb8de1458",
+  "receiver": "48d862d1d4c58bba3b2d8defd95254d52e7e088b",
+  "source_packaging": {
+    "classification": "Lossless original captures; no new target capture or qualification.",
+    "archive": "raw-sources.tar.gz",
+    "original_captured_sources": 614,
+    "source_bytes": 4323034,
+    "nested_bytes": 1129729,
+    "nested_sha256": "7d416fc26a5b0afeeee46166e73d42bb5d0e9fc7fc3cc42e46d9289826b08a42",
+    "per_run": {
+      "primary": {
+        "original_Git_revision": "573e169d997b958024bb41aa2b0869f7f56c4f91",
+        "source_members": 304,
+        "source_bytes": 2154817,
+        "all_source_bytes_match_original_Git": true
+      },
+      "propagation": {
+        "original_Git_revision": "573e169d997b958024bb41aa2b0869f7f56c4f91",
+        "source_members": 310,
+        "source_bytes": 2168217,
+        "all_source_bytes_match_original_Git": true
+      }
+    },
+    "saved_Git_blob_comparisons": 614,
+    "frozen_fixture_comparisons": 88,
+    "interpretation": "Full original report source/tool/compiled-import hashes/stat identities unchanged in retained bytes. No .olean/cache/private files bundled; restored files do not reproduce original inode/device/time."
+  },
+  "runs": [
+    {
+      "mode": "primary",
+      "main_source": "surface/tests/resources/count-four/scopes/program.vive",
+      "source_inputs": 304,
+      "frozen_comparisons": 41,
+      "commands": 169,
+      "command_exits": {
+        "0": 158,
+        "2": 11
+      },
+      "Reference": 26,
+      "native": 52,
+      "mutation_reference": 1,
+      "mutation_native": 1,
+      "retired_ELF": 5
+    },
+    {
+      "mode": "propagation",
+      "main_source": "surface/tests/resources/count-four/scopes/propagation/program.vive",
+      "source_inputs": 310,
+      "frozen_comparisons": 47,
+      "commands": 169,
+      "command_exits": {
+        "0": 158,
+        "2": 11
+      },
+      "Reference": 26,
+      "native": 52,
+      "mutation_reference": 1,
+      "mutation_native": 1,
+      "retired_ELF": 5
+    }
+  ],
+  "runtime_receipts": "Each original runner exit-code.txt and own supervisor.exit record0; aggregate supervisors.json retains distinct --scopes and --scopes --propagation invocations.",
+  "history_lineage": {
+    "byte_exact_reused409": 12,
+    "independent_additive410": 1,
+    "additive_case": "Count3=>51; A17+B9+C25, D remains live/unread then closes.",
+    "propagation_new_independent_histories": 0,
+    "per_run_Reference": 26,
+    "per_run_native": 52,
+    "per_run_mutant_Reference": 1,
+    "per_run_mutant_native": 1,
+    "meaning": "Both Source forms run the same13 histories. Repeated forms/call strategies/O0/O2 do not create new histories. Routing mutant keeps public words/pure Reference but native event oracle catches changed A/B order."
+  },
+  "actual_Source_arguments": {
+    "primary": "surface/tests/resources/count-four/scopes/program.vive",
+    "propagation": "surface/tests/resources/count-four/scopes/propagation/program.vive"
+  },
+  "Source_only_boundaries": {
+    "per_run_original409_negatives": 7,
+    "per_run_scope_negatives": 3,
+    "per_run_positive_controls": 2,
+    "per_run_historical_adoptions": 2,
+    "per_run_preserved_N02_refusal": 1,
+    "per_run_mutant_admission": 1,
+    "API_parity": {
+      "test_path": "supplemental-source/surface/tests/component/test_count_scope_stack.py",
+      "Git_revision": "573e169d997b958024bb41aa2b0869f7f56c4f91",
+      "Git_blob": "ac7f128e025c220693220967591aebe8e2612136",
+      "boundary": "Source component gates compare both checked public APIs to explicit409 using prepared provider contract; separate actual Core13inline/shared smoke receipts are retained. No new native/API execution inferred."
+    },
+    "actual_Core_smokes": "For each Source form, separate inline13/shared13 Core procedure checks and emit commands all0. Source admission summaries separately say Core admission not-run."
+  },
+  "N12_adoption": {
+    "classification": "Informed historical Source-only keep/replace adoption after new focused-test discovery, not initial/preimplementation freeze.",
+    "original_revision": "49539c1be",
+    "adoption_revision": "b83b7c615",
+    "initial_focused_methods_per_mode": 162,
+    "initial_N12_failures_per_mode": 2,
+    "corrected_focused_methods_per_mode": 163,
+    "runtime_receiver_executed_N12": false,
+    "meaning": "Original N12 template/metadata and historical refusal receipts unchanged. Component gate verifies both policies; no numerical/physical-history credit."
+  },
+  "complete_authored_Source_counts": {
+    "unit": "Authored lexical units, no synthetic EOF; complete declarations/signatures/helper/body included.",
+    "explicit409": {
+      "units": 695,
+      "bytes": 3065,
+      "lines": 96
+    },
+    "primary": {
+      "units": 422,
+      "bytes": 1369,
+      "lines": 51
+    },
+    "informed_propagation": {
+      "units": 346,
+      "bytes": 1107,
+      "lines": 39
+    },
+    "historical_note": "The earlier Parser length696 included its syntheticEOF. This independent unit counts695 authored lexemes for that same exact explicit Source; preserve historical measurements and their units.",
+    "limits": "Complete authored Source lexical units695 explicit409/422 primary/346 informed propagation. Not model tokens, Core cost, loaded provider/tool/edit context or whole-agent gain; scanners are retained, not rerun.",
+    "scanner_execution_in_retention": false
+  },
+  "matched_observer_file_metadata": {
+    "baseline": {
+      "issue": 409,
+      "report_sha256": "a5ca09049685b69f10be4c71f2426051fd3180b84dae67cbecb9fb0ea6df2874",
+      "report_inventory": "docs/artifacts/inventories/count-owner-four-linux.json",
+      "original_asset": "count-owner-four-linux-20261114.tar.gz",
+      "meaning": "Selected rows from separately retained original409 report; that immutable asset remains the full original receipt."
+    },
+    "current_variants": [
+      "primary",
+      "propagation"
+    ],
+    "same_recorded_compiler_flags_and_harness_hashes": true,
+    "byte_lengths": {
+      "inline_O0": {
+        "explicit409": 29864,
+        "primary": 29864,
+        "propagation": 29864
+      },
+      "shared_O0": {
+        "explicit409": 25832,
+        "primary": 29864,
+        "propagation": 29864
+      },
+      "inline_shared_O2": {
+        "explicit409": 21224,
+        "primary": 21224,
+        "propagation": 21224
+      }
+    },
+    "shared_O0_marked_growth_bytes": 4032,
+    "hashes": "Actual selected binary hashes and matched harness/compiler/source identities retained in BINARY-COMPARISON.json; equal file lengths do not imply identical executable bytes.",
+    "limits": "Only retired observer file length/hash metadata with matched recorded compiler flags/harness identities. No timing, executable equivalence or whole-deployment gain; hashes may differ at equal byte lengths. SharedO0 grows4032 bytes for each marked form."
+  },
+  "first_receipts": {
+    "original_pre_promotion_Source_exit": 2,
+    "diagnostic": "S_SCOPE",
+    "later_primary_and_propagation_Source_admission_exit": 0,
+    "Core_admission_field": "not-run",
+    "first_focused_failure": "Two N12 Diagnostic-not-raised failures in each162-method normal/-O log; corrected163 per mode pass0. Original logs and exit1 sidecars retained."
+  },
+  "saved_checks": {
+    "initial_scope_methods": 11,
+    "later_adopted_scope_methods": 9,
+    "failure_scope_methods": 19,
+    "unit_methods": 81,
+    "later_spec_write_check_final_runtime_exits": 0
+  },
+  "Lean_import_guard": {
+    "project_modules_per_run": 161,
+    "before_after_hash_stat_identities_equal": true,
+    "SDK_version": "Lean (version 4.19.0, x86_64-unknown-linux-gnu, commit 6caaee842e94, Release)",
+    "compiled_import_bytes_bundled": 0,
+    "limits": "Pinned408 source-header import inventory, not artifact/source consistency attestation. Standard SDK is separate version/tool-hash boundary. No automatic rebuild or cache bundling."
+  },
+  "Core_executable_build_provenance": "UNKNOWN: prebuilt executable hashes; no matching/fresh Core build claim",
+  "trust_boundary": "Authored caller contract and test-only entry4 forwarding; original408 model/observer/provider contracts remain pinned unchanged. Entry3 stub aborts and is never executed evidence.",
+  "cleanup": {
+    "per_run": {
+      "retired_ELF": 5,
+      "logical_bytes": 123400,
+      "allocated_bytes": 139264
+    },
+    "retention_agent_recovered_bytes": 0,
+    "owned_Rust_outputs": 0,
+    "retained": "Original raw captures and shared active Core/tool cache untouched."
+  },
+  "limits": "Selected standalone implicit same-policy marked-count composition only; mixed/unmarked, fifth marker and active-loop acquisitions remain refused. Existing full rechecks/custody and409 boundaries remain. No grammar/default-policy/provider/ABI/shim/runtime or general while-only grant, performance or whole-agent theorem.",
+  "retention": {
+    "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05",
+    "files": 114,
+    "bytes": 3757934,
+    "compressed_bytes": 1489605,
+    "sha256": "64cdbe2fd6091dad9ba848856e91d6c4fa3a70d59966716093221cef6989da26",
+    "asset": "count-scopes-four-linux-20261114.tar.gz",
+    "tag": "evidence-2026-11-05",
+    "group": "count-scopes-four-linux",
+    "restore_directory": ".research-cache/evidence/pattern-in-scope/count-scopes-four-linux-20261114",
+    "repository_private_verified": true,
+    "upload_exit": 0,
+    "download_exit": 0,
+    "exact_download_inventory_verification_exit": 0,
+    "isolated_standard_restore_exit": 0,
+    "exact_restored_inventory_exit": 0,
+    "optimized_saved_reader_exit": 0,
+    "target_runtime_reruns": 0,
+    "original_raw_captures_retained": true
+  }
+}

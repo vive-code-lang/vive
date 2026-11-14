@@ -26,7 +26,11 @@ separate event-only routing mutant. Each uses the same12 reused+1 new histories;
 repetition across clients is not more independent evidence. Both161-project-import
 inventories stay unchanged. Each retires five ELF files:123,400 logical/139,264
 allocated bytes. Raw receipts are `/tmp/vive-count-scopes-runtime-410-primary`
-and `/tmp/vive-count-scopes-runtime-410-propagation`; retention is being prepared.
+and `/tmp/vive-count-scopes-runtime-410-propagation`.
+[Verified retention](../../../../../docs/research/results/count-scopes-four-linux.json)
+preserves114 release members with614 original Git-source matches and separate
+Source paths. Download, exact inventory, isolated restore and optimized saved
+inspection exit0 without target reruns.
 
 Matched fixture ELF sizes are21,224 bytes at O2 for explicit409, primary and
 informed forms. Shared O0 grows from25,832 explicit to29,864 for either scope

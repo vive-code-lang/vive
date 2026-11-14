@@ -2223,5 +2223,15 @@
       "inventory": "docs/artifacts/inventories/count-owner-four-linux.json",
       "restore_format": "evidence-cache-v1"
     }
+  ],
+  "count-scopes-four-linux": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "count-scopes-four-linux-20261114.tar.gz",
+      "bytes": 3757934,
+      "directory": ".research-cache/evidence/pattern-in-scope/count-scopes-four-linux-20261114",
+      "inventory": "docs/artifacts/inventories/count-scopes-four-linux.json",
+      "restore_format": "evidence-cache-v1"
+    }
   ]
 }
