@@ -1,25 +1,26 @@
 # Vive recovery checkpoint
 
-Continue autonomously on main; no owner pause. Latest publication8ab45868d.
-Private consuming owning-result helpers qualify3523a9d2c, implementation1d67449f3,
-D189/C200:20Reference/40pointer/40value,150Source normal/-O0. Ten helper custody
-contexts reuse prior numerical/publication reasoning. Six Source refusals, four
-cleanup structures/four wrong-arm Core refusals and two admitted Source route
-faults remain separate. All60 expected statuses and runner/supervisor match.
+Continue autonomously on main; no owner pause. Latest published08c23118b;
+local terminal-error receiver79dbedc84 and consumer retentiond8e05c4be follow.
+Source/compiler changes are committed. Root integrates; no active HEAD hold.
 
-Next: retain Source consumer receipts, publish and confirm Discord notice.
-Review Source consumed-terminal-Err0 coverage under #431 before extending whole
-carrier returns. Native-build agent is checking this gap read-only. Whole-carrier
-outputs, propagation and public carrier ABI remain excluded. Guides and exact
-pins: surface/STATE.md, PROGRESS.json and result-consumers/QUALIFIED.json.
+Consumed-terminal-Err0 Source gate79db passes12Reference/24pointer/24value,
+three static refusals and two separate admitted routing faults. All53 expected
+statuses and runner/supervisor0. Provider ef5a21d84 is reused byte-exact; no new
+resource family, compiler rule or physical result word. Explicit consumed Err0
+remains Source outer success; four caller/callee traps preserve outer failure.
+Ten owned ELF/184320allocatedbytes retired. Qualification: source-terminal-errors
+under surface/tests/records/owned-wrappers/. Raw retention is next.
 
-Stored-result predecessor883cf08c7 passed18Ref36pointer36value/143Source;
-its raw retention agent is still working. Keep original failed receiver15b,
-corrected883 and initial lazy-option configuration refusal separate. Older full
-Sourcec137 reports2119/test-process0 but outertool143 unresolved; never report a
-clean full-supervisor pass or silently associate it with newer compiler code.
+Separate full Source at08c passes2145tests/362.535s, test and observed outertool0,
+stable HEAD, separate test session; no shared helper change. Older c1372119/
+test0/outer143 stays unresolved, retained and separately pinned. No causal claim.
+Consumer helper3523 raw retention is verified. Next publish these cohesive
+checkpoints, then freeze private whole-carrier return/forward expectations before
+implementation. Carrier outputs/propagation/public ABI remain excluded.
 
-Core implementation/ABI/review16c39a49d (814paths) unchanged. No owned Rust
-outputs; active Core cache retained. All own native ELFs retired after consumers.
-Preserve peer history, frozen cases and private credentials. No whole-agent token,
-size/deployment win, native terminal count or theorem claim from these finite gates.
+PairedD189/C200, Core review16c39a49d/814paths and ABI unchanged. Atlas8791;
+8787belongs to another project. No owned Rust outputs; active Core cache retained.
+All own native binaries retired. Preserve frozen cases, peer history, attribution,
+private credentials and the original contradictory supervision receipts. Every
+push requires board notice/readback. See Surface STATE/PROGRESS for exact pins.

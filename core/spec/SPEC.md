@@ -625,6 +625,12 @@ qualification at `f4d13eec2` passes both emitters through Reference and pointer/
 value native roots, including separate admitted faults and static actors.
 These finite observations do not prove general native refinement.
 
+The separate [Source consumed-terminal-error gate](../../surface/tests/records/owned-wrappers/source-terminal-errors/STATUS.md)
+uses the existing exact buffer-consuming terminal, with no physical result word.
+Source singleton Ok0/Err0 reconstruction and trap cleanup preserve distinct
+outcomes. This adds finite Source/Reference/native evidence, not a Core rule,
+ABI change, terminal count or native theorem.
+
 Surface S-RECORD-013 additionally passes one private owned product to a consuming
 Source helper. It uses the existing typed Core call and per-exit occupancy rules;
 ordinary Source Err0 stays a successful Core result transport. Callee wrapper/

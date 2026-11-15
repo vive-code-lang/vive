@@ -631,10 +631,10 @@
       "core/spec/",
       "docs/spec/"
     ],
-    "status": "Direct private returns qualified5617725a0;103Source normal/-O0; reused take runtime0; rawretention verified",
-    "published_checkpoint": "401e6b17d",
+    "status": "Private owning products, factories, stored results and consuming carrier helpers qualified; Source consumed-terminal-Err0 gate passed79dbedc84.",
+    "published_checkpoint": "08c23118b",
     "next_design": "surface/PLAN.md",
-    "next": "Publish clean return checkpoint, then implement raw-owner factories from frozenac366ac4f",
+    "next": "Retain Source terminal-error and clean full-suite receipts, publish, then freeze private whole-carrier return/forward histories before implementation.",
     "scoped_field_candidate": {
       "freeze": "709c74258",
       "contract": "surface/tests/records/field-scopes/CONTRACT.md",
@@ -730,14 +730,22 @@
       "qualification": "surface/tests/records/owned-wrappers/call-returns/QUALIFIED.json"
     },
     "full_Source_checkpoint": {
-      "revision": "c137e97c1",
-      "methods": 2119,
+      "revision": "08c23118b86e95ec869d51b51262feb0b6394bd3",
+      "methods": 2145,
+      "duration_seconds": 362.535,
       "test_process_exit": 0,
-      "outer_exec_tool_exit": 143,
-      "status": "test-subprocess-pass; outer-supervision-unresolved",
-      "duration_seconds": 303.708,
-      "notes": "Original context statuspassed retained; full log contains Git TimeoutExpired180s. Cause/relationship to outer143 not established. No clean supervisor claim or full rerun.",
-      "retention_summary": "docs/research/results/owned-products-full-source-supervision.json"
+      "outer_exec_tool_exit": 0,
+      "status": "passed at recorded revision; separate test session; no shared helper change",
+      "prior_unresolved": {
+        "revision": "c137e97c1",
+        "methods": 2119,
+        "test_process_exit": 0,
+        "outer_exec_tool_exit": 143,
+        "status": "test-subprocess-pass; outer-supervision-unresolved",
+        "duration_seconds": 303.708,
+        "notes": "Original context statuspassed retained; full log contains Git TimeoutExpired180s. Cause/relationship to outer143 not established. No clean supervisor claim or full rerun.",
+        "retention_summary": "docs/research/results/owned-products-full-source-supervision.json"
+      }
     },
     "owned_result_factories": {
       "issue": 431,
@@ -763,8 +771,16 @@
       "freeze": "58a66dafc",
       "informed_controls_freeze": "fda1cd44a",
       "status": "qualified3523a9d2c:20Reference/40pointer/40value;150Source normal/-O0;60expectedstatuses runner/supervisor0",
-      "next": "Retain evidence and publish; freeze whole-carrier private return histories before extending signatures.",
+      "next": "Raw retention verified; whole-carrier outputs remain a separate candidate.",
       "qualification": "surface/tests/records/owned-wrappers/result-consumers/QUALIFIED.json"
+    },
+    "source_terminal_errors": {
+      "issue": 431,
+      "freeze": "08c23118b",
+      "producing_revision": "79dbedc84",
+      "status": "qualified12Reference/24pointer/24value;53expectedstatuses runner/supervisor0;no compiler change",
+      "qualification": "surface/tests/records/owned-wrappers/source-terminal-errors/QUALIFIED.json",
+      "retention": "pending verified private release"
     }
   },
   "history": {

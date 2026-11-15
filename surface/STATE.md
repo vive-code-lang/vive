@@ -6,6 +6,28 @@ Continue autonomously on `main`; no owner pause. Read root/Surface `AGENTS.md`,
 Conventional Commits and independent full-flow checks. See
 [checkpoint history](history/README.md) for retired chronology and exact Git pins.
 
+## Current checkpoint
+
+Source consumed-terminal-error coverage now passes at `79dbedc84`, without a
+compiler or Core change: six contexts,12Reference/24pointer/24value, three static
+refusals and two separately admitted route faults; all53 expected statuses and
+runner/supervisor0. Explicit consumed Err0 is outer success; four caller/callee
+traps preserve outer failure through either terminal outcome.
+[Qualification](tests/records/owned-wrappers/source-terminal-errors/QUALIFIED.json).
+
+A separate full Source checkpoint at `08c23118b` passes2145tests in362.535s,
+test process/outer tool0, stable revision and separate test session. Older c137
+2119/test0/outer143 evidence stays retained and unresolved; no causal claim.
+Consumer-helper raw evidence is verified; terminal-error/full-checkpoint retention
+is next. Whole-carrier private return/forward remains unimplemented. Paired
+D189/C200 and Core review16c39a49d/814paths are unchanged. No native terminal/free
+count, whole-agent token gate or language-completion claim follows.
+
+## Earlier qualified slices
+
+The following milestone pins preserve the earlier contexts; use the current
+checkpoint above and PROGRESS for next work.
+
 ## Active work: private one-owner wrapper integration
 
 The local constructor and destructive unpack are implemented. Four independent Source histories passed eight Reference, sixteen pointer-ABI and sixteen value-ABI observations at `f4d13eec2`. The suite also exercised six static cases and two metadata-order faults. The metadata guards run before ownership transfers. Cleanup follows the owner from the child to the wrapper and back to the extracted child. Copyable records keep their snapshot behavior. [Qualification](tests/records/owned-wrappers/source-candidate/QUALIFIED.json) · [Retained Linux evidence](../docs/research/results/owned-wrapper-source-linux.json)

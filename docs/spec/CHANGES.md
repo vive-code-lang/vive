@@ -1,5 +1,14 @@
 # Specification changes
 
+## Draft189 evidence supplement — consumed terminal errors
+
+The fixed Source gate at `79dbedc84` passes twelve Reference and twenty-four
+observations per native form, three static refusals and two admitted routing
+faults; all53 expected statuses and runner/supervisor0. Both references now link
+that separate evidence. Admission, Core review16c39a49d/814paths, ABI and contract
+revision remain unchanged. A separate full Source checkpoint at08c23118b passes
+2145tests; the older c137 outer143 receipt remains unresolved and retained.
+
 ## Draft189, contract200 — private consuming owning-result inputs
 
 S-RECORD-020 admits one explicit private take carrier parameter, scalar extras

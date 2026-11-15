@@ -1519,6 +1519,12 @@ Reference heap-empty, pointer sentinels and value-root zeros remain distinct.
 The fresh full Source suite passes 2,082 methods, exit 0; the earlier 2,081-method
 failure and optional-registry compatibility fix remain separately recorded.
 <a href="../tests/records/owned-wrappers/source-candidate/QUALIFIED.json">Qualification</a>.
+The separate <a href="../tests/records/owned-wrappers/source-terminal-errors/STATUS.md">Source terminal-error gate</a>
+at <code>79dbedc84</code> reuses the checked conditional terminal: explicit consumed Err0
+publishes Source Err0 with outer success; caller-wrapper and callee-child traps
+remain outer failure through either terminal outcome. Six contexts pass twelve
+Reference and twenty-four observations per native form. This evidence adds no
+admission rule or native terminal-call count.
 Internal representation/terminal cohorts keep their own histories. No native
 theorem, allocation/free count, minimum token gain or general resource support
 is implied.</p>
