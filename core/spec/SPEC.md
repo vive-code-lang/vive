@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.207 / contract 218.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `87c38d5e3d260e647c776502ad434c116b2c1989`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.208 / contract 219.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `87c38d5e3d260e647c776502ad434c116b2c1989`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -1200,6 +1200,16 @@ no public compound task ABI. Surface rejects an original edit binding even when 
 to a readonly formal. This uses existing Core immutable-byte dispatch and entry
 transport; no Core implementation, ABI, source-review lock or native theorem is
 changed. [Surface rule](../../surface/spec/SPEC.md#s-task-001).
+The Words extension instead opens two distinct readonly child spans in an outer
+frame and passes them by ordinary call into a separate parallel dispatcher.
+The dispatcher captures distinct incoming span formals; original local-span
+mobility and duplicate-actual rules remain unchanged. Its private normalized
+status preserves all five outcomes; Source may read result values only for
+both-success. Both child loans settle before the Source continuation. This uses
+existing span.open/call/drop/parallel and word operations, without a Core source
+or ABI change. [Independent Core bridge](../../surface/tests/concurrency/word-frames/STATUS.md)
+· [Source candidate gate](../../surface/tests/concurrency/word-captures/README.md).
+
 
 A generic worker helper can borrow incoming `ref<T>` and `slice<T>` parameters. Core infers that `T` must be a shared scalar element and propagates that requirement through ordinary calls, including mutually recursive calls. Every required shared-element binding that reaches the join must use `word`, `f32`, or `f64`. The join adds a scalar requirement only for an element parameter it uses. Moving an owned value and borrowing a view impose separate requirements. A mobile resource can move without qualifying as a shared scalar element. In the vector example, `T:key` supplies value equality. The join supplies the scalar requirement. 
 

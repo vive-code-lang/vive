@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from .model import Binding, OutcomeType, RecordType, ResultType, Type, fail, unify
 from .pattern_bindings import nodes
 from . import task_bytes
+from .readonly_views import is_word_span_type
 
 
 @dataclass(frozen=True)
@@ -159,6 +160,11 @@ def validate(checked):
                         not _task_value(checked, arg.type.root().name) and not task_bytes.actual(checked, fn, arg)
                         for arg in call.children):
                     fail('S_UNSUPPORTED', 'task calls require scalar inputs and scalar-leaf outputs', call.token)
+            spans = [[arg.binding for arg in call.children
+                      if is_word_span_type(checked, arg.type.root().name)]
+                     for call in scope.children[:2]]
+            if any(spans) and (any(len(values) != 1 for values in spans) or spans[0][0] is not spans[1][0]):
+                fail('S_UNSUPPORTED', 'word task readers require the same incoming root in both computations', scope.token)
             prelude = fn.body[:fn.body.index(scope)]
             for item in nodes(prelude):
                 if item.kind == 'return':

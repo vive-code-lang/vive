@@ -1,5 +1,19 @@
 # Specification changes
 
+## Draft 208, contract 219 — scoped readonly Words workers
+
+S-TASK-001 admits one exact incoming Words root in both computations. Two checked
+private frames turn it into distinct incoming span views at dispatch, preserving
+existing Core local-capture and unique-actual rules. All five outcomes remain
+distinct; only both-success exposes values, while unstarted yields Launch0 and
+other refusals trap. Full-word data narrows inside its reader, not before launch.
+Both helper/slot/line budgets and child-loan settlement remain mandatory.
+The packet frozen at `b9e98035d` includes eight manual contexts and two native-only EAGAIN controls,
+including invalid-for-reader data. Development checks pass 102 methods in each Python mode,
+six Core variants and eight Reference rows; the normal native gate is pending.
+The Core companion uses existing operations and retains the reviewed `87c38d5e3`
+pin; no new ABI or theorem is implied.
+
 ## Draft 207, contract 218 — mixed Surface and Core packages
 
 VC-001, VC-002, VC-003 and VC-005 apply to a named procedure independently of its body language. A mixed interface can project a split Core exit into a Surface constructor. Core checks value refinements, ownership, scope and effects on the linked call graph. The package interface, source maps and compiled dependencies carry those declarations through separate compilation. The [independent cases](../../surface/tests/package-interop/independent/CASES.json) and [package replay](../../core/tests/integration/packages/mixed_oracle.py) cover the observed outcomes and negative cases.

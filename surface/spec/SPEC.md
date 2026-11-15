@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.207 / contract 218.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `87c38d5e3d260e647c776502ad434c116b2c1989`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.208 / contract 219.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `87c38d5e3d260e647c776502ad434c116b2c1989`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -3614,7 +3614,7 @@ special. Spawn authority follows S-EFFECT-001, including inferred private calls.
 
 Both computations MUST call closed, effect-free Source helpers with
 scalar or bare named known copyable record/outcome inputs, optionally one
-exact incoming `view input:Bytes` root, and scalar,
+exact incoming `view input:Bytes` or `view input:Words` root, and scalar,
 direct scalar-leaf record or Source-defined copyable outcome outputs. Every
 payload field MUST be a numeric domain, Bool or known Source copyable record
 whose flattened leaves are scalar. This includes Result success/error payloads
@@ -3627,8 +3627,8 @@ with a nonempty flattened scalar-leaf layout. Nested records retain exact nomina
 identity and independent snapshots under the existing record budgets. Ordinary
 copyable construction, field projection/replacement and destructuring MAY compose
 inside workers and the post-join tail. Mutation of an earlier point/frame MUST NOT
-change a saved snapshot. No owning or Core-backed variant task actual is admitted. The only view actual admitted is the
-bare incoming normal readonly Bytes parameter described below. Empty variants
+change a saved snapshot. No owning or Core-backed variant task actual is admitted. The only view actuals admitted are the
+bare incoming normal readonly Bytes/Words parameters described below. Empty variants
 are ordinary values, never launch failure or unavailable worker output. Named
 outcomes retain exact nominal identity, active-tag payload checks and zero padding
 for inactive words. Exhaustive post-join matching uses the ordinary Source rules. Application Ok/Err is an ordinary worker
@@ -3671,10 +3671,31 @@ Bytes type and explicit view access; converting an edit actual to a readonly
 formal MUST NOT grant task authority. Source reader helpers, setup and joined
 tail MAY use explicit-domain length/indexed-byte projections. Typed byte reads
 retain existing bounds/domain guards. Pure transitive calls MUST remain closed
-Source bodies with the same exact access restrictions. No Words, host capture,
-window, stored/returned descriptor, edit root or escaping loan is admitted.
+Source bodies with the same exact access restrictions. No host capture, window task actual, stored/returned descriptor, edit root or
+escaping loan is admitted.
 The enclosing synchronous caller MUST keep backing valid and unmodified until
 join; this is the existing host lifetime obligation, not a new race theorem.
+
+The normal Words profile MAY similarly lend its same exact incoming readonly
+root to both computations, with explicit-domain word length/index projections.
+Both calls MUST name that root. Scalar guards retain their normal order; no
+whole-array element-domain guard is inserted before launch. A full-width word
+narrows only when its selected read executes. Task windows, edits, stored views,
+multiple roots and mixed host/resource capabilities remain excluded.
+
+Words lowering MUST create two distinct readonly child spans in an outer checked
+frame, call a dispatcher taking those spans as separate incoming formals, and
+settle the child loans after the joined call. It MUST NOT duplicate a bare span
+slot or admit direct local-span parallel captures. Both helpers retain incoming
+views on both ordinary exits. An internal five-way status preserves both-success,
+left-only, right-only, neither and unstarted outcomes. Only both-success exposes
+worker result cells as Source values; normalized unavailable words are never
+interpreted as results. Unstarted returns represented Launch0; worker or frame
+refusal propagates the enclosing trap. Frame failure restores the common word
+shape before that trap. Existing 128 generated task-helper, 256 slot and 8192 line
+budgets include both new helpers and elaborated temporary/literal slots. Host
+backing MUST remain valid and unmodified until join. No new Core operation,
+span-mobility exception, public task ABI or native theorem is implied.
 
 Source capture checking is child-first; each scalar argument occurrence becomes a
 fresh physical Core slot, even for repeated names/literals. Every named record or outcome

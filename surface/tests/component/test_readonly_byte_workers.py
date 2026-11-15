@@ -55,12 +55,16 @@ class ReadonlyByteWorkers(unittest.TestCase):
             with self.subTest(source=source), self.assertRaises(Diagnostic):
                 self.checked(source)
 
-    def test_word_span_and_stored_view_are_not_admitted(self):
-        for source in (self.source.replace('Bytes', 'Words'),
-                       self.source.replace('return Value(input[index]);',
-                           'saved := input; return Value(input[index]);')):
-            with self.subTest(source=source), self.assertRaises(Diagnostic):
-                self.checked(source)
+    def test_word_span_uses_its_separate_checked_frame(self):
+        core, _ = emit_shared(self.checked(self.source.replace('Bytes', 'Words')), 'run')
+        self.assertIn('span.open ', core)
+        self.assertIn('surface_task_frame_', core)
+
+    def test_stored_view_is_not_admitted(self):
+        source = self.source.replace('return Value(input[index]);',
+            'saved := input; return Value(input[index]);')
+        with self.assertRaises(Diagnostic):
+            self.checked(source)
 
     def test_normal_profile_does_not_enable_control_byte_capabilities(self):
         with self.assertRaises(Diagnostic):

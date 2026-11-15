@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.207",
+  "edition": "0.1-draft.208",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 218,
+  "contract_revision": 219,
   "core_reviewed_commit": "87c38d5e3d260e647c776502ad434c116b2c1989",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -702,7 +702,7 @@
         "postjoin_tests": "surface/tests/component/test_scalar_task_control.py",
         "scalar_prelude_cases": "surface/tests/concurrency/scalar-prelude/CASES.json",
         "prelude_tests": "surface/tests/component/test_scalar_task_prelude.py",
-        "limits": "One child+foreground; copyable scalar/known record/outcome captures plus one original normal readonly Bytes root. Closed pure setup/workers; no owner/Core-variant/provider/edit downgrade/windows/nested spawning, prelude matching/propagation or implicit launch-refusal fallback.",
+        "limits": "One child+foreground; copyable scalar/record/outcome values, optionally one exact incoming Bytes or Words root. Pure setup/workers, no owner/Core-variant/provider/edit/window/stored-view rights or wider spawning; prelude matching/propagation excluded.",
         "result_worker_cases": "surface/tests/concurrency/result-workers/CASES.json",
         "result_worker_tests": "surface/tests/component/test_scalar_task_results.py",
         "worker_propagation_cases": "surface/tests/concurrency/result-propagation/CASES.json",
@@ -733,7 +733,11 @@
         "outcome_capture_tests": "surface/tests/component/test_outcome_task_captures.py",
         "outcome_capture_scope": "Bare named known copyable Source Result/named sum inputs, complete fresh flattened snapshots per occurrence; pure construction/assignment before launch, no prelude matching/Result propagation. Existing word worker/frame/ABI/source review unchanged.",
         "outcome_capture_runtime": "Finite38cf3b4f1:16Reference/36native/all52commands0,95Source normal/-O. Eight manual contexts; private words/padding UNOBSERVED.",
-        "outcome_capture_qualification": "surface/tests/concurrency/outcome-captures/QUALIFIED.json"
+        "outcome_capture_qualification": "surface/tests/concurrency/outcome-captures/QUALIFIED.json",
+        "word_capture_cases": "surface/tests/concurrency/word-captures/CASES.json",
+        "word_capture_tests": "surface/tests/component/test_word_task_captures.py",
+        "word_capture_scope": "One exact incoming Words root used by both computations, fresh scalar/value captures, two private checked frames with distinct incoming span views; five-way status preserves Source trap/launch policies. No local-span mobility or duplicate-slot waiver.",
+        "word_capture_runtime": "Pending actual normal Reference/native gate; frozenb9e98035d, development8Reference/6Coreemission variants/102Source methods pass."
       }
     },
     {
@@ -6565,7 +6569,7 @@
       "cases": "surface/tests/concurrency/scalar-pair/CASES.json",
       "ordered": "surface/tests/concurrency/scalar-pair/ORDERED.json",
       "replay": "surface/tests/concurrency/scalar-pair/replay/check.py",
-      "limits": "One child+foreground; copyable scalar/known record/outcome captures plus one original normal readonly Bytes root. Closed pure setup/workers; no owner/Core-variant/provider/edit downgrade/windows/nested spawning, prelude matching/propagation or implicit launch-refusal fallback.",
+      "limits": "One child+foreground; copyable scalar/record/outcome values, optionally one exact incoming Bytes or Words root. Pure setup/workers, no owner/Core-variant/provider/edit/window/stored-view rights or wider spawning; prelude matching/propagation excluded.",
       "qualification": "surface/tests/concurrency/scalar-pair/QUALIFIED.json",
       "postjoin_cases": "surface/tests/concurrency/joined-control/CASES.json",
       "postjoin_tests": "surface/tests/component/test_scalar_task_control.py",
@@ -6601,7 +6605,11 @@
       "outcome_capture_tests": "surface/tests/component/test_outcome_task_captures.py",
       "outcome_capture_scope": "Bare named known copyable Source Result/named sum inputs, complete fresh flattened snapshots per occurrence; pure construction/assignment before launch, no prelude matching/Result propagation. Existing word worker/frame/ABI/source review unchanged.",
       "outcome_capture_runtime": "Finite38cf3b4f1:16Reference/36native/all52commands0,95Source normal/-O. Eight manual contexts; private words/padding UNOBSERVED.",
-      "outcome_capture_qualification": "surface/tests/concurrency/outcome-captures/QUALIFIED.json"
+      "outcome_capture_qualification": "surface/tests/concurrency/outcome-captures/QUALIFIED.json",
+      "word_capture_cases": "surface/tests/concurrency/word-captures/CASES.json",
+      "word_capture_tests": "surface/tests/component/test_word_task_captures.py",
+      "word_capture_scope": "One exact incoming Words root used by both computations, fresh scalar/value captures, two private checked frames with distinct incoming span views; five-way status preserves Source trap/launch policies. No local-span mobility or duplicate-slot waiver.",
+      "word_capture_runtime": "Pending actual normal Reference/native gate; frozenb9e98035d, development8Reference/6Coreemission variants/102Source methods pass."
     }
   }
 }

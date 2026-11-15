@@ -248,8 +248,8 @@
     "new_evidence_scope": "Finite standalone and callable scalar reference/native conformance; no new theorem, agent-token or deployment-win claim"
   },
   "specifications": {
-    "edition": "0.1-draft.207",
-    "contract_revision": 218,
+    "edition": "0.1-draft.208",
+    "contract_revision": 219,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
@@ -658,7 +658,7 @@
     },
     "next": {
       "task": "Implement Source Words task inputs through the qualified two-stage span frame; then remaining resource/task interfaces.",
-      "status": "Package intake complete; prospective Words packet/generator in scratch, unimplemented. D208 follows reviewed D207/C218.",
+      "status": "Source Words local implementation passes102normal/-O methods, six valid Core emission variants and8manual Reference results; actual native gate pending.",
       "constraints": "No blanket span duplication, local-span mobility waiver, prelude matching/propagation or wider owner/provider/host grant.",
       "Linux_intake": "Final Core87c integratedef17,build0/46.379s,95Source normal/-O0,mixed-check0,mixed-oracle0,3-case normalpackage runner0."
     },
