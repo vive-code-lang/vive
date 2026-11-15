@@ -720,8 +720,9 @@ Surface S-RECORD-023 flattens bounded copyable metadata records into the existin
 maximum four word fields beside one buffer child. Logical record identity and
 leaf guards remain Source responsibilities. Existing private product workers,
 call occupancy and terminal delegation are reused; scalar-only worker text is
-unchanged. Source admission/emission is implemented, with full-flow qualification
-pending. No Core representation, operation, public ABI or proof rule changes.
+unchanged. The fixed Source gate at45fbe5010 passes16Reference/32pointer/32value,
+six static actors and separate admitted metadata-routing faults. No Core
+representation, operation, public ABI or proof rule changes follow.
 
 A record or variant can declare `derive copy forget`, or either use separately. The checker derives the requested permission from its fields or all case payloads. A generic declaration inherits conditions only on the parameters its representation uses. `dup dest src` requires copying. If `dest:T` and `src:ref<T>`, it copies the referenced value. Dotted operands follow the same type and visibility rules. Overwriting an occupied place, `clear`, and leaving a local in scope on an ordinary exit require permission to forget its contents. Explicit disposal, mandatory settlement and permission to cross a worker boundary have their own rules. A nominal wrapper around a word can grant the same uses as a word. A resource with the same bits still requires settlement.
 

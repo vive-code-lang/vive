@@ -662,7 +662,7 @@
       },
       "owned_record_metadata": {
         "rule": "S-RECORD-023",
-        "status": "source-only-admission-emission; full-flow pending",
+        "status": "finite-bounded-copyable-owner-metadata-qualified",
         "cases": "surface/tests/records/owned-wrappers/record-metadata/CASES.json"
       }
     },
@@ -6492,9 +6492,10 @@
     },
     "owned_record_metadata": {
       "rule": "S-RECORD-023",
-      "status": "source-only-admission-emission; full-flow pending",
+      "status": "finite-bounded-copyable-owner-metadata-qualified",
       "cases": "surface/tests/records/owned-wrappers/record-metadata/CASES.json",
-      "implementation": "Exact local nested copyable scalar-leaf record metadata, maximum four flattened words and one ordinary resource child; old scalar workers unchanged."
+      "implementation": "Exact local nested copyable scalar-leaf record metadata, maximum four flattened words and one ordinary resource child; old scalar workers unchanged.",
+      "qualification": "surface/tests/records/owned-wrappers/record-metadata/QUALIFIED.json"
     }
   }
 }

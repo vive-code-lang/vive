@@ -2036,8 +2036,12 @@ records carry snapshots, not extra resource duties.
 
 The [eight frozen contexts](../tests/records/owned-wrappers/record-metadata/README.md)
 exercise nested three-word metadata plus a separate tail, post-pack source
-mutations, helper/return transfer and pre/post-transfer traps. Source admission
-and emission pass; fixed Core/Reference/native qualification remains pending.
+mutations, helper/return transfer and pre/post-transfer traps. Fixed qualification
+at `45fbe5010` passes16Reference/32pointer/32value, six static actors and a
+separate admitted same-type routing fault (16Reference/16pointer at O2). All56
+expected statuses and runner/supervisor0.105affected Source methods pass normal/-O.
+The separate durable full Source checkpoint passes2160tests with actual exit0;
+the earlier interrupted supervisor receipt remains separately preserved.
 The existing generated four-word Core workers are reused; scalar-only product
 layouts and worker text remain unchanged.
 

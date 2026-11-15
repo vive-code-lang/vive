@@ -1,31 +1,31 @@
 # Vive recovery checkpoint
 
-Continue autonomously on main; no owner pause. Latest published57bc34d35.
-Root owns integration; no active HEAD/compiler guard. All compiler changes are
-committed. Current fresh owning factory propagation code4b4ccc1fe, fixed gated5d0c0ba7:
-12Reference/24pointer/24value,6static,38expectedstatuses runner/supervisor0.
-98affected Source normal/-O0. First3-method run storedpropforecastUNSUPPORTED
-hit earlierRESOURCE; savedfailure+ADOPTIONS198baac43 preserve originalfreezea753.
-Additive Source exact earlyErr/unrelatedtakenowner refusal is separate.
-8ELF151552allocatedbytes retired. Rawretention verified9ba9d0f55.
+Continue autonomously on main; no pause. Root owns integration. Latest published
+57bc34d35; local copyable-record metadata codeb0cd00de7/gate45fbe5010 follows.
+No active HEAD/compiler guard remains after the durable full-suite completion.
 
-Exact named private carrier return code44c4c372b qualifies9026:12Ref24ptr24value,
-6static/38statuses0;94affectednormal/-O0. Forwardrawretention verified2e6e65dfc.
-8ELF155648allocatedbytes retired. No admitted runtime-fault cohort for either
-new feature; reused numeric/provider expectations are not new arithmetic histories.
+Metadata gate:8contexts16Reference/32pointer/32value,6static actors, separate
+admitted mark/tail fault16Reference/16pointer. All56 expected statuses and
+runner/supervisor0.105affected Source normal/-O0; descriptor4 tests overlap.
+Initial child typing errors and unknownBytes diagnostic adoption are preserved.
+Ten ELF/192512allocatedbytes retired. Q/STATUS and paired specs are being finalized;
+raw retention agent waits their final commit pin. Core operations/ABI unchanged.
 
-Source consumedterminalErr0 gate79db rawretention verified3d107c427. Separate full
-Source08c passes2145/362.535s/test0/Rootobservedouter0/stableHEAD, separate session.
-Older c1372119/test0/outer143 remains independently retained/unresolved, no cause.
-All original frozen cases, earlier failures and peer history must stay intact.
+Durable fullSource45fbe passes2160tests/226.519s, actual testOSwaitexit0, detached
+completion record0/launcher0 and stableHEAD. Prior same45fbe2160/285.669OKtext/
+testexitunknown/outer143 stays independent; original running context and absent
+exit sidecar preserved. Printed Git timeout is deliberately mocked test output,
+not evidence of a real Git delay/signal sender. Older c137/08c receipts stay pinned.
 
-PairedD191/C202, Core review16c39a49d/814paths and ABI unchanged. Next publish
-small commits and receipts, then select substantive safe-program composition
-(record metadata is being examined read-only) rather than unlimited tiny variants.
-Stored/nested propagation, general resource families, public owning ABI, generic
-sums/scopes/loops remain excluded. No native counts/theorem/whole-agent gain.
+Named private carrier return9026 and fresh owning propagationd5d0 are qualified
+and raw retention verified; consumed terminal errors79db retained separately.
+See surface/STATE.md for compact current context and PROGRESS for exact links.
+Do not restore superseded next steps from historical milestone narratives.
 
-No owned Rust outputs; active Core cache retained. All own native ELFs retired.
-Atlas8791 D191 HTTP200/static1116pages183314links0 (8787otherproject). Never publish
-.local/credentials; every push requires board notice/readback. STATE/PROGRESS hold
-current context, owning qualification guides retain exact receipts and limits.
+Next retain/publish this checkpoint, then plan bounded pure structured spawn/join
+under existing VC-008. That connector is unimplemented; preserve scope-owned
+observations and explicit spawn refusal, with no silent general serial fallback.
+D192/C203, Core review16c39a49d/814paths. Atlas8791 needsD192 refresh;8787otherproject.
+All own native outputs retired; no Rust outputs; shared Core cache retained.
+Preserve peer history/attribution, frozen fixtures, raw contradictory receipts,
+private credentials and mandatory push notification/readback.

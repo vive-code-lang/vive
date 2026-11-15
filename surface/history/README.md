@@ -84,3 +84,10 @@ provider, context and native-run fields retired from active context. The new
 keeps recent qualification links, Core/tool boundaries and the unimplemented
 scoped-field packet; fixtures, feature/resource ledgers and original receipts stay
 unchanged. This is context consolidation, not new qualification or a token gate.
+
+The pre-record-metadata chronological recovery files are retained at
+[`45fbe5010`](https://github.com/vive-code-lang/vive/tree/45fbe5010aa380b96b5f4ade3dc991b0713e7c80).
+Retrieve `surface/STATE.md`, `surface/PROGRESS.json` and `HANDOVER.md` there for
+the complete earlier wrapper milestone narrative and then-current pointers.
+Current STATE replaces those superseded next steps; fixtures, qualifications,
+original failures and exact raw-evidence pins remain at their existing paths.

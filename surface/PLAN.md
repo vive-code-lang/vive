@@ -6,8 +6,8 @@ Surface supports [local construction and destructive unpack](tests/records/owned
 
 The next useful composition slice is exact nested copyable records within
 one-owner metadata (S-RECORD-023), retaining four flattened word leaves and the
-same single child duty. Source controls pass; qualify the eight frozen contexts
-and independently specified same-type leaf-routing fault through Core/native.
+same single child duty. Eight frozen contexts and the independently specified same-type routing fault
+now qualify through both CLI emitters, checked Core, Reference and native.
 Multiple owners and owning nesting still need explicit aggregate cleanup policy.
 
 ## Compiler scaling follow-ups

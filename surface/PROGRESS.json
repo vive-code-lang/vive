@@ -631,10 +631,10 @@
       "core/spec/",
       "docs/spec/"
     ],
-    "status": "Private exact carrier return and fresh owning factory propagation qualify; Source terminal errors and consumer helpers separately retained.",
+    "status": "Copyable-record owner metadata qualified; full Source2160 actualexit0; exact named carrier return/fresh propagation separately retained.",
     "published_checkpoint": "57bc34d35",
     "next_design": "surface/PLAN.md",
-    "next": "Qualify exact nested copyable owner metadata through real Core/Reference/native and its manually fixed same-type leaf routing fault.",
+    "next": "Retain metadata/full-supervision evidence and publish; plan bounded structured scalar concurrency under existing VC-008 before admission.",
     "scoped_field_candidate": {
       "freeze": "709c74258",
       "contract": "surface/tests/records/field-scopes/CONTRACT.md",
@@ -730,22 +730,24 @@
       "qualification": "surface/tests/records/owned-wrappers/call-returns/QUALIFIED.json"
     },
     "full_Source_checkpoint": {
-      "revision": "08c23118b86e95ec869d51b51262feb0b6394bd3",
-      "methods": 2145,
-      "duration_seconds": 362.535,
+      "revision": "45fbe5010aa380b96b5f4ade3dc991b0713e7c80",
+      "methods": 2160,
+      "duration_seconds": 226.519,
       "test_process_exit": 0,
-      "outer_exec_tool_exit": 0,
-      "status": "passed at recorded revision; separate test session; no shared helper change",
-      "prior_unresolved": {
-        "revision": "c137e97c1",
-        "methods": 2119,
-        "test_process_exit": 0,
+      "detached_supervisor_completion_record": 0,
+      "launcher_tool_exit": 0,
+      "status": "passed at exact recorded revision; detached supervisor owns actual test wait",
+      "prior_clean_revision": "08c23118b",
+      "same_revision_interrupted_run": {
+        "methods": 2160,
+        "duration_seconds": 285.669,
+        "unittest_text": "OK",
+        "actual_test_process_exit": null,
         "outer_exec_tool_exit": 143,
-        "status": "test-subprocess-pass; outer-supervision-unresolved",
-        "duration_seconds": 303.708,
-        "notes": "Original context statuspassed retained; full log contains Git TimeoutExpired180s. Cause/relationship to outer143 not established. No clean supervisor claim or full rerun.",
-        "retention_summary": "docs/research/results/owned-products-full-source-supervision.json"
-      }
+        "original_context": "running, preserved unchanged",
+        "causal_explanation": "Signal sender not established; printed Git timeout is synthetic mock output, not actual Git evidence"
+      },
+      "older_unresolved_retention": "docs/research/results/owned-products-full-source-supervision.json"
     },
     "owned_result_factories": {
       "issue": 431,
@@ -807,12 +809,13 @@
       "rule": "S-RECORD-023",
       "freeze": "6cb71d320",
       "diagnostic_adoption": "bf4f5acbd",
-      "status": "Source admission/emission implemented; fixed full-flow pending",
+      "status": "qualified45fbe5010:16Reference/32pointer/32value;6static;separate16Reference/16pointer admitted faults;56expectedstatuses runner/supervisor0",
       "affected_Source_methods_per_mode": 105,
       "affected_Source_exits": [
         0,
         0
-      ]
+      ],
+      "qualification": "surface/tests/records/owned-wrappers/record-metadata/QUALIFIED.json"
     }
   },
   "history": {
