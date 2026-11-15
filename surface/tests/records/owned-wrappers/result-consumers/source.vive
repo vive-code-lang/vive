@@ -1,0 +1,76 @@
+module owned_result_consumers;
+domain Wide = 0..63;
+domain Meta = 0..17;
+domain Small = 0..2;
+domain Policy = 0..2;
+domain Flow = 0..4;
+domain Length = 0..17;
+domain Item = 0..17;
+domain Done = 0..0;
+domain Code = 0..0;
+resource Numbers using discard;
+acquire(cap:Length)->Result[Numbers,Code] = vector_init[word];
+push(edit owner:Numbers,item:Item)->Result[Done,Code] = vector_push[word];
+pop(edit owner:Numbers)->Result[Item,Code] = vector_pop[word];
+release(take owner:Numbers)->Result[Done,Code] = vector_drop[word];
+discard(take owner:Numbers)->Result[Done,Code] = vector_drop[word];
+record Bundle { data:Numbers; stamp:Meta; ready:Bool; }
+
+make(n:Wide,flag:Bool,policy:Policy,flow:Flow)->Result[Bundle,Code] {
+    if policy == 1 { return Err(0); }
+    match acquire(0) {
+        Err(code) => { return Err(code); }
+        Ok(child) => {
+            if policy == 0 {
+                match push(child,7) {
+                    Err(code) => { closed := release(child); return Err(code); }
+                    Ok(_) => {}
+                }
+            }
+            gate := n;
+            bundle := Bundle(child,Meta(n),flag);
+            n = 0;
+            flag = !flag;
+            if flow == 2 { checked := Small(gate); }
+            return Ok(bundle);
+        }
+    }
+}
+
+consume(take bundle:Bundle)->Result[Wide,Code] {
+    (child,stamp,ready) := bundle;
+    match pop(child) {
+        Err(code) => { closed := release(child); return Err(code); }
+        Ok(value) => {
+            closed := release(child);
+            match closed {
+                Err(code) => { return Err(code); }
+                Ok(_) => {
+                    if ready { return Ok(Wide(value)+Wide(stamp)); }
+                    return Ok(Wide(value));
+                }
+            }
+        }
+    }
+}
+
+settle(take pending:Result[Bundle,Code],flow:Flow,gate:Wide)->Result[Wide,Code] {
+    if flow == 3 { checked := Small(gate); }
+    match pending {
+        Err(code) => { return Err(code); }
+        Ok(bundle) => {
+            if flow == 1 { checked := Small(gate); }
+            return consume(bundle);
+        }
+    }
+}
+
+call_gate(n:Wide,flow:Flow)->Wide {
+    if flow == 4 { return Wide(Small(n)); }
+    return n;
+}
+
+pub run(n:Wide,flag:Bool,policy:Policy,flow:Flow)->Result[Wide,Code] {
+    pending := make(n,flag,policy,flow);
+    return settle(pending,flow,call_gate(n,flow));
+}

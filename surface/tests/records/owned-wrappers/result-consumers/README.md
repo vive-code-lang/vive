@@ -1,0 +1,11 @@
+# Private consuming owning Result candidate
+
+Ten literal contexts propose `settle(take pending:Result[Bundle,Code],flow:Flow,gate:Wide)->Result[Wide,Code]`. No compiler, model or target has executed this packet. One exact typed carrier crosses a private boundary; extras and public results stay scalar. Whole-carrier returns are deferred.
+
+The first seven rows reuse prior input/output expectations and vector7/stamp3 reasoning; all now cross a new helper boundary. The seventh trap moves from caller Ok arm into callee Ok arm, so it is new custody composition, not an unchanged historical execution. Two further rows reuse stored pre-match trap expectations at callee entry. The tenth adds a caller-side scalar argument guard trap before transfer. These are ten contexts, not ten new provider semantics or seven byte-exact reused histories.
+
+Flow0 is ordinary; Flow1 traps after the callee selects Ok; Flow2 traps inside factory after pack; Flow3 traps before callee selection for either stored arm; Flow4 traps while evaluating the final scalar actual before callee entry. Policy1 remains explicit Source Err0 before acquisition, not an injected allocator failure. Policy2 produces empty Ok whose consumer returns Err0. Six static recipes forecast missing-take/public/exact-contract/duplicate-call/caller-reuse/leaked-callee-duty refusals. Codes are prospective; diagnostic priority, especially unselected mismatched Result parameters, is not yet established.
+
+Caller conditional cleanup remains responsible until all actual expressions and guards finish. Once entered, the callee consumes its carrier on both Core exits. Its conditional cleanup handles Ok via exact product finish and Err without a resource terminal; selected Ok installs the product duty, selected Err has none. Ordinary Err0 is native true[1,0], unlike trap false with preserved distinct pointer sentinels and zero value-root words. Every row separately expects Reference held0; that alone cannot count terminal calls or prove their absence on Err.
+
+No new provider/allocator behavior, terminal/free counts, Source destructor policy, host/public ABI, carrier copying/assignment/results, edit/view/multiple owners, scope/loop or performance/theorem grant. Existing frozen packets remain unchanged.
