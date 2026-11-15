@@ -1,0 +1,253 @@
+{
+  "schema": "compiler-scaling-integration-linux-retained/1",
+  "status": "passed-bounded-integration",
+  "scope": "Separate Linux integration qualification after incoming Core compiler scaling work and narrow native-publication correction; not a Linux performance benchmark or new native theorem.",
+  "artifact_conventions": "docs/artifacts/README.md",
+  "producing_revision": "1f4112d80571ffc2254adce29d09cc8e42da234d",
+  "owner_snapshot_revision": "dc955c623",
+  "upstream": "7a4d0e55c",
+  "merge": "d0a868da9",
+  "publication_fix": "fd390263c",
+  "source_checks": {
+    "normal_methods": 130,
+    "normal_exit": 0,
+    "optimized_methods": 130,
+    "optimized_exit": 0,
+    "informed_handoff_methods_per_mode": 7,
+    "informed_handoff_exits": [
+      0,
+      0
+    ],
+    "existing_numeric_methods_per_mode": 11,
+    "existing_numeric_exits": [
+      0,
+      0
+    ],
+    "full_Source": {
+      "methods": 2034,
+      "seconds": 312.372,
+      "actual_exit": 0,
+      "final_unittest_status": "OK",
+      "printed_git_timeout_preserved": true,
+      "timeout_cause": "Not inferred; printed TimeoutExpired line and terminal success both retained.",
+      "original_context_status": "running",
+      "original_context_PID": 367451,
+      "context_limit": "Original stale running context not rewritten; terminal .exit and final log are distinct evidence."
+    }
+  },
+  "local_build_association": {
+    "initial_revision": "d0a868da991bf0c83c5b9f519dd8e45ef1abd05c",
+    "initial_core_tree": "572dc213ce8c613a669f8e52d9b7e787a0428b95",
+    "initial_actual_exit": 0,
+    "publication_rebuild_actual_exit": 0,
+    "final_revision": "1f4112d80571ffc2254adce29d09cc8e42da234d",
+    "final_core_tree": "5eeb773ea83162356cdd64c33291fc1a2372e884",
+    "recorded_tool_outputs": {
+      "vive": {
+        "path": "/home/shahzad/~~/vive/core/.lake/build/bin/vive",
+        "bytes": 177225144,
+        "sha256": "2149cfd3196c962271bb537f7c358ab77a59cf06e7a64e75d0614493027f9c96"
+      },
+      "nativeC": {
+        "path": "/home/shahzad/~~/vive/core/.lake/build/bin/nativeC",
+        "bytes": 57381848,
+        "sha256": "a6dd3449f3bc78aa72cd02bff8c964e600f55a95832e37ff95326169805d143e"
+      },
+      "declarations": {
+        "path": "/home/shahzad/~~/vive/core/.lake/build/bin/declarations",
+        "bytes": 39555528,
+        "sha256": "d44cd6bdbc6984c7264eafcb48ae4509b8c07a5cc887eb67b723c535d7979bf9"
+      }
+    },
+    "cache_policy": "Recorded local incremental Lake -H build at clean Git Core tree; Lake reused matching cache. Not a clean-room/reproducible-build or native-correctness attestation.",
+    "limits": "Recorded incremental local Lake builds; matching cache reused. Neither clean-room reproducibility nor native correctness is attested.",
+    "receiver_field": "Original compound-replay report Core-build provenance stays UNKNOWN. External recorded vive/nativeC hashes match local incremental build outputs; this association does not replace that field or certify a clean-room/reproducible build."
+  },
+  "Core_checks": {
+    "WordSSA_saved_exit": 0,
+    "Difference_saved_exit": 0,
+    "audit_actual_exit": 0,
+    "public_theorem_declarations": 10199,
+    "audit_axioms": [
+      "propext",
+      "Quot.sound",
+      "Classical.choice"
+    ],
+    "boundary": "Saved Core Lean4.19 audit; distinct from the independent Lean4.35 project. No native C/backend theorem follows."
+  },
+  "native_publication": {
+    "initial_runner_exit": 1,
+    "initial_status": "failed",
+    "initial_passed_groups": 9,
+    "initial_failed_group": "dangling-symlinks",
+    "corrected_status": "passed",
+    "corrected_groups": 10,
+    "commands_each": 19,
+    "command_exits_each": {
+      "0": 12,
+      "1": 6,
+      "2": 1
+    },
+    "corrected_runner_exit_record": "Owner dc955c623 snapshot records0; no separate raw corrected .exit sidecar supplied.",
+    "reports_recorded_revision": "41ea110693bf8c0d24b1d0f8b020a2255769b4e0",
+    "timing_limit": "Corrected tool came from a narrow uncommitted-source rebuild later committedfd390263c; original reports keep their precommit revision labels. External tool-hash association is separate.",
+    "preserved_symlink_nodes": 6,
+    "symlink_policy": "Relative targets, link type/mode and raw inode observations retained inside nested archive metadata; no nested links extracted or followed by restore/saved inspection.",
+    "cross_device": "Actual destination device65 versus configured TMPDIR2096, with original command/product metadata. Temporary external cross-device products themselves were not retained; ordinary fresh generated products remain available.",
+    "C_or_Rust_builds": 0,
+    "limits": "Text/header/file publication controls, not runtime behavior, atomic directory publication or concurrent-writer exclusion."
+  },
+  "compound_replay": {
+    "classification": "The same12 preimplementation #426 histories replayed after integration, not12new originals.",
+    "revision": "1f4112d80571ffc2254adce29d09cc8e42da234d",
+    "reused_histories": 12,
+    "new_independent_original_histories": 0,
+    "Reference": 24,
+    "pointer": 48,
+    "generated_value_native": 48,
+    "commands": 84,
+    "command_exits": {
+      "0": 79,
+      "2": 4,
+      "1": 1
+    },
+    "runner_exit": 0,
+    "supervisor_exit": 0,
+    "project_import_metadata": 162,
+    "source_and_tool_guards_unchanged": true,
+    "static_actors": 3,
+    "static_commands": 4,
+    "separate_same_API_snapshot_fault": 1,
+    "compatibility": "Saved seven selected API/fingerprint controls and fourteen explicit inline/shared Core products remain byte-identical. These Source controls and old admission receipts are separately labeled reuse; auto products are not claimed universally byte-identical.",
+    "raw_Core_build_provenance": "UNKNOWN: exact prebuilt executable hashes; no matching/fresh Core build attestation or automatic build"
+  },
+  "informed_auto_shared": {
+    "classification": "Postimplementation informed controls; not independent preimplementation histories. Pre-target expectation hashes and original Source-only unrun checkpoint retained with later runtime observations.",
+    "literal_cases": {
+      "7": 135,
+      "250": "trap"
+    },
+    "Reference": 4,
+    "generated_value_native": 4,
+    "actual_commands": 14,
+    "command_exits": {
+      "0": 14
+    },
+    "procedures": {
+      "auto": 9,
+      "shared": 10
+    },
+    "raw_outer_exit": "No informed-native.exit sidecar supplied; raw report/log passed and committed owner snapshot records runner0.",
+    "limits": "Procedure counts and finite scalar values only, no useful-work/runtime/size/optimality or whole-agent claim."
+  },
+  "old_gate_guard": {
+    "group": "native-record-outcome-inputs-linux",
+    "members": 126,
+    "bytes": 1657827,
+    "archive_sha256": "255ce2295b39bfe0ca468abf801d1fb82374be1a9acd8d9f8be6967f9a34bf31",
+    "fresh_private_download_exit": 0,
+    "archive_bytes_unchanged": true,
+    "old_catalog_and_metadata_unchanged": true,
+    "scope": "Old528ba8c2d run remains UNKNOWN prior Core/161imports; this separate group never replaces or relabels it."
+  },
+  "source_packaging": {
+    "archive": "raw-sources.tar.gz",
+    "original_guarded_source_captures": 268,
+    "source_bytes": 2082951,
+    "source_Git_comparisons": 268,
+    "fixture_freezes": 6,
+    "supplemental_Git_comparisons": 51,
+    "nested_bytes": 565201,
+    "nested_sha256": "64aaf8484f9ddb6ca0c3648822c2d764c9c4f458248b3593e387252e015eb818",
+    "owner_snapshot": "Exactdc955c623 qualification snapshots retain original retentionpending fields.",
+    "contents": "Original captured Source/header bytes and modes plus raw directory/link metadata nested; scripts, logs, reports, generated Core/C/headers, publication referents, manually frozen test inputs and selected Git-pinned replay sources retained as regular members.",
+    "exclusions": "No ELF, compiled Lean/Rust caches, credentials, .local files or machine configuration. Original absolute provenance references remain original text; restore does not recreate original stat identity. Full maintained Source corpus replay requires the recorded Git checkout."
+  },
+  "author_scaling_evidence": "Separate archived Apple M5 evidence is unchanged, including cold36exports625.5->705.5ms (+12.8% slower). No fresh Linux timing or general scaling/performance result is inferred here.",
+  "raw_gaps": [
+    "No separate publication-corrected.exit or informed-native.exit sidecar was supplied; raw passed reports/final logs and owner snapshot runner0 retained, never fabricated.",
+    "Both publication reports retain revision41ea11069; corrected nativeC was rebuilt from the uncommitted narrow change later committedfd390263c. Tool hashes associate through incremental-build receipts, not clean-room authentication.",
+    "full-source-context and publication-rebuild-context retain original running statuses; terminal exit/logs are separate. Full log printed a git TimeoutExpired line before final2034tests/312.372s/OK/exit0; cause not inferred.",
+    "Raw integrated compound receiver Core-build field staysUNKNOWN. External incremental local build/tool hash association does not overwrite that field or certify cache/source reproducibility."
+  ],
+  "cleanup": {
+    "retired_compound_ELF": 9,
+    "retired_compound_logical_bytes": 202416,
+    "retired_compound_allocated_bytes": 208896,
+    "retired_informed_ELF": 2,
+    "retired_informed_logical_bytes": 31232,
+    "retired_informed_allocated_bytes": 32768,
+    "retention_recovered_bytes": 0,
+    "owned_Rust_outputs": 0,
+    "shared_active_Core_cache_untouched": true
+  },
+  "retention_preparation": {
+    "first_copy_attempt_exit": 1,
+    "detail": "An initial snapshot copy guard compared all stat fields, including access times, and refused while copying the supervisor log. Successful retry compares size/mtime/inode/device/mode and exact bytes. No target command or source/oracle change followed.",
+    "successful_prepare_exit": 0,
+    "saved_inspection_exit": 0
+  },
+  "limits": "Finite Source/admission/reference/native/publication evidence; no new original history credit for reused426, native theorem, whole-compiler linearity, Linux timing, complete deployment or whole-agent gain. Original source/tool/build caches and ELF are not bundled; replaying full maintained test corpus needs recorded Git checkout.",
+  "retention": {
+    "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05",
+    "files": 350,
+    "bytes": 2229152,
+    "compressed_bytes": 840990,
+    "sha256": "71a17d5f034f0c08e65b3995aff59a068072616952ae17da240f641d3f964636",
+    "asset": "compiler-scaling-integration-linux-20261115.tar.gz",
+    "tag": "evidence-2026-11-05",
+    "group": "compiler-scaling-integration-linux",
+    "restore_directory": ".research-cache/evidence/pattern-in-scope/compiler-scaling-integration-linux-20261115",
+    "repository_private_verified": true,
+    "private_repository_check_exit": 0,
+    "immutable_asset_absence_check_exit": 0,
+    "upload_exit": 0,
+    "download_exit": 0,
+    "exact_download_inventory_verification_exit": 0,
+    "isolated_standard_restore_exit": 0,
+    "exact_restored_inventory_exit": 0,
+    "optimized_saved_reader_exit": 0,
+    "saved_inspection": {
+      "status": "passed-bounded-integration-saved-inspection",
+      "source_captures": 268,
+      "compiled_import_metadata": 162,
+      "reused_426_histories": 12,
+      "Reference": 24,
+      "pointer": 48,
+      "value": 48,
+      "replay_commands": 84,
+      "replay_exits": {
+        "0": 79,
+        "2": 4,
+        "1": 1
+      },
+      "publication_initial": "failed-dangling-link",
+      "publication_corrected": "passed10groups",
+      "publication_commands_each": 19,
+      "nested_symlinks": 6,
+      "source_methods_per_mode": 130,
+      "informed_methods_per_mode": 7,
+      "numeric_methods_per_mode": 11,
+      "full_source_methods": 2034,
+      "full_source_seconds": 312.372,
+      "full_source_exit": 0,
+      "full_source_printed_git_timeout_preserved": true,
+      "informed_runtime_literals": 2,
+      "informed_Reference": 4,
+      "informed_value": 4,
+      "build": "local-incremental-cache-reused-not-clean-room",
+      "old126release_unchanged": true,
+      "target_reruns": 0,
+      "retention_builds": 0,
+      "raw_gaps": [
+        "No separate publication-corrected.exit or informed-native.exit sidecar was supplied; raw passed reports/final logs and owner snapshot runner0 retained, never fabricated.",
+        "Both publication reports retain revision41ea11069; corrected nativeC was rebuilt from the uncommitted narrow change later committedfd390263c. Tool hashes associate through incremental-build receipts, not clean-room authentication.",
+        "full-source-context and publication-rebuild-context retain original running statuses; terminal exit/logs are separate. Full log printed a git TimeoutExpired line before final2034tests/312.372s/OK/exit0; cause not inferred.",
+        "Raw integrated compound receiver Core-build field staysUNKNOWN. External incremental local build/tool hash association does not overwrite that field or certify cache/source reproducibility."
+      ]
+    },
+    "target_runtime_reruns": 0,
+    "retention_builds": 0,
+    "original_raw_captures_retained": true
+  }
+}

@@ -46,7 +46,7 @@ independent histories. Nine owned ELF files retired 208,896 allocated bytes.
 The raw harness leaves build provenance UNKNOWN. Separately recorded local
 incremental Lake builds and matching executable hashes associate this replay
 with the merged Core and publication fix; they do not attest a clean-room build
-or native refinement. The full Source checkpoint passes2,034 methods, exit0; separate integrated raw
-retention is pending. [Verified old-tool retention](../../../../docs/research/results/native-record-outcome-inputs-linux.json)
+or native refinement. The full Source checkpoint passes2,034 methods, exit0; [separate350-member integrated raw
+retention](../../../../docs/research/results/compiler-scaling-integration-linux.json) is verified. [Verified old-tool retention](../../../../docs/research/results/native-record-outcome-inputs-linux.json)
 keeps the original 161-module history distinct. No timing, size, whole-agent or
 complete deployment claim follows.

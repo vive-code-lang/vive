@@ -144,6 +144,6 @@
     "limits": "Auto products may change due to new selective folding; no blanket byte identity claim."
   },
   "author_scaling_evidence": "Separate archived Apple M5 evidence: preserve cold36exports625.5->705.5ms (+12.8% slower) alongside improvements. No fresh Linux timing/performance result.",
-  "retention": "pending compiler-scaling-integration-linux verified release",
+  "retention": "docs/research/results/compiler-scaling-integration-linux.json:350members verified download/restore/optimized inspection0; separate merged-tool history",
   "limits": "Finite source/admission/reference/native/publication checks only. No clean-room build, native theorem, whole-compiler linearity, general optimality, complete deployment/database parity or minimum2x whole-agent claim."
 }
