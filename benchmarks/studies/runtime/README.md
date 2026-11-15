@@ -34,7 +34,7 @@ Run the same command with each revision's built `--core` and a separate output d
 
 Linux is required for GNU linker wrapping, the glibc allocation interposer, static ELF linking, `/proc` observations and CPU placement. Install Valgrind for instruction, cache and branch studies. The channel placement study needs two allowed physical cores. The default sample sizes check the operation and expose its costs. The linked historical cohorts retain the larger repeated, balanced measurements.
 
-To diagnose first-call costs in the ordered tree traversal, run the original checked map and set drivers with lazy and eager ELF binding.
+To reproduce the original first-call comparison, use the [retained ordered-tree study checkout](https://github.com/vive-code-lang/vive/tree/ffe98f2/benchmarks/studies/stdlib/ordered). From the root of that revision, run its checked map and set drivers with lazy and eager ELF binding.
 
 ```sh
 python3 benchmarks/studies/stdlib/ordered/replay.py iteration --instructions --compiler "$PWD/core/.lake/build/bin/nativeC"
