@@ -63,11 +63,10 @@ class ScalarTasks(unittest.TestCase):
                 Checked(source)
             self.assertEqual(caught.exception.code,code)
 
-    def test_scope_must_not_hide_preexisting_work(self):
+    def test_scalar_setup_precedes_the_terminal_scope(self):
         source = self.source.replace('    scope jobs {', '    before := seed;\n    scope jobs {')
-        with self.assertRaises(Diagnostic) as caught:
-            Checked(source)
-        self.assertEqual(caught.exception.code, 'S_SCOPE')
+        model = Checked(source)
+        self.assertEqual([node.kind for node in model.functions['run'].body], ['bind', 'scalar_task'])
 
     def test_scalar_entry_can_call_private_task_scope(self):
         source = self.source.replace('pub run(', 'launch(') + """

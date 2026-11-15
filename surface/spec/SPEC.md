@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.195 / contract 206.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `16c39a49def8fce1bc647b50ca520ad750fb9918`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.196 / contract 207.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `16c39a49def8fce1bc647b50ca520ad750fb9918`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -3595,7 +3595,7 @@ Interface calls use a qualified interface member and infer the coherent implemen
 
 <a id="s-task-001"></a>
 **S-TASK-001 - One joined scalar child.** The development connector admits one
-complete function-body `scope jobs` containing, in order: a fresh
+terminal top-level `scope jobs` containing, in order: a fresh
 `child := (spawn jobs { return child_fn(args...); })?;`, a fresh foreground
 private-call binding, one fresh `background := await child;`, and ordinary scalar
 control flow. After await, scalar bindings/assignment, if, while, count loops,
@@ -3608,8 +3608,13 @@ special. Spawn authority follows S-EFFECT-001, including inferred private calls.
 Both computations MUST call closed, effect-free private scalar Source helpers.
 Named scalar/literal actuals only are admitted. Purity is checked transitively;
 providers, owners, views, host values, effectful declarations, nested spawning,
-observation storage/escape/repeated await, loops around the scope and preceding
-parent work are excluded. The observation has no copied word representation.
+observation storage/escape/repeated await and loops around the scope are excluded.
+Before the terminal scope, ordinary scalar bindings, assignment, branches and
+loops MAY compute capture values. This setup MUST remain closed and pure, with
+no owner/view/host/provider access, effectful helper, task operation or early
+return. Its guards execute before launch; a setup trap MUST NOT become launch
+Err0 even when the host is armed to refuse a thread. The final scalar values
+are snapshotted at the existing dispatch boundary. The observation has no copied word representation.
 
 Source capture checking is child-first; each argument occurrence becomes a
 fresh physical Core slot, even for repeated names/literals. Both call modes emit

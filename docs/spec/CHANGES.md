@@ -1,5 +1,14 @@
 # Specification changes
 
+## Draft196, contract207 — pure scalar setup before a task scope
+
+S-TASK-001 allows existing scalar setup before its one terminal top-level scope.
+Setup guards precede capture and launch; no early return, resource/provider/view
+or effectful helper is admitted. Independent six-case packet67682b9e7 includes
+separate actual launch refusal and armed-refusal/setup-trap precedence controls.
+Both specs reviewed: this reuses Core control flow, ABI and dispatch unchanged;
+no source-lock refresh. Native qualification is pending.
+
 ## Draft195, contract206 — scalar control after join
 
 S-TASK-001 reuses ordinary scalar branches, count/while loops, break/continue

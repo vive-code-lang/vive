@@ -248,8 +248,8 @@
     "new_evidence_scope": "Finite standalone and callable scalar reference/native conformance; no new theorem, agent-token or deployment-win claim"
   },
   "specifications": {
-    "edition": "0.1-draft.195",
-    "contract_revision": 206,
+    "edition": "0.1-draft.196",
+    "contract_revision": 207,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
@@ -877,6 +877,15 @@
         "exit": 0
       },
       "fresh_full": "pending; do not claim aggregate pass"
+    },
+    "latest_full_pass": {
+      "revision": "61a25ae6dfc8ebd1409a494bca1980ff239a84d2",
+      "methods": 2773,
+      "seconds": 517.84,
+      "actual_test_exit": 0,
+      "detached_completion_record": 0,
+      "scope": "Includes joined scalar control and procfs test fix, before scalar-prelude extension.",
+      "raw": "/tmp/vive-joined-control-full-20261115"
     }
   },
   "history": {

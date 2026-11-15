@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.195",
+  "edition": "0.1-draft.196",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 206,
+  "contract_revision": 207,
   "core_reviewed_commit": "16c39a49def8fce1bc647b50ca520ad750fb9918",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -692,7 +692,10 @@
         "ordered": "surface/tests/concurrency/scalar-pair/ORDERED.json",
         "qualification": "surface/tests/concurrency/scalar-pair/QUALIFIED.json",
         "postjoin_cases": "surface/tests/concurrency/joined-control/CASES.json",
-        "postjoin_tests": "surface/tests/component/test_scalar_task_control.py"
+        "postjoin_tests": "surface/tests/component/test_scalar_task_control.py",
+        "scalar_prelude_cases": "surface/tests/concurrency/scalar-prelude/CASES.json",
+        "prelude_tests": "surface/tests/component/test_scalar_task_prelude.py",
+        "limits": "One terminal top-level task scope after optional closed pure scalar setup, onechild+foreground+immediateawait; no prelude return, owner/view/provider/effectful setup, nested scope or serial launch-refusal fallback."
       }
     },
     {
@@ -6524,10 +6527,12 @@
       "cases": "surface/tests/concurrency/scalar-pair/CASES.json",
       "ordered": "surface/tests/concurrency/scalar-pair/ORDERED.json",
       "replay": "surface/tests/concurrency/scalar-pair/replay/check.py",
-      "limits": "One child plus foreground scalar call, complete function scope, pure closed workers; no general observations, owner/view captures, nested spawning or serial refusal fallback.",
+      "limits": "One terminal top-level task scope after optional closed pure scalar setup, onechild+foreground+immediateawait; no prelude return, owner/view/provider/effectful setup, nested scope or serial launch-refusal fallback.",
       "qualification": "surface/tests/concurrency/scalar-pair/QUALIFIED.json",
       "postjoin_cases": "surface/tests/concurrency/joined-control/CASES.json",
-      "postjoin_tests": "surface/tests/component/test_scalar_task_control.py"
+      "postjoin_tests": "surface/tests/component/test_scalar_task_control.py",
+      "scalar_prelude_cases": "surface/tests/concurrency/scalar-prelude/CASES.json",
+      "prelude_tests": "surface/tests/component/test_scalar_task_prelude.py"
     }
   }
 }

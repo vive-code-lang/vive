@@ -45,8 +45,8 @@ def check(checked, node, scopes, loop_depth):
         return None
     if loop_depth or len(scopes) != 1 or checked.current.name in getattr(checked, '_scalar_task_functions', ()):
         fail('S_SCOPE', 'one top-level task scope outside loops is selected per function', node.token)
-    if len(checked.current.body) != 1 or checked.current.body[0] is not node:
-        fail('S_SCOPE', 'scalar task scope must be the complete function body', node.token)
+    if checked.current.body[-1] is not node:
+        fail('S_SCOPE', 'scalar task scope must end the function body', node.token)
     result = checked.current.result
     if (not isinstance(result, ResultType) or not _scalar(checked, result.ok) or
             not isinstance(result.err, str) or checked.domains.get(result.err) != (0, 0)):
@@ -108,13 +108,17 @@ def validate(checked):
             for call in scope.children[:2]:
                 if not _scalar(checked, call.type.root().name) or any(not _scalar(checked, arg.type.root().name) for arg in call.children):
                     fail('S_UNSUPPORTED', 'task calls require closed scalar argument and result contracts', call.token)
-            for item in nodes(scope.children[2]):
+            prelude = fn.body[:fn.body.index(scope)]
+            for item in nodes(prelude):
+                if item.kind == 'return':
+                    fail('S_SCOPE', 'scalar task prelude cannot return before its terminal scope', item.token)
+            for item in nodes([prelude, scope.children[2]]):
                 if item.kind not in _SCALAR_NODES | {'result'}:
-                    fail('S_UNSUPPORTED', 'post-join control requires ordinary scalar operations', item.token)
+                    fail('S_UNSUPPORTED', 'task setup and post-join control require ordinary scalar operations', item.token)
                 if item.kind == 'call' and item.value not in checked.functions:
-                    fail('S_UNSUPPORTED', 'post-join control cannot reach a provider', item.token)
+                    fail('S_UNSUPPORTED', 'task setup and post-join control cannot reach a provider', item.token)
                 if item.kind in ('bind', 'assign') and not _scalar(checked, item.binding.type.root().name):
-                    fail('S_UNSUPPORTED', 'post-join bindings require scalar values', item.token)
+                    fail('S_UNSUPPORTED', 'task setup and post-join bindings require scalar values', item.token)
                 if item.kind == 'call' and item.value in checked.functions:
                     roots.add(item.value)
     seen = set()
