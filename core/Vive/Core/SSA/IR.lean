@@ -49,6 +49,8 @@ structure Parameter where
   arity : Nat
   common : Value
   overrides : Std.HashMap Edge Value
+  /-- First incoming occurrence of each distinct value, in edge order. -/
+  inputs : List Value
   deriving Inhabited
 
 def Parameter.pack (value : Value) (edges : List Edge) (arity : Nat) (incoming : List (Edge × Value)) : Parameter := Id.run do
@@ -58,23 +60,23 @@ def Parameter.pack (value : Value) (edges : List Edge) (arity : Nat) (incoming :
     if votes == 0 then common := v
     votes := if v == common then votes+1 else votes-1
   let mut overrides := {}
+  let mut seen : Std.HashSet Value := {}
+  let mut inputs := []
   for (edge,v) in incoming do
     if v != common then overrides := overrides.insert edge v
-  return ⟨value,edges,arity,common,overrides⟩
+    unless seen.contains v do
+      seen := seen.insert v
+      inputs := v :: inputs
+  return ⟨value,edges,arity,common,overrides,inputs.reverse⟩
 
 @[inline] def Parameter.onEdge (p : Parameter) (e : Edge) := p.overrides.getD e p.common
 
 def Parameter.incoming (p : Parameter) := p.edges.map fun e => (e,p.onEdge e)
 
-/-- Analyses that join values without observing the edge need each
-    alternative just once, even at a wide join. -/
-def Parameter.inputs (p : Parameter) : List Value :=
-  let overrides := p.overrides.toList.map Prod.snd
-  if p.arity > p.overrides.size then p.common :: overrides else overrides
-
 def Parameter.rename (p : Parameter) (norm : Value → Value) : Parameter :=
   let common := norm p.common
-  {p with common, overrides := (p.overrides.map fun _ v => norm v).filter (fun _ v => v != common)}
+  {p with common, inputs := p.inputs.map norm
+          overrides := (p.overrides.map fun _ v => norm v).filter (fun _ v => v != common)}
 
 instance : Repr Parameter where reprPrec p n := reprPrec (p.value,p.incoming) n
 
