@@ -1,0 +1,26 @@
+module task_setup_completion_candidate;
+pub domain Work = 0..63;
+domain Small = 0..2;
+pub domain Mode = 0..2;
+pub domain Launch = 0..0;
+
+checked_setup(value:Work,policy:Mode)->Result[Work,Launch] {
+    if policy == 2 { return Err(0); }
+    return Ok(Work(Small(value)));
+}
+left(n:Work,seed:Work)->Work { return Work(Small(n))+seed; }
+right(m:Work,seed:Work)->Work { return Work(Small(m))+seed+1; }
+
+pub run(n:Work,m:Work,seed:Work,policy:Mode,flag:Bool,guard:Work)->Result[Work,Launch] !{spawn} {
+    if policy == 1 {
+        if flag { return Ok(seed); }
+        return Err(0);
+    }
+    prepared := checked_setup(n,policy)?;
+    scope jobs {
+        child := (spawn jobs { return right(m,seed); })?;
+        foreground := left(prepared,seed);
+        background := await child;
+        return Ok(foreground*2+background+Work(Small(guard)));
+    }
+}
