@@ -1949,8 +1949,10 @@ propagation and host/public carrier ABI require separate profiles.
 
 The [ten frozen contexts](../tests/records/owned-wrappers/result-consumers/README.md)
 reuse earlier arithmetic and publication expectations across new helper custody
-boundaries. Working-tree Source controls and four eager/lazy inline/shared Core
-products pass; fixed normal-CLI/Reference/native qualification remains pending.
+boundaries. The [qualification](../tests/records/owned-wrappers/result-consumers/QUALIFIED.json)
+at `3523a9d2c` passes both normal CLI emitters, twenty Reference and forty
+observations per native carrier at O0/O2. All150 affected Source methods pass
+normal/-O. Four development eager/lazy Core products remain separate.
 Structural Err-no-terminal checks and wrong-active-arm Core refusals remain
 separate from admitted Source route faults and native terminal-count claims.
 

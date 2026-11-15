@@ -79,11 +79,22 @@ Fresh carriers receive conditional trap cleanup; destructive named matching
 consumes the carrier and restores its outer trap before arm guards. Checked-Core
 Err cleanup calls no terminal. This is not native terminal-call counting. The
 first receiver diagnostic mismatch and internal lazy-option refusal are saved.
-Next: retain these receipts and publish, then design private consuming carrier
-helpers. Carrier parameters, propagation, owner-input factories and public owner
-ABI remain separate. [Plan](design/owned-result-factories.md).
+Private consuming carrier helpers now qualify at `3523a9d2c` (implementation
+`1d67449f3`). Both emitters pass 20 Reference and 40 observations per native
+carrier. All 150 affected Source methods pass normal/-O. Ten helper custody
+contexts reuse prior numerical/publication reasoning; six Source refusals, four
+cleanup structures, four wrong-arm Core refusals and two admitted Source route
+faults remain separate. All 60 expected statuses and runner/supervisor match.
+[Qualification](tests/records/owned-wrappers/result-consumers/QUALIFIED.json).
 
-The last published checkpoint is `453304a19`. Paired D188/C199 keeps Core review
+Exactly one explicit private take carrier parameter is selected, with scalar
+extras and scalar/ordinary scalar-Result output. Caller guards precede transfer;
+callee entry settles the active arm on either exit. Whole-carrier outputs,
+propagation and public owner ABI remain excluded. Next: retain these receipts,
+publish and review Source consumed-terminal-error coverage before extending
+return behavior. [Plan](design/owned-result-factories.md).
+
+The last published checkpoint is `8ab45868d`. Paired D189/C200 keeps Core review
 `16c39a49d` (814 paths) and its existing operations/ABI. The separate handwritten
 Core carrier prerequisite qualifies at `fd3906f33`; its retention and all earlier
 wrapper slices are verified. These finite results establish no native theorem,

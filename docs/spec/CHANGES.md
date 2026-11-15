@@ -7,8 +7,10 @@ with existing inference, and scalar/ordinary scalar-Result output. Caller actual
 and guards precede transfer; callee entry owns conditional cleanup and consumes
 the typed input on both exits. Both emitters allocate one typed place rather
 than copied outcome words. Source controls and four development eager/lazy Core
-products pass. Fixed runtime qualification pending; exact Core operations/ABI/
-source review unchanged. Whole-carrier returns and public transport stay closed.
+products pass. Fixed gate3523a9d2c passes20Reference/40pointer/40value, six Source
+refusals, four cleanup structures and four wrong-arm Core refusals; admitted
+Source route faults remain separate. All60 expected statuses and runner/supervisor
+match;150Source normal/-O0. Core operations/ABI/source review unchanged. Whole-carrier returns and public transport stay closed.
 
 
 ## Draft188, contract199 — stored private owning results

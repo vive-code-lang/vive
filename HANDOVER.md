@@ -1,28 +1,25 @@
 # Vive recovery checkpoint
 
-Continue autonomously on main; no owner pause. Latest publication is453304a19.
-Stored owning results qualify at883cf08c7 (implementation9337df2b1), D188/C199:
-18 Reference/36 pointer/36 value;143 affected Source methods normal/-O0.
-Nine contexts are seven reused backgrounds plus two additive pre-match traps.
-Five Source refusals, two wrong-arm Core refusals and two informed Source route
-faults remain separate. All57 expected statuses and runner/supervisor match.
+Continue autonomously on main; no owner pause. Latest publication8ab45868d.
+Private consuming owning-result helpers qualify3523a9d2c, implementation1d67449f3,
+D189/C200:20Reference/40pointer/40value,150Source normal/-O0. Ten helper custody
+contexts reuse prior numerical/publication reasoning. Six Source refusals, four
+cleanup structures/four wrong-arm Core refusals and two admitted Source route
+faults remain separate. All60 expected statuses and runner/supervisor match.
 
-Next: retain stored-result raw receipts, publish and confirm Discord notice.
-Then design private consuming carrier helpers before implementation; carrier
-parameters, whole-carrier forwarding, propagation and public owner ABI remain
-closed. See surface/STATE.md, PROGRESS.json and both owning-result guides.
+Next: retain Source consumer receipts, publish and confirm Discord notice.
+Review Source consumed-terminal-Err0 coverage under #431 before extending whole
+carrier returns. Native-build agent is checking this gap read-only. Whole-carrier
+outputs, propagation and public carrier ABI remain excluded. Guides and exact
+pins: surface/STATE.md, PROGRESS.json and result-consumers/QUALIFIED.json.
 
-Preserve initial receiver15bbe992e exit1: Core rejected wrong-arm finish with
-precise earlier liveness message, not the anticipated occupied-slot wording.
-Correction883cf08c7 retains exact product/finish selection. Internal first lazy
-attempt omitted required temporary outputs and refused before emission; four
-correct eager/lazy Core products pass separately from normal CLI qualification.
-No original case, fault expectation or failure receipt was overwritten.
+Stored-result predecessor883cf08c7 passed18Ref36pointer36value/143Source;
+its raw retention agent is still working. Keep original failed receiver15b,
+corrected883 and initial lazy-option configuration refusal separate. Older full
+Sourcec137 reports2119/test-process0 but outertool143 unresolved; never report a
+clean full-supervisor pass or silently associate it with newer compiler code.
 
-All earlier source/Core retention is verified; newest stored receipts pending.
-The older full Sourcec137 reports2119/test-process0 but outertool143 unresolved;
-never claim a clean full-supervisor pass or silently retarget it to current code.
-Core source/ABI/review16c39a49d (814paths) unchanged. No owned Rust outputs;
-active Core cache retained. All owned native ELFs retired. Preserve peer history,
-frozen cases and private credentials. No whole-agent token, size, deployment or
-native theorem claim follows from these finite gates.
+Core implementation/ABI/review16c39a49d (814paths) unchanged. No owned Rust
+outputs; active Core cache retained. All own native ELFs retired after consumers.
+Preserve peer history, frozen cases and private credentials. No whole-agent token,
+size/deployment win, native terminal count or theorem claim from these finite gates.

@@ -647,7 +647,7 @@
       },
       "owning_result_consumers": {
         "rule": "S-RECORD-020",
-        "status": "Source-implemented; fixed runtime pending",
+        "status": "finite-private-consuming-carrier-qualified",
         "cases": "surface/tests/records/owned-wrappers/result-consumers/CASES.json"
       }
     },
@@ -6455,10 +6455,11 @@
       "freeze": "58a66dafc",
       "informed_controls_freeze": "fda1cd44a",
       "cases": "surface/tests/records/owned-wrappers/result-consumers/CASES.json",
-      "status": "Source-implemented; fixed runtime pending",
+      "status": "finite-normal-CLI-Core-Reference-pointer-value-qualified-at-3523a9d2c",
       "scope": "One private explicit take owning Result parameter, scalar extras with monomorphic inference, scalar/ordinary scalar-Result output; both-exit consumption.",
       "companion_review": "Existing typed Core variant parameters/frame masks; no Core implementation/ABI/review16c39a49d change.",
-      "limits": "No carrier return/forwarding/propagation/public or host ABI/edit/view/multiple owners/native terminal counts or theorem. Ten helper custody contexts reuse prior numeric/provider reasoning."
+      "limits": "No carrier return/forwarding/propagation/public or host ABI/edit/view/multiple owners/native terminal counts or theorem. Ten helper custody contexts reuse prior numeric/provider reasoning.",
+      "qualification": "surface/tests/records/owned-wrappers/result-consumers/QUALIFIED.json"
     }
   }
 }

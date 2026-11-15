@@ -15,11 +15,13 @@ general resource adapters remain separate.
 | Direct private call returns | S-RECORD-017 | [4b6e8a81a](../tests/records/owned-wrappers/call-returns/QUALIFIED.json) |
 | Immediately matched owning results | S-RECORD-018 | [b826f28cc](../tests/records/owned-wrappers/result-candidate/QUALIFIED.json) |
 | Stored owning results | S-RECORD-019 | [883cf08c7](../tests/records/owned-wrappers/result-stored/QUALIFIED.json) |
+| Private consuming carrier inputs | S-RECORD-020 | [3523a9d2c](../tests/records/owned-wrappers/result-consumers/QUALIFIED.json) |
 
 These are finite, separately pinned gates; reused provider/numeric cases and
 informed faults are not additive independent histories. No whole-agent token,
-native correctness or deployment-performance theorem follows. The next [owning-result stage](owned-result-factories.md) adds private consuming
-carrier helpers; it is not implemented.
+native correctness or deployment-performance theorem follows. Private consuming carrier helpers are delivered. The next
+[owning-result stage](owned-result-factories.md) considers whole-carrier returns
+after Source consumed-terminal-error coverage.
 
 ## Original intake and implementation rationale
 

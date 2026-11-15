@@ -104,8 +104,10 @@ logical owner identities and terminal-event traces.
 ## Later stages
 
 Stored owning results now use a typed noncopyable carrier, active-arm cleanup
-and destructive matching, with a [separate qualification](../tests/records/owned-wrappers/result-stored/QUALIFIED.json). Private consuming carrier parameters and whole-carrier
-return/forwarding remain a next stage; they must preserve exact per-exit custody. Only the `Ok` arm
+and destructive matching, with a [separate qualification](../tests/records/owned-wrappers/result-stored/QUALIFIED.json). Private consuming carrier parameters are
+[separately qualified](../tests/records/owned-wrappers/result-consumers/QUALIFIED.json).
+Whole-carrier return/forwarding remains a next stage after Source terminal-error
+coverage; it must preserve exact per-exit custody. Only the `Ok` arm
 owns a wrapper. Public resource transport, generic wrappers, multi-owner graphs,
 pending operations and richer resource families need their own stages.
 

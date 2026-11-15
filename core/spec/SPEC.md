@@ -691,7 +691,9 @@ no word tuple, new ABI or instruction is introduced. Caller guards precede
 transfer, while callee entry uses the same conditional variant cleanup as local
 storage. Source exact-contract selection, argument order and restoring the
 procedure failure root remain frontend obligations under the existing interface
-review. Carrier returns and public transport are not implied.
+review. The bounded Source gate at `3523a9d2c` passes both CLI emitters through
+Reference/native; caller and callee cleanup sites have separate structural and
+wrong-arm refusal controls. Carrier returns and public transport are not implied.
 
 A record or variant can declare `derive copy forget`, or either use separately. The checker derives the requested permission from its fields or all case payloads. A generic declaration inherits conditions only on the parameters its representation uses. `dup dest src` requires copying. If `dest:T` and `src:ref<T>`, it copies the referenced value. Dotted operands follow the same type and visibility rules. Overwriting an occupied place, `clear`, and leaving a local in scope on an ordinary exit require permission to forget its contents. Explicit disposal, mandatory settlement and permission to cross a worker boundary have their own rules. A nominal wrapper around a word can grant the same uses as a word. A resource with the same bits still requires settlement.
 
