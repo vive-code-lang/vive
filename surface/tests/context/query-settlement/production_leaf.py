@@ -1,5 +1,6 @@
 """Read-only differential against the selected launcher, using the frozen benign ELF."""
 import ctypes
+import fcntl
 import json
 import os
 from pathlib import Path
@@ -37,7 +38,7 @@ def main(elf, out):
                 if not child:
                     signal.alarm(12);os.setsid();rx.close()
                     # The probe's FD 3 is a control socket; move the ELF away from it first.
-                    elf_fd=os.dup(fd);os.set_inheritable(elf_fd,True)
+                    elf_fd=fcntl.fcntl(fd,fcntl.F_DUPFD_CLOEXEC,4);os.set_inheritable(elf_fd,True)
                     os.dup2(tx.fileno(),3,inheritable=True)
                     os.dup2(stdout.fileno(),1);os.dup2(stderr.fileno(),2)
                     os.execve(sys.executable,[sys.executable,'-I','-S','-B','-c',_EXEC,
