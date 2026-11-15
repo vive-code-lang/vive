@@ -137,6 +137,11 @@ def infer_outcome_inputs(checked):
                 # still defer tag/function choices until their contract is known.
                 actual = expression(node.children[0], scopes, kind, defer_untyped_tag=False)
                 scopes[-1][node.token.text] = Type(kind) if kind is not None else actual
+            elif node.kind == 'field_assign':
+                record = lookup(scopes, node.token.text).root().name
+                kind = field_type(record, node.value.text) if isinstance(record, RecordType) else None
+                # Replacing a field never invents the root's entry contract.
+                expression(node.children[0], scopes, annotation(kind), defer_untyped_tag=False)
             elif node.kind == 'assign':
                 target = lookup(scopes, node.token.text)
                 # A replacement does not establish an unannotated input's

@@ -44,6 +44,14 @@ value observations; seven selected APIs/fourteen explicit Core products remain
 exact. The original old-tool run stays separate. Mixed resource/host/view
 boundaries and standalone compound JSON remain outside this slice.
 
+#427 now implements one-hop numeric/Bool and whole-subrecord field replacement
+in pure copyable graphs, reducing whole-record reconstruction at source level.
+The ten independent histories were frozen `37e3bfcfb`; later static/fault forecasts
+are separate. Complete RHS snapshots/guards precede selected-interval writes.
+Affected89methods pass normal/-O; real native gate remains pending. No heap/place,
+caller write-back, resource/provider/host/view or public custody-context authority
+is implied. Source compactness is not a measured token/performance gain.
+
 ### Compiler scaling follow-ups
 
 Jeff's [linear working-memory proposal](../docs/research/compiler-scaling-design.md)

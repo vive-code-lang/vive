@@ -451,8 +451,13 @@ class Parser:
             index = self.expression(); self.take(']'); self.take('=')
             value = self.expression(); self.take(';')
             return Node('byte_store', name, children=[index, value])
-        if self.token.text == '.':
-            fail('S_UNSUPPORTED', 'record fields cannot be assigned', self.token)
+        if self.accept('.'):
+            field = self.name()
+            if self.token.text == '.':
+                fail('S_UNSUPPORTED', 'field replacement accepts one declared field', self.token)
+            self.take('=')
+            value = self.expression(); self.take(';')
+            return Node('field_assign', name, value=field, children=[value])
         if self.token.text == '(':
             payloads = self.pattern_payloads()
             self.take(':=')

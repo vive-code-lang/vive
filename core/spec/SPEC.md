@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.176 / contract 187.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `1f4112d80571ffc2254adce29d09cc8e42da234d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.177 / contract 188.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `1f4112d80571ffc2254adce29d09cc8e42da234d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 The [captured-root ordering composition](../../surface/tests/host-ordering/captured/README.md) additionally replays those
@@ -621,6 +621,13 @@ boundary. [Qualification](../../surface/tests/records/native-outcome-inputs/QUAL
 A dangling-symlink export publication regression was separately retained and
 fixed; no native-refinement or general performance claim follows.
 
+
+Surface S-RECORD-009 adds one-hop replacement of a copied record field in a
+pure Source graph. It lowers complete RHS snapshots and leaf guards to existing
+Core word sets; it does not create a Core place/loan or update a caller through
+a parameter. This changes no Core operation, admission, public ABI or proof
+premise. Resource/provider/host/view/operation graphs remain outside the connector.
+[Surface rule](../../surface/spec/SPEC.md#s-record-009).
 
 ## Scope, status and notation
 

@@ -138,10 +138,14 @@ class ScalarRecords(unittest.TestCase):
             with self.subTest(case=identity):
                 self.assert_refused(identity)
 
-    def test_readonly_fields_and_public_record_boundary_remain_excluded(self):
-        for identity in ('N05-field-assignment', 'N06-public-record-input'):
-            with self.subTest(case=identity):
-                self.assert_refused(identity)
+    def test_old_field_refusal_is_adopted_without_changing_frozen_packet(self):
+        # S-RECORD-009 adds copyable field replacement. Preserve original N05
+        # and its refusal receipt; the old private public boundary still fails.
+        row = next(r for r in self.cases['refused'] if r['id'] == 'N05-field-assignment')
+        with self.checked(fixture(row)) as checked:
+            self.assertTrue(Emitter(checked).program_export('run')[0])
+            self.assertTrue(emit_shared(checked, 'run')[0])
+        self.assert_refused('N06-public-record-input')
 
     def test_private_record_helper_has_no_public_or_native_record_entry(self):
         with self.checked((PACKET / 'source.vive').read_text()) as checked:

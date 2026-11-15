@@ -1,5 +1,18 @@
 # Specification changes
 
+## Draft177, contract188 — copyable record field replacement
+
+S-RECORD-009 admits one-hop exact numeric/Bool and whole-subrecord replacement
+in pure copyable Source graphs. Evaluate/guard the complete RHS snapshot before
+writing only the selected interval; preserve siblings and saved/callee snapshots.
+Nested target paths and resource/provider/host/view/operation graphs remain
+unsupported. No Core operation, ABI, layout or source-review refresh is required;
+both specs record that compatibility boundary. Public APIs/fingerprints remain
+unchanged for unchanged signatures. Original N05 refusal stays historical with
+an explicit new admission adoption. Ten literal histories were frozen37e3bfcfb
+before implementation; later static/fault forecasts remain separately classified.
+Affected89Source methods pass normal/-O; native qualification remains pending.
+
 ## Draft176, contract187 — pure copyable native input composition
 
 S-RECORD-008 adds closed pure scalar/record/outcome input/result combinations

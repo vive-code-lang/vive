@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.176",
+  "edition": "0.1-draft.177",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 187,
+  "contract_revision": 188,
   "core_reviewed_commit": "1f4112d80571ffc2254adce29d09cc8e42da234d",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -6267,6 +6267,18 @@
       "companion_review": "Existing Core word/value-header ABI and export guards; no Core/shared/lowering/source-lock changes. Both references reviewed; no native theorem.",
       "migration": "Only newly admitted input/composition APIs lose surface_only/gain native_words/record_words and refresh fingerprints. Existing selected scalar/plainrecord/producer API/Core controls retained separately.",
       "limits": "No providers/resources/foreign/host/views/privateoperation, nestedOutcomeinRecord, standalonecompoundJSON or new object model/optimization guarantee."
+    },
+    "copyable_field_replacement": {
+      "rule": "S-RECORD-009",
+      "issue": 427,
+      "freeze": "37e3bfcfb",
+      "contract": "surface/tests/records/field-replacement/CONTRACT.md",
+      "cases": "surface/tests/records/field-replacement/CASES.json",
+      "plan": "surface/tests/records/field-replacement/PLAN.json",
+      "status": "implemented-Source-native-qualification-pending",
+      "scope": "One-hop exact numeric/Bool or whole nested record field replacement in pure copyable graphs, complete RHS snapshot/guards before slice publication.",
+      "companion_review": "Existing Core word sets/guards and ABI unchanged; reviewed1f4112d80 remains applicable.",
+      "limits": "No nested target paths, resource/provider/host/view/operation or authored custody-context authority; no performance/token/native-theorem claim."
     }
   }
 }

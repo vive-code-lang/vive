@@ -743,6 +743,9 @@ class Emitter:
             if node.kind == 'byte_store':
                 from .view_values import emit_store
                 emit_store(self, node, env)
+            elif node.kind == 'field_assign':
+                from .record_updates import emit
+                emit(self, node, env)
             elif node.kind == 'record_bind':
                 value = node.children[0]
                 record = value.type.root().name

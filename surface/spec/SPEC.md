@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.176 / contract 187.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `1f4112d80571ffc2254adce29d09cc8e42da234d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.177 / contract 188.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `1f4112d80571ffc2254adce29d09cc8e42da234d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 The [captured-root ordering composition](../tests/host-ordering/captured/README.md) additionally replays those
@@ -1468,7 +1468,8 @@ The [public record corpus](../tests/records/public/README.md) retains the
 independent privacy/nominality/API cases and reused scalar wrapper histories.
 The earlier private-Pair public signature remains refused; its historical
 S_UNSUPPORTED profile diagnostic is explicitly adopted as S_VISIBILITY under
-this visibility contract. Owner/outcome/loan/host/generic fields, field mutation,
+this visibility contract. S-RECORD-009 separately admits bounded copyable field
+replacement. Owner/outcome/loan/host/generic fields,
 foreign nested record fields and native record ABI remain outside the slice.
 
 <a id="s-record-006"></a>
@@ -1593,6 +1594,36 @@ all ten native exports rejected under the older producer-only profile. Implement
 and finite native qualification are in progress. Existing Core word/entry guards,
 ABI and historical source lock remain unchanged; no native theorem, storage
 optimum, performance, deployment or whole-agent guarantee follows.
+
+<a id="s-record-009"></a>
+**S-RECORD-009 - Copyable field replacement.** In a pure copyable Source graph,
+`value.field = expression;` MAY replace one declared field of an ordinary local
+or parameter record. The root MUST already have an exact nominal record contract;
+the assignment MUST NOT infer its type from a field name or replacement. The
+selected field MAY be a numeric/Bool leaf or an entire nested copyable record.
+The replacement MUST have that exact field type. Unknown fields and nonrecord
+roots reject S_TYPE; an unresolved root rejects S_INFERENCE. Deeper target paths
+such as `value.inner.left = x;` remain unsupported. Nested projection reads remain
+ordinary copied values.
+
+Evaluate the complete RHS under ordinary eager intermediate guards before
+publishing any destination leaf. A record replacement MUST snapshot all its
+words and check their declared leaf domains before copying its contiguous field
+interval. Preserve all other fields, independent saved values and caller values;
+a parameter update changes its callee-local copy. Existing branches, matches,
+count loops and ordinary trap/Err0 behavior remain. A failed native observation
+retains unpublished pointer outputs or zero value-root payloads under existing
+entry rules; it does not expose a partially updated record.
+
+This first connector rejects S_UNSUPPORTED in graphs containing a Core provider,
+external/resource/owner binding, host schema, incoming view/mutable root or private
+operation profile. It adds no field reference, heap alias, custody/context fact,
+implicit whole-object write-back or standalone compound JSON authority. Existing
+public API schemas, nominal identities, budgets and Core word ABI are unchanged.
+The graph capability check is invocation-local; no cross-compilation cache grants
+authority. [Independent ten-history packet](../tests/records/field-replacement/CONTRACT.md)
+precedes implementation; later static/fault forecasts have separate chronology.
+Source normal/-O checks pass; native qualification remains pending.
 
 <a id="s-record-003"></a>
 **S-RECORD-003 - Irrefutable copyable record bindings.**

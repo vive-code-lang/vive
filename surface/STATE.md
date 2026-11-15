@@ -6,25 +6,27 @@ Continue autonomously on `main`; no owner pause. Read root/Surface `AGENTS.md`,
 Conventional Commits and independent full-flow checks. See
 [checkpoint history](history/README.md) for retired chronology and exact Git pins.
 
-## Active work: integrated compound inputs and compiler scaling
+## Active work: copyable record field replacement (#427)
 
-#426's independent packet `84caea52e` and implementation `b5fe98a3f` now pass
-both the historical old-tool gate and a separate merged-tool replay at
-`1f4112d80`. Each replay covers the same twelve histories: 24 Reference,
-48 pointer and 48 generated-value observations; all 84 expected statuses and
-runner/supervisor exit 0. Preserve the distinct 161/162-import histories and old
-unknown build provenance. The new tool hashes match a recorded incremental
-local Core build; this is not clean-room or native refinement evidence.
+Ten independent literal histories and Source were frozen at `37e3bfcfb` before
+implementation. Baseline check rejects S_UNSUPPORTED2. The candidate admits
+one-hop numeric/Bool or whole-subrecord replacements only in pure copyable Source
+graphs, with complete RHS snapshot/guards before writing the selected interval.
+Parser/checker/lowering and a small inference-context hook preserve Core/ABI and
+Jeff's subscriber worklist. No host/view/resource/provider/operation or public
+custody-context authority is added. Deeper targets remain unsupported.
 
-Jeff's `7a4d0e55c` history is retained by merge `d0a868da9`. Core build/audit and
-WordSSA/Difference checks pass. A real dangling-symlink publication regression
-was retained and fixed in `fd390263c`; all ten publication groups pass afterward.
-Affected Source 130 methods normal/-O, seven informed scaling controls and eleven
-numeric controls pass. Seven old APIs/fourteen explicit Core products stay exact.
-The full Source checkpoint passes 2,034 methods in312.372seconds, exit0, from
-`1f4112d80`. Compiler/tool hold is released. No native guard remains. Finish separate integrated
-retention, paired specs and publication, then resume the next Surface feature.
-See [compound-input qualification](tests/records/native-outcome-inputs/QUALIFIED.json).
+First positive check/fourteen exports pass. First51normal/-O retain one oldN05
+refusal assertion failure; test-only admission adoption preserves the frozen old
+fixture. Affected89methods normal/-O pass0. Later static/fault forecasts were
+frozen `fbfa208fa` after implementation started/positive Source tests; preserve
+that chronology. Native receiver in progress; do not claim runtime yet.
+
+#426's integrated replay at `1f4112d80` and full2,034-method Source checkpoint pass;
+its original161-module old-tool history stays separate from162-module merged tools.
+Published `dc955c623` preserves Jeff's `7a4d0e55c` via `d0a868da9`, publication fix
+`fd390263c`, pairedD176/C187 and reviewed808paths. Separate integration raw
+retention is being verified; no native guard/tool hold is active yet.
 
 #425 producer-only entries are qualified at `c471d2e11`, implementation `7e48708dd`,
 independent packet `3980264dd`: eight histories,16 Reference/32 pointer/32 value

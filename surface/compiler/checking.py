@@ -852,6 +852,9 @@ class Checked:
             elif node.kind == 'byte_store':
                 from .view_values import check_store
                 check_store(self, node, scopes)
+            elif node.kind == 'field_assign':
+                from .record_updates import check
+                check(self, node, scopes)
             elif node.kind == 'record_bind':
                 value = node.children[0]
                 if self.is_result_value(value, scopes):
