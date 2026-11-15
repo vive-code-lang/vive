@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.184",
+  "edition": "0.1-draft.185",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 195,
+  "contract_revision": 196,
   "core_reviewed_commit": "16c39a49def8fce1bc647b50ca520ad750fb9918",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -624,6 +624,11 @@
         "rule": "S-RECORD-015",
         "status": "finite-private-child-factory-qualified; broader-owning-results-pending",
         "cases": "surface/tests/records/owned-wrappers/factories/CASES.json"
+      },
+      "owned_product_conversion": {
+        "rule": "S-RECORD-016",
+        "status": "Source-implemented; fixed runtime qualification pending",
+        "cases": "surface/tests/records/owned-wrappers/rewrap/CASES.json"
       }
     },
     {
@@ -6378,6 +6383,16 @@
       "companion_review": "Existing raw take, typed product result and move/vacancy suffice; no Core code/ABI change, review16c39a49d remains applicable.",
       "limits": "No pure-acquisition factory, rewrap, owning Result/sum/publicABI/edit/view/multipleowner/native theorem or measured token gain.",
       "qualification": "surface/tests/records/owned-wrappers/factories/QUALIFIED.json"
+    },
+    "owned_product_conversion": {
+      "rule": "S-RECORD-016",
+      "issue": 431,
+      "freeze": "7dc46707c",
+      "cases": "surface/tests/records/owned-wrappers/rewrap/CASES.json",
+      "status": "Source-implemented; fixed runtime qualification pending",
+      "scope": "Distinct private product input/result sharing exact ordinary Source child nominal; explicit unpack/repack and named return/fresh binding.",
+      "companion_review": "Existing typed Core products/calls/move/vacancy; no Core code/ABI change, review16c39a49d remains applicable.",
+      "limits": "No physical-layout cast, pure acquisition, owning Result/sum/public owner ABI/multipleowner/edit/view/nested/host/pending or native/performance theorem."
     }
   }
 }

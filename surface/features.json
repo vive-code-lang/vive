@@ -157,7 +157,7 @@
       "source_kind": "recovered",
       "source_section": "values-outcomes-and-responsibility",
       "evidence_status": "recovered-design-and-partial-evidence",
-      "surface_status": "partial-copyable-records",
+      "surface_status": "partial-copyable-and-private-one-owner-products",
       "milestones": [
         "S1",
         "S5"
@@ -180,10 +180,14 @@
         "surface/tests/records/outcomes/mixed/README.md",
         "surface/tests/records/outcomes/mixed/public/README.md",
         "surface/tests/records/outcomes/errors/README.md",
-        "surface/tests/records/patterns/README.md"
+        "surface/tests/records/patterns/README.md",
+        "surface/tests/records/owned-wrappers/source-candidate/QUALIFIED.json",
+        "surface/tests/records/owned-wrappers/take-helpers/QUALIFIED.json",
+        "surface/tests/records/owned-wrappers/returns/QUALIFIED.json",
+        "surface/tests/records/owned-wrappers/factories/QUALIFIED.json"
       ],
       "acceptance": "Fields and selected variants retain duties; generic wrapping cannot erase dependencies.",
-      "limits": "Closed scalar-leaf records, public Source APIs, mixed named payloads, structured Result errors and refutable copyable payload bindings are implemented; native record ABI, outcome/owner/loan/host/generic record fields and duty-preserving wrappers remain separate gates."
+      "limits": "Closed copyable records/outcomes and bounded private one-owner construction, consuming helpers, direct returns and raw-child factories are qualified separately. Exact-child product conversion is Source-implemented with runtime qualification pending. Owning outcomes, nested/multiple owners, loans, host/generic fields, public native owner ABI and broader resource duties remain separate gates."
     },
     {
       "id": "SF-008",

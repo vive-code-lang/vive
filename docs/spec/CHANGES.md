@@ -1,5 +1,15 @@
 # Specification changes
 
+## Draft185, contract196 — exact-child private product conversion
+
+S-RECORD-016 admits a different private product result from one take product
+input only when their exact Source child nominal matches. Explicit unpack/repack
+keeps distinct product layouts and staged cleanup; there is no nominal cast or
+implicit move. All five frozen Source refusal codes match. Existing typed Core
+products, calls and vacancy/move rules suffice; no Core source/ABI/lock change.
+Fixed normal-CLI/Core/Reference/native qualification remains pending.
+
+
 ## Draft184, contract195 — private raw-child factories
 
 S-RECORD-015 selects one explicitly typed private take raw-child input for an

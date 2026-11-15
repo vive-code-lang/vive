@@ -246,8 +246,8 @@
     "new_evidence_scope": "Finite standalone and callable scalar reference/native conformance; no new theorem, agent-token or deployment-win claim"
   },
   "specifications": {
-    "edition": "0.1-draft.184",
-    "contract_revision": 195,
+    "edition": "0.1-draft.185",
+    "contract_revision": 196,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
@@ -712,6 +712,13 @@
       "rule": "S-RECORD-015",
       "next": "Verify raw retention and publish; assess pure acquisition factory or exact-child rewrap as next separate slice.",
       "qualification": "surface/tests/records/owned-wrappers/factories/QUALIFIED.json"
+    },
+    "owned_product_conversion": {
+      "issue": 431,
+      "freeze": "7dc46707c",
+      "status": "Source implemented; 116 affected methods normal/-O0; fixed runtime gate next",
+      "rule": "S-RECORD-016",
+      "next": "Run committed receiver against fixed implementation and unchanged six-case/five-static/wrong-route forecasts."
     }
   },
   "history": {

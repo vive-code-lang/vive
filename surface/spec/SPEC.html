@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html" aria-current="page">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li><a href="#reading-this-specification">Reading this specification</a></li><li><a href="#implemented-scalar-development-profile">Implemented scalar development profile</a></li><li><a href="#a-complete-source-example">A complete source example</a></li><li><a href="#source-text-and-grammar">Source text and grammar</a></li><li><a href="#values-domains-and-representation">Values, domains and representation</a></li><li><a href="#bindings-expressions-and-control-flow">Bindings, expressions and control flow</a></li><li><a href="#functions-outcomes-and-failure">Functions, outcomes and failure</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#access-dependencies-and-validity">Access, dependencies and validity</a></li><li><a href="#records-sums-and-generic-code">Records, sums and generic code</a></li><li><a href="#tasks-observations-and-results">Tasks, observations and results</a></li><li><a href="#cancellation-and-quiescence">Cancellation and quiescence</a></li><li><a href="#communication-and-synchronization">Communication and synchronization</a></li><li><a href="#libraries-and-resource-protocols">Libraries and resource protocols</a></li><li><a href="#modules-effects-and-interfaces">Modules, effects and interfaces</a></li><li><a href="#host-data-and-foreign-calls">Host data and foreign calls</a></li><li><a href="#traversal-and-parallel-work">Traversal and parallel work</a></li><li><a href="#elaboration-and-admission">Elaboration and admission</a></li><li><a href="#optimization-and-observable-behavior">Optimization and observable behavior</a></li><li><a href="#deployment-and-implementation-limits">Deployment and implementation limits</a></li><li><a href="#diagnostics-and-tooling">Diagnostics and tooling</a></li><li><a href="#compilation-budgets-and-agent-cost">Compilation budgets and agent cost</a></li><li><a href="#compatibility-and-editions">Compatibility and editions</a></li><li><a href="#resource-coverage-appendix">Resource coverage appendix</a></li><li><a href="#recovered-feature-coverage-appendix">Recovered-feature coverage appendix</a></li><li><a href="#conformance-and-open-boundaries">Conformance and open boundaries</a></li><li><a href="#qualification-notes">Qualification notes</a></li></ol>
 <div class="rail-bottom"><a href="SPEC.md" download>Markdown source</a><a href="../../core/spec/SPEC.html">Companion Core spec</a><a href="../../docs/spec/README.md">Maintenance and checks</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.184 / contract 195<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/16c39a49def8fce1bc647b50ca520ad750fb9918">16c39a4</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.185 / contract 196<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/16c39a49def8fce1bc647b50ca520ad750fb9918">16c39a4</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.</p>
 <span class="diagram-scroll" tabindex="0" role="region" aria-label="Scrollable language diagram"><svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 338" role="img" aria-labelledby="layers-svg-title layers-svg-desc">
 <title id="layers-svg-title">Surface and Core obligations</title><desc id="layers-svg-desc">Admission branches into modeled execution and separately validated native/host rendering.</desc>
@@ -1554,7 +1554,8 @@ controls and limits are retained with that record; no native theorem follows.</p
 explicit <code>take bundle:Bundle</code> input MAY declare the same exact product as its
 direct result. Existing scalar-extra inference remains available. A wrapper
 factory without that input is selected separately by S-RECORD-015. A different
-wrapper return nominal, public result, or wrapper inside Result/sum remains excluded. Equal physical fields do not erase nominal
+wrapper return nominal requires S-RECORD-016; public results and wrappers inside
+Result/sum remain excluded. Equal physical fields do not erase nominal
 identity.</p>
 <p><code>return named;</code> MUST transfer the available innermost wrapper into the function's
 result and leave every other required duty settled. Only a named wrapper return
@@ -1592,7 +1593,8 @@ binds the returned product into a fresh local only on success. Failure before or
 after construction MUST settle the current child or product and leave the result
 vacant. A changed scalar input cannot alter a copied metadata snapshot.</p>
 <p>This selection excludes pure-acquisition factories, a different child nominal,
-wrapper-to-different-wrapper conversion, owning Result/sum results, public owner
+wrapper-to-different-wrapper conversion (selected separately by S-RECORD-016),
+owning Result/sum results, public owner
 ABI, edit/view inputs and multiple owners. It adds no implicit copy or assignment
 move. The <a href="../tests/records/owned-wrappers/factories/README.md">six frozen factory contexts</a>
 reuse earlier provider/numeric semantics. The <a href="../tests/records/owned-wrappers/factories/QUALIFIED.json">qualification</a>
@@ -1600,6 +1602,27 @@ at <code>0aa1286f3</code> passes both normal CLI emitters, twelve Reference and 
 observations for each native carrier at O0/O2, with four separate static actors
 and two informed metadata-swap products. All 109 affected Source methods pass
 normally and under optimized Python. Reference heap observations are not native allocation/free counts.</p>
+<p><a id="s-record-016"></a>
+<strong>S-RECORD-016 - Exact-child private product conversion.</strong> A private helper with
+one explicit <code>take</code> product input MAY return a different private product when
+both products contain the exact same Source child resource nominal. Metadata
+field counts and types need not match, but each product MUST independently
+satisfy S-RECORD-012. Equal physical representation or a shared terminal procedure
+MUST NOT substitute for exact child nominal identity.</p>
+<p>Conversion MUST explicitly unpack the input and construct a fresh output product;
+returning the old name as the new nominal rejects. Unpacking consumes the input
+product and transfers its duty to the child. Construction evaluates and guards
+metadata before replacing that child duty with the output product. A trap at
+each stage MUST settle the current input product, child or output product.
+Named result transfer and fresh caller binding follow S-RECORD-014. No implicit
+cast, copy, destructor or resource reacquisition is introduced. Scalar-extra
+inference remains available; edit/view, multiple owner inputs, owning outcomes,
+public owner ABI and general nested products remain excluded.</p>
+<p>The <a href="../tests/records/owned-wrappers/rewrap/README.md">frozen conversion packet</a>
+contains six contexts, five static refusals and a same-API wrong-route control.
+Source admission and emitter checks pass; fixed-revision Core/Reference/native
+qualification remains pending. Its reused provider/numeric semantics do not
+establish new resource families, performance gains or a native theorem.</p>
 <p><a id="s-record-003"></a>
 <strong>S-RECORD-003 - Irrefutable copyable record bindings.</strong>
 <code>(left,ready) := expression;</code> opens an exact closed copyable record in declaration

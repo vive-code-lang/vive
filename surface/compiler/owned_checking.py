@@ -38,9 +38,9 @@ def signatures(checked, schemas):
                     not scalar(fn.annotations[param.text])):
                 fail('S_UNSUPPORTED', 'wrapper take helpers require scalar extra inputs', param)
         if returning:
-            expected = fn.result if kind in schemas else schemas[fn.result][0][1]
-            if kind != expected:
-                fail('S_TYPE', 'owned result must match the exact wrapper or child nominal', fn.token)
+            child = schemas[kind][0][1] if kind in schemas else kind
+            if child != schemas[fn.result][0][1]:
+                fail('S_TYPE', 'owned result must retain the exact child nominal', fn.token)
         if not (returning or scalar(fn.result) or isinstance(fn.result, ResultType) and
                 scalar(fn.result.ok) and scalar(fn.result.err)):
             fail('S_UNSUPPORTED', 'wrapper take helpers require scalar or scalar Result output', fn.token)

@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.184 / contract 195.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `16c39a49def8fce1bc647b50ca520ad750fb9918`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.185 / contract 196.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `16c39a49def8fce1bc647b50ca520ad750fb9918`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -1736,7 +1736,8 @@ controls and limits are retained with that record; no native theorem follows.
 explicit `take bundle:Bundle` input MAY declare the same exact product as its
 direct result. Existing scalar-extra inference remains available. A wrapper
 factory without that input is selected separately by S-RECORD-015. A different
-wrapper return nominal, public result, or wrapper inside Result/sum remains excluded. Equal physical fields do not erase nominal
+wrapper return nominal requires S-RECORD-016; public results and wrappers inside
+Result/sum remain excluded. Equal physical fields do not erase nominal
 identity.
 
 `return named;` MUST transfer the available innermost wrapper into the function's
@@ -1780,7 +1781,8 @@ after construction MUST settle the current child or product and leave the result
 vacant. A changed scalar input cannot alter a copied metadata snapshot.
 
 This selection excludes pure-acquisition factories, a different child nominal,
-wrapper-to-different-wrapper conversion, owning Result/sum results, public owner
+wrapper-to-different-wrapper conversion (selected separately by S-RECORD-016),
+owning Result/sum results, public owner
 ABI, edit/view inputs and multiple owners. It adds no implicit copy or assignment
 move. The [six frozen factory contexts](../tests/records/owned-wrappers/factories/README.md)
 reuse earlier provider/numeric semantics. The [qualification](../tests/records/owned-wrappers/factories/QUALIFIED.json)
@@ -1788,6 +1790,30 @@ at `0aa1286f3` passes both normal CLI emitters, twelve Reference and twenty-four
 observations for each native carrier at O0/O2, with four separate static actors
 and two informed metadata-swap products. All 109 affected Source methods pass
 normally and under optimized Python. Reference heap observations are not native allocation/free counts.
+
+<a id="s-record-016"></a>
+**S-RECORD-016 - Exact-child private product conversion.** A private helper with
+one explicit `take` product input MAY return a different private product when
+both products contain the exact same Source child resource nominal. Metadata
+field counts and types need not match, but each product MUST independently
+satisfy S-RECORD-012. Equal physical representation or a shared terminal procedure
+MUST NOT substitute for exact child nominal identity.
+
+Conversion MUST explicitly unpack the input and construct a fresh output product;
+returning the old name as the new nominal rejects. Unpacking consumes the input
+product and transfers its duty to the child. Construction evaluates and guards
+metadata before replacing that child duty with the output product. A trap at
+each stage MUST settle the current input product, child or output product.
+Named result transfer and fresh caller binding follow S-RECORD-014. No implicit
+cast, copy, destructor or resource reacquisition is introduced. Scalar-extra
+inference remains available; edit/view, multiple owner inputs, owning outcomes,
+public owner ABI and general nested products remain excluded.
+
+The [frozen conversion packet](../tests/records/owned-wrappers/rewrap/README.md)
+contains six contexts, five static refusals and a same-API wrong-route control.
+Source admission and emitter checks pass; fixed-revision Core/Reference/native
+qualification remains pending. Its reused provider/numeric semantics do not
+establish new resource families, performance gains or a native theorem.
 
 <a id="s-record-003"></a>
 **S-RECORD-003 - Irrefutable copyable record bindings.**
