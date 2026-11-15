@@ -2771,5 +2771,15 @@
       "inventory": "docs/artifacts/inventories/scoped-byte-traversal-linux.json",
       "restore_format": "evidence-cache-v1"
     }
+  ],
+  "scalar-task-control-linux": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "scalar-task-control-linux-20261115.tar.gz",
+      "bytes": 2345403,
+      "directory": ".research-cache/evidence/pattern-in-scope/scalar-task-control-linux-20261115",
+      "inventory": "docs/artifacts/inventories/scalar-task-control-linux.json",
+      "restore_format": "evidence-cache-v1"
+    }
   ]
 }
