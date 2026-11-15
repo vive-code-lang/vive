@@ -52,30 +52,32 @@ def emit(emitter, node, env, result, returned, loop):
     right_inputs, left_inputs = captures
     left = env[descriptor.foreground]
     right = env[descriptor.background]
+    left = left if isinstance(left, tuple) else (left,)
+    right = right if isinstance(right, tuple) else (right,)
     both, left_only, right_only, neither, unstarted = (emitter.label() for _ in range(5))
     # Normal word locals are occupied initially; Core parallel results must be vacant.
     if not emitter.lazy_locals:
-        emitter.emit(f'drop {left}', node.token)
-        emitter.emit(f'drop {right}', node.token)
+        for slot in (*left, *right):
+            emitter.emit(f'drop {slot}', node.token)
     registry = emitter.task_workers
     left_worker, right_worker = registry.worker(foreground.value), registry.worker(child.value)
-    emitter.emit(f'parallel {left_worker} {" ".join([*left_inputs,left])} | '
-                 f'{right_worker} {" ".join([*right_inputs,right])} -> '
+    emitter.emit(f'parallel {left_worker} {" ".join([*left_inputs,*left])} | '
+                 f'{right_worker} {" ".join([*right_inputs,*right])} -> '
                  f'{both} {left_only} {right_only} {neither} {unstarted}', node.token)
     outer = emitter.trap
-    for label, occupied in ((left_only,(left,)), (right_only,(right,)), (neither,())):
+    for label, occupied in ((left_only,left), (right_only,right), (neither,())):
         emitter.mark(label)
         # Re-establish the common lexical word shape before propagating trap.
         for slot in occupied:
             emitter.emit(f'drop {slot}', node.token)
         if not emitter.lazy_locals:
-            emitter.emit(f'set {left} 0', node.token)
-            emitter.emit(f'set {right} 0', node.token)
+            for slot in (*left, *right):
+                emitter.emit(f'set {slot} 0', node.token)
         emitter.emit(f'jump {outer}', node.token)
     emitter.mark(unstarted)
     if not emitter.lazy_locals:
-        emitter.emit(f'set {left} 0', node.token)
-        emitter.emit(f'set {right} 0', node.token)
+        for slot in (*left, *right):
+            emitter.emit(f'set {slot} 0', node.token)
     emitter.copy_result(result, ('1','0'), node.token)
     emitter.emit(f'jump {returned}', node.token)
     emitter.mark(both)

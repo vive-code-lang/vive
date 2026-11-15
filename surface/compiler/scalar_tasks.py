@@ -24,6 +24,27 @@ def _scalar(checked, kind):
     return isinstance(kind, str) and (kind == 'Bool' or kind in checked.domains)
 
 
+def _task_value(checked, kind):
+    return _scalar(checked, kind) or (isinstance(kind, ResultType) and
+        _scalar(checked, kind.ok) and _scalar(checked, kind.err))
+
+
+def _control(checked, body, roots, *, results=False):
+    allowed = _SCALAR_NODES | ({'result', 'match', 'arm'} if results else {'result'})
+    value_kind = _task_value if results else _scalar
+    for item in nodes(body):
+        if item.kind not in allowed:
+            fail('S_UNSUPPORTED', 'task control requires closed scalar or scalar-Result operations', item.token)
+        if item.kind == 'match' and not _task_value(checked, item.children[0].type.root().name):
+            fail('S_UNSUPPORTED', 'task matching requires a scalar-payload Result', item.token)
+        if item.kind == 'call':
+            if item.value not in checked.functions:
+                fail('S_UNSUPPORTED', 'task control cannot reach a provider', item.token)
+            roots.add(item.value)
+        if item.kind in ('bind', 'assign') and not value_kind(checked, item.binding.type.root().name):
+            fail('S_UNSUPPORTED', 'task binding has an unsupported value contract', item.token)
+
+
 def _call(checked, value, scopes, observation):
     if value.kind != 'call' or value.value not in checked.functions:
         fail('S_UNSUPPORTED', 'task computation requires one private Source call', value.token)
@@ -33,7 +54,10 @@ def _call(checked, value, scopes, observation):
     for actual in value.children:
         if actual.kind not in ('name', 'int', 'bool') or actual.value == observation:
             fail('S_UNSUPPORTED', 'task actuals require scalar names or literals', actual.token)
-    checked.expression(value, scopes)
+    if isinstance(fn.result, ResultType):
+        checked.result_value(value, scopes)
+    else:
+        checked.expression(value, scopes)
     roots = getattr(checked, '_scalar_task_roots', set())
     roots.add(fn.name); checked._scalar_task_roots = roots
     return value
@@ -106,21 +130,14 @@ def validate(checked):
             if scope.kind != 'scalar_task':
                 continue
             for call in scope.children[:2]:
-                if not _scalar(checked, call.type.root().name) or any(not _scalar(checked, arg.type.root().name) for arg in call.children):
-                    fail('S_UNSUPPORTED', 'task calls require closed scalar argument and result contracts', call.token)
+                if not _task_value(checked, call.type.root().name) or any(not _scalar(checked, arg.type.root().name) for arg in call.children):
+                    fail('S_UNSUPPORTED', 'task calls require scalar inputs and scalar or scalar-Result outputs', call.token)
             prelude = fn.body[:fn.body.index(scope)]
             for item in nodes(prelude):
                 if item.kind == 'return':
                     fail('S_SCOPE', 'scalar task prelude cannot return before its terminal scope', item.token)
-            for item in nodes([prelude, scope.children[2]]):
-                if item.kind not in _SCALAR_NODES | {'result'}:
-                    fail('S_UNSUPPORTED', 'task setup and post-join control require ordinary scalar operations', item.token)
-                if item.kind == 'call' and item.value not in checked.functions:
-                    fail('S_UNSUPPORTED', 'task setup and post-join control cannot reach a provider', item.token)
-                if item.kind in ('bind', 'assign') and not _scalar(checked, item.binding.type.root().name):
-                    fail('S_UNSUPPORTED', 'task setup and post-join bindings require scalar values', item.token)
-                if item.kind == 'call' and item.value in checked.functions:
-                    roots.add(item.value)
+            _control(checked, prelude, roots)
+            _control(checked, scope.children[2], roots, results=True)
     seen = set()
     while roots:
         name = roots.pop()
@@ -130,11 +147,11 @@ def validate(checked):
         if (fn.public or fn.module_only or fn.body is None or fn.modes or
                 getattr(fn, 'declared_effects', ()) or getattr(fn, 'intrinsic_effects', ()) or
                 getattr(checked, 'required_effects', {}).get(name) or
-                not _scalar(checked, fn.result) or
-                any(not _scalar(checked, value.type.root().name) for value in fn.bindings)):
+                not _task_value(checked, fn.result) or
+                any(not _task_value(checked, value.type.root().name) for value in fn.bindings)):
             fail('S_UNSUPPORTED', 'task worker closure requires effect-free private scalar Source helpers', fn.token)
         for item in nodes(fn.body):
-            if item.kind not in _SCALAR_NODES:
+            if item.kind not in _SCALAR_NODES | {'result', 'match', 'arm'}:
                 fail('S_UNSUPPORTED', 'task worker contains a non-scalar or effectful operation', item.token)
             if item.kind == 'call':
                 if item.value not in checked.functions:

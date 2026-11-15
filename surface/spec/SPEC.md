@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.196 / contract 207.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `16c39a49def8fce1bc647b50ca520ad750fb9918`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.197 / contract 208.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `16c39a49def8fce1bc647b50ca520ad750fb9918`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -3601,11 +3601,18 @@ private-call binding, one fresh `background := await child;`, and ordinary scala
 control flow. After await, scalar bindings/assignment, if, while, count loops,
 break/continue and early returns use the ordinary lexical and loop rules. Every
 function path MUST return; no synthetic final return is required when both arms
-return. Tail bindings and transitively called helpers remain closed scalars. The enclosing result MUST have scalar success and
+return. Tail bindings and transitive helpers remain closed scalars or the
+scalar-payload Results described below. The enclosing result MUST have scalar success and
 an exact nominal error domain whose bounds are0..0. No error-type spelling is
 special. Spawn authority follows S-EFFECT-001, including inferred private calls.
 
-Both computations MUST call closed, effect-free private scalar Source helpers.
+Both computations MUST call closed, effect-free private Source helpers with
+scalar inputs and scalar or scalar-payload Result outputs. A Result success and
+error payload MUST each be a numeric domain or Bool; records, named sums and
+owning alternatives remain excluded. Application Ok/Err is an ordinary worker
+value: even Err0 does not mean launch refusal or Core trap. After await, exact
+Result locals and exhaustive matching MAY select parent policy. Pure transitive
+helpers may carry these copyable scalar Results under their existing contracts.
 Named scalar/literal actuals only are admitted. Purity is checked transitively;
 providers, owners, views, host values, effectful declarations, nested spawning,
 observation storage/escape/repeated await and loops around the scope are excluded.
@@ -3618,11 +3625,17 @@ are snapshotted at the existing dispatch boundary. The observation has no copied
 
 Source capture checking is child-first; each argument occurrence becomes a
 fresh physical Core slot, even for repeated names/literals. Both call modes emit
-real worker procedures with initially vacant scalar results. Core dispatch runs
+real worker procedures with initially vacant result words. A scalar result has
+one cell; a scalar Result has distinct tag and payload cells. Each normal worker
+exit initializes its complete result, and Core refusal leaves every result cell
+vacant. Mixed one/two-cell worker results retain their separate widths. Core dispatch runs
 the right child on a pthread and foreground work in the caller. All ordinary
 worker outcomes join before selection. Both-success binds the exact foreground/
 background results; either guard refusal propagates the enclosing trap after
-restoring the common word frame. A prelaunch parent-input trap starts no worker.
+restoring the common word frame across every result cell. Worker application
+Err remains an initialized result selected only on the both-success Core edge;
+it neither traps nor skips the other worker. A prelaunch parent-input trap starts
+no worker.
 
 Launch refusal leaves captures intact and returns represented Err0 immediately,
 before foreground execution. It MUST NOT run the child serially or pretend a job

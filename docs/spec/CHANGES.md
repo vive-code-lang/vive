@@ -1,5 +1,15 @@
 # Specification changes
 
+## Draft197, contract208 — scalar-payload Result workers
+
+S-TASK-001 allows closed pure Result workers and ordinary post-join matching.
+Application Err0 is an initialized tag/payload value, independent from launch
+Err0 and joined Core traps. Existing procedure emission already provides vacant
+multiword outputs; parallel lowering now restores/drops every occupied cell on
+its five edges, including mixed scalar/Result widths. Independent eight-case
+packet10679ebab precedes admission. Both specs reviewed; Core operations/ABI/
+source lock remain unchanged. Native qualification pending.
+
 ## Draft196, contract207 — pure scalar setup before a task scope
 
 S-TASK-001 allows existing scalar setup before its one terminal top-level scope.
