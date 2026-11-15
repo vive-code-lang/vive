@@ -139,6 +139,7 @@ test-core-packages:
 	$(PYTHON) core/tests/integration/packages/check.py
 	$(PYTHON) core/tests/integration/packages/mixed_check.py
 	$(PYTHON) core/tests/integration/packages/mixed_oracle.py
+	$(PYTHON) surface/tests/package-interop/task-projection/check.py
 	cd core && lake env lean --run tests/integration/packages/Effects.lean
 
 .PHONY: test-core-linked-calls
