@@ -1,0 +1,601 @@
+{
+  "schema": "visibility-neutral-closed-pure-workers-candidate-1",
+  "status": "UNEXECUTED independent visibility/module variant; root-public rejection and imported admission status are forecasts, not new observations",
+  "source": "source.vive",
+  "entry": "run",
+  "parameters": [
+    [
+      "n",
+      "Work"
+    ],
+    [
+      "m",
+      "Work"
+    ],
+    [
+      "seed",
+      "Work"
+    ],
+    [
+      "front",
+      "Mode"
+    ],
+    [
+      "back",
+      "Mode"
+    ],
+    [
+      "guard",
+      "Work"
+    ]
+  ],
+  "result": {
+    "Result": [
+      "Wide",
+      "SpawnError"
+    ]
+  },
+  "effects": [
+    "spawn"
+  ],
+  "public_physical": {
+    "input_words": 6,
+    "result_words": 2,
+    "tags": {
+      "Ok": 0,
+      "Err": 1
+    },
+    "classification": "Existing enclosing scalar-payload Result public carrier only; no task-internal ABI guarantee is asserted."
+  },
+  "worker_contract": {
+    "result": {
+      "Result": [
+        "Work",
+        "AppError"
+      ]
+    },
+    "logical_alternatives": {
+      "Ok": "Work0..63",
+      "Err": "AppError0..1"
+    },
+    "meaning": "Application Err0 and Err1 are ordinary worker values, not launch refusal or Corefalse.",
+    "mode_policy": {
+      "0": "guard then Ok",
+      "1": "Err0 before guard",
+      "2": "Err1 before guard"
+    }
+  },
+  "variants": [
+    {
+      "id": "root-public-workers",
+      "source": "source.vive",
+      "root_module": "public_worker_candidate",
+      "public_helpers": [
+        "checked_operand",
+        "left",
+        "right"
+      ],
+      "all_domains_public": true,
+      "current_admission": "Forecast S_UNSUPPORTED from root public-worker exclusion; no compiler invocation.",
+      "candidate_delta": "Remove visibility-only exclusion while preserving body, module_only, modes, scalar/Result and closed effect-free helper obligations."
+    },
+    {
+      "id": "imported-public-workers",
+      "source": "modules/entry.vive",
+      "root_module": "entry",
+      "imports": [
+        {
+          "path": "modules/workers.vive",
+          "module": "workers",
+          "alias": "w"
+        }
+      ],
+      "parameters": [
+        [
+          "n",
+          "workers.Work"
+        ],
+        [
+          "m",
+          "workers.Work"
+        ],
+        [
+          "seed",
+          "workers.Work"
+        ],
+        [
+          "front",
+          "workers.Mode"
+        ],
+        [
+          "back",
+          "workers.Mode"
+        ],
+        [
+          "guard",
+          "workers.Work"
+        ]
+      ],
+      "result": {
+        "Result": [
+          "workers.Wide",
+          "workers.SpawnError"
+        ]
+      },
+      "canonical_worker_types": [
+        "workers.Work",
+        "workers.Wide",
+        "workers.Small",
+        "workers.Mode",
+        "workers.AppError",
+        "workers.SpawnError"
+      ],
+      "current_admission": "May already be admitted: existing module loading links imported public helper bodies as private functions. Do not report this as a newly granted feature without a baseline.",
+      "equivalence": "Exactly the same helper bodies and parent numerical/match policy; references to imported helpers and contracts are qualified."
+    }
+  ],
+  "cases": [
+    {
+      "id": "asymmetric-both-worker-successes",
+      "inputs": [
+        0,
+        2,
+        4,
+        0,
+        0,
+        0
+      ],
+      "expected": {
+        "native_ok": true,
+        "words": [
+          0,
+          15
+        ],
+        "pointer_words": [
+          0,
+          15
+        ],
+        "value_root_words": [
+          0,
+          15
+        ],
+        "reference_elements_held": 0
+      },
+      "worker_value_forecast": {
+        "foreground": {
+          "Ok": 4
+        },
+        "background": {
+          "Ok": 7
+        }
+      },
+      "manual": "Foreground Small0+4=4; child Small2+4+1=7. After await, checked0 and exhaustive matches return outer Ok(2*4+7)=Ok15. Swapped result routing would give18."
+    },
+    {
+      "id": "foreground-application-error-zero-is-not-launch-refusal",
+      "inputs": [
+        3,
+        1,
+        3,
+        1,
+        0,
+        0
+      ],
+      "expected": {
+        "native_ok": true,
+        "words": [
+          0,
+          105
+        ],
+        "pointer_words": [
+          0,
+          105
+        ],
+        "value_root_words": [
+          0,
+          105
+        ],
+        "reference_elements_held": 0
+      },
+      "worker_value_forecast": {
+        "foreground": {
+          "Err": 0
+        },
+        "background": {
+          "Ok": 5
+        }
+      },
+      "manual": "Foreground mode1 returns ordinary application Err0 before its otherwise failing Small3. Child Small1+3+1=5. Postjoin parent policy returns outer Ok(100+10*0+5)=Ok105, not enclosing SpawnError Err0[1,0]."
+    },
+    {
+      "id": "child-application-error-zero-is-not-launch-refusal",
+      "inputs": [
+        1,
+        3,
+        2,
+        0,
+        1,
+        0
+      ],
+      "expected": {
+        "native_ok": true,
+        "words": [
+          0,
+          230
+        ],
+        "pointer_words": [
+          0,
+          230
+        ],
+        "value_root_words": [
+          0,
+          230
+        ],
+        "reference_elements_held": 0
+      },
+      "worker_value_forecast": {
+        "foreground": {
+          "Ok": 3
+        },
+        "background": {
+          "Err": 0
+        }
+      },
+      "manual": "Foreground Small1+2=3. Child mode1 returns application Err0 before Small3. Await yields that ordinary value; parent returns outer Ok(200+10*3+0)=Ok230."
+    },
+    {
+      "id": "foreground-application-error-one",
+      "inputs": [
+        3,
+        1,
+        3,
+        2,
+        0,
+        0
+      ],
+      "expected": {
+        "native_ok": true,
+        "words": [
+          0,
+          115
+        ],
+        "pointer_words": [
+          0,
+          115
+        ],
+        "value_root_words": [
+          0,
+          115
+        ],
+        "reference_elements_held": 0
+      },
+      "worker_value_forecast": {
+        "foreground": {
+          "Err": 1
+        },
+        "background": {
+          "Ok": 5
+        }
+      },
+      "manual": "Mode2 skips foreground Small3 and returns Err1. Child yields Ok5; postjoin policy100+10*1+5=115 remains outer Ok."
+    },
+    {
+      "id": "child-application-error-one",
+      "inputs": [
+        1,
+        3,
+        2,
+        0,
+        2,
+        0
+      ],
+      "expected": {
+        "native_ok": true,
+        "words": [
+          0,
+          231
+        ],
+        "pointer_words": [
+          0,
+          231
+        ],
+        "value_root_words": [
+          0,
+          231
+        ],
+        "reference_elements_held": 0
+      },
+      "worker_value_forecast": {
+        "foreground": {
+          "Ok": 3
+        },
+        "background": {
+          "Err": 1
+        }
+      },
+      "manual": "Foreground yields Ok3. Child mode2 returns Err1 before Small3. Parent policy200+10*3+1=231 remains outer Ok."
+    },
+    {
+      "id": "both-worker-errors-retain-ordered-payloads",
+      "inputs": [
+        3,
+        3,
+        0,
+        1,
+        2,
+        0
+      ],
+      "expected": {
+        "native_ok": true,
+        "words": [
+          0,
+          301
+        ],
+        "pointer_words": [
+          0,
+          301
+        ],
+        "value_root_words": [
+          0,
+          301
+        ],
+        "reference_elements_held": 0
+      },
+      "worker_value_forecast": {
+        "foreground": {
+          "Err": 0
+        },
+        "background": {
+          "Err": 1
+        }
+      },
+      "manual": "Both mode branches precede invalid Small3 guards. Foreground application Err0 and child application Err1 are ordinary completed values. Parent returns Ok(300+10*0+1)=Ok301. Swapping the ordered errors would give310."
+    },
+    {
+      "id": "application-error-does-not-mask-child-guard-trap",
+      "inputs": [
+        3,
+        3,
+        1,
+        1,
+        0,
+        0
+      ],
+      "expected": {
+        "native_ok": false,
+        "words": [],
+        "pointer_words": [
+          987654321,
+          987654322
+        ],
+        "value_root_words": [
+          0,
+          0
+        ],
+        "reference_elements_held": 0
+      },
+      "worker_value_forecast": {
+        "foreground": {
+          "Err": 0
+        },
+        "background": "modeled Small3 trap; no application outcome"
+      },
+      "manual": "Foreground mode1 returns ordinary Err0. Child mode0 reaches Small3 and traps. The scope must settle/join before outerfalse; foreground Err0 cannot mask the trap or become launch refusal. No postjoin match result publishes."
+    },
+    {
+      "id": "postjoin-guard-trap-after-two-ordinary-results",
+      "inputs": [
+        0,
+        2,
+        4,
+        0,
+        0,
+        3
+      ],
+      "expected": {
+        "native_ok": false,
+        "words": [],
+        "pointer_words": [
+          987654321,
+          987654322
+        ],
+        "value_root_words": [
+          0,
+          0
+        ],
+        "reference_elements_held": 0
+      },
+      "worker_value_forecast": {
+        "foreground": {
+          "Ok": 4
+        },
+        "background": {
+          "Ok": 7
+        }
+      },
+      "manual": "Both workers complete with Ok4/Ok7 and await settles the child. The postjoin checked binding then evaluates Small(guard3), which fails0..2 before matches. Outerfalse preserves pointer sentinels and zeros value-root fields."
+    },
+    {
+      "id": "additive-foreground-helper-guard-trap",
+      "classification": "Additive post-model manual holdout; not one of original8 reused histories",
+      "inputs": [
+        3,
+        1,
+        1,
+        0,
+        0,
+        0
+      ],
+      "expected": {
+        "native_ok": false,
+        "words": [],
+        "pointer_words": [
+          987654321,
+          987654322
+        ],
+        "value_root_words": [
+          0,
+          0
+        ],
+        "reference_elements_held": 0
+      },
+      "manual": "Foreground mode0 checked_operand Small3 traps; child mode0 Small1 succeeds and computes1+seed1+1=3 as ordinary Ok. Joined Corefalse must bypass parent application matching and preserve false publication."
+    },
+    {
+      "id": "additive-both-helper-guards-trap",
+      "classification": "Additive post-model manual holdout; not one of original8 reused histories",
+      "inputs": [
+        3,
+        3,
+        1,
+        0,
+        0,
+        0
+      ],
+      "expected": {
+        "native_ok": false,
+        "words": [],
+        "pointer_words": [
+          987654321,
+          987654322
+        ],
+        "value_root_words": [
+          0,
+          0
+        ],
+        "reference_elements_held": 0
+      },
+      "manual": "Both mode0 helpers reach invalid Small3 and return Corefalse, not application Err0. Joined failure publishes no words; no parent result match/guard runs."
+    },
+    {
+      "id": "additive-both-application-errors-zero",
+      "classification": "Additive post-model manual holdout; not one of original8 reused histories",
+      "inputs": [
+        0,
+        0,
+        1,
+        1,
+        1,
+        0
+      ],
+      "expected": {
+        "native_ok": true,
+        "words": [
+          0,
+          300
+        ],
+        "pointer_words": [
+          0,
+          300
+        ],
+        "value_root_words": [
+          0,
+          300
+        ],
+        "reference_elements_held": 0
+      },
+      "manual": "Both mode1 helpers return ordinary AppError0 before Small/addition. Parent checked=0; both Err arm computes300+10*0+0+0=300 under outer native true. This is not launch Err0 or Corefalse."
+    }
+  ],
+  "native_only_controls": [
+    {
+      "id": "actual-launch-EAGAIN-remains-enclosing-error-zero",
+      "inputs": [
+        0,
+        2,
+        4,
+        0,
+        0,
+        0
+      ],
+      "injection": "Force EAGAIN at actual pthread_create, without replacing Source worker behavior or serial fallback.",
+      "expected": {
+        "native_ok": true,
+        "words": [
+          1,
+          0
+        ],
+        "pointer_words": [
+          1,
+          0
+        ],
+        "value_root_words": [
+          1,
+          0
+        ]
+      },
+      "manual": "Spawn? returns enclosing SpawnError0. No worker application Result is available. Contrast ordinary foreground Err0 -> outer Ok105 and child Err0 -> outer Ok230.",
+      "Reference_injection": false
+    }
+  ],
+  "static_controls": [
+    {
+      "id": "public-helper-declared-spawn-stays-effectful",
+      "target": "source.vive",
+      "old": "pub checked_operand(value:Work,mode:Mode)->Result[Work,AppError] {",
+      "new": "pub checked_operand(value:Work,mode:Mode)->Result[Work,AppError] !{spawn} {",
+      "semantic_forecast": "Refuse the task closure reaching declared spawn authority; public visibility and unchanged presently-pure body cannot erase the effect. Earlier public call-authority diagnosis may precede the closed-worker purity check; record actual priority, no guessed code."
+    },
+    {
+      "id": "public-provider-helper-missing-authority-is-not-purity-evidence",
+      "target": "source.vive",
+      "old": "pub checked_operand(value:Work,mode:Mode)->Result[Work,AppError] {\n    if mode == 1 { return Err(0); }\n    if mode == 2 { return Err(1); }\n    return Ok(Work(Small(value)));\n}\n",
+      "new": "pub checked_operand(value:Work,mode:Mode)->Result[Work,AppError] = external_word;\n",
+      "semantic_forecast": "No checked provider binding is supplied. Refuse the unresolved/missing authoritative external body; this is not independent proof that an admitted provider closure was rejected for worker impurity. A later authoritative provider control must be separately labeled."
+    },
+    {
+      "id": "equal-bound-helper-error-nominal-is-not-interchangeable",
+      "target": "source.vive",
+      "old": "pub checked_operand(value:Work,mode:Mode)->Result[Work,AppError]",
+      "new": "pub checked_operand(value:Work,mode:Mode)->Result[Work,OtherError]",
+      "append": "\npub domain OtherError = 0..1;\n",
+      "semantic_forecast": "Refuse checked_operand OtherError propagation into left/right AppError despite equal bounds. Public declarations retain exact nominal identities; no implicit conversion, guessed diagnostic or outer SpawnError change."
+    }
+  ],
+  "failure_publication": {
+    "pointer_words": [
+      987654321,
+      987654322
+    ],
+    "value_root_words": [
+      0,
+      0
+    ]
+  },
+  "origins": {
+    "packet": "surface/tests/concurrency/result-propagation/CASES.json",
+    "packet_sha256": "86dd36dd7abb096c13530a6c096594bda169cd009ab0d33414b091b100199b48",
+    "source": "surface/tests/concurrency/result-propagation/source.vive",
+    "source_sha256": "89600620dc162d27ba5e38c82c0b7fd8e4962fdbbed1193df081a6e02a242a15",
+    "reuse": "All eleven ordinary case objects and the native-only EAGAIN control are copied unchanged from the propagation packet. Its first eight inherited rows and three separately informed post-model additions retain that prior chronology. This packet adds visibility/module contexts, not new numerical histories.",
+    "prior_classification": {
+      "reused_ordinary_histories": 8,
+      "reused_native_only_refusal": 1,
+      "additional_histories": 3,
+      "new_Source_composition": "Exact-error helper propagation inside worker closure",
+      "new_task_launch_semantics": 0,
+      "additional_postmodel_histories": 3,
+      "total_ordinary_rows": 11
+    }
+  },
+  "freshness_requirements": [
+    "Use normal Source module loading and exact root/dependency bytes; record all loaded bodies, imports and public contracts for each variant.",
+    "Public API visibility/fingerprints and exported declarations alone are not purity authority: inspect the same checked helper bodies, transitive calls, declared/required effects, modes and module_only restrictions.",
+    "Recheck dependency edits through existing freshness/loader machinery; no cross-module metadata trust, cached purity summary or new callable capability is granted.",
+    "Record root-public refusal independently from imported-worker baseline; imported public helpers may already be linked private. Do not conflate a visibility admission delta with new module semantics."
+  ],
+  "classification": {
+    "reused_ordinary_rows": 11,
+    "reused_native_only_refusal_controls": 1,
+    "new_numerical_histories": 0,
+    "Source_variants": 2,
+    "new_Source_selection": "Root public helpers with the same closed pure scalar-or-Result contract as private helpers.",
+    "imported_variant": "Explicit reuse/current-behavior control, not assumed newly admitted."
+  },
+  "limits": [
+    "No Source/parser/checker/Core/Reference/native execution, tests or runtime claim for these variants. Expected numerical/publication values are reused unchanged, not recomputed from a compiler.",
+    "Do not count two Source variants or repeated toolchains as22 independent histories. Original8 versus additive3 chronology remains visible in every reused case object.",
+    "Public visibility does not admit provider/foreign bodies, effectful helpers, owners/views/hosts/records, module_only callables, nested tasks or extra launches.",
+    "EAGAIN remains separate native-only launch refusal; application Err0/1 remain ordinary worker values. No inferred event counts, performance/token gain, general concurrency, internal task ABI or native theorem."
+  ]
+}

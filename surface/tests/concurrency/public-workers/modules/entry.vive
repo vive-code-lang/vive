@@ -1,0 +1,25 @@
+module entry;
+import workers as w;
+
+pub run(n:w.Work,m:w.Work,seed:w.Work,front:w.Mode,back:w.Mode,guard:w.Work)->Result[w.Wide,w.SpawnError] !{spawn} {
+    scope jobs {
+        child := (spawn jobs { return w.right(m,seed,back); })?;
+        foreground := w.left(n,seed,front);
+        background := await child;
+        checked:w.Wide := w.Wide(w.Small(guard));
+        match foreground {
+            Ok(f) => {
+                match background {
+                    Ok(b) => { return Ok(w.Wide(f)*2+w.Wide(b)+checked); }
+                    Err(code) => { return Ok(200+w.Wide(f)*10+w.Wide(code)+checked); }
+                }
+            }
+            Err(code) => {
+                match background {
+                    Ok(b) => { return Ok(100+w.Wide(code)*10+w.Wide(b)+checked); }
+                    Err(other) => { return Ok(300+w.Wide(code)*10+w.Wide(other)+checked); }
+                }
+            }
+        }
+    }
+}

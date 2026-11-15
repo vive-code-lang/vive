@@ -1,0 +1,23 @@
+module workers;
+pub domain Work = 0..63;
+pub domain Wide = 0..511;
+pub domain Small = 0..2;
+pub domain Mode = 0..2;
+pub domain AppError = 0..1;
+pub domain SpawnError = 0..0;
+
+pub checked_operand(value:Work,mode:Mode)->Result[Work,AppError] {
+    if mode == 1 { return Err(0); }
+    if mode == 2 { return Err(1); }
+    return Ok(Work(Small(value)));
+}
+
+pub left(n:Work,seed:Work,mode:Mode)->Result[Work,AppError] {
+    operand := checked_operand(n,mode)?;
+    return Ok(operand+seed);
+}
+pub right(m:Work,seed:Work,mode:Mode)->Result[Work,AppError] {
+    operand := checked_operand(m,mode)?;
+    return Ok(operand+seed+1);
+}
+
