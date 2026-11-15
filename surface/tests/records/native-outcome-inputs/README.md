@@ -27,6 +27,15 @@ same-API snapshot-route fault. The `combine` entry has parameter widths4/1/3,
 starts0/4/5 and eight input words; its named result has six words.
 Source checking/API retrieval passed before implementation, while all ten native
 export attempts refused. The candidate now passes ten Source exports and ten
-Core admissions, plus86 focused methods normal/-O. Finite Reference/native and
-old API/Core compatibility follow-ups are pending. No native theorem, timing,
-size, whole-agent or complete deployment claim follows from these checks.
+Core admissions, plus86 focused methods normal/-O. [Pre-integration native qualification](QUALIFIED.json) passes at `528ba8c2d`:
+24Reference/48pointer/48generated-value observations for12 original histories.
+Four refusal commands cover three static actors; one admitted same-API snapshot
+fault is caught by the unchanged oracle. All84 command statuses match, runner/
+supervisor exit0 and161 compiled imports remain unchanged. Nine owned ELF files
+retired208,896 allocated bytes. Seven old selected APIs/fourteen Core products
+remain exact before the incoming scaling changes.
+
+Upstream `7a4d0e55c` arrived during this run. Its merge, deliberate local Core
+build and affected requalification are pending; the old-tool pass does not qualify
+those new compiler sources. Raw retention is pending. No native theorem, timing,
+size, whole-agent or complete deployment claim follows.

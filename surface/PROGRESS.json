@@ -625,11 +625,11 @@
       "Broader resource/concurrency/host/native and complete deployment guarantees remain separate gates.",
       "Normal public promotion must use owned Git per-body/interface observations, preserving exact-byte association and selected Git/runtime trust; no custom normal identity algorithm."
     ],
-    "status": "Native compound input implementation and independent component/native tests in progress",
+    "status": "#426 old-tool native gate qualified; integrate7a4d0e55c and refreshCore tools next",
     "published_checkpoint": "d0a140338",
     "summary": "Frozen provider builds: 13 consumers, 171 reused calls, 74 expected commands, actual child/supervisor0; separate original failure retained.",
     "next_design": "surface/PLAN.md",
-    "next": "Freeze #426 independent pure copyable input/composition packet, then implement with existing Core guards/ABI and preserved old controls.",
+    "next": "Preserve original #426 receipts, merge peer history, build matchingCore tools and rerun affected Source/native/publication gates without weakening fixtures.",
     "qualified_code_checkpoint": "e59a00ee8",
     "public_inspection_signature_context": {
       "command": "./surface/vive edit inspect FILE --entry NAME --core-library PROVIDER --context",
@@ -3645,12 +3645,61 @@
       "issue": 426,
       "freeze": "84caea52e",
       "contract": "surface/tests/records/native-outcome-inputs/CONTRACT.md",
-      "status": "Root2file implementation;20Source/Core admissions and86focusednormal/-O pass; native pending",
+      "status": "Pre-integration native qualified; upstream scaling merge/freshCore qualification pending",
       "baseline": "/tmp/vive-native-compound-input-dev-426/baseline-admission.json:check/api0,10exportsS_ENTRY2",
       "old_controls": "/tmp/vive-native-compound-input-dev-426/before:7API14Core0",
       "scope": "Purecopyablewordlayout/inputvalidation only; no lowering/shared/Corechanges",
       "component_methods_per_mode": 86,
-      "first_component_attempt": "86permode exit1:5oldassertionfailures/5relatederrors; final86pass0, no production/oracle correction"
+      "first_component_attempt": "86permode exit1:5oldassertionfailures/5relatederrors; final86pass0, no production/oracle correction",
+      "implementation": "b5fe98a3f",
+      "receiver": "528ba8c2d",
+      "qualification": {
+        "schema": "vive-native-compound-input-qualification/1",
+        "issue": 426,
+        "status": "passed-pre-upstream-integration",
+        "revision": "528ba8c2d65ab36464e54fdd379e62bc3454726b",
+        "implementation": "b5fe98a3f",
+        "receiver": "528ba8c2d",
+        "freeze": "84caea52e",
+        "original_histories": 12,
+        "reference_observations": 24,
+        "pointer_observations": 48,
+        "value_observations": 48,
+        "static_actors": 3,
+        "static_commands": 4,
+        "admitted_snapshot_fault": 1,
+        "commands": 84,
+        "command_exits": {
+          "0": 79,
+          "2": 4,
+          "1": 1
+        },
+        "runner_exit": 0,
+        "supervisor_exit": 0,
+        "component_methods_per_mode": 86,
+        "component_attempts": "First86normal/-O each exit1:5oldinputassertionfailures/5relatederrors; final86normal/-O0 aftertest-onlyadoptions. No production/oracle correction.",
+        "old_compatibility": {
+          "selected_APIs_exact": 7,
+          "inline_shared_Core_exact": 14,
+          "before_revision": "c2cd6579363c64a21a7cd8144cf2f307f18cae47",
+          "after_revision": "528ba8c2d65ab36464e54fdd379e62bc3454726b",
+          "classification": "Separate Source controls before incoming compiler scaling changes; not new runtime histories."
+        },
+        "separate_owner_Source_Core_admission_commands": 20,
+        "unchanged_project_imports": 161,
+        "retired_ELF": 9,
+        "retired_logical_bytes": 202416,
+        "retired_allocated_bytes": 208896,
+        "Core_build_provenance": "UNKNOWN: exact prebuilt executable hashes; no matching/fresh Core build attestation or automatic build",
+        "upstream_integration": {
+          "incoming": "7a4d0e55c",
+          "status": "pending merge and fresh Core/tools/affected requalification",
+          "new_expected_project_closure": 162,
+          "limit": "This original pass uses prior Core installation; it does not qualify the incoming compiler implementation. Preserve both histories separately."
+        },
+        "retention": "pending",
+        "limits": "Existing flattened uint64 word ABI for pure public scalar/record/record-outcome entries. No standalone compound JSON grant, application C record struct, new runtime, count/owner/provider/host/view authority, temporal order/call count, native theorem, timing/size or whole-agent claim. Source Err0 and inactive padding retain outer success distinction."
+      }
     }
   },
   "history": {

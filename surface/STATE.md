@@ -11,8 +11,12 @@ Conventional Commits and independent full-flow checks. See
 Independent packet `84caea52e` precedes Root's two-file implementation.
 All ten Source exports/ten Core admissions and86 focused methods normal/-O pass.
 Initial five old assertion failures/five related errors retain their receipts;
-only known pure-input test expectations were adopted. Native qualification is
-next (24Reference/48pointer/48value); no active guard yet. Preserve valid/invalid tags, active leaves,
+only known pure-input test expectations were adopted. Pre-integration native qualification passes at `528ba8c2d`:24Reference/48pointer/
+48value,84 expected statusesrunner/supervisor0;161 imports stable,9ELF208896allocated
+retired. Original7API/14Core controls remain exact. No active guard. Upstream
+`7a4d0e55c` arrived during the run; merge/freshCore build and affected qualification
+are next. The new reviewed import closure is162, so do not silently reuse old
+161 guards/tools or describe the old pass as qualification of incoming sources. Preserve valid/invalid tags, active leaves,
 inactive zero padding, ordinary Err0, snapshots and unequal-width parameter
 positions. Reuse existing Core word transport and input guards; maintain all
 provider/resource/host/view/private-operation and standalone JSON exclusions.
