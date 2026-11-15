@@ -33,9 +33,13 @@ def build(program, entry, symbol, directory, cc):
     return getattr(c.CDLL(str(library)), symbol)
 
 
-def reference(program, lake):
+def histories():
     with (HERE / 'histories.tsv').open() as stream:
-        cases = list(csv.DictReader(stream, delimiter='\t'))
+        return list(csv.DictReader(stream, delimiter='\t'))
+
+
+def reference(program, lake):
+    cases = histories()
     tape = [','.join(row[key] for key in ('parents','availability','root','depth','fuel'))
             + '/-1' for row in cases]
     reader = ROOT / 'surface/tests/collections/vector/Reference.lean'
@@ -98,6 +102,29 @@ def compare(stock, clients):
     return dict(sorted(counts.items()))
 
 
+def value_library(out, lake, cc):
+    rows = [' '.join(row[k] for k in ('parents', 'availability', 'root', 'depth', 'fuel', 'tag', 'value'))
+            for row in histories()]
+    observed = {}
+    for mode in ('inline', 'shared'):
+        source = out / (mode + '.vive')
+        run([ROOT / 'surface/vive', 'emit-core-export', HERE / 'source.vive', '--entry', 'run',
+             '--core-library', CORE / 'std/owned_vector.vive', '--core-query', 'compiled',
+             '--lake', lake, '--calls', mode, '--output', source])
+        run([CORE / '.lake/build/bin/vive', 'check', source])
+        sdk = out / mode
+        run([CORE / '.lake/build/bin/nativeC', 'export-many', source, sdk,
+             'surface_export', 'vive_entry', '--value-root', 'vive_entry'])
+        run([cc, '-O2', '-shared', '-fPIC', '-I', CORE / 'runtime', '-include', sdk / 'vive_entry.h',
+             sdk / 'vive_entry.c', '-o', sdk / 'libvive.so'])
+        caller = out / f'caller-{mode}'
+        run([cc, '-std=c11', '-I', sdk, HERE / 'library.c', '-L', sdk, '-lvive',
+             f'-Wl,-rpath,{sdk}', '-o', caller])
+        subprocess.run([caller], input='\n'.join(rows) + '\n', text=True, check=True)
+        observed[mode] = len(rows)
+    return dict(value_header_histories_per_mode=observed)
+
+
 def replay(out, lake, cc):
     port = out / 'port'
     port.mkdir()
@@ -118,8 +145,7 @@ def replay(out, lake, cc):
     report = dict(source_revision=run(['git', 'rev-parse', 'HEAD']).strip(),
                   reference_per_mode=selected, native_inputs_per_worker=sum(counts.values()),
                   native_workers=['original Core port', *clients], outcomes=counts)
-    (out / 'summary.json').write_text(json.dumps(report, indent=2) + '\n')
-    print(json.dumps(report))
+    return report
 
 
 def main():
@@ -127,14 +153,23 @@ def main():
     parser.add_argument('--lake', default=os.environ.get('LAKE', 'lake'))
     parser.add_argument('--cc', default=os.environ.get('CC', 'cc'))
     parser.add_argument('--out', type=Path)
+    parser.add_argument('--value-library', action='store_true',
+                        help='run the frozen histories through the generated Core by-value C header and shared library')
     args = parser.parse_args()
+    exercise = value_library if args.value_library else replay
+
+    def execute(out):
+        report = exercise(out, args.lake, args.cc)
+        (out / 'summary.json').write_text(json.dumps(report, indent=2) + '\n')
+        print(json.dumps(report))
+
     if args.out:
         out = args.out.resolve()
         out.mkdir()
-        replay(out, args.lake, args.cc)
+        execute(out)
     else:
         with tempfile.TemporaryDirectory() as directory:
-            replay(Path(directory), args.lake, args.cc)
+            execute(Path(directory))
 
 
 if __name__ == '__main__':
