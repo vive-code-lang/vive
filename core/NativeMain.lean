@@ -64,14 +64,19 @@ private def exportMany (path : String) (out : System.FilePath) (args : List Stri
       let products ← Compiler.finishExports jobs
       IO.ofExcept (Compiler.checkExternalProviders (products.map Prod.fst))
       IO.FS.createDirAll out
+      -- metadata follows links, so a dangling link can look absent. Snapshot
+      -- directory names once rather than replacing such links by rename.
+      let priorNames := (← out.readDir).foldl
+        (fun names entry => names.insert entry.fileName) ({} : Std.HashSet String)
       let publish := fun (file : String) => do
         let target := out / file
         let prior ← EIO.toBaseIO target.metadata
         -- Preserve existing links and file permissions. New products usually
         -- transfer by rename. A cross-volume target uses the streaming copy.
         if let .error _ := prior then
-          try IO.FS.rename (dir / file) target; return
-          catch _ => pure ()
+          unless priorNames.contains file do
+            try IO.FS.rename (dir / file) target; return
+            catch _ => pure ()
         IO.FS.withFile target .write fun handle =>
           Compiler.copyTo (dir / file) (IO.FS.Stream.ofHandle handle)
       for (unit,companions) in products do
