@@ -8,15 +8,15 @@ record Frame { point:Point; mark:Work; }
 
 left(row:Frame,delta:Work)->Frame {
     saved := row;
-    row.point.value = Work(Small(row.point.value))+delta;
-    row.point.ready = !row.point.ready;
+    row.point = Point(Work(Small(row.point.value))+delta,row.point.ready);
+    row.point = Point(row.point.value,!row.point.ready);
     row.mark = row.mark+delta;
     return Frame(Point(saved.point.value+row.point.value,saved.point.ready),row.mark);
 }
 right(row:Frame,delta:Work)->Frame {
     saved := row;
-    row.point.value = Work(Small(row.point.value))+delta+1;
-    row.point.ready = !row.point.ready;
+    row.point = Point(Work(Small(row.point.value))+delta+1,row.point.ready);
+    row.point = Point(row.point.value,!row.point.ready);
     row.mark = row.mark+delta+1;
     return Frame(Point(saved.point.value+row.point.value,row.point.ready),saved.mark+row.mark);
 }
