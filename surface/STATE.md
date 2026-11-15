@@ -18,9 +18,10 @@ and intermediate failed runs remain separate. Native qualification passes at `c4
 value observations,67 expected command statuses and runner/supervisor exit0.
 Three static actors/five refusals and same-API raw-route fault remain separate.
 All161 imports stable;9ownedELF retired200,704allocated bytes. Raw retention is
-underway. No nativeguard; the separate detached fullSource checkpoint is running
-with compiler/tools held until `/tmp/vive-compound-stable-component-425.exit`.
-Editorial commits may advance HEAD. Old4API/8Core products remain exact.
+underway. No active guard/hold. The separate fullSource run2021methods/313.643s exited1 on
+one historical auto-planner producer-refusal assertion. Test-only adoption now
+passes the affected80methods normal/-O; original full failure is preserved, no
+clean full rerun claimed. Old4API/8Core products remain exact.
 
 #423 inference indices are qualified at `f362e4fe4` and verified 42-member retained.
 Both probes keep three rounds and exact contracts/API/Core/maps while record-map

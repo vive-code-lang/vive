@@ -35,7 +35,25 @@
   "retired_logical_bytes": 196936,
   "retired_allocated_bytes": 200704,
   "Core_build_provenance": "UNKNOWN: exact prebuilt executable hashes; no matching/fresh Core build attestation or automatic build",
-  "source_regression": "Detached full component checkpoint running; not yet a pass",
+  "source_regression": {
+    "methods": 2021,
+    "seconds": 313.643,
+    "supervisor_exit": 1,
+    "failures": 1,
+    "failure": "Historical test_auto_copyable producer S_ENTRY expectation; same new producer capability, not a production semantic regression.",
+    "followup_methods_per_mode": 80,
+    "followup_modes": [
+      0,
+      1
+    ],
+    "followup_exits": [
+      0,
+      0
+    ],
+    "production_changed": false,
+    "clean_full_rerun": false,
+    "scope": "Original broad run retains exit1; test-only auto-planning adoption corrected, affected80methods pass independently. Not a clean2021-test pass."
+  },
   "retention": "pending",
   "limits": "Existing flattened uint64 word ABI and explicit public scalar-input record-outcome producers only. No compound-input/standalone JSON grant, application C record struct, new runtime, count/owner/provider/host/view authority, temporal order/call count, native theorem, timing/size or whole-agent claim. Source Err0 and inactive padding retain outer success distinction."
 }

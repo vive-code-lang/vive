@@ -37,5 +37,9 @@ match (61 zero, five refusals2, fault consumer1), runner/supervisor exit0 and al
 allocated bytes after consumers. Prebuilt Core build provenance remains unknown.
 
 Four historical selected APIs and eight emitted Core products remain exact across
-the change. The broader Source regression is running; raw retention is pending.
+the change. The broader Source run executed2,021 methods in313.643s and exited1 on one old
+auto-planner producer-refusal assertion. A test-only adoption now checks the exact
+occurrence count/selected emitter; the affected80-method suite passes normal/-O.
+The original full failure remains separate; no clean full rerun is claimed.
+Raw retention is pending.
 No performance, size, native theorem or whole-agent claim follows.

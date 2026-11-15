@@ -26,3 +26,10 @@ treated a compound-input copy helper as a producer. Only those test overlays
 were corrected. The final 75-method suite passes normal and optimized Python
 (exit 0); the input helper remains Source-only. All three receipt sets remain
 distinct. No production or numerical-oracle correction followed those failures.
+
+The later broad Source checkpoint executed2,021 methods in313.643s and failed one
+remaining old producer-refusal assertion in test_auto_copyable. No production
+change was needed. The replacement asserts the independent static occurrence
+count2, inline decision, exact explicit-emitter product and width3. The combined
+80-method affected suite passes normal/-O; the full run retains exit1 and has not
+been relabeled as a clean full pass. Frozen #421 selections/oracles are untouched.

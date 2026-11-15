@@ -625,11 +625,11 @@
       "Broader resource/concurrency/host/native and complete deployment guarantees remain separate gates.",
       "Normal public promotion must use owned Git per-body/interface observations, preserving exact-byte association and selected Git/runtime trust; no custom normal identity algorithm."
     ],
-    "status": "Native compound producers qualified; full Source checkpoint running, compiler/tools hold",
+    "status": "Native compound producers qualified;80affected regression methods pass; raw retention underway",
     "published_checkpoint": "d0a140338",
     "summary": "Frozen provider builds: 13 consumers, 171 reused calls, 74 expected commands, actual child/supervisor0; separate original failure retained.",
     "next_design": "surface/PLAN.md",
-    "next": "Finish stable Source checkpoint, retain #425 evidence, then select native compound input or remaining phase work.",
+    "next": "Retain #425 native/source evidence, then select native compound input or remaining phase work; no source hold.",
     "qualified_code_checkpoint": "e59a00ee8",
     "public_inspection_signature_context": {
       "command": "./surface/vive edit inspect FILE --entry NAME --core-library PROVIDER --context",
@@ -3573,7 +3573,7 @@
       "issue": 425,
       "freeze": "3980264dd",
       "contract": "surface/tests/records/native-outcomes/CONTRACT.md",
-      "status": "Qualified c471d2e11; raw retention and broad Source checkpoint in progress",
+      "status": "Native qualified; broad one-old-test failure preserved,80affected methods corrected normal/-O; retention underway",
       "baseline": "/tmp/vive-native-compound-dev-425/baseline-admission.json:check/api0,6producerexportsS_ENTRY2",
       "old_controls": "/tmp/vive-native-compound-dev-425/before/report.json:4selectedAPI/8Core products0",
       "scope": "Scalar/Bool-input pure public record-bearing outcome producers only; no shared/Core change expected",
@@ -3618,7 +3618,25 @@
         "retired_logical_bytes": 196936,
         "retired_allocated_bytes": 200704,
         "Core_build_provenance": "UNKNOWN: exact prebuilt executable hashes; no matching/fresh Core build attestation or automatic build",
-        "source_regression": "Detached full component checkpoint running; not yet a pass",
+        "source_regression": {
+          "methods": 2021,
+          "seconds": 313.643,
+          "supervisor_exit": 1,
+          "failures": 1,
+          "failure": "Historical test_auto_copyable producer S_ENTRY expectation; same new producer capability, not a production semantic regression.",
+          "followup_methods_per_mode": 80,
+          "followup_modes": [
+            0,
+            1
+          ],
+          "followup_exits": [
+            0,
+            0
+          ],
+          "production_changed": false,
+          "clean_full_rerun": false,
+          "scope": "Original broad run retains exit1; test-only auto-planning adoption corrected, affected80methods pass independently. Not a clean2021-test pass."
+        },
         "retention": "pending",
         "limits": "Existing flattened uint64 word ABI and explicit public scalar-input record-outcome producers only. No compound-input/standalone JSON grant, application C record struct, new runtime, count/owner/provider/host/view authority, temporal order/call count, native theorem, timing/size or whole-agent claim. Source Err0 and inactive padding retain outer success distinction."
       }
