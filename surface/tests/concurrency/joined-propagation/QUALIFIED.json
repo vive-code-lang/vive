@@ -1,0 +1,81 @@
+{
+  "schema": "surface-joined-propagation-qualified-1",
+  "status": "passed-fixed-Source-Core-Reference-native",
+  "implementation": "ae004040b12724ce17977d5c627d4e2561295baa",
+  "packet_freeze": "d4047dd15f8f7cd9e242b23b262a2e43cc148776",
+  "report_sha256": "2c6687ca83c8d5ead9c2c70511c1783c54ebf027358d936e58cdb25d82453c00",
+  "raw": "/tmp/vive-joined-propagation-qualified-20261115",
+  "runner_exit": 0,
+  "supervisor_exit": 0,
+  "commands": {
+    "total": 52,
+    "statuses": {
+      "0": 52
+    }
+  },
+  "cohorts": {
+    "new_manual_joined_propagation_contexts": 8,
+    "reference": 16,
+    "native": 36,
+    "native_armed_refusal": 4,
+    "native_actual_EAGAIN": 4
+  },
+  "Source": {
+    "methods_per_mode": 60,
+    "normal_exit": 0,
+    "optimized_exit": 0,
+    "earlier_regression_subset": 18,
+    "counting": "Earlier18 overlaps60; count once."
+  },
+  "semantics": "Post-await exact-error propagation requires the same nominal error. Shared Fault0 deliberately coalesces application/launch error words; their actual phases remain distinct. Joined worker traps and earlier tail guards precede application forwarding.",
+  "observers": {
+    "public_result": "Saved separately from phase_events in every native row.",
+    "phase_events": [
+      "attempts",
+      "starts",
+      "enters",
+      "returns",
+      "joins",
+      "create_status"
+    ],
+    "ordinary": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      0
+    ],
+    "EAGAIN": [
+      1,
+      0,
+      0,
+      0,
+      0,
+      11
+    ],
+    "scope": "pthread boundary only, not independent Source call counts. Reference has no native refusal injection."
+  },
+  "guards": {
+    "inputs": 295,
+    "tools": 7,
+    "Lean_imports": 162,
+    "identities_stable": true,
+    "build_association": "UNKNOWN prebuilt Core executable association; no receiver rebuild/repair"
+  },
+  "cleanup": {
+    "ELF": 6,
+    "allocated_bytes": 114688,
+    "all_absent": true,
+    "Rust_outputs": 0
+  },
+  "full_regression": "2796 at e240aa176 precedes imported-effect correction and this extension; no fresh full claim.",
+  "retention": {
+    "status": "pending",
+    "group": "joined-outcome-workers-linux"
+  },
+  "limits": [
+    "No task-observation propagation, prelude error propagation, owner/view/provider effects, nested spawn or new physical task ABI.",
+    "No automatic error-phase distinction from equal words; no cancellation, native theorem, performance/token/whole-agent claim."
+  ]
+}
