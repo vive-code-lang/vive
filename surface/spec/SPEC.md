@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.194 / contract 205.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `16c39a49def8fce1bc647b50ca520ad750fb9918`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.195 / contract 206.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `16c39a49def8fce1bc647b50ca520ad750fb9918`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -3597,8 +3597,11 @@ Interface calls use a qualified interface member and infer the coherent implemen
 **S-TASK-001 - One joined scalar child.** The development connector admits one
 complete function-body `scope jobs` containing, in order: a fresh
 `child := (spawn jobs { return child_fn(args...); })?;`, a fresh foreground
-private-call binding, one fresh `background := await child;`, and scalar steps
-ending in an ordinary return. The enclosing result MUST have scalar success and
+private-call binding, one fresh `background := await child;`, and ordinary scalar
+control flow. After await, scalar bindings/assignment, if, while, count loops,
+break/continue and early returns use the ordinary lexical and loop rules. Every
+function path MUST return; no synthetic final return is required when both arms
+return. Tail bindings and transitively called helpers remain closed scalars. The enclosing result MUST have scalar success and
 an exact nominal error domain whose bounds are0..0. No error-type spelling is
 special. Spawn authority follows S-EFFECT-001, including inferred private calls.
 

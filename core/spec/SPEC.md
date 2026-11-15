@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.194 / contract 205.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `16c39a49def8fce1bc647b50ca520ad750fb9918`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.195 / contract 206.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `16c39a49def8fce1bc647b50ca520ad750fb9918`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -1117,6 +1117,9 @@ other joined outcomes propagate the Source trap, while unstarted reconstructs
 represented Source Err0. No new Core instruction, calling convention, checker
 rule or runtime implementation is introduced. The frontend must preserve all
 five edges and cannot reuse ordinary readonly aliases across the parallel site.
+After both workers join, Surface may use its ordinary scalar branches and loops
+with early returns. This emits existing Core control flow without another launch
+gate; no observation, owner or provider authority is added.
 Fixed Source/Reference/native qualification at9467424a4 passes; see
 [the finite Source replay](../../surface/tests/concurrency/scalar-pair/QUALIFIED.json). This does not grant general observation handles or a native theorem.
 

@@ -1,7 +1,6 @@
 # Bounded scoped scalar pair
 
-This is an S5/S6 implementation candidate after one-owner product composition,
-not implemented Surface concurrency. Core already provides checked two-procedure
+The bounded first connector is implemented at9467424a4; its [fixed qualification](../tests/concurrency/scalar-pair/QUALIFIED.json) is separate from the broader S5/S6 candidate. Core already provides checked two-procedure
 `parallel` dispatch. Start from [VC-008](../spec/SPEC.md#vc-008) and
 [the Core source example](../../core/spec/examples/storage-parallel.vive).
 
@@ -16,8 +15,7 @@ scope jobs {
 }
 ```
 
-Here `jobs` names the scope; `child` names its observation. This is a candidate,
-not implemented grammar or a production source freeze. Core's right arm runs the
+Here `jobs` names the scope; `child` names its observation. This bounded development form is implemented; production syntax remains unfrozen. Core's right arm runs the
 child and its left arm runs the foreground continuation. One dispatch preserves
 this single launch gate. Two independently fallible Source spawns MUST NOT fuse
 into one dispatch: that loses first-child-runs/second-launch-refused histories.
@@ -70,9 +68,12 @@ general resource-concurrency guarantee follows from a passing pure pair.
 
 The first [Source packet](../tests/concurrency/scalar-pair/README.md) is frozen at
 `224e2d59f`: eight ordinary value/trap contexts, a separate native-only launch
-refusal and six semantic misuse forecasts. It has not run through the compiler.
+refusal and six semantic misuse forecasts. It now passes fixed Source/Core/Reference/native replay on GCC and Clang.
 Its explicit `!{spawn}` and singleton error domain remain the first contract to
 admit; no magic error-type spelling is required. Build authority/API fingerprint
 support before scope lowering, then qualify actual worker Core under both call
 modes. Public effects and transitive pure-worker checks cannot be omitted simply
 because this example contains no foreign calls.
+
+The post-join scalar-control extension reuses ordinary branches, loops and early
+returns after the observation is settled. See [the independently frozen packet](../tests/concurrency/joined-control/README.md). It adds no second launch or resource capture.

@@ -1,5 +1,14 @@
 # Specification changes
 
+## Draft195, contract206 — scalar control after join
+
+S-TASK-001 reuses ordinary scalar branches, count/while loops, break/continue
+and early returns after the immediate await. All paths still return; live task
+observations and new spawns remain excluded. Closed scalar node/helper checks
+apply recursively. Both Core call modes already emit the required control flow;
+no Core operation, ABI, native runtime or reviewed source lock changes. The new
+manual packet was frozen at958ffc817 before admission. Native replay pending.
+
 ## Draft194 editorial follow-up — serial traversal evidence
 
 Both VC-014 references link the finite serial Source loop/window composition.

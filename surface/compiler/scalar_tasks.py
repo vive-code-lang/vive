@@ -15,6 +15,11 @@ class ScalarTask:
     error_kind: str
 
 
+_SCALAR_NODES = frozenset({'bind', 'assign', 'return', 'if', 'while', 'for',
+    'break', 'continue', 'call', 'convert', 'int', 'bool', 'name', 'binary',
+    'neg', 'not', 'shift_count'})
+
+
 def _scalar(checked, kind):
     return isinstance(kind, str) and (kind == 'Bool' or kind in checked.domains)
 
@@ -65,8 +70,8 @@ def check(checked, node, scopes, loop_depth):
     if len(set(names)) != 3:
         fail('S_DUPLICATE', 'task observation and scalar results require distinct fresh names', node.token)
     tail = body[3:]
-    if tail[-1].kind != 'return' or any(n.kind not in ('bind', 'assign') for n in tail[:-1]):
-        fail('S_SCOPE', 'task tail requires scalar steps and one final ordinary return', node.token)
+    # Await has settled the child. Ordinary statement checking below owns the
+    # branch/loop scopes and proves that every function path returns.
     for item in nodes(tail):
         if item.kind in ('task_scope', 'task_spawn', 'task_await', 'propagate') or (item.kind == 'name' and item.value == names[0]):
             fail('S_SCOPE', 'task observation cannot escape or be awaited again', item.token)
@@ -104,13 +109,15 @@ def validate(checked):
                 if not _scalar(checked, call.type.root().name) or any(not _scalar(checked, arg.type.root().name) for arg in call.children):
                     fail('S_UNSUPPORTED', 'task calls require closed scalar argument and result contracts', call.token)
             for item in nodes(scope.children[2]):
+                if item.kind not in _SCALAR_NODES | {'result'}:
+                    fail('S_UNSUPPORTED', 'post-join control requires ordinary scalar operations', item.token)
+                if item.kind == 'call' and item.value not in checked.functions:
+                    fail('S_UNSUPPORTED', 'post-join control cannot reach a provider', item.token)
                 if item.kind in ('bind', 'assign') and not _scalar(checked, item.binding.type.root().name):
                     fail('S_UNSUPPORTED', 'post-join bindings require scalar values', item.token)
                 if item.kind == 'call' and item.value in checked.functions:
                     roots.add(item.value)
     seen = set()
-    allowed = {'bind', 'assign', 'return', 'if', 'while', 'for', 'break', 'continue',
-               'call', 'convert', 'int', 'bool', 'name', 'binary', 'neg', 'not', 'shift_count'}
     while roots:
         name = roots.pop()
         if name in seen:
@@ -123,7 +130,7 @@ def validate(checked):
                 any(not _scalar(checked, value.type.root().name) for value in fn.bindings)):
             fail('S_UNSUPPORTED', 'task worker closure requires effect-free private scalar Source helpers', fn.token)
         for item in nodes(fn.body):
-            if item.kind not in allowed:
+            if item.kind not in _SCALAR_NODES:
                 fail('S_UNSUPPORTED', 'task worker contains a non-scalar or effectful operation', item.token)
             if item.kind == 'call':
                 if item.value not in checked.functions:
