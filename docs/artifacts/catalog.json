@@ -2611,5 +2611,15 @@
       "inventory": "docs/artifacts/inventories/source-terminal-errors-linux.json",
       "restore_format": "evidence-cache-v1"
     }
+  ],
+  "owning-result-forward-source-linux": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "owning-result-forward-source-linux-20261115.tar.gz",
+      "bytes": 1293638,
+      "directory": ".research-cache/evidence/pattern-in-scope/owning-result-forward-source-linux-20261115",
+      "inventory": "docs/artifacts/inventories/owning-result-forward-source-linux.json",
+      "restore_format": "evidence-cache-v1"
+    }
   ]
 }

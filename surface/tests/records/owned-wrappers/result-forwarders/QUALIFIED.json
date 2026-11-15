@@ -24,7 +24,7 @@
   "build_provenance": "UNKNOWN prebuilt executable association; no receiver build/repair",
   "cleanup": {"ELF":8,"retired_logical_bytes":144944,"retired_allocated_bytes":155648,"owned_Rust_outputs":0},
   "retention_summary": "docs/research/results/owning-result-forward-source-linux.json",
-  "retention_status": "pending verified private release",
+  "retention_status": "verified private release with fresh download and isolated restore",
   "limits": [
     "Six new transfer/cleanup contexts reuse arithmetic, publication and provider reasoning; no new provider/numeric semantics or admitted fault cohort.",
     "Only exact named whole-carrier returns; direct call/constructor returns, copying/assignment, public owning ABI, multiple-owner helpers, propagation, generic sums/scopes/loops/host/pending remain excluded.",

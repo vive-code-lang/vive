@@ -1,0 +1,46 @@
+{
+  "schema": "owning-result-forward-source-linux-retained/1",
+  "status": "passed-bounded-exact-named-carrier-forwarding",
+  "artifact_conventions": "docs/artifacts/README.md",
+  "producing_revision": "9026e600ada9fb5276f32065988e5742abb0f633",
+  "Source_implementation": "44c4c372b",
+  "original_freeze": "df0fa7696",
+  "owner_snapshot_revision": "5e4225d17",
+  "qualification": "surface/tests/records/owned-wrappers/result-forwarders/QUALIFIED.json",
+  "fixtures": "surface/tests/records/owned-wrappers/result-forwarders/CASES.json",
+  "receipts": {"new_transfer_contexts":6,"reused_numeric_provider_reasoning":true,"classification":"Six NEW exact carrier-transfer/cleanup contexts; arithmetic/provider reasoning reused, not six new provider discoveries.","Reference":12,"pointer_native":24,"generated_value_root_native":24,"call_modes":["inline","shared"],"C_optimizations":["O0","O2"],"commands":38,"command_exits":{"0":32,"2":6},"runner_exit":0,"supervisor_exit":0,"outer_tool_exit":{"value":0,"authority":"Root-observed qualification snapshot; no separate sidecar invented"},"API_fingerprint":"c086f68208ddf153ec42d3b7ece447b21246f07307c751279378022e2dd15c88","Reference_elements_held":0,"admitted_fault_cohorts":0},
+  "cases": [
+    {"id":"named-carrier-forward-ok-preserves-true-metadata","inputs":[3,1,0,0],"native_ok":true,"words":[0,10]},
+    {"id":"named-carrier-forward-ok-preserves-false-metadata","inputs":[3,0,0,0],"native_ok":true,"words":[0,7]},
+    {"id":"named-carrier-forward-source-error-zero","inputs":[18,1,1,0],"native_ok":true,"words":[1,0]},
+    {"id":"relay-prereturn-trap-with-ok-carrier","inputs":[3,1,0,1],"native_ok":false,"words":[]},
+    {"id":"relay-prereturn-trap-with-error-zero-carrier","inputs":[18,1,1,1],"native_ok":false,"words":[]},
+    {"id":"caller-postreturn-trap-with-forwarded-ok-carrier","inputs":[3,1,0,2],"native_ok":false,"words":[]}
+  ],
+  "Source_static_controls": [
+    {"id":"caller-reuses-carrier-after-forwarding","exit":2,"diagnostic":"S_RESOURCE"},
+    {"id":"return-after-destructive-selection","exit":2,"diagnostic":"S_RESOURCE"},
+    {"id":"named-return-with-another-live-duty","exit":2,"diagnostic":"S_RESOURCE"},
+    {"id":"wrong-exact-return-contract","exit":2,"diagnostic":"S_TYPE"},
+    {"id":"public-carrier-forwarder-excluded","exit":2,"diagnostic":"S_VISIBILITY"},
+    {"id":"named-forwarder-requires-take","exit":2,"diagnostic":"S_RESOURCE"}
+  ],
+  "Source_receipts": {"affected_methods_per_mode":94,"affected_exits":[0,0],"focused_methods_per_mode":26,"focused_exits":[0,0],"overlap":"Do not add these method counts.","first_attempt":{"methods":11,"exit":1,"failures":1,"original_log_saved":false,"authority":"development.json preserves Root-observed tool output","cause":"Imported unittest base collected old consumer tests; synthetic missing-take input now refuses earlier S_RESOURCE instead of former S_UNSUPPORTED","correction":"Only unfrozen synthetic expectation/test collection changed; frozen receivers remain unchanged."}},
+  "custody": {"success":"Exact named whole-carrier move into distinct initially vacant typed output; active arm preserved.","trap":"Taken carrier consumed; no result publication. Fresh caller output receives conditional cleanup only on success.","ordinary_Err0":"Native true[1,0], distinct from false preserving pointer sentinels/zero value-root words.","failure_publication":{"pointer_words":[987654321,987654322],"value_root_words":[0,0]}},
+  "guards": {"source_identities":297,"tool_identities":7,"compiled_project_Lean_import_identities":162,"provider_full_snapshot_unchanged":true},
+  "build_association": {"receipt":"linked-original-build/context.json","revision":"181f3e9e3578aaaef94e637c5d774ed092155d60","Core_changes_since_build":["core/DESIGN.md","core/PLAN.md","core/README.md","core/bench/boxed-slice/README.md","core/bench/btree-iteration/README.md","core/bench/btree-retain/README.md","core/bench/clone-from-slice/README.md","core/bench/deque-contiguous/README.md","core/bench/deque-exact/README.md","core/bench/deque-iteration/README.md","core/bench/deque-mut/README.md","core/bench/hash-bound/README.md","core/bench/hash-storage/region/README.md","core/bench/native/README.md","core/bench/optimizer/README.md","core/bench/optimizer/holdout/README.md","core/bench/priority-algorithms/README.md","core/bench/resource/README.md","core/bench/sequence-resize/README.md","core/bench/slice-iter/README.md","core/bench/slice-match/README.md","core/bench/slice-windows/README.md","core/design/checked-declarations.md","core/design/loop-optimizer.md","core/design/packages.md","core/examples/README.md","core/examples/defradb/README.md","core/examples/host_owned/README.md","core/runtime/README.md","core/spec/AGENTS.md","core/spec/SPEC.html","core/spec/SPEC.md","core/spec/storage/README.md","core/std/COVERAGE.md","core/std/README.md","core/std/borrowed-iteration.md","core/std/btree.md","core/std/coverage/README.md","core/std/coverage/SLICE.md","core/std/coverage/TEXT.md","core/std/linked-list.md","core/std/owned-collections.md","core/std/owned-vector.md","core/std/primitives.md","core/std/resource.md","core/std/word-collections.md","core/tests/integration/host_text/README.md","core/tests/integration/private_resource_headers/ADOPTION.json","core/tests/integration/private_resource_headers/check.py","core/tests/integration/private_resource_headers/opaque-client.vive","core/tests/integration/source_forms/README.md","core/tools/host_owned/PROVIDER.md","core/tools/host_owned/README.md","core/tools/native.md","core/tools/optimizer.md"],"raw_receiver_label":"UNKNOWN prebuilt executable association; no receiver build/repair","interpretation":"Matching worker hashes associate external prior incremental build181; raw receiver UNKNOWN remains unchanged. Only exact Markdown/spec HTML and known integration-adoption deltas accepted."},
+  "source_packaging": {"archive":"source-snapshot.tar.gz","producing_Git_sources":276,"pinned_sources":23,"generated_guarded_inputs":21,"guarded_input_bytes":2240286,"classification":"Exact producing/pinned Git reconstruction verified against saved hashes and Git objects; not during-run source copies. No compiled imports/executables/cache bundled."},
+  "raw_gaps": [
+    "No during-run source-copy directory; exact producing Git reconstructions verified against saved hashes, with generated inputs retained separately.",
+    "First11-method Source attempt has no saved original log; development.json preserves owner-observed exit1 and earlier diagnostic mismatch. Later94/26 receipts overlap and remain separate.",
+    "Raw runner/supervisor sidecars0 retained; outer-tool0 is only Root-observed in qualification snapshot, no extra sidecar invented."
+  ],
+  "cleanup": {"retired_ELF":8,"retired_logical_bytes":144944,"retired_allocated_bytes":155648,"retention_builds":0,"target_reruns":0,"owned_Rust_outputs":0,"original_raw_retained":true,"shared_Core_cache_untouched":true},
+  "limits": [
+    "Six new transfer contexts reuse arithmetic/provider reasoning; no admitted fault cohort was specified or invented.",
+    "Exact private named carrier return only; no direct call/constructor returns, implicit copying/assignment, propagation, public owning ABI, multiple-owner/general sum/scope/loop/host/pending grant.",
+    "Policy refusal is not injected allocation failure; Reference held0 does not establish terminal/native-free counts or exact logical-owner identity.",
+    "No new full-suite run, general native theorem, whole-agent cost/performance, binary-size or complete-deployment claim."
+  ],
+  "retention": {"group":"owning-result-forward-source-linux","tag":"evidence-2026-11-05","asset":"owning-result-forward-source-linux-20261115.tar.gz","release_url":"https://github.com/vive-code-lang/vive/releases/download/evidence-2026-11-05/owning-result-forward-source-linux-20261115.tar.gz","inventory":"docs/artifacts/inventories/owning-result-forward-source-linux.json","restore_directory":".research-cache/evidence/pattern-in-scope/owning-result-forward-source-linux-20261115","files":41,"bytes":1293638,"compressed_bytes":730943,"sha256":"6e7222e75dc9d2d62acae3f6796f19cc737a2f2eb1606404ce39d6d11464a742","restore_command":"python3 scripts/artifacts.py restore owning-result-forward-source-linux --from release","saved_reader_command":"python3 -O RESTORED_ROOT/review_saved.py RESTORED_ROOT VIVE_GIT_ROOT","verification_exits":{"upload":0,"fresh_download":0,"download_inventory":0,"standard_isolated_restore":0,"restored_inventory":0,"original_optimized_saved_inspection":0,"restored_optimized_saved_inspection":0},"prior_catalog_groups_preserved":220}
+}
