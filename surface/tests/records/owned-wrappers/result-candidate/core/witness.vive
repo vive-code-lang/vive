@@ -1,0 +1,74 @@
+import ../../../../../../core/std/owned_vector.vive
+
+private resource Bundle child:buffer<word> stamp:word ready:word
+private variant FactoryReply = Ok box:Bundle | Err code:word
+
+private proc finish in box:Bundle ok - err -
+  locals child:buffer<word> stamp:word ready:word
+  unpack box child stamp ready
+  drop stamp
+  drop ready
+  call vector_drop<word> child -> done refused
+done:
+  return ok
+refused:
+  return err
+end
+
+# Both represented Source arms return Core ok; Core err has no reply.
+private proc make in policy:word reply?:FactoryReply ok policy reply err policy
+  locals child:buffer<word> box:Bundle cap:word item:word stamp:word ready:word code:word
+  eq policy 1 -> source_refusal acquire
+source_refusal:
+  set code 0
+  inject reply Err code
+  return ok
+acquire:
+  set cap 1
+  call vector_init<word> child cap -> push failed
+push:
+  set item 7
+  call vector_push<word> child item -> pack_box drop_child
+pack_box:
+  set stamp 3
+  set ready 1
+  pack box child stamp ready
+  eq policy 2 -> cleaned_trap publish
+cleaned_trap:
+  call finish box -> failed failed
+publish:
+  inject reply Ok box
+  return ok
+drop_child:
+  call vector_drop<word> child -> failed failed
+failed:
+  return err
+end
+
+proc probe in policy:word tag?:word value?:word ok policy tag value err policy
+  locals box:Bundle child:buffer<word> stamp:word ready:word item:word code:word
+  match call make policy else failed with Ok box -> selected | Err code -> source_refusal
+selected:
+  unpack box child stamp ready
+  le ready 1 else drop_child
+  call vector_pop<word> child item -> release drop_child
+release:
+  call vector_drop<word> child -> calculate failed
+calculate:
+  set tag 0
+  eq ready 0 -> without_stamp with_stamp
+with_stamp:
+  add value item stamp
+  return ok
+without_stamp:
+  set value item
+  return ok
+source_refusal:
+  set tag 1
+  set value code
+  return ok
+drop_child:
+  call vector_drop<word> child -> failed failed
+failed:
+  return err
+end

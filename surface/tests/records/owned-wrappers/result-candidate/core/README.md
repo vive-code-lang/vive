@@ -1,0 +1,9 @@
+# Hand-authored typed owning-result seam
+
+Three literal Core controls and one static refusal are written before execution. This is a representation prerequisite, not Source frontend admission or a generated-output oracle. Syntax follows Core's existing Reply<Ticket> injection/matching and ordinary vector/resource pack/unpack controls.
+
+A private nonforgettable resource Bundle carries an actual buffer plus stamp/ready words. A private variant carries either that exact Bundle or an error word. Both represented Source outcomes return Core ok; policy2 explicitly finalizes its already-packed wrapper and returns Core err with no variant output, modeling the checked Source trap carrier. Policy1 is Source refusal before acquisition, not injected allocator failure. All wrapper disposal is explicit through finish→vector_drop.
+
+After freeze, Root can run `core/.lake/build/bin/vive check surface/tests/records/owned-wrappers/result-candidate/core/witness.vive`. From core/, use the pinned absolute Lake with `env lean --run` and the existing Reference reader (scratch-only addition of actual elementsHeld) for entry probe and cases0,1,2. Expected rows are literal CASES.json. Then export probe with nativeC into a fresh /tmp output and compile an independent scalar-word caller; no library/public wrapper ABI is required. Keep actual command exits, typed variant/status words and Reference heap observation separate.
+
+Materialize the static actor by appending its literal text to a temporary copy of witness in this SAME module, adjusting only the relative provider import for its location. An imported-private-variant visibility refusal would not exercise the intended leaked-resource check. Require Core check exit1 for the selected Ok payload left live at return. No target, native build or Core build has been run by this author.

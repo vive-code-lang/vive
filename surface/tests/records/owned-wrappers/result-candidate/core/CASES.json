@@ -1,0 +1,16 @@
+{
+  "schema":"handwritten-owning-result-core-seam-1",
+  "status":"independent hand-authored Core control before execution; no generator/compiler/model output used as oracle",
+  "source":"witness.vive", "entry":"probe", "provider":"core/std/owned_vector.vive",
+  "carrier":{"product":"private resource Bundle(child:buffer<word>,stamp:word,ready:word)","variant":"private FactoryReply = Ok(Bundle) | Err(word)","ordinary_Source_outcomes":"Both variants are returned through Core ok; Core err leaves the variant output vacant and models a cleaned Source trap."},
+  "cases":[
+    {"id":"owned-ok-payload","inputs":[0],"expected":{"ok":true,"words":[0,10],"fault":null,"reference_elements_held":0},"manual":"Initialize/push7; pack nonforgettable Bundle(stamp3,ready1); inject Ok transfers it; immediate match unpacks exact child, pops7 and drops buffer; result tag0/value7+3=10."},
+    {"id":"pre-acquisition-source-error-zero","inputs":[1],"expected":{"ok":true,"words":[1,0],"fault":null,"reference_elements_held":0},"manual":"Policy1 branches before vector_init, injects Err word0 and returns Core ok. Caller selects Err and publishes tag1/value0; no owning payload exists."},
+    {"id":"cleaned-core-failure-no-variant-output","inputs":[2],"expected":{"ok":false,"words":[],"fault":null,"reference_elements_held":0},"manual":"After packing Bundle(child7,3,1), policy2 explicitly finishes the wrapper then returns Core err before variant publication; caller takes failure edge, public outputs remain vacant. This models a checked Source trap carrier, not a VM exception or allocator refusal."}
+  ],
+  "static_controls":[
+    {"id":"leaked-selected-resource-payload","construction":"append-to-witness-in-same-module","source":"\nprivate proc leak in reply:FactoryReply ok - err -\n  locals box:Bundle code:word\n  match reply Ok box -> leaked | Err code -> empty\nleaked:\n  return ok\nempty:\n  drop code\n  return ok\nend\n","expected_check_exit":1,"expected_reason":"Ok selection consumes variant but leaves nonforgettable Bundle live at return; Core must reject abandoning its explicit terminal duty."}
+  ],
+  "classification":{"new_handwritten_Core_controls":3,"static_refusals":1,"relationship":"Representation prerequisite for proposed Source owning Result; not Source frontend admission or extra Source candidate histories. Vector7+stamp3 arithmetic is reused reasoning."},
+  "limits":["Unrun; exact Core admission and actual Reference/native behavior remain to qualify after freeze","Default vector allocation success assumed for policy0/2; source-refusal policy1 is not injected acquisition failure","Reference elements-held0 separate from status; no allocation/native-free or exact logical-owner counters","Err carries only a word, Ok carries one typed resource; no flat copied-word owner payload, retained-error, public wrapper ABI, stored Source outcome or Source syntax grant"]
+}
