@@ -1,0 +1,194 @@
+{
+  "schema": "owned-product-core-linux-retained/1",
+  "issue": 430,
+  "status": "passed-bounded-internal-Core-prototype",
+  "scope": "Core private-resource header parser fix plus internal owned-product Core generator; no Source owned-product syntax/admission.",
+  "artifact_conventions": "docs/artifacts/README.md",
+  "producing_revision": "9427a93fd7c2d1fdef34867642aa1b3f46cdebdd",
+  "fixture_freeze": "1b3c7a9a0",
+  "prototype": "16c39a49d",
+  "private_resource_header_fix": "181f3e9e3",
+  "informed_privacy_adoption": "f09736669",
+  "replay": "surface/tests/owned-products/check.py",
+  "fixtures": "surface/tests/owned-products/CASES.json",
+  "header_chronology": {
+    "before": {
+      "status": "failed",
+      "command_exits": [
+        0,
+        1
+      ],
+      "meaning": "Ordinary resource control passes; private resource header fails old parser."
+    },
+    "after": {
+      "status": "failed",
+      "command_exits": [
+        0,
+        0,
+        1
+      ],
+      "meaning": "Fresh parser admits private resource; original public-resource construction forecast fails. This was a mistaken expectation, not a new opacity rule."
+    },
+    "informed_adoption": {
+      "status": "passed",
+      "commands": 10,
+      "command_exits": {
+        "0": 5,
+        "1": 5
+      },
+      "meaning": "Both resource kinds remain opaque to importers; fields/constructibility visible only within their defining origin. Original forecasts and failed receipts preserved unchanged."
+    }
+  },
+  "internal_replay": {
+    "runner_exit": 0,
+    "commands": 17,
+    "command_exits": {
+      "0": 15,
+      "1": 2
+    },
+    "original_histories": 2,
+    "original_inputs": [
+      0,
+      7
+    ],
+    "original_expected_words": [
+      38,
+      108
+    ],
+    "original_Reference": 2,
+    "original_native": 4,
+    "C_optimizations": [
+      "O0",
+      "O2"
+    ],
+    "separate_fault": {
+      "kind": "exchange same-type metadata fields",
+      "actors": 1,
+      "products": 1,
+      "Reference": 2,
+      "native": 2,
+      "optimization": "O2",
+      "actual_wrong_words": [
+        65,
+        72
+      ],
+      "expected_native_assertion_exit": 1,
+      "same_worker_API": true,
+      "unchanged_oracle": [
+        38,
+        108
+      ]
+    },
+    "static_wrapper_drop": {
+      "expected_exit": 1,
+      "diagnostic": "no implicit disposer"
+    },
+    "Reference_elementsHeld": "Four saved zero observations: two original, two fault. Not allocator/free counts."
+  },
+  "prototype_units": {
+    "normal_exit": 0,
+    "optimized_exit": 0,
+    "methods_per_mode": 5
+  },
+  "local_Core_build_association": {
+    "build_exit": 0,
+    "revision": "181f3e9e3578aaaef94e637c5d774ed092155d60",
+    "kind": "Fresh local incremental Lake build using existing cache; not clean-room.",
+    "actual_build_targets": [
+      "Vive",
+      "vive",
+      "nativeC",
+      "declarations"
+    ],
+    "tool_hash_matches": [
+      "vive",
+      "nativeC",
+      "declarations"
+    ],
+    "replay_original_build_label": "UNKNOWN: prebuilt executable hashes; no automatic build",
+    "Core_changes_since_build": [
+      "core/spec/SPEC.html",
+      "core/spec/SPEC.md",
+      "core/tests/integration/private_resource_headers/ADOPTION.json",
+      "core/tests/integration/private_resource_headers/check.py",
+      "core/tests/integration/private_resource_headers/opaque-client.vive"
+    ],
+    "interpretation": "Only paired specs and adopted integration tests changed; actual vive/nativeC/declarations hashes match the local build receipt. This association is separate from the original UNKNOWN label."
+  },
+  "guards": {
+    "source_hashes_unchanged": 270,
+    "tool_hashes_unchanged": 7,
+    "compiled_project_Lean_import_hashes_unchanged": 162,
+    "SDK_boundaries": [
+      "Init.Data.Array.Lemmas",
+      "Lean",
+      "Std",
+      "Std.Data.HashSet",
+      "Std.Data.TreeMap.AdditionalOperations",
+      "Std.Data.TreeSet.Basic"
+    ],
+    "provider_sources": [
+      "core/std/owned_vector.vive",
+      "core/std/compaction.vive"
+    ],
+    "provider_snapshot_content_token": "41eaa69f70d4c8719a1fcb8a12a745e0555dd323",
+    "provider_token_limit": "Source-envelope content token, not repository revision; captured source bytes/interface and before/after snapshot match."
+  },
+  "source_packaging": {
+    "archive": "source-snapshot.tar.gz",
+    "reconstructed_Git_source_files": 267,
+    "surviving_generated_guarded_inputs": 3,
+    "total_guarded_source_bytes": 2033436,
+    "classification": "Reconstructed during retention from producing Git, checked against saved source hashes; not original during-run source copies. Compiled imports and executable/cache contents excluded.",
+    "pinned_supplemental_files": 13
+  },
+  "raw_gaps": [
+    "No during-run source-copy directory:267 exact source blobs reconstructed from producing Git and checked against saved hashes; three generated guarded inputs survive.",
+    "Temporary public/client actors from header tests were deleted by their harness; exact source recipes and all command diagnostics survive, not those original temporary files.",
+    "Header failed/passed status receipts have no standalone outer-process exit sidecars; informed adoption records the first fresh-tool harness exit1.",
+    "No replay supervisor transcript/exit separate from maintained runner actual.exit0 was supplied."
+  ],
+  "cleanup": {
+    "retired_ELF": 3,
+    "retired_logical_bytes": 47480,
+    "retired_allocated_bytes": 49152,
+    "owned_Rust_outputs": 0,
+    "retention_builds": 0,
+    "target_reruns": 0,
+    "original_raw_retained": true,
+    "shared_Core_cache_untouched": true
+  },
+  "limits": [
+    "No Source owned-product grammar, admission or default policy.",
+    "All resource opacity preexisted the private-resource parser dispatch fix.",
+    "No logical owner-ID, allocation/free event, performance/size superiority, clean-room build or native theorem claim.",
+    "Two original histories, separate metadata-order fault and static refusal remain distinct.",
+    "Old163-word controls are not additive histories."
+  ],
+  "retention": {
+    "group": "owned-product-core-linux",
+    "tag": "evidence-2026-11-05",
+    "asset": "owned-product-core-linux-20261115.tar.gz",
+    "release_url": "https://github.com/vive-code-lang/vive/releases/download/evidence-2026-11-05/owned-product-core-linux-20261115.tar.gz",
+    "inventory": "docs/artifacts/inventories/owned-product-core-linux.json",
+    "restore_directory": ".research-cache/evidence/pattern-in-scope/owned-product-core-linux-20261115",
+    "files": 42,
+    "bytes": 1139269,
+    "compressed_bytes": 663720,
+    "sha256": "5e5d9d868167d45fcf3622203f219c7700f333b869976cc0693051e42c1e7bc1",
+    "restore_command": "python3 scripts/artifacts.py restore owned-product-core-linux --from release",
+    "saved_reader_command": "python3 -O RESTORED_ROOT/review_saved.py RESTORED_ROOT VIVE_GIT_ROOT",
+    "verification_exits": {
+      "private_repository_check": 0,
+      "unused_asset_check": 0,
+      "upload": 0,
+      "fresh_download": 0,
+      "download_inventory": 0,
+      "standard_isolated_restore": 0,
+      "restored_inventory": 0,
+      "original_saved_inspection": 0,
+      "restored_optimized_saved_inspection": 0
+    },
+    "prior_catalog_groups_preserved": 204
+  }
+}
