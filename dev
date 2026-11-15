@@ -70,9 +70,21 @@ def main():
             value is not None for value in (args.calls, args.core_library, args.out_dir, args.expect, args.line))):
         parser.error('Surface probe options require --surface')
     lake = Path(lake_for(CORE, args.lake))
-    resolved = shutil.which(str(lake)) or str(lake)
+    resolved = Path(shutil.which(str(lake)) or lake).absolute()
+    with tempfile.TemporaryDirectory(prefix='vive-dev-lean-') as directory:
+        # Nested Make and Python commands invoke bare lake/lean. The standalone
+        # toolchain also ships its own clang and linker for internal use.
+        tools = Path(directory)
+        (tools / 'lake').symlink_to(resolved)
+        lean = resolved.with_name('lean')
+        if lean.is_file():
+            (tools / 'lean').symlink_to(lean)
+        run_command(args, parser, resolved, tools)
+
+
+def run_command(args, parser, resolved, tools):
     env = os.environ.copy()
-    env['PATH'] = str(Path(resolved).absolute().parent) + os.pathsep + env['PATH']
+    env['PATH'] = str(tools) + os.pathsep + env['PATH']
     env['PYTHONPATH'] = os.pathsep.join([str(ROOT / 'scripts'), str(ROOT), env.get('PYTHONPATH', '')])
     env.pop('PYTHONSAFEPATH', None)
     if sys.platform == 'darwin':
