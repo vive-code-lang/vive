@@ -248,7 +248,8 @@ def lower(contract, files, imports, core_names, *, library=None, parsed=None):
             f = decls.package_calls.get(n)
             emitter = PackageEmitter(checked,names,byte_adapters=adapters)
             emitter.task_workers = tasks
-            part, mapped = emitter.procedure(fn, entry=f is not None, private=f is None)
+            part, mapped = emitter.procedure(fn, entry=f is not None, private=f is None,
+                                              stage_results=f is not None and f.exits is None)
             if f is not None:
                 if f.exits:
                     part, mapped = project_returns(f, fn, part, mapped)

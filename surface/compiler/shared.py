@@ -75,7 +75,7 @@ class ProcedureEmitter(Emitter):
         if taken is not None:
             self.trap = failure
 
-    def procedure(self, fn, entry, private=False, vacant_result=False):
+    def procedure(self, fn, entry, private=False, vacant_result=False, stage_results=False):
         from .entry_layout import plan as entry_plan
         procedure_failure = self.trap
         layout = entry_plan(self.checked, fn) if entry else None
@@ -134,6 +134,8 @@ class ProcedureEmitter(Emitter):
         prefix = [f'{visibility}proc {self.names[fn.name]} in {" ".join(formal)} ok {success} err {failure}']
         if scratch:
             prefix.append('  locals ' + ' '.join(f'{slot}:{self.slot_types[slot]}' for slot in scratch))
+        if stage_results:
+            prefix.append('  stage results')
         prefix += [f'  set {slot} 0' for slot in self.slots if slot not in values and self.persistent_word(slot)
                    and (not self.lazy_locals or slot in outputs)]
         body = [line if line.endswith(':') else '  ' + line for line in self.lines]
