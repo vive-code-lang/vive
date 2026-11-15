@@ -25,4 +25,4 @@ No edit-root downgrade, Words/window/stored descriptor, owner/provider/host or
 wider task graph is granted. Host backing must remain valid and unmodified through
 join. No general alias/race theorem, native refinement or performance/token gain.
 Six receiver ELF outputs retired after final consumers,114688allocated bytes;
-shared active Corecache retained and no Rust outputs. Raw release retention next.
+shared active Corecache retained and no Rust outputs. [Verified raw evidence](../../../../docs/research/results/readonly-byte-workers-linux.json) retains the original failed attempt, fixed gate and Source receipts; restore with `python3 scripts/artifacts.py restore readonly-byte-workers-linux --from release`.
