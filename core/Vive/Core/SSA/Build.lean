@@ -71,6 +71,7 @@ private structure CFG where
   fixedInputs : Array Bool
   effects : Array SiteEffects
   predecessors : Array (List Edge)
+  sharedIncoming : Array Edge
   heads : Array Nat
   writes : Array (Array (Nat × Definition))
 
@@ -92,7 +93,18 @@ private def CFG.index (entry : Array Bool) (code : Array Core.Instr) (effects : 
   for e in effects do
     for (i,_) in e.success do fixed := fixed.set! i false
     for (i,_) in e.refusal do fixed := fixed.set! i false
-  return ⟨entry,fixed,effects,preds,heads,writes⟩
+  -- Collapse maximal single-predecessor paths that contain no write on
+  -- either edge. A writable site stops the shortcut for every home.
+  let mut incoming := Array.replicate code.size Edge.entry
+  for h : pc in [:code.size] do
+    let [edge] := preds[pc]! | continue
+    let earlier := match edge with
+      | .from prev _ =>
+        if prev < pc && effects[prev]!.success.isEmpty && effects[prev]!.refusal.isEmpty &&
+            (preds[prev]! matches [_]) then incoming[prev]! else edge
+      | .entry => edge
+    incoming := incoming.set! pc earlier
+  return ⟨entry,fixed,effects,preds,incoming,heads,writes⟩
 
 /-- Find the last write before a use, within its own basic block. -/
 private def CFG.localWrite? (cfg : CFG) (head pc slot : Nat) : Option (Nat × Definition) := Id.run do
@@ -138,7 +150,7 @@ private partial def Renaming.read (r : Renaming s) (pc slot : Nat) : ST s Value 
             | some (atPC, .copy src) => return ← Renaming.read r atPC src
             | none => pure ()
           match r.cfg.predecessors[head]! with
-          | [next] => edge := next
+          | [_] => edge := r.cfg.sharedIncoming[head]!
           | _ => return ← Renaming.read r head slot
     return .vacant
   let v ← if head != pc then
