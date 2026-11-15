@@ -1,0 +1,74 @@
+module record_outcome_worker_candidate;
+pub domain Work = 0..63;
+pub domain Total = 0..511;
+domain Small = 0..2;
+pub domain FrontMode = 0..2;
+pub domain BackMode = 0..3;
+domain Code = 0..1;
+pub domain Launch = 0..0;
+record Point { value:Work; ready:Bool; }
+record Frame { point:Point; mark:Work; }
+sum Envelope { Empty, Data(Frame,Bool), Rejected(Code) }
+
+left(value:Work,mode:FrontMode,flag:Bool)->Result[Frame,Code] {
+    if mode == 1 { return Err(0); }
+    if mode == 2 { return Err(1); }
+    built := Frame(Point(Work(Small(value)),flag),3);
+    reply:Result[Frame,Code] := Ok(built);
+    saved := reply;
+    built.point = Point(2,!flag);
+    built.mark = 0;
+    reply = Err(1);
+    return saved;
+}
+right(value:Work,mode:BackMode,flag:Bool)->Envelope {
+    if mode == 1 { return Empty(); }
+    if mode == 2 { return Rejected(0); }
+    if mode == 3 { return Rejected(1); }
+    built := Frame(Point(Work(Small(value)),flag),5);
+    reply:Envelope := Data(built,!flag);
+    saved := reply;
+    built.point = Point(2,!flag);
+    built.mark = 0;
+    reply = Empty();
+    return saved;
+}
+score(row:Frame)->Total {
+    total:Total := Total(row.point.value)*4+Total(row.mark);
+    if row.point.ready { total = total+1; }
+    return total;
+}
+
+pub run(n:Work,m:Work,front:FrontMode,back:BackMode,flag:Bool,guard:Work)->Result[Total,Launch] !{spawn} {
+    scope jobs {
+        child := (spawn jobs { return right(m,back,flag); })?;
+        foreground := left(n,front,flag);
+        background := await child;
+        checked:Total := Total(Small(guard));
+        match foreground {
+            Ok(frame) => {
+                first := score(frame);
+                match background {
+                    Empty => { return Ok(first+checked); }
+                    Data(other,bonus) => {
+                        second := score(other);
+                        if bonus { return Ok(first*2+second+7+checked); }
+                        return Ok(first*2+second+checked);
+                    }
+                    Rejected(code) => { return Ok(100+first+Total(code)+checked); }
+                }
+            }
+            Err(code) => {
+                match background {
+                    Empty => { return Ok(200+Total(code)+checked); }
+                    Data(other,bonus) => {
+                        second := score(other);
+                        if bonus { return Ok(200+Total(code)*10+second+7+checked); }
+                        return Ok(200+Total(code)*10+second+checked);
+                    }
+                    Rejected(other) => { return Ok(300+Total(code)*10+Total(other)+checked); }
+                }
+            }
+        }
+    }
+}

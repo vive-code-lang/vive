@@ -1,5 +1,35 @@
 # Specification changes
 
+## Draft202, contract213 — direct scalar-leaf record workers
+
+S-TASK-001 allows direct known copyable record outputs with nonempty scalar leaf
+layouts. Existing nested snapshots, field updates, projections and destructuring
+compose under unchanged type/layout budgets. Outcome-record payloads, owning
+records and compound task captures remain excluded. Eight manual histories were
+frozen8c1db0fd8. Generic output cell lists already cover joined cleanup; no Core
+operation/ABI/source-lock change. Native gate pending; internal words unobserved.
+
+## Draft201, contract212 — Source named outcome workers
+
+S-TASK-001 generalizes copyable worker output from Result to Source-defined named
+outcomes with scalar fields. Existing constructor/match, exact nominal identity,
+active-tag guards and width budgets remain. Every vacant output cell participates
+in joined cleanup; Empty is a normal value. Core-backed variant mappings, records,
+owners and compound task actuals stay excluded. Packet873b3c29b fixes eight
+manual histories before admission. No Core type/opcode/ABI/source-review change;
+normal native gate pending and private padding remains an unobserved forecast.
+
+## Draft200, contract211 — exact-error propagation after join
+
+S-TASK-001 allows existing? on settled scalar Results after immediate await.
+Exact nominal error matching remains required; the shared Fault0 control
+deliberately shares application/launch error words while native phases differ.
+Joined worker traps precede tail propagation; earlier tail guards retain their
+order. Prelude propagation and treating observations as Results stay excluded.
+Eight manual histories were frozen d4047dd15. Existing Core copies/returns and
+join edges suffice; no Core operation/ABI/source-lock change. Fixedae004040b
+passes16Reference/36native and60Source normal/-O methods; full2796 predates it.
+
 ## Draft199 correction — imported public effect bounds
 
 Preserve original Source export identity separately from root/native visibility.

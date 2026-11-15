@@ -1,0 +1,41 @@
+module record_worker_candidate;
+pub domain Work = 0..63;
+domain Small = 0..2;
+pub domain Launch = 0..0;
+record Point { value:Work; ready:Bool; }
+record Frame { point:Point; mark:Work; }
+
+left(value:Work,flag:Bool)->Frame {
+    point := Point(Work(Small(value)),flag);
+    built := Frame(point,3);
+    saved := built;
+    point.value = 0;
+    point.ready = !flag;
+    built.point = Point(2,false);
+    built.mark = 0;
+    return saved;
+}
+right(value:Work,flag:Bool)->Frame {
+    point := Point(Work(Small(value)),flag);
+    built := Frame(point,5);
+    saved := built;
+    point.value = 0;
+    point.ready = !flag;
+    built.point = Point(2,false);
+    built.mark = 0;
+    return saved;
+}
+
+pub run(n:Work,m:Work,front:Bool,back:Bool,guard:Work)->Result[Work,Launch] !{spawn} {
+    scope jobs {
+        child := (spawn jobs { return right(m,back); })?;
+        foreground := left(n,front);
+        background := await child;
+        checked:Work := Work(Small(guard));
+        front_score:Work := foreground.point.value*4+foreground.mark*2;
+        if foreground.point.ready { front_score = front_score+2; }
+        back_score:Work := background.point.value+background.mark;
+        if background.point.ready { back_score = back_score+1; }
+        return Ok(front_score+back_score+checked);
+    }
+}

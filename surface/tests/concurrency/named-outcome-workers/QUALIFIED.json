@@ -1,0 +1,168 @@
+{
+  "schema": "surface-named-outcome-workers-qualified-1",
+  "status": "passed-finite-fixed-runtime",
+  "feature": "11189fdc5",
+  "producer": "d7e7cdf65b110265fd92aa8df3edddcdd3ef6ff3",
+  "packet_freeze": "873b3c29be8a978c826ce67b9e49e3dae19ade09",
+  "raw": "/tmp/vive-named-outcome-workers-qualified-20261115",
+  "report_sha256": "f82ec0485f65c3770eab13341735f907e3eb9422b2e223db4252badca0b9136a",
+  "runner_exit": 0,
+  "supervisor_exit": 0,
+  "commands": {
+    "total": 52,
+    "statuses": {
+      "0": 52
+    }
+  },
+  "cohorts": {
+    "new_manual_named_outcome_worker_contexts": 8,
+    "reference": 16,
+    "native": 36,
+    "native_armed_refusal": 4,
+    "native_actual_EAGAIN": 4
+  },
+  "classification": "Eight manual named-outcome worker contexts; repeated call strategies/interfaces are not extra independent histories. Four native-only EAGAIN observations are separate from Reference.",
+  "matrix": {
+    "calls": [
+      "inline",
+      "shared"
+    ],
+    "native_interfaces": [
+      "pointer",
+      "actual-generated-value-root-SDK"
+    ],
+    "native_optimization": "O2",
+    "reference": 16,
+    "native_ordinary": 32,
+    "native_actual_EAGAIN": 4
+  },
+  "public_api": {
+    "effects": [
+      "spawn"
+    ],
+    "parameters": [
+      [
+        "n",
+        "Work"
+      ],
+      [
+        "m",
+        "Work"
+      ],
+      [
+        "front",
+        "Mode"
+      ],
+      [
+        "back",
+        "Mode"
+      ],
+      [
+        "flag",
+        "Bool"
+      ],
+      [
+        "guard",
+        "Work"
+      ]
+    ],
+    "result": {
+      "Result": [
+        "Work",
+        "Launch"
+      ]
+    }
+  },
+  "public_transport": {
+    "input_words": 6,
+    "result_words": 2,
+    "false_pointer_words": [
+      987654321,
+      987654322
+    ],
+    "false_value_root_words": [
+      0,
+      0
+    ]
+  },
+  "worker_flat_words": {
+    "status": "UNOBSERVED",
+    "forecast_width": 4,
+    "reason": "Manual forecasts only; public scores do not expose task padding or all internal words.",
+    "limits": "Public weighted outcomes and pthread events do not independently observe inactive padding or every internal task word; no task ABI proof follows."
+  },
+  "native_actor": {
+    "counter_order": [
+      "attempts",
+      "starts",
+      "enters",
+      "returns",
+      "joins",
+      "create_status"
+    ],
+    "ordinary": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      0
+    ],
+    "actual_EAGAIN": [
+      1,
+      0,
+      0,
+      0,
+      0,
+      11
+    ],
+    "meaning": "Actual Linux pthread boundary only; not separate Source worker/helper/foreground call counts."
+  },
+  "Source": {
+    "methods_per_mode": 65,
+    "normal_exit": 0,
+    "optimized_exit": 0,
+    "receipts": "/tmp/vive-named-outcome-workers-development-20261115/{normal,optimized}.{log,exit}",
+    "overlap": "The five new methods are included in these65, not additive."
+  },
+  "before_implementation": {
+    "exit": 2,
+    "diagnostic": {
+      "code": "S_UNSUPPORTED",
+      "message": "Result calls require a binding, assignment, return or match",
+      "line": 21,
+      "column": 39
+    },
+    "receipt": "/tmp/vive-named-outcome-workers-before-20261115.log"
+  },
+  "guards": {
+    "inputs": 295,
+    "tools": 7,
+    "Lean_imports": 162,
+    "identities_stable": true,
+    "frozen_files": [
+      "source.vive",
+      "CASES.json"
+    ],
+    "README_frozen": false,
+    "build_provenance": "UNKNOWN prebuilt Core executable association; no receiver rebuild/repair"
+  },
+  "cleanup": {
+    "ELF": 6,
+    "logical_bytes": 98560,
+    "allocated_bytes": 114688,
+    "all_retired_paths_absent": true,
+    "Rust_outputs_created": 0
+  },
+  "full_regression": "Historical2796 predates the import fix, joined-tail propagation and named-outcome workers; no fresh full-suite claim.",
+  "retention": {
+    "status": "pending",
+    "group": "joined-outcome-workers-linux"
+  },
+  "limits": [
+    "Normal Source/Core admission, Reference and native generated-header/pointer consumers establish finite public behavior only.",
+    "Empty and false Bool are ordinary values; joined worker/tail traps publish no public result, while actual launch refusal returns represented Launch0.",
+    "Source named outcomes with scalar leaves only; no Core-backed variants, records, owners, providers, views, hosts, nested launches or generic task capability qualified.",
+    "No internal padding/ABI proof, general concurrency, native theorem, performance/token or deployment gain claim."
+  ]
+}

@@ -2803,6 +2803,16 @@
       "source_revision": "c5db75ebd34c1c6eeb0d52df2c31f0562bb5e35f"
     }
   ],
+  "public-worker-visibility-linux": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "public-worker-visibility-linux-20261115.tar.gz",
+      "bytes": 2910608,
+      "directory": ".research-cache/evidence/pattern-in-scope/public-worker-visibility-linux-20261115",
+      "inventory": "docs/artifacts/inventories/public-worker-visibility-linux.json",
+      "restore_format": "evidence-cache-v1"
+    }
+  ],
   "surface-imported-effects-full": [
     {
       "tag": "evidence-2026-11-05",
@@ -2812,6 +2822,16 @@
       "inventory": "docs/artifacts/inventories/surface-imported-effects-full.json",
       "restore_format": "evidence-cache-v1",
       "source_revision": "df9c82e62646e32eb0c9d175fdb2e059da879b0b"
+    }
+  ],
+  "joined-outcome-workers-linux": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "joined-outcome-workers-linux-20261115.tar.gz",
+      "bytes": 2390026,
+      "directory": ".research-cache/evidence/pattern-in-scope/joined-outcome-workers-linux-20261115",
+      "inventory": "docs/artifacts/inventories/joined-outcome-workers-linux.json",
+      "restore_format": "evidence-cache-v1"
     }
   ]
 }

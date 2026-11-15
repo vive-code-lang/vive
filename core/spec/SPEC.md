@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.199 / contract 210.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `16c39a49def8fce1bc647b50ca520ad750fb9918`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.202 / contract 213.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `16c39a49def8fce1bc647b50ca520ad750fb9918`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -1125,7 +1125,18 @@ with early returns. This emits existing Core control flow without another launch
 gate; no observation, owner or provider authority is added. Optional pure scalar
 setup before that terminal scope emits ordinary instructions before dispatch.
 A setup trap cannot reach pthread_create or be converted into represented launch
-Err0. Scalar-payload Result workers use two ordinary vacant word outputs
+Err0. Direct known scalar-leaf Source records also use ordinary vacant word outputs,
+flattened in declaration order without a tag. Existing Source snapshots and field
+updates emit ordinary word copies; all result cells retain the same joined
+occupancy and cleanup obligations. This does not admit owning records, borrowed
+record fields or compound task captures and changes no Core operation or ABI.
+Source-defined named outcomes with scalar payloads use existing ordinary word
+outputs for tag plus bounded payload, including zero inactive padding. Their
+Source constructors and exhaustive matches select active field contracts; Core-
+backed variants remain excluded from this Surface connector. Every output cell
+is live on ordinary success and absent on Core refusal. No new Core type, opcode,
+calling convention or source lock is introduced. Scalar-payload Result workers
+use two ordinary vacant word outputs
 (tag and payload), with both live on Core success and both absent on Core refusal.
 Application Err0 is a successful Core computation carrying a Source value,
 distinct from unstarted launch Err0. Joined trap cleanup covers all cells; mixed
@@ -1134,6 +1145,15 @@ Source worker eligibility is independent of exported visibility: root-public
 and imported helpers still require their actual closed pure bodies. Generated
 Core worker procedures remain private and use the same checked signatures and
 capture/result slots; no public ABI or Core admission rule changes.
+Once both worker results are available, Source may forward a settled Result
+error through ordinary copies/returns under its exact error contract. Dispatch
+and join still precede that tail. A declared common Fault0 may deliberately
+produce the same Source error words after application refusal or failed launch,
+while the actual launch/join phases differ. No result words permit skipping a
+join or converting a joined trap into an application error.
+[Finite joined-tail evidence](../../surface/tests/concurrency/joined-propagation/QUALIFIED.json)
+keeps identical error words separate from observed native phase vectors.
+
 Pure Source helper propagation uses existing ordinary calls and Result-word
 copies. Forwarding an application error returns Core success with both words
 initialized; no extra launch gate, Core operation or native runtime is added. Core operations, native

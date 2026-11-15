@@ -91,7 +91,7 @@
   "research_map": "surface/RESEARCH.md",
   "reviewed_core_revision": "16c39a49def8fce1bc647b50ca520ad750fb9918",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Exact-error propagation after task join, then remaining resource/traversal/module milestones.",
+  "next_milestone": "Record-bearing copyable outcomes in pure workers, then remaining resource/view/task interfaces.",
   "milestones": [
     {
       "id": "S0",
@@ -248,8 +248,8 @@
     "new_evidence_scope": "Finite standalone and callable scalar reference/native conformance; no new theorem, agent-token or deployment-win claim"
   },
   "specifications": {
-    "edition": "0.1-draft.199",
-    "contract_revision": 210,
+    "edition": "0.1-draft.202",
+    "contract_revision": 213,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
@@ -591,8 +591,8 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "status": "Task composition qualified through public/imported pure Result workers; imported public effect bound defect corrected separately.",
-    "published_checkpoint": "c5db75ebd",
+    "status": "Closed pure worker outputs include scalars, scalar-payload named outcomes and direct scalar-leaf records; snapshot/native gates passed separately.",
+    "published_checkpoint": "df9c82e62",
     "current_Core": {
       "source_revision": "b0fd259bb",
       "build": "Incremental Lake -H build vive nativeC declarations, actual exit0; /tmp/vive-scope-core-build-20261115.log",
@@ -632,7 +632,10 @@
       "worker_propagation": "surface/tests/concurrency/result-propagation/QUALIFIED.json",
       "public_workers": "surface/tests/concurrency/public-workers/QUALIFIED.json",
       "imported_effect_bounds": "surface/tests/effects/imported-bounds/QUALIFIED.json",
-      "serial_traversal": "surface/tests/libraries/scoped-byte-traversal/QUALIFIED.json"
+      "serial_traversal": "surface/tests/libraries/scoped-byte-traversal/QUALIFIED.json",
+      "joined_propagation": "surface/tests/concurrency/joined-propagation/QUALIFIED.json",
+      "named_outcomes": "surface/tests/concurrency/named-outcome-workers/QUALIFIED.json",
+      "direct_record_workers": "surface/tests/concurrency/record-workers/QUALIFIED.json"
     },
     "imported_effect_correction": {
       "implementation": "34358e6d3",
@@ -646,19 +649,20 @@
       "full_run": "Prior2796 precedes correction."
     },
     "next": {
-      "task": "Admit exact-error propagation after the joined observation, retaining parent setup and task-observation exclusions.",
-      "packet_revision": "d4047dd15",
-      "cases": "surface/tests/concurrency/joined-propagation/CASES.json",
-      "status": "Frozen, unimplemented; same nominal Fault0 deliberately coalesces launch/application error words, not join phases."
+      "task": "Record payloads inside pure worker Result/named outcomes.",
+      "status": "Independent packet being prepared; unimplemented.",
+      "constraints": "Keep Source-known scalar-leaf records; exclude owners/Core variants/providers/compound task captures."
     },
     "retention": {
       "verified": [
         "surface-scalar-child-linux",
         "scoped-byte-traversal-linux",
         "scalar-task-control-linux",
-        "scalar-result-workers-linux"
+        "scalar-result-workers-linux",
+        "public-worker-visibility-linux",
+        "joined-outcome-workers-linux"
       ],
-      "pending": "public-worker-visibility-linux"
+      "pending": "task-record-values-linux"
     },
     "atlas": {
       "port": 8791,
@@ -673,6 +677,37 @@
       "owned_Rust_outputs": 0,
       "native_outputs": "All current receiver-owned ELF outputs retired after consumers.",
       "retained_cache": "Shared active Core .lake/build, about2GiB, needed for imminent gates."
+    },
+    "peer_controls": {
+      "mixed_width_native": "surface/tests/concurrency/result-workers/STATUS.md#mixed-width-workers",
+      "Root_mixed_replay": {
+        "revision": "df9c82e62",
+        "compiler": "cc",
+        "Reference": 24,
+        "native": 56,
+        "exit": 0,
+        "raw_gap": "TemporaryDirectory removed per-case artifacts; aggregate log retained."
+      },
+      "separate_O0_callback_events": "surface-byte-visitor-events"
+    },
+    "peer_after_fix_full": {
+      "revision": "df9c82e62",
+      "Linux": {
+        "discovered": 2803,
+        "passed": 2803,
+        "skipped": 0,
+        "seconds": 611.669,
+        "exit": 0
+      },
+      "Mac_M5": {
+        "discovered": 2803,
+        "passed": 2765,
+        "skipped": 38,
+        "seconds": 364.925,
+        "exit": 0
+      },
+      "receipt": "surface/tests/effects/imported-bounds/STATUS.md#full-surface-regression",
+      "scope": "After imported-effect fix; before joined-tail/named-outcome extensions."
     }
   },
   "history": {

@@ -1,0 +1,167 @@
+{
+  "schema": "surface-direct-record-workers-qualified-1",
+  "status": "passed-finite-fixed-runtime",
+  "feature": "d4872ab15",
+  "producer": "74f6dd4fb698fef0c4e868cd92c95cd1d270fac1",
+  "packet_freeze": "8c1db0fd8f3cc36a96b8842ec18efb423659bf3c",
+  "raw": "/tmp/vive-record-workers-qualified-20261115",
+  "report_sha256": "25f0e330ae6161d50f09a66520152b1a7317def337bb7136965011478df6dce9",
+  "runner_exit": 0,
+  "supervisor_exit": 0,
+  "commands": {
+    "total": 52,
+    "statuses": {
+      "0": 52
+    }
+  },
+  "cohorts": {
+    "new_manual_direct_record_worker_contexts": 8,
+    "reference": 16,
+    "native": 36,
+    "native_armed_refusal": 4,
+    "native_actual_EAGAIN": 4
+  },
+  "classification": "Eight manual direct-record worker contexts; repeated call strategies/interfaces are not additional independent histories. Four native-only actual EAGAIN observations are separate from Reference.",
+  "matrix": {
+    "calls": [
+      "inline",
+      "shared"
+    ],
+    "native_interfaces": [
+      "pointer",
+      "actual-generated-value-root-SDK"
+    ],
+    "native_optimization": "O2",
+    "reference": 16,
+    "native_ordinary": 32,
+    "native_actual_EAGAIN": 4
+  },
+  "public_api": {
+    "effects": [
+      "spawn"
+    ],
+    "parameters": [
+      [
+        "n",
+        "Work"
+      ],
+      [
+        "m",
+        "Work"
+      ],
+      [
+        "front",
+        "Bool"
+      ],
+      [
+        "back",
+        "Bool"
+      ],
+      [
+        "guard",
+        "Work"
+      ]
+    ],
+    "result": {
+      "Result": [
+        "Work",
+        "Launch"
+      ]
+    }
+  },
+  "public_transport": {
+    "input_words": 5,
+    "result_words": 2,
+    "false_pointer_words": [
+      987654321,
+      987654322
+    ],
+    "false_value_root_words": [
+      0,
+      0
+    ]
+  },
+  "record_behavior": "Nested Point/Frame construction, snapshots and subsequent source-record field replacements are observed through the frozen weighted public policy, including distinct Bool flags and joined traps.",
+  "worker_flat_words": {
+    "status": "UNOBSERVED",
+    "forecast_width": 3,
+    "reason": "Manual nested-record flattening forecasts only; public scores do not expose every internal task word or prove an ABI.",
+    "limits": "No direct observation of every private Frame leaf slot or proof of public/internal task-record ABI follows from weighted scores."
+  },
+  "native_actor": {
+    "counter_order": [
+      "attempts",
+      "starts",
+      "enters",
+      "returns",
+      "joins",
+      "create_status"
+    ],
+    "ordinary": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      0
+    ],
+    "actual_EAGAIN": [
+      1,
+      0,
+      0,
+      0,
+      0,
+      11
+    ],
+    "meaning": "Actual Linux pthread boundary only; no separate Source worker/helper/foreground call counts inferred."
+  },
+  "Source": {
+    "methods_per_mode": 69,
+    "normal_exit": 0,
+    "optimized_exit": 0,
+    "receipts": "/tmp/vive-record-workers-development-20261115/{normal-final,optimized}.{log,exit}",
+    "earlier_normal_methods": 69,
+    "earlier_normal_exit": 0,
+    "overlap": "The earlier normal69 run precedes the explicit field-receiver check; repeated runs are not additive."
+  },
+  "before_implementation": {
+    "exit": 2,
+    "diagnostic": {
+      "code": "S_UNSUPPORTED",
+      "message": "task calls require scalar inputs and scalar-leaf outputs",
+      "line": 32,
+      "column": 23
+    },
+    "receipt": "/tmp/vive-record-workers-before-20261115.log"
+  },
+  "guards": {
+    "inputs": 295,
+    "tools": 7,
+    "Lean_imports": 162,
+    "identities_stable": true,
+    "frozen_files": [
+      "source.vive",
+      "CASES.json"
+    ],
+    "README_frozen": false,
+    "build_provenance": "UNKNOWN prebuilt Core executable association; no receiver rebuild/repair"
+  },
+  "cleanup": {
+    "ELF": 6,
+    "logical_bytes": 98560,
+    "allocated_bytes": 114688,
+    "all_retired_paths_absent": true,
+    "Rust_outputs_created": 0
+  },
+  "full_regression": "Peer historical full2803 predates joined-tail propagation, named-outcome workers and direct record workers; no fresh full-suite claim.",
+  "retention": {
+    "status": "pending",
+    "group": "task-record-values-linux"
+  },
+  "limits": [
+    "Normal Source/Core admission, Reference and pointer/generated-header SDK consumers establish finite public behavior, not raw private record transport.",
+    "Private Frame has three manual scalar-leaf forecasts; these remain UNOBSERVED. Public ABI remains the existing scalar Result carrier.",
+    "No record-bearing outcome payloads, compound task captures, owners, providers, hosts, views, Core-backed variants or wider task graph qualified.",
+    "No general concurrency, native theorem, resource allocation/free counts, performance/token or deployment gain claim."
+  ]
+}
