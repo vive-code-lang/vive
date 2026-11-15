@@ -6299,10 +6299,11 @@
       "freeze": "709c74258",
       "contract": "surface/tests/records/field-scopes/CONTRACT.md",
       "cases": "surface/tests/records/field-scopes/CASES.json",
-      "status": "implemented-Source-native-pending",
+      "status": "finite-Source-real-provider-native-qualified-at-recorded-pin",
       "scope": "One-hop copied field updates/complete-RHS? under normal using keep/replace; selected Ok continuation, exact target/raw constructor restoration, final ordinary type/custody recheck.",
       "companion_review": "Existing Core calls/guards/cleanup/word ABI unchanged; reviewed1f4112d80 remains applicable.",
-      "limits": "No nested-expression propagation, owning fields/loans, pending/operation/host/view or public facts grant; finalizererror/allocator/nativefree/whole-agent claims unqualified."
+      "limits": "No nested-expression propagation, owning fields/loans, pending/operation/host/view or public facts grant; finalizererror/allocator/nativefree/whole-agent claims unqualified.",
+      "qualification": "surface/tests/records/field-scopes/QUALIFIED.json"
     }
   }
 }

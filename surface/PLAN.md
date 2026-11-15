@@ -62,7 +62,9 @@ resource/loan authority and no Core operation or ABI changes.
 #429 now implements complete field-RHS propagation under existing normal using
 keep/replace. Freeze `709c74258` precedes code; success continuations retain exact
 root/field tokens, raw constructor restoration and final ordinary custody checks.
-Source134normal/-O and four real Core admissions pass; native gate remains pending.
+Source134normal/-O and four real Core admissions pass; the native3f82b0fd6 gate
+passes12Reference/24pointer/24value and65expectedstatusesrunner/supervisor0.
+Fresh fullSource2,057methods336.849seconds exits0, preserving the prior2050failure.
 Vector finalizer-error precedence, allocator/nativefree counts and new publicfacts
 are not established. The earlier2050Source diagnostic failures remain separate.
 

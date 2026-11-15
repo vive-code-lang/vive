@@ -1,0 +1,53 @@
+{
+  "schema": "vive-scoped-field-qualification/1",
+  "issue": 429,
+  "status": "passed-bounded-native",
+  "revision": "3f82b0fd60cc9ef90ee273f5e5442b988cbbc358",
+  "implementation": "22a36fc99",
+  "freeze": "709c74258",
+  "original_histories": 6,
+  "reference_observations": 12,
+  "pointer_observations": 24,
+  "value_observations": 24,
+  "static_actors": 3,
+  "static_commands": 3,
+  "admitted_duplicate_pop_fault": 1,
+  "fault_products": 2,
+  "commands": 65,
+  "command_exits": {
+    "0": 60,
+    "2": 3,
+    "1": 2
+  },
+  "runner_exit": 0,
+  "supervisor_exit": 0,
+  "component_methods_per_mode": 134,
+  "component_boundary": "Includes7new synthetic-provider controls; compiled real-provider Source/Core/native execution is separate.",
+  "first_attempts": "First real Source S_INFERENCE from checked record constructors not restored before recheck. First broader134 normal exit1 from old non-Result scope diagnostic. Raw syntax restoration/early Result admission fixed both; Source/oracles unchanged.",
+  "Source_real_provider_check_exit": 0,
+  "Core_admissions": 4,
+  "reference_heap_empty_observations": 12,
+  "allocation_attempts": "unclaimed",
+  "native_free_counts": "unclaimed",
+  "finalizer_error_precedence": "unexercised by this vector finalizer; existing policy retained, no new evidence claimed",
+  "unchanged_project_imports": 162,
+  "retired_ELF": 10,
+  "retired_logical_bytes": 194328,
+  "retired_allocated_bytes": 212992,
+  "build_association": "Recorded local incremental Core build/tool association; only paired spec files differ since producing build. No independent/clean-room or native-refinement attestation.",
+  "full_Source_checkpoint": {
+    "revision": "3f82b0fd6",
+    "methods": 2057,
+    "seconds": 336.849,
+    "exit": 0,
+    "status": "OK",
+    "prior_failure": "e0890caff:2050methods344.844s exit1, retained separately; parserfixace789994/42normal-and-optimized followups remain distinct",
+    "slowest_test": {
+      "name": "test_ablation_main_runner.AblationMainRunner.test_complete_synthetic_driver_seals_only_after_last_consumer",
+      "seconds": 139.575
+    },
+    "limits": "Source component checkpoint only, not compiler/native timing benchmark"
+  },
+  "retention": "pending separate verified record-field-scopes-linux release",
+  "limits": "Normal bounded cleanup scopes, copied scalar/record fields and complete RHS? only. No owning fields/loans, nested-expression propagation, pending/operation/host/view/publicfacts, finalizer-error precedence, allocation/native-free, performance, whole-agent or universal cleanup theorem claim."
+}

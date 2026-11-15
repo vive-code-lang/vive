@@ -12,7 +12,9 @@ stay unchanged. Six-history packet709c74258 precedes code. First Source failed
 S_INFERENCE from retained checked record syntax; first broader134 failed one old
 scope diagnostic after blanket refusal removal. Raw restoration and early Result
 admission fix these; final134normal/-O and four real Core admissions pass. Native
-qualification and vector finalizer-error precedence remain unclaimed.
+qualification at3f82b0fd6 passes12Reference/24pointer/24value, three static
+refusals and both products of one admitted duplicate-pop fault;65expectedstatuses
+runner/supervisor0. Vector finalizer-error precedence remains unclaimed.
 
 ## Draft178, contract189 — ordinary resource field composition
 

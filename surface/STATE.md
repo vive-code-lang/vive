@@ -6,29 +6,29 @@ Continue autonomously on `main`; no owner pause. Read root/Surface `AGENTS.md`,
 Conventional Commits and independent full-flow checks. See
 [checkpoint history](history/README.md) for retired chronology and exact Git pins.
 
-## Active work: scoped copied field propagation (#429)
+## Active work: qualify checkpoint, then SF-007 owned wrappers
 
-Independent six-history/static/fault packet `709c74258` precedes code. Real-provider
-baseline rejects S_SCOPE2. Candidate supports complete field RHS? under existing
-normal using keep/replace, preserving target root+field tokens and publishing only
-inside the Ok continuation. Final ordinary type/custody checks rebuild metadata.
-Checked record constructors are restored to raw calls before final recheck.
+#429 scoped field propagation passes at`3f82b0fd6`: six original histories,
+12Reference/24pointer/24value, three static refusals and one duplicate-pop fault
+across both emitters. All65 expected statuses and runner/supervisor0;162imports/
+tools stable, tenELF212992allocated retired. OrdinaryErr0 staysoutertrue[1,0],
+separate fromtrap; Referenceheapempty0 observed. Allocation/nativefree counts and
+vector finalizer-error precedence remain unclaimed. [Qualification](tests/records/field-scopes/QUALIFIED.json).
+Fresh fullSource passes2,057 methods336.849seconds exit0; prior2050exit1 and
+parserfixace789994/42normal-and-optimized followups remain distinct.
 
-First Source attempt retained S_INFERENCE from stale checked-record syntax;
-first broader134 retained an old scope diagnostic failure. Both corrected without
-changing Source/oracles: raw constructor restoration plus early enclosing-Result
-admission. Final134normal/-O and four real Core admissions pass. Native pending.
-Seven new component methods use a synthetic provider; no runtime claim from them.
-No owning fields/loans, nested-expression?, pending/operation/host/view or public
-facts grant. Vector finalizer-error precedence, allocation/nativefree counts stay
-unclaimed. Runtime receiver is ready; commit candidate/receiver before guard.
+First Source record-recheck and broader134 scope-diagnostic failures were fixed
+without changing frozen709c74258 oracles. Final134normal/-O and4Coreadmissions0.
+PairedD179/C190 generated/check0. Native429 rawretentionnext. #428 retains its
+86-member originalnative/fullfailure checkpoint separately; #426/#427 closed.
+Allguards/holdsreleased. Atlas8791nowD179;8787otherproject. No new browser claim.
 
-#428 nativee0890caff passes12Reference/24pointer/24value,64expectedstatuses and
-runner/supervisor0. Two static actors and one duplicate-effect fault stay separate.
-Raw retention in progress. Full2050Source exit1 from two dotted-pattern diagnostics
-is preserved; parserfixace789994 passes42affectednormal/-O. No cleanfullrerun claim.
-#427 and#426 qualified/verifiedretained/published; issuesclosed. Active context
-was bounded with exact112-key history snapshot298021fcd; no fixtures/evidence lost.
+Next larger S5 gap: private monomorphic wrappers with one existing resource owner
+and copyable metadata, explicit consuming transfer/destructive unpack/terminal.
+Read-only intake is /tmp/vive-owned-record-intake/INTAKE.md; review Core/source
+premises and coordinate shared.py with Jeff before implementation. This is not
+frozen grammar or delivered owner-field support. Preserve all copyable snapshots,
+public ABI and private/publicfacts exclusions. Do not recreate completed slices.
 
 #425 producer-only entries are qualified at `c471d2e11`, implementation `7e48708dd`,
 independent packet `3980264dd`: eight histories,16 Reference/32 pointer/32 value

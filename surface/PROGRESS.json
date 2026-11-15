@@ -630,7 +630,7 @@
       "surface/STATE.md",
       "surface/PROGRESS.json"
     ],
-    "status": "#429 scoped field propagation implemented; Source134normal/-O and four Core admissions pass; native pending",
+    "status": "#429 finite native and fresh2057Source checkpoint pass; verified retention/publication next",
     "published_checkpoint": "e0890caff",
     "next_design": "surface/PLAN.md",
     "next": "Commit candidate with tests/specs and receiver, qualify frozen6histories, retain #428 original full failure/parser followup separately.",
@@ -638,9 +638,11 @@
       "freeze": "709c74258",
       "contract": "surface/tests/records/field-scopes/CONTRACT.md",
       "cases": "surface/tests/records/field-scopes/CASES.json",
-      "status": "implemented-Source-native-pending",
+      "status": "finite-native-qualified",
       "methods_per_mode": 134,
-      "Core_admissions": 4
+      "Core_admissions": 4,
+      "qualification": "surface/tests/records/field-scopes/QUALIFIED.json",
+      "revision": "3f82b0fd60cc9ef90ee273f5e5442b988cbbc358"
     },
     "completed_summaries": {
       "integration": "docs/research/results/compiler-scaling-integration-linux.json",
@@ -649,11 +651,11 @@
       "resource_field_replacement": "surface/tests/records/field-resources/QUALIFIED.json"
     },
     "recent_full_Source": {
-      "revision": "e0890caff",
-      "methods": 2050,
-      "seconds": 344.844,
-      "exit": 1,
-      "cause": "Two dotted-pattern diagnostic regressions; fixace789994 passes42affectednormal/-O. No clean full rerun claimed."
+      "revision": "3f82b0fd6",
+      "methods": 2057,
+      "seconds": 336.849,
+      "exit": 0,
+      "prior_failure": "e0890caff2050exit1 remains separately retained; parserfixace789994 passes42affectednormal/-O"
     }
   },
   "history": {

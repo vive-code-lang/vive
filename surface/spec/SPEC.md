@@ -1687,7 +1687,10 @@ Keep preserves the original error, including0; replace overwrites it only on a
 finalizer Err. The six-history vector fixture does not exercise finalizer errors
 and therefore does not establish new keep/replace-precedence or native-free claims.
 [Independent packet](../tests/records/field-scopes/CONTRACT.md). Source134methods
-pass normal/-O and four real Core admissions pass; native qualification is pending.
+pass normal/-O and four real Core admissions pass. The gate at`3f82b0fd6`
+passes12Reference/24pointer/24value observations, three static refusals and one
+duplicate-pop fault across both emitters;65expectedstatusesrunner/supervisor0.
+[Qualification](../tests/records/field-scopes/QUALIFIED.json).
 
 <a id="s-record-003"></a>
 **S-RECORD-003 - Irrefutable copyable record bindings.**
