@@ -2,7 +2,7 @@
   "schema_version": 2,
   "layer": "Surface",
   "owner": "Shahzad team",
-  "phase": "s6-optional-compact-native-layout",
+  "phase": "s2-native-compound-outcome-producers",
   "implementation_status": "scalar-0-development-subset",
   "implemented_surface_features": [
     "bounded nonnegative nominal domains and Bool",
@@ -246,8 +246,8 @@
     "new_evidence_scope": "Finite standalone and callable scalar reference/native conformance; no new theorem, agent-token or deployment-win claim"
   },
   "specifications": {
-    "edition": "0.1-draft.174",
-    "contract_revision": 185,
+    "edition": "0.1-draft.175",
+    "contract_revision": 186,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
@@ -3568,6 +3568,17 @@
       "qualification": "surface/tests/build/compact-layout/QUALIFIED.json",
       "runtime_revision": "8a31168be",
       "retention": "docs/research/results/compact-layout-linux.json"
+    },
+    "native_compound_producers": {
+      "issue": 425,
+      "freeze": "3980264dd",
+      "contract": "surface/tests/records/native-outcomes/CONTRACT.md",
+      "status": "Implemented;75focused tests pass normal/-O; native pending",
+      "baseline": "/tmp/vive-native-compound-dev-425/baseline-admission.json:check/api0,6producerexportsS_ENTRY2",
+      "old_controls": "/tmp/vive-native-compound-dev-425/before/report.json:4selectedAPI/8Core products0",
+      "scope": "Scalar/Bool-input pure public record-bearing outcome producers only; no shared/Core change expected",
+      "component_tests_per_mode": 75,
+      "first_component_attempt": "75methods eachnormal/-O exit1:4failedoldassertions/8relatederrors; intermediate2overlayerrors separate; final75pass0"
     }
   },
   "history": {

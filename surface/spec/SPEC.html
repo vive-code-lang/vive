@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html" aria-current="page">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li><a href="#reading-this-specification">Reading this specification</a></li><li><a href="#implemented-scalar-development-profile">Implemented scalar development profile</a></li><li><a href="#a-complete-source-example">A complete source example</a></li><li><a href="#source-text-and-grammar">Source text and grammar</a></li><li><a href="#values-domains-and-representation">Values, domains and representation</a></li><li><a href="#bindings-expressions-and-control-flow">Bindings, expressions and control flow</a></li><li><a href="#functions-outcomes-and-failure">Functions, outcomes and failure</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#access-dependencies-and-validity">Access, dependencies and validity</a></li><li><a href="#records-sums-and-generic-code">Records, sums and generic code</a></li><li><a href="#tasks-observations-and-results">Tasks, observations and results</a></li><li><a href="#cancellation-and-quiescence">Cancellation and quiescence</a></li><li><a href="#communication-and-synchronization">Communication and synchronization</a></li><li><a href="#libraries-and-resource-protocols">Libraries and resource protocols</a></li><li><a href="#modules-effects-and-interfaces">Modules, effects and interfaces</a></li><li><a href="#host-data-and-foreign-calls">Host data and foreign calls</a></li><li><a href="#traversal-and-parallel-work">Traversal and parallel work</a></li><li><a href="#elaboration-and-admission">Elaboration and admission</a></li><li><a href="#optimization-and-observable-behavior">Optimization and observable behavior</a></li><li><a href="#deployment-and-implementation-limits">Deployment and implementation limits</a></li><li><a href="#diagnostics-and-tooling">Diagnostics and tooling</a></li><li><a href="#compilation-budgets-and-agent-cost">Compilation budgets and agent cost</a></li><li><a href="#compatibility-and-editions">Compatibility and editions</a></li><li><a href="#resource-coverage-appendix">Resource coverage appendix</a></li><li><a href="#recovered-feature-coverage-appendix">Recovered-feature coverage appendix</a></li><li><a href="#conformance-and-open-boundaries">Conformance and open boundaries</a></li></ol>
 <div class="rail-bottom"><a href="SPEC.md" download>Markdown source</a><a href="../../core/spec/SPEC.html">Companion Core spec</a><a href="../../docs/spec/README.md">Maintenance and checks</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.174 / contract 185<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/48ee9ea173ce7321427f14081b182f074b37d02d">48ee9ea</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.175 / contract 186<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/48ee9ea173ce7321427f14081b182f074b37d02d">48ee9ea</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>The <a href="../tests/host-ordering/captured/README.md">captured-root ordering composition</a> additionally replays those
 same36 stable histories using explicit leading captures:180 Reference/360 safe
 native observations. Public API is unchanged; eager root selection differs from
@@ -465,7 +465,8 @@ only negative values. Copying or matching never reinterprets signed words as
 unsigned mathematical values. Existing arithmetic intermediate guards remain.</p>
 <p>Use the existing tag/payload word transport and generated native value headers.
 A private record-bearing outcome may flow through Source helpers and a scalar
-wrapper; it remains excluded from the native outcome boundary with S_ENTRY.
+wrapper. S-RECORD-007 separately admits pure scalar-input public producers; other
+record-bearing native boundaries retain S_ENTRY.
 Signed resource/provider/host/view profiles remain excluded. S-NUMERIC-013
 separately admits copyable outcome/count mixtures. S-BUILD-007 separately admits
 opt-in auto for existing outcome graphs. No standalone outcome JSON protocol, application C layout,
@@ -526,8 +527,8 @@ be zero. Ordinary Err0 is a Source outcome, not a native refusal or trap.</p>
 <p>All count endpoint, index, capture, continue and intermediate-failure rules remain.
 A later lap cannot repair an earlier failed arithmetic intermediate or constructor.
 Record/scalar-outcome native entries use their existing word layouts. Record-bearing
-outcomes remain Source-only at the native boundary; a scalar wrapper may project
-them. This adds no standalone compound JSON protocol, resource/provider/host/view
+outcome producers require S-RECORD-007; other native boundaries remain Source-only,
+and scalar wrappers may project them. This adds no standalone compound JSON protocol, resource/provider/host/view
 permission, Core operation, ABI, numeric default or cleanup authority.</p>
 <p><a href="../tests/numeric/signed/copyable-counts/CASES.json">Eight independent histories</a>
 and <a href="../tests/numeric/signed/copyable-counts/NEGATIVES.json">three static controls</a>
@@ -777,8 +778,9 @@ signatures and ordinary count syntax. Complete normal checking, inference,
 visibility and profile admission first. Resources, Core libraries/providers,
 foreign prototypes, host/view roots and private operation profiles remain excluded
 throughout the graph, including unused declarations. The planner grants no native
-entry authority: record-bearing outcomes still reject S_ENTRY. Existing signed
-record/outcome count exclusions likewise remain authoritative.</p>
+entry authority: record-bearing outcome producers require S-RECORD-007, and other
+record-bearing outcome boundaries retain S_ENTRY. Existing profile/custody/count
+restrictions remain authoritative.</p>
 <p>The occurrence algorithm, saturation threshold, budget-only fallback, source-map
 rules and metadata locations are unchanged. Count procedure calls in constructors'
 arguments normally, but do not count record/outcome constructors, casts or matches
@@ -1285,7 +1287,8 @@ have the same read-only semantics, for example <code>sh.copy(value).left</code>,
 mutable field authority is implied. Nonrecord projections still reject; previously
 invalid call/group projections may now reach S_TYPE instead of a syntax refusal.</p>
 <p>Pure callable plain-record signatures MAY use S-RECORD-006's explicit word-leaf
-entry carrier. Other record-bearing signatures remain Source-only and expose
+entry carrier. S-RECORD-007 separately admits scalar-input record-bearing outcome
+producers. Other record-bearing signatures remain Source-only and expose
 <code>surface_only: true</code>; selecting those as native entries rejects S_ENTRY.
 The existing scalar wrapper ABI remains unchanged. No Core-record prototype or
 C application-record representation is selected.
@@ -1315,8 +1318,9 @@ There is no logical record tag or native application-record C struct.</p>
 Bool accepts only0/1. Domain conversion/arithmetic and output guards retain their
 existing semantics. Parameter reassignment/copying preserves snapshots. Equal
 physical leaf layouts MUST NOT unify nominal types or expose private contracts.
-Record-bearing outcomes, providers/externals, resources, host/view/mutable roots
-and private operation units remain outside this native boundary. Source helpers
+Record-bearing outcomes require the separate S-RECORD-007 producer profile.
+Providers/externals, resources, host/view/mutable roots and private operation
+units remain outside this native boundary. Source helpers
 retain their separately admitted capabilities. Standalone <code>emit-core</code>, <code>run</code> and
 <code>build</code> MUST refuse record boundaries as S_UNSUPPORTED; this rule defines neither
 nested record JSON inputs nor a standalone record observation decoder.</p>
@@ -1347,6 +1351,35 @@ for the original17 histories; informed4 give8/16/16. Misuse/reuse/mutation remai
 separate. <a href="../../docs/research/results/native-record-linux.json">Raw retention</a>
 verifies299 members and exact restore. Core rendering/C/platform ABI stay trusted;
 no native theorem, optimal storage, performance or whole-agent gain follows.</p>
+<p><a id="s-record-007"></a>
+<strong>S-RECORD-007 - Native record-bearing outcome producers.</strong> A pure Source public
+function with only explicit scalar/Bool parameters MAY return a closed copyable
+record-bearing <code>Result</code> or named outcome through callable exports. Both Result
+success and error arms may contain records. Preserve public dependency closure,
+nominal identity, snapshot semantics and existing logical/flattened layout bounds.
+This profile excludes record or outcome parameters, providers/externals, resources,
+host/view/mutable roots and private operation units. It adds no authority to those
+profiles. Other record-bearing outcome boundaries remain Source-only/S_ENTRY.</p>
+<p>Use the existing fixed-width word transport: tag first (Result Ok0/Err1; named
+alternatives in declaration order), then active payloads in logical field order,
+recursively flattening records in declaration order. Width is one plus the maximum
+flattened arm width. Every inactive word MUST be zero; an inactive zero MUST NOT
+be checked against another arm's domain. Preserve all active leaf guards and
+ordinary Err0 separately from a Source trap or outer native false.</p>
+<p>Both emitters MUST use S-RECORD-006's single <code>native_words</code> plan with scalar input
+widths and the normalized outcome result width. <code>record_words</code> MUST close through
+records in every result arm, including an error arm. Eligible selected APIs lose
+<code>surface_only</code> and gain those bounded layout fields; refresh their fingerprints
+and cached declarations. Existing scalar-only outcome and plain-record APIs and
+emitted Core remain unchanged. There is no application C record/union layout.</p>
+<p>Core-generated value-root headers and existing pointer publication rules apply.
+Check outer status even for all-zero successful payloads. Standalone compound
+JSON/run/build remain excluded. The <a href="../tests/records/native-outcomes/CONTRACT.md">independent producer packet</a>
+freezes eight raw tag/leaf/padding histories plus static/fault actors at
+<code>3980264dd</code>; 75 focused Source methods pass normal/-O and native qualification
+is pending. Core word
+semantics/ABI/source lock are unchanged. No native theorem, new storage default,
+performance, deployment-size or whole-agent claim follows from this admission.</p>
 <p><a id="s-record-003"></a>
 <strong>S-RECORD-003 - Irrefutable copyable record bindings.</strong>
 <code>(left,ready) := expression;</code> opens an exact closed copyable record in declaration
@@ -1534,8 +1567,9 @@ under S-OUTCOME-009's complete public dependency closure. Every referenced recor
 and numeric domain MUST be public, including dependencies of unused exported
 alternatives. Visibility checks apply to linked graphs and direct checked units.
 Same-shaped records retain distinct canonical nominal identities across modules.</p>
-<p>Public helper signatures remain explicit and Source-only when a compound outcome
-occurs on either input or result; native entry selection rejects S_ENTRY. API and
+<p>Public helper signatures remain explicit. S-RECORD-007 admits bounded pure
+scalar-input producers; other compound native boundaries retain Source-only
+S_ENTRY, including record-bearing outcome inputs. API and
 context retain ordered logical payload names and transitive record/domain schemas.
 Selected scalar APIs omit body-only compound dependencies. Scalar and scalar
 Result native carriers are unchanged. Qualified record constructors and existing
@@ -1567,8 +1601,9 @@ Skipped error arms do not evaluate those guards.</p>
 <p>Existing bounded layout, exact private input inference and post-inference
 placement rules apply to both arms. Public fault records and their dependencies
 MUST close publicly, including unused helper contracts and direct checked units.
-Any record on either arm keeps the signature Source-only/native S_ENTRY on input
-or result. API Result descriptors close their record/domain tables; context keeps
+Record-bearing inputs retain Source-only/native S_ENTRY; pure scalar-input
+producers may use S-RECORD-007 on either result arm. API Result descriptors close
+their record/domain tables; context keeps
 its separate string signatures. Selected scalar APIs omit body-only fault schemas.
 Scalar-error Result transport and Err0 are unchanged. Core prototypes, nested
 outcomes, outcome-in-record and owning/loan/host/

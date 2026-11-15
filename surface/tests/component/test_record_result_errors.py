@@ -84,7 +84,10 @@ class RecordResultErrors(unittest.TestCase):
             narrow = checked.api('make_narrow')
             self.assertEqual(narrow['functions']['make_narrow'], {
                 'parameters': [['n', 'failures.Wide'], ['ok', 'Bool']],
-                'result': {'Result': ['failures.Count', 'failures.Fault']}, 'surface_only': True})
+                'result': {'Result': ['failures.Count', 'failures.Fault']},
+                'native_words': {'carrier': 'word-leaves-v1',
+                    'parameters': [['n', 0, 1], ['ok', 1, 1]], 'result_words': 4,
+                    'input_formals': ['v4', 'v5'], 'output_formals': ['v0', 'v1', 'v2', 'v3']}})
             self.assertEqual(narrow['records'], {'failures.Fault': self.cases['closed_records']['failures.Fault']})
             domains = {'failures.Wide': [0, 255], 'failures.Count': [0, 17],
                        'failures.At': [0, 3], 'failures.Code': [0, 0]}
@@ -100,10 +103,20 @@ class RecordResultErrors(unittest.TestCase):
             self.assertNotIn('hidden', checked.api()['functions'])
             self.assertIsInstance(json.dumps(checked.api()), str)
 
-    def test_error_record_input_and_output_signatures_refuse_native_entry(self):
+    def test_error_record_producers_admit_and_compound_input_stays_excluded(self):
         files = fixture(self.cases['accepted'][0], self.cases)
         with self.checked(files, entry='failures.vive') as checked:
             for name in self.cases['native_entry_refusals']['functions']:
+                if name in {'make_wide', 'make_narrow'}:
+                    # #425 permits scalar-input record-valued success/error producers only.
+                    function = checked.api(name)['functions'][name]
+                    self.assertNotIn('surface_only', function)
+                    self.assertEqual(function['native_words']['result_words'], 5 if name == 'make_wide' else 4)
+                    for emit in (lambda: Emitter(checked).program_export(name),
+                                 lambda: emit_shared(checked, name)):
+                        core, mapping = emit(); self.assertTrue(core); self.assertTrue(mapping)
+                    continue
+                self.assertEqual(name, 'inspect')
                 self.assertTrue(checked.api(name)['functions'][name]['surface_only'])
                 for strategy in ('inline', 'shared'):
                     with self.subTest(helper=name, strategy=strategy), self.assertRaises(Diagnostic) as caught:

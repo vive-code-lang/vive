@@ -1,5 +1,18 @@
 # Specification changes
 
+## Draft175, contract186 — pure native compound producers
+
+S-RECORD-007 admits bounded pure scalar/Bool-input producers with record-bearing
+Result/named outcomes over existing Core tag/word transport. Either Result arm
+may contain records; retain active leaf guards, inactive zero padding, snapshots,
+nominal/public closure and outer native status. Selected new producer APIs gain
+layout metadata and require fingerprint refresh. Scalar-only outcomes/plain-record
+APIs and emitted Core remain unchanged. Record-bearing inputs and mixed authority
+profiles stay excluded. Independent packet3980264dd precedes implementation;
+pre-freeze literal mismatch was corrected by Source review without target-derived
+oracle changes. Both specs review unchanged Core source/ABI/default/lock; no native
+theorem or performance/size/whole-agent claim. Native qualification is pending.
+
 ## Draft174, contract185 — opt-in compact ELF packaging
 
 S-BUILD-008 adds explicit `build-lib --link-layout compact` for single/group

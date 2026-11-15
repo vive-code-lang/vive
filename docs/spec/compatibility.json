@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.174",
+  "edition": "0.1-draft.175",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 185,
+  "contract_revision": 186,
   "core_reviewed_commit": "48ee9ea173ce7321427f14081b182f074b37d02d",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -6239,6 +6239,18 @@
       "runtime_revision": "8a31168be",
       "evidence": "surface/tests/build/compact-layout/QUALIFIED.json",
       "component_tests_per_mode": 20
+    },
+    "native_record_outcome_producers": {
+      "rule": "S-RECORD-007 / S-OUTCOME-009 / S-OUTCOME-012",
+      "issue": 425,
+      "freeze": "3980264dd",
+      "contract": "surface/tests/records/native-outcomes/CONTRACT.md",
+      "cases": "surface/tests/records/native-outcomes/CASES.json",
+      "status": "Implemented;75focused normal/-O pass; finite native qualification pending",
+      "scope": "Pure scalar/Bool-input public copyable record-bearing Result/named producers; tag/activeflattenedleaves/zeropadding over existing word ABI",
+      "companion_review": "Both references review existing word/value-header transport, snapshots and nominal closure. No Core source/ABI/default/authority or historical review-lock change.",
+      "migration": "Newly admitted producer APIs gain native_words/record_words and lose surface_only; refresh only those fingerprints/cached interfaces. Scalar-only outcome/plain-record API and emission unchanged.",
+      "limits": "Record-bearing input/record input, provider/resources/host/views/privateoperation, standalone compoundJSON, nested-outcome payloads excluded; no native theorem/performance/size/whole-agent guarantee."
     }
   }
 }

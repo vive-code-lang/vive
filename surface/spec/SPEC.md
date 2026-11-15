@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.174 / contract 185.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.175 / contract 186.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 The [captured-root ordering composition](../tests/host-ordering/captured/README.md) additionally replays those
@@ -538,7 +538,8 @@ unsigned mathematical values. Existing arithmetic intermediate guards remain.
 
 Use the existing tag/payload word transport and generated native value headers.
 A private record-bearing outcome may flow through Source helpers and a scalar
-wrapper; it remains excluded from the native outcome boundary with S_ENTRY.
+wrapper. S-RECORD-007 separately admits pure scalar-input public producers; other
+record-bearing native boundaries retain S_ENTRY.
 Signed resource/provider/host/view profiles remain excluded. S-NUMERIC-013
 separately admits copyable outcome/count mixtures. S-BUILD-007 separately admits
 opt-in auto for existing outcome graphs. No standalone outcome JSON protocol, application C layout,
@@ -606,8 +607,8 @@ be zero. Ordinary Err0 is a Source outcome, not a native refusal or trap.
 All count endpoint, index, capture, continue and intermediate-failure rules remain.
 A later lap cannot repair an earlier failed arithmetic intermediate or constructor.
 Record/scalar-outcome native entries use their existing word layouts. Record-bearing
-outcomes remain Source-only at the native boundary; a scalar wrapper may project
-them. This adds no standalone compound JSON protocol, resource/provider/host/view
+outcome producers require S-RECORD-007; other native boundaries remain Source-only,
+and scalar wrappers may project them. This adds no standalone compound JSON protocol, resource/provider/host/view
 permission, Core operation, ABI, numeric default or cleanup authority.
 
 [Eight independent histories](../tests/numeric/signed/copyable-counts/CASES.json)
@@ -890,8 +891,9 @@ signatures and ordinary count syntax. Complete normal checking, inference,
 visibility and profile admission first. Resources, Core libraries/providers,
 foreign prototypes, host/view roots and private operation profiles remain excluded
 throughout the graph, including unused declarations. The planner grants no native
-entry authority: record-bearing outcomes still reject S_ENTRY. Existing signed
-record/outcome count exclusions likewise remain authoritative.
+entry authority: record-bearing outcome producers require S-RECORD-007, and other
+record-bearing outcome boundaries retain S_ENTRY. Existing profile/custody/count
+restrictions remain authoritative.
 
 The occurrence algorithm, saturation threshold, budget-only fallback, source-map
 rules and metadata locations are unchanged. Count procedure calls in constructors'
@@ -1436,7 +1438,8 @@ mutable field authority is implied. Nonrecord projections still reject; previous
 invalid call/group projections may now reach S_TYPE instead of a syntax refusal.
 
 Pure callable plain-record signatures MAY use S-RECORD-006's explicit word-leaf
-entry carrier. Other record-bearing signatures remain Source-only and expose
+entry carrier. S-RECORD-007 separately admits scalar-input record-bearing outcome
+producers. Other record-bearing signatures remain Source-only and expose
 `surface_only: true`; selecting those as native entries rejects S_ENTRY.
 The existing scalar wrapper ABI remains unchanged. No Core-record prototype or
 C application-record representation is selected.
@@ -1470,8 +1473,9 @@ All record input leaves MUST be guarded before the body, including unused fields
 Bool accepts only0/1. Domain conversion/arithmetic and output guards retain their
 existing semantics. Parameter reassignment/copying preserves snapshots. Equal
 physical leaf layouts MUST NOT unify nominal types or expose private contracts.
-Record-bearing outcomes, providers/externals, resources, host/view/mutable roots
-and private operation units remain outside this native boundary. Source helpers
+Record-bearing outcomes require the separate S-RECORD-007 producer profile.
+Providers/externals, resources, host/view/mutable roots and private operation
+units remain outside this native boundary. Source helpers
 retain their separately admitted capabilities. Standalone `emit-core`, `run` and
 `build` MUST refuse record boundaries as S_UNSUPPORTED; this rule defines neither
 nested record JSON inputs nor a standalone record observation decoder.
@@ -1505,6 +1509,39 @@ for the original17 histories; informed4 give8/16/16. Misuse/reuse/mutation remai
 separate. [Raw retention](../../docs/research/results/native-record-linux.json)
 verifies299 members and exact restore. Core rendering/C/platform ABI stay trusted;
 no native theorem, optimal storage, performance or whole-agent gain follows.
+
+<a id="s-record-007"></a>
+**S-RECORD-007 - Native record-bearing outcome producers.** A pure Source public
+function with only explicit scalar/Bool parameters MAY return a closed copyable
+record-bearing `Result` or named outcome through callable exports. Both Result
+success and error arms may contain records. Preserve public dependency closure,
+nominal identity, snapshot semantics and existing logical/flattened layout bounds.
+This profile excludes record or outcome parameters, providers/externals, resources,
+host/view/mutable roots and private operation units. It adds no authority to those
+profiles. Other record-bearing outcome boundaries remain Source-only/S_ENTRY.
+
+Use the existing fixed-width word transport: tag first (Result Ok0/Err1; named
+alternatives in declaration order), then active payloads in logical field order,
+recursively flattening records in declaration order. Width is one plus the maximum
+flattened arm width. Every inactive word MUST be zero; an inactive zero MUST NOT
+be checked against another arm's domain. Preserve all active leaf guards and
+ordinary Err0 separately from a Source trap or outer native false.
+
+Both emitters MUST use S-RECORD-006's single `native_words` plan with scalar input
+widths and the normalized outcome result width. `record_words` MUST close through
+records in every result arm, including an error arm. Eligible selected APIs lose
+`surface_only` and gain those bounded layout fields; refresh their fingerprints
+and cached declarations. Existing scalar-only outcome and plain-record APIs and
+emitted Core remain unchanged. There is no application C record/union layout.
+
+Core-generated value-root headers and existing pointer publication rules apply.
+Check outer status even for all-zero successful payloads. Standalone compound
+JSON/run/build remain excluded. The [independent producer packet](../tests/records/native-outcomes/CONTRACT.md)
+freezes eight raw tag/leaf/padding histories plus static/fault actors at
+`3980264dd`; 75 focused Source methods pass normal/-O and native qualification
+is pending. Core word
+semantics/ABI/source lock are unchanged. No native theorem, new storage default,
+performance, deployment-size or whole-agent claim follows from this admission.
 
 <a id="s-record-003"></a>
 **S-RECORD-003 - Irrefutable copyable record bindings.**
@@ -1721,8 +1758,9 @@ and numeric domain MUST be public, including dependencies of unused exported
 alternatives. Visibility checks apply to linked graphs and direct checked units.
 Same-shaped records retain distinct canonical nominal identities across modules.
 
-Public helper signatures remain explicit and Source-only when a compound outcome
-occurs on either input or result; native entry selection rejects S_ENTRY. API and
+Public helper signatures remain explicit. S-RECORD-007 admits bounded pure
+scalar-input producers; other compound native boundaries retain Source-only
+S_ENTRY, including record-bearing outcome inputs. API and
 context retain ordered logical payload names and transitive record/domain schemas.
 Selected scalar APIs omit body-only compound dependencies. Scalar and scalar
 Result native carriers are unchanged. Qualified record constructors and existing
@@ -1758,8 +1796,9 @@ Skipped error arms do not evaluate those guards.
 Existing bounded layout, exact private input inference and post-inference
 placement rules apply to both arms. Public fault records and their dependencies
 MUST close publicly, including unused helper contracts and direct checked units.
-Any record on either arm keeps the signature Source-only/native S_ENTRY on input
-or result. API Result descriptors close their record/domain tables; context keeps
+Record-bearing inputs retain Source-only/native S_ENTRY; pure scalar-input
+producers may use S-RECORD-007 on either result arm. API Result descriptors close
+their record/domain tables; context keeps
 its separate string signatures. Selected scalar APIs omit body-only fault schemas.
 Scalar-error Result transport and Err0 are unchanged. Core prototypes, nested
 outcomes, outcome-in-record and owning/loan/host/

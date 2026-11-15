@@ -32,14 +32,17 @@ class CopyableCounts(unittest.TestCase):
         self.assertEqual(api['functions']['records']['native_words']['parameters'],
                          packet['entry_layouts']['records']['parameters'])
 
-    def test_three_static_controls_keep_normal_admission_priority(self):
+    def test_static_controls_and_record_producer_adoption(self):
         checked = load(HERE / 'source.vive')
         for row in json.loads((HERE / 'NEGATIVES.json').read_text())['cases']:
             if 'source_path' in row:
+                self.assertEqual(row['id'], 'record-bearing-outcome-native-still-excluded')
+                self.assertEqual(row['expected_code'], 'S_ENTRY')  # #425 producer-only adoption.
                 for shared in (False, True):
-                    with self.subTest(case=row['id'], shared=shared), self.assertRaises(Diagnostic) as caught:
-                        emit_shared(checked, row['entry']) if shared else Emitter(checked).program_export(row['entry'])
-                    self.assertEqual(caught.exception.code, row['expected_code'])
+                    core, mapping = (emit_shared(checked, row['entry']) if shared else
+                                     Emitter(checked).program_export(row['entry']))
+                    self.assertTrue(core); self.assertTrue(mapping)
+                self.assertEqual(checked.api(row['entry'])['functions'][row['entry']]['native_words']['result_words'], 4)
             else:
                 with tempfile.TemporaryDirectory() as temporary:
                     path = Path(temporary) / 'source.vive'; path.write_text(row['source'])
