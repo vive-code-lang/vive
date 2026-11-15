@@ -1,6 +1,7 @@
 """Run the checked resource channel with real Clang/pthread execution and a forced launch refusal."""
 import argparse
 import json
+import signal
 from pathlib import Path
 import subprocess
 
@@ -15,6 +16,8 @@ def main():
     parser.add_argument('--bin', type=Path, default=CORE / '.lake/build/bin')
     parser.add_argument('--stock', type=Path, help='existing Core compiler and source without parallel declarations')
     parser.add_argument('--clang', default='/usr/bin/clang-18')
+    parser.add_argument('--kernel-refusal', action='store_true',
+                        help='run a Linux subprocess whose real pthread_create must return EAGAIN')
     args = parser.parse_args()
     args.work.mkdir(parents=True, exist_ok=True)
     source = args.stock.resolve() if args.stock else CORE
@@ -41,11 +44,12 @@ def main():
     roots = [('ownership', 'probe'), ('ownership', 'receiver_gone')]
     if not args.stock:
         roots += [('join', 'exchange'), ('join', 'burst'), ('outcomes', 'outcomes'), ('nested', 'nested'), ('session', 'protocol')]
+        roots += [('scalar-spawn', 'spawn_empty'), ('scalar-spawn', 'spawn_twice')]
     units = []
     for name, root in roots:
         unit = args.work / (root + '.c')
         command = [args.bin / 'nativeC', 'export', cases / (name + '.vive'), root, 'vive_' + root]
-        if name not in ('outcomes', 'nested'):
+        if name not in ('outcomes', 'nested', 'scalar-spawn'):
             run(root + '-ungranted', command, 1, 'requires host trust')
             command += ['--trust-foreign-module', library]
         unit.write_text(run(root + '-export', command))
@@ -71,6 +75,13 @@ def main():
         (args.work / (name + '.out')).write_text(observed)
         print(name, observed.strip(), flush=True)
         if not args.stock:
+            run(name + '-join-failure', [exe, 'join-failure'], expected=-signal.SIGABRT,
+                contains='injected pthread_join EINVAL')
+            # LeakSanitizer needs a helper process after the test exits.
+            if args.kernel_refusal and name == 'optimized':
+                result = run(name + '-kernel-refusal', [exe, 'kernel-refusal'])
+                (args.work / (name + '-kernel-refusal.out')).write_text(result)
+                print(name, result.strip(), flush=True)
             instances = args.work / (name + '-instances')
             run(name + '-instances-link', [args.clang, '-std=c11', *options, '-pthread', '-I', CORE / 'runtime',
                  args.work / 'burst.c', CORE / 'runtime/owned_channel.c', HERE / 'instances.c',

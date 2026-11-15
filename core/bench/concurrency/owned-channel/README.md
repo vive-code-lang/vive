@@ -22,6 +22,26 @@ Lean proves that the actual reference-machine writebacks for disjoint worker slo
 
 Two locally valid sessions can still deadlock when one worker sends on its outgoing queue before servicing its incoming queue. The finite network model can check the order of those operations once for every payload of the declared types. [Finite network effects](../network-effects/README.md)
 
+## Checking scalar spawn and await
+
+One explicit Core `parallel` admits a foreground continuation and one child. Either
+both start or neither starts. A successful native dispatch runs the right arm on a
+pthread and the left arm on the caller. The four worker outcomes become observable
+after the join. To lower two fallible spawns, put the next dispatch in the first
+foreground continuation. If the second dispatch fails, the first child still runs
+and its result reaches the outer join. A frontend must discharge that child before
+leaving its scope. The fixture also covers a group with no inputs or outputs in
+either worker. [Scalar groups](scalar-spawn.vive)
+
+The regular native study checks the number of successful starts and joins and
+injects a failing `pthread_join` in a separate process. The generated caller aborts
+on that host failure. A worker's ordinary refusal selects a joined continuation. On Linux, add `--kernel-refusal` to the native command below to make
+the kernel refuse a real launch with `EAGAIN`. Only a short-lived probe lowers its
+own soft thread limit, switching to `nobody` if invoked as root. The serial
+reference checks the same published scalar values with independent admission
+decisions at the two dispatches. The fixture exercises scoped joins. General task
+handles and cancellation belong to separate interfaces. [Native harness](host.c) · [Reference](Reference.lean)
+
 ## Measurements
 
 The session source is `6a02edfb` over protected compiler `73bde444`. Both descend from `ecc84913`. The default Lean build completed 511 targets. Its audit covered 7,079 public theorems, and the six focused frame/queue theorems were checked separately. Optimized Clang and fatal ASan/UBSan each passed 114 checked calls, plus two independently occupied channels with four original FIFO backing addresses. The suite includes all four worker exit combinations, unstarted dispatch, nested launch refusal, allocation refusal, and a full-queue session retry. Six positive controls and thirteen rejected programs cover the type boundary. Thirty-six reference cases cover ordinary custody, allocation refusal, and independently selected nested dispatch refusal. Three Core exports retained literal C, and two joined roots linked and executed in one embedded C unit.
