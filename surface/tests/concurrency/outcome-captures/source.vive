@@ -1,0 +1,96 @@
+module outcome_capture_candidate;
+pub domain Work = 0..63;
+pub domain Value = 0..511;
+pub domain Mode = 0..2;
+domain Small = 0..2;
+domain Code = 0..1;
+pub domain Launch = 0..0;
+record Point { value:Work; ready:Bool; }
+record Frame { point:Point; mark:Work; }
+sum Packet { Empty, Pair(Work,Bool), Data(Frame) }
+
+left(packet:Packet,reply:Result[Work,Code],control:Work)->Value {
+    saved_packet := packet;
+    saved_reply := reply;
+    packet = Empty();
+    reply = Err(1);
+    checked:Value := Value(Small(control));
+    first:Value := 0;
+    match saved_packet {
+        Empty => { first = 0; }
+        Pair(value,ready) => {
+            first = Value(value)*2;
+            if ready { first = first+1; }
+        }
+        Data(row) => {
+            first = Value(row.point.value)*4+Value(row.mark);
+            if row.point.ready { first = first+2; }
+        }
+    }
+    match saved_reply {
+        Ok(value) => { return first+Value(value)+checked; }
+        Err(code) => { return first+20+Value(code)+checked; }
+    }
+}
+right(packet:Packet,reply:Result[Work,Code],control:Work)->Value {
+    saved_packet := packet;
+    saved_reply := reply;
+    packet = Empty();
+    reply = Err(1);
+    checked:Value := Value(Small(control));
+    first:Value := 0;
+    match saved_packet {
+        Empty => { first = 0; }
+        Pair(value,ready) => {
+            first = Value(value);
+            if ready { first = first+2; }
+        }
+        Data(row) => {
+            first = Value(row.point.value)+Value(row.mark)*2;
+            if row.point.ready { first = first+1; }
+        }
+    }
+    match saved_reply {
+        Ok(value) => { return first+Value(value)*2+checked; }
+        Err(code) => { return first+30+Value(code)+checked; }
+    }
+}
+
+pub run(n:Work,m:Work,mode:Mode,refuse:Bool,flag:Bool,guard:Work)->Result[Value,Launch] !{spawn} {
+    packet:Packet := Empty();
+    if mode == 1 { packet = Pair(n,flag); }
+    if mode == 2 { packet = Data(Frame(Point(n,flag),3)); }
+    reply:Result[Work,Code] := Ok(m);
+    if refuse { reply = Err(0); }
+    scope jobs {
+        child := (spawn jobs { return right(packet,reply,m); })?;
+        foreground := left(packet,reply,n);
+        background := await child;
+        checked:Value := Value(Small(guard));
+        match packet {
+            Empty => { if mode != 0 { return Err(0); } }
+            Pair(value,ready) => {
+                if mode != 1 { return Err(0); }
+                if value != n { return Err(0); }
+                if ready != flag { return Err(0); }
+            }
+            Data(row) => {
+                if mode != 2 { return Err(0); }
+                if row.point.value != n { return Err(0); }
+                if row.point.ready != flag { return Err(0); }
+                if row.mark != 3 { return Err(0); }
+            }
+        }
+        match reply {
+            Ok(value) => {
+                if refuse { return Err(0); }
+                if value != m { return Err(0); }
+            }
+            Err(code) => {
+                if !refuse { return Err(0); }
+                if code != 0 { return Err(0); }
+            }
+        }
+        return Ok(foreground*2+background+checked);
+    }
+}
