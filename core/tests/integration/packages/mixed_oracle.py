@@ -174,6 +174,34 @@ end
     print('Record leaves, visible writes on refusal, and returned-loan origins passed.')
 
 
+def shared_nominal(tmp):
+    library, caller = tmp/'nominals', tmp/'nominal-client'
+    library.mkdir()
+    caller.mkdir()
+    (library/'types.vive').write_text('module ids; pub domain Id=0..5;')
+    (library/'api.vive').write_text(
+        'module identity; import ids as local; pub identity(x:local.Id)->local.Id;')
+    (library/'body.vive').write_text('implements identity in x out?\n  set out x\n  return ok\nend')
+    (library/'vive.toml').write_text('[package]\nname="identity"\nversion="1"\n'
+        +module('ids',interface='types.vive')+module('identity',interface='api.vive',core=['body.vive']))
+    (caller/'client.vive').write_text('module client; import ids as source; import identity as api; '
+        'pub use(x:source.Id)->source.Id { return api.identity(x); }')
+    base='[package]\nname="client"\nversion="1"\n'+module('client',surface=['client.vive'])
+    base+='[exports]\n"client.use"="vive_identity"\n[dependencies]\nidentity='
+    cache=tmp/'nominal-cache'
+    archive=tmp/'identity.vpkg'
+    command('pack',library,cache,'-o',archive)
+    for label,dep in [('source','{path="../nominals"}'),('object','{artifact="../identity.vpkg"}')]:
+        (caller/'vive.toml').write_text(base+dep+'\n')
+        out=caller/(label+'.so')
+        command('build',caller,cache,'-o',out)
+        use=ctypes.CDLL(str(out)).vive_identity
+        use.argtypes=[WORD,ctypes.POINTER(WORD)]; use.restype=ctypes.c_bool
+        answer=WORD(99)
+        assert use(4,ctypes.byref(answer)) and answer.value==4
+    print('Aliased nominal types agree across a source and an object-only package.')
+
+
 def history(tmp):
     fixture=ROOT/'surface/tests/algorithms/one-head-history'
     vector=tmp/'vector';vector.mkdir()
@@ -204,5 +232,5 @@ def history(tmp):
 
 if __name__=='__main__':
     with tempfile.TemporaryDirectory(prefix='vive-mixed-oracle-') as directory:
-        for run in (independent,effects,places,history):
+        for run in (independent,effects,places,shared_nominal,history):
             run(Path(directory))

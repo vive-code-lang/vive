@@ -7,6 +7,7 @@ from .checking import Checked
 from .model import HostType, RecordType, ResultType, SumType, Token, fail
 from .package_contracts import type_from
 from .parser import Parser
+from .pattern_bindings import nodes
 from .profiles import DEFAULT_SOURCE_PROFILE
 from .readonly_views import SpanWindow
 from .scalar_task_values import TaskWorkers
@@ -34,30 +35,46 @@ class Declarations:
         self.imports = p.imports
         self.package_calls = {}
         tok = lambda text: Token(text, 1, 1, path)
-        for fn in self.functions.values():
-            fn.params = [(n, replace(t,text=str(fn.annotations[n.text])) if t is not None else None)
-                         for n,t in fn.params]
+        seen = set()
+
+        def identify(module, spelling):
+            if isinstance(spelling, ResultType):
+                return ResultType(identify(module, spelling.ok), identify(module, spelling.err))
+            if not isinstance(spelling, str) or spelling in ('Bool', 'Bytes', 'Words'):
+                return spelling
+            owner, name = module.resolve_type(spelling)
+            # An import alias belongs to its source file. The type belongs to
+            # its declaration even when it arrives through another signature.
+            key = name if owner is contract else f'{owner.package}/{owner.name}.{name}'
+            if key in seen:
+                return key
+            seen.add(key)
+            self.declaration_tokens.setdefault(key, tok(key))
+            if name in owner.public_types:
+                self.public.add(key)
+            kind, data = owner.types[name]
+            if kind == 'domain':
+                self.domains[key] = tuple(data)
+            elif kind == 'record':
+                self.records[key] = RecordType(key, tuple(
+                    (field, identify(owner, type_from(t))) for field, t in data))
+            elif kind == 'sum':
+                self.sums[key] = SumType(key, tuple(
+                    (tag, tuple(identify(owner, type_from(t)) for t in fields)) for tag, fields in data))
+                self.sum_tokens[key] = tok(key)
+            else:
+                self.resources[key] = tok(data) if data else None
+            return key
+
+        def signature(fn, owner):
+            fn.result = identify(owner, fn.result)
+            fn.annotations = {n: identify(owner, t) for n, t in fn.annotations.items()}
+            fn.params = [(n, replace(t, text=str(fn.annotations[n.text])) if t is not None else None)
+                         for n, t in fn.params]
 
         def include(m, prefix):
-            def local(t):
-                if isinstance(t, ResultType):
-                    return ResultType(local(t.ok),local(t.err))
-                return prefix+t if isinstance(t,str) and t in m.types else t
-            for n,(kind, data) in m.types.items():
-                key = prefix+n
-                self.declaration_tokens.setdefault(key,tok(key))
-                if n in m.public_types:
-                    self.public.add(key)
-                if kind == 'domain':
-                    self.domains[key] = tuple(data)
-                elif kind == 'sum':
-                    self.sums[key] = SumType(key,tuple((tag,tuple(local(type_from(t)) for t in fields))
-                                                       for tag,fields in data))
-                    self.sum_tokens[key] = tok(key)
-                elif kind == 'record':
-                    self.records[key] = RecordType(key,tuple((field,local(type_from(t))) for field,t in data))
-                else:
-                    self.resources[key] = tok(prefix+data) if data else None
+            for name in m.types if m is contract else m.public_types:
+                identify(m, name)
             for n, f in m.functions.items():
                 if prefix and not f.public:
                     continue
@@ -66,11 +83,19 @@ class Declarations:
                 if key in self.functions:
                     continue
                 fn = f.function(tok(key))
-                fn.result = local(fn.result)
-                fn.annotations = {n:local(t) for n,t in fn.annotations.items()}
-                fn.params = [(name,replace(t,text=str(fn.annotations[name.text]))) for name,t in fn.params]
+                signature(fn, m)
                 self.functions[key] = fn
                 self.declaration_tokens[key] = fn.token
+        for fn in self.functions.values():
+            signature(fn, contract)
+            for node in nodes(fn.body):
+                if node.kind == 'bind' and node.value is not None:
+                    node.value = identify(contract, node.value)
+                elif node.kind == 'call' and '.' in node.value:
+                    alias, name = node.value.rsplit('.', 1)
+                    owner = scope.get(contract.imports.get(alias))
+                    if owner is not None and name in owner.types:
+                        node.value = identify(contract, node.value)
         include(contract,'')
         for module,alias in p.imports:
             if module.text not in scope:
