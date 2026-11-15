@@ -15,8 +15,11 @@ worker/tailtrap joined1; validsetupEAGAIN attempts1, armedsetuptrap attempts0.
 No prelude propagation/early return or wider capability grant. PairedD209/C220,
 reviewedCore87c/817paths unchanged. Raw /tmp/vive-task-prelude-match-qualified-20261115.
 
-Next stable full regression (latest2837at6c9 predates outcome/package/Words/match),
-then independent pure setup completion policies and remaining resource/task work.
+Full regression at f4bed83fe passes 2,856 tests in 541.850 seconds; actual test
+and supervisor exits 0, stable HEAD (supervisor wall545.752s). Raw receipts:
+/tmp/vive-words-match-full-20261115. Full hold released. Next implement pure
+setup completion from independent scratch packet/receiver; propagation and early
+return remain excluded in published Source until the next feature commit.
 Last published8ee5feda9 includes peer35c. Preserve Conventional small commits.
 AllownedELFs retired; active shared Corecache~2GiB retained, noownedRustoutputs.
 Atlas8791D207;8787otherproject. No nativeproof/performance/wholeagent2x claim.

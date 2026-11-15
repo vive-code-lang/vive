@@ -47,12 +47,11 @@ methods pass normal and optimized Python after the feature.
 
 ## Full regression and retained evidence
 
-Latest full at6c9b2681f passes 2,837 tests in 502.748 seconds, actual test exit 0,
-detached completion record 0 and stable HEAD. It includes readonly Bytes and direct
-record inputs plus prior worker/effect/output slices, and precedes the outcome
-input feature. That feature separately passes 95 focused methods normal/-O and
-16 Reference / 36 native observations, all 52 commands and runner/supervisor exits
-0. Private input words/padding remain UNOBSERVED. No fresh full after it yet.
+Latest full at `f4bed83fe` passes 2,856 tests in 541.850 seconds, actual test and
+supervisor exits 0, with stable HEAD. It includes outcome inputs, mixed package
+intake, Words task roots and pure setup matching. The supervisor wall time is
+545.752 seconds. The earlier 2,837 checkpoint remains separately retained. This
+full run precedes the next setup-completion feature.
 Earlier passing and failed runs remain at their original revisions. The imported
 public-effect correction keeps Source exports independent of native/link visibility;
 see [its separate qualification](tests/effects/imported-bounds/QUALIFIED.json).

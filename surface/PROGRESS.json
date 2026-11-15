@@ -617,14 +617,15 @@
       "docs/spec/"
     ],
     "latest_full_pass": {
-      "revision": "6c9b2681f2cacf91d256dea5cdf6a62c6e8f7965",
-      "methods": 2837,
-      "seconds": 502.748,
+      "revision": "f4bed83fe120a40420c05e3f9d806da31a99efc7",
+      "methods": 2856,
+      "seconds": 541.85,
+      "supervisor_seconds": 545.752,
       "actual_test_exit": 0,
-      "detached_completion_record": 0,
+      "actual_supervisor_exit": 0,
       "HEAD_unchanged": true,
-      "scope": "Includes readonly Bytes/direct record task inputs; precedes outcome task inputs.",
-      "raw": "/tmp/vive-task-inputs-full-20261115"
+      "scope": "Includes outcome inputs, mixed package intake, Words task roots and pure setup matching; precedes setup completion policies.",
+      "raw": "/tmp/vive-words-match-full-20261115"
     },
     "current_gates": {
       "scalar_child": "surface/tests/concurrency/scalar-pair/QUALIFIED.json",
@@ -659,8 +660,8 @@
       "full_run": "Latest full2820 at20998 includes correction; earlier2796 predates it."
     },
     "next": {
-      "task": "Run stable full regression, then pure setup completion policies and remaining resource/task interfaces.",
-      "status": "Matching gate complete; propagation/early return remain excluded pending independent cases.",
+      "task": "Implement ordinary pure setup completion policies, then remaining resource/task interfaces.",
+      "status": "Stable full2856 passes atf4bed83fe; independent setup-completion packet and receiver ready in scratch.",
       "constraints": "No span duplication/local-mobility waiver, prelude propagation/early return or wider owner/provider/host grant.",
       "Linux_intake": "Final Core87c integratedef17,build0/46.379s,95Source normal/-O0,mixed-check0,mixed-oracle0,3-case normalpackage runner0."
     },
