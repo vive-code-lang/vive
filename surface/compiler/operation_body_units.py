@@ -1,7 +1,6 @@
 """Bounded standalone private operation bodies; Core admission remains required."""
 from .model import Token, fail
 from .checking import Checked
-from .operation_bodies import elaborate
 
 
 def has_bodies(module):
@@ -29,6 +28,7 @@ class OperationBodies(Checked):
             body = elaborate_tree(from_branches(module.name, fn.token, declaration.target,
                                                literals, declaration.branches), library)
         else:
+            from .operation_bodies import elaborate
             body = elaborate(module.name, fn.token, declaration.target,
                              literals, declaration.branches, library)
         self._initialize_module(module.text, library, module.name, {}, module.functions, {}, {})

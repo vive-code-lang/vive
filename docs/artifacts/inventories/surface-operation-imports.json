@@ -1,0 +1,185 @@
+{
+  "format": "vive-evidence-cache-inventory/1",
+  "files": [
+    {
+      "path": "LICENSE",
+      "bytes": 12433,
+      "mode": "0644",
+      "sha256": "646598d318eadfb0e876f84230d1a653dc4ca4a16ea9656980ac4e9ed87cc355"
+    },
+    {
+      "path": "NOTICE",
+      "bytes": 859,
+      "mode": "0644",
+      "sha256": "843efcbeb2911b9b12bed8128f498160a6fcac7aaa9ca8020fc91634ace33bbb"
+    },
+    {
+      "path": "clock.py",
+      "bytes": 2606,
+      "mode": "0644",
+      "sha256": "90601a20a0a0cccbe23f37e78a86aaa8763421565aa32e01b920342e1778ab0e"
+    },
+    {
+      "path": "m5/clock.exit",
+      "bytes": 2,
+      "mode": "0644",
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": "m5/clock.stderr",
+      "bytes": 0,
+      "mode": "0644",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "m5/clock.stdout",
+      "bytes": 1000,
+      "mode": "0644",
+      "sha256": "d2f8909976b204456f3984bb756d0a6b8dffeb1cd59c5053a7be7fca79f13526"
+    },
+    {
+      "path": "m5/commands.jsonl",
+      "bytes": 192203,
+      "mode": "0644",
+      "sha256": "248369a3936ce32d14312eab0f17ed5dac46c0fcec73ceee32b38bf929322e59"
+    },
+    {
+      "path": "m5/host.json",
+      "bytes": 444,
+      "mode": "0644",
+      "sha256": "440a916458ed4593c0614b46b1abf3ea4c1e191ed5b6064a38f230eba3401206"
+    },
+    {
+      "path": "saved.py",
+      "bytes": 2659,
+      "mode": "0644",
+      "sha256": "8403742ed5c45b37c62ccef409b3fce0078ff5521e53b99e9f7877c889f1eb09"
+    },
+    {
+      "path": "source.json",
+      "bytes": 516,
+      "mode": "0644",
+      "sha256": "389cf3f17215ff93dbf6d0fdc0a92b9333a5942c0842315e358ec375af4370b6"
+    },
+    {
+      "path": "xeon/clock.exit",
+      "bytes": 2,
+      "mode": "0644",
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": "xeon/clock.stderr",
+      "bytes": 0,
+      "mode": "0644",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "xeon/clock.stdout",
+      "bytes": 1021,
+      "mode": "0644",
+      "sha256": "e8e9e214dfb777316774bf92934bab821d143677328ce4f8d2c1288783da4f7a"
+    },
+    {
+      "path": "xeon/commands.jsonl",
+      "bytes": 192295,
+      "mode": "0644",
+      "sha256": "811144f8d3dcd51a71b532ae0b42350773044ee0dff53dc33c587d003a64f2a1"
+    },
+    {
+      "path": "xeon/focus-normal.exit",
+      "bytes": 2,
+      "mode": "0644",
+      "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+    },
+    {
+      "path": "xeon/focus-normal.stderr",
+      "bytes": 1330,
+      "mode": "0644",
+      "sha256": "fb42d719ebfdcdb8095c33a1cee901a068776b85f11067bb3f93c274d969f11d"
+    },
+    {
+      "path": "xeon/focus-normal.stdout",
+      "bytes": 0,
+      "mode": "0644",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "xeon/host.json",
+      "bytes": 393,
+      "mode": "0644",
+      "sha256": "3c5ddd05fc61f66612ec3c2f9e61fbdc2fa5590759faf62f80a4826f923f7a46"
+    },
+    {
+      "path": "xeon/profile-baseline.exit",
+      "bytes": 2,
+      "mode": "0644",
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": "xeon/profile-baseline.stderr",
+      "bytes": 8525,
+      "mode": "0644",
+      "sha256": "36d3418b99e25a1fb53dfdcebef5a04c99b5d15ba7c7423f39f8cf00629aeac4"
+    },
+    {
+      "path": "xeon/profile-baseline.stdout",
+      "bytes": 904,
+      "mode": "0644",
+      "sha256": "3fbeb40d7f02d075db7c2fcded7142ab2c296c740da79398c6451d2c803691c8"
+    },
+    {
+      "path": "xeon/profile-candidate.exit",
+      "bytes": 2,
+      "mode": "0644",
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": "xeon/profile-candidate.stderr",
+      "bytes": 8062,
+      "mode": "0644",
+      "sha256": "853e1f87c927c0841e4d4dabcec24f73071c10ccc9133f0d2b3c62ab9d6766c3"
+    },
+    {
+      "path": "xeon/profile-candidate.stdout",
+      "bytes": 904,
+      "mode": "0644",
+      "sha256": "3fbeb40d7f02d075db7c2fcded7142ab2c296c740da79398c6451d2c803691c8"
+    },
+    {
+      "path": "xeon/with-input-normal.exit",
+      "bytes": 2,
+      "mode": "0644",
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": "xeon/with-input-normal.stderr",
+      "bytes": 153,
+      "mode": "0644",
+      "sha256": "fb023549cf6bc4b4970e14455438142d4ebf0fa7647ade6c854cbf1c8e337b11"
+    },
+    {
+      "path": "xeon/with-input-normal.stdout",
+      "bytes": 0,
+      "mode": "0644",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "xeon/with-input-optimized.exit",
+      "bytes": 2,
+      "mode": "0644",
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": "xeon/with-input-optimized.stderr",
+      "bytes": 153,
+      "mode": "0644",
+      "sha256": "52bb77d14233c9d84dba8d5d78199672f0d6e48fea54f9cffa0458a74c200646"
+    },
+    {
+      "path": "xeon/with-input-optimized.stdout",
+      "bytes": 0,
+      "mode": "0644",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  ]
+}

@@ -52,3 +52,29 @@ python3 scripts/artifacts.py restore surface-cli-startup --from release
 packet=.research-cache/evidence/pattern-in-scope/surface-cli-startup-20261113
 python3 -O "$packet/saved.py" "$packet"
 ```
+
+## Loading operation elaborators only when selected
+
+The Surface CLI loads three optional operation elaborators only after a source module selects them. A scalar diamond API imported 36 Surface modules, down from 42. The same API, emitted Core and refusal diagnostics matched byte for byte in 120 complete commands per host.
+
+Median fresh-process wall time in milliseconds, twelve interleaved pairs per command:
+
+| Public command | M5 parent | M5 candidate | Xeon parent | Xeon candidate |
+| --- | ---: | ---: | ---: | ---: |
+| Five-module diamond API | 70.66 | 66.37 | 122.23 | 118.05 |
+| Storage uvarint reader, Core export | 71.02 | 65.11 | 123.77 | 119.14 |
+| Plain multi-entry module API | 67.60 | 63.71 | 112.56 | 103.61 |
+| Byte indexing, Core export | 69.77 | 63.96 | 113.61 | 110.48 |
+| Missing module, expected refusal | 56.11 | 54.95 | 91.58 | 90.44 |
+
+On the four successful commands, the M5 used 3.78–5.01 ms less median process CPU and the Xeon used 3.10–8.95 ms less. The missing import reached the checker before operation selection, and its paired timings varied in direction. The experiment measured fresh compiler commands on shared hosts. It provides no generated-program runtime measurement.
+
+A fresh download matched the submitted archive. All 30 inventory members restored, and the saved reader reproduced all 240 command receipts with exit 0.
+
+The parent was `4274c3527` and the candidate was `f8b6cb60e`. Python 3.12.13 ran on M5 Max and Python 3.12.3 on Xeon Platinum 8573C. All 54 operation component tests passed on Linux in ordinary and optimized Python. Their initial run was missing the retained lexical-plan fixture and exited 1; that run remains available. Each pair's exact command status, CPU and wall clocks, both output streams, the profiler and the result reader are in the [private release](https://github.com/vive-code-lang/vive/releases/download/evidence-2026-11-05/surface-operation-imports-20261115.tar.gz).
+
+```sh
+python3 scripts/artifacts.py --from release restore surface-operation-imports
+packet=.research-cache/evidence/pattern-in-scope/surface-operation-imports-20261115
+python3 -O "$packet/saved.py" "$packet"
+```

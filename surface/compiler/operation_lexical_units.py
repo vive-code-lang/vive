@@ -1,7 +1,6 @@
 """Bounded private lexical units; generated code still requires Core admission."""
 from .model import Token, fail
 from .checking import Checked
-from .operation_lexical_source import elaborate
 
 
 def has_lexical(module):
@@ -16,6 +15,7 @@ class LexicalBodies(Checked):
             fail('S_BODY_SCOPE', 'one private lexical body requires a standalone module without imports or local types', fn.token)
         if library is None:
             fail('S_LIBRARY', 'private lexical bodies require a checked --core-library provider', fn.token)
+        from .operation_lexical_source import elaborate
         body = elaborate(fn.lexical, library)
         self._initialize_module(module.text, library, module.name, {}, module.functions, {}, {})
         self.calls = {fn.name: set()}

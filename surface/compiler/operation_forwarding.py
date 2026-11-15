@@ -1,8 +1,6 @@
 """Standalone private source forwarding of complete checked Core operations."""
 from .model import MAX_DOMAIN, Token, fail
 from .checking import Checked
-from .operation_calls import project
-from .operation_literals import emit_private, specialize
 
 
 def selects_provider(module):
@@ -14,6 +12,8 @@ def selects_provider(module):
 
 class OperationForwardings(Checked):
     def __init__(self, module, library):
+        from .operation_calls import project
+        from .operation_literals import emit_private, specialize
         token = next(fn.token for fn in module.functions.values() if fn.forwarding is not None)
         if library is None:
             fail('S_LIBRARY', 'private Core forwarding requires a checked --core-library provider', token)
@@ -65,6 +65,7 @@ class OperationForwardings(Checked):
 
 
 def emit_unit(checked, entry):
+    from .operation_literals import emit_private
     plan = checked.operation_literal_units.get(entry)
     if plan is None:
         fail('S_OPERATION', 'select a private operation forwarding declaration', Token(entry, 1, 1))

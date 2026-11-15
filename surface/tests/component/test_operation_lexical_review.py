@@ -70,7 +70,7 @@ class LexicalReview(unittest.TestCase):
                 path, library = self.prepare(directory, text)
                 for name, value in case.get('files', {}).items(): (Path(directory) / name).write_text(value)
                 for provider in (None, library):
-                    with patch('surface.compiler.operation_lexical_units.elaborate', side_effect=AssertionError('lookup')):
+                    with patch('surface.compiler.operation_lexical_source.elaborate', side_effect=AssertionError('lookup')):
                         with self.subTest(case=case['id']), self.assertRaises(Diagnostic) as caught:
                             load(path, provider, experimental_lexical=True)
                     self.assertEqual(caught.exception.code, case['code'])
@@ -87,7 +87,7 @@ class LexicalReview(unittest.TestCase):
             self.assertEqual(caught.exception.code, 'S_LIMIT')
             def changed(*args):
                 result = elaborate(*args); path.write_text('module changed;'); return result
-            with patch('surface.compiler.operation_lexical_units.elaborate', side_effect=changed):
+            with patch('surface.compiler.operation_lexical_source.elaborate', side_effect=changed):
                 with self.assertRaises(Diagnostic) as caught:
                     load(path, library, source=override, experimental_lexical=True)
             self.assertEqual(caught.exception.code, 'S_STALE')
@@ -101,7 +101,7 @@ class LexicalReview(unittest.TestCase):
             root = graph.read(graph.root / link.name, Token('', 1, 1))
             def changed(*args):
                 result = elaborate(*args); link.unlink(); link.symlink_to(other.name); return result
-            with patch('surface.compiler.operation_lexical_units.elaborate', side_effect=changed):
+            with patch('surface.compiler.operation_lexical_source.elaborate', side_effect=changed):
                 with self.assertRaises(Diagnostic) as caught: graph.check(root, library)
             self.assertEqual(caught.exception.code, 'S_STALE')
 
