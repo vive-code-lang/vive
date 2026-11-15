@@ -11,8 +11,8 @@ python3 surface/tests/concurrency/scalar-pair/replay/check.py candidate
 
 Use `--cc clang` or `--lake /path/to/lake` to select another installed
 tool. The receiver uses a temporary build directory. The synchronous command
-runs on current Core and Surface. The candidate command compiles the frozen
-scoped programs directly and exits nonzero if the frontend rejects them.
+runs the arithmetic as ordinary calls. The candidate command compiles the frozen scoped programs
+directly and propagates a frontend rejection.
 
 Both modes use the original [eight cases and launch-refusal control](../CASES.json)
 and [ordered holdout](../ORDERED.json). Each program passes through the
@@ -36,3 +36,18 @@ the host with `-pthread -Wl,--export-dynamic -ldl`. Call
 `launch_actor_begin(refuse)` in a fresh process, invoke the public export,
 then read `launch_actor_read()`. Only the short-lived refusal process
 changes its own soft thread limit and, if root, switches to `nobody`.
+
+## Worker entries on Linux
+
+At [a711d22df](https://github.com/vive-code-lang/vive/commit/a711d22dfa80c4fba9df8a1eebadb9a9b84fb22a),
+Clang 18 instrumentation observed the actual foreground function on the caller
+and child function on its pthread. Each entered and returned once before join
+completed in all 16 launched histories. Two kernel refusals and two raw input
+refusals entered neither worker. Duplicating the foreground call preserved
+the public words and pthread counts but doubled its observed entries. The 20
+histories reuse the frozen cases in both call modes. [Evidence inventory](../../../../../docs/artifacts/inventories/surface-scalar-worker-events.json)
+
+```sh
+python3 scripts/artifacts.py restore surface-scalar-worker-events --from release
+python3 .research-cache/evidence/pattern-in-scope/surface-scalar-worker-events-20261115/review_saved.py
+```
