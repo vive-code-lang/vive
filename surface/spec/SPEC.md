@@ -1623,7 +1623,10 @@ public API schemas, nominal identities, budgets and Core word ABI are unchanged.
 The graph capability check is invocation-local; no cross-compilation cache grants
 authority. [Independent ten-history packet](../tests/records/field-replacement/CONTRACT.md)
 precedes implementation; later static/fault forecasts have separate chronology.
-Source normal/-O checks pass; native qualification remains pending.
+Affected89Source methods pass normal/-O; the finite native gate at`62ba2527f`
+passes20Reference/40pointer/40generated-value observations and four static refusals.
+One admitted wrong-field fault is caught by the unchanged oracle in both emitters.
+[Qualification](../tests/records/field-replacement/QUALIFIED.json).
 
 <a id="s-record-003"></a>
 **S-RECORD-003 - Irrefutable copyable record bindings.**

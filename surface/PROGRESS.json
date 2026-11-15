@@ -619,7 +619,7 @@
       "Broader resource/concurrency/host/native and complete deployment guarantees remain separate gates.",
       "Normal public promotion must use owned Git per-body/interface observations, preserving exact-byte association and selected Git/runtime trust; no custom normal identity algorithm."
     ],
-    "status": "#427 Source implemented/89normal-and-optimized checks passed; native receiver next",
+    "status": "#427 finite native gate passed; verified retention next",
     "published_checkpoint": "d0a140338",
     "summary": "Frozen provider builds: 13 consumers, 171 reused calls, 74 expected commands, actual child/supervisor0; separate original failure retained.",
     "next_design": "surface/PLAN.md",
@@ -3701,8 +3701,9 @@
       "later_static_fault_plan": "fbfa208fa",
       "source_commands": 15,
       "component_methods_per_mode": 89,
-      "native": "pending",
-      "spec": "S-RECORD-009; D177/C188"
+      "native": "passed62ba2527f:20Ref40pointer40value/97expectedstatuses/runner-supervisor0",
+      "spec": "S-RECORD-009; D177/C188",
+      "qualification": "surface/tests/records/field-replacement/QUALIFIED.json"
     }
   },
   "history": {

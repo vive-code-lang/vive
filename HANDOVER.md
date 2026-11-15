@@ -10,10 +10,11 @@ histories frozen37e3bfcfb before code; later static/fault planfbfa208fa explicit
 postimplementation. FirstSourcecheck+14exports0,14Coreadmissions0. First51normal/-O
 fail onlyoldN05refusal; test-onlyadoption preserves originalfixture. Affected89
 normal/-O pass0. Puregraphs only; no resources/providers/host/view/operation grants.
-Candidate parser/checker/lowering/inference hook +record_updates.py and paired
-D177/C188 ready; native receiver agentowns onlyfield-replacement/check.py. Root
-integrates and commits, then runs20Ref40pointer40value +4static/fault gate.
-No nativeguard yet. Hold compiler/tools during upcomingguard, neverclaimskips.
+Native qualification62ba2527f passes20Reference/40pointer/40value,4static actors,
+97expectedstatusesrunner/supervisor0 and2products of1sameAPIwrong-field fault.
+162compiledimports/tools stable,10ELF233472allocated retired. Guard released.
+PairedD177/C188write/check; Core source lock1f4112d80 unchanged. Finish separate
+verified #427 retention and publish, then advance resource/provider composition.
 
 Corelocalincrementalbuild/audit10199(Core4.19axioms separate)0; reviewed1f4112d80
 808paths unchanged. Atlas8791servesD176;8787otherproject. Core.lake2GiB retained

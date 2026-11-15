@@ -11,7 +11,9 @@ both specs record that compatibility boundary. Public APIs/fingerprints remain
 unchanged for unchanged signatures. Original N05 refusal stays historical with
 an explicit new admission adoption. Ten literal histories were frozen37e3bfcfb
 before implementation; later static/fault forecasts remain separately classified.
-Affected89Source methods pass normal/-O; native qualification remains pending.
+Affected89Source methods pass normal/-O; native62ba2527f passes20Reference/
+40pointer/40value and four static refusals; both products of one admitted
+same-API routing fault are caught by the unchanged original oracle.
 
 ## Draft176, contract187 — pure copyable native input composition
 

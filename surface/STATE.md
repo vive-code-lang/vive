@@ -20,13 +20,16 @@ First positive check/fourteen exports pass. First51normal/-O retain one oldN05
 refusal assertion failure; test-only admission adoption preserves the frozen old
 fixture. Affected89methods normal/-O pass0. Later static/fault forecasts were
 frozen `fbfa208fa` after implementation started/positive Source tests; preserve
-that chronology. Native receiver in progress; do not claim runtime yet.
+that chronology. Native gate at`62ba2527f` passes20Reference/40pointer/40value, four static
+refusals and both products of one same-API wrong-field fault; all97expected
+statusesrunner/supervisor0. 162imports/tools stable; tenELF233472allocated retired.
+[Qualification](tests/records/field-replacement/QUALIFIED.json). Raw retention next.
 
 #426's integrated replay at `1f4112d80` and full2,034-method Source checkpoint pass;
 its original161-module old-tool history stays separate from162-module merged tools.
 Published `dc955c623` preserves Jeff's `7a4d0e55c` via `d0a868da9`, publication fix
-`fd390263c`, pairedD176/C187 and reviewed808paths. Separate integration raw
-retention is being verified; no native guard/tool hold is active yet.
+`fd390263c`, pairedD176/C187 and reviewed808paths. Separate350-member integration raw
+retention is verified; no native guard/tool hold is active yet.
 
 #425 producer-only entries are qualified at `c471d2e11`, implementation `7e48708dd`,
 independent packet `3980264dd`: eight histories,16 Reference/32 pointer/32 value

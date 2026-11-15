@@ -6275,10 +6275,11 @@
       "contract": "surface/tests/records/field-replacement/CONTRACT.md",
       "cases": "surface/tests/records/field-replacement/CASES.json",
       "plan": "surface/tests/records/field-replacement/PLAN.json",
-      "status": "implemented-Source-native-qualification-pending",
+      "status": "finite-Source-and-native-qualified-at-recorded-pin",
       "scope": "One-hop exact numeric/Bool or whole nested record field replacement in pure copyable graphs, complete RHS snapshot/guards before slice publication.",
       "companion_review": "Existing Core word sets/guards and ABI unchanged; reviewed1f4112d80 remains applicable.",
-      "limits": "No nested target paths, resource/provider/host/view/operation or authored custody-context authority; no performance/token/native-theorem claim."
+      "limits": "No nested target paths, resource/provider/host/view/operation or authored custody-context authority; no performance/token/native-theorem claim.",
+      "qualification": "surface/tests/records/field-replacement/QUALIFIED.json"
     }
   }
 }
