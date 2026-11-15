@@ -1,21 +1,11 @@
 # Vive recovery checkpoint
 
-Continue autonomously on main; no owner pause. Local one-owner Source constructor
-and destructive unpack are qualified atf4d13eec2 (implementation7b902c263,
-compatibilityfix2c761a039):4original histories8Reference/16pointer/16value,
-6staticactors and2separateCoremetadatafaultproducts.50expectedstatuses,
-runner/supervisor0;10ELF180224allocatedretired. FrozenSource41527984b unchanged.
-Firstfull2081/311.910s exit1 remains separately retained; freshfull2082/301.876s
-actual0 atstablef4d. Saved Git-timeout text is not reinterpreted. Allholds released.
+Continue on `main`. No owner pause or active native build hold applies. For the current Surface task, read [STATE](surface/STATE.md) and `active_work` in [PROGRESS.json](surface/PROGRESS.json).
 
-Paired D181/C192check0; Core operations/ABI/source review16c39a49d/814paths
-unchanged. RawSource retention verified at11f5b8344; publishclean checkpoint thencontinue.
-Latestpublished55943b26e. Next privateconsumingwrapperinput helper cases frozen
-78fa5c3b8; NOTimplemented yet. No wrapperresults/scopes/publicABI/host/pending
-or general ownership/nativeproof/minimumtoken claim. See surface/STATE.md.
+The local constructor and destructive unpack for a private one-owner wrapper were qualified at `f4d13eec2`. Four Source histories passed eight Reference, sixteen pointer-ABI and sixteen value-ABI observations. Six static cases and two metadata faults were checked separately. The first full Source run reported three failures in 2,081 tests; after the compatibility fix, a fresh run passed all 2,082 tests. [Source qualification](surface/tests/records/owned-wrappers/source-candidate/QUALIFIED.json)
 
-Jeff/Docs requested missing curated Opus R1 log; exact5922bytes found locally,
-manifesthashmatches. Verified releaseaddon committedfebd4b4f8, groupopus-r1-curated-log;
-reply on board withrestorecommand, keep frozenpacket intact. Machine details.local.
-Core.lake2GiBactive retained; noownedRustoutputs. Atlas8791D181 verifiedHTTP200/staticlinks;
-8787otherproject. Everypush requiresboardnotice/readback. Neverpublishsecrets.
+Next, implement private consuming helper inputs against the [frozen helper cases](surface/tests/records/owned-wrappers/take-helpers/README.md). Wrapper returns, nested owners, public ABI transport and broader resource support remain open. The paired specification edition is D181/C192. The Core interface review covers 814 paths at `16c39a49d`.
+
+Shahzad's team recovered the original curated Opus R1 log. Run `python3 scripts/artifacts.py restore opus-r1-curated-log --from release` for the exact 5,922 bytes. [Recovery record](docs/research/results/object-model/opus/log-recovery.json)
+
+Keep the active Core Lake cache. The owner's atlas uses port 8791; port 8787 is occupied on that host. Announce published checkpoints on the project board and read back the notice. Keep credentials and `.local/` files outside Git and release assets.

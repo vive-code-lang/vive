@@ -2,6 +2,8 @@
 
 This ledger separates owner decisions, design constraints and experimental mechanisms. It consolidates the earlier plan; it does not approve a new grammar or change Core. Later explicit owner decisions supersede contrary wording in older research snapshots.
 
+Use the three opening tables to distinguish owner decisions, design constraints and open choices. The later sections record the evidence available when each choice was made. For current supported profiles and unfinished work, read the [Core interface](CORE_INTERFACE.md) and [Surface plan](PLAN.md).
+
 ## Settled owner decisions
 
 | ID | Decision | Consequence and provenance |
