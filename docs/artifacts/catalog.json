@@ -2184,6 +2184,17 @@
       "restore_format": "evidence-cache-v1"
     }
   ],
+  "surface-native-groups-lto-linux": [
+    {
+      "restore_format": "evidence-cache-v1",
+      "tag": "evidence-2026-11-05",
+      "asset": "surface-native-groups-lto-linux-20261115.tar.gz",
+      "bytes": 15380937,
+      "directory": ".research-cache/evidence/pattern-in-scope/surface-native-groups-lto-linux-20261115",
+      "inventory": "docs/artifacts/inventories/surface-native-groups-lto-linux.json",
+      "source_revision": "57bc34d35fbb80b4a9d0612cd8c7d2a6d8af0f96"
+    }
+  ],
   "native-group-lto-linux": [
     {
       "tag": "evidence-2026-11-05",
