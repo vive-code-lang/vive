@@ -1,0 +1,15 @@
+{
+  "schema": "scaling-handoff-informed-control/1",
+  "classification": "Post-implementation informed integration control, authored after 233725481. These two manual literals are fixed before any Core/Reference/native execution; Source component tests emit only.",
+  "source": "source.vive",
+  "entry": "run",
+  "domain": [0, 255],
+  "call_selection": {"selected": "shared", "reason": "expansion-limit", "expansions_capped": 129},
+  "folded_helper": "leaf",
+  "logical_procedures": {"explicit_shared": 10, "auto_shared": 9},
+  "cases": [
+    {"id": "seven-plus-128", "input_words": [7], "expected": {"status": "ok", "physical_words": [135]}, "manual_reason": "leaf(x)=x+1; f0(x)=x+1. Inductively fk(x)=x+2^k for k1..7 while guards succeed, since f(k-1)(0)=2^(k-1). Thus f7(7)=7+128=135, within N."},
+    {"id": "checked-domain-overflow", "input_words": [250], "expected": {"status": "trap", "physical_words": []}, "manual_reason": "f0(250)=251, f1(250)=252, f2(250)=254; f2(0)=4. f3 attempts254+4=258 outside N0..255 and traps before run can return; no wraparound135/122 result is permitted."}
+  ],
+  "limits": "These are two informed control inputs, not new independent pre-implementation histories or executed observations. No timing, cost, Core/native pass, pointer ABI or publication claim. Existing #414/#421 oracle cohorts retain their original classifications."
+}

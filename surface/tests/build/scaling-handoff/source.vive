@@ -1,0 +1,13 @@
+// Post-implementation informed integration control; manual literals in CASES.json.
+module scaling_handoff;
+pub domain N = 0..255;
+leaf(x:N) -> N { return x+1; }
+f0(x:N) -> N { return leaf(x); }
+f1(x:N) -> N { return f0(x)+f0(0); }
+f2(x:N) -> N { return f1(x)+f1(0); }
+f3(x:N) -> N { return f2(x)+f2(0); }
+f4(x:N) -> N { return f3(x)+f3(0); }
+f5(x:N) -> N { return f4(x)+f4(0); }
+f6(x:N) -> N { return f5(x)+f5(0); }
+f7(x:N) -> N { return f6(x)+f6(0); }
+pub run(x:N) -> N { return f7(x); }
