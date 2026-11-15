@@ -1,7 +1,7 @@
 """One scoped scalar child and foreground call; no general observation values."""
 from dataclasses import dataclass
 
-from .model import Binding, ResultType, Type, fail, unify
+from .model import Binding, OutcomeType, ResultType, Type, fail, unify
 from .pattern_bindings import nodes
 
 
@@ -25,8 +25,9 @@ def _scalar(checked, kind):
 
 
 def _task_value(checked, kind):
-    return _scalar(checked, kind) or (isinstance(kind, ResultType) and
-        _scalar(checked, kind.ok) and _scalar(checked, kind.err))
+    return _scalar(checked, kind) or (isinstance(kind, OutcomeType) and
+        kind not in getattr(checked, 'variant_types', {}) and
+        all(_scalar(checked, field) for _, fields in kind.variants() for field in fields))
 
 
 def _control(checked, body, roots, *, results=False):
@@ -36,7 +37,7 @@ def _control(checked, body, roots, *, results=False):
         if item.kind not in allowed:
             fail('S_UNSUPPORTED', 'task control requires closed scalar or scalar-Result operations', item.token)
         if item.kind == 'match' and not _task_value(checked, item.children[0].type.root().name):
-            fail('S_UNSUPPORTED', 'task matching requires a scalar-payload Result', item.token)
+            fail('S_UNSUPPORTED', 'task matching requires a scalar-payload outcome', item.token)
         if item.kind == 'call':
             if item.value not in checked.functions:
                 fail('S_UNSUPPORTED', 'task control cannot reach a provider', item.token)
@@ -54,7 +55,7 @@ def _call(checked, value, scopes, observation):
     for actual in value.children:
         if actual.kind not in ('name', 'int', 'bool') or actual.value == observation:
             fail('S_UNSUPPORTED', 'task actuals require scalar names or literals', actual.token)
-    if isinstance(fn.result, ResultType):
+    if isinstance(fn.result, OutcomeType):
         checked.result_value(value, scopes)
     else:
         checked.expression(value, scopes)
@@ -131,7 +132,7 @@ def validate(checked):
                 continue
             for call in scope.children[:2]:
                 if not _task_value(checked, call.type.root().name) or any(not _scalar(checked, arg.type.root().name) for arg in call.children):
-                    fail('S_UNSUPPORTED', 'task calls require scalar inputs and scalar or scalar-Result outputs', call.token)
+                    fail('S_UNSUPPORTED', 'task calls require scalar inputs and scalar-leaf outputs', call.token)
             prelude = fn.body[:fn.body.index(scope)]
             for item in nodes(prelude):
                 if item.kind == 'return':

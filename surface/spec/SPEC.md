@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.200 / contract 211.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `16c39a49def8fce1bc647b50ca520ad750fb9918`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.201 / contract 212.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `16c39a49def8fce1bc647b50ca520ad750fb9918`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -3602,17 +3602,21 @@ control flow. After await, scalar bindings/assignment, if, while, count loops,
 break/continue and early returns use the ordinary lexical and loop rules. Every
 function path MUST return; no synthetic final return is required when both arms
 return. Tail bindings and transitive helpers remain closed scalars or the
-scalar-payload Results described below. The enclosing result MUST have scalar success and
+scalar-payload outcomes described below. The enclosing result MUST have scalar success and
 an exact nominal error domain whose bounds are0..0. No error-type spelling is
 special. Spawn authority follows S-EFFECT-001, including inferred private calls.
 
 Both computations MUST call closed, effect-free Source helpers with
-scalar inputs and scalar or scalar-payload Result outputs. A Result success and
-error payload MUST each be a numeric domain or Bool; records, named sums and
-owning alternatives remain excluded. Application Ok/Err is an ordinary worker
+scalar inputs and scalar or Source-defined copyable outcome outputs. Every
+payload field MUST be a numeric domain or Bool. This includes Result and closed
+named sums under their existing arity/width budgets. Records, owning alternatives
+and types mapped to Core-backed variant storage remain excluded. Empty variants
+are ordinary values, never launch failure or unavailable worker output. Named
+outcomes retain exact nominal identity, active-tag payload checks and zero padding
+for inactive words. Exhaustive post-join matching uses the ordinary Source rules. Application Ok/Err is an ordinary worker
 value: even Err0 does not mean launch refusal or Core trap. After await, exact
-Result locals and exhaustive matching MAY select parent policy. Pure transitive
-helpers may carry these copyable scalar Results under their existing contracts.
+Outcome locals and exhaustive matching MAY select parent policy. Pure transitive
+helpers may carry these copyable scalar outcomes under their existing contracts.
 Inside these pure worker/helper bodies, existing postfix `?` MAY forward an
 application error only when its nominal error contract exactly matches the
 worker/helper return contract. It returns an ordinary initialized Result; it
@@ -3643,9 +3647,11 @@ are snapshotted at the existing dispatch boundary. The observation has no copied
 Source capture checking is child-first; each argument occurrence becomes a
 fresh physical Core slot, even for repeated names/literals. Both call modes emit
 real worker procedures with initially vacant result words. A scalar result has
-one cell; a scalar Result has distinct tag and payload cells. Each normal worker
+one cell; an outcome has a tag and its bounded payload cells. A scalar Result
+has two cells; a named outcome with up to three scalar payloads has up to four.
+Each normal worker
 exit initializes its complete result, and Core refusal leaves every result cell
-vacant. Mixed one/two-cell worker results retain their separate widths. Core dispatch runs
+vacant. Different worker result widths retain their separate complete cell lists. Core dispatch runs
 the right child on a pthread and foreground work in the caller. All ordinary
 worker outcomes join before selection. Both-success binds the exact foreground/
 background results; either guard refusal propagates the enclosing trap after
@@ -3668,6 +3674,11 @@ EAGAIN and pthread boundary counters in both call modes. GCC and Clang each
 repeat18Reference/40native observations of the same corpus; see the
 [qualification](../tests/concurrency/scalar-pair/QUALIFIED.json). This is finite evidence, not general task handles, resource concurrency,
 a speedup/token gate or a native theorem.
+[Joined-tail propagation](../tests/concurrency/joined-propagation/QUALIFIED.json)
+records sixteen Reference and thirty-six native observations with public result
+words and actual pthread phase events kept separate. The [mixed-width study](../tests/concurrency/result-workers/STATUS.md#mixed-width-workers)
+qualifies scalar/Result orientations independently of the original both-Result cohort.
+
 The separate [Result-worker qualification](../tests/concurrency/result-workers/QUALIFIED.json)
 passes its eight original application-error/trap histories through both call modes
 and native interfaces. Its native refusal remains separate from Reference; the
