@@ -1,0 +1,9 @@
+# Immediate owning Result factory candidate
+
+Seven manually specified contexts and five static forecasts are authored before implementation, without compiler/model/target execution. This is a future private Source candidate, not current admission, a grammar freeze or native guarantee. It reuses existing vector7/stamp3 arithmetic and ordinary wrapper/provider controls; owning-result branch responsibility is the new composition.
+
+`make` has scalar inputs only and returns `Result[Bundle,Code]`. Ok transfers one named wrapper; Err0 owns none. Callers match immediately and exhaustively. Policy0 pushes7; policy2 skips push and returns an empty wrapper whose consumer reports Err0. Policy1 is an explicit Source Err0 before acquisition, deliberately using n18 to show metadata is not evaluated on that path. It is not an injected allocator refusal. The actual acquisition-error branch remains handled but unexecuted/uninjected in this packet.
+
+Three trap positions expose raw-child cleanup before pack, factory-wrapper cleanup after pack but before Ok publication, and caller-wrapper cleanup after selected Ok transfer. Reference heap-empty is checked separately from status. Pointer traps preserve two distinct sentinels; value-root false payloads are zero. Ordinary represented Err0 is outer native true. Equal public Err0 words do not independently prove which internal route was selected.
+
+Typed owning payloads must never use copied-word OutcomeType lowering or masquerade as raw resources. Stored outcomes, propagation, owning sums/generics, public wrapper ABI, pending/host/view/loan profiles and implicit normal-error destructors remain excluded. Existing frozen packets stay unchanged. Numeric/provider reasoning is reused transparently; no allocation/free counts, exact owner IDs, performance or theorem claim is added.
