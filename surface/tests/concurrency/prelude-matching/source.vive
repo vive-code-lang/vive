@@ -1,0 +1,48 @@
+module task_prelude_match_candidate;
+pub domain Work = 0..63;
+domain Small = 0..2;
+pub domain Mode = 0..2;
+domain Code = 0..0;
+pub domain Launch = 0..0;
+record Point { index:Work; ready:Bool; }
+sum Route { Keep, Boost(Work) }
+
+prepare(value:Work,flag:Bool,policy:Mode)->Result[Point,Code] {
+    if policy == 1 { return Err(0); }
+    return Ok(Point(Work(Small(value)),flag));
+}
+route(policy:Mode)->Route {
+    if policy == 2 { return Boost(2); }
+    return Keep();
+}
+left(n:Work,seed:Work)->Work { return Work(Small(n))+seed; }
+right(m:Work,seed:Work)->Work { return Work(Small(m))+seed+1; }
+
+pub run(n:Work,m:Work,seed:Work,policy:Mode,flag:Bool,guard:Work)->Result[Work,Launch] !{spawn} {
+    prepared := prepare(n,flag,policy);
+    selected:Work := 0;
+    captured:Work := seed;
+    match prepared {
+        Ok(point) => {
+            saved := point;
+            point = Point(2,false);
+            selected = saved.index;
+            if saved.ready { captured = captured+1; }
+        }
+        Err(code) => {
+            selected = 0;
+            captured = captured+5+Work(code);
+        }
+    }
+    routing := route(policy);
+    match routing {
+        Keep => { captured = captured; }
+        Boost(delta) => { captured = captured+delta; }
+    }
+    scope jobs {
+        child := (spawn jobs { return right(m,captured); })?;
+        foreground := left(selected,captured);
+        background := await child;
+        return Ok(foreground*2+background+Work(Small(guard)));
+    }
+}
