@@ -1,0 +1,20 @@
+// UNEXECUTED proposed package interface forms from design e85dd249b.
+module probe;
+pub domain Word = 0..18446744073709551615;
+pub domain Small = 0..2;
+domain Bit = 0..1;
+pub domain Code = 0..1;
+pub domain N = 0..9;
+pub domain PairScore = 0..99;
+pub domain Score = 0..999;
+pub sum Split { Accepted(Small), Refused(Code) }
+
+pub ordinary(x:Word,refuse:Bool)->Result[Small,Code];
+pub split(x:Word,refuse:Bool)->Split
+    exits ok(value) = Accepted(value), err(code) = Refused(code);
+pub observe_split(x:Word,refuse:Bool)->Score;
+pub refine_bool(raw:Word)->Bool;
+pub accept_small(x:Small)->Small;
+pub checked_small(raw:Word)->Small;
+pub poke(a:N,b:N)->PairScore;
+pub snapshot(x:N)->Score;

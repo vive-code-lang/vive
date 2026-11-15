@@ -1,0 +1,26 @@
+// UNEXECUTED proposed Surface package bodies; peer must confirm parser seam.
+module probe;
+implements ordinary(x,refuse) {
+    if refuse { return Err(0); }
+    return Ok(Small(x));
+}
+implements split(x,refuse) {
+    if refuse { return Refused(0); }
+    return Accepted(2);
+}
+implements observe_split(x,refuse) {
+    match split(x,refuse) {
+        Accepted(value) => { return 100+Score(value); }
+        Refused(code) => { return 200+Score(code); }
+    }
+}
+implements refine_bool(raw) {
+    checked := Bit(raw);
+    return checked == 1;
+}
+implements accept_small(x) { return x; }
+implements checked_small(raw) { return accept_small(Small(raw)); }
+implements snapshot(x) {
+    got := poke(x,x);
+    return Score(got)*10+Score(x);
+}
