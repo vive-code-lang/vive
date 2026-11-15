@@ -1783,9 +1783,11 @@ This selection excludes pure-acquisition factories, a different child nominal,
 wrapper-to-different-wrapper conversion, owning Result/sum results, public owner
 ABI, edit/view inputs and multiple owners. It adds no implicit copy or assignment
 move. The [six frozen factory contexts](../tests/records/owned-wrappers/factories/README.md)
-reuse earlier provider/numeric semantics. Both Core products and twelve
-working-tree Reference observations pass; fixed-revision native qualification
-remains pending. Reference heap observations are not native allocation/free counts.
+reuse earlier provider/numeric semantics. The [qualification](../tests/records/owned-wrappers/factories/QUALIFIED.json)
+at `0aa1286f3` passes both normal CLI emitters, twelve Reference and twenty-four
+observations for each native carrier at O0/O2, with four separate static actors
+and two informed metadata-swap products. All 109 affected Source methods pass
+normally and under optimized Python. Reference heap observations are not native allocation/free counts.
 
 <a id="s-record-003"></a>
 **S-RECORD-003 - Irrefutable copyable record bindings.**

@@ -32,17 +32,22 @@ into a fresh caller binding on success. Ordinary wrapper assignment remains clos
 The old direct-result refusal diagnostic was adopted separately; first failures
 remain saved. No new full suite/native theorem/whole-agent result is claimed.
 
-Next private raw-owner factories are frozen at `ac366ac4f` under
-[the factory packet](tests/records/owned-wrappers/factories/README.md), unimplemented.
-The selected next candidate takes an existing ordinary child and returns its
-private wrapper; no pure-acquisition factory, owning Result/sum, public ABI,
-rewrap or general resource grant. Source ownership/API compatibility remains #431.
+Private raw-child factories now qualify at `0aa1286f3` (implementation
+`8e0773f40`, frozen packet `ac366ac4f`). Both normal CLI emitters pass twelve
+Reference, twenty-four pointer and twenty-four value observations; four static
+actors and two informed faults stay separate. All 109 affected Source methods
+pass normally and under optimized Python. Ten native outputs were retired.
+[Factory qualification](tests/records/owned-wrappers/factories/QUALIFIED.json).
 
-Jeff docs throughfb8465422 were merged intact at `a8dbfc504`. Compiler/Core source
-is unchanged by the merge, so raw qualification keeps its original producing pin.
-Paired D183/C194 uses the same reviewed Core16c39a49d/814paths and ABI. Latest
-published Root checkpoint401e6b17d; return/code/docs commits await publication. Raw return retention is verified
-in docs/research/results/owned-wrapper-returns-linux.json. All native/build/HEAD guards are released.
+The factory takes one existing ordinary child and returns its exact private
+wrapper. Pure acquisition, rewrap, owning outcomes, public owner ABI and general
+resource profiles remain separate. Next: finish verified evidence retention and
+publish, then freeze the next bounded ownership fixture before implementation.
+
+Jeff's documentation through `fb8465422` is preserved. The latest published
+checkpoint is `8258ed5f6`; factory commits await publication. Paired D184/C195
+uses the same reviewed Core `16c39a49d` (814 paths) and unchanged ABI.
+No native theorem, fresh full-suite result or whole-agent token gain is claimed.
 
 ## Delivered work: use the owning guides
 

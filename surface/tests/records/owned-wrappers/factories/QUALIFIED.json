@@ -1,0 +1,55 @@
+{
+  "schema": "surface-owned-wrapper-factories-qualified-1",
+  "issue": 431,
+  "rule": "S-RECORD-015",
+  "freeze": "ac366ac4f",
+  "implementation": "8e0773f40",
+  "producing_revision": "0aa1286f3ccbab3ef17bb1fbc81a34d1afd64437",
+  "status": "passed-bounded-normal-CLI-runtime",
+  "runner": "surface/tests/records/owned-wrappers/factories/check.py",
+  "runner_exit": 0,
+  "supervisor_exit": 0,
+  "commands": {
+    "total": 48,
+    "by_exit": {
+      "0": 42,
+      "2": 4,
+      "1": 2
+    }
+  },
+  "cohorts": {
+    "original_histories": 6,
+    "reference": 12,
+    "pointer": 24,
+    "value_root": 24,
+    "static_actors": 4,
+    "informed_fault_reference": 12,
+    "informed_fault_pointer": 12,
+    "classification": "Six manually frozen factory custody contexts; previous vector/metadata/provider semantics reused, not new independent provider histories",
+    "Reference_elements_held": 0
+  },
+  "Source_checks": {
+    "methods_per_mode": 109,
+    "normal_exit": 0,
+    "optimized_exit": 0,
+    "revision": "0aa1286f3ccbab3ef17bb1fbc81a34d1afd64437",
+    "scope": "Affected synthetic-provider Source controls"
+  },
+  "guarded_inputs": 301,
+  "project_Lean_imports": 162,
+  "tools_and_inputs_stable": true,
+  "Core_build_association": "Retained 181f3e9e3 incremental build; executable SHA values match original receipts. Later Core changes are reviewed documentation only; receiver performs no build/repair.",
+  "cleanup": {
+    "ELF": 10,
+    "retired_allocated_bytes": 188416,
+    "owned_Rust_outputs": 0
+  },
+  "retention_summary": "docs/research/results/owned-wrapper-factories-linux.json",
+  "retention_status": "pending verified private release",
+  "limits": [
+    "Exact ordinary child nominal and existing terminal only; private explicit take input/direct product result.",
+    "No pure-acquisition factories, rewrap, owning Result/sums, public owner ABI, edit/view/multiple owners or general resource grant.",
+    "Four static actors and two admitted informed metadata-swap products remain separate from six frozen clients.",
+    "No new full-suite, native theorem, native allocation/free count, whole-agent token gain or binary-size result."
+  ]
+}

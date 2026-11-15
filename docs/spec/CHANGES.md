@@ -7,8 +7,9 @@ exact child-matching direct product result. Existing named returns and fresh
 caller bindings transfer custody; metadata guards retain the current raw or
 packed cleanup duty. Scalar-extra inference remains available. No pure
 acquisition factory, rewrap, owning outcome or public owner transport is selected.
-Both development Core products and twelve Reference observations pass; fixed
-normal-CLI/native qualification remains pending. Core move, typed vacancy and
+Fixed-revision normal-CLI qualification at `0aa1286f3` passes twelve Reference,
+twenty-four pointer and twenty-four value observations, four static actors and
+two separate informed faults. All 109 affected Source methods pass normal/-O. Core move, typed vacancy and
 raw take transport already suffice: no Core source/ABI change or lock refresh.
 
 

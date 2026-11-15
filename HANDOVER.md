@@ -1,20 +1,18 @@
 # Vive recovery checkpoint
 
-Continue autonomously on main; no pause. Direct same-nominal private wrapper
-returns qualified5617725a0 (featurea0d020eeb):12Reference/24pointer/24value,
-four static cases/two separate informed faults,48statuses/runner/supervisor0.
-103Source methods normal/-O0; prior take runtime replays0 separately. Typed owner
-result vacant entry/error; named return/fresh callerbind transfer, no implicit
-assignment move. Initial diagnostic adoption/failures retained. No newfullsuite
-claim beyond old2082f4d. Rawreturn retention verified38c182ada; publishclean checkpoint.
+Continue autonomously on `main`; no owner pause. Private raw-child factories
+are implemented at `8e0773f40` and qualified at `0aa1286f3`: 12 Reference,
+24 pointer and 24 value observations; four static actors and two separate
+informed faults. Runner/supervisor exit 0. All 109 affected Source methods pass
+normally and under optimized Python. Ten native ELF outputs were retired.
 
-Next raw-owner wrapper factory packet ac366ac4f frozen/unimplemented. No pure
-acquisition factory, owningResult/sums/publicABI/rewrap or generalresource grant.
-PairedD183/C194 sameCore16c39a49d/814paths+ABI. Jeffdocs fb8465422 mergedintact
-ata8dbfc504, no compiler/Core sourcechange fromdocs. LatestRootpublished401e6b17d.
-See surface/STATE.md and compactPROGRESS for exactcode/gates and nextactions.
+Next: finish verified factory raw-evidence retention, publish a clean checkpoint
+and send the mandatory Discord notice. Then freeze the next bounded ownership
+fixture before implementation. Current publication is `8258ed5f6`. See
+`surface/STATE.md`, `surface/PROGRESS.json` and the factory QUALIFIED.json.
 
-Core.lake2GiBactive retained; noownedRustoutputs. New+reused returngates retired
-20ELF364544allocatedbytes. Atlas8791D183 HTTP200/static1097pages180236links0;8787otherproject.
-Preserveallpublishedhistory/attribution. Everypushboardnotice/readback. Never
-publish.local/credentials; raw evidence privateRelease withverifiedrestore.
+Paired D184/C195 keeps Core review `16c39a49d`, 814 paths and the existing ABI.
+Core `.lake` is retained for active work; no owned Rust outputs. Preserve all
+peer history, first failures and frozen fixtures. Do not publish `.local/` or
+credentials. Full ownership outcomes, public owner ABI, concurrency, complete
+agent-token gates and native correctness proofs remain separate work.
