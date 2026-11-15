@@ -47,6 +47,16 @@ For a real pthread on Linux, select two CPUs on separate physical cores. The dri
     --case last_record/1/fit/native --out /tmp/rust-rows.json
 ```
 
+The scalar-pair observer runs the **same two workers** in both modes. It compares two ordinary checked calls with one checked `parallel` and a real pthread join. Each worker advances a distinct scalar CRC32 state over a caller-selected number of zero octets. The indexed step comes from Core’s portable IEEE CRC32 library. No input buffer is read. The host grades both published words and a digest of every timed result against Python’s zlib. An untimed instrumented client counts successful creates, physical child starts and matching joins. A separate serial pass measures one active worker with its sibling empty.
+
+```sh
+study=benchmarks/studies/core/scoped_history/records/joined
+python3 "$study/scalar.py" --blocks 21 --seed 20261115 --output /tmp/scalar.json
+python3 "$study/scalar.py" --read /tmp/scalar.json
+```
+
+Build `nativeC` in `core/` first, or pass its path with `--native`. To reproduce a Linux two-core window, prefix the time-producing command with `taskset -c CPU_A,CPU_B` using two physical cores. The timed executable calls native pthread functions directly. The public serial and parallel ABIs both accept the two count/seed pairs and publish both CRC states. [Checked pair](joined/scalar.vive) · [Native observer](joined/scalar_time.c)
+
 The complete differential study grades 51,000 checked-machine frames across 34 source programs, including 979 ABI refusals. A linked worker either swaps two live caller words or updates them while reading fields. A separate caller observes the success/refusal edge and adjusts its returned word. The joined-worker grade exercises 640 real launch attempts, including 50 failures. It checks both workers' last successful field and offset, all four normal outcome combinations and both borrowed inputs. Use `--original` for all the frames, and `--out FILE` to save the result. [Original source and frame corpus](source/reference_states.tar.xz) · [Linked worker](source/worker.vive) · [Joined workers](source/joined_workers.vive)
 
 The export observer measures fresh compiler processes, emitted C bytes and native object text for the real link validator, its field decoder and synthetic 8-, 32- and 96-field rows. Supply `--cc clang --cc gcc` on Linux to measure both downstream compilers. An optional original issuer pair can be supplied with `--historical-before` and `--historical-after`. Historical timing summaries are retained separately from fresh runs. [Original results](original-results.json.gz)

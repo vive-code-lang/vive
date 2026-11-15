@@ -1,0 +1,39 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ../../../../../../core/std/crc32_step.vive
+
+# Continue a CRC over count zero octets, starting at a caller-supplied state.
+private proc zeros in val count:word val seed:word result?:word ok = result err =
+  locals index:word
+  and seed seed 0xffffffff
+loop:
+  eq count 0 -> done step
+step:
+  and index seed 255
+  call crc32_ieee_step8 index ?
+  shr seed seed 8
+  xor seed seed index
+  sub count count 1
+  jump loop
+done:
+  set result seed
+  return ok
+end
+
+proc serial in lc:word ls:word rc:word rs:word l?:word r?:word ok = l r err =
+  locals left:word right:word
+  call zeros lc ls left ?
+  call zeros rc rs right ?
+  set l left
+  set r right
+  return ok
+end
+
+proc joined in lc:word ls:word rc:word rs:word l?:word r?:word ok = l r err =
+  locals left:word right:word
+  parallel zeros lc ls left | zeros rc rs right -> done refused refused refused refused
+done:
+  set l left
+  set r right
+  return ok
+refused: return err
+end
