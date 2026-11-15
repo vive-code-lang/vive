@@ -115,3 +115,23 @@ addresses. A same-type wrong-route call is not universally a static error: the
 conditional instance-coupled case requires a separately declared association;
 otherwise detect an admitted policy fault with an independent event oracle.
 Duplicate consumption and use-after-consume remain separate static obligations.
+
+## Implemented internal descriptor checkpoint
+
+`surface/compiler/owned_products.py` now keeps a private one-owner product's
+logical fields separate from its physical Core fields. It derives the child's
+exact terminal from an ordinarily checked resource declaration, retains metadata
+domain names/bounds, and refuses the currently excluded profiles. It neither
+registers a Source type nor changes the copyable `RecordType` path. The descriptor
+retains shared checked projection objects; frozen fields are not a freshness or
+metadata-authority guarantee.
+
+The experimental generator accepts that descriptor through `plan_for_product`.
+The replay at `dc2ca1023` passes the two original Core-generation histories through
+two Reference/four native observations. Its same-API field-order fault and static
+wrapper-drop refusal remain separate. This is a reused representation gate, not
+new Source construction, metadata-value guards, custody execution or grammar.
+The earlier whole-prototype-pin refusal at `920955d2d` is retained separately;
+the corrected test preserves the original physical-worker prefix. Next qualify
+consumed terminal errors using the new independent packet at `ef5a21d84`, then
+integrate constructor transfer and destructive unpack into Source custody/lowering.

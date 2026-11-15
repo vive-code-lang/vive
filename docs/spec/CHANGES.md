@@ -16,6 +16,11 @@ fixtures remain181f3e9e3; informed adoption verifies ten expected statuses
 The internal generator and two-literal controls remain experimental, with no
 Source grammar/default/native ownership or whole-agent claim.
 
+Internal follow-up: checked private-product descriptors and their experimental
+Core projection do not register Source types, alter grammar/admission, or change
+Core operations/ABI. Both paired references remain compatible at D180/C191.
+The reused two-case representation replay is not Source-owned-record conformance.
+
 ## Draft179, contract190 — field propagation inside cleanup scopes
 
 S-RECORD-011 admits copied fields and complete-RHS? under existing normal using
