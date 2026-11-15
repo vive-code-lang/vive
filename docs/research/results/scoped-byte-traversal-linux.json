@@ -1,0 +1,53 @@
+{
+  "schema": "scoped-byte-traversal-linux-retained/1",
+  "status": "passed-bounded-serial-Source-byte-traversal",
+  "artifact_conventions": "docs/artifacts/README.md",
+  "producing_revision": "2c32ee788f9891c80bb43f912c278dcbee0494dd",
+  "original_freeze": "e3bf545e5",
+  "provider_freeze": "58854777f",
+  "owner_snapshot_revision": "2fe543686",
+  "qualification": "surface/tests/libraries/scoped-byte-traversal/QUALIFIED.json",
+  "fixtures": "surface/tests/libraries/scoped-byte-traversal/CASES.json",
+  "compiler_feature_change": false,
+  "receipts": {"new_traversal_composition_contexts":8,"reused_provider_policy":true,"Reference":16,"pointer_native":32,"generated_value_root_native":32,"call_modes":["inline","shared"],"C_optimizations":["O0","O2"],"commands":53,"command_exits":{"0":48,"1":2,"2":3},"runner_exit":0,"supervisor_exit":0,"API_fingerprint":"f66a490157ba5348dfe41ebf3793a43dafbb43ca75f068d4e9cc5e98a7a0a87f","Reference_elements_held":0},
+  "observed_cases": [
+    {"id":"nonzero-first-preserves-logical-index","bytes_before":[10,20,30,40,50,60],"inputs":[2,3,0,0,0,0],"native_ok":true,"words":[0,3],"bytes_after":[10,20,33,44,55,60]},
+    {"id":"empty-count-skips-invalid-first","bytes_before":[],"inputs":[63,0,0,0,0,0],"native_ok":true,"words":[0,0],"bytes_after":[]},
+    {"id":"F03-policy-late-bounds-retains-written-prefix","bytes_before":[10,20,30,40],"inputs":[2,4,0,0,0,0],"native_ok":true,"words":[1,7],"bytes_after":[10,20,33,44]},
+    {"id":"M11-policy-callback-write-then-error19","bytes_before":[10,20,30,40,50],"inputs":[1,3,2,1,0,0],"native_ok":true,"words":[1,19],"bytes_after":[10,22,33,40,50]},
+    {"id":"parent-edit-restored-after-callback-error","bytes_before":[10,20,30,40,50],"inputs":[1,3,2,1,1,0],"native_ok":true,"words":[0,519],"bytes_after":[201,22,33,40,50]},
+    {"id":"postwrite-trap-preserves-byte-effects","bytes_before":[10,20,30,40],"inputs":[1,1,0,0,2,3],"native_ok":false,"words":[],"bytes_after":[10,22,30,40]},
+    {"id":"initial-bounds-error-precedes-callback","bytes_before":[10,20,30],"inputs":[3,1,0,0,0,0],"native_ok":true,"words":[1,7],"bytes_after":[10,20,30]},
+    {"id":"callback-store-width-refusal-preserves-byte","bytes_before":[255,20],"inputs":[0,1,0,0,0,0],"native_ok":true,"words":[1,7],"bytes_after":[255,20]}
+  ],
+  "callback_counts": "UNOBSERVED",
+  "callback_traces": "Frozen independent forecasts only; neither runtime observations nor inferred from scalar payload/final bytes.",
+  "native_backing_canaries": {"prefix":[161,162],"suffix":[177,178],"observed":"Unchanged for every original and admitted-fault native row; separate from Reference memory observations."},
+  "failure_publication": {"pointer_words":[987654321,987654322],"value_root_words":[0,0]},
+  "Source_static_controls": [
+    {"id":"readonly-root-cannot-feed-edit-traversal","exit":2,"diagnostic":"S_VIEW"},
+    {"id":"child-window-cannot-be-stored","exit":2,"diagnostic":"S_VIEW"},
+    {"id":"callback-cannot-declare-two-edit-roots","exit":2,"diagnostic":"S_VIEW"}
+  ],
+  "admitted_wrong_index_fault": {"products":2,"Source_and_Core_admitted":true,"Source_and_Core_APIs_unchanged":true,"Reference":16,"pointer_native":16,"optimization":"O2","consumer_exits":[1,1],"selector":{"old":"visit(input[logical..logical+1],logical,stop,refuse)?","new":"visit(input[logical..logical+1],0,stop,refuse)?","semantic_forecast":"Wrong zero-rebased logical argument while physical window still uses correct global index. On first row, bytes at2/3/4 become31/41/51 rather than33/44/55. Source/API/Core admission remains unobserved; unchanged manual memory oracle must reject if admitted."},"classification":"Informed manual pre-execution whole-cohort forecasts; unchanged original oracle","unchanged_oracle":"Identical pointer consumer source for normal and fault products; original status/word/byte/canary oracle rejects the fault."},
+  "observed_semantics": {"logical_index":"Nonzero parent logical positions retained in callback argument, unlike fault zero-rebasing.","ordinary_errors":"Late Source bounds Err7 retains written prefix; callback Err19 retains its write; provider byte-width refusal Err7 leaves byte unchanged.","parent_recovery":"After ordinary callback error, parent edit/length succeeds and returns 519 with byte[0]=201.","trap":"Postwrite guard failure is outer false with byte effect retained; no rollback.","scope":"Existing serial count loop/private helper/local edit-window composition, not generic visitor/callback binding or parallel Plan."},
+  "development": {"Source_admission_exit":0,"Source_admission_Core_execution":"not-run","initial_emit_exits":[2,2],"initial_diagnostic":"S_ENTRY: entry must name a public function","later_stages":[{"mode":"inline","phase":"emit","exit":0},{"mode":"inline","phase":"Core","exit":0},{"mode":"shared","phase":"emit","exit":0},{"mode":"shared","phase":"Core","exit":0}],"classification":"Earlier development receipts separate from fixed gate; no target rerun by retention."},
+  "guards": {"scope":"Fixed qualification report","source_identities":306,"tool_identities":7,"compiled_project_Lean_import_identities":162,"provider_full_snapshot_unchanged":true},
+  "build_provenance": "UNKNOWN prebuilt executable association; no receiver build/repair",
+  "separate_Core_build": {"log":"separate-Core-build/build.log","exit":"separate-Core-build/build.exit","scope":"Separate Root incremental build receipt; no tool hashes or authenticated association to this run asserted."},
+  "source_packaging": {"archive":"source-snapshot.tar.gz","producing_Git_sources":277,"pinned_sources":8,"generated_guarded_inputs":29,"guarded_input_bytes":2311679,"classification":"Exact producing/pinned Git reconstruction checked against saved guards and Git objects; generated guarded inputs retained separately, no compiled imports/executables/cache."},
+  "raw_gaps": [
+    "No during-run source-copy directory; exact producing Git bytes reconstructed against saved guards, with generated guarded inputs retained separately.",
+    "Callback entry/count/order traces were not instrumented; frozen forecasts cannot be inferred from result payload or final bytes.",
+    "Separate Root Core incremental build log0 does not certify reported UNKNOWN prebuilt executable association."
+  ],
+  "cleanup": {"retired_ELF":10,"retired_logical_bytes":190272,"retired_allocated_bytes":196608,"retention_builds":0,"target_reruns":0,"owned_Rust_outputs":0,"original_raw_retained":true,"shared_Core_cache_untouched":true},
+  "limits": [
+    "Eight new Source traversal-composition contexts reuse existing provider/effect/error policy; no new grammar or compiler-feature claim.",
+    "Callback counts/order/traces remain UNOBSERVED; Core generic visitor evidence is separate and no generic callback-value transport or parallel traversal is selected.",
+    "Observed status/publication/bytes/native canaries do not establish general memory safety, native theorem, allocator/free/provider call counts or exact logical-owner identity.",
+    "Finite Count/Index domains/root extents only; no wider capability, stored descriptor, multiple-root, host/Words/resource, async/task or generic Plan admission.",
+    "No fresh full-suite, whole-agent token/performance, binary-size or complete-deployment claim. Separate incremental build log does not certify UNKNOWN executable provenance."
+  ],
+  "retention": {"group":"scoped-byte-traversal-linux","tag":"evidence-2026-11-05","asset":"scoped-byte-traversal-linux-20261115.tar.gz","release_url":"https://github.com/vive-code-lang/vive/releases/download/evidence-2026-11-05/scoped-byte-traversal-linux-20261115.tar.gz","inventory":"docs/artifacts/inventories/scoped-byte-traversal-linux.json","restore_directory":".research-cache/evidence/pattern-in-scope/scoped-byte-traversal-linux-20261115","files":60,"bytes":1363972,"compressed_bytes":698787,"sha256":"a40f78e877f9bd9e5aaf1ce879f26bdc104b977cd77f5a6c78463d817e4953ae","restore_command":"python3 scripts/artifacts.py restore scoped-byte-traversal-linux --from release","saved_reader_command":"python3 -O RESTORED_ROOT/review_saved.py RESTORED_ROOT VIVE_GIT_ROOT","verification_exits":{"upload":0,"fresh_download":0,"download_inventory":0,"standard_isolated_restore":0,"restored_inventory":0,"original_optimized_saved_inspection":0,"restored_optimized_saved_inspection":0},"prior_catalog_groups_preserved":234}
+}
