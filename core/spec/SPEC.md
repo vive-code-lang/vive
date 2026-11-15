@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.178 / contract 189.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `1f4112d80571ffc2254adce29d09cc8e42da234d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.179 / contract 190.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `1f4112d80571ffc2254adce29d09cc8e42da234d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 The [captured-root ordering composition](../../surface/tests/host-ordering/captured/README.md) additionally replays those
@@ -632,10 +632,18 @@ premise. Resource/provider/host/view/operation graphs remain outside the connect
 Surface S-RECORD-010 composes copied field results with ordinary checked
 resource/provider helpers. It preserves explicit retain/take custody and ordinary
 trap cleanup through existing Core calls; fields do not become owners or loans.
-Scope-marker expansion and pending/operation/host/view protocols remain excluded.
+S-RECORD-011 separately admits existing scope cleanup for complete field RHS
+propagation. Pending/operation/host/view protocols remain excluded.
 No Core operation, ABI, source review or theorem premise changes. The six-history
 connector gate remains separate from Core's model and provider obligations.
 [Surface rule](../../surface/spec/SPEC.md#s-record-010).
+
+Surface S-RECORD-011 places copied field publication in the successful Result
+continuation under existing normal cleanup scopes. Ordinary Err0 and native trap
+remain distinct. The final Surface check reconstructs record/field contracts and
+custody; existing Core calls, guards, cleanup and word ABI are unchanged. No new
+Core theorem or provider/native-refinement claim follows.
+[Surface rule](../../surface/spec/SPEC.md#s-record-011).
 
 ## Scope, status and notation
 

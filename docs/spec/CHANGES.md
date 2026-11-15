@@ -1,5 +1,19 @@
 # Specification changes
 
+## Draft179, contract190 — field propagation inside cleanup scopes
+
+S-RECORD-011 admits copied fields and complete-RHS? under existing normal using
+keep/replace. Rebuild the write only in the selected Ok arm with original root/
+field tokens; final checking recomputes metadata and ordinary custody. Restore
+record constructors to raw calls before final checking. Non-Result enclosing
+functions still reject S_SCOPE early; nested-expression propagation/profile
+limits remain. Existing Core calls/guards/cleanup/ABI and reviewed source lock
+stay unchanged. Six-history packet709c74258 precedes code. First Source failed
+S_INFERENCE from retained checked record syntax; first broader134 failed one old
+scope diagnostic after blanket refusal removal. Raw restoration and early Result
+admission fix these; final134normal/-O and four real Core admissions pass. Native
+qualification and vector finalizer-error precedence remain unclaimed.
+
 ## Draft178, contract189 — ordinary resource field composition
 
 S-RECORD-010 permits a copied field RHS to call ordinary checked retain/take

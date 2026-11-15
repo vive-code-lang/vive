@@ -2,7 +2,7 @@
   "schema_version": 2,
   "layer": "Surface",
   "owner": "Shahzad team",
-  "phase": "s5-copyable-field-resource-composition",
+  "phase": "s5-scoped-field-propagation",
   "implementation_status": "scalar-0-development-subset",
   "implemented_surface_features": [
     "bounded nonnegative nominal domains and Bool",
@@ -246,8 +246,8 @@
     "new_evidence_scope": "Finite standalone and callable scalar reference/native conformance; no new theorem, agent-token or deployment-win claim"
   },
   "specifications": {
-    "edition": "0.1-draft.178",
-    "contract_revision": 189,
+    "edition": "0.1-draft.179",
+    "contract_revision": 190,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
@@ -630,15 +630,17 @@
       "surface/STATE.md",
       "surface/PROGRESS.json"
     ],
-    "status": "#428 finite native gate passed; raw retention in progress. Scoped field propagation packet frozen, implementation pending.",
+    "status": "#429 scoped field propagation implemented; Source134normal/-O and four Core admissions pass; native pending",
     "published_checkpoint": "e0890caff",
     "next_design": "surface/PLAN.md",
-    "next": "Capture actual scoped-field S_SCOPE baseline; preserve raw root/field tokens in complete-RHS propagation continuations and normal cleanup. Keep exact independent packet and existing custody/facts exclusions.",
+    "next": "Commit candidate with tests/specs and receiver, qualify frozen6histories, retain #428 original full failure/parser followup separately.",
     "scoped_field_candidate": {
       "freeze": "709c74258",
       "contract": "surface/tests/records/field-scopes/CONTRACT.md",
       "cases": "surface/tests/records/field-scopes/CASES.json",
-      "status": "frozen-unimplemented-unrun"
+      "status": "implemented-Source-native-pending",
+      "methods_per_mode": 134,
+      "Core_admissions": 4
     },
     "completed_summaries": {
       "integration": "docs/research/results/compiler-scaling-integration-linux.json",

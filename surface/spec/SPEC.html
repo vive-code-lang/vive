@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html" aria-current="page">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li><a href="#reading-this-specification">Reading this specification</a></li><li><a href="#implemented-scalar-development-profile">Implemented scalar development profile</a></li><li><a href="#a-complete-source-example">A complete source example</a></li><li><a href="#source-text-and-grammar">Source text and grammar</a></li><li><a href="#values-domains-and-representation">Values, domains and representation</a></li><li><a href="#bindings-expressions-and-control-flow">Bindings, expressions and control flow</a></li><li><a href="#functions-outcomes-and-failure">Functions, outcomes and failure</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#access-dependencies-and-validity">Access, dependencies and validity</a></li><li><a href="#records-sums-and-generic-code">Records, sums and generic code</a></li><li><a href="#tasks-observations-and-results">Tasks, observations and results</a></li><li><a href="#cancellation-and-quiescence">Cancellation and quiescence</a></li><li><a href="#communication-and-synchronization">Communication and synchronization</a></li><li><a href="#libraries-and-resource-protocols">Libraries and resource protocols</a></li><li><a href="#modules-effects-and-interfaces">Modules, effects and interfaces</a></li><li><a href="#host-data-and-foreign-calls">Host data and foreign calls</a></li><li><a href="#traversal-and-parallel-work">Traversal and parallel work</a></li><li><a href="#elaboration-and-admission">Elaboration and admission</a></li><li><a href="#optimization-and-observable-behavior">Optimization and observable behavior</a></li><li><a href="#deployment-and-implementation-limits">Deployment and implementation limits</a></li><li><a href="#diagnostics-and-tooling">Diagnostics and tooling</a></li><li><a href="#compilation-budgets-and-agent-cost">Compilation budgets and agent cost</a></li><li><a href="#compatibility-and-editions">Compatibility and editions</a></li><li><a href="#resource-coverage-appendix">Resource coverage appendix</a></li><li><a href="#recovered-feature-coverage-appendix">Recovered-feature coverage appendix</a></li><li><a href="#conformance-and-open-boundaries">Conformance and open boundaries</a></li></ol>
 <div class="rail-bottom"><a href="SPEC.md" download>Markdown source</a><a href="../../core/spec/SPEC.html">Companion Core spec</a><a href="../../docs/spec/README.md">Maintenance and checks</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.178 / contract 189<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/1f4112d80571ffc2254adce29d09cc8e42da234d">1f4112d</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.179 / contract 190<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/1f4112d80571ffc2254adce29d09cc8e42da234d">1f4112d</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>The <a href="../tests/host-ordering/captured/README.md">captured-root ordering composition</a> additionally replays those
 same36 stable histories using explicit leading captures:180 Reference/360 safe
 native observations. Public API is unchanged; eager root selection differs from
@@ -1474,11 +1474,10 @@ limits/finalizers, provider admission and callable scalar boundaries remain.
 This adds no native record/resource ABI or automatic lifecycle guarantee for an
 unchecked driver. Pending/provider-variant and private-operation profiles,
 host/views/mutable roots and owning record fields remain excluded.</p>
-<p>A graph containing both a field replacement and a <code>using</code> failure-scope marker
-MUST reject S_SCOPE before marker expansion; its propagation transformation does
-not yet support the field target. This restriction applies to the whole parsed
-graph, even if the marker and field replacement occur in different functions.
-No public custody/context facts are granted.</p>
+<p>S-RECORD-011 separately admits copied field updates under existing normal
+<code>using</code> cleanup scopes. The earlier blanket S_SCOPE refusal remains historical.
+Other scope/profile restrictions and the absence of public custody/context facts
+remain; an enclosing non-Result function still rejects S_SCOPE before expansion.</p>
 <p><a href="../tests/records/field-resources/CONTRACT.md">Six independently frozen composition histories</a>
 cover effects, snapshots, traps and explicit take-on-RHS, with separate static
 custody/scope refusals and an admitted duplicate-effect fault. Real provider Source
@@ -1489,6 +1488,29 @@ supervisor0; twelve Reference observations retain no held elements.
 <a href="../tests/records/field-resources/QUALIFIED.json">Qualification</a>.
 Reference heap-empty and native result/trap observations remain distinct from
 allocation counts, native free instrumentation and universal cleanup proofs.</p>
+<p><a id="s-record-011"></a>
+<strong>S-RECORD-011 - Field propagation through cleanup scopes.</strong> Existing normal
+<code>using keep</code> and <code>using replace</code> MAY contain one-hop copied field updates under
+S-RECORD-009/010. A complete field RHS MAY be postfix <code>?</code>. Its enclosing function
+MUST have the exact applicable Result error contract, including finalizer errors.
+Nested-expression propagation remains unsupported and rejects S_SCOPE. Existing
+scope policy, marker/loop/module limits and pending/operation/host/view exclusions
+remain; this grants no owning field, field loan or public authored/custody facts.</p>
+<p>Evaluate the propagated call exactly once. Err follows the existing reversed-owner
+cleanup and Result-return policy; ordinary Err0 MUST remain distinct from native
+failure. Only the selected Ok continuation MAY replace the field and execute the
+lexical suffix. Preserve the original target root and field tokens; a fresh Ok
+payload name MUST NOT become the assignment target. Recheck its exact field type,
+interval, snapshots and ordinary custody after expansion. Restore checked record
+constructors to raw call syntax before this final check; do not preserve private
+Binding, Type or field-layout metadata as an admission shortcut.</p>
+<p>A successful record RHS still stages all words and guards all leaves before field
+publication. Existing domain traps remain separate from Result cleanup handling.
+Keep preserves the original error, including0; replace overwrites it only on a
+finalizer Err. The six-history vector fixture does not exercise finalizer errors
+and therefore does not establish new keep/replace-precedence or native-free claims.
+<a href="../tests/records/field-scopes/CONTRACT.md">Independent packet</a>. Source134methods
+pass normal/-O and four real Core admissions pass; native qualification is pending.</p>
 <p><a id="s-record-003"></a>
 <strong>S-RECORD-003 - Irrefutable copyable record bindings.</strong>
 <code>(left,ready) := expression;</code> opens an exact closed copyable record in declaration

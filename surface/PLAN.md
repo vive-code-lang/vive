@@ -59,6 +59,13 @@ scope expansion stays explicitly excluded. Source111normal/-O and four actual
 Core admissions pass; native qualification is pending. Fields never acquire
 resource/loan authority and no Core operation or ABI changes.
 
+#429 now implements complete field-RHS propagation under existing normal using
+keep/replace. Freeze `709c74258` precedes code; success continuations retain exact
+root/field tokens, raw constructor restoration and final ordinary custody checks.
+Source134normal/-O and four real Core admissions pass; native gate remains pending.
+Vector finalizer-error precedence, allocator/nativefree counts and new publicfacts
+are not established. The earlier2050Source diagnostic failures remain separate.
+
 ### Compiler scaling follow-ups
 
 Jeff's [linear working-memory proposal](../docs/research/compiler-scaling-design.md)

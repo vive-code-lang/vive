@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.178 / contract 189.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `1f4112d80571ffc2254adce29d09cc8e42da234d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.179 / contract 190.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `1f4112d80571ffc2254adce29d09cc8e42da234d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 The [captured-root ordering composition](../tests/host-ordering/captured/README.md) additionally replays those
@@ -1647,11 +1647,10 @@ This adds no native record/resource ABI or automatic lifecycle guarantee for an
 unchecked driver. Pending/provider-variant and private-operation profiles,
 host/views/mutable roots and owning record fields remain excluded.
 
-A graph containing both a field replacement and a `using` failure-scope marker
-MUST reject S_SCOPE before marker expansion; its propagation transformation does
-not yet support the field target. This restriction applies to the whole parsed
-graph, even if the marker and field replacement occur in different functions.
-No public custody/context facts are granted.
+S-RECORD-011 separately admits copied field updates under existing normal
+`using` cleanup scopes. The earlier blanket S_SCOPE refusal remains historical.
+Other scope/profile restrictions and the absence of public custody/context facts
+remain; an enclosing non-Result function still rejects S_SCOPE before expansion.
 
 [Six independently frozen composition histories](../tests/records/field-resources/CONTRACT.md)
 cover effects, snapshots, traps and explicit take-on-RHS, with separate static
@@ -1663,6 +1662,32 @@ supervisor0; twelve Reference observations retain no held elements.
 [Qualification](../tests/records/field-resources/QUALIFIED.json).
 Reference heap-empty and native result/trap observations remain distinct from
 allocation counts, native free instrumentation and universal cleanup proofs.
+
+<a id="s-record-011"></a>
+**S-RECORD-011 - Field propagation through cleanup scopes.** Existing normal
+`using keep` and `using replace` MAY contain one-hop copied field updates under
+S-RECORD-009/010. A complete field RHS MAY be postfix `?`. Its enclosing function
+MUST have the exact applicable Result error contract, including finalizer errors.
+Nested-expression propagation remains unsupported and rejects S_SCOPE. Existing
+scope policy, marker/loop/module limits and pending/operation/host/view exclusions
+remain; this grants no owning field, field loan or public authored/custody facts.
+
+Evaluate the propagated call exactly once. Err follows the existing reversed-owner
+cleanup and Result-return policy; ordinary Err0 MUST remain distinct from native
+failure. Only the selected Ok continuation MAY replace the field and execute the
+lexical suffix. Preserve the original target root and field tokens; a fresh Ok
+payload name MUST NOT become the assignment target. Recheck its exact field type,
+interval, snapshots and ordinary custody after expansion. Restore checked record
+constructors to raw call syntax before this final check; do not preserve private
+Binding, Type or field-layout metadata as an admission shortcut.
+
+A successful record RHS still stages all words and guards all leaves before field
+publication. Existing domain traps remain separate from Result cleanup handling.
+Keep preserves the original error, including0; replace overwrites it only on a
+finalizer Err. The six-history vector fixture does not exercise finalizer errors
+and therefore does not establish new keep/replace-precedence or native-free claims.
+[Independent packet](../tests/records/field-scopes/CONTRACT.md). Source134methods
+pass normal/-O and four real Core admissions pass; native qualification is pending.
 
 <a id="s-record-003"></a>
 **S-RECORD-003 - Irrefutable copyable record bindings.**

@@ -262,7 +262,7 @@ class _Expand:
     def clean(self, node):
         lineage = getattr(node, '_scope_origin', None)
         kind = {'owner_match': 'match', 'transition_match': 'match',
-                'convert': 'call', 'result': 'call'}.get(node.kind, node.kind)
+                'convert': 'call', 'result': 'call', 'record': 'call'}.get(node.kind, node.kind)
         token, value = node.token, node.value
         if node.kind == 'name' and node.binding in self.renamed:
             token = self.renamed[node.binding]
@@ -337,7 +337,7 @@ class _Expand:
                         output.append(cleaned)
                         index = len(nodes)
                     continue
-                value = node.children[0] if node.kind in ('bind', 'assign', 'return') else None
+                value = node.children[0] if node.kind in ('bind', 'assign', 'field_assign', 'return') else None
                 if value is not None and value.kind == 'propagate' and id(value) in self.failures:
                     live, _ = self.failures[id(value)]
                     caught = self.fresh(node.token)
@@ -371,6 +371,11 @@ class _Expand:
                 if node.kind == 'assign':
                     continuation.insert(0, self.node('assign', node.token,
                                                     children=[self.name(result, 'propagation', 'value')], role='propagation', part='assign'))
+                elif node.kind == 'field_assign':
+                    # Retain the root and field, not the fresh payload name as
+                    # an assignment target. Final checking rebuilds its layout.
+                    continuation.insert(0, self.node('field_assign', node.token, value=node.value,
+                                                    children=[self.name(result, 'propagation', 'value')], role='propagation', part='field-assign'))
                 lineage = getattr(node, '_scope_origin', None)
                 good_lineage = (lineage.synthetic('propagation', declarations=lineage.declarations, part='Ok')
                                 if lineage is not None and node.kind == 'bind' else None)
@@ -426,11 +431,6 @@ def check_parsed(source, library, parsed, *, tokens, experimental_loops=False, t
         fail('S_SCOPE', 'terminal sharing requires the standalone internal loop probe', tokens[0])
     module, domains, functions = parsed.parse()
     has_scope = any(n.kind == 'failure_scope' for f in functions.values() for n in walk(f.body))
-    if has_scope:
-        field = next((n for f in functions.values() for n in walk(f.body)
-                      if n.kind == 'field_assign'), None)
-        if field is not None:
-            fail('S_SCOPE', 'field replacement cannot compose with failure scopes', field.token)
     if source_profile is SourceProfile.READONLY_BYTES:
         # Direct internal probes must preserve the same raw count/profile
         # boundary as Graph.check before markers become ordinary matches.
@@ -478,6 +478,8 @@ def check_parsed(source, library, parsed, *, tokens, experimental_loops=False, t
     for name, fn in functions.items():
         markers = [n for n in walk(fn.body) if n.kind == 'failure_scope']
         if markers:
+            if not isinstance(fn.result, ResultType):
+                fail('S_SCOPE', 'failure scopes require an enclosing Result contract', markers[0].token)
             policies = {n.value[0].text for n in markers}
             if len(policies) != 1:
                 fail('S_SCOPE', 'mixed failure policies require a separate profile', markers[0].token)
@@ -489,7 +491,7 @@ def check_parsed(source, library, parsed, *, tokens, experimental_loops=False, t
                                'count failure profile admits at most 4 marked acquisitions per function')
                     fail('S_SCOPE', message, markers[limit if limit > 1 else 0].token)
             roots = {id(n.children[0]) for n in walk(fn.body)
-                     if n.kind in ('bind', 'assign') and n.children[0].kind == 'propagate'}
+                     if n.kind in ('bind', 'assign', 'field_assign') and n.children[0].kind == 'propagate'}
             for node in walk(fn.body):
                 if node.kind in ('while', 'for'):
                     if not experimental_loops and name not in mixed.functions:

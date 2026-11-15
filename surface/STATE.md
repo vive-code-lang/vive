@@ -6,30 +6,29 @@ Continue autonomously on `main`; no owner pause. Read root/Surface `AGENTS.md`,
 Conventional Commits and independent full-flow checks. See
 [checkpoint history](history/README.md) for retired chronology and exact Git pins.
 
-## Active work: ordinary resource field composition (#428)
+## Active work: scoped copied field propagation (#429)
 
-Independent six-history packet `9a25be408` precedes implementation. Actual
-real-vector-provider baseline rejects S_UNSUPPORTED2; candidate Source check and
-four emitted Core admissions pass. The RHS now participates in ordinary custody
-traversal, retaining/editing or explicitly consuming its helper owner. Copyable
-fields remain independent values, with no owner/loan authority. Scope markers
-plus field updates reject S_SCOPE before expansion. Pending/provider variants,
-private operations, hosts/views/mutable roots remain excluded.
+Independent six-history/static/fault packet `709c74258` precedes code. Real-provider
+baseline rejects S_SCOPE2. Candidate supports complete field RHS? under existing
+normal using keep/replace, preserving target root+field tokens and publishing only
+inside the Ok continuation. Final ordinary type/custody checks rebuild metadata.
+Checked record constructors are restored to raw calls before final recheck.
 
-Affected111Source methods pass normal/-O, including seven new synthetic-provider
-controls. These are not fresh real-provider runtime observations. Native gate e0890caff passes12Reference/24pointer/24value, two static actors
-and both products of one duplicate-effect fault;64expectedstatusesrunner/supervisor0.
-TenELF196608allocated retired. The full2050-method run exits1 from two dotted-
-pattern diagnostic regressions; parserfixace789994 passes affected42normal/-O.
-No cleanfullrerun is claimed. Reference heap-empty
-outcomes remain separate from unclaimed allocation/native-free counts.
+First Source attempt retained S_INFERENCE from stale checked-record syntax;
+first broader134 retained an old scope diagnostic failure. Both corrected without
+changing Source/oracles: raw constructor restoration plus early enclosing-Result
+admission. Final134normal/-O and four real Core admissions pass. Native pending.
+Seven new component methods use a synthetic provider; no runtime claim from them.
+No owning fields/loans, nested-expression?, pending/operation/host/view or public
+facts grant. Vector finalizer-error precedence, allocation/nativefree counts stay
+unclaimed. Runtime receiver is ready; commit candidate/receiver before guard.
 
-#427's pure copied field gate passes at`62ba2527f`:20Reference/40pointer/40value,
-97expectedstatusesrunner/supervisor0;162imports/tools stable, tenELF233472allocated
-retired. Published qualification `43601f02f`; separate verified retention is being
-finished. Its Source89normal/-O and original N05 failure/adoption remain distinct.
-#426 integrated checkpoint and full2,034-method Source pass are retained/published;
-old161-module and fresh162-module histories remain separate. No active guard.
+#428 nativee0890caff passes12Reference/24pointer/24value,64expectedstatuses and
+runner/supervisor0. Two static actors and one duplicate-effect fault stay separate.
+Raw retention in progress. Full2050Source exit1 from two dotted-pattern diagnostics
+is preserved; parserfixace789994 passes42affectednormal/-O. No cleanfullrerun claim.
+#427 and#426 qualified/verifiedretained/published; issuesclosed. Active context
+was bounded with exact112-key history snapshot298021fcd; no fixtures/evidence lost.
 
 #425 producer-only entries are qualified at `c471d2e11`, implementation `7e48708dd`,
 independent packet `3980264dd`: eight histories,16 Reference/32 pointer/32 value

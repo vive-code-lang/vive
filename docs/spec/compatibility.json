@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.178",
+  "edition": "0.1-draft.179",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 189,
+  "contract_revision": 190,
   "core_reviewed_commit": "1f4112d80571ffc2254adce29d09cc8e42da234d",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -6292,6 +6292,17 @@
       "scope": "Ordinary checked provider/owner helper RHS; exact copied field values, complete ordinary custody traversal; pre-expansion scope-marker refusal.",
       "limits": "No owning fields/loans, pending variants, privateoperations, host/views/mutable roots, new native ABI, allocation/free count or universal theorem claim.",
       "qualification": "surface/tests/records/field-resources/QUALIFIED.json"
+    },
+    "scoped_field_propagation": {
+      "rule": "S-RECORD-011 / S-OWNER-012",
+      "issue": 429,
+      "freeze": "709c74258",
+      "contract": "surface/tests/records/field-scopes/CONTRACT.md",
+      "cases": "surface/tests/records/field-scopes/CASES.json",
+      "status": "implemented-Source-native-pending",
+      "scope": "One-hop copied field updates/complete-RHS? under normal using keep/replace; selected Ok continuation, exact target/raw constructor restoration, final ordinary type/custody recheck.",
+      "companion_review": "Existing Core calls/guards/cleanup/word ABI unchanged; reviewed1f4112d80 remains applicable.",
+      "limits": "No nested-expression propagation, owning fields/loans, pending/operation/host/view or public facts grant; finalizererror/allocator/nativefree/whole-agent claims unqualified."
     }
   }
 }
