@@ -1,5 +1,18 @@
 # Specification changes
 
+## Draft182, contract193 — private consuming product inputs
+
+S-RECORD-013 admits one explicit private take wrapper input, scalar extras with
+monomorphic inference, and scalar/Result output. Caller pre-entry cleanup and
+callee wrapper/child cleanup stay distinct; ordinary consumed Err0 remains
+successful Source result transport. Both emitters reuse typed owner slots.
+The first real shared Core admission caught a duplicate lexical cleanup label;
+the epilogue now marks its saved procedure failure root. Original development
+failure and unchanged manual cases are preserved; native qualification is pending.
+Core typed calls, occupancy, host ABI and review16c39a49d are unchanged. The paired
+reference adds no Core rule/proof grant. Wrapper results/edit/view/public inputs,
+multiple owners, compound extras and broader resource profiles remain excluded.
+
 ## Draft181, contract192 — local private one-owner products
 
 Separate owned products from copyable record flattening. An existing resource in

@@ -6,6 +6,13 @@ def product(checked, name):
     return getattr(checked, 'owned_records', {}).get(name) if isinstance(name, str) else None
 
 
+def owner_kind(checked, name):
+    value = product(checked, name)
+    if value is not None:
+        return value.core_name
+    return name if isinstance(name, str) and name in checked.resources else None
+
+
 def worker_names(checked):
     return {name for value in getattr(checked, 'owned_records', {}).values()
             for name in (value.core_name, value.core_name + '_make',

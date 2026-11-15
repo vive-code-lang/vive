@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.181",
+  "edition": "0.1-draft.182",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 192,
+  "contract_revision": 193,
   "core_reviewed_commit": "16c39a49def8fce1bc647b50ca520ad750fb9918",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -609,6 +609,11 @@
         "rule": "S-RECORD-012",
         "status": "finite-local-Source-qualified; broader-owning-values-pending",
         "cases": "surface/tests/records/owned-wrappers/source-candidate/CASES.json"
+      },
+      "owned_product_take_inputs": {
+        "rule": "S-RECORD-013",
+        "status": "development-Source-Core-Reference; fixed-native-pending",
+        "cases": "surface/tests/records/owned-wrappers/take-helpers/CASES.json"
       }
     },
     {
@@ -6330,6 +6335,16 @@
       "companion_review": "Existing Core private resources/calls/typed slots and unchanged host ABI; reviewed16c39a49d remains applicable.",
       "limits": "No wrapper params/results/publicABI/nesting/loops/sums/scopes/importedgraphs/host/view/pending profiles, deep-instance authority, native theorem or measured token gain.",
       "qualification": "surface/tests/records/owned-wrappers/source-candidate/QUALIFIED.json"
+    },
+    "owned_product_take_inputs": {
+      "rule": "S-RECORD-013",
+      "issue": 431,
+      "freeze": "78fa5c3b8",
+      "cases": "surface/tests/records/owned-wrappers/take-helpers/CASES.json",
+      "status": "Source-and-development-Core-Reference-pass; fixed-native-pending",
+      "scope": "One explicitly typed private take product input; scalar/Bool extras with monomorphic inference; scalar/Result output; exact entry and post-unpack cleanup.",
+      "companion_review": "Existing typed Core calls/occupancy/word host ABI unchanged; review16c39a49d remains applicable.",
+      "limits": "No wrapper results/edit/view/public/multipleowner/compoundextras/host/pending/scope grants or native/performance theorem."
     }
   }
 }

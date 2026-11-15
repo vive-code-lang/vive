@@ -1,5 +1,5 @@
 """Bounded private wrapper expressions; ordinary custody is checked afterwards."""
-from .model import Binding, Type, fail, unify
+from .model import Binding, ResultType, Type, fail, unify
 
 
 def signatures(checked, schemas):
@@ -7,13 +7,50 @@ def signatures(checked, schemas):
         if isinstance(kind, str):
             return kind in schemas
         return hasattr(kind, 'variants') and any(contains(k) for _, fields in kind.variants() for k in fields)
+    scalar = lambda kind: isinstance(kind, str) and (kind == 'Bool' or kind in checked.domains)
     for fn in checked.functions.values():
-        if any(contains(kind) for kind in (*fn.annotations.values(), fn.result)):
-            fail('S_VISIBILITY' if fn.public else 'S_UNSUPPORTED',
-                 'owned products currently require private local construction and unpack', fn.token)
+        inputs = [(token, fn.annotations.get(token.text)) for token, _ in fn.params
+                  if contains(fn.annotations.get(token.text))]
+        if contains(fn.result):
+            fail('S_VISIBILITY' if fn.public or fn.module_only else 'S_UNSUPPORTED',
+                 'owned product results require a separate profile', fn.token)
+        if not inputs:
+            continue
+        if fn.public or fn.module_only:
+            fail('S_VISIBILITY', 'owned product inputs require private visibility', fn.token)
+        if fn.body is None:
+            fail('S_UNSUPPORTED', 'owned product inputs require a Source body', fn.token)
+        if len(inputs) != 1:
+            fail('S_RESOURCE', 'a consuming helper admits exactly one wrapper input', fn.token)
+        token, kind = inputs[0]
+        if not isinstance(kind, str) or kind not in schemas:
+            fail('S_UNSUPPORTED', 'wrapper-bearing input outcomes remain excluded', token)
+        if fn.modes.get(token.text) != 'take':
+            fail('S_RESOURCE', 'owned product input requires explicit take', token)
+        for param, _ in fn.params:
+            if (param.text != token.text and fn.annotations.get(param.text) is not None and
+                    not scalar(fn.annotations[param.text])):
+                fail('S_UNSUPPORTED', 'wrapper take helpers require scalar extra inputs', param)
+        if not (scalar(fn.result) or isinstance(fn.result, ResultType) and
+                scalar(fn.result.ok) and scalar(fn.result.err)):
+            fail('S_UNSUPPORTED', 'wrapper take helpers require scalar or scalar Result output', fn.token)
     for kind in checked.sums.values():
         if contains(kind):
             fail('S_UNSUPPORTED', 'owning product outcomes require a separate profile', next(iter(checked.functions.values())).token)
+
+
+def resolved_inputs(checked):
+    """Inference may fill scalar inputs, but cannot extend a take helper's shape."""
+    for fn in checked.functions.values():
+        if not any(isinstance(kind.root().name, str) and kind.root().name in checked.owned_records
+                   for kind in fn.parameter_types):
+            continue
+        for (token, _), kind in zip(fn.params, fn.parameter_types):
+            name = kind.root().name
+            if fn.annotations.get(token.text) in checked.owned_records:
+                continue
+            if name is not None and name != 'Bool' and name not in checked.domains:
+                fail('S_UNSUPPORTED', 'wrapper take helpers require scalar extra inputs', token)
 
 
 def construct(checked, node, scopes, depth):

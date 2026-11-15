@@ -57,6 +57,7 @@ class Checked:
         self.sums, self.resources = sums, resources
         self.records = {}
         self.owned_records = {}
+        self._owned_record_schemas = {}
         self.public_record_names = set()
         self.public_sum_names = set()
         self.source_profile = source_profile
@@ -116,6 +117,7 @@ class Checked:
         from .owned_records import separate, describe
         self.records, owned_schemas = separate(self, self.records,
             getattr(parser, 'declaration_tokens', {}), record_token, public_names)
+        self._owned_record_schemas = owned_schemas
         if owned_schemas:
             tokens = getattr(parser, 'tokens', ())
             marker = next((token for index, token in enumerate(tokens[:-3])
@@ -232,6 +234,11 @@ class Checked:
                 elif is_readonly_type(self, annotation):
                     if mode != 'view':
                         fail('S_VIEW','read-only roots require explicit view access',param)
+                    fn.parameter_types.append(Type(annotation))
+                elif isinstance(annotation, str) and annotation in self._owned_record_schemas:
+                    # The descriptor is bound after Core terminals; preserve its
+                    # exact Source identity while typing this private take input.
+                    owners.append((param.text, annotation, mode))
                     fn.parameter_types.append(Type(annotation))
                 elif isinstance(annotation, str) and annotation in self.records:
                     if fn.body is None or mode:
@@ -420,6 +427,8 @@ class Checked:
             if len({node.value for node in nodes}) != 1:
                 fail('S_INFERENCE', 'ambiguous conversion operand contract; add an annotation', nodes[0].token)
             unify(operand, nodes[0].type, nodes[0].token)
+        from .owned_checking import resolved_inputs
+        resolved_inputs(self)
         for fn in self.functions.values():
             for (token, _), kind in zip(fn.params, fn.parameter_types):
                 if kind.root().name is None:
@@ -768,12 +777,12 @@ class Checked:
                 argument(self,arg,fn,scopes)
             elif is_word_span_type(self,expected):
                 word_span_argument(self, arg, fn, scopes)
-            elif expected in self.resources:
+            elif expected in self.resources or expected in self.owned_records:
                 if arg.kind != 'name':
                     fail('S_RESOURCE', 'owner argument must name its original local', arg.token)
                 arg.binding = self.lookup(scopes, arg); arg.type = arg.binding.type
                 actual = arg.type.root().name
-                if actual is not None and actual != expected:
+                if actual != expected and (actual is not None or expected in self.owned_records):
                     fail('S_TYPE', f'{fn.name} requires {expected}; {arg.value} holds {actual}', arg.token)
             else:
                 if expected is None and arg.kind == 'name' and isinstance(self.lookup(scopes, arg).type.root().name, HostType):
