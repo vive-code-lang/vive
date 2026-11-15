@@ -53,3 +53,10 @@ elaborated literal/scratch slots still count against the actual compiler budget;
 generation must count TWO helper entries, preserve the existing128 adapter/256 slot/
 8192 line budgets, and reserve names. No blanket span mobility/duplicate exception,
 Core implementation change, new ABI, performance or theorem claim is proposed.
+
+The first receiver at f1cebe830 stopped before Reference/native execution after
+Core admitted the fixture and refused all three mutations. Parent dropping was
+rejected by the earlier borrowed-parameter retention rule, rather than the
+forecast held-parent diagnostic. The corrected receiver checks that actual
+reason; this row does not independently prove the child-holding restriction.
+The original failed receipt remains separate from the corrected runtime gate.

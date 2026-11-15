@@ -138,7 +138,7 @@ local_unstarted:
   jump selected'''
         negatives = [('direct-local-span-parallel', source.replace(call, local_parallel), "'span' is not mobile"),
             ('duplicate-bare-root', source.replace(call, call.replace('left_child right_child', 'root root')), 'duplicate slot in call'),
-            ('drop-parent-before-children', source.replace(call, '  drop root\n'+call), 'has a live read span or reference')]
+            ('drop-parent-before-children', source.replace(call, '  drop root\n'+call), 'a borrowed parameter cannot be dropped')]
         for name, text, reason in negatives:
             path = out/(name+'.vive'); path.write_text(text)
             result = run('negative-'+name, [tools['vive'], 'check', path], expected=1)
