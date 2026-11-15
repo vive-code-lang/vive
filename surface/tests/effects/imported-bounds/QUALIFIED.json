@@ -1,0 +1,75 @@
+{
+  "schema": "surface-imported-public-effect-bounds-1",
+  "status": "passed-Source-admission-and-valid-product-preservation",
+  "implementation": "34358e6d3",
+  "producer": "2b105d7bdad3ed4411cdd77ea34b4ed92a7a702d",
+  "packet_freeze": "cee4bc5c2",
+  "rule": "S-EFFECT-001",
+  "before": {
+    "standalone_exit": 2,
+    "standalone_diagnostic": "S_EFFECT",
+    "imported_exit": 0,
+    "receipt": "/tmp/vive-imported-effect-bounds-20261115/before.json",
+    "classification": "Original one-line scratch sources; readable frozen packet is equivalent, not claimed byte-identical pre-run."
+  },
+  "after": {
+    "Source_admission_commands": 10,
+    "Source_success": 5,
+    "Source_refusal": 5,
+    "same_API_controls": 2,
+    "byte_identical_Core_products": 4,
+    "native_reruns": 0
+  },
+  "commands": 16,
+  "report_sha256": "2375298fea158658ee6388e6ed03719cefbac9dbf8a2189aeedf5759459a0be7",
+  "runner_exit": 0,
+  "Source_methods_per_mode": 23,
+  "normal_exit": 0,
+  "optimized_exit": 0,
+  "full_regression": "2796 at e240aa176 precedes this correction; no fresh full run claimed.",
+  "semantics": "Preserve original source_exported authority bounds independently of root/native public visibility. Genuinely private inference and omitted API effects remain unchanged.",
+  "Core_controls": [
+    {
+      "variant": "root-public-workers",
+      "calls": "inline",
+      "equal": true,
+      "sha256": "c6a5d7f71e45b83757a93240dff4b33af517ca2aafeb06f4c14ed30b75e3dc50"
+    },
+    {
+      "variant": "root-public-workers",
+      "calls": "shared",
+      "equal": true,
+      "sha256": "384f97f2648fee3c5c8b094244d7cb176c41de035ac664e7b5b3bb9b3138e20d"
+    },
+    {
+      "variant": "imported-public-workers",
+      "calls": "inline",
+      "equal": true,
+      "sha256": "c6a5d7f71e45b83757a93240dff4b33af517ca2aafeb06f4c14ed30b75e3dc50"
+    },
+    {
+      "variant": "imported-public-workers",
+      "calls": "shared",
+      "equal": true,
+      "sha256": "384f97f2648fee3c5c8b094244d7cb176c41de035ac664e7b5b3bb9b3138e20d"
+    }
+  ],
+  "API_controls": [
+    {
+      "variant": "root-public-workers",
+      "equal": true
+    },
+    {
+      "variant": "imported-public-workers",
+      "equal": true
+    }
+  ],
+  "retention": {
+    "status": "pending",
+    "group": "public-worker-visibility-linux"
+  },
+  "limits": [
+    "Source contract admission and byte/API comparisons only; no new Core admission or native execution in this correction.",
+    "Existing public-worker native/full receipts remain at their original revision. No new effect grammar, host authority, proof or performance claim."
+  ]
+}
