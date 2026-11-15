@@ -76,38 +76,41 @@ private partial def walkStates (p : Program) (d : Proc) (code : Array Instr) (wi
   let loanStates := slots.any fun s => !s.ty.isScalar
   let mut snapshots := Array.replicate code.size (none : Option α)
   let mut seen : Array (Option Live) := Array.replicate code.size none
-  let mut work := [(0, entry,occupancyOf entry,occupancyOf entry)]
   let places := Places.ofSlots slots
+  let entryBits := occupancyOf entry
+  let entryLoans := if loanStates then PlaceLoans.ofState places slots entry else {}
+  let mut work := [(0,entry,entryBits,entryBits,entryLoans)]
   let mutableWindows := slots.any (fun slot => !slot.live && slot.ty == .mutbytes)
   let vacancies := VacantSuffix.analyze code
   while !work.isEmpty do
-    let (pc, incoming,incomingOccupancy,incomingCleanup) := work.head!
+    let (pc,incoming,incomingOccupancy,incomingCleanup,incomingLoans) := work.head!
     work := work.tail!
     let mut s := incoming
     let mut occupancy := incomingOccupancy
     let mut cleanup := incomingCleanup
+    let mut loans := incomingLoans
     if let some old := seen[pc]! then
       let some joined ← d.atInstruction pc (joinLive slots old incoming) | continue
       s := joined
       occupancy := occupancyOf joined
       cleanup := if places.isSome then occupancyOf joined true else occupancy
+      if loanStates then loans := PlaceLoans.ofState places slots joined
     if materialize || predecessorCount[pc]! > 1 then seen := seen.set! pc (some s)
     snapshots := snapshots.set! pc (some (summarize pc s occupancy cleanup))
     match code[pc]! with
     | .ret ok => d.atInstruction pc (checkReturn d s ok)
     | .fault => pure ()
-    | .jump dst => work := (dst, s,occupancy,cleanup) :: work
+    | .jump dst => work := (dst,s,occupancy,cleanup,loans) :: work
     | .step op yes no =>
-      if let some ps := places then d.atInstruction pc (checkPlaceAccess ps slots s op)
+      if let some ps := places then d.atInstruction pc (checkPlaceAccess ps slots s loans op)
       if mutableWindows then
         let inputs := op.foldOperands [] (fun xs role i => match role with
           | .read | .update | .address | .actual => i :: xs
           | _ => xs) (fun xs _ => xs)
         for i in inputs do
-          if slots[i]!.ty.isByteView && (List.range s.size).any (fun j =>
-              slots[j]!.ty == .mutbytes && s[j]!.retains i) then
+          if slots[i]!.ty.isByteView && loans.mutableRoots.contains i then
             throw s!"'{slots[i]!.name}' has a live mutable window"
-      let held := if loanStates then SlotState.hasLoan s else fun _ => false
+      let held := if loanStates then loans.roots.contains else fun _ => false
       let (onYes, onNo) ← d.atInstruction pc (transfer p d (slots[·]!) held s op)
       -- A failed window preflight hasn't transferred any arguments. The shared
       -- refusal edge must admit both that state and the callee's declared exit.
@@ -118,7 +121,8 @@ private partial def walkStates (p : Program) (d : Proc) (code : Array Instr) (wi
           pure (joined.getD s)
         | _ => pure onNo
       let yesBits := afterOccupancy occupancy onYes op
-      work := (yes,onYes,yesBits,if places.isSome then afterOccupancy cleanup onYes op true else yesBits) :: work
+      let yesLoans := if loanStates then loans.after places slots s onYes op else loans
+      work := (yes,onYes,yesBits,(if places.isSome then afterOccupancy cleanup onYes op true else yesBits),yesLoans) :: work
       -- A direct call with no windows enters its callee unconditionally.
       -- Faults unwind the stack separately from an ordinary return err.
       let canRefuse := match op with
@@ -131,7 +135,8 @@ private partial def walkStates (p : Program) (d : Proc) (code : Array Instr) (wi
           d.atInstruction pc ((checkReturn d onNo false).mapError fun e =>
             s!"{e} when '?' returns err from procedure '{d.name}'")
         let noBits := afterOccupancy occupancy onNo op
-        work := (no,onNo,noBits,if places.isSome then afterOccupancy cleanup onNo op true else noBits) :: work
+        let noLoans := if loanStates then loans.after places slots s onNo op else loans
+        work := (no,onNo,noBits,(if places.isSome then afterOccupancy cleanup onNo op true else noBits),noLoans) :: work
   return (seen,snapshots)
 
 def Check.flowStates (p : Program) (d : Proc) (code : Array Instr)
