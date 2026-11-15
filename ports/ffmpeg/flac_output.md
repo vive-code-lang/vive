@@ -1,6 +1,6 @@
 # Standalone FLAC output
 
-For the reverse command, see [FLAC decoding](flac_decode.md). [WAVE input](wav_stream.md) describes streaming PCM input; the [upstream encoder registration](upstream/flac_encode.md) has a separate build and test scope.
+For the reverse command, see [FLAC decoding](flac_decode.md). [WAVE input](wave/README.md#streaming-input) describes streaming PCM input; the [upstream encoder registration](upstream/flac_encode.md) has a separate build and test scope.
 
 `vive-ffmpeg` encodes integer PCM with one through eight channels at 8, 16, 24 or 32 bits per sample. It accepts raw `u8`, `s16le`, `s24le`, `s24be` and `s32le`, and integer PCM WAVE. The checked frame encoder, metadata writer and incremental MD5 implementation work on the same signed little-endian samples. An in-place block conversion removes the unsigned bias from U8 or reverses the bytes of S24BE before encoding. The C adapter reads input, writes packets and seeks back to finalize regular files. [Frame encoder](flac_encode.vive) · [PCM conversion and metadata](flac_output.vive) · [Incremental MD5](../../core/std/md5.vive)
 
@@ -15,7 +15,7 @@ cat capture.s16le | "$app" -f s16le -ar 48000 -ac 2 -i - -f flac - > capture.fla
 
 A pipe publishes its metadata before reading the first audio block. The first 42 bytes carry the FLAC marker and STREAMINFO. When the input speaker layout differs from FFmpeg's FLAC default, a standard Vorbis comment carries the original WAVE speaker mask. Raw input and WAVE with no explicit mask use FFmpeg's ordinary default for that channel count. For example, three raw channels use FL/FR/LFE (`0xb`), while untagged three-channel FLAC implies FL/FR/FC (`0x7`). The comment keeps the PCM interleaving intact. A specified speaker outside the supported 18-bit mask is refused.
 
-Each complete block of 4,096 samples per channel is encoded and flushed independently. EOF publishes the final short block. The WAVE reader bounds finite data chunks and can stream open-ended PCM data after its format header. Trailing RIFF chunks never become audio. [WAVE streaming](wav_stream.md)
+Each complete block of 4,096 samples per channel is encoded and flushed independently. EOF publishes the final short block. The WAVE reader bounds finite data chunks and can stream open-ended PCM data after its format header. Trailing RIFF chunks never become audio. [WAVE streaming](wave/README.md#streaming-input)
 
 The standalone command also [decodes native FLAC at other source precisions and channel counts](flac_decode.md).
 
