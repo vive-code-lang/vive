@@ -2863,5 +2863,15 @@
       "inventory": "docs/artifacts/inventories/record-task-captures-linux.json",
       "restore_format": "evidence-cache-v1"
     }
+  ],
+  "outcome-task-captures-linux": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "outcome-task-captures-linux-20261115.tar.gz",
+      "bytes": 1317203,
+      "directory": ".research-cache/evidence/pattern-in-scope/outcome-task-captures-linux-20261115",
+      "inventory": "docs/artifacts/inventories/outcome-task-captures-linux.json",
+      "restore_format": "evidence-cache-v1"
+    }
   ]
 }
