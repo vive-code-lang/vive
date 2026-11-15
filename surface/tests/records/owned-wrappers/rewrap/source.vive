@@ -1,0 +1,68 @@
+module owned_rewrap_candidate;
+domain Wide = 0..63;
+domain Meta = 0..17;
+domain Small = 0..2;
+domain Flow = 0..3;
+domain Length = 0..17;
+domain Item = 0..17;
+domain Done = 0..0;
+domain Code = 0..0;
+resource Numbers using discard;
+acquire(cap:Length)->Result[Numbers,Code] = vector_init[word];
+push(edit owner:Numbers,item:Item)->Result[Done,Code] = vector_push[word];
+pop(edit owner:Numbers)->Result[Item,Code] = vector_pop[word];
+release(take owner:Numbers)->Result[Done,Code] = vector_drop[word];
+discard(take owner:Numbers)->Result[Done,Code] = vector_drop[word];
+record Raw { data:Numbers; stamp:Meta; ready:Bool; }
+record Tagged { data:Numbers; stamp:Meta; ready:Bool; tag:Meta; }
+
+wrap(take child:Numbers,stamp:Meta,ready:Bool)->Raw {
+    raw := Raw(child,stamp,ready);
+    return raw;
+}
+
+convert_bundle(take raw:Raw,tag:Meta,flow:Flow,gate:Wide)->Tagged {
+    if flow == 1 { checked := Small(gate); }
+    (child,stamp,ready) := raw;
+    if flow == 2 { checked := Small(stamp); }
+    tagged := Tagged(child,stamp,ready,tag);
+    if flow == 3 { checked := Small(gate); }
+    return tagged;
+}
+
+consume(take tagged:Tagged)->Result[Wide,Code] {
+    (child,stamp,ready,tag) := tagged;
+    match pop(child) {
+        Err(code) => { closed := release(child); return Err(code); }
+        Ok(value) => {
+            closed := release(child);
+            match closed {
+                Err(code) => { return Err(code); }
+                Ok(_) => {
+                    if ready { return Ok(Wide(value)+Wide(stamp)+Wide(tag)); }
+                    return Ok(Wide(value));
+                }
+            }
+        }
+    }
+}
+
+pub run(n:Wide,flag:Bool,empty:Bool,flow:Flow)->Result[Wide,Code] {
+    match acquire(0) {
+        Err(code) => { return Err(code); }
+        Ok(owner) => {
+            if !empty {
+                match push(owner,7) {
+                    Err(code) => { closed := release(owner); return Err(code); }
+                    Ok(_) => {}
+                }
+            }
+            gate := n;
+            raw := wrap(owner,Meta(n),flag);
+            n = 0;
+            flag = !flag;
+            tagged := convert_bundle(raw,2,flow,gate);
+            return consume(tagged);
+        }
+    }
+}
