@@ -10,7 +10,7 @@ through existing Core words; record-bearing inputs/mixed authority/standalone JS
 remain excluded.75 focused tests pass normal/-O; initial old-refusal failures and
 two intermediate overlay errors are preserved separately. No shared.py/Core edit.
 Implementation7e48708dd and nativec471d2e11 qualify16Reference/32pointer/32value;
-67 expected statusesrunner/supervisor0; old4API/8Core exact. Raw retention underway.
+67 expected statusesrunner/supervisor0; old4API/8Core exact. Verified100-member raw retention committed.
 BroadSource2021methods/313.643s exit1 fromoneoldauto-producer refusal test.
 Test-only adoption corrected; affected80normal/-O pass0. Originalfullfailure
 preserved, no cleanfullrerun claimed. No compiler/tools hold.
@@ -21,6 +21,11 @@ bundles save8709–8789bytes aftermetadata. Platform license text and complete
 runtime/deployment costs remainopen. #423 indicesqualified/42memberretained.
 
 Both specs D175/C186; historical Core interface lock unchanged. Atlas8791 serves
-D174; rebuild at next stable checkpoint. Port8787 belongs to another project.
+D175; static site checks pass1052pages/183566links. Port8787 belongs to another project.
 Jeff owns broader inference/shared/call-planning scaling; coordinate overlaps.
 No owned Rust outputs; preserve shared active Core.lake. Credentials remain.local.
+
+Next #426: independent pure copyable input/composition packet is in scratch;
+freeze it before code. Seven old API/fourteen Core products captured in
+/tmp/vive-native-compound-input-dev-426/before all exit0. Input capability is
+not implemented yet. Context map/plan links identify current excluded profiles.

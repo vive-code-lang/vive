@@ -6,22 +6,27 @@ Continue autonomously on `main`; no owner pause. Read root/Surface `AGENTS.md`,
 Conventional Commits and independent full-flow checks. See
 [checkpoint history](history/README.md) for retired chronology and exact Git pins.
 
-## Active work: native compound outcome producers (#425)
+## Active work: pure native compound inputs (#426)
 
-Independent packet `3980264dd` freezes eight raw tag/leaf/padding histories plus
-three static actors and a separate same-API raw-field route fault. The new pure
-scalar/Bool-input public producer profile reuses existing Core words and both
-emitters. Production changes only entry layout/module public classification;
-no shared.py or Core changes. All 75 focused tests pass normal/-O. Earlier
-producer-only refusal/API expectations have explicit component adoptions; initial
-and intermediate failed runs remain separate. Native qualification passes at `c471d2e11`:16 Reference/32 pointer/32 generated-
-value observations,67 expected command statuses and runner/supervisor exit0.
-Three static actors/five refusals and same-API raw-route fault remain separate.
-All161 imports stable;9ownedELF retired200,704allocated bytes. Raw retention is
-underway. No active guard/hold. The separate fullSource run2021methods/313.643s exited1 on
-one historical auto-planner producer-refusal assertion. Test-only adoption now
-passes the affected80methods normal/-O; original full failure is preserved, no
-clean full rerun claimed. Old4API/8Core products remain exact.
+This is the next candidate, not an implemented input grant. Independent cases
+are being authored under `/tmp/vive-native-compound-input-packet-next`; review
+and freeze them before production. Preserve valid/invalid tags, active leaves,
+inactive zero padding, ordinary Err0, snapshots and unequal-width parameter
+positions. Reuse existing Core word transport and input guards; maintain all
+provider/resource/host/view/private-operation and standalone JSON exclusions.
+Coordinate unexpected shared-emitter/Core work with Jeff. No active guard/hold.
+Seven old APIs and fourteen Core products were captured before any #426 code
+under `/tmp/vive-native-compound-input-dev-426/before` (all commands exit0).
+
+#425 producer-only entries are qualified at `c471d2e11`, implementation `7e48708dd`,
+independent packet `3980264dd`: eight histories,16 Reference/32 pointer/32 value
+observations,67 expected command statuses and runner/supervisor exit0. Three
+static actors/five refusals and one admitted same-API raw-route fault stay separate.
+All161 imports remained stable; nine owned ELF files retired200,704 allocated
+bytes. Verified100-member retention is committed. The broad2021-method attempt
+retains exit1 from one old auto-producer refusal assertion; test-only adoption
+passes affected80 methods normal/-O. No clean full rerun is claimed. Old4API/8Core
+controls remain exact. Record-bearing inputs remain excluded until #426 lands.
 
 #423 inference indices are qualified at `f362e4fe4` and verified 42-member retained.
 Both probes keep three rounds and exact contracts/API/Core/maps while record-map
@@ -35,7 +40,7 @@ remain separate. Verified [95-member retention](../docs/research/results/copyabl
 is published. The detached component suite passed 2,004 tests in 330.530 seconds,
 exit 0; the earlier interrupted attempt remains incomplete and preserved.
 All guards/holds are released. Nine owned ELF files retired 180,224 allocated
-bytes. D175/C186 and the historical Core interface lock remain unchanged.
+bytes. Its qualification used D173/C184; the historical Core interface lock is unchanged.
 
 #424 optional compact ELF layout is qualified at `8a31168be`, implementation
 `e65dcf602`, controls frozen `82015fcd6`. Sixteen paired O2 bundles/28 reused calls
@@ -45,10 +50,9 @@ First dpkg preflight failure is separate; this host's missing glibc license text
 remains an open platform/deployment item. Verified 289-member raw retention is committed. No active
 guard. D175/C186; Core source/ABI/lock and default recipe stay unchanged.
 
-Next: commit #425 and capture exact old-control comparisons, then run bounded
-pure scalar-input record-bearing outcome producer qualification. Existing emitters appear to
-handle widths; no shared.py edit is expected. Preserve all Source-only/authority
-and standalone compound-JSON exclusions. Coordinate any unexpected Jeff overlap.
+Next: freeze #426 raw input/composition oracles, then implement the reviewed
+pure copyable layout/admission extension. Preserve old scalar, plain-record and
+producer APIs/Core products. No production change is made by a prospective plan.
 
 #421 auto-copyable compact gate passes at `8f7cc2d0f`, with168-member verified
 retention `681be567a`. Six reused-answer rows12Ref12nativevalue8O2bundles,
@@ -152,7 +156,7 @@ application/deployment parity. Preserve SSH among all resource profiles.
 - D175/C186 paired specs reflect copyable signed count loops; inspect current check receipts. Historical interface review lock
   `48ee9ea17` /807 paths remains; tool receipts are separate. Generate both HTML
   editions through `scripts/specs.py`, never by editing generated HTML.
-- Atlas currently serves D174 at **http://localhost:8791**. Port8787 belongs to another project:
+- Atlas currently serves D175 at **http://localhost:8791**. Port8787 belongs to another project:
   leave it alone. Reader/CSS/JS/artwork are unchanged; no new browser/full-WCAG claim.
 - No owned Rust outputs. Shared active `core/.lake` was2.0GiB before the targeted
   dependency refresh; preserve it. Retire owned inactive native executables only

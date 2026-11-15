@@ -54,6 +54,6 @@
     "clean_full_rerun": false,
     "scope": "Original broad run retains exit1; test-only auto-planning adoption corrected, affected80methods pass independently. Not a clean2021-test pass."
   },
-  "retention": "pending",
+  "retention": "docs/research/results/native-record-outcomes-linux.json:100members verified upload/download/inventory/restore/optimizedinspection0",
   "limits": "Existing flattened uint64 word ABI and explicit public scalar-input record-outcome producers only. No compound-input/standalone JSON grant, application C record struct, new runtime, count/owner/provider/host/view authority, temporal order/call count, native theorem, timing/size or whole-agent claim. Source Err0 and inactive padding retain outer success distinction."
 }
