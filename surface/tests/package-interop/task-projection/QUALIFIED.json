@@ -122,5 +122,26 @@
     "No optional-Core-summary worker purity grant; actual trapping split source is refused by peer regression.",
     "Latest full2837 precedes package intake; current95focused and normal package scripts are separate evidence.",
     "No performance/token/whole-agent gain or native theorem claim."
-  ]
+  ],
+  "final_pin_replay": {
+    "revision": "ef17f61bad5778058de9249e40d48b3989162fa8",
+    "reviewed_Core": "87c38d5e3d260e647c776502ad434c116b2c1989",
+    "raw": "/tmp/vive-package-task-final-pin-qualified-20261115",
+    "report_sha256": "7af9ac693d29eabcdb92235907e814fafbee3318283bcd1154abef30a8095beb",
+    "runner_exit": 0,
+    "supervisor_exit": 0,
+    "counts": {
+      "manual": 3,
+      "Reference": 3,
+      "pointer_native": 3
+    },
+    "commands": {
+      "0": 5
+    },
+    "retired_ELF": 1,
+    "allocated_bytes": 16384,
+    "paths_absent": true,
+    "cohort": "Exact same three frozen cases; repeated final-pin replay, not three new histories.",
+    "intake": "/tmp/vive-final-package-pin-intake-20261115:build0/46.379s,95Source normal/-O0,mixed-check0,mixed-oracle0."
+  }
 }

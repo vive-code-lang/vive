@@ -19,3 +19,9 @@ scripts exit 0, preserving their original cohorts, ownership/UTF8/history and
 negative trap cases separately. These aggregate scripts retire per-case temporary
 products; their logs are not expanded raw qualifications. Latest full 2,837
 precedes this package intake. Raw release retention is next.
+
+The final reviewed pin `87c38d5e3` is integrated at `ef17f61ba`. A separate replay
+of the exact same three cases again passes Reference/native, all five commands
+and runner/supervisor exits 0. Build exits 0 in 46.379s; 95 focused Source methods
+normal/-O and both mixed scripts exit 0. This repeats the same histories; it is
+not an additional independent cohort. Both original and final-pin reports remain.
