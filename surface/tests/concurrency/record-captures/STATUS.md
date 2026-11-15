@@ -22,8 +22,12 @@ record-capture refusal remain recorded before implementation. No oracle was
 calibrated from generated output. [Qualification](QUALIFIED.json) records pins.
 
 Outcome/owner/loan captures, prelude outcomes/propagation, providers/hosts and
-wider task graphs remain excluded. The earlier full 2,820 run precedes this
-feature; a fresh stable checkpoint is next. No native theorem, race proof or
+wider task graphs remain excluded. The separate full at `6c9b2681f` completed 2,837 methods in 502.748s,
+actual test exit0 and detached completion-recorder0 with stable HEAD; the
+completion record is not independently OS-waited supervisor status. The earlier
+2,820-method full remains separate. No native theorem, race proof or
 performance/token claim. Twelve owned ELF products retired after consumers,
 229,376 allocated bytes; no Rust outputs, active shared Core cache retained.
-Raw release retention is pending.
+[Verified raw evidence](../../../../docs/research/results/record-task-captures-linux.json)
+retains this native gate, both earlier Source refusals and the completed full;
+restore with `python3 scripts/artifacts.py restore record-task-captures-linux --from release`.
