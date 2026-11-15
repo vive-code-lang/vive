@@ -9,7 +9,12 @@ expansion. Pending/operation/host/view/mutable profiles and owning fields stay
 excluded. Existing Core calls, custody, cleanup and scalar ABI remain unchanged;
 both specs retain the reviewed source lock. Six composition histories with
 separate static/fault actors were frozen9a25be408 before code. Source real-provider
-check and four Core admissions pass; native qualification remains pending.
+check and four Core admissions pass; nativee0890caff passes12Reference/24pointer/
+24value, two static refusals and both products of one admitted duplicate-effect
+fault. Referenceheap-empty outcomes are separate from unclaimed allocation/native-
+free counts. Full2050Source checkpoint exit1 caught two dotted-pattern diagnostic
+regressions; parserfixace789994 passes affected42normal/-O. A clean full rerun
+is not claimed; raw retention remains pending.
 
 ## Draft177, contract188 — copyable record field replacement
 

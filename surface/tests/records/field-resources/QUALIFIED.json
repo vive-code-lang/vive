@@ -1,0 +1,57 @@
+{
+  "schema": "vive-resource-field-replacement-qualification/1",
+  "issue": 428,
+  "status": "passed-bounded-real-provider-native",
+  "revision": "e0890caff9231f442b51c7934a9f46ba2aeaef2c",
+  "implementation": "055a6d0b0",
+  "freeze": "9a25be408",
+  "original_composition_histories": 6,
+  "reference_observations": 12,
+  "pointer_observations": 24,
+  "value_observations": 24,
+  "static_actors": 2,
+  "static_commands": 2,
+  "admitted_duplicate_effect_fault": 1,
+  "fault_products": 2,
+  "commands": 64,
+  "command_exits": {
+    "0": 60,
+    "2": 2,
+    "1": 2
+  },
+  "runner_exit": 0,
+  "supervisor_exit": 0,
+  "component_methods_per_mode": 111,
+  "component_boundary": "Includes7new synthetic-provider Source controls; real compiled provider queried separately by native receiver.",
+  "Source_real_provider_check_exit": 0,
+  "Core_admissions": 4,
+  "provider_sources": [
+    "core/std/owned_vector.vive",
+    "core/std/compaction.vive"
+  ],
+  "provider_boundary": "Actual fresh declaration snapshot and sources matched committed guarded inputs; no new provider/runtime proof.",
+  "reference_heap_empty_observations": 12,
+  "allocation_attempts": "unclaimed",
+  "native_free_counts": "unclaimed",
+  "unchanged_project_imports": 162,
+  "retired_ELF": 10,
+  "retired_logical_bytes": 177120,
+  "retired_allocated_bytes": 196608,
+  "build_association": "Captured local incremental Core build/tool hashes; only paired spec files differ since producing build. No independent/clean-room or native-correctness attestation.",
+  "full_Source_checkpoint": {
+    "revision": "e0890caff",
+    "methods": 2050,
+    "seconds": 344.844,
+    "exit": 1,
+    "failures": "Two historical dotted-pattern S_UNSUPPORTED diagnostics became S_SYNTAX after parser field admission.",
+    "fix": "ace789994",
+    "affected_followup_methods_per_mode": 42,
+    "followup_exits": [
+      0,
+      0
+    ],
+    "clean_full_rerun": "not yet run"
+  },
+  "retention": "pending separate verified record-field-resources-linux release",
+  "limits": "Ordinary explicit retained/taken resource helpers only; fields remain copyable snapshots. Scope sugar, pending/provider variants, private operations, hosts/views/mutable roots and owning fields excluded. No new Core/ABI, native free/allocator-count, performance, whole-agent token or universal cleanup/native theorem claim."
+}

@@ -1,20 +1,23 @@
 # Vive recovery checkpoint
 
-Continue autonomously on main. Last published43601f02f. #426 integrated native
-and full2034Source checkpoint retained350members; issueclosed. #427 purefield
-replacement qualified62ba2527f:10hist20Ref40pointer40value/97expectedstatuses0;
-162imports stable,10ELF233472allocated retired. Separate427retention agent owns
-newsummary/inventory/catalog only, verifyingnow; no targetreruns.
+Continue autonomously on main. Last publishede0890caff. #426 and#427 arequalified,
+verifiedretained/pushed andissuesclosed. #428 nativee0890caff passes6histories/
+12Reference24pointer24value,2staticactors,1duplicate-effectfault/twoproducts,
+64expectedstatusesrunner/supervisor0;162imports/tools stable,10ELF196608allocated
+retired. Actualcompiledvectorprovider snapshot/twosources retained. Reference
+heapempty0 observed; allocation/nativefreecounts unclaimed. Q/READMEready.
 
-Active#428: ordinary resource field RHS. Sixhistory/static/fault packet9a25be408
-frozenbeforecode; actualproviderbaselineS_UNSUPPORTED2. CandidateSourcecheck and
-4Coreadmissions0;111focusednormal/-O0 (7newsynthetic-provider controls). Root owns
-record_updates/ownership/failure_scopes andpairedD178/C189. Receiveragent owns
-onlyfield-resources/check.py, no targets untilRootcommits/launchnativeguard.
-Keep scopes/pending/operation/host/view/mutable profiles excluded. No owningfields,
-no allocation/nativefreecounts. Next12Ref24pointer24value +2static/duplicatefault.
-No activeguard yet. Commit/push smallConventionalchanges, thenqualify.
+FullSource2050/344.844seconds actualexit1: twohistoricalqualifiedpattern diagnostics
+becameS_SYNTAXinsteadofS_UNSUPPORTED. Narrowparserfixace789994 preservesrefusal;
+affected42normal/-O pass0. Originalfullfailure remains, no cleanfullpassclaim.
+Allnative/Sourceholdsreleased. Native428rawretentionnext; checkpoint currentlydirty
+onlyqualification/specmetadata. PairedD178/C189write0/checkpending.
 
-Corelocalincrementalbuild/audit andsource lock1f4112d80/808paths unchanged; only
-pairedspecfiles changedinCore. Atlas8791stillD176;8787otherproject. SharedCore.lake
-2GiB retainedforactivework; noownedRustoutputs. Credentials/.local neverpublish.
+Nextscopefieldpacket709c74258 frozenbeforecode underrecords/field-scopes:
+6literalhistories,3staticforecasts,1duplicatepopfault; noimplementationortargets.
+Minimaldesign /tmp/vive-field-scope-intake/DESIGN.md. Need actualS_SCOPEbaseline,
+then preservetargetroot+fieldtokens inexisting ? cleanup continuation. Root owns
+integration; smallConventionalcommits. No newCore/ABI/ownershipfields/publicfacts.
+Coretoolbuildassociation1f4112d80/808reviewpaths, onlypairedspecschangeinCore.
+Atlas8791stillD176;8787otherproject. Core.lake2GiB retainedactive, noownedRustoutputs.
+Credentials/.local neverpublish. GitHubwrapper.local/github/gh, everypushnotify.

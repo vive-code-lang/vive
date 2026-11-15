@@ -17,9 +17,11 @@ plus field updates reject S_SCOPE before expansion. Pending/provider variants,
 private operations, hosts/views/mutable roots remain excluded.
 
 Affected111Source methods pass normal/-O, including seven new synthetic-provider
-controls. These are not fresh real-provider runtime observations. Native receiver
-is being finalized for12Reference/24pointer/24value and two separate static actors
-plus one duplicate-effect fault. Do not claim runtime yet. Reference heap-empty
+controls. These are not fresh real-provider runtime observations. Native gate e0890caff passes12Reference/24pointer/24value, two static actors
+and both products of one duplicate-effect fault;64expectedstatusesrunner/supervisor0.
+TenELF196608allocated retired. The full2050-method run exits1 from two dotted-
+pattern diagnostic regressions; parserfixace789994 passes affected42normal/-O.
+No cleanfullrerun is claimed. Reference heap-empty
 outcomes remain separate from unclaimed allocation/native-free counts.
 
 #427's pure copied field gate passes at`62ba2527f`:20Reference/40pointer/40value,

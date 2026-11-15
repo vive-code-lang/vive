@@ -1656,7 +1656,11 @@ No public custody/context facts are granted.
 [Six independently frozen composition histories](../tests/records/field-resources/CONTRACT.md)
 cover effects, snapshots, traps and explicit take-on-RHS, with separate static
 custody/scope refusals and an admitted duplicate-effect fault. Real provider Source
-and four emitted Core admissions pass; native qualification remains pending.
+and four emitted Core admissions pass. The finite gate at`e0890caff` passes
+12Reference/24pointer/24value observations, both static refusals and two products
+of one admitted duplicate-effect fault. All64 expected statuses and runner/
+supervisor0; twelve Reference observations retain no held elements.
+[Qualification](../tests/records/field-resources/QUALIFIED.json).
 Reference heap-empty and native result/trap observations remain distinct from
 allocation counts, native free instrumentation and universal cleanup proofs.
 

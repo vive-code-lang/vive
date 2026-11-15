@@ -6287,10 +6287,11 @@
       "freeze": "9a25be408",
       "contract": "surface/tests/records/field-resources/CONTRACT.md",
       "cases": "surface/tests/records/field-resources/CASES.json",
-      "status": "implemented-Source-native-pending",
+      "status": "finite-Source-real-provider-and-native-qualified-at-recorded-pin",
       "companion_review": "Existing Core word calls, explicit owner custody and cleanup unchanged; reviewed1f4112d80 remains applicable.",
       "scope": "Ordinary checked provider/owner helper RHS; exact copied field values, complete ordinary custody traversal; pre-expansion scope-marker refusal.",
-      "limits": "No owning fields/loans, pending variants, privateoperations, host/views/mutable roots, new native ABI, allocation/free count or universal theorem claim."
+      "limits": "No owning fields/loans, pending variants, privateoperations, host/views/mutable roots, new native ABI, allocation/free count or universal theorem claim.",
+      "qualification": "surface/tests/records/field-resources/QUALIFIED.json"
     }
   }
 }

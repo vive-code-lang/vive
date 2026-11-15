@@ -619,7 +619,7 @@
       "Broader resource/concurrency/host/native and complete deployment guarantees remain separate gates.",
       "Normal public promotion must use owned Git per-body/interface observations, preserving exact-byte association and selected Git/runtime trust; no custom normal identity algorithm."
     ],
-    "status": "#428 ordinary resource field RHS implemented; Source/Core checks pass; native receiver next",
+    "status": "#428 native gate passed; full2050 exit1 caught parser diagnostics, fixed ace789994 with42normal/-O0; retention next",
     "published_checkpoint": "d0a140338",
     "summary": "Frozen provider builds: 13 consumers, 171 reused calls, 74 expected commands, actual child/supervisor0; separate original failure retained.",
     "next_design": "surface/PLAN.md",
@@ -3710,7 +3710,8 @@
       "freeze": "9a25be408",
       "Source_real_provider_check_exit": 0,
       "Core_admissions": 4,
-      "native": "pending"
+      "native": "passed e0890caff:12Ref24pointer24value64statusesrunner/supervisor0",
+      "qualification": "surface/tests/records/field-resources/QUALIFIED.json"
     }
   },
   "history": {
