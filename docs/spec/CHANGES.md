@@ -1,5 +1,13 @@
 # Specification changes
 
+## Draft194 editorial follow-up — serial traversal evidence
+
+Both VC-014 references link the finite serial Source loop/window composition.
+Original logical indices, visible writes on refusal and parent re-edit are
+observed; callback event counts and generic Plan binding remain open. This is
+composition of existing admission, with no grammar, Core/ABI, manifest contract
+or source-lock change. S-TASK-001 fixed-replay links replace its pending label.
+
 ## Draft194, contract205 — joined scalar child execution
 
 S-TASK-001 admits one complete function scope with a child, foreground private
@@ -8,7 +16,7 @@ distinct captures. Joined failures trap; unstarted returns represented Err0
 without serial fallback. Working-tree original8+ordered contexts pass18Reference
 and40native calls including Linux thread counters/real launch refusal. Initial
 unstarted-path missing word restoration caused Core liveness refusal; corrected
-without changing oracles. Fixed qualification pending. Core companion reviewed;
+without changing oracles. Fixed9467424a4 replay now passes on GCC and Clang over the same corpus. Core companion reviewed;
 operations/ABI/source-lock unchanged by this Source-only connector.
 
 ## Draft193, contract204 — bounded explicit spawn authority

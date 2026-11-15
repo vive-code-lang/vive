@@ -3625,9 +3625,10 @@ Source spawns need two launch gates and are not part of this slice.
 
 The unchanged [eight-case packet](../tests/concurrency/scalar-pair/README.md) and
 separate [ordered holdout](../tests/concurrency/scalar-pair/ORDERED.md) have passed
-working-tree Core/Reference/native execution, including real Linux EAGAIN and
-pthread boundary counters in both call modes. Fixed-commit qualification is
-pending. This is finite evidence, not general task handles, resource concurrency,
+fixed-commit Core/Reference/native execution at9467424a4, including real Linux
+EAGAIN and pthread boundary counters in both call modes. GCC and Clang each
+repeat18Reference/40native observations of the same corpus; see the
+[qualification](../tests/concurrency/scalar-pair/QUALIFIED.json). This is finite evidence, not general task handles, resource concurrency,
 a speedup/token gate or a native theorem.
 
 
@@ -5588,6 +5589,14 @@ That Core target adds checked Rust `Slot<T>` companions with explicit live/vacan
 
 <a id="vc-014"></a>
 ### VC-014 - Structured traversal preserves access and indices
+
+A separate [bounded serial composition](../tests/libraries/scoped-byte-traversal/QUALIFIED.json)
+uses existing Source count loops, private edit helpers and one-byte windows.
+Its eight histories check original logical indices, completed-prefix retention,
+write-before-error, parent re-edit and post-write traps through checked Core,
+Reference and native output. Native canaries are observed; callback event counts
+remain unobserved. This composition does not bind the generic traversal Plan or
+implement the proposed parallel form below. Core contracts and ABI are unchanged.
 
 `parallel for edit item, index in values { ... }` requests an admitted traversal of disjoint mutable elements. It preserves original logical indices, exact visitation under the plan's normal-completion assumptions and the callback's permitted access. The parent cannot use conflicting authority while children run. Captures must satisfy access and mobility contracts.
 

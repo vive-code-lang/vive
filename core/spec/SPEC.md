@@ -1117,8 +1117,8 @@ other joined outcomes propagate the Source trap, while unstarted reconstructs
 represented Source Err0. No new Core instruction, calling convention, checker
 rule or runtime implementation is introduced. The frontend must preserve all
 five edges and cannot reuse ordinary readonly aliases across the parallel site.
-Working-tree Source/Reference/native execution passes; fixed qualification is
-pending. This does not grant general observation handles or a native theorem.
+Fixed Source/Reference/native qualification at9467424a4 passes; see
+[the finite Source replay](../../surface/tests/concurrency/scalar-pair/QUALIFIED.json). This does not grant general observation handles or a native theorem.
 
 
 
@@ -1808,6 +1808,12 @@ The [maintained build guide](../tools/host_owned/README.md) and [bounded compone
 `Vive.ScopedTraversal` admits plans over chunks and indexed single-cell loans, connecting disjoint edits to the memory model. Under normal-completion conditions, traversal preserves original logical indices and exact visitation. The Rust adapter supplies scoped execution, a serial cutoff and spawn-refusal fallback under its contract.
 
 The ordinary `.vive` parser does not produce this Plan. Surface's structured loop requires a connector preserving callback access, returned authority, captures, panic/failure policy and host boundaries. A serial threshold or refused spawn cannot justify skipped or duplicated completed work.
+
+Surface separately composes ordinary count loops, private edit calls and checked
+byte windows into a bounded serial traversal. Its [finite qualification](../../surface/tests/libraries/scoped-byte-traversal/QUALIFIED.json)
+observes status, result words, retained byte writes and native canaries, with
+callback counts unobserved. No Core rule or ABI changes are needed for this
+composition; it does not supply the missing generic Plan connector.
 
 Typed packed-byte maps are separate serial operations. Their optional `reverse` mode visits complete source elements from last to first while writing destination elements from first to last. Element byte order is still determined by each declared layout. The map's preflight and completed-prefix rules are specified under VC-016; this form does not implement the parallel traversal Plan.
 
