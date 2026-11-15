@@ -30,6 +30,8 @@ The helper fills missing files at their original repository-relative paths and l
 
 The Surface component, evidence and full test targets and the spec tools restore the required `research` group automatically. The optional `count-resource` group holds file-observer transcripts, captured copies of fixed inputs and the first failed cleanup attempt. Restore it separately to inspect that run. Running `restore` without a group restores all catalogued groups.
 
+The recovered curated Opus R1 log is available with `python3 scripts/artifacts.py restore opus-r1-curated-log --from release` (5,922 bytes). See the [recovery record](../research/results/object-model/opus/log-recovery.json).
+
 ### Opt-in cached #316 evidence
 
 New pattern-in-scope release evidence may use `restore_format: evidence-cache-v1`.
