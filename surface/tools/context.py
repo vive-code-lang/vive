@@ -12,7 +12,7 @@ from surface.compiler.frontend import Diagnostic, Node, OutcomeType, SumType, PR
 from surface.compiler.model import HostCaptureType, HostType, RecordType
 from surface.compiler.core_interface import CoreSourceRejected
 from surface.compiler.json_wire import encode
-from surface.tools.edit import EditError, body_span, read_source, source_graph, source_revision, revision_scope, span_offsets
+from surface.tools.edit import EditError, body_span, read_source, source_graph, source_revision, revision_scope, SourceLines
 
 
 def nodes(value):
@@ -31,6 +31,7 @@ def _describe(checked, entry, expand=(), dependencies=False):
     bodies = {entry, *expand}
     if hasattr(checked, 'operation_unit_names'):
         records = {}
+        lines = None
         for name in sorted(bodies):
             if name not in checked.operation_unit_names:
                 raise EditError('E_ENTRY', f'operation unit does not exist: {name}')
@@ -38,9 +39,9 @@ def _describe(checked, entry, expand=(), dependencies=False):
             if hasattr(checked, 'operation_body_units'):
                 fn = checked.functions[name]
                 declaration = fn.lexical if fn.lexical is not None else fn.forwarding
-                lines = [0, *[i+1 for i, char in enumerate(checked.source) if char == '\n']]
-                start = lines[declaration.start.line-1] + declaration.start.column-1
-                end = lines[declaration.end.line-1] + declaration.end.column
+                if lines is None:
+                    lines = SourceLines(checked.source)
+                start, end = lines.offsets((declaration.start, declaration.end))
                 record.update(body='private operation continuations', declaration=checked.source[start:end])
                 if fn.lexical is not None:
                     record['body'] = 'private lexical operation continuations'
@@ -109,6 +110,7 @@ def _describe(checked, entry, expand=(), dependencies=False):
             use(binding.type.root().name)
         for node in nodes(fn.body):
             use(node.type.root().name)
+    source_lines = {}
     pending = functions.copy(); seen = set(); records = {}
     while pending:
         name = min(pending); pending.remove(name); seen.add(name)
@@ -136,18 +138,20 @@ def _describe(checked, entry, expand=(), dependencies=False):
                 record['core_target'] = target.token.text + (
                     '[' + ','.join(target.arguments) + ']' if target.arguments else '')
         elif name in bodies:
+            source_name = record.get('source')
+            if source_name not in source_lines:
+                source_lines[source_name] = SourceLines(source)
+            lines = source_lines[source_name]
             if fn.forwarding is not None:
                 declaration = fn.forwarding
-                lines = [0, *[i+1 for i,char in enumerate(source) if char == '\n']]
-                start = lines[declaration.start.line-1] + declaration.start.column-1
-                end = lines[declaration.end.line-1] + declaration.end.column
+                start, end = lines.offsets((declaration.start, declaration.end))
                 record['body'] = 'static forwarding declaration'
                 record['declaration'] = source[start:end]
                 record['bound_literals'] = [[formal.text,value.value]
                                             for formal,value in declaration.bindings]
             else:
                 if fn.body_span is not None:
-                    start, end = span_offsets(source, fn.body_span)
+                    start, end = lines.offsets(fn.body_span)
                 else:
                     start, end = body_span(source, fn.token.text,
                         experimental_failure_scopes=hasattr(checked, 'failure_scope_report'))

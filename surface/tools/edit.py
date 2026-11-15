@@ -86,16 +86,19 @@ def parsed_body_span(source, functions, entry, *, selection_error=None):
         raise EditError('E_ENTRY', selection_error or 'function does not exist')
     if fn.body_span is None:
         raise EditError('E_ENTRY', selection_error or 'function is a binding declaration with no editable body')
-    return span_offsets(source, fn.body_span)
+    return SourceLines(source).offsets(fn.body_span)
 
 
-def span_offsets(source, span):
-    """Convert accepted parse tokens to authored offsets without a second parse."""
-    opening, closing = span
-    lines = [0, *[i+1 for i, char in enumerate(source) if char == '\n']]
-    def offset(token):
-        return lines[token.line-1] + token.column-1
-    return offset(opening), offset(closing)+1
+class SourceLines:
+    """Convert inclusive parser token positions to half-open authored-source ranges."""
+
+    def __init__(self, source):
+        self.starts = [0, *[i + 1 for i, char in enumerate(source) if char == '\n']]
+
+    def offsets(self, span):
+        first, last = span
+        return (self.starts[first.line - 1] + first.column - 1,
+                self.starts[last.line - 1] + last.column)
 
 
 def inspect(path, entry):
