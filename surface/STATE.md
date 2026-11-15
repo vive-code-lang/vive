@@ -6,17 +6,27 @@ Continue autonomously on `main`; no owner pause. Read root/Surface `AGENTS.md`,
 Conventional Commits and independent full-flow checks. See
 [checkpoint history](history/README.md) for retired chronology and exact Git pins.
 
-## Active work: structural inference lookup indices (#423)
+## Active work: native compound outcome producers (#425)
 
-Implementation `d0a140338`, two independent probes frozen at `3111065e4`.
-Each keeps three inference rounds and exact per-round contracts/API/Core/maps;
-record-map construction falls from six builds to one. All 56 targeted methods
-pass normally and under optimized Python. This is a structural work observation,
-not measured whole-compiler time or memory improvement. Finite native follow-up passes at `f362e4fe4`: four Reference/eight generated-
-value-header calls, all 34 commands and runner/supervisor exit 0. The first
-preflight failure is retained separately; 42-member raw retention is verified. No active
-native guard. Jeff owns broader scaling edits to inference/shared/call planning;
-Root's tiny inference change is handed off, so coordinate further overlap.
+Independent packet `3980264dd` freezes eight raw tag/leaf/padding histories plus
+three static actors and a separate same-API raw-field route fault. The new pure
+scalar/Bool-input public producer profile reuses existing Core words and both
+emitters. Production changes only entry layout/module public classification;
+no shared.py or Core changes. All 75 focused tests pass normal/-O. Earlier
+producer-only refusal/API expectations have explicit component adoptions; initial
+and intermediate failed runs remain separate. Native qualification passes at `c471d2e11`:16 Reference/32 pointer/32 generated-
+value observations,67 expected command statuses and runner/supervisor exit0.
+Three static actors/five refusals and same-API raw-route fault remain separate.
+All161 imports stable;9ownedELF retired200,704allocated bytes. Raw retention is
+underway. No active guard/hold. The separate fullSource run2021methods/313.643s exited1 on
+one historical auto-planner producer-refusal assertion. Test-only adoption now
+passes the affected80methods normal/-O; original full failure is preserved, no
+clean full rerun claimed. Old4API/8Core products remain exact.
+
+#423 inference indices are qualified at `f362e4fe4` and verified 42-member retained.
+Both probes keep three rounds and exact contracts/API/Core/maps while record-map
+construction falls6->1. No timing/memory claim. Jeff owns broader inference/shared/
+call-planning scaling; coordinate overlapping changes.
 
 #422 copyable signed count loops are qualified at `eb9cc3765`, implementation
 `5b86ede06`, receiver `0cfaf9b80`, independent 8+3 freeze `3ff1552e8`.
@@ -25,7 +35,7 @@ remain separate. Verified [95-member retention](../docs/research/results/copyabl
 is published. The detached component suite passed 2,004 tests in 330.530 seconds,
 exit 0; the earlier interrupted attempt remains incomplete and preserved.
 All guards/holds are released. Nine owned ELF files retired 180,224 allocated
-bytes. D174/C185 and the historical Core interface lock remain unchanged.
+bytes. D175/C186 and the historical Core interface lock remain unchanged.
 
 #424 optional compact ELF layout is qualified at `8a31168be`, implementation
 `e65dcf602`, controls frozen `82015fcd6`. Sixteen paired O2 bundles/28 reused calls
@@ -33,10 +43,10 @@ pass, all 190 commands and runner/supervisor exit 0. Complete delivered bundles
 save 8,709–8,789 bytes after metadata; allocated savings are 8,192 bytes each.
 First dpkg preflight failure is separate; this host's missing glibc license text
 remains an open platform/deployment item. Verified 289-member raw retention is committed. No active
-guard. D174/C185; Core source/ABI/lock and default recipe stay unchanged.
+guard. D175/C186; Core source/ABI/lock and default recipe stay unchanged.
 
-Next: freeze #425 independent raw compound-output oracles, then admit bounded
-pure scalar-input record-bearing outcome producers. Existing emitters appear to
+Next: commit #425 and capture exact old-control comparisons, then run bounded
+pure scalar-input record-bearing outcome producer qualification. Existing emitters appear to
 handle widths; no shared.py edit is expected. Preserve all Source-only/authority
 and standalone compound-JSON exclusions. Coordinate any unexpected Jeff overlap.
 
@@ -139,7 +149,7 @@ application/deployment parity. Preserve SSH among all resource profiles.
 - Core tools are `core/.lake/build/bin/{vive,nativeC,declarations}`; pinned Lake:
   `.local/spec-tools/lean-4.19.0-linux/bin/lake`. The independent proof project uses
   Lean4.35. Core is mainly Jeff's responsibility; small integration fixes are allowed.
-- D174/C185 paired specs reflect copyable signed count loops; inspect current check receipts. Historical interface review lock
+- D175/C186 paired specs reflect copyable signed count loops; inspect current check receipts. Historical interface review lock
   `48ee9ea17` /807 paths remains; tool receipts are separate. Generate both HTML
   editions through `scripts/specs.py`, never by editing generated HTML.
 - Atlas currently serves D174 at **http://localhost:8791**. Port8787 belongs to another project:

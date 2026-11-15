@@ -109,10 +109,20 @@ class PublicMixedRecordOutcomes(unittest.TestCase):
             self.assertNotIn('hidden', default['functions'])
             self.assertIsInstance(json.dumps(default), str)
 
-    def test_input_only_and_result_bearing_public_helpers_refuse_native_entry(self):
+    def test_producers_admit_while_compound_inputs_refuse_native_entry(self):
         files = fixture(self.cases['accepted'][0], self.cases)
         with self.checked(files, entry='mixed_packets.vive') as checked:
             for name in self.cases['native_entry_refusals']['functions']:
+                if name == 'make':
+                    # #425 promotes this scalar-input producer; copy/forward/inspect take outcomes.
+                    function = checked.api(name)['functions'][name]
+                    self.assertNotIn('surface_only', function)
+                    self.assertEqual(function['native_words']['result_words'], 6)
+                    for emit in (lambda: Emitter(checked).program_export(name),
+                                 lambda: emit_shared(checked, name)):
+                        core, mapping = emit(); self.assertTrue(core); self.assertTrue(mapping)
+                    continue
+                self.assertIn(name, {'copy', 'forward', 'inspect'})
                 self.assertTrue(checked.api(name)['functions'][name]['surface_only'])
                 for strategy in ('inline', 'shared'):
                     with self.subTest(helper=name, strategy=strategy), self.assertRaises(Diagnostic) as caught:

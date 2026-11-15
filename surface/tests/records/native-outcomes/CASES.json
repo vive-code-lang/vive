@@ -1,0 +1,428 @@
+{
+  "format": "native-record-outcome-producer-manual-425-1",
+  "status": "independent-prospective-before-production-no-target-execution",
+  "source": "source.vive",
+  "scope": "Exactly8 new raw producer transport histories; scalar/Bool inputs only. No compiler/model supplies numerical expectations.",
+  "public_visibility": {
+    "module": "native_compound_packet",
+    "public_domains": [
+      "S",
+      "Negative",
+      "U",
+      "Code",
+      "Mode"
+    ],
+    "public_records": [
+      "Payload"
+    ],
+    "public_outcomes": [
+      "Report"
+    ],
+    "public_runtime_entries": [
+      "produce_result",
+      "produce_reverse",
+      "produce_named"
+    ],
+    "private_helpers": [
+      "copy_payload",
+      "private_result"
+    ],
+    "Source_only_boundary_entry": "input_boundary"
+  },
+  "domains": {
+    "S": [
+      -9,
+      9
+    ],
+    "Negative": [
+      -9,
+      -2
+    ],
+    "U": [
+      0,
+      "18446744073709551615"
+    ],
+    "Code": [
+      0,
+      3
+    ],
+    "Mode": [
+      0,
+      2
+    ],
+    "Bool": [
+      0,
+      1
+    ]
+  },
+  "records": {
+    "Payload": [
+      [
+        "value",
+        "Negative"
+      ],
+      [
+        "raw",
+        "U"
+      ],
+      [
+        "ready",
+        "Bool"
+      ]
+    ]
+  },
+  "relative_record_words": {
+    "Payload": [
+      [
+        "value",
+        0,
+        1
+      ],
+      [
+        "raw",
+        1,
+        1
+      ],
+      [
+        "ready",
+        2,
+        1
+      ]
+    ]
+  },
+  "layout": {
+    "Result[Payload,Code]": {
+      "words": 4,
+      "tags": {
+        "Ok": 0,
+        "Err": 1
+      },
+      "logical_payloads": {
+        "Ok": [
+          "Payload"
+        ],
+        "Err": [
+          "Code"
+        ]
+      },
+      "active_word_paths": {
+        "Ok": [
+          [
+            "value"
+          ],
+          [
+            "raw"
+          ],
+          [
+            "ready"
+          ]
+        ],
+        "Err": [
+          [
+            "error"
+          ]
+        ]
+      },
+      "padding_word_indices": {
+        "Ok": [],
+        "Err": [
+          2,
+          3
+        ]
+      }
+    },
+    "Result[Code,Payload]": {
+      "words": 4,
+      "tags": {
+        "Ok": 0,
+        "Err": 1
+      },
+      "logical_payloads": {
+        "Ok": [
+          "Code"
+        ],
+        "Err": [
+          "Payload"
+        ]
+      },
+      "active_word_paths": {
+        "Ok": [
+          [
+            "value"
+          ]
+        ],
+        "Err": [
+          [
+            "value"
+          ],
+          [
+            "raw"
+          ],
+          [
+            "ready"
+          ]
+        ]
+      },
+      "padding_word_indices": {
+        "Ok": [
+          2,
+          3
+        ],
+        "Err": []
+      }
+    },
+    "Report": {
+      "words": 6,
+      "tags": {
+        "Empty": 0,
+        "Have": 1,
+        "Mixed": 2
+      },
+      "logical_payloads": {
+        "Empty": [],
+        "Have": [
+          "Payload"
+        ],
+        "Mixed": [
+          "Code",
+          "Payload",
+          "Bool"
+        ]
+      },
+      "active_word_paths": {
+        "Empty": [],
+        "Have": [
+          [
+            "record",
+            "value"
+          ],
+          [
+            "record",
+            "raw"
+          ],
+          [
+            "record",
+            "ready"
+          ]
+        ],
+        "Mixed": [
+          [
+            "code"
+          ],
+          [
+            "record",
+            "value"
+          ],
+          [
+            "record",
+            "raw"
+          ],
+          [
+            "record",
+            "ready"
+          ],
+          [
+            "flag"
+          ]
+        ]
+      },
+      "padding_word_indices": {
+        "Empty": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "Have": [
+          4,
+          5
+        ],
+        "Mixed": []
+      }
+    }
+  },
+  "entry_layouts": {
+    "produce_result": {
+      "parameters": [
+        [
+          "value",
+          "S"
+        ],
+        [
+          "raw",
+          "U"
+        ],
+        [
+          "ready",
+          "Bool"
+        ],
+        [
+          "ok",
+          "Bool"
+        ]
+      ],
+      "input_words": 4,
+      "result_kind": "Result[Payload,Code]",
+      "result_words": 4
+    },
+    "produce_reverse": {
+      "parameters": [
+        [
+          "value",
+          "S"
+        ],
+        [
+          "raw",
+          "U"
+        ],
+        [
+          "ready",
+          "Bool"
+        ],
+        [
+          "ok",
+          "Bool"
+        ]
+      ],
+      "input_words": 4,
+      "result_kind": "Result[Code,Payload]",
+      "result_words": 4
+    },
+    "produce_named": {
+      "parameters": [
+        [
+          "value",
+          "S"
+        ],
+        [
+          "raw",
+          "U"
+        ],
+        [
+          "ready",
+          "Bool"
+        ],
+        [
+          "mode",
+          "Mode"
+        ]
+      ],
+      "input_words": 4,
+      "result_kind": "Report",
+      "result_words": 6
+    }
+  },
+  "failure_publication": {
+    "pointer_words_by_width": {
+      "4": [
+        987654321,
+        987654322,
+        987654323,
+        987654324
+      ],
+      "6": [
+        987654321,
+        987654322,
+        987654323,
+        987654324,
+        987654325,
+        987654326
+      ]
+    },
+    "value_root_words_by_width": {
+      "4": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "6": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "meaning": "Check outer bool independently: all-zero successful Ok0/Empty is not false. Reference trap words are empty; caller outputs stay at distinct sentinels on pointer false."
+  },
+  "json_policy": "Semantic descriptions are not a standalone compound JSON grant. Unsafe uint64 words use exact canonical decimal strings; Bool becomes1/0 physically.",
+  "cases": [
+    {"id": "result-record-success-snapshot", "entry": "produce_result", "semantic_inputs": [-7, "18446744073709551615", true, true], "physical_inputs": ["18446744073709551609", "18446744073709551615", 1, 1], "expected": {"status": "ok", "logical": {"tag": "Ok", "payloads": [{"value": -7, "raw": "18446744073709551615", "ready": true}]}, "physical_words": [0, "18446744073709551609", "18446744073709551615", 1]}, "reason": "The helper snapshots the record before replacing built, and the producer snapshots the outcome before replacing item. Tag0 then declaration-order Negative/U/Bool leaves remains[-7,UMAX,true]."},
+    {"id": "result-scalar-error-zero", "entry": "produce_result", "semantic_inputs": [-1, "18446744073709551615", false, false], "physical_inputs": ["18446744073709551615", "18446744073709551615", 0, 0], "expected": {"status": "ok", "logical": {"tag": "Err", "payloads": [0]}, "physical_words": [1, 0, 0, 0]}, "reason": "Err0 is completed Source execution. Code0 is active, two remaining words are padding. Payload is inactive;0 must not be checked as Negative and value=-1 must not call the skipped record constructor."},
+    {"id": "result-active-record-range-trap", "entry": "produce_result", "semantic_inputs": [-1, 17, true, true], "physical_inputs": ["18446744073709551615", 17, 1, 1], "expected": {"status": "trap", "logical": null, "physical_words": []}, "reason": "Input-1 is valid S, but the active helper conversion Negative(-1) is outside[-9,-2]. No Result or record leaf is published. This is an active numeric leaf guard, not a claim about first-guard ordering."},
+    {"id": "reverse-scalar-success-zero", "entry": "produce_reverse", "semantic_inputs": [-1, "18446744073709551615", true, true], "physical_inputs": ["18446744073709551615", "18446744073709551615", 1, 1], "expected": {"status": "ok", "logical": {"tag": "Ok", "payloads": [0]}, "physical_words": [0, 0, 0, 0]}, "reason": "Selected Code success is0 with tag0 and two padding words. No error-record constructor runs. The all-zero payload must retain outer native true."},
+    {"id": "reverse-record-error", "entry": "produce_reverse", "semantic_inputs": [-5, 17, false, false], "physical_inputs": ["18446744073709551611", 17, 0, 0], "expected": {"status": "ok", "logical": {"tag": "Err", "payloads": [{"value": -5, "raw": 17, "ready": false}]}, "physical_words": [1, "18446744073709551611", 17, 0]}, "reason": "Record-bearing error arm is ordinary Err, with tag1 and active declaration-order[-5,17,false]. Bool0 is active data, not a trap or inactive padding."},
+    {"id": "named-empty-inactive-record-zero", "entry": "produce_named", "semantic_inputs": [-1, "18446744073709551615", true, 0], "physical_inputs": ["18446744073709551615", "18446744073709551615", 1, 0], "expected": {"status": "ok", "logical": {"tag": "Empty", "payloads": []}, "physical_words": [0, 0, 0, 0, 0, 0]}, "reason": "Empty tag0 has no active payload: all five padding words are zero even though inactive Payload.value has nominal Negative excluding0. No helper constructor runs."},
+    {"id": "named-have-record-padding", "entry": "produce_named", "semantic_inputs": [-7, "18446744073709551615", true, 1], "physical_inputs": ["18446744073709551609", "18446744073709551615", 1, 1], "expected": {"status": "ok", "logical": {"tag": "Have", "payloads": [{"value": -7, "raw": "18446744073709551615", "ready": true}]}, "physical_words": [1, "18446744073709551609", "18446744073709551615", 1, 0, 0]}, "reason": "Have tag1 has three active record leaves then two zero words because Mixed needs five payload words. This newly authored raw oracle is not an old Have wrapper score."},
+    {"id": "named-mixed-record-scalar-order", "entry": "produce_named", "semantic_inputs": [-3, 17, false, 2], "physical_inputs": ["18446744073709551613", 17, 0, 2], "expected": {"status": "ok", "logical": {"tag": "Mixed", "payloads": [3, {"value": -3, "raw": 17, "ready": false}, true]}, "physical_words": [2, 3, "18446744073709551613", 17, 0, 1]}, "reason": "Mixed tag2 then Code3, recursive record[-3,17,false], then independent Booltrue. All five payload words are active; field declaration order is not alphabetical."}
+  ],
+  "static_controls": [
+    {
+      "id": "record-bearing-input-not-promoted",
+      "source": "source.vive",
+      "entry": "input_boundary",
+      "route": "callable native export; inline/shared",
+      "expected_code_forecast": "S_ENTRY",
+      "reason": "A producer-only output grant does not admit Result[Payload,Code] inputs, even with an unused argument. Later malformed-tag/active-leaf/padding input fixtures are separate."
+    },
+    {
+      "id": "same-leaf-record-not-result-payload",
+      "source_recipe": {
+        "base": "source.vive",
+        "replace_once": [
+          [
+            "pub record Payload { value:Negative; raw:U; ready:Bool; }",
+            "pub record Payload { value:Negative; raw:U; ready:Bool; }\npub record Other { value:Negative; raw:U; ready:Bool; }"
+          ],
+          [
+            "if ok { return Ok(copy_payload(value,raw,ready)); }",
+            "if ok { return Ok(Other(Negative(value),raw,ready)); }"
+          ]
+        ]
+      },
+      "entry": "produce_result",
+      "route": "normal Source admission",
+      "expected_code_forecast": "S_TYPE",
+      "reason": "Other and Payload have equal leaves/order but different nominals. Ok(Other) cannot fulfill Result[Payload,Code]. All involved types are public, avoiding a visibility-confounded nominal control."
+    },
+    {
+      "id": "private-result-helper-not-exported",
+      "source": "source.vive",
+      "entry": "private_result",
+      "route": "callable native export; inline/shared",
+      "expected_code_forecast": "S_ENTRY",
+      "reason": "Public Payload/Code types and a public caller do not make the private helper selectable. Do not indiscriminately promote every module_only record-outcome function."
+    }
+  ],
+  "admitted_fault_plan": {
+    "status": "prospective-unrun-not-a-normal-history",
+    "id": "wrong-snapshot-raw-field-route",
+    "source_recipe": {
+      "base": "source.vive",
+      "replace_once": [
+        [
+          "return Payload(saved.value,saved.raw,saved.ready);",
+          "return Payload(saved.value,built.raw,saved.ready);"
+        ]
+      ]
+    },
+    "entry": "produce_result",
+    "reuse_case": "result-record-success-snapshot",
+    "unchanged_expected_words": [
+      0,
+      "18446744073709551609",
+      "18446744073709551615",
+      1
+    ],
+    "manual_wrong_words_if_admitted": [
+      0,
+      "18446744073709551609",
+      0,
+      1
+    ],
+    "reason": "After replacement built.raw is0 while saved.raw isUMAX. Both are valid U, so this is intended as an admitted same-API one-field route fault, not a parser/type rejection. Preserve the unchanged oracle and keep actual future admission/refusal/Reference/native statuses separate."
+  }
+}

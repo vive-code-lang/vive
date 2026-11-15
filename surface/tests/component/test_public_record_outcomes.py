@@ -81,7 +81,7 @@ class PublicRecordOutcomes(unittest.TestCase):
                          [[0, 8], [1, 0], [1, 0], None])
         self.assertEqual(informed['behaviors'][-1]['expected']['physical_output'], [987654321, 987654321])
 
-    def test_source_only_apis_close_public_outcome_record_domain_contracts(self):
+    def test_public_apis_close_contracts_and_distinguish_native_producers(self):
         files = fixture(self.cases['accepted'][0], self.cases)
         with self.checked(files) as checked:
             self.assertEqual(checked.api('run'), scalar_api())
@@ -105,14 +105,29 @@ class PublicRecordOutcomes(unittest.TestCase):
             self.assertIn('packets.Reply', default['sums'])
             self.assertNotIn('hidden_result', default['functions'])
             for name in self.cases['native_entry_refusals']['functions']:
-                self.assertTrue(default['functions'][name]['surface_only'])
+                # #425 promotes only scalar-input producers, not these compound inputs.
+                if name in {'copy_result', 'copy_reply'}:
+                    self.assertTrue(default['functions'][name]['surface_only'])
+                else:
+                    self.assertIn(name, {'make_result', 'forward_result', 'make_reply', 'forward_reply'})
+                    function = default['functions'][name]
+                    self.assertNotIn('surface_only', function)
+                    self.assertEqual(function['native_words']['result_words'],
+                                     3 if name.endswith('result') else 4)
             self.assertIsInstance(json.dumps(default), str)
 
-    def test_public_record_outcome_helpers_refuse_native_entry_both_directions(self):
+    def test_producers_admit_while_compound_inputs_refuse_native_entry(self):
         files = fixture(self.cases['accepted'][0], self.cases)
         with self.checked(files, entry='packets.vive') as checked:
             for name in self.cases['native_entry_refusals']['functions']:
                 for strategy in ('inline', 'shared'):
+                    if name in {'make_result', 'forward_result', 'make_reply', 'forward_reply'}:
+                        # Original S_ENTRY receipt remains frozen; #425 adds this producer grant.
+                        core, mapping = (Emitter(checked).program_export(name) if strategy == 'inline'
+                                         else emit_shared(checked, name))
+                        self.assertTrue(core); self.assertTrue(mapping)
+                        continue
+                    self.assertIn(name, {'copy_result', 'copy_reply'})
                     with self.subTest(helper=name, strategy=strategy), self.assertRaises(Diagnostic) as caught:
                         if strategy == 'inline':
                             Emitter(checked).program_export(name)
@@ -184,10 +199,11 @@ class PublicRecordOutcomes(unittest.TestCase):
                 Emitter(checked).program_export('run')
                 emit_shared(checked, 'run')
                 if identity == 'N03-public-record-outcome-helper':
-                    self.assertTrue(checked.api('make')['functions']['make']['surface_only'])
-                    with self.assertRaises(Diagnostic) as caught:
-                        Emitter(checked).program_export('make')
-                    self.assertEqual(caught.exception.code, 'S_ENTRY')
+                    function = checked.api('make')['functions']['make']
+                    self.assertNotIn('surface_only', function)  # #425 producer-only adoption.
+                    self.assertEqual(function['native_words']['result_words'], 3)
+                    Emitter(checked).program_export('make')
+                    emit_shared(checked, 'make')
                 else:
                     self.assertTrue(any(name.endswith('Reply') for name in checked.api()['sums']))
 

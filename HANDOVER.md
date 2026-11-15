@@ -1,29 +1,26 @@
 # Vive handover
 
-Active on `main`; continue autonomously. Read [Surface state](surface/STATE.md),
-[plan](surface/PLAN.md), [progress](surface/PROGRESS.json) and local instructions.
-Use small Conventional Commits and independent behavior/full-flow checks.
+Active on main; continue autonomously. Read Surface STATE/PLAN/PROGRESS and local
+instructions. Root integrates small Conventional Commits; no active native guard.
+No source hold.
 
-Current implementation: `d0a140338` (#423), invocation-local inference indices.
-Frozen `3111065e4` probes keep exact contracts/API/Core/maps and three rounds,
-while record-map construction falls from six to one. Targeted 56 tests pass
-normal/-O; finite native follow-up passes at `f362e4fe4` (4 Reference/8 value, 34 commands
-exit 0); first preflight failure is separate and 42-member raw retention verified. This is not a timing/memory claim.
-Jeff has the inference handoff and owns broader scaling changes in inference.py,
-shared.py and call_planning.py. Coordinate overlaps; Root integrates our work.
+#425 native compound producers: packet3980264dd, implementation/focused tests
+ready. Pure scalar/Bool inputs, public copyable record-bearing Result/named outputs
+through existing Core words; record-bearing inputs/mixed authority/standalone JSON
+remain excluded.75 focused tests pass normal/-O; initial old-refusal failures and
+two intermediate overlay errors are preserved separately. No shared.py/Core edit.
+Implementation7e48708dd and nativec471d2e11 qualify16Reference/32pointer/32value;
+67 expected statusesrunner/supervisor0; old4API/8Core exact. Raw retention underway.
+BroadSource2021methods/313.643s exit1 fromoneoldauto-producer refusal test.
+Test-only adoption corrected; affected80normal/-O pass0. Originalfullfailure
+preserved, no cleanfullrerun claimed. No compiler/tools hold.
 
-#422 copyable signed count loops are qualified at `eb9cc3765` and verified
-95-member retained. The separate detached component suite passed 2,004 tests,
-exit 0; the earlier interrupted attempt is preserved separately. No active guard
-or source hold. Earlier delivered slices are linked from Surface state/history.
+#424 opt-in compact ELF layout is qualified8a31168be and verified289-member
+retained/published8657098cf.16bundles/28calls190commands0; complete delivered
+bundles save8709–8789bytes aftermetadata. Platform license text and complete
+runtime/deployment costs remainopen. #423 indicesqualified/42memberretained.
 
-#424 bounded compact layout passes at `8a31168be`: 16 bundles/28 reused calls,
-190 commands/runner/supervisor exit 0; complete bundles save 8,709–8,789 bytes.
-First preflight failure is separate; platform license text and full deployment
-costs remain open. Verified 289-member raw retention is committed. No active guard.
-Next: freeze #425 pure record-bearing outcome producer packet, then implement
-without changing Core transport or Jeff's shared-emitter scope.
-D174/C185 paired specs and historical Core interface lock remain unchanged.
-Local atlas http://localhost:8791 serves D174; static site checks pass;
-port 8787 belongs to another project. No owned Rust outputs; preserve shared
-active Core `.lake`. Credentials/configuration remain private under `.local/`.
+Both specs D175/C186; historical Core interface lock unchanged. Atlas8791 serves
+D174; rebuild at next stable checkpoint. Port8787 belongs to another project.
+Jeff owns broader inference/shared/call-planning scaling; coordinate overlaps.
+No owned Rust outputs; preserve shared active Core.lake. Credentials remain.local.

@@ -41,14 +41,17 @@ class SignedOutcomes(unittest.TestCase):
         self.assertEqual([str(p.root().name) for p in checked.functions['record_project'].parameter_types],
                          ['signed_outcomes.S', 'Bool'])
 
-    def test_four_boundaries_and_both_native_record_refusals(self):
+    def test_static_boundaries_and_record_producer_adoption(self):
         checked = load(HERE / 'source.vive')
         for row in json.loads((HERE / 'NEGATIVES.json').read_text())['cases']:
             if 'source_path' in row:
+                self.assertEqual(row['id'], 'record-bearing-outcome-native-exclusion')
+                self.assertEqual(row['expected_code'], 'S_ENTRY')  # Immutable pre-#425 forecast.
                 for shared in (False, True):
-                    with self.subTest(case=row['id'], shared=shared), self.assertRaises(Diagnostic) as caught:
-                        emit_shared(checked, row['entry']) if shared else Emitter(checked).program_export(row['entry'])
-                    self.assertEqual(caught.exception.code, row['expected_code'])
+                    core, mapping = (emit_shared(checked, row['entry']) if shared else
+                                     Emitter(checked).program_export(row['entry']))
+                    self.assertTrue(core); self.assertTrue(mapping)
+                self.assertEqual(checked.api(row['entry'])['functions'][row['entry']]['native_words']['result_words'], 3)
             else:
                 with tempfile.TemporaryDirectory() as temporary:
                     path = Path(temporary) / 'source.vive'; path.write_text(row['source'])

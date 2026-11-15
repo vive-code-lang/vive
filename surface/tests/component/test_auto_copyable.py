@@ -4,7 +4,7 @@ from pathlib import Path
 import unittest
 
 from surface.compiler.call_planning import emit_auto, expansion_counts
-from surface.compiler.frontend import Diagnostic, Emitter
+from surface.compiler.frontend import Emitter
 from surface.compiler.modules import load
 from surface.compiler.shared import emit_shared
 
@@ -45,11 +45,18 @@ class AutoCopyable(unittest.TestCase):
             self.assertEqual(row['physical_inputs'], original['physical_inputs'])
             self.assertEqual(row['expected']['physical_words'], original['expected']['physical_words'])
 
-    def test_record_bearing_outcome_still_has_no_native_entry(self):
+    def test_native_producer_adoption_keeps_existing_auto_selection(self):
+        # The original #421 S_ENTRY forecast remains in its historical revision.
+        # #425 grants this pure scalar-input producer, not authority from planning.
         checked = load(ROOT / 'surface/tests/numeric/signed/outcomes/source.vive')
-        with self.assertRaises(Diagnostic) as caught:
-            emit_auto(checked, 'record_boundary')
-        self.assertEqual(caught.exception.code, 'S_ENTRY')
+        self.assertEqual(expansion_counts(checked, 'record_boundary'),
+                         {'record_make': 1, 'record_boundary': 2})
+        core, mapping, decision = emit_auto(checked, 'record_boundary')
+        self.assertEqual(decision, dict(selected='inline', reason='within-budget',
+                                        expansions_capped=2))
+        self.assertEqual((core, mapping), Emitter(checked).program_export('record_boundary'))
+        self.assertEqual(checked.api('record_boundary')['functions']['record_boundary']
+                         ['native_words']['result_words'], 3)
 
 
 if __name__ == '__main__':

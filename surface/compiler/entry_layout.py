@@ -1,16 +1,18 @@
-"""Plain-record callable transport over existing Core word formals.
+"""Copyable record boundaries over existing Core word formals.
 
 The factored field offsets reuse logical record schemas instead of repeating
 expanded paths. This is an entry layout, not a C application-record layout.
 """
 from dataclasses import dataclass
 
-from .model import RecordType
+from .model import OutcomeType, RecordType
 from .readonly_views import is_readonly_type
 
 
 def boundary_records(fn):
-    return any(isinstance(kind, RecordType)
+    # Only record-bearing outcomes retain normalized per-arm leaf layouts.
+    return any(isinstance(kind, RecordType) or
+               isinstance(kind, OutcomeType) and bool(kind.layouts)
                for kind in (fn.result, *(p.root().name for p in fn.parameter_types)))
 
 
@@ -18,9 +20,12 @@ def eligible(checked, fn):
     if not boundary_records(fn):
         return False
     kinds = (fn.result, *(p.root().name for p in fn.parameter_types))
-    if any(not (isinstance(kind, RecordType) or
-                isinstance(kind, str) and (kind == 'Bool' or kind in checked.domains))
-           for kind in kinds):
+    def scalar(kind):
+        return isinstance(kind, str) and (kind == 'Bool' or kind in checked.domains)
+    if isinstance(fn.result, OutcomeType) and fn.result.layouts:
+        if any(not scalar(kind) for kind in kinds[1:]):
+            return False  # Producer-only: compound inputs keep their old boundary.
+    elif any(not (isinstance(kind, RecordType) or scalar(kind)) for kind in kinds):
         return False
     if (checked.library is not None or checked.externals or checked.resources or
             checked.host_schemas or hasattr(checked, 'operation_profile')):
@@ -65,9 +70,12 @@ def plan(checked, fn):
         parameters.append((token.text, offset, width)); offset += width
         if isinstance(kind, RecordType):
             pending.append(kind.name)
-    result_words = fn.result.width if isinstance(fn.result, RecordType) else 1
+    result_words = fn.result.width if isinstance(fn.result, (RecordType, OutcomeType)) else 1
     if isinstance(fn.result, RecordType):
         pending.append(fn.result.name)
+    elif isinstance(fn.result, OutcomeType):
+        pending.extend(field for _, fields in fn.result.variants() for field in fields
+                       if field in checked.records)
     records = {}
     while pending:
         name = pending.pop()

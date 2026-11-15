@@ -534,7 +534,13 @@ class Graph:
                 signature = (*annotations.values(), fn.result)
                 plain_records = (any(isinstance(ty, str) and ty in records for ty in signature)
                                  and not any(isinstance(ty, OutcomeType) for ty in signature))
-                source_only = bool(owners) or (any(contains_record(ty) for ty in signature) and not plain_records)
+                producer = (local_export and fn.body is not None and
+                            isinstance(outcome, OutcomeType) and contains_record(outcome) and
+                            all(isinstance(annotations.get(param.text), str) and
+                                (annotations[param.text] == 'Bool' or annotations[param.text] in domains)
+                                for param, _ in fn.params))
+                source_only = bool(owners) or (any(contains_record(ty) for ty in signature) and
+                                               not (plain_records or producer))
                 fn.public = local_export and not source_only
                 fn.module_only = local_export and source_only
                 functions[fn.name] = fn

@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.174 / contract 185.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.175 / contract 186.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 The [captured-root ordering composition](../../surface/tests/host-ordering/captured/README.md) additionally replays those
@@ -742,6 +742,20 @@ passes at `948344a7d`:17 original histories34 Reference/68 pointer/68 value-root
 observations, with four informed histories and misuse/reuse/mutation controls
 separate. Its299-member [retention](../../docs/research/results/native-record-linux.json)
 verifies exact restore; no broader native correctness or performance follows.
+Surface S-RECORD-007 separately admits pure scalar/Bool-input public producers
+of copyable record-bearing Result/named outcomes. The frontend closes its public
+record/domain schemas, normalizes each alternative and emits the existing word
+carrier: declaration-ordered tag, active flattened leaves, then zero padding to
+the maximum arm width. Inactive words are not values of inactive nominal types.
+Ordinary Source Err0 and all-zero success remain distinct from Core false; pointer
+nonpublication/value-header zero-on-false rules are unchanged. The single Surface
+layout plan includes records in either result arm. Record-bearing inputs, mixed
+authority profiles and standalone compound JSON remain excluded. The
+[frozen producer packet](../../surface/tests/records/native-outcomes/CONTRACT.md)
+has a separate finite connector gate at `c471d2e11`:8 original histories,
+16Reference/32pointer/32value observations with refusal/fault actors separate.
+That is not a Core source/ABI/default change or native correctness theorem. The historical reviewed interface lock remains unchanged.
+
 Irrefutable Surface record bindings evaluate their RHS once and copy the selected
 scalar/child snapshots through existing word operations, preserving ordinary
 call custody and trap behavior. Private Surface outcomes may carry a single
@@ -2072,7 +2086,8 @@ Source-only profile still excludes providers; S-BUILD-003 separately admits a
 bounded explicit provider via frozen Source/Core trees, authoritative staged
 closure checks and equal raw-word/readonly call plans. Private files remain
 separate; a path relocation is not assumed to preserve all private-origin
-metadata. Owning/host/mutable/native-record entries stay excluded. Existing
+metadata. Owning/host/mutable entries stay excluded; record capabilities require the
+separate Surface S-RECORD-006/007 profiles. Existing
 pointer-result exports and Core value-root semantics remain unchanged.
 
 Surface S-BUILD-008 optionally packages these same checked exports with an

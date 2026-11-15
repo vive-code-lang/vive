@@ -163,7 +163,10 @@ class RecordOutcomes(unittest.TestCase):
                 self.assertEqual(row['expected']['code'], 'S_UNSUPPORTED')
                 with self.subTest(adopted=row['id']), self.checked(fixture(row, self.cases)) as checked:
                     if row['id'] == 'N03-public-record-outcome-helper':
-                        self.assertTrue(checked.api('make')['functions']['make']['surface_only'])
+                        # #425 admits this closed scalar-input producer; old CASES is historical.
+                        function = checked.api('make')['functions']['make']
+                        self.assertNotIn('surface_only', function)
+                        self.assertEqual(function['native_words']['result_words'], 3)
                     else:
                         self.assertTrue(any(name.endswith('Reply') for name in checked.api()['sums']))
                 continue
