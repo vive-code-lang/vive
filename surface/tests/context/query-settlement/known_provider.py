@@ -34,6 +34,13 @@ def capture(module, selected, issuer):
         expected_record_blob=selected['build_record_blob'])
 
 
+def selection(source):
+    path = Path(source)
+    record = json.loads(path.read_text())
+    record['build_record'] = path.parent / Path(record['build_record']).name
+    return record
+
+
 def reference(source):
     spec=importlib.util.spec_from_file_location('control_sealed_query', source)
     module=importlib.util.module_from_spec(spec)
@@ -96,16 +103,23 @@ def leaf_identity(worker, dev, ino, fifo):
         require(os.getsid(pid)==pid and os.getsid(worker)==worker and pid!=worker,'query is not a separate session')
         stat=Path(f'/proc/{pid}/exe').stat()
         require((stat.st_dev,stat.st_ino)==(dev,ino),'query is not executing selected sealed ELF')
-        target=fifo.stat()
-        def key(p):
-            s=p.stat()
-            return s.st_dev,s.st_ino
-        require(any(key(p)==(target.st_dev,target.st_ino) for p in Path(f'/proc/{pid}/fd').iterdir()),
-                'selected leaf does not hold the gated provider')
+        # A successful nonblocking writer open can wake while the kernel is still
+        # installing the reader's descriptor. Require the inode itself before killing.
+        target = fifo.stat()
+        end = absolute_deadline()
+        while time.monotonic() < end:
+            for entry in Path(f'/proc/{pid}/fd').iterdir():
+                try:
+                    observed = entry.stat()
+                except FileNotFoundError:
+                    continue
+                if os.path.samestat(target, observed):
+                    return pid, fd
+            time.sleep(0.002)
+        raise TimeoutError('selected leaf did not hold the gated provider')
     except BaseException:
         os.close(fd)
         raise
-    return pid,fd
 
 
 def cancellation(selected, issuer, fifo, dest):
@@ -199,7 +213,7 @@ def cancellation(selected, issuer, fifo, dest):
 
 def main():
     issuer=Path(sys.argv[1]).resolve(strict=True)
-    selected=json.loads(Path(sys.argv[2]).read_text())
+    selected=selection(sys.argv[2])
     control=reference(sys.argv[3])
     out=Path(sys.argv[4]).resolve()
     out.mkdir()
@@ -212,7 +226,8 @@ def main():
     require(owned==good,'snapshot wire bytes changed')
     # Give the kernel cancellation case an isolated process/session and independent deadline.
     provider.unlink()
-    cancel = subprocess.run([sys.executable, '-I', '-S', '-B', __file__, 'cancel',
+    flags = ['-O'] if sys.flags.optimize else []
+    cancel = subprocess.run([sys.executable, '-I', '-S', '-B', *flags, __file__, 'cancel',
                              issuer, sys.argv[2], provider, out/'cancel'],
                             capture_output=True, timeout=30)
     (out/'cancel/observer.stdout').write_bytes(cancel.stdout)
@@ -225,6 +240,6 @@ def main():
 if __name__=='__main__':
     if len(sys.argv) == 6 and sys.argv[1] == 'cancel':
         _, _, issuer, selected, provider, dest = sys.argv
-        cancellation(json.loads(Path(selected).read_text()), Path(issuer), Path(provider), Path(dest))
+        cancellation(selection(selected), Path(issuer), Path(provider), Path(dest))
     else:
         main()
