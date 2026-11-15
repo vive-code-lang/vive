@@ -26,9 +26,27 @@ success carrier, observed through `Option<(u64,u64)>`. No raw-carrier or native
 callback/clear-counter result is added.
 
 Captures eagerly select both roots even for empty orders. Indexed condition
-fields/text/directions retain their separate reads. The stable-value cohort does
+fields/text/directions retain their separate reads. The original 36-row decision cohort does
 not establish callback schedules, getter purity, deep snapshots, old getter Err0,
 lying-provider, unrestricted-word or full retained-Core ordering parity.
+
+## Which getters run?
+
+Explicit root captures change the calls a Rust host sees. The [untimed observer](getter_trace.py) runs three unchanged rows from the 36-case corpus through the real generated safe Rust binding. The host logs each getter call and returns its original immutable data. Parentheses show root and nested getter counts.
+
+| Existing case | Safe result | Direct fields | Captured roots |
+| --- | --- | ---: | ---: |
+| Empty order, nonempty index | `Some((1, 0))` | 1 (1 + 0) | 2 (2 + 0) |
+| First name mismatches | `Some((1, 0))` | 8 (5 + 3) | 5 (2 + 3) |
+| Three fields match forward | `Some((1, 1))` | 32 (17 + 15) | 17 (2 + 15) |
+
+Direct fields first ask for `Order.conditions` and return immediately on empty order. Captured roots also ask for `Index.fields` up front. On the three-field match, direct access calls the two root getters 10 and 7 times. Capturing calls each once. Both policies make the same five nested calls per matched field, in order. They call `Condition.fields` for the length, `Condition.fields` again for text element zero, `IndexField.name`, `Condition.desc` and `IndexField.desc`. A name mismatch returns before the two direction reads. Counts cover the six host-defined getters. Fetching an element from a returned Rust slice is separate.
+
+M5 Max, Apple Clang 21 and rustc 1.96 matched the exact traces in inline and shared modes. Reversing just the two authored capture declarations preserved the empty-order result and reversed the observed root order. Hosts that change values or perform work on access can observe these differences.
+
+```sh
+python3 surface/tests/host-ordering/captured/getter_trace.py --lake /path/to/pinned/lake
+```
 
 ## Source-count diagnostic
 
