@@ -23,13 +23,25 @@ def require(value, message):
 
 def transport(text):
     """Record and check this fixture's forwarded incoming immutable descriptor."""
+    def exit_names(spelling, formals):
+        # Source.Signature.Exit.tokens: '=' inherits LIVE inputs, then appends
+        # explicit results. Initially vacant outputs are not inherited.
+        fields = spelling.split()
+        if fields == ['-']: return []
+        inherited = [name for name, optional, _ in formals if not optional] if fields[:1] == ['='] else []
+        fields = fields[1:] if fields[:1] == ['='] else fields
+        explicit = [field.partition(':') for field in fields]
+        mentioned = inherited + [name for name, _, _ in explicit]
+        require(len(mentioned)==len(set(mentioned)) and all(name in {n for n,_,_ in formals} for name in mentioned), 'invalid Core exit slot list')
+        return inherited + [name for name, _, kind in explicit if kind != 'vacant']
     procedures, active, sites = {}, None, []
     for raw in text.splitlines():
         line = raw.strip()
         header = re.fullmatch(r'(?:private )?proc (\w+) in (.+?) ok (.*?) err (.*)',line)
         if header:
             name, formals, ok, err = header.groups()
-            active = name; procedures[name] = dict(header=line,formals=re.findall(r'(\w+)(\?)?:(\w+)',formals),ok=ok.split(),err=err.split())
+            formals = re.findall(r'(\w+)(\?)?:(\w+)',formals)
+            active = name; procedures[name] = dict(header=line,formals=formals,ok=exit_names(ok,formals),err=exit_names(err,formals))
         if line.startswith('parallel '): sites.append((active,line))
     require(len(sites)==1,'expected one actual Core parallel site')
     parent, line = sites[0]; reads = []
