@@ -1,0 +1,23 @@
+{
+  "schema": "buffered-writer-wire-control-1",
+  "status": "manual secondary transport oracle; no target execution",
+  "logical_packet": "e35357b31",
+  "entry": "run",
+  "parameters": [["a", "Byte"], ["b", "Byte"], ["policy", "Policy"], ["guard", "Guard"]],
+  "result_domain": [0, 4194303],
+  "encoding": "tag*262144 + first_code*4096 + second_code*64 + third_code; absent codes are zero. A tag distinguishes absent cause from ordinary error zero.",
+  "tags": {"Done": 0, "Retried": 1, "Discarded": 2, "Flush": 3, "FlushAbort": 4, "Retries": 5, "RetriesAbort": 6, "Close": 7, "RetryClose": 8, "DiscardFailure": 9, "Open": 10, "Queue": 11, "QueueClose": 12},
+  "policies": {"flush-once": 0, "retry-once": 1, "discard-now": 2, "modeled-guard-trap-after-queue": 3},
+  "rows": [
+    {"id": "write-and-close", "inputs": [17, 33, 0, 0], "ok": true, "words": [0]},
+    {"id": "refusal-zero-abort", "inputs": [41, 9, 0, 0], "ok": true, "words": [786432]},
+    {"id": "refusal-seven-explicit-retry", "inputs": [5, 200, 1, 0], "ok": true, "words": [290816]},
+    {"id": "two-refusals-abort-error", "inputs": [255, 0, 1, 0], "ok": true, "words": [1573445]},
+    {"id": "explicit-discard-without-flush", "inputs": [19, 23, 2, 0], "ok": true, "words": [524288]},
+    {"id": "dirty-modeled-trap-discard-error-zero", "inputs": [61, 62, 3, 1], "ok": false, "words": []},
+    {"id": "close-error-zero-is-consumed", "inputs": [3, 127, 0, 0], "ok": true, "words": [1835008]},
+    {"id": "refusal-zero-plus-discard-error", "inputs": [8, 144, 0, 0], "ok": true, "words": [1049024]}
+  ],
+  "additive_policy": "Open/Queue/QueueClose preserve declared acquisition/queue errors without inventing traps. These three report arms are outside the original eight executed histories until separately qualified.",
+  "limits": "Wire scores do not observe private Report padding, queue contents, writes, events or custody. Native observer evidence is separate. No native ABI for the private Report is selected."
+}
