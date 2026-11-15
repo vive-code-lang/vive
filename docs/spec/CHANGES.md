@@ -1,5 +1,18 @@
 # Specification changes
 
+## Draft187, contract198 — immediately matched private owning results
+
+S-RECORD-018 admits explicit scalar-input private factories returning one product
+on Ok and no owner on Err, consumed by immediate exhaustive matching. Typed Core
+variants preserve Source Err0/Coretrue versus trap/Corefalse. Normal-error paths
+settle duties explicitly; no implicit copy/storage/propagation/public owner ABI.
+The Core-only prerequisitefd3906f33 passes3Reference/6pointer/6value plus one
+precise leak refusal. Working-tree Source controls and both Core products pass;
+fixed Source/native qualification remains pending. Core source/ABI/lock unchanged.
+Original7-case freeze5cd0b0c6c and informed post-implementation route fault
+d322d8d8a remain separate; Source policy refusal is not allocator injection.
+
+
 ## Draft186, contract197 — direct private product call returns
 
 S-RECORD-017 admits a complete private Source-body call as an exact product

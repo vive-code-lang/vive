@@ -9,6 +9,8 @@ def signatures(checked, schemas):
         return hasattr(kind, 'variants') and any(contains(k) for _, fields in kind.variants() for k in fields)
     scalar = lambda kind: isinstance(kind, str) and (kind == 'Bool' or kind in checked.domains)
     for fn in checked.functions.values():
+        if isinstance(fn.result, ResultType) and fn.result in getattr(checked, '_owned_result_kinds', ()):
+            continue
         direct = isinstance(fn.result, str) and fn.result in schemas
         inputs = [(token, fn.annotations.get(token.text)) for token, _ in fn.params
                   if contains(fn.annotations.get(token.text)) or

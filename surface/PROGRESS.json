@@ -2,7 +2,7 @@
   "schema_version": 2,
   "layer": "Surface",
   "owner": "Shahzad team",
-  "phase": "s5-scoped-field-propagation",
+  "phase": "s5-owned-products-and-results",
   "implementation_status": "scalar-0-development-subset",
   "implemented_surface_features": [
     "bounded nonnegative nominal domains and Bool",
@@ -89,7 +89,7 @@
   "research_map": "surface/RESEARCH.md",
   "reviewed_core_revision": "16c39a49def8fce1bc647b50ca520ad750fb9918",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Private wrapper factories taking one existing ordinary owner",
+  "next_milestone": "Qualify private immediately matched owning Result factories through the normal CLI/Core/Reference/native path; stored owning outcomes follow separately.",
   "milestones": [
     {
       "id": "S0",
@@ -246,8 +246,8 @@
     "new_evidence_scope": "Finite standalone and callable scalar reference/native conformance; no new theorem, agent-token or deployment-win claim"
   },
   "specifications": {
-    "edition": "0.1-draft.186",
-    "contract_revision": 197,
+    "edition": "0.1-draft.187",
+    "contract_revision": 198,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
@@ -742,10 +742,11 @@
     "owned_result_factories": {
       "issue": 431,
       "freeze": "5cd0b0c6c",
-      "status": "unimplemented Source candidate; seven manual contexts/five static forecasts",
+      "status": "Source checker/custody/typed lowering implemented; seven Source methods and135 affected methods normal/-O0; two actual development Core products admit",
       "plan": "surface/design/owned-result-factories.md",
-      "next": "Freeze and qualify typed private Core variant witness before Source admission; immediate match only.",
-      "limits": "PolicyErr0 is not injected allocation refusal; stored/propagated owning outcomes/public ABI/general sums remain excluded."
+      "next": "Commit paired contract/implementation and run fixed normal-CLI/Core/Reference/native gate; preserve original7 contexts vs informed Source route fault.",
+      "limits": "PolicyErr0 is not injected allocation refusal; stored/propagated owning outcomes/public ABI/general sums remain excluded.",
+      "core_prerequisite": "surface/tests/records/owned-wrappers/result-candidate/core/QUALIFIED.json"
     }
   },
   "history": {

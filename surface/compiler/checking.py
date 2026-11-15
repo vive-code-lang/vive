@@ -57,6 +57,8 @@ class Checked:
         self.sums, self.resources = sums, resources
         self.records = {}
         self.owned_records = {}
+        self.owned_results = {}
+        self._owned_result_kinds = set()
         self._owned_record_schemas = {}
         self.public_record_names = set()
         self.public_sum_names = set()
@@ -125,6 +127,8 @@ class Checked:
                            and tokens[index + 3].text == ':='), None)
             if marker is not None:
                 fail('S_SCOPE', 'owned products and failure scopes require a separate profile', marker)
+        from .owned_result_checking import signatures as result_signatures
+        self._owned_result_kinds = result_signatures(self, owned_schemas)
         from .owned_checking import signatures
         signatures(self, owned_schemas)
         self.prepare_records(getattr(parser, 'declaration_tokens', {}), record_token)
@@ -383,6 +387,8 @@ class Checked:
                     plan.inputs != (plan.owner,)):
                 fail('S_RESOURCE', 'trap finalizer must consume only this owner on both exits', token)
         self.owned_records = describe(self, owned_schemas)
+        from .owned_results import describe as describe_results
+        self.owned_results = describe_results(self, self._owned_result_kinds)
         from .inference import infer_outcome_inputs
         infer_outcome_inputs(self)
         # Inference learns logical contracts, including parsed typed-local
@@ -536,7 +542,9 @@ class Checked:
         self._ownership_validated = True
 
     def owns(self, kind):
-        return isinstance(kind, OutcomeType) and any(p in self.resources for _, fields in kind.variants() for p in fields)
+        return isinstance(kind, OutcomeType) and any(
+            p in self.resources or p in getattr(self, '_owned_record_schemas', {})
+            for _, fields in kind.variants() for p in fields)
 
     def record_outcome(self, kind):
         kind = self.sums.get(kind, kind) if isinstance(kind, str) else kind
@@ -544,6 +552,8 @@ class Checked:
             field in self.records for _, fields in kind.variants() for field in fields)
 
     def normalize_outcome(self, kind, token):
+        if isinstance(kind, ResultType) and kind in self._owned_result_kinds:
+            return kind
         if not self.record_outcome(kind):
             return replace(kind, layouts=()) if getattr(kind, 'layouts', ()) else kind
         layouts = []
@@ -567,6 +577,8 @@ class Checked:
         return replace(kind, layouts=tuple(layouts))
 
     def named_type(self, name, token):
+        if isinstance(name, ResultType) and name in self._owned_result_kinds:
+            return Type(name)
         if isinstance(name, RecordType):
             return Type(name)
         if isinstance(name, str) and name in self.owned_records:
@@ -752,7 +764,7 @@ class Checked:
                 fn = self.functions.get(node.value)
                 if fn is None:
                     fail('S_NAME', f'unknown function {node.value}', node.token)
-                if fn.result in self.owned_records:
+                if fn.result in self.owned_records or fn.result in self._owned_result_kinds:
                     fail('S_RESOURCE', 'wrapper result requires a fresh local binding', node.token)
                 if isinstance(fn.result, OutcomeType):
                     fail('S_UNSUPPORTED', 'Result calls require a binding, assignment, return or match', node.token)
@@ -809,6 +821,8 @@ class Checked:
         Constructors require a closed context. No partial Result inference or
         implicit lifting of scalars is introduced by local storage.
         """
+        if isinstance(expected, ResultType) and expected in self._owned_result_kinds:
+            fail('S_UNSUPPORTED', 'owned results require immediate factory return or matching', node.token)
         if node.kind == 'name':
             node.binding = self.lookup(scopes, node)
             kind = node.binding.type.root().name
@@ -835,6 +849,8 @@ class Checked:
                     fail('S_INFERENCE', 'outcome constructor needs an explicit matching contract', node.token)
                 fail('S_NAME', f'unknown function {node.value}', node.token)
             kind = fn.result
+            if isinstance(kind, ResultType) and kind in self._owned_result_kinds:
+                fail('S_UNSUPPORTED', 'owning results require immediate matching', node.token)
             if isinstance(kind, OutcomeType):
                 if self.owns(kind) and not allow_owner and fn.name not in self.variant_providers:
                     fail('S_RESOURCE', 'acquisition requires a direct match with an owner binding', node.token)
@@ -961,6 +977,10 @@ class Checked:
                 from .pattern_bindings import check
                 check(self, node, scopes, loop_depth)
             elif node.kind == 'return':
+                from .owned_result_checking import return_value as return_owned_result
+                if return_owned_result(self, node, scopes):
+                    terminal = True
+                    continue
                 from .owned_checking import return_named
                 if return_named(self, node, scopes):
                     terminal = True
@@ -980,6 +1000,11 @@ class Checked:
                 b = self.statements(no, scopes, loop_depth)
                 terminal = a and b
             elif node.kind == 'match':
+                from .owned_result_checking import match_value as match_owned_result
+                matched = match_owned_result(self, node, scopes, loop_depth)
+                if matched is not None:
+                    terminal = matched
+                    continue
                 value = node.children[0]
                 if value.kind == 'call' and value.value not in self.functions and value.constructor_name not in self.constructor_names:
                     fail('S_NAME', f'unknown function {value.value}', value.token)
@@ -1085,6 +1110,8 @@ class Checked:
                     fail('S_CONSTANT', f'constant is outside domain {name}', node.token)
 
     def source_only(self, fn):
+        if isinstance(fn.result, ResultType) and fn.result in self.owned_results:
+            return True
         from .entry_layout import boundary_records, eligible
         if boundary_records(fn):
             return fn.module_only or not eligible(self, fn)

@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.186 / contract 197.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `16c39a49def8fce1bc647b50ca520ad750fb9918`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.187 / contract 198.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `16c39a49def8fce1bc647b50ca520ad750fb9918`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -1846,6 +1846,42 @@ static forecasts and an inherited wrong-route fault. The
 `4b6e8a81a` passes both CLI emitters, fourteen Reference and twenty-eight native
 observations per carrier at O0/O2. All124 affected Source methods pass normal/-O.
 No performance gain or native theorem is established by these finite results.
+
+<a id="s-record-018"></a>
+**S-RECORD-018 - Immediately matched private owning results.** A private
+Source-body factory MAY declare `Result[Product,E]` for an admitted private
+one-owner product and a scalar domain or Bool error. Factory parameters MUST
+have explicit scalar value contracts. Owner/view/edit inputs, public signatures,
+general owning sums and owning-result parameters remain excluded.
+
+`return Ok(named);` MUST transfer the exact available innermost product and leave
+every other local duty settled. Only a named product payload is selected.
+`return Err(expression);` evaluates and guards a scalar error, then MUST leave no
+unsettled local duty. Error zero does not imply success or failure of Core
+transport. A modeled trap settles the current raw child or constructed product
+through its declared terminal and publishes no outcome.
+
+A caller MUST immediately match a direct factory call with exhaustive `Ok` and
+`Err` arms, each with one payload position. `Ok` requires a fresh named product
+binding and introduces its one duty; `Err` introduces no owner and MAY discard
+its scalar payload. Each arm MUST settle or transfer its introduced owner before
+continuing or returning. Stored owning results, postfix propagation and matches
+inside active loops are outside this first profile. No implicit copy or cleanup
+on ordinary error is added.
+
+The internal result MUST be a private typed Core variant, with the exact product
+in `Ok` and a word in `Err`. Both Source outcomes return Core success; Core failure
+is reserved for the modeled trap and leaves the typed result vacant. No product
+payload may enter copied-word outcome storage. Public scalar Result transport,
+compiler budgets and authored-facts restrictions remain unchanged.
+
+The [seven frozen contexts](../tests/records/owned-wrappers/result-candidate/README.md)
+reuse existing numeric/provider reasoning and distinguish pre-acquisition Source
+refusal from an empty successful product whose consumer returns an error. The
+actual acquisition-refusal branch remains uninjected and unqualified. Both
+development Core products admit; fixed normal-CLI/Reference/native qualification
+remains pending. The [Core representation witness](../tests/records/owned-wrappers/result-candidate/core/QUALIFIED.json)
+is a separate prerequisite, not Source admission or a native theorem.
 
 <a id="s-record-003"></a>
 **S-RECORD-003 - Irrefutable copyable record bindings.**

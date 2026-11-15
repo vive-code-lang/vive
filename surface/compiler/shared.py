@@ -1,5 +1,5 @@
 """Experimental sharing of acyclic scalar helper bodies through typed Core calls."""
-from .model import PROFILE, HostType, OutcomeType, RecordType, fail
+from .model import PROFILE, HostType, OutcomeType, RecordType, ResultType, fail
 from .checking import is_byte_type
 from .readonly_views import (SpanWindow, is_word_span_type, readonly_core_kind,
                              is_byte_view_type, word_span_actual)
@@ -72,12 +72,14 @@ class ProcedureEmitter(Emitter):
         from .entry_layout import plan as entry_plan
         procedure_failure = self.trap
         layout = entry_plan(self.checked, fn) if entry else None
-        product_result = owned_values.product(self.checked, fn.result)
+        product_result = (owned_values.product(self.checked, fn.result) or
+                          (getattr(self.checked, 'owned_results', {}).get(fn.result)
+                           if isinstance(fn.result, ResultType) else None))
         if product_result is not None:
             if entry:
                 raise ValueError('owned products cannot be public entry results')
             self.slot_types[self.result] = product_result.core_name
-        result_width = layout.result_words if layout is not None else fn.result.width if isinstance(fn.result, (OutcomeType, RecordType)) else 1
+        result_width = 1 if product_result is not None else layout.result_words if layout is not None else fn.result.width if isinstance(fn.result, (OutcomeType, RecordType)) else 1
         outputs = (self.result, *(self.slot() for _ in range(result_width - 1)))
         arguments = [tuple(self.slot() for _ in range(layout.parameters[index][2] if layout is not None else kind.root().name.width))
                      if isinstance(kind.root().name, (OutcomeType, RecordType)) else
@@ -99,7 +101,7 @@ class ProcedureEmitter(Emitter):
             self.trap = cleanup
         if entry:
             self.guard_outcome_inputs(fn, arguments)
-        self.function(fn, arguments, outputs if isinstance(fn.result, (OutcomeType, RecordType)) else self.result)
+        self.function(fn, arguments, outputs if isinstance(fn.result, (OutcomeType, RecordType)) and product_result is None else self.result)
         scratch = [slot for slot in self.slots if slot not in (*values, *outputs)]
         for slot in scratch:
             if not self.lazy_locals and self.persistent_word(slot):

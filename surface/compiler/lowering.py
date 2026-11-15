@@ -766,6 +766,14 @@ class Emitter:
                 owned_values.construct(self, node, env)
             elif node.kind == 'bind' and owned_values.product(self.checked, node.binding.type.root().name) is not None:
                 owned_values.bind_call(self, node, env)
+            elif node.kind == 'owned_result_return':
+                from .owned_result_values import returned as return_owned_result
+                return_owned_result(self, node, env, result, returned)
+                return False
+            elif node.kind == 'owned_result_match':
+                from .owned_result_values import match as match_owned_result
+                if not match_owned_result(self, node, env, result, returned, loop):
+                    return False
             elif node.kind == 'owned_return_call':
                 # Result is a distinct, typed vacant output, never a word temp.
                 self.call(node.children[0], env, result)

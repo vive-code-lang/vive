@@ -14,9 +14,11 @@ def owner_kind(checked, name):
 
 
 def worker_names(checked):
-    return {name for value in getattr(checked, 'owned_records', {}).values()
-            for name in (value.core_name, value.core_name + '_make',
-                         value.core_name + '_unpack', value.core_name + '_finish')}
+    names = {value.core_name for value in getattr(checked, 'owned_results', {}).values()}
+    names.update(name for value in getattr(checked, 'owned_records', {}).values()
+                 for name in (value.core_name, value.core_name + '_make',
+                              value.core_name + '_unpack', value.core_name + '_finish'))
+    return names
 
 
 def definitions(checked):
@@ -27,6 +29,8 @@ def definitions(checked):
         emitted.add(value.core_name)
         lines.extend(plan_for_product(value).render().splitlines())
         lines.append('')
+    from .owned_results import definitions as result_definitions
+    lines.extend(result_definitions(checked))
     return lines
 
 

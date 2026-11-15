@@ -70,7 +70,7 @@ def check_ownership(checked, *, failure_site=None, entry_observer=None, single_o
         if isinstance(kind, OutcomeType):
             # One alternative is selected, but it may carry several owners.
             # Physical vacancy/width and optimizer summaries confer no relief.
-            return max((sum(t in checked.resources for t in fields)
+            return max((sum(t in checked.resources or t in getattr(checked, 'owned_records', {}) for t in fields)
                         for _, fields in kind.variants()), default=0)
         return 0
 
@@ -161,6 +161,15 @@ def check_ownership(checked, *, failure_site=None, entry_observer=None, single_o
                 if not live or live[-1] != wrapper:
                     error('wrapper is unavailable or still has an inner duty', node)
                 live = live[:-1] + (node.binding[0],)
+            elif node.kind == 'owned_result_return':
+                value = node.children[0]
+                payload = value.children[0]
+                if value.value == 'Ok':
+                    if not live or live[-1] != payload.binding or live[:-1] != expected_exit:
+                        error('Ok return must transfer its innermost product and settle other duties', node)
+                elif expression(payload, live, loop_entry) != expected_exit:
+                    error('Err return cannot abandon a live owner', node)
+                return None
             elif node.kind == 'owned_return_call':
                 # The callee publishes directly into this function's result;
                 # only its consumed inputs belong to the local duty ledger.
@@ -209,7 +218,8 @@ def check_ownership(checked, *, failure_site=None, entry_observer=None, single_o
                 live = join([statements(branch, live, loop_entry, loop_node) for branch in node.children[1:]], node)
                 if live is None:
                     return None
-            elif node.kind in ('match', 'owner_match', 'transition_match'):
+            elif node.kind in ('match', 'owner_match', 'transition_match', 'owned_result_match'):
+                owned_result = node.kind == 'owned_result_match'
                 value = node.children[0]
                 live = expression(value, live, loop_entry)
                 kind = value.type.root().name
@@ -228,8 +238,9 @@ def check_ownership(checked, *, failure_site=None, entry_observer=None, single_o
                 states = []
                 for arm in node.value:
                     arm_live = live
-                    owners = tuple(b for b in arm.binding if b is not None and b.type.root().name in checked.resources)
-                    if acquire or transition or variant:
+                    owners = tuple(b for b in arm.binding if b is not None and (b.type.root().name in checked.resources or
+                                   b.type.root().name in getattr(checked, 'owned_records', {})))
+                    if acquire or transition or variant or owned_result:
                         arm_live += owners
                         profile(arm_live, value)
                     state = statements(arm.children, arm_live, loop_entry, loop_node)
