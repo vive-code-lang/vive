@@ -79,12 +79,12 @@ drops children after join. This preserves direct-local/duplicate-actual refusals
 it does not apply Core's Bytes-only input duplication rule to spans. Source
 launch/trap policy and adapter overhead still need their separate review/gate.
 
-Jeff owns the mixed-package adapter/driver. Our [independent packet](tests/package-interop/independent/CONTRACT.md)
-is frozen at7716052bf: twelve manual runtime rows, seven static obligations and
-five reused effect cases. Jeff reports all twelve Reference/native pointer rows,
-seven static refusals and five effects passed on M5; producing code/receipts are
-not yet locally published/intaken. Do not present this as a fresh Linux run. Preserve
-application Err versus trap, narrowing checks, nominal origins and snapshots.
+The [mixed-package driver](../core/design/packages.md#mix-surface-and-core-procedures)
+can move a procedure between Surface and Core behind the same callers. Both
+teams’ [independent receiver cases](tests/package-interop/independent/CONTRACT.md)
+ran on Apple M5 Max and Linux Xeon. The packet reader and shared-worker controls
+produced identical linked instructions across the language variants on both
+machines. [Runtime, compile and rebuild measurements](../benchmarks/results/2026-11-15-mixed-packages/README.md)
 
 Broader tasks/resources, nested or independently fallible spawns, cancellation,
 generic traversal Plan binding and complete agent-cost gates remain open. Earlier

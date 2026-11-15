@@ -44,7 +44,11 @@ read(view input:Bytes, index:Word) -> Read
     exits ok(value) = Found(value), err() = Short;
 ```
 
-A split-exit Surface body must prove it produces one of the declared constructors. A checked failure that can reach a third outcome is diagnosed. An authored Core value that promises a domain or Boolean must prove that range, for example by branching before committing the fresh result. Passing a borrowed descriptor preserves the backing storage. The ordinary Core frame tracks success and refusal occupancy, owner duties and returned-loan origins. Surface can use the types and operations its checker admits.
+A split-exit Surface body must prove it produces one of the declared constructors. An immediate `match` branches to the two Core successors. A stored result keeps its tag and payload. A checked failure that can reach a third outcome is diagnosed. A generated task worker can use the same split call when Surface can establish the purity of the loaded computation.
+
+An authored Core value that promises a domain or Boolean must prove that range, for example by branching before committing the fresh result. Native host exports and `package run` check raw inputs against that same range before entering the procedure. An invalid input leaves output pointers and writable views untouched. A nominal type keeps its defining package and module when an importer gives it another name.
+
+Passing a borrowed descriptor preserves the backing storage. The ordinary Core frame tracks success and refusal occupancy, owner duties and returned-loan origins. Surface can use the types and operations its checker admits.
 
 Run the example from the repository root. The first command executes the package through Core Reference. Supplying an object-only dependency to Reference requires rebuilding or packing its checked bodies. Native clients can link the object directly.
 
@@ -55,7 +59,7 @@ Run the example from the repository root. The first command executes the package
 ./vive package build core/tests/integration/packages/mixed
 ```
 
-The [paired implementation test](../tests/integration/packages/mixed_check.py) swaps the policy’s language without editing either caller. The [independent semantics test](../tests/integration/packages/mixed_oracle.py) exercises returned outcomes, checked failure, record leaves, mutable views, nominal domains, effects, loans and the one-head history client.
+The [paired implementation test](../tests/integration/packages/mixed_check.py) swaps the policy’s language without editing either caller. The [independent semantics test](../tests/integration/packages/mixed_oracle.py) also exercises the stdlib UTF-8 validator, returned outcomes, raw host inputs, generated workers, record leaves, mutable views, nominal domains, effects, loans and the one-head history client.
 
 ```toml
 [package]

@@ -26,13 +26,12 @@ Read .local/LOCAL_AGENTS.md and runtime context before mutating HEAD/compiler;
 do not treat a planned/running full as completed. Next two-stage span frame admits3Coreprocedures unchanged, runtimeunrun;
 Source Words task inputs still excluded pending finite adapter qualification.
 
-Jeff owns mixed-package adapter/driver. Independent semantic packet7716052bf is
-published under surface/tests/package-interop/independent/:12 runtime rows,
-7 static obligations and5 reused effect cases. Jeff reports these passedM5;
-actual published intake/receipts and Linux replay pending.
-No Source trap to application Err conversion; preserve narrowing/origins/snapshots.
+The mixed-package driver and Shahzad’s independent semantic packet passed on M5
+Max and Linux Xeon at `87c38d5e3`. A procedure can move between languages behind
+existing callers, including an object-only import. The [qualification](benchmarks/results/2026-11-15-mixed-packages/README.md)
+records source and native results, worker placement, runtime, cold builds and incremental rebuilds.
 
-D206/C217; reviewed Core16c39a49d/814 paths, no ABI/source-lock change. Atlas8791
+D207/C218; reviewed Core87c38d5e3/817 paths. Atlas8791
 serves D204:1154HTML/189462links, build/static0, no fresh browser.8787 other project.
 Shared Core cache~2GiB remains active; receiver tool build association UNKNOWN.
 Never publish .local/credentials. No native theorem, performance/whole-agent2x
