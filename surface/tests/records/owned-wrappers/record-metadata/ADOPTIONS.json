@@ -1,0 +1,7 @@
+{
+  "schema":"owned-record-metadata-diagnostic-adoption-1",
+  "freeze":"6cb71d320",
+  "classification":"One informed diagnostic-priority adoption; original behavior tables and static forecasts remain immutable",
+  "history":"First Source3-method run:2errors/2failures/exit1. Root had applied copyable named_type to unpack's raw child; restoring Type(child) fixed the positive cases and wrong-record-nominal actor. Second run:only one forecast mismatch/exit1. Both original logs retained.",
+  "controls":{"readonly-view-metadata-not-selected":{"forecast":"S_UNSUPPORTED","actual":"S_TYPE","message":"unknown type Bytes","reason":"This profile has no Bytes type selected; ordinary record leaf type validation rejects it before view-storage admission. This is an unknown-type refusal, not evidence of a checked stored loan."}}
+}
