@@ -1,0 +1,42 @@
+{
+  "schema": "surface-scalar-child-linux-retained/1",
+  "issue": 432,
+  "status": "passed-bounded-fixed-scalar-child-replay-with-full-suite-failures-retained",
+  "artifact_conventions": "docs/artifacts/README.md",
+  "declared_producing_revision": "9467424a49cf1087538ad554c985d8e9cb7c241e",
+  "published_revision": "a711d22dfa80c4fba9df8a1eebadb9a9b84fb22a",
+  "authority_revision": "9ab86d868e7fb14e55974bf6d80927cc13026c00",
+  "original_freeze": "224e2d59ff6f4a5ff899add6fa9fdac4d81beedf",
+  "ordered_freeze": "293e761b7a35ff5e2cf87cf1d7fa29f8084f9392",
+  "replay_revision": "b0fd259bba6c54775c8a98caf4023aa8996433bf",
+  "owner_snapshot_revision": "90bcb5e65",
+  "qualification": "surface/tests/concurrency/scalar-pair/QUALIFIED.json",
+  "maintained_replay": "surface/tests/concurrency/scalar-pair/replay/check.py",
+  "aggregate_fixed_receipts": {"revision_before":"9467424a49cf1087538ad554c985d8e9cb7c241e","revision_after":"9467424a49cf1087538ad554c985d8e9cb7c241e","requested_compilers":[{"cc":"/usr/bin/cc","exit":0},{"cc":"/usr/bin/clang-18","exit":0}],"each_reported_Reference":18,"each_reported_native":40,"call_modes":["inline","shared"],"native_interfaces":["pointer","generated value-root"],"ordinary_frozen_contexts":8,"separate_ordered_holdout":1,"separate_native_only_EAGAIN_control":1,"classification":"Same finite corpus repeated per requested compiler; aggregate receiver banners/exit sidecars survive. No per-case output tapes or individual command transcripts retained."},
+  "native_refusal": {"plan":"Maintained receiver checks one real Linux pthread_create EAGAIN control per ABI/call mode, represented Err0[1,0]; not Reference refusal injection.","actor_files":"Core linux_launch_actor.c/.h and linux_thread_refusal.h retained at declared/pinned Git source.","observed_boundary":"Receiver compares attempts, starts, trampoline entries/returns, joins and creation status before printing success; raw individual observations were not saved.","limits":"No separate foreground call-count instrumentation or temporal order of pure computations. No native proof."},
+  "ordered_holdout": {"inputs":[0,2,4],"manual_words":[0,15],"wrong_routing_prospective_words":[0,18],"admitted_wrong_routing_mutation_run":false},
+  "Source_receipts": {"final_scalar_methods_per_mode":25,"final_scalar_exits":[0,0],"authority_methods_per_mode":25,"authority_exits":[0,0],"owned_regression_normal_methods":105,"owned_regression_normal_exit":0,"overlap":"Overlapping Source suites/development attempts; do not add counts.","earlier":"First generated-Core replay exit1: v8 not definitely live; later working-tree runtime0. Source test SyntaxError, S_RESULT versus S_SCOPE priority failures and authority fixture syntax error retained unchanged."},
+  "authority_API": {"path":"authority/cli/api.json","exit":0,"spawn_effect":["spawn"],"fingerprint":"e5539b0d49a68becc28988d0fd4ea5cfcc5ad86d882d822f7ca183cb0500277d","scope":"Saved CLI selected run contract, not general OS capability authority"},
+  "full_Surface_system": {"revision":"a711d22dfa80c4fba9df8a1eebadb9a9b84fb22a","methods":2766,"seconds":408.935,"test_exit":1,"errors":25,"actual_error":"ModuleNotFoundError: tiktoken","supervisor_completion_file":0,"classification":"Failed full run preserved; not replaced by targeted virtualenv successes."},
+  "system_full_followups": {"exact_error_header_modules":4,"selection":"Post-run reconstruction from original ERROR headers; original seven-name duration-contaminated list also retained.","selected_virtualenv_methods":16,"selected_virtualenv_exit":0,"earlier_overlapping_methods":7,"earlier_exit":0,"argv_scope":"Raw targeted logs/exits retained; exact constructed argv is Root-observed, not a saved standalone command receipt."},
+  "full_Surface_virtualenv": {"revision":"c7dbb5c07f9a6a082e5c489bbdd6349598c243d4","methods":2766,"seconds":446.298,"test_exit":1,"errors":1,"actual_error":"ProcessLookupError while /proc observer inspected a disappearing child","supervisor_completion_file":0,"classification":"Second full run remains failed; no aggregate clean pass."},
+  "observer_followup": {"fix_revision":"f8f7d9efb","changed_path":"surface/tests/component/test_sealed_query.py","change":"Catch FileNotFoundError and ProcessLookupError only in missing-child observation.","targeted_methods":12,"targeted_exit":0,"compiler_change":false,"full_rerun":false},
+  "Core_build": {"log":"Core-build/build.log","exit_sidecar":"Core-build/build.exit","Root_associated_Core_source":"b0fd259bb","Core_paths_changed_to_producer":["core/spec/SPEC.html","core/spec/SPEC.md"],"build_mode":"incremental","executable_hashes_captured_during_run":false,"source_guard_captured_during_run":false,"limit":"Log/exit and Root source association do not authenticate executable build provenance."},
+  "source_packaging": {"archive":"source-snapshot.tar.gz","producing_Git_sources":747,"pinned_sources":28,"classification":"Exact declared-revision/pinned Git reconstruction during retention; selected public tool/compiler/runtime/fixture/test sources, not a during-run dependency or executable guard."},
+  "raw_gaps": [
+    "TemporaryDirectory cleanup removed generated Core/C, SDK headers/shared libraries, host binaries, Reference input/output tapes and individual native output streams. No complete raw artifacts or per-case tapes are claimed.",
+    "No source/tool hashes or full dependency/compiled-import guard were captured during the fixed replay; reconstruction at declared producing Git revision is not a during-run hash guard.",
+    "Fixed and development banners assert checks via retained receiver; offline inspection verifies surviving aggregate receipts and exact replay source, not fresh target execution."
+  ],
+  "provenance_limits": {"during_run_source_hashes_captured":false,"during_run_tool_hashes_captured":false,"compiled_import_guard_captured":false,"complete_generated_Core_C_SDK_and_libraries_retained":false,"per_case_runtime_output_tapes_retained":false},
+  "cleanup": {"receiver_temporary_outputs":"Removed automatically by maintained receiver TemporaryDirectory; no per-file retired-ELF inventory/byte count retained.","retention_builds":0,"target_reruns":0,"owned_Rust_outputs":0,"original_raw_retained":true,"shared_Core_cache_untouched":true},
+  "limits": [
+    "Finite one scalar child/foreground/await profile; no general tasks, multiple fallible spawn fusion, owner/view/host capture or arbitrary closures.",
+    "Actual Linux pthread actor counters cover launch/refusal/trampoline entry/return/join; no separate foreground call counts or temporal execution ordering from pure arithmetic alone.",
+    "No fresh admitted wrong-routing mutation cohort; ordered holdout is a separate frozen observation. No native proof, performance/token/whole-agent/deployment claim.",
+    "Six original static semantic forecasts remain frozen; no complete per-actor target transcript is supplied by the aggregate native receiver.",
+    "Core build/source association lacks executable hashes; it is not authenticated tool provenance or fresh qualification from a replay during retention.",
+    "Both full Surface runs remain failed; targeted16/7/12 successes are separate and overlapping, not a combined full-suite pass."
+  ],
+  "retention": {"group":"surface-scalar-child-linux","tag":"evidence-2026-11-05","asset":"surface-scalar-child-linux-20261115.tar.gz","release_url":"https://github.com/vive-code-lang/vive/releases/download/evidence-2026-11-05/surface-scalar-child-linux-20261115.tar.gz","inventory":"docs/artifacts/inventories/surface-scalar-child-linux.json","restore_directory":".research-cache/evidence/pattern-in-scope/surface-scalar-child-linux-20261115","files":67,"bytes":1849320,"compressed_bytes":1568386,"sha256":"b1dc1574a8037dd6822100f36b1dfa39d00cba09a643074dd28da98f18ca2349","restore_command":"python3 scripts/artifacts.py restore surface-scalar-child-linux --from release","saved_reader_command":"python3 -O RESTORED_ROOT/review_saved.py RESTORED_ROOT VIVE_GIT_ROOT","verification_exits":{"upload":0,"fresh_download":0,"download_inventory":0,"standard_isolated_restore":0,"restored_inventory":0,"original_optimized_saved_receipt_inspection":0,"restored_optimized_saved_receipt_inspection":0},"prior_catalog_groups_preserved":233}
+}
