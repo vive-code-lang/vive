@@ -1,0 +1,536 @@
+{
+  "schema": "proposed-one-owner-wrapper-ledger-1",
+  "status": "NEW manually specified abstract histories; no grammar, compiler, model or runtime qualification",
+  "representation": "Each wrapper contains exactly one noncopyable existing owner plus ordinary copyable metadata. IDs A101..B108 identify logical resource duties across transfer/reallocation, not allocation addresses, native pointer bits or wrapper storage. Reallocation may change physical pointers without creating a new logical duty.",
+  "history_count": 8,
+  "abstract_operations": {
+    "construct-transfer": "Proposed explicit custody handoff; source binding unavailable only after successful construction; syntax unresolved.",
+    "transfer": "Proposed explicit wrapper binding handoff; metadata unchanged; no terminal event.",
+    "unpack-consume": "Proposed destructive whole-wrapper opening; parent unavailable; exactly one bare owner and metadata snapshot emerge.",
+    "operate-retained": "Fixture contract: Err0 consumes input binding but publishes replacement wrapper with exact same owner/duty.",
+    "operate-consumed": "Fixture contract: Err0 consumes wrapper and settles its duty; operation counts as terminal exactly once.",
+    "terminal/abort": "Explicit declared consuming terminal; successful events in this ledger only. No destructor is silently substituted.",
+    "Trap": "Modeled checked failure with specified retained custody and explicit cleanup, not process crash/cancellation/Err."
+  },
+  "histories": [
+    {
+      "id": "W01-transfer-unpack-success",
+      "owners": [
+        "A101"
+      ],
+      "metadata": {
+        "sequence": 7,
+        "ready": true
+      },
+      "steps": [
+        "acquire h=A101",
+        "construct-transfer h -> box1",
+        "transfer box1 -> box2",
+        "unpack-consume box2 -> final,meta",
+        "terminal final expects A101 -> Ok",
+        "return Ok(meta.sequence)"
+      ],
+      "events": [
+        "acquire:A101:Ok",
+        "construct:A101:h>box1",
+        "transfer:A101:box1>box2",
+        "unpack:A101:box2>final",
+        "terminal:A101:Ok"
+      ],
+      "custody_checkpoints": [
+        {
+          "after": "construct",
+          "bare": {},
+          "wrappers": {
+            "box1": [
+              "A101",
+              {
+                "sequence": 7,
+                "ready": true
+              }
+            ]
+          },
+          "duties": [
+            "A101"
+          ]
+        },
+        {
+          "after": "transfer",
+          "bare": {},
+          "wrappers": {
+            "box2": [
+              "A101",
+              {
+                "sequence": 7,
+                "ready": true
+              }
+            ]
+          },
+          "duties": [
+            "A101"
+          ]
+        }
+      ],
+      "expected": {
+        "admission": "admit",
+        "status": "Ok",
+        "value": 7,
+        "metadata_output": {
+          "sequence": 7,
+          "ready": true
+        },
+        "live_owners": [],
+        "duties": [],
+        "terminal_counts": {
+          "A101": 1
+        }
+      }
+    },
+    {
+      "id": "W02-retained-error-zero-then-explicit-abort",
+      "owners": [
+        "A102"
+      ],
+      "metadata": {
+        "sequence": 7,
+        "ready": true
+      },
+      "steps": [
+        "acquire h=A102",
+        "construct-transfer h -> box",
+        "operate-retained box -> Err(0),replacement",
+        "unpack-consume replacement -> final,meta",
+        "abort final expects A102 -> Ok",
+        "return primary Err(0)"
+      ],
+      "events": [
+        "acquire:A102:Ok",
+        "construct:A102:h>box",
+        "operate:A102:Err0-retained:box>replacement",
+        "unpack:A102:replacement>final",
+        "abort:A102:Ok"
+      ],
+      "custody_checkpoints": [
+        {
+          "after": "operate-retained",
+          "bare": {},
+          "wrappers": {
+            "replacement": [
+              "A102",
+              {
+                "sequence": 7,
+                "ready": true
+              }
+            ]
+          },
+          "duties": [
+            "A102"
+          ],
+          "outcome": [
+            "Err",
+            0
+          ]
+        }
+      ],
+      "expected": {
+        "admission": "admit",
+        "status": "Err",
+        "error": 0,
+        "primary_preserved": true,
+        "live_owners": [],
+        "duties": [],
+        "terminal_counts": {
+          "A102": 1
+        }
+      },
+      "note": "Operation refuses while returning the exact duty; abort is an explicitly declared different terminal, not an implicit retry or destructor."
+    },
+    {
+      "id": "W03-consumed-error-zero-no-second-terminal",
+      "owners": [
+        "A103"
+      ],
+      "metadata": {
+        "sequence": 7,
+        "ready": true
+      },
+      "steps": [
+        "acquire h=A103",
+        "construct-transfer h -> box",
+        "operate-consumed box -> Err(0)",
+        "return Err(0)"
+      ],
+      "events": [
+        "acquire:A103:Ok",
+        "construct:A103:h>box",
+        "operate:A103:Err0-consumed"
+      ],
+      "custody_checkpoints": [
+        {
+          "after": "operate-consumed",
+          "bare": {},
+          "wrappers": {},
+          "duties": [],
+          "outcome": [
+            "Err",
+            0
+          ]
+        }
+      ],
+      "expected": {
+        "admission": "admit",
+        "status": "Err",
+        "error": 0,
+        "live_owners": [],
+        "duties": [],
+        "terminal_counts": {
+          "A103": 1
+        }
+      },
+      "note": "Declared consuming operation is itself the terminal event; do not additionally close/abort. Equal error payload0 does not imply W02 custody."
+    },
+    {
+      "id": "W04-metadata-trap-before-construction",
+      "owners": [
+        "A104"
+      ],
+      "metadata": {
+        "sequence": 7,
+        "ready": true
+      },
+      "steps": [
+        "acquire h=A104",
+        "validate proposed Small0..3(sequence7) -> Trap",
+        "explicit trap cleanup terminal h expects A104 -> Ok",
+        "propagate Trap"
+      ],
+      "events": [
+        "acquire:A104:Ok",
+        "guard:sequence7:not-in-0..3:Trap",
+        "terminal:A104:Ok"
+      ],
+      "custody_checkpoints": [
+        {
+          "after": "guard",
+          "bare": {
+            "h": "A104"
+          },
+          "wrappers": {},
+          "duties": [
+            "A104"
+          ]
+        }
+      ],
+      "expected": {
+        "admission": "admit",
+        "status": "Trap",
+        "result_publication": null,
+        "live_owners": [],
+        "duties": [],
+        "terminal_counts": {
+          "A104": 1
+        }
+      },
+      "note": "Construction transfer has not committed; cleanup must use bare h. Trap is not Err0."
+    },
+    {
+      "id": "W05-trap-after-wrapper-transfer",
+      "owners": [
+        "A105"
+      ],
+      "metadata": {
+        "sequence": 7,
+        "ready": true
+      },
+      "steps": [
+        "acquire h=A105",
+        "construct-transfer h -> box1",
+        "transfer box1 -> box2",
+        "operate box2 -> Trap retaining duty",
+        "explicit trap cleanup unpack box2 -> final,meta",
+        "terminal final expects A105 -> Ok",
+        "propagate Trap"
+      ],
+      "events": [
+        "acquire:A105:Ok",
+        "construct:A105:h>box1",
+        "transfer:A105:box1>box2",
+        "operate:A105:Trap-retained",
+        "unpack:A105:box2>final",
+        "terminal:A105:Ok"
+      ],
+      "custody_checkpoints": [
+        {
+          "after": "Trap",
+          "bare": {},
+          "wrappers": {
+            "box2": [
+              "A105",
+              {
+                "sequence": 7,
+                "ready": true
+              }
+            ]
+          },
+          "duties": [
+            "A105"
+          ]
+        }
+      ],
+      "expected": {
+        "admission": "admit",
+        "status": "Trap",
+        "result_publication": null,
+        "live_owners": [],
+        "duties": [],
+        "terminal_counts": {
+          "A105": 1
+        }
+      },
+      "note": "Old h/box1 are unavailable; cleanup obligation follows the exact transferred wrapper, not a stale source slot."
+    },
+    {
+      "id": "W06-equal-metadata-distinct-owners",
+      "owners": [
+        "A106",
+        "B106"
+      ],
+      "metadata": {
+        "sequence": 7,
+        "ready": true
+      },
+      "steps": [
+        "acquire a=A106",
+        "acquire b=B106",
+        "construct-transfer a -> first",
+        "construct-transfer b -> second",
+        "unpack-consume second -> hb,mb",
+        "terminal hb expects B106 -> Ok",
+        "unpack-consume first -> ha,ma",
+        "terminal ha expects A106 -> Ok",
+        "return Ok(ma.sequence+mb.sequence)"
+      ],
+      "events": [
+        "acquire:A106:Ok",
+        "acquire:B106:Ok",
+        "construct:A106:a>first",
+        "construct:B106:b>second",
+        "unpack:B106:second>hb",
+        "terminal:B106:Ok",
+        "unpack:A106:first>ha",
+        "terminal:A106:Ok"
+      ],
+      "custody_checkpoints": [
+        {
+          "after": "construct-both",
+          "bare": {},
+          "wrappers": {
+            "first": [
+              "A106",
+              {
+                "sequence": 7,
+                "ready": true
+              }
+            ],
+            "second": [
+              "B106",
+              {
+                "sequence": 7,
+                "ready": true
+              }
+            ]
+          },
+          "duties": [
+            "A106",
+            "B106"
+          ]
+        }
+      ],
+      "expected": {
+        "admission": "admit",
+        "status": "Ok",
+        "value": 14,
+        "metadata_output": [
+          {
+            "sequence": 7,
+            "ready": true
+          },
+          {
+            "sequence": 7,
+            "ready": true
+          }
+        ],
+        "live_owners": [],
+        "duties": [],
+        "terminal_counts": {
+          "A106": 1,
+          "B106": 1
+        }
+      },
+      "note": "Each wrapper has one owner. Equal copyable metadata does not justify merging wrappers, swapping owner identity or collapsing obligations."
+    },
+    {
+      "id": "W07-wrapper-duplication-refused",
+      "owners": [
+        "A107"
+      ],
+      "metadata": {
+        "sequence": 7,
+        "ready": true
+      },
+      "steps": [
+        "acquire h=A107",
+        "construct-transfer h -> box",
+        "attempt duplicate box -> copy: refuse before adapter event",
+        "explicit cleanup unpack box -> final,meta",
+        "terminal final expects A107 -> Ok"
+      ],
+      "events": [
+        "acquire:A107:Ok",
+        "construct:A107:h>box",
+        "reject:duplicate-wrapper",
+        "unpack:A107:box>final",
+        "terminal:A107:Ok"
+      ],
+      "custody_checkpoints": [
+        {
+          "after": "refused-duplicate",
+          "bare": {},
+          "wrappers": {
+            "box": [
+              "A107",
+              {
+                "sequence": 7,
+                "ready": true
+              }
+            ]
+          },
+          "duties": [
+            "A107"
+          ],
+          "new_binding_copy": false
+        }
+      ],
+      "expected": {
+        "admission": "refuse duplicate operation",
+        "reason": "noncopyable-duty",
+        "state_changed_by_refusal": false,
+        "adapter_events_for_refusal": [],
+        "live_owners": [],
+        "duties": [],
+        "terminal_counts": {
+          "A107": 1
+        }
+      },
+      "note": "Cleanup suffix describes the ledger after refusal, not execution of a statically refused Source program."
+    },
+    {
+      "id": "W08-declared-instance-coupled-request",
+      "owners": [
+        "A108",
+        "B108"
+      ],
+      "metadata": {
+        "sequence": 7,
+        "ready": true
+      },
+      "steps": [
+        "acquire a=A108",
+        "acquire b=B108",
+        "construct-transfer a -> first",
+        "construct-transfer b -> second",
+        "attempt instance-coupled terminal(job8,second), with separately declared job8->A108 association: conditional refusal before adapter event",
+        "explicit cleanup unpack second -> hb,mb",
+        "terminal hb expects B108 -> Ok",
+        "explicit cleanup unpack first -> ha,ma",
+        "terminal ha expects A108 -> Ok"
+      ],
+      "events": [
+        "acquire:A108:Ok",
+        "acquire:B108:Ok",
+        "construct:A108:a>first",
+        "construct:B108:b>second",
+        "declared-contract-reject:job8-requires-A108-found-B108",
+        "unpack:B108:second>hb",
+        "terminal:B108:Ok",
+        "unpack:A108:first>ha",
+        "terminal:A108:Ok"
+      ],
+      "custody_checkpoints": [
+        {
+          "after": "refused-wrong-owner",
+          "bare": {},
+          "wrappers": {
+            "first": [
+              "A108",
+              {
+                "sequence": 7,
+                "ready": true
+              }
+            ],
+            "second": [
+              "B108",
+              {
+                "sequence": 7,
+                "ready": true
+              }
+            ]
+          },
+          "duties": [
+            "A108",
+            "B108"
+          ]
+        }
+      ],
+      "expected": {
+        "admission": "conditional refusal under separately declared job8->A108 precondition only",
+        "reason": "declared-instance-association-mismatch; not a consequence of same wrapper type",
+        "state_changed_by_refusal": false,
+        "adapter_events_for_refusal": [],
+        "live_owners": [],
+        "duties": [],
+        "terminal_counts": {
+          "A108": 1,
+          "B108": 1
+        }
+      },
+      "note": "This row is a conditional protocol acceptance history, not baseline Source type admission. No Source wrapper type alone infers an association from owner labels, equal metadata or caller intent. Recovery suffix is a ledger account, not execution of a statically refused Source program.",
+      "contract_dependency": {
+        "selected": false,
+        "proposed_explicit_precondition": "Request job8 is associated with logical duty A108; an instance-coupled terminal action for job8 must receive that associated duty.",
+        "authority": "A separate declared library/protocol association, not ordinary wrapper type equality or caller intent. First implementation must select and establish this contract separately.",
+        "ordinary_type_rule": "Without this extra contract, choosing/closing another live same-type wrapper can be legal subject to normal custody and terminal-order restrictions. No blanket static wrong-intent diagnostic is promised."
+      }
+    }
+  ],
+  "fault_controls": [
+    {
+      "id": "F01-duplicate-custody",
+      "history": "W07-wrapper-duplication-refused",
+      "mutation": "Treat wrapper as copyable and publish copy with owner A107.",
+      "unchanged_oracle": "Refusal creates no copy and no adapter event; exactly one A107 obligation and terminal.",
+      "failure_if_exercised": "Forced cleanup of both would request terminal A107 twice instead of once; repeated identical metadata is no justification."
+    },
+    {
+      "id": "F02-wrong-route-semantic-fault",
+      "history": "W08-declared-instance-coupled-request",
+      "with_selected_instance_coupling": "An adapter/translator ignoring the separately declared job8->A108 requirement must violate the conditional refusal-before-adapter-event oracle.",
+      "without_instance_coupling": "An ordinary same-type terminal call may be admitted and custody-correct. Selecting the wrong owner can instead be an algorithmic routing fault detectable by an independently specified request/event oracle; wrapper typing alone need not reject it.",
+      "qualification_requirement": "For an admitted wrong-route control, author/freeze that algorithmic oracle and verify actual Source/Core admission under its selected terminal-order policy first. Such an executable control is not supplied or qualified by this abstract ledger.",
+      "identity_limit": "Check logical duty/request association, not physical allocator pointer equality; reallocation preserves the same logical resource obligation."
+    }
+  ],
+  "reuse_links": {
+    "exact_duties": "tests/value_contracts/duties/README.md and cases.json (originald3f7c7b60; additive3df74314c)",
+    "pinning": "tests/value_contracts/pinning/README.md and cases.json (original7cbbb0caf)",
+    "limits": "Existing models are linked controls, not recreated/executed here; their admission does not grant wrapper Source/Core/native support."
+  },
+  "unresolved": [
+    "Constructor-transfer and destructive-unpack spelling, including success/guard-commit boundary",
+    "Explicit terminal/abort policy and errors, before adding implicit cleanup or scopes",
+    "Private helper access/result custody publication and exact outcome contracts",
+    "No pin/place stability policy follows from movable wrapper binding; loans remain excluded",
+    "Whether stage one includes any explicit instance-coupled request/terminal association. W08 is conditional until such a contract is selected; ordinary wrapper typing alone does not grant it."
+  ],
+  "first_implementation_boundary": "Real vector resource plus instrumented allocator/drop observer is a candidate. Retained/consumed Err0 operations above require separately selected adapters/contracts; vector drop success alone cannot qualify both abstract protocols. Inline opaque host-owned record fields remain a Core native-profile blocker; do not assume SSH handle packing. A Core resource boundary may be required to prevent a buffer representation disposer from erasing the Source terminal policy; Core whole-wrapper drop refusal still does not by itself discharge or verify the Source child-terminal duty."
+}
