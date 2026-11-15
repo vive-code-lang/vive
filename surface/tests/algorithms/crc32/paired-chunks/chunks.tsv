@@ -1,0 +1,9 @@
+case	left_wire	left_crc	right_wire	right_crc	left_valid	right_valid	launched	refused
+transparency-end	74524e530100	6f88fc79	49454e44	ae426082	1	1	Ok(2)	Err(3)
+palette-data	504c544500deff	95c33ac6	49444154	35af061e	1	1	Ok(2)	Err(3)
+left-invalid	74524e530100	6f88fc78	49454e44	ae426082	0	1	Err(1)	Err(3)
+right-invalid	74524e530100	6f88fc79	49454e44	2e426082	1	0	Err(2)	Err(3)
+both-invalid	504c544500deff	95c23ac6	49444154	35af069e	0	0	Err(1)	Err(3)
+same-contents-right-invalid	49454e44	ae426082	49454e44	ae426083	1	0	Err(2)	Err(3)
+same-contents-left-invalid	49454e44	ae426083	49454e44	ae426082	0	1	Err(1)	Err(3)
+reversed-data-palette	49444154	35af061e	504c544500deff	95c33ac6	1	1	Ok(2)	Err(3)

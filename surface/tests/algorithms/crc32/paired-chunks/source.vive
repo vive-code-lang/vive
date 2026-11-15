@@ -1,0 +1,31 @@
+module png.chunk_pair;
+domain Octets = 0..18446744073709551615;
+domain Length = 0..8;
+domain Crc = 0..4294967295;
+domain Count = 0..2;
+domain Fault = 0..3;
+
+validate(wire:Octets, size:Length, stored:Crc)->Bool {
+    state:Crc := 0xffffffff;
+    bytes:Octets := wire;
+    for i in 0..size {
+        state = state ^ Crc(bytes & 255);
+        bytes = bytes >> 8;
+        for bit in 0..Length(8) {
+            if (state & 1) == 1 {
+                state = (state >> 1) ^ 0xedb88320;
+            } else {
+                state = state >> 1;
+            }
+        }
+    }
+    return (state ^ 0xffffffff) == stored;
+}
+
+pub verify(left:Octets,nl:Length,lc:Crc,right:Octets,nr:Length,rc:Crc)->Result[Count,Fault] {
+    first := validate(left,nl,lc);
+    second := validate(right,nr,rc);
+    if !first { return Err(1); }
+    if !second { return Err(2); }
+    return Ok(2);
+}

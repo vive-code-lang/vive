@@ -230,6 +230,17 @@
       "source_revision": "63e89a7ce9a2ff7ae47c7ce2add76b0b71a45117"
     }
   ],
+  "surface-query-settlement": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "surface-query-settlement-20261115.tar.gz",
+      "bytes": 39749372,
+      "directory": ".research-cache/evidence/pattern-in-scope/surface-query-settlement-20261115",
+      "inventory": "docs/artifacts/inventories/surface-query-settlement.json",
+      "restore_format": "evidence-cache-v1",
+      "source_revision": "fd6fa5adf11a59c3a1dd2a55e087118db2ec7140"
+    }
+  ],
   "custody-context": [
     {
       "tag": "evidence-2026-11-05",
@@ -2182,6 +2193,17 @@
       "directory": ".research-cache/evidence/pattern-in-scope/provider-group-native-library-linux-20261114",
       "inventory": "docs/artifacts/inventories/provider-group-native-library-linux.json",
       "restore_format": "evidence-cache-v1"
+    }
+  ],
+  "surface-native-groups-lto-linux": [
+    {
+      "restore_format": "evidence-cache-v1",
+      "tag": "evidence-2026-11-05",
+      "asset": "surface-native-groups-lto-linux-20261115.tar.gz",
+      "bytes": 15380937,
+      "directory": ".research-cache/evidence/pattern-in-scope/surface-native-groups-lto-linux-20261115",
+      "inventory": "docs/artifacts/inventories/surface-native-groups-lto-linux.json",
+      "source_revision": "57bc34d35fbb80b4a9d0612cd8c7d2a6d8af0f96"
     }
   ],
   "native-group-lto-linux": [

@@ -27,8 +27,20 @@ _BLOB = re.compile(r'[0-9a-f]{40}\Z')
 if sys.platform == 'linux':
     _SEALS = fcntl.F_SEAL_WRITE | fcntl.F_SEAL_GROW | fcntl.F_SEAL_SHRINK | fcntl.F_SEAL_SEAL
 _ENV = {'LC_ALL': 'C', 'TZ': 'UTC'}
-# This explicit trusted child-launch source is an additional execution input.
-_EXEC = "import os,sys; os.execve(int(sys.argv[1]), ['declarations','--snapshot',sys.argv[2]], {'LC_ALL':'C','TZ':'UTC'})"
+# This reviewed child bootstrap is part of the captured executor source. Each request's
+# creating thread lives through the query. An ordinary memfd exec preserves PDEATHSIG.
+_EXEC = """\
+import ctypes, os, signal, sys
+prctl = ctypes.CDLL(None, use_errno=True).prctl
+prctl.argtypes = (ctypes.c_int, ctypes.c_ulong, ctypes.c_ulong, ctypes.c_ulong, ctypes.c_ulong)
+if prctl(1, signal.SIGKILL, 0, 0, 0) == -1:
+    err = ctypes.get_errno()
+    raise OSError(err, os.strerror(err))
+if os.getppid() != int(sys.argv[1]):
+    os.write(2, b'query: parent changed\\n')
+    sys.exit(75)
+os.execve(int(sys.argv[2]), ['declarations', '--snapshot', sys.argv[3]], {'LC_ALL':'C', 'TZ':'UTC'})
+"""
 
 
 class QueryUnavailable(RuntimeError):
@@ -219,7 +231,7 @@ class SealedQuery:
             raise
 
     def _execute(self, requested, cwd, stdout_limit, stderr_limit, seconds):
-        arguments = [sys.executable, '-I', '-S', '-B', '-c', _EXEC, str(self._fd), requested]
+        arguments = [sys.executable, '-I', '-S', '-B', '-c', _EXEC, str(os.getpid()), str(self._fd), requested]
         limits = dict(stdout=stdout_limit, stderr=stderr_limit)
         buffers = dict(stdout=bytearray(), stderr=bytearray())
         deadline = time.monotonic() + seconds
