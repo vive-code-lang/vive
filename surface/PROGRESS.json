@@ -632,7 +632,7 @@
       "docs/spec/"
     ],
     "status": "Copyable-record owner metadata qualified; full Source2160 actualexit0; exact named carrier return/fresh propagation separately retained.",
-    "published_checkpoint": "57bc34d35",
+    "published_checkpoint": "dfa295911",
     "next_design": "surface/PLAN.md",
     "next": "Publish qualified metadata checkpoint, then freeze the bounded structured scalar concurrency contract under #432 before implementation.",
     "scoped_field_candidate": {
@@ -822,8 +822,11 @@
     "scoped_scalar_pair": {
       "issue": 432,
       "plan": "surface/design/bounded-scoped-pair.md",
-      "status": "unimplemented candidate; select explicit spawn authority, exact refusal contract and hybrid procedure emission before Source packet",
-      "parallel_review": "Jeff team invited to review Core admission/native boundary; Root owns Source integration"
+      "status": "unimplemented one-child/foreground candidate, packet frozen; authority/API fingerprint support precedes scope lowering",
+      "parallel_review": "Jeff team invited to review Core admission/native boundary; Root owns Source integration",
+      "freeze": "224e2d59f",
+      "cases": "surface/tests/concurrency/scalar-pair/CASES.json",
+      "two_spawns": "Deferred: independent launch gates and refusal/child-failure settlement must be preserved"
     }
   },
   "history": {

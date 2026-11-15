@@ -50,8 +50,10 @@ Metadata/full-supervision raw evidence is verified in the [retained archive](../
 Publish the focused commits and verify the mandatory board notice. Next select
 bounded structured scalar concurrency under VC-008/[#432](https://github.com/vive-code-lang/vive/issues/432);
 [the proposal](design/bounded-scoped-pair.md) is not implemented Source admission. Preserve the
-candidate scope/spawn/await semantics and explicit spawn refusal. General spawn
-has no silent sequential fallback. Broader resources, owners/loans in concurrent
+candidate scope/spawn/await semantics and explicit spawn refusal. First packet224e2d59f selects one child plus foreground work, not two independent
+spawns. Explicit spawn authority/API metadata precede implementation. Two child
+spawns need nested launch gates and remain deferred. General spawn has no silent
+sequential fallback. Broader resources, owners/loans in concurrent
 captures, generic owning sums and public owning ABI remain open.
 
 Paired edition D192/C203; reviewed Core16c39a49d/814paths. Browser atlas8791 serves D192;8787 belongs to another project. Ten metadata-gate ELF files reclaimed

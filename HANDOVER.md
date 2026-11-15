@@ -23,7 +23,9 @@ See surface/STATE.md for compact current context and PROGRESS for exact links.
 Do not restore superseded next steps from historical milestone narratives.
 
 Next publish this checkpoint, then advance bounded pure structured spawn/join
-under VC-008/#432; proposal surface/design/bounded-scoped-pair.md. That connector is unimplemented; preserve scope-owned
+under VC-008/#432; proposal surface/design/bounded-scoped-pair.md. First packet224e2d59f is unimplemented and selects ONEchild+foreground; two
+SourceSPAWNs needtwoCorelaunchgates. Addexplicitspawncapability/APIfingerprint
+before scope lowering. Preserve scope-owned
 observations and explicit spawn refusal, with no silent general serial fallback.
 D192/C203, Core review16c39a49d/814paths. Atlas8791 servesD192;8787otherproject.
 All own native outputs retired; no Rust outputs; shared Core cache retained.

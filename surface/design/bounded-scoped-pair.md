@@ -5,13 +5,25 @@ not implemented Surface concurrency. Core already provides checked two-procedure
 `parallel` dispatch. Start from [VC-008](../spec/SPEC.md#vc-008) and
 [the Core source example](../../core/spec/examples/storage-parallel.vive).
 
-The first useful slice should have two pure private scalar workers, explicit
-scope-owned observations and two immediate awaits. Reuse the candidate notation:
-`scope jobs { left := (spawn jobs { return f(n); })?; ... }`.
-Here `jobs` names the scope; `left` names the resulting observation. This is a
-candidate design constraint, not newly admitted grammar or a frozen source form.
-Compare a compact structured-pair form against it under the existing token/task
-protocol before choosing a production spelling.
+The first slice has one scope-owned child plus one foreground computation:
+
+```vive
+scope jobs {
+    child := (spawn jobs { return right(m,seed); })?;
+    foreground := left(n,seed);
+    background := await child;
+    return Ok(foreground+background);
+}
+```
+
+Here `jobs` names the scope; `child` names its observation. This is a candidate,
+not implemented grammar or a production source freeze. Core's right arm runs the
+child and its left arm runs the foreground continuation. One dispatch preserves
+this single launch gate. Two independently fallible Source spawns MUST NOT fuse
+into one dispatch: that loses first-child-runs/second-launch-refused histories.
+Those need nested explicit gates and a separately selected parent-refusal versus
+child-failure settlement policy. Keep that extension deferred. Compare a compact
+structured-pair form against this control under the token/task protocol.
 
 Select an explicit spawn capability and public effect contract before admission.
 The general effect syntax is still a candidate; current pure scalar signatures
@@ -23,7 +35,7 @@ Keep capture evaluation and dispatch distinct. Initially restrict child call
 actuals to scalar names/literals, with exact contracts, so lowering cannot move
 an arbitrary child expression's trap into the parent before launch. Reject
 providers, owners, views, host access, observation escape, nested spawning and
-an early parent exit before both jobs are settled. Broader effects/captures need
+an early parent exit before the child is settled. Broader effects/captures need
 their own checked contracts. Worker calls must become real Core procedures in
 both requested call modes; ordinary source inlining is not a parallel dispatch.
 
@@ -47,3 +59,12 @@ parent pre-launch refusal and injected thread-creation refusal cases. Keep
 start/join observations separate from values. Require real Source/Core/Reference/
 native execution and both call modes. No speedup, whole-agent token gate or
 general resource-concurrency guarantee follows from a passing pure pair.
+
+The first [Source packet](../tests/concurrency/scalar-pair/README.md) is frozen at
+`224e2d59f`: eight ordinary value/trap contexts, a separate native-only launch
+refusal and six semantic misuse forecasts. It has not run through the compiler.
+Its explicit `!{spawn}` and singleton error domain remain the first contract to
+admit; no magic error-type spelling is required. Build authority/API fingerprint
+support before scope lowering, then qualify actual worker Core under both call
+modes. Public effects and transitive pure-worker checks cannot be omitted simply
+because this example contains no foreign calls.

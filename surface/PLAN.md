@@ -13,12 +13,14 @@ Multiple owners and owning nesting still need explicit aggregate cleanup policy.
 ## Next concurrency connector candidate
 
 After the metadata checkpoint, [#432](https://github.com/vive-code-lang/vive/issues/432)
-tracks a bounded structured scalar pair under existing VC-008. [The connector proposal](design/bounded-scoped-pair.md) records
+tracks one scope-owned scalar child plus a foreground computation under VC-008. [The connector proposal](design/bounded-scoped-pair.md) records
 actual Core dispatch, scope-owned observations, explicit spawn refusal and native
 join limits. Source authority/effects, error transport and hybrid procedure
 emission must be selected before admission. General spawn has no silent serial
-fallback; traversal's fallback is a separate contract. No Surface concurrency
-implementation, speedup or token gain is claimed by this proposal.
+fallback; traversal's fallback is a separate contract. The first [one-child Source packet](tests/concurrency/scalar-pair/README.md) is
+frozen at224e2d59f, including a distinct native launch-refusal control. Two
+independently fallible spawns require two gates and remain deferred. No Source
+concurrency implementation, speedup or token gain is claimed.
 
 ## Compiler scaling follow-ups
 
