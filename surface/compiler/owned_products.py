@@ -68,6 +68,12 @@ def check_product(checked, name, *, core_name, owner_field, owner_nominal, metad
     not validate values or erase those contracts. No registry is modified.
     """
     _require(getattr(checked, '_ownership_validated', False) is True, 'require completed ordinary ownership admission')
+    return _describe_product(checked, name, core_name=core_name, owner_field=owner_field,
+                             owner_nominal=owner_nominal, metadata=metadata, public=public)
+
+
+def _describe_product(checked, name, *, core_name, owner_field, owner_nominal, metadata=(), public=False):
+    """Private typed phase: Core bindings validated; body custody remains pending."""
     _require(public is False, 'only private products are selected')
     _require(isinstance(name, str) and _NAME.fullmatch(name) and
              isinstance(core_name, str) and _CORE_NAME.fullmatch(core_name), 'invalid private product identity')

@@ -64,7 +64,7 @@ def check_ownership(checked, *, failure_site=None, entry_observer=None, single_o
         fail('S_RESOURCE', message, node.token)
 
     def owner_duties(kind):
-        if kind in checked.resources:
+        if kind in checked.resources or kind in checked.owned_records:
             return 1
         if isinstance(kind, OutcomeType):
             # One alternative is selected, but it may carry several owners.
@@ -152,9 +152,23 @@ def check_ownership(checked, *, failure_site=None, entry_observer=None, single_o
         for node in nodes:
             if entry_observer is not None:
                 entry_observer(fn, node, live, expected_exit, loop_node, loop_entry)
-            if node.kind in ('bind', 'assign', 'return', 'record_bind', 'field_assign'):
+            if node.kind == 'owned_unpack':
+                if loop_entry is not None:
+                    error('wrapper unpack inside loops requires a separate profile', node)
+                wrapper = node.children[0].binding
+                if not live or live[-1] != wrapper:
+                    error('wrapper is unavailable or still has an inner duty', node)
+                live = live[:-1] + (node.binding[0],)
+            elif node.kind in ('bind', 'assign', 'return', 'record_bind', 'field_assign'):
                 value = node.children[0]
                 live = expression(value, live, loop_entry)
+                if value.kind == 'owned_construct':
+                    if node.kind != 'bind' or loop_entry is not None:
+                        error('wrapper construction requires a fresh local outside loops', node)
+                    owner = value.children[0].binding
+                    if not live or live[-1] != owner:
+                        error('wrapper construction must transfer its available innermost owner', value)
+                    live = live[:-1] + (node.binding,)
                 if node.kind == 'bind' and node.binding in checked.variant_bindings and checked.owns(value.type.root().name):
                     if value.kind == 'name':
                         if not live or live[-1] != value.binding:

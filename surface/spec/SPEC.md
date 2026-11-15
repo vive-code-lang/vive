@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.180 / contract 191.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `16c39a49def8fce1bc647b50ca520ad750fb9918`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.181 / contract 192.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `16c39a49def8fce1bc647b50ca520ad750fb9918`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 The [captured-root ordering composition](../tests/host-ordering/captured/README.md) additionally replays those
@@ -1399,7 +1399,8 @@ expansion. Acyclic forward declarations have the same meaning as ordered ones. R
 nominal: equal fields/layout do not make distinct declarations interchangeable.
 The development constructor `Pair(n,true)` supplies exactly one argument per
 field in declaration order. This positional convention is not a production
-syntax freeze. Empty, outcome-valued, generic, owner, loan and host fields are excluded.
+syntax freeze. Empty, outcome-valued, generic, owner, loan and host fields are excluded
+from this copyable profile; S-RECORD-012 separately classifies bounded owned products.
 Existing source/node/slot budgets apply, without a permanent three-field or
 two-level nesting ceiling. Layout expansion MUST remain bounded; a product wider
 than the current 256-slot producer budget rejects S_LIMIT before materialization.
@@ -1699,6 +1700,44 @@ pass normal/-O and four real Core admissions pass. The gate at`3f82b0fd6`
 passes12Reference/24pointer/24value observations, three static refusals and one
 duplicate-pop fault across both emitters;65expectedstatusesrunner/supervisor0.
 [Qualification](../tests/records/field-scopes/QUALIFIED.json).
+
+<a id="s-record-012"></a>
+**S-RECORD-012 - Local private one-owner products.** A private monomorphic
+`record Bundle { data:Numbers; stamp:Meta; ready:Bool; }` MAY name one existing
+ordinary synchronous resource as its first field, followed by zero to four
+numeric-domain/Bool fields. It is a distinct owned product, not a copyable
+`RecordType` or a word-leaf ABI. The child MUST have an admitted explicit checked
+word-buffer instance terminal consuming that owner on both exits. Preserve its
+Source nominal and terminal identity independently of physical Core storage.
+Only same-module private declarations and local construction/unpack are admitted.
+
+`bundle := Bundle(owner,Meta(n),flag);` MUST evaluate and guard metadata once in
+order before committing the named innermost owner's transfer. A metadata trap
+MUST retain the original child's cleanup obligation. Successful construction
+replaces that exact live duty with the wrapper duty. Ordinary wrapper assignment,
+copying, field projection, implicit discard and use of the former owner reject.
+
+`(child,stamp,ready) := bundle;` destructively consumes the innermost wrapper and
+binds its child duty plus independent metadata snapshots. The child MUST be bound;
+metadata MAY use `_`. Unpack twice and stale wrapper use reject. Install child
+cleanup before checking extracted metadata. Traps while the wrapper is live MUST
+open it and delegate to the child's declared terminal; generic wrapper drop is
+not its lifecycle policy. Ordinary returns still require explicit settlement.
+
+Construction/unpack in loops, nested owned fields, wrapper parameters/results,
+public declarations/signatures, owning sums/generics, imported wrapper graphs,
+using-scope synthesis, stored loans, host-owned and pending/operation profiles
+remain excluded. Existing copyable record snapshots and scalar/outcome host ABI
+are unchanged. No implicit instance/request association follows from this type.
+
+The [independent Source candidate](../tests/records/owned-wrappers/source-candidate/README.md)
+freezes four behavior and six misuse forecasts at `41527984b` before connector
+implementation. Initial working-tree checks admit both Core products and pass
+eight Reference/sixteen pointer-native observations; this is development evidence,
+not fixed-revision qualification. Value-root, fault and full-flow qualification
+remain separate gates. Internal two-case representation and four-case consumed
+terminal controls retain their own histories and provenance. No native theorem,
+allocation/free count, minimum token gain or general resource support is implied.
 
 <a id="s-record-003"></a>
 **S-RECORD-003 - Irrefutable copyable record bindings.**

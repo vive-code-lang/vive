@@ -5,7 +5,7 @@ from .checking import is_byte_type
 from .readonly_views import is_readonly_type, is_word_span_type, readonly_core_kind, is_byte_view_type, is_mutable_byte_type
 from .core_calls import OutcomeCall, OwnerCall, VariantCall
 from .byte_adapters import ByteAdapters
-from . import variant_values
+from . import owned_values, variant_values
 from .model import HostCaptureType, HostType, OutcomeType, RecordType, PROFILE, Token, fail
 
 MAX_WORD = 2**64 - 1
@@ -21,6 +21,8 @@ def export_target(checked, requested):
         raise ValueError('--export-name requires one ASCII identifier')
     if checked.library and requested in checked.library.names:
         raise ValueError('--export-name collides with a public Core provider procedure')
+    if requested in owned_values.worker_names(checked):
+        raise ValueError('--export-name collides with an owned product worker')
     return requested
 
 
@@ -556,6 +558,10 @@ class Emitter:
         return falls
 
     def owner_cleanup(self, owner, nominal, cleanup, outer, token):
+        product = owned_values.product(self.checked, nominal)
+        if product is not None:
+            owned_values.cleanup(self, owner, product, cleanup, outer, token)
+            return
         # Modeled traps discard ordinary cleanup payloads without another guard.
         self.mark(cleanup); self.trap = outer
         finalizer = self.checked.resources[nominal].text
@@ -624,7 +630,8 @@ class Emitter:
         return falls
 
     def import_prefix(self):
-        return [f'import {self.checked.library.import_path}', ''] if self.checked.externals or self.checked.host_schemas else []
+        imports = [f'import {self.checked.library.import_path}', ''] if self.checked.externals or self.checked.host_schemas else []
+        return imports + owned_values.definitions(self.checked)
 
     def record_value(self, node, env, outputs=None):
         if node.kind == 'name':
@@ -743,6 +750,10 @@ class Emitter:
             if node.kind == 'byte_store':
                 from .view_values import emit_store
                 emit_store(self, node, env)
+            elif node.kind == 'owned_unpack':
+                owned_values.unpack(self, node, env)
+            elif node.kind == 'bind' and node.children[0].kind == 'owned_construct':
+                owned_values.construct(self, node, env)
             elif node.kind == 'field_assign':
                 from .record_updates import emit
                 emit(self, node, env)
@@ -899,6 +910,7 @@ class Emitter:
         parameters = dict(zip(fn.bindings, args))
         env = {binding: variant_values.Stored(self.slot(plan.storage),plan) if (plan := self.checked.variant_bindings.get(binding))
                else parameters[binding] if binding in parameters and (binding.type.root().name in self.checked.resources or is_readonly_type(self.checked,binding.type.root().name))
+               else self.slot(product.core_name) if (product := owned_values.product(self.checked, binding.type.root().name)) is not None
                else tuple(self.slot() for _ in range(binding.type.root().name.width)) if isinstance(binding.type.root().name, (OutcomeType, RecordType))
                else self.slot(binding.type.root().name.core) if isinstance(binding.type.root().name, HostCaptureType)
                else self.slot(binding.type.root().name if binding.type.root().name in self.checked.resources else 'word') for binding in fn.bindings}

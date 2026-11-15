@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html" aria-current="page">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li><a href="#reading-this-specification">Reading this specification</a></li><li><a href="#implemented-scalar-development-profile">Implemented scalar development profile</a></li><li><a href="#a-complete-source-example">A complete source example</a></li><li><a href="#source-text-and-grammar">Source text and grammar</a></li><li><a href="#values-domains-and-representation">Values, domains and representation</a></li><li><a href="#bindings-expressions-and-control-flow">Bindings, expressions and control flow</a></li><li><a href="#functions-outcomes-and-failure">Functions, outcomes and failure</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#access-dependencies-and-validity">Access, dependencies and validity</a></li><li><a href="#records-sums-and-generic-code">Records, sums and generic code</a></li><li><a href="#tasks-observations-and-results">Tasks, observations and results</a></li><li><a href="#cancellation-and-quiescence">Cancellation and quiescence</a></li><li><a href="#communication-and-synchronization">Communication and synchronization</a></li><li><a href="#libraries-and-resource-protocols">Libraries and resource protocols</a></li><li><a href="#modules-effects-and-interfaces">Modules, effects and interfaces</a></li><li><a href="#host-data-and-foreign-calls">Host data and foreign calls</a></li><li><a href="#traversal-and-parallel-work">Traversal and parallel work</a></li><li><a href="#elaboration-and-admission">Elaboration and admission</a></li><li><a href="#optimization-and-observable-behavior">Optimization and observable behavior</a></li><li><a href="#deployment-and-implementation-limits">Deployment and implementation limits</a></li><li><a href="#diagnostics-and-tooling">Diagnostics and tooling</a></li><li><a href="#compilation-budgets-and-agent-cost">Compilation budgets and agent cost</a></li><li><a href="#compatibility-and-editions">Compatibility and editions</a></li><li><a href="#resource-coverage-appendix">Resource coverage appendix</a></li><li><a href="#recovered-feature-coverage-appendix">Recovered-feature coverage appendix</a></li><li><a href="#conformance-and-open-boundaries">Conformance and open boundaries</a></li></ol>
 <div class="rail-bottom"><a href="SPEC.md" download>Markdown source</a><a href="../../core/spec/SPEC.html">Companion Core spec</a><a href="../../docs/spec/README.md">Maintenance and checks</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.180 / contract 191<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/16c39a49def8fce1bc647b50ca520ad750fb9918">16c39a4</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.181 / contract 192<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/16c39a49def8fce1bc647b50ca520ad750fb9918">16c39a4</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>The <a href="../tests/host-ordering/captured/README.md">captured-root ordering composition</a> additionally replays those
 same36 stable histories using explicit leading captures:180 Reference/360 safe
 native observations. Public API is unchanged; eager root selection differs from
@@ -1252,7 +1252,8 @@ expansion. Acyclic forward declarations have the same meaning as ordered ones. R
 nominal: equal fields/layout do not make distinct declarations interchangeable.
 The development constructor <code>Pair(n,true)</code> supplies exactly one argument per
 field in declaration order. This positional convention is not a production
-syntax freeze. Empty, outcome-valued, generic, owner, loan and host fields are excluded.
+syntax freeze. Empty, outcome-valued, generic, owner, loan and host fields are excluded
+from this copyable profile; S-RECORD-012 separately classifies bounded owned products.
 Existing source/node/slot budgets apply, without a permanent three-field or
 two-level nesting ceiling. Layout expansion MUST remain bounded; a product wider
 than the current 256-slot producer budget rejects S_LIMIT before materialization.</p>
@@ -1521,6 +1522,39 @@ pass normal/-O and four real Core admissions pass. The gate at<code>3f82b0fd6</c
 passes12Reference/24pointer/24value observations, three static refusals and one
 duplicate-pop fault across both emitters;65expectedstatusesrunner/supervisor0.
 <a href="../tests/records/field-scopes/QUALIFIED.json">Qualification</a>.</p>
+<p><a id="s-record-012"></a>
+<strong>S-RECORD-012 - Local private one-owner products.</strong> A private monomorphic
+<code>record Bundle { data:Numbers; stamp:Meta; ready:Bool; }</code> MAY name one existing
+ordinary synchronous resource as its first field, followed by zero to four
+numeric-domain/Bool fields. It is a distinct owned product, not a copyable
+<code>RecordType</code> or a word-leaf ABI. The child MUST have an admitted explicit checked
+word-buffer instance terminal consuming that owner on both exits. Preserve its
+Source nominal and terminal identity independently of physical Core storage.
+Only same-module private declarations and local construction/unpack are admitted.</p>
+<p><code>bundle := Bundle(owner,Meta(n),flag);</code> MUST evaluate and guard metadata once in
+order before committing the named innermost owner's transfer. A metadata trap
+MUST retain the original child's cleanup obligation. Successful construction
+replaces that exact live duty with the wrapper duty. Ordinary wrapper assignment,
+copying, field projection, implicit discard and use of the former owner reject.</p>
+<p><code>(child,stamp,ready) := bundle;</code> destructively consumes the innermost wrapper and
+binds its child duty plus independent metadata snapshots. The child MUST be bound;
+metadata MAY use <code>_</code>. Unpack twice and stale wrapper use reject. Install child
+cleanup before checking extracted metadata. Traps while the wrapper is live MUST
+open it and delegate to the child's declared terminal; generic wrapper drop is
+not its lifecycle policy. Ordinary returns still require explicit settlement.</p>
+<p>Construction/unpack in loops, nested owned fields, wrapper parameters/results,
+public declarations/signatures, owning sums/generics, imported wrapper graphs,
+using-scope synthesis, stored loans, host-owned and pending/operation profiles
+remain excluded. Existing copyable record snapshots and scalar/outcome host ABI
+are unchanged. No implicit instance/request association follows from this type.</p>
+<p>The <a href="../tests/records/owned-wrappers/source-candidate/README.md">independent Source candidate</a>
+freezes four behavior and six misuse forecasts at <code>41527984b</code> before connector
+implementation. Initial working-tree checks admit both Core products and pass
+eight Reference/sixteen pointer-native observations; this is development evidence,
+not fixed-revision qualification. Value-root, fault and full-flow qualification
+remain separate gates. Internal two-case representation and four-case consumed
+terminal controls retain their own histories and provenance. No native theorem,
+allocation/free count, minimum token gain or general resource support is implied.</p>
 <p><a id="s-record-003"></a>
 <strong>S-RECORD-003 - Irrefutable copyable record bindings.</strong>
 <code>(left,ready) := expression;</code> opens an exact closed copyable record in declaration

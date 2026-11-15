@@ -5,6 +5,7 @@ from .readonly_views import (SpanWindow, is_word_span_type, readonly_core_kind,
                              is_byte_view_type, word_span_actual)
 from .lowering import Emitter, export_target
 from .byte_adapters import ByteAdapters
+from . import owned_values
 
 
 class ProcedureEmitter(Emitter):
@@ -136,7 +137,7 @@ def emit_shared(checked, entry, *, export_name=None, temporary_outputs=False, la
     if len(reachable) > 128:
         fail('S_LIMIT', 'shared procedure budget exceeds 128', fn.token)
     order = [entry, *sorted(reachable - {entry} - set(checked.externals) - inline)]
-    reserved = (checked.library.names if checked.externals or checked.host_schemas else set()) | {target}
+    reserved = (checked.library.names if checked.externals or checked.host_schemas else set()) | {target} | owned_values.worker_names(checked)
     names, serial = {entry: target}, 1
     for name in order[1:]:
         while f'surface_fn_{serial}' in reserved:
