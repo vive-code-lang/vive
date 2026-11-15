@@ -168,6 +168,10 @@ class Callable:
             walk(self.module,self.result,len(inputs),[],'ok')
         return result
 
+    def admission(self):
+        return dict(name=self.symbol,site=f'{self.module.filename}:{self.line}: {self.module.name}.{self.name}',
+                    ranges=self.obligations(),split=bool(self.exits),spawn='spawn' in self.effects)
+
 
 @dataclass
 class ModuleContract:
@@ -184,7 +188,9 @@ class ModuleContract:
 
     def collect(self, source, filename, *, definitions=False):
         parser = Parser(source, source_name=str(filename), allow_imports=True, package_interface=not definitions,
-                        implementations=self.functions if definitions else None)
+                        experimental_byte_views=definitions, implementations=self.functions if definitions else None)
+        if definitions:
+            parser.record_syntax = True
         name, domains, functions = parser.parse()
         if name != self.name:
             fail('S_MODULE', f'expected module {self.name}, found {name}', parser.tokens[1])
@@ -198,7 +204,13 @@ class ModuleContract:
                 fail('S_DUPLICATE', f'duplicate shared type {n}', parser.declaration_tokens[n])
         self.types.update(types)
         self.public_types.update(parser.public & types.keys())
-        self.imports.update({alias.text: path.text for path, alias in parser.imports})
+        if definitions:
+            parser.provider_targets.update(n for n,f in functions.items()
+                                           if f.body is None and n not in self.functions)
+        for target,alias in parser.imports:
+            if alias.text in self.imports and self.imports[alias.text] != target.text:
+                fail('S_IMPORT', f'ambiguous shared type qualifier {alias.text}',alias)
+            self.imports[alias.text] = target.text
         for n, fn in functions.items():
             if definitions and n in parser.implemented:
                 continue

@@ -71,6 +71,8 @@ class PackageSources:
         self.files = {}
         self.modules = {}
         self.raw = {}
+        self.parsed = {}
+        self.provider_modules = set()
         self.used = set()
         self.claims = {}
         self.external = {}
@@ -105,7 +107,10 @@ class PackageSources:
                     src = self.read(path)
                     self.raw[path] = (m, dialect, src)
                     if dialect == 'surface':
-                        m.collect(src, path, definitions=True)
+                        parsed = m.collect(src, path, definitions=True)
+                        self.parsed[path] = parsed
+                        if parsed.provider_targets:
+                            self.provider_modules.add(name)
                     if dialect == 'core':
                         for line in src.splitlines():
                             words = line.split('#', 1)[0].split()
@@ -114,6 +119,8 @@ class PackageSources:
                                 m.core_symbols[local] = member_name(self.pkg.identity,name,local)
         self.scope = dict(self.modules)
         for name, items in self.external.items():
+            for _,ext in items:
+                self.scope[ext.package.split('@',1)[0]+'.'+ext.name] = ext
             if len(items) == 1 and name not in self.scope:
                 self.scope[name] = items[0][1]
         for m in self.scope.values():
@@ -129,6 +136,9 @@ class PackageSources:
         if name in self.modules:
             return self.modules[name]
         choices = self.external.get(name, [])
+        if not choices and name in self.scope:
+            candidate = self.scope[name]
+            choices = [entry for entry in self.external.get(candidate.name,[]) if entry[1] is candidate]
         if len(choices) != 1:
             problem = 'ambiguous' if choices else 'unknown'
             raise ValueError(f'{self.pkg.path}: {problem} imported module {name}')
@@ -167,7 +177,7 @@ class PackageSources:
         for number, line in enumerate(src.splitlines(), 1):
             words = line.split('#',1)[0].split()
             if words[:1] == ['import'] and len(words) in (2, 4) and (
-                    words[1] in self.modules or words[1] in self.external):
+                    words[1] in self.scope or words[1] in self.external):
                 self.lookup_module(words[1])
                 aliases[words[-1] if len(words) == 4 else words[1].split('.')[-1]] = words[1]
                 line = ''
@@ -214,9 +224,12 @@ class PackageSources:
             if not files:
                 continue
             from surface.compiler import package_bodies
-            needs_provider = any(re.search(r'(?m)\)\s*->[^;{}\n]+?=\s*[A-Za-z_]\w*',s) for s in files.values())
-            library = CoreLibrary.for_source(self.root / next(iter(files)), provider()) if needs_provider else None
-            lowered = package_bodies.lower(m, files, self.scope, core_names, library=library)
+            library = (CoreLibrary.for_source(self.root / next(iter(files)), provider())
+                       if m.name in self.provider_modules else None)
+            lowered = package_bodies.lower(m, files, self.scope, core_names, library=library, parsed=self.parsed)
+            for path in files:
+                for target,_ in self.parsed[path].imports:
+                    self.lookup_module(target.text)
             by_symbol = {f.symbol:f for f in m.functions.values()}
             for path,(text,locations) in lowered.items():
                 members = []
@@ -298,9 +311,9 @@ def prepare(pkg, available, provider):
     try:
         sources = PackageSources(pkg, available).collect()
         overlays = sources.lower(provider)
-        contracts = [dict(name=f.symbol, site=f'{m.filename}:{f.line}: {m.name}.{f.name}',
-                          ranges=f.obligations(), split=bool(f.exits), spawn='spawn' in f.effects)
-                     for m in sources.scope.values() for f in m.functions.values()]
+        visible = [*sources.modules.values(), *(m for group in sources.external.values()
+                   for key,m in group if key in sources.used)]
+        contracts = [f.admission() for m in visible for f in m.functions.values()]
         return (overlays, list(sources.files), {m.package+'/'+m.name:m.api() for m in sources.modules.values()}, sources.used, contracts)
     except Diagnostic as e:
         raise ValueError(f'{e.token.source or pkg.path}:{e}') from e

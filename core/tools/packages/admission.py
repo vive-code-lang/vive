@@ -16,7 +16,7 @@ def contracts(image):
     index = {}
     bound = {target for _, row in image["methods"] for target in method_targets(row)}
     for m in image["members"]:
-        s = dict(m["signature"])
+        s = dict(image.get("clientSignatures", {}).get(m["signature"]["name"], m["signature"]))
         if s["isPrivate"] and s["name"] not in bound:
             continue
         for field in ("body", "labels", "locals", "location", "cold"):
@@ -231,6 +231,7 @@ def admit(packages, compiler, compiler_id, store, work, stats):
                 image = json.loads(dest.read_bytes())
                 if logical := images.header(p).get("logical"):
                     image["logical"] = logical
+                    image["clientSignatures"] = images.header(p).get("clientSignatures", {})
                 files, uses = old["files"], old["uses"]
                 observed = {n: facts.get(n) for n in observed}
                 refreshed = [p.identity]
@@ -290,6 +291,7 @@ def admit(packages, compiler, compiler_id, store, work, stats):
                 image = result["image"]
                 if logical:
                     image["logical"] = logical
+                    image["clientSignatures"] = result["clientSignatures"]
                 uses = dependencies_of(result, available)
                 uses.update({key:available[key] for key in logical_uses})
                 observed = {c["name"]: facts[c["name"]] for _, row in result["cache"]

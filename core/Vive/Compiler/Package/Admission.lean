@@ -113,9 +113,9 @@ structure Previous where
 
 /-- Callers depend on positional formals. Source origins and local binder spellings
     still belong to the checked definition and its diagnostics. -/
-private def clientSignature (d : Proc) : Proc := Id.run do
+def clientSignature (d : Proc) : Proc := Id.run do
   let some origin := d.linkageOrigin | return d
-  if !d.childWindows.isEmpty || d.nativeLeaf.isSome then return d
+  if !d.childWindows.isEmpty || (d.nativeLeaf.isSome && !(d.nativeLeaf matches some (.linked _))) then return d
   let names := Std.HashMap.ofList (d.args.zipIdx.map fun (s,i) => (s.name,toString i))
   let rename := fun n => names.getD n n
   let args := d.args.map fun s => {s with

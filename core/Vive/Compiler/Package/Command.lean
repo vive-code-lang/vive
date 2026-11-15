@@ -107,7 +107,11 @@ private def run (mode input output : String) : IO PUnit := do
           if let some body := m.body then
             let p := body.open sigs
             IO.ofExcept (checkRefinements p contracts (!surface.contains p.decl.name) m.abi.parallel total)
-      pure <| (toJson result).mergeObj (Json.mkObj [("files",toJson paths)])
+      let clients := result.image.members.filterMap fun m =>
+        m.signature.linkageOrigin.map fun _ =>
+          (m.signature.name,toJson (clientSignature m.signature))
+      pure <| (toJson result).mergeObj (Json.mkObj [("files",toJson paths),
+        ("clientSignatures",Json.mkObj clients)])
     | "refresh" => do
       let paths : List String ← read input
       let source :: imports := paths | throw (IO.userError "missing package for summary refresh")
@@ -128,6 +132,11 @@ private def run (mode input output : String) : IO PUnit := do
       let checked ← IO.ofExcept (link units)
       let abi ← IO.ofExcept (Opt.ProbeABI.prepare checked {root := r.root, inputs := r.inputs})
       IO.ofExcept (abi.reference checked r.root)
+    | "inspect" => do
+      let r : RunRequest ← read input
+      let units ← r.packages.mapM (fun f => read (α := Unit) f)
+      let checked ← IO.ofExcept (link units)
+      IO.ofExcept (Opt.report checked {root := r.root, stage := "input", emit := "ssa", json := true})
     | "plan" => do
       let r : LinkRequest ← read input
       let units ← r.packages.mapM (fun f => read (α := Unit) f)
@@ -169,7 +178,7 @@ def command (args : List String) : IO UInt32 := do
     | ["serve"] => serve
     | [mode,input,output] => run mode input output
     | _ =>
-      IO.eprintln "packageCore serve | admit|refresh|plan|emit REQUEST OUTPUT"
+      IO.eprintln "packageCore serve | admit|refresh|declarations|run|inspect|plan|emit REQUEST OUTPUT"
       return (2 : UInt32)
     return (0 : UInt32)
   catch e => IO.eprintln (toString e); return (1 : UInt32)

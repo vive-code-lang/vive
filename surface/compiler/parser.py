@@ -53,6 +53,7 @@ class Parser:
         self.package_interface = package_interface
         self.implementations = implementations
         self.implemented = set()
+        self.provider_targets = set()
         self.experimental_nested = experimental_nested
         self.experimental_lexical = experimental_lexical
         self.experimental_byte_views = experimental_byte_views
@@ -373,6 +374,7 @@ class Parser:
                             self.take(']')
                         self.take(';')
                         core_target = CoreTarget(target, tuple(arguments))
+                        self.provider_targets.add(target.text)
                         body = None
                     else:
                         if self.accept(';'):
@@ -395,9 +397,10 @@ class Parser:
             self.declaration_tokens[name.text] = name
             if public:
                 self.public.add(name.text)
+        self.parsed_module = module, domains, functions
         if not functions and not self.allow_imports:
             fail('S_ENTRY', 'module has no function', self.token)
-        return module, domains, functions
+        return self.parsed_module
 
     def lexical_header(self):
         """Only a balanced outer header followed by '=' selects this grammar."""

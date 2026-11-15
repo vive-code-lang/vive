@@ -14,12 +14,16 @@ from .shared import ProcedureEmitter
 
 
 class Declarations:
-    def __init__(self, contract, path, source, scope):
+    def __init__(self, contract, path, source, scope, parsed=None):
         self.module = contract.name
-        p = Parser(source, allow_imports=True, source_name=path, experimental_byte_views=True,
-                   implementations=contract.functions)
-        p.record_syntax = True
-        name, _, self.functions = p.parse()
+        if parsed is None:
+            p = Parser(source, allow_imports=True, source_name=path, experimental_byte_views=True,
+                       implementations=contract.functions)
+            p.record_syntax = True
+            name, _, self.functions = p.parse()
+        else:
+            p = parsed
+            name, _, self.functions = p.parsed_module
         if name != contract.name:
             fail('S_MODULE', f'expected module {contract.name}', p.tokens[1])
         self.defined = {n for n,f in self.functions.items() if f.body is not None}
@@ -83,7 +87,7 @@ class PackageEmitter(ProcedureEmitter):
         if binding is None:
             return super().invoke(node, result, actuals, arguments)
         fn = self.checked.functions[node.value]
-        for (_, _), inferred, actual in zip(fn.params, fn.parameter_types, arguments):
+        for inferred, actual in zip(fn.parameter_types, arguments):
             kind = inferred.root().name
             if isinstance(kind, RecordType):
                 self.guard_record(actual,kind,node.token)
@@ -184,10 +188,10 @@ def project_returns(f, fn, part, mapped):
     return lines, [dict(core_line=i,line=n) for i,n in enumerate(positions,1)]
 
 
-def lower(contract, files, imports, core_names, *, library=None):
+def lower(contract, files, imports, core_names, *, library=None, parsed=None):
     result = {}
     for path, source in files.items():
-        decls = Declarations(contract, path, source, imports)
+        decls = Declarations(contract, path, source, imports, parsed[path] if parsed is not None else None)
         checked = Checked(source,library,parsed=decls,source_profile=DEFAULT_SOURCE_PROFILE)
         names = {n:f.symbol for n,f in decls.package_calls.items()}
         names.update({n:n for n in decls.defined if n not in names})

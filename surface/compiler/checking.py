@@ -145,7 +145,7 @@ class Checked:
                     fail('S_VISIBILITY', 'public record fields must expose public type contracts', token)
         # Public Source contracts do not authorize legacy Core/native transport.
         for fn in self.functions.values():
-            if fn.body is None and any(
+            if fn.body is None and fn.name not in self.package_calls and any(
                     self.record_outcome(kind) for kind in (*fn.annotations.values(), fn.result)):
                 fail('S_UNSUPPORTED', 'record-bearing outcomes require Source helper bodies', fn.token)
         self.sums = {name: self.normalize_outcome(kind, parser.sum_tokens[name])
@@ -212,7 +212,7 @@ class Checked:
                         self.scalar_type(payload, parser.sum_tokens[kind.name])
         for fn in self.functions.values():
             if isinstance(fn.result, str) and fn.result in self.records:
-                if fn.body is None:
+                if fn.body is None and fn.name not in self.package_calls:
                     fail('S_UNSUPPORTED', 'record results require a Surface helper', fn.token)
                 if fn.name in public_names and fn.result not in self.public_record_names:
                     fail('S_VISIBILITY', 'public signatures cannot expose private records', fn.token)
