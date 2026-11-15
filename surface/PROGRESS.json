@@ -91,7 +91,7 @@
   "research_map": "surface/RESEARCH.md",
   "reviewed_core_revision": "16c39a49def8fce1bc647b50ca520ad750fb9918",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Known copyable record task captures and independent mixed-package integration; broader resource/task interfaces remain.",
+  "next_milestone": "Mixed-language package intake and checked Words task frames, then broader resource/task interfaces.",
   "milestones": [
     {
       "id": "S0",
@@ -248,8 +248,8 @@
     "new_evidence_scope": "Finite standalone and callable scalar reference/native conformance; no new theorem, agent-token or deployment-win claim"
   },
   "specifications": {
-    "edition": "0.1-draft.204",
-    "contract_revision": 215,
+    "edition": "0.1-draft.206",
+    "contract_revision": 217,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
@@ -591,8 +591,8 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "status": "Copyable record/outcome workers and shared original readonly Bytes workers qualify through real Reference/native; richer direct record captures next.",
-    "published_checkpoint": "5dd9411ac",
+    "status": "Known copyable scalar/record/outcome inputs and original readonly Bytes qualify through real Reference/native. Accumulated full2837 precedes latest outcome inputs.",
+    "published_checkpoint": "2e3ed9d14",
     "current_Core": {
       "source_revision": "b0fd259bb",
       "build": "Incremental Lake -H build vive nativeC declarations, actual exit0; /tmp/vive-scope-core-build-20261115.log",
@@ -615,14 +615,14 @@
       "docs/spec/"
     ],
     "latest_full_pass": {
-      "revision": "20998ceb075ff376633a6cb785276cbee5f78604",
-      "methods": 2820,
-      "seconds": 478.065,
+      "revision": "6c9b2681f2cacf91d256dea5cdf6a62c6e8f7965",
+      "methods": 2837,
+      "seconds": 502.748,
       "actual_test_exit": 0,
       "detached_completion_record": 0,
       "HEAD_unchanged": true,
-      "scope": "Full Surface discovery includes imported effects, joined propagation and copyable record/outcome workers; precedes readonly byte sharing.",
-      "retained_summary": "docs/research/results/task-record-values-linux.json"
+      "scope": "Includes readonly Bytes/direct record task inputs; precedes outcome task inputs.",
+      "raw": "/tmp/vive-task-inputs-full-20261115"
     },
     "current_gates": {
       "scalar_child": "surface/tests/concurrency/scalar-pair/QUALIFIED.json",
@@ -637,7 +637,9 @@
       "named_outcomes": "surface/tests/concurrency/named-outcome-workers/QUALIFIED.json",
       "direct_record_workers": "surface/tests/concurrency/record-workers/QUALIFIED.json",
       "record_outcome_workers": "surface/tests/concurrency/record-outcome-workers/QUALIFIED.json",
-      "readonly_bytes": "surface/tests/concurrency/readonly-byte-workers/QUALIFIED.json"
+      "readonly_bytes": "surface/tests/concurrency/readonly-byte-workers/QUALIFIED.json",
+      "record_captures": "surface/tests/concurrency/record-captures/QUALIFIED.json",
+      "outcome_captures": "surface/tests/concurrency/outcome-captures/QUALIFIED.json"
     },
     "imported_effect_correction": {
       "implementation": "34358e6d3",
@@ -651,10 +653,11 @@
       "full_run": "Latest full2820 at20998 includes correction; earlier2796 predates it."
     },
     "next": {
-      "task": "Direct known scalar-leaf record task captures with flattened snapshots; independent mixed-package split-exit/effect cases.",
-      "status": "Record capture packet preparing, unimplemented. Readonly-byte gatefbaa8e022 passes16Reference/36native/all52commands0,85Source methodsnormal/-O.",
-      "constraints": "No outcome/owning/host/view-field captures or prelude Result propagation. Words/span shared incoming actual remains deferred pending checked distinct-view transport.",
-      "independent_interop_packet": "7716052bf:surface/tests/package-interop/independent/"
+      "task": "Intake published mixed-package adapter and qualify two-stage readonly Words frame; continue resource/task interfaces.",
+      "status": "Outcome input gate38cf3b4f1 passes16Reference/36native/all52commands0 and95Source normal/-O. Three-procedure span frame Core-admitted, runtime unrun and Source Words tasks excluded.",
+      "constraints": "No prelude matching/propagation, owning/Core-backed variants, host/provider or wider task grants. Shared Words need distinct incoming span frames, not a Bytes exception.",
+      "independent_interop_packet": "7716052bf:surface/tests/package-interop/independent/",
+      "peer_interop": "Jeff reports12Reference/native pointer rows,7static refusals,5effects passed on M5; local published intake/receipts pending."
     },
     "retention": {
       "verified": [
@@ -664,9 +667,11 @@
         "scalar-result-workers-linux",
         "public-worker-visibility-linux",
         "joined-outcome-workers-linux",
-        "task-record-values-linux"
+        "task-record-values-linux",
+        "readonly-byte-workers-linux",
+        "record-task-captures-linux"
       ],
-      "pending": "readonly-byte-workers-linux"
+      "pending": "outcome-task-captures-linux"
     },
     "atlas": {
       "port": 8791,

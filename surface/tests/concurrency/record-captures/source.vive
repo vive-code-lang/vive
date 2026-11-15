@@ -1,0 +1,62 @@
+module record_capture_candidate;
+pub domain Work = 0..63;
+pub domain Value = 0..511;
+domain Small = 0..2;
+pub domain Launch = 0..0;
+record Point { value:Work; ready:Bool; }
+record Frame { point:Point; mark:Work; }
+
+left(row:Frame,delta:Work)->Frame {
+    saved := row;
+    row.point = Point(Work(Small(row.point.value))+delta,row.point.ready);
+    row.point = Point(row.point.value,!row.point.ready);
+    row.mark = row.mark+delta;
+    return Frame(Point(saved.point.value+row.point.value,saved.point.ready),row.mark);
+}
+right(row:Frame,delta:Work)->Frame {
+    saved := row;
+    row.point = Point(Work(Small(row.point.value))+delta+1,row.point.ready);
+    row.point = Point(row.point.value,!row.point.ready);
+    row.mark = row.mark+delta+1;
+    return Frame(Point(saved.point.value+row.point.value,row.point.ready),saved.mark+row.mark);
+}
+
+pub same(n:Work,m:Work,front:Bool,back:Bool,guard:Work)->Result[Value,Launch] !{spawn} {
+    shared := Frame(Point(n,front),3);
+    scope jobs {
+        child := (spawn jobs { return right(shared,1); })?;
+        foreground := left(shared,1);
+        background := await child;
+        checked:Value := Value(Small(guard));
+        if shared.point.value != n { return Err(0); }
+        if shared.point.ready != front { return Err(0); }
+        if shared.mark != 3 { return Err(0); }
+        first:Value := Value(foreground.point.value)*4+Value(foreground.mark)*2;
+        if foreground.point.ready { first = first+2; }
+        second:Value := Value(background.point.value)+Value(background.mark);
+        if background.point.ready { second = second+1; }
+        return Ok(first+second+checked);
+    }
+}
+
+pub distinct(n:Work,m:Work,front:Bool,back:Bool,guard:Work)->Result[Value,Launch] !{spawn} {
+    first_input := Frame(Point(n,front),3);
+    second_input := Frame(Point(m,back),5);
+    scope jobs {
+        child := (spawn jobs { return right(second_input,1); })?;
+        foreground := left(first_input,1);
+        background := await child;
+        checked:Value := Value(Small(guard));
+        if first_input.point.value != n { return Err(0); }
+        if first_input.point.ready != front { return Err(0); }
+        if first_input.mark != 3 { return Err(0); }
+        if second_input.point.value != m { return Err(0); }
+        if second_input.point.ready != back { return Err(0); }
+        if second_input.mark != 5 { return Err(0); }
+        first:Value := Value(foreground.point.value)*4+Value(foreground.mark)*2;
+        if foreground.point.ready { first = first+2; }
+        second:Value := Value(background.point.value)+Value(background.mark);
+        if background.point.ready { second = second+1; }
+        return Ok(first+second+checked);
+    }
+}

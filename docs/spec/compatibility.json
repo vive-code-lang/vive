@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.204",
+  "edition": "0.1-draft.206",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 215,
+  "contract_revision": 217,
   "core_reviewed_commit": "16c39a49def8fce1bc647b50ca520ad750fb9918",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -695,7 +695,7 @@
         "postjoin_tests": "surface/tests/component/test_scalar_task_control.py",
         "scalar_prelude_cases": "surface/tests/concurrency/scalar-prelude/CASES.json",
         "prelude_tests": "surface/tests/component/test_scalar_task_prelude.py",
-        "limits": "One child+foreground; scalar captures plus one original normal readonly Bytes root; scalar, known scalar-leaf record or copyable outcome outputs. Single terminal scope, closed pure setup/workers, no owners/providers/edit downgrade/windows/nested spawning or implicit launch-refusal fallback.",
+        "limits": "One child+foreground; copyable scalar/known record/outcome captures plus one original normal readonly Bytes root. Closed pure setup/workers; no owner/Core-variant/provider/edit downgrade/windows/nested spawning, prelude matching/propagation or implicit launch-refusal fallback.",
         "result_worker_cases": "surface/tests/concurrency/result-workers/CASES.json",
         "result_worker_tests": "surface/tests/component/test_scalar_task_results.py",
         "worker_propagation_cases": "surface/tests/concurrency/result-propagation/CASES.json",
@@ -707,7 +707,7 @@
         "joined_propagation_tests": "surface/tests/component/test_joined_propagation.py",
         "named_outcome_cases": "surface/tests/concurrency/named-outcome-workers/CASES.json",
         "named_outcome_tests": "surface/tests/component/test_scalar_task_named_outcomes.py",
-        "worker_outputs": "Scalars, known scalar-leaf records, and Source-defined copyable outcomes with scalar/known-record payloads; Core-backed/owning types and compound task actuals excluded.",
+        "worker_outputs": "Scalars, known scalar-leaf records and Source-defined copyable outcomes with scalar/known-record payloads; owning/Core-backed types excluded. Named copyable inputs retain complete separate snapshots.",
         "record_worker_cases": "surface/tests/concurrency/record-workers/CASES.json",
         "record_worker_tests": "surface/tests/component/test_scalar_task_records.py",
         "record_outcome_cases": "surface/tests/concurrency/record-outcome-workers/CASES.json",
@@ -716,7 +716,17 @@
         "readonly_byte_tests": "surface/tests/component/test_readonly_byte_workers.py",
         "readonly_byte_scope": "One exact incoming normal view Bytes descriptor shared across both pure Source workers; separate scalar snapshots, bounds/domain guards and existing joined lifetime. No edit downgrade/windows/stored views/Words/host/provider authority.",
         "readonly_byte_runtime": "Finite gate fbaa8e022:16Reference/36native/all52commands0; backing/canaries unchanged, actual phase/transport records. Eight manual contexts; no general race/native proof.",
-        "readonly_byte_qualification": "surface/tests/concurrency/readonly-byte-workers/QUALIFIED.json"
+        "readonly_byte_qualification": "surface/tests/concurrency/readonly-byte-workers/QUALIFIED.json",
+        "record_capture_cases": "surface/tests/concurrency/record-captures/CASES.json",
+        "record_capture_tests": "surface/tests/component/test_record_task_captures.py",
+        "record_capture_scope": "Bare named exact known copyable scalar-leaf records, fresh flattened snapshots per occurrence; record-only pure setup, no outcome locals/propagation. Existing Core word workers/ABI/source review unchanged.",
+        "record_capture_runtime": "Finite e41088e75:16Reference/36native/all67commands0;8 manual contexts distributed2/6 over same/distinct,4 actual native EAGAIN,90Source methodsnormal/-O. Private words UNOBSERVED.",
+        "record_capture_qualification": "surface/tests/concurrency/record-captures/QUALIFIED.json",
+        "outcome_capture_cases": "surface/tests/concurrency/outcome-captures/CASES.json",
+        "outcome_capture_tests": "surface/tests/component/test_outcome_task_captures.py",
+        "outcome_capture_scope": "Bare named known copyable Source Result/named sum inputs, complete fresh flattened snapshots per occurrence; pure construction/assignment before launch, no prelude matching/Result propagation. Existing word worker/frame/ABI/source review unchanged.",
+        "outcome_capture_runtime": "Finite38cf3b4f1:16Reference/36native/all52commands0,95Source normal/-O. Eight manual contexts; private words/padding UNOBSERVED.",
+        "outcome_capture_qualification": "surface/tests/concurrency/outcome-captures/QUALIFIED.json"
       }
     },
     {
@@ -6548,7 +6558,7 @@
       "cases": "surface/tests/concurrency/scalar-pair/CASES.json",
       "ordered": "surface/tests/concurrency/scalar-pair/ORDERED.json",
       "replay": "surface/tests/concurrency/scalar-pair/replay/check.py",
-      "limits": "One child+foreground; scalar captures plus one original normal readonly Bytes root; scalar, known scalar-leaf record or copyable outcome outputs. Single terminal scope, closed pure setup/workers, no owners/providers/edit downgrade/windows/nested spawning or implicit launch-refusal fallback.",
+      "limits": "One child+foreground; copyable scalar/known record/outcome captures plus one original normal readonly Bytes root. Closed pure setup/workers; no owner/Core-variant/provider/edit downgrade/windows/nested spawning, prelude matching/propagation or implicit launch-refusal fallback.",
       "qualification": "surface/tests/concurrency/scalar-pair/QUALIFIED.json",
       "postjoin_cases": "surface/tests/concurrency/joined-control/CASES.json",
       "postjoin_tests": "surface/tests/component/test_scalar_task_control.py",
@@ -6565,7 +6575,7 @@
       "joined_propagation_tests": "surface/tests/component/test_joined_propagation.py",
       "named_outcome_cases": "surface/tests/concurrency/named-outcome-workers/CASES.json",
       "named_outcome_tests": "surface/tests/component/test_scalar_task_named_outcomes.py",
-      "worker_outputs": "Scalars, known scalar-leaf records, and Source-defined copyable outcomes with scalar/known-record payloads; Core-backed/owning types and compound task actuals excluded.",
+      "worker_outputs": "Scalars, known scalar-leaf records and Source-defined copyable outcomes with scalar/known-record payloads; owning/Core-backed types excluded. Named copyable inputs retain complete separate snapshots.",
       "record_worker_cases": "surface/tests/concurrency/record-workers/CASES.json",
       "record_worker_tests": "surface/tests/component/test_scalar_task_records.py",
       "record_outcome_cases": "surface/tests/concurrency/record-outcome-workers/CASES.json",
@@ -6574,7 +6584,17 @@
       "readonly_byte_tests": "surface/tests/component/test_readonly_byte_workers.py",
       "readonly_byte_scope": "One exact incoming normal view Bytes descriptor shared across both pure Source workers; separate scalar snapshots, bounds/domain guards and existing joined lifetime. No edit downgrade/windows/stored views/Words/host/provider authority.",
       "readonly_byte_runtime": "Finite gate fbaa8e022:16Reference/36native/all52commands0; backing/canaries unchanged, actual phase/transport records. Eight manual contexts; no general race/native proof.",
-      "readonly_byte_qualification": "surface/tests/concurrency/readonly-byte-workers/QUALIFIED.json"
+      "readonly_byte_qualification": "surface/tests/concurrency/readonly-byte-workers/QUALIFIED.json",
+      "record_capture_cases": "surface/tests/concurrency/record-captures/CASES.json",
+      "record_capture_tests": "surface/tests/component/test_record_task_captures.py",
+      "record_capture_scope": "Bare named exact known copyable scalar-leaf records, fresh flattened snapshots per occurrence; record-only pure setup, no outcome locals/propagation. Existing Core word workers/ABI/source review unchanged.",
+      "record_capture_runtime": "Finite e41088e75:16Reference/36native/all67commands0;8 manual contexts distributed2/6 over same/distinct,4 actual native EAGAIN,90Source methodsnormal/-O. Private words UNOBSERVED.",
+      "record_capture_qualification": "surface/tests/concurrency/record-captures/QUALIFIED.json",
+      "outcome_capture_cases": "surface/tests/concurrency/outcome-captures/CASES.json",
+      "outcome_capture_tests": "surface/tests/component/test_outcome_task_captures.py",
+      "outcome_capture_scope": "Bare named known copyable Source Result/named sum inputs, complete fresh flattened snapshots per occurrence; pure construction/assignment before launch, no prelude matching/Result propagation. Existing word worker/frame/ABI/source review unchanged.",
+      "outcome_capture_runtime": "Finite38cf3b4f1:16Reference/36native/all52commands0,95Source normal/-O. Eight manual contexts; private words/padding UNOBSERVED.",
+      "outcome_capture_qualification": "surface/tests/concurrency/outcome-captures/QUALIFIED.json"
     }
   }
 }

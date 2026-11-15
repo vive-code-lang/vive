@@ -1,5 +1,33 @@
 # Specification changes
 
+## Draft 206, contract 217 — copied Source outcome task inputs
+
+S-TASK-001 admits bare named Source-known copyable Result/named outcome inputs
+and pure outcome construction/assignment before launch. Every capture receives
+fresh complete tag, active payload and padding words, including record payloads.
+Replacing local outcomes retains earlier snapshots, opposite-arm inputs and parent
+originals. Prelude matching/propagation, owning or Core-backed variants and wider
+task graphs stay excluded. Packet89c7ec0b5 fixes eight manual contexts; 95 focused
+methods pass normal/-O. At38cf3b4f1,16Reference/36native pass all52commands
+with actual snapshot structure, parent-original checks and pthread phases;
+private word values/padding remain unobserved. Both sides use existing
+Core word workers/frame masks; no instruction, ABI or source-lock change.
+
+## Draft 205, contract 216 — copied record task inputs
+
+S-TASK-001 admits bare named known copyable scalar-leaf record captures and
+record-only pure setup. Each argument occurrence is flattened into fresh word
+snapshots before dispatch, including a record passed to both workers. Worker-local
+field updates retain Source value semantics; parent and opposite-arm records
+remain independent. Constructor expressions, outcome/owner captures and prelude
+outcomes/propagation stay excluded. Packet 8be1d2f85 fixes eight manual histories;
+d5da1f975 adapts unsupported dotted field replacement without changing oracles.
+Existing Core word worker formals and frame rules suffice; no Core implementation,
+ABI or reviewed source-lock change. At e41088e75, the two-entry gate passes
+16 Reference / 36 native observations, all 67 commands exit 0, with separate
+Core capture structure and pthread events. Ninety focused methods pass normal/-O;
+private task word contents remain unobserved. Latest full2820 precedes this slice.
+
 ## Draft204, contract215 — shared incoming readonly byte workers
 
 S-TASK-001 admits one original normal view Bytes parameter to both pure Source

@@ -40,8 +40,9 @@ def _task_value(checked, kind):
 
 
 def _control(checked, body, roots, *, results=False, fn):
-    allowed = _SCALAR_NODES | ({'result', 'match', 'arm', 'propagate'} | _RECORD_NODES if results else {'result'})
-    value_kind = _task_value if results else _scalar
+    allowed = _SCALAR_NODES | _RECORD_NODES | {'result'}
+    if results:
+        allowed |= {'match', 'arm', 'propagate'}
     hidden = set()
     for item in nodes(body):
         if id(item) in hidden:
@@ -51,7 +52,7 @@ def _control(checked, body, roots, *, results=False, fn):
             hidden.update(projection)
             continue
         if item.kind not in allowed:
-            fail('S_UNSUPPORTED', 'task control requires closed scalar or scalar-Result operations', item.token)
+            fail('S_UNSUPPORTED', 'task control requires closed copyable value operations', item.token)
         if item.kind == 'field':
             receiver = item.children[0].type.root().name
             if not isinstance(receiver, RecordType) or not _task_value(checked, receiver):
@@ -62,7 +63,7 @@ def _control(checked, body, roots, *, results=False, fn):
             if item.value not in checked.functions:
                 fail('S_UNSUPPORTED', 'task control cannot reach a provider', item.token)
             roots.add(item.value)
-        if item.kind in ('bind', 'assign', 'field_assign') and not value_kind(checked, item.binding.type.root().name):
+        if item.kind in ('bind', 'assign', 'field_assign') and not _task_value(checked, item.binding.type.root().name):
             fail('S_UNSUPPORTED', 'task binding has an unsupported value contract', item.token)
 
 
@@ -80,8 +81,8 @@ def _call(checked, value, scopes, observation):
     else:
         checked.expression(value, scopes)
     for actual in value.children:
-        if not _scalar(checked, actual.type.root().name) and not task_bytes.actual(checked, checked.current, actual):
-            fail('S_UNSUPPORTED', 'task calls require scalar inputs or the incoming readonly Bytes root', actual.token)
+        if not _task_value(checked, actual.type.root().name) and not task_bytes.actual(checked, checked.current, actual):
+            fail('S_UNSUPPORTED', 'task calls require scalar inputs, copyable values or the incoming readonly Bytes root', actual.token)
     roots = getattr(checked, '_scalar_task_roots', set())
     roots.add(fn.name); checked._scalar_task_roots = roots
     return value
@@ -155,7 +156,7 @@ def validate(checked):
                 continue
             for call in scope.children[:2]:
                 if not _task_value(checked, call.type.root().name) or any(
-                        not _scalar(checked, arg.type.root().name) and not task_bytes.actual(checked, fn, arg)
+                        not _task_value(checked, arg.type.root().name) and not task_bytes.actual(checked, fn, arg)
                         for arg in call.children):
                     fail('S_UNSUPPORTED', 'task calls require scalar inputs and scalar-leaf outputs', call.token)
             prelude = fn.body[:fn.body.index(scope)]

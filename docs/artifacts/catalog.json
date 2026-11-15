@@ -2843,5 +2843,25 @@
       "inventory": "docs/artifacts/inventories/task-record-values-linux.json",
       "restore_format": "evidence-cache-v1"
     }
+  ],
+  "readonly-byte-workers-linux": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "readonly-byte-workers-linux-20261115.tar.gz",
+      "bytes": 2121255,
+      "directory": ".research-cache/evidence/pattern-in-scope/readonly-byte-workers-linux-20261115",
+      "inventory": "docs/artifacts/inventories/readonly-byte-workers-linux.json",
+      "restore_format": "evidence-cache-v1"
+    }
+  ],
+  "record-task-captures-linux": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "record-task-captures-linux-20261115.tar.gz",
+      "bytes": 1552725,
+      "directory": ".research-cache/evidence/pattern-in-scope/record-task-captures-linux-20261115",
+      "inventory": "docs/artifacts/inventories/record-task-captures-linux.json",
+      "restore_format": "evidence-cache-v1"
+    }
   ]
 }
