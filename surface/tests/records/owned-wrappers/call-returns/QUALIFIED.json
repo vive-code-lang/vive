@@ -73,7 +73,7 @@
     "owned_Rust_outputs": 0
   },
   "retention_summary": "docs/research/results/owned-wrapper-call-returns-linux.json",
-  "retention_status": "pending verified private release",
+  "retention_status": "verified private release/download/isolated restore/optimized saved inspection exit0",
   "limits": [
     "Complete private Source-body call RHS with exact product nominal only; distinct typed output, ordered arguments, remaining duties settled.",
     "Constructor return, nested owned arguments, implicit assignment moves, owning outcomes, public owner ABI and broad resource families remain excluded.",

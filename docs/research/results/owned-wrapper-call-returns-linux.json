@@ -1,0 +1,313 @@
+{
+  "schema": "owned-wrapper-call-returns-linux-retained/1",
+  "issue": 431,
+  "status": "passed-bounded-private-owned-call-returns",
+  "scope": "Complete returned calls between checked private owner-bearing helpers with exact result nominal and one live duty; public root remains scalar Result.",
+  "artifact_conventions": "docs/artifacts/README.md",
+  "producing_revision": "4b6e8a81aba9a602218ae85fc2932c8bf49fc0f3",
+  "Source_implementation": "11fa0998b",
+  "owner_snapshot_revision": "c137e97c1",
+  "qualification": "surface/tests/records/owned-wrappers/call-returns/QUALIFIED.json",
+  "fixture_freeze": "8d485e190",
+  "replay": "surface/tests/records/owned-wrappers/call-returns/check.py",
+  "fixtures": "surface/tests/records/owned-wrappers/call-returns/CASES.json",
+  "qualification_receipts": {
+    "frozen_client_contexts": 7,
+    "reused_background_contexts": 6,
+    "additive_argument_timing_contexts": 1,
+    "runner_exit": 0,
+    "supervisor_exit": 0,
+    "commands": 55,
+    "command_exits": {
+      "0": 48,
+      "1": 2,
+      "2": 5
+    },
+    "Reference": 14,
+    "pointer_native": 28,
+    "generated_value_root_native": 28,
+    "call_modes": [
+      "inline",
+      "shared"
+    ],
+    "original_C_optimizations": [
+      "O0",
+      "O2"
+    ],
+    "cases": [
+      {
+        "id": "distinct-product-preserves-metadata-adds-tag",
+        "inputs": [
+          3,
+          1,
+          0,
+          0
+        ],
+        "native_ok": true,
+        "words": [
+          0,
+          12
+        ]
+      },
+      {
+        "id": "false-snapshot-ignores-both-metadata-values",
+        "inputs": [
+          3,
+          0,
+          0,
+          0
+        ],
+        "native_ok": true,
+        "words": [
+          0,
+          7
+        ]
+      },
+      {
+        "id": "empty-child-consumed-error-zero",
+        "inputs": [
+          3,
+          1,
+          1,
+          0
+        ],
+        "native_ok": true,
+        "words": [
+          1,
+          0
+        ]
+      },
+      {
+        "id": "pre-unpack-trap-cleans-input-wrapper",
+        "inputs": [
+          3,
+          1,
+          0,
+          1
+        ],
+        "native_ok": false,
+        "words": []
+      },
+      {
+        "id": "post-unpack-trap-cleans-extracted-child",
+        "inputs": [
+          3,
+          1,
+          0,
+          2
+        ],
+        "native_ok": false,
+        "words": []
+      },
+      {
+        "id": "post-pack-trap-cleans-output-local-wrapper",
+        "inputs": [
+          3,
+          1,
+          0,
+          3
+        ],
+        "native_ok": false,
+        "words": []
+      },
+      {
+        "id": "call-return-argument-trap-before-callee-entry",
+        "inputs": [
+          3,
+          1,
+          0,
+          4
+        ],
+        "native_ok": false,
+        "words": []
+      }
+    ],
+    "API_fingerprint": "34a248e87b1bc0110046adeac673915cf18eba9cf4c68047e7ddceee0c599552"
+  },
+  "call_return_semantics": {
+    "background": "Raw factory relay and wrapper conversion relay use complete returned calls; six rewrap outcomes/provider reasoning are explicitly reused, not independent new numerical/provider histories.",
+    "additive": "Relay evaluates guard_gate as a returned-call argument before convert_bundle takes Raw. Small(gate3) traps while relay still owns Raw; no callee/result duty publishes.",
+    "ordinary_Err0": "Outer true[1,0] remains ordinary error, distinct from four false trap contexts.",
+    "failure_publication": {
+      "pointer_words": [
+        987654321,
+        987654322
+      ],
+      "value_root_words": [
+        0,
+        0
+      ]
+    },
+    "limit": "No tail-call optimization, constructor-return, public-wrapper ABI or owning-outcome grant."
+  },
+  "static_controls": [
+    {
+      "id": "wrong-result-nominal-callee",
+      "exit": 2,
+      "diagnostic": "S_TYPE"
+    },
+    {
+      "id": "relay-missing-take",
+      "exit": 2,
+      "diagnostic": "S_RESOURCE"
+    },
+    {
+      "id": "direct-constructor-return-remains-closed",
+      "exit": 2,
+      "diagnostic": "S_RESOURCE"
+    },
+    {
+      "id": "consumed-input-reused-after-relay",
+      "exit": 2,
+      "diagnostic": "S_RESOURCE"
+    },
+    {
+      "id": "unsettled-extra-duty-at-return-call",
+      "exit": 2,
+      "diagnostic": "S_RESOURCE"
+    }
+  ],
+  "inherited_typed_wrong_route": {
+    "contract": {
+      "id": "route-tag-into-stamp",
+      "old": "Tagged(child,stamp,ready,tag)",
+      "new": "Tagged(child,tag,ready,tag)",
+      "case_id": "distinct-product-preserves-metadata-adds-tag",
+      "unchanged_expected_words": [
+        0,
+        12
+      ],
+      "manual_mutant_words": [
+        0,
+        11
+      ],
+      "reason": "Inherited same-API rewrap fault, now routed through both direct-return relays. Both stamp/tag use Meta, so this remains typed; 7+2+2=11 instead of7+3+2=12. Require actual admission and same public API before crediting unchanged-oracle rejection."
+    },
+    "products": 2,
+    "Source_admission": true,
+    "Core_admission": true,
+    "same_Source_API": true,
+    "same_Core_API": true,
+    "Reference": 14,
+    "pointer_native": 14,
+    "optimization": "O2",
+    "actual_first_words": [
+      0,
+      11
+    ],
+    "unchanged_first_oracle": [
+      0,
+      12
+    ],
+    "native_consumer_exits": [
+      1,
+      1
+    ],
+    "classification": "Inherited same-API Source route fault, not original contexts; other outcomes unchanged and all Reference held0."
+  },
+  "Source_receipts": {
+    "stable": {
+      "revision": "4b6e8a81aba9a602218ae85fc2932c8bf49fc0f3",
+      "methods_per_mode": 124,
+      "normal_exit": 0,
+      "optimized_exit": 0,
+      "scope": "Source-only synthetic-provider controls."
+    },
+    "working": {
+      "methods_per_mode": 124,
+      "normal_exit": 0,
+      "optimized_exit": 0,
+      "scope": "Working-tree Source receipts, separate from stable qualification."
+    },
+    "agent": {
+      "methods_per_mode": 89,
+      "normal_exit": 0,
+      "optimized_exit": 0,
+      "initial_normal_methods": 8,
+      "initial_normal_exit": 0,
+      "scope": "Agent Source logs lack independent source/tool guards; repeated final89 is not additive coverage."
+    },
+    "full_Source": "No full-suite result included in this group. The later c137 run is excluded while running and is a separate cohort; fixed124 at producing4b6 remains the Source evidence here."
+  },
+  "guards": {
+    "source_hashes_unchanged": 303,
+    "tool_hashes_unchanged": 7,
+    "compiled_project_Lean_import_hashes_unchanged": 162,
+    "provider_full_snapshot_unchanged": true,
+    "provider_sources": [
+      "core/std/owned_vector.vive",
+      "core/std/compaction.vive"
+    ],
+    "Reference_elementsHeld_zero_observations": 28
+  },
+  "build_association": {
+    "original_group": "owned-product-core-linux",
+    "original_receipt": "linked-original-build/context.json",
+    "original_local_incremental_revision": "181f3e9e3578aaaef94e637c5d774ed092155d60",
+    "new_Core_builds": 0,
+    "worker_hash_matches": [
+      "vive",
+      "nativeC",
+      "declarations"
+    ],
+    "raw_receiver_build_label": "UNKNOWN prebuilt executable association; no receiver build/repair",
+    "exact_Core_changed_path_inventory": "PROVENANCE.json:build_association.Core_changes_since_build",
+    "changed_paths": 55,
+    "interpretation": "Exact worker hashes match original incremental build; exact intervening Core paths are Markdown/spec HTML and three known informed integration-adoption files. Other implementation/runtime changes rejected; raw UNKNOWN preserved."
+  },
+  "source_packaging": {
+    "archive": "source-snapshot.tar.gz",
+    "compressed_producing_Git_sources": 273,
+    "compressed_pinned_source_files": 24,
+    "surviving_generated_guarded_inputs": 30,
+    "total_guarded_source_bytes": 2322903,
+    "classification": "Producing/pinned exact Git source compressed together, checked against recorded hashes/Git; not during-run captures. No compiled imports/executables/cache."
+  },
+  "raw_gaps": [
+    "No during-run source-copy directory:273 exact Git inputs reconstructed and checked against saved hashes;30 generated guarded inputs survive.",
+    "Agent logs lack independent source/tool guards. Earlier124 receipts explicitly describe a working tree; stable124 at4b6 is separate."
+  ],
+  "cleanup": {
+    "retired_ELF": 10,
+    "retired_logical_bytes": 193392,
+    "retired_allocated_bytes": 208896,
+    "owned_Rust_outputs": 0,
+    "retention_builds": 0,
+    "target_reruns": 0,
+    "original_raw_retained": true,
+    "shared_Core_cache_untouched": true
+  },
+  "limits": [
+    "Seven contexts comprise six reused backgrounds and one additive custody-timing context.",
+    "No direct constructor-return, public wrapper ABI, owning outcomes, general tail-call elimination or arbitrary helper/resource grant.",
+    "No exact logical owner-ID, terminal/allocator/native-free counts, terminal-error precedence or native cleanup theorem.",
+    "Later full-suite result excluded; no whole-agent, timing/performance, deployment or theorem claim."
+  ],
+  "retention": {
+    "group": "owned-wrapper-call-returns-linux",
+    "tag": "evidence-2026-11-05",
+    "asset": "owned-wrapper-call-returns-linux-20261115.tar.gz",
+    "release_url": "https://github.com/vive-code-lang/vive/releases/download/evidence-2026-11-05/owned-wrapper-call-returns-linux-20261115.tar.gz",
+    "inventory": "docs/artifacts/inventories/owned-wrapper-call-returns-linux.json",
+    "restore_directory": ".research-cache/evidence/pattern-in-scope/owned-wrapper-call-returns-linux-20261115",
+    "files": 64,
+    "bytes": 1536818,
+    "compressed_bytes": 747728,
+    "sha256": "dad71ce8379d0e6ae701f1a781412576822733ea514fed3df02f65364b336d1d",
+    "restore_command": "python3 scripts/artifacts.py restore owned-wrapper-call-returns-linux --from release",
+    "saved_reader_command": "python3 -O RESTORED_ROOT/review_saved.py RESTORED_ROOT VIVE_GIT_ROOT",
+    "verification_exits": {
+      "private_repository_check": 0,
+      "unused_asset_check": 0,
+      "upload": 0,
+      "fresh_download": 0,
+      "download_inventory": 0,
+      "standard_isolated_restore": 0,
+      "restored_inventory": 0,
+      "original_saved_inspection": 0,
+      "restored_optimized_saved_inspection": 0,
+      "standard_inventory": 0
+    },
+    "prior_catalog_groups_preserved": 213
+  }
+}
