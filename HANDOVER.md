@@ -1,25 +1,32 @@
 # Vive recovery checkpoint
 
-Continue autonomously on main. Root owns index/HEAD/staging; read Surface STATE
-and local instructions for current holds. No owner pause.
+Continue autonomously on main. Root owns index, HEAD and staging. No owner pause.
+Read Surface STATE and local instructions for active qualification holds.
 
-Words feature c18b389bd / receiver027c0d8eb qualifies16Reference/40native and
-all56commands0;102focused methods per mode. Native backing unchanged; Reference
-backing unobserved. Q9bf799594. Raw retention agent is preparing release metadata.
+Latest feature: pure setup completion `4b23f656c` / receiver `885319776`.
+113 focused methods per Python mode, 12 Reference / 32 native observations,
+all 48 commands and saved runner/supervisor exits 0. Packet `528f31ddc` was
+independently authored without prototype outputs, frozen after an isolated
+prototype. Early Ok/Err and exact propagation create no child; continuing paths
+join normally. Twenty repeated native zero-attempt and four actual EAGAIN
+observations. Raw: `/tmp/vive-task-setup-completion-qualified-20261115`.
 
-Pure setup matching featureadbb24b32 / receiverc3a569224 qualifies12Reference/
-32native,all48commands0 and saved supervisor0;109focused normal/-O methods0.
-Packet9a406686f has six manual cases plus two native controls, frozen AFTER code
-work without compiler outputs. Observed12/17/15 successes; setup trap0launch,
-worker/tailtrap joined1; validsetupEAGAIN attempts1, armedsetuptrap attempts0.
-No prelude propagation/early return or wider capability grant. PairedD209/C220,
-reviewedCore87c/817paths unchanged. Raw /tmp/vive-task-prelude-match-qualified-20261115.
+Earlier matching `adbb24b32` / `c3a569224` and Words `c18b389bd` / `027c0d8eb`
+remain qualified separately. Paired draft 210 / contract 221 keeps reviewed Core
+`87c38d5e3` and 817 paths unchanged. Words raw evidence retained at `c649bf9ea`.
+The retention agent is preparing matching plus the full regression evidence.
 
-Full regression at f4bed83fe passes 2,856 tests in 541.850 seconds; actual test
-and supervisor exits 0, stable HEAD (supervisor wall545.752s). Raw receipts:
-/tmp/vive-words-match-full-20261115. Full hold released. Next implement pure
-setup completion from independent scratch packet/receiver; propagation and early
-return remain excluded in published Source until the next feature commit.
-Last published8ee5feda9 includes peer35c. Preserve Conventional small commits.
-AllownedELFs retired; active shared Corecache~2GiB retained, noownedRustoutputs.
-Atlas8791D207;8787otherproject. No nativeproof/performance/wholeagent2x claim.
+Full `f4bed83fe` passes 2,856 tests in 541.850 seconds; actual test and supervisor
+exits 0, stable HEAD (supervisor wall 545.752 seconds). This precedes setup
+completion. Raw: `/tmp/vive-words-match-full-20261115`. Do not promote it to the
+later feature. All owned ELF outputs retired; no Rust outputs were created.
+Retain the active shared Core cache (~2 GiB).
+
+Next: broader S5 resource profiles under #78. `owner_stack_cases` is inspecting
+buffered-writer feasibility and independent custody/data histories in scratch.
+Do not recreate existing file-read controls or represent owner/grants as words.
+Use existing Source/Core transition APIs where possible; identify missing facts
+explicitly. Main only, small Conventional Commits, preserve teammate history.
+Last published `f4bed83fe`; later local commits need publication and readback.
+Atlas 8791 serves draft 207; port 8787 is another project. No native theorem,
+performance/token win or full-language completion claim.

@@ -29,6 +29,7 @@ Application errors, launch refusal and joined traps retain distinct policies.
 | Record-bearing outcome outputs | a4ba0ffb5 / e0f238795 | [16 Reference / 36 native](tests/concurrency/record-outcome-workers/QUALIFIED.json) |
 | Shared incoming readonly Bytes | 2bd7b2e98 / fbaa8e022 | [16 Reference / 36 native, full backing/canaries](tests/concurrency/readonly-byte-workers/QUALIFIED.json) |
 | Copied record inputs | 975dbdd92 / e41088e75 | [16 Reference / 36 native, two entries and eight total contexts](tests/concurrency/record-captures/QUALIFIED.json) |
+| Pure setup early completion | 4b23f656c / 885319776 | [12 Reference / 32 native, zero-launch early paths](tests/concurrency/setup-completion/QUALIFIED.json) |
 | Pure setup outcome matching | adbb24b32 / c3a569224 | [12 Reference / 32 native, setup/launch precedence](tests/concurrency/prelude-matching/QUALIFIED.json) |
 | Incoming readonly Words | c18b389bd / 027c0d8eb | [16 Reference / 40 native, exact backing and actual EAGAIN](tests/concurrency/word-captures/QUALIFIED.json) |
 | Copied Source outcome inputs | 95f3400d1 / 38cf3b4f1 | [16 Reference / 36 native, saved Packet/Result copies](tests/concurrency/outcome-captures/QUALIFIED.json) |
@@ -70,9 +71,10 @@ and [traversal guide](tests/libraries/scoped-byte-traversal/README.md).
 Outcome inputs now qualify: known Source Packet/Result values receive separate
 complete snapshots, including tags and record payloads. Workers may replace local
 copies without changing saved values, the opposite arm or parent originals.
-Prelude construction/assignment and pure exhaustive matching are admitted;
-propagation and early return before launch, owning/Core-backed variants and
-wider task graphs stay excluded.
+Prelude construction, matching and ordinary pure early completion are admitted.
+Exact-error Result propagation may complete the parent before launch; every
+actually launched path still settles. Owning/Core-backed variants and wider
+task graphs stay excluded.
 
 The [Words connector](tests/concurrency/word-captures/STATUS.md) now qualifies:
 102 focused methods per Python mode, six Core emission configurations and the
@@ -82,8 +84,11 @@ observed unchanged; Reference backing remains unobserved. No wider task-view
 permission follows. Pure exhaustive setup matching now qualifies separately:
 109 focused methods per mode, 12 Reference / 32 native and all 48 commands exit
 0. Result record and named outcome branches select snapshots; setup traps precede
-launch even when refusal is armed. Next broaden pure setup completion policies
-with independent early-return/propagation cases; no new permission yet.
+launch even when refusal is armed. Pure setup completion now qualifies separately
+at `885319776`: 113 focused methods per mode, 12 Reference / 32 native and all
+48 commands exit 0. Early Ok/Err and exact propagation create no child. Next
+advance the broader S5 resource profiles with a buffered-writer lifecycle, using
+existing transition/adapter contracts where admitted.
 
 The [mixed-package driver](../core/design/packages.md#mix-surface-and-core-procedures)
 can move a procedure between Surface and Core behind the same callers. Both
@@ -105,7 +110,7 @@ owner, collection, host and tool milestones stay at their saved pins; use the
 [feature ledger](FEATURES.md), [wrapper guide](tests/records/owned-wrappers/README.md)
 and [history](history/README.md) instead of recreating delivered slices.
 
-Paired D209/C220; reviewed Core87c38d5e3/817 paths. Historical task receipts
+Paired D210/C221; reviewed Core87c38d5e3/817 paths. Historical task receipts
 retain their earlier reviewed boundaries. Atlas [localhost:8791](http://localhost:8791/) serves D207, build/static exits 0; no fresh browser.
 Port8787 belongs to another project. Six latest receiver ELF products retired,
 114688 allocated bytes in the Words receiver; no owned Rust outputs. Shared active Core cache (~2 GiB)

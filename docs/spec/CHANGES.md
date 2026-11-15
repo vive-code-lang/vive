@@ -12,8 +12,10 @@ and all capability/capture budgets stay unchanged.
 The independent six-case packet and two native controls are frozen at `528f31ddc`
 after an isolated prototype, without receiving its outputs. Historical propagation
 and early-return selectors are explicitly promoted; their packet bytes remain
-unchanged. Development checks pass 113 methods per Python mode; the actual
-Reference/native gate is pending. Core uses existing branches/returns/calls and
+unchanged. Development checks pass 113 methods per Python mode. Receiver
+`885319776` passes 12 Reference / 32 native observations, all 48 commands exit 0.
+Twenty native observations make no launch attempt; four observe actual EAGAIN.
+Core uses existing branches/returns/calls and
 exit contexts; no operation, ABI or reviewed source-lock change.
 
 ## Draft 209, contract 220 — pure outcome matching before task launch

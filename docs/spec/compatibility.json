@@ -746,7 +746,8 @@
         "setup_completion_cases": "surface/tests/concurrency/setup-completion/CASES.json",
         "setup_completion_tests": "surface/tests/component/test_task_setup_completion.py",
         "setup_completion_scope": "Ordinary pure parent return and exact-error Result propagation before any launch; effects stay whole-function bounds. Continuing paths retain immediate await; no wider owner/provider/host rights.",
-        "setup_completion_runtime": "113 focused methods per Python mode pass; actual independent Reference/native gate pending."
+        "setup_completion_runtime": "Finite885319776:113focused normal/-O methods,12Reference/32native/all48commands0; six manual contexts plus two native controls, repeated across call modes/ABIs. Twenty native zero-attempt and four actual EAGAIN observations.",
+        "setup_completion_qualification": "surface/tests/concurrency/setup-completion/QUALIFIED.json"
       }
     },
     {
@@ -6627,7 +6628,8 @@
       "setup_completion_cases": "surface/tests/concurrency/setup-completion/CASES.json",
       "setup_completion_tests": "surface/tests/component/test_task_setup_completion.py",
       "setup_completion_scope": "Ordinary pure parent return and exact-error Result propagation before any launch; effects stay whole-function bounds. Continuing paths retain immediate await; no wider owner/provider/host rights.",
-      "setup_completion_runtime": "113 focused methods per Python mode pass; actual independent Reference/native gate pending."
+      "setup_completion_runtime": "Finite885319776:113focused normal/-O methods,12Reference/32native/all48commands0; six manual contexts plus two native controls, repeated across call modes/ABIs. Twenty native zero-attempt and four actual EAGAIN observations.",
+      "setup_completion_qualification": "surface/tests/concurrency/setup-completion/QUALIFIED.json"
     }
   }
 }

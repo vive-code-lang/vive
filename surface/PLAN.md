@@ -67,8 +67,12 @@ No local-span mobility exception, wider capabilities or token/performance gain
 follows. Pure setup matching now qualifies at `c3a569224`: 109 focused methods
 per Python mode, 12 Reference / 32 native observations, all 48 commands exit 0.
 The six cases and two native controls preserve setup-trap precedence and ordinary
-Err0 data. Prelude propagation/early return and wider capabilities stay excluded.
-Next investigate ordinary pure setup completion policies with independent cases.
+Err0 data. Ordinary pure setup completion qualifies separately at `885319776`:
+113 focused methods per mode, 12 Reference / 32 native and all 48 commands exit 0.
+Early parent results and exact-error propagation create no child; continuing paths
+still join. No wider capabilities follow. Next select a missing S5 resource
+profile under #78, beginning with buffered-writer state/data custody and separate
+scripted versus real adapter outcomes.
 Continue remaining S2/S5 work; bounded connectors are not full resource coverage.
 
 ## Mixed-language package integration

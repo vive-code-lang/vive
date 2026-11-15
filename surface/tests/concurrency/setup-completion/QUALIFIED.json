@@ -1,0 +1,45 @@
+{
+  "schema": "surface-task-setup-completion-qualified-1",
+  "status": "passed-finite-fixed-runtime",
+  "feature": "4b23f656c",
+  "producer": "885319776ae184ed548706661aa8cb20ba16edaa",
+  "packet_freeze": "528f31ddcb180707d8aed36d77efe5a26fe1c191",
+  "packet_chronology": "Independently manually specified without target outputs; this receiver makes no freeze/implementation-order claim.",
+  "raw": "/tmp/vive-task-setup-completion-qualified-20261115",
+  "report_sha256": "1e2ff863ae899039c13950731265e3353a9cef6406945d17ad3155d11922e052",
+  "runner_exit": 0,
+  "supervisor_exit": 0,
+  "commands": {
+    "total": 48,
+    "statuses": {
+      "0": 48
+    }
+  },
+  "cohorts": {
+    "new_manual_setup_completion_contexts": 6,
+    "reference": 12,
+    "native": 32,
+    "native_armed_refusal": 8,
+    "native_actual_EAGAIN": 4,
+    "native_prelaunch_no_attempt": 20
+  },
+  "source_methods_per_mode": 113,
+  "source_normal_exit": 0,
+  "source_optimized_exit": 0,
+  "classification": "Six manual contexts plus two native-only controls, repeated across two call modes and two ABIs.",
+  "observations": {
+    "success_payloads": [
+      7,
+      9
+    ],
+    "ordinary_error_zero": "Early parent Err0 and exact setup propagation are ordinary successful Result transport, not Core traps. Their launch vectors are zero.",
+    "phase_oracles": "Literal packet phase vectors separately checked against actual pthread events; twenty repeated native zero-attempt observations, four actual EAGAIN observations.",
+    "private_helper_counts": "UNOBSERVED"
+  },
+  "retired": {
+    "ELFs": 6,
+    "allocated_bytes": 114688
+  },
+  "limits": "Six manual pure setup-completion contexts distinguish early parent Ok/Err, exact-error propagated Err, setup checked failure, valid joined work and postjoin trap. Literal packet pthread phase vectors are independent of public result words: early completion/setup trap has no attempt, valid remaining paths join, armed refusal never forces launch, and actual EAGAIN is native-only. No helper/foreground call counts, extra rights, live-child abandonment, general concurrency, ABI/performance or native theorem claim.",
+  "build_provenance": "UNKNOWN prebuilt Core executable association; no receiver rebuild/repair"
+}

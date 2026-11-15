@@ -91,7 +91,7 @@
   "research_map": "surface/RESEARCH.md",
   "reviewed_core_revision": "87c38d5e3d260e647c776502ad434c116b2c1989",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Run stable full regression, then pure setup completion policies and remaining resource/task interfaces.",
+  "next_milestone": "Develop the next S5 resource profile: buffered-writer lifecycle through existing transition and adapter contracts.",
   "milestones": [
     {
       "id": "S0",
@@ -593,7 +593,7 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "status": "Words and pure pre-scope matching qualify; latest match109Source methods per mode/12Reference32native/all48commands0. Stable full regression next.",
+    "status": "Words, setup matching and pure setup completion qualified. Latest completion113focused methods per mode/12Reference32native/all48commands0. Full2856f4 predates completion.",
     "published_checkpoint": "8ee5feda9",
     "current_Core": {
       "source_revision": "87c38d5e3",
@@ -646,7 +646,8 @@
       "package_task_projection": "surface/tests/package-interop/task-projection/QUALIFIED.json",
       "Core_word_frame": "surface/tests/concurrency/word-frames/QUALIFIED.json",
       "word_captures": "surface/tests/concurrency/word-captures/QUALIFIED.json",
-      "prelude_matching": "surface/tests/concurrency/prelude-matching/QUALIFIED.json"
+      "prelude_matching": "surface/tests/concurrency/prelude-matching/QUALIFIED.json",
+      "setup_completion": "surface/tests/concurrency/setup-completion/QUALIFIED.json"
     },
     "imported_effect_correction": {
       "implementation": "34358e6d3",
@@ -660,9 +661,9 @@
       "full_run": "Latest full2820 at20998 includes correction; earlier2796 predates it."
     },
     "next": {
-      "task": "Implement ordinary pure setup completion policies, then remaining resource/task interfaces.",
-      "status": "Pure setup completion locally implemented;113focused normal/-O methods pass, actual native gate pending.",
-      "constraints": "No span duplication/local-mobility waiver, abandonment after launch or wider owner/provider/host grant.",
+      "task": "Develop the next S5 resource profile: buffered-writer lifecycle through existing transition and adapter contracts.",
+      "status": "Scratch feasibility/manual histories next; preserve real versus scripted driver boundaries.",
+      "constraints": "No Source owner/grant may be represented as a bare word; preserve exact outcome custody, existing Core permissions and actual adapter limits.",
       "Linux_intake": "Final Core87c integratedef17,build0/46.379s,95Source normal/-O0,mixed-check0,mixed-oracle0,3-case normalpackage runner0."
     },
     "retention": {
@@ -677,9 +678,11 @@
         "readonly-byte-workers-linux",
         "record-task-captures-linux",
         "outcome-task-captures-linux",
-        "core-span-worker-frame-linux"
+        "core-span-worker-frame-linux",
+        "word-task-captures-linux",
+        "mixed-package-task-projection-linux"
       ],
-      "pending": "mixed-package-task-projection-linux and word-task-captures-linux"
+      "pending": "prelude-matching-linux (including full2856) and setup-completion-linux"
     },
     "atlas": {
       "port": 8791,
