@@ -56,14 +56,7 @@ For the detailed transfer, map, collection and affine cases, see the [dated impl
 
 ## Inspect, test and measure
 
-From `core/`, these commands show the checked procedure and the schedules its normal export selects.
-
-```sh
-lake exe vive ssa ../benchmarks/cases/ports/ffmpeg/audio/audio_pcm_maps/packet.vive pcm_16_ll
-lake exe vive loops ../benchmarks/cases/ports/ffmpeg/audio/audio_pcm_maps/packet.vive pcm_packet --proc pcm_16_ll --target c --goal speed --json
-```
-
-The root determines call specializations. `--proc` selects a reachable source procedure or specialization. A report includes actual selected and rejected candidates, coverage, entry guards and reasons. Detailed affine assessments are computed on demand. Use `make test-core-loops` from the repository root for the focused suite. [Command reference](../bench/optimizer/README.md) · [Test targets](../../Makefile)
+Use the [optimizer workflow](../tools/optimizer.md) to select a worker, inspect chosen and rejected schedules, isolate a pass, and replay a snapshot. The [optimizer command reference](../bench/optimizer/README.md) covers report fields and focused test commands.
 
 The range-planning study separates discovery, analysis, selection, rendering and complete Core export. The native suite measures execution of generated code. Downstream Clang or rustc compilation is a third clock. The report compares the original and current compilers on identical inputs and reports handwritten C++ and Rust controls separately. [Compiler timing harness](../../benchmarks/studies/core/range_planning/README.md) · [Native suite](../../benchmarks/README.md) · [Loop unification measurements](../../benchmarks/results/2026-11-03-unified-loops/README.md) · [Typed maps and bulk-transfer measurements](../../benchmarks/results/2026-11-03-typed-loop-bodies/README.md)
 
