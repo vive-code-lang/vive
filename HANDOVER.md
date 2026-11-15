@@ -16,18 +16,23 @@ First receiver644d frame-shorthand parser failure remains separate. Both byte an
 record/output raw groups are fresh-download/offline verified; record-input group
 preparing in scratch. No Rust outputs or cache removal by retention.
 
-Latest full20998 passes2820/478.065, actualtest0/detachedcompletionrecord0/stableHEAD;
-it precedes readonly-byte and record-input features. Fresh accumulated full is next.
+Latest full6c9 passes2837/502.748, actualtest0/detachedcompletionrecord0/stableHEAD;
+it includes readonly-byte/record inputs and precedes outcome inputs. Outcome input
+feature95f3400d1 / producer38cf3b4f1 now passes16Reference/36native,52commands0,
+actual runner/supervisor0 and95focused normal/-O. Private words/padding UNOBSERVED.
+No active runtime hold. Outcome raw retention next; Source matching/propagation
+before launch and owning/Core-backed variants stay excluded.
 Read .local/LOCAL_AGENTS.md and runtime context before mutating HEAD/compiler;
-do not treat a planned/running full as completed. Next outcome-input packet is
-scratch-only/unimplemented. Words repeated-span transport remains deferred.
+do not treat a planned/running full as completed. Next two-stage span frame admits3Coreprocedures unchanged, runtimeunrun;
+Source Words task inputs still excluded pending finite adapter qualification.
 
 Jeff owns mixed-package adapter/driver. Independent semantic packet7716052bf is
 published under surface/tests/package-interop/independent/:12 runtime rows,
-7 static obligations and5 reused effect cases, all unrun pending actual wiring.
+7 static obligations and5 reused effect cases. Jeff reports these passedM5;
+actual published intake/receipts and Linux replay pending.
 No Source trap to application Err conversion; preserve narrowing/origins/snapshots.
 
-D205/C216; reviewed Core16c39a49d/814 paths, no ABI/source-lock change. Atlas8791
+D206/C217; reviewed Core16c39a49d/814 paths, no ABI/source-lock change. Atlas8791
 serves D204:1154HTML/189462links, build/static0, no fresh browser.8787 other project.
 Shared Core cache~2GiB remains active; receiver tool build association UNKNOWN.
 Never publish .local/credentials. No native theorem, performance/whole-agent2x
