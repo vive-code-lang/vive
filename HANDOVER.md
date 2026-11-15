@@ -10,7 +10,7 @@ through existing Core words; record-bearing inputs/mixed authority/standalone JS
 remain excluded.75 focused tests pass normal/-O; initial old-refusal failures and
 two intermediate overlay errors are preserved separately. No shared.py/Core edit.
 Implementation7e48708dd and nativec471d2e11 qualify16Reference/32pointer/32value;
-67 expected statusesrunner/supervisor0; old4API/8Core exact. Raw retention underway.
+67 expected statusesrunner/supervisor0; old4API/8Core exact. Verified100-member raw retention committed.
 BroadSource2021methods/313.643s exit1 fromoneoldauto-producer refusal test.
 Test-only adoption corrected; affected80normal/-O pass0. Originalfullfailure
 preserved, no cleanfullrerun claimed. No compiler/tools hold.

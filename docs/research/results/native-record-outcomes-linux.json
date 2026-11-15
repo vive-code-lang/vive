@@ -1,0 +1,177 @@
+{
+  "schema": "native-record-outcomes-linux-retained/1",
+  "issue": 425,
+  "scope": "Finite pure public scalar/Bool-input producers of copyable record-bearing Result and named outcomes through the existing flattened uint64 word ABI.",
+  "artifact_conventions": "docs/artifacts/README.md",
+  "producing_revision": "c471d2e1146738454308f1b5c804e8e080c4a3e8",
+  "implementation": "7e48708dd",
+  "receiver": "c471d2e11",
+  "original_freeze": "3980264dd",
+  "final_owner_snapshot_revision": "c2cd65793",
+  "receiver_invocation_template": "python3 surface/tests/records/native-outcomes/check.py OUTPUT --revision c471d2e1146738454308f1b5c804e8e080c4a3e8 --lake ABSOLUTE_PINNED_LAKE --compat-evidence /tmp/vive-native-compound-dev-425 --cc cc",
+  "conditions": "The original report retains every actual command argv/cwd/exit/stdout/stderr and exact source/tool/stat identities. Invocation above is a template, not a separately retained outer-command receipt.",
+  "source_packaging": {
+    "classification": "Lossless original guarded captures plus separately labeled post-native Source receipts and owner-summary snapshots; no new target capture.",
+    "archive": "raw-sources.tar.gz",
+    "original_captured_sources": 267,
+    "source_bytes": 2039261,
+    "nested_bytes": 551069,
+    "nested_sha256": "2321669e6e42819969ae89f5633f0a2d38829e438a6547a4b6812d123a111b51",
+    "saved_source_Git_blob_comparisons": 267,
+    "frozen_comparisons": 6,
+    "owner_snapshots": [
+      "a26b1eefc: initial native summary/guide/ADOPTION before the full Source checkpoint finished",
+      "c2cd65793: final summary/guide/ADOPTION and test-only AutoCopyable adoption after actual broad failure"
+    ],
+    "interpretation": "Exact original source, public API, generated Core/C/headers, authored consumers, compatibility captures and raw output/stat metadata retained. Snapshots retain their original retention-pending state. No ELF, compiled imports, caches, .local or credential bundles; restore does not recreate original inode/device/time."
+  },
+  "runtime_receipts": {
+    "status": "passed",
+    "runner_exit_sidecar": 0,
+    "supervisor_exit_sidecar": 0,
+    "commands": 67,
+    "command_exits": {
+      "0": 61,
+      "2": 5,
+      "1": 1
+    },
+    "original_histories": 8,
+    "Reference": 16,
+    "pointer": 32,
+    "generated_value_native": 32,
+    "static_actors": 3,
+    "static_commands": 5,
+    "admitted_same_API_raw_route_fault": 1
+  },
+  "cohorts": {
+    "original_histories": 8,
+    "Reference": 16,
+    "pointer": 32,
+    "generated_value_native": 32,
+    "call_modes": [
+      "inline",
+      "shared"
+    ],
+    "C_optimizations": [
+      "0",
+      "2"
+    ],
+    "products": 4,
+    "consumer_binaries": 8,
+    "static_actors": 3,
+    "static_commands": 5,
+    "admitted_same_API_raw_route_fault": 1,
+    "meaning": "Eight original raw transport histories repeat across modes/forms/optimizations. Old scalar-wrapper scores and before/after compatibility controls supply no new raw oracle/history credit."
+  },
+  "public_boundary": {
+    "produce_result": "Result[Payload,Code], four words: tag then three max-arm words.",
+    "produce_reverse": "Result[Code,Payload], four words: tag then three max-arm words.",
+    "produce_named": "Report, six words: tag plus five maximum active-arm words; Empty0, Have1, Mixed2. Mixed Code3 differs from tag2.",
+    "record": "Payload declaration-order leaves Negative[-9,-2], full uint64 U and Bool; relative offsets0/1/2.",
+    "logical_vs_storage": "Mixed has three logical payloads (Code, Payload, Bool), five active leaf words and one tag. These are flattened word positions, not an application C record or byte-padding ABI.",
+    "success_and_failure": "Source Err0 and all-zero Ok0/Empty retain outer native true. The active Negative(-1) conversion traps with Reference words[]; pointer outputs retain distinct sentinels, generated-value false outputs are zero.",
+    "retained_exclusions": "Record-bearing inputs and standalone compound JSON, private helper exports, nominally different same-leaf records and mixed owner/provider/host/view authority stay excluded.",
+    "Bool_limit": "Valid Source Bool inputs and literal Bool leaves only; no isolated output Bool2 guard test or malformed compound-input qualification."
+  },
+  "raw_route_fault": {
+    "classification": "One separate admitted mutation actor, not a ninth original history.",
+    "source": "Read built.raw after reassignment instead of saved.raw, preserving valid U data and exact public API.",
+    "manual_wrong_words": [
+      0,
+      "18446744073709551609",
+      0,
+      1
+    ],
+    "unchanged_oracle": "result-record-success-snapshot expects raw18446744073709551615.",
+    "Source_Core_Reference_admission_exit": 0,
+    "native_assertion_exit": 1,
+    "actual_wrong_native_and_Reference_words_match_manual_fault": true
+  },
+  "pre_freeze_review_correction": "Owner review identified Source Mixed(2,...) versus independently written manual Code3/raw[2,3,...]; Source changed to Mixed(3,...) before freeze3980264dd and before target execution. Original draft mismatch bytes/review transport receipt were not separately saved. Final frozen packet remains exact; no compiler-driven oracle correction or target failure follows.",
+  "Source_receipts": {
+    "classification": "Source regressions and compatibility controls remain separate from fixed-revision native qualification.",
+    "original_guarded_compatibility_files": 36,
+    "old_selected_APIs_equal": 4,
+    "old_inline_shared_Core_products_equal": 8,
+    "before_revision": "5e569c67f",
+    "after_revision": "7e48708dd",
+    "first_focused": {
+      "methods_per_mode": 75,
+      "exits": [
+        1,
+        1
+      ],
+      "failures_per_mode": 4,
+      "errors_per_mode": 8
+    },
+    "intermediate_overlays": {
+      "methods_per_mode": 75,
+      "exits": [
+        1,
+        1
+      ],
+      "failures_per_mode": 2,
+      "errors_per_mode": 0,
+      "scope": "Remaining old refusal and overbroad helper-name classification in test overlays; no production/oracle correction."
+    },
+    "final_and_confirmed": {
+      "methods_per_normal_optimized": 75,
+      "all_four_actual_exits": 0
+    },
+    "broad_first": {
+      "methods": 2021,
+      "seconds": 313.643,
+      "actual_exit_sidecar": 1,
+      "failures": 1,
+      "errors": 0,
+      "failure": "test_auto_copyable.test_record_bearing_outcome_still_has_no_native_entry expected Diagnostic under old producer S_ENTRY exclusion.",
+      "scope": "Stable compiler/tools full component checkpoint; editorial HEAD advances allowed. Native passed status does not relabel this run.",
+      "diagnostic": "The unrelated TimeoutExpired git diagnostic is retained verbatim; the terminal summary reports one assertion failure."
+    },
+    "post_native_followup": {
+      "classification": "Created after native report captures; not native guarded compatibility evidence or new runtime histories.",
+      "methods_per_normal_optimized": 80,
+      "exit": 0,
+      "scope": "Test-only old AutoCopyable producer-refusal adoption; no production/frozen oracle change, no clean full-suite rerun."
+    },
+    "clean_full_rerun": false
+  },
+  "Lean_import_guard": {
+    "project_modules": 161,
+    "before_after_hash_stat_identities_equal": true,
+    "SDK_version": "Lean (version 4.19.0, x86_64-unknown-linux-gnu, commit 6caaee842e94, Release)",
+    "compiled_import_bytes_bundled": 0,
+    "limits": "Actual project source-header closure only; no source/artifact consistency attestation. SDK separate tool/version boundary; no compiled cache bundled."
+  },
+  "Core_executable_build_provenance": "UNKNOWN: exact prebuilt executable hashes; no matching/fresh Core build attestation or automatic build",
+  "cleanup": {
+    "retired_ELF": 9,
+    "logical_bytes_from_saved_records": 196936,
+    "allocated_bytes": 200704,
+    "retention_agent_recovered_bytes": 0,
+    "owned_Rust_outputs": 0,
+    "retained": "Original raw outputs and shared active Core/tool cache untouched after verified restore/inspection."
+  },
+  "limits": "Existing flattened uint64 word ABI and explicit public scalar-input record-outcome producers only. No compound-input/standalone JSON grant, application C record struct, new runtime, count/owner/provider/host/view authority, temporal order/call count, native theorem, timing/size or whole-agent claim. Source Err0 and inactive padding retain outer success distinction.",
+  "retention": {
+    "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05",
+    "files": 100,
+    "bytes": 1495343,
+    "compressed_bytes": 715842,
+    "sha256": "940d46a72ef64004c6c0ffc9f8cf351c0f6237e930dec78276e8e0fefc7d66f5",
+    "asset": "native-record-outcomes-linux-20261114.tar.gz",
+    "tag": "evidence-2026-11-05",
+    "group": "native-record-outcomes-linux",
+    "restore_directory": ".research-cache/evidence/pattern-in-scope/native-record-outcomes-linux-20261114",
+    "repository_private_verified": true,
+    "upload_exit": 0,
+    "download_exit": 0,
+    "exact_download_inventory_verification_exit": 0,
+    "isolated_standard_restore_exit": 0,
+    "exact_restored_inventory_exit": 0,
+    "optimized_saved_reader_exit": 0,
+    "target_runtime_reruns": 0,
+    "retention_builds": 0,
+    "original_raw_captures_retained": true
+  }
+}

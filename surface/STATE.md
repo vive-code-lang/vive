@@ -17,8 +17,7 @@ producer-only refusal/API expectations have explicit component adoptions; initia
 and intermediate failed runs remain separate. Native qualification passes at `c471d2e11`:16 Reference/32 pointer/32 generated-
 value observations,67 expected command statuses and runner/supervisor exit0.
 Three static actors/five refusals and same-API raw-route fault remain separate.
-All161 imports stable;9ownedELF retired200,704allocated bytes. Raw retention is
-underway. No active guard/hold. The separate fullSource run2021methods/313.643s exited1 on
+All161 imports stable;9ownedELF retired200,704allocated bytes. Verified100-member raw retention is committed. No active guard/hold. The separate fullSource run2021methods/313.643s exited1 on
 one historical auto-planner producer-refusal assertion. Test-only adoption now
 passes the affected80methods normal/-O; original full failure is preserved, no
 clean full rerun claimed. Old4API/8Core products remain exact.

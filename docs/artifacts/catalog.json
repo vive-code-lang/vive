@@ -2382,5 +2382,15 @@
       "inventory": "docs/artifacts/inventories/compact-layout-linux.json",
       "restore_format": "evidence-cache-v1"
     }
+  ],
+  "native-record-outcomes-linux": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "native-record-outcomes-linux-20261114.tar.gz",
+      "bytes": 1495343,
+      "directory": ".research-cache/evidence/pattern-in-scope/native-record-outcomes-linux-20261114",
+      "inventory": "docs/artifacts/inventories/native-record-outcomes-linux.json",
+      "restore_format": "evidence-cache-v1"
+    }
   ]
 }

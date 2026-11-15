@@ -41,5 +41,6 @@ the change. The broader Source run executed2,021 methods in313.643s and exited1 
 auto-planner producer-refusal assertion. A test-only adoption now checks the exact
 occurrence count/selected emitter; the affected80-method suite passes normal/-O.
 The original full failure remains separate; no clean full rerun is claimed.
-Raw retention is pending.
+[Verified100-member retention](../../../../docs/research/results/native-record-outcomes-linux.json)
+preserves native, failed broad Source and corrected affected-suite receipts separately.
 No performance, size, native theorem or whole-agent claim follows.
