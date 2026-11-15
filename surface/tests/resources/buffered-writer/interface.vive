@@ -1,0 +1,13 @@
+module buffered_writer_candidate;
+domain Byte = 0..255;
+domain Code = 0..63;
+domain Done = 0..0;
+resource Clean using close_clean;
+resource Dirty using discard_dirty;
+sum Queued { Ok(Dirty), Err(Clean,Code) }
+sum Flushed { Ok(Clean), Err(Dirty,Code) }
+open_writer() -> Result[Clean,Code];
+queue(take owner:Clean,a:Byte,b:Byte) -> Queued;
+flush(take owner:Dirty) -> Flushed;
+close_clean(take owner:Clean) -> Result[Done,Code];
+discard_dirty(take owner:Dirty) -> Result[Done,Code];
