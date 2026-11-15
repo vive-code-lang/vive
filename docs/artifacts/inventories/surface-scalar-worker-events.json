@@ -1,0 +1,23 @@
+{
+  "format": "vive-evidence-cache-inventory/1",
+  "files": [
+    {"path": "LICENSE", "bytes": 12433, "mode": "0644", "sha256": "646598d318eadfb0e876f84230d1a653dc4ca4a16ea9656980ac4e9ed87cc355"},
+    {"path": "NOTICE", "bytes": 859, "mode": "0644", "sha256": "843efcbeb2911b9b12bed8128f498160a6fcac7aaa9ca8020fc91634ace33bbb"},
+    {"path": "README.md", "bytes": 2080, "mode": "0644", "sha256": "9f80e0ecc95c86d129134d72496178f2f7de0204b0d82428dade93293cd407e5"},
+    {"path": "expected/CASES.json", "bytes": 10172, "mode": "0644", "sha256": "d09a61165c1f8344d1f80c874607f1cca5989ef0e3b964c90c5ffeb8f1001c2b"},
+    {"path": "expected/ORDERED.json", "bytes": 1264, "mode": "0644", "sha256": "9b095cd85ba2070608149003a42d1cdb7f5b1ef0b687eed9e819f74a5c25e29e"},
+    {"path": "receipts/duplicate.log", "bytes": 268, "mode": "0644", "sha256": "5aab216c5327bcb8c968d5a18d3cc1f4fe5c4b8f75af060ec555fa375cf550a0"},
+    {"path": "receipts/public-clang.log", "bytes": 210, "mode": "0644", "sha256": "dd08571b87278a6cbb9d4e494513b603479a7f08c8a58f4c70cdd81c94a72e71"},
+    {"path": "receipts/run.log", "bytes": 386, "mode": "0644", "sha256": "309f406575ad367917d025f99049ad2c0b0369ea2fe81d144ff59da097393df5"},
+    {"path": "review_saved.py", "bytes": 3117, "mode": "0644", "sha256": "c94e00ae64697bd2bdc5db761901f18c4689380ceaa46309052c65e772ffd6db"},
+    {"path": "source/CONTRACT.md", "bytes": 1359, "mode": "0644", "sha256": "87430882b32fd18adaed1ca3ca3191191e8fede6b845be4f7a0ddb841d8d9249"},
+    {"path": "source/audit.c", "bytes": 2197, "mode": "0644", "sha256": "a662bcaac75e2986f9fa4e16290dc9c89b337619ffba5f27ea7f8eab12afc117"},
+    {"path": "source/duplicate.py", "bytes": 1898, "mode": "0644", "sha256": "446abe6873dcc4102dd98d82558bb89c439517a180f50b102888d513305cdd47"},
+    {"path": "source/observe.py", "bytes": 3699, "mode": "0644", "sha256": "f9365db3973d27a189ed2239914ff47c8763fe6e648deb6483c286bdee6511f8"},
+    {"path": "traces/negative-events.json", "bytes": 382, "mode": "0644", "sha256": "ee1abe71a5018234f4753c688ff7b06492b1fd0cf5d1220e1d91e2d7e5b1ace9"},
+    {"path": "traces/ordered-inline-events.json", "bytes": 993, "mode": "0644", "sha256": "c799dda9c773d78e6b1b602572907850cc1d943326414fdc445443213e3c64d3"},
+    {"path": "traces/ordered-shared-events.json", "bytes": 993, "mode": "0644", "sha256": "21c50e31e4e2b5400e80e6c7136a80aecf32893d917f65747b68ee2ac9e818af"},
+    {"path": "traces/source-inline-events.json", "bytes": 6799, "mode": "0644", "sha256": "e11b1bf38cca9cb699a69a3398f06bc7529d324a721756e98a9e76bddebbb69e"},
+    {"path": "traces/source-shared-events.json", "bytes": 6799, "mode": "0644", "sha256": "54db061e3f9756eebc63481396bbc4f07cf5e5758236dda82e6c3ab25d6f23c4"}
+  ]
+}

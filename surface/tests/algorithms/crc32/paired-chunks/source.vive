@@ -29,3 +29,23 @@ pub verify(left:Octets,nl:Length,lc:Crc,right:Octets,nr:Length,rc:Crc)->Result[C
     if !second { return Err(2); }
     return Ok(2);
 }
+
+domain Mask = 0..3;
+domain SpawnError = 0..0;
+
+foreground(wire:Octets,size:Length,stored:Crc)->Mask {
+    if validate(wire,size,stored) { return 1; }
+    return 0;
+}
+background(wire:Octets,size:Length,stored:Crc)->Mask {
+    if validate(wire,size,stored) { return 1; }
+    return 0;
+}
+pub verify_scoped(left:Octets,nl:Length,lc:Crc,right:Octets,nr:Length,rc:Crc)->Result[Mask,SpawnError] !{spawn} {
+    scope jobs {
+        child := (spawn jobs { return background(right,nr,rc); })?;
+        front := foreground(left,nl,lc);
+        back := await child;
+        return Ok(front+back*2);
+    }
+}

@@ -2729,5 +2729,27 @@
       "restore_format": "evidence-cache-v1",
       "source_revision": "10695db637958eaa0206ca57562bcb9eafee6087"
     }
+  ],
+  "surface-scalar-worker-events": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "surface-scalar-worker-events-20261115.tar.gz",
+      "bytes": 55908,
+      "directory": ".research-cache/evidence/pattern-in-scope/surface-scalar-worker-events-20261115",
+      "inventory": "docs/artifacts/inventories/surface-scalar-worker-events.json",
+      "restore_format": "evidence-cache-v1",
+      "source_revision": "a711d22dfa80c4fba9df8a1eebadb9a9b84fb22a"
+    }
+  ],
+  "surface-scalar-installed-sdk": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "surface-scalar-installed-sdk-20261115.tar.gz",
+      "bytes": 24520,
+      "directory": ".research-cache/evidence/pattern-in-scope/surface-scalar-installed-sdk-20261115",
+      "inventory": "docs/artifacts/inventories/surface-scalar-installed-sdk.json",
+      "restore_format": "evidence-cache-v1",
+      "source_revision": "a711d22dfa80c4fba9df8a1eebadb9a9b84fb22a"
+    }
   ]
 }

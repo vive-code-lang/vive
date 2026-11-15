@@ -1,0 +1,17 @@
+{
+  "format": "vive-evidence-cache-inventory/1",
+  "files": [
+    {"path": "README.md", "bytes": 1922, "mode": "0644", "sha256": "6ed8d5cfdaab48a63926e4c9b1400b7fba5fc03160a834cf531f07d0e1cd2800"},
+    {"path": "client.c", "bytes": 968, "mode": "0644", "sha256": "af232cde9ee511334102ff14ac2886874280f2169db8acd0a25fb0b0a458661d"},
+    {"path": "gcc-group-build.log", "bytes": 544, "mode": "0644", "sha256": "bb340ac09ddb3f2b3c2d6f7a15d44de038fb311f8f5e493eda067bec4fd37914"},
+    {"path": "gcc-single-build.log", "bytes": 191, "mode": "0644", "sha256": "56b2b3fa6768aa8d006d0d9bc5b40937b28e50f9dcf23c1a9acbec02517bb2f0"},
+    {"path": "group-build.log", "bytes": 540, "mode": "0644", "sha256": "ee0c47a36961e78d2d379cc154cb4178000d9787fe110e15793182879ed57de7"},
+    {"path": "read.txt", "bytes": 1893, "mode": "0644", "sha256": "d62e0a4603c82de69578dbb4944ddbb7cf8d9517030f3fbfbadf9d0129bb9f06"},
+    {"path": "receipt.json", "bytes": 1701, "mode": "0644", "sha256": "c5bf03a8e96d544abae69e71510193d415362759786984a013806cfebb0c945e"},
+    {"path": "receive.py", "bytes": 2515, "mode": "0644", "sha256": "b2c405471229b374e5b93a7f1266cc8f3e892a0b6caa4b3c3722cfb7ac69a217"},
+    {"path": "replay.sh", "bytes": 767, "mode": "0644", "sha256": "bbf5099b8da6c3dee3367fab8b36f74dd97284b402572bf32a5cdce1c405a2a5"},
+    {"path": "single-build.log", "bytes": 187, "mode": "0644", "sha256": "a918d007c3eb4cfcecef2525d067f2d873e66d7b87f8240470d1ff7d74751737"},
+    {"path": "LICENSE", "bytes": 12433, "mode": "0644", "sha256": "646598d318eadfb0e876f84230d1a653dc4ca4a16ea9656980ac4e9ed87cc355"},
+    {"path": "NOTICE", "bytes": 859, "mode": "0644", "sha256": "843efcbeb2911b9b12bed8128f498160a6fcac7aaa9ca8020fc91634ace33bbb"}
+  ]
+}
