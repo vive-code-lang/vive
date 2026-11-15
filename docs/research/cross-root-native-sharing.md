@@ -6,6 +6,8 @@ boundaries by Root Codex. No builds, benchmark or target execution informed this
 review. Existing [native group qualification](../../surface/tests/build/library-group/README.md)
 establishes finite behavior separately; it does not measure sharing.
 
+The [published-client LTO comparison](../../benchmarks/results/2026-11-15-surface-native-groups-lto/README.md) follows this review. It measures both runtime directions and the compile and deployment costs on AV1 scanning and ordered search under GCC and Clang. Keep the current native group defaults.
+
 ## Conclusion
 
 Existing `export-local` cannot provide the requested replacement. It joins C

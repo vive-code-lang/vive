@@ -10,7 +10,9 @@ Package several public Source functions as one Linux library:
 Choose one to eight distinct public names. Each export has a Core-generated
 `vive_NAME.h` header and canonical `vive_NAME.api.json`; `vive.h` includes all
 selected headers. `libvive.so` and a manifest with ordered entry mapping complete
-the bundle, with applicable Vive license/notices. Compile against the generated
+the bundle, with applicable Vive license/notices. Include any applicable upstream notices with the application. [Generated libraries and binary packages](../../../../docs/licensing.md#generated-libraries-and-binary-packages)
+
+Compile against the generated
 headers and inspect result payloads only when `ok` is true. Source Err0 is an
 ordinary result, distinct from a trap.
 

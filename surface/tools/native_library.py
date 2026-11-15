@@ -137,11 +137,8 @@ def build(args):
         if not header.is_file():
             raise RuntimeError('Core did not produce a complete value-root C header')
         library = stage / 'libvive.so'
-        command([cc, '-std=c11', '-O' + args.opt, '-fPIC', '-shared',
-                 '-ffunction-sections', '-fdata-sections', '-Wl,--gc-sections', '-Wl,-z,defs',
-                 *link_flags,
-                 '-I', CORE / 'runtime', '-include', header,
-                 exports / (symbol + '.c'), '-o', library])
+        command(native_link_layout.shared_library_command(cc, args.opt, CORE / 'runtime', header,
+            [exports / (symbol + '.c')], library, link_flags))
         export_groups.fresh(plan)
         api = stage / 'api.json'
         api.write_text(json.dumps(product['api'], indent=2) + '\n')

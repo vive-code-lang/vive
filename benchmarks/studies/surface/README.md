@@ -1,5 +1,7 @@
 # Surface performance studies
 
+Compare full LTO with stock native compilation for two real Surface export groups. The Linux study measures build time, first use, steady work and the complete deployed bundles. [Native export-group study](native_groups_lto/README.md)
+
 This guide includes retained study recipes. Run `./benchmarks/bench study` for the current maintained selectors. For an older selector, search `./benchmarks/bench coverage QUERY --details` and use the direct driver or the [frozen benchmark checkout](../../README.md#historical-performance-evidence). Historical commands and results below describe their original study boundaries.
 
 Use `./benchmarks/bench run surface-av1-header` for a native comparison. The runner lowers the original Surface client once and passes the same Core to both compiler revisions. All four arms check all 4,381 historical AV1 headers before timing calls through the same pointer ABI. The C++ and Rust implementations also run the original host-alias controls in `surface-av1`.
@@ -22,7 +24,7 @@ On the Xeon, the prepared default took 4.756 s for three edit transactions and 1
 
 | Workload | Study IDs (each starts with `surface-`) | Measurement |
 | --- | --- | --- |
-| Frontend and imports | `frontend`, `module-edits`, `inference` | Parser, checker and lowering time, fresh graph loads, changed revisions and public interfaces |
+| Frontend and imports | `frontend`, `module-edits`, [`module-graph`](module_graph/README.md), `inference` | Parser, checker and lowering time, fresh graph loads, changed revisions and public interfaces |
 | Provider and public commands | `provider`, `provider-edits`, `exports`, `byte-batch` | Per-child wall time, CPU and Python-launched peak RSS, generated C and linked/object sizes |
 | Representation | `layouts`, `slot-pressure`, `terminal-sharing`, `av1` | Admission, generated locals, cleanup blocks, Core/C/object bytes and original header-call time |
 | Source and editing | `authoring`, `edits`, `byte-spelling`, `context-delivery` | Complete source, validated requests/replies, context selection and source reconstruction |

@@ -9,6 +9,26 @@ from compiler import compile_source,Diagnostic
 
 
 class NumericDomains(unittest.TestCase):
+    def test_branch_and_loop_bindings_cannot_escape(self):
+        head = 'domain A=0..20; pub fn f(n:A)->A{'
+        for body in ['if true{let inner=n;}return inner;',
+                     'while n>0{let inner=n;}return inner;']:
+            with self.subTest(body=body), self.assertRaises(Diagnostic) as caught:
+                compile_source(head + body + '}')
+            self.assertEqual(caught.exception.code, 'E0101')
+
+    def test_sibling_locals_and_outer_assignment_remain_valid(self):
+        compile_source('domain A=0..20; pub fn f(n:A)->A{var out=n;'
+                       'if n>0{let inner=n;out=inner;}else{let inner=A(0);out=inner;}'
+                       'while out>0{let inner=out;out=inner-1;}return out;}')
+
+    def test_nested_shadowing_stays_refused(self):
+        for block in ['if true', 'while n>0']:
+            with self.subTest(block=block), self.assertRaises(Diagnostic) as caught:
+                compile_source('domain A=0..20; pub fn f(n:A)->A{let outer=n;'
+                               + block + '{let outer=n;}return outer;}')
+            self.assertEqual(caught.exception.code, 'E0104')
+
     def test_context_infers_helper_and_loop_state(self):
         program=compile_source((ROOT/'examples/domains/kernel.vive').read_text())
         functions={f['name']:f for f in program.manifest['functions']}

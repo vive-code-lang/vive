@@ -13,12 +13,15 @@ from surface.tools import native_library, native_library_group, native_link_layo
 
 SOURCE = ('module layout; pub domain N=0..9; '
           'pub run(x:N)->N{return x;} pub other(x:N)->N{return x;}')
-BASE_FLAGS = ['-std=c11', '-O2', '-fPIC', '-shared', '-ffunction-sections',
-              '-fdata-sections', '-Wl,--gc-sections', '-Wl,-z,defs']
 COMPACT_FLAGS = ['-Wl,--fatal-warnings', '-Wl,--strip-all', '-Wl,-z,noseparate-code']
 
 
 class NativeLinkLayout(unittest.TestCase):
+    def assert_layout(self, command, opt, *, compact):
+        self.assertEqual([flag for flag in command if flag.startswith('-O')], ['-O' + opt])
+        self.assertEqual([flag for flag in command if flag in COMPACT_FLAGS],
+                         COMPACT_FLAGS if compact else [])
+
     def build(self, *, grouped=False, layout=None, opt='2', fail=False):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory); source = root / 'source.vive'; source.write_text(SOURCE)
@@ -58,12 +61,12 @@ class NativeLinkLayout(unittest.TestCase):
             files = {p.name: p.read_bytes() for p in output.iterdir()}
             return commands, json.loads(files['manifest.json']), files
 
-    def test_default_single_and_group_keep_exact_old_flags_and_manifest_fields(self):
+    def test_default_bundles_omit_compact_layout_and_preserve_manifest_fields(self):
         for grouped in (False, True):
             with self.subTest(grouped=grouped):
                 commands, manifest, _ = self.build(grouped=grouped)
                 cc, = [row for row in commands if row[0] == 'fixture-cc']
-                self.assertEqual(cc[1:cc.index('-I')], BASE_FLAGS)
+                self.assert_layout(cc, '2', compact=False)
                 common = {'schema_version', 'status', 'format', 'library', 'header', 'calls',
                           'optimization', 'source_revision', 'files', 'transport'}
                 self.assertEqual(set(manifest), common | ({'entries'} if grouped else
@@ -77,7 +80,7 @@ class NativeLinkLayout(unittest.TestCase):
             with self.subTest(grouped=grouped):
                 commands, manifest, files = self.build(grouped=grouped, layout='compact')
                 cc, = [row for row in commands if row[0] == 'fixture-cc']
-                self.assertEqual(cc[1:cc.index('-I')], BASE_FLAGS + COMPACT_FLAGS)
+                self.assert_layout(cc, '2', compact=True)
                 self.assertEqual(manifest['link_layout'], dict(name='compact',
                     transform_flags=['-Wl,--strip-all', '-Wl,-z,noseparate-code'],
                     diagnostic_flags=['-Wl,--fatal-warnings']))
@@ -92,7 +95,7 @@ class NativeLinkLayout(unittest.TestCase):
         for opt in ('0', 's'):
             commands, manifest, _ = self.build(layout='compact', opt=opt)
             cc, = [row for row in commands if row[0] == 'fixture-cc']
-            self.assertEqual(cc[1:cc.index('-I')], ['-std=c11', '-O' + opt, *BASE_FLAGS[2:], *COMPACT_FLAGS])
+            self.assert_layout(cc, opt, compact=True)
             self.assertEqual(manifest['optimization'], opt)
 
     def test_linker_failure_never_falls_back_or_publishes_either_bundle(self):

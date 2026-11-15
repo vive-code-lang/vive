@@ -1,0 +1,8 @@
+{
+  "normal":           [0, 0, "result=42\n", "query: begin\n", "ready 9", null],
+  "timeout":          [-9, -9, "partial\n", "query: begin\n", "ready 9", "TimeoutError"],
+  "interruption":     [-9, -9, "partial\n", "query: begin\n", "ready 9", "KeyboardInterrupt"],
+  "wrong-parent":     [0, 75, "", "query: parent changed\n", null, null],
+  "death-before-arm": [-9, 75, "", "query: parent changed\n", null, null],
+  "unarmed":          [-9, 0, "partial\norphan acknowledged\n", "query: begin\n", "ready 0", null]
+}

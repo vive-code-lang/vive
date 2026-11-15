@@ -230,6 +230,17 @@
       "source_revision": "63e89a7ce9a2ff7ae47c7ce2add76b0b71a45117"
     }
   ],
+  "surface-query-settlement": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "surface-query-settlement-20261115.tar.gz",
+      "bytes": 39749372,
+      "directory": ".research-cache/evidence/pattern-in-scope/surface-query-settlement-20261115",
+      "inventory": "docs/artifacts/inventories/surface-query-settlement.json",
+      "restore_format": "evidence-cache-v1",
+      "source_revision": "fd6fa5adf11a59c3a1dd2a55e087118db2ec7140"
+    }
+  ],
   "custody-context": [
     {
       "tag": "evidence-2026-11-05",
@@ -1906,6 +1917,17 @@
       "source_revision": "1bc8b4982ecfc530e7686494617815999179fbd8"
     }
   ],
+  "surface-module-graph": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "surface-module-graph-20261115.tar.gz",
+      "bytes": 963467,
+      "directory": ".research-cache/evidence/pattern-in-scope/surface-module-graph-20261115",
+      "inventory": "docs/artifacts/inventories/surface-module-graph.json",
+      "restore_format": "evidence-cache-v1",
+      "source_revision": "491f972c14b5781e566684f2de9e5637100b9eae"
+    }
+  ],
   "surface-cli-startup": [
     {
       "tag": "evidence-2026-11-05",
@@ -2182,6 +2204,17 @@
       "directory": ".research-cache/evidence/pattern-in-scope/provider-group-native-library-linux-20261114",
       "inventory": "docs/artifacts/inventories/provider-group-native-library-linux.json",
       "restore_format": "evidence-cache-v1"
+    }
+  ],
+  "surface-native-groups-lto-linux": [
+    {
+      "restore_format": "evidence-cache-v1",
+      "tag": "evidence-2026-11-05",
+      "asset": "surface-native-groups-lto-linux-20261115.tar.gz",
+      "bytes": 15380937,
+      "directory": ".research-cache/evidence/pattern-in-scope/surface-native-groups-lto-linux-20261115",
+      "inventory": "docs/artifacts/inventories/surface-native-groups-lto-linux.json",
+      "source_revision": "57bc34d35fbb80b4a9d0612cd8c7d2a6d8af0f96"
     }
   ],
   "native-group-lto-linux": [
@@ -2640,6 +2673,17 @@
       "directory": ".research-cache/evidence/pattern-in-scope/owned-record-metadata-source-linux-20261115",
       "inventory": "docs/artifacts/inventories/owned-record-metadata-source-linux.json",
       "restore_format": "evidence-cache-v1"
+    }
+  ],
+  "scoped-scalar-elf-linux": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "scoped-scalar-elf-linux-20261115.tar.gz",
+      "bytes": 75334,
+      "directory": ".research-cache/evidence/pattern-in-scope/scoped-scalar-elf-linux-20261115",
+      "inventory": "docs/artifacts/inventories/scoped-scalar-elf-linux.json",
+      "restore_format": "evidence-cache-v1",
+      "source_revision": "96dee5b8fab0796d108acee0ecc484b879260aec"
     }
   ]
 }

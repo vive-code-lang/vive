@@ -42,6 +42,18 @@ reference checks the same published scalar values with independent admission
 decisions at the two dispatches. The fixture exercises scoped joins. General task
 handles and cancellation belong to separate interfaces. [Native harness](host.c) · [Reference](Reference.lean)
 
+The [Linux library evidence](../../../../docs/artifacts/inventories/scoped-scalar-elf-linux.json)
+records 16 single/group builds with Clang 18 and GCC 13 against glibc 2.31 and
+2.39. On 2.31 only the concurrent exports need the separate libpthread. The saved
+reader also checks 48 generated-header calls and 21 native dispatch observations.
+The Surface client in this study invokes the checked Core provider directly.
+Run the following from the repository root.
+
+```sh
+python3 scripts/artifacts.py restore scoped-scalar-elf-linux --from release
+python3 .research-cache/evidence/pattern-in-scope/scoped-scalar-elf-linux-20261115/review_saved.py
+```
+
 ## Measurements
 
 The session source is `6a02edfb` over protected compiler `73bde444`. Both descend from `ecc84913`. The default Lean build completed 511 targets. Its audit covered 7,079 public theorems, and the six focused frame/queue theorems were checked separately. Optimized Clang and fatal ASan/UBSan each passed 114 checked calls, plus two independently occupied channels with four original FIFO backing addresses. The suite includes all four worker exit combinations, unstarted dispatch, nested launch refusal, allocation refusal, and a full-queue session retry. Six positive controls and thirteen rejected programs cover the type boundary. Thirty-six reference cases cover ordinary custody, allocation refusal, and independently selected nested dispatch refusal. Three Core exports retained literal C, and two joined roots linked and executed in one embedded C unit.
