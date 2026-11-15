@@ -1,0 +1,36 @@
+{
+  "schema": "scoped-scalar-child-ordered-holdout-1",
+  "status": "Independent post-review holdout before implementation/execution; no admission or runtime claim",
+  "base_freeze": "224e2d59f",
+  "source": "ordered.vive",
+  "classification": "Separate order-sensitive observation, not an additional original eight-case history",
+  "case": {
+    "id": "ordered-foreground-background-results",
+    "inputs": [
+      0,
+      2,
+      4
+    ],
+    "expected": {
+      "native_ok": true,
+      "words": [
+        0,
+        15
+      ],
+      "reference_elements_held": 0
+    },
+    "reason": "Foreground0+4=4; background2+4+1=7;2*4+7=15. Distinct result routing matters."
+  },
+  "wrong_routing": {
+    "old": "foreground*2+background",
+    "new": "background*2+foreground",
+    "expected_native_ok": true,
+    "expected_words": [
+      0,
+      18
+    ],
+    "admission": "unrun; once admitted the unchanged correct oracle must reject"
+  },
+  "original_limits": "Original eight cases remain byte-exact. Their commutative sum can establish totals/traps, not distinguish swapped result cells.",
+  "captures": "Fresh distinct physical Core scalar slots for every name/literal occurrence, including shared seed; readonly certification does not waive parallel allDiff."
+}
