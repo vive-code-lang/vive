@@ -8,7 +8,9 @@ fresh complete tag, active payload and padding words, including record payloads.
 Replacing local outcomes retains earlier snapshots, opposite-arm inputs and parent
 originals. Prelude matching/propagation, owning or Core-backed variants and wider
 task graphs stay excluded. Packet89c7ec0b5 fixes eight manual contexts; 95 focused
-methods pass normal/-O. Runtime qualification pending. Both sides use existing
+methods pass normal/-O. At38cf3b4f1,16Reference/36native pass all52commands
+with actual snapshot structure, parent-original checks and pthread phases;
+private word values/padding remain unobserved. Both sides use existing
 Core word workers/frame masks; no instruction, ABI or source-lock change.
 
 ## Draft 205, contract 216 — copied record task inputs

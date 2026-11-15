@@ -1,0 +1,126 @@
+{
+  "schema": "surface-outcome-task-captures-qualified-1",
+  "status": "passed-finite-fixed-runtime",
+  "feature": "95f3400d1",
+  "producer": "38cf3b4f18d3391ff816d72da3be5f65078d0712",
+  "packet_freeze": "89c7ec0b51726d7176c2ca7c492fac737a0c706f",
+  "raw": "/tmp/vive-outcome-task-captures-qualified-20261115",
+  "report_sha256": "7ee18c417862158562c548322f989bc294c3866067f8fc34cf14aea3fe2b3334",
+  "runner_exit": 0,
+  "supervisor_exit": 0,
+  "commands": {
+    "total": 52,
+    "statuses": {
+      "0": 52
+    }
+  },
+  "cohorts": {
+    "new_manual_outcome_capture_contexts": 8,
+    "reference": 16,
+    "native": 36,
+    "native_armed_refusal": 4,
+    "native_actual_EAGAIN": 4
+  },
+  "classification": "Eight manual histories; call modes/ABIs repeat them. Four EAGAIN observations are separate native controls, not additional histories.",
+  "conditions": {
+    "call_modes": [
+      "inline",
+      "shared"
+    ],
+    "native_optimization": "O2",
+    "native_ABIs": [
+      "pointer",
+      "actual-generated-value-root-SDK"
+    ],
+    "public_scalar_inputs": 6,
+    "public_Result_words": 2
+  },
+  "observations": {
+    "success_scores": [
+      5,
+      21,
+      17,
+      46,
+      95
+    ],
+    "trap_cases": [
+      "foreground control guard",
+      "child control guard",
+      "postjoin parent guard after ordinary Err0 workers"
+    ],
+    "copyable_values": "Packet Empty/Pair/Data(Frame) and Result Ok/Err values are saved and replaced locally in each worker; original parent values survive. Err0 is ordinary matched data.",
+    "capture_structure": "Actual emitted Core forwards seven fresh word snapshots per arm (Packet4+Result2+control1), with separate vacant scalar outputs. All sixteen places are distinct. This is structural evidence, separate from public scores.",
+    "phase_events": {
+      "order": [
+        "attempts",
+        "starts",
+        "enters",
+        "returns",
+        "joins",
+        "create_status"
+      ],
+      "ordinary": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        0
+      ],
+      "actual_EAGAIN": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        11
+      ]
+    },
+    "private_words": "UNOBSERVED; Packet/Result private values and padding are not exposed by public weighted scores or structural snapshot checks."
+  },
+  "Source_checks": {
+    "methods_per_mode": 95,
+    "normal_exit": 0,
+    "optimized_exit": 0,
+    "scope": "Known sum/Result captures, exact error nominals, view refusal, transitive copies, constructor actual refusal and prelude match/propagation exclusions. Earlier90 overlap."
+  },
+  "preimplementation": {
+    "revision": "89c7ec0b5",
+    "exit": 2,
+    "diagnostic": "S_UNSUPPORTED",
+    "message": "task calls require scalar inputs, copyable records or the incoming readonly Bytes root",
+    "raw": "/tmp/vive-outcome-task-captures-development-20261115/before.log"
+  },
+  "latest_full_Source": {
+    "revision": "6c9b2681f",
+    "methods": 2837,
+    "seconds": 502.748,
+    "actual_test_exit": 0,
+    "detached_completion_recorder": 0,
+    "HEAD_stable": true,
+    "retained": "docs/research/results/record-task-captures-linux.json",
+    "scope": "Precedes outcome task inputs; no fresh full after this slice."
+  },
+  "guards": {
+    "source_generated_inputs": 296,
+    "tools": 7,
+    "compiled_Lean_modules": 162,
+    "before_after": "Saved identities unchanged; retired SDK files retain captured identities."
+  },
+  "build_provenance": "UNKNOWN prebuilt Core executable association; no receiver rebuild/repair",
+  "cleanup": {
+    "ELF_retired": 6,
+    "logical_bytes": 98560,
+    "allocated_bytes": 114688,
+    "paths_absent": true,
+    "owned_Rust_outputs": 0,
+    "shared_Core_cache": "Active retained ~2GiB"
+  },
+  "retention": "Pending raw release inventory/download/offline verification.",
+  "limits": [
+    "Known copyable Source outcomes with existing scalar/record payloads; no owning/Core-backed variant/host/provider/view inputs or new public compound ABI.",
+    "Prelude construction/assignment only; no prelude matching/Result propagation or wider task graph.",
+    "Private words/padding and independent Source read/helper/allocator counts remain UNOBSERVED.",
+    "No general alias/race/native theorem, token/performance/binary-size or whole-agent gain claim."
+  ]
+}

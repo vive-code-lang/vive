@@ -725,7 +725,8 @@
         "outcome_capture_cases": "surface/tests/concurrency/outcome-captures/CASES.json",
         "outcome_capture_tests": "surface/tests/component/test_outcome_task_captures.py",
         "outcome_capture_scope": "Bare named known copyable Source Result/named sum inputs, complete fresh flattened snapshots per occurrence; pure construction/assignment before launch, no prelude matching/Result propagation. Existing word worker/frame/ABI/source review unchanged.",
-        "outcome_capture_runtime": "Pending separate actual Reference/native gate; packet89c7ec0b5."
+        "outcome_capture_runtime": "Finite38cf3b4f1:16Reference/36native/all52commands0,95Source normal/-O. Eight manual contexts; private words/padding UNOBSERVED.",
+        "outcome_capture_qualification": "surface/tests/concurrency/outcome-captures/QUALIFIED.json"
       }
     },
     {
@@ -6592,7 +6593,8 @@
       "outcome_capture_cases": "surface/tests/concurrency/outcome-captures/CASES.json",
       "outcome_capture_tests": "surface/tests/component/test_outcome_task_captures.py",
       "outcome_capture_scope": "Bare named known copyable Source Result/named sum inputs, complete fresh flattened snapshots per occurrence; pure construction/assignment before launch, no prelude matching/Result propagation. Existing word worker/frame/ABI/source review unchanged.",
-      "outcome_capture_runtime": "Pending separate actual Reference/native gate; packet89c7ec0b5."
+      "outcome_capture_runtime": "Finite38cf3b4f1:16Reference/36native/all52commands0,95Source normal/-O. Eight manual contexts; private words/padding UNOBSERVED.",
+      "outcome_capture_qualification": "surface/tests/concurrency/outcome-captures/QUALIFIED.json"
     }
   }
 }
