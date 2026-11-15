@@ -1,5 +1,21 @@
 # Specification changes
 
+## Draft180, contract191 — private Core resource headers
+
+Route private resource through the existing header parser. Same-module pack/unpack
+and imported opaque move remain allowed; imported private pack/unpack reject,
+public metadata hides fields/constructibility, within-module projection retains
+them, and public resource behavior is unchanged. Both specs distinguish this
+Core admission correction from the unimplemented Source owned-wrapper connector.
+No checker, ABI or proof rule changes. Independent controls retain the old
+prebuilt private-header failure. Fresh incremental build exits0. The first
+privacy regression exits1 because its original public-resource forecast was wrong:
+all resources were already opaque under unchanged Record.canOpenFrom. Original
+fixtures remain181f3e9e3; informed adoption verifies ten expected statuses
+(five0/five1) with defining-module/open-import distinctions, harness0.
+The internal generator and two-literal controls remain experimental, with no
+Source grammar/default/native ownership or whole-agent claim.
+
 ## Draft179, contract190 — field propagation inside cleanup scopes
 
 S-RECORD-011 admits copied fields and complete-RHS? under existing normal using
@@ -3575,3 +3591,5 @@ separate informed regression. No grammar, contract/default, Core/ABI/wire/source
 review or count/capacity change is introduced; the paired edition is retained.
 
 Interface review at `1f4112d80571ffc2254adce29d09cc8e42da234d`: Reviewed merged Core IR occupancy/cleanup projections, sparse SSA/window checks, loader/native publication and unchanged word/value-header ABI at 1f4112d80; local Core build/audit and bounded Source/native/publication checks pass. Historical old-tool receipts remain separate; this review is not native refinement.
+
+Interface review at `16c39a49def8fce1bc647b50ca520ad750fb9918`: Reviewed private-resource module dispatch at181f3e9e3 and informed privacy-control adoption f09736669; fresh incremental Core build0, regression0 with ten expected statuses. Existing defining-module resource opacity, checker, ABI and proof rules unchanged. Source owned-product generator remains internal/unadmitted.

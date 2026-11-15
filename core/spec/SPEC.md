@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.179 / contract 190.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `1f4112d80571ffc2254adce29d09cc8e42da234d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.180 / contract 191.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `16c39a49def8fce1bc647b50ca520ad750fb9918`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 The [captured-root ordering composition](../../surface/tests/host-ordering/captured/README.md) additionally replays those
@@ -1235,6 +1235,18 @@ The retained-reference model names the issuing realm, bank, generation, offset a
 These are named model/API guarantees. Ordinary `word` is not automatically a checked reference or index witness, and the ordinary source grammar does not expose every retained-reference operation. A Surface connector must retain or establish the particular validity fact it uses.
 
 ## Typed records and storage
+
+A header `private resource Name field:Type ...` declares an ordinary resource
+with defining-module construction/deconstruction. The declaring module MAY pack
+and unpack it. An importer MAY transfer its opaque value but MUST NOT pack or
+unpack private fields. Public declaration metadata reports the type as a resource
+with `constructible: false` and no readable fields; the within-module projection
+may expose its exact fields and construction. All ordinary resources already
+require their defining origin for pack/unpack, whether or not the optional private
+prefix is present. The correction does not introduce a new opacity rule. Resource
+disposal duties do not become implicit memory drop. The focused parser/privacy controls are in
+[private resource headers](../tests/integration/private_resource_headers/ADOPTION.json).
+The dispatch correction changes source admission, not checker/ABI/proof rules.
 
 <a id="vc-007"></a>
 ### VC-007 - Values compose their duties
@@ -2859,9 +2871,9 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/Vive/Core/Check/SlotDeclarations.lean](../Vive/Core/Check/SlotDeclarations.lean) |
 | [core/Vive/Core/Parallel.lean](../Vive/Core/Parallel.lean) |
 | [core/Vive/Core/Optimize/Inputs.lean](../Vive/Core/Optimize/Inputs.lean) |
-| [core/Vive/Core/Native/Workers.lean](https://github.com/vive-code-lang/vive/blob/1f4112d80571ffc2254adce29d09cc8e42da234d/core/Vive/Core/Native/Workers.lean) |
-| [core/Vive/Core/Native/RecordFields.lean](https://github.com/vive-code-lang/vive/blob/1f4112d80571ffc2254adce29d09cc8e42da234d/core/Vive/Core/Native/RecordFields.lean) |
-| [core/Vive/Core/Native/RecordFieldsProof.lean](https://github.com/vive-code-lang/vive/blob/1f4112d80571ffc2254adce29d09cc8e42da234d/core/Vive/Core/Native/RecordFieldsProof.lean) |
+| [core/Vive/Core/Native/Workers.lean](https://github.com/vive-code-lang/vive/blob/16c39a49def8fce1bc647b50ca520ad750fb9918/core/Vive/Core/Native/Workers.lean) |
+| [core/Vive/Core/Native/RecordFields.lean](https://github.com/vive-code-lang/vive/blob/16c39a49def8fce1bc647b50ca520ad750fb9918/core/Vive/Core/Native/RecordFields.lean) |
+| [core/Vive/Core/Native/RecordFieldsProof.lean](https://github.com/vive-code-lang/vive/blob/16c39a49def8fce1bc647b50ca520ad750fb9918/core/Vive/Core/Native/RecordFieldsProof.lean) |
 | [core/runtime/owned_channel.c](../runtime/owned_channel.c) |
 | [core/std/owned_channel.vive](../std/owned_channel.vive) |
 | [core/std/buffer_session.vive](../std/buffer_session.vive) |
@@ -3211,7 +3223,7 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/bench/static-methods/nested-disposal.vive](../bench/static-methods/nested-disposal.vive) |
 | [core/Vive/Core/Disposal/Issued.lean](../Vive/Core/Disposal/Issued.lean) |
 | [core/bench/static-methods/Aliases.lean](../bench/static-methods/Aliases.lean) |
-| [core/Vive/Core/ScalarOutputs.lean](https://github.com/vive-code-lang/vive/blob/1f4112d80571ffc2254adce29d09cc8e42da234d/core/Vive/Core/ScalarOutputs.lean) |
+| [core/Vive/Core/ScalarOutputs.lean](https://github.com/vive-code-lang/vive/blob/16c39a49def8fce1bc647b50ca520ad750fb9918/core/Vive/Core/ScalarOutputs.lean) |
 | [core/spec/examples/discarded-owned-result.vive](examples/discarded-owned-result.vive) |
 | [core/spec/examples/discarded-scalar-result.vive](examples/discarded-scalar-result.vive) |
 | [core/Vive/Core/Disposal/InstanceReach.lean](../Vive/Core/Disposal/InstanceReach.lean) |
@@ -3340,4 +3352,10 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/tools/rust_views.rs](../tools/rust_views.rs) |
 | [core/runtime/host_text.h](../runtime/host_text.h) |
 | [core/Vive/Core/Check/WindowSeparation.lean](../Vive/Core/Check/WindowSeparation.lean) |
+| [core/tests/integration/private_resource_headers/provider.vive](../tests/integration/private_resource_headers/provider.vive) |
+| [core/tests/integration/private_resource_headers/client.vive](../tests/integration/private_resource_headers/client.vive) |
+| [core/tests/integration/private_resource_headers/opaque-client.vive](../tests/integration/private_resource_headers/opaque-client.vive) |
+| [core/tests/integration/private_resource_headers/EXPECTED.json](../tests/integration/private_resource_headers/EXPECTED.json) |
+| [core/tests/integration/private_resource_headers/ADOPTION.json](../tests/integration/private_resource_headers/ADOPTION.json) |
+| [core/tests/integration/private_resource_headers/check.py](../tests/integration/private_resource_headers/check.py) |
 <!-- sources:end -->

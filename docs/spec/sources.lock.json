@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "1f4112d80571ffc2254adce29d09cc8e42da234d",
+  "reviewed_commit": "16c39a49def8fce1bc647b50ca520ad750fb9918",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -2426,7 +2426,25 @@
     },
     {
       "path": "core/Vive/Core/Check/WindowSeparation.lean"
+    },
+    {
+      "path": "core/tests/integration/private_resource_headers/provider.vive"
+    },
+    {
+      "path": "core/tests/integration/private_resource_headers/client.vive"
+    },
+    {
+      "path": "core/tests/integration/private_resource_headers/opaque-client.vive"
+    },
+    {
+      "path": "core/tests/integration/private_resource_headers/EXPECTED.json"
+    },
+    {
+      "path": "core/tests/integration/private_resource_headers/ADOPTION.json"
+    },
+    {
+      "path": "core/tests/integration/private_resource_headers/check.py"
     }
   ],
-  "review_reason": "Reviewed merged Core IR occupancy/cleanup projections, sparse SSA/window checks, loader/native publication and unchanged word/value-header ABI at 1f4112d80; local Core build/audit and bounded Source/native/publication checks pass. Historical old-tool receipts remain separate; this review is not native refinement."
+  "review_reason": "Reviewed private-resource module dispatch at181f3e9e3 and informed privacy-control adoption f09736669; fresh incremental Core build0, regression0 with ten expected statuses. Existing defining-module resource opacity, checker, ABI and proof rules unchanged. Source owned-product generator remains internal/unadmitted."
 }

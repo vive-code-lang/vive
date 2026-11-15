@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.179 / contract 190.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `1f4112d80571ffc2254adce29d09cc8e42da234d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.180 / contract 191.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `16c39a49def8fce1bc647b50ca520ad750fb9918`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 The [captured-root ordering composition](../tests/host-ordering/captured/README.md) additionally replays those
@@ -46,6 +46,14 @@ extends no grammar, ABI or authority beyond the already stated pure copyable
 boundary. [Qualification](../tests/records/native-outcome-inputs/QUALIFIED.json).
 A dangling-symlink export publication regression was separately retained and
 fixed; no native-refinement or general performance claim follows.
+
+Core now routes private resource headers through its existing declaration parser.
+Its defining module may construct/open the type; importers retain opaque transfer
+without private field access. Public resource behavior and word ABI remain.
+This is a Core target correction, not Source owner-field syntax or a working
+owned-wrapper connector. The internal product generator remains experimental;
+[the SF-007 plan](../design/owned-wrappers.md) separates representation, custody
+and the child's declared terminal policy.
 
 ## Reading this specification
 
