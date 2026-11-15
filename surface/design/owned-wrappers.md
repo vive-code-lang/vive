@@ -1,6 +1,6 @@
 # SF-007: first linear wrapper stage
 
-Source intake at `3f82b0fd60cc9ef90ee273f5e5442b988cbbc358`, reviewed against the current Core examples and checker/native implementation. This is a proposed S5 stage, not frozen grammar or implemented Surface ownership. The preceding copied-field slices retain their own qualification records.
+Source intake at `3f82b0fd60cc9ef90ee273f5e5442b988cbbc358`, reviewed against the current Core examples and checker/native implementation. This stages SF-007/S5 beyond the now-qualified local constructor/unpack slice; production grammar is not frozen. The preceding copied-field slices retain their own qualification records.
 
 **Recommendation:** a private, monomorphic wrapper containing exactly one existing ordinary resource plus copyable scalar/record metadata. Construct by transferring that exact owner; pass/return only through explicit consuming private helpers; open by destructive whole-wrapper unpack; finalize the extracted owner through its existing declared terminal. Keep public entries scalar wrappers. This is useful language progress but substantially more work than removing the current record-field fence. Preserve every existing copyable record snapshot and ABI byte-for-byte.
 
@@ -33,7 +33,7 @@ This follows `docs/vive/17-first-principles.md` (terminal duties separate from m
 
 ## Current Surface binding limits
 
-The current declared terminal must resolve to an external checked `OwnerCall`
+The child's declared terminal must still resolve to an external checked `OwnerCall`
 which takes exactly this nominal owner on both exits (`checking.py` and
 `Emitter.owner_cleanup`). Ordinary Source edit/take helpers remain supported,
 but a Source-body function cannot simply become this declared terminal. Resource
@@ -41,7 +41,7 @@ physical mappings are inferred from that external terminal, and the external
 owner binder rejects arbitrary constructible nominal products. Preserve those
 checks; do not forge provider metadata to make a new product look opaque.
 
-The first stage therefore needs a separate private resource-product descriptor
+The initial implementation therefore uses a separate private resource-product descriptor
 with an independently known Core nominal and explicit delegation to its child's
 already checked terminal. Generate a consuming internal Core terminal which
 unpacks the wrapper and calls that terminal, consistently in both emitters.
@@ -135,3 +135,17 @@ The earlier whole-prototype-pin refusal at `920955d2d` is retained separately;
 the corrected test preserves the original physical-worker prefix. Next qualify
 consumed terminal errors using the new independent packet at `ef5a21d84`, then
 integrate constructor transfer and destructive unpack into Source custody/lowering.
+
+## Qualified local Source connector
+
+S-RECORD-012 now implements private local constructor transfer and destructive
+unpack, with zero to four scalar/Bool metadata fields. At `f4d13eec2` the normal
+CLI, both emitters, Core, Reference and native pointer/value roots pass the four
+frozen Source histories and separate static/fault controls. The corrected full
+Source checkpoint passes 2,082 methods; the earlier optional-registry failure
+remains separate. [Current status](../tests/records/owned-wrappers/source-candidate/STATUS.md).
+
+Private wrapper inputs/results, nested record metadata, scopes and broader
+resource profiles remain later steps. The next independent packet targets only
+consuming private helper inputs with scalar/Result outputs; it must preserve
+callee-entry and post-unpack trap cleanup before any wrapper-result extension.

@@ -1,0 +1,75 @@
+{
+  "schema": "internal-owned-product-terminal-errors-qualified-1",
+  "issue": 431,
+  "fixture_freeze": "ef5a21d84",
+  "producing_revision": "e2fc44a77",
+  "runner": "surface/tests/owned-products/terminal-errors/check.py",
+  "status": "passed",
+  "runner_exit": 0,
+  "supervisor_exit": 0,
+  "commands": {
+    "total": 30,
+    "exit_0": 27,
+    "exit_1": 3
+  },
+  "originals": {
+    "histories": 4,
+    "Reference": 4,
+    "native": 8,
+    "optimizations": [
+      "O0",
+      "O2"
+    ],
+    "words": [
+      1181,
+      181,
+      1081,
+      81
+    ],
+    "outer_success": true,
+    "Reference_elements_held": 0
+  },
+  "faults": {
+    "actors": 3,
+    "Reference": 12,
+    "native": 12,
+    "optimization": "O2",
+    "admitted": true,
+    "public_API_unchanged": true,
+    "unchanged_oracle_rejects": true,
+    "always_ok": [
+      1181,
+      1181,
+      1181,
+      1181
+    ],
+    "always_err": [
+      81,
+      81,
+      81,
+      81
+    ],
+    "metadata_swap": [
+      1217,
+      217,
+      1117,
+      117
+    ]
+  },
+  "source_inputs": 276,
+  "project_Lean_imports": 162,
+  "tool_and_input_bytes_stable": true,
+  "cleanup": {
+    "retired_ELF": 5,
+    "retired_allocated_bytes": 81920,
+    "owned_Rust_outputs": 0
+  },
+  "retention_summary": "docs/research/results/owned-product-terminal-errors-linux.json",
+  "retention_status": "verified private release, restore and optimized saved inspection exit0",
+  "limits": [
+    "Four new internal generated-Core histories, separate from the original two and their descriptor reuse.",
+    "Conditional child terminal consumes the buffer on either exit; no retained-error guarantee.",
+    "Checked singleton binding and Core outcome routing do not admit Source-owned wrapper syntax.",
+    "No runtime metadata guards, native-free event counts, finalizer-error precedence, performance or native theorem claim."
+  ]
+}

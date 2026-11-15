@@ -2461,5 +2461,45 @@
       "inventory": "docs/artifacts/inventories/owned-product-core-linux.json",
       "restore_format": "evidence-cache-v1"
     }
+  ],
+  "owned-product-descriptor-linux": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "owned-product-descriptor-linux-20261115.tar.gz",
+      "bytes": 1119830,
+      "directory": ".research-cache/evidence/pattern-in-scope/owned-product-descriptor-linux-20261115",
+      "inventory": "docs/artifacts/inventories/owned-product-descriptor-linux.json",
+      "restore_format": "evidence-cache-v1"
+    }
+  ],
+  "owned-product-terminal-errors-linux": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "owned-product-terminal-errors-linux-20261115.tar.gz",
+      "bytes": 1226425,
+      "directory": ".research-cache/evidence/pattern-in-scope/owned-product-terminal-errors-linux-20261115",
+      "inventory": "docs/artifacts/inventories/owned-product-terminal-errors-linux.json",
+      "restore_format": "evidence-cache-v1"
+    }
+  ],
+  "owned-wrapper-source-linux": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "owned-wrapper-source-linux-20261115.tar.gz",
+      "bytes": 1457279,
+      "directory": ".research-cache/evidence/pattern-in-scope/owned-wrapper-source-linux-20261115",
+      "inventory": "docs/artifacts/inventories/owned-wrapper-source-linux.json",
+      "restore_format": "evidence-cache-v1"
+    }
+  ],
+  "opus-r1-curated-log": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "opus-r1-curated-log-20261115.tar.gz",
+      "directory": ".research-cache/evidence/pattern-in-scope/opus-r1-curated-log-20261115",
+      "bytes": 18941,
+      "inventory": "docs/artifacts/inventories/opus-r1-curated-log.json",
+      "restore_format": "evidence-cache-v1"
+    }
   ]
 }

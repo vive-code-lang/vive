@@ -1,5 +1,25 @@
 # Specification changes
 
+## Draft181, contract192 — local private one-owner products
+
+Separate owned products from copyable record flattening. An existing resource in
+first position plus bounded scalar metadata admits fresh local construction and
+destructive tuple unpack. Metadata guards precede owner commitment; exact live
+custody moves child→wrapper→child, with delegated terminal cleanup on traps.
+Six frozen misuse forecasts and existing scalar/outcome ABI stay distinct.
+Fixed-revision normal-CLI qualification at f4d13eec2 passes eight Reference,
+sixteen pointer/sixteen value-native observations, six static refusals and two
+separate admitted metadata-fault products. The later full Source suite passes
+2,082 methods/301.876s, exit0. Preserve the earlier2,081/311.910s exit1 and its
+optional-registry compatibility fix; no failed receipt is relabeled.
+
+Core's existing private resources, pack/unpack and consuming calls suffice; no
+Core instruction/checker/ABI/source change is made. The companion reference and
+review16c39a49d remain compatible. Existing copyable record rules are unchanged;
+wrapper helpers/results, scopes, loops, nested/host/view/pending profiles and
+public ABI remain outside this slice. This development notation is not a
+production syntax freeze or a general ownership/native-refinement result.
+
 ## Draft180, contract191 — private Core resource headers
 
 Route private resource through the existing header parser. Same-module pack/unpack

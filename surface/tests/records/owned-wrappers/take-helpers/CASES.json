@@ -1,0 +1,34 @@
+{
+  "schema":"owned-wrapper-take-helper-manual-1",
+  "status":"prospective unsupported helper Source; authored before consuming-wrapper-input implementation, informed by existing local pack/unpack and internal generator",
+  "source":"source.vive",
+  "provider":"core/std/owned_vector.vive",
+  "derived_from":"41527984b:surface/tests/records/owned-wrappers/source-candidate/source.vive",
+  "entry":"run",
+  "parameters":[["n","Wide"],["flag","Bool"],["empty","Bool"],["flow","Flow"]],
+  "result":{"Result":["Wide","Code"]},
+  "input_domains":{"Wide":[0,63],"Meta":[0,17],"Small":[0,2],"Flow":[0,2]},
+  "cases":[
+    {"id":"take-transfers-child-and-metadata","inputs":[3,1,0,0],"expected":{"native_ok":true,"words":[0,10],"reference_elements_held":0},"manual":"Push7, pack stamp3/readytrue. Caller changes n and flag; helper changes gate, yet copied metadata stays3/true. Destructive unpack/pop7 and explicit release gives Ok10."},
+    {"id":"take-keeps-false-metadata","inputs":[3,0,0,0],"expected":{"native_ok":true,"words":[0,7],"reference_elements_held":0},"manual":"Copied readyfalse stays false despite caller flag inversion. Helper consumes wrapper, pops original7, releases child and returns Ok7."},
+    {"id":"consumed-empty-pop-err0","inputs":[3,1,1,0],"expected":{"native_ok":true,"words":[1,0],"reference_elements_held":0},"manual":"No push; helper unpacks, pop returns ordinary Err0, releases the empty child, then returns Err0. Wrapper was consumed even on this ordinary error; outer native success remains true."},
+    {"id":"helper-trap-before-unpack","inputs":[3,1,0,1],"expected":{"native_ok":false,"words":[],"reference_elements_held":0},"manual":"All call arguments are valid. After take-entry, Small(gate3) fails before unpack; the helper must finalize its wrapper through delegated child terminal, including held7."},
+    {"id":"helper-trap-after-unpack","inputs":[3,1,0,2],"expected":{"native_ok":false,"words":[],"reference_elements_held":0},"manual":"Unpack consumes wrapper and creates child duty. Small(stamp3) then fails; cleanup must settle extracted child with held7, not the consumed wrapper."},
+    {"id":"constructor-trap-before-take-call","inputs":[18,1,0,0],"expected":{"native_ok":false,"words":[],"reference_elements_held":0},"manual":"18 is valid Wide but invalid Meta. Metadata guard fails before pack/consume entry; caller still owns original vector and its discard must settle held7. This reuses the earlier constructor guard discriminator in the new call composition."}
+  ],
+  "failure_publication":{"pointer_words":[987654321,987654322],"value_root_words":[0,0]},
+  "static_controls":[
+    {"id":"duplicate-wrapper-argument","append":"\nduplicate(take first:Bundle,take second:Bundle,flow:Flow,gate:Wide)->Result[Wide,Code] { reply := consume(second,flow,gate); return consume(first,flow,gate); }\n","old":"return consume(bundle,flow,gate);","new":"return duplicate(bundle,bundle,flow,gate);","expected_code_forecast":"S_RESOURCE","limit":"One-owner-helper signature fence may reject before duplicate-argument custody; no two-wrapper helper admission or diagnostic-priority claim."},
+    {"id":"use-after-take","old":"return consume(bundle,flow,gate);","new":"reply := consume(bundle,flow,gate);\n            return consume(bundle,flow,gate);","expected_code_forecast":"S_RESOURCE","reason":"First call consumes wrapper on both success and ordinary Err; second call cannot reuse it."},
+    {"id":"omitted-take-mode","old":"consume(take bundle:Bundle,flow:Flow,gate:Wide)","new":"consume(bundle:Bundle,flow:Flow,gate:Wide)","expected_code_forecast":"S_RESOURCE","reason":"Private wrapper input needs explicit take; no implicit copy/edit/view interpretation."},
+    {"id":"public-wrapper-parameter","append":"\npub expose(take bundle:Bundle,flow:Flow,gate:Wide)->Result[Wide,Code] { return consume(bundle,flow,gate); }\n","expected_code_forecast":"S_VISIBILITY","reason":"Wrapper remains private; no public owner-bearing signature or host ABI."}
+  ],
+  "recipe_policy":"For each actor replace the unique old selector first, then append. Prospective codes require Root review before implementation; no observed rejection is claimed.",
+  "limits":[
+    "Six manually specified helper-composition histories; original7/10 metadata and provider reasoning reused, not six new provider semantics",
+    "Default provider allocations assumed for returned histories; no allocation-attempt, terminal-event, exact logical-owner-ID or native-free assertions",
+    "Reference elements-held0 is independent of status; native false checks two pointer sentinels and two value zeros; Err0 is true[1,0]",
+    "Vector finalizer success only; terminal-error precedence remains separately qualified, not exercised here",
+    "No wrapper results, edit/view/public wrapper parameters, two-owner helpers, sums, using-scope synthesis, imported wrappers or grammar freeze"
+  ]
+}

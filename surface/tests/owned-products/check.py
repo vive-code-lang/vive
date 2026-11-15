@@ -14,7 +14,7 @@ CORE = ROOT / 'core'
 sys.path.insert(0, str(ROOT))
 from surface.compiler.core_calls import CoreLibrary
 from surface.compiler.frontend import Checked
-from surface.experiments.owned_product_core import plan_for_product
+from surface.compiler.owned_product_core import plan_for_product
 from surface.compiler.owned_products import check_product
 from surface.tools.provider_snapshot import decode
 
@@ -48,8 +48,8 @@ def main():
         for name in ('CASES.json', 'caller.vive'):
             path = HERE / name
             require(path.read_bytes() == subprocess.check_output(['git', 'show', f'1b3c7a9a0:{path.relative_to(ROOT)}'], cwd=ROOT), 'frozen fixture differs: ' + name)
-        prototype = ROOT / 'surface/experiments/owned_product_core.py'
-        original = subprocess.check_output(['git', 'show', f'16c39a49d:{prototype.relative_to(ROOT)}'], cwd=ROOT)
+        prototype = ROOT / 'surface/compiler/owned_product_core.py'
+        original = subprocess.check_output(['git', 'show', '16c39a49d:surface/experiments/owned_product_core.py'], cwd=ROOT)
         require(prototype.read_bytes().startswith(original) and
                 prototype.read_bytes()[len(original):].startswith(b'\n\ndef plan_for_product('),
                 'reviewed physical worker implementation changed')

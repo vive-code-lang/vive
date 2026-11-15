@@ -89,7 +89,7 @@
   "research_map": "surface/RESEARCH.md",
   "reviewed_core_revision": "16c39a49def8fce1bc647b50ca520ad750fb9918",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Integrate private one-owner wrappers without weakening copyable records or terminal duties",
+  "next_milestone": "Private consuming wrapper inputs with exact callee trap cleanup",
   "milestones": [
     {
       "id": "S0",
@@ -246,8 +246,8 @@
     "new_evidence_scope": "Finite standalone and callable scalar reference/native conformance; no new theorem, agent-token or deployment-win claim"
   },
   "specifications": {
-    "edition": "0.1-draft.180",
-    "contract_revision": 191,
+    "edition": "0.1-draft.181",
+    "contract_revision": 192,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
@@ -624,17 +624,17 @@
     "paths": [
       "core/Vive/Frontend.lean",
       "core/tests/integration/private_resource_headers/",
-      "surface/experiments/owned_product_core.py",
+      "surface/compiler/owned_product_core.py",
       "surface/tests/component/test_owned_product_core.py",
       "surface/tests/owned-products/",
       "surface/spec/",
       "core/spec/",
       "docs/spec/"
     ],
-    "status": "Checked private descriptorfe2934bc1 and descriptor-to-Core adapter920955d2d implemented; maintained reused replaydc2ca1023 passes. Source wrapper admission remains unimplemented.",
+    "status": "Local Source wrapper constructor/unpack qualifiedf4d13eec2; full2082exit0 and verified retained evidence; helper-input cases frozen78fa5c3b8",
     "published_checkpoint": "bd4bd83a6",
     "next_design": "surface/PLAN.md",
-    "next": "Qualify four newly frozen conditional-terminal historiesef5a21d84, then integrate private wrapper constructor transfer/destructive unpack with Source custody and both emitters.",
+    "next": "Publish clean local wrapper checkpoint, then implement private consuming wrapper inputs against frozen helper cases",
     "scoped_field_candidate": {
       "freeze": "709c74258",
       "contract": "surface/tests/records/field-scopes/CONTRACT.md",
@@ -661,9 +661,9 @@
     "owned_wrapper_plan": "surface/design/owned-wrappers.md",
     "owned_product_generator": {
       "freeze": "1b3c7a9a0",
-      "source": "surface/experiments/owned_product_core.py",
+      "source": "surface/compiler/owned_product_core.py",
       "status": "reused representation replay0 after preserved initial guardfailure;11focusednormal/optimized0",
-      "Source_grammar": "unselected/unimplemented",
+      "Source_grammar": "bounded development S-RECORD-012 implemented; production freeze unselected",
       "implementation": "16c39a49d",
       "core_build": "181f3e9e3",
       "privacy_adoption": "f09736669",
@@ -672,7 +672,21 @@
       "descriptor": "fe2934bc1",
       "adapter": "920955d2d",
       "retained_original": "docs/research/results/owned-product-core-linux.json",
-      "terminal_error_packet": "ef5a21d84"
+      "terminal_error_packet": "ef5a21d84",
+      "terminal_error_qualification": "surface/tests/owned-products/terminal-errors/QUALIFIED.json",
+      "descriptor_retention": "docs/research/results/owned-product-descriptor-linux.json",
+      "issue": 431,
+      "source_connector": "7b902c263",
+      "source_candidate_freeze": "41527984b",
+      "source_qualification": "surface/tests/records/owned-wrappers/source-candidate/QUALIFIED.json",
+      "source_full_checkpoint": {
+        "revision": "f4d13eec2",
+        "methods": 2082,
+        "seconds": 301.876,
+        "actual_exit": 0,
+        "prior_2081_exit1_preserved": true
+      },
+      "source_retention": "docs/research/results/owned-wrapper-source-linux.json"
     }
   },
   "history": {

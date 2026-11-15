@@ -2,7 +2,7 @@
 
 ## Current checkpoint and immediate priority
 
-Use [STATE](STATE.md) and [PROGRESS.active_work](PROGRESS.json) for the live checkpoint. At `55943b26e`, the checked private descriptor and descriptor-to-Core adapter compose in an internal replay; Source wrapper admission is unimplemented. Qualify the four frozen conditional-terminal histories, then integrate constructor transfer and destructive unpack with ordinary Source custody and both emitters. The [SF-007 design](design/owned-wrappers.md) defines the bounded stage and exclusions.
+Surface supports a local one-owner constructor and destructive unpack, with metadata checked before custody transfers. The [qualified source cases](tests/records/owned-wrappers/source-candidate/README.md) describe the supported boundary. Next, implement and qualify private consuming helper inputs against the [frozen cases](tests/records/owned-wrappers/take-helpers/README.md). Wrapper returns, nesting, public ABI transport and broader resource profiles remain open. See the [SF-007 design](design/owned-wrappers.md), [current checkpoint](STATE.md) and [machine-readable handoff](PROGRESS.json).
 
 ## Compiler scaling follow-ups
 

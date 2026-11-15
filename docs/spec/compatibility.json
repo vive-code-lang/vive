@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.180",
+  "edition": "0.1-draft.181",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 191,
+  "contract_revision": 192,
   "core_reviewed_commit": "16c39a49def8fce1bc647b50ca520ad750fb9918",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -604,7 +604,12 @@
         "qualification": "916 artifacts;13696 Reference/41088 native normal observations;42 freshness/edit cases;16 wrong/no-grant refusals/4 exact grants/4 Reference foreign refusals/96 host observations;24 declaration queries/12 accepted and84 refused tools/12 singleton refusals. Each receipt retains its actual source/tool pins. 576 wide raw-Source cases remain deferred.",
         "limits": "Private explicit named Ok/Err results,0..3 scalar fields per exit;no new Core instruction/ABI/grant/theorem,no borrowed bytes or general resource/concurrency/host admission."
       },
-      "variant_evidence": "surface/tests/libraries/variant-results/check.py"
+      "variant_evidence": "surface/tests/libraries/variant-results/check.py",
+      "local_owned_products": {
+        "rule": "S-RECORD-012",
+        "status": "finite-local-Source-qualified; broader-owning-values-pending",
+        "cases": "surface/tests/records/owned-wrappers/source-candidate/CASES.json"
+      }
     },
     {
       "id": "VC-008",
@@ -6307,12 +6312,24 @@
       "qualification": "surface/tests/records/field-scopes/QUALIFIED.json"
     },
     "private_owned_product_generator": {
-      "status": "internal-experiment-Source-admission-unimplemented",
-      "source": "surface/experiments/owned_product_core.py",
+      "status": "internal-representation-gates-and-bounded-local-Source-qualified",
+      "source": "surface/compiler/owned_product_core.py",
       "controls": "surface/tests/owned-products/CASES.json",
       "plan": "surface/design/owned-wrappers.md",
       "scope": "Private Core resource +make/unpack/explicit-child-terminal workers; no Source grammar/ABI/metadata authority.",
-      "dependency": "Core private resource dispatch correction181f3e9e3; fresh tool qualification pending"
+      "dependency": "Core parser181f3e9e3 freshly incrementally built; verified original evidence in docs/research/results/owned-product-core-linux.json"
+    },
+    "local_owned_products": {
+      "rule": "S-RECORD-012",
+      "issue": 431,
+      "freeze": "41527984b",
+      "source": "surface/tests/records/owned-wrappers/source-candidate/source.vive",
+      "cases": "surface/tests/records/owned-wrappers/source-candidate/CASES.json",
+      "status": "finite-normal-CLI-Core-Reference-pointer-value-qualified-at-f4d13eec2",
+      "scope": "Private same-module owner-first product with0..4scalar metadata; fresh local construction and destructive unpack, exact child-terminal cleanup; both emitters.",
+      "companion_review": "Existing Core private resources/calls/typed slots and unchanged host ABI; reviewed16c39a49d remains applicable.",
+      "limits": "No wrapper params/results/publicABI/nesting/loops/sums/scopes/importedgraphs/host/view/pending profiles, deep-instance authority, native theorem or measured token gain.",
+      "qualification": "surface/tests/records/owned-wrappers/source-candidate/QUALIFIED.json"
     }
   }
 }

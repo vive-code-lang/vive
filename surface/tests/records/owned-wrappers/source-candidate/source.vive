@@ -1,0 +1,44 @@
+module owned_candidate;
+domain Wide = 0..63;
+domain Meta = 0..17;
+domain Length = 0..17;
+domain Item = 0..17;
+domain Done = 0..0;
+domain Code = 0..0;
+resource Numbers using discard;
+acquire(cap:Length)->Result[Numbers,Code] = vector_init[word];
+push(edit owner:Numbers,item:Item)->Result[Done,Code] = vector_push[word];
+pop(edit owner:Numbers)->Result[Item,Code] = vector_pop[word];
+release(take owner:Numbers)->Result[Done,Code] = vector_drop[word];
+discard(take owner:Numbers)->Result[Done,Code] = vector_drop[word];
+record Bundle { data:Numbers; stamp:Meta; ready:Bool; }
+
+pub run(n:Wide,flag:Bool)->Result[Wide,Code] {
+    match acquire(0) {
+        Err(code) => { return Err(code); }
+        Ok(owner) => {
+            match push(owner,7) {
+                Err(code) => { closed := release(owner); return Err(code); }
+                Ok(_) => {
+                    bundle := Bundle(owner,Meta(n),flag);
+                    (child,stamp,ready) := bundle;
+                    n = 0;
+                    flag = !flag;
+                    match pop(child) {
+                        Err(code) => { closed := release(child); return Err(code); }
+                        Ok(value) => {
+                            closed := release(child);
+                            match closed {
+                                Err(code) => { return Err(code); }
+                                Ok(_) => {
+                                    if ready { return Ok(Wide(value)+Wide(stamp)); }
+                                    return Ok(Wide(value));
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

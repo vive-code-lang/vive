@@ -1,0 +1,336 @@
+{
+  "schema": "owned-wrapper-source-linux-retained/1",
+  "issue": 431,
+  "status": "passed-bounded-Source-native-and-fresh-full-Source",
+  "scope": "Private one-owner Bundle constructor/destructive tuple unpack with scalar snapshots and metadata guards through normal Source CLI and actual vector provider. Public entry remains scalar Result.",
+  "artifact_conventions": "docs/artifacts/README.md",
+  "producing_revision": "f4d13eec2ba58fd82f6026ed610927340b6cf839",
+  "Source_implementation": "7b902c263",
+  "compatibility_fix": "2c761a039",
+  "fixture_freeze": "41527984b",
+  "informed_Core_fault": "f4d13eec2",
+  "replay": "surface/tests/records/owned-wrappers/source-candidate/check.py",
+  "fixtures": "surface/tests/records/owned-wrappers/source-candidate/CASES.json",
+  "qualification": {
+    "runner_exit": 0,
+    "supervisor_exit": 0,
+    "commands": 50,
+    "command_exits": {
+      "0": 42,
+      "1": 2,
+      "2": 6
+    },
+    "original_histories": 4,
+    "Reference": 8,
+    "pointer_native": 16,
+    "generated_value_root_native": 16,
+    "call_modes": [
+      "inline",
+      "shared"
+    ],
+    "C_optimizations": [
+      "O0",
+      "O2"
+    ],
+    "public_parameters": [
+      [
+        "n",
+        "Wide"
+      ],
+      [
+        "flag",
+        "Bool"
+      ]
+    ],
+    "public_result": {
+      "Result": [
+        "Wide",
+        "Code"
+      ]
+    },
+    "API_fingerprint": "c800d44563a06ae348ac8a15b1e9184a2913f5c377f8395a14fe4b4732e18f1d",
+    "cases": [
+      {
+        "id": "metadata-snapshots-and-child-content",
+        "inputs": [
+          3,
+          1
+        ],
+        "native_ok": true,
+        "Reference_words": [
+          0,
+          10
+        ],
+        "pointer_words": [
+          0,
+          10
+        ],
+        "value_root_words": [
+          0,
+          10
+        ]
+      },
+      {
+        "id": "false-bool-snapshot",
+        "inputs": [
+          3,
+          0
+        ],
+        "native_ok": true,
+        "Reference_words": [
+          0,
+          7
+        ],
+        "pointer_words": [
+          0,
+          7
+        ],
+        "value_root_words": [
+          0,
+          7
+        ]
+      },
+      {
+        "id": "zero-metadata-is-data",
+        "inputs": [
+          0,
+          1
+        ],
+        "native_ok": true,
+        "Reference_words": [
+          0,
+          7
+        ],
+        "pointer_words": [
+          0,
+          7
+        ],
+        "value_root_words": [
+          0,
+          7
+        ]
+      },
+      {
+        "id": "metadata-guard-before-owner-commit",
+        "inputs": [
+          18,
+          1
+        ],
+        "native_ok": false,
+        "Reference_words": [],
+        "pointer_words": [
+          987654321,
+          987654322
+        ],
+        "value_root_words": [
+          0,
+          0
+        ]
+      }
+    ],
+    "interpretation": "Child content7 and copied Meta/Bool snapshots remain intact after destructive unpack and reassignment. Wide18 fails Meta0..17 before owner commit; modeled trap cleanup returns Reference held0 and publishes no native output.",
+    "ordinary_Err0": "Existing outer-true [1,0] remains ordinary error semantics; allocation refusal is not injected or independently scored in these four histories."
+  },
+  "static_controls": [
+    {
+      "id": "duplicate-construction",
+      "exit": 2,
+      "diagnostic": "S_RESOURCE"
+    },
+    {
+      "id": "original-owner-use-after-pack",
+      "exit": 2,
+      "diagnostic": "S_RESOURCE"
+    },
+    {
+      "id": "unpack-twice",
+      "exit": 2,
+      "diagnostic": "S_RESOURCE"
+    },
+    {
+      "id": "ordinary-wrapper-assignment",
+      "exit": 2,
+      "diagnostic": "S_RESOURCE"
+    },
+    {
+      "id": "public-wrapper-signature",
+      "exit": 2,
+      "diagnostic": "S_VISIBILITY"
+    },
+    {
+      "id": "owner-field-projection",
+      "exit": 2,
+      "diagnostic": "S_RESOURCE"
+    }
+  ],
+  "informed_fault": {
+    "chronology": "Postimplementation informed translator fault, specified before this receiver executes; not an original Source history",
+    "mutation": "Exchange generated same-type metadata word fields in Core pack",
+    "actors": 1,
+    "products": 2,
+    "call_modes": [
+      "inline",
+      "shared"
+    ],
+    "same_Core_API": true,
+    "Reference": 8,
+    "pointer_native": 8,
+    "optimization": "O2",
+    "actual_Reference": [
+      {
+        "ok": false,
+        "words": []
+      },
+      {
+        "ok": false,
+        "words": []
+      },
+      {
+        "ok": true,
+        "words": [
+          0,
+          7
+        ]
+      },
+      {
+        "ok": false,
+        "words": []
+      }
+    ],
+    "native_false_words": [
+      987654321,
+      987654322
+    ],
+    "native_consumer_exits": [
+      1,
+      1
+    ],
+    "unchanged_oracle": "Four frozen Source histories; first two rows diverge, third and fourth retain original behavior. No replacement expectations or additional original histories."
+  },
+  "Source_chronology": {
+    "focused": {
+      "revision": "7b902c2637c4d339adc3c2a7b3f1da4fed953ceb",
+      "methods_per_mode": 48,
+      "normal_exit": 0,
+      "optimized_exit": 0,
+      "scope": "Affected components with synthetic provider metadata, separate from real-provider native qualification."
+    },
+    "first_full": {
+      "revision": "7b902c2637c4d339adc3c2a7b3f1da4fed953ceb",
+      "methods": 2081,
+      "seconds": "311.910",
+      "exit": 1,
+      "errors": 6,
+      "interpretation": "Three legacy SimpleNamespace actors lack optional owned_records; each also causes a secondary assertion-context exception. Original failed log/exit retained unchanged."
+    },
+    "compatibility_followup20": "Owner/tool-reported normal/-O0; no saved raw receipts supplied, not added to independently retained method counts.",
+    "fresh_full": {
+      "exit": 0,
+      "methods": 2082,
+      "seconds": "301.876",
+      "revision": "f4d13eec2ba58fd82f6026ed610927340b6cf839",
+      "revision_after": "f4d13eec2ba58fd82f6026ed610927340b6cf839",
+      "classification": "Fresh separate follow-up; original2081exit1 remains unchanged.",
+      "printed_git_timeout_preserved": true,
+      "printed_timeout_limit": "Log prints git TimeoutExpired180s before final OK/actual0; cause not inferred."
+    }
+  },
+  "guards": {
+    "source_hashes_unchanged": 303,
+    "tool_hashes_unchanged": 7,
+    "compiled_project_Lean_import_hashes_unchanged": 162,
+    "provider_entry": "core/std/owned_vector.vive",
+    "provider_sources": [
+      "core/std/owned_vector.vive",
+      "core/std/compaction.vive"
+    ],
+    "complete_provider_snapshot_unchanged": true,
+    "SDK_boundaries": [
+      "Init.Data.Array.Lemmas",
+      "Lean",
+      "Std",
+      "Std.Data.HashSet",
+      "Std.Data.TreeMap.AdditionalOperations",
+      "Std.Data.TreeSet.Basic"
+    ],
+    "Reference_elementsHeld_zero_observations": 16,
+    "Reference_limit": "Eight original plus eight informed-fault returns; not allocation/free or terminal-event counts."
+  },
+  "build_association": {
+    "original_group": "owned-product-core-linux",
+    "original_receipt": "linked-original-build/context.json",
+    "original_local_incremental_revision": "181f3e9e3578aaaef94e637c5d774ed092155d60",
+    "new_Core_builds": 0,
+    "actual_worker_hash_matches": [
+      "vive",
+      "nativeC",
+      "declarations"
+    ],
+    "raw_replay_build_label": "UNKNOWN prebuilt executable association; no receiver build/repair",
+    "Core_changes_since_original_build": [
+      "core/spec/SPEC.html",
+      "core/spec/SPEC.md",
+      "core/tests/integration/private_resource_headers/ADOPTION.json",
+      "core/tests/integration/private_resource_headers/check.py",
+      "core/tests/integration/private_resource_headers/opaque-client.vive"
+    ],
+    "interpretation": "Worker hashes match original incremental build; only paired specs and informed integration test adoption changed in Core. Original UNKNOWN label preserved."
+  },
+  "source_packaging": {
+    "archive": "source-snapshot.tar.gz",
+    "reconstructed_producing_Git_sources": 274,
+    "surviving_generated_guarded_inputs": 29,
+    "total_guarded_source_bytes": 2198499,
+    "pinned_supplemental_files": 18,
+    "classification": "Reconstructed during retention and checked against recorded hashes, not during-run source copies. Source freeze, focused sources and compatibility before/after preserved. Compiled imports/executables/cache excluded."
+  },
+  "raw_gaps": [
+    "No during-run source-copy directory:274 exact sources reconstructed from producing Git and checked against recorded hashes;29 generated guarded inputs survive.",
+    "Affected20 normal/-O compatibility follow-up was owner/tool-reported, but no saved raw receipt supplied; excluded from independently retained method counts.",
+    "Optional working-tree development receipts are deliberately excluded from qualification evidence."
+  ],
+  "cleanup": {
+    "retired_ELF": 10,
+    "retired_logical_bytes": 176304,
+    "retired_allocated_bytes": 180224,
+    "owned_Rust_outputs": 0,
+    "retention_builds": 0,
+    "target_reruns": 0,
+    "original_raw_retained": true,
+    "shared_Core_cache_untouched": true
+  },
+  "limits": [
+    "Four original Source histories and six static actors; separately informed Core fault is not an additional original history.",
+    "No general resource/wrapper capability, helpers/scopes/sums/host/views/pending composition or public wrapper ABI grant.",
+    "Real-provider allocation success is observed; allocator refusal injection, logical-owner IDs, allocator/native-free counts remain unqualified.",
+    "Reference heap-empty and native trap publication are bounded observations, not a native cleanup theorem.",
+    "No whole-agent, timing/performance, deployment or theorem claim."
+  ],
+  "retention": {
+    "group": "owned-wrapper-source-linux",
+    "tag": "evidence-2026-11-05",
+    "asset": "owned-wrapper-source-linux-20261115.tar.gz",
+    "release_url": "https://github.com/vive-code-lang/vive/releases/download/evidence-2026-11-05/owned-wrapper-source-linux-20261115.tar.gz",
+    "inventory": "docs/artifacts/inventories/owned-wrapper-source-linux.json",
+    "restore_directory": ".research-cache/evidence/pattern-in-scope/owned-wrapper-source-linux-20261115",
+    "files": 71,
+    "bytes": 1457279,
+    "compressed_bytes": 731567,
+    "sha256": "1de1560e1c7132637c503f18279ef333f12b2e2f73011c30c7a12d3446d1d8f3",
+    "restore_command": "python3 scripts/artifacts.py restore owned-wrapper-source-linux --from release",
+    "saved_reader_command": "python3 -O RESTORED_ROOT/review_saved.py RESTORED_ROOT VIVE_GIT_ROOT",
+    "verification_exits": {
+      "private_repository_check": 0,
+      "unused_asset_check": 0,
+      "upload": 0,
+      "fresh_download": 0,
+      "download_inventory": 0,
+      "standard_isolated_restore": 0,
+      "restored_inventory": 0,
+      "original_saved_inspection": 0,
+      "restored_optimized_saved_inspection": 0,
+      "standard_inventory": 0
+    },
+    "prior_catalog_groups_preserved": 207
+  }
+}

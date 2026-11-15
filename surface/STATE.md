@@ -8,52 +8,13 @@ Conventional Commits and independent full-flow checks. See
 
 ## Active work: private one-owner wrapper integration
 
-Checkpoint at `55943b26e`; consult `PROGRESS.active_work` for subsequent changes.
+The local constructor and destructive unpack are implemented. Four independent Source histories passed eight Reference, sixteen pointer-ABI and sixteen value-ABI observations at `f4d13eec2`. The suite also exercised six static cases and two metadata-order faults. The metadata guards run before ownership transfers. Cleanup follows the owner from the child to the wrapper and back to the extracted child. Copyable records keep their snapshot behavior. [Qualification](tests/records/owned-wrappers/source-candidate/QUALIFIED.json) · [Retained Linux evidence](../docs/research/results/owned-wrapper-source-linux.json)
 
-The original maintained internal Core replay is `9427a93fd`; the descriptor
-`fe2934bc1` and projection adapter `920955d2d` now compose. Reused replay
-`dc2ca1023` passes after the separately preserved pre-execution guard failure.
-Eleven focused descriptor/generator tests pass normal and optimized Python.
-The generator at `16c39a49d` emits private resource/make/unpack/finish helpers,
-using the child's checked terminal; it never substitutes generic wrapper drop.
-Frozen two-case controls are `1b3c7a9a0`. The maintained replay exits 0:
-two Reference and four native observations return 38/108; separate same-API
-metadata-swap controls return 65/72 and fail the unchanged oracle. One static
-wrapper-drop refusal is separate. All 17 command statuses match (15 zero/two one).
-Three owned executables were retired, recovering 49,152 allocated bytes.
-This is internal Core generation, not Source owner-field syntax or admission.
+The first full Source run reported three failures in 2,081 tests. After the compatibility fix at `2c761a039`, a fresh run passed 2,082 at `f4d13eec2`. Earlier representation checks have their own [controls and evidence](tests/records/owned-wrappers/README.md). The paired language edition is D181/C192. Its Core interface review stays at `16c39a49d` with 814 paths.
 
-Core parser fix `181f3e9e3` routes private resource headers through the existing
-parser. Fresh incremental build exits 0; no checker, ABI or proof rule changed.
-All resources were already opaque outside their defining module. Preserve the
-original incorrect public-resource forecast and first regression failure; informed
-adoption `f09736669` passes ten expected statuses, harness 0. Do not describe the
-private prefix as introducing opacity. Paired D180/C191 write/check exit 0;
-reviewed source `16c39a49d`, 814 paths. Exact executable identities remain separate
-from the editorial review lock.
+Next, qualify a private helper that consumes a wrapper and returns a scalar or `Result`. The [frozen helper cases](tests/records/owned-wrappers/take-helpers/README.md) distinguish cleanup before and after unpack. Wrapper returns, public ABI transport, loops over wrappers and nested owners remain open. [SF-007 design](design/owned-wrappers.md) · [Issue 431](https://github.com/vive-code-lang/vive/issues/431)
 
-Next: qualify the four conditional-terminal histories frozen at `ef5a21d84`,
-then integrate constructor transfer/destructive unpack with ordinary Source custody
-and both emitters. Descriptor replay retention is a separate reused group; original
-Core/prototype evidence is verified in
-[the retained summary](../docs/research/results/owned-product-core-linux.json). Read
-[the SF-007 plan](design/owned-wrappers.md). Root owns integration; coordinate
-shared.py edits with Jeff. Existing scalar/record snapshots, terminal policies,
-public ABI and host/view/pending exclusions remain intact.
-
-#429 is published and closed: six original histories, 12 Reference/24 pointer/
-24 value observations; three static refusals and one duplicate-pop fault across
-both emitters. All 65 expected statuses and runner/supervisor exit 0. Its verified
-87-member retention stays separate from #428's failed full checkpoint. The later
-full Source suite passed 2,057 methods in 336.849 seconds at `3f82b0fd6`, exit 0.
-[Qualification](tests/records/field-scopes/QUALIFIED.json). No whole-agent token,
-allocation/native-free count or finalizer-error precedence claim follows.
-
-No active build/native guard. Atlas is at http://localhost:8791; 8787 belongs to
-another project. Active Core build cache is retained for imminent integration;
-no owned Rust outputs were created. Private configuration stays in `.local/`.
-
-Earlier #408–425 milestone details remain in the [pinned checkpoint](https://github.com/vive-code-lang/vive/blob/55943b26ed1de6a2b16035995934688ecf4091a6/surface/STATE.md#active-work-private-one-owner-wrapper-integration). Use the owning guides below for the latest qualification.
+The [November 14 checkpoint](https://github.com/vive-code-lang/vive/blob/47b9afd04/surface/STATE.md) preserves the predecessors, first failures and original tool receipts. Use [PROGRESS.json](PROGRESS.json) for subsequent changes.
 
 ## Delivered work: use the owning guides
 

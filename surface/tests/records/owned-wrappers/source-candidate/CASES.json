@@ -1,0 +1,34 @@
+{
+  "schema": "owned-wrapper-source-candidate-manual-1",
+  "status": "currently unsupported and unrun; authored before Source connector implementation, informed by the existing internal generator",
+  "source": "source.vive",
+  "provider": "core/std/owned_vector.vive",
+  "entry": "run",
+  "parameters": [["n","Wide"],["flag","Bool"]],
+  "result": {"Result":["Wide","Code"]},
+  "physical": {"input_words":2,"result_words":2,"tags":{"Ok":0,"Err":1}},
+  "cases": [
+    {"id":"metadata-snapshots-and-child-content","inputs":[3,1],"expected":{"status":"returned","native_ok":true,"words":[0,10],"pointer_words":[0,10],"value_root_words":[0,10],"reference_elements_held":0},"manual":"Push7 into the original owner. Constructor snapshots Meta3/Booltrue, then destructive unpack transfers that child. Overwriting n=0 and flag=false cannot change stamp3/readytrue; pop7 then explicit release gives Ok(7+3)=Ok10."},
+    {"id":"false-bool-snapshot","inputs":[3,0],"expected":{"status":"returned","native_ok":true,"words":[0,7],"pointer_words":[0,7],"value_root_words":[0,7],"reference_elements_held":0},"manual":"Saved readyfalse stays false after original flag becomes true. Metadata contribution is skipped; the transferred original child still yields7, then release gives Ok7."},
+    {"id":"zero-metadata-is-data","inputs":[0,1],"expected":{"status":"returned","native_ok":true,"words":[0,7],"pointer_words":[0,7],"value_root_words":[0,7],"reference_elements_held":0},"manual":"Meta0 is valid data. Push/pop7 plus copied stamp0 gives Ok7 after explicit child release."},
+    {"id":"metadata-guard-before-owner-commit","inputs":[18,1],"expected":{"status":"trap","native_ok":false,"words":[],"pointer_words":[987654321,987654322],"value_root_words":[0,0],"reference_elements_held":0},"manual":"18 is valid Wide but invalid Meta. The constructor must evaluate/guard Meta(n) before committing its syntactically first owner argument. Original owner still owes discard, which drops its pushed7 on this trap; no wrapper or result publishes."}
+  ],
+  "static_controls": [
+    {"id":"duplicate-construction","old":"bundle := Bundle(owner,Meta(n),flag);","new":"bundle := Bundle(owner,Meta(n),flag);\n                    second := Bundle(owner,0,false);","expected_code_forecast":"S_RESOURCE","reason":"The first pack transferred this exact owner; it cannot populate another wrapper."},
+    {"id":"original-owner-use-after-pack","old":"(child,stamp,ready) := bundle;","new":"popped := pop(owner);\n                    (child,stamp,ready) := bundle;","expected_code_forecast":"S_RESOURCE","reason":"Before unpack, child duty belongs solely to bundle, not the former owner binding."},
+    {"id":"unpack-twice","old":"(child,stamp,ready) := bundle;","new":"(child,stamp,ready) := bundle;\n                    (again,stamp2,ready2) := bundle;","expected_code_forecast":"S_RESOURCE","reason":"The first destructive unpack consumes the wrapper."},
+    {"id":"ordinary-wrapper-assignment","old":"(child,stamp,ready) := bundle;","new":"alias := bundle;\n                    (child,stamp,ready) := bundle;","expected_code_forecast":"S_RESOURCE","reason":"Ordinary value assignment must not imply wrapper copying or an unselected move form."},
+    {"id":"public-wrapper-signature","append":"\npub expose(value:Bundle)->Wide { return 0; }\n","expected_code_forecast":"S_VISIBILITY","reason":"Private owner-bearing wrappers do not acquire a public value/word ABI."},
+    {"id":"owner-field-projection","old":"(child,stamp,ready) := bundle;","new":"projected := bundle.data;\n                    (child,stamp,ready) := bundle;","expected_code_forecast":"S_RESOURCE","reason":"No copied owner leaf, field loan or partial move; extract only by destructive whole-wrapper unpack."}
+  ],
+  "failure_publication": {"pointer_words":[987654321,987654322],"value_root_words":[0,0]},
+  "chronology": "Literal expectations and static forecasts are manually authored without compiler/model execution. Existing generator, provider and earlier field-resource semantics inform this candidate; this is not a language syntax freeze.",
+  "limits": [
+    "Four admitted-behavior forecasts including one trap, six separate static actors; no runtime qualification yet",
+    "Default real-provider allocation success assumed for the three returned histories; allocator refusal is handled by ordinary Err0 but is not injected or independently scored",
+    "Ordinary Source Err0 remains outer native true [1,0]; it is not the trap case and is not a new measured history here",
+    "Child content7 and Reference heap-empty are finite transfer/cleanup observations, not exact logical-owner IDs, terminal/event counts or native-free instrumentation",
+    "No wrapper helper results, using-scope synthesis, wrapper sums/generics, public ABI, owner-field projection, nested wrappers, host/views/pending/operations, metadata mutation or automatic generic drop",
+    "Existing copyable records retain ordinary constructor/snapshot/tuplebinding behavior"
+  ]
+}

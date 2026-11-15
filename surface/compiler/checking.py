@@ -56,6 +56,7 @@ class Checked:
         self.domains, self.functions = domains, functions
         self.sums, self.resources = sums, resources
         self.records = {}
+        self.owned_records = {}
         self.public_record_names = set()
         self.public_sum_names = set()
         self.source_profile = source_profile
@@ -111,8 +112,20 @@ class Checked:
             if getattr(parser, '_count_single_owner', False) is True:
                 self.count_resource_owner_limit = 1
         self.records = dict(getattr(parser, 'records', {}))
-        self.prepare_records(getattr(parser, 'declaration_tokens', {}), record_token)
         public_names = {name for group in groups for name in (group.public or ())}
+        from .owned_records import separate, describe
+        self.records, owned_schemas = separate(self, self.records,
+            getattr(parser, 'declaration_tokens', {}), record_token, public_names)
+        if owned_schemas:
+            tokens = getattr(parser, 'tokens', ())
+            marker = next((token for index, token in enumerate(tokens[:-3])
+                           if token.text == 'using' and tokens[index + 1].text in ('keep', 'replace')
+                           and tokens[index + 3].text == ':='), None)
+            if marker is not None:
+                fail('S_SCOPE', 'owned products and failure scopes require a separate profile', marker)
+        from .owned_checking import signatures
+        signatures(self, owned_schemas)
+        self.prepare_records(getattr(parser, 'declaration_tokens', {}), record_token)
         self.public_record_names = self.records.keys() & public_names
         for name in self.public_record_names:
             record = self.records[name]
@@ -362,6 +375,7 @@ class Checked:
             if (not isinstance(plan, OwnerCall) or plan.mode != 'take' or plan.nominal != nominal or
                     plan.inputs != (plan.owner,)):
                 fail('S_RESOURCE', 'trap finalizer must consume only this owner on both exits', token)
+        self.owned_records = describe(self, owned_schemas)
         from .inference import infer_outcome_inputs
         infer_outcome_inputs(self)
         # Inference learns logical contracts, including parsed typed-local
@@ -546,6 +560,8 @@ class Checked:
     def named_type(self, name, token):
         if isinstance(name, RecordType):
             return Type(name)
+        if isinstance(name, str) and name in self.owned_records:
+            return Type(name)
         if isinstance(name, str) and name in self.records:
             return Type(self.records[name])
         resolved = self.sums.get(name, name) if isinstance(name, str) else name
@@ -587,7 +603,7 @@ class Checked:
             node.binding = self.lookup(scopes, node)
             if is_readonly_type(self,node.binding.type.root().name):
                 fail('S_VIEW','a read-only root is available only as a view call argument',node.token)
-            if node.binding.type.root().name in self.resources:
+            if node.binding.type.root().name in self.resources or node.binding.type.root().name in self.owned_records:
                 fail('S_RESOURCE', 'owner use requires an edit/take argument', node.token)
             if isinstance(node.binding.type.root().name, OutcomeType):
                 fail('S_TYPE', 'Result value requires a Result binding, return or match', node.token)
@@ -682,7 +698,10 @@ class Checked:
             else:
                 unify(node.type, Type('Bool'), node.token)
         elif node.kind == 'call':
-            if node.value in self.records:
+            if node.value in self.owned_records:
+                from .owned_checking import construct
+                construct(self, node, scopes, depth)
+            elif node.value in self.records:
                 record = self.records[node.value]
                 if len(node.children) != len(record.fields):
                     fail('S_ARITY', f'{record.name} expects {len(record.fields)} fields', node.token)
@@ -856,6 +875,9 @@ class Checked:
                 from .record_updates import check
                 check(self, node, scopes)
             elif node.kind == 'record_bind':
+                from .owned_checking import unpack
+                if unpack(self, node, scopes):
+                    continue
                 value = node.children[0]
                 if self.is_result_value(value, scopes):
                     fail('S_TYPE', 'record bindings require a copyable record value', value.token)
@@ -901,7 +923,7 @@ class Checked:
                 expected = node.binding.type.root().name
                 if is_readonly_type(self,expected):
                     fail('S_VIEW','an incoming read-only root cannot be rebound or assigned',node.token)
-                if expected in self.resources:
+                if expected in self.resources or (node.kind == 'assign' and expected in self.owned_records):
                     fail('S_RESOURCE', 'owner custody cannot be replaced by assignment', node.token)
                 if isinstance(expected, OutcomeType) or self.is_result_value(value, scopes):
                     if node.kind == 'assign' and not isinstance(expected, OutcomeType):
