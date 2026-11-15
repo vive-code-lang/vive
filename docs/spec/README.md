@@ -4,6 +4,10 @@ Vive has one paired language reference: [Surface S0](../../surface/spec/SPEC.md)
 
 The pair is a living draft. Surface S0 specifies a concrete source candidate and its bounded scalar-0 development implementation; Core C0 describes implemented profiles and explicitly separate models/APIs. Scalar source now lowers automatically through ordinary Core admission and native C. Matching editions or passing document checks must never be reported as general compiler compatibility.
 
+## Choose the change path
+
+For an editorial change, edit the authored Markdown, preserve rule IDs and semantics, then regenerate and check both HTML editions. For a language or interface change, follow [A change to either language](#a-change-to-either-language), review both references and the compatibility manifest, and run the affected conformance cases. Refresh the source lock only after deliberately reviewing changed interface source. For reader CSS, JavaScript or navigation changes, also run the browser checks.
+
 ## Files and authority
 
 | File | Responsibility |

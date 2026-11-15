@@ -6,54 +6,11 @@ The source language for expressing intent, values and responsibility.
 > **Paired edition 0.1-draft.180 / contract 191.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `16c39a49def8fce1bc647b50ca520ad750fb9918`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
-The [captured-root ordering composition](../tests/host-ordering/captured/README.md) additionally replays those
-same36 stable histories using explicit leading captures:180 Reference/360 safe
-native observations. Public API is unchanged; eager root selection differs from
-uncaptured callbacks, and the Source adds nine tokens. This adds no rule, Core/ABI
-change, whole-agent efficiency result or edition increment.
-
-The additive [direct-field ordering composition](../tests/host-ordering/fields/README.md) replays all36
-original stable histories with the existing public Reply API. It changes no
-language rule or contract revision. Repeated callbacks, trap/ordinary-error and
-full-word limits remain distinct; this is not full ordering/native parity or a
-minimum whole-agent cost result.
-
-
-This document defines **Surface S0**, a complete candidate for discussion and conformance work. The **scalar-0** development compiler implements the bounded subset below through checked Core; the broader grammar remains a candidate, not a production syntax freeze. The root numeric frontend remains a separate executable research control. Core's implemented profiles are specified in the [companion Core specification](../../core/spec/SPEC.md).
-
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
 
 ![Surface, admission and Core execution, with separate native trust boundaries](../../assets/spec/layers.svg)
 
-Fresh matching `d5955dc88` tools/source repeat the unchanged 36 Source histories
-through 72 Reference/144 native observations and qualify the independently
-authored Core accessor policy on 36 original and 14 controlled histories through
-50 Reference/100 native observations. [Core receipt](../../docs/research/results/host-core-comparison/summary.json) ·
-[Source receipt](../../docs/research/results/host-post-scalar-source/summary.json)
-Private getter tuples/callers omit scalar copy-back values; public ABI and
-emitted Source Core remain unchanged. This repeats earlier Source cases rather
-than adds new distinct histories. Fresh Source-controlled replay at `80275e67a` also passes its fourteen
-histories through 28 Reference/56 native observations; exact source-file
-accounting reports a negative Surface component diagnosis. Complete agent and
-performance costs and the independent typed-host baseline remain open.
-
-The integrated compound-input replay at `1f4112d80` uses a recorded local
-incremental Core build and the reviewed 162-module import closure. Its twelve
-reused histories pass 24 Reference, 48 pointer and 48 generated-value observations;
-all 84 expected statuses and runner/supervisor exits match. The earlier
-161-module, unknown-build-provenance pass remains a separate history. This
-extends no grammar, ABI or authority beyond the already stated pure copyable
-boundary. [Qualification](../tests/records/native-outcome-inputs/QUALIFIED.json).
-A dangling-symlink export publication regression was separately retained and
-fixed; no native-refinement or general performance claim follows.
-
-Core now routes private resource headers through its existing declaration parser.
-Its defining module may construct/open the type; importers retain opaque transfer
-without private field access. Public resource behavior and word ABI remain.
-This is a Core target correction, not Source owner-field syntax or a working
-owned-wrapper connector. The internal product generator remains experimental;
-[the SF-007 plan](../design/owned-wrappers.md) separates representation, custody
-and the child's declared terminal policy.
+Start with [reading this specification](#reading-this-specification), the [implemented scalar profile](#implemented-scalar-development-profile) and the [complete source example](#a-complete-source-example). The remaining sections define the broader S0 candidate. Shared `VC-` rules connect it to Core; `S-` rules describe Surface details. The [qualification notes](#qualification-notes) record bounded studies and do not expand the implemented profile.
 
 ## Reading this specification
 
@@ -5403,3 +5360,50 @@ S0 source examples have grammar and document checks. The scalar-0 compiler has i
 Open experiments include alternative spellings/structured authoring, numeric extensions and representation, the implementation language, inference/generalization budgets, specialization/sharing and wider host/target support. They may evolve this draft. Any change must retain recovered guarantees or record an explicit, reviewed disposition.
 
 For the existing executable control, read [numeric-domain frontend 0.2](../../docs/vive/18-domain-frontend.md). For current fundamental operations and their actual admission paths, read the [Core specification](../../core/spec/SPEC.md). The [research and editorial notes](../../docs/spec/RESEARCH.md) explain the reference-manual practices used here.
+
+## Qualification notes
+
+The [captured-root ordering composition](../tests/host-ordering/captured/README.md) additionally replays those
+same36 stable histories using explicit leading captures:180 Reference/360 safe
+native observations. Public API is unchanged; eager root selection differs from
+uncaptured callbacks, and the Source adds nine tokens. This adds no rule, Core/ABI
+change, whole-agent efficiency result or edition increment.
+
+The additive [direct-field ordering composition](../tests/host-ordering/fields/README.md) replays all36
+original stable histories with the existing public Reply API. It changes no
+language rule or contract revision. Repeated callbacks, trap/ordinary-error and
+full-word limits remain distinct; this is not full ordering/native parity or a
+minimum whole-agent cost result.
+
+
+This document defines **Surface S0**, a complete candidate for discussion and conformance work. The **scalar-0** development compiler implements the bounded subset below through checked Core; the broader grammar remains a candidate, not a production syntax freeze. The root numeric frontend remains a separate executable research control. Core's implemented profiles are specified in the [companion Core specification](../../core/spec/SPEC.md).
+
+Fresh matching `d5955dc88` tools/source repeat the unchanged 36 Source histories
+through 72 Reference/144 native observations and qualify the independently
+authored Core accessor policy on 36 original and 14 controlled histories through
+50 Reference/100 native observations. [Core receipt](../../docs/research/results/host-core-comparison/summary.json) ·
+[Source receipt](../../docs/research/results/host-post-scalar-source/summary.json)
+Private getter tuples/callers omit scalar copy-back values; public ABI and
+emitted Source Core remain unchanged. This repeats earlier Source cases rather
+than adds new distinct histories. Fresh Source-controlled replay at `80275e67a` also passes its fourteen
+histories through 28 Reference/56 native observations; exact source-file
+accounting reports a negative Surface component diagnosis. Complete agent and
+performance costs and the independent typed-host baseline remain open.
+
+The integrated compound-input replay at `1f4112d80` uses a recorded local
+incremental Core build and the reviewed 162-module import closure. Its twelve
+reused histories pass 24 Reference, 48 pointer and 48 generated-value observations;
+all 84 expected statuses and runner/supervisor exits match. The earlier
+161-module, unknown-build-provenance pass remains a separate history. This
+extends no grammar, ABI or authority beyond the already stated pure copyable
+boundary. [Qualification](../tests/records/native-outcome-inputs/QUALIFIED.json).
+A dangling-symlink export publication regression was separately retained and
+fixed; no native-refinement or general performance claim follows.
+
+Core now routes private resource headers through its existing declaration parser.
+Its defining module may construct/open the type; importers retain opaque transfer
+without private field access. Public resource behavior and word ABI remain.
+This is a Core target correction, not Source owner-field syntax or a working
+owned-wrapper connector. The internal product generator remains experimental;
+[the SF-007 plan](../design/owned-wrappers.md) separates representation, custody
+and the child's declared terminal policy.
