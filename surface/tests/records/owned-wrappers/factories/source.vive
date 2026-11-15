@@ -1,0 +1,65 @@
+module owned_factory_candidate;
+domain Wide = 0..63;
+domain Meta = 0..17;
+domain Small = 0..2;
+domain Flow = 0..2;
+domain Length = 0..17;
+domain Item = 0..17;
+domain Done = 0..0;
+domain Code = 0..0;
+resource Numbers using discard;
+acquire(cap:Length)->Result[Numbers,Code] = vector_init[word];
+push(edit owner:Numbers,item:Item)->Result[Done,Code] = vector_push[word];
+pop(edit owner:Numbers)->Result[Item,Code] = vector_pop[word];
+release(take owner:Numbers)->Result[Done,Code] = vector_drop[word];
+discard(take owner:Numbers)->Result[Done,Code] = vector_drop[word];
+record Bundle { data:Numbers; stamp:Meta; ready:Bool; }
+
+guarded_stamp(n:Wide,flow:Flow)->Wide {
+    if flow == 1 { return Wide(Small(n)); }
+    return n;
+}
+
+wrap(take child:Numbers,stamp:Wide,ready:Bool,flow:Flow)->Bundle {
+    bundle := Bundle(child,Meta(stamp),ready);
+    if flow == 2 { checked := Small(stamp); }
+    return bundle;
+}
+
+forward(take bundle:Bundle)->Bundle { return bundle; }
+
+consume(take bundle:Bundle)->Result[Wide,Code] {
+    (child,stamp,ready) := bundle;
+    match pop(child) {
+        Err(code) => { closed := release(child); return Err(code); }
+        Ok(value) => {
+            closed := release(child);
+            match closed {
+                Err(code) => { return Err(code); }
+                Ok(_) => {
+                    if ready { return Ok(Wide(value)+Wide(stamp)); }
+                    return Ok(Wide(value));
+                }
+            }
+        }
+    }
+}
+
+pub run(n:Wide,flag:Bool,empty:Bool,flow:Flow)->Result[Wide,Code] {
+    match acquire(0) {
+        Err(code) => { return Err(code); }
+        Ok(owner) => {
+            if !empty {
+                match push(owner,7) {
+                    Err(code) => { closed := release(owner); return Err(code); }
+                    Ok(_) => {}
+                }
+            }
+            bundle := wrap(owner,guarded_stamp(n,flow),flag,flow);
+            n = 0;
+            flag = !flag;
+            next := forward(bundle);
+            return consume(next);
+        }
+    }
+}

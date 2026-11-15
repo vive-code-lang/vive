@@ -1,0 +1,29 @@
+{
+  "schema":"owned-wrapper-raw-factory-manual-1",
+  "status":"prospective unsupported raw-owner to private-product return; authored before factory connector implementation, informed by qualified direct returns 5617725a0; unrun",
+  "source":"source.vive",
+  "provider":"core/std/owned_vector.vive",
+  "derived_from":"d34f3157c:surface/tests/records/owned-wrappers/returns/source.vive",
+  "entry":"run",
+  "parameters":[["n","Wide"],["flag","Bool"],["empty","Bool"],["flow","Flow"]],
+  "result":{"Result":["Wide","Code"]},
+  "input_domains":{"Wide":[0,63],"Meta":[0,17],"Small":[0,2],"Flow":[0,2]},
+  "cases":[
+    {"id":"factory-transfer-and-copied-metadata","inputs":[3,1,0,0],"expected":{"native_ok":true,"words":[0,10],"reference_elements_held":0},"manual":"Caller pushes7 then transfers raw Numbers to wrap. Meta3/readytrue are copied into Bundle; returned duty goes through forward. Caller n=0/flag inversion cannot alter fields. Consume pops7, releases child and returns Ok(7+3)."},
+    {"id":"factory-false-metadata","inputs":[3,0,0,0],"expected":{"native_ok":true,"words":[0,7],"reference_elements_held":0},"manual":"Copied readyfalse survives factory return and forward despite caller inversion. Consume releases original child and returns Ok7."},
+    {"id":"factory-empty-owner-ordinary-err0","inputs":[3,1,1,0],"expected":{"native_ok":true,"words":[1,0],"reference_elements_held":0},"manual":"No push. Factory transfers empty raw child into returned wrapper. Pop yields ordinary Err0; consume explicitly releases empty child then returns Err0. Native outer success is true."},
+    {"id":"factory-metadata-trap-before-pack","inputs":[18,1,0,0],"expected":{"native_ok":false,"words":[],"reference_elements_held":0},"manual":"Wide18 passes caller and factory input guards. Factory owns raw child with held7; Meta(stamp18) fails before constructor owner commit, so raw child must finalize via its declared discard. No wrapper result is published."},
+    {"id":"factory-trap-after-pack-before-return","inputs":[3,1,0,2],"expected":{"native_ok":false,"words":[],"reference_elements_held":0},"manual":"Factory owns child7, packs valid Meta3/true, then Small(stamp3) fails while Bundle is live. Cleanup must settle wrapper delegation rather than consumed raw child; no result reaches caller."},
+    {"id":"caller-argument-trap-before-factory-entry","inputs":[3,1,0,1],"expected":{"native_ok":false,"words":[],"reference_elements_held":0},"manual":"guarded_stamp evaluates Small(n3) as a call argument and traps before wrap entry/take transfer. Caller still owns original raw child with held7 and must discard it."}
+  ],
+  "failure_publication":{"pointer_words":[987654321,987654322],"value_root_words":[0,0]},
+  "static_controls":[
+    {"id":"wrong-child-nominal","old":"record Bundle { data:Numbers; stamp:Meta; ready:Bool; }","new":"record Bundle { data:Other; stamp:Meta; ready:Bool; }","append":"\nresource Other using discard_other;\ndiscard_other(take owner:Other)->Result[Done,Code] = vector_drop[word];\n","expected_code_forecast":"S_TYPE","reason":"wrap takes Numbers but Bundle requires Other; equal buffer representation/checked drop procedure does not erase nominal terminal identity. No diagnostic-priority claim between signature and constructor checks."},
+    {"id":"factory-missing-take","old":"wrap(take child:Numbers,","new":"wrap(child:Numbers,","expected_code_forecast":"S_RESOURCE","reason":"Raw owner factory input requires explicit take; private result does not authorize an implicit move."},
+    {"id":"reuse-original-raw-owner","old":"next := forward(bundle);","new":"closed := release(owner);\n            next := forward(bundle);","expected_code_forecast":"S_RESOURCE","reason":"Successful wrap consumed owner; returned Bundle is live and original owner cannot be released again."},
+    {"id":"public-wrapper-result","old":"wrap(take child:Numbers,","new":"pub wrap(take child:Numbers,","expected_code_forecast":"S_VISIBILITY","reason":"Raw-owner to wrapper return is private-only, without public owner-bearing ABI."}
+  ],
+  "recipe_policy":"Replace each unique old selector first, then append. Diagnostic codes are forecasts, not observed target receipts.",
+  "reuse":"Six factory-composition contexts reuse vector7, stamp3 and prior take/return literal results; not independent provider/numeric semantics. Forward/consume are controls.",
+  "limits":["No target/parser/compiler/model execution or production syntax freeze","One explicit ordinary raw-owner input whose exact nominal/declared terminal matches product child; no pure-acquisition factory, rewrap, Result[Wrapper,E], sums, generics or public result","Default successful allocation assumed for returned histories; vector terminal success only, no terminal-error precedence assertion","Reference held0 is forecast; no allocation-attempt, native-free, terminal-event, exact logical ID or performance claim"]
+}
