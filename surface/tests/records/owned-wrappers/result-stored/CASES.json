@@ -1,0 +1,355 @@
+{
+  "schema": "owned-wrapper-stored-result-candidate-1",
+  "status": "proposed unimplemented storage extension; literal expectations authored without compiler/model/target execution",
+  "source": "source.vive",
+  "provider": "core/std/owned_vector.vive",
+  "entry": "run",
+  "parameters": [
+    [
+      "n",
+      "Wide"
+    ],
+    [
+      "flag",
+      "Bool"
+    ],
+    [
+      "policy",
+      "Policy"
+    ],
+    [
+      "flow",
+      "Flow"
+    ]
+  ],
+  "result": {
+    "Result": [
+      "Wide",
+      "Code"
+    ]
+  },
+  "physical": {
+    "input_words": 4,
+    "result_words": 2,
+    "tags": {
+      "Ok": 0,
+      "Err": 1
+    }
+  },
+  "factory": {
+    "name": "make",
+    "parameters": "scalar-only",
+    "result": {
+      "Result": [
+        "Bundle",
+        "Code"
+      ]
+    },
+    "Ok_duties": 1,
+    "Err_duties": 0,
+    "consumption": "fresh local owning Result binding, followed by one exhaustive destructive match; no copying/overwrite/propagation"
+  },
+  "origins": {
+    "reused_packet": "surface/tests/records/owned-wrappers/result-candidate/CASES.json",
+    "reused_source": "surface/tests/records/owned-wrappers/result-candidate/source.vive",
+    "revision": "5cd0b0c6c4b0cdeb94314612f473b6350f47692a",
+    "reused_case_ids": [
+      "factory-ok-transfers-metadata-and-child",
+      "factory-ok-preserves-false-snapshot",
+      "source-refusal-before-acquisition-error-zero",
+      "empty-ok-wrapper-consumer-error-zero",
+      "factory-prepack-metadata-trap-raw-cleanup",
+      "factory-postpack-trap-wrapper-cleanup",
+      "caller-ok-arm-trap-returned-wrapper-cleanup"
+    ],
+    "transport": "First seven complete case rows copied unchanged. Only module name, Flow upper bound and caller storage/pre-match guard differ in this new source."
+  },
+  "cases": [
+    {
+      "id": "factory-ok-transfers-metadata-and-child",
+      "inputs": [
+        3,
+        1,
+        0,
+        0
+      ],
+      "expected": {
+        "native_ok": true,
+        "words": [
+          0,
+          10
+        ],
+        "pointer_words": [
+          0,
+          10
+        ],
+        "value_root_words": [
+          0,
+          10
+        ],
+        "reference_elements_held": 0
+      },
+      "manual": "Acquire/push7; Bundle snapshots Meta3/readytrue before private factory inputs become0/false. Ok transfers its one duty; caller consumes original child7 and releases it: Ok(7+3)=Ok10."
+    },
+    {
+      "id": "factory-ok-preserves-false-snapshot",
+      "inputs": [
+        3,
+        0,
+        0,
+        0
+      ],
+      "expected": {
+        "native_ok": true,
+        "words": [
+          0,
+          7
+        ],
+        "pointer_words": [
+          0,
+          7
+        ],
+        "value_root_words": [
+          0,
+          7
+        ],
+        "reference_elements_held": 0
+      },
+      "manual": "Readyfalse remains false despite private flag becomingtrue. Caller consumes/releases returned wrapper and publishes Ok7 without stamp contribution."
+    },
+    {
+      "id": "source-refusal-before-acquisition-error-zero",
+      "inputs": [
+        18,
+        1,
+        1,
+        0
+      ],
+      "expected": {
+        "native_ok": true,
+        "words": [
+          1,
+          0
+        ],
+        "pointer_words": [
+          1,
+          0
+        ],
+        "value_root_words": [
+          1,
+          0
+        ],
+        "reference_elements_held": 0
+      },
+      "manual": "Policy1 returns Source Err0 before acquire and before Meta18 validation. No owner is created; caller Err arm returns represented Err0, outer native true. This is NOT injected allocator/acquisition refusal."
+    },
+    {
+      "id": "empty-ok-wrapper-consumer-error-zero",
+      "inputs": [
+        3,
+        1,
+        2,
+        0
+      ],
+      "expected": {
+        "native_ok": true,
+        "words": [
+          1,
+          0
+        ],
+        "pointer_words": [
+          1,
+          0
+        ],
+        "value_root_words": [
+          1,
+          0
+        ],
+        "reference_elements_held": 0
+      },
+      "manual": "Policy2 acquires but skips push. Factory returns Ok(empty Bundle), caller enters Ok arm, pop refuses0 and release consumes child; consumer returns represented Err0. Public words alone do not distinguish this route from the separate Source refusal."
+    },
+    {
+      "id": "factory-prepack-metadata-trap-raw-cleanup",
+      "inputs": [
+        18,
+        1,
+        0,
+        0
+      ],
+      "expected": {
+        "native_ok": false,
+        "words": [],
+        "pointer_words": [
+          987654321,
+          987654322
+        ],
+        "value_root_words": [
+          0,
+          0
+        ],
+        "reference_elements_held": 0
+      },
+      "manual": "Push7 succeeds. Meta18 fails0..17 before ownership commits to Bundle; raw child terminal cleans its held7. No owning result or public result publishes."
+    },
+    {
+      "id": "factory-postpack-trap-wrapper-cleanup",
+      "inputs": [
+        3,
+        1,
+        0,
+        2
+      ],
+      "expected": {
+        "native_ok": false,
+        "words": [],
+        "pointer_words": [
+          987654321,
+          987654322
+        ],
+        "value_root_words": [
+          0,
+          0
+        ],
+        "reference_elements_held": 0
+      },
+      "manual": "Bundle owns child7/stamp3/readytrue; Small(gate3) fails0..2 before return Ok. Factory wrapper cleanup runs; caller receives no payload/duty and cannot run either Source outcome arm."
+    },
+    {
+      "id": "caller-ok-arm-trap-returned-wrapper-cleanup",
+      "inputs": [
+        3,
+        1,
+        0,
+        1
+      ],
+      "expected": {
+        "native_ok": false,
+        "words": [],
+        "pointer_words": [
+          987654321,
+          987654322
+        ],
+        "value_root_words": [
+          0,
+          0
+        ],
+        "reference_elements_held": 0
+      },
+      "manual": "Factory returns Ok(Bundle) and transfers its duty to caller Ok binding. Factory n=0 is a private copy, so caller Small(n3) fails before consume. Cleanup now belongs to the returned wrapper in caller scope."
+    },
+    {
+      "id": "stored-ok-prematch-trap-conditional-wrapper-cleanup",
+      "inputs": [
+        3,
+        1,
+        0,
+        3
+      ],
+      "expected": {
+        "native_ok": false,
+        "words": [],
+        "pointer_words": [
+          987654321,
+          987654322
+        ],
+        "value_root_words": [
+          0,
+          0
+        ],
+        "reference_elements_held": 0
+      },
+      "manual": "Factory snapshots child7/stamp3/readytrue into Ok(Bundle), stored in pending. Caller Small(n3) fails before destructive match. Trap cleanup must select the live Ok payload and delegate its wrapper terminal; held element7 must not remain. No normal Ok-arm body executes."
+    },
+    {
+      "id": "stored-error-zero-prematch-trap-no-resource-terminal",
+      "inputs": [
+        18,
+        1,
+        1,
+        3
+      ],
+      "expected": {
+        "native_ok": false,
+        "words": [],
+        "pointer_words": [
+          987654321,
+          987654322
+        ],
+        "value_root_words": [
+          0,
+          0
+        ],
+        "reference_elements_held": 0
+      },
+      "manual": "Factory policy1 returns represented Err0 before acquire/Meta18. Caller stores that owner-free arm; Small(n18) then traps before match. Trap cleanup must settle/vacate only the Err carrier, without invoking any wrapper/child terminal. Heap-empty0 alone does not prove absence of an erroneous terminal call; that route needs separate Core/observer evidence."
+    }
+  ],
+  "static_controls": [
+    {
+      "id": "alias-copy-of-live-owning-carrier",
+      "old": "    pending := make(n,flag,policy,flow);",
+      "new": "    pending := make(n,flag,policy,flow);\n    alias := pending;",
+      "expected_code_forecast": "S_RESOURCE",
+      "reason": "A fresh factory-result binding is not permission to copy its conditional duty to another name."
+    },
+    {
+      "id": "second-match-after-carrier-destructure",
+      "old": "    match pending {\n        Err(code) => { return Err(code); }",
+      "new": "    match pending {\n        Err(code) => { match pending { Err(again) => { return Err(again); } Ok(other) => { return consume(other); } } }",
+      "expected_code_forecast": "S_RESOURCE",
+      "reason": "The first destructive match consumes pending even on its owner-free Err arm; matching it again must not recreate either arm."
+    },
+    {
+      "id": "assignment-over-live-carrier",
+      "old": "    pending := make(n,flag,policy,flow);",
+      "new": "    pending := make(n,flag,policy,flow);\n    pending = make(n,flag,policy,flow);",
+      "expected_code_forecast": "S_RESOURCE",
+      "reason": "Overwriting a live carrier could abandon an Ok payload; ordinary assignment is excluded, not an implicit terminal policy."
+    },
+    {
+      "id": "return-with-unsettled-carrier",
+      "old": "    if flow == 3 { checked := Small(n); }\n    match pending {\n        Err(code) => { return Err(code); }\n        Ok(bundle) => {\n            if flow == 1 { checked := Small(n); }\n            return consume(bundle);\n        }\n    }\n}\n",
+      "new": "    return Err(0);\n}\n",
+      "expected_code_forecast": "S_RESOURCE",
+      "reason": "Returning normally with pending live cannot silently clean a possible Ok duty, even though another runtime arm may be Err."
+    },
+    {
+      "id": "discarded-ok-payload",
+      "old": "        Ok(bundle) => {",
+      "new": "        Ok(_) => {",
+      "expected_code_forecast": "S_RESOURCE",
+      "reason": "Destructive selection must bind and explicitly consume or transfer its Ok wrapper. Wildcard rejection should precede downstream unavailable bundle use."
+    }
+  ],
+  "failure_publication": {
+    "pointer_words": [
+      987654321,
+      987654322
+    ],
+    "value_root_words": [
+      0,
+      0
+    ]
+  },
+  "classification": {
+    "reused_histories": 7,
+    "additive_histories": 2,
+    "static_forecasts": 5,
+    "new_provider_semantics": 0,
+    "numeric_reasoning": "Vector7/stamp3 and prior traps are reused. Additive contexts exercise stored conditional-duty cleanup before selection, not new numeric results or allocation behavior.",
+    "unexecuted_acquisition_refusal": "The explicit acquire Err branch is handled in Source but has not been injected or independently observed; policy1 is Source refusal before the call."
+  },
+  "future_fault_control": {
+    "status": "informed prospective control only; no mutation or admission is claimed",
+    "proposal": "After correct lowering is frozen, inspect an emitted typed-carrier trap continuation and attempt a separately Core-admitted cleanup omission/wrong-route mutation under unchanged literal oracles.",
+    "limits": "Core may reject malformed occupancy/typed routes. Do not label such a rejected mutation an admitted semantic counterexample. Ok held7 can expose an admitted omitted cleanup via Reference heap; Err no-terminal requires additional reviewed route/observer evidence."
+  },
+  "limits": [
+    "Fresh local factory call binding and one destructive exhaustive match only; no alias, assignment, owning Result parameters, public owning ABI, postfix propagation, scopes, loops or generic owning sums are proposed.",
+    "Err0 is outer true on normal return; the additive stored Err0 pre-match guard is outer false with no public result. False pointer words remain distinct sentinels and false value-root words are zeros.",
+    "All diagnostic codes are prospective priority forecasts, not observed admission facts; an earlier syntax/profile refusal does not establish the proposed custody check. Preserve first actual discrepancies separately.",
+    "No terminal counts, allocator/free counts, injected acquisition failure, native cleanup events, performance or proof claim. Reference heap-empty is a separate proposed check, not proof of exact terminal routing.",
+    "Existing immediate-result source/CASES and all earlier packets remain immutable."
+  ]
+}
