@@ -1,0 +1,29 @@
+{
+  "schema":"owned-wrapper-direct-return-manual-1",
+  "status":"prospective unsupported direct wrapper return; unrun before connector implementation, informed by qualified local/take-input implementation ea877",
+  "source":"source.vive",
+  "provider":"core/std/owned_vector.vive",
+  "derived_from":"78fa5c3b8:surface/tests/records/owned-wrappers/take-helpers/source.vive",
+  "entry":"run",
+  "parameters":[["n","Wide"],["flag","Bool"],["empty","Bool"],["flow","Flow"]],
+  "result":{"Result":["Wide","Code"]},
+  "input_domains":{"Wide":[0,63],"Meta":[0,17],"Small":[0,2],"Flow":[0,2]},
+  "cases":[
+    {"id":"rebuilt-forward-chain-keeps-snapshots","inputs":[3,1,0,0],"expected":{"native_ok":true,"words":[0,10],"reference_elements_held":0},"manual":"Push7; constructor copies stamp3/readytrue before caller n=0/flag inversion. Rebuild unpacks and packs the same child+3+true. Its returned duty passes through forward into fresh next; consume pops7, releases, returns Ok(7+3)."},
+    {"id":"returned-false-metadata","inputs":[3,0,0,0],"expected":{"native_ok":true,"words":[0,7],"reference_elements_held":0},"manual":"Rebuild/forward transfer child7, stamp3 and copied readyfalse; later caller inversion cannot change metadata. Consume releases child and returns Ok7."},
+    {"id":"returned-empty-owner-ordinary-err0","inputs":[3,1,1,0],"expected":{"native_ok":true,"words":[1,0],"reference_elements_held":0},"manual":"Empty child survives both direct wrapper returns. Pop returns ordinary Err0; consume explicitly releases and returns Err0, distinct from native trapfalse."},
+    {"id":"trap-before-first-return","inputs":[3,1,0,1],"expected":{"native_ok":false,"words":[],"reference_elements_held":0},"manual":"Forward owns live wrapper on entry. Small(gate3) fails before rebuild/return; its delegated terminal must settle original held7. No result duty reaches caller."},
+    {"id":"trap-after-unpack-before-repack","inputs":[3,1,0,2],"expected":{"native_ok":false,"words":[],"reference_elements_held":0},"manual":"Forward transfers to rebuild; destructive unpack moves duty to child. Small(stamp3) fails while evaluating new constructor metadata, before child pack commit. Cleanup settles extracted child, not consumed wrappers; no result is published."},
+    {"id":"caller-constructor-trap-before-entry","inputs":[18,1,0,0],"expected":{"native_ok":false,"words":[],"reference_elements_held":0},"manual":"Wide18 is admitted but Meta18 fails before original pack and before forward entry. Original caller owner still holds7 and must finalize through discard."}
+  ],
+  "failure_publication":{"pointer_words":[987654321,987654322],"value_root_words":[0,0]},
+  "static_controls":[
+    {"id":"use-original-after-returning-call","old":"return consume(next);","new":"return consume(bundle);","expected_code_forecast":"S_RESOURCE","reason":"forward consumed bundle; its returned next is a separate live binding, not permission to reuse the old name."},
+    {"id":"ordinary-copy-remains-refused","old":"return consume(next);","new":"alias := next; return consume(alias);","expected_code_forecast":"S_RESOURCE","reason":"Fresh call-result binding is selected; ordinary name binding/assignment remains no wrapper move/copy syntax."},
+    {"id":"public-wrapper-result","append":"\npub expose(take bundle:Bundle)->Bundle { return bundle; }\n","expected_code_forecast":"S_VISIBILITY","reason":"Only private direct result is prospective; no public owner-bearing signature or host ABI."},
+    {"id":"wrong-return-nominal","old":"rebuilt := Bundle(child,stamp,ready);","new":"rebuilt := OtherBundle(child,stamp,ready);","append":"\nrecord OtherBundle { data:Numbers; stamp:Meta; ready:Bool; }\n","expected_code_forecast":"S_TYPE","reason":"Identical field shape does not make a different wrapper nominal a Bundle return."}
+  ],
+  "recipe_policy":"Replace each unique old selector first, then append. Codes are forecasts, not observed target diagnostics.",
+  "reuse":"Six new return-composition contexts reuse take-helper literal inputs/results, vector7 and metadata3 reasoning; not six new provider semantics or independent numeric histories.",
+  "limits":["No target/parser/compiler/model execution; no production grammar freeze","Direct private wrapper results only; no Result[Wrapper,E], sums, public results, edit/view, implicit assignment moves or imported wrappers","Reference held0 is forecast; no exact logical ID, terminal-event, allocation-attempt or native-free count claim","Default successful allocation assumed for returned histories; vector terminal-success only, no terminal-error precedence claim"]
+}
