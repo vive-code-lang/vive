@@ -67,12 +67,23 @@ a private typed Core variant on Core success. Core failure publishes no result.
 Only immediate exhaustive matching is selected. Actual allocation refusal is not
 injected; an explicit Source policy refusal is a separate case.
 
-Next: retain this Source evidence and publish, then freeze stored owning-result
-histories with active-arm cleanup and destructive matching before implementation.
-Stored outcomes, propagation, owner-input factories and public owner ABI remain
-outside the current profile. [Plan](design/owned-result-factories.md).
+Stored owning results now qualify at `883cf08c7` (implementation `9337df2b1`).
+Nine contexts comprise seven reused histories and two additive pre-match traps.
+Both normal CLI emitters pass 18 Reference and 36 observations per native
+carrier; all 143 affected Source methods pass normal/-O. Five Source refusals,
+two wrong-arm Core refusals and two informed Source route faults remain separate.
+All 57 expected command statuses and runner/supervisor match.
+[Qualification](tests/records/owned-wrappers/result-stored/QUALIFIED.json).
 
-The last published checkpoint is `a272a5687`. Paired D187/C198 keeps Core review
+Fresh carriers receive conditional trap cleanup; destructive named matching
+consumes the carrier and restores its outer trap before arm guards. Checked-Core
+Err cleanup calls no terminal. This is not native terminal-call counting. The
+first receiver diagnostic mismatch and internal lazy-option refusal are saved.
+Next: retain these receipts and publish, then design private consuming carrier
+helpers. Carrier parameters, propagation, owner-input factories and public owner
+ABI remain separate. [Plan](design/owned-result-factories.md).
+
+The last published checkpoint is `453304a19`. Paired D188/C199 keeps Core review
 `16c39a49d` (814 paths) and its existing operations/ABI. The separate handwritten
 Core carrier prerequisite qualifies at `fd3906f33`; its retention and all earlier
 wrapper slices are verified. These finite results establish no native theorem,

@@ -9,8 +9,12 @@ All143 affected Source controls pass normal/-O; four development Core products
 admit across inline/shared and eager/lazy modes. The first lazy attempt omitted
 its required temporary-output setting and refused before emission; its receipt
 is preserved separately. Original9contextsfc0255571 are7reused+2additive; informed
-route/structural controls3b0ce3bc9 remain separate. Fixed runtime gate pending;
-Core operations/ABI/source-lock unchanged. Original S018 stored-refusal receipt
+route/structural controls3b0ce3bc9 remain separate. Fixed gate883cf08c7 passes18Reference/36pointer/36value, five Source refusals,
+two wrong-arm Core refusals and two separately admitted Source route faults.
+All57 expected statuses and runner/supervisor match;143Source normal/-O0.
+The initial receiver rejected the actual earlier liveness message; its correction
+retains the exact product/finish check and original failed receipts. Core
+operations/ABI/source-lock unchanged. Original S018 stored-refusal receipt
 remains historical; its component actor is now an explicit S019 positive.
 
 

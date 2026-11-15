@@ -1,30 +1,28 @@
 # Vive recovery checkpoint
 
-Continue autonomously on main; no owner pause. The last published checkpoint is
-`a272a5687`. Since then, direct private call returns and immediately matched
-private owning Result factories have qualified and await publication.
+Continue autonomously on main; no owner pause. Latest publication is453304a19.
+Stored owning results qualify at883cf08c7 (implementation9337df2b1), D188/C199:
+18 Reference/36 pointer/36 value;143 affected Source methods normal/-O0.
+Nine contexts are seven reused backgrounds plus two additive pre-match traps.
+Five Source refusals, two wrong-arm Core refusals and two informed Source route
+faults remain separate. All57 expected statuses and runner/supervisor match.
 
-The current Source gate is `b826f28cc`, implementation `6447bd9a0`, paired
-D187/C198. Both emitters pass 14 Reference and 28 observations per native
-carrier; 136 affected Source methods and a separate 60-method outcome/inference
-cohort pass normally and under optimized Python. Five static actors and two
-informed refusal-route fault products remain separate. All expected statuses,
-runner and supervisor match. See `surface/STATE.md` and its qualification links.
+Next: retain stored-result raw receipts, publish and confirm Discord notice.
+Then design private consuming carrier helpers before implementation; carrier
+parameters, whole-carrier forwarding, propagation and public owner ABI remain
+closed. See surface/STATE.md, PROGRESS.json and both owning-result guides.
 
-Next: finish verified Source raw retention, publish and confirm Discord notice.
-Then freeze stored owning-result cases before implementing conditional cleanup
-and destructive matching. Current factories allow explicit scalar inputs, named
-Ok product returns, scalar Err returns and immediate exhaustive matching only.
-Stored outcomes, propagation, owner-input factories and public owner ABI remain
-excluded. Source policy refusal is not injected allocation failure.
+Preserve initial receiver15bbe992e exit1: Core rejected wrong-arm finish with
+precise earlier liveness message, not the anticipated occupied-slot wording.
+Correction883cf08c7 retains exact product/finish selection. Internal first lazy
+attempt omitted required temporary outputs and refused before emission; four
+correct eager/lazy Core products pass separately from normal CLI qualification.
+No original case, fault expectation or failure receipt was overwritten.
 
-Core representation witness `fd3906f33` is a separate prerequisite, not Source
-admission. Its raw retention and all earlier wrapper groups are verified.
-The older full Source checkpoint `c137e97c1` reports 2,119 tests and process 0,
-but enclosing tool exit 143 remains unresolved; preserve both statuses. Do not
-claim a clean full-suite supervisor or rerun blindly. Its receipts are retained.
-
-Core source/ABI/review `16c39a49d` (814 paths) remain unchanged. No owned Rust
-outputs; active Core `.lake` is retained. All owned native outputs were retired.
-Never publish `.local/` or credentials. Preserve peer history and frozen cases;
-no native theorem, whole-agent token, binary-size or deployment win follows.
+All earlier source/Core retention is verified; newest stored receipts pending.
+The older full Sourcec137 reports2119/test-process0 but outertool143 unresolved;
+never claim a clean full-supervisor pass or silently retarget it to current code.
+Core source/ABI/review16c39a49d (814paths) unchanged. No owned Rust outputs;
+active Core cache retained. All owned native ELFs retired. Preserve peer history,
+frozen cases and private credentials. No whole-agent token, size, deployment or
+native theorem claim follows from these finite gates.

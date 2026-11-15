@@ -1914,8 +1914,12 @@ both terminal exits of Ok. These are compiler obligations, not new Core rules.
 
 The [frozen packet](../tests/records/owned-wrappers/result-stored/README.md)
 retains seven reused backgrounds and two additive pre-match trap contexts.
-Working-tree Source controls and all four eager/lazy inline/shared Core products
-pass. Fixed normal-CLI/Reference/native qualification remains pending. Heap-empty
+The [qualification](../tests/records/owned-wrappers/result-stored/QUALIFIED.json)
+at `883cf08c7` passes both normal CLI emitters, eighteen Reference and thirty-six
+observations per native carrier at O0/O2. All143 affected Source methods pass
+normal/-O. Four additional eager/lazy working-tree Core products remain separate
+from these normal CLI cohorts. Five Source refusals, two wrong-arm Core refusals
+and two admitted informed route faults are separately recorded. Heap-empty
 alone does not establish native terminal-call counts; checked-Core Err-branch
 structure and wrong-active-arm refusal are separate controls.
 

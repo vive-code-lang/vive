@@ -3,7 +3,7 @@
 This is the next bounded SF-007/S5 candidate after private one-owner products,
 raw-child factories, exact-child conversion and direct private call returns.
 The first immediate-match profile is implemented and qualified at `b826f28cc`;
-stored owning results remain unimplemented. Current language admission and evidence remain in
+stored owning results qualify separately at `883cf08c7`. Current language admission and evidence remain in
 [the owning-wrapper checkpoint](../STATE.md) and the paired specifications.
 
 ## Intended result
@@ -103,8 +103,9 @@ logical owner identities and terminal-event traces.
 
 ## Later stages
 
-Stored owning results require a typed noncopyable carrier, active-arm cleanup,
-destructive matching/moving and exact conditional-duty joins. Only the `Ok` arm
+Stored owning results now use a typed noncopyable carrier, active-arm cleanup
+and destructive matching, with a [separate qualification](../tests/records/owned-wrappers/result-stored/QUALIFIED.json). Private consuming carrier parameters and whole-carrier
+return/forwarding remain a next stage; they must preserve exact per-exit custody. Only the `Ok` arm
 owns a wrapper. Public resource transport, generic wrappers, multi-owner graphs,
 pending operations and richer resource families need their own stages.
 

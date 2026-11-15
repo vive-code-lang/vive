@@ -680,7 +680,10 @@ Existing frame occupancy checks require the selected payload destination vacant
 before matching and the product occupied before terminal entry. A wrong Err-arm
 terminal on the absent product must reject. Word scratch normalization and
 restoring the outer failure continuation are frontend obligations. No Core
-operation, ABI, source-review or proof rule changes are introduced.
+operation, ABI, source-review or proof rule changes are introduced. The bounded
+Source gate at `883cf08c7` passes both CLI emitters through Reference/native and
+retains checked Err-branch structure plus precise wrong-arm Core refusals; it
+does not count native terminal calls or establish a native theorem.
 
 A record or variant can declare `derive copy forget`, or either use separately. The checker derives the requested permission from its fields or all case payloads. A generic declaration inherits conditions only on the parameters its representation uses. `dup dest src` requires copying. If `dest:T` and `src:ref<T>`, it copies the referenced value. Dotted operands follow the same type and visibility rules. Overwriting an occupied place, `clear`, and leaving a local in scope on an ordinary exit require permission to forget its contents. Explicit disposal, mandatory settlement and permission to cross a worker boundary have their own rules. A nominal wrapper around a word can grant the same uses as a word. A resource with the same bits still requires settlement.
 

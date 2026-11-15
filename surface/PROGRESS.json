@@ -753,9 +753,10 @@
       "issue": 431,
       "freeze": "fc0255571",
       "informed_controls_freeze": "3b0ce3bc9",
-      "status": "Source implemented;143 affected methods normal/-O0 and four development Core products pass",
-      "next": "Commit paired semantics and fixed receiver; qualify9cases, separate route fault and wrong-arm Core refusal.",
-      "limits": "No native terminal count from heap-empty, no allocation refusal injection, no copy/assignment/parameters/propagation/public ABI."
+      "status": "qualified883cf08c7:18Reference/36pointer/36value;143Source normal/-O0;57expectedstatuses runner/supervisor0",
+      "next": "Retain raw evidence and publish; plan private consuming carrier helpers separately.",
+      "limits": "No native terminal count from heap-empty, no allocation refusal injection, no copy/assignment/parameters/propagation/public ABI.",
+      "qualification": "surface/tests/records/owned-wrappers/result-stored/QUALIFIED.json"
     }
   },
   "history": {

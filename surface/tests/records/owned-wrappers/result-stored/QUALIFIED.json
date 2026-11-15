@@ -1,0 +1,108 @@
+{
+  "schema": "surface-stored-owning-results-qualified-1",
+  "issue": 431,
+  "rule": "S-RECORD-019",
+  "freeze": "fc0255571",
+  "informed_controls_freeze": "3b0ce3bc9",
+  "implementation": "9337df2b1",
+  "initial_receiver": "15bbe992e",
+  "receiver_correction": "883cf08c7",
+  "producing_revision": "883cf08c76cc42af530b5db6f91f2a664a274c36",
+  "status": "passed-bounded-normal-CLI-runtime",
+  "runner": "surface/tests/records/owned-wrappers/result-stored/check.py",
+  "runner_exit": 0,
+  "supervisor_exit": 0,
+  "commands": {
+    "total": 57,
+    "by_exit": {
+      "0": 48,
+      "2": 5,
+      "1": 4
+    }
+  },
+  "cohorts": {
+    "frozen_contexts": 9,
+    "reused_histories": 7,
+    "additive_histories": 2,
+    "acquisition_refusal_injected": false,
+    "reference": 18,
+    "pointer": 36,
+    "value_root": 36,
+    "static_actors": 5,
+    "structural_cleanup": 2,
+    "informed_static_Core": 2,
+    "informed_fault_reference": 18,
+    "informed_fault_pointer": 18,
+    "Reference_elements_held": 0
+  },
+  "Source_checks": {
+    "methods_per_mode": 143,
+    "normal_exit": 0,
+    "optimized_exit": 0,
+    "revision": "15bbe992e",
+    "qualification_difference": "883cf08c7 changes receiver diagnostic matching only; implementation/tests unchanged",
+    "agent_affected_methods": 114,
+    "agent_exits": [
+      0,
+      0
+    ]
+  },
+  "core_cleanup_controls": {
+    "structural_programs": 2,
+    "criterion": "Checked-Core Err cleanup only discards/resets its word and jumps outer; no product terminal",
+    "informed_wrong_arm_mutants": 2,
+    "admission": "rejected",
+    "actual_reason": "Selected Ok product is not definitely live at its exact finish call",
+    "native_terminal_count_claim": false
+  },
+  "informed_route_fault": {
+    "classification": "Reused informed post-implementation policy-route fault; manual9-row table distinct from9clientcontexts",
+    "Source_and_Core_admitted": true,
+    "public_APIs_unchanged": true,
+    "Reference": 18,
+    "pointer_native": 18,
+    "consumer_exit": 1
+  },
+  "development": {
+    "scope": "Working-tree actual provider projection, separate from fixed normal-CLI gate",
+    "Core_products": 4,
+    "modes": [
+      "inline-eager",
+      "inline-lazy",
+      "shared-eager",
+      "shared-lazy"
+    ],
+    "Core_exits": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "initial_configuration_exit": 1,
+    "initial_configuration": "Lazy locals require temporary outputs; initial omitted setting refused before lazy emission, eager inline check0 preserved"
+  },
+  "chronology": {
+    "initial_receiver_exit": 1,
+    "initial_receiver_cause": "Wrong-arm Core actor rejected1 with earlier precise operand-liveness message; detector expected later must-be-occupied message",
+    "correction": "Accept exact selected product liveness refusal at exact finish call; original outcome/frozen reason unchanged",
+    "supplemental_source_forecast": "Annotated alias refuses earlier S_UNSUPPORTED; initial supplemental S_RESOURCE forecast corrected, frozen unannotated alias still S_RESOURCE",
+    "S018_storage_actor": "Historical b826f28cc refusal preserved; current component explicitly admits it under S019"
+  },
+  "guarded_inputs": 310,
+  "project_Lean_imports": 162,
+  "tools_and_inputs_stable": true,
+  "cleanup": {
+    "ELF": 10,
+    "retired_allocated_bytes": 188416,
+    "owned_Rust_outputs": 0
+  },
+  "retention_summary": "docs/research/results/stored-owning-result-source-linux.json",
+  "retention_status": "pending verified private release",
+  "limits": [
+    "Seven reused backgrounds plus two additive pre-match traps; no new provider/numeric history claim.",
+    "No carrier copy/assignment/parameters/propagation/public owning ABI/general sum/lexically loop-nested match/host/pending grants.",
+    "Source policy refusal is not injected allocation failure.",
+    "Core Err-branch structure is not native terminal/free counting, an exact instance-ID proof or general native refinement.",
+    "No full-suite rerun, whole-agent token/performance/deployment win or new theorem."
+  ]
+}

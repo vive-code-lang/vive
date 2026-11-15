@@ -642,7 +642,7 @@
       },
       "stored_owning_results": {
         "rule": "S-RECORD-019",
-        "status": "Source-implemented; fixed runtime pending",
+        "status": "finite-private-stored-result-qualified",
         "cases": "surface/tests/records/owned-wrappers/result-stored/CASES.json"
       }
     },
@@ -6438,10 +6438,11 @@
       "freeze": "fc0255571",
       "informed_controls_freeze": "3b0ce3bc9",
       "cases": "surface/tests/records/owned-wrappers/result-stored/CASES.json",
-      "status": "Source-implemented; fixed runtime pending",
+      "status": "finite-normal-CLI-Core-Reference-pointer-value-qualified-at-883cf08c7",
       "scope": "Fresh direct factory-result binding, typed conditional carrier cleanup and exhaustive destructive named match.",
       "companion_review": "Existing typed Core variants/match/calls/frame occupancy; source review16c39a49d and ABI unchanged.",
-      "limits": "No copy/assignment/owning-result parameters/propagation/public ABI/lexically loop-nested matches/native terminal counts or theorem. Seven reused backgrounds plus two additive contexts."
+      "limits": "No copy/assignment/owning-result parameters/propagation/public ABI/lexically loop-nested matches/native terminal counts or theorem. Seven reused backgrounds plus two additive contexts.",
+      "qualification": "surface/tests/records/owned-wrappers/result-stored/QUALIFIED.json"
     }
   }
 }
