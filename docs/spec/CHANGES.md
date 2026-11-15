@@ -1,5 +1,17 @@
 # Specification changes
 
+## Draft204, contract215 — shared incoming readonly byte workers
+
+S-TASK-001 admits one original normal view Bytes parameter to both pure Source
+reader computations, forwarding its existing immutable descriptor while scalar
+actuals retain fresh snapshots. Explicit-domain byte length/index reads keep
+ordinary bounds/nominal guards. Original edit bindings are rejected despite
+call-local readonly conversion; windows, stored views, Words, hosts and providers
+remain excluded. Packet5441b0e09 freezes eight manual histories and native-only
+EAGAIN. Core already supports immutable byte sharing; its companion clarifies
+that exception without changing instructions, ABI or reviewed source lock.
+Source checks pass; actual Reference/native receiver remains pending.
+
 ## Draft203, contract214 — copyable record payloads in worker outcomes
 
 S-TASK-001 composes known scalar-leaf record fields inside pure Source Result and

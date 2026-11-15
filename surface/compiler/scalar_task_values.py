@@ -1,5 +1,6 @@
 """Lower bounded scoped children to real joined Core worker procedures."""
 from .model import Token, fail
+from .readonly_views import is_byte_type
 
 
 class TaskWorkers:
@@ -44,6 +45,9 @@ def emit(emitter, node, env, result, returned, loop):
     for call in (child, foreground):
         values = []
         for operand in call.children:
+            if is_byte_type(emitter.checked, operand.type.root().name):
+                values.append(env[operand.binding])
+                continue
             value = emitter.expression(operand, env)
             saved = emitter.slot()
             emitter.emit(f'set {saved} {value}', operand.token)

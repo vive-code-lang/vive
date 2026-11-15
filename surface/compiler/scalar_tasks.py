@@ -3,6 +3,7 @@ from dataclasses import dataclass
 
 from .model import Binding, OutcomeType, RecordType, ResultType, Type, fail, unify
 from .pattern_bindings import nodes
+from . import task_bytes
 
 
 @dataclass(frozen=True)
@@ -38,10 +39,17 @@ def _task_value(checked, kind):
         all(_task_value(checked, field) for _, fields in kind.variants() for field in fields))
 
 
-def _control(checked, body, roots, *, results=False):
+def _control(checked, body, roots, *, results=False, fn):
     allowed = _SCALAR_NODES | ({'result', 'match', 'arm', 'propagate'} | _RECORD_NODES if results else {'result'})
     value_kind = _task_value if results else _scalar
+    hidden = set()
     for item in nodes(body):
+        if id(item) in hidden:
+            continue
+        projection = task_bytes.projection(checked, fn, item)
+        if projection is not None:
+            hidden.update(projection)
+            continue
         if item.kind not in allowed:
             fail('S_UNSUPPORTED', 'task control requires closed scalar or scalar-Result operations', item.token)
         if item.kind == 'field':
@@ -62,7 +70,7 @@ def _call(checked, value, scopes, observation):
     if value.kind != 'call' or value.value not in checked.functions:
         fail('S_UNSUPPORTED', 'task computation requires one closed Source call', value.token)
     fn = checked.functions[value.value]
-    if fn.module_only or fn.body is None or fn.modes:
+    if fn.module_only or fn.body is None or not task_bytes.signature(checked, fn):
         fail('S_UNSUPPORTED', 'task computation requires a closed Source value helper', value.token)
     for actual in value.children:
         if actual.kind not in ('name', 'int', 'bool') or actual.value == observation:
@@ -71,6 +79,9 @@ def _call(checked, value, scopes, observation):
         checked.result_value(value, scopes)
     else:
         checked.expression(value, scopes)
+    for actual in value.children:
+        if not _scalar(checked, actual.type.root().name) and not task_bytes.actual(checked, checked.current, actual):
+            fail('S_UNSUPPORTED', 'task calls require scalar inputs or the incoming readonly Bytes root', actual.token)
     roots = getattr(checked, '_scalar_task_roots', set())
     roots.add(fn.name); checked._scalar_task_roots = roots
     return value
@@ -143,24 +154,27 @@ def validate(checked):
             if scope.kind != 'scalar_task':
                 continue
             for call in scope.children[:2]:
-                if not _task_value(checked, call.type.root().name) or any(not _scalar(checked, arg.type.root().name) for arg in call.children):
+                if not _task_value(checked, call.type.root().name) or any(
+                        not _scalar(checked, arg.type.root().name) and not task_bytes.actual(checked, fn, arg)
+                        for arg in call.children):
                     fail('S_UNSUPPORTED', 'task calls require scalar inputs and scalar-leaf outputs', call.token)
             prelude = fn.body[:fn.body.index(scope)]
             for item in nodes(prelude):
                 if item.kind == 'return':
                     fail('S_SCOPE', 'scalar task prelude cannot return before its terminal scope', item.token)
-            _control(checked, prelude, roots)
-            _control(checked, scope.children[2], roots, results=True)
+            _control(checked, prelude, roots, fn=fn)
+            _control(checked, scope.children[2], roots, results=True, fn=fn)
     seen = set()
     while roots:
         name = roots.pop()
         if name in seen:
             continue
         seen.add(name); fn = checked.functions[name]
-        if (fn.module_only or fn.body is None or fn.modes or
+        if (fn.module_only or fn.body is None or not task_bytes.signature(checked, fn) or
                 getattr(fn, 'declared_effects', ()) or getattr(fn, 'intrinsic_effects', ()) or
                 getattr(checked, 'required_effects', {}).get(name) or
                 not _task_value(checked, fn.result) or
-                any(not _task_value(checked, value.type.root().name) for value in fn.bindings)):
+                any(not _task_value(checked, value.type.root().name) and
+                    not task_bytes.incoming(checked, fn, value) for value in fn.bindings)):
             fail('S_UNSUPPORTED', 'task worker closure requires effect-free scalar Source helpers', fn.token)
-        _control(checked, fn.body, roots, results=True)
+        _control(checked, fn.body, roots, results=True, fn=fn)
