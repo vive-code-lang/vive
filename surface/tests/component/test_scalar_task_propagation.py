@@ -29,10 +29,10 @@ class WorkerPropagation(unittest.TestCase):
         with self.assertRaises(Diagnostic) as caught: Checked(source)
         self.assertEqual(caught.exception.code,'S_UNSUPPORTED')
 
-    def test_task_parent_tail_propagation_remains_excluded(self):
+    def test_task_parent_propagation_still_requires_exact_error_identity(self):
         source=self.source.replace('        checked:Wide := Wide(Small(guard));','        value := foreground?;\n        checked:Wide := Wide(Small(guard));')
         with self.assertRaises(Diagnostic) as caught: Checked(source)
-        self.assertEqual(caught.exception.code,'S_SCOPE')
+        self.assertEqual(caught.exception.code,'S_TYPE')
 
     def test_scalar_setup_does_not_acquire_early_error_return(self):
         source=self.source.replace('    scope jobs {','    ready := setup(n)?;\n    scope jobs {')

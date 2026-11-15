@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.199 / contract 210.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `16c39a49def8fce1bc647b50ca520ad750fb9918`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.200 / contract 211.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `16c39a49def8fce1bc647b50ca520ad750fb9918`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -3616,8 +3616,15 @@ helpers may carry these copyable scalar Results under their existing contracts.
 Inside these pure worker/helper bodies, existing postfix `?` MAY forward an
 application error only when its nominal error contract exactly matches the
 worker/helper return contract. It returns an ordinary initialized Result; it
-does not become a Core trap or cancel the other computation. This adds no
-propagation in the task-parent setup or post-await tail.
+does not become a Core trap or cancel the other computation. After immediate
+await, the parent tail MAY also use existing postfix? on a settled copyable
+Result, requiring the exact enclosing nominal error contract. The shared
+singleton Fault0 contract deliberately permits application and launch errors to
+have identical words; that is an explicit source policy, not an inferred phase
+identity. Both workers MUST join before any tail propagation. A worker trap
+therefore wins over an application error that the tail would otherwise forward.
+Earlier tail guards retain their ordinary evaluation order. Setup propagation
+and using the task observation as a Result remain excluded.
 Root public/private functions and imported functions have identical worker
 eligibility. Visibility MAY expose an ordinary Source API but MUST NOT replace
 loaded-body purity checking or grant effects/provider access. Every reachable

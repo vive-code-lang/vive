@@ -1,5 +1,15 @@
 # Specification changes
 
+## Draft200, contract211 — exact-error propagation after join
+
+S-TASK-001 allows existing? on settled scalar Results after immediate await.
+Exact nominal error matching remains required; the shared Fault0 control
+deliberately shares application/launch error words while native phases differ.
+Joined worker traps precede tail propagation; earlier tail guards retain their
+order. Prelude propagation and treating observations as Results stay excluded.
+Eight manual histories were frozen d4047dd15. Existing Core copies/returns and
+join edges suffice; no Core operation/ABI/source-lock change. Native gate pending.
+
 ## Draft199 correction — imported public effect bounds
 
 Preserve original Source export identity separately from root/native visibility.

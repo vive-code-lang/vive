@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.199 / contract 210.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `16c39a49def8fce1bc647b50ca520ad750fb9918`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.200 / contract 211.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `16c39a49def8fce1bc647b50ca520ad750fb9918`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -1134,6 +1134,12 @@ Source worker eligibility is independent of exported visibility: root-public
 and imported helpers still require their actual closed pure bodies. Generated
 Core worker procedures remain private and use the same checked signatures and
 capture/result slots; no public ABI or Core admission rule changes.
+Once both worker results are available, Source may forward a settled Result
+error through ordinary copies/returns under its exact error contract. Dispatch
+and join still precede that tail. A declared common Fault0 may deliberately
+produce the same Source error words after application refusal or failed launch,
+while the actual launch/join phases differ. No result words permit skipping a
+join or converting a joined trap into an application error.
 Pure Source helper propagation uses existing ordinary calls and Result-word
 copies. Forwarding an application error returns Core success with both words
 initialized; no extra launch gate, Core operation or native runtime is added. Core operations, native

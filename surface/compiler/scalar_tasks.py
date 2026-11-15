@@ -30,7 +30,7 @@ def _task_value(checked, kind):
 
 
 def _control(checked, body, roots, *, results=False):
-    allowed = _SCALAR_NODES | ({'result', 'match', 'arm'} if results else {'result'})
+    allowed = _SCALAR_NODES | ({'result', 'match', 'arm', 'propagate'} if results else {'result'})
     value_kind = _task_value if results else _scalar
     for item in nodes(body):
         if item.kind not in allowed:
@@ -97,7 +97,7 @@ def check(checked, node, scopes, loop_depth):
     # Await has settled the child. Ordinary statement checking below owns the
     # branch/loop scopes and proves that every function path returns.
     for item in nodes(tail):
-        if item.kind in ('task_scope', 'task_spawn', 'task_await', 'propagate') or (item.kind == 'name' and item.value == names[0]):
+        if item.kind in ('task_scope', 'task_spawn', 'task_await') or (item.kind == 'name' and item.value == names[0]):
             fail('S_SCOPE', 'task observation cannot escape or be awaited again', item.token)
     # Source capture checking order is child first, foreground second. No body
     # expression is evaluated here or hoisted out of either computation.
