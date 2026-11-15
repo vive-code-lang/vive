@@ -41,3 +41,12 @@ The optimizer can inline the callback in other builds. The hand-authored
 [Core visitor](../../../../core/bench/byte-windows/visitor.vive) exercises
 the same partial-write policies using a constant setter and different
 inputs. [Frozen Source forecasts](CASES.json)
+
+The [saved callback traces](../../../../docs/artifacts/inventories/surface-byte-visitor-events.json)
+include both compilers and the duplicate-call control. Inspect them from
+a fresh checkout with these commands.
+
+```sh
+python3 scripts/artifacts.py restore surface-byte-visitor-events --from release
+python3 .research-cache/evidence/pattern-in-scope/surface-byte-visitor-events-20261115/review_saved.py
+```
