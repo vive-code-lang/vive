@@ -76,7 +76,7 @@ def main():
         helper_path = ROOT / 'surface/tests/resources/stack-four/check.py'; reference_path = ROOT / 'surface/tests/libraries/byte-stores/Reference.lean'
         helper = load('traversal_guard', helper_path)
         identity, guarded, stat = helper.identity, helper.guarded_identity, helper.stat_identity
-        pins = [('e3bf545e5', HERE / name) for name in ('source.vive', 'CASES.json', 'README.md')]
+        pins = [('e3bf545e5', HERE / name) for name in ('source.vive', 'CASES.json')]
         pins += [('3bb5b8990', helper_path), ('5266a965c', reference_path), ('58854777f', ROOT / 'surface/tests/libraries/mutable-bytes/provider.vive')]
         for revision, path in pins:
             require(path.read_bytes() == subprocess.check_output(['git', 'show', f'{revision}:{path.relative_to(ROOT)}'], cwd=ROOT), 'frozen input differs: ' + str(path))

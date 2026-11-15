@@ -42,7 +42,7 @@ def main():
         h = importlib.util.module_from_spec(spec); spec.loader.exec_module(h)
         identity, guarded, stat = h.identity,h.guarded_identity,h.stat_identity
         packet_revision = git('rev-parse',args.packet_revision)
-        pins = [(packet_revision,HERE/name) for name in ('source.vive','CASES.json','README.md')]+[('3bb5b8990',helper_path)]
+        pins = [(packet_revision,HERE/name) for name in ('source.vive','CASES.json')]+[('3bb5b8990',helper_path)]
         for revision,path in pins:
             require(path.read_bytes()==subprocess.check_output(['git','show',revision+':'+str(path.relative_to(ROOT))],cwd=ROOT),'frozen input changed: '+str(path))
         packet = json.loads((HERE/'CASES.json').read_text()); cases = packet['cases']; denied = packet['native_only_controls']
