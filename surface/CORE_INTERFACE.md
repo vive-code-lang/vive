@@ -18,7 +18,7 @@ For runnable Surface commands, use the [build and export guide](BUILDING.md). Co
 
 For a new connector, start with the boundary and entry paths, then consult the relevant profile and its qualification. The sections below retain narrower historical reviews; their pins apply only to the stated cohorts.
 
-The [local one-owner wrapper](tests/records/owned-wrappers/source-candidate/README.md) lowers construction and destructive unpack to existing Core resource operations. This qualified private Source connector keeps the child's terminal obligation; public wrapper transport and private consuming helper parameters are separate work.
+The [local one-owner wrapper](tests/records/owned-wrappers/source-candidate/README.md) lowers construction and destructive unpack to existing Core resource operations. [Private consuming helpers](tests/records/owned-wrappers/take-helpers/STATUS.md) transfer the duty after argument evaluation. Traps before and after unpack settle the wrapper and the extracted child, respectively. Public wrapper transport remains open.
 
 Pure copyable native inputs now have a separate [qualified profile](tests/records/native-outcome-inputs/README.md). Checked cleanup scopes also admit [copied field results](tests/records/field-scopes/README.md) from a complete RHS outcome. Neither grants owning fields, loans or general host/view composition.
 
