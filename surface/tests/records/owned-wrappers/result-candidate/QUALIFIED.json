@@ -1,0 +1,85 @@
+{
+  "schema": "surface-immediate-owning-result-factories-qualified-1",
+  "issue": 431,
+  "rule": "S-RECORD-018",
+  "freeze": "5cd0b0c6c",
+  "informed_fault_freeze": "d322d8d8a",
+  "implementation": "6447bd9a0",
+  "descriptor": "9dbc6087c",
+  "producing_revision": "b826f28cc5224f49792db2794a4a12478583871f",
+  "status": "passed-bounded-normal-CLI-runtime",
+  "runner": "surface/tests/records/owned-wrappers/result-candidate/check.py",
+  "runner_exit": 0,
+  "supervisor_exit": 0,
+  "commands": {
+    "total": 55,
+    "by_exit": {
+      "0": 48,
+      "2": 5,
+      "1": 2
+    }
+  },
+  "cohorts": {
+    "frozen_client_contexts": 7,
+    "reused_provider_reasoning": true,
+    "acquisition_refusal_injected": false,
+    "reference": 14,
+    "pointer": 28,
+    "value_root": 28,
+    "static_actors": 5,
+    "informed_fault_reference": 14,
+    "informed_fault_pointer": 14,
+    "classification": "Seven owning-branch contexts; numeric/provider reasoning reused, not seven new provider semantics",
+    "Reference_elements_held": 0
+  },
+  "Source_checks": {
+    "methods_per_mode": 136,
+    "normal_exit": 0,
+    "optimized_exit": 0,
+    "revision": "b826f28cc5224f49792db2794a4a12478583871f",
+    "separate_existing_outcome_compatibility_methods_per_mode": 60,
+    "separate_compatibility_exits": [
+      0,
+      0
+    ],
+    "scope": "Synthetic-provider Source controls; compatibility cohort is separate from runtime histories"
+  },
+  "informed_fault": {
+    "classification": "Post-implementation Source refusal-route control, separately frozen; not original7-case cohort",
+    "Source_and_Core_admitted": true,
+    "public_Source_and_Core_APIs_unchanged": true,
+    "products": 2,
+    "Reference": 14,
+    "pointer_native": 14,
+    "native_consumer_exit": 1,
+    "frozen_mutant_rows_verified": true
+  },
+  "Core_prerequisite": "surface/tests/records/owned-wrappers/result-candidate/core/QUALIFIED.json",
+  "guarded_inputs": 307,
+  "project_Lean_imports": 162,
+  "tools_and_inputs_stable": true,
+  "cleanup": {
+    "ELF": 10,
+    "retired_allocated_bytes": 184320,
+    "owned_Rust_outputs": 0
+  },
+  "chronology": {
+    "helper_Source_methods": 7,
+    "helper_exits": [
+      0,
+      0
+    ],
+    "supplemental_propagation_forecast": "Initial non-frozen S_UNSUPPORTED forecast adopted to actual earlier S_RESULT; original exit1 retained",
+    "descriptor_transition": "Initial4 tests failed during Root undefined-owned_result transition; later fixture wrongly retained new owned_results field. Both failures retained; final15 focused normal/-O0.",
+    "development": "Source admission and both actual Core products exit0 on working tree; separate from fixed normal CLI qualification"
+  },
+  "retention_summary": "docs/research/results/owned-result-source-linux.json",
+  "retention_status": "pending verified private release",
+  "limits": [
+    "Private explicit scalar-input factory, named product Ok/scalar Err and immediate exhaustive match only.",
+    "No stored/propagated owning outcomes, owner-input factories, public owner ABI, lexically loop-nested match, general sums, loans or pending operations.",
+    "Source policy refusal is not injected allocation failure; actual acquire refusal remains unqualified.",
+    "No native free/event counts, exact logical-owner ID proof, whole-agent token/performance/deployment win or native theorem.",
+    "Earlier full Source c137 test process2119/0 with outertool143 is separate and not a clean supervisor gate."
+  ]
+}

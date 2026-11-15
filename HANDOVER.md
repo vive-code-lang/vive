@@ -1,25 +1,30 @@
 # Vive recovery checkpoint
 
-Continue autonomously on `main`; no owner pause. Published `a272a5687` includes
-raw-child factories and exact-child conversion. Direct private call returns
-qualify at `4b6e8a81a`:14Reference/28pointer/28value, seven contexts (six reused
-backgrounds plus one additive argument trap), five refusals and separate routing
-faults. Focused124 normal/-O and native runner/supervisor exit0. All three raw
-retention groups are verified; call-return publication remains to finish.
+Continue autonomously on main; no owner pause. The last published checkpoint is
+`a272a5687`. Since then, direct private call returns and immediately matched
+private owning Result factories have qualified and await publication.
 
-Full Source at `c137e97c1`:2,119 tests/303.708s, unittestOK/process0 but outer
-exec tool143. Original logs/context preserved; cause unresolved. Do not report a
-clean full-supervisor pass or rerun blindly. Separate receipt-only retention
-records this discrepancy. HEAD/compiler hold released after actual completion.
+The current Source gate is `b826f28cc`, implementation `6447bd9a0`, paired
+D187/C198. Both emitters pass 14 Reference and 28 observations per native
+carrier; 136 affected Source methods and a separate 60-method outcome/inference
+cohort pass normally and under optimized Python. Five static actors and two
+informed refusal-route fault products remain separate. All expected statuses,
+runner and supervisor match. See `surface/STATE.md` and its qualification links.
 
-Next: publish clean checkpoint and confirm Discord notice, then qualify a typed
-Core variant witness for owning-result factories before Source implementation.
-The Source packet at `5cd0b0c6c` remains unimplemented. See
-`surface/design/owned-result-factories.md`, STATE and PROGRESS. Explicit Source
-policyErr0 is not injected allocator failure. Stored outcomes/public owner ABI,
-constructor returns, general resource profiles and whole-agent gates remain open.
+Next: finish verified Source raw retention, publish and confirm Discord notice.
+Then freeze stored owning-result cases before implementing conditional cleanup
+and destructive matching. Current factories allow explicit scalar inputs, named
+Ok product returns, scalar Err returns and immediate exhaustive matching only.
+Stored outcomes, propagation, owner-input factories and public owner ABI remain
+excluded. Source policy refusal is not injected allocation failure.
 
-Paired D186/C197 keeps Core review `16c39a49d`,814paths, unchanged code/ABI.
-No owned Rust outputs; active Core `.lake`2GiB retained. Thirty native outputs
-retired593920allocatedbytes. Preserve peer history, frozen controls and original
-failures. Never publish `.local/` or credentials; no native/theorem/size win claim.
+Core representation witness `fd3906f33` is a separate prerequisite, not Source
+admission. Its raw retention and all earlier wrapper groups are verified.
+The older full Source checkpoint `c137e97c1` reports 2,119 tests and process 0,
+but enclosing tool exit 143 remains unresolved; preserve both statuses. Do not
+claim a clean full-suite supervisor or rerun blindly. Its receipts are retained.
+
+Core source/ABI/review `16c39a49d` (814 paths) remain unchanged. No owned Rust
+outputs; active Core `.lake` is retained. All owned native outputs were retired.
+Never publish `.local/` or credentials. Preserve peer history and frozen cases;
+no native theorem, whole-agent token, binary-size or deployment win follows.

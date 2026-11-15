@@ -2,12 +2,13 @@
 
 This is the next bounded SF-007/S5 candidate after private one-owner products,
 raw-child factories, exact-child conversion and direct private call returns.
-It is not implemented. Current language admission and evidence remain in
+The first immediate-match profile is implemented and qualified at `b826f28cc`;
+stored owning results remain unimplemented. Current language admission and evidence remain in
 [the owning-wrapper checkpoint](../STATE.md) and the paired specifications.
 
 ## Intended result
 
-A private helper should be able to acquire and prepare one ordinary resource,
+A private helper can acquire and prepare one ordinary resource,
 returning `Result[Bundle,Code]`. Its caller immediately matches the result:
 
 ```vive
@@ -22,7 +23,9 @@ make(n:Wide,flag:Bool)->Result[Bundle,Code] {
 }
 ```
 
-This is proposed source, not an executable example of the current compiler.
+This fragment illustrates the selected private profile; the
+[complete qualified source](../tests/records/owned-wrappers/result-candidate/STATUS.md)
+contains its declarations and consumer. Production syntax is not frozen.
 An `Ok` return consumes one available named wrapper. An `Err` return transfers no
 owner and requires every local duty settled. Error zero remains an ordinary
 result, distinct from a trap. The first profile admits only private scalar-input
@@ -50,7 +53,12 @@ at O0/O2, with one exact leaked-payload refusal. All15 expected statuses and
 runner/supervisor exits match. This qualifies the representation prerequisite,
 not Surface admission or general native correctness.
 
-## Implementation sequence
+The [Source qualification](../tests/records/owned-wrappers/result-candidate/QUALIFIED.json)
+passes14Reference/28pointer/28value with136affected Source and a separate60-method
+outcome/inference cohort normal/-O. Original cases and the informed Source route
+fault stay separate; no allocator refusal is injected.
+
+## Implementation sequence (first profile delivered)
 
 1. Freeze a Core carrier/transfer witness and independent expected outcomes.
    Exercise private product identity, active payload transfer, vacant error
@@ -78,7 +86,7 @@ Factor actual common behavior instead of inventing provider metadata.
 ## Independent behavior packet
 
 The [unimplemented Source candidate](../tests/records/owned-wrappers/result-candidate/README.md)
-freezes seven contexts and five static forecasts before implementation.
+retains seven contexts and five static forecasts frozen before implementation.
 
 
 Freeze success with preserved metadata; explicit pre-acquisition Source refusal

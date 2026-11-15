@@ -637,7 +637,7 @@
       },
       "owning_result_factories": {
         "rule": "S-RECORD-018",
-        "status": "Source-implemented; fixed runtime pending",
+        "status": "finite-private-immediate-owning-result-qualified",
         "cases": "surface/tests/records/owned-wrappers/result-candidate/CASES.json"
       }
     },
@@ -6421,10 +6421,11 @@
       "issue": 431,
       "freeze": "5cd0b0c6c",
       "cases": "surface/tests/records/owned-wrappers/result-candidate/CASES.json",
-      "status": "Source-implemented; fixed normal-CLI runtime pending",
+      "status": "finite-normal-CLI-Core-Reference-pointer-value-qualified-at-b826f28cc",
       "scope": "Private explicit scalar-input Result[Product,scalar] factories, named Ok/scalar Err returns and immediate exhaustive matching with per-arm duties.",
       "companion_review": "Existing Core typed variants/inject/match/frame outputs suffice; Core source/ABI/review16c39a49d unchanged. Separate handwritten witnessfd3906f33.",
-      "limits": "No stored/propagated owning outcomes, owner-input factories, public owner ABI, loops, generic sums, new origin-facts grants, injected allocation refusal or native/performance theorem."
+      "limits": "No stored/propagated owning outcomes, owner-input factories, public owner ABI, loops, generic sums, new origin-facts grants, injected allocation refusal or native/performance theorem.",
+      "qualification": "surface/tests/records/owned-wrappers/result-candidate/QUALIFIED.json"
     }
   }
 }

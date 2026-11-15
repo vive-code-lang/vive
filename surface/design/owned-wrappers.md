@@ -2,8 +2,8 @@
 
 The bounded implementation admits one ordinary private child resource and zero
 to four scalar/Bool metadata fields. It preserves the child's declared terminal;
-copyable records keep their existing snapshot path. Public owner ABI, owning
-outcomes, nesting, loans and general resource adapters remain separate.
+copyable records keep their existing snapshot path. Public owner ABI, stored or propagated owning outcomes, nesting, loans and
+general resource adapters remain separate.
 
 | Delivered slice | Rule | Qualification |
 | --- | --- | --- |
@@ -13,11 +13,12 @@ outcomes, nesting, loans and general resource adapters remain separate.
 | Existing raw-child factories | S-RECORD-015 | [0aa1286f3](../tests/records/owned-wrappers/factories/QUALIFIED.json) |
 | Exact-child product conversion | S-RECORD-016 | [4da4a0ed0](../tests/records/owned-wrappers/rewrap/QUALIFIED.json) |
 | Direct private call returns | S-RECORD-017 | [4b6e8a81a](../tests/records/owned-wrappers/call-returns/QUALIFIED.json) |
+| Immediately matched owning results | S-RECORD-018 | [b826f28cc](../tests/records/owned-wrappers/result-candidate/QUALIFIED.json) |
 
 These are finite, separately pinned gates; reused provider/numeric cases and
 informed faults are not additive independent histories. No whole-agent token,
-native correctness or deployment-performance theorem follows. The next
-[owning-result factory stage](owned-result-factories.md) is unimplemented.
+native correctness or deployment-performance theorem follows. The next [owning-result stage](owned-result-factories.md) adds stored carriers;
+it is not implemented.
 
 ## Original intake and implementation rationale
 

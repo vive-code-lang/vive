@@ -89,7 +89,7 @@
   "research_map": "surface/RESEARCH.md",
   "reviewed_core_revision": "16c39a49def8fce1bc647b50ca520ad750fb9918",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Qualify private immediately matched owning Result factories through the normal CLI/Core/Reference/native path; stored owning outcomes follow separately.",
+  "next_milestone": "Store one typed owning Result with active-arm trap cleanup and destructive matching; freeze independent cases before admission.",
   "milestones": [
     {
       "id": "S0",
@@ -742,11 +742,12 @@
     "owned_result_factories": {
       "issue": 431,
       "freeze": "5cd0b0c6c",
-      "status": "Source checker/custody/typed lowering implemented; seven Source methods and135 affected methods normal/-O0; two actual development Core products admit",
+      "status": "qualifiedb826f28cc:14Reference/28pointer/28value;136Source + separate60compatibility normal/-O0;55expectedstatuses runner/supervisor0",
       "plan": "surface/design/owned-result-factories.md",
-      "next": "Commit paired contract/implementation and run fixed normal-CLI/Core/Reference/native gate; preserve original7 contexts vs informed Source route fault.",
+      "next": "Retain raw evidence and publish; freeze stored owning-result conditional-cleanup histories before implementation.",
       "limits": "PolicyErr0 is not injected allocation refusal; stored/propagated owning outcomes/public ABI/general sums remain excluded.",
-      "core_prerequisite": "surface/tests/records/owned-wrappers/result-candidate/core/QUALIFIED.json"
+      "core_prerequisite": "surface/tests/records/owned-wrappers/result-candidate/core/QUALIFIED.json",
+      "qualification": "surface/tests/records/owned-wrappers/result-candidate/QUALIFIED.json"
     }
   },
   "history": {

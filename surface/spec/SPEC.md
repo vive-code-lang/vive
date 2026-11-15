@@ -1878,9 +1878,11 @@ compiler budgets and authored-facts restrictions remain unchanged.
 The [seven frozen contexts](../tests/records/owned-wrappers/result-candidate/README.md)
 reuse existing numeric/provider reasoning and distinguish pre-acquisition Source
 refusal from an empty successful product whose consumer returns an error. The
-actual acquisition-refusal branch remains uninjected and unqualified. Both
-development Core products admit; fixed normal-CLI/Reference/native qualification
-remains pending. The [Core representation witness](../tests/records/owned-wrappers/result-candidate/core/QUALIFIED.json)
+actual acquisition-refusal branch remains uninjected and unqualified. The [Source qualification](../tests/records/owned-wrappers/result-candidate/QUALIFIED.json)
+at `b826f28cc` passes both CLI emitters, fourteen Reference and twenty-eight
+observations per native carrier at O0/O2. All136 affected Source methods and a
+separate60-method existing outcome/inference cohort pass normal/-O. Five static
+actors and two informed post-implementation route faults remain separate. The [Core representation witness](../tests/records/owned-wrappers/result-candidate/core/QUALIFIED.json)
 is a separate prerequisite, not Source admission or a native theorem.
 
 <a id="s-record-003"></a>

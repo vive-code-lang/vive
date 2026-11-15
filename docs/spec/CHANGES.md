@@ -7,8 +7,10 @@ on Ok and no owner on Err, consumed by immediate exhaustive matching. Typed Core
 variants preserve Source Err0/Coretrue versus trap/Corefalse. Normal-error paths
 settle duties explicitly; no implicit copy/storage/propagation/public owner ABI.
 The Core-only prerequisitefd3906f33 passes3Reference/6pointer/6value plus one
-precise leak refusal. Working-tree Source controls and both Core products pass;
-fixed Source/native qualification remains pending. Core source/ABI/lock unchanged.
+precise leak refusal. Fixed Source qualification at `b826f28cc` passes14Reference/28pointer/28value,
+five static actors and two informed route fault products;55expectedstatuses,
+runner/supervisor0.136affected Source and separate60compatibility methods
+pass normal/-O. Core source/ABI/lock unchanged.
 Original7-case freeze5cd0b0c6c and informed post-implementation route fault
 d322d8d8a remain separate; Source policy refusal is not allocator injection.
 

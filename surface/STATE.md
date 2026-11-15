@@ -54,17 +54,29 @@ remain separate. All124 affected Source methods pass normal/-O. No synthetic
 binding or public authored-facts grant is introduced.
 [Call-return qualification](tests/records/owned-wrappers/call-returns/QUALIFIED.json).
 
-The exact child nominal and terminal survive explicit transfers. Pure acquisition
-needs a refusal channel; owning outcomes, public owner ABI and general resource
-profiles remain separate. Next: publish the retained call-return checkpoint, then qualify a typed Core
-carrier witness before implementing the [owning-result plan](design/owned-result-factories.md).
-The Source packet is frozen at `5cd0b0c6c` and remains unimplemented.
+Private factories returning `Result[Product,E]` now qualify at `b826f28cc`
+(implementation `6447bd9a0`, original Source freeze `5cd0b0c6c`). Both emitters
+pass 14 Reference and 28 observations per native carrier. All 136 affected
+Source methods and a separate 60-method outcome/inference cohort pass normally
+and under optimized Python. Five static actors and two informed, separately
+frozen refusal-route faults remain separate. All 55 expected command statuses,
+runner and supervisor match. [Qualification](tests/records/owned-wrappers/result-candidate/QUALIFIED.json).
 
-Jeff's documentation through `fb8465422` is preserved. Latest published checkpoint
-is `a272a5687`; call-return and conversion-retention commits await publication.
-Paired D186/C197 uses Core review `16c39a49d` (814paths), unchanged operations/ABI.
-Both earlier factory and conversion retention are verified. No native theorem, clean full-supervisor result or whole-agent token/performance
-win is claimed.
+An Ok arm owns one exact product; Err owns none. Both Source outcomes travel in
+a private typed Core variant on Core success. Core failure publishes no result.
+Only immediate exhaustive matching is selected. Actual allocation refusal is not
+injected; an explicit Source policy refusal is a separate case.
+
+Next: retain this Source evidence and publish, then freeze stored owning-result
+histories with active-arm cleanup and destructive matching before implementation.
+Stored outcomes, propagation, owner-input factories and public owner ABI remain
+outside the current profile. [Plan](design/owned-result-factories.md).
+
+The last published checkpoint is `a272a5687`. Paired D187/C198 keeps Core review
+`16c39a49d` (814 paths) and its existing operations/ABI. The separate handwritten
+Core carrier prerequisite qualifies at `fd3906f33`; its retention and all earlier
+wrapper slices are verified. These finite results establish no native theorem,
+complete agent-token gain, size or deployment-performance win.
 
 The full Source checkpoint at `c137e97c1` reports 2,119 tests in 303.708s,
 `OK` and test-process exit0, with unchanged HEAD. Its enclosing execution tool

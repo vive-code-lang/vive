@@ -669,7 +669,9 @@ no copied-word owner transport, Core instruction, host ABI or proof rule changes
 Source factory/arm cleanup and numeric guards remain frontend obligations. The
 handwritten prerequisite at `fd3906f33` passes three Reference/six observations
 per native carrier and a precise leaked-payload refusal; this does not establish
-Source compilation or general native refinement.
+Source compilation or general native refinement. The separate Source gate at
+`b826f28cc` exercises both frontend emitters through Reference and both native
+carriers, retaining its original, static and informed-fault cohorts separately.
 
 A record or variant can declare `derive copy forget`, or either use separately. The checker derives the requested permission from its fields or all case payloads. A generic declaration inherits conditions only on the parameters its representation uses. `dup dest src` requires copying. If `dest:T` and `src:ref<T>`, it copies the referenced value. Dotted operands follow the same type and visibility rules. Overwriting an occupied place, `clear`, and leaving a local in scope on an ordinary exit require permission to forget its contents. Explicit disposal, mandatory settlement and permission to cross a worker boundary have their own rules. A nominal wrapper around a word can grant the same uses as a word. A resource with the same bits still requires settlement.
 
