@@ -248,8 +248,8 @@
     "new_evidence_scope": "Finite standalone and callable scalar reference/native conformance; no new theorem, agent-token or deployment-win claim"
   },
   "specifications": {
-    "edition": "0.1-draft.201",
-    "contract_revision": 212,
+    "edition": "0.1-draft.202",
+    "contract_revision": 213,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
@@ -591,7 +591,7 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "status": "Joined-tail exact-error propagation qualified after public/module task composition and imported-effect correction.",
+    "status": "Joined-tail propagation and Source scalar-payload named outcome workers qualified.",
     "published_checkpoint": "df9c82e62",
     "current_Core": {
       "source_revision": "b0fd259bb",
@@ -633,7 +633,8 @@
       "public_workers": "surface/tests/concurrency/public-workers/QUALIFIED.json",
       "imported_effect_bounds": "surface/tests/effects/imported-bounds/QUALIFIED.json",
       "serial_traversal": "surface/tests/libraries/scoped-byte-traversal/QUALIFIED.json",
-      "joined_propagation": "surface/tests/concurrency/joined-propagation/QUALIFIED.json"
+      "joined_propagation": "surface/tests/concurrency/joined-propagation/QUALIFIED.json",
+      "named_outcomes": "surface/tests/concurrency/named-outcome-workers/QUALIFIED.json"
     },
     "imported_effect_correction": {
       "implementation": "34358e6d3",
@@ -647,9 +648,9 @@
       "full_run": "Prior2796 precedes correction."
     },
     "next": {
-      "task": "Admit Source-defined named outcomes with copyable scalar payloads as pure worker outputs.",
-      "status": "Independent packet being prepared; unimplemented.",
-      "constraints": "No records, owners, provider/Core-backed variant mappings, compound task captures or new task ABI."
+      "task": "Direct copyable scalar-leaf record worker outputs under existing Core word frames.",
+      "status": "Packet being prepared; unimplemented.",
+      "constraints": "No owning records, outcome-record payloads, Core variants, provider effects or compound task captures."
     },
     "retention": {
       "verified": [
@@ -686,6 +687,25 @@
         "raw_gap": "TemporaryDirectory removed per-case artifacts; aggregate log retained."
       },
       "separate_O0_callback_events": "surface-byte-visitor-events"
+    },
+    "peer_after_fix_full": {
+      "revision": "df9c82e62",
+      "Linux": {
+        "discovered": 2803,
+        "passed": 2803,
+        "skipped": 0,
+        "seconds": 611.669,
+        "exit": 0
+      },
+      "Mac_M5": {
+        "discovered": 2803,
+        "passed": 2765,
+        "skipped": 38,
+        "seconds": 364.925,
+        "exit": 0
+      },
+      "receipt": "surface/tests/effects/imported-bounds/STATUS.md#full-surface-regression",
+      "scope": "After imported-effect fix; before joined-tail/named-outcome extensions."
     }
   },
   "history": {

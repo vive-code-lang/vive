@@ -1,5 +1,14 @@
 # Specification changes
 
+## Draft202, contract213 — direct scalar-leaf record workers
+
+S-TASK-001 allows direct known copyable record outputs with nonempty scalar leaf
+layouts. Existing nested snapshots, field updates, projections and destructuring
+compose under unchanged type/layout budgets. Outcome-record payloads, owning
+records and compound task captures remain excluded. Eight manual histories were
+frozen8c1db0fd8. Generic output cell lists already cover joined cleanup; no Core
+operation/ABI/source-lock change. Native gate pending; internal words unobserved.
+
 ## Draft201, contract212 — Source named outcome workers
 
 S-TASK-001 generalizes copyable worker output from Result to Source-defined named

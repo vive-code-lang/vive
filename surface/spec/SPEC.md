@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.201 / contract 212.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `16c39a49def8fce1bc647b50ca520ad750fb9918`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.202 / contract 213.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `16c39a49def8fce1bc647b50ca520ad750fb9918`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -3602,15 +3602,21 @@ control flow. After await, scalar bindings/assignment, if, while, count loops,
 break/continue and early returns use the ordinary lexical and loop rules. Every
 function path MUST return; no synthetic final return is required when both arms
 return. Tail bindings and transitive helpers remain closed scalars or the
-scalar-payload outcomes described below. The enclosing result MUST have scalar success and
+scalar-payload outcomes or direct scalar-leaf records described below. The enclosing result MUST have scalar success and
 an exact nominal error domain whose bounds are0..0. No error-type spelling is
 special. Spawn authority follows S-EFFECT-001, including inferred private calls.
 
 Both computations MUST call closed, effect-free Source helpers with
-scalar inputs and scalar or Source-defined copyable outcome outputs. Every
+scalar inputs and scalar, direct scalar-leaf record or Source-defined copyable outcome outputs. Every
 payload field MUST be a numeric domain or Bool. This includes Result and closed
-named sums under their existing arity/width budgets. Records, owning alternatives
-and types mapped to Core-backed variant storage remain excluded. Empty variants
+named sums under their existing arity/width budgets. Record fields inside
+outcomes, owning alternatives and types mapped to Core-backed variant storage
+remain excluded. A direct record result MUST be the known Source record schema
+with a nonempty flattened scalar-leaf layout. Nested records retain exact nominal
+identity and independent snapshots under the existing record budgets. Ordinary
+copyable construction, field projection/replacement and destructuring MAY compose
+inside workers and the post-join tail. Mutation of an earlier point/frame MUST NOT
+change a saved snapshot. No record/view/owner task actual is admitted. Empty variants
 are ordinary values, never launch failure or unavailable worker output. Named
 outcomes retain exact nominal identity, active-tag payload checks and zero padding
 for inactive words. Exhaustive post-join matching uses the ordinary Source rules. Application Ok/Err is an ordinary worker
@@ -3651,7 +3657,8 @@ one cell; an outcome has a tag and its bounded payload cells. A scalar Result
 has two cells; a named outcome with up to three scalar payloads has up to four.
 Each normal worker
 exit initializes its complete result, and Core refusal leaves every result cell
-vacant. Different worker result widths retain their separate complete cell lists. Core dispatch runs
+vacant. Direct records have only their declaration-order flattened leaf cells, without
+a synthetic tag. Different worker result widths retain their separate complete cell lists. Core dispatch runs
 the right child on a pthread and foreground work in the caller. All ordinary
 worker outcomes join before selection. Both-success binds the exact foreground/
 background results; either guard refusal propagates the enclosing trap after

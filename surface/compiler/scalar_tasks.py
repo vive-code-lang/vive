@@ -1,7 +1,7 @@
 """One scoped scalar child and foreground call; no general observation values."""
 from dataclasses import dataclass
 
-from .model import Binding, OutcomeType, ResultType, Type, fail, unify
+from .model import Binding, OutcomeType, RecordType, ResultType, Type, fail, unify
 from .pattern_bindings import nodes
 
 
@@ -24,25 +24,35 @@ def _scalar(checked, kind):
     return isinstance(kind, str) and (kind == 'Bool' or kind in checked.domains)
 
 
+_RECORD_NODES = frozenset({'record', 'field', 'field_assign', 'record_bind'})
+
+
 def _task_value(checked, kind):
+    if isinstance(kind, RecordType):
+        return (checked.records.get(kind.name) == kind and bool(kind.leaf_types) and
+                all(_scalar(checked, leaf) for leaf in kind.leaf_types))
     return _scalar(checked, kind) or (isinstance(kind, OutcomeType) and
         kind not in getattr(checked, 'variant_types', {}) and
         all(_scalar(checked, field) for _, fields in kind.variants() for field in fields))
 
 
 def _control(checked, body, roots, *, results=False):
-    allowed = _SCALAR_NODES | ({'result', 'match', 'arm', 'propagate'} if results else {'result'})
+    allowed = _SCALAR_NODES | ({'result', 'match', 'arm', 'propagate'} | _RECORD_NODES if results else {'result'})
     value_kind = _task_value if results else _scalar
     for item in nodes(body):
         if item.kind not in allowed:
             fail('S_UNSUPPORTED', 'task control requires closed scalar or scalar-Result operations', item.token)
+        if item.kind == 'field':
+            receiver = item.children[0].type.root().name
+            if not isinstance(receiver, RecordType) or not _task_value(checked, receiver):
+                fail('S_UNSUPPORTED', 'task fields require a closed copyable record value', item.token)
         if item.kind == 'match' and not _task_value(checked, item.children[0].type.root().name):
             fail('S_UNSUPPORTED', 'task matching requires a scalar-payload outcome', item.token)
         if item.kind == 'call':
             if item.value not in checked.functions:
                 fail('S_UNSUPPORTED', 'task control cannot reach a provider', item.token)
             roots.add(item.value)
-        if item.kind in ('bind', 'assign') and not value_kind(checked, item.binding.type.root().name):
+        if item.kind in ('bind', 'assign', 'field_assign') and not value_kind(checked, item.binding.type.root().name):
             fail('S_UNSUPPORTED', 'task binding has an unsupported value contract', item.token)
 
 
@@ -151,10 +161,4 @@ def validate(checked):
                 not _task_value(checked, fn.result) or
                 any(not _task_value(checked, value.type.root().name) for value in fn.bindings)):
             fail('S_UNSUPPORTED', 'task worker closure requires effect-free scalar Source helpers', fn.token)
-        for item in nodes(fn.body):
-            if item.kind not in _SCALAR_NODES | {'result', 'match', 'arm', 'propagate'}:
-                fail('S_UNSUPPORTED', 'task worker contains a non-scalar or effectful operation', item.token)
-            if item.kind == 'call':
-                if item.value not in checked.functions:
-                    fail('S_UNSUPPORTED', 'task worker cannot reach a provider or unknown callable', item.token)
-                roots.add(item.value)
+        _control(checked, fn.body, roots, results=True)

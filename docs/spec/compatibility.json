@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.201",
+  "edition": "0.1-draft.202",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 212,
+  "contract_revision": 213,
   "core_reviewed_commit": "16c39a49def8fce1bc647b50ca520ad750fb9918",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -707,7 +707,9 @@
         "joined_propagation_tests": "surface/tests/component/test_joined_propagation.py",
         "named_outcome_cases": "surface/tests/concurrency/named-outcome-workers/CASES.json",
         "named_outcome_tests": "surface/tests/component/test_scalar_task_named_outcomes.py",
-        "worker_outputs": "Scalars or Source-defined copyable outcomes whose payloads are all scalar; Core-backed variant mappings, records and owners excluded."
+        "worker_outputs": "Scalars, Source-defined scalar-payload outcomes, or direct known copyable records with scalar leaves; owning/Core-backed types and compound captures excluded.",
+        "record_worker_cases": "surface/tests/concurrency/record-workers/CASES.json",
+        "record_worker_tests": "surface/tests/component/test_scalar_task_records.py"
       }
     },
     {
@@ -6556,7 +6558,9 @@
       "joined_propagation_tests": "surface/tests/component/test_joined_propagation.py",
       "named_outcome_cases": "surface/tests/concurrency/named-outcome-workers/CASES.json",
       "named_outcome_tests": "surface/tests/component/test_scalar_task_named_outcomes.py",
-      "worker_outputs": "Scalars or Source-defined copyable outcomes whose payloads are all scalar; Core-backed variant mappings, records and owners excluded."
+      "worker_outputs": "Scalars, Source-defined scalar-payload outcomes, or direct known copyable records with scalar leaves; owning/Core-backed types and compound captures excluded.",
+      "record_worker_cases": "surface/tests/concurrency/record-workers/CASES.json",
+      "record_worker_tests": "surface/tests/component/test_scalar_task_records.py"
     }
   }
 }
