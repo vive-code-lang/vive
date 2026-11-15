@@ -716,9 +716,10 @@
     "owned_product_conversion": {
       "issue": 431,
       "freeze": "7dc46707c",
-      "status": "Source implemented; 116 affected methods normal/-O0; fixed runtime gate next",
+      "status": "qualified4da4a0ed0:12Reference/24pointer/24value; five static actors/two informed Source faults;116 Source normal/-O0;55expectedstatuses runner/supervisor0",
       "rule": "S-RECORD-016",
-      "next": "Run committed receiver against fixed implementation and unchanged six-case/five-static/wrong-route forecasts."
+      "next": "Retain raw evidence and publish; assess explicit owner result-expression sugar separately.",
+      "qualification": "surface/tests/records/owned-wrappers/rewrap/QUALIFIED.json"
     }
   },
   "history": {

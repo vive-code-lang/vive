@@ -39,14 +39,22 @@ actors and two informed faults stay separate. All 109 affected Source methods
 pass normally and under optimized Python. Ten native outputs were retired.
 [Factory qualification](tests/records/owned-wrappers/factories/QUALIFIED.json).
 
-The factory takes one existing ordinary child and returns its exact private
-wrapper. Pure acquisition, rewrap, owning outcomes, public owner ABI and general
-resource profiles remain separate. Next: finish verified evidence retention and
-publish, then freeze the next bounded ownership fixture before implementation.
+Exact-child conversion between distinct private wrappers now qualifies at
+`4da4a0ed0` (implementation `657eac1c7`, freeze `7dc46707c`). Twelve Reference,
+twenty-four pointer and twenty-four value observations pass; five static actors
+and two Source-admitted, same-API routing faults remain separate. The fault
+produces its frozen11 instead of12. All116 affected Source methods pass normal/-O.
+[Conversion qualification](tests/records/owned-wrappers/rewrap/QUALIFIED.json).
 
-Jeff's documentation through `fb8465422` is preserved. The latest published
-checkpoint is `8258ed5f6`; factory commits await publication. Paired D184/C195
-uses the same reviewed Core `16c39a49d` (814 paths) and unchanged ABI.
+The exact child nominal and terminal survive explicit unpack/repack. Pure
+acquisition needs a refusal channel; owning outcomes, public owner ABI and
+general resource profiles remain separate. Next: retain conversion evidence and
+publish, then assess return-expression syntax without weakening custody.
+
+Jeff's documentation through `fb8465422` is preserved. Latest publication remains
+`8258ed5f6`; factory and conversion commits await publication. Paired D185/C196
+uses the same reviewed Core `16c39a49d` (814 paths) and unchanged ABI. Factory
+retention is verified in `docs/research/results/owned-wrapper-factories-linux.json`.
 No native theorem, fresh full-suite result or whole-agent token gain is claimed.
 
 ## Delivered work: use the owning guides

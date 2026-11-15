@@ -1811,8 +1811,11 @@ public owner ABI and general nested products remain excluded.
 
 The [frozen conversion packet](../tests/records/owned-wrappers/rewrap/README.md)
 contains six contexts, five static refusals and a same-API wrong-route control.
-Source admission and emitter checks pass; fixed-revision Core/Reference/native
-qualification remains pending. Its reused provider/numeric semantics do not
+The [qualification](../tests/records/owned-wrappers/rewrap/QUALIFIED.json) at
+`4da4a0ed0` passes both CLI emitters, twelve Reference and twenty-four observations
+per native carrier at O0/O2. All 116 affected Source methods pass normal/-O.
+The admitted routing fault preserves public Source/Core APIs and produces the
+frozen eleven instead of twelve, failing the unchanged independent oracle. Its reused provider/numeric semantics do not
 establish new resource families, performance gains or a native theorem.
 
 <a id="s-record-003"></a>

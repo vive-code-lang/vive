@@ -627,7 +627,7 @@
       },
       "owned_product_conversion": {
         "rule": "S-RECORD-016",
-        "status": "Source-implemented; fixed runtime qualification pending",
+        "status": "finite-private-exact-child-conversion-qualified",
         "cases": "surface/tests/records/owned-wrappers/rewrap/CASES.json"
       }
     },
@@ -6389,10 +6389,11 @@
       "issue": 431,
       "freeze": "7dc46707c",
       "cases": "surface/tests/records/owned-wrappers/rewrap/CASES.json",
-      "status": "Source-implemented; fixed runtime qualification pending",
+      "status": "finite-normal-CLI-Core-Reference-pointer-value-qualified-at-4da4a0ed0",
       "scope": "Distinct private product input/result sharing exact ordinary Source child nominal; explicit unpack/repack and named return/fresh binding.",
       "companion_review": "Existing typed Core products/calls/move/vacancy; no Core code/ABI change, review16c39a49d remains applicable.",
-      "limits": "No physical-layout cast, pure acquisition, owning Result/sum/public owner ABI/multipleowner/edit/view/nested/host/pending or native/performance theorem."
+      "limits": "No physical-layout cast, pure acquisition, owning Result/sum/public owner ABI/multipleowner/edit/view/nested/host/pending or native/performance theorem.",
+      "qualification": "surface/tests/records/owned-wrappers/rewrap/QUALIFIED.json"
     }
   }
 }

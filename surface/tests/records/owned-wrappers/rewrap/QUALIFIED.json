@@ -1,0 +1,92 @@
+{
+  "schema": "surface-owned-wrapper-rewrap-qualified-1",
+  "issue": 431,
+  "rule": "S-RECORD-016",
+  "freeze": "7dc46707c",
+  "implementation": "657eac1c7",
+  "producing_revision": "4da4a0ed04c77951a5a25053eb05b703a652b2d7",
+  "status": "passed-bounded-normal-CLI-runtime",
+  "runner": "surface/tests/records/owned-wrappers/rewrap/check.py",
+  "runner_exit": 0,
+  "supervisor_exit": 0,
+  "commands": {
+    "total": 55,
+    "by_exit": {
+      "0": 48,
+      "2": 5,
+      "1": 2
+    }
+  },
+  "cohorts": {
+    "original_histories": 6,
+    "reference": 12,
+    "pointer": 24,
+    "value_root": 24,
+    "static_actors": 5,
+    "informed_fault_reference": 12,
+    "informed_fault_pointer": 12,
+    "classification": "Six frozen conversion custody contexts; vector/stamp/provider semantics reused, added tag2 and differing product layouts explicit",
+    "Reference_elements_held": 0
+  },
+  "Source_checks": {
+    "methods_per_mode": 116,
+    "normal_exit": 0,
+    "optimized_exit": 0,
+    "revision": "4da4a0ed04c77951a5a25053eb05b703a652b2d7",
+    "scope": "Affected synthetic-provider Source controls"
+  },
+  "informed_fault": {
+    "Source_and_Core_admitted": true,
+    "public_Source_and_Core_APIs_unchanged": true,
+    "unchanged_expected": [
+      0,
+      12
+    ],
+    "frozen_mutant_expected": [
+      0,
+      11
+    ],
+    "Reference_observed": [
+      0,
+      11
+    ],
+    "native_observed": [
+      0,
+      11
+    ],
+    "products": 2,
+    "Reference": 12,
+    "pointer_native": 12,
+    "consumer_exit": 1,
+    "classification": "Separate informed Source wrong-route control, not six more original histories"
+  },
+  "guarded_inputs": 303,
+  "project_Lean_imports": 162,
+  "tools_and_inputs_stable": true,
+  "cleanup": {
+    "ELF": 10,
+    "retired_allocated_bytes": 196608,
+    "owned_Rust_outputs": 0
+  },
+  "retention_summary": "docs/research/results/owned-wrapper-rewrap-linux.json",
+  "retention_status": "pending verified private release",
+  "chronology": {
+    "before_implementation": "Synthetic Source admission at7dc46707c rejected S_TYPE as expected; saved separately from fixed runtime",
+    "agent_methods_per_mode": 81,
+    "agent_exits": [
+      0,
+      0
+    ],
+    "working_tree_affected_methods": 116,
+    "working_tree_exits": [
+      0,
+      0
+    ]
+  },
+  "limits": [
+    "Distinct private products with exact same ordinary child nominal only; explicit unpack/repack and named return/fresh binding.",
+    "No owning Result/sum/public ABI/edit/view/multipleowner/nested/host/pending or general resource grant.",
+    "Reference heap-empty is distinct from native allocation/free counts or exact logical instance IDs.",
+    "No full-suite, whole-agent cost, performance/size win or native correctness theorem."
+  ]
+}

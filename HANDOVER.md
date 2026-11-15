@@ -1,18 +1,19 @@
 # Vive recovery checkpoint
 
-Continue autonomously on `main`; no owner pause. Private raw-child factories
-are implemented at `8e0773f40` and qualified at `0aa1286f3`: 12 Reference,
-24 pointer and 24 value observations; four static actors and two separate
-informed faults. Runner/supervisor exit 0. All 109 affected Source methods pass
-normally and under optimized Python. Ten native ELF outputs were retired.
+Continue autonomously on `main`; no owner pause. Raw-child factories qualify at
+`0aa1286f3` and exact-child distinct-wrapper conversion at `4da4a0ed0`. Each
+passes12 Reference/24 pointer/24 value; their static/fault cohorts remain separate.
+All116 current affected Source tests pass normal/-O. See `surface/STATE.md`,
+`surface/PROGRESS.json` and both owning-wrapper QUALIFIED.json summaries.
 
-Next: finish verified factory raw-evidence retention, publish a clean checkpoint
-and send the mandatory Discord notice. Then freeze the next bounded ownership
-fixture before implementation. Current publication is `8258ed5f6`. See
-`surface/STATE.md`, `surface/PROGRESS.json` and the factory QUALIFIED.json.
+Factory raw retention is verified (`e6348e755`). Next: finish conversion retention,
+publish a clean checkpoint and send mandatory Discord notice. Latest publication
+is `8258ed5f6`. Then assess return-expression sugar separately, retaining explicit
+custody and independent fixtures. Pure acquisition needs refusal transport;
+owning outcomes, public owner ABI and broader resource profiles remain open.
 
-Paired D184/C195 keeps Core review `16c39a49d`, 814 paths and the existing ABI.
-Core `.lake` is retained for active work; no owned Rust outputs. Preserve all
-peer history, first failures and frozen fixtures. Do not publish `.local/` or
-credentials. Full ownership outcomes, public owner ABI, concurrency, complete
-agent-token gates and native correctness proofs remain separate work.
+Paired D185/C196 keeps Core review `16c39a49d`,814paths and existing ABI. No new
+Core build or Rust outputs; active Core `.lake`2GiB retained. Twenty temporary
+native outputs retired across these two gates (385024allocatedbytes). Preserve
+peer history, frozen inputs and original failures. Never publish `.local/` or
+credentials. No whole-agent token, deployment or native-proof claim follows.

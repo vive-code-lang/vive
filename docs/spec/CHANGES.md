@@ -7,7 +7,10 @@ input only when their exact Source child nominal matches. Explicit unpack/repack
 keeps distinct product layouts and staged cleanup; there is no nominal cast or
 implicit move. All five frozen Source refusal codes match. Existing typed Core
 products, calls and vacancy/move rules suffice; no Core source/ABI/lock change.
-Fixed normal-CLI/Core/Reference/native qualification remains pending.
+Fixed qualification at `4da4a0ed0` passes12Reference/24pointer/24value, five
+static actors and two separate Source fault products preserving both public
+APIs. The fault produces the frozen11 instead of12;116affected Source tests
+pass normal/-O. All55 expected statuses and runner/supervisor exits match.
 
 
 ## Draft184, contract195 — private raw-child factories

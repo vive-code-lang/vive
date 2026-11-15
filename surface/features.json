@@ -184,10 +184,11 @@
         "surface/tests/records/owned-wrappers/source-candidate/QUALIFIED.json",
         "surface/tests/records/owned-wrappers/take-helpers/QUALIFIED.json",
         "surface/tests/records/owned-wrappers/returns/QUALIFIED.json",
-        "surface/tests/records/owned-wrappers/factories/QUALIFIED.json"
+        "surface/tests/records/owned-wrappers/factories/QUALIFIED.json",
+        "surface/tests/records/owned-wrappers/rewrap/QUALIFIED.json"
       ],
       "acceptance": "Fields and selected variants retain duties; generic wrapping cannot erase dependencies.",
-      "limits": "Closed copyable records/outcomes and bounded private one-owner construction, consuming helpers, direct returns and raw-child factories are qualified separately. Exact-child product conversion is Source-implemented with runtime qualification pending. Owning outcomes, nested/multiple owners, loans, host/generic fields, public native owner ABI and broader resource duties remain separate gates."
+      "limits": "Closed copyable records/outcomes and bounded private one-owner construction, consuming helpers, direct returns and raw-child factories are qualified separately. Exact-child private product conversion has a separate finite normal-CLI/native qualification. Owning outcomes, nested/multiple owners, loans, host/generic fields, public native owner ABI and broader resource duties remain separate gates."
     },
     {
       "id": "SF-008",
