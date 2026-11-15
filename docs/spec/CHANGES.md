@@ -1,5 +1,19 @@
 # Specification changes
 
+## Draft 209, contract 220 — pure outcome matching before task launch
+
+S-TASK-001 admits exhaustive matching over known copyable Source outcomes in
+pure setup before the terminal task scope. Arm-local payloads remain local;
+ordinary assignment may select outer snapshots used at dispatch. Application
+Err0 remains data. Setup traps precede launch, including an armed refusal.
+Prelude propagation, early return and wider capability/effect rights remain
+excluded. The original outcome-input packet is preserved; its former match
+refusal is deliberately promoted with a separate positive regression.
+
+The Core companion records existing branch/word lowering. No Core source,
+operation, ABI or reviewed-source lock changes. Development checks pass 109
+methods per Python mode; the independent Reference/native gate is pending.
+
 ## Draft 208, contract 219 — scoped readonly Words workers
 
 S-TASK-001 admits one exact incoming Words root in both computations. Two checked

@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.208",
+  "edition": "0.1-draft.209",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 219,
+  "contract_revision": 220,
   "core_reviewed_commit": "87c38d5e3d260e647c776502ad434c116b2c1989",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -702,7 +702,7 @@
         "postjoin_tests": "surface/tests/component/test_scalar_task_control.py",
         "scalar_prelude_cases": "surface/tests/concurrency/scalar-prelude/CASES.json",
         "prelude_tests": "surface/tests/component/test_scalar_task_prelude.py",
-        "limits": "One child+foreground; copyable scalar/record/outcome values, optionally one exact incoming Bytes or Words root. Pure setup/workers, no owner/Core-variant/provider/edit/window/stored-view rights or wider spawning; prelude matching/propagation excluded.",
+        "limits": "One child+foreground; copyable scalar/record/outcome values, optionally one exact incoming Bytes or Words root. Pure setup/workers, no owner/Core-variant/provider/edit/window/stored-view rights or wider spawning; prelude propagation/early return excluded; pure exhaustive copyable matching admitted.",
         "result_worker_cases": "surface/tests/concurrency/result-workers/CASES.json",
         "result_worker_tests": "surface/tests/component/test_scalar_task_results.py",
         "worker_propagation_cases": "surface/tests/concurrency/result-propagation/CASES.json",
@@ -738,7 +738,10 @@
         "word_capture_tests": "surface/tests/component/test_word_task_captures.py",
         "word_capture_scope": "One exact incoming Words root used by both computations, fresh scalar/value captures, two private checked frames with distinct incoming span views; five-way status preserves Source trap/launch policies. No local-span mobility or duplicate-slot waiver.",
         "word_capture_runtime": "Finite027c0d8eb:16Reference/40native,all56commands0,102Source methods normal/-O; eight manual histories plus two native-only EAGAIN controls, repeated across modes/ABIs. Reference backing poststate unobserved.",
-        "word_capture_qualification": "surface/tests/concurrency/word-captures/QUALIFIED.json"
+        "word_capture_qualification": "surface/tests/concurrency/word-captures/QUALIFIED.json",
+        "prelude_match_tests": "surface/tests/component/test_task_prelude_matching.py",
+        "prelude_match_scope": "Pure exhaustive matching over known copyable Source outcomes before the terminal scope; arm-local payloads stay local, outer snapshots survive, propagation/early return/provider/owner rights remain excluded.",
+        "prelude_match_runtime": "109 focused methods in each Python mode pass; independent actual Reference/native gate pending."
       }
     },
     {
@@ -6570,7 +6573,7 @@
       "cases": "surface/tests/concurrency/scalar-pair/CASES.json",
       "ordered": "surface/tests/concurrency/scalar-pair/ORDERED.json",
       "replay": "surface/tests/concurrency/scalar-pair/replay/check.py",
-      "limits": "One child+foreground; copyable scalar/record/outcome values, optionally one exact incoming Bytes or Words root. Pure setup/workers, no owner/Core-variant/provider/edit/window/stored-view rights or wider spawning; prelude matching/propagation excluded.",
+      "limits": "One child+foreground; copyable scalar/record/outcome values, optionally one exact incoming Bytes or Words root. Pure setup/workers, no owner/Core-variant/provider/edit/window/stored-view rights or wider spawning; prelude propagation/early return excluded; pure exhaustive copyable matching admitted.",
       "qualification": "surface/tests/concurrency/scalar-pair/QUALIFIED.json",
       "postjoin_cases": "surface/tests/concurrency/joined-control/CASES.json",
       "postjoin_tests": "surface/tests/component/test_scalar_task_control.py",
@@ -6611,7 +6614,10 @@
       "word_capture_tests": "surface/tests/component/test_word_task_captures.py",
       "word_capture_scope": "One exact incoming Words root used by both computations, fresh scalar/value captures, two private checked frames with distinct incoming span views; five-way status preserves Source trap/launch policies. No local-span mobility or duplicate-slot waiver.",
       "word_capture_runtime": "Finite027c0d8eb:16Reference/40native,all56commands0,102Source methods normal/-O; eight manual histories plus two native-only EAGAIN controls, repeated across modes/ABIs. Reference backing poststate unobserved.",
-      "word_capture_qualification": "surface/tests/concurrency/word-captures/QUALIFIED.json"
+      "word_capture_qualification": "surface/tests/concurrency/word-captures/QUALIFIED.json",
+      "prelude_match_tests": "surface/tests/component/test_task_prelude_matching.py",
+      "prelude_match_scope": "Pure exhaustive matching over known copyable Source outcomes before the terminal scope; arm-local payloads stay local, outer snapshots survive, propagation/early return/provider/owner rights remain excluded.",
+      "prelude_match_runtime": "109 focused methods in each Python mode pass; independent actual Reference/native gate pending."
     }
   }
 }

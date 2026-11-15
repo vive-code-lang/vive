@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.208 / contract 219.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `87c38d5e3d260e647c776502ad434c116b2c1989`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.209 / contract 220.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `87c38d5e3d260e647c776502ad434c116b2c1989`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -1200,6 +1200,11 @@ no public compound task ABI. Surface rejects an original edit binding even when 
 to a readonly formal. This uses existing Core immutable-byte dispatch and entry
 transport; no Core implementation, ABI, source-review lock or native theorem is
 changed. [Surface rule](../../surface/spec/SPEC.md#s-task-001).
+Pure Source pre-scope exhaustive matching uses existing checked branches and
+word assignments before dispatch. Arm-local payloads do not gain capture lifetime;
+only ordinary outer values survive the match. Setup traps precede launch. This
+adds no Core operation, ABI, source lock or effect/purity exception.
+
 The Words extension instead opens two distinct readonly child spans in an outer
 frame and passes them by ordinary call into a separate parallel dispatcher.
 The dispatcher captures distinct incoming span formals; original local-span

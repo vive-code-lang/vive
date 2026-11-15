@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.208 / contract 219.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `87c38d5e3d260e647c776502ad434c116b2c1989`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.209 / contract 220.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `87c38d5e3d260e647c776502ad434c116b2c1989`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -3658,8 +3658,12 @@ providers, owners, other views, host values, effectful declarations, nested spaw
 observation storage/escape/repeated await and loops around the scope are excluded.
 Before the terminal scope, ordinary scalar or known copyable record/outcome
 bindings, construction, field replacement/destructuring, assignment, branches and
-loops MAY compute capture values. Prelude outcome matching and Result propagation
-remain excluded; this setup may not return early. This setup MUST remain closed and pure, with
+loops MAY compute capture values. Exhaustive matching over known copyable Source
+outcomes MAY select those values, including ordinary Err0 as application data.
+Payload bindings remain arm-local; an explicitly assigned outer scalar or record
+retains its normal snapshot semantics. Every arm must rejoin before the terminal
+scope. Prelude Result propagation and early return remain excluded. This setup
+MUST remain closed and pure, with
 no owner/host/provider access, other view capability, effectful helper, task operation or early
 return. Its guards execute before launch; a setup trap MUST NOT become launch
 Err0 even when the host is armed to refuse a thread. The final scalar values

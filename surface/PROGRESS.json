@@ -248,8 +248,8 @@
     "new_evidence_scope": "Finite standalone and callable scalar reference/native conformance; no new theorem, agent-token or deployment-win claim"
   },
   "specifications": {
-    "edition": "0.1-draft.208",
-    "contract_revision": 219,
+    "edition": "0.1-draft.209",
+    "contract_revision": 220,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
@@ -659,7 +659,7 @@
     },
     "next": {
       "task": "Pure exhaustive matching in pre-scope setup, then remaining resource/task interfaces.",
-      "status": "Words gate complete; next independent pre-scope match cases before implementation.",
+      "status": "Pure setup match implementation passes109focused normal/-O methods; independent runtime gate pending.",
       "constraints": "No blanket span duplication, local-span mobility waiver, prelude matching/propagation or wider owner/provider/host grant.",
       "Linux_intake": "Final Core87c integratedef17,build0/46.379s,95Source normal/-O0,mixed-check0,mixed-oracle0,3-case normalpackage runner0."
     },

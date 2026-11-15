@@ -40,10 +40,12 @@ def _task_value(checked, kind):
         all(_task_value(checked, field) for _, fields in kind.variants() for field in fields))
 
 
-def _control(checked, body, roots, *, results=False, fn):
+def _control(checked, body, roots, *, results=False, matching=False, fn):
     allowed = _SCALAR_NODES | _RECORD_NODES | {'result'}
+    if results or matching:
+        allowed |= {'match', 'arm'}
     if results:
-        allowed |= {'match', 'arm', 'propagate'}
+        allowed |= {'propagate'}
     hidden = set()
     for item in nodes(body):
         if id(item) in hidden:
@@ -169,7 +171,7 @@ def validate(checked):
             for item in nodes(prelude):
                 if item.kind == 'return':
                     fail('S_SCOPE', 'scalar task prelude cannot return before its terminal scope', item.token)
-            _control(checked, prelude, roots, fn=fn)
+            _control(checked, prelude, roots, matching=True, fn=fn)
             _control(checked, scope.children[2], roots, results=True, fn=fn)
     seen = set()
     while roots:
