@@ -1,0 +1,6 @@
+module terminal_binding;
+domain Done = 0..0;
+domain Meta = 0..255;
+resource Numbers using discard;
+discard(take owner:Numbers)->Result[Done,Done] = conditional_finish;
+pub identity(value:Meta)->Meta { return value; }
