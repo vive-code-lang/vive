@@ -11,7 +11,9 @@ wrapper factory, owning Result/sum or public result is selected.
 Both Core products and twelve development Reference observations pass.68affected
 Source controls pass normal/-O; the earlier direct-result refusal assertion has
 an informed diagnostic adoption, preserving its first failures. Fixed-revision
-native qualification remains pending. Core operations/ABI/source review remain
+native qualification at5617725a0 passes12 Reference/24 pointer/24 value,
+four static actors and two separate informed faults.103affectedSource normal/-O0;
+earlier take clients replay as compatibility. Core operations/ABI/source review remain
 unchanged; the companion describes existing move and typed vacancy only.
 
 ## Draft182, contract193 — private consuming product inputs

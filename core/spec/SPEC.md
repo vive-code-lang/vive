@@ -637,6 +637,8 @@ owner result formals for direct private wrapper returns. Success transfers that
 result; failure leaves it vacant after consuming the input duty. This adds no
 Core instruction, host ABI or proof. The existing frame checker remains the
 admission boundary; Source result binding and cleanup are frontend obligations.
+The finite normal-CLI qualification at `5617725a0` observes both native carriers
+without adding a Core/native theorem.
 
 A record or variant can declare `derive copy forget`, or either use separately. The checker derives the requested permission from its fields or all case payloads. A generic declaration inherits conditions only on the parameters its representation uses. `dup dest src` requires copying. If `dest:T` and `src:ref<T>`, it copies the referenced value. Dotted operands follow the same type and visibility rules. Overwriting an occupied place, `clear`, and leaving a local in scope on an ordinary exit require permission to forget its contents. Explicit disposal, mandatory settlement and permission to cross a worker boundary have their own rules. A nominal wrapper around a word can grant the same uses as a word. A resource with the same bits still requires settlement.
 

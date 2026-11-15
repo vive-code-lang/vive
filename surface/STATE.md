@@ -22,17 +22,27 @@ The initial shared duplicate-label failure is preserved; the procedure now keeps
 its terminal failure root separate from active child cleanup. No new full-suite
 claim follows beyond the earlier2082-method checkpoint atf4d.
 
-Next direct private wrapper returns are frozen in
-[the return packet](tests/records/owned-wrappers/returns/README.md) at `d34f3157c`;
-that extension remains unimplemented. Wrapper-bearing Result/sums, nested owners,
-public ABI and broader resource support remain open under #431. Scalar extra
-parameters retain monomorphic inference; wrapper nominal and take stay explicit.
+Direct same-nominal private returns now qualify at `5617725a0`: six return-client
+contexts,12Reference/24pointer/24value, four static actors and two informed fault
+products;48expectedstatuses runner/supervisor0.103affected Source controls pass
+normal/-O. Earlier take-client runtime cases replay separately as compatibility,
+not new histories. [Return qualification](tests/records/owned-wrappers/returns/QUALIFIED.json).
+Typed result slots stay vacant on entry/error; named return moves one exact duty
+into a fresh caller binding on success. Ordinary wrapper assignment remains closed.
+The old direct-result refusal diagnostic was adopted separately; first failures
+remain saved. No new full suite/native theorem/whole-agent result is claimed.
 
-Jeff's documentation history through50efd204e was merged intact at684fea3c7.
-Only generated HTML conflicted; Markdown merged and both editions regenerated.
-Paired D182/C193 checks pass, unchanged Core review16c39a49d/814paths and ABI.
-Latest published Root checkpoint47b9afd04; the helper/merge commits await publication. Raw helper retention is verified
-in docs/research/results/owned-wrapper-take-linux.json. All native/build/HEAD guards are released.
+Next private raw-owner factories are frozen at `ac366ac4f` under
+[the factory packet](tests/records/owned-wrappers/factories/README.md), unimplemented.
+The selected next candidate takes an existing ordinary child and returns its
+private wrapper; no pure-acquisition factory, owning Result/sum, public ABI,
+rewrap or general resource grant. Source ownership/API compatibility remains #431.
+
+Jeff docs throughfb8465422 were merged intact at `a8dbfc504`. Compiler/Core source
+is unchanged by the merge, so raw qualification keeps its original producing pin.
+Paired D183/C194 uses the same reviewed Core16c39a49d/814paths and ABI. Latest
+published Root checkpoint401e6b17d; return/code/docs commits await verified raw
+retention and publication. All native/build/HEAD guards are released.
 
 ## Delivered work: use the owning guides
 

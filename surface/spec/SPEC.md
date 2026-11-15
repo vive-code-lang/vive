@@ -1754,11 +1754,13 @@ callee failure settles its current wrapper or extracted child and publishes no
 result duty. Forwarding through multiple private helpers MUST preserve metadata
 snapshots and the declared child terminal. Public scalar/Result ABI is unchanged.
 
-[Six frozen return-composition cases](../tests/records/owned-wrappers/returns/README.md)
-reuse the earlier vector and metadata arithmetic. Both initial Core products and
-twelve development Reference observations pass; fixed-revision native and fault
-qualification remain pending. These are bounded development rules, not a native
-refinement theorem or a production syntax freeze.
+The [qualification](../tests/records/owned-wrappers/returns/QUALIFIED.json) at
+`5617725a0` covers six return-composition clients, both normal CLI emitters,
+twelve Reference and twenty-four observations per native return carrier. Four
+static actors and two informed fault products remain separate; earlier take
+clients replay as compatibility evidence. Provider/numeric reasoning and the
+carried constructor guard are reused. No native theorem or production freeze
+follows from these finite results.
 
 <a id="s-record-003"></a>
 **S-RECORD-003 - Irrefutable copyable record bindings.**

@@ -1,7 +1,20 @@
-# Vive active handover
+# Vive recovery checkpoint
 
-Continue on `main`. No owner pause or active native build hold applies. An owner-specific pause applies only to that owner’s agents; a shared revision guard applies to everyone using the guarded checkout.
+Continue autonomously on main; no pause. Direct same-nominal private wrapper
+returns qualified5617725a0 (featurea0d020eeb):12Reference/24pointer/24value,
+four static cases/two separate informed faults,48statuses/runner/supervisor0.
+103Source methods normal/-O0; prior take runtime replays0 separately. Typed owner
+result vacant entry/error; named return/fresh callerbind transfer, no implicit
+assignment move. Initial diagnostic adoption/failures retained. No newfullsuite
+claim beyond old2082f4d. Rawreturn retention preparing; thenpublishcheckpoint.
 
-For the current Surface task and its qualified evidence, next action and open scope, read [STATE](surface/STATE.md) and `active_work` in [PROGRESS.json](surface/PROGRESS.json). Use the owning module’s checkpoint for detailed progress; keep this file limited to current holds, entrypoints and recovery instructions.
+Next raw-owner wrapper factory packet ac366ac4f frozen/unimplemented. No pure
+acquisition factory, owningResult/sums/publicABI/rewrap or generalresource grant.
+PairedD183/C194 sameCore16c39a49d/814paths+ABI. Jeffdocs fb8465422 mergedintact
+ata8dbfc504, no compiler/Core sourcechange fromdocs. LatestRootpublished401e6b17d.
+See surface/STATE.md and compactPROGRESS for exactcode/gates and nextactions.
 
-Keep the active Core Lake cache. The owner’s atlas uses port 8791; port 8787 is occupied on that host. Follow the [coordination protocol](docs/agent-coordination.md#share-work-that-lands-or-needs-review) for published checkpoint notices; read back the notice. Keep credentials and `.local/` files outside Git and release assets.
+Core.lake2GiBactive retained; noownedRustoutputs. New+reused returngates retired
+20ELF364544allocatedbytes. Atlas8791D182 (D183refreshpending);8787otherproject.
+Preserveallpublishedhistory/attribution. Everypushboardnotice/readback. Never
+publish.local/credentials; raw evidence privateRelease withverifiedrestore.

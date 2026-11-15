@@ -89,7 +89,7 @@
   "research_map": "surface/RESEARCH.md",
   "reviewed_core_revision": "16c39a49def8fce1bc647b50ca520ad750fb9918",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Direct private wrapper returns with exact transfer and cleanup",
+  "next_milestone": "Private wrapper factories taking one existing ordinary owner",
   "milestones": [
     {
       "id": "S0",
@@ -631,10 +631,10 @@
       "core/spec/",
       "docs/spec/"
     ],
-    "status": "Direct private same-nominal wrapper returns implemented; affected Source and2Core/12Reference development pass; fixed-native qualification pending",
+    "status": "Direct private returns qualified5617725a0;103Source normal/-O0; prior take runtime replay0; raw retention preparing",
     "published_checkpoint": "401e6b17d",
     "next_design": "surface/PLAN.md",
-    "next": "Commit return connector and receiver, qualify both native carriers and unchanged helper cases, then retain/publish",
+    "next": "Publish direct-return checkpoint with merged docs, then implement raw-owner private wrapper factories from ac366ac4f",
     "scoped_field_candidate": {
       "freeze": "709c74258",
       "contract": "surface/tests/records/field-scopes/CONTRACT.md",
@@ -691,9 +691,13 @@
       "take_implementation": "87c6d37f2",
       "take_freeze": "78fa5c3b8",
       "returns_freeze": "d34f3157c",
-      "returns_status": "unimplemented",
-      "docs_merge": "684fea3c7",
-      "take_retention": "docs/research/results/owned-wrapper-take-linux.json"
+      "returns_status": "qualified-bounded-direct-private-same-nominal",
+      "docs_merge": "a8dbfc504",
+      "take_retention": "docs/research/results/owned-wrapper-take-linux.json",
+      "returns_implementation": "a0d020eeb",
+      "returns_qualification": "surface/tests/records/owned-wrappers/returns/QUALIFIED.json",
+      "factories_freeze": "ac366ac4f",
+      "factories_status": "unimplemented"
     }
   },
   "history": {

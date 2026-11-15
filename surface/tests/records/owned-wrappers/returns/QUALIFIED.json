@@ -1,0 +1,117 @@
+{
+  "schema": "surface-owned-wrapper-returns-qualified-1",
+  "issue": 431,
+  "rule": "S-RECORD-014",
+  "freeze": "d34f3157c",
+  "implementation": "a0d020eeb",
+  "producing_revision": "5617725a083b7209e405ff4e7945fe152628cbb7",
+  "status": "passed-bounded-normal-CLI-runtime",
+  "runner": "surface/tests/records/owned-wrappers/returns/check.py",
+  "runner_exit": 0,
+  "supervisor_exit": 0,
+  "commands": {
+    "total": 48,
+    "exit_0": 42,
+    "exit_1": 2,
+    "exit_2": 4
+  },
+  "cohorts": {
+    "frozen_client_cases": 6,
+    "return_composition_entry_cases": 5,
+    "carried_constructor_preentry_control": 1,
+    "Reference": 12,
+    "pointer_native": 24,
+    "value_native": 24,
+    "strategies": [
+      "inline",
+      "shared"
+    ],
+    "optimizations": [
+      "O0",
+      "O2"
+    ],
+    "Reference_elements_held": 0,
+    "ordinary_Err0": {
+      "native_ok": true,
+      "words": [
+        1,
+        0
+      ]
+    },
+    "modeled_trap": {
+      "native_ok": false,
+      "pointer_words": [
+        987654321,
+        987654322
+      ],
+      "value_words": [
+        0,
+        0
+      ]
+    }
+  },
+  "static_actors": 4,
+  "informed_fault": {
+    "Core_products": 2,
+    "Core_admitted": true,
+    "public_Core_API_unchanged": true,
+    "Reference": 12,
+    "pointer_native": 12,
+    "optimization": "O2",
+    "consumer_exit": 1,
+    "chronology": "Informed translator fault reuses earlier metadata selector; not independent new numeric/provider histories"
+  },
+  "Source_checks": {
+    "methods_per_mode": 103,
+    "normal_exit": 0,
+    "optimized_exit": 0,
+    "revision": "5617725a0",
+    "scope": "Affected synthetic-provider Source controls"
+  },
+  "compatibility": {
+    "classification": "Reused previous take-client packet under new compiler, not additive originals",
+    "freeze": "78fa5c3b8",
+    "producing_revision": "5617725a0",
+    "Reference": 12,
+    "pointer_native": 24,
+    "value_native": 24,
+    "static_actors": 4,
+    "separate_fault_Reference": 12,
+    "separate_fault_pointer": 12,
+    "commands": 48,
+    "runner_exit": 0,
+    "supervisor_exit": 0
+  },
+  "chronology": {
+    "initial_affected_methods": 66,
+    "initial_normal_exit": 1,
+    "initial_optimized_exit": 1,
+    "cause": "Old direct-wrapper-result refusal expected S_UNSUPPORTED; selected direct result with unchanged invalid Err/Ok body now rejects S_RESOURCE",
+    "adoption": "Only direct-result expected code changes; owning Result remains S_UNSUPPORTED",
+    "final_agent_methods": 68,
+    "final_agent_exits": [
+      0,
+      0
+    ],
+    "repeated_optimized77": "Repeated owned tests, not extra coverage",
+    "development": "Both Core products/12 Reference pass on working-tree using saved actual provider projection; separate from fixed fresh normal CLI qualification"
+  },
+  "guarded_inputs": 301,
+  "project_Lean_imports": 162,
+  "tools_and_inputs_stable": true,
+  "cleanup": {
+    "new_gate_ELF": 10,
+    "new_gate_retired_allocated_bytes": 184320,
+    "reused_take_ELF": 10,
+    "reused_take_retired_allocated_bytes": 180224,
+    "owned_Rust_outputs": 0
+  },
+  "retention_summary": "docs/research/results/owned-wrapper-returns-linux.json",
+  "retention_status": "preparing verified private release",
+  "limits": [
+    "Private same-nominal result from one explicit take wrapper input; exact named return and fresh result binding.",
+    "No wrapper factory/different result nominal/Result/sum/public result, implicit assignment moves, host/pending/scopes or generic resource grant.",
+    "Return contexts reuse previous vector/metadata reasoning; no new provider semantic or independent numeric histories.",
+    "No new full-suite claim beyond historical2082f4d, native theorem, free-count, complete agent-token/performance/size win."
+  ]
+}

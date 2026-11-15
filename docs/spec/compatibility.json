@@ -617,7 +617,7 @@
       },
       "owned_product_returns": {
         "rule": "S-RECORD-014",
-        "status": "development-Source-Core-Reference; fixed-native-pending",
+        "status": "finite-private-direct-return-qualified; broader-owning-results-pending",
         "cases": "surface/tests/records/owned-wrappers/returns/CASES.json"
       }
     },
@@ -6357,10 +6357,11 @@
       "issue": 431,
       "freeze": "d34f3157c",
       "cases": "surface/tests/records/owned-wrappers/returns/CASES.json",
-      "status": "Source-and-development-Core-Reference-pass; fixed-native-pending",
+      "status": "finite-normal-CLI-Core-Reference-pointer-value-qualified-at-5617725a0",
       "scope": "Same-nominal private direct product result from one explicit take input; named return and fresh call-result binding.",
       "companion_review": "Existing Core move and vacant owner-result formals; no Core code/ABI change, review16c39a49d still applies.",
-      "limits": "No wrapper factory/different nominal/Result/sum/public result, implicit assignment moves, host/pending or native theorem."
+      "limits": "No wrapper factory/different nominal/Result/sum/public result, implicit assignment moves, host/pending or native theorem.",
+      "qualification": "surface/tests/records/owned-wrappers/returns/QUALIFIED.json"
     }
   }
 }
