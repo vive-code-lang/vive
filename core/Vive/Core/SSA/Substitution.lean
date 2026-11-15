@@ -23,6 +23,10 @@ private abbrev Signature := Nat × Value × List (Edge × Value)
     least half of its entries already have explicit overrides. -/
 private def incomingSignature (p : Parameter) (aliases : Substitution) (pc : Nat) :
     Signature × Option Value := Id.run do
+  if p.arity ≤ 2 then
+    let values := p.inputs.map aliases.resolve
+    let rows := p.edges.zip values
+    return ((pc,.vacant,rows),p.value.commonIncoming? values)
   let base := aliases.resolve p.common
   let mut freq : Std.HashMap Value Nat := {}
   let mut edits := []
@@ -53,9 +57,8 @@ def Substitution.simplify (initial : Substitution) (parameters : Array Parameter
   let mut pending : Std.TreeSet Nat := {}
   for (p,i) in parameters.toList.zipIdx do
     pending := pending.insert i
-    let inputs := p.overrides.toList.foldl (fun (vs : Std.HashSet Value) (_,v) => vs.insert (aliases.resolve v))
-      (({} : Std.HashSet Value).insert (aliases.resolve p.common))
-    for v in inputs.toList do users := users.alter v fun us => some (i :: us.getD [])
+    for v in p.inputs do
+      users := users.alter (aliases.resolve v) fun us => some (i :: us.getD [])
   while true do
     let some i := pending.min? | break
     pending := pending.erase i

@@ -54,6 +54,9 @@ structure Parameter where
   deriving Inhabited
 
 def Parameter.pack (value : Value) (edges : List Edge) (arity : Nat) (incoming : List (Edge × Value)) : Parameter := Id.run do
+  -- Two-way joins carry their two words directly. They need no dictionary
+  -- or incidence index, including when both edges carry the same definition.
+  if arity ≤ 2 then return ⟨value,edges,arity,.vacant,{},incoming.map Prod.snd⟩
   let mut common := Value.vacant
   let mut votes := 0
   for (_,v) in incoming do
@@ -69,9 +72,11 @@ def Parameter.pack (value : Value) (edges : List Edge) (arity : Nat) (incoming :
       inputs := v :: inputs
   return ⟨value,edges,arity,common,overrides,inputs.reverse⟩
 
-@[inline] def Parameter.onEdge (p : Parameter) (e : Edge) := p.overrides.getD e p.common
+def Parameter.onEdge (p : Parameter) (edge : Edge) :=
+  if p.arity ≤ 2 then (p.inputs[p.edges.idxOf edge]?).getD .vacant else p.overrides.getD edge p.common
 
-def Parameter.incoming (p : Parameter) := p.edges.map fun e => (e,p.onEdge e)
+def Parameter.incoming (p : Parameter) :=
+  if p.arity ≤ 2 then p.edges.zip p.inputs else p.edges.map fun e => (e,p.onEdge e)
 
 def Parameter.rename (p : Parameter) (norm : Value → Value) : Parameter :=
   let common := norm p.common
