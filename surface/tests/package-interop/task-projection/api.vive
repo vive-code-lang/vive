@@ -1,0 +1,8 @@
+module task_projection;
+pub domain Work = 0..63;
+pub domain Launch = 0..0;
+pub sum Choice { First(Work), Other(Work) }
+
+pub choose(x:Work)->Choice
+    exits ok(v) = First(v), err(e) = Other(e);
+pub run(n:Work,m:Work)->Result[Work,Launch] !{spawn};

@@ -1,0 +1,12 @@
+[package]
+name = "task_projection"
+version = "1"
+
+[[module]]
+name = "task_projection"
+interface = "api.vive"
+core = []
+surface = ["policy.vive"]
+
+[exports]
+"task_projection.run" = "vive_task_projection_run"

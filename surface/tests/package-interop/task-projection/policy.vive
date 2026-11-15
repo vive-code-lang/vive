@@ -1,0 +1,28 @@
+module task_projection;
+
+implements choose(x) {
+    if x == 0 { return Other(0); }
+    return First(x);
+}
+
+left(x:Work)->Work {
+    match choose(x) {
+        First(v) => { return v+1; }
+        Other(e) => { return 10+e; }
+    }
+}
+right(x:Work)->Work {
+    match choose(x) {
+        First(v) => { return v+2; }
+        Other(e) => { return 20+e; }
+    }
+}
+
+implements run(n,m) {
+    scope jobs {
+        child := (spawn jobs { return right(m); })?;
+        foreground := left(n);
+        background := await child;
+        return Ok(foreground*2+background);
+    }
+}

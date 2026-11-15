@@ -1,0 +1,20 @@
+{
+  "schema": "mixed-package-task-source-exit-projection-control-1",
+  "status": "UNEXECUTED independent manual expectations; suspected lowering issue not confirmed",
+  "manifest": "vive.toml",
+  "interface": "api.vive",
+  "source": "policy.vive",
+  "entry": "run",
+  "parameters": [["n","Work"],["m","Work"]],
+  "result": {"Result": ["Work","Launch"]},
+  "effects": ["spawn"],
+  "callee": {"name": "choose","origin": "Genuine Source body loaded from the SAME policy.vive as both workers and run","logical_result": "Choice","physical_projection": {"ok": "First(v)","err": "Other(e)"},"policy": "x==0 returns Other0; x!=0 returns First(x). Both routes are genuine pure Source body control flow."},
+  "cases": [
+    {"id": "First-in-both-workers","inputs": [1,2],"expected": {"Core_ok": true,"words": [0,8],"pointer_words": [0,8],"value_root_words": [0,8]},"worker_values_forecast": {"foreground": 2,"background": 4},"manual": "choose1 is First1, hence left1=2; choose2 is First2, hence right2=4. Joined parent returns Ok(2*2+4)=Ok8. Swapping results would give10. These Source values must use the stable choose split ABI through logical projection."},
+    {"id": "Other0-is-ordinary-foreground-value","inputs": [0,2],"expected": {"Core_ok": true,"words": [0,24],"pointer_words": [0,24],"value_root_words": [0,24]},"worker_values_forecast": {"foreground": 10,"background": 4},"manual": "choose0 takes its ordinary Core err(e0), which represents logical Other0, not a worker trap. left matches it and returns10; right First2 returns4. Parent Ok(2*10+4)=Ok24. Swapping results would give18; treating the shared err as checked failure would incorrectly fail the parent."},
+    {"id": "Other0-is-ordinary-child-value","inputs": [1,0],"expected": {"Core_ok": true,"words": [0,24],"pointer_words": [0,24],"value_root_words": [0,24]},"worker_values_forecast": {"foreground": 2,"background": 20},"manual": "Foreground First1 gives2; child choose0 ordinary err projects to Other0 and right returns20. Parent Ok(2*2+20)=Ok24. Swapping would give42. Equal parent24 in the two Other rows is deliberate; it is not a claim that public words reveal which split edge ran."}
+  ],
+  "failure_publication": {"pointer_words": [987654321,987654322],"value_root_words": [0,0]},
+  "launch_refusal": {"status": "Not an added runtime row","logical_result": {"Err": 0},"public_words": [1,0],"meaning": "Launch0 is distinct from ordinary Other0 matched by a completed worker. No real refusal actor/counts are supplied."},
+  "limits": ["No parser/checker/Core/native/package invocation, build or test performed. ModuleContract/interface/manifest forms follow existing published package fixtures, not a claimed admission result.","choose is not a Core implementation, foreign provider, imported optional summary or purity assertion: both implementations and worker helpers are loaded Source bodies in one file.","First/Other projection must hold inside emitted task worker procedures; numerical/publication expectations are manual and remain fixed if baseline fails.","No allocator, event/count, race, ABI, performance or native theorem claim."]
+}
