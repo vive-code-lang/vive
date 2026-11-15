@@ -48,7 +48,8 @@ contract) to exercise outer trapped cleanup; no parallel/runtime claim for that 
 Opening whole roots0..len should not fail for valid roots, but both refusal edges
 remain explicit. Static drops do not establish observed drop/free counts.
 
-Slot counts are reader3, dispatcher7, outer9; no scalar slot aliases. Future Source
+Explicit source-declared slot counts are reader3, dispatcher7, outer9;
+elaborated literal/scratch slots still count against the actual compiler budget; no scalar slot aliases. Future Source
 generation must count TWO helper entries, preserve the existing128 adapter/256 slot/
 8192 line budgets, and reserve names. No blanket span mobility/duplicate exception,
 Core implementation change, new ABI, performance or theorem claim is proposed.
