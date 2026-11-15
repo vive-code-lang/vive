@@ -310,7 +310,8 @@ private def parseModule (module : Vive.Source.Module) : Result Source := do
         throw s!"{loc}: expected a standard library or a relative .vive import, got '{dep}'"
     | "sealed" :: "variant" :: _ | "variant" :: _ | "private" :: "variant" :: _ | "host" :: _ | "record" :: _ | "resource" :: _ | "opaque" :: _ => doc := { doc with records := doc.records.push ln }
     | "mobile" :: "resource" :: _ | "mobile" :: "record" :: _
-    | "private" :: "mobile" :: "record" :: _ | "private" :: "record" :: _ => doc := { doc with records := doc.records.push ln }
+    | "private" :: "mobile" :: "record" :: _ | "private" :: "record" :: _
+    | "private" :: "resource" :: _ => doc := { doc with records := doc.records.push ln }
     | "type" :: _ => doc := { doc with aliases := doc.aliases.push ln }
     | "layouts" :: _ => doc := { doc with layouts := doc.layouts.push ln }
     | "bytefields" :: _ => doc := { doc with byteFields := doc.byteFields.push ln }

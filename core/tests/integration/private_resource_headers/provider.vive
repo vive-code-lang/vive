@@ -1,0 +1,16 @@
+private resource Hidden payload:word
+resource Public payload:word
+
+proc hidden_roundtrip in value:word result?:word ok result err value
+  locals wrapped:Hidden
+  pack wrapped value
+  unpack wrapped result
+  return ok
+end
+
+proc public_roundtrip in value:word result?:word ok result err value
+  locals wrapped:Public
+  pack wrapped value
+  unpack wrapped result
+  return ok
+end

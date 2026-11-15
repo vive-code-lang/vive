@@ -1,0 +1,15 @@
+{
+  "schema": "private-resource-header-admission-1",
+  "authorship": "literal privacy/admission expectations written before the dispatch fix; no runtime claim",
+  "provider_check_exit": 0,
+  "client_check_exit": 0,
+  "public_projection": {
+    "Hidden": {"resource": true, "constructible": false, "fields": []},
+    "Public": {"resource": true, "constructible": true, "fields": [{"name": "payload", "ty": {"kind": "word"}}]}
+  },
+  "within_projection": {
+    "Hidden": {"resource": true, "constructible": true, "fields": [{"name": "payload", "ty": {"kind": "word"}}]}
+  },
+  "imported_pack": {"exit": 1, "stderr_contains": "private to its module"},
+  "imported_unpack": {"exit": 1, "stderr_contains": "private to its module"}
+}

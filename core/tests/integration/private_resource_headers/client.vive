@@ -1,0 +1,13 @@
+import provider.vive
+
+# Opaque custody transfer is allowed without opening the private resource.
+proc forward in value:Hidden result?:Hidden ok result err value
+  move value result
+  return ok
+end
+
+# Public resource construction remains available to importers.
+proc public_pack in value:word result?:Public ok result err value
+  pack result value
+  return ok
+end
