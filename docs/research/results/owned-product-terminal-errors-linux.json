@@ -1,0 +1,320 @@
+{
+  "schema": "owned-product-terminal-errors-linux-retained/1",
+  "issue": 431,
+  "status": "passed-bounded-internal-Core-terminal-errors",
+  "scope": "Four new internal generated-Core controls through an actual Source binding, checked descriptor and selected consuming child terminal. Source wrapper admission remains unimplemented.",
+  "artifact_conventions": "docs/artifacts/README.md",
+  "producing_revision": "e2fc44a773578a7c453959eed032984cc41a0070",
+  "fixture_freeze": "ef5a21d84",
+  "replay": "surface/tests/owned-products/terminal-errors/check.py",
+  "fixtures": "surface/tests/owned-products/terminal-errors/CASES.json",
+  "prerequisite_group": "owned-product-core-linux",
+  "cohort": {
+    "new_histories": 4,
+    "Reference": 4,
+    "native": 8,
+    "native_optimizations": [
+      "O0",
+      "O2"
+    ],
+    "cases": [
+      {
+        "id": "both-finish-ok",
+        "inputs": [
+          0,
+          0
+        ],
+        "child_terminal_outcomes": [
+          "Ok",
+          "Ok"
+        ],
+        "outer_ok": true,
+        "expected_word": 1181
+      },
+      {
+        "id": "a-ok-b-consumed-err0",
+        "inputs": [
+          0,
+          7
+        ],
+        "child_terminal_outcomes": [
+          "Ok",
+          "Err0-consumed"
+        ],
+        "outer_ok": true,
+        "expected_word": 181
+      },
+      {
+        "id": "a-consumed-err0-b-ok",
+        "inputs": [
+          7,
+          0
+        ],
+        "child_terminal_outcomes": [
+          "Err0-consumed",
+          "Ok"
+        ],
+        "outer_ok": true,
+        "expected_word": 1081
+      },
+      {
+        "id": "both-consumed-err0",
+        "inputs": [
+          7,
+          7
+        ],
+        "child_terminal_outcomes": [
+          "Err0-consumed",
+          "Err0-consumed"
+        ],
+        "outer_ok": true,
+        "expected_word": 81
+      }
+    ],
+    "manual_reason": "Unpack A metadata2,3 and B5,8: 10*2+3+10*5+8=81. Repack both unchanged; add100 for A finish ok and1000 for B finish ok. Every terminal pops and drops its buffer, including either refusal. Caller represents finish errors by control flow and still returns outer ok.",
+    "runner_exit": 0,
+    "supervisor_exit": 0,
+    "commands": 30,
+    "command_exits": {
+      "0": 27,
+      "1": 3
+    }
+  },
+  "selected_terminal": {
+    "procedure": "conditional_finish",
+    "physical_formal": "vec:buffer<word>",
+    "occupancy": [
+      true,
+      false,
+      false
+    ],
+    "physical_result_words": 0,
+    "source_singletons": [
+      0,
+      0
+    ],
+    "binding": "surface/tests/owned-products/terminal-errors/binding.vive",
+    "binding_lines": 6,
+    "binding_path": "actual provider declaration snapshot -> Checked Source binding -> checked descriptor -> Core generator",
+    "interpretation": "Both child exits consume the sole owner. Caller scores both outcomes and returns outer success; no retained error or finalizer precedence inference.",
+    "actual_snapshot_sources_per_original_and_staged_provider": 3,
+    "actual_entry_layout": {
+      "parameters": [
+        [
+          "a",
+          0,
+          1
+        ],
+        [
+          "b",
+          1,
+          1
+        ]
+      ],
+      "input_words": 2,
+      "result_words": 1
+    }
+  },
+  "descriptor_metadata": {
+    "logical": [
+      [
+        "data",
+        "Numbers"
+      ],
+      [
+        "first",
+        "Meta"
+      ],
+      [
+        "second",
+        "Meta"
+      ]
+    ],
+    "physical": [
+      [
+        "child",
+        "buffer<word>"
+      ],
+      [
+        "m0",
+        "word"
+      ],
+      [
+        "m1",
+        "word"
+      ]
+    ],
+    "metadata": [
+      {
+        "name": "first",
+        "kind": "Meta",
+        "bounds": [
+          0,
+          255
+        ]
+      },
+      {
+        "name": "second",
+        "kind": "Meta",
+        "bounds": [
+          0,
+          255
+        ]
+      }
+    ]
+  },
+  "faults": [
+    {
+      "id": "always-ok-finish",
+      "Reference": 4,
+      "native": 4,
+      "optimization": "O2",
+      "same_API": true,
+      "actual_wrong_words": [
+        1181,
+        1181,
+        1181,
+        1181
+      ],
+      "unchanged_oracle": [
+        1181,
+        181,
+        1081,
+        81
+      ],
+      "native_consumer_exit": 1
+    },
+    {
+      "id": "always-err-finish",
+      "Reference": 4,
+      "native": 4,
+      "optimization": "O2",
+      "same_API": true,
+      "actual_wrong_words": [
+        81,
+        81,
+        81,
+        81
+      ],
+      "unchanged_oracle": [
+        1181,
+        181,
+        1081,
+        81
+      ],
+      "native_consumer_exit": 1
+    },
+    {
+      "id": "metadata-swap",
+      "Reference": 4,
+      "native": 4,
+      "optimization": "O2",
+      "same_API": true,
+      "actual_wrong_words": [
+        1217,
+        217,
+        1117,
+        117
+      ],
+      "unchanged_oracle": [
+        1181,
+        181,
+        1081,
+        81
+      ],
+      "native_consumer_exit": 1
+    }
+  ],
+  "fault_classification": "Three separately admitted same-API actors, twelve Reference and twelve native repeats; not new original histories. Every outer runtime result remains true, and unchanged-oracle consumers reject each faulty product.",
+  "guards": {
+    "source_hashes_unchanged": 276,
+    "tool_hashes_unchanged": 7,
+    "compiled_project_Lean_import_hashes_unchanged": 162,
+    "provider_full_snapshots_unchanged": 2,
+    "SDK_boundaries": [
+      "Init.Data.Array.Lemmas",
+      "Lean",
+      "Std",
+      "Std.Data.HashSet",
+      "Std.Data.TreeMap.AdditionalOperations",
+      "Std.Data.TreeSet.Basic"
+    ],
+    "Reference_elementsHeld_zero_observations": 16,
+    "Reference_limit": "Four original plus twelve fault returns only; no allocator/native-free event counts."
+  },
+  "build_association": {
+    "original_group": "owned-product-core-linux",
+    "original_receipt": "linked-original-build/context.json",
+    "original_local_incremental_revision": "181f3e9e3578aaaef94e637c5d774ed092155d60",
+    "new_Core_builds": 0,
+    "actual_worker_hash_matches": [
+      "vive",
+      "nativeC",
+      "declarations"
+    ],
+    "raw_replay_build_label": "UNKNOWN prebuilt executable association; no automatic build",
+    "Core_changes_since_original_build": [
+      "core/spec/SPEC.html",
+      "core/spec/SPEC.md",
+      "core/tests/integration/private_resource_headers/ADOPTION.json",
+      "core/tests/integration/private_resource_headers/check.py",
+      "core/tests/integration/private_resource_headers/opaque-client.vive"
+    ],
+    "interpretation": "Worker hashes match original group incremental build; only paired specs and informed integration test adoption changed in Core. Raw UNKNOWN label preserved."
+  },
+  "source_packaging": {
+    "archive": "source-snapshot.tar.gz",
+    "reconstructed_producing_Git_sources": 270,
+    "surviving_generated_guarded_inputs": 6,
+    "total_guarded_source_bytes": 2049566,
+    "pinned_supplemental_files": 8,
+    "classification": "Reconstructed during retention and verified against recorded hashes, not during-run source copies; compiled imports/executables/cache excluded."
+  },
+  "raw_gaps": [
+    "No during-run source-copy directory:270 exact sources reconstructed from producing Git and checked against recorded hashes; six generated guarded inputs survive."
+  ],
+  "cleanup": {
+    "retired_ELF": 5,
+    "retired_logical_bytes": 78840,
+    "retired_allocated_bytes": 81920,
+    "owned_Rust_outputs": 0,
+    "retention_builds": 0,
+    "target_reruns": 0,
+    "original_raw_retained": true,
+    "shared_Core_cache_untouched": true
+  },
+  "limits": [
+    "No Source wrapper grammar, constructors, custody lowering or admission grant.",
+    "Logical Source metadata/domain selection is not a runtime metadata validation guarantee.",
+    "Child consumed errors are represented in outer-success scores; retained error and finalizer-error precedence are unclaimed.",
+    "No exact logical-owner ID, allocation/native-free count, timing/performance or theorem claim.",
+    "Original two histories, descriptor reused cohort and old163-word controls remain separate."
+  ],
+  "retention": {
+    "group": "owned-product-terminal-errors-linux",
+    "tag": "evidence-2026-11-05",
+    "asset": "owned-product-terminal-errors-linux-20261115.tar.gz",
+    "release_url": "https://github.com/vive-code-lang/vive/releases/download/evidence-2026-11-05/owned-product-terminal-errors-linux-20261115.tar.gz",
+    "inventory": "docs/artifacts/inventories/owned-product-terminal-errors-linux.json",
+    "restore_directory": ".research-cache/evidence/pattern-in-scope/owned-product-terminal-errors-linux-20261115",
+    "files": 34,
+    "bytes": 1226425,
+    "compressed_bytes": 660515,
+    "sha256": "9af73acbd5f1eec5918161a66c0aa1ae77a78c2e7c8d5ef018183dea75d58a20",
+    "restore_command": "python3 scripts/artifacts.py restore owned-product-terminal-errors-linux --from release",
+    "saved_reader_command": "python3 -O RESTORED_ROOT/review_saved.py RESTORED_ROOT VIVE_GIT_ROOT",
+    "verification_exits": {
+      "private_repository_check": 0,
+      "unused_asset_check": 0,
+      "upload": 0,
+      "fresh_download": 0,
+      "download_inventory": 0,
+      "standard_isolated_restore": 0,
+      "restored_inventory": 0,
+      "original_saved_inspection": 0,
+      "restored_optimized_saved_inspection": 0,
+      "standard_inventory": 0
+    },
+    "prior_catalog_groups_preserved": 206
+  }
+}
