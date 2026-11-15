@@ -1,0 +1,48 @@
+{
+  "schema": "owning-result-propagation-linux-retained/1",
+  "status": "passed-bounded-fresh-owning-result-propagation",
+  "artifact_conventions": "docs/artifacts/README.md",
+  "producing_revision": "d5d0c0ba74c0bd9c16e08c72725a11cf1ca60eb2",
+  "Source_implementation": "4b4ccc1fe",
+  "original_freeze": "a7535657f",
+  "informed_diagnostic_adoption": "198baac43",
+  "owner_snapshot_revision": "c21c04226",
+  "qualification": "surface/tests/records/owned-wrappers/result-propagation/QUALIFIED.json",
+  "fixtures": "surface/tests/records/owned-wrappers/result-propagation/CASES.json",
+  "receipts": {"new_propagation_contexts":6,"reused_numeric_provider_reasoning":true,"classification":"Six NEW fresh-RHS propagation contexts reuse provider/numeric/publication reasoning, not new provider semantics.","Reference":12,"pointer_native":24,"generated_value_root_native":24,"call_modes":["inline","shared"],"C_optimizations":["O0","O2"],"commands":38,"command_exits":{"0":32,"2":6},"runner_exit":0,"supervisor_exit":0,"outer_tool_exit":{"value":0,"authority":"Root-observed qualification snapshot; no extra sidecar invented"},"API_fingerprint":"2a97318372d0dfdf2afdc0eb2f0fa2fa75b751bc4995720ec766ed9087628b70","Reference_elements_held":0,"admitted_fault_cohorts":0},
+  "cases": [
+    {"id":"propagated-ok-preserves-true-metadata","inputs":[3,1,0,0],"native_ok":true,"words":[0,10]},
+    {"id":"propagated-ok-preserves-false-metadata","inputs":[3,0,0,0],"native_ok":true,"words":[0,7]},
+    {"id":"propagated-source-error-zero-skips-success-guard","inputs":[18,1,1,1],"native_ok":true,"words":[1,0]},
+    {"id":"propagated-empty-ok-then-consumer-error-zero","inputs":[3,1,2,0],"native_ok":true,"words":[1,0]},
+    {"id":"factory-prepack-trap-before-propagation-publication","inputs":[18,1,0,0],"native_ok":false,"words":[]},
+    {"id":"post-propagation-success-guard-trap-cleans-wrapper","inputs":[3,1,0,1],"native_ok":false,"words":[]}
+  ],
+  "Source_static_controls": [
+    {"id":"propagation-requires-exact-enclosing-error-contract","exit":2,"forecast":"S_TYPE","actual":"S_TYPE","adopted":false},
+    {"id":"propagation-requires-enclosing-scalar-result","exit":2,"forecast":"S_RESULT","actual":"S_RESULT","adopted":false},
+    {"id":"success-wrapper-cannot-be-used-twice","exit":2,"forecast":"S_RESOURCE","actual":"S_RESOURCE","adopted":false},
+    {"id":"success-return-cannot-abandon-propagated-wrapper","exit":2,"forecast":"S_RESOURCE","actual":"S_RESOURCE","adopted":false},
+    {"id":"stored-carrier-propagation-not-selected","exit":2,"forecast":"S_UNSUPPORTED","actual":"S_RESOURCE","adopted":true},
+    {"id":"nested-propagation-not-selected","exit":2,"forecast":"S_RESOURCE","actual":"S_RESOURCE","adopted":false}
+  ],
+  "diagnostic_adoption": {"actor":"stored-carrier-propagation-not-selected","forecast":"S_UNSUPPORTED","actual":"S_RESOURCE","reason":"Existing stored-carrier copying judgment rejects earlier; stored propagation remains unselected.","classification":"Informed adoption separate from unchanged original forecasts and behavior oracles","first_Source_receipt":{"methods":3,"failures":1,"exit":1,"original_log_retained":true}},
+  "Source_receipts": {"final_methods_per_mode":98,"final_exits":[0,0],"prior_normal":{"methods":97,"exit":0},"initial_corrected_normal":{"methods":3,"exit":0},"additive_normal":{"methods":4,"exit":0},"overlap":"Separate overlapping Source-only synthetic-provider attempts; do not add counts."},
+  "custody": {"selection":"Complete fresh private scalar-input factory call RHS with ?, enclosing scalar Result of exact same error contract.","Ok":"Destructively select typed carrier, introduce one product duty and install exact product cleanup.","Err":"Return scalar error early before later success guards; represented Err0 remains native true[1,0].","traps":"Factory prepack or later product guard remains outer false; no result publication.","failure_publication":{"pointer_words":[987654321,987654322],"value_root_words":[0,0]}},
+  "guards": {"source_identities":298,"tool_identities":7,"compiled_project_Lean_import_identities":162,"provider_full_snapshot_unchanged":true},
+  "build_association": {"receipt":"linked-original-build/context.json","revision":"181f3e9e3578aaaef94e637c5d774ed092155d60","Core_changes_since_build":["core/DESIGN.md","core/PLAN.md","core/README.md","core/bench/boxed-slice/README.md","core/bench/btree-iteration/README.md","core/bench/btree-retain/README.md","core/bench/clone-from-slice/README.md","core/bench/deque-contiguous/README.md","core/bench/deque-exact/README.md","core/bench/deque-iteration/README.md","core/bench/deque-mut/README.md","core/bench/hash-bound/README.md","core/bench/hash-storage/region/README.md","core/bench/native/README.md","core/bench/optimizer/README.md","core/bench/optimizer/holdout/README.md","core/bench/priority-algorithms/README.md","core/bench/resource/README.md","core/bench/sequence-resize/README.md","core/bench/slice-iter/README.md","core/bench/slice-match/README.md","core/bench/slice-windows/README.md","core/design/checked-declarations.md","core/design/loop-optimizer.md","core/design/packages.md","core/examples/README.md","core/examples/defradb/README.md","core/examples/host_owned/README.md","core/runtime/README.md","core/spec/AGENTS.md","core/spec/SPEC.html","core/spec/SPEC.md","core/spec/storage/README.md","core/std/COVERAGE.md","core/std/README.md","core/std/borrowed-iteration.md","core/std/btree.md","core/std/coverage/README.md","core/std/coverage/SLICE.md","core/std/coverage/TEXT.md","core/std/linked-list.md","core/std/owned-collections.md","core/std/owned-vector.md","core/std/primitives.md","core/std/resource.md","core/std/word-collections.md","core/tests/integration/host_text/README.md","core/tests/integration/private_resource_headers/ADOPTION.json","core/tests/integration/private_resource_headers/check.py","core/tests/integration/private_resource_headers/opaque-client.vive","core/tests/integration/source_forms/README.md","core/tools/host_owned/PROVIDER.md","core/tools/host_owned/README.md","core/tools/native.md","core/tools/optimizer.md"],"raw_receiver_label":"UNKNOWN prebuilt executable association; no receiver build/repair","interpretation":"Matching worker hashes associate external prior incremental build181; raw receiver UNKNOWN remains unchanged. Only exact Markdown/spec HTML and known integration-adoption deltas accepted."},
+  "source_packaging": {"archive":"source-snapshot.tar.gz","producing_Git_sources":277,"pinned_sources":24,"generated_guarded_inputs":21,"guarded_input_bytes":2227860,"classification":"Exact producing/pinned Git reconstruction checked against saved hashes/Git objects; not during-run source captures; no executables/compiled imports/cache bundled."},
+  "raw_gaps": [
+    "No during-run source-copy directory; exact producing Git reconstructions verified against saved hashes, with generated inputs retained separately.",
+    "First3-method Source attempt exit1 and original log retained; stored-carrier forecast S_UNSUPPORTED differs from actual S_RESOURCE, recorded separately in informed ADOPTIONS. Later97/98 and focused3/4 receipts overlap.",
+    "Raw runner/supervisor sidecars0 retained; outer-tool0 is only Root-observed in qualification snapshot, no extra sidecar invented."
+  ],
+  "cleanup": {"retired_ELF":8,"retired_logical_bytes":144816,"retired_allocated_bytes":151552,"retention_builds":0,"target_reruns":0,"owned_Rust_outputs":0,"original_raw_retained":true,"shared_Core_cache_untouched":true},
+  "limits": [
+    "Six new propagation contexts reuse provider/numeric reasoning; one informed diagnostic adoption is separate from immutable forecasts, no admitted fault cohort.",
+    "Fresh private scalar-input factory RHS only; stored/nested propagation, assignment/copy, loops/scopes/multiple live owners, owning outer results/public owning ABI/general sums/host/pending remain excluded.",
+    "Source policy refusal is not allocator-failure injection. Reference held0 does not establish terminal/native-free counts or exact logical-owner identity.",
+    "No new full-suite run, general native theorem, whole-agent cost/performance, binary-size or complete-deployment claim."
+  ],
+  "retention": {"group":"owning-result-propagation-linux","tag":"evidence-2026-11-05","asset":"owning-result-propagation-linux-20261115.tar.gz","release_url":"https://github.com/vive-code-lang/vive/releases/download/evidence-2026-11-05/owning-result-propagation-linux-20261115.tar.gz","inventory":"docs/artifacts/inventories/owning-result-propagation-linux.json","restore_directory":".research-cache/evidence/pattern-in-scope/owning-result-propagation-linux-20261115","files":44,"bytes":1283125,"compressed_bytes":730158,"sha256":"a812e96ccd13f48f68dce4c35275c08d2f6d1c04c0f5dd246035417b700ad80e","restore_command":"python3 scripts/artifacts.py restore owning-result-propagation-linux --from release","saved_reader_command":"python3 -O RESTORED_ROOT/review_saved.py RESTORED_ROOT VIVE_GIT_ROOT","verification_exits":{"upload":0,"fresh_download":0,"download_inventory":0,"standard_isolated_restore":0,"restored_inventory":0,"original_optimized_saved_inspection":0,"restored_optimized_saved_inspection":0},"prior_catalog_groups_preserved":221}
+}

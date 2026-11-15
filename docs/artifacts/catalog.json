@@ -2621,5 +2621,15 @@
       "inventory": "docs/artifacts/inventories/owning-result-forward-source-linux.json",
       "restore_format": "evidence-cache-v1"
     }
+  ],
+  "owning-result-propagation-linux": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "owning-result-propagation-linux-20261115.tar.gz",
+      "bytes": 1283125,
+      "directory": ".research-cache/evidence/pattern-in-scope/owning-result-propagation-linux-20261115",
+      "inventory": "docs/artifacts/inventories/owning-result-propagation-linux.json",
+      "restore_format": "evidence-cache-v1"
+    }
   ]
 }
