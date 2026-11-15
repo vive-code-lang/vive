@@ -2591,5 +2591,15 @@
       "inventory": "docs/artifacts/inventories/stored-owning-result-source-linux.json",
       "restore_format": "evidence-cache-v1"
     }
+  ],
+  "owning-result-consumer-source-linux": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "owning-result-consumer-source-linux-20261115.tar.gz",
+      "bytes": 1678114,
+      "directory": ".research-cache/evidence/pattern-in-scope/owning-result-consumer-source-linux-20261115",
+      "inventory": "docs/artifacts/inventories/owning-result-consumer-source-linux.json",
+      "restore_format": "evidence-cache-v1"
+    }
   ]
 }

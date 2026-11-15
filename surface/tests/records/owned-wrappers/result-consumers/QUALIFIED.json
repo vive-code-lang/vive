@@ -24,7 +24,7 @@
   "build_provenance": "UNKNOWN prebuilt executable association; no receiver build/repair",
   "cleanup": {"ELF":10,"retired_logical_bytes":192792,"retired_allocated_bytes":204800,"owned_Rust_outputs":0},
   "retention_summary": "docs/research/results/owning-result-consumer-source-linux.json",
-  "retention_status": "pending verified private release",
+  "retention_status": "verified private release with fresh download and isolated restore",
   "limits": [
     "Private exact take carrier input; helper output remains scalar or scalar Result. No carrier outputs/propagation, copying/assignment, public owning ABI, multiple-owner helpers, scopes/loops, generic sums, host or pending grant.",
     "Ten helper-custody contexts reuse nine numeric/publication expectations; no new provider semantics or independent arithmetic-history credit.",
