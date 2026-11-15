@@ -64,7 +64,7 @@ class LexicalModules(unittest.TestCase):
             with self.subTest(case=case['id']), tempfile.TemporaryDirectory() as directory:
                 path, library = self.prepare(directory, text)
                 for name, contents in case.get('files', {}).items(): (Path(directory) / name).write_text(contents)
-                with patch('surface.compiler.operation_lexical_units.elaborate', side_effect=AssertionError('provider consulted')):
+                with patch('surface.compiler.operation_lexical_source.elaborate', side_effect=AssertionError('provider consulted')):
                     with self.assertRaises(Diagnostic) as caught: load(path, library, experimental_lexical=True)
                 self.assertEqual(caught.exception.code, case['code'])
 
@@ -118,7 +118,7 @@ class LexicalModules(unittest.TestCase):
                 path, library = self.prepare(directory)
                 def changed(*args):
                     value = elaborate(*args); path.write_text(path.read_text() + '\n'); return value
-                with patch('surface.compiler.operation_lexical_units.elaborate', side_effect=changed):
+                with patch('surface.compiler.operation_lexical_source.elaborate', side_effect=changed):
                     with self.assertRaises(Diagnostic) as caught:
                         if context: inspect(path, 'finish', library=library, experimental_lexical=True)
                         else: load(path, library, experimental_lexical=True)
