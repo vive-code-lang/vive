@@ -34,3 +34,5 @@ Read a saved Linux run from any host with Python. This command recomputes the me
 ```sh
 python3 report.py /tmp/native-group-a /tmp/native-group-b > native-group-timings.tsv
 ```
+
+The [provider export follow-up](../../../results/2026-11-15-surface-provider-export/README.md) compares actual checked worker identities and compiler time across the UTF-8 provider, ordered-search and AV1 groups.
