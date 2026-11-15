@@ -133,79 +133,89 @@ inductive CoveredBy (slots : Array SlotState) (roots : List Nat) : Nat → Prop
 
 namespace CoveredBy
 
-private def parentsReady (known : List Nat) : SlotState → Bool
-  | .borrowed parent _ => known.contains parent
-  | .alternatives first second rest => (first :: second :: rest).all known.contains
+private def parents : SlotState → List Nat
+  | .borrowed p _ => [p]
+  | .alternatives a b rest => a :: b :: rest
+  | _ => []
+
+private def derivation (slots : Array SlotState) (roots : List Nat) (source : Nat) : List Nat := Id.run do
+  let mut users : Std.HashMap Nat (List Nat) := {}
+  let mut needed := #[]
+  for (s,i) in slots.toList.zipIdx do
+    let ps := parents s
+    needed := needed.push ps.length
+    for p in ps do users := users.alter p fun old => some (i :: old.getD [])
+  let mut known : Std.HashSet Nat := Std.HashSet.ofList roots
+  let mut queue := known.toList
+  let mut result := []
+  while true do
+    let p :: rest := queue | break
+    queue := rest
+    for child in users.getD p [] do
+      if known.contains child then continue
+      needed := needed.modify child (·-1)
+      if needed[child]! == 0 then
+        known := known.insert child
+        result := child :: result
+        if child == source then return result.reverse
+        queue := child :: queue
+  return result.reverse
+
+private def ready (seen : Std.HashSet Nat) : SlotState → Bool
+  | .borrowed p _ => seen.contains p
+  | .alternatives a b rest => (a :: b :: rest).all seen.contains
   | _ => false
 
-/-- Saturate at most once per slot. A cycle with no named root cannot prove
-    itself, and shared subgraphs cost polynomial time even on a refusal. -/
-private def grow (slots : Array SlotState) (known : List Nat) : List Nat :=
-  (List.range slots.size).filter fun i => known.contains i || (slots[i]?).any (parentsReady known)
+private def validate (slots : Array SlotState) (source : Nat) (seen : Std.HashSet Nat) :
+    List Nat → Bool
+  | [] => seen.contains source
+  | child :: rest =>
+    (slots[child]?).any (ready seen) && validate slots source (seen.insert child) rest
 
-private theorem grow_sound (valid : ∀ p ∈ known, CoveredBy slots roots p)
-    (member : p ∈ grow slots known) : CoveredBy slots roots p := by
-  have step := (List.mem_filter.mp member).2
-  have test : known.contains p = true ∨ (slots[p]?).any (parentsReady known) = true := by
-    simpa [Bool.or_eq_true] using step
-  rcases test with old | added
-  · exact valid _ (by simpa using old)
-  · cases atSlot : slots[p]? with
-    | none => simp [atSlot] at added
-    | some state =>
-      cases state with
-      | vacant | live | maybeScalar | child _ _ | partitioned _ _ => simp [atSlot, parentsReady] at added
-      | loan origin => cases origin with
-        | product _ _ => simp [atSlot, parentsReady] at added
-        | exact parent field =>
-          exact .projection atSlot (valid _ (by simpa [atSlot, parentsReady] using added))
-        | alternatives first second rest =>
-          apply CoveredBy.choices atSlot
-          have all : ∀ q ∈ first :: second :: rest, known.contains q = true := by
-            simpa [atSlot, parentsReady, List.all_eq_true] using added
-          intro q h
-          exact valid _ (by simpa using all q h)
-
-private def close (slots : Array SlotState) (known : List Nat) : Nat → List Nat
-  | 0 => known
-  | fuel+1 =>
-    let next := grow slots known
-    if next == known then known else close slots next fuel
-
-private theorem close_sound (fuel : Nat) (valid : ∀ p ∈ known, CoveredBy slots roots p)
-    (member : p ∈ close slots known fuel) : CoveredBy slots roots p := by
-  induction fuel generalizing known with
-  | zero => exact valid _ member
-  | succ fuel ih =>
-    simp only [close] at member
-    split at member
-    · exact valid _ member
-    · exact ih (fun _ h => grow_sound valid h) member
+private theorem validate_sound {seen : Std.HashSet Nat} {path : List Nat}
+    (ok : validate slots source seen path = true)
+    (known : ∀ x, seen.contains x = true → CoveredBy slots roots x) :
+    CoveredBy slots roots source := by
+  induction path generalizing seen with
+  | nil => exact known source ok
+  | cons child rest ih =>
+    obtain ⟨accepted,tail⟩ := Bool.and_eq_true_iff.mp ok
+    apply ih tail
+    intro n h
+    by_cases same : child = n
+    · subst n
+      cases atSlot : slots[child]? with
+      | none => simp [atSlot] at accepted
+      | some state =>
+        cases state with
+        | loan origin =>
+          cases origin with
+          | exact parent field => exact .projection atSlot (known parent (by simpa [atSlot,ready] using accepted))
+          | alternatives first second rest =>
+            apply CoveredBy.choices atSlot
+            intro parent mem
+            have all : (first :: second :: rest).all seen.contains := by simpa [atSlot,ready] using accepted
+            exact known _ (List.all_eq_true.mp all _ mem)
+          | product _ _ => simp [atSlot,ready] at accepted
+        | _ => simp [ready,atSlot] at accepted
+    · exact known n (by simpa [Std.HashSet.contains_insert,same,Ne.symm same] using h)
 
 def check (slots : Array SlotState) (roots : List Nat) (source : Nat) : Bool :=
-  (close slots roots slots.size).contains source
+  let named := Std.HashSet.ofList roots
+  named.contains source || validate slots source named (derivation slots roots source)
 
-theorem check_sound (ok : check slots roots source = true) : CoveredBy slots roots source :=
-  close_sound _ (fun _ h => .named h) (by simpa [check] using ok)
+theorem check_sound (ok : check slots roots source = true) : CoveredBy slots roots source := by
+  have known : ∀ x, (Std.HashSet.ofList roots).contains x = true → CoveredBy slots roots x := by
+    intro x found
+    exact .named (by simpa using found)
+  rcases Bool.or_eq_true_iff.mp ok with named | traced
+  · exact known _ named
+  · exact validate_sound traced known
 
-private theorem ofPath (path : BorrowPath slots root source) (named : root ∈ roots) :
-    CoveredBy slots roots source := by
-  induction path with
-  | direct edge => exact .projection edge (.named named)
-  | extend _ edge ih => exact .projection edge (ih named)
+def accepts := check
 
-/-- Single-origin projections take the same short walk as before. A join
-    of unrelated origins requires the universal check. -/
-def accepts (slots : Array SlotState) (roots : List Nat) (source : Nat) : Bool :=
-  roots.any (fun root => BorrowPath.reaches slots root source slots.size) || check slots roots source
-
-theorem accepts_sound (ok : accepts slots roots source = true) : CoveredBy slots roots source := by
-  rcases (Bool.or_eq_true_iff.mp ok) with direct | covered
-  · obtain ⟨root, mem, found⟩ := List.any_eq_true.mp direct
-    rcases BorrowPath.reaches_sound found with rfl | path
-    · exact .named mem
-    · exact ofPath path mem
-  · exact check_sound covered
+theorem accepts_sound (ok : accepts slots roots source = true) : CoveredBy slots roots source :=
+  check_sound ok
 
 end CoveredBy
 
