@@ -202,9 +202,15 @@
     "claim": "No Source/Core admission or runtime fault discrimination claimed."
   },
   "full_Source": {
-    "status": "pending",
+    "status": "passed-at-fixed-joined-control-revision",
     "revision": "61a25ae6dfc8ebd1409a494bca1980ff239a84d2",
-    "claim": "Stable full-suite run is separate; this summary does not claim its exit or pass."
+    "methods": 2773,
+    "seconds": 517.84,
+    "actual_test_exit": 0,
+    "detached_completion_record": 0,
+    "stable_HEAD": true,
+    "raw": "/tmp/vive-joined-control-full-20261115",
+    "limit": "Before the later scalar-prelude extension; prior two failed full2766 runs remain separate."
   },
   "provenance": {
     "build_association": "UNKNOWN prebuilt Core executable association; no receiver rebuild/repair",

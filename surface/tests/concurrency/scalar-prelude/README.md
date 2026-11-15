@@ -26,3 +26,5 @@ return, owners/providers/views/hosts, extra launch, nested scope, general task
 value or new default/runtime grant follows. The original scalar-pair packet is
 unchanged; this is six new prelude contexts reusing its arithmetic/scope reasoning.
 No token/performance win, native proof or general concurrency is claimed.
+
+The development extension now qualifies atf6775c9fb:12Reference/32native observations, including launch-refusal/setup-trap precedence. See [qualification](QUALIFIED.json) and [status](STATUS.md). The earlier full2773 run predates this extension. Original CASES.json forecasts remain immutable.

@@ -1,6 +1,6 @@
 # Scalar control after a settled child
 
-Eight independent literal contexts propose ordinary scalar control after the existing bounded child+foreground+immediate await prefix. The current frontend intentionally restricts the task tail to scalar bindings/assignments and one final return; this packet is a future unimplemented extension, not an admission/runtime/grammar-freeze claim. No compiler, model, tests or target execution has occurred.
+Eight independent literal contexts propose ordinary scalar control after the existing bounded child+foreground+immediate await prefix. The development extension is implemented46b1b55f7 and fixed native replay61a25ae6d passes16Reference/36native observations. Its full regression passes2773 tests. See [qualification](QUALIFIED.json) and [status](STATUS.md). The original unexecuted forecasts remain in CASES.json; this is not a production grammar freeze.
 
 Worker arithmetic and one-child launch contract are reused. New asymmetric branch weights yield19 and13; count0 yields5; count7 observes continue at1 and break at26; while0 yields5; while3 observes continue and yields9; while7 returns22 early with positive remaining work. Mode3 traps after both results have joined, preserving pointer sentinels and zeroing value-root payloads. Every path must return. Awaited observations never become reusable scalar task handles.
 
