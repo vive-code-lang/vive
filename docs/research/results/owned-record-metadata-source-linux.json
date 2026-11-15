@@ -1,0 +1,58 @@
+{
+  "schema": "owned-record-metadata-source-linux-retained/1",
+  "status": "passed-bounded-copyable-record-owner-metadata",
+  "artifact_conventions": "docs/artifacts/README.md",
+  "producing_revision": "45fbe5010aa380b96b5f4ade3dc991b0713e7c80",
+  "Source_implementation": "b0cd00de7",
+  "original_freeze": "6cb71d320",
+  "informed_diagnostic_adoption": "bf4f5acbd",
+  "informed_route_fault": "220620453",
+  "owner_snapshot_revision": "32010406a",
+  "qualification": "surface/tests/records/owned-wrappers/record-metadata/QUALIFIED.json",
+  "fixtures": "surface/tests/records/owned-wrappers/record-metadata/CASES.json",
+  "receipts": {"new_record_metadata_contexts":8,"new_physical_resource_families":0,"reused_provider_policy":true,"Reference":16,"pointer_native":32,"generated_value_root_native":32,"call_modes":["inline","shared"],"C_optimizations":["O0","O2"],"commands":56,"command_exits":{"0":48,"1":2,"2":6},"runner_exit":0,"supervisor_exit":0,"outer_tool_exit":{"value":0,"authority":"Root-observed qualification snapshot; no extra sidecar invented"},"API_fingerprint":"3e0b9cfc7b413e9fc14ddbab3913e4a68f7140bf0b9bac89b373c8ae63d9508c","Reference_elements_held":0},
+  "cases": [
+    {"id":"nested-metadata-snapshot-true-unequal-offsets","inputs":[3,1,0],"native_ok":true,"words":[0,37]},
+    {"id":"nested-metadata-snapshot-false","inputs":[3,0,0],"native_ok":true,"words":[0,36]},
+    {"id":"zero-stamp-true","inputs":[0,1,0],"native_ok":true,"words":[0,34]},
+    {"id":"zero-stamp-false","inputs":[0,0,0],"native_ok":true,"words":[0,33]},
+    {"id":"maximum-metadata-domain-stamp","inputs":[17,1,0],"native_ok":true,"words":[0,51]},
+    {"id":"prepack-nested-metadata-conversion-trap","inputs":[18,1,0],"native_ok":false,"words":[]},
+    {"id":"postpack-trap-cleans-wrapper-with-record-metadata","inputs":[3,1,1],"native_ok":false,"words":[]},
+    {"id":"postunpack-trap-cleans-extracted-child","inputs":[3,1,2],"native_ok":false,"words":[]}
+  ],
+  "Source_static_controls": [
+    {"id":"wrong-exact-record-metadata-nominal","exit":2,"forecast":"S_TYPE","actual":"S_TYPE","adopted":false},
+    {"id":"more-than-four-flattened-metadata-leaves","exit":2,"forecast":"S_UNSUPPORTED","actual":"S_UNSUPPORTED","adopted":false},
+    {"id":"owner-smuggled-through-copyable-metadata","exit":2,"forecast":"S_UNSUPPORTED","actual":"S_UNSUPPORTED","adopted":false},
+    {"id":"outcome-metadata-not-selected","exit":2,"forecast":"S_UNSUPPORTED","actual":"S_UNSUPPORTED","adopted":false},
+    {"id":"readonly-view-metadata-not-selected","exit":2,"forecast":"S_UNSUPPORTED","actual":"S_TYPE","adopted":true},
+    {"id":"record-metadata-wrapper-input-still-requires-take","exit":2,"forecast":"S_RESOURCE","actual":"S_RESOURCE","adopted":false}
+  ],
+  "Source_receipts": {"first":{"methods":3,"errors":2,"failures":2,"exit":1,"cause":"Copyable named_type incorrectly applied to unpacked raw child; earlier wrong-record diagnostic plus unknown-Bytes forecast mismatch."},"second":{"methods":3,"failures":1,"exit":1,"cause":"Only unknown-Bytes type forecast mismatch remains after raw-child typing fix."},"final_methods_per_mode":105,"final_exits":[0,0],"descriptor_methods_per_mode":4,"descriptor_exits":[0,0],"overlap":"Descriptor controls overlap affected Source suite; do not add counts.","original_failed_logs_retained":true},
+  "diagnostic_adoption": {"actor":"readonly-view-metadata-not-selected","forecast":"S_UNSUPPORTED","actual":"S_TYPE","message":"unknown type Bytes","classification":"Earlier unknown-type refusal, NOT evidence of a checked stored loan; original frozen forecasts unchanged."},
+  "admitted_Source_route_fault": {"products":2,"classification":"Structured transcription after implementation of the independent prospective selector/arithmetic frozen6cb71d320; before this Source/Core/native mutation execution; no admission claimed","selector":"Replace Bundle(child,extra,11) with Bundle(child,Extra(extra.info,11),5)","Source_and_Core_admitted":true,"Source_and_Core_APIs_unchanged":true,"Reference":16,"pointer_native":16,"optimization":"O2","unchanged_oracle_consumer_exits":[1,1]},
+  "metadata_semantics": {"child":"One exact buffer owner with unchanged checked terminal","copyable_fields":"Extra(Info(Meta,Bool),Meta) plus Meta tail; four flattened guarded leaves, not nested owning metadata.","snapshots":"Logical record identity/field paths and independent metadata snapshots survive caller field writes; public ABI remains three scalar inputs and scalar Result."},
+  "full_Source_first": {"revision":"45fbe5010aa380b96b5f4ade3dc991b0713e7c80","unittest_text":{"methods":2160,"seconds":285.669,"status":"OK"},"actual_test_exit":null,"test_exit_sidecar":"absent","outer_tool_exit":143,"original_context_status":"running, byte-preserved","closing_HEAD":"45fbe5010aa380b96b5f4ade3dc991b0713e7c80","classification":"Completed unittest OK text with unavailable test exit and failed outer supervision; not a clean full-suite pass"},
+  "full_Source_followup": {"revision":"45fbe5010aa380b96b5f4ade3dc991b0713e7c80","methods":2160,"seconds":226.519,"status":"OK","actual_test_OS_wait_exit":0,"supervisor_completion_file_exit":0,"independent_supervisor_OS_wait_claim":false,"launch_tool_exit":{"value":0,"authority":"Root observed launch tool receipt"},"closing_HEAD":"45fbe5010aa380b96b5f4ade3dc991b0713e7c80","producing_driver":"full-source-durable/driver.py","launch_stream":"full-source-durable/launch.log","classification":"Separate detached supervisor/test sessions; same source revision, no shared helper change"},
+  "full_Source_limits": {"mocked_Git_timeout":"Exact producing test_pattern_providers.py injects TimeoutExpired([git],180); matching printed output does not establish an actual Git delay or signal cause.","prior_clean_checkpoint":"08c23118b:2145 tests/test0/Root-observed outer0 remains separate; no receipt relabeled."},
+  "guards": {"scope":"Native qualification report; full Source supervision records stable HEAD separately","source_identities":309,"tool_identities":7,"compiled_project_Lean_import_identities":162,"provider_full_snapshot_unchanged":true},
+  "build_association": {"original_group":"owned-product-core-linux","receipt":"linked-original-build/context.json","revision":"181f3e9e3578aaaef94e637c5d774ed092155d60","worker_hash_matches":["vive","nativeC","declarations"],"new_Core_builds":0,"raw_receiver_label":"UNKNOWN prebuilt executable association; no receiver build/repair","exact_changed_path_inventory":"PROVENANCE.json:build_association.Core_changes_since_build","interpretation":"Matching external prior181 worker association separate from raw receiver UNKNOWN; only exact documentation/spec HTML/known integration-adoption deltas accepted."},
+  "source_packaging": {"archive":"source-snapshot.tar.gz","producing_Git_sources":278,"pinned_sources":29,"generated_guarded_inputs":31,"guarded_input_bytes":2322533,"classification":"Exact producing/pinned Git reconstruction checked against saved hashes/Git, not during-run source copies. No compiled imports/executables/cache bundled."},
+  "raw_gaps": [
+    "No during-run source-copy directory; exact producing Git reconstructions verified against saved hashes, with generated inputs retained separately.",
+    "First3-method Source run2errors/2failures/exit1 from raw-child typing bug and Bytes forecast; second3-method run1forecastfailure/exit1. Both raw logs retained, later105/descriptor4 suites overlap. Unknown Bytes refusal is not checked stored-loan evidence.",
+    "Raw runner/supervisor sidecars0 retained; outer-tool0 is only Root-observed in qualification snapshot, no extra sidecar invented."
+  ],
+  "retention_preparation": {"initial_saved_inspection_exit":1,"cause":"Wrong optional timeout-handler path left incomplete source archive; corrected retention-only path.","initial_log":"retention-workflow/initial-saved-inspection.log","correction":"Rebuilt exact source archive; all final saved/download/restore inspections0. No target execution or Source oracle change."},
+  "cleanup": {"retired_ELF":10,"retired_logical_bytes":184560,"retired_allocated_bytes":192512,"retention_builds":0,"target_reruns":0,"owned_Rust_outputs":0,"original_raw_retained":true,"shared_Core_cache_untouched":true},
+  "limits": [
+    "Eight new metadata composition contexts reuse existing vector/provider policy; no new physical resource family or terminal policy.",
+    "Exactly one child plus at most four scalar metadata leaves; no nested owning/outcome/view/host metadata, public owning ABI or general generic-record grant.",
+    "Unknown Bytes TYPE is not checked stored-loan evidence; informed Source routing fault and original frozen oracles remain separate.",
+    "Reference held0 does not establish allocation/terminal/native-free counts or exact logical-owner identity; allocation failure uninjected.",
+    "Original outer143/testexit unavailable remains distinct from same-revision followup test0/self-recorded supervisor completion0; timeout print is deliberate mocked output, cause of original signal unknown.",
+    "No general native refinement/theorem, whole-agent cost/performance, binary-size or complete-deployment claim."
+  ],
+  "retention": {"group":"owned-record-metadata-source-linux","tag":"evidence-2026-11-05","asset":"owned-record-metadata-source-linux-20261115.tar.gz","release_url":"https://github.com/vive-code-lang/vive/releases/download/evidence-2026-11-05/owned-record-metadata-source-linux-20261115.tar.gz","inventory":"docs/artifacts/inventories/owned-record-metadata-source-linux.json","restore_directory":".research-cache/evidence/pattern-in-scope/owned-record-metadata-source-linux-20261115","files":68,"bytes":1473571,"compressed_bytes":760998,"sha256":"d416f75d191d0f3552f03f4976a339dc09ee1a0c7231541a7377556d7a4457da","restore_command":"python3 scripts/artifacts.py restore owned-record-metadata-source-linux --from release","saved_reader_command":"python3 -O RESTORED_ROOT/review_saved.py RESTORED_ROOT VIVE_GIT_ROOT","verification_exits":{"upload":0,"fresh_download":0,"download_inventory":0,"standard_isolated_restore":0,"restored_inventory":0,"final_original_optimized_saved_inspection":0,"restored_optimized_saved_inspection":0},"prior_catalog_groups_preserved":222}
+}

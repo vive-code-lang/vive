@@ -2631,5 +2631,15 @@
       "inventory": "docs/artifacts/inventories/owning-result-propagation-linux.json",
       "restore_format": "evidence-cache-v1"
     }
+  ],
+  "owned-record-metadata-source-linux": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "owned-record-metadata-source-linux-20261115.tar.gz",
+      "bytes": 1473571,
+      "directory": ".research-cache/evidence/pattern-in-scope/owned-record-metadata-source-linux-20261115",
+      "inventory": "docs/artifacts/inventories/owned-record-metadata-source-linux.json",
+      "restore_format": "evidence-cache-v1"
+    }
   ]
 }
