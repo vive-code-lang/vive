@@ -1,0 +1,38 @@
+{
+  "schema": "owned-result-core-seam-qualified-1",
+  "freeze": "63000f137",
+  "producing_revision": "fd3906f33bbabee5f7d2205b465e0ced09d78f71",
+  "status": "passed-Core-representation-only",
+  "runner": "surface/tests/records/owned-wrappers/result-candidate/core/check.py",
+  "runner_exit": 0,
+  "supervisor_exit": 0,
+  "counts": {
+    "core_reference": 3,
+    "pointer": 6,
+    "value_root": 6,
+    "static_refusals": 1
+  },
+  "commands": {
+    "total": 15,
+    "by_exit": {
+      "0": 14,
+      "1": 1
+    }
+  },
+  "guarded_inputs": 280,
+  "project_Lean_imports": 162,
+  "tools_inputs_stable": true,
+  "static_reason": "'box' must be vacant (leak/leaked: return ok)",
+  "cleanup": {
+    "ELF": 4,
+    "retired_allocated_bytes": 65536,
+    "owned_Rust_outputs": 0
+  },
+  "prior_admission": "Initial frozen original witness check0/25procedures; not additive cases.",
+  "limits": [
+    "Handwritten Core control only; no Surface owning-result admission.",
+    "Explicit Source policy refusal is not injected allocation failure.",
+    "Corefalse models an explicitly cleaned trap path; no native free-count/event/instance or theorem claim."
+  ],
+  "retention_status": "pending private release"
+}

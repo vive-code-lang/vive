@@ -44,6 +44,12 @@ Reference and native instruction rendering must admit the actual new witness.
 No new Core instruction has been identified. That source review is not a fresh
 execution or a general native-refinement result.
 
+The [handwritten Core witness](../tests/records/owned-wrappers/result-candidate/core/QUALIFIED.json)
+at `fd3906f33` now passes three Reference and six observations per native carrier
+at O0/O2, with one exact leaked-payload refusal. All15 expected statuses and
+runner/supervisor exits match. This qualifies the representation prerequisite,
+not Surface admission or general native correctness.
+
 ## Implementation sequence
 
 1. Freeze a Core carrier/transfer witness and independent expected outcomes.
