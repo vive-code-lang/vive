@@ -26,3 +26,5 @@ Three semantic controls retain exact nominal errors, reject propagation of the
 consumed observation, and leave prelude propagation outside the selected profile.
 No guessed diagnostics, new task transport, extra launch, nested scope, owner/
 provider/record/view/host payload, general concurrency, performance or theorem.
+
+Implemented ae004040b; fixed replay passes16Reference/36native observations and60focused Source methods per mode. [Qualification](QUALIFIED.json) records result words and phase events separately. The prior full2796 predates this extension.

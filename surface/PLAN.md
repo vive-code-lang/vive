@@ -37,9 +37,10 @@ from eight reused plus three additive post-model histories,37focused methods per
 Python mode. Visibility-neutral public/imported workers now qualify44Reference/96native on
 eleven reused histories; full2796 at e240aa176 covers the accumulated task work.
 The subsequent imported-effect correction preserves original public bounds, with
-23focused checks and unchanged valid APIs/Core output. Next allow existing
-exact-error propagation only after the child has joined, keeping prelude and
-observation exclusions. Keep
+23focused checks and unchanged valid APIs/Core output. Exact-error propagation after join now qualifiesae004040b:16Reference/36native
+and60focused methods per mode, preserving prelude/observation exclusions. Source-defined scalar-payload named outcomes now qualify16Reference/36native
+and65focused methods, with private padding unobserved. Next admit direct
+copyable scalar-leaf record worker outputs under the existing checked frame. Keep
 application errors, worker traps and launch refusal separate, with complete
 vacant multiword output cleanup. Continue
 remaining S2/S5 work; bounded connectors are not full resource coverage.

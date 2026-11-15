@@ -24,7 +24,7 @@ Launch refusal, application errors and joined traps retain their selected polici
 | Serial byte traversal composition | 2c32ee788 | [16Reference/32pointer/32value](tests/libraries/scoped-byte-traversal/QUALIFIED.json) |
 
 All call modes/interfaces repeat their declared histories; do not add observations
-as new cases. Mixed scalar/Result worker widths have unit/Core coverage only.
+as new cases. Mixed scalar/Result widths now also have [separate peer native evidence](tests/concurrency/result-workers/STATUS.md#mixed-width-workers); Root repeated24Reference/56native with cc atdf9c82e62, exit0. This is a reused cohort, not new histories.
 Generic traversal Plan binding, owners/views in tasks, nested independent launches,
 async cancellation and broad resource protocols remain open.
 
@@ -44,20 +44,29 @@ The2796 full run precedes this correction; no native rerun is claimed for it.
 
 ## Next action
 
-The [joined-propagation packet](tests/concurrency/joined-propagation/README.md),
-frozen d4047dd15, is unimplemented. Admit existing exact-error? only after await,
-with the same nominal singleton Fault on worker and parent. This deliberately
-permits identical launch/application Err0 words while preserving join/trap phases.
-Keep prelude propagation and task-observation use excluded. Continue remaining
-S2/S5 work after this slice; do not pause at a routine checkpoint.
+Joined-tail exact-error propagation ae004040b qualifies16Reference/36native,
+52commands0 and60Source normal/-O. [Qualification](tests/concurrency/joined-propagation/QUALIFIED.json)
+separates equal error words from actual phase vectors. Application refusal joins;
+launch refusal does not start; worker traps and earlier guards still win.
+Prelude propagation and observation misuse remain refused. Full2796 predates it.
+
+Source-defined scalar-payload named outcome workers11189fdc5 qualify atd7e7cdf65:
+16Reference/36native,52commands0 and65Source normal/-O. Active-tag Bool/scalar
+payloads and ordinary Empty are observed through public policy; private padding
+is still UNOBSERVED. [Qualification](tests/concurrency/named-outcome-workers/QUALIFIED.json).
+Next admit direct copyable scalar-leaf record outputs; the independent packet is
+being prepared. Core-backed variants, owning records and compound captures stay
+excluded. No new physical task ABI is selected.
 
 Earlier owning records/results, byte/word libraries and tool milestones remain
 qualified at their saved pins. Use [the wrapper guide](tests/records/owned-wrappers/README.md),
 [feature ledger](FEATURES.md) and [history](history/README.md); do not recreate them.
 
-Paired D199/C210; reviewed Core16c39a49d/814paths. Atlas [localhost8791](http://localhost:8791/)
-serves D199:1142HTML/187490local links check0; no fresh browser check. Port8787 is
+Paired D201/C212; reviewed Core16c39a49d/814paths. Atlas [localhost8791](http://localhost:8791/)
+serves earlier D199:1142HTML/187490local links check0; no fresh browser check. Port8787 is
 another project. All owned native ELF outputs are retired; no Rust outputs. Shared
 active Core cache (~2GiB) is retained for imminent checks. Prebuilt tool association
 remains UNKNOWN in the receiver receipts. No native theorem, token/speedup gate,
 complete resource coverage or full-language completion is claimed.
+
+Peer full regression at df9c82e62 includes the import fix: Linux2803/2803 no skips,611.669s; Mac2765 passed/38 skipped,364.925s. [Separate receipt](tests/effects/imported-bounds/STATUS.md#full-surface-regression). Joined-tail/named-outcome work comes later and is excluded from those runs.

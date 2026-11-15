@@ -14,14 +14,17 @@ Later imported-public effect fix34358e6d3 qualifies432bf8f4c:23Source normal/-O0
 Preserves source_exported independently of native/link public visibility; original
 lib2/entry0 defect remains. Full2796 precedes this correction.
 
-Next joined-propagation packet d4047dd15 unimplemented: existing exact-error?
-after await only, same Fault0 contract deliberately merges words but not phases.
-Task observation use and prelude? remain excluded. Scratch patch prepared under
-/tmp/vive-joined-propagation-implementation-20261115; no admission yet.
+Joined-tail? ae004040b qualifies442269836:16Ref36native52all0/60Source normal/-O.
+Shared Fault0 deliberately merges words, not joined phases/trap precedence.
+Prelude? and observation propagation remain excluded. Named-outcomes11189fdc5/d7e7cdf65 qual16Ref36native52all0/65Source,
+privatepaddingUNOBSERVED. Nextdirectcopyablerecordworkerpacketpreparing,
+unimplemented; noowners/Corevariants/compoundcaptures.
 
-D199/C210, Core16c/814reviewed boundary, no new Core runtime/ABI. Public visibility
-raw retention agent finishing; other task/result groups verified. Atlas8791D199
+D201/C212, Core16c/814reviewed boundary, no new Core runtime/ABI. Public visibility
+raw retention verified0176222a2; joined-outcome raw retention pending. Atlas8791D199
 build/static0 (1142pages187490links); no fresh browser.8787 another project.
 All owned ELF outputs retired/noRust; active sharedCorecache2GiB retained.
 Never publish.local/credentials. Historical context archived at432bf8f4c; no
 native theorem, performance/token threshold or full-language completion claim.
+
+Peerdf9 after-effectfixfull:Linux2803/no-skips0,M5 2765+38skips0; receipt96305ab3f pendingmerge. Bothprecedejoined-tail/named, do notpromoteasfreshcurrentfull.
