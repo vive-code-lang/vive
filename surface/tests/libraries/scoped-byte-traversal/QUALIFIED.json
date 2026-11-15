@@ -1,0 +1,438 @@
+{
+  "schema": "surface-scoped-byte-traversal-qualified-1",
+  "status": "passed-bounded-serial-Source-composition",
+  "producing_revision": "2c32ee788f9891c80bb43f912c278dcbee0494dd",
+  "original_freeze": "e3bf545e5",
+  "provider_freeze": "58854777f",
+  "runner": "surface/tests/libraries/scoped-byte-traversal/check.py",
+  "runner_exit": 0,
+  "supervisor_exit": 0,
+  "report_sha256": "672d089daf6a027e1e3c8f62b35706e474f4bbdcce1ef68a381836c7fc4e3d83",
+  "compiler_feature_change": false,
+  "commands": {
+    "total": 53,
+    "by_exit": {
+      "0": 48,
+      "1": 2,
+      "2": 3
+    }
+  },
+  "cohorts": {
+    "new_traversal_composition_contexts": 8,
+    "reused_provider_policy": true,
+    "callback_counts_observed": false,
+    "reference": 16,
+    "pointer": 32,
+    "value_root": 32,
+    "static_actors": 3,
+    "informed_fault_reference": 16,
+    "informed_fault_pointer": 16
+  },
+  "execution": {
+    "call_modes": [
+      "inline",
+      "shared"
+    ],
+    "C_optimizations": [
+      "O0",
+      "O2"
+    ],
+    "Reference": 16,
+    "pointer": 32,
+    "actual_generated_value_root": 32
+  },
+  "observed_manual_cases": [
+    {
+      "id": "nonzero-first-preserves-logical-index",
+      "inputs": [
+        2,
+        3,
+        0,
+        0,
+        0,
+        0
+      ],
+      "bytes_before": [
+        10,
+        20,
+        30,
+        40,
+        50,
+        60
+      ],
+      "native_ok": true,
+      "words": [
+        0,
+        3
+      ],
+      "bytes_after": [
+        10,
+        20,
+        33,
+        44,
+        55,
+        60
+      ]
+    },
+    {
+      "id": "empty-count-skips-invalid-first",
+      "inputs": [
+        63,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "bytes_before": [],
+      "native_ok": true,
+      "words": [
+        0,
+        0
+      ],
+      "bytes_after": []
+    },
+    {
+      "id": "F03-policy-late-bounds-retains-written-prefix",
+      "inputs": [
+        2,
+        4,
+        0,
+        0,
+        0,
+        0
+      ],
+      "bytes_before": [
+        10,
+        20,
+        30,
+        40
+      ],
+      "native_ok": true,
+      "words": [
+        1,
+        7
+      ],
+      "bytes_after": [
+        10,
+        20,
+        33,
+        44
+      ]
+    },
+    {
+      "id": "M11-policy-callback-write-then-error19",
+      "inputs": [
+        1,
+        3,
+        2,
+        1,
+        0,
+        0
+      ],
+      "bytes_before": [
+        10,
+        20,
+        30,
+        40,
+        50
+      ],
+      "native_ok": true,
+      "words": [
+        1,
+        19
+      ],
+      "bytes_after": [
+        10,
+        22,
+        33,
+        40,
+        50
+      ]
+    },
+    {
+      "id": "parent-edit-restored-after-callback-error",
+      "inputs": [
+        1,
+        3,
+        2,
+        1,
+        1,
+        0
+      ],
+      "bytes_before": [
+        10,
+        20,
+        30,
+        40,
+        50
+      ],
+      "native_ok": true,
+      "words": [
+        0,
+        519
+      ],
+      "bytes_after": [
+        201,
+        22,
+        33,
+        40,
+        50
+      ]
+    },
+    {
+      "id": "postwrite-trap-preserves-byte-effects",
+      "inputs": [
+        1,
+        1,
+        0,
+        0,
+        2,
+        3
+      ],
+      "bytes_before": [
+        10,
+        20,
+        30,
+        40
+      ],
+      "native_ok": false,
+      "words": [],
+      "bytes_after": [
+        10,
+        22,
+        30,
+        40
+      ]
+    },
+    {
+      "id": "initial-bounds-error-precedes-callback",
+      "inputs": [
+        3,
+        1,
+        0,
+        0,
+        0,
+        0
+      ],
+      "bytes_before": [
+        10,
+        20,
+        30
+      ],
+      "native_ok": true,
+      "words": [
+        1,
+        7
+      ],
+      "bytes_after": [
+        10,
+        20,
+        30
+      ]
+    },
+    {
+      "id": "callback-store-width-refusal-preserves-byte",
+      "inputs": [
+        0,
+        1,
+        0,
+        0,
+        0,
+        0
+      ],
+      "bytes_before": [
+        255,
+        20
+      ],
+      "native_ok": true,
+      "words": [
+        1,
+        7
+      ],
+      "bytes_after": [
+        255,
+        20
+      ]
+    }
+  ],
+  "callback_counts": "UNOBSERVED",
+  "callback_traces": "Independent frozen forecasts only; not runtime observations and not inferred from payload or final bytes.",
+  "observed_semantics": {
+    "profile": "Existing serial Source count loop, local edit windows and private scalar helper calls.",
+    "ordinary_errors": "Late Source bounds Err7 retains written prefix; callback Err19 retains its write; provider width refusal Err7 leaves byte unchanged.",
+    "parent_recovery": "After callback Err19, root edit/length observation succeeds and returns 519 with byte[0]=201.",
+    "modeled_trap": "Postwrite Small guard fails with outer false while byte write remains; no rollback.",
+    "empty_count": "Successful zero even with otherwise invalid first index.",
+    "native_canaries": "Prefix [161,162] and suffix [177,178] unchanged for original and informed-fault observations."
+  },
+  "failure_publication": {
+    "pointer_words": [
+      987654321,
+      987654322
+    ],
+    "value_root_words": [
+      0,
+      0
+    ]
+  },
+  "Source_static_controls": [
+    {
+      "id": "readonly-root-cannot-feed-edit-traversal",
+      "exit": 2,
+      "diagnostic": "S_VIEW"
+    },
+    {
+      "id": "child-window-cannot-be-stored",
+      "exit": 2,
+      "diagnostic": "S_VIEW"
+    },
+    {
+      "id": "callback-cannot-declare-two-edit-roots",
+      "exit": 2,
+      "diagnostic": "S_VIEW"
+    }
+  ],
+  "admitted_wrong_index_fault": {
+    "products": 2,
+    "same_Source_API": true,
+    "same_Core_API": true,
+    "selector": {
+      "old": "visit(input[logical..logical+1],logical,stop,refuse)?",
+      "new": "visit(input[logical..logical+1],0,stop,refuse)?",
+      "semantic_forecast": "Wrong zero-rebased logical argument while physical window still uses correct global index. On first row, bytes at2/3/4 become31/41/51 rather than33/44/55. Source/API/Core admission remains unobserved; unchanged manual memory oracle must reject if admitted."
+    },
+    "manual_table": [
+      [
+        true,
+        [
+          0,
+          3
+        ],
+        [
+          10,
+          20,
+          31,
+          41,
+          51,
+          60
+        ]
+      ],
+      [
+        true,
+        [
+          0,
+          0
+        ],
+        []
+      ],
+      [
+        true,
+        [
+          1,
+          7
+        ],
+        [
+          10,
+          20,
+          31,
+          41
+        ]
+      ],
+      [
+        true,
+        [
+          0,
+          3
+        ],
+        [
+          10,
+          21,
+          31,
+          41,
+          50
+        ]
+      ],
+      [
+        true,
+        [
+          0,
+          3
+        ],
+        [
+          10,
+          21,
+          31,
+          41,
+          50
+        ]
+      ],
+      [
+        false,
+        [],
+        [
+          10,
+          21,
+          30,
+          40
+        ]
+      ],
+      [
+        true,
+        [
+          1,
+          7
+        ],
+        [
+          10,
+          20,
+          30
+        ]
+      ],
+      [
+        true,
+        [
+          1,
+          7
+        ],
+        [
+          255,
+          20
+        ]
+      ]
+    ],
+    "classification": "Informed manual pre-execution whole-cohort forecasts; unchanged original oracle",
+    "Reference": 16,
+    "pointer_native": 16,
+    "C_optimization": "O2",
+    "native_consumer_exits": [
+      1,
+      1
+    ],
+    "unchanged_original_oracles": true,
+    "selector_status": "Selector copies the original unrun forecast verbatim; actual admission and rejection are recorded by the surrounding qualification fields."
+  },
+  "guarded_inputs": 306,
+  "guarded_tools": 7,
+  "project_Lean_imports": 162,
+  "input_tool_and_Lean_identities_stable": true,
+  "provider_full_snapshot_unchanged": true,
+  "Reference_elementsHeld_zero_observations": {
+    "original": 16,
+    "separate_informed_fault": 16
+  },
+  "build_provenance": "UNKNOWN prebuilt executable association; no receiver build/repair",
+  "cleanup": {
+    "ELF": 10,
+    "retired_logical_bytes": 190272,
+    "retired_allocated_bytes": 196608,
+    "owned_Rust_outputs": 0
+  },
+  "retention_summary": "docs/research/results/scoped-byte-traversal-linux.json",
+  "retention_status": "pending",
+  "limits": [
+    "Eight Source-owned serial traversal composition histories reuse existing mutable provider policy. Observed status/publication/bytes/native canaries only; callback counts/traces remain unobserved forecasts, Core generic visitor evidence separate. No new grammar, generic callback binding, parallel Plan, wider capabilities, native theorem or performance claim. Informed wrong-index fault uses a manual pre-execution table and unchanged normal oracle.",
+    "No generic ScopedTraversal.Plan, callback-value binding, parallel traversal or wider capability admission is established.",
+    "Native canaries/status/bytes are observations; callback call counts/order, allocator/free counts, whole-agent token/performance and native theorem remain unclaimed."
+  ]
+}
