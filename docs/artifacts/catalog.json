@@ -2781,5 +2781,15 @@
       "inventory": "docs/artifacts/inventories/scalar-task-control-linux.json",
       "restore_format": "evidence-cache-v1"
     }
+  ],
+  "scalar-result-workers-linux": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "scalar-result-workers-linux-20261115.tar.gz",
+      "bytes": 2398299,
+      "directory": ".research-cache/evidence/pattern-in-scope/scalar-result-workers-linux-20261115",
+      "inventory": "docs/artifacts/inventories/scalar-result-workers-linux.json",
+      "restore_format": "evidence-cache-v1"
+    }
   ]
 }

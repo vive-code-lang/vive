@@ -1,0 +1,53 @@
+{
+  "schema": "scalar-result-workers-linux-retained/1",
+  "status": "passed-two-finite-fixed-revision-qualifications",
+  "artifact_conventions": "docs/artifacts/README.md",
+  "qualification_snapshots": {"workers":"c5db75ebd","propagation":"7fdcfc24f"},
+  "qualifications": ["surface/tests/concurrency/result-workers/QUALIFIED.json","surface/tests/concurrency/result-propagation/QUALIFIED.json"],
+  "producing_revisions": {"workers":"2cc34366f3ea133bfc2b5aa56e4efdb757809f6e","propagation":"3d1f729a4736727030eb4716b757cbe5a9f2361d"},
+  "propagation_implementation": "29a98b7eb",
+  "fixture_freezes": {"workers":"10679ebab033ddb0b60aca9e05bae0b7cfd7df57","propagation":"e723c9f1c07f6f66b8f02d9f2d92f17652da9bb0"},
+  "receipts": {"workers":{"new_Result_worker_contexts":8,"Reference":16,"pointer_native":18,"value_root_native":18,"native_total":36,"native_original":32,"separate_native_EAGAIN":4,"commands":52,"command_exits":{"0":52},"runner_exit":0,"supervisor_exit":0},"propagation":{"reused_original_histories":8,"additive_postmodel_histories":3,"ordinary_rows":11,"Reference":22,"pointer_native":24,"value_root_native":24,"native_total":48,"native_ordinary":44,"separate_native_EAGAIN":4,"commands":64,"command_exits":{"0":64},"runner_exit":0,"supervisor_exit":0}},
+  "cohort_classification": "Eight new original Result-worker contexts, repeated unchanged in helper-propagation slice; three additive post-model helper/join holdouts. Repeated routes/ABIs and native-only refusal controls are not independent histories.",
+  "common_conditions": {"call_modes":["inline","shared"],"native_optimization":"O2","native_ABIs":["pointer","generated-value-root-SDK"],"Reference_elements_held":0},
+  "observed_original_cases": [
+    {"id":"asymmetric-both-worker-successes","inputs":[0,2,4,0,0,0],"ok":true,"words":[0,15]},
+    {"id":"foreground-application-error-zero-is-not-launch-refusal","inputs":[3,1,3,1,0,0],"ok":true,"words":[0,105]},
+    {"id":"child-application-error-zero-is-not-launch-refusal","inputs":[1,3,2,0,1,0],"ok":true,"words":[0,230]},
+    {"id":"foreground-application-error-one","inputs":[3,1,3,2,0,0],"ok":true,"words":[0,115]},
+    {"id":"child-application-error-one","inputs":[1,3,2,0,2,0],"ok":true,"words":[0,231]},
+    {"id":"both-worker-errors-retain-ordered-payloads","inputs":[3,3,0,1,2,0],"ok":true,"words":[0,301]},
+    {"id":"application-error-does-not-mask-child-guard-trap","inputs":[3,3,1,1,0,0],"ok":false,"words":[]},
+    {"id":"postjoin-guard-trap-after-two-ordinary-results","inputs":[0,2,4,0,0,3],"ok":false,"words":[]}
+  ],
+  "observed_additive_postmodel_cases": [
+    {"id":"additive-foreground-helper-guard-trap","inputs":[3,1,1,0,0,0],"ok":false,"words":[]},
+    {"id":"additive-both-helper-guards-trap","inputs":[3,3,1,0,0,0],"ok":false,"words":[]},
+    {"id":"additive-both-application-errors-zero","inputs":[0,0,1,1,1,0],"ok":true,"words":[0,300]}
+  ],
+  "observed_semantics": {"application_Result":"Foreground/child AppError0/1 are ordinary values retained through exhaustive postjoin handling; helper propagation forwards the exact nominal error.","application_Err0":"Foreground application Err0 gives outer Ok105; child application Err0 gives outer Ok230; both application Err0 gives outer Ok300 in additive case.","launch_Err0":"Actual Linux EAGAIN gives Core outer true and enclosing Source Err0 words[1,0], with neither application Result available.","traps":"Child/helper/late guard traps remain Corefalse without pointer/value publication; all ordinary rows reach the single launch/join, including additive both-helper traps.","scope":"Pure worker-helper exact-error propagation only; parent setup/tail propagation excluded."},
+  "native_actor": {"fields":["attempts","starts","enters","returns","joins","create_status"],"ordinary":[1,1,1,1,1,0],"actual_EAGAIN":[1,0,0,0,0,11],"actual_EAGAIN_per_gate":4,"boundary":"Actual Linux pthread boundary only; independent Source helper/foreground/application-arm execution counts UNOBSERVED.","Reference_refusal_injection":false,"serial_fallback":false},
+  "failure_publication": {"pointer_words":[987654321,987654322],"value_root_words":[0,0],"ordinary_refusal":"Coretrue Source Err0[1,0], distinct from Corefalse trap."},
+  "Source_checks": {"workers_methods_per_mode":32,"workers_saved_attempts":["normal","normal-final","optimized"],"workers_attempt_exits":[0,0,0],"propagation_methods_per_mode":37,"propagation_normal_exit":0,"propagation_optimized_exit":0,"overlap":"Saved worker attempts and shared authority/profile suites overlap; do not add them as independent coverage."},
+  "preimplementation_propagation_check": {"exit":2,"diagnostic":"S_UNSUPPORTED","classification":"Preserved expected earlier Source refusal, not a corrected runtime failure."},
+  "historical_full": {"link":"docs/research/results/scalar-task-control-linux.json","methods":2773,"seconds":517.84,"revision":"61a25ae6dfc8ebd1409a494bca1980ff239a84d2","chronology":"Historical full checkpoint before BOTH Result-worker slices; no fresh full-suite pass claimed or raw duplication."},
+  "admitted_fault_cohorts": 0,
+  "guards": {"per_qualification":{"source_and_generated_inputs":295,"tools":7,"compiled_project_Lean_imports":162},"before_after":"Saved identities unchanged; includes two guarded retired SDK libraries per gate. Not fresh tool qualification."},
+  "build_provenance": {"workers":"UNKNOWN prebuilt Core executable association; no receiver rebuild/repair","propagation":"UNKNOWN prebuilt Core executable association; no receiver rebuild/repair"},
+  "API_fingerprints": {"workers":"57b482acf2c4408d25a11e7ff0e4ca807edef8b3ae8c9dbab17c2bc96fdb5459","propagation":"b15ad01d933a314a89165bfdfa6e4fe7663dc3aa5a3c172631102346fcfc8ef4"},
+  "source_packaging": {"archive":"source-snapshot.tar.gz","producing_Git_records":554,"pinned_source_records":9,"classification":"Exact producing/frozen/Q Git reconstruction matched saved guards and Git objects; original receivers retained. Generated C/Core/headers/manifests saved separately; not during-run source-copy directories."},
+  "raw_gaps": [
+    "Exact producing Git reconstruction matched saved guards; not during-run source-copy directories.",
+    "Four guarded SDK library ELF payloads were retired by receivers and excluded; identity/manifest/retirement rows retained. Other generated guarded files survive.",
+    "Independent Source helper/foreground/application-arm execution counts are unobserved; actual Linux actor observes named pthread boundary only."
+  ],
+  "cleanup": {"workers_retired_ELF":6,"propagation_retired_ELF":6,"each_retired_logical_bytes":98560,"each_retired_allocated_bytes":114688,"retention_builds":0,"target_reruns":0,"owned_Rust_outputs":0,"original_raw_retained":true,"shared_Core_cache_untouched":true},
+  "limits": [
+    "Scalar-payload Result workers and private pure exact-error helper propagation inside one-child worker closure only; no internal task ABI is published.",
+    "No parent setup/tail propagation, owning/record/named-sum workers, provider/host/view effects, nested spawn or general task-handle capability grant.",
+    "Reference held0/status words do not certify native events; actual Linux actor counts only its named pthread boundary.",
+    "Historical2773 full checkpoint predates BOTH slices; no fresh full-suite pass or aggregate claim.",
+    "No allocation-failure injection, native-refinement theorem, progress/termination, token/performance, binary-size, whole-agent or deployment claim."
+  ],
+  "retention": {"group":"scalar-result-workers-linux","tag":"evidence-2026-11-05","asset":"scalar-result-workers-linux-20261115.tar.gz","release_url":"https://github.com/vive-code-lang/vive/releases/download/evidence-2026-11-05/scalar-result-workers-linux-20261115.tar.gz","inventory":"docs/artifacts/inventories/scalar-result-workers-linux.json","restore_directory":".research-cache/evidence/pattern-in-scope/scalar-result-workers-linux-20261115","files":60,"bytes":2398299,"compressed_bytes":1374443,"sha256":"e8430809ee4f4704b1b26e46c6f2b90609138a6fb02a407e36b20ff1bef10b3c","restore_command":"python3 scripts/artifacts.py restore scalar-result-workers-linux --from release","saved_reader_command":"python3 -O RESTORED_ROOT/review_saved.py RESTORED_ROOT VIVE_GIT_ROOT","verification_exits":{"upload":0,"fresh_download":0,"download_inventory":0,"standard_isolated_restore":0,"restored_inventory":0,"original_optimized_saved_inspection":0,"restored_optimized_saved_inspection":0},"prior_catalog_groups_preserved":236}
+}
