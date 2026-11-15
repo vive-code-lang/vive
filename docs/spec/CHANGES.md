@@ -3526,3 +3526,5 @@ sides. Old fitting-constant Core/API bytes and zero-product validity remain.
 Both specs clarify this proof premise and preserve the pre-fix wrong results and
 separate informed regression. No grammar, contract/default, Core/ABI/wire/source-
 review or count/capacity change is introduced; the paired edition is retained.
+
+Interface review at `1f4112d80571ffc2254adce29d09cc8e42da234d`: Reviewed merged Core IR occupancy/cleanup projections, sparse SSA/window checks, loader/native publication and unchanged word/value-header ABI at 1f4112d80; local Core build/audit and bounded Source/native/publication checks pass. Historical old-tool receipts remain separate; this review is not native refinement.

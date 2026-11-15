@@ -35,8 +35,18 @@ supervisor exit0 and161 compiled imports remain unchanged. Nine owned ELF files
 retired208,896 allocated bytes. Seven old selected APIs/fourteen Core products
 remain exact before the incoming scaling changes.
 
-Upstream `7a4d0e55c` arrived during this run. Its merge, deliberate local Core
-build and affected requalification are pending; the old-tool pass does not qualify
-those new compiler sources. [Verified126-member old-tool retention](../../../../docs/research/results/native-record-outcome-inputs-linux.json)
-keeps that161-module history separate from the fresh integration gate. No native theorem, timing,
-size, whole-agent or complete deployment claim follows.
+Upstream `7a4d0e55c` is merged as `d0a868da9`. A separate replay at
+`1f4112d80` with the rebuilt tools passes the same twelve histories:
+24 Reference, 48 pointer and 48 generated-value observations; all 84 expected
+command statuses and runner/supervisor exit 0. The reviewed import closure is
+162 modules. Seven old APIs and fourteen explicit inline/shared Core products
+also remain exact after integration. These are reused controls, not additional
+independent histories. Nine owned ELF files retired 208,896 allocated bytes.
+
+The raw harness leaves build provenance UNKNOWN. Separately recorded local
+incremental Lake builds and matching executable hashes associate this replay
+with the merged Core and publication fix; they do not attest a clean-room build
+or native refinement. The full Source checkpoint passes2,034 methods, exit0; separate integrated raw
+retention is pending. [Verified old-tool retention](../../../../docs/research/results/native-record-outcome-inputs-linux.json)
+keeps the original 161-module history distinct. No timing, size, whole-agent or
+complete deployment claim follows.

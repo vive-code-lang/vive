@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.176 / contract 187.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.176 / contract 187.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `1f4112d80571ffc2254adce29d09cc8e42da234d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 The [captured-root ordering composition](../tests/host-ordering/captured/README.md) additionally replays those
@@ -36,6 +36,16 @@ than adds new distinct histories. Fresh Source-controlled replay at `80275e67a` 
 histories through 28 Reference/56 native observations; exact source-file
 accounting reports a negative Surface component diagnosis. Complete agent and
 performance costs and the independent typed-host baseline remain open.
+
+The integrated compound-input replay at `1f4112d80` uses a recorded local
+incremental Core build and the reviewed 162-module import closure. Its twelve
+reused histories pass 24 Reference, 48 pointer and 48 generated-value observations;
+all 84 expected statuses and runner/supervisor exits match. The earlier
+161-module, unknown-build-provenance pass remains a separate history. This
+extends no grammar, ABI or authority beyond the already stated pure copyable
+boundary. [Qualification](../tests/records/native-outcome-inputs/QUALIFIED.json).
+A dangling-symlink export publication regression was separately retained and
+fixed; no native-refinement or general performance claim follows.
 
 ## Reading this specification
 

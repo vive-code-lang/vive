@@ -1,0 +1,149 @@
+{
+  "schema": "vive-compiler-scaling-integration/1",
+  "status": "passed-bounded-integration",
+  "revision": "1f4112d80571ffc2254adce29d09cc8e42da234d",
+  "upstream": "7a4d0e55c",
+  "merge": "d0a868da9",
+  "local_core": {
+    "revision": "1f4112d80571ffc2254adce29d09cc8e42da234d",
+    "core_tree": "5eeb773ea83162356cdd64c33291fc1a2372e884",
+    "initial_build_revision": "d0a868da991bf0c83c5b9f519dd8e45ef1abd05c",
+    "initial_build_exit": 0,
+    "publication_fix": "fd390263c",
+    "publication_rebuild_exit": 0,
+    "tools": {
+      "vive": {
+        "path": "/home/shahzad/~~/vive/core/.lake/build/bin/vive",
+        "bytes": 177225144,
+        "sha256": "2149cfd3196c962271bb537f7c358ab77a59cf06e7a64e75d0614493027f9c96"
+      },
+      "nativeC": {
+        "path": "/home/shahzad/~~/vive/core/.lake/build/bin/nativeC",
+        "bytes": 57381848,
+        "sha256": "a6dd3449f3bc78aa72cd02bff8c964e600f55a95832e37ff95326169805d143e"
+      },
+      "declarations": {
+        "path": "/home/shahzad/~~/vive/core/.lake/build/bin/declarations",
+        "bytes": 39555528,
+        "sha256": "d44cd6bdbc6984c7264eafcb48ae4509b8c07a5cc887eb67b723c535d7979bf9"
+      }
+    },
+    "limits": "Recorded incremental local Lake builds; matching cache reused. Neither clean-room reproducibility nor native correctness is attested."
+  },
+  "checks": {
+    "source-normal": {
+      "exit": 0,
+      "summary": "..................................................................................................................................\n----------------------------------------------------------------------\nRan 130 tests in 1.482s\n\nOK"
+    },
+    "source-optimized": {
+      "exit": 0,
+      "summary": "..................................................................................................................................\n----------------------------------------------------------------------\nRan 130 tests in 1.933s\n\nOK"
+    },
+    "handoff-normal": {
+      "exit": 0,
+      "summary": ".......\n----------------------------------------------------------------------\nRan 7 tests in 0.057s\n\nOK"
+    },
+    "handoff-optimized": {
+      "exit": 0,
+      "summary": ".......\n----------------------------------------------------------------------\nRan 7 tests in 0.051s\n\nOK"
+    },
+    "numeric-existing-normal": {
+      "exit": 0,
+      "summary": "...........\n----------------------------------------------------------------------\nRan 11 tests in 0.041s\n\nOK"
+    },
+    "numeric-existing-optimized": {
+      "exit": 0,
+      "summary": "...........\n----------------------------------------------------------------------\nRan 11 tests in 0.010s\n\nOK"
+    },
+    "build": {
+      "exit": 0
+    },
+    "publication-rebuild": {
+      "exit": 0
+    },
+    "audit": {
+      "exit": 0,
+      "declarations": 10199,
+      "axioms": [
+        "propext",
+        "Quot.sound",
+        "Classical.choice"
+      ],
+      "limits": "Core4.19; separate from independent Lean4.35 proof project"
+    },
+    "full-source": {
+      "exit": 0,
+      "methods": 2034,
+      "seconds": 312.372,
+      "note": "Original log includes a printed git TimeoutExpired line; final actual process exit0 / unittest OK. Original log retained."
+    },
+    "unit-WordSSA": {
+      "exit": 0
+    },
+    "unit-Difference": {
+      "exit": 0
+    }
+  },
+  "compound_input_replay": {
+    "status": "passed",
+    "revision": "1f4112d80571ffc2254adce29d09cc8e42da234d",
+    "original_histories": 12,
+    "reference_observations": 24,
+    "pointer_observations": 48,
+    "value_observations": 48,
+    "retired_logical_bytes": 202416,
+    "retired_allocated_bytes": 208896,
+    "command_exits": {
+      "0": 79,
+      "2": 4,
+      "1": 1
+    },
+    "commands": 84,
+    "runner_exit": 0,
+    "compiled_imports": 162,
+    "cohort": "same12 preimplementation histories replayed, not new independent histories",
+    "raw_build_provenance": "UNKNOWN: exact prebuilt executable hashes; no matching/fresh Core build attestation or automatic build",
+    "external_build_association": "Recorded vive/nativeC executable hashes match local incremental build outputs; harness itself does not attest their source build."
+  },
+  "publication": {
+    "original_runner_exit": 1,
+    "original_passed_groups": 9,
+    "original_failed_group": "dangling-symlinks",
+    "fix": "fd390263c",
+    "corrected_runner_exit": 0,
+    "corrected_groups": 10,
+    "target_commands": 19,
+    "maintained_regression_exit": 0,
+    "cross_device": "actual destination on /dev/shm; device2096 vs65",
+    "limits": "One output-directory snapshot, not concurrent-writer exclusion or directory atomicity; no runtime/timing claim."
+  },
+  "informed_auto_shared": {
+    "status": "passed",
+    "classification": "postimplementation informed controls, not independent preimplementation histories",
+    "literals": {
+      "7": 135,
+      "250": "trap"
+    },
+    "modes": [
+      "auto",
+      "shared"
+    ],
+    "reference_observations": 4,
+    "value_observations": 4,
+    "procedures": {
+      "auto": 9,
+      "shared": 10
+    },
+    "retired_ELF": 2,
+    "retired_allocated_bytes": 32768,
+    "runner_exit": 0
+  },
+  "compatibility": {
+    "selected_APIs_exact": 7,
+    "explicit_inline_shared_Core_exact": 14,
+    "limits": "Auto products may change due to new selective folding; no blanket byte identity claim."
+  },
+  "author_scaling_evidence": "Separate archived Apple M5 evidence: preserve cold36exports625.5->705.5ms (+12.8% slower) alongside improvements. No fresh Linux timing/performance result.",
+  "retention": "pending compiler-scaling-integration-linux verified release",
+  "limits": "Finite source/admission/reference/native/publication checks only. No clean-room build, native theorem, whole-compiler linearity, general optimality, complete deployment/database parity or minimum2x whole-agent claim."
+}

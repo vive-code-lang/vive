@@ -38,9 +38,22 @@
   "Core_build_provenance": "UNKNOWN: exact prebuilt executable hashes; no matching/fresh Core build attestation or automatic build",
   "upstream_integration": {
     "incoming": "7a4d0e55c",
-    "status": "Merged d0a868da9, Core build/audit0; native publication symlink fixfd390263c passes; fresh162-module rerun pending",
+    "status": "passed bounded integrated gates and full Source2034methods exit0",
     "new_expected_project_closure": 162,
-    "limit": "This original pass uses prior Core installation; it does not qualify the incoming compiler implementation. Preserve both histories separately."
+    "limit": "This original pass uses prior Core installation; it does not qualify the incoming compiler implementation. Preserve both histories separately.",
+    "merge": "d0a868da9",
+    "revision": "1f4112d80571ffc2254adce29d09cc8e42da234d",
+    "reference_observations": 24,
+    "pointer_observations": 48,
+    "value_observations": 48,
+    "commands": 84,
+    "runner_exit": 0,
+    "supervisor_exit": 0,
+    "project_imports": 162,
+    "retired_allocated_bytes": 208896,
+    "build_association": "Report vive/nativeC hashes separately matched the recorded local incremental Lake build and publication-fix rebuild. Harness build-provenance field remains UNKNOWN; no clean-room or native-refinement claim.",
+    "retention": "pending separate integrated release; do not substitute the old-tool release",
+    "summary": "../../build/scaling-handoff/QUALIFIED.json"
   },
   "retention": "docs/research/results/native-record-outcome-inputs-linux.json:126members verified upload/download/inventory/restore/optimizedinspection0; pre-integration history only",
   "limits": "Existing flattened uint64 word ABI for pure public scalar/record/record-outcome entries. No standalone compound JSON grant, application C record struct, new runtime, count/owner/provider/host/view authority, temporal order/call count, native theorem, timing/size or whole-agent claim. Source Err0 and inactive padding retain outer success distinction."

@@ -36,22 +36,23 @@ complete bundles and actual dynamic interfaces across matched layout arms, and
 retain the readonly-data executable-page tradeoff. Broader runtime/deployment
 costs remain separate; no minimum token gate is inferred from file size.
 
-#425 adds pure scalar/Bool-input record-bearing outcome producers through the
-existing Core word carrier. Its frozen eight histories qualify16Reference/
-32pointer/32value observations at `c471d2e11`; old4selected APIs/8Core products
-stay exact. The broader2021-method run retains one old expectation failure;
-test-only adoption passes the affected80 methods normal/-O, with no clean full
-rerun claimed. Record-bearing inputs remain excluded. #426 is the next bounded
-input/composition candidate: freeze raw tag/active-leaf/padding/snapshot and
-multi-parameter offset cases before changing layout admission. It needs no new
-object model or Core ABI; coordinate unexpected Core/shared-emitter needs.
+#425's pure compound producers and #426's pure copyable compound inputs now
+compose through the existing Core word carrier. The independent input packet
+`84caea52e` precedes implementation `b5fe98a3f`. A separate merged-tool replay at
+`1f4112d80` passes the same twelve histories through 24 Reference/48 pointer/48
+value observations; seven selected APIs/fourteen explicit Core products remain
+exact. The original old-tool run stays separate. Mixed resource/host/view
+boundaries and standalone compound JSON remain outside this slice.
 
 ### Compiler scaling follow-ups
 
 Jeff's [linear working-memory proposal](../docs/research/compiler-scaling-design.md)
-was reviewed and merged intact at `8f7cc2d0f`. It is a design and finite-model
-comparison, not a completed compiler optimization. Surface follows three bounded
-steps after the current eligibility gate:
+was reviewed and merged intact at `8f7cc2d0f`. The subsequent implementation is merged intact through `d0a868da9`. It adds
+subscriber inference, selective helper folding, sparse Core checks and streamed
+publication. Author M5 results retain the cold-export +12.8% regression alongside
+measured improvements. Local build/audit, affected Source/native controls and
+publication checks qualify bounded behavior, not Linux performance or an optimal
+compiler. Preserve the following obligations when extending those mechanisms:
 
 1. Keep whole-entry auto/shared as controls while evaluating per-call-context
    materialization. Preserve the complete incumbent plan, hot constant-driven

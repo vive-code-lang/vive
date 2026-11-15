@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.176 / contract 187.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.176 / contract 187.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `1f4112d80571ffc2254adce29d09cc8e42da234d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 The [captured-root ordering composition](../../surface/tests/host-ordering/captured/README.md) additionally replays those
@@ -611,6 +611,16 @@ than adds new distinct histories. Fresh Source-controlled replay at `80275e67a` 
 histories through 28 Reference/56 native observations; exact source-file
 accounting reports a negative Surface component diagnosis. Complete agent and
 performance costs and the independent typed-host baseline remain open.
+The integrated compound-input replay at `1f4112d80` uses a recorded local
+incremental Core build and the reviewed 162-module import closure. Its twelve
+reused histories pass 24 Reference, 48 pointer and 48 generated-value observations;
+all 84 expected statuses and runner/supervisor exits match. The earlier
+161-module, unknown-build-provenance pass remains a separate history. This
+extends no grammar, ABI or authority beyond the already stated pure copyable
+boundary. [Qualification](../../surface/tests/records/native-outcome-inputs/QUALIFIED.json).
+A dangling-symlink export publication regression was separately retained and
+fixed; no native-refinement or general performance claim follows.
+
 
 ## Scope, status and notation
 
@@ -2826,9 +2836,9 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/Vive/Core/Check/SlotDeclarations.lean](../Vive/Core/Check/SlotDeclarations.lean) |
 | [core/Vive/Core/Parallel.lean](../Vive/Core/Parallel.lean) |
 | [core/Vive/Core/Optimize/Inputs.lean](../Vive/Core/Optimize/Inputs.lean) |
-| [core/Vive/Core/Native/Workers.lean](https://github.com/vive-code-lang/vive/blob/48ee9ea173ce7321427f14081b182f074b37d02d/core/Vive/Core/Native/Workers.lean) |
-| [core/Vive/Core/Native/RecordFields.lean](https://github.com/vive-code-lang/vive/blob/48ee9ea173ce7321427f14081b182f074b37d02d/core/Vive/Core/Native/RecordFields.lean) |
-| [core/Vive/Core/Native/RecordFieldsProof.lean](https://github.com/vive-code-lang/vive/blob/48ee9ea173ce7321427f14081b182f074b37d02d/core/Vive/Core/Native/RecordFieldsProof.lean) |
+| [core/Vive/Core/Native/Workers.lean](https://github.com/vive-code-lang/vive/blob/1f4112d80571ffc2254adce29d09cc8e42da234d/core/Vive/Core/Native/Workers.lean) |
+| [core/Vive/Core/Native/RecordFields.lean](https://github.com/vive-code-lang/vive/blob/1f4112d80571ffc2254adce29d09cc8e42da234d/core/Vive/Core/Native/RecordFields.lean) |
+| [core/Vive/Core/Native/RecordFieldsProof.lean](https://github.com/vive-code-lang/vive/blob/1f4112d80571ffc2254adce29d09cc8e42da234d/core/Vive/Core/Native/RecordFieldsProof.lean) |
 | [core/runtime/owned_channel.c](../runtime/owned_channel.c) |
 | [core/std/owned_channel.vive](../std/owned_channel.vive) |
 | [core/std/buffer_session.vive](../std/buffer_session.vive) |
@@ -3178,7 +3188,7 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/bench/static-methods/nested-disposal.vive](../bench/static-methods/nested-disposal.vive) |
 | [core/Vive/Core/Disposal/Issued.lean](../Vive/Core/Disposal/Issued.lean) |
 | [core/bench/static-methods/Aliases.lean](../bench/static-methods/Aliases.lean) |
-| [core/Vive/Core/ScalarOutputs.lean](https://github.com/vive-code-lang/vive/blob/48ee9ea173ce7321427f14081b182f074b37d02d/core/Vive/Core/ScalarOutputs.lean) |
+| [core/Vive/Core/ScalarOutputs.lean](https://github.com/vive-code-lang/vive/blob/1f4112d80571ffc2254adce29d09cc8e42da234d/core/Vive/Core/ScalarOutputs.lean) |
 | [core/spec/examples/discarded-owned-result.vive](examples/discarded-owned-result.vive) |
 | [core/spec/examples/discarded-scalar-result.vive](examples/discarded-scalar-result.vive) |
 | [core/Vive/Core/Disposal/InstanceReach.lean](../Vive/Core/Disposal/InstanceReach.lean) |
@@ -3306,4 +3316,5 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/runtime/rust_views.h](../runtime/rust_views.h) |
 | [core/tools/rust_views.rs](../tools/rust_views.rs) |
 | [core/runtime/host_text.h](../runtime/host_text.h) |
+| [core/Vive/Core/Check/WindowSeparation.lean](../Vive/Core/Check/WindowSeparation.lean) |
 <!-- sources:end -->

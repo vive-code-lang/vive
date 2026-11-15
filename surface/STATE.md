@@ -6,23 +6,25 @@ Continue autonomously on `main`; no owner pause. Read root/Surface `AGENTS.md`,
 Conventional Commits and independent full-flow checks. See
 [checkpoint history](history/README.md) for retired chronology and exact Git pins.
 
-## Active work: pure native compound inputs (#426)
+## Active work: integrated compound inputs and compiler scaling
 
-Independent packet `84caea52e` precedes Root's two-file implementation.
-All ten Source exports/ten Core admissions and86 focused methods normal/-O pass.
-Initial five old assertion failures/five related errors retain their receipts;
-only known pure-input test expectations were adopted. Pre-integration native qualification passes at `528ba8c2d`:24Reference/48pointer/
-48value,84 expected statusesrunner/supervisor0;161 imports stable,9ELF208896allocated
-retired. Original7API/14Core controls remain exact. No active guard. Upstream
-`7a4d0e55c` arrived during the run; merge/freshCore build and affected qualification
-are next. The new reviewed import closure is162, so do not silently reuse old
-161 guards/tools or describe the old pass as qualification of incoming sources. Preserve valid/invalid tags, active leaves,
-inactive zero padding, ordinary Err0, snapshots and unequal-width parameter
-positions. Reuse existing Core word transport and input guards; maintain all
-provider/resource/host/view/private-operation and standalone JSON exclusions.
-Coordinate unexpected shared-emitter/Core work with Jeff. No active guard/hold.
-Seven old APIs and fourteen Core products were captured before any #426 code
-under `/tmp/vive-native-compound-input-dev-426/before` (all commands exit0).
+#426's independent packet `84caea52e` and implementation `b5fe98a3f` now pass
+both the historical old-tool gate and a separate merged-tool replay at
+`1f4112d80`. Each replay covers the same twelve histories: 24 Reference,
+48 pointer and 48 generated-value observations; all 84 expected statuses and
+runner/supervisor exit 0. Preserve the distinct 161/162-import histories and old
+unknown build provenance. The new tool hashes match a recorded incremental
+local Core build; this is not clean-room or native refinement evidence.
+
+Jeff's `7a4d0e55c` history is retained by merge `d0a868da9`. Core build/audit and
+WordSSA/Difference checks pass. A real dangling-symlink publication regression
+was retained and fixed in `fd390263c`; all ten publication groups pass afterward.
+Affected Source 130 methods normal/-O, seven informed scaling controls and eleven
+numeric controls pass. Seven old APIs/fourteen explicit Core products stay exact.
+The full Source checkpoint passes 2,034 methods in312.372seconds, exit0, from
+`1f4112d80`. Compiler/tool hold is released. No native guard remains. Finish separate integrated
+retention, paired specs and publication, then resume the next Surface feature.
+See [compound-input qualification](tests/records/native-outcome-inputs/QUALIFIED.json).
 
 #425 producer-only entries are qualified at `c471d2e11`, implementation `7e48708dd`,
 independent packet `3980264dd`: eight histories,16 Reference/32 pointer/32 value
@@ -31,8 +33,8 @@ static actors/five refusals and one admitted same-API raw-route fault stay separ
 All161 imports remained stable; nine owned ELF files retired200,704 allocated
 bytes. Verified100-member retention is committed. The broad2021-method attempt
 retains exit1 from one old auto-producer refusal assertion; test-only adoption
-passes affected80 methods normal/-O. No clean full rerun is claimed. Old4API/8Core
-controls remain exact. Record-bearing inputs remain excluded until #426 lands.
+passes affected80 methods normal/-O. A separate integrated full rerun is pending. Old4API/8Core
+controls remain exact. The later #426 slice adds pure copyable inputs; mixed authority remains excluded.
 
 #423 inference indices are qualified at `f362e4fe4` and verified 42-member retained.
 Both probes keep three rounds and exact contracts/API/Core/maps while record-map
@@ -55,10 +57,6 @@ save 8,709–8,789 bytes after metadata; allocated savings are 8,192 bytes each.
 First dpkg preflight failure is separate; this host's missing glibc license text
 remains an open platform/deployment item. Verified 289-member raw retention is committed. No active
 guard. D176/C187; Core source/ABI/lock and default recipe stay unchanged.
-
-Next: commit #426 and compare old selected APIs/Core products, then qualify the
-pure copyable layout/admission extension through the frozen native packet. Preserve old scalar, plain-record and
-producer APIs/Core products. No production change is made by a prospective plan.
 
 #421 auto-copyable compact gate passes at `8f7cc2d0f`, with168-member verified
 retention `681be567a`. Six reused-answer rows12Ref12nativevalue8O2bundles,
@@ -160,7 +158,7 @@ application/deployment parity. Preserve SSH among all resource profiles.
   `.local/spec-tools/lean-4.19.0-linux/bin/lake`. The independent proof project uses
   Lean4.35. Core is mainly Jeff's responsibility; small integration fixes are allowed.
 - D176/C187 paired specs reflect copyable signed count loops; inspect current check receipts. Historical interface review lock
-  `48ee9ea17` /807 paths remains; tool receipts are separate. Generate both HTML
+  `1f4112d80` /808 paths supersedes the historical review; tool receipts are separate. Generate both HTML
   editions through `scripts/specs.py`, never by editing generated HTML.
 - Atlas currently serves D175 at **http://localhost:8791**. Port8787 belongs to another project:
   leave it alone. Reader/CSS/JS/artwork are unchanged; no new browser/full-WCAG claim.
