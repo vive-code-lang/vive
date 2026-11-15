@@ -11,9 +11,12 @@ def signatures(checked, schemas):
     for fn in checked.functions.values():
         inputs = [(token, fn.annotations.get(token.text)) for token, _ in fn.params
                   if contains(fn.annotations.get(token.text))]
-        if contains(fn.result):
-            fail('S_VISIBILITY' if fn.public or fn.module_only else 'S_UNSUPPORTED',
-                 'owned product results require a separate profile', fn.token)
+        returning = contains(fn.result)
+        if returning:
+            if fn.public or fn.module_only:
+                fail('S_VISIBILITY', 'owned product results require private visibility', fn.token)
+            if not isinstance(fn.result, str) or fn.result not in schemas or not inputs:
+                fail('S_UNSUPPORTED', 'owned results require a direct same-wrapper take helper', fn.token)
         if not inputs:
             continue
         if fn.public or fn.module_only:
@@ -31,7 +34,9 @@ def signatures(checked, schemas):
             if (param.text != token.text and fn.annotations.get(param.text) is not None and
                     not scalar(fn.annotations[param.text])):
                 fail('S_UNSUPPORTED', 'wrapper take helpers require scalar extra inputs', param)
-        if not (scalar(fn.result) or isinstance(fn.result, ResultType) and
+        if returning and fn.result != kind:
+            fail('S_TYPE', 'owned helper must return its input wrapper nominal', fn.token)
+        if not (returning or scalar(fn.result) or isinstance(fn.result, ResultType) and
                 scalar(fn.result.ok) and scalar(fn.result.err)):
             fail('S_UNSUPPORTED', 'wrapper take helpers require scalar or scalar Result output', fn.token)
     for kind in checked.sums.values():
@@ -51,6 +56,33 @@ def resolved_inputs(checked):
                 continue
             if name is not None and name != 'Bool' and name not in checked.domains:
                 fail('S_UNSUPPORTED', 'wrapper take helpers require scalar extra inputs', token)
+
+
+def bind_call(checked, node, scopes):
+    value = node.children[0]
+    callee = checked.functions.get(value.value) if value.kind == 'call' else None
+    if callee is None or callee.result not in checked.owned_records:
+        return False
+    if node.kind != 'bind':
+        fail('S_RESOURCE', 'wrapper result requires a fresh local binding', node.token)
+    checked.nodes.append(value)
+    checked.call_arguments(value, callee, scopes, 1)
+    unify(value.type, Type(callee.result), value.token)
+    return True
+
+
+def return_named(checked, node, scopes):
+    if checked.current.result not in checked.owned_records:
+        return False
+    value = node.children[0]
+    if value.kind != 'name':
+        fail('S_RESOURCE', 'wrapper return requires its available named local', value.token)
+    value.binding = checked.lookup(scopes, value)
+    unify(value.type, value.binding.type, value.token)
+    unify(value.type, Type(checked.current.result), value.token)
+    node.kind = 'owned_return'
+    checked.nodes.append(value)
+    return True
 
 
 def construct(checked, node, scopes, depth):

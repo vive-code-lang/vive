@@ -1,5 +1,19 @@
 # Specification changes
 
+## Draft183, contract194 — direct private product returns
+
+S-RECORD-014 admits a same-nominal direct wrapper result from one explicit private
+take input. Named return transfers the exact duty; a fresh caller binding receives
+it only on success. Typed result formals are vacant on entry/error, and existing
+Core move/occupancy rules carry the value. No implicit name-assignment move,
+wrapper factory, owning Result/sum or public result is selected.
+
+Both Core products and twelve development Reference observations pass.68affected
+Source controls pass normal/-O; the earlier direct-result refusal assertion has
+an informed diagnostic adoption, preserving its first failures. Fixed-revision
+native qualification remains pending. Core operations/ABI/source review remain
+unchanged; the companion describes existing move and typed vacancy only.
+
 ## Draft182, contract193 — private consuming product inputs
 
 S-RECORD-013 admits one explicit private take wrapper input, scalar extras with

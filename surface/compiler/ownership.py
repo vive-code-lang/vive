@@ -15,7 +15,8 @@ def _single_owner_selection(checked, functions):
 
 def _typed_owner_producers(checked, acquiring):
     producing = set(acquiring)
-    producing |= {name for name, callee in checked.functions.items() if checked.owns(callee.result)}
+    producing |= {name for name, callee in checked.functions.items()
+                  if checked.owns(callee.result) or callee.result in getattr(checked, 'owned_records', {})}
     producing |= {name for name, plan in checked.externals.items()
                   if isinstance(plan, TransitionCall) or
                   (isinstance(plan, VariantCall) and
@@ -160,6 +161,13 @@ def check_ownership(checked, *, failure_site=None, entry_observer=None, single_o
                 if not live or live[-1] != wrapper:
                     error('wrapper is unavailable or still has an inner duty', node)
                 live = live[:-1] + (node.binding[0],)
+            elif node.kind == 'owned_return':
+                value = node.children[0]
+                if not live or live[-1] != value.binding:
+                    error('return requires its available innermost wrapper', node)
+                if live[:-1] != expected_exit:
+                    error('wrapper return must settle every other live duty', node)
+                return None
             elif node.kind in ('bind', 'assign', 'return', 'record_bind', 'field_assign'):
                 value = node.children[0]
                 live = expression(value, live, loop_entry)
@@ -170,6 +178,11 @@ def check_ownership(checked, *, failure_site=None, entry_observer=None, single_o
                     if not live or live[-1] != owner:
                         error('wrapper construction must transfer its available innermost owner', value)
                     live = live[:-1] + (node.binding,)
+                if (value.kind == 'call' and value.type.root().name in getattr(checked, 'owned_records', {})):
+                    if node.kind != 'bind' or loop_entry is not None:
+                        error('wrapper result requires a fresh local outside loops', node)
+                    live += (node.binding,)
+                    profile(live, value)
                 if node.kind == 'bind' and node.binding in checked.variant_bindings and checked.owns(value.type.root().name):
                     if value.kind == 'name':
                         if not live or live[-1] != value.binding:

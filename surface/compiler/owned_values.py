@@ -50,6 +50,21 @@ def cleanup(emitter, owner, value, label, outer, token):
         emitter.emit(f'jump {outer}', token)
 
 
+def bind_call(emitter, node, env):
+    """A consuming call publishes its fresh result duty only on success."""
+    destination = env[node.binding]
+    emitter.call(node.children[0], env, destination)
+    install_cleanup(emitter, destination, node.binding.type.root().name,
+                    emitter.trap, node.token)
+
+
+def returned(emitter, node, env, result, continuation):
+    source = env[node.children[0].binding]
+    emitter.emit(f'move {source} {result}', node.token)
+    emitter.trap = emitter.owner_traps[source][1]
+    emitter.emit(f'jump {continuation}', node.token)
+
+
 def construct(emitter, statement, env):
     node = statement.children[0]
     value = product(emitter.checked, node.value)

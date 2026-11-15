@@ -221,7 +221,7 @@ class Checked:
                 if fn.body is not None or fn.public:
                     fail('S_RESOURCE', 'owner outcomes require a private Core transition prototype', fn.token)
                 fn.result = owner_sum
-            else:
+            elif not (isinstance(fn.result, str) and fn.result in self._owned_record_schemas):
                 fn.result = self.named_type(fn.result, fn.token).name
             if isinstance(fn.result, OutcomeType) and fn.result.payloads(fn.name) is not None:
                 fail('S_DUPLICATE', f'{fn.name} also names an alternative of {fn.result}; rename the helper', fn.token)
@@ -752,6 +752,8 @@ class Checked:
                 fn = self.functions.get(node.value)
                 if fn is None:
                     fail('S_NAME', f'unknown function {node.value}', node.token)
+                if fn.result in self.owned_records:
+                    fail('S_RESOURCE', 'wrapper result requires a fresh local binding', node.token)
                 if isinstance(fn.result, OutcomeType):
                     fail('S_UNSUPPORTED', 'Result calls require a binding, assignment, return or match', node.token)
                 self.call_arguments(node, fn, scopes, depth + 1)
@@ -934,7 +936,10 @@ class Checked:
                     fail('S_VIEW','an incoming read-only root cannot be rebound or assigned',node.token)
                 if expected in self.resources or (node.kind == 'assign' and expected in self.owned_records):
                     fail('S_RESOURCE', 'owner custody cannot be replaced by assignment', node.token)
-                if isinstance(expected, OutcomeType) or self.is_result_value(value, scopes):
+                from .owned_checking import bind_call
+                if bind_call(self, node, scopes):
+                    pass
+                elif isinstance(expected, OutcomeType) or self.is_result_value(value, scopes):
                     if node.kind == 'assign' and not isinstance(expected, OutcomeType):
                         fail('S_TYPE', 'cannot assign a Result to a scalar binding', node.token)
                     self.result_value(value, scopes, expected if isinstance(expected, OutcomeType) else None)
@@ -956,6 +961,10 @@ class Checked:
                 from .pattern_bindings import check
                 check(self, node, scopes, loop_depth)
             elif node.kind == 'return':
+                from .owned_checking import return_named
+                if return_named(self, node, scopes):
+                    terminal = True
+                    continue
                 value = node.children[0]; kind = self.current.result
                 if isinstance(kind, OutcomeType):
                     self.result_value(value, scopes, kind)

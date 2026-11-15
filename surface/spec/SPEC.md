@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.182 / contract 193.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `16c39a49def8fce1bc647b50ca520ad750fb9918`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.183 / contract 194.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `16c39a49def8fce1bc647b50ca520ad750fb9918`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -1681,8 +1681,7 @@ cleanup before checking extracted metadata. Traps while the wrapper is live MUST
 open it and delegate to the child's declared terminal; generic wrapper drop is
 not its lifecycle policy. Ordinary returns still require explicit settlement.
 
-Construction/unpack in loops, nested owned fields, wrapper results and parameters
-beyond S-RECORD-013, public declarations/signatures, owning sums/generics, imported wrapper graphs,
+Construction/unpack in loops, nested owned fields, wrapper results/parameters beyond S-RECORD-013/014, public declarations/signatures, owning sums/generics, imported wrapper graphs,
 using-scope synthesis, stored loans, host-owned and pending/operation profiles
 remain excluded. Existing copyable record snapshots and scalar/outcome host ABI
 are unchanged. No implicit instance/request association follows from this type.
@@ -1707,8 +1706,9 @@ accept exactly one S-RECORD-012 product through an explicitly typed `take` input
 for example `consume(take bundle:Bundle,flow:Flow)->Result[Wide,Code]`. Remaining
 inputs MUST resolve to scalar domains or Bool; existing monomorphic inference
 MAY determine those scalar inputs. The wrapper nominal and access mode MUST NOT
-be inferred. Results MUST be scalar/Bool or a scalar-payload Result. Wrapper
-results, edit/view/public wrapper inputs, multiple owners and compound extra
+be inferred. Results MUST be scalar/Bool, a scalar-payload Result, or the direct
+private product selected by S-RECORD-014. Other wrapper results, edit/view/public
+wrapper inputs, multiple owners and compound extra
 inputs remain excluded.
 
 An actual wrapper argument MUST name the exact available innermost binding.
@@ -1730,6 +1730,35 @@ at `ea8771b75` covers normal CLI admission, both emitters, twelve Reference and
 twenty-four observations for each native return carrier. Four static actors and
 two informed fault products remain separate. Frozen cases, first failures, reused
 controls and limits are retained with that record; no native theorem follows.
+
+<a id="s-record-014"></a>
+**S-RECORD-014 - Direct private product returns.** A private helper with one
+explicit `take bundle:Bundle` input MAY declare the same exact product as its
+direct result. Existing scalar-extra inference remains available. A wrapper
+factory without that input, a different return nominal, public result, or wrapper
+inside Result/sum remains excluded. Equal physical fields do not erase nominal
+identity.
+
+`return named;` MUST transfer the available innermost wrapper into the function's
+result and leave every other required duty settled. Only a named wrapper return
+is selected; direct constructor/call returns remain outside this slice. The
+returned binding becomes unavailable in the callee. A caller MUST bind a returned
+wrapper call into a fresh local; `next := forward(bundle,flow);` consumes the old
+input and installs exactly one duty for `next` after success. Ordinary name
+assignment/copying still does not imply a wrapper move.
+
+The internal Core result slot MUST be typed and vacant on entry and failure,
+becoming occupied only on success. No word initialization, copying or generic
+drop may substitute for ownership transfer. Argument traps retain caller custody;
+callee failure settles its current wrapper or extracted child and publishes no
+result duty. Forwarding through multiple private helpers MUST preserve metadata
+snapshots and the declared child terminal. Public scalar/Result ABI is unchanged.
+
+[Six frozen return-composition cases](../tests/records/owned-wrappers/returns/README.md)
+reuse the earlier vector and metadata arithmetic. Both initial Core products and
+twelve development Reference observations pass; fixed-revision native and fault
+qualification remain pending. These are bounded development rules, not a native
+refinement theorem or a production syntax freeze.
 
 <a id="s-record-003"></a>
 **S-RECORD-003 - Irrefutable copyable record bindings.**

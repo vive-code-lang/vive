@@ -51,7 +51,8 @@ class ProcedureEmitter(Emitter):
         if self.lazy_locals:
             # Preserve the existing live-output helper ABI after argument snapshots.
             for slot in outputs:
-                self.emit(f'set {slot} 0', node.token)
+                if self.slot_types[slot] == 'word':
+                    self.emit(f'set {slot} 0', node.token)
         target = self.names[node.value]
         windows = [actual for actual in actuals if isinstance(actual, SpanWindow)]
         if windows:
@@ -71,6 +72,11 @@ class ProcedureEmitter(Emitter):
         from .entry_layout import plan as entry_plan
         procedure_failure = self.trap
         layout = entry_plan(self.checked, fn) if entry else None
+        product_result = owned_values.product(self.checked, fn.result)
+        if product_result is not None:
+            if entry:
+                raise ValueError('owned products cannot be public entry results')
+            self.slot_types[self.result] = product_result.core_name
         result_width = layout.result_words if layout is not None else fn.result.width if isinstance(fn.result, (OutcomeType, RecordType)) else 1
         outputs = (self.result, *(self.slot() for _ in range(result_width - 1)))
         arguments = [tuple(self.slot() for _ in range(layout.parameters[index][2] if layout is not None else kind.root().name.width))
@@ -109,10 +115,10 @@ class ProcedureEmitter(Emitter):
         host_slots = {slot for slot, kind in zip(arguments, fn.parameter_types)
                       if isinstance(kind.root().name, HostType)}
         formal = [*[f'{"val " if slot in host_slots else ""}{slot}:{self.slot_types[slot]}' for slot in values],
-                  *[f'{slot}{"?" if entry else ""}:word' for slot in outputs]]
+                  *[f'{slot}{"?" if entry or product_result is not None else ""}:{self.slot_types[slot]}' for slot in outputs]]
         retained = [value for value in values if taken is None or value != taken[0]]
         success = ' '.join([*retained, *outputs])
-        failure = ' '.join(retained if entry else [*retained, *outputs]) or '-'
+        failure = ' '.join(retained if entry or product_result is not None else [*retained, *outputs]) or '-'
         visibility = 'private ' if private else ''
         prefix = [f'{visibility}proc {self.names[fn.name]} in {" ".join(formal)} ok {success} err {failure}']
         if scratch:

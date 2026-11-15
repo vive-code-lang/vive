@@ -64,10 +64,12 @@ class OwnedTakeHelpers(unittest.TestCase):
     def test_edit_view_and_wrapper_results_remain_closed(self):
         for mode in ('edit', 'view'):
             self.refused(self.source.replace('consume(take bundle:', f'consume({mode} bundle:'), 'S_RESOURCE')
-        for result in ('Bundle', 'Result[Bundle,Code]'):
+        for result, code in [('Bundle', 'S_RESOURCE'), ('Result[Bundle,Code]', 'S_UNSUPPORTED')]:
             source = self.source.replace('consume(take bundle:Bundle,flow:Flow,gate:Wide)->Result[Wide,Code]',
                                          f'consume(take bundle:Bundle,flow:Flow,gate:Wide)->{result}')
-            self.refused(source, 'S_UNSUPPORTED')
+            # Direct returns are now selected, but this old body returns Err/Ok
+            # expressions rather than an available named wrapper.
+            self.refused(source, code)
         self.refused(self.source.replace('flow:Flow,gate:Wide)', 'flow:Result[Wide,Code],gate:Wide)'),
                      'S_UNSUPPORTED')
         self.refused(self.source.replace('flow:Flow,gate:Wide)', 'flow:Numbers,gate:Wide)'),
