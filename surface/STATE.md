@@ -8,31 +8,33 @@ source revisions below remain fixed when publication advances.
 
 ## Current implementation
 
-Bounded copyable-record metadata inside private one-owner products is implemented
-at `b0cd00de7`, qualified at `45fbe5010`. Nested records retain exact nominal
-identity and snapshots, with at most four flattened word leaves beside one child.
-Metadata evaluates before transfer; unpack installs child cleanup before guards.
-Existing scalar workers retain their exact text. Core operations/ABI are unchanged.
+Explicit spawn authority `9ab86d868` and the joined scalar child connector
+`9467424a4` are published at `a711d22df`. Public `!{spawn}` is fingerprinted;
+private requirements and pure worker closures are checked transitively. One
+scope-owned child and foreground computation become real checked Core workers
+in both call modes. Repeated scalar captures use distinct snapshots. Launch
+refusal is represented Err0; worker traps join before parent failure.
+[Qualification](tests/concurrency/scalar-pair/QUALIFIED.json) records the original
+cases, asymmetric holdout, initial liveness failure and its fix. GCC and Clang
+reuse the same corpus, each18Reference/40native observations. No general task,
+owner capture, speedup or whole-agent token claim follows.
 
-The eight-context gate passes16Reference/32pointer/32value observations through
-both CLI emitters and native O0/O2. Six static actors and the separately admitted
-same-type mark/tail fault pass; fault16Reference/16pointer observations preserve
-the manually frozen wrong-value table and fail the original oracle. All56 expected
-statuses and runner/supervisor0.105affected Source tests pass normal/-O. The Bytes
-actor is an unknown-type refusal, not proof about stored loans. Initial raw-child
-typing errors and diagnostic adoption remain in their original saved receipts.
-[Qualification](tests/records/owned-wrappers/record-metadata/QUALIFIED.json).
+Serial Source-owned byte traversal at `2c32ee788` composes existing loops,
+private helpers and call-local windows. Eight literal histories pass16Reference,
+32pointer/32value native observations plus three static refusals. A separately
+admitted wrong-index control retains its manual wrong-result table. Writes on
+ordinary refusal, parent re-edit and post-write trap remain distinct. Callback
+counts are unobserved; generic Core Plan binding is still open.
+[Traversal packet](tests/libraries/scoped-byte-traversal/README.md).
 
-## Full regression and supervision
+## Full regression
 
-The durable follow-up at `45fbe5010` passes2160tests in226.519s. Its supervisor
-captures actual test-process exit0 and records completion0, with stable HEAD.
-The earlier same-revision run prints2160/285.669s/OK but loses the test exit when
-its outer supervisor terminates143. Its original running context and missing
-exit sidecar remain preserved, independently of the successful follow-up.
-The printed Git timeout comes from a deliberate mocked test, not evidence of
-an actual Git timeout or signal sender. Older c137 outer143 and clean08c2145
-receipts retain their own pins. No causal explanation for outer143 is established.
+System-Python full discovery at `a711d22df`:2766tests, actual exit1,25 missing
+`tiktoken` errors. Separate virtualenv full at `c7dbb5c07`:2766tests, actual exit1,
+one ProcessLookupError in the procfs child-stat test observer. Both failures
+remain preserved. Test-only `f8f7d9efb` accepts a vanished child under ESRCH with
+unchanged cleanup assertions;12 focused tests pass0. A fresh full run is pending.
+Older2160-pass receipts remain historical, not a fresh current-suite result.
 
 ## Delivered composition
 
@@ -46,17 +48,13 @@ receipts retain their own pins. No causal explanation for outer143 is establishe
 
 ## Next checkpoint
 
-Metadata/full-supervision raw evidence is verified in the [retained archive](../docs/research/results/owned-record-metadata-source-linux.json).
-Publish the focused commits and verify the mandatory board notice. Next select
-bounded structured scalar concurrency under VC-008/[#432](https://github.com/vive-code-lang/vive/issues/432);
-[the proposal](design/bounded-scoped-pair.md) is not implemented Source admission. Preserve the
-candidate scope/spawn/await semantics and explicit spawn refusal. First packet224e2d59f selects one child plus foreground work, not two independent
-spawns. Explicit spawn authority/API metadata precede implementation. Two child
-spawns need nested launch gates and remain deferred. General spawn has no silent
-sequential fallback. Broader resources, owners/loans in concurrent
-captures, generic owning sums and public owning ABI remain open.
+Publish this focused checkpoint and verify its board notice. Continue scalar
+post-join branches/loops using ordinary checked machinery and independent
+expectations. Preserve the one-child launch boundary; two independent spawns
+need separate gates. Continue the remaining Surface milestones without pausing
+at a routine checkpoint. See [PLAN](PLAN.md) and [PROGRESS](PROGRESS.json).
 
-Paired edition D192/C203; reviewed Core16c39a49d/814paths. Browser atlas8791 serves D192;8787 belongs to another project. Ten metadata-gate ELF files reclaimed
-192512allocatedbytes; other own native outputs are retired. No owned Rust outputs;
-active Core cache is retained for imminent work. No native theorem, terminal/free
-count, whole-agent token threshold, speedup or full-language completion claim.
+Paired D194/C205; reviewed Core16c39a49d/814paths. Current Core tools rebuilt
+incrementally with exit0. Atlas8791 needs the next stable documentation rebuild;
+8787 belongs to another project. All own traversal ELF files are retired; no
+owned Rust outputs. Shared active Core cache is retained for imminent gates.

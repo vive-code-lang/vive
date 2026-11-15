@@ -2,7 +2,7 @@
   "schema_version": 2,
   "layer": "Surface",
   "owner": "Shahzad team",
-  "phase": "s5-owned-products-and-results",
+  "phase": "s5-scoped-concurrency-and-traversal",
   "implementation_status": "scalar-0-development-subset",
   "implemented_surface_features": [
     "bounded nonnegative nominal domains and Bool",
@@ -80,7 +80,9 @@
     "complete all-Source record/byte DAGs with defining-record/value-only modules, exact library reuse and unchanged scalar native ABI (S-RECORD-005)",
     "Standalone implicit one-family count graphs retain up to four ordinary owners with exact continuing custody; explicit instances/imported opaque/count-scope and helper budgets remain separate (S-ITER-002 / S-OWNER-006).",
     "All-marked standalone count graphs compose two to four same-policy failure scopes with complete graph/typed/custody checks; unmarked and while-only forms retain older bounds (S-OWNER-012).",
-    "Pure public plain-record callable entries use factored declaration-order word-leaf layout metadata and existing Core native transport; standalone JSON and compound/provider/resource/view boundaries remain separate (S-RECORD-006)."
+    "Pure public plain-record callable entries use factored declaration-order word-leaf layout metadata and existing Core native transport; standalone JSON and compound/provider/resource/view boundaries remain separate (S-RECORD-006).",
+    "explicit public spawn authority with transitive private checking and API fingerprints (S-EFFECT-001)",
+    "one joined pure scalar child plus foreground with explicit launch refusal, real Core workers and both call modes (S-TASK-001)"
   ],
   "entry_document": "surface/README.md",
   "plan": "surface/PLAN.md",
@@ -89,7 +91,7 @@
   "research_map": "surface/RESEARCH.md",
   "reviewed_core_revision": "16c39a49def8fce1bc647b50ca520ad750fb9918",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Store one typed owning Result with active-arm trap cleanup and destructive matching; freeze independent cases before admission.",
+  "next_milestone": "Extend scalar control flow after a settled child, then continue S2/S5 resource and traversal integration.",
   "milestones": [
     {
       "id": "S0",
@@ -590,11 +592,10 @@
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
     "current_Core": {
-      "source_revision": "1f4112d80571ffc2254adce29d09cc8e42da234d",
-      "core_tree": "5eeb773ea83162356cdd64c33291fc1a2372e884",
-      "build": "local incremental Lake -H build Vive vive nativeC declarations, exit0; nativeC publication fix rebuild exit0",
-      "audit": "10199 declarations; propext, Quot.sound, Classical.choice; exit0",
-      "limits": "Separate from independent Lean4.35 proofs and historical installations; no clean-room/native-refinement claim."
+      "source_revision": "b0fd259bb",
+      "build": "Incremental Lake -H build vive nativeC declarations, actual exit0; /tmp/vive-scope-core-build-20261115.log",
+      "reviewed_boundary": "16c39a49def8fce1bc647b50ca520ad750fb9918",
+      "limits": "Existing shared cache, not clean-room or native refinement."
     },
     "constraints": [
       "Private custody helpers do not approve producer/runtime, grant public facts or change --expect.",
@@ -631,10 +632,10 @@
       "core/spec/",
       "docs/spec/"
     ],
-    "status": "Copyable-record owner metadata qualified; full Source2160 actualexit0; exact named carrier return/fresh propagation separately retained.",
-    "published_checkpoint": "dfa295911",
+    "status": "Joined scalar child implemented and fixed Linux replay passed; serial Source traversal composition passed; latest full discovery failed only in a test observer, focused fix passed.",
+    "published_checkpoint": "a711d22df",
     "next_design": "surface/PLAN.md",
-    "next": "Qualify/publish scalar child connector, continue remaining Surface milestones; do not stop at checkpoint.",
+    "next": "Publish traversal/current checkpoint; extend post-join scalar control flow using independent cases; continue autonomously.",
     "scoped_field_candidate": {
       "freeze": "709c74258",
       "contract": "surface/tests/records/field-scopes/CONTRACT.md",
@@ -832,6 +833,50 @@
       "authority_receiver": "Jeff SurfaceShift has independent client-side API/effect receiver pending implementation",
       "authority_status": "Explicit spawn/empty declarations, acyclic requirements, API fingerprints and module/editor preservation implemented; task bodies pending",
       "next": "Freeze implementation commit and replay existing independent receiver with native pthread counters/real launch refusal."
+    },
+    "scalar_child": {
+      "authority": "9ab86d868",
+      "implementation": "9467424a4",
+      "qualification": "surface/tests/concurrency/scalar-pair/QUALIFIED.json",
+      "per_compiler": {
+        "Reference": 18,
+        "native": 40
+      },
+      "compilers": [
+        "GCC",
+        "Clang18"
+      ],
+      "limits": "One child plus foreground; same corpus in both compiler runs; no general tasks or performance claim."
+    },
+    "serial_byte_traversal": {
+      "revision": "2c32ee788",
+      "qualification": "surface/tests/libraries/scoped-byte-traversal/QUALIFIED.json",
+      "Reference": 16,
+      "pointer": 32,
+      "value": 32,
+      "generic_Plan_binding": false
+    },
+    "latest_full_attempts": {
+      "system": {
+        "revision": "a711d22df",
+        "methods": 2766,
+        "exit": 1,
+        "errors": 25,
+        "cause": "Missing tiktoken in system Python"
+      },
+      "virtualenv": {
+        "revision": "c7dbb5c07",
+        "methods": 2766,
+        "exit": 1,
+        "errors": 1,
+        "cause": "ProcessLookupError in procfs test observer"
+      },
+      "focused_fix": {
+        "revision": "f8f7d9efb",
+        "methods": 12,
+        "exit": 0
+      },
+      "fresh_full": "pending; do not claim aggregate pass"
     }
   },
   "history": {

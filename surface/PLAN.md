@@ -10,17 +10,28 @@ same single child duty. Eight frozen contexts and the independently specified sa
 now qualify through both CLI emitters, checked Core, Reference and native.
 Multiple owners and owning nesting still need explicit aggregate cleanup policy.
 
-## Next concurrency connector candidate
+## Current concurrency and traversal work
 
-After the metadata checkpoint, [#432](https://github.com/vive-code-lang/vive/issues/432)
-tracks one scope-owned scalar child plus a foreground computation under VC-008. [The connector proposal](design/bounded-scoped-pair.md) records
-actual Core dispatch, scope-owned observations, explicit spawn refusal and native
-join limits. Source authority/effects, error transport and hybrid procedure
-emission must be selected before admission. General spawn has no silent serial
-fallback; traversal's fallback is a separate contract. The first [one-child Source packet](tests/concurrency/scalar-pair/README.md) is
-frozen at224e2d59f, including a distinct native launch-refusal control. Two
-independently fallible spawns require two gates and remain deferred. No Source
-concurrency implementation, speedup or token gain is claimed.
+The bounded one-child plus foreground connector under [#432](https://github.com/vive-code-lang/vive/issues/432)
+is implemented at `9467424a4`, following explicit spawn authority `9ab86d868`.
+[The qualification](tests/concurrency/scalar-pair/QUALIFIED.json) records both call
+modes, actual worker procedures, capture snapshots, joined failures and native
+launch refusal. Public `!{spawn}` enters API fingerprints; private authority is
+checked transitively. The original eight cases and asymmetric holdout remain
+separate. Two independently fallible spawns, owning captures, nested tasks and
+broader effects remain open. No speedup or whole-agent token gain is established.
+
+The [serial scoped byte traversal composition](tests/libraries/scoped-byte-traversal/README.md)
+uses existing Source loops, helper windows and checked providers. Its eight
+literal histories exercise original logical indices, retained writes on refusal,
+parent access restoration and post-write traps. This advances S2 composition;
+the generic Core traversal Plan binding under #75 remains separate.
+
+Next extend useful scalar control flow after the child has been awaited. Reuse
+the ordinary checked branch/loop machinery while keeping observation settlement,
+pure worker closures and explicit launch refusal. Freeze independent behavior
+cases before changing admission. Continue the remaining S2/S5 work after this
+slice; a bounded connector is not full concurrency/resource coverage.
 
 ## Compiler scaling follow-ups
 

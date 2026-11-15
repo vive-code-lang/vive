@@ -1,33 +1,25 @@
 # Vive recovery checkpoint
 
-Continue autonomously on main; no pause. Root owns integration. Publication is tracked by origin/main and
-private .local checkpoint; tested metadata codeb0cd00de7/gate45fbe5010 stays fixed.
-No active HEAD/compiler guard remains after the durable full-suite completion.
+Continue autonomously on main; no owner pause. Root integrates focused
+Conventional Commits, fetches before publication and verifies each push notice.
+Read surface/STATE.md and surface/PROGRESS.json for current implementation.
 
-Metadata gate:8contexts16Reference/32pointer/32value,6static actors, separate
-admitted mark/tail fault16Reference/16pointer. All56 expected statuses and
-runner/supervisor0.105affected Source normal/-O0; descriptor4 tests overlap.
-Initial child typing errors and unknownBytes diagnostic adoption are preserved.
-Ten ELF/192512allocatedbytes retired. Q/STATUS32010406a and paired specs are finalized; raw retentionf570baf1c is
-verified via private Release download/isolated restore/offline inspection. Core operations/ABI unchanged.
+Published a711d22df: explicit spawn authority9ab86d868 and actual scalar child
+connector9467424a4. GCC/Clang fixed replay each18Reference/40native calls on the
+same corpus. One child plus foreground, immediate await, pure scalar closures;
+launchErr0 is distinct from joined worker traps. D194/C205, reviewed Core16c/814.
 
-Durable fullSource45fbe passes2160tests/226.519s, actual testOSwaitexit0, detached
-completion record0/launcher0 and stableHEAD. Prior same45fbe2160/285.669OKtext/
-testexitunknown/outer143 stays independent; original running context and absent
-exit sidecar preserved. Printed Git timeout is deliberately mocked test output,
-not evidence of a real Git delay/signal sender. Older c137/08c receipts stay pinned.
+Serial Source byte traversal2c32ee788 passes16Reference/32pointer/32value and
+three static refusals; separate admitted wrong-index control16Ref/16pointer.
+Generic Core traversal Plan binding and callback-event observations remain open.
 
-Named private carrier return9026 and fresh owning propagationd5d0 are qualified
-and raw retention verified; consumed terminal errors79db retained separately.
-See surface/STATE.md for compact current context and PROGRESS for exact links.
-Do not restore superseded next steps from historical milestone narratives.
+Both latest full2766 runs FAILED separately: system Python missing tiktoken;
+virtualenv procfs observer ESRCH. Test-only fixf8f7d9efb passes12 targeted tests;
+fresh full pending. Preserve original logs and exact process exits.
 
-Next publish this checkpoint, then advance bounded pure structured spawn/join
-under VC-008/#432; proposal surface/design/bounded-scoped-pair.md. First packet224e2d59f is unimplemented and selects ONEchild+foreground; two
-SourceSPAWNs needtwoCorelaunchgates. Addexplicitspawncapability/APIfingerprint
-before scope lowering. Preserve scope-owned
-observations and explicit spawn refusal, with no silent general serial fallback.
-D192/C203, Core review16c39a49d/814paths. Atlas8791 servesD192;8787otherproject.
-All own native outputs retired; no Rust outputs; shared Core cache retained.
-Preserve peer history/attribution, frozen fixtures, raw contradictory receipts,
-private credentials and mandatory push notification/readback.
+Next: publish focused checkpoint; implement post-join scalar control flow from
+independent cases, then continue remaining S2/S5 features. No active runtime guard
+at this checkpoint. Do not repeat delivered owner/record slices. Shared Core
+cache retained for imminent checks; no Rust outputs. Native traversal ELF retired.
+Never publish .local/credentials. Retain raw evidence through verified private
+Release assets; do not turn finite gates into native proof or whole-agent gain.
