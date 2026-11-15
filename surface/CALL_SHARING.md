@@ -2,13 +2,7 @@
 
 The optional `shared` emitter writes each reachable scalar function once and calls it through Core's checked procedure interface. The default remains `inline`: native size results do not justify changing it.
 
-```sh
-./surface/vive emit-core-export surface/tests/programs/scalars.vive \
-  --entry inferred_compose --calls shared --output /tmp/shared.vive
-core/.lake/build/bin/nativeC export /tmp/shared.vive surface_export vive_compose > /tmp/shared.c
-```
-
-Use `--calls shared` for callable exports. The CLI also offers `--calls auto` for bounded pure-scalar helper planning; see `./surface/vive --help`. Standalone emission retains its existing behavior. Both choices check the same complete Surface source, require explicit public contracts, preserve checked intermediate arithmetic and reject recursion. Sharing changes emission, not source meaning or the callable ABI.
+Use the [Surface build and export guide](BUILDING.md#export-runtime-inputs) for commands and mode selection. This guide retains the sharing experiment, admission limits and native evidence.
 
 ## Admission and failure
 
