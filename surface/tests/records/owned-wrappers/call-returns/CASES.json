@@ -1,0 +1,321 @@
+{
+  "schema": "owned-wrapper-private-call-return-manual-1",
+  "status": "prospective unsupported private direct call return; authored before connector implementation, informed by exact-child rewrap; no Source/compiler/model/target execution",
+  "source": "source.vive",
+  "provider": "core/std/owned_vector.vive",
+  "entry": "run",
+  "parameters": [
+    [
+      "n",
+      "Wide"
+    ],
+    [
+      "flag",
+      "Bool"
+    ],
+    [
+      "empty",
+      "Bool"
+    ],
+    [
+      "flow",
+      "Flow"
+    ]
+  ],
+  "result": {
+    "Result": [
+      "Wide",
+      "Code"
+    ]
+  },
+  "physical": {
+    "input_words": 4,
+    "result_words": 2,
+    "tags": {
+      "Ok": 0,
+      "Err": 1
+    }
+  },
+  "products": {
+    "Raw": {
+      "child": "Numbers",
+      "metadata": [
+        [
+          "stamp",
+          "Meta"
+        ],
+        [
+          "ready",
+          "Bool"
+        ]
+      ]
+    },
+    "Tagged": {
+      "child": "Numbers",
+      "metadata": [
+        [
+          "stamp",
+          "Meta"
+        ],
+        [
+          "ready",
+          "Bool"
+        ],
+        [
+          "tag",
+          "Meta"
+        ]
+      ]
+    }
+  },
+  "cases": [
+    {
+      "id": "distinct-product-preserves-metadata-adds-tag",
+      "inputs": [
+        3,
+        1,
+        0,
+        0
+      ],
+      "expected": {
+        "native_ok": true,
+        "words": [
+          0,
+          12
+        ],
+        "pointer_words": [
+          0,
+          12
+        ],
+        "value_root_words": [
+          0,
+          12
+        ],
+        "reference_elements_held": 0
+      },
+      "manual": "Reused rewrap outcome with raw factory_relay -> wrap and wrapper relay -> convert_bundle direct call returns; no additional numerical/provider history. Push/pop7. Raw stores stamp3/readytrue before inputs become0/false. Unpack raw, construct distinct Tagged with preserved3/true plus tag2, consume/release child: 7+3+2=12."
+    },
+    {
+      "id": "false-snapshot-ignores-both-metadata-values",
+      "inputs": [
+        3,
+        0,
+        0,
+        0
+      ],
+      "expected": {
+        "native_ok": true,
+        "words": [
+          0,
+          7
+        ],
+        "pointer_words": [
+          0,
+          7
+        ],
+        "value_root_words": [
+          0,
+          7
+        ],
+        "reference_elements_held": 0
+      },
+      "manual": "Reused rewrap outcome with raw factory_relay -> wrap and wrapper relay -> convert_bundle direct call returns; no additional numerical/provider history. Saved readyfalse survives flag becomingtrue; output ignores stamp3/tag2, while the original transferred child still yields7 and is released."
+    },
+    {
+      "id": "empty-child-consumed-error-zero",
+      "inputs": [
+        3,
+        1,
+        1,
+        0
+      ],
+      "expected": {
+        "native_ok": true,
+        "words": [
+          1,
+          0
+        ],
+        "pointer_words": [
+          1,
+          0
+        ],
+        "value_root_words": [
+          1,
+          0
+        ],
+        "reference_elements_held": 0
+      },
+      "manual": "Reused rewrap outcome with raw factory_relay -> wrap and wrapper relay -> convert_bundle direct call returns; no additional numerical/provider history. Empty acquire is still wrapped then converted; pop refuses0, explicit release consumes child, represented Err0 is outer native success."
+    },
+    {
+      "id": "pre-unpack-trap-cleans-input-wrapper",
+      "inputs": [
+        3,
+        1,
+        0,
+        1
+      ],
+      "expected": {
+        "native_ok": false,
+        "words": [],
+        "pointer_words": [
+          987654321,
+          987654322
+        ],
+        "value_root_words": [
+          0,
+          0
+        ],
+        "reference_elements_held": 0
+      },
+      "manual": "Reused rewrap outcome with raw factory_relay -> wrap and wrapper relay -> convert_bundle direct call returns; no additional numerical/provider history. Raw still owns pushed7 when Small(gate3) fails0..2 before unpack; input-wrapper terminal must consume its child; no Tagged/result publication."
+    },
+    {
+      "id": "post-unpack-trap-cleans-extracted-child",
+      "inputs": [
+        3,
+        1,
+        0,
+        2
+      ],
+      "expected": {
+        "native_ok": false,
+        "words": [],
+        "pointer_words": [
+          987654321,
+          987654322
+        ],
+        "value_root_words": [
+          0,
+          0
+        ],
+        "reference_elements_held": 0
+      },
+      "manual": "Reused rewrap outcome with raw factory_relay -> wrap and wrapper relay -> convert_bundle direct call returns; no additional numerical/provider history. Raw has been consumed; Small(stamp3) fails before Tagged construction. The extracted child, not the vacant input wrapper, is cleaned with its pushed7."
+    },
+    {
+      "id": "post-pack-trap-cleans-output-local-wrapper",
+      "inputs": [
+        3,
+        1,
+        0,
+        3
+      ],
+      "expected": {
+        "native_ok": false,
+        "words": [],
+        "pointer_words": [
+          987654321,
+          987654322
+        ],
+        "value_root_words": [
+          0,
+          0
+        ],
+        "reference_elements_held": 0
+      },
+      "manual": "Reused rewrap outcome with raw factory_relay -> wrap and wrapper relay -> convert_bundle direct call returns; no additional numerical/provider history. Tagged already owns child7 and metadata3/true/2 when Small(gate3) fails. Its generated finish delegates the child terminal; caller result slot remains vacant."
+    },
+    {
+      "id": "call-return-argument-trap-before-callee-entry",
+      "inputs": [
+        3,
+        1,
+        0,
+        4
+      ],
+      "expected": {
+        "native_ok": false,
+        "words": [],
+        "pointer_words": [
+          987654321,
+          987654322
+        ],
+        "value_root_words": [
+          0,
+          0
+        ],
+        "reference_elements_held": 0
+      },
+      "manual": "Relay owns Raw containing7. While evaluating its complete returned call, guard_gate evaluates Small(gate3) and traps before convert_bundle takes Raw. Relay must settle its still-live Raw duty; no callee/result duty is published. Additive custody timing context using prior numeric guard semantics."
+    }
+  ],
+  "static_controls": [
+    {
+      "id": "wrong-result-nominal-callee",
+      "old": "return convert_bundle(raw,tag,flow,guard_gate(gate,flow));",
+      "new": "return keep_raw(raw,tag,flow,guard_gate(gate,flow));",
+      "append": "\nkeep_raw(take raw:Raw,tag:Meta,flow:Flow,gate:Wide)->Raw { return raw; }\n",
+      "expected_code_forecast": "S_TYPE",
+      "reason": "Arguments have exact contracts, but callee returns Raw while relay declares Tagged; shared child family does not make result nominals interchangeable."
+    },
+    {
+      "id": "relay-missing-take",
+      "old": "relay(take raw:Raw,tag:Meta,flow:Flow,gate:Wide)",
+      "new": "relay(raw:Raw,tag:Meta,flow:Flow,gate:Wide)",
+      "expected_code_forecast": "S_RESOURCE",
+      "reason": "A direct call return does not infer take or make the input copyable."
+    },
+    {
+      "id": "direct-constructor-return-remains-closed",
+      "old": "raw := Raw(child,stamp,ready);\n    return raw;",
+      "new": "return Raw(child,stamp,ready);",
+      "expected_code_forecast": "S_RESOURCE",
+      "reason": "Constructors still require fresh named binding before explicit return; only a checked private helper call RHS is newly selected."
+    },
+    {
+      "id": "consumed-input-reused-after-relay",
+      "old": "tagged := relay(raw,2,flow,gate);",
+      "new": "tagged := relay(raw,2,flow,gate);\n            (again,old_stamp,old_ready) := raw;",
+      "expected_code_forecast": "S_RESOURCE",
+      "reason": "relay consumes Raw through its call return; only caller fresh Tagged result owns the duty."
+    },
+    {
+      "id": "unsettled-extra-duty-at-return-call",
+      "old": "return convert_bundle(raw,tag,flow,guard_gate(gate,flow));",
+      "new": "match acquire(0) {\n        Err(code) => { return convert_bundle(raw,tag,flow,guard_gate(gate,flow)); }\n        Ok(extra) => { return convert_bundle(raw,tag,flow,guard_gate(gate,flow)); }\n    }",
+      "expected_code_forecast": "S_RESOURCE",
+      "reason": "The extra successful acquisition is not consumed by the return call. Existing nested-acquisition/innermost-owner fence may reject before return settlement; no diagnostic-priority or additional owner profile is proposed."
+    }
+  ],
+  "admitted_fault": {
+    "id": "route-tag-into-stamp",
+    "old": "Tagged(child,stamp,ready,tag)",
+    "new": "Tagged(child,tag,ready,tag)",
+    "case_id": "distinct-product-preserves-metadata-adds-tag",
+    "unchanged_expected_words": [
+      0,
+      12
+    ],
+    "manual_mutant_words": [
+      0,
+      11
+    ],
+    "reason": "Inherited same-API rewrap fault, now routed through both direct-return relays. Both stamp/tag use Meta, so this remains typed; 7+2+2=11 instead of7+3+2=12. Require actual admission and same public API before crediting unchanged-oracle rejection."
+  },
+  "failure_publication": {
+    "pointer_words": [
+      987654321,
+      987654322
+    ],
+    "value_root_words": [
+      0,
+      0
+    ]
+  },
+  "classification": {
+    "new_call_return_contexts": 7,
+    "reused_histories": 6,
+    "reused_background": "All six literal inputs/results, existing 7+3+2=12/false7/Err0 arithmetic and three trap positions are inherited from frozen7dc46707c rewrap. Only direct call-return composition is prospective; no new provider or numeric-history credit.",
+    "static_actors": 5,
+    "inherited_admitted_faults": 1,
+    "additive_argument_timing_contexts": 1
+  },
+  "limits": [
+    "Direct checked private helper call RHS with exact result nominal; one explicit take input and scalar extras. Constructor returns, nested owner-producing actuals and ordinary assignment moves remain excluded.",
+    "No owning Result/sum, public wrapper ABI, generic metadata, different child family, host/views/pending/operation or new cleanup policy.",
+    "Seven outcomes and inherited fault remain forecasts; no implementation, Source admission or runtime result claimed.",
+    "Reference held0 is forecast separately from status; default allocation success assumed for returned rows, without allocation/free/event/exact logical-ID or performance claims."
+  ],
+  "derived_from": "7dc46707c:surface/tests/records/owned-wrappers/rewrap/source.vive"
+}
