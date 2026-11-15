@@ -97,7 +97,7 @@ def main():
         def export(label,program,target):
             target.write_text(run(label,[tools['nativeC'],'export',program,'surface_export','vive_writer_run','--trust-foreign-module',HERE/'provider.vive']));inputs[str(target)]=h.guarded_identity(target)
         def compile_(label,c,binary,opt,extra=()):
-            owned.append(binary);run(label,[tools['cc'],'-std=c11','-O'+opt,'-I',CORE/'runtime','-I',HERE,'-include',HERE/'writer_actor.h',*extra,c,HERE/'writer_actor.c',HERE/'host.c','-o',binary])
+            owned.append(binary);run(label,[tools['cc'],'-std=c11','-D_POSIX_C_SOURCE=200809L','-O'+opt,'-I',CORE/'runtime','-I',HERE,'-include',HERE/'writer_actor.h',*extra,c,HERE/'writer_actor.c',HERE/'host.c','-o',binary])
         source=HERE/'program.vive';provider=HERE/'provider.vive'
         run('source-check',[ROOT/'surface/vive','check',source,'--core-library',provider,'--core-query','compiled','--lake',args.lake])
         report['api']=json.loads(run('source-api',[ROOT/'surface/vive','api',source,'--entry','run','--core-library',provider,'--core-query','compiled','--lake',args.lake]))
