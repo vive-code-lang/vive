@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html" aria-current="page">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li><a href="#reading-this-specification">Reading this specification</a></li><li><a href="#implemented-scalar-development-profile">Implemented scalar development profile</a></li><li><a href="#a-complete-source-example">A complete source example</a></li><li><a href="#source-text-and-grammar">Source text and grammar</a></li><li><a href="#values-domains-and-representation">Values, domains and representation</a></li><li><a href="#bindings-expressions-and-control-flow">Bindings, expressions and control flow</a></li><li><a href="#functions-outcomes-and-failure">Functions, outcomes and failure</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#access-dependencies-and-validity">Access, dependencies and validity</a></li><li><a href="#records-sums-and-generic-code">Records, sums and generic code</a></li><li><a href="#tasks-observations-and-results">Tasks, observations and results</a></li><li><a href="#cancellation-and-quiescence">Cancellation and quiescence</a></li><li><a href="#communication-and-synchronization">Communication and synchronization</a></li><li><a href="#libraries-and-resource-protocols">Libraries and resource protocols</a></li><li><a href="#modules-effects-and-interfaces">Modules, effects and interfaces</a></li><li><a href="#host-data-and-foreign-calls">Host data and foreign calls</a></li><li><a href="#traversal-and-parallel-work">Traversal and parallel work</a></li><li><a href="#elaboration-and-admission">Elaboration and admission</a></li><li><a href="#optimization-and-observable-behavior">Optimization and observable behavior</a></li><li><a href="#deployment-and-implementation-limits">Deployment and implementation limits</a></li><li><a href="#diagnostics-and-tooling">Diagnostics and tooling</a></li><li><a href="#compilation-budgets-and-agent-cost">Compilation budgets and agent cost</a></li><li><a href="#compatibility-and-editions">Compatibility and editions</a></li><li><a href="#resource-coverage-appendix">Resource coverage appendix</a></li><li><a href="#recovered-feature-coverage-appendix">Recovered-feature coverage appendix</a></li><li><a href="#conformance-and-open-boundaries">Conformance and open boundaries</a></li><li><a href="#qualification-notes">Qualification notes</a></li></ol>
 <div class="rail-bottom"><a href="SPEC.md" download>Markdown source</a><a href="../../core/spec/SPEC.html">Companion Core spec</a><a href="../../docs/spec/README.md">Maintenance and checks</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.204 / contract 215<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/16c39a49def8fce1bc647b50ca520ad750fb9918">16c39a4</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.205 / contract 216<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/16c39a49def8fce1bc647b50ca520ad750fb9918">16c39a4</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.</p>
 <span class="diagram-scroll" tabindex="0" role="region" aria-label="Scrollable language diagram"><svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 338" role="img" aria-labelledby="layers-svg-title layers-svg-desc">
 <title id="layers-svg-title">Surface and Core obligations</title><desc id="layers-svg-desc">Admission branches into modeled execution and separately validated native/host rendering.</desc>
@@ -3105,7 +3105,8 @@ scalar-payload outcomes or direct scalar-leaf records described below. The enclo
 an exact nominal error domain whose bounds are0..0. No error-type spelling is
 special. Spawn authority follows S-EFFECT-001, including inferred private calls.</p>
 <p>Both computations MUST call closed, effect-free Source helpers with
-scalar inputs, optionally one exact incoming <code>view input:Bytes</code> root, and scalar,
+scalar or bare named known copyable scalar-leaf record inputs, optionally one
+exact incoming <code>view input:Bytes</code> root, and scalar,
 direct scalar-leaf record or Source-defined copyable outcome outputs. Every
 payload field MUST be a numeric domain, Bool or known Source copyable record
 whose flattened leaves are scalar. This includes Result success/error payloads
@@ -3118,7 +3119,7 @@ with a nonempty flattened scalar-leaf layout. Nested records retain exact nomina
 identity and independent snapshots under the existing record budgets. Ordinary
 copyable construction, field projection/replacement and destructuring MAY compose
 inside workers and the post-join tail. Mutation of an earlier point/frame MUST NOT
-change a saved snapshot. No record/owner task actual is admitted. The only view actual admitted is the
+change a saved snapshot. No owning or outcome task actual is admitted. The only view actual admitted is the
 bare incoming normal readonly Bytes parameter described below. Empty variants
 are ordinary values, never launch failure or unavailable worker output. Named
 outcomes retain exact nominal identity, active-tag payload checks and zero padding
@@ -3143,11 +3144,14 @@ eligibility. Visibility MAY expose an ordinary Source API but MUST NOT replace
 loaded-body purity checking or grant effects/provider access. Every reachable
 body and declared/required effect remains checked; an API signature alone is
 insufficient. Existing module freshness and canonical nominal identities apply.
-Named scalar/literal actuals only are admitted. Purity is checked transitively;
+Scalar names/literals and bare named known copyable record actuals are admitted;
+record constructor/field expressions at the capture site remain unsupported. Purity is checked transitively;
 providers, owners, other views, host values, effectful declarations, nested spawning,
 observation storage/escape/repeated await and loops around the scope are excluded.
-Before the terminal scope, ordinary scalar bindings, assignment, branches and
-loops MAY compute capture values. This setup MUST remain closed and pure, with
+Before the terminal scope, ordinary scalar or known copyable record bindings,
+construction, field replacement/destructuring, assignment, branches and loops MAY
+compute capture values. Outcome locals, matching and Result propagation remain
+excluded from this setup. This setup MUST remain closed and pure, with
 no owner/host/provider access, other view capability, effectful helper, task operation or early
 return. Its guards execute before launch; a setup trap MUST NOT become launch
 Err0 even when the host is armed to refuse a thread. The final scalar values
@@ -3163,7 +3167,13 @@ window, stored/returned descriptor, edit root or escaping loan is admitted.
 The enclosing synchronous caller MUST keep backing valid and unmodified until
 join; this is the existing host lifetime obligation, not a new race theorem.</p>
 <p>Source capture checking is child-first; each scalar argument occurrence becomes a
-fresh physical Core slot, even for repeated names/literals. The readonly Bytes
+fresh physical Core slot, even for repeated names/literals. Every named record
+capture similarly receives a distinct declaration-order flattened snapshot of all
+its leaves before dispatch, even when both computations name the same binding.
+Workers may update their local record copies under ordinary value rules; neither
+the other arm's input nor the parent's record may change. Existing exact nominal
+identity, leaf-type/layout budgets and Source purity checks remain mandatory.
+The readonly Bytes
 argument instead forwards the same incoming typed immutable descriptor without a
 word copy. Existing Core admission permits this particular overlapping read;
 it does not waive scalar snapshot or exclusive-custody rules. Both call modes emit

@@ -26,11 +26,11 @@ class RecordWorkers(unittest.TestCase):
         with self.assertRaises(Diagnostic) as caught:Checked(source)
         self.assertEqual(caught.exception.code,'S_TYPE')
 
-    def test_compound_capture_stays_outside_the_scalar_task_profile(self):
+    def test_known_copyable_record_capture_composes_with_record_outputs(self):
         source=self.source.replace('left(value:Work,flag:Bool)','left(value:Work,flag:Bool,copy:Frame)').replace('    scope jobs {','    prepared := Frame(Point(1,true),0);\n    scope jobs {').replace('foreground := left(n,front);','foreground := left(n,front,prepared);')
-        with self.assertRaises(Diagnostic) as caught:Checked(source)
-        self.assertEqual(caught.exception.code,'S_UNSUPPORTED')
-        self.assertIn('scalar inputs',caught.exception.message)
+        model=Checked(source)
+        core,_=Emitter(model).program_export('run')
+        self.assertIn('parallel surface_task_',core)
 
     def test_existing_copyable_destructuring_composes_after_await(self):
         source=self.source.replace('        checked:Work := Work(Small(guard));','        (point,mark) := foreground;\n        checked:Work := Work(Small(guard));').replace('foreground.point.value*4+foreground.mark*2','point.value*4+mark*2').replace('if foreground.point.ready','if point.ready')

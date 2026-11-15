@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.204 / contract 215.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `16c39a49def8fce1bc647b50ca520ad750fb9918`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.205 / contract 216.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `16c39a49def8fce1bc647b50ca520ad750fb9918`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -3607,7 +3607,8 @@ an exact nominal error domain whose bounds are0..0. No error-type spelling is
 special. Spawn authority follows S-EFFECT-001, including inferred private calls.
 
 Both computations MUST call closed, effect-free Source helpers with
-scalar inputs, optionally one exact incoming `view input:Bytes` root, and scalar,
+scalar or bare named known copyable scalar-leaf record inputs, optionally one
+exact incoming `view input:Bytes` root, and scalar,
 direct scalar-leaf record or Source-defined copyable outcome outputs. Every
 payload field MUST be a numeric domain, Bool or known Source copyable record
 whose flattened leaves are scalar. This includes Result success/error payloads
@@ -3620,7 +3621,7 @@ with a nonempty flattened scalar-leaf layout. Nested records retain exact nomina
 identity and independent snapshots under the existing record budgets. Ordinary
 copyable construction, field projection/replacement and destructuring MAY compose
 inside workers and the post-join tail. Mutation of an earlier point/frame MUST NOT
-change a saved snapshot. No record/owner task actual is admitted. The only view actual admitted is the
+change a saved snapshot. No owning or outcome task actual is admitted. The only view actual admitted is the
 bare incoming normal readonly Bytes parameter described below. Empty variants
 are ordinary values, never launch failure or unavailable worker output. Named
 outcomes retain exact nominal identity, active-tag payload checks and zero padding
@@ -3645,11 +3646,14 @@ eligibility. Visibility MAY expose an ordinary Source API but MUST NOT replace
 loaded-body purity checking or grant effects/provider access. Every reachable
 body and declared/required effect remains checked; an API signature alone is
 insufficient. Existing module freshness and canonical nominal identities apply.
-Named scalar/literal actuals only are admitted. Purity is checked transitively;
+Scalar names/literals and bare named known copyable record actuals are admitted;
+record constructor/field expressions at the capture site remain unsupported. Purity is checked transitively;
 providers, owners, other views, host values, effectful declarations, nested spawning,
 observation storage/escape/repeated await and loops around the scope are excluded.
-Before the terminal scope, ordinary scalar bindings, assignment, branches and
-loops MAY compute capture values. This setup MUST remain closed and pure, with
+Before the terminal scope, ordinary scalar or known copyable record bindings,
+construction, field replacement/destructuring, assignment, branches and loops MAY
+compute capture values. Outcome locals, matching and Result propagation remain
+excluded from this setup. This setup MUST remain closed and pure, with
 no owner/host/provider access, other view capability, effectful helper, task operation or early
 return. Its guards execute before launch; a setup trap MUST NOT become launch
 Err0 even when the host is armed to refuse a thread. The final scalar values
@@ -3667,7 +3671,13 @@ The enclosing synchronous caller MUST keep backing valid and unmodified until
 join; this is the existing host lifetime obligation, not a new race theorem.
 
 Source capture checking is child-first; each scalar argument occurrence becomes a
-fresh physical Core slot, even for repeated names/literals. The readonly Bytes
+fresh physical Core slot, even for repeated names/literals. Every named record
+capture similarly receives a distinct declaration-order flattened snapshot of all
+its leaves before dispatch, even when both computations name the same binding.
+Workers may update their local record copies under ordinary value rules; neither
+the other arm's input nor the parent's record may change. Existing exact nominal
+identity, leaf-type/layout budgets and Source purity checks remain mandatory.
+The readonly Bytes
 argument instead forwards the same incoming typed immutable descriptor without a
 word copy. Existing Core admission permits this particular overlapping read;
 it does not waive scalar snapshot or exclusive-custody rules. Both call modes emit

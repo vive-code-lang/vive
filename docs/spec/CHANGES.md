@@ -1,5 +1,17 @@
 # Specification changes
 
+## Draft 205, contract 216 — copied record task inputs
+
+S-TASK-001 admits bare named known copyable scalar-leaf record captures and
+record-only pure setup. Each argument occurrence is flattened into fresh word
+snapshots before dispatch, including a record passed to both workers. Worker-local
+field updates retain Source value semantics; parent and opposite-arm records
+remain independent. Constructor expressions, outcome/owner captures and prelude
+outcomes/propagation stay excluded. Packet 8be1d2f85 fixes eight manual histories;
+d5da1f975 adapts unsupported dotted field replacement without changing oracles.
+Existing Core word worker formals and frame rules suffice; no Core implementation,
+ABI or reviewed source-lock change. Actual Reference/native qualification pending.
+
 ## Draft204, contract215 — shared incoming readonly byte workers
 
 S-TASK-001 admits one original normal view Bytes parameter to both pure Source

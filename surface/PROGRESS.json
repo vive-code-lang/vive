@@ -248,8 +248,8 @@
     "new_evidence_scope": "Finite standalone and callable scalar reference/native conformance; no new theorem, agent-token or deployment-win claim"
   },
   "specifications": {
-    "edition": "0.1-draft.204",
-    "contract_revision": 215,
+    "edition": "0.1-draft.205",
+    "contract_revision": 216,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
@@ -652,7 +652,7 @@
     },
     "next": {
       "task": "Direct known scalar-leaf record task captures with flattened snapshots; independent mixed-package split-exit/effect cases.",
-      "status": "Record capture packet preparing, unimplemented. Readonly-byte gatefbaa8e022 passes16Reference/36native/all52commands0,85Source methodsnormal/-O.",
+      "status": "Direct known record captures implemented; focused Source checks/runtime qualification in progress. Independent packet8be1d2f85 with syntax-only adaptationd5da1f975; oracle bytes unchanged.",
       "constraints": "No outcome/owning/host/view-field captures or prelude Result propagation. Words/span shared incoming actual remains deferred pending checked distinct-view transport.",
       "independent_interop_packet": "7716052bf:surface/tests/package-interop/independent/"
     },
