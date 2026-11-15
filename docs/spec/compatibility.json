@@ -572,7 +572,16 @@
         "models"
       ],
       "surface": "surface/spec/SPEC.md#vc-006",
-      "core": "core/spec/SPEC.md#vc-006"
+      "core": "core/spec/SPEC.md#vc-006",
+      "buffered_writer": {
+        "guide": "surface/tests/resources/buffered-writer/README.md",
+        "cases": "surface/tests/resources/buffered-writer/CASES.json",
+        "wire": "surface/tests/resources/buffered-writer/WIRE.json",
+        "qualification": "surface/tests/resources/buffered-writer/QUALIFIED.json",
+        "scope": "Existing S-OWNER-003 opaque transitions; fixed two-byte synchronous queue, pre-write refusal retains owner/data, explicit discard and consuming terminal outcomes.",
+        "evidence": "Finitec56e4e0ab:8manual histories/16Reference32pointer-native O0/O2,5Source refusals,2missinggrants,2same-scoresemanticfaults detected.100commands0+2deliberate1+5deliberate2; runner/supervisor0.",
+        "limits": "Reference only public scores/custody. Native file/data/events separate; no SDK, partial/uncertain progress, durability, acquisition/queue error runtime, general RP01 or native theorem."
+      }
     },
     {
       "id": "VC-007",
@@ -901,6 +910,15 @@
           "tools_evidence": "docs/research/results/surface-count-scopes/tools-summary.json",
           "validation": "Source b6e01: 322 admission actors; Source 43280 / Core b985: 1,358 actors, 39 histories, 156 Reference / 468 native observations, 144 exact grant denials and retirements. Source 8d9a: 90 tool actors; separate informed Source da740: 44 actors, two Reference / six native observations, six grant denials and retirements. Exact producing pins remain in compact summaries."
         }
+      },
+      "buffered_writer": {
+        "guide": "surface/tests/resources/buffered-writer/README.md",
+        "cases": "surface/tests/resources/buffered-writer/CASES.json",
+        "wire": "surface/tests/resources/buffered-writer/WIRE.json",
+        "qualification": "surface/tests/resources/buffered-writer/QUALIFIED.json",
+        "scope": "Existing S-OWNER-003 opaque transitions; fixed two-byte synchronous queue, pre-write refusal retains owner/data, explicit discard and consuming terminal outcomes.",
+        "evidence": "Finitec56e4e0ab:8manual histories/16Reference32pointer-native O0/O2,5Source refusals,2missinggrants,2same-scoresemanticfaults detected.100commands0+2deliberate1+5deliberate2; runner/supervisor0.",
+        "limits": "Reference only public scores/custody. Native file/data/events separate; no SDK, partial/uncertain progress, durability, acquisition/queue error runtime, general RP01 or native theorem."
       }
     },
     {
@@ -6630,6 +6648,15 @@
       "setup_completion_scope": "Ordinary pure parent return and exact-error Result propagation before any launch; effects stay whole-function bounds. Continuing paths retain immediate await; no wider owner/provider/host rights.",
       "setup_completion_runtime": "Finite885319776:113focused normal/-O methods,12Reference/32native/all48commands0; six manual contexts plus two native controls, repeated across call modes/ABIs. Twenty native zero-attempt and four actual EAGAIN observations.",
       "setup_completion_qualification": "surface/tests/concurrency/setup-completion/QUALIFIED.json"
+    },
+    "buffered_writer": {
+      "guide": "surface/tests/resources/buffered-writer/README.md",
+      "cases": "surface/tests/resources/buffered-writer/CASES.json",
+      "wire": "surface/tests/resources/buffered-writer/WIRE.json",
+      "qualification": "surface/tests/resources/buffered-writer/QUALIFIED.json",
+      "scope": "Existing S-OWNER-003 opaque transitions; fixed two-byte synchronous queue, pre-write refusal retains owner/data, explicit discard and consuming terminal outcomes.",
+      "evidence": "Finitec56e4e0ab:8manual histories/16Reference32pointer-native O0/O2,5Source refusals,2missinggrants,2same-scoresemanticfaults detected.100commands0+2deliberate1+5deliberate2; runner/supervisor0.",
+      "limits": "Reference only public scores/custody. Native file/data/events separate; no SDK, partial/uncertain progress, durability, acquisition/queue error runtime, general RP01 or native theorem."
     }
   }
 }

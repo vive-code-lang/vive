@@ -6,6 +6,14 @@ The resource system must serve **many resource families through shared mechanism
 
 The goal is to catch forgotten obligations, invalid state transitions, lost custody, unsafe access and incorrect shutdown before execution where the declared model permits it. Dynamic conditions still need checked outcomes. Model proofs, native driver behavior and remote completion have separate evidence boundaries.
 
+The [buffered-writer control](tests/resources/buffered-writer/README.md) now
+qualifies eight two-byte RP-01 histories using existing opaque transitions:
+refusal before write retains Dirty/data, while explicit discard and close consume
+even on error zero. Actual native bytes/events are independent of scripted public
+results. This is a bounded synchronous profile, not complete buffered I/O or
+partial-progress handling; [write progress research](../docs/research/write-progress-and-terminal-custody.md)
+records the next obligations.
+
 ## One compositional model
 
 Keep these facts independent, following the [recovered value model](../docs/vive/20-vive-2-design.md#values-outcomes-and-responsibility):

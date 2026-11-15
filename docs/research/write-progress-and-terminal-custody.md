@@ -2,6 +2,8 @@
 
 Status: design constraints for the bounded [buffered-writer control](../../surface/tests/resources/buffered-writer/CONTRACT.md), not an implemented I/O runtime. This extends the [operation-contract study](async-operation-contracts.md) across Core, Surface and adapters. Source reviewed: Linux man-pages 6.19, accessed 2026-11-15. The Open Group pages returned HTTP 403; the primary Linux manual was read directly.
 
+The [first bounded qualification](../../surface/tests/resources/buffered-writer/QUALIFIED.json) passes eight histories through existing checked transitions. Its native observer sees actual data/events; the scripted model observes public scores only. This does not admit the broader progress policies below.
+
 A successful write can transfer only a prefix; a subsequent call may fail. It also does not establish durable storage. An adapter therefore needs a progress contract as well as an owner. [write(2)](https://man7.org/linux/man-pages/man2/write.2.html)
 
 Closing a stdio stream consumes it on either returned outcome: calling it again is invalid after an error too. Flushing only moves userspace buffers through the underlying write function; it does not establish disk durability. [fclose(3)](https://man7.org/linux/man-pages/man3/fclose.3.html), [fflush(3)](https://man7.org/linux/man-pages/man3/fflush.3.html)

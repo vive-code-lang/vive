@@ -1,5 +1,17 @@
 # Specification changes
 
+## Draft 210 evidence update — bounded buffered writer
+
+Existing S-OWNER-003/VC-006/VC-011 transitions now have a bounded two-byte writer
+control: eight manual histories, 16 scripted Reference / 32 pointer-native
+observations, five Source refusals, two missing grants and two detected same-score
+semantic faults. Receiver `c56e4e0ab` exits 0; commands retain 100 successes plus
+seven deliberate refusals. The first POSIX header-ordering compile failure is
+preserved. Partial writes, durability, general RP-01 and native refinement remain
+outside the result. Both references and their manifest add the same evidence;
+no language/interface/admission contract changes, so draft/contract revisions and
+the reviewed Core source lock are retained.
+
 ## Draft 210, contract 221 — ordinary pure setup completion
 
 S-TASK-001 permits ordinary early parent return and exact-error Result propagation

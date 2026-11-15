@@ -2858,6 +2858,17 @@ from later returned-payload guard holdouts. No Core instruction or public ABI ch
 
 A later [combined retained-input replay](../../docs/spec/results/surface-retained-core-43d8.json) used the exact `8c8a9d89` Surface/Core source composition with the existing qualified `43d8fa02` Core tools. GCC 13 passed 60 reference and 180 native observations across the base and returned-payload guard corpora, both emission strategies and O0/O2/sanitizers, with source/authority refusals and edit controls retained. This postimplementation check supplements the original source-pinned evidence; it adds no compiler build, general native proof or timing claim.
 
+The bounded [buffered-writer profile](../tests/resources/buffered-writer/README.md)
+uses these existing transitions for Clean→Dirty queueing and Dirty→Clean flush.
+Its selected refusal occurs before writing and retains the same identity and
+pending bytes. Dirty discard explicitly consumes without flushing; terminal error
+zero still consumes. At `c56e4e0ab`, eight histories pass 16 scripted Reference /
+32 pointer-native observations (inline/shared, O0/O2), five Source custody/type
+refusals and two missing-authority refusals. Two same-score semantic faults are
+detected by independent native data/events. Reference does not observe files or
+queue contents. This adds no admission rule: partial/uncertain writes, durability,
+acquisition/queue error runtime and general RP-01 coverage remain outside the gate.
+
 <a id="s-owner-004"></a>
 **S-OWNER-004 - Private helpers declare explicit owner custody.** A private Surface
 body may declare exactly one opaque owner parameter with `edit` or `take`. Its nominal

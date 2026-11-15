@@ -1272,6 +1272,17 @@ The [published obligation study](../design/protocol-obligations/README.md) retai
 
 A specific ordinary library can require an opaque sealed receipt issued by its checked transition. That library contract and typed nominal resources remain separate from structural frame layouts; neither the declaration check nor allocation cleanup proves that a terminal protocol action occurred.
 
+The separate [Source buffered-writer control](../../surface/tests/resources/buffered-writer/README.md)
+uses existing ordinary opaque nominal resources and exact transition exit masks.
+Clean and Dirty are distinct nominals, not identical frame layouts with phase
+labels. Its eight fixed histories pass scripted public results and actual native
+file/queue/event observations under an explicit foreign-module grant. Core custody
+and opacity do not prove a foreign provider's byte contents: two same-score data
+faults remain admitted and are caught by the external observer. Pre-write refusal,
+consuming terminal errors and complete byte transfer are this bounded adapter's
+contract. Partial/uncertain progress, fsync durability and general native refinement
+remain unqualified. No Core source, operation or ABI is changed.
+
 #### Resource channels and session endpoints
 
 The ordinary storage library defines `BufferSender<T>` and `BufferReceiver<T>` as sealed, mandatory resources. A successful send moves one whole `buffer<T>` into a capacity-one FIFO. A refused send retains the sender and the original buffer. A successful receive publishes the queued buffer. Refusal leaves the destination vacant. Closing the receive endpoint with a resident buffer is refused. The FIFO can block while waiting for a peer. A library declaration supplies the promised protocol and both endpoints originate from one checked constructor. [Channel source](../std/owned_channel.vive) · [Actual file and cursor transfers](../bench/concurrency/mobile-buffer/README.md)

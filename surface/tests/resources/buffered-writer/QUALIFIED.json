@@ -1,0 +1,123 @@
+{
+  "schema": "surface-buffered-writer-qualified-1",
+  "status": "passed-finite-existing-transition-profile",
+  "logical_freeze": "e35357b31",
+  "wire_freeze": "469980c2b",
+  "Source_Core_control": "b8d0febd3",
+  "native_actor": "b948211e1",
+  "receiver": "c56e4e0ab51ff5af2a43810fa1911743b068f7eb",
+  "raw": "/tmp/vive-buffered-writer-qualified-fixed-20261115",
+  "report_sha256": "8b54b8a077d63f9ec22399f7266ea3478520ba2eae5c6835ee696447d3959175",
+  "runner_exit": 0,
+  "supervisor_exit": 0,
+  "commands": {
+    "total": 107,
+    "statuses": {
+      "0": 100,
+      "1": 2,
+      "2": 5
+    },
+    "explanation": "100 successful commands; two deliberate missing-authority refusals exit1; five Source custody/type refusals exit2."
+  },
+  "cohorts": {
+    "manual_histories": 8,
+    "reference": 16,
+    "native": 32,
+    "Source_refusals": 5,
+    "same_score_semantic_faults": 2
+  },
+  "conditions": {
+    "call_modes": [
+      "inline",
+      "shared"
+    ],
+    "native_ABI": "pointer-only",
+    "native_optimizations": [
+      "O0",
+      "O2"
+    ],
+    "C_compiler": "/usr/sbin/cc",
+    "foreign_authority": "Explicit nativeC --trust-foreign-module provider.vive; no Source build-lib grant"
+  },
+  "refusals": [
+    {
+      "id": "abandon-Dirty",
+      "exit": 2,
+      "diagnostic": {
+        "code": "S_RESOURCE",
+        "message": "ordinary return must consume the live owner",
+        "line": 37,
+        "column": 1
+      }
+    },
+    {
+      "id": "copy-Dirty",
+      "exit": 2,
+      "diagnostic": {
+        "code": "S_RESOURCE",
+        "message": "owner use requires an edit/take argument",
+        "line": 37,
+        "column": 19
+      }
+    },
+    {
+      "id": "close-wrong-nominal",
+      "exit": 2,
+      "diagnostic": {
+        "code": "S_TYPE",
+        "message": "close_clean requires Clean; dirty holds Dirty",
+        "line": 40,
+        "column": 31
+      }
+    },
+    {
+      "id": "retry-consumed-close",
+      "exit": 2,
+      "diagnostic": {
+        "code": "S_RESOURCE",
+        "message": "owner is unavailable or already consumed",
+        "line": 48,
+        "column": 49
+      }
+    },
+    {
+      "id": "retry-consumed-close-error",
+      "exit": 2,
+      "diagnostic": {
+        "code": "S_RESOURCE",
+        "message": "owner is unavailable or already consumed",
+        "line": 49,
+        "column": 50
+      }
+    }
+  ],
+  "observations": {
+    "native": "Actual whole-file bytes, queue/snapshots, discarded bytes, W17 identity, chronological events, terminal/liveness and distinct writer/observer counters.",
+    "Reference": "Public wire score and zero held elements only; no file/queue/event observation.",
+    "semantic_faults": [
+      {
+        "id": "discard-but-report-Done",
+        "same_public_words": true
+      },
+      {
+        "id": "corrupt-retained-queue",
+        "same_public_words": true
+      }
+    ],
+    "private_Report": "UNOBSERVED; scalar wire does not expose private padding."
+  },
+  "first_receiver": {
+    "revision": "8522ca772",
+    "raw": "/tmp/vive-buffered-writer-qualified-20261115",
+    "exit": 1,
+    "stage": "First native O0 compile; eight scripted Reference rows already match.",
+    "cause": "Force-included header preceded source feature macro; mkstemp declaration hidden.",
+    "correction": "c56e4e0ab puts _POSIX_C_SOURCE on the compile command before headers; oracles unchanged."
+  },
+  "retired": {
+    "ELFs": 6,
+    "allocated_bytes": 163840
+  },
+  "limits": "Eight logical writer histories, repeated across inline/shared and pointer-native O0/O2. Scripted Reference observes public score/custody only, not file data/events. Native separately observes actual files, queue, identity, events and close counts. Refusal is injected before write; terminal errors after actual close. Real short/zero/error write and actual close failure are unsupported fatal adapter outcomes. Open/queue refusal and additive Report arms are unrun. No SDK, general writer/partial-progress/durability/async/native theorem or performance/token claim.",
+  "build_provenance": "UNKNOWN prebuilt tool association; receiver performs no rebuild/repair"
+}

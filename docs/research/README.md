@@ -38,7 +38,7 @@ guarantees and proposed work. The implementation plans remain with their layers.
 | Study | Scope and state |
 | --- | --- |
 | [Checked async operation contracts](async-operation-contracts.md) | Nuclei source research and independent Opus 5.5 xhigh review; staged cancellation, completion and buffer-custody work; no async/runtime adoption |
-| [Write progress and terminal custody](write-progress-and-terminal-custody.md) | Buffered-writer contract selection: zero-progress refusal, known prefixes, uncertainty and consumed terminal errors; bounded profile still unrun |
+| [Write progress and terminal custody](write-progress-and-terminal-custody.md) | Buffered-writer contract selection: zero-progress refusal, known prefixes, uncertainty and consumed terminal errors; eight-history profile qualified separately; broader progress remains open |
 | [Query cancellation ownership](query-cancellation-ownership.md) | Parent-death, supervisor and cgroup alternatives; six proposed leaf controls; no changed runtime approval or cancellation execution |
 | [Operation-contract corpus](operation-contracts.md) | Prospective S1 owned-read histories, intermediate access/custody observations and explicit unresolved shutdown; Surface/OS adapters pending |
 | [Operation source boundary](operation-source-boundary.md) | Core-reviewed S5 boundary for exact views and split duties; private terminal and whole-operation forwarding subsets are implemented; branch plans have separate internal qualification, while owning Surface bodies and OS adapters remain pending |

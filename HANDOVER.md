@@ -1,32 +1,37 @@
 # Vive recovery checkpoint
 
-Continue autonomously on main. Root owns index, HEAD and staging. No owner pause.
-Read Surface STATE and local instructions for active qualification holds.
+Continue autonomously on main; no owner pause. Root owns index, HEAD and staging.
+Read Surface STATE and machine-local instructions for active qualification holds.
+No active runtime hold at this checkpoint.
 
-Latest feature: pure setup completion `4b23f656c` / receiver `885319776`.
-113 focused methods per Python mode, 12 Reference / 32 native observations,
-all 48 commands and saved runner/supervisor exits 0. Packet `528f31ddc` was
-independently authored without prototype outputs, frozen after an isolated
-prototype. Early Ok/Err and exact propagation create no child; continuing paths
-join normally. Twenty repeated native zero-attempt and four actual EAGAIN
-observations. Raw: `/tmp/vive-task-setup-completion-qualified-20261115`.
+The buffered-writer profile uses existing Source/Core owner transitions.
+Frozen logical packet `e35357b31`, wire `469980c2b`, Source/Core `b8d0febd3`,
+actor `b948211e1`, corrected receiver `c56e4e0ab`: 16 scripted Reference and
+32 pointer-native O0/O2 observations, five Source refusals, two missing grants,
+two same-score semantic faults detected. Of 107 commands, 100 exit 0, two
+expected exit 1, five expected exit 2; runner/supervisor 0. First receiver
+`8522ca772` failed native compilation after eight Reference matches; preserved.
+Raw: `/tmp/vive-buffered-writer-qualified{,-fixed}-20261115`.
 
-Earlier matching `adbb24b32` / `c3a569224` and Words `c18b389bd` / `027c0d8eb`
-remain qualified separately. Paired draft 210 / contract 221 keeps reviewed Core
-`87c38d5e3` and 817 paths unchanged. Words raw evidence retained at `c649bf9ea`.
-The retention agent is preparing matching plus the full regression evidence.
+Native data/events are observed independently of scores. Pre-write refusal keeps
+Dirty/data; explicit discard and terminal errors consume. Partial/uncertain writes,
+durability, SDK and general RP-01 remain unqualified. Six owned ELF products
+retired (163,840 allocated bytes); no Rust outputs. Active shared Core cache
+(~2 GiB) retained. Paired draft 210 / contract 221 adds evidence only; no new
+Source/Core rule, ABI, permission or source-lock change.
 
-Full `f4bed83fe` passes 2,856 tests in 541.850 seconds; actual test and supervisor
-exits 0, stable HEAD (supervisor wall 545.752 seconds). This precedes setup
-completion. Raw: `/tmp/vive-words-match-full-20261115`. Do not promote it to the
-later feature. All owned ELF outputs retired; no Rust outputs were created.
-Retain the active shared Core cache (~2 GiB).
+Next: four independent acquisition/queue-refusal histories for the implemented
+Open/Queue/QueueClose ordinary arms. Original eight logical/wire cases remain
+immutable. BufferedWriterCases owns scratch manual additions; BufferedWriterNative
+owns scratch actor extension only. Root integrates receiver and docs. Prefix/suffix
+progress comes after these ordinary outcomes; never relabel a partial write as
+zero progress. #78 owns this profile; #432 retains broader task gaps.
 
-Next: broader S5 resource profiles under #78. `owner_stack_cases` is inspecting
-buffered-writer feasibility and independent custody/data histories in scratch.
-Do not recreate existing file-read controls or represent owner/grants as words.
-Use existing Source/Core transition APIs where possible; identify missing facts
-explicitly. Main only, small Conventional Commits, preserve teammate history.
-Last published `f4bed83fe`; later local commits need publication and readback.
-Atlas 8791 serves draft 207; port 8787 is another project. No native theorem,
-performance/token win or full-language completion claim.
+Setup completion `4b23f656c` / `885319776` separately passes 113 focused methods
+per Python mode, 12 Reference / 32 native and all 48 commands exit 0. Full
+`f4bed83fe` passes 2,856 tests / 541.850 seconds, actual test/supervisor 0 and
+stable HEAD; it precedes setup completion and writer. Matching raw plus the full
+run are retained at `7fed40b56`; Words raw at `c649bf9ea`. Newer raw retention
+remains pending. Last published `fa3d5d6fe`; later focused commits need publishing
+and verified Discord notice. Atlas 8791 is stale at draft 207; 8787 is another
+project. No full-language completion, native theorem or performance/token claim.

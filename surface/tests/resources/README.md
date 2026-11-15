@@ -1,6 +1,16 @@
 # Synchronous resource contract controls
 
-This directory starts the independent S1 resource corpus. `pair.vive` is **hand-authored Core**, not Surface source or generated output. It uses Core's existing opaque cursor library without changing its implementation. Surface now supports bounded copyable scalar outcomes. Imported resources and generated `using` cleanup remain unimplemented.
+This directory contains hand-authored Core controls and bounded Source
+qualifications. The original `pair.vive` below remains hand-authored Core, not
+Surface output. Later Source profiles reuse the checked operations and keep
+scripted/model observations separate from real host events.
+
+- [One opaque owner](owned/README.md) and [nested transitions](nested/transitions/README.md): explicit settlement and modeled-trap cleanup.
+- [Commit tickets](commit-ticket/README.md): local release versus uncertain external completion.
+- [Buffered writer](buffered-writer/README.md): pending data on pre-write refusal and consuming terminal errors.
+
+These profiles do not qualify every resource family, asynchronous finalization or
+general native refinement. See [current Surface state](../../STATE.md).
 
 The paired client opens two cursors, reads one byte from each and closes in reverse acquisition order. An unsuccessful second acquisition closes only the first cursor. EOF or either close error still discharges every acquired cursor once. The exported result is published only when the reads and both closes succeed.
 

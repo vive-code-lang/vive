@@ -86,9 +86,16 @@ permission follows. Pure exhaustive setup matching now qualifies separately:
 0. Result record and named outcome branches select snapshots; setup traps precede
 launch even when refusal is armed. Pure setup completion now qualifies separately
 at `885319776`: 113 focused methods per mode, 12 Reference / 32 native and all
-48 commands exit 0. Early Ok/Err and exact propagation create no child. Next
-advance the broader S5 resource profiles with a buffered-writer lifecycle, using
-existing transition/adapter contracts where admitted.
+48 commands exit 0. Early Ok/Err and exact propagation create no child.
+
+The [buffered-writer profile](tests/resources/buffered-writer/README.md) now
+qualifies eight histories at `c56e4e0ab`: 16 scripted Reference / 32 pointer-native
+observations, five custody/type refusals, two missing grants and two same-score
+semantic faults caught by actual native data/events. Commands: 100 exit 0, two
+expected exit 1, five expected exit 2; runner/supervisor 0. First native compile
+failure is preserved. Partial writes, acquisition/queue error runtime, durability
+and general RP-01 remain open. Next qualify additive acquisition/queue outcomes,
+then explicit known-prefix/remaining-suffix progress without silent full replay.
 
 The [mixed-package driver](../core/design/packages.md#mix-surface-and-core-procedures)
 can move a procedure between Surface and Core behind the same callers. Both
