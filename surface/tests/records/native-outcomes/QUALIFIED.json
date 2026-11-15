@@ -1,0 +1,41 @@
+{
+  "schema": "vive-native-compound-producers-qualification/1",
+  "issue": 425,
+  "status": "passed",
+  "revision": "c471d2e1146738454308f1b5c804e8e080c4a3e8",
+  "implementation": "7e48708dd",
+  "receiver": "c471d2e11",
+  "freeze": "3980264dd",
+  "original_histories": 8,
+  "reference_observations": 16,
+  "pointer_observations": 32,
+  "value_observations": 32,
+  "static_actors": 3,
+  "static_commands": 5,
+  "admitted_raw_route_fault": 1,
+  "commands": 67,
+  "command_exits": {
+    "0": 61,
+    "2": 5,
+    "1": 1
+  },
+  "runner_exit": 0,
+  "supervisor_exit": 0,
+  "component_methods_per_mode": 75,
+  "component_attempts": "Initial75 methods fail4oldassertions/8relatederrors per mode; intermediate2overlayerrors; final+confirmed75normal/-O pass0. Originalreceipts separate, no numeric or production correction from overlays.",
+  "old_compatibility": {
+    "selected_APIs_exact": 4,
+    "inline_shared_Core_exact": 8,
+    "before_revision": "5e569c67f",
+    "after_revision": "7e48708dd",
+    "classification": "Separately captured historical Source controls, not new runtime histories."
+  },
+  "unchanged_project_imports": 161,
+  "retired_ELF": 9,
+  "retired_logical_bytes": 196936,
+  "retired_allocated_bytes": 200704,
+  "Core_build_provenance": "UNKNOWN: exact prebuilt executable hashes; no matching/fresh Core build attestation or automatic build",
+  "source_regression": "Detached full component checkpoint running; not yet a pass",
+  "retention": "pending",
+  "limits": "Existing flattened uint64 word ABI and explicit public scalar-input record-outcome producers only. No compound-input/standalone JSON grant, application C record struct, new runtime, count/owner/provider/host/view authority, temporal order/call count, native theorem, timing/size or whole-agent claim. Source Err0 and inactive padding retain outer success distinction."
+}

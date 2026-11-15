@@ -28,5 +28,14 @@ The packet's pre-freeze literal review correction is recorded in [PLAN.md](PLAN.
 The 75-method focused Source suite passes normally and under optimized Python,
 including six new producer methods. [Earlier refusal expectations](ADOPTION.md)
 have explicit producer-only adoptions; their original fixtures/failed receipts
-remain separate. Finite Reference/native qualification is pending. No performance,
-size, native theorem or whole-agent claim follows.
+remain separate. [Finite native qualification](QUALIFIED.json) passes at `c471d2e11`: 16 Reference,
+32 pointer and 32 generated-value observations for the eight original histories.
+Five refusal commands cover three separate static actors; an admitted same-API
+raw-field route fault is detected by the unchanged oracle. All 67 command statuses
+match (61 zero, five refusals2, fault consumer1), runner/supervisor exit0 and all
+161 compiled imports remain unchanged. Nine owned ELF files retired200,704
+allocated bytes after consumers. Prebuilt Core build provenance remains unknown.
+
+Four historical selected APIs and eight emitted Core products remain exact across
+the change. The broader Source regression is running; raw retention is pending.
+No performance, size, native theorem or whole-agent claim follows.

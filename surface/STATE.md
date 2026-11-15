@@ -14,8 +14,13 @@ scalar/Bool-input public producer profile reuses existing Core words and both
 emitters. Production changes only entry layout/module public classification;
 no shared.py or Core changes. All 75 focused tests pass normal/-O. Earlier
 producer-only refusal/API expectations have explicit component adoptions; initial
-and intermediate failed runs remain separate. Native qualification is next:
-16 Reference/32 pointer/32 generated-value observations. No active guard yet.
+and intermediate failed runs remain separate. Native qualification passes at `c471d2e11`:16 Reference/32 pointer/32 generated-
+value observations,67 expected command statuses and runner/supervisor exit0.
+Three static actors/five refusals and same-API raw-route fault remain separate.
+All161 imports stable;9ownedELF retired200,704allocated bytes. Raw retention is
+underway. No nativeguard; the separate detached fullSource checkpoint is running
+with compiler/tools held until `/tmp/vive-compound-stable-component-425.exit`.
+Editorial commits may advance HEAD. Old4API/8Core products remain exact.
 
 #423 inference indices are qualified at `f362e4fe4` and verified 42-member retained.
 Both probes keep three rounds and exact contracts/API/Core/maps while record-map

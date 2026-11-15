@@ -6246,11 +6246,15 @@
       "freeze": "3980264dd",
       "contract": "surface/tests/records/native-outcomes/CONTRACT.md",
       "cases": "surface/tests/records/native-outcomes/CASES.json",
-      "status": "Implemented;75focused normal/-O pass; finite native qualification pending",
+      "status": "Native passedc471d2e11:8original16Reference/32pointer/32value;67expectedcommands0,refusals/fault separate",
       "scope": "Pure scalar/Bool-input public copyable record-bearing Result/named producers; tag/activeflattenedleaves/zeropadding over existing word ABI",
       "companion_review": "Both references review existing word/value-header transport, snapshots and nominal closure. No Core source/ABI/default/authority or historical review-lock change.",
       "migration": "Newly admitted producer APIs gain native_words/record_words and lose surface_only; refresh only those fingerprints/cached interfaces. Scalar-only outcome/plain-record API and emission unchanged.",
-      "limits": "Record-bearing input/record input, provider/resources/host/views/privateoperation, standalone compoundJSON, nested-outcome payloads excluded; no native theorem/performance/size/whole-agent guarantee."
+      "limits": "Record-bearing input/record input, provider/resources/host/views/privateoperation, standalone compoundJSON, nested-outcome payloads excluded; no native theorem/performance/size/whole-agent guarantee.",
+      "implementation": "7e48708dd",
+      "runtime_revision": "c471d2e11",
+      "evidence": "surface/tests/records/native-outcomes/QUALIFIED.json",
+      "component_methods_per_mode": 75
     }
   }
 }

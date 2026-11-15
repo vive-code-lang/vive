@@ -11,7 +11,9 @@ APIs and emitted Core remain unchanged. Record-bearing inputs and mixed authorit
 profiles stay excluded. Independent packet3980264dd precedes implementation;
 pre-freeze literal mismatch was corrected by Source review without target-derived
 oracle changes. Both specs review unchanged Core source/ABI/default/lock; no native
-theorem or performance/size/whole-agent claim. Native qualification is pending.
+theorem or performance/size/whole-agent claim. Native c471d2e11 passes8histories
+16Reference/32pointer/32value,67expectedstatusesrunner/supervisor0. Static/fault
+actors and originalSourceoverlayfailures stayseparate; old4API/8Core exact.
 
 ## Draft174, contract185 — opt-in compact ELF packaging
 

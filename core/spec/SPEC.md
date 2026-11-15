@@ -752,8 +752,9 @@ nonpublication/value-header zero-on-false rules are unchanged. The single Surfac
 layout plan includes records in either result arm. Record-bearing inputs, mixed
 authority profiles and standalone compound JSON remain excluded. The
 [frozen producer packet](../../surface/tests/records/native-outcomes/CONTRACT.md)
-is a separate prospective connector gate, not a Core source/ABI/default or native
-correctness theorem. The historical reviewed interface lock remains unchanged.
+has a separate finite connector gate at `c471d2e11`:8 original histories,
+16Reference/32pointer/32value observations with refusal/fault actors separate.
+That is not a Core source/ABI/default change or native correctness theorem. The historical reviewed interface lock remains unchanged.
 
 Irrefutable Surface record bindings evaluate their RHS once and copy the selected
 scalar/child snapshots through existing word operations, preserving ordinary

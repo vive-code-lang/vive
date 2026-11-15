@@ -1538,8 +1538,10 @@ Core-generated value-root headers and existing pointer publication rules apply.
 Check outer status even for all-zero successful payloads. Standalone compound
 JSON/run/build remain excluded. The [independent producer packet](../tests/records/native-outcomes/CONTRACT.md)
 freezes eight raw tag/leaf/padding histories plus static/fault actors at
-`3980264dd`; 75 focused Source methods pass normal/-O and native qualification
-is pending. Core word
+`3980264dd`; 75 focused Source methods pass normal/-O. The [finite native gate](../tests/records/native-outcomes/QUALIFIED.json)
+at `c471d2e11` passes16 Reference/32pointer/32value observations, with refusal and
+same-API field-route fault actors separate; old4API/8Core controls remain exact.
+Core word
 semantics/ABI/source lock are unchanged. No native theorem, new storage default,
 performance, deployment-size or whole-agent claim follows from this admission.
 
