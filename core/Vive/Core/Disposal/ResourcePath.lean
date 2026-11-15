@@ -159,7 +159,7 @@ theorem checked_unwind_no_owned_resource {p : Checked} {instances : List ProcIns
     (restrictions : p.callRestrictions instances false = .ok faulty) (declared : proc ∈ p.procs)
     (body : proc.filterMapReachable (Analysis.select p faulty) = .ok sites) (selected : chosen ∈ sites)
     (transferred : Analysis.transferred chosen = some passed)
-    (onUnwind : slot ∈ proc.unwind[Analysis.pc chosen]!) (retained : slot ∉ passed) :
+    (onUnwind : slot ∈ (proc.unwindAt (Analysis.pc chosen))) (retained : slot ∉ passed) :
     ¬ OwnsResource p.records proc.decl.slots[slot]!.ty :=
   admitted_has_no_owned_resource
     (checked_unwind_slot enabled accepted restrictions declared body selected transferred onUnwind retained)

@@ -48,24 +48,24 @@ private def joinLive (slots : Array Slot) (old incoming : Live) : Result (Option
   if let some origins := slot.origins then return .loan (← declaredLoan d origins)
   return .live
 
-private def occupancyOf (live : Live) : Occupancy := Id.run do
+private def occupancyOf (live : Live) (includePartitions := false) : Occupancy := Id.run do
   let mut state := if live.size ≤ 64 then Occupancy.narrow 0 else Occupancy.wide {}
   for h : i in [:live.size] do
-    if live[i].present == some true then state := state.set i true
+    if live[i].present == some true || (includePartitions && (live[i] matches .partitioned _ true)) then state := state.set i true
   return state
 
 /-- A primitive can change occupancy only at its destination, transferred
     actuals or an explicitly cleared slot. Bulk cleanup visits the frame. -/
-private def afterOccupancy (before : Occupancy) (state : Live) (op : Op) : Occupancy :=
-  if op matches .bank .cleanup then occupancyOf state else
+private def afterOccupancy (before : Occupancy) (state : Live) (op : Op) (includePartitions := false) : Occupancy :=
+  if op matches .bank .cleanup then occupancyOf state includePartitions else
     op.foldOperands before (fun current role i => match role with
       | .read | .address => current
-      | _ => current.set i (state[i]!.present == some true)) (fun current _ => current)
+      | _ => current.set i (state[i]!.present == some true || (includePartitions && (state[i]! matches .partitioned _ true)))) (fun current _ => current)
 
 /-- At a join, affine occupancy and exact scoped positions must agree. A
     shared reference or slice retains the union of its possible parents. -/
 private partial def walkStates (p : Program) (d : Proc) (code : Array Instr) (withoutErr : Std.HashSet String)
-    (summarize : Nat → Live → Occupancy → α) (materialize : Bool) :
+    (summarize : Nat → Live → Occupancy → Occupancy → α) (materialize : Bool) :
     Result (Array (Option Live) × Array (Option α)) := do
   let slots := d.slots.toArray
   let entry ← slots.mapM (entrySlot d)
@@ -76,25 +76,27 @@ private partial def walkStates (p : Program) (d : Proc) (code : Array Instr) (wi
   let loanStates := slots.any fun s => !s.ty.isScalar
   let mut snapshots := Array.replicate code.size (none : Option α)
   let mut seen : Array (Option Live) := Array.replicate code.size none
-  let mut work := [(0, entry,occupancyOf entry)]
+  let mut work := [(0, entry,occupancyOf entry,occupancyOf entry)]
   let places := Places.ofSlots slots
   let mutableWindows := slots.any (fun slot => !slot.live && slot.ty == .mutbytes)
   let vacancies := VacantSuffix.analyze code
   while !work.isEmpty do
-    let (pc, incoming,incomingOccupancy) := work.head!
+    let (pc, incoming,incomingOccupancy,incomingCleanup) := work.head!
     work := work.tail!
     let mut s := incoming
     let mut occupancy := incomingOccupancy
+    let mut cleanup := incomingCleanup
     if let some old := seen[pc]! then
       let some joined ← d.atInstruction pc (joinLive slots old incoming) | continue
       s := joined
       occupancy := occupancyOf joined
+      cleanup := if places.isSome then occupancyOf joined true else occupancy
     if materialize || predecessorCount[pc]! > 1 then seen := seen.set! pc (some s)
-    snapshots := snapshots.set! pc (some (summarize pc s occupancy))
+    snapshots := snapshots.set! pc (some (summarize pc s occupancy cleanup))
     match code[pc]! with
     | .ret ok => d.atInstruction pc (checkReturn d s ok)
     | .fault => pure ()
-    | .jump dst => work := (dst, s,occupancy) :: work
+    | .jump dst => work := (dst, s,occupancy,cleanup) :: work
     | .step op yes no =>
       if let some ps := places then d.atInstruction pc (checkPlaceAccess ps slots s op)
       if mutableWindows then
@@ -115,7 +117,8 @@ private partial def walkStates (p : Program) (d : Proc) (code : Array Instr) (wi
             (fun e => "window preflight and call refusal: " ++ e))
           pure (joined.getD s)
         | _ => pure onNo
-      work := (yes, onYes, afterOccupancy occupancy onYes op) :: work
+      let yesBits := afterOccupancy occupancy onYes op
+      work := (yes,onYes,yesBits,if places.isSome then afterOccupancy cleanup onYes op true else yesBits) :: work
       -- A direct call with no windows enters its callee unconditionally.
       -- Faults unwind the stack separately from an ordinary return err.
       let canRefuse := match op with
@@ -127,20 +130,21 @@ private partial def walkStates (p : Program) (d : Proc) (code : Array Instr) (wi
         if d.body[pc]!.words.getLast? == some refusalLabel && (code[no]? matches some (.ret false)) then
           d.atInstruction pc ((checkReturn d onNo false).mapError fun e =>
             s!"{e} when '?' returns err from procedure '{d.name}'")
-        work := (no, onNo, afterOccupancy occupancy onNo op) :: work
+        let noBits := afterOccupancy occupancy onNo op
+        work := (no,onNo,noBits,if places.isSome then afterOccupancy cleanup onNo op true else noBits) :: work
   return (seen,snapshots)
 
 def Check.flowStates (p : Program) (d : Proc) (code : Array Instr)
     (withoutErr : Std.HashSet String := {}) : Result (Array (Option Live)) := do
-  return (← walkStates p d code withoutErr (fun _ _ _ => ()) true).1
+  return (← walkStates p d code withoutErr (fun _ _ _ _ => ()) true).1
 
 private structure Snapshot where
-  owners : List Nat
+  cleanup : Occupancy
   occupied : Occupancy
   forgets : List Ty
 
 def Check.flow (p : Program) (d : Proc) (code : Array Instr)
-    (withoutErr : Std.HashSet String := {}) : Result (Array (List Nat) × Array Occupancy × List (Nat × Ty)) := do
+    (withoutErr : Std.HashSet String := {}) : Result (Cleanup × Array Occupancy × List (Nat × Ty)) := do
   -- At a fault, registers that were moved are vacant and must not be dropped.
   -- At a faulting call, the callee handles the transferred arguments itself.
   let owners := d.slots.zipIdx.reverse.filterMap fun (slot, i) =>
@@ -152,7 +156,7 @@ def Check.flow (p : Program) (d : Proc) (code : Array Instr)
     else owners
   let conditional := d.slots.zipIdx.filterMap fun (s,i) =>
     if (s.ty matches .var _) || s.derivedForget.any (!·.isEmpty) then some (i,s.ty) else none
-  let capture : Nat → Live → Occupancy → Snapshot := fun pc states occupancy => Id.run do
+  let capture : Nat → Live → Occupancy → Occupancy → Snapshot := fun pc states occupancy cleanup => Id.run do
     let ins := code[pc]!
     let written := fun i => match ins with
       | .step op .. => op.foldOperands false (fun used role k => used || (role == IR.Role.write && k == i)) (fun used _ => used)
@@ -160,8 +164,7 @@ def Check.flow (p : Program) (d : Proc) (code : Array Instr)
     let obligations := conditional.filterMap fun (i,ty) =>
       if states[i]! == .maybeScalar || (states[i]!.present == some true &&
           (written i || (i ≥ d.args.length && (ins matches .ret _)))) then some ty else none
-    return ⟨owners.filter (fun i => states[i]!.present == some true || (states[i]! matches .partitioned _ true)),
-      occupancy,obligations⟩
+    return ⟨cleanup,occupancy,obligations⟩
   let (_,snapshot) ← walkStates p d code withoutErr capture false
   let mut forgets := #[]
   let mut known : Std.HashSet Ty := {}
@@ -170,7 +173,9 @@ def Check.flow (p : Program) (d : Proc) (code : Array Instr)
       unless known.contains ty do
         known := known.insert ty
         forgets := forgets.push (pc,ty)
-  return (snapshot.map (fun s => (s.map (·.owners)).getD []),
-    snapshot.map (fun s => (s.map (·.occupied)).getD (.narrow 0)),forgets.toList)
+  let occupied := snapshot.map fun s => (s.map (·.occupied)).getD (.narrow 0)
+  let cleanup := if slots.any (·.placeHome.isSome) then
+    snapshot.map (fun s => (s.map (·.cleanup)).getD (.narrow 0)) else occupied
+  return (.masks owners cleanup,occupied,forgets.toList)
 
 end Vive.Core

@@ -22,6 +22,12 @@ def SlotState.origin? : SlotState → Option Nat
   | .borrowed origin _ => some origin
   | _ => none
 
+def SlotState.parents : SlotState → List Nat
+  | .loan roots => roots.roots
+  | .child owner _ => [owner]
+  | .partitioned roots _ => roots
+  | _ => []
+
 def SlotState.retains (state : SlotState) (origin : Nat) : Bool :=
   match state with
   | .loan roots => roots.contains origin
@@ -39,11 +45,20 @@ private def SlotState.isRead : SlotState → Bool
   | .borrowed .. | .child .. | .alternatives .. => true
   | _ => false
 
+private theorem SlotState.mem_parents (state : SlotState) :
+    i ∈ state.parents ↔ state.retains i = true := by
+  cases state <;> simp [parents,retains,List.contains_iff_mem]
+  rename_i origin
+  cases origin <;> simp [LoanOrigin.roots,or_assoc,List.contains_iff_mem]
+
+private def SlotState.joinedParents (left right : SlotState) (size : Nat) :=
+  ((Std.HashSet.ofList (left.parents ++ right.parents)).toList.filter (· < size)).mergeSort
+
 /-- Both incoming states must be live read loans. Slot order gives their
     union a canonical representation independent of predecessor order. -/
 def SlotState.joinReads? (left right : SlotState) (size : Nat) : Option SlotState :=
   if left.isRead && right.isRead then
-    match (List.range size).filter (fun i => left.retains i || right.retains i) with
+    match joinedParents left right size with
     | [] => none
     | first :: rest => some (fromOrigins first rest)
   else none
@@ -58,13 +73,14 @@ theorem SlotState.joinReads_retains (merged : joinReads? left right size = some 
     (valid : i < size) : joined.retains i = true ↔ left.retains i = true ∨ right.retains i = true := by
   unfold joinReads? at merged
   split at merged
-  · generalize members : (List.range size).filter (fun i => left.retains i || right.retains i) = parents at merged
+  · generalize members : joinedParents left right size = parents at merged
     cases parents with
     | nil => simp at merged
     | cons first rest =>
       have eq : fromOrigins first rest = joined := Option.some.inj merged
       rw [← eq, fromOrigins_retains, ← members]
-      simp [valid]
+      simp [joinedParents,valid,Std.HashSet.mem_toList,Std.HashSet.mem_iff_contains,Std.HashSet.contains_ofList,List.contains_iff_mem,mem_parents]
+
   · contradiction
 
 /-- A source can have several simultaneous readers, and each reader can

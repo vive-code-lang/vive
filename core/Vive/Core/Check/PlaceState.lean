@@ -48,11 +48,7 @@ def checkPlaceAccess (ps : Places) (slots : Array Slot)
   for (role,i) in touched do
     if role matches .read | .address then continue
     for st in states do
-      let roots := match st with
-        | .loan origin => origin.roots
-        | .child owner _ => [owner]
-        | .partitioned origins _ => origins
-        | _ => []
+      let roots := st.parents
       if let some other := roots.find? (ps.overlaps i) then
         throw s!"'{slots[i]!.name}' overlaps a live loan of '{slots[other]!.name}'"
     if let some (_,other) := touched.find? (fun (_,j) => ps.overlaps i j) then

@@ -106,7 +106,7 @@ theorem history_unwind_no_owned_resource (inferred : Analysis.Solution p faulty 
     (names : (p.procs.map (·.decl.name)).Nodup) (history : CallHistory p faulty proc outer)
     (body : proc.filterMapReachable (Analysis.select p faulty) = .ok sites) (selected : chosen ∈ sites)
     (transfer : Analysis.transferred chosen = some passed)
-    (unwind : slot ∈ proc.unwind[Analysis.pc chosen]!) (retained : slot ∉ passed) :
+    (unwind : slot ∈ (proc.unwindAt (Analysis.pc chosen))) (retained : slot ∉ passed) :
     ¬ OwnsResource p.records (proc.decl.slots[slot]!.ty.subst (proc.decl.params.zip outer)) :=
   history_local_no_owned_resource inferred names history body selected (retained_in_local_types transfer unwind retained)
 

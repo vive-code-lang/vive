@@ -13,7 +13,7 @@ private def reversedLayout (p : CheckedProc) : CheckedProc := Id.run do
   let relocated := (Array.range p.code.size).map fun pc => p.code[target pc]!.retarget target
   return {p.withCode relocated with
     occupancy := (Array.range p.code.size).map fun pc => p.occupancy[target pc]!
-    unwind := (Array.range p.code.size).map fun pc => p.unwind[target pc]!}
+    cleanup := .explicit ((Array.range p.code.size).map fun pc => p.unwindAt (target pc))}
 
 private def selected (g : Checked) (p : CheckedProc) :=
   (Loops.discover p).regions.findSome? fun r => Loops.Ordered.elements? g p r.header

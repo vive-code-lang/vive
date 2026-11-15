@@ -33,17 +33,36 @@ def Occupancy.mask : Occupancy → Nat
 
 instance : Repr Occupancy := ⟨fun occ n => reprPrec occ.mask n⟩
 
+/-- The declaration fixes destructor order once. Each instruction supplies
+    the state of the owning homes in that order, including open partitions. -/
+inductive Cleanup where
+  | masks (order : List Nat) (rows : Array Occupancy)
+  | explicit (rows : Array (List Nat))
+  deriving Inhabited, Repr
+
+def Cleanup.at? : Cleanup → Nat → Option (List Nat)
+  | .explicit rows,pc => rows[pc]?
+  | .masks order rows,pc => rows[pc]?.map fun bits => order.filter bits.contains
+
+def Cleanup.rows : Cleanup → Array (List Nat)
+  | .explicit rows => rows
+  | .masks order bits => bits.map fun row => order.filter row.contains
+
 structure CheckedProc where
   decl : Proc
   graph : SSA.Graph
   /-- Live owning slots before each instruction; an exceptional call releases
       only the caller's unpassed slots because its callee owns the rest. -/
-  unwind : Array (List Nat) := #[]
+  cleanup : Cleanup := .explicit #[]
   /-- Bit i records that slot i is occupied on entry to the block. -/
   occupancy : Array Occupancy := #[]
   /-- Instructions that implicitly discard a value whose permission depends on type arguments. -/
   implicitForgets : List (Nat × Ty) := []
   deriving Repr, Inhabited
+@[inline] def CheckedProc.unwindAt? (p : CheckedProc) := p.cleanup.at?
+@[inline] def CheckedProc.unwindAt (p : CheckedProc) (pc : Nat) := (p.unwindAt? pc).getD []
+def CheckedProc.unwind (p : CheckedProc) := p.cleanup.rows
+
 /-- Explicit masks are a package wire format and an inspection product. -/
 def CheckedProc.occupied (p : CheckedProc) := p.occupancy.map Occupancy.mask
 
@@ -53,13 +72,13 @@ def CheckedProc.occupied (p : CheckedProc) := p.occupancy.map Occupancy.mask
 /-- The checked frame allocation, shared by executable semantics and native targets. -/
 @[inline] def CheckedProc.code (p : CheckedProc) := p.graph.frame
 
-def CheckedProc.ofFrame (decl : Proc) (code : Array Instr) (unwind : Array (List Nat) := #[])
+def CheckedProc.ofFrame (decl : Proc) (code : Array Instr) (cleanup : Cleanup)
     (occupancy : Array Occupancy := #[]) (calls : SSA.Signatures := {}) : CheckedProc :=
-  ⟨decl, SSA.build decl code calls, unwind, occupancy, []⟩
+  ⟨decl, SSA.build decl code calls, cleanup, occupancy, []⟩
 
 def CheckedProc.ofCode (decl : Proc) (code : Array Instr) (unwind : Array (List Nat) := #[])
     (occupied : Array Nat := #[]) (calls : SSA.Signatures := {}) : CheckedProc :=
-  .ofFrame decl code unwind (occupied.map Occupancy.narrow) calls
+  .ofFrame decl code (.explicit unwind) (occupied.map Occupancy.narrow) calls
 
 /-- A control-flow or operand edit creates a new graph with new SSA bindings.
     Certificates remain indexed by the exact checked procedure they describe. -/
