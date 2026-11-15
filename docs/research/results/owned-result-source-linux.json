@@ -1,0 +1,380 @@
+{
+  "schema": "owned-result-source-linux-retained/1",
+  "issue": 431,
+  "status": "passed-bounded-private-Source-owning-Result",
+  "scope": "Private Result[Bundle,Code] factories and immediate caller match; Ok transfers one private wrapper duty, Err carries scalar code. Core-only representation prerequisite remains a separate group.",
+  "artifact_conventions": "docs/artifacts/README.md",
+  "producing_revision": "b826f28cc5224f49792db2794a4a12478583871f",
+  "Source_implementation": "6447bd9a0",
+  "descriptor_revision": "9dbc6087c",
+  "original_Source_freeze": "5cd0b0c6c",
+  "postimplementation_fault_freeze": "d322d8d8a",
+  "owner_snapshot_revision": "57ad7e834",
+  "qualification": "surface/tests/records/owned-wrappers/result-candidate/QUALIFIED.json",
+  "fixtures": "surface/tests/records/owned-wrappers/result-candidate/CASES.json",
+  "Core_prerequisite_group": "owned-result-core-linux",
+  "receipts": {
+    "original_Source_cases": 7,
+    "reused_provider_reasoning": true,
+    "acquisition_refusal_injected": false,
+    "Reference": 14,
+    "pointer_native": 28,
+    "generated_value_root_native": 28,
+    "call_modes": [
+      "inline",
+      "shared"
+    ],
+    "C_optimizations": [
+      "O0",
+      "O2"
+    ],
+    "cases": [
+      {
+        "id": "factory-ok-transfers-metadata-and-child",
+        "inputs": [
+          3,
+          1,
+          0,
+          0
+        ],
+        "native_ok": true,
+        "words": [
+          0,
+          10
+        ]
+      },
+      {
+        "id": "factory-ok-preserves-false-snapshot",
+        "inputs": [
+          3,
+          0,
+          0,
+          0
+        ],
+        "native_ok": true,
+        "words": [
+          0,
+          7
+        ]
+      },
+      {
+        "id": "source-refusal-before-acquisition-error-zero",
+        "inputs": [
+          18,
+          1,
+          1,
+          0
+        ],
+        "native_ok": true,
+        "words": [
+          1,
+          0
+        ]
+      },
+      {
+        "id": "empty-ok-wrapper-consumer-error-zero",
+        "inputs": [
+          3,
+          1,
+          2,
+          0
+        ],
+        "native_ok": true,
+        "words": [
+          1,
+          0
+        ]
+      },
+      {
+        "id": "factory-prepack-metadata-trap-raw-cleanup",
+        "inputs": [
+          18,
+          1,
+          0,
+          0
+        ],
+        "native_ok": false,
+        "words": []
+      },
+      {
+        "id": "factory-postpack-trap-wrapper-cleanup",
+        "inputs": [
+          3,
+          1,
+          0,
+          2
+        ],
+        "native_ok": false,
+        "words": []
+      },
+      {
+        "id": "caller-ok-arm-trap-returned-wrapper-cleanup",
+        "inputs": [
+          3,
+          1,
+          0,
+          1
+        ],
+        "native_ok": false,
+        "words": []
+      }
+    ],
+    "commands": 55,
+    "command_exits": {
+      "0": 48,
+      "1": 2,
+      "2": 5
+    },
+    "runner_exit": 0,
+    "supervisor_exit": 0,
+    "API_fingerprint": "f3eb267f60b20c0bfffca0a469497921fbbb76670729d1ef83987a9fa0b7b3c3"
+  },
+  "semantics": {
+    "Source_policy_Err0": "Policy1 returns Err0 before acquisition and Meta18 validation; outer native true[1,0]. Not injected acquisition/allocator refusal.",
+    "empty_Ok_consumer_Err0": "Policy2 returns Ok(empty Bundle); caller consumes/releases it and returns Err0. Same public words[1,0] do not independently distinguish this route.",
+    "traps": "Prepack raw-child cleanup, postpack factory-wrapper cleanup, and caller Ok-arm returned-wrapper cleanup; false publishes no Reference words, pointer sentinels remain and value-root payload zeroes.",
+    "failure_publication": {
+      "pointer_words": [
+        987654321,
+        987654322
+      ],
+      "value_root_words": [
+        0,
+        0
+      ]
+    },
+    "ordinary_error_limit": "Returning ordinary Err with a live wrapper is refused; modeled trap cleanup does not select implicit ordinary-error settlement."
+  },
+  "static_controls": [
+    {
+      "id": "duplicate-consumption-of-ok-payload",
+      "exit": 2,
+      "diagnostic": "S_RESOURCE"
+    },
+    {
+      "id": "factory-error-return-with-live-wrapper",
+      "exit": 2,
+      "diagnostic": "S_RESOURCE"
+    },
+    {
+      "id": "wrong-product-on-ok",
+      "exit": 2,
+      "diagnostic": "S_TYPE"
+    },
+    {
+      "id": "leaked-caller-ok-arm-duty",
+      "exit": 2,
+      "diagnostic": "S_RESOURCE"
+    },
+    {
+      "id": "stored-owning-result-not-selected",
+      "exit": 2,
+      "diagnostic": "S_UNSUPPORTED"
+    }
+  ],
+  "informed_postimplementation_fault": {
+    "classification": "Informed control authored after Source implementation/development Core admission; not original7-case pre-implementation cohort; no execution of this mutation yet",
+    "mutation": {
+      "old": "if policy == 1 { return Err(0); }",
+      "new": "if policy == 0 { return Err(0); }"
+    },
+    "manual_forecasts": [
+      {
+        "id": "factory-ok-transfers-metadata-and-child",
+        "ok": true,
+        "words": [
+          1,
+          0
+        ]
+      },
+      {
+        "id": "factory-ok-preserves-false-snapshot",
+        "ok": true,
+        "words": [
+          1,
+          0
+        ]
+      },
+      {
+        "id": "source-refusal-before-acquisition-error-zero",
+        "ok": false,
+        "words": []
+      },
+      {
+        "id": "empty-ok-wrapper-consumer-error-zero",
+        "ok": true,
+        "words": [
+          1,
+          0
+        ]
+      },
+      {
+        "id": "factory-prepack-metadata-trap-raw-cleanup",
+        "ok": true,
+        "words": [
+          1,
+          0
+        ]
+      },
+      {
+        "id": "factory-postpack-trap-wrapper-cleanup",
+        "ok": true,
+        "words": [
+          1,
+          0
+        ]
+      },
+      {
+        "id": "caller-ok-arm-trap-returned-wrapper-cleanup",
+        "ok": true,
+        "words": [
+          1,
+          0
+        ]
+      }
+    ],
+    "products": 2,
+    "same_Source_API": true,
+    "same_Core_API": true,
+    "Reference": 14,
+    "pointer_native": 14,
+    "optimization": "O2",
+    "native_consumer_exits": [
+      1,
+      1
+    ],
+    "interpretation": "Postimplementation seven-row Source refusal-policy fault, not original preimplementation cases and not old11versus12 route fault. Policy0 now emits represented Err0; policy1/n18 now traps; policy2 remains empty-Ok consumer Err0."
+  },
+  "Source_development_receipts": {
+    "fixed_Source": {
+      "revision": "b826f28cc5224f49792db2794a4a12478583871f",
+      "methods_per_mode": 136,
+      "normal_exit": 0,
+      "optimized_exit": 0
+    },
+    "separate_fixed_outcome_compatibility": {
+      "revision": "b826f28cc5224f49792db2794a4a12478583871f",
+      "methods_per_mode": 60,
+      "normal_exit": 0,
+      "optimized_exit": 0,
+      "scope": "Existing outcome/inference/native-layout Source methods; no new runtime histories."
+    },
+    "working_Source": {
+      "methods_per_mode": 135,
+      "normal_exit": 0,
+      "optimized_exit": 0
+    },
+    "working_outcome_compatibility": {
+      "methods_per_mode": 60,
+      "normal_exit": 0,
+      "optimized_exit": 0
+    },
+    "factory_agent": {
+      "initial6_normal_exit": 1,
+      "diagnostic_mismatch": "S_RESULT versus old S_UNSUPPORTED expectation",
+      "corrected7_normal_exit": 0,
+      "corrected7_optimized_exit": 0
+    },
+    "descriptor_agent": {
+      "initial4_exit": 1,
+      "initial": "NameError owned_result; four errors",
+      "intermediate15_normal_exit": 1,
+      "intermediate15_optimized_exit": 1,
+      "final15_normal_exit": 0,
+      "final15_optimized_exit": 0
+    },
+    "development": {
+      "command_exits": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "Source_admission": 1,
+      "Core_checks": 2,
+      "Source_emissions": 2,
+      "scope": "Working-tree development admission, not additional Reference/native histories."
+    },
+    "full_Source": "No full-suite result included; prior full-suite supervision remains separate and unresolved, not a clean current Source pass."
+  },
+  "guards": {
+    "source_hashes_unchanged": 307,
+    "tool_hashes_unchanged": 7,
+    "compiled_project_Lean_import_hashes_unchanged": 162,
+    "provider_full_snapshot_unchanged": true,
+    "provider_sources": [
+      "core/std/owned_vector.vive",
+      "core/std/compaction.vive"
+    ],
+    "Reference_elementsHeld_zero_observations": 28
+  },
+  "build_association": {
+    "original_group": "owned-product-core-linux",
+    "external_receipt": "linked-original-build/context.json",
+    "external_incremental_revision": "181f3e9e3578aaaef94e637c5d774ed092155d60",
+    "new_Core_builds": 0,
+    "worker_hash_matches": [
+      "vive",
+      "nativeC",
+      "declarations"
+    ],
+    "raw_receiver_build_label": "UNKNOWN prebuilt executable association; no receiver build/repair",
+    "exact_Core_changed_path_inventory": "PROVENANCE.json:build_association.Core_changes_since_build",
+    "allowed_boundary": "Exact enumerated Markdown/spec HTML and three known integration-adoption files; other implementation/runtime changes rejected.",
+    "interpretation": "Receiver UNKNOWN/noautobuild remains distinct from matching external incremental receipt; no clean-room attestation."
+  },
+  "source_packaging": {
+    "archive": "source-snapshot.tar.gz",
+    "compressed_producing_Git_sources": 277,
+    "compressed_pinned_sources": 38,
+    "generated_guarded_inputs": 30,
+    "total_guarded_source_bytes": 2272356,
+    "classification": "Exact producing/pinned Git reconstructions checked against saved hashes/Git, not during-run captures. No compiled imports/executables/cache."
+  },
+  "raw_gaps": [
+    "No during-run source-copy directory:277 exact producing-Git sources reconstructed and checked against saved hashes;30 generated guarded inputs survive.",
+    "Working-tree and agent Source receipts are separate from fixed producing-revision receipts; their failures remain unchanged."
+  ],
+  "cleanup": {
+    "retired_ELF": 10,
+    "retired_logical_bytes": 176248,
+    "retired_allocated_bytes": 184320,
+    "owned_Rust_outputs": 0,
+    "retention_builds": 0,
+    "target_reruns": 0,
+    "original_raw_retained": true,
+    "shared_Core_cache_untouched": true
+  },
+  "limits": [
+    "Original seven Source cases and postimplementation informed seven-row fault retain separate chronology.",
+    "Private owning Result factory/immediate match only; no stored/passed/public owning outcome, generic sum, retained-error or public owner ABI grant.",
+    "No injected acquisition refusal, exact logical-owner ID, allocation/native-free/terminal counts or native cleanup theorem.",
+    "No clean full-suite, whole-agent/performance, deployment or theorem claim; prior full-suite supervision remains separate/unresolved."
+  ],
+  "retention": {
+    "group": "owned-result-source-linux",
+    "tag": "evidence-2026-11-05",
+    "asset": "owned-result-source-linux-20261115.tar.gz",
+    "release_url": "https://github.com/vive-code-lang/vive/releases/download/evidence-2026-11-05/owned-result-source-linux-20261115.tar.gz",
+    "inventory": "docs/artifacts/inventories/owned-result-source-linux.json",
+    "restore_directory": ".research-cache/evidence/pattern-in-scope/owned-result-source-linux-20261115",
+    "files": 85,
+    "bytes": 1812533,
+    "compressed_bytes": 795746,
+    "sha256": "f5eed1a02fa19efc17b21421da5221fe20291d10e8326e06251625ff99062466",
+    "restore_command": "python3 scripts/artifacts.py restore owned-result-source-linux --from release",
+    "saved_reader_command": "python3 -O RESTORED_ROOT/review_saved.py RESTORED_ROOT VIVE_GIT_ROOT",
+    "verification_exits": {
+      "upload": 0,
+      "fresh_download": 0,
+      "download_inventory": 0,
+      "standard_isolated_restore": 0,
+      "restored_inventory": 0,
+      "original_saved_inspection": 0,
+      "restored_saved_inspection": 0,
+      "standard_inventory": 0
+    },
+    "prior_catalog_groups_preserved": 216
+  }
+}
