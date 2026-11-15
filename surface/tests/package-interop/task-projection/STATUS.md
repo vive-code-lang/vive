@@ -18,7 +18,9 @@ and under optimized Python. The general package, mixed-body and independent-orac
 scripts exit 0, preserving their original cohorts, ownership/UTF8/history and
 negative trap cases separately. These aggregate scripts retire per-case temporary
 products; their logs are not expanded raw qualifications. Latest full 2,837
-precedes this package intake. Raw release retention is next.
+precedes this package intake. [Verified raw evidence](../../../../docs/research/results/mixed-package-task-projection-linux.json)
+retains both committed replays, baseline/trials and build/intake receipts; restore with
+`python3 scripts/artifacts.py restore mixed-package-task-projection-linux --from release`.
 
 The final reviewed pin `87c38d5e3` is integrated at `ef17f61ba`. A separate replay
 of the exact same three cases again passes Reference/native, all five commands

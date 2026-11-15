@@ -2892,5 +2892,15 @@
       "bytes": 586754,
       "source_revision": "87c38d5e3d260e647c776502ad434c116b2c1989"
     }
+  ],
+  "mixed-package-task-projection-linux": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "mixed-package-task-projection-linux-20261115.tar.gz",
+      "bytes": 7440567,
+      "directory": ".research-cache/evidence/pattern-in-scope/mixed-package-task-projection-linux-20261115",
+      "inventory": "docs/artifacts/inventories/mixed-package-task-projection-linux.json",
+      "restore_format": "evidence-cache-v1"
+    }
   ]
 }
