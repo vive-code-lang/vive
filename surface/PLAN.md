@@ -52,6 +52,13 @@ Affected89methods pass normal/-O; real native gate remains pending. No heap/plac
 caller write-back, resource/provider/host/view or public custody-context authority
 is implied. Source compactness is not a measured token/performance gain.
 
+#428 composes copied field RHS with ordinary checked resource helpers. The
+six-history packet `9a25be408` covers retained/taken owners, effects, snapshots and
+before/after-effect traps. Complete RHS custody traversal is mandatory; using
+scope expansion stays explicitly excluded. Source111normal/-O and four actual
+Core admissions pass; native qualification is pending. Fields never acquire
+resource/loan authority and no Core operation or ABI changes.
+
 ### Compiler scaling follow-ups
 
 Jeff's [linear working-memory proposal](../docs/research/compiler-scaling-design.md)

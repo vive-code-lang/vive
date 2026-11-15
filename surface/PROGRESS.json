@@ -2,7 +2,7 @@
   "schema_version": 2,
   "layer": "Surface",
   "owner": "Shahzad team",
-  "phase": "s2-copyable-record-field-replacement",
+  "phase": "s5-copyable-field-resource-composition",
   "implementation_status": "scalar-0-development-subset",
   "implemented_surface_features": [
     "bounded nonnegative nominal domains and Bool",
@@ -246,8 +246,8 @@
     "new_evidence_scope": "Finite standalone and callable scalar reference/native conformance; no new theorem, agent-token or deployment-win claim"
   },
   "specifications": {
-    "edition": "0.1-draft.177",
-    "contract_revision": 188,
+    "edition": "0.1-draft.178",
+    "contract_revision": 189,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
@@ -619,11 +619,11 @@
       "Broader resource/concurrency/host/native and complete deployment guarantees remain separate gates.",
       "Normal public promotion must use owned Git per-body/interface observations, preserving exact-byte association and selected Git/runtime trust; no custom normal identity algorithm."
     ],
-    "status": "#427 finite native gate passed; verified retention next",
+    "status": "#428 ordinary resource field RHS implemented; Source/Core checks pass; native receiver next",
     "published_checkpoint": "d0a140338",
     "summary": "Frozen provider builds: 13 consumers, 171 reused calls, 74 expected commands, actual child/supervisor0; separate original failure retained.",
     "next_design": "surface/PLAN.md",
-    "next": "Commit candidate and receiver, then run frozen10history Surface/Core/Reference/native gate. Preserve original failures and separately retain completed #426 integration.",
+    "next": "Commit bounded resource field composition with focused tests/specs, then qualify frozen6history real-provider Reference/native gate; finish separate #427 retention.",
     "qualified_code_checkpoint": "e59a00ee8",
     "public_inspection_signature_context": {
       "command": "./surface/vive edit inspect FILE --entry NAME --core-library PROVIDER --context",
@@ -3704,6 +3704,13 @@
       "native": "passed62ba2527f:20Ref40pointer40value/97expectedstatuses/runner-supervisor0",
       "spec": "S-RECORD-009; D177/C188",
       "qualification": "surface/tests/records/field-replacement/QUALIFIED.json"
+    },
+    "resource_field_replacement": {
+      "issue": 428,
+      "freeze": "9a25be408",
+      "Source_real_provider_check_exit": 0,
+      "Core_admissions": 4,
+      "native": "pending"
     }
   },
   "history": {

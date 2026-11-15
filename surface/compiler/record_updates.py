@@ -1,22 +1,23 @@
 """One-hop copyable field replacement; no place, loan or owner authority."""
 from .model import RecordType, fail, unify
-from .readonly_views import is_readonly_type
+from .readonly_views import is_mutable_byte_type, is_readonly_type
 
 
 def check(checked, node, scopes):
-    # Keep the first connector outside custody and foreign-effect walkers.
-    # This is a graph admission restriction, not an inferred purity promise.
+    # Ordinary RHS custody is checked by ownership.statements. Scope expansion
+    # and richer operation/view protocols retain their separate admission.
     allowed = getattr(checked, '_copyable_field_updates', None)
     if allowed is None:
-        allowed = not (checked.library is not None or checked.externals or checked.resources or
-                       checked.host_schemas or hasattr(checked, 'operation_profile') or
-                       any(is_readonly_type(checked, p.root().name)
+        allowed = not (checked.host_schemas or checked.variant_providers or
+                       hasattr(checked, 'operation_profile') or
+                       any(is_readonly_type(checked, p.root().name) or
+                           is_mutable_byte_type(checked, p.root().name)
                            for fn in checked.functions.values() for p in fn.parameter_types))
         # Graph capabilities are fixed before body checking. Scan once per
         # checked module, rather than once for every replacement statement.
         checked._copyable_field_updates = allowed
     if not allowed:
-        fail('S_UNSUPPORTED', 'field replacement requires a pure copyable Source graph', node.token)
+        fail('S_UNSUPPORTED', 'field replacement excludes host, view and operation protocols', node.token)
     node.binding = checked.lookup(scopes, node)
     record = node.binding.type.root().name
     if record is None:

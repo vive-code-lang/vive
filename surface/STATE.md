@@ -6,30 +6,28 @@ Continue autonomously on `main`; no owner pause. Read root/Surface `AGENTS.md`,
 Conventional Commits and independent full-flow checks. See
 [checkpoint history](history/README.md) for retired chronology and exact Git pins.
 
-## Active work: copyable record field replacement (#427)
+## Active work: ordinary resource field composition (#428)
 
-Ten independent literal histories and Source were frozen at `37e3bfcfb` before
-implementation. Baseline check rejects S_UNSUPPORTED2. The candidate admits
-one-hop numeric/Bool or whole-subrecord replacements only in pure copyable Source
-graphs, with complete RHS snapshot/guards before writing the selected interval.
-Parser/checker/lowering and a small inference-context hook preserve Core/ABI and
-Jeff's subscriber worklist. No host/view/resource/provider/operation or public
-custody-context authority is added. Deeper targets remain unsupported.
+Independent six-history packet `9a25be408` precedes implementation. Actual
+real-vector-provider baseline rejects S_UNSUPPORTED2; candidate Source check and
+four emitted Core admissions pass. The RHS now participates in ordinary custody
+traversal, retaining/editing or explicitly consuming its helper owner. Copyable
+fields remain independent values, with no owner/loan authority. Scope markers
+plus field updates reject S_SCOPE before expansion. Pending/provider variants,
+private operations, hosts/views/mutable roots remain excluded.
 
-First positive check/fourteen exports pass. First51normal/-O retain one oldN05
-refusal assertion failure; test-only admission adoption preserves the frozen old
-fixture. Affected89methods normal/-O pass0. Later static/fault forecasts were
-frozen `fbfa208fa` after implementation started/positive Source tests; preserve
-that chronology. Native gate at`62ba2527f` passes20Reference/40pointer/40value, four static
-refusals and both products of one same-API wrong-field fault; all97expected
-statusesrunner/supervisor0. 162imports/tools stable; tenELF233472allocated retired.
-[Qualification](tests/records/field-replacement/QUALIFIED.json). Raw retention next.
+Affected111Source methods pass normal/-O, including seven new synthetic-provider
+controls. These are not fresh real-provider runtime observations. Native receiver
+is being finalized for12Reference/24pointer/24value and two separate static actors
+plus one duplicate-effect fault. Do not claim runtime yet. Reference heap-empty
+outcomes remain separate from unclaimed allocation/native-free counts.
 
-#426's integrated replay at `1f4112d80` and full2,034-method Source checkpoint pass;
-its original161-module old-tool history stays separate from162-module merged tools.
-Published `dc955c623` preserves Jeff's `7a4d0e55c` via `d0a868da9`, publication fix
-`fd390263c`, pairedD176/C187 and reviewed808paths. Separate350-member integration raw
-retention is verified; no native guard/tool hold is active yet.
+#427's pure copied field gate passes at`62ba2527f`:20Reference/40pointer/40value,
+97expectedstatusesrunner/supervisor0;162imports/tools stable, tenELF233472allocated
+retired. Published qualification `43601f02f`; separate verified retention is being
+finished. Its Source89normal/-O and original N05 failure/adoption remain distinct.
+#426 integrated checkpoint and full2,034-method Source pass are retained/published;
+old161-module and fresh162-module histories remain separate. No active guard.
 
 #425 producer-only entries are qualified at `c471d2e11`, implementation `7e48708dd`,
 independent packet `3980264dd`: eight histories,16 Reference/32 pointer/32 value
@@ -162,7 +160,7 @@ application/deployment parity. Preserve SSH among all resource profiles.
 - Core tools are `core/.lake/build/bin/{vive,nativeC,declarations}`; pinned Lake:
   `.local/spec-tools/lean-4.19.0-linux/bin/lake`. The independent proof project uses
   Lean4.35. Core is mainly Jeff's responsibility; small integration fixes are allowed.
-- D176/C187 paired specs reflect copyable signed count loops; inspect current check receipts. Historical interface review lock
+- D178/C189 paired specs include bounded field/resource composition; inspect current check receipts. Historical interface review lock
   `1f4112d80` /808 paths supersedes the historical review; tool receipts are separate. Generate both HTML
   editions through `scripts/specs.py`, never by editing generated HTML.
 - Atlas currently serves D175 at **http://localhost:8791**. Port8787 belongs to another project:

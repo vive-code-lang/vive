@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.177 / contract 188.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `1f4112d80571ffc2254adce29d09cc8e42da234d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.178 / contract 189.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `1f4112d80571ffc2254adce29d09cc8e42da234d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 The [captured-root ordering composition](../tests/host-ordering/captured/README.md) additionally replays those
@@ -1596,7 +1596,8 @@ ABI and historical source lock remain unchanged; no native theorem, storage
 optimum, performance, deployment or whole-agent guarantee follows.
 
 <a id="s-record-009"></a>
-**S-RECORD-009 - Copyable field replacement.** In a pure copyable Source graph,
+**S-RECORD-009 - Copyable field replacement.** In a pure copyable Source graph
+(or an ordinary resource graph admitted by S-RECORD-010),
 `value.field = expression;` MAY replace one declared field of an ordinary local
 or parameter record. The root MUST already have an exact nominal record contract;
 the assignment MUST NOT infer its type from a field name or replacement. The
@@ -1615,9 +1616,10 @@ count loops and ordinary trap/Err0 behavior remain. A failed native observation
 retains unpublished pointer outputs or zero value-root payloads under existing
 entry rules; it does not expose a partially updated record.
 
-This first connector rejects S_UNSUPPORTED in graphs containing a Core provider,
-external/resource/owner binding, host schema, incoming view/mutable root or private
-operation profile. It adds no field reference, heap alias, custody/context fact,
+The pure connector excludes Core providers and resource/owner bindings;
+S-RECORD-010 separately admits ordinary checked resource composition. Host
+schemas, incoming views/mutable roots and private operation profiles still reject
+S_UNSUPPORTED. It adds no field reference, heap alias, custody/context fact,
 implicit whole-object write-back or standalone compound JSON authority. Existing
 public API schemas, nominal identities, budgets and Core word ABI are unchanged.
 The graph capability check is invocation-local; no cross-compilation cache grants
@@ -1627,6 +1629,36 @@ Affected89Source methods pass normal/-O; the finite native gate at`62ba2527f`
 passes20Reference/40pointer/40generated-value observations and four static refusals.
 One admitted wrong-field fault is caught by the unchanged oracle in both emitters.
 [Qualification](../tests/records/field-replacement/QUALIFIED.json).
+
+<a id="s-record-010"></a>
+**S-RECORD-010 - Ordinary resource composition.** A copyable field RHS MAY call
+an ordinary checked Core-word provider or Source helper that explicitly retains
+or consumes a resource under the existing owner rules. The field remains an exact
+copyable value; it MUST NOT acquire ownership, a loan or a dependency on the owner.
+Check the entire RHS with ordinary custody traversal exactly once. A consumed
+owner is unavailable afterward, including inside another field RHS; retained
+owners preserve their exact identity and existing access obligations.
+
+Evaluate ordinary RHS effects and domain guards in order. Complete copied field
+publication still follows S-RECORD-009; existing active-owner trap cleanup remains
+required on failures before or after a provider effect. Existing ordinary owner
+limits/finalizers, provider admission and callable scalar boundaries remain.
+This adds no native record/resource ABI or automatic lifecycle guarantee for an
+unchecked driver. Pending/provider-variant and private-operation profiles,
+host/views/mutable roots and owning record fields remain excluded.
+
+A graph containing both a field replacement and a `using` failure-scope marker
+MUST reject S_SCOPE before marker expansion; its propagation transformation does
+not yet support the field target. This restriction applies to the whole parsed
+graph, even if the marker and field replacement occur in different functions.
+No public custody/context facts are granted.
+
+[Six independently frozen composition histories](../tests/records/field-resources/CONTRACT.md)
+cover effects, snapshots, traps and explicit take-on-RHS, with separate static
+custody/scope refusals and an admitted duplicate-effect fault. Real provider Source
+and four emitted Core admissions pass; native qualification remains pending.
+Reference heap-empty and native result/trap observations remain distinct from
+allocation counts, native free instrumentation and universal cleanup proofs.
 
 <a id="s-record-003"></a>
 **S-RECORD-003 - Irrefutable copyable record bindings.**

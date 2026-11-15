@@ -152,7 +152,7 @@ def check_ownership(checked, *, failure_site=None, entry_observer=None, single_o
         for node in nodes:
             if entry_observer is not None:
                 entry_observer(fn, node, live, expected_exit, loop_node, loop_entry)
-            if node.kind in ('bind', 'assign', 'return', 'record_bind'):
+            if node.kind in ('bind', 'assign', 'return', 'record_bind', 'field_assign'):
                 value = node.children[0]
                 live = expression(value, live, loop_entry)
                 if node.kind == 'bind' and node.binding in checked.variant_bindings and checked.owns(value.type.root().name):

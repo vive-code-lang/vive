@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.177",
+  "edition": "0.1-draft.178",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 188,
+  "contract_revision": 189,
   "core_reviewed_commit": "1f4112d80571ffc2254adce29d09cc8e42da234d",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -6280,6 +6280,17 @@
       "companion_review": "Existing Core word sets/guards and ABI unchanged; reviewed1f4112d80 remains applicable.",
       "limits": "No nested target paths, resource/provider/host/view/operation or authored custody-context authority; no performance/token/native-theorem claim.",
       "qualification": "surface/tests/records/field-replacement/QUALIFIED.json"
+    },
+    "resource_field_replacement": {
+      "rule": "S-RECORD-010 / S-RECORD-009",
+      "issue": 428,
+      "freeze": "9a25be408",
+      "contract": "surface/tests/records/field-resources/CONTRACT.md",
+      "cases": "surface/tests/records/field-resources/CASES.json",
+      "status": "implemented-Source-native-pending",
+      "companion_review": "Existing Core word calls, explicit owner custody and cleanup unchanged; reviewed1f4112d80 remains applicable.",
+      "scope": "Ordinary checked provider/owner helper RHS; exact copied field values, complete ordinary custody traversal; pre-expansion scope-marker refusal.",
+      "limits": "No owning fields/loans, pending variants, privateoperations, host/views/mutable roots, new native ABI, allocation/free count or universal theorem claim."
     }
   }
 }

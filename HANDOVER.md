@@ -1,21 +1,20 @@
 # Vive recovery checkpoint
 
-Continue autonomously on main. Last published dc955c623 preserves Jeff7a4d0e55c
-via merged0a868da9, #426 copyable native inputs and Core publication fixfd390263c.
-Its fresh replay1f4112d80 passes24Ref48pointer48value/84expectedstatuses; full2034
-Source tests pass0. Separate integrated release retention is being completed.
+Continue autonomously on main. Last published43601f02f. #426 integrated native
+and full2034Source checkpoint retained350members; issueclosed. #427 purefield
+replacement qualified62ba2527f:10hist20Ref40pointer40value/97expectedstatuses0;
+162imports stable,10ELF233472allocated retired. Separate427retention agent owns
+newsummary/inventory/catalog only, verifyingnow; no targetreruns.
 
-Active#427: one-hop copyable record field replacement. Source/ten literal
-histories frozen37e3bfcfb before code; later static/fault planfbfa208fa explicitly
-postimplementation. FirstSourcecheck+14exports0,14Coreadmissions0. First51normal/-O
-fail onlyoldN05refusal; test-onlyadoption preserves originalfixture. Affected89
-normal/-O pass0. Puregraphs only; no resources/providers/host/view/operation grants.
-Native qualification62ba2527f passes20Reference/40pointer/40value,4static actors,
-97expectedstatusesrunner/supervisor0 and2products of1sameAPIwrong-field fault.
-162compiledimports/tools stable,10ELF233472allocated retired. Guard released.
-PairedD177/C188write/check; Core source lock1f4112d80 unchanged. Finish separate
-verified #427 retention and publish, then advance resource/provider composition.
+Active#428: ordinary resource field RHS. Sixhistory/static/fault packet9a25be408
+frozenbeforecode; actualproviderbaselineS_UNSUPPORTED2. CandidateSourcecheck and
+4Coreadmissions0;111focusednormal/-O0 (7newsynthetic-provider controls). Root owns
+record_updates/ownership/failure_scopes andpairedD178/C189. Receiveragent owns
+onlyfield-resources/check.py, no targets untilRootcommits/launchnativeguard.
+Keep scopes/pending/operation/host/view/mutable profiles excluded. No owningfields,
+no allocation/nativefreecounts. Next12Ref24pointer24value +2static/duplicatefault.
+No activeguard yet. Commit/push smallConventionalchanges, thenqualify.
 
-Corelocalincrementalbuild/audit10199(Core4.19axioms separate)0; reviewed1f4112d80
-808paths unchanged. Atlas8791servesD176;8787otherproject. Core.lake2GiB retained
-foractivework. NoownedRustoutputs. Credentials/.local neverpublish.
+Corelocalincrementalbuild/audit andsource lock1f4112d80/808paths unchanged; only
+pairedspecfiles changedinCore. Atlas8791stillD176;8787otherproject. SharedCore.lake
+2GiB retainedforactivework; noownedRustoutputs. Credentials/.local neverpublish.

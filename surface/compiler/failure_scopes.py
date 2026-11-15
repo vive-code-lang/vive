@@ -425,6 +425,12 @@ def check_parsed(source, library, parsed, *, tokens, experimental_loops=False, t
     if terminal_sharing and not experimental_loops:
         fail('S_SCOPE', 'terminal sharing requires the standalone internal loop probe', tokens[0])
     module, domains, functions = parsed.parse()
+    has_scope = any(n.kind == 'failure_scope' for f in functions.values() for n in walk(f.body))
+    if has_scope:
+        field = next((n for f in functions.values() for n in walk(f.body)
+                      if n.kind == 'field_assign'), None)
+        if field is not None:
+            fail('S_SCOPE', 'field replacement cannot compose with failure scopes', field.token)
     if source_profile is SourceProfile.READONLY_BYTES:
         # Direct internal probes must preserve the same raw count/profile
         # boundary as Graph.check before markers become ordinary matches.
@@ -435,7 +441,7 @@ def check_parsed(source, library, parsed, *, tokens, experimental_loops=False, t
         from .scope_origins import Builder
         origins = Builder(source, parsed, functions)
     from .pattern_bindings import raw_clone
-    if not any(n.kind == 'failure_scope' for f in functions.values() for n in walk(f.body)):
+    if not has_scope:
         result = Checked(source, library, parsed=parsed, source_profile=source_profile)
         if origins is not None:
             result._scope_origin_ledger = origins.finish(result)

@@ -1,5 +1,16 @@
 # Specification changes
 
+## Draft178, contract189 — ordinary resource field composition
+
+S-RECORD-010 permits a copied field RHS to call ordinary checked retain/take
+helpers. Ordinary ownership traversal visits its entire RHS; used-after-consume
+remains rejected. Scope markers plus field replacement reject S_SCOPE before
+expansion. Pending/operation/host/view/mutable profiles and owning fields stay
+excluded. Existing Core calls, custody, cleanup and scalar ABI remain unchanged;
+both specs retain the reviewed source lock. Six composition histories with
+separate static/fault actors were frozen9a25be408 before code. Source real-provider
+check and four Core admissions pass; native qualification remains pending.
+
 ## Draft177, contract188 — copyable record field replacement
 
 S-RECORD-009 admits one-hop exact numeric/Bool and whole-subrecord replacement
