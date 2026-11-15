@@ -40,11 +40,30 @@ The subsequent imported-effect correction preserves original public bounds, with
 23focused checks and unchanged valid APIs/Core output. Exact-error propagation after join now qualifiesae004040b:16Reference/36native
 and60focused methods per mode, preserving prelude/observation exclusions. Source-defined scalar-payload named outcomes now qualify16Reference/36native
 and65focused methods, with private padding unobserved. Direct nested scalar-leaf record outputs now qualify16Reference/36native and69
-focused methods under the existing checked frame. Next compose known records
-inside copyable worker outcome payloads, preserving ownership/provider exclusions. Keep
+focused methods under the existing checked frame. Known scalar-leaf records inside copyable Result/named outcomes now qualify at
+e0f238795:16Reference/36native and73focused methods per Python mode. Full2820
+at20998 passes after these compositions, with raw retained in
+[task-record-values](../docs/research/results/task-record-values-linux.json).
+Next qualify one original readonly Bytes root shared across both pure workers;
+connector2bd7b2e98 preserves distinct scalar snapshots and rejects edit downgrades.
+The frozen packet5441b0e09 keeps unchanged full backing/canaries and launch/trap
+outcomes independent from actual Core transport/native observations. Keep
 application errors, worker traps and launch refusal separate, with complete
 vacant multiword output cleanup. Continue
 remaining S2/S5 work; bounded connectors are not full resource coverage.
+
+## Mixed-language package integration
+
+The [cross-layer package proposal](../docs/research/surface-core-interop.md)
+places one logical declaration above per-module Surface/Core bodies and the
+existing checked Core graph. Jeff owns the initial adapter/driver; Shahzad's
+team supplies independent split-exit, narrowing, effects, nominal-origin and
+snapshot cases. A Core word returned as a narrow Source value needs checked
+refinement or an explicit conversion/failure contract. Source traps MUST NOT
+become application Err0, and optional optimization summaries MUST NOT replace
+semantic admission facts. Initial readonly Bytes/scalar/UTF8 composition is
+separate from ownership, generic/cyclic mixed graphs and native performance.
+Preserve existing Source snapshot and imported-public effect bounds.
 
 ## Compiler scaling follow-ups
 

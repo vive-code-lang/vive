@@ -91,7 +91,7 @@
   "research_map": "surface/RESEARCH.md",
   "reviewed_core_revision": "16c39a49def8fce1bc647b50ca520ad750fb9918",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Record-bearing copyable outcomes in pure workers, then remaining resource/view/task interfaces.",
+  "next_milestone": "Qualify readonly byte task inputs, then remaining task/resource connectors and mixed-package integration.",
   "milestones": [
     {
       "id": "S0",
@@ -591,8 +591,8 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "status": "Closed pure worker outputs include scalars, scalar-payload named outcomes and direct scalar-leaf records; snapshot/native gates passed separately.",
-    "published_checkpoint": "df9c82e62",
+    "status": "Copyable scalar/record/outcome workers qualified; original readonly Bytes sharing implemented2bd7b2e98, finite runtime receiver in progress.",
+    "published_checkpoint": "bcba380dd",
     "current_Core": {
       "source_revision": "b0fd259bb",
       "build": "Incremental Lake -H build vive nativeC declarations, actual exit0; /tmp/vive-scope-core-build-20261115.log",
@@ -615,14 +615,14 @@
       "docs/spec/"
     ],
     "latest_full_pass": {
-      "revision": "e240aa17605dd5235dca0b8c655fc36047bd14ea",
-      "methods": 2796,
-      "seconds": 549.91,
+      "revision": "20998ceb075ff376633a6cb785276cbee5f78604",
+      "methods": 2820,
+      "seconds": 478.065,
       "actual_test_exit": 0,
       "detached_completion_record": 0,
       "HEAD_unchanged": true,
-      "scope": "Includes scalar setup, Result workers, pure helper propagation and public/module worker eligibility; precedes imported-effect correction.",
-      "raw": "/tmp/vive-public-workers-full-20261115"
+      "scope": "Full Surface discovery includes imported effects, joined propagation and copyable record/outcome workers; precedes readonly byte sharing.",
+      "retained_summary": "docs/research/results/task-record-values-linux.json"
     },
     "current_gates": {
       "scalar_child": "surface/tests/concurrency/scalar-pair/QUALIFIED.json",
@@ -635,7 +635,8 @@
       "serial_traversal": "surface/tests/libraries/scoped-byte-traversal/QUALIFIED.json",
       "joined_propagation": "surface/tests/concurrency/joined-propagation/QUALIFIED.json",
       "named_outcomes": "surface/tests/concurrency/named-outcome-workers/QUALIFIED.json",
-      "direct_record_workers": "surface/tests/concurrency/record-workers/QUALIFIED.json"
+      "direct_record_workers": "surface/tests/concurrency/record-workers/QUALIFIED.json",
+      "record_outcome_workers": "surface/tests/concurrency/record-outcome-workers/QUALIFIED.json"
     },
     "imported_effect_correction": {
       "implementation": "34358e6d3",
@@ -646,12 +647,12 @@
       "same_APIs": 2,
       "byte_identical_Core_products": 4,
       "native_reruns": 0,
-      "full_run": "Prior2796 precedes correction."
+      "full_run": "Latest full2820 at20998 includes correction; earlier2796 predates it."
     },
     "next": {
-      "task": "Record payloads inside pure worker Result/named outcomes.",
-      "status": "Independent packet being prepared; unimplemented.",
-      "constraints": "Keep Source-known scalar-leaf records; exclude owners/Core variants/providers/compound task captures."
+      "task": "Qualify shared incoming readonly byte worker transport; review independent mixed-package split-exit/effect cases with Jeff.",
+      "status": "Readonly connector2bd7b2e98 passes81focusednormal/-O; first receiver644d failed before Core on parser handling of existing = exit shorthand, correction in preparation.",
+      "constraints": "Original view binding only; no edit downgrade/windows/stored views/Words/owner/provider permission; preserve immutable-byte sharing vs scalar snapshots."
     },
     "retention": {
       "verified": [
@@ -660,9 +661,10 @@
         "scalar-task-control-linux",
         "scalar-result-workers-linux",
         "public-worker-visibility-linux",
-        "joined-outcome-workers-linux"
+        "joined-outcome-workers-linux",
+        "task-record-values-linux"
       ],
-      "pending": "task-record-values-linux"
+      "pending": "readonly-byte-worker runtime not yet qualified"
     },
     "atlas": {
       "port": 8791,

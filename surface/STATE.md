@@ -25,13 +25,21 @@ Launch refusal, application errors and joined traps retain their selected polici
 
 All call modes/interfaces repeat their declared histories; do not add observations
 as new cases. Mixed scalar/Result widths now also have [separate peer native evidence](tests/concurrency/result-workers/STATUS.md#mixed-width-workers); Root repeated24Reference/56native with cc atdf9c82e62, exit0. This is a reused cohort, not new histories.
-Generic traversal Plan binding, owners/views in tasks, nested independent launches,
+Generic traversal Plan binding, owning/other-view task captures, nested independent launches,
 async cancellation and broad resource protocols remain open.
 
 ## Full regression and correction
 
+Latest full discovery at20998ceb0 passes2820 tests/478.065s, actual test exit0
+and detached completion record0 with unchanged HEAD. It includes imported effect
+bounds, joined-tail propagation and both record worker slices. The
+[verified retained record group](../docs/research/results/task-record-values-linux.json)
+keeps this completed full run separate from all earlier receipts. It precedes
+the readonly-byte connector below.
+
+
 Full discovery at e240aa176 passes2796 tests/549.910s, actual test exit0 and detached
-completion record0 with unchanged HEAD. It covers the task features above. Earlier
+completion record0 with unchanged HEAD. It covers the earlier scalar/Result/public worker checkpoint. Earlier
 2773/2160 passes and both failed2766 runs retain their original revisions; the
 procfs observer fix does not relabel those failures.
 
@@ -57,15 +65,28 @@ is still UNOBSERVED. [Qualification](tests/concurrency/named-outcome-workers/QUA
 Direct nested record workers d4872ab15 qualify at74f6dd4fb:16Reference/36native,
 52commands0 and69Source normal/-O. [Qualification](tests/concurrency/record-workers/QUALIFIED.json)
 observes snapshot/field behavior through public scores; private leaf words remain
-UNOBSERVED. Next compose these records inside Result/named-outcome payloads;
-the independent packet is being prepared. Owning/Core-backed types and compound
+UNOBSERVED. Record-bearing Result/named workers a4ba0ffb5 now qualify at
+e0f238795:16Reference/36native,52commands0 and73Source normal/-O. Their saved
+record/outcome payloads preserve snapshots and exact alternatives under the
+[qualification](tests/concurrency/record-outcome-workers/QUALIFIED.json).
+Private4/5word layouts/padding stay UNOBSERVED. Both record gates and full2820
+are retained and download-verified under task-record-values-linux.
+
+One incoming normal readonly Bytes task root is implemented2bd7b2e98 with
+81focused Source methods passing normal/-O. It forwards the immutable descriptor
+while scalar actuals remain distinct snapshots. Original edit bindings, including
+call-local readonly downgrades, windows, Words and stored descriptors are refused.
+The first actual receiver at644d16025 stopped before Core admission because its
+signature parser did not expand existing `ok = ... err =` frame shorthand;
+its original failed receipt is preserved. Receiver correction and full native
+backing/canary/launch observations are next; no runtime pass claimed yet. Owning/Core-backed types and compound
 captures remain excluded. No new physical task ABI is selected.
 
 Earlier owning records/results, byte/word libraries and tool milestones remain
 qualified at their saved pins. Use [the wrapper guide](tests/records/owned-wrappers/README.md),
 [feature ledger](FEATURES.md) and [history](history/README.md); do not recreate them.
 
-Paired D202/C213; reviewed Core16c39a49d/814paths. Atlas [localhost8791](http://localhost:8791/)
+Paired D204/C215; reviewed Core16c39a49d/814paths. Atlas [localhost8791](http://localhost:8791/)
 serves earlier D199:1142HTML/187490local links check0; no fresh browser check. Port8787 is
 another project. All owned native ELF outputs are retired; no Rust outputs. Shared
 active Core cache (~2GiB) is retained for imminent checks. Prebuilt tool association
