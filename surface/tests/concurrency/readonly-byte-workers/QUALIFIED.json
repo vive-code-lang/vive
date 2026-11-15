@@ -1,0 +1,118 @@
+{
+  "schema": "surface-readonly-byte-workers-qualified-1",
+  "status": "passed-finite-fixed-runtime",
+  "feature": "2bd7b2e98",
+  "producer": "fbaa8e022f356d1aa6ee8fdf49869bdbeb113dc2",
+  "packet_freeze": "5441b0e096b5deccc8798945bd214338c2011469",
+  "raw": "/tmp/vive-readonly-byte-workers-qualified-fixed-20261115",
+  "report_sha256": "53c723268b8057c0c992bc6247030429e3f8009127a7d54feb8061fa01e70ce2",
+  "runner_exit": 0,
+  "supervisor_exit": 0,
+  "commands": {
+    "total": 52,
+    "statuses": {
+      "0": 52
+    }
+  },
+  "cohorts": {
+    "new_manual_readonly_byte_worker_contexts": 8,
+    "reference": 16,
+    "native": 36,
+    "native_armed_refusal": 4,
+    "native_actual_EAGAIN": 4
+  },
+  "classification": "Eight manual readonly byte-worker histories; call routes/ABIs repeat them. Four actual EAGAIN observations are native-only controls, not extra histories.",
+  "conditions": {
+    "call_modes": [
+      "inline",
+      "shared"
+    ],
+    "optimization": "O2",
+    "native_ABIs": [
+      "pointer",
+      "actual-generated-value-root-SDK"
+    ],
+    "C_entry": "const uint8_t*, size_t, uint64_t n, uint64_t m, uint64_t guard",
+    "public_result_words": 2,
+    "reference": "Existing byte-stores Reference immutable HostInput.bytes adapter; full returned bytes, memory_count1, held0."
+  },
+  "observations": {
+    "public": "Ok50/60; six selected joined read/parent traps; native EAGAIN true[1,0].",
+    "readonly": "Full backing input and frozen prefix161/162, suffix177/178 unchanged for every native row; Reference full input unchanged.",
+    "phase_events": {
+      "ordinary": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        0
+      ],
+      "actual_EAGAIN": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        11
+      ],
+      "order": [
+        "attempts",
+        "starts",
+        "enters",
+        "returns",
+        "joins",
+        "create_status"
+      ]
+    },
+    "Core_transport": "Actual checked emitted headers and parallel operands retain the same incoming immutable byte descriptor for both workers, distinct scalar capture places and both-exit descriptor retention. No inference of alias/race proof from scores."
+  },
+  "source_checks": {
+    "methods_per_mode": 85,
+    "normal_exit": 0,
+    "optimized_exit": 0,
+    "overlap": "Earlier81 and final85 overlap. First normal81 failed2 diagnostic substring assertions; message restored, original failure retained.",
+    "scope": "Task/effect/module/record/outcome/readonly admission and receiver parser controls."
+  },
+  "first_receiver_failure": {
+    "producer": "644d16025",
+    "raw": "/tmp/vive-readonly-byte-workers-qualified-20261115",
+    "runner_exit": 1,
+    "commands_completed": 3,
+    "command_statuses": {
+      "0": 3
+    },
+    "failure": "parent descriptor not retained",
+    "cause": "Receiver did not expand existing Core = inherited exit shorthand; stopped before Core admission.",
+    "fix": "fbaa8e022",
+    "classification": "Original receipt retained, not relabeled as compiler/native failure or success."
+  },
+  "full_Source": {
+    "revision": "20998ceb0",
+    "methods": 2820,
+    "actual_test_exit": 0,
+    "scope": "Precedes readonly connector; no fresh full after this feature."
+  },
+  "guards": {
+    "source_generated_inputs": 296,
+    "tools": 7,
+    "compiled_Lean_modules": 162,
+    "before_after": "Saved identities unchanged; retired SDK ELF bytes captured by identities before retirement."
+  },
+  "build_provenance": "UNKNOWN prebuilt Core executable association; no receiver rebuild/repair",
+  "cleanup": {
+    "ELF_retired": 6,
+    "logical_bytes": 98944,
+    "allocated_bytes": 114688,
+    "paths_absent": true,
+    "own_Rust_outputs": 0,
+    "shared_Core_cache": "Active retained ~2GiB"
+  },
+  "retention": "Pending raw release upload/inventory/offline verification.",
+  "limits": [
+    "Only one original normal incoming readonly Bytes root; no edit downgrade, Words/windows/stored descriptors/owners/providers/hosts or extra task launches.",
+    "Actual pthread phases do not count independent Source helper/read calls; no general alias/race/native theorem.",
+    "Host must keep backing valid and unmodified for the synchronous call through join.",
+    "No token/performance/binary-size/whole-agent gain or general task/resource completion claim."
+  ]
+}

@@ -10,7 +10,10 @@ call-local readonly conversion; windows, stored views, Words, hosts and provider
 remain excluded. Packet5441b0e09 freezes eight manual histories and native-only
 EAGAIN. Core already supports immutable byte sharing; its companion clarifies
 that exception without changing instructions, ABI or reviewed source lock.
-Source checks pass; actual Reference/native receiver remains pending.
+Atfbaa8e022,16Reference/36native pass all52commands with unchanged input/canaries,
+actual immutable descriptor sharing and separate scalar captures.85focused methods
+pass normal/-O. First receiver =-shorthand parser failure is retained separately;
+latest full2820 precedes readonly sharing. No general race/native proof follows.
 
 ## Draft203, contract214 — copyable record payloads in worker outcomes
 

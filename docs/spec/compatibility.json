@@ -715,7 +715,8 @@
         "readonly_byte_cases": "surface/tests/concurrency/readonly-byte-workers/CASES.json",
         "readonly_byte_tests": "surface/tests/component/test_readonly_byte_workers.py",
         "readonly_byte_scope": "One exact incoming normal view Bytes descriptor shared across both pure Source workers; separate scalar snapshots, bounds/domain guards and existing joined lifetime. No edit downgrade/windows/stored views/Words/host/provider authority.",
-        "readonly_byte_runtime": "Pending separate actual Reference/native receiver; frozen packet5441b0e09."
+        "readonly_byte_runtime": "Finite gate fbaa8e022:16Reference/36native/all52commands0; backing/canaries unchanged, actual phase/transport records. Eight manual contexts; no general race/native proof.",
+        "readonly_byte_qualification": "surface/tests/concurrency/readonly-byte-workers/QUALIFIED.json"
       }
     },
     {
@@ -6572,7 +6573,8 @@
       "readonly_byte_cases": "surface/tests/concurrency/readonly-byte-workers/CASES.json",
       "readonly_byte_tests": "surface/tests/component/test_readonly_byte_workers.py",
       "readonly_byte_scope": "One exact incoming normal view Bytes descriptor shared across both pure Source workers; separate scalar snapshots, bounds/domain guards and existing joined lifetime. No edit downgrade/windows/stored views/Words/host/provider authority.",
-      "readonly_byte_runtime": "Pending separate actual Reference/native receiver; frozen packet5441b0e09."
+      "readonly_byte_runtime": "Finite gate fbaa8e022:16Reference/36native/all52commands0; backing/canaries unchanged, actual phase/transport records. Eight manual contexts; no general race/native proof.",
+      "readonly_byte_qualification": "surface/tests/concurrency/readonly-byte-workers/QUALIFIED.json"
     }
   }
 }
