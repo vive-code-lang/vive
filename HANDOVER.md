@@ -1,38 +1,34 @@
 # Vive recovery checkpoint
 
-Continue autonomously on main; no owner pause. Root owns shared index/HEAD
-integration. Agents request a staging window and never advance HEAD during an
-active guarded run. Start at surface/STATE.md and PROGRESS.json. Last published
-2e3ed9d14; later local record-input work continues in focused Conventional Commits.
+Continue autonomously on main; no owner pause. Root owns index/HEAD/staging.
+Read surface/STATE.md, PROGRESS.json and .local/LOCAL_AGENTS.md for active holds.
+Latest published4074bb212; later own commits preserve peer packages through
+0d71e0cd4, current local mergeef17f61ba plus this checkpoint. No active run hold.
 
-Record inputs975dbdd92 qualify at e41088e75:16 Reference /36 native,67 commands0,
-actual runner/supervisor0 and90 focused methods normal/-O. Two entries distribute
-eight manual histories; private task words remain UNOBSERVED. Source packet8be1
-needed syntax-only whole-Point replacementd5da; oracle bytes unchanged, both
-preimplementation refusals retained. Twelve ELF outputs retired229376allocated.
+Mixed Surface/Core packages work through normal package CLI. Final reviewed
+Core87c38d5e3/817paths, pairedD207/C218. Build packageCore/vive/nativeC/declarations0
+46.379s at /tmp/vive-final-package-pin-intake-20261115. Source95normal/-O0;
+mixed-check/mixed-oracle0. Original12runtime/7static/5effect and other ownership/
+UTF8/history cohorts stay separate; no fresh full after intake.
 
-Readonly Bytes2bd7/fbaa qualifies16 Reference /36 native,52 commands0 and85methods.
-First receiver644d frame-shorthand parser failure remains separate. Both byte and
-record/output raw groups are fresh-download/offline verified; record-input group
-preparing in scratch. No Rust outputs or cache removal by retention.
+Frozen4c586d830 task-projection outcomes Ok8/24/24 pass3Reference/3pointer at77fa
+and finalef17 (samecases repeated). Baseline vacancy and factory can-fault refusals
+retained; full-inline Source alternative passed but was NOT published. Adopted
+Jeff743 factored PackageEmitter/checked-fault fix. Runner77fa is part of make
+test-core-packages. Q a18d38ac4 plus final replay /tmp/vive-package-task-final-pin-qualified-20261115;
+native outputs retired, raw retention next.
 
-Latest full6c9 passes2837/502.748, actualtest0/detachedcompletionrecord0/stableHEAD;
-it includes readonly-byte/record inputs and precedes outcome inputs. Outcome input
-feature95f3400d1 / producer38cf3b4f1 now passes16Reference/36native,52commands0,
-actual runner/supervisor0 and95focused normal/-O. Private words/padding UNOBSERVED.
-No active runtime hold. Outcome raw retention next; Source matching/propagation
-before launch and owning/Core-backed variants stay excluded.
-Read .local/LOCAL_AGENTS.md and runtime context before mutating HEAD/compiler;
-do not treat a planned/running full as completed. Next two-stage span frame admits3Coreprocedures unchanged, runtimeunrun;
-Source Words task inputs still excluded pending finite adapter qualification.
+Core-only word-frames packetbb0961198 qualifiesate84:7Reference/8pointer incl
+actualEAGAIN,3staticrefusals,actual0; first diagnostic-priority failure retained.
+Rawcore-span-worker-frame-linux44f5c757a verified. Source Words tasks still EXCLUDED.
+Next freeze/review /tmp/vive-word-task-captures-packet-20261115 (8manual2EAGAIN,
+planned16Ref40native) and integrate /tmp/vive-word-task-lowering-20261115/task_span_frames.py.
+Two-stage distinct-span frames, status0both/4unstarted/othersworkertrap; no copied
+span or mobility exception. D208 next. No Source implementation yet.
 
-The mixed-package driver and Shahzad’s independent semantic packet passed on M5
-Max and Linux Xeon at `87c38d5e3`. A procedure can move between languages behind
-existing callers, including an object-only import. The [qualification](benchmarks/results/2026-11-15-mixed-packages/README.md)
-records source and native results, worker placement, runtime, cold builds and incremental rebuilds.
-
-D207/C218; reviewed Core87c38d5e3/817 paths. Atlas8791
-serves D204:1154HTML/189462links, build/static0, no fresh browser.8787 other project.
-Shared Core cache~2GiB remains active; receiver tool build association UNKNOWN.
-Never publish .local/credentials. No native theorem, performance/whole-agent2x
-or full-language completion claim. Continue after checkpoints.
+Outcome95f/38cfQ5fc32d484 qualifies95Source/16Ref36native; raw0698a31e9verified.
+Latest full6c9 passes2837/502.748 actualtest0/detachedcompletionrecord0/stableHEAD,
+precedes outcome/package changes. Shared active Corecache2GiB retained, no Rust
+outputs, owned ELF outputs retired. Atlas8791D204stale;8787otherproject. Rebuild
+at useful checkpoint; no new browser claim. Keep .local/credentials private.
+No native theorem, whole-agent2x/performance or full-language completion claim.

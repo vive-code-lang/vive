@@ -58,8 +58,8 @@ see [its separate qualification](tests/effects/imported-bounds/QUALIFIED.json).
 and [readonly byte evidence](../docs/research/results/readonly-byte-workers-linux.json)
 are release-uploaded, fresh-download and offline verified. The separate
 [record-input group](../docs/research/results/record-task-captures-linux.json)
-retains its gate and completed full 2,837 checkpoint; outcome-input retention is
-next. Earlier peer mixed-width and callback-event gates retain their own
+retains its gate and completed full 2,837 checkpoint. Outcome input and Core span
+frame raw groups are also release/download/offline verified. Earlier peer mixed-width and callback-event gates retain their own
 conditions in the [Result status](tests/concurrency/result-workers/STATUS.md#mixed-width-workers)
 and [traversal guide](tests/libraries/scoped-byte-traversal/README.md).
 
@@ -71,9 +71,10 @@ copies without changing saved values, the opposite arm or parent originals.
 Prelude construction/assignment is admitted; matching/propagation and early return
 before launch, owning/Core-backed variants and wider task graphs stay excluded.
 
-Next qualify the two-stage Words frame and integrate Jeff's package adapter.
-The exact Core prototype passes admission for three procedures, but runtime is
-unrun and Source Words task inputs remain excluded. The outer frame opens two
+Next implement the Source Words connector over the two-stage frame. The
+[Core-only frame qualification](tests/concurrency/word-frames/QUALIFIED.json) passes
+7 Reference / 8 pointer-native observations and 3 static refusals. Source Words
+task inputs remain excluded until their separate lowering gate. The outer frame opens two
 readonly child spans, ordinary-calls a helper with distinct incoming spans, then
 drops children after join. This preserves direct-local/duplicate-actual refusals;
 it does not apply Core's Bytes-only input duplication rule to spans. Source
@@ -86,17 +87,25 @@ ran on Apple M5 Max and Linux Xeon. The packet reader and shared-worker controls
 produced identical linked instructions across the language variants on both
 machines. [Runtime, compile and rebuild measurements](../benchmarks/results/2026-11-15-mixed-packages/README.md)
 
+Our additional [three-case task projection regression](tests/package-interop/task-projection/STATUS.md)
+passes Reference/native on both recorded Linux intake pins. Original vacancy
+failure, factory trial and discarded inlining control remain separate. The adopted
+implementation is Jeff's factored emitter/checked-fault fix. Final reviewed pin
+87c38d5e3 builds all four Core tools with exit0; 95 Source methods normal/-O and
+both mixed scripts exit0. These finite cohorts do not replace the older full run.
+
 Broader tasks/resources, nested or independently fallible spawns, cancellation,
 generic traversal Plan binding and complete agent-cost gates remain open. Earlier
 owner, collection, host and tool milestones stay at their saved pins; use the
 [feature ledger](FEATURES.md), [wrapper guide](tests/records/owned-wrappers/README.md)
 and [history](history/README.md) instead of recreating delivered slices.
 
-Paired D206/C217; reviewed Core16c39a49d/814 paths, no new Core ABI/source-lock
-change. Atlas [localhost:8791](http://localhost:8791/) serves earlier D204:
+Paired D207/C218; reviewed Core87c38d5e3/817 paths. Historical task receipts
+retain their earlier reviewed boundaries. Atlas [localhost:8791](http://localhost:8791/) serves earlier D204:
 1,154 HTML pages / 189,462 local links, build/static exits 0; no fresh browser.
 Port8787 belongs to another project. Six latest receiver ELF products retired,
 114,688 allocated bytes; no owned Rust outputs. Shared active Core cache (~2 GiB)
-is retained for imminent gates. Prebuilt tool association remains UNKNOWN.
+is retained for imminent gates. Historical receivers retain UNKNOWN prebuilt associations; current package
+builds record their actual commands and producing revision.
 No native theorem, speedup, minimum whole-agent token gate or full-language
 completion is claimed.

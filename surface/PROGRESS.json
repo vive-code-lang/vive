@@ -91,7 +91,7 @@
   "research_map": "surface/RESEARCH.md",
   "reviewed_core_revision": "87c38d5e3d260e647c776502ad434c116b2c1989",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Mixed-language package intake and checked Words task frames, then broader resource/task interfaces.",
+  "next_milestone": "Source Words scoped-task connector, followed by remaining resource/task interfaces.",
   "milestones": [
     {
       "id": "S0",
@@ -593,12 +593,12 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "status": "Known copyable scalar/record/outcome inputs and original readonly Bytes qualify through real Reference/native. Accumulated full2837 precedes latest outcome inputs.",
-    "published_checkpoint": "2e3ed9d14",
+    "status": "Mixed Surface/Core packages integrated; Source95 and normal package scripts pass on Linux, including independent projected-task regression. Next Source Words task lowering.",
+    "published_checkpoint": "4074bb212",
     "current_Core": {
-      "source_revision": "b0fd259bb",
-      "build": "Incremental Lake -H build vive nativeC declarations, actual exit0; /tmp/vive-scope-core-build-20261115.log",
-      "reviewed_boundary": "16c39a49def8fce1bc647b50ca520ad750fb9918",
+      "source_revision": "87c38d5e3",
+      "build": "Incremental pinned Lake build packageCore/vive/nativeC/declarations actual0; /tmp/vive-final-package-pin-intake-20261115/build.log",
+      "reviewed_boundary": "87c38d5e3d260e647c776502ad434c116b2c1989",
       "limits": "Existing shared cache, not clean-room or native refinement."
     },
     "constraints": [
@@ -641,7 +641,9 @@
       "record_outcome_workers": "surface/tests/concurrency/record-outcome-workers/QUALIFIED.json",
       "readonly_bytes": "surface/tests/concurrency/readonly-byte-workers/QUALIFIED.json",
       "record_captures": "surface/tests/concurrency/record-captures/QUALIFIED.json",
-      "outcome_captures": "surface/tests/concurrency/outcome-captures/QUALIFIED.json"
+      "outcome_captures": "surface/tests/concurrency/outcome-captures/QUALIFIED.json",
+      "package_task_projection": "surface/tests/package-interop/task-projection/QUALIFIED.json",
+      "Core_word_frame": "surface/tests/concurrency/word-frames/QUALIFIED.json"
     },
     "imported_effect_correction": {
       "implementation": "34358e6d3",
@@ -655,11 +657,10 @@
       "full_run": "Latest full2820 at20998 includes correction; earlier2796 predates it."
     },
     "next": {
-      "task": "Intake published mixed-package adapter and qualify two-stage readonly Words frame; continue resource/task interfaces.",
-      "status": "Outcome input gate38cf3b4f1 passes16Reference/36native/all52commands0 and95Source normal/-O. Three-procedure span frame Core-admitted, runtime unrun and Source Words tasks excluded.",
-      "constraints": "No prelude matching/propagation, owning/Core-backed variants, host/provider or wider task grants. Shared Words need distinct incoming span frames, not a Bytes exception.",
-      "independent_interop_packet": "7716052bf:surface/tests/package-interop/independent/",
-      "peer_interop": "Jeff reports12Reference/native pointer rows,7static refusals,5effects passed on M5; local published intake/receipts pending."
+      "task": "Implement Source Words task inputs through the qualified two-stage span frame; then remaining resource/task interfaces.",
+      "status": "Package intake complete; prospective Words packet/generator in scratch, unimplemented. D208 follows reviewed D207/C218.",
+      "constraints": "No blanket span duplication, local-span mobility waiver, prelude matching/propagation or wider owner/provider/host grant.",
+      "Linux_intake": "Final Core87c integratedef17,build0/46.379s,95Source normal/-O0,mixed-check0,mixed-oracle0,3-case normalpackage runner0."
     },
     "retention": {
       "verified": [
@@ -671,9 +672,11 @@
         "joined-outcome-workers-linux",
         "task-record-values-linux",
         "readonly-byte-workers-linux",
-        "record-task-captures-linux"
+        "record-task-captures-linux",
+        "outcome-task-captures-linux",
+        "core-span-worker-frame-linux"
       ],
-      "pending": "outcome-task-captures-linux"
+      "pending": "package-task-projection-linux"
     },
     "atlas": {
       "port": 8791,
