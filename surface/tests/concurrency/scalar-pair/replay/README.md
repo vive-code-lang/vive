@@ -51,3 +51,14 @@ histories reuse the frozen cases in both call modes. [Evidence inventory](../../
 python3 scripts/artifacts.py restore surface-scalar-worker-events --from release
 python3 .research-cache/evidence/pattern-in-scope/surface-scalar-worker-events-20261115/review_saved.py
 ```
+
+## Relocated Linux SDK
+
+A separate installed-client receiver built the frozen run on `a711d22df` as one export and as a group with a pure scalar sibling. Clang 18 and GCC 13 each built both SDKs. After moving the SDK, a fresh C11 client compiled against its installed public headers and `-lvive`. The client and SDK moved once more, then all four clients ran successfully from `/`. Each observed the same eight frozen scalar examples, and each group also checked the pure sibling on 63 and 64. On glibc 2.39 the DSO needed only `libc.so.6`; its real create and join imports required GLIBC_2.34. The DSO had no embedded runtime search path. [Installed-client evidence inventory](../../../../../docs/artifacts/inventories/surface-scalar-installed-sdk.json)
+
+```sh
+python3 scripts/artifacts.py restore surface-scalar-installed-sdk --from release
+e=.research-cache/evidence/pattern-in-scope/surface-scalar-installed-sdk-20261115
+cat "$e/receipt.json"
+sh "$e/replay.sh" "$PWD"   # Linux, built nativeC, Clang 18 and GCC
+```
