@@ -12,25 +12,12 @@ from itertools import product
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-ROOT = HERE.parents[3]
-CORE = ROOT / 'core'
+sys.path.insert(0, str(HERE.parent))
+from native_exports import CORE, ROOT, pointer_export, run
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(ROOT / 'ports/defradb/dag_history'))
 from history import Byte, Word, View, OutWord, buffer, words
 from oracle import encode, inputs, observe, result_words
-
-
-def run(command, cwd=ROOT):
-    return subprocess.run(command, cwd=cwd, text=True, stdout=subprocess.PIPE,
-                          check=True).stdout
-
-
-def build(program, entry, symbol, directory, cc):
-    source = directory / 'worker.c'
-    library = directory / 'worker.so'
-    source.write_text(run([CORE / '.lake/build/bin/nativeC', 'export', program, entry, symbol]))
-    run([cc, '-O2', '-shared', '-fPIC', '-I', CORE / 'runtime', source, '-o', library])
-    return getattr(c.CDLL(str(library)), symbol)
 
 
 def histories():
@@ -128,7 +115,7 @@ def value_library(out, lake, cc):
 def replay(out, lake, cc):
     port = out / 'port'
     port.mkdir()
-    stock = build(ROOT / 'ports/defradb/dag_history/order.vive', 'causal_order',
+    stock = pointer_export(ROOT / 'ports/defradb/dag_history/order.vive', 'causal_order',
                   'vive_causal_order', port, cc)
     clients, selected = {}, {}
     for mode in ('inline', 'shared'):
@@ -140,7 +127,7 @@ def replay(out, lake, cc):
              '--lake', lake, '--calls', mode, '--output', program])
         run([CORE / '.lake/build/bin/vive', 'check', program])
         selected[mode] = reference(program, lake)
-        clients[mode] = build(program, 'surface_export', 'vive_causal_client', directory, cc)
+        clients[mode] = pointer_export(program, 'surface_export', 'vive_causal_client', directory, cc)
     counts = compare(stock, clients)
     report = dict(source_revision=run(['git', 'rev-parse', 'HEAD']).strip(),
                   reference_per_mode=selected, native_inputs_per_worker=sum(counts.values()),

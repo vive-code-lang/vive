@@ -1,5 +1,7 @@
 # CRC-32 in Surface
 
+The [paired PNG chunk client](paired-chunks/README.md) checks file-order error selection over two independent scalar CRC computations.
+
 [The program](candidate.vive) computes a reflected IEEE CRC-32 using existing
 borrowed byte views, helper windows, count loops and checked bit operations.
 One private helper owns the algorithm; `whole` and `window` expose tagged
