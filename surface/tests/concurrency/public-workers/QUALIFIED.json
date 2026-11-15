@@ -1,0 +1,211 @@
+{
+  "schema": "surface-public-workers-qualified-1",
+  "status": "passed-finite-fixed-runtime",
+  "producer": "e240aa17605dd5235dca0b8c655fc36047bd14ea",
+  "packet_freeze": "7d44e9f45ec8ac5c43e5b658677b610de400049a",
+  "report_sha256": "4c32b851c5962002f1dc3fa158ac95eaeb22f54b15401331434ac8a00a2cc071",
+  "raw": "/tmp/vive-public-workers-qualified-20261115",
+  "runner_exit": 0,
+  "supervisor_exit": 0,
+  "commands": {
+    "total": 128,
+    "statuses": {
+      "0": 128
+    }
+  },
+  "cohorts": {
+    "unique_reused_ordinary_histories": 11,
+    "new_numerical_histories": 0,
+    "source_variants": 2,
+    "prior_original_rows": 8,
+    "prior_postmodel_rows": 3,
+    "reference": 44,
+    "native": 96,
+    "native_armed_refusal": 8,
+    "native_actual_EAGAIN": 8
+  },
+  "classification": "Eleven unique ordinary histories are reused across two Source variants, both call strategies and both native interfaces; not twenty-two new histories. Their earlier eight-original/three-post-model chronology is preserved. Native totals include eight repeated native-only EAGAIN controls.",
+  "matrix": {
+    "variants": [
+      "root-public-workers",
+      "imported-public-workers"
+    ],
+    "calls": [
+      "inline",
+      "shared"
+    ],
+    "native_interfaces": [
+      "pointer",
+      "generated-value-root-SDK"
+    ],
+    "native_optimization": "O2",
+    "reference": 44,
+    "native_ordinary": 88,
+    "native_EAGAIN": 8
+  },
+  "public_api": {
+    "root-public-workers": {
+      "effects": [
+        "spawn"
+      ],
+      "parameters": [
+        [
+          "n",
+          "Work"
+        ],
+        [
+          "m",
+          "Work"
+        ],
+        [
+          "seed",
+          "Work"
+        ],
+        [
+          "front",
+          "Mode"
+        ],
+        [
+          "back",
+          "Mode"
+        ],
+        [
+          "guard",
+          "Work"
+        ]
+      ],
+      "result": {
+        "Result": [
+          "Wide",
+          "SpawnError"
+        ]
+      }
+    },
+    "imported-public-workers": {
+      "effects": [
+        "spawn"
+      ],
+      "parameters": [
+        [
+          "n",
+          "workers.Work"
+        ],
+        [
+          "m",
+          "workers.Work"
+        ],
+        [
+          "seed",
+          "workers.Work"
+        ],
+        [
+          "front",
+          "workers.Mode"
+        ],
+        [
+          "back",
+          "workers.Mode"
+        ],
+        [
+          "guard",
+          "workers.Work"
+        ]
+      ],
+      "result": {
+        "Result": [
+          "workers.Wide",
+          "workers.SpawnError"
+        ]
+      }
+    }
+  },
+  "before_implementation": {
+    "receipt": "/tmp/vive-public-workers-development-20261115/before.json",
+    "root_public": {
+      "exit": 2,
+      "diagnostic": "S_UNSUPPORTED"
+    },
+    "imported_public": {
+      "exit": 0,
+      "meaning": "Existing imported-body admission control; not a new module grant."
+    }
+  },
+  "Source": {
+    "methods_per_mode": 43,
+    "normal_exit": 0,
+    "optimized_exit": 0,
+    "receipts": "/tmp/vive-public-workers-development-20261115/{normal-final,optimized}.{log,exit}",
+    "earlier_normal_methods": 42,
+    "earlier_normal_exit": 0,
+    "counts_not_additive": true
+  },
+  "native_actor": {
+    "counter_order": [
+      "attempts",
+      "starts",
+      "enters",
+      "returns",
+      "joins",
+      "create_status"
+    ],
+    "ordinary": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      0
+    ],
+    "actual_EAGAIN": [
+      1,
+      0,
+      0,
+      0,
+      0,
+      11
+    ],
+    "meaning": "Observed Linux pthread boundary; no separate Source helper or foreground call counts."
+  },
+  "guards": {
+    "inputs": 315,
+    "tools": 7,
+    "Lean_imports": 162,
+    "identities_stable": true,
+    "frozen_files": [
+      "source.vive",
+      "modules/entry.vive",
+      "modules/workers.vive",
+      "CASES.json"
+    ],
+    "README_frozen": false,
+    "build_provenance": "UNKNOWN prebuilt Core executable association; no receiver rebuild/repair"
+  },
+  "cleanup": {
+    "ELF": 12,
+    "logical_bytes": 197120,
+    "allocated_bytes": 229376,
+    "all_retired_paths_absent": true,
+    "Rust_outputs_created": 0
+  },
+  "full_regression": {
+    "status": "passed-at-public-worker-revision",
+    "revision": "e240aa17605dd5235dca0b8c655fc36047bd14ea",
+    "methods": 2796,
+    "seconds": 549.91,
+    "actual_test_exit": 0,
+    "detached_completion_record": 0,
+    "HEAD_unchanged": true,
+    "raw": "/tmp/vive-public-workers-full-20261115",
+    "limits": "Precedes imported-public-effect-bound correction and joined-tail propagation."
+  },
+  "retention": {
+    "status": "pending",
+    "scope": "Future combined public-worker raw evidence group; no release link assigned."
+  },
+  "limits": [
+    "Normal CLI body loading/emission, Core admission, Reference and generated-header/native consumers were exercised; API visibility alone is not purity authority.",
+    "Application Err0/1 remain ordinary worker results, distinct from launch Err0 and joined Corefalse; native-only EAGAIN has no Reference injection.",
+    "No providers, owners, views, hosts, effectful workers, nested launches or general concurrency grant.",
+    "Finite qualification establishes no native theorem, performance/token gain or deployment comparison."
+  ]
+}
