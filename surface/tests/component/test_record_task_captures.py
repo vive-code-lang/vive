@@ -34,12 +34,10 @@ class RecordTaskCaptures(unittest.TestCase):
             with self.subTest(case=case['id']), self.assertRaises(Diagnostic):
                 Checked(source)
 
-    def test_record_prelude_does_not_admit_an_outcome_local(self):
+    def test_copyable_outcome_construction_composes_with_record_setup(self):
         source = self.source.replace('    shared :=',
             '    reply:Result[Work,Launch] := Ok(n);\n    shared :=', 1)
-        with self.assertRaises(Diagnostic) as caught:
-            Checked(source)
-        self.assertEqual(caught.exception.code, 'S_UNSUPPORTED')
+        self.assertIn('parallel ', emit_shared(Checked(source), 'same')[0])
 
     def test_record_prelude_does_not_admit_result_propagation(self):
         source = self.source.replace('    shared :=',

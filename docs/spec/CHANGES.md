@@ -1,5 +1,16 @@
 # Specification changes
 
+## Draft 206, contract 217 — copied Source outcome task inputs
+
+S-TASK-001 admits bare named Source-known copyable Result/named outcome inputs
+and pure outcome construction/assignment before launch. Every capture receives
+fresh complete tag, active payload and padding words, including record payloads.
+Replacing local outcomes retains earlier snapshots, opposite-arm inputs and parent
+originals. Prelude matching/propagation, owning or Core-backed variants and wider
+task graphs stay excluded. Packet89c7ec0b5 fixes eight manual contexts; 95 focused
+methods pass normal/-O. Runtime qualification pending. Both sides use existing
+Core word workers/frame masks; no instruction, ABI or source-lock change.
+
 ## Draft 205, contract 216 — copied record task inputs
 
 S-TASK-001 admits bare named known copyable scalar-leaf record captures and

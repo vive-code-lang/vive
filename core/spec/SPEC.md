@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.205 / contract 216.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `16c39a49def8fce1bc647b50ca520ad750fb9918`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.206 / contract 217.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `16c39a49def8fce1bc647b50ca520ad750fb9918`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -1190,9 +1190,10 @@ A worker may borrow a live view parameter of the enclosing procedure until both 
 The bounded Surface S-TASK-001 connector also forwards one exact incoming readonly
 Bytes formal to both pure Source reader workers. It keeps separate scalar capture
 places and retains the descriptor on success/refusal edges until join. Surface
-also flattens each named known copyable record task capture into separate word
-snapshots per occurrence, retaining exact Source record checking before ordinary
-Core worker admission. Workers use private by-value record copies; this introduces
+also flattens each named known copyable record/outcome task capture into separate
+word snapshots per occurrence, retaining exact Source schema and tag/payload
+checking before ordinary
+Core worker admission. Workers use private by-value copies; this introduces
 no public compound task ABI. Surface rejects an original edit binding even when an ordinary call could downgrade it
 to a readonly formal. This uses existing Core immutable-byte dispatch and entry
 transport; no Core implementation, ABI, source-review lock or native theorem is

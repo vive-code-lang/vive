@@ -40,8 +40,7 @@ class NamedOutcomeWorkers(unittest.TestCase):
         model=Checked(source)
         self.assertEqual(model.records['Box'].leaf_types,('Work',))
 
-    def test_worker_actuals_still_require_scalar_capture_contracts(self):
+    def test_known_copyable_outcomes_can_be_named_task_captures(self):
         source=self.source.replace('left(value:Work,mode:Mode,flag:Bool)','left(value:Work,mode:Mode,flag:Bool,packet:Packet)').replace('    scope jobs {','    packet:Packet := Empty();\n    scope jobs {').replace('foreground := left(n,front,flag);','foreground := left(n,front,flag,packet);')
-        with self.assertRaises(Diagnostic) as caught:Checked(source)
-        self.assertEqual(caught.exception.code,'S_UNSUPPORTED')
-        self.assertIn('scalar inputs',caught.exception.message)
+        core,_=Emitter(Checked(source)).program_export('run')
+        self.assertIn('parallel surface_task_',core)

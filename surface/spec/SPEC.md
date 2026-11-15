@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.205 / contract 216.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `16c39a49def8fce1bc647b50ca520ad750fb9918`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.206 / contract 217.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `16c39a49def8fce1bc647b50ca520ad750fb9918`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -3594,7 +3594,7 @@ Interface calls use a qualified interface member and infer the coherent implemen
 ### VC-008 - Scopes own child work
 
 <a id="s-task-001"></a>
-**S-TASK-001 - One joined scalar child.** The development connector admits one
+**S-TASK-001 - One joined copyable child.** The development connector admits one
 terminal top-level `scope jobs` containing, in order: a fresh
 `child := (spawn jobs { return child_fn(args...); })?;`, a fresh foreground
 closed Source-call binding, one fresh `background := await child;`, and ordinary scalar
@@ -3607,7 +3607,7 @@ an exact nominal error domain whose bounds are0..0. No error-type spelling is
 special. Spawn authority follows S-EFFECT-001, including inferred private calls.
 
 Both computations MUST call closed, effect-free Source helpers with
-scalar or bare named known copyable scalar-leaf record inputs, optionally one
+scalar or bare named known copyable record/outcome inputs, optionally one
 exact incoming `view input:Bytes` root, and scalar,
 direct scalar-leaf record or Source-defined copyable outcome outputs. Every
 payload field MUST be a numeric domain, Bool or known Source copyable record
@@ -3621,7 +3621,7 @@ with a nonempty flattened scalar-leaf layout. Nested records retain exact nomina
 identity and independent snapshots under the existing record budgets. Ordinary
 copyable construction, field projection/replacement and destructuring MAY compose
 inside workers and the post-join tail. Mutation of an earlier point/frame MUST NOT
-change a saved snapshot. No owning or outcome task actual is admitted. The only view actual admitted is the
+change a saved snapshot. No owning or Core-backed variant task actual is admitted. The only view actual admitted is the
 bare incoming normal readonly Bytes parameter described below. Empty variants
 are ordinary values, never launch failure or unavailable worker output. Named
 outcomes retain exact nominal identity, active-tag payload checks and zero padding
@@ -3646,14 +3646,14 @@ eligibility. Visibility MAY expose an ordinary Source API but MUST NOT replace
 loaded-body purity checking or grant effects/provider access. Every reachable
 body and declared/required effect remains checked; an API signature alone is
 insufficient. Existing module freshness and canonical nominal identities apply.
-Scalar names/literals and bare named known copyable record actuals are admitted;
-record constructor/field expressions at the capture site remain unsupported. Purity is checked transitively;
+Scalar names/literals and bare named known copyable record/outcome actuals are admitted;
+constructor/field expressions at the capture site remain unsupported. Purity is checked transitively;
 providers, owners, other views, host values, effectful declarations, nested spawning,
 observation storage/escape/repeated await and loops around the scope are excluded.
-Before the terminal scope, ordinary scalar or known copyable record bindings,
-construction, field replacement/destructuring, assignment, branches and loops MAY
-compute capture values. Outcome locals, matching and Result propagation remain
-excluded from this setup. This setup MUST remain closed and pure, with
+Before the terminal scope, ordinary scalar or known copyable record/outcome
+bindings, construction, field replacement/destructuring, assignment, branches and
+loops MAY compute capture values. Prelude outcome matching and Result propagation
+remain excluded; this setup may not return early. This setup MUST remain closed and pure, with
 no owner/host/provider access, other view capability, effectful helper, task operation or early
 return. Its guards execute before launch; a setup trap MUST NOT become launch
 Err0 even when the host is armed to refuse a thread. The final scalar values
@@ -3671,11 +3671,15 @@ The enclosing synchronous caller MUST keep backing valid and unmodified until
 join; this is the existing host lifetime obligation, not a new race theorem.
 
 Source capture checking is child-first; each scalar argument occurrence becomes a
-fresh physical Core slot, even for repeated names/literals. Every named record
-capture similarly receives a distinct declaration-order flattened snapshot of all
-its leaves before dispatch, even when both computations name the same binding.
-Workers may update their local record copies under ordinary value rules; neither
-the other arm's input nor the parent's record may change. Existing exact nominal
+fresh physical Core slot, even for repeated names/literals. Every named record or outcome
+capture similarly receives a distinct complete flattened snapshot before dispatch,
+even when both computations name the same binding. Outcomes include their tag,
+active payload and canonical inactive padding under existing Source schemas.
+Source-known Result and named sum inputs may carry the already admitted scalar
+and scalar-leaf record payloads; Core-backed or owning variants remain excluded.
+Workers may replace their local outcomes or update local record copies under
+ordinary value rules; earlier saved copies, the other arm's input and the parent's
+original values MUST remain independent. Existing exact nominal
 identity, leaf-type/layout budgets and Source purity checks remain mandatory.
 The readonly Bytes
 argument instead forwards the same incoming typed immutable descriptor without a

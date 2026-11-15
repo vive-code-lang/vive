@@ -248,8 +248,8 @@
     "new_evidence_scope": "Finite standalone and callable scalar reference/native conformance; no new theorem, agent-token or deployment-win claim"
   },
   "specifications": {
-    "edition": "0.1-draft.205",
-    "contract_revision": 216,
+    "edition": "0.1-draft.206",
+    "contract_revision": 217,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
@@ -615,14 +615,14 @@
       "docs/spec/"
     ],
     "latest_full_pass": {
-      "revision": "20998ceb075ff376633a6cb785276cbee5f78604",
-      "methods": 2820,
-      "seconds": 478.065,
+      "revision": "6c9b2681f2cacf91d256dea5cdf6a62c6e8f7965",
+      "methods": 2837,
+      "seconds": 502.748,
       "actual_test_exit": 0,
       "detached_completion_record": 0,
       "HEAD_unchanged": true,
-      "scope": "Full Surface discovery includes imported effects, joined propagation and copyable record/outcome workers; precedes readonly byte sharing.",
-      "retained_summary": "docs/research/results/task-record-values-linux.json"
+      "scope": "Includes readonly Bytes/direct record task inputs; precedes outcome task inputs.",
+      "raw": "/tmp/vive-task-inputs-full-20261115"
     },
     "current_gates": {
       "scalar_child": "surface/tests/concurrency/scalar-pair/QUALIFIED.json",
@@ -653,7 +653,7 @@
     },
     "next": {
       "task": "Known copyable Source outcome task inputs, preserving complete snapshots; independent mixed-package trap/refinement/effect checks.",
-      "status": "Outcome-input packet preparing, unimplemented. Direct record inputs e41088e75 pass16Reference/36native/all67commands0 and90Source normal/-O; fresh full checkpoint next.",
+      "status": "Known copyable outcome inputs locally implemented;95focused normal/-O methods pass, separate actual runtime gate pending.",
       "constraints": "No owning/Core-backed outcome inputs, prelude Result propagation, record loans or wider task graph. Repeated Words/span deferred pending checked distinct-view transport.",
       "independent_interop_packet": "7716052bf:surface/tests/package-interop/independent/"
     },

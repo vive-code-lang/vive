@@ -1,5 +1,5 @@
 """Lower bounded scoped children to real joined Core worker procedures."""
-from .model import RecordType, Token, fail
+from .model import OutcomeType, RecordType, Token, fail
 from .readonly_views import is_byte_type
 
 
@@ -48,7 +48,7 @@ def emit(emitter, node, env, result, returned, loop):
             if is_byte_type(emitter.checked, operand.type.root().name):
                 values.append(env[operand.binding])
                 continue
-            if isinstance(operand.type.root().name, RecordType):
+            if isinstance(operand.type.root().name, (RecordType, OutcomeType)):
                 leaves = emitter.result_value(operand, env)
                 saved = tuple(emitter.slot() for _ in leaves)
                 emitter.copy_result(saved, leaves, operand.token)
