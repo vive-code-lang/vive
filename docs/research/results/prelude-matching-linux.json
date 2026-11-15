@@ -1,0 +1,61 @@
+{
+  "schema": "prelude-matching-linux-retained/1",
+  "status": "passed-finite-native-gate-and-separate-completed-full-Source-checkpoint",
+  "artifact_conventions": "docs/artifacts/README.md",
+  "qualification_snapshot": "f4bed83fe",
+  "qualification": "surface/tests/concurrency/prelude-matching/QUALIFIED.json",
+  "feature": "adbb24b32",
+  "producer": "c3a5692246a2e15c81b43c26fe10bf4db855acab",
+  "packet_freeze": "9a406686f31fd3a971ae1680d050c0d2d9f79658",
+  "packet_chronology": "Independently authored manual expectations frozen after implementation work; not preimplementation registration.",
+  "producing_command": "Actual supervisor.json argv/stdout/stderr/exit plus all target command receipts retained.",
+  "receipts": {"manual_histories":6,"Reference":12,"pointer_native":16,"value_root_native":16,"native_total":32,"native_ordinary":24,"native_only_control_cases":2,"commands":48,"command_exits":{"0":48},"runner_exit":0,"saved_supervisor_exit":0},
+  "cohort_classification": "Six manual histories repeated across call modes/interfaces plus two native-only launch controls. Independent expectations were frozen after implementation work; this is not preimplementation registration.",
+  "conditions": {"call_modes":["inline","shared"],"native_optimization":"O2","native_ABIs":["pointer","actual-generated-value-root-SDK"],"public_scalar_inputs":6,"public_Result_words":2,"Reference_elements_held":0},
+  "observed_cases": [
+    {"id":"record-payload-branch-snapshot-selects-final-captures","inputs":[1,0,2,0,1,0],"ok":true,"words":[0,12],"attempted_launch":true,"literal_native_phases":[1,1,1,1,1,0]},
+    {"id":"ordinary-error-zero-is-setup-data","inputs":[3,1,0,1,1,0],"ok":true,"words":[0,17],"attempted_launch":true,"literal_native_phases":[1,1,1,1,1,0]},
+    {"id":"named-outcome-branch-adds-to-false-record-snapshot","inputs":[1,0,2,2,0,0],"ok":true,"words":[0,15],"attempted_launch":true,"literal_native_phases":[1,1,1,1,1,0]},
+    {"id":"setup-helper-guard-trap-before-launch","inputs":[3,0,0,0,0,0],"ok":false,"words":[],"attempted_launch":false,"literal_native_phases":[0,0,0,0,0,0]},
+    {"id":"child-guard-trap-after-complete-setup","inputs":[1,3,2,0,1,0],"ok":false,"words":[],"attempted_launch":true,"literal_native_phases":[1,1,1,1,1,0]},
+    {"id":"tail-guard-trap-after-matched-captures-join","inputs":[1,0,2,0,1,3],"ok":false,"words":[],"attempted_launch":true,"literal_native_phases":[1,1,1,1,1,0]}
+  ],
+  "native_only_controls": [
+    {"id":"actual-EAGAIN-after-valid-matched-setup","inputs":[1,0,2,0,1,0],"ok":true,"words":[1,0],"attempted_launch":true,"literal_native_phases":[1,0,0,0,0,11]},
+    {"id":"setup-trap-precedes-armed-EAGAIN","inputs":[3,0,0,0,0,0],"ok":false,"words":[],"attempted_launch":false,"literal_native_phases":[0,0,0,0,0,0]}
+  ],
+  "observed_semantics": "Pure prelude Result/record/named-outcome matching selects outer scalar capture values; saved record payload snapshot and ordinary setup Err0 produce Ok12/17/15 policies. Setup guard trap precedes any launch, joined worker/tail traps retain launch/join phases, valid setup EAGAIN returns Launch0, and an armed refusal cannot replace an earlier setup trap.",
+  "phase_cohorts": {"native_total":32,"armed_refusal":8,"actual_EAGAIN":4,"prelaunch_no_attempt":8,"overlap":"These classifications overlap within32; they are not additional native observations."},
+  "native_actor": {"fields":["attempts","starts","enters","returns","joins","create_status"],"ordinary_joined":[1,1,1,1,1,0],"actual_EAGAIN":[1,0,0,0,0,11],"setup_trap_no_attempt":[0,0,0,0,0,0],"oracle":"Frozen literal phase vectors checked directly against raw native stdout, separately from public result words.","Source_helper_match_foreground_counts":"UNOBSERVED","Reference_refusal_injection":false,"serial_fallback":false},
+  "failure_publication": {"pointer_words":[987654321,987654322],"value_root_words":[0,0],"launch_Err0":"Coretrue[1,0], distinct from setup/worker/tail Corefalse traps."},
+  "development_failures": {"before":{"methods":6,"errors":1,"exit":1,"reason":"Historical match S_UNSUPPORTED refusal before promotion"},"initial_focused":{"methods":6,"errors":2,"exit":1,"reason":"AttributeError: frozenset has no add","correction":"Immutable allowed-node set union"},"classification":"Original Source development failures remain failed, separate from passed native gate; no pre-fix complete working-tree snapshot claimed."},
+  "Source_checks": {"earlier_normal":{"methods":108,"exit":0},"earlier_optimized":{"methods":108,"exit":0},"final_normal":{"methods":109,"exit":0},"final_optimized":{"methods":109,"exit":0},"overlap":"Repeated suites overlap; earlier6/108 are not added to109. Exact final helper/test source captured in producing Git."},
+  "historical_outcome_fixture": "Original89c outcome-capture source/CASES bytes equal producing c3 versions; earlier negative selector deliberately promoted in separate positive Source regression, original runtime oracles unchanged.",
+  "full_Source": {"revision":"f4bed83fe120a40420c05e3f9d806da31a99efc7","methods":2856,"unittest_seconds":541.85,"recorded_supervisor_seconds":545.752,"actual_test_exit":0,"saved_actual_exit":0,"stable_HEAD":true,"separate_supervisor_exit_sidecar":"not-supplied","scope":"Full Surface discovery after outcome inputs, mixed package intake, Words task roots and pure setup matching","coverage":"Completed full retained exactly once in this group; Words group does not contain it."},
+  "full_command": [".venv/bin/python","-B","-m","unittest","discover","-s","surface/tests","-p","test_*.py","--durations","10"],
+  "full_conditions": "Exact context/summary/log/actual.exit at stablef4; unittest541.850s differs from recorded supervised elapsed545.752s. No independent supervisor exit sidecar or detached completion recorder is invented.",
+  "full_placement": "Fresh2856 full is retained ONLY in this group; Words native asset does not include it.",
+  "prior_historical_full": {"group":"record-task-captures-linux","methods":2837,"classification":"Earlier checkpoint remains separate; no duplicate raw."},
+  "admitted_fault_cohorts": 0,
+  "guards": {"native_source_generated_inputs":299,"tools":7,"compiled_Lean_imports":162,"identities_unchanged":true,"scope":"Native gate saved byte identities; full checkpoint has stableHEAD/process receipts, not additional native-style import/tool guards."},
+  "build_provenance": "UNKNOWN prebuilt Core executable association; no receiver rebuild/repair",
+  "API_fingerprint": "fc930597810986dd43e552253b18bc4508a26567d429c1c797b3dff972357b5e",
+  "source_packaging": {"archive":"source-snapshot.tar.gz","producing_Git_records":281,"pinned_Git_records":9,"classification":"Exact producing/frozen/Q/CONTRACT/helper and historical fixture Git reconstruction matched native guards and Git objects; generated C/Core/headers/manifests saved separately, no binaries/cache."},
+  "curation_correction": {"initial_exit":1,"cause":"Retention-only template requested nonexistent frozen README.md; packet actually has CONTRACT.md.","correction":"Use verified frozen CONTRACT.md; no target or manual expected value changed, no target rerun.","initial_reader_exit":1,"reader_correction":"Retention reader used an older text supervisor.exit convention; corrected to the supplied actual supervisor.json receipt without changing any target bytes.","second_reader_exit":1,"count_correction":"Retention reader reused296 from an older gate; corrected expected count299. Independent full comparison found no changed saved input/tool/Lean identities."},
+  "raw_gaps": [
+    "Exact producing/frozen/Q/helper Git reconstruction matched saved native guards; not during-run source-copy directories.",
+    "Two guarded SDK ELF payloads retired; identity/manifest/retirement rows retained and other generated guarded files survive.",
+    "Development before/focused failures have log/exit receipts, not complete saved pre-fix working-tree source snapshots; qualified final helper source captured from producing Git.",
+    "Full context/summary/actual.exit/log record actualtest0/stableHEAD and distinct unittest/supervisor elapsed durations; no independent supervisor-exit sidecar or detached completion recorder is invented.",
+    "Source helper/match/foreground counts remain UNOBSERVED; actual pthread phases are only named Linux boundary observations."
+  ],
+  "cleanup": {"owned_ELF_retired":6,"logical_bytes":98560,"allocated_bytes":114688,"retention_builds":0,"target_reruns":0,"owned_Rust_outputs":0,"original_raw_retained":true,"shared_Core_cache_untouched":true},
+  "limits": [
+    "Pure copyable Result/record/named-outcome setup matching before one terminal task scope only; no prelude propagation/early return, wider authorities or general task graph.",
+    "Literal phase observations are pthread boundary events, not private helper/match/foreground call counts or general concurrency/alias/race proof.",
+    "Manual packet was independently authored but frozen after implementation; no preimplementation registration or new holdout claim.",
+    "Existing Core operation/ABI/source-lock boundaries remain; no native-refinement, performance/token, binary-size, whole-agent or deployment claim.",
+    "Separate completed Sourcefull2856 actualtest0/stablef4 is preserved once with two distinct elapsed timings; original development/curation failures are not relabeled as passes."
+  ],
+  "retention": {"group":"prelude-matching-linux","tag":"evidence-2026-11-05","asset":"prelude-matching-linux-20261115.tar.gz","release_url":"https://github.com/vive-code-lang/vive/releases/download/evidence-2026-11-05/prelude-matching-linux-20261115.tar.gz","inventory":"docs/artifacts/inventories/prelude-matching-linux.json","restore_directory":".research-cache/evidence/pattern-in-scope/prelude-matching-linux-20261115","files":50,"bytes":1300899,"compressed_bytes":722807,"sha256":"d0671cd6861e9c6539a086a408776943806cc44e0b9d3df5419cb552f60b8e9b","restore_command":"python3 scripts/artifacts.py restore prelude-matching-linux --from release","saved_reader_command":"python3 -O RESTORED_ROOT/review_saved.py RESTORED_ROOT VIVE_GIT_ROOT","verification_exits":{"upload":0,"fresh_download":0,"download_inventory":0,"standard_isolated_restore":0,"restored_inventory":0,"final_original_optimized_saved_inspection":0,"restored_optimized_saved_inspection":0},"prior_catalog_groups_preserved":249}
+}

@@ -21,5 +21,11 @@ pass normal and optimized Python. One initial development edit mistakenly called
 add on an immutable allowed-node set; its failed receipt is preserved, followed
 by the corrected union. Prelude propagation/early return and wider capabilities
 remain excluded. No Core operation, ABI or source-lock change. Six owned ELF
-products retired after use; no Rust outputs. Raw release retention is pending;
-no full-suite, native theorem or performance/whole-agent token claim follows.
+products retired after use; no Rust outputs. [Verified raw evidence](../../../../docs/research/results/prelude-matching-linux.json)
+retains the native gate, development failures and completed full checkpoint: 2,856
+methods at stable `f4bed83fe`, actual test exit0, 541.850s unittest duration and
+545.752s recorded supervised elapsed time. No separate supervisor-exit sidecar or
+detached completion recorder is invented. Restore with
+`python3 scripts/artifacts.py restore prelude-matching-linux --from release`.
+This full is stored only here; the Words asset stays separate. No native theorem
+or performance/whole-agent token claim follows.
