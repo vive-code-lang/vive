@@ -1,0 +1,31 @@
+module native_compound_inputs;
+pub domain S = -9..9;
+pub domain Negative = -9..-2;
+pub domain U = 0..18446744073709551615;
+pub domain Code = 0..3;
+pub record Payload { value:Negative; raw:U; ready:Bool; }
+pub sum Report { Empty, Have(Payload), Mixed(Code,Payload,Bool) }
+
+hold(reply:Result[Payload,Code]) -> Result[Payload,Code] { return reply; }
+pub result_echo(value:Result[Payload,Code]) -> Result[Payload,Code] {
+  saved := hold(value);
+  value = Err(0);
+  return saved;
+}
+pub unused_result(value:Result[Payload,Code]) -> Code { return 0; }
+pub named_echo(value:Report) -> Report {
+  kept := value;
+  value = Empty();
+  return kept;
+}
+pub unused_named(value:Report) -> Code { return 0; }
+pub combine(reply:Result[Payload,Code],amount:S,extra:Payload) -> Report {
+  saved := extra;
+  extra = Payload(Negative(-2),0,false);
+  match reply {
+    Ok(item) => {
+      return Mixed(1,Payload(Negative(S(item.value)+amount),saved.raw,item.ready),saved.ready);
+    }
+    Err(code) => { return Have(saved); }
+  }
+}

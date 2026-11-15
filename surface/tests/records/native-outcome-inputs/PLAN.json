@@ -1,0 +1,42 @@
+{
+  "format":"native-record-outcome-input-plan-426-1",
+  "status":"prospective-independent-scratch-before-implementation-no-target-execution",
+  "proposal":"Extend only checked pure copyable native entry layouts to scalar/Bool, plain record and record-bearing outcome inputs/results, with at least one record-bearing boundary. Existing Core word transport remains authoritative; no new C application struct or JSON grammar.",
+  "public_entries":["result_echo","unused_result","named_echo","unused_named","combine"],
+  "private_helpers":["hold"],
+  "existing_schema_basis":{"source":"surface/tests/records/native-outcomes/source.vive","revision":"3980264dd","relationship":"Reuse exact Payload and Result/Report logical leaf/tag conventions, but all twelve raw input histories and output arrays in this packet are NEW independent literals. No target result is transcribed."},
+  "input_validation":[
+    "Check every incoming logical argument before body work, even unused_result and unused_named arguments.",
+    "Validate tag range first, then only the selected alternative's recursively flattened scalar/record leaves, and require every inactive padding word to be exactly0.",
+    "Interpret each signed/unsigned/Bool leaf by its declared domain; raw U64MAX in Negative means mathematical-1 and fails, while raw U64MAX in U remains valid.",
+    "Preserve scalar/record parameter checks as well as compound input checks, nominal identity, snapshots and existing copyable helper semantics.",
+    "Do not flatten logical parameter positions as unit widths: combine's parameter widths4/1/3 give starts0/4/5 and total8."
+  ],
+  "root_formals":{
+    "result_echo":{"outputs":["v0","v1","v2","v3"],"inputs":["v4","v5","v6","v7"]},
+    "unused_result":{"outputs":["v0"],"inputs":["v1","v2","v3","v4"]},
+    "named_echo":{"outputs":["v0","v1","v2","v3","v4","v5"],"inputs":["v6","v7","v8","v9","v10","v11"]},
+    "unused_named":{"outputs":["v0"],"inputs":["v1","v2","v3","v4","v5","v6"]},
+    "combine":{"outputs":["v0","v1","v2","v3","v4","v5"],"inputs":["v6","v7","v8","v9","v10","v11","v12","v13"]}
+  },
+  "static_controls":[
+    {"id":"equal-leaf-result-input-nominals-remain-distinct","source_recipe":{"base":"source.vive","append":"\npub record Other { value:Negative; raw:U; ready:Bool; }\npub wrong_nominal(value:Result[Other,Code])->Result[Payload,Code]{return value;}\n"},"entry":"wrong_nominal","route":"normal Source admission","expected_code_forecast":"S_TYPE","reason":"Result[Other,Code] and Result[Payload,Code] share word counts but not record nominal identity. Both records and all leaves are public, avoiding a visibility-confounded actor."},
+    {"id":"private-compound-helper-still-not-an-entry","source":"source.vive","entry":"hold","route":"inline/shared native callable export","expected_code_forecast":"S_ENTRY","reason":"A public caller and admissible signature do not make the private hold function public. Keep native selection independent of ordinary helper use."},
+    {"id":"unbound-resource-prerequisite-not-bypassed","source_recipe":{"base":"source.vive","append":"\nresource Lease;\n"},"entry":"result_echo","route":"normal Source admission","expected_code_forecast":"S_LIBRARY","reason":"The known ordinary resource-without-Core-provider requirement rejects earlier. This actor preserves that prerequisite; it does not independently exercise the later pure-copyable native resource fence."}
+  ],
+  "admitted_fault_plan":{
+    "id":"wrong-result-snapshot-route",
+    "status":"prospective-not-a-normal-history-no-target-admission-claim",
+    "source_recipe":{"base":"source.vive","replace_once":[["return saved;","return value;"]]},
+    "entry":"result_echo",
+    "reuse_case":"result-record-input-snapshot",
+    "unchanged_expected_words":[0,"18446744073709551609","18446744073709551615",1],
+    "manual_wrong_words_if_admitted":[1,0,0,0],
+    "reason":"The parameter was explicitly replaced by valid Err0. Returning it instead of the saved private-helper result preserves the exact function signature/API and yields an ordinary wrong outcome under the original oracle.",
+    "guard_fault_limit":"A Source-level typed mutation cannot legitimately disable the exporter's raw tag/padding/Bool guards. Do not fabricate such a mutant; the unused-input trap histories themselves detect compiler guard omission."
+  },
+  "qualification_proposal":{"new_manual_histories":12,"call_modes":["inline","shared"],"native_optimizations":["0","2"],"reference_observations":24,"pointer_observations":48,"value_observations":48,"static_actors":3,"static_command_count":4,"same_api_fault_control":1,"meaning":"Proposed repetitions only; Root chooses actual fixed-HEAD gate. No caller/target has executed."},
+  "preserve":["Existing producer/scalar/plain-record selected API, header and Core controls remain Root's separate compatibility gate.","No resources/owners/providers/foreign/host/view/private-operation authority or nested Outcome fields in records is selected.","No standalone compound JSON or arbitrary C record layout/padding promise.","Function privacy, normal Source visibility/nominal checks and existing budgets remain authoritative.","No public declaration or Source-only signature is already granted native admission by authoring this packet."],
+  "limits":"Finite raw transport and snapshot cases do not prove temporal side effects, dynamic helper call counts, compiler/native refinement, arbitrary width closure, performance or whole-agent gains.",
+  "suggested_fixture_subject":"test(surface): freeze native compound input histories"
+}
