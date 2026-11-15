@@ -1,23 +1,21 @@
 # Scoped scalar child qualification
 
 Fixed replay `9467424a4`, published checkpoint `a711d22df`, passes GCC and Clang.
-Each compiler records 18 Reference and 40 native calls across inline/shared,
-including both pointer and generated value-header consumers.
-The original eight contexts, separate ordered holdout and native-only EAGAIN
-control remain distinct; the two compilers reuse the same corpus.
-Actual Linux actor checks launch/refusal, trampoline entry/return and join.
-Ordered routing yields 15, distinct from swapped 18; no mutation gate is claimed.
-Raw refusal precedes launch; modeled foreground/child traps join before false.
-Initial working-tree replay failed on unstarted v8 liveness; Root's word-shape
-fix precedes later working replay 0 and fixed replay 0. Original failure is saved.
-Source test import/diagnostic-priority failures are retained separately.
-Authority 25 and task 25 normal/-O pass with overlap; owned 105 normal passes.
-Independent peer API/editor/PNG/worker-trace/SDK gates are reported separately,
-unverified by Root until durable links; they add no original histories here.
-Incremental Core build exits 0; it is not clean-room. No owned Rust outputs.
-Full Source a711: 2766 tests/408.935s, actual exit 1; 25 missing-tiktoken errors
-in /usr/sbin/python3. Original context/log/status remain unchanged.
-Separate virtualenv four-module follow-up: 16 tests, exit 0; earlier seven overlap.
-This is not a full-suite pass; a later virtualenv full run remains pending.
+Each compiler records 18 Reference/40 native calls across inline/shared and
+pointer/generated-value interfaces, reusing the same eight cases plus ordered
+holdout and native-only EAGAIN control. These remain separate cohorts.
+Actor launch/refusal/entry/return/join checks pass; ordered result is 15, not swapped 18.
+Raw refusal precedes launch; modeled computation traps join before false.
+Initial working replay failed on unstarted v8; Root's word-shape fix precedes passes.
+Source import/diagnostic-priority failures remain saved. Authority 25/task 25
+normal/-O pass with overlap; owned 105 normal passes. No sums of overlapping tests.
+Peer API/editor/PNG/worker-trace/SDK reports remain separate, unverified by Root
+until durable links. Incremental Core build 0 is not clean-room; no Rust outputs.
+System full a711: 2766/408.935s, exit 1, 25 missing-tiktoken errors; preserved failed.
+Separate virtualenv follow-up 16 exits 0; no saved argv proves exact module selection.
+Virtualenv full c7db: 2766/446.298s, exit 1, one ProcessLookupError ESRCH at
+sealed-query child-stat observer. Original failure remains unchanged.
+Test-only f8f7d9efb accepts vanished-process ESRCH with the same cleanup assertion;
+12 targeted tests exit 0. Neither follow-up converts a full run to a pass.
 [Qualification](QUALIFIED.json) records receipts and limits; retention is pending.
 No token/performance gain, arbitrary concurrency or native proof is claimed.
