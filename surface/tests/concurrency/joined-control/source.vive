@@ -1,0 +1,42 @@
+module joined_scalar_control;
+domain Wide = 0..63;
+domain Small = 0..2;
+domain Mode = 0..3;
+domain Count = 0..7;
+domain SpawnError = 0..0;
+
+left(n:Wide,seed:Wide)->Wide { return Wide(Small(n))+seed; }
+right(m:Wide,seed:Wide)->Wide { return Wide(Small(m))+seed+1; }
+
+pub run(n:Wide,m:Wide,seed:Wide,mode:Mode,count:Count)->Result[Wide,SpawnError] !{spawn} {
+    scope jobs {
+        child := (spawn jobs { return right(m,seed); })?;
+        foreground := left(n,seed);
+        background := await child;
+        if mode == 0 {
+            if foreground < background { return Ok(foreground*3+background); }
+            return Ok(foreground+background*2);
+        }
+        total := foreground+background;
+        if mode == 1 {
+            for i in 0..count {
+                if i == 1 { continue; }
+                total = total+Wide(i)+1;
+                if total >= 24 { break; }
+            }
+            return Ok(total);
+        }
+        if mode == 2 {
+            remaining := count;
+            while remaining > 0 {
+                remaining = remaining-1;
+                if remaining == 1 { continue; }
+                total = total+2;
+                if total >= 20 { return Ok(total+1); }
+            }
+            return Ok(total);
+        }
+        checked := Small(total);
+        return Ok(Wide(checked));
+    }
+}
