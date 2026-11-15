@@ -51,10 +51,12 @@ def publish(plan, output, files, manifest, *, freshness=None):
 def prepare_provider(args, stage, *, entries=None, bundle=False):
     """Bind original inputs, then check and emit only an immutable staged tree."""
     from surface.compiler.core_calls import CoreLibrary
+    from surface.compiler.core_interface import query_batch
     from surface.tools.provider_stage import stage_provider
     from surface.tools.edit import EditError
     engine = args.core_query or 'interpreted'
-    provider = stage_provider(args.core_library, stage / 'provider', lake=args.lake, engine=engine)
+    with query_batch() as queries:
+        provider = stage_provider(args.core_library, stage / 'provider', lake=args.lake, engine=engine, batch=queries)
     original_library = CoreLibrary.for_source(provider.original.requested,
                                               provider.original.interface, stage)
     entries = [args.entry or 'main'] if entries is None else entries
@@ -83,8 +85,9 @@ def prepare_provider(args, stage, *, entries=None, bundle=False):
         export_groups.fresh(original)
         export_groups.fresh(staged)
         try:
-            provider.original.require_current(lake=args.lake, mode='sources', engine=engine)
-            provider.staged.require_current(lake=args.lake, mode='sources', engine=engine)
+            with query_batch() as queries:
+                for captured in (provider.original, provider.staged):
+                    captured.require_current(lake=args.lake, mode='sources', engine=engine, batch=queries)
         except EditError as error:
             raise export_groups.ExportGroupError('S_STALE', 'Core provider snapshot changed during build') from error
 

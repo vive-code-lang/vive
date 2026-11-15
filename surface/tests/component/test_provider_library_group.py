@@ -51,10 +51,11 @@ class ProviderLibraryGroup(unittest.TestCase):
                 self.assertEqual(staged['manifest']['core_module'], 'exports.vive')
                 self.assertEqual(provenance['provider_revision'], 'synthetic-only')
                 fresh()
-                self.snapshot.original.require_current.assert_called_with(
-                    lake='synthetic-lake', mode='sources', engine='compiled')
-                self.snapshot.staged.require_current.assert_called_with(
-                    lake='synthetic-lake', mode='sources', engine='compiled')
+                original = self.snapshot.original.require_current.call_args.kwargs
+                staged = self.snapshot.staged.require_current.call_args.kwargs
+                self.assertEqual(original, staged)
+                self.assertEqual((staged['lake'], staged['mode'], staged['engine']),
+                                 ('synthetic-lake', 'sources', 'compiled'))
 
     def test_second_api_entry_identity_or_binding_mismatch_refuses(self):
         real_prepare = export_groups.prepare

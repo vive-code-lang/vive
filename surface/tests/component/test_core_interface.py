@@ -9,10 +9,42 @@ from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
 from unittest.mock import patch
 
-from surface.compiler.core_interface import query, read_projection
+from surface.compiler.core_interface import CoreSourceRejected, query, query_batch, read_projection
 
 
 class CheckedQueryBoundary(unittest.TestCase):
+    def test_batch_reuses_the_issuer_and_rereads_the_provider(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'tools').mkdir()
+            (root / 'tools/declarations.lean').touch()
+            source = root / 'provider.vive'
+            source.write_text('first')
+            lake = root / 'lake'
+            lake.write_text(f'#!{sys.executable}\nfrom pathlib import Path\n'
+                            'with Path("refreshes").open("a") as f: f.write("refresh\\n")\n')
+            lake.chmod(0o700)
+            issuer = root / '.lake/build/bin/declarations'
+            issuer.parent.mkdir(parents=True)
+            issuer.write_text(f'#!{sys.executable}\nimport json, sys\nfrom pathlib import Path\n'
+                              'value = Path(sys.argv[-1]).read_text()\n'
+                              'if value == "bad": sys.exit(65)\n'
+                              'print(json.dumps(value))\n')
+            issuer.chmod(0o700)
+            def read(batch=None):
+                return read_projection(source, lake=lake, engine='compiled', projection='snapshot', batch=batch)
+            with patch('surface.compiler.core_interface.CORE', root):
+                with query_batch() as batch:
+                    self.assertEqual(read(batch), 'first')
+                    source.write_text('second')
+                    self.assertEqual(read(batch), 'second')
+                    source.write_text('bad')
+                    with self.assertRaises(CoreSourceRejected):
+                        read(batch)
+                source.write_text('third')
+                self.assertEqual(read(), 'third')
+            self.assertEqual((root / 'refreshes').read_text().splitlines(), ['refresh', 'refresh'])
+
     def test_source_shapes_use_only_allowlisted_flags_and_refresh_the_selected_tool(self):
         envelope = {'version': 1, 'entry': '/provider.vive', 'sources': []}
         with tempfile.TemporaryDirectory() as directory:

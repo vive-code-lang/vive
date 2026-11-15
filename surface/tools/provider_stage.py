@@ -17,7 +17,7 @@ class StagedProvider:
         return self.staged.require_current(lake=lake, engine=engine)
 
 
-def stage_provider(provider_path, directory, *, lake=None, engine='interpreted'):
+def stage_provider(provider_path, directory, *, lake=None, engine='interpreted', batch=None):
     """Copy captured bytes, then admit only the exact relocated Core closure.
 
     Core remains the import resolver. Absolute imports load outside this private
@@ -28,7 +28,7 @@ def stage_provider(provider_path, directory, *, lake=None, engine='interpreted')
     requested = Path(provider_path).absolute()
     if requested.resolve(strict=True) != Path(os.path.abspath(requested)):
         raise ValueError('provider staging requires a nonsymlink entry path')
-    original = provider_snapshot.capture(requested, lake=lake, engine=engine)
+    original = provider_snapshot.capture(requested, lake=lake, engine=engine, batch=batch)
     paths = [Path(name) for name, _ in original.sources]
     common = Path(os.path.commonpath([str(path.parent) for path in paths]))
     directory = Path(directory).absolute()
@@ -42,7 +42,7 @@ def stage_provider(provider_path, directory, *, lake=None, engine='interpreted')
             stream.write(text.encode('utf-8'))
         target.chmod(0o600)
     expected_entry = mapping[original.entry]
-    staged = provider_snapshot.capture(expected_entry, lake=lake, engine=engine)
+    staged = provider_snapshot.capture(expected_entry, lake=lake, engine=engine, batch=batch)
     expected = tuple((str(mapping[name]), text) for name, text in original.sources)
     if (staged.entry != str(expected_entry) or staged.sources != expected or
             any(not Path(name).is_relative_to(directory) for name, _ in staged.sources)):

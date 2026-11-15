@@ -39,13 +39,13 @@ class SourceClosure:
 class ProviderSnapshot(SourceClosure):
     interface: dict
 
-    def require_current(self, *, lake=None, mode='checked', engine='interpreted'):
+    def require_current(self, *, lake=None, mode='checked', engine='interpreted', batch=None):
         # Re-run Core's loader too: a symlinked import can change while the old
         # target and its bytes still exist. A bytes-only check would miss that.
         if mode == 'checked':
-            current = capture(self.requested, lake=lake, engine=engine)
+            current = capture(self.requested, lake=lake, engine=engine, batch=batch)
         elif mode == 'sources':
-            current = capture_sources(self.requested, lake=lake, engine=engine)
+            current = capture_sources(self.requested, lake=lake, engine=engine, batch=batch)
         else:
             raise ValueError('provider recheck must be checked or sources')
         if (current.revision != self.revision or current.entry != self.entry
@@ -90,21 +90,21 @@ def decode(requested, envelope):
     return ProviderSnapshot(**vars(closure), interface=validate_interface(envelope.get('interface')))
 
 
-def capture(source, *, lake=None, engine='interpreted'):
+def capture(source, *, lake=None, engine='interpreted', batch=None):
     requested = Path(source).absolute()
     if engine == 'compiled':
-        return decode(requested, read_projection(requested, lake=lake, engine=engine, projection='snapshot'))
+        return decode(requested, read_projection(requested, lake=lake, engine=engine, projection='snapshot', batch=batch))
     if engine != 'interpreted':
         raise ValueError('Core declaration engine must be interpreted or compiled')
-    return decode(requested, read_projection(requested, lake=lake, script=SCRIPT))
+    return decode(requested, read_projection(requested, lake=lake, script=SCRIPT, batch=batch))
 
 
-def capture_sources(source, *, lake=None, engine='interpreted'):
+def capture_sources(source, *, lake=None, engine='interpreted', batch=None):
     """Identity evidence only; this result carries no checked declarations."""
     requested = Path(source).absolute()
     if engine == 'compiled':
-        return decode_sources(requested, read_projection(requested, lake=lake, engine=engine, projection='sources'))
+        return decode_sources(requested, read_projection(requested, lake=lake, engine=engine, projection='sources', batch=batch))
     if engine != 'interpreted':
         raise ValueError('Core declaration engine must be interpreted or compiled')
     return decode_sources(requested, read_projection(requested, lake=lake, script=SOURCE_SCRIPT,
-                                               dependency='Vive.Source.Module'))
+                                               dependency='Vive.Source.Module', batch=batch))

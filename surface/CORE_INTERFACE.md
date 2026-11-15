@@ -301,7 +301,9 @@ ABI and theorems are unchanged. Standalone entries, richer host transport,
 borrowed bytes and general resource/concurrency remain outside this word-only bridge.
 
 Declaration queries refresh Core dependencies under an OS lock before reading
-metadata. A failed refresh publishes no facts. Direct Lake builds still need
+metadata. Native library builds refresh the query tool once per original/staged
+pair and run Core on both providers. Each publication check starts a fresh pair
+and resolves both import trees again. A failed refresh publishes no facts. Direct Lake builds still need
 checkout coordination; rebuild Reference and native tools separately after IR
 changes. `--core-query compiled` selects the optional declaration executable;
 interpreted queries remain the default. Neither mode freezes provider source or

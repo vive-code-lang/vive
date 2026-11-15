@@ -3,6 +3,7 @@
 This is query-only tooling. The result grants no execution authority and does
 not establish resource disposability, a cleanup policy or source immutability.
 """
+from contextlib import contextmanager
 import fcntl
 import json
 import os
@@ -30,9 +31,49 @@ class CoreSourceRejected(RuntimeError):
                     phase='core-declarations', message=self.detail)
 
 
+@contextmanager
+def query_batch():
+    """Keep the declarations toolchain stable while issuing related projections."""
+    cache = CORE / '.lake'
+    cache.mkdir(exist_ok=True)
+    with (cache / 'surface-query.lock').open('a') as lock:
+        fcntl.flock(lock.fileno(), fcntl.LOCK_EX)
+        yield _Queries()
+
+
+def _run(command, env, *, failure, timeout, source=None):
+    result = subprocess.run([str(arg) for arg in command], cwd=CORE, env=env,
+                            capture_output=True, text=True, timeout=timeout)
+    if result.returncode:
+        diagnostic = '\n'.join(f'{name}:\n{text[-3000:]}' for name, text in
+                               (('stdout', result.stdout.strip()), ('stderr', result.stderr.strip())) if text)
+        diagnostic = diagnostic or f'process exited with status {result.returncode}'
+        if source is not None and result.returncode == 65:
+            raise CoreSourceRejected(source, diagnostic)
+        raise RuntimeError(f'Core declaration query {failure}:\n{diagnostic}')
+    return result.stdout
+
+
+class _Queries:
+    def __init__(self):
+        self.prepared = set()
+
+    def read(self, executable, dependency, arguments, source):
+        env = {**os.environ, 'PATH': str(executable.parent) + os.pathsep + os.environ.get('PATH', '')}
+        key = executable, dependency
+        if key not in self.prepared:
+            _run([executable, 'build', dependency], env, failure='dependency build failed', timeout=600)
+            self.prepared.add(key)
+        raw = _run(arguments, env, failure='rejected the program', timeout=120, source=source)
+        try:
+            return json.loads(raw)
+        except (ValueError, RecursionError) as error:
+            raise RuntimeError('Core declaration query returned malformed JSON') from error
+
+
 def read_projection(source, *, within=False, lake=None, engine='interpreted', script=None,
-               dependency='Vive.Core.Declarations', projection='interface'):
-    """Refresh and serialize one query; callers validate their own reply schema."""
+                    dependency='Vive.Core.Declarations', projection='interface', batch=None):
+    """Read fresh Core facts using the dependencies of this projection."""
     if engine not in ('interpreted', 'compiled'):
         raise ValueError('Core declaration engine must be interpreted or compiled')
     if projection not in ('interface', 'snapshot', 'sources'):
@@ -62,33 +103,10 @@ def read_projection(source, *, within=False, lake=None, engine='interpreted', sc
         if flag:
             arguments.append(flag)
         arguments.append(source)
-    env = {**os.environ, 'PATH': str(executable.parent) + os.pathsep + os.environ.get('PATH', '')}
-    # `lake env lean --run` does not rebuild imported oleans. After a Core
-    # structure changes, a stale declaration projection can misread its fields.
-    # Let Lake refresh this exact query dependency before publishing any facts.
-    stages = [(False, 'dependency build failed', [executable, 'build', dependency], 600),
-              (True, 'rejected the program', arguments, 120)]
-    # Lake writes shared dependency artifacts. Cooperating Surface processes
-    # must not rebuild them concurrently or read midway through another refresh.
-    # Direct Lake invocations still require ordinary checkout coordination.
-    cache = CORE / '.lake'
-    cache.mkdir(exist_ok=True)
-    with (cache / 'surface-query.lock').open('a') as lock:
-        fcntl.flock(lock.fileno(), fcntl.LOCK_EX)
-        for is_query, failure, command, timeout in stages:
-            result = subprocess.run([str(arg) for arg in command], cwd=CORE, env=env,
-                                    capture_output=True, text=True, timeout=timeout)
-            if result.returncode:
-                diagnostic = '\n'.join(f'{name}:\n{text[-3000:]}' for name, text in
-                                       (('stdout', result.stdout.strip()), ('stderr', result.stderr.strip())) if text)
-                diagnostic = diagnostic or f'process exited with status {result.returncode}'
-                if is_query and result.returncode == 65:
-                    raise CoreSourceRejected(source, diagnostic)
-                raise RuntimeError(f'Core declaration query {failure}:\n{diagnostic}')
-    try:
-        return json.loads(result.stdout)
-    except (ValueError, RecursionError) as error:
-        raise RuntimeError('Core declaration query returned malformed JSON') from error
+    if batch is not None:
+        return batch.read(executable, dependency, arguments, source)
+    with query_batch() as queries:
+        return queries.read(executable, dependency, arguments, source)
 
 
 def query(source, *, within=False, lake=None, engine='interpreted'):

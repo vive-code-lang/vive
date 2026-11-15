@@ -55,8 +55,8 @@ class ProviderStageTests(unittest.TestCase):
             self.assertEqual(copied.stat().st_mode & 0o777, 0o600)
         self.assertNotEqual(result.mapping[str(self.source / 'left/piece.vive')],
                             result.mapping[str(self.source / 'right/piece.vive')])
-        self.assertEqual(self.calls, [(self.provider, dict(lake='pinned-lake', engine='compiled')),
-            (self.destination / 'root.vive', dict(lake='pinned-lake', engine='compiled'))])
+        self.assertEqual(self.calls, [(self.provider, dict(lake='pinned-lake', engine='compiled', batch=None)),
+            (self.destination / 'root.vive', dict(lake='pinned-lake', engine='compiled', batch=None))])
 
     def test_reject_missing_extra_outside_changed_and_wrong_entry_closures(self):
         mutations = {
