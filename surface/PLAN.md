@@ -4,7 +4,7 @@
 
 Surface supports [local construction and destructive unpack](tests/records/owned-wrappers/source-candidate/STATUS.md), [private consuming inputs](tests/records/owned-wrappers/take-helpers/STATUS.md), [direct private returns](tests/records/owned-wrappers/returns/QUALIFIED.json) and [raw-child factories](tests/records/owned-wrappers/factories/STATUS.md). [Exact-child conversion](tests/records/owned-wrappers/rewrap/STATUS.md) now preserves distinct private product layouts through explicit unpack/repack. [Direct private call returns](tests/records/owned-wrappers/call-returns/STATUS.md) remove a temporary binding while preserving evaluation order and exact duties. Constructor returns remain separate. [Private immediately matched owning results](tests/records/owned-wrappers/result-candidate/STATUS.md) now preserve a product only on Ok, with no owner on Err. [Stored carriers](tests/records/owned-wrappers/result-stored/STATUS.md) now have conditional trap cleanup and destructive matching. [Private consuming carrier helpers](tests/records/owned-wrappers/result-consumers/STATUS.md) now settle their typed input on both exits. Source consumed-terminal-error coverage now qualifies separately. Exact named private carrier return under S-RECORD-021 now qualifies through both CLI emitters, Reference and native output. Fresh factory-result propagation under S-RECORD-022 now qualifies through both CLI emitters, Reference and native output. Direct returned calls and broader propagation remain separate. Other whole-carrier outputs and propagation remain separate. Pure acquisition needs a refusal channel; general owning outcomes, nesting, public owner ABI and broader resource profiles remain open. Use the [current checkpoint](STATE.md) and [machine-readable handoff](PROGRESS.json) for work in progress, and the [SF-007 design](design/owned-wrappers.md) for its intended scope.
 
-The next useful composition slice is exact nested copyable records within
+The delivered composition slice supports exact nested copyable records within
 one-owner metadata (S-RECORD-023), retaining four flattened word leaves and the
 same single child duty. Eight frozen contexts and the independently specified same-type routing fault
 now qualify through both CLI emitters, checked Core, Reference and native.
@@ -49,10 +49,21 @@ fbaa8e022:16Reference/36native,52commands0 and85focused methods normal/-O;
 connector2bd7b2e98 preserves distinct scalar snapshots and rejects edit downgrades.
 The frozen packet5441b0e09 keeps unchanged full backing/canaries and launch/trap
 outcomes independent from actual Core transport/native observations.
-Next admit direct named known scalar-leaf record captures through distinct flattened
-snapshots, retaining no implicit owner or outcome capture permission. Repeated
-Words/span actuals cannot reuse the same incoming slot under current Core rules;
-they need a separate checked distinct-view mechanism rather than the Bytes rule. Keep
+Direct named known scalar-leaf record captures now qualify at e41088e75:
+16 Reference / 36 native, all 67 commands exit 0, and 90 focused methods per Python
+mode. Outcome inputs qualify separately at 38cf3b4f1: 16 Reference / 36 native,
+all 52 commands exit 0 and 95 focused methods. Both preserve fresh complete
+snapshots; pure outcome construction/assignment precedes launch, while prelude
+matching/propagation stays excluded. Full 2,837 at 6c9 covers readonly bytes and
+record inputs, and precedes outcome inputs. Their exact raw groups are linked
+from STATE; no result is promoted into a native theorem or whole-agent cost gain.
+
+Next investigate the checked two-stage Words bridge: an outer frame opens two
+readonly children, calls a helper with two distinct incoming spans, then settles
+children after join. The three-procedure Core prototype admits unchanged; runtime
+and Source integration are unrun. Repeated bare Words/span actuals still cannot
+reuse one slot, and direct local span capture stays refused. No blanket exception,
+new Core rule, owner access or Source permission follows from this admission. Keep
 application errors, worker traps and launch refusal separate, with complete
 vacant multiword output cleanup. Continue
 remaining S2/S5 work; bounded connectors are not full resource coverage.
@@ -68,6 +79,11 @@ refinement or an explicit conversion/failure contract. Source traps MUST NOT
 become application Err0, and optional optimization summaries MUST NOT replace
 semantic admission facts. Initial readonly Bytes/scalar/UTF8 composition is
 separate from ownership, generic/cyclic mixed graphs and native performance.
+Our independent packet at7716052bf preserves twelve manual runtime cases, seven
+static obligations and five reused effect cases. Jeff reports their Reference/
+native pointer and refusal results passed on M5; next intake the published adapter,
+retain its exact conditions and run the affected Linux path. This peer report is
+not a fresh local run or a combined benchmark cohort.
 Preserve existing Source snapshot and imported-public effect bounds.
 
 ## Compiler scaling follow-ups
