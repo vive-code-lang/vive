@@ -53,7 +53,9 @@ def main():
         require(path.read_bytes() == subprocess.check_output(['git', 'show', f'{revision}:{path.relative_to(ROOT)}'], cwd=ROOT), f'frozen input differs: {path}')
     helper, reuse = load('compound_guard_helpers', STACK), load('compound_value_helpers', RECORD)
     identity, guarded_identity, stat_identity, word = helper.identity, helper.guarded_identity, helper.stat_identity, reuse.word
-    roots, modules, sdk = helper.lean_project_closure(); require(len(modules) == 161, 'review actual project import closure change')
+    # Reviewed scaling merge adds Check.WindowSeparation. The original 161-module
+    # qualification remains pinned at 528ba8c2d and in its retained raw receipt.
+    roots, modules, sdk = helper.lean_project_closure(); require(len(modules) == 162, 'review actual project import closure change')
     packet = json.loads((HERE / 'CASES.json').read_text()); proposal = json.loads((HERE / 'PLAN.json').read_text()); cases = packet['cases']; entries = list(packet['entry_layouts'])
     require(len(cases) == 12 and len(entries) == 5 and len(proposal['static_controls']) == 3, 'frozen cohort changed')
     plans = {e: dict(inputs=row['input_words'], outputs=row['result_words'], output_formals=proposal['root_formals'][e]['outputs']) for e, row in packet['entry_layouts'].items()}
