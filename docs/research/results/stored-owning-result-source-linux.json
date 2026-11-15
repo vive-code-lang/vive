@@ -1,0 +1,419 @@
+{
+  "schema": "stored-owning-result-source-linux-retained/1",
+  "issue": 431,
+  "status": "passed-bounded-stored-private-owning-result",
+  "scope": "Fresh named local owning Result carrier and later destructive match; conditional modeled-trap cleanup over the active arm. Not native terminal-call counting.",
+  "artifact_conventions": "docs/artifacts/README.md",
+  "producing_revision": "883cf08c76cc42af530b5db6f91f2a664a274c36",
+  "Source_implementation": "9337df2b1",
+  "original_freeze": "fc0255571",
+  "informed_controls": "3b0ce3bc9",
+  "owner_snapshot_revision": "1bc0cba65",
+  "qualification": "surface/tests/records/owned-wrappers/result-stored/QUALIFIED.json",
+  "fixtures": "surface/tests/records/owned-wrappers/result-stored/CASES.json",
+  "final_receipts": {
+    "frozen_contexts": 9,
+    "reused_contexts": 7,
+    "additive_pre_match_traps": 2,
+    "acquisition_refusal_injected": false,
+    "Reference": 18,
+    "pointer_native": 36,
+    "generated_value_root_native": 36,
+    "call_modes": [
+      "inline",
+      "shared"
+    ],
+    "C_optimizations": [
+      "O0",
+      "O2"
+    ],
+    "cases": [
+      {
+        "id": "factory-ok-transfers-metadata-and-child",
+        "inputs": [
+          3,
+          1,
+          0,
+          0
+        ],
+        "native_ok": true,
+        "words": [
+          0,
+          10
+        ]
+      },
+      {
+        "id": "factory-ok-preserves-false-snapshot",
+        "inputs": [
+          3,
+          0,
+          0,
+          0
+        ],
+        "native_ok": true,
+        "words": [
+          0,
+          7
+        ]
+      },
+      {
+        "id": "source-refusal-before-acquisition-error-zero",
+        "inputs": [
+          18,
+          1,
+          1,
+          0
+        ],
+        "native_ok": true,
+        "words": [
+          1,
+          0
+        ]
+      },
+      {
+        "id": "empty-ok-wrapper-consumer-error-zero",
+        "inputs": [
+          3,
+          1,
+          2,
+          0
+        ],
+        "native_ok": true,
+        "words": [
+          1,
+          0
+        ]
+      },
+      {
+        "id": "factory-prepack-metadata-trap-raw-cleanup",
+        "inputs": [
+          18,
+          1,
+          0,
+          0
+        ],
+        "native_ok": false,
+        "words": []
+      },
+      {
+        "id": "factory-postpack-trap-wrapper-cleanup",
+        "inputs": [
+          3,
+          1,
+          0,
+          2
+        ],
+        "native_ok": false,
+        "words": []
+      },
+      {
+        "id": "caller-ok-arm-trap-returned-wrapper-cleanup",
+        "inputs": [
+          3,
+          1,
+          0,
+          1
+        ],
+        "native_ok": false,
+        "words": []
+      },
+      {
+        "id": "stored-ok-prematch-trap-conditional-wrapper-cleanup",
+        "inputs": [
+          3,
+          1,
+          0,
+          3
+        ],
+        "native_ok": false,
+        "words": []
+      },
+      {
+        "id": "stored-error-zero-prematch-trap-no-resource-terminal",
+        "inputs": [
+          18,
+          1,
+          1,
+          3
+        ],
+        "native_ok": false,
+        "words": []
+      }
+    ],
+    "commands": 57,
+    "command_exits": {
+      "0": 48,
+      "1": 4,
+      "2": 5
+    },
+    "runner_exit": 0,
+    "supervisor_exit": 0,
+    "API_fingerprint": "1ad0d71f5994d0c89cd8d6f06bb35869ed8c5119f4ec9a0532aba5288a8b0877"
+  },
+  "source_static_controls": [
+    {
+      "id": "alias-copy-of-live-owning-carrier",
+      "exit": 2,
+      "diagnostic": "S_RESOURCE"
+    },
+    {
+      "id": "second-match-after-carrier-destructure",
+      "exit": 2,
+      "diagnostic": "S_RESOURCE"
+    },
+    {
+      "id": "assignment-over-live-carrier",
+      "exit": 2,
+      "diagnostic": "S_RESOURCE"
+    },
+    {
+      "id": "return-with-unsettled-carrier",
+      "exit": 2,
+      "diagnostic": "S_RESOURCE"
+    },
+    {
+      "id": "discarded-ok-payload",
+      "exit": 2,
+      "diagnostic": "S_RESOURCE"
+    }
+  ],
+  "structural_checked_Core": {
+    "products": 2,
+    "criterion": "Conditional cleanup selects Ok product and invokes its exact finish; Err arm only drops/restores scalar scratch and transfers to outer trap. Both finish exits target saved outer.",
+    "actual": "Exact recorded checked-Core block lines and mutation verified against saved emitted programs.",
+    "classification": "Informed structural evidence, not original Source histories or native terminal-call counts."
+  },
+  "static_wrong_Core_arm": {
+    "products": 2,
+    "exit": 1,
+    "actual_precise_reason": "Selected Ok product is not definitely live on Err arm.",
+    "classification": "Rejected by Core; NOT admitted runtime behavior faults."
+  },
+  "admitted_Source_route_fault": {
+    "products": 2,
+    "same_Source_API": true,
+    "same_Core_API": true,
+    "Reference": 18,
+    "pointer_native": 18,
+    "optimization": "O2",
+    "manual_table": [
+      {
+        "id": "factory-ok-transfers-metadata-and-child",
+        "ok": true,
+        "words": [
+          1,
+          0
+        ]
+      },
+      {
+        "id": "factory-ok-preserves-false-snapshot",
+        "ok": true,
+        "words": [
+          1,
+          0
+        ]
+      },
+      {
+        "id": "source-refusal-before-acquisition-error-zero",
+        "ok": false,
+        "words": []
+      },
+      {
+        "id": "empty-ok-wrapper-consumer-error-zero",
+        "ok": true,
+        "words": [
+          1,
+          0
+        ]
+      },
+      {
+        "id": "factory-prepack-metadata-trap-raw-cleanup",
+        "ok": true,
+        "words": [
+          1,
+          0
+        ]
+      },
+      {
+        "id": "factory-postpack-trap-wrapper-cleanup",
+        "ok": true,
+        "words": [
+          1,
+          0
+        ]
+      },
+      {
+        "id": "caller-ok-arm-trap-returned-wrapper-cleanup",
+        "ok": true,
+        "words": [
+          1,
+          0
+        ]
+      },
+      {
+        "id": "stored-ok-prematch-trap-conditional-wrapper-cleanup",
+        "ok": false,
+        "words": []
+      },
+      {
+        "id": "stored-error-zero-prematch-trap-no-resource-terminal",
+        "ok": false,
+        "words": []
+      }
+    ],
+    "classification": "Informed post-implementation reuse of d322d8d8a refusal-route fault; first7 manual rows reused,2 added stored pre-match traps manually forecast before mutation execution",
+    "native_consumer_exits": [
+      1,
+      1
+    ]
+  },
+  "initial_attempt": {
+    "revision": "15bbe992e824657b2ab64d46a424319cc675d658",
+    "runner_exit": 1,
+    "supervisor_exit": 1,
+    "commands": 12,
+    "command_exits": {
+      "0": 6,
+      "2": 5,
+      "1": 1
+    },
+    "Reference": 0,
+    "native": 0,
+    "retired_ELF": 0,
+    "correct_target": "Core wrong-arm mutation correctly rejected with not-definitely-live.",
+    "receiver_failure": "Expected a later must-be-occupied/vacancy diagnostic; receiver correction accepts the precise existing Core liveness diagnosis.",
+    "initial_to_final_Git_changes": [
+      "surface/tests/records/owned-wrappers/result-stored/check.py"
+    ],
+    "classification": "Partial receiver failure preserved unchanged; not compiler/Source behavior failure or qualification."
+  },
+  "Source_development_receipts": {
+    "fixed_Source": {
+      "revision": "15bbe992e824657b2ab64d46a424319cc675d658",
+      "methods_per_mode": 143,
+      "normal_exit": 0,
+      "optimized_exit": 0,
+      "relation": "Final883 differs only in receiver; Source code unchanged."
+    },
+    "working_Source": {
+      "methods_per_mode": 143,
+      "normal_exit": 0,
+      "optimized_exit": 0
+    },
+    "agent": {
+      "methods_per_mode": 114,
+      "normal_exit": 0,
+      "optimized_exit": 0,
+      "supplemental_annotated_copy_initial7_exit": 1,
+      "mismatch": "S_UNSUPPORTED versus expected S_RESOURCE; original refusal remained."
+    },
+    "development_initial": {
+      "eager_inline_Core_exit": 0,
+      "lazy_configuration_exit": 1,
+      "reason": "Lazy scalar locals require normalized call outputs; not a Core checker failure."
+    },
+    "development_fixed": {
+      "Core_admissions": 4,
+      "modes": "eager/lazy \u00d7 inline/shared",
+      "lazy_temporary_outputs": true,
+      "Reference": 0,
+      "native": 0
+    },
+    "full_Source": "No full-suite result included; earlier unresolved supervision stays separate."
+  },
+  "semantics": {
+    "additive_Ok": "Stored Ok holds child7; pre-match guard trap selects wrapper terminal and observes Reference held0.",
+    "additive_Err": "Stored Err0 has no owning payload; pre-match trap vacates scalar arm. Heap-held0 alone does not establish native terminal-call absence.",
+    "failure_publication": {
+      "pointer_words": [
+        987654321,
+        987654322
+      ],
+      "value_root_words": [
+        0,
+        0
+      ]
+    },
+    "ordinary_errors": "Source policy Err0 and empty-Ok consumer Err0 remain represented outer true[1,0], not injected acquisition refusal."
+  },
+  "guards": {
+    "final_source_hashes_unchanged": 310,
+    "tool_hashes_unchanged": 7,
+    "compiled_project_Lean_import_hashes_unchanged": 162,
+    "initial_guarded_inputs": 286,
+    "initial_after_hash_envelope": "absent due receiver failure",
+    "provider_full_snapshot_unchanged": true,
+    "Reference_elementsHeld_zero_observations": 36
+  },
+  "build_association": {
+    "original_group": "owned-product-core-linux",
+    "external_receipt": "linked-original-build/context.json",
+    "external_incremental_revision": "181f3e9e3578aaaef94e637c5d774ed092155d60",
+    "new_Core_builds": 0,
+    "worker_hash_matches": [
+      "vive",
+      "nativeC",
+      "declarations"
+    ],
+    "raw_receiver_build_label": "UNKNOWN prebuilt executable association; no receiver build/repair",
+    "exact_Core_changed_path_inventory": "PROVENANCE.json:Core_changes_since_original_build",
+    "allowed_boundary": "Exact Markdown/spec HTML and known integration-adoption files only; other implementation/runtime delta rejected.",
+    "interpretation": "Receiver UNKNOWN/noautobuild is unchanged and separate from external incremental receipt."
+  },
+  "source_packaging": {
+    "archive": "source-snapshot.tar.gz",
+    "final_Git_inputs": 278,
+    "initial_Git_inputs": 278,
+    "unique_producing_source_blobs": 279,
+    "pinned_source_files": 28,
+    "final_generated_guarded_inputs": 32,
+    "initial_generated_guarded_inputs": 8,
+    "classification": "Exact initial/final Git reconstructions checked against recorded hashes; shared blobs deduplicated, receiver versions preserved. Not during-run captures; no compiled imports/executables/cache."
+  },
+  "raw_gaps": [
+    "No during-run source-copy directories:278 Git inputs per attempt reconstructed and checked against recorded hashes;shared blobs deduplicated, receiver versions preserved.",
+    "Initial failed attempt has no final after-hash envelope and no Reference/native observations; preserve its partial receipt rather than promote it to qualification.",
+    "Working-tree/agent/development receipts are distinct from fixed Source/native qualification; eager/lazy Core admission does not add native histories."
+  ],
+  "cleanup": {
+    "final_retired_ELF": 10,
+    "final_retired_logical_bytes": 180344,
+    "final_retired_allocated_bytes": 188416,
+    "initial_retired_ELF": 0,
+    "owned_Rust_outputs": 0,
+    "target_reruns": 0,
+    "retention_builds": 0,
+    "shared_Core_cache_untouched": true
+  },
+  "limits": [
+    "Seven reused contexts plus two additive contexts; independent structural, static Core and admitted Source controls remain distinct.",
+    "No native terminal/allocator/free counting, acquisition-refusal injection or exact logical-owner-ID guarantee.",
+    "Eager/lazy development is Core admission only, not extra native coverage.",
+    "No clean full-suite, whole-agent/performance, public owning ABI or theorem claim."
+  ],
+  "retention": {
+    "group": "stored-owning-result-source-linux",
+    "tag": "evidence-2026-11-05",
+    "asset": "stored-owning-result-source-linux-20261115.tar.gz",
+    "release_url": "https://github.com/vive-code-lang/vive/releases/download/evidence-2026-11-05/stored-owning-result-source-linux-20261115.tar.gz",
+    "inventory": "docs/artifacts/inventories/stored-owning-result-source-linux.json",
+    "restore_directory": ".research-cache/evidence/pattern-in-scope/stored-owning-result-source-linux-20261115",
+    "files": 84,
+    "bytes": 2072428,
+    "compressed_bytes": 859213,
+    "sha256": "a9eb71419abf43e4571289e668f63e453b5aabbd361d37ba030497dc7615176e",
+    "restore_command": "python3 scripts/artifacts.py restore stored-owning-result-source-linux --from release",
+    "saved_reader_command": "python3 -O RESTORED_ROOT/review_saved.py RESTORED_ROOT VIVE_GIT_ROOT",
+    "verification_exits": {
+      "upload": 0,
+      "fresh_download": 0,
+      "download_inventory": 0,
+      "standard_isolated_restore": 0,
+      "restored_inventory": 0,
+      "original_saved_inspection": 0,
+      "restored_saved_inspection": 0,
+      "standard_inventory": 0
+    },
+    "prior_catalog_groups_preserved": 217
+  }
+}
