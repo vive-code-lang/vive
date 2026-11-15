@@ -1,0 +1,102 @@
+{
+  "schema": "two-stage-Core-span-frame-qualified-1",
+  "status": "passed-finite-Core-only-pointer-gate",
+  "producer": "e84ff5d615aa64e801f241255f86a2245c2edb3d",
+  "packet_freeze": "bb0961198b78b36ff85b3d2e716c62ed3484437e",
+  "raw": "/tmp/vive-span-worker-frame-qualified-fixed-20261115",
+  "report_sha256": "6d8160367b870806f485275e7a33b914690890cc36e30ffb308d5059fd9c675d",
+  "runner_exit": 0,
+  "supervisor_exit": 0,
+  "cohorts": {
+    "original_manual_rows": 7,
+    "Reference": 7,
+    "pointer_native": 8,
+    "separate_native_EAGAIN": 1,
+    "static_refusals": 3,
+    "value_SDK": 0
+  },
+  "commands": {
+    "0": 12,
+    "1": 3
+  },
+  "classification": "Seven manually authored ordinary rows; one separate actual native EAGAIN control. Three static refusals are admission controls, not runtime histories.",
+  "conditions": {
+    "native": "Linux cc O2, existing pointer export only",
+    "Reference": "Existing SpanReference.lean with actual imported project closure",
+    "C_ABI": "Independently authored const uint64_t*/size_t/two words/three output pointers, force-included in generated translation unit to check compatibility.",
+    "value_SDK": false
+  },
+  "observations": {
+    "diagnostic_policy": "Both3, left-only1, right-only2, neither0, unstarted255 with normalized read words. All seven ordinary rows and EAGAIN return Core success; this is not selected Source error/trap policy.",
+    "native_backing": "All lent word values and four surrounding canaries unchanged; native pthread phases distinguish joined work from EAGAIN no-start/no-join.",
+    "Reference": "Public status/words, allocations0, owner creation0/release[], held0, byte regions[]. Word backing poststate UNOBSERVED.",
+    "static_refusals": [
+      {
+        "id": "direct-local-span-parallel",
+        "exit": 1,
+        "required_reason": "'span' is not mobile",
+        "source": {
+          "bytes": 1552,
+          "allocated_bytes": 4096,
+          "mode": 420,
+          "sha256": "9bcbd43ec4d1c67d99294a261dfb3472e36e7f42b0b29c50ce99d1a89707a702"
+        }
+      },
+      {
+        "id": "duplicate-bare-root",
+        "exit": 1,
+        "required_reason": "duplicate slot in call",
+        "source": {
+          "bytes": 1204,
+          "allocated_bytes": 4096,
+          "mode": 420,
+          "sha256": "17418e81685831bc0198be5c7134c83f89b55abd8d0a5d8cc82bddccd24d61eb"
+        }
+      },
+      {
+        "id": "drop-parent-before-children",
+        "exit": 1,
+        "required_reason": "a borrowed parameter cannot be dropped",
+        "source": {
+          "bytes": 1229,
+          "allocated_bytes": 4096,
+          "mode": 420,
+          "sha256": "757aad63a9e904557a89a4f08c34484576a7ace31c6212d2ca64e79509bd92f1"
+        }
+      }
+    ],
+    "cleanup": "Selected outer continuation drops both child spans after dispatch; runtime drop/free counts UNOBSERVED. Whole-root open failures and declared dispatch error are unactivated."
+  },
+  "first_receiver_failure": {
+    "producer": "f1cebe830",
+    "raw": "/tmp/vive-span-worker-frame-qualified-20261115",
+    "runner_exit": 1,
+    "commands": {
+      "0": 1,
+      "1": 3
+    },
+    "cause": "All three static mutations refused; parent drop was rejected earlier by borrowed-parameter retention, not forecast held-parent wording. Receiver priority assertion failed before Reference/native.",
+    "correction": "e84ff5d61 matches actual borrowed-parameter reason; that row does not independently establish held-child restriction."
+  },
+  "guards": {
+    "inputs": 188,
+    "tools": 6,
+    "compiled_Lean_modules": 162,
+    "association": "UNKNOWN prebuilt Core executable association; no receiver build/repair",
+    "boundary": "Lean closure is actual source-declared project imports and existing artifact hashes, not proof of artifact/source consistency; SDK boundary remains separate."
+  },
+  "cleanup": {
+    "ELF_retired": 1,
+    "allocated_bytes": 20480,
+    "logical_bytes": 17208,
+    "paths_absent": true,
+    "owned_Rust_outputs": 0
+  },
+  "retention": "Pending private raw release inventory/offline verification.",
+  "limits": [
+    "Core-only bridge; no Source Words task permission, blanket span duplication, Core rule/ABI change or value SDK gate.",
+    "Pointer host must keep backing valid and unmodified through the call/join.",
+    "Omitted explicit drop can be a valid automatic last-use loan end, not a mandatory negative.",
+    "No runtime drop/free counts, native/alias/race theorem, performance/token/whole-agent claim."
+  ]
+}
