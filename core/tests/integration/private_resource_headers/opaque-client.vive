@@ -1,0 +1,12 @@
+import provider.vive
+
+# Resource opacity permits whole-value transfer, never imported construction.
+proc forward_hidden in value:Hidden result?:Hidden ok result err value
+  move value result
+  return ok
+end
+
+proc forward_public in value:Public result?:Public ok result err value
+  move value result
+  return ok
+end

@@ -23,8 +23,13 @@ def main():
     args = parser.parse_args()
     require(not args.report.exists(), 'report already exists')
     expected = json.loads((HERE / 'EXPECTED.json').read_text())
+    adoption = json.loads((HERE / 'ADOPTION.json').read_text())
+    for name, digest in adoption['original_sha256'].items():
+        require(hashlib.sha256((HERE / name).read_bytes()).hexdigest() == digest,
+                'historical fixture changed: ' + name)
     report = {'commands': [], 'tools': {name: hashlib.sha256((BIN / name).read_bytes()).hexdigest()
                                        for name in ('vive', 'declarations')},
+              'adoption': adoption,
               'build_provenance': 'prebuilt tools; this test does not attest producing source',
               'scope': 'Core check/declaration projection only; no runtime or native execution'}
 
@@ -46,22 +51,28 @@ def main():
             public.write_text(source.replace('private resource Hidden', 'resource Hidden', 1))
             run([BIN / 'vive', 'check', public])
             run([BIN / 'vive', 'check', HERE / 'provider.vive'], expected['provider_check_exit'])
-            run([BIN / 'vive', 'check', HERE / 'client.vive'], expected['client_check_exit'])
+            original = adoption['original_client']
+            run([BIN / 'vive', 'check', HERE / 'client.vive'], original['exit'], original['stderr_contains'])
+            opaque = adoption['opaque_client']
+            run([BIN / 'vive', 'check', HERE / opaque['source']], opaque['exit'])
             for within, key in [(False, 'public_projection'), (True, 'within_projection')]:
                 argv = [BIN / 'declarations', *(['--within'] if within else []), HERE / 'provider.vive']
                 declarations = json.loads(run(argv))
                 nominals = {row['name']: row for row in declarations['nominals']}
-                for name, fields in expected[key].items():
+                for name, fields in adoption[key].items():
                     for field, value in fields.items():
                         require(nominals[name][field] == value, f'{key} {name}.{field}: {nominals[name][field]}')
             shutil.copyfile(HERE / 'provider.vive', root / 'provider.vive')
             bad = root / 'client.vive'
-            bodies = {
-                'imported_pack': 'proc bad in value:word result?:Hidden ok result err value\n  pack result value\n  return ok\nend\n',
-                'imported_unpack': 'proc bad in value:Hidden result?:word ok result err value\n  unpack value result\n  return ok\nend\n'}
-            for kind, body in bodies.items():
-                bad.write_text('import provider.vive\n' + body)
-                run([BIN / 'vive', 'check', bad], expected[kind]['exit'], expected[kind]['stderr_contains'])
+            opening = adoption['imported_openings']
+            for resource in opening['resources']:
+                for operation in opening['operations']:
+                    if operation == 'pack':
+                        body = f'proc bad in value:word result?:{resource} ok result err value\n  pack result value\n'
+                    else:
+                        body = f'proc bad in value:{resource} result?:word ok result err value\n  unpack value result\n'
+                    bad.write_text('import provider.vive\n' + body + '  return ok\nend\n')
+                    run([BIN / 'vive', 'check', bad], opening['exit'], opening['stderr_contains'])
         report['status'] = 'passed'
         exit_code = 0
     except Exception as error:

@@ -1,0 +1,90 @@
+{
+  "schema": "private-resource-header-adoption-1",
+  "status": "informed correction after first fresh-tool regression failure, not independent preimplementation expectations",
+  "original_revision": "181f3e9e3578aaaef94e637c5d774ed092155d60",
+  "original_sha256": {
+    "EXPECTED.json": "35011a9f1a6815743a4def3de788c2bfd3ef448ea0fd121680407bdb8ab036ee",
+    "provider.vive": "d264c7895cbaf44d34b743fa9f87a0e93d1858b2cd0dabe6d50308876f466e76",
+    "client.vive": "5e000069ca9bfd5984d0595b6706148e94290fb3b68afed823563eaead094c65"
+  },
+  "first_failure": {
+    "report": "/tmp/vive-private-resource-headers/after.json",
+    "harness_exit": 1,
+    "actual_command_exits": [
+      0,
+      0,
+      1
+    ],
+    "cause": "Original client public_pack fails: record 'Public' is private to its module"
+  },
+  "source_rule": {
+    "path": "core/Vive/Core/IR/Declarations.lean",
+    "revision": "181f3e9e3578aaaef94e637c5d774ed092155d60",
+    "function": "Record.canOpenFrom",
+    "expression": "!r.isHostOwned && (!(r.isPrivate || r.isResource) || origin == some r.origin)",
+    "interpretation": "All resources require their defining origin for pack/unpack. The private-header dispatch fix changes declaration admission only; it does not introduce resource opacity."
+  },
+  "original_client": {
+    "exit": 1,
+    "stderr_contains": "record 'Public' is private to its module"
+  },
+  "opaque_client": {
+    "source": "opaque-client.vive",
+    "exit": 0
+  },
+  "public_projection": {
+    "Hidden": {
+      "resource": true,
+      "constructible": false,
+      "fields": []
+    },
+    "Public": {
+      "resource": true,
+      "constructible": false,
+      "fields": []
+    }
+  },
+  "within_projection": {
+    "Hidden": {
+      "resource": true,
+      "constructible": true,
+      "fields": [
+        {
+          "name": "payload",
+          "ty": {
+            "kind": "word"
+          }
+        }
+      ]
+    },
+    "Public": {
+      "resource": true,
+      "constructible": true,
+      "fields": [
+        {
+          "name": "payload",
+          "ty": {
+            "kind": "word"
+          }
+        }
+      ]
+    }
+  },
+  "imported_openings": {
+    "resources": [
+      "Hidden",
+      "Public"
+    ],
+    "operations": [
+      "pack",
+      "unpack"
+    ],
+    "exit": 1,
+    "stderr_contains": "private to its module"
+  },
+  "limits": [
+    "Original EXPECTED/provider/client preserved byte-exact; original failed report retained",
+    "Opaque movement is allowed for both resource kinds; exposed fields are absent for these declarations",
+    "No Core rule, source grammar, runtime or native behavior changed by this adoption"
+  ]
+}
