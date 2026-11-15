@@ -30,9 +30,13 @@ private prefix as introducing opacity. Paired D180/C191 write/check exit 0;
 reviewed source `16c39a49d`, 814 paths. Exact executable identities remain separate
 from the editorial review lock.
 
-Next: qualify the four conditional-terminal histories frozen at `ef5a21d84`,
-then integrate constructor transfer/destructive unpack with ordinary Source custody
-and both emitters. Descriptor replay retention is a separate reused group; original
+The four new conditional-terminal histories frozen at `ef5a21d84` now pass at
+`e2fc44a77`: four Reference/eight native observations at O0/O2; three admitted
+same-API faults fail unchanged oracles. All 30 expected command statuses and
+runner/supervisor exit 0; five executables retired, 81,920 allocated bytes.
+[Qualification](tests/owned-products/terminal-errors/QUALIFIED.json).
+Next integrate constructor transfer/destructive unpack with ordinary Source
+custody and both emitters; #431 tracks this still-unimplemented connector. Descriptor replay retention is a separate reused group; original
 Core/prototype evidence is verified in
 [the retained summary](../docs/research/results/owned-product-core-linux.json). Read
 [the SF-007 plan](design/owned-wrappers.md). Root owns integration; coordinate

@@ -631,10 +631,10 @@
       "core/spec/",
       "docs/spec/"
     ],
-    "status": "Checked private descriptorfe2934bc1 and descriptor-to-Core adapter920955d2d implemented; maintained reused replaydc2ca1023 passes. Source wrapper admission remains unimplemented.",
+    "status": "Checked descriptor/projection and four new conditional-terminal histories pass; actual Source wrapper constructor/unpack admission remains unimplemented",
     "published_checkpoint": "bd4bd83a6",
     "next_design": "surface/PLAN.md",
-    "next": "Qualify four newly frozen conditional-terminal historiesef5a21d84, then integrate private wrapper constructor transfer/destructive unpack with Source custody and both emitters.",
+    "next": "Freeze concrete Source constructor/destructive-unpack cases, then integrate separate typed custody and both emitters under #431",
     "scoped_field_candidate": {
       "freeze": "709c74258",
       "contract": "surface/tests/records/field-scopes/CONTRACT.md",
@@ -672,7 +672,10 @@
       "descriptor": "fe2934bc1",
       "adapter": "920955d2d",
       "retained_original": "docs/research/results/owned-product-core-linux.json",
-      "terminal_error_packet": "ef5a21d84"
+      "terminal_error_packet": "ef5a21d84",
+      "terminal_error_qualification": "surface/tests/owned-products/terminal-errors/QUALIFIED.json",
+      "descriptor_retention": "docs/research/results/owned-product-descriptor-linux.json",
+      "issue": 431
     }
   },
   "history": {
