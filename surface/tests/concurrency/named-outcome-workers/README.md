@@ -24,3 +24,5 @@ owning outcomes, providers, views, hosts, extra spawn or nested task graph follo
 Actual EAGAIN is a separate native-only control returning enclosing Launch0, not
 a Packet value. Thread phases and internal words remain unobserved forecasts;
 no Reference refusal injection or inferred counts, performance/token/native proof.
+
+The bounded implementation now passes normal Source/Core/Reference/native qualification. See [QUALIFIED.json](QUALIFIED.json) and [STATUS.md](STATUS.md) for exact producer, cohorts and unobserved private layout limits.

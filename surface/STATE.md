@@ -54,15 +54,18 @@ Source-defined scalar-payload named outcome workers11189fdc5 qualify atd7e7cdf65
 16Reference/36native,52commands0 and65Source normal/-O. Active-tag Bool/scalar
 payloads and ordinary Empty are observed through public policy; private padding
 is still UNOBSERVED. [Qualification](tests/concurrency/named-outcome-workers/QUALIFIED.json).
-Next admit direct copyable scalar-leaf record outputs; the independent packet is
-being prepared. Core-backed variants, owning records and compound captures stay
-excluded. No new physical task ABI is selected.
+Direct nested record workers d4872ab15 qualify at74f6dd4fb:16Reference/36native,
+52commands0 and69Source normal/-O. [Qualification](tests/concurrency/record-workers/QUALIFIED.json)
+observes snapshot/field behavior through public scores; private leaf words remain
+UNOBSERVED. Next compose these records inside Result/named-outcome payloads;
+the independent packet is being prepared. Owning/Core-backed types and compound
+captures remain excluded. No new physical task ABI is selected.
 
 Earlier owning records/results, byte/word libraries and tool milestones remain
 qualified at their saved pins. Use [the wrapper guide](tests/records/owned-wrappers/README.md),
 [feature ledger](FEATURES.md) and [history](history/README.md); do not recreate them.
 
-Paired D201/C212; reviewed Core16c39a49d/814paths. Atlas [localhost8791](http://localhost:8791/)
+Paired D202/C213; reviewed Core16c39a49d/814paths. Atlas [localhost8791](http://localhost:8791/)
 serves earlier D199:1142HTML/187490local links check0; no fresh browser check. Port8787 is
 another project. All owned native ELF outputs are retired; no Rust outputs. Shared
 active Core cache (~2GiB) is retained for imminent checks. Prebuilt tool association

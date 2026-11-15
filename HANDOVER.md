@@ -17,14 +17,15 @@ lib2/entry0 defect remains. Full2796 precedes this correction.
 Joined-tail? ae004040b qualifies442269836:16Ref36native52all0/60Source normal/-O.
 Shared Fault0 deliberately merges words, not joined phases/trap precedence.
 Prelude? and observation propagation remain excluded. Named-outcomes11189fdc5/d7e7cdf65 qual16Ref36native52all0/65Source,
-privatepaddingUNOBSERVED. Nextdirectcopyablerecordworkerpacketpreparing,
+privatepaddingUNOBSERVED. Directrecordd4872ab15/74f6dd4fb qualifies16Ref36native52all0/69Source;
+private3leafwordsUNOBSERVED. Nextrecord-bearingoutcomepacketpreparing,
 unimplemented; noowners/Corevariants/compoundcaptures.
 
-D201/C212, Core16c/814reviewed boundary, no new Core runtime/ABI. Public visibility
+D202/C213, Core16c/814reviewed boundary, no new Core runtime/ABI. Public visibility
 raw retention verified0176222a2; joined-outcome raw retention pending. Atlas8791D199
 build/static0 (1142pages187490links); no fresh browser.8787 another project.
 All owned ELF outputs retired/noRust; active sharedCorecache2GiB retained.
 Never publish.local/credentials. Historical context archived at432bf8f4c; no
 native theorem, performance/token threshold or full-language completion claim.
 
-Peerdf9 after-effectfixfull:Linux2803/no-skips0,M5 2765+38skips0; receipt96305ab3f pendingmerge. Bothprecedejoined-tail/named, do notpromoteasfreshcurrentfull.
+Peerdf9 after-effectfixfull:Linux2803/no-skips0,M5 2765+38skips0; receipt96305ab3f merged8ac885274. Bothprecedejoined-tail/named, do notpromoteasfreshcurrentfull.

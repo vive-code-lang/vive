@@ -24,3 +24,5 @@ Exclude owning records, host/view leaves, Core variant mappings and providers.
 Native EAGAIN is a separate control returning enclosing Launch0 before record
 results. No Reference refusal injection or inferred launch/worker/join counts.
 No extra task graph, record-bearing outcome, performance/token gain or native proof.
+
+The bounded implementation now passes normal Source/Core/Reference/native qualification. See [QUALIFIED.json](QUALIFIED.json) and [STATUS.md](STATUS.md) for exact producer, cohorts and unobserved private layout limits.

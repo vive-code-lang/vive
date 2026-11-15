@@ -91,7 +91,7 @@
   "research_map": "surface/RESEARCH.md",
   "reviewed_core_revision": "16c39a49def8fce1bc647b50ca520ad750fb9918",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Source-defined scalar-payload named outcome workers and complete joined output layouts.",
+  "next_milestone": "Record-bearing copyable outcomes in pure workers, then remaining resource/view/task interfaces.",
   "milestones": [
     {
       "id": "S0",
@@ -591,7 +591,7 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "status": "Joined-tail propagation and Source scalar-payload named outcome workers qualified.",
+    "status": "Closed pure worker outputs include scalars, scalar-payload named outcomes and direct scalar-leaf records; snapshot/native gates passed separately.",
     "published_checkpoint": "df9c82e62",
     "current_Core": {
       "source_revision": "b0fd259bb",
@@ -634,7 +634,8 @@
       "imported_effect_bounds": "surface/tests/effects/imported-bounds/QUALIFIED.json",
       "serial_traversal": "surface/tests/libraries/scoped-byte-traversal/QUALIFIED.json",
       "joined_propagation": "surface/tests/concurrency/joined-propagation/QUALIFIED.json",
-      "named_outcomes": "surface/tests/concurrency/named-outcome-workers/QUALIFIED.json"
+      "named_outcomes": "surface/tests/concurrency/named-outcome-workers/QUALIFIED.json",
+      "direct_record_workers": "surface/tests/concurrency/record-workers/QUALIFIED.json"
     },
     "imported_effect_correction": {
       "implementation": "34358e6d3",
@@ -648,9 +649,9 @@
       "full_run": "Prior2796 precedes correction."
     },
     "next": {
-      "task": "Direct copyable scalar-leaf record worker outputs under existing Core word frames.",
-      "status": "Packet being prepared; unimplemented.",
-      "constraints": "No owning records, outcome-record payloads, Core variants, provider effects or compound task captures."
+      "task": "Record payloads inside pure worker Result/named outcomes.",
+      "status": "Independent packet being prepared; unimplemented.",
+      "constraints": "Keep Source-known scalar-leaf records; exclude owners/Core variants/providers/compound task captures."
     },
     "retention": {
       "verified": [
@@ -658,9 +659,10 @@
         "scoped-byte-traversal-linux",
         "scalar-task-control-linux",
         "scalar-result-workers-linux",
-        "public-worker-visibility-linux"
+        "public-worker-visibility-linux",
+        "joined-outcome-workers-linux"
       ],
-      "pending": "joined-outcome-workers-linux"
+      "pending": "task-record-values-linux"
     },
     "atlas": {
       "port": 8791,
