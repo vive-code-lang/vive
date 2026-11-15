@@ -27,14 +27,26 @@ ordinary refusal, parent re-edit and post-write trap remain distinct. Callback
 counts are unobserved; generic Core Plan binding is still open.
 [Traversal packet](tests/libraries/scoped-byte-traversal/README.md).
 
-## Full regression
+## Full regression and later task composition
 
-System-Python full discovery at `a711d22df`:2766tests, actual exit1,25 missing
-`tiktoken` errors. Separate virtualenv full at `c7dbb5c07`:2766tests, actual exit1,
-one ProcessLookupError in the procfs child-stat test observer. Both failures
-remain preserved. Test-only `f8f7d9efb` accepts a vanished child under ESRCH with
-unchanged cleanup assertions;12 focused tests pass0. A fresh full run is pending.
-Older2160-pass receipts remain historical, not a fresh current-suite result.
+The full virtualenv run at61a25ae6d passes2773tests in517.840s, actual test exit0,
+detached completion record0 and unchanged HEAD. It includes post-join branches,
+count/while loops, break/continue and early returns. Their separate fixed native
+replay passes16Reference/36native observations, including four launch refusals.
+[Post-join qualification](tests/concurrency/joined-control/QUALIFIED.json).
+
+Pure scalar setup before the terminal task scope is implemented at03111068c,
+qualified atf6775c9fb:12Reference/32native observations and48command exits0.
+The native actor distinguishes actual launch refusal from a setup trap while
+refusal is armed: twelve observations make no launch attempt. Six manual
+histories remain distinct from repeated native routes.26 focused Source methods
+pass normal/-O. The full2773 run precedes this setup extension, not a fresh full
+qualification of it. Result-valued workers are independently frozen at10679ebab
+and remain unimplemented.
+
+Earlier system-Python full2766 at a711 failed25missing-tiktoken errors; virtualenv
+full2766 atc7db failed one procfs ProcessLookupError. Both originals stay failed.
+Test-only f8f7d9efb fixes the vanished-child observer without weakening assertions.
 
 ## Delivered composition
 
@@ -48,13 +60,14 @@ Older2160-pass receipts remain historical, not a fresh current-suite result.
 
 ## Next checkpoint
 
-Publish this focused checkpoint and verify its board notice. Continue scalar
-post-join branches/loops using ordinary checked machinery and independent
-expectations. Preserve the one-child launch boundary; two independent spawns
-need separate gates. Continue the remaining Surface milestones without pausing
-at a routine checkpoint. See [PLAN](PLAN.md) and [PROGRESS](PROGRESS.json).
+Publish the cohesive task-control checkpoint and verify its board notice. Next
+admit closed pure scalar-payload Result workers, preserving application Err0 as
+an ordinary value distinct from launch Err0. Review all vacant multiword output
+cells and joined trap cleanup before native qualification. The independent
+[packet](tests/concurrency/result-workers/README.md) is frozen, not delivered.
+Continue remaining S2/S5 features; no pause at this checkpoint.
 
-Paired D194/C205; reviewed Core16c39a49d/814paths. Current Core tools rebuilt
-incrementally with exit0. Atlas8791 needs the next stable documentation rebuild;
-8787 belongs to another project. All own traversal ELF files are retired; no
-owned Rust outputs. Shared active Core cache is retained for imminent gates.
+Paired D196/C207; reviewed Core16c39a49d/814paths. Core tools rebuilt incrementally
+exit0 earlier this turn. Atlas8791 needs a stable rebuild;8787 is another project.
+Traversal and new task-control native ELF outputs are retired; no Rust outputs.
+Shared active Core cache remains needed for imminent integration checks.

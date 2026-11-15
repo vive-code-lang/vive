@@ -1,25 +1,26 @@
 # Vive recovery checkpoint
 
-Continue autonomously on main; no owner pause. Root integrates focused
-Conventional Commits, fetches before publication and verifies each push notice.
-Read surface/STATE.md and surface/PROGRESS.json for current implementation.
+Continue autonomously on main; no owner pause. Root integrates small Conventional
+Commits and verifies every push notice. Read surface/STATE.md and PROGRESS.json.
+No HEAD/compiler guard remains after fixed native and full regression completion.
 
-Published a711d22df: explicit spawn authority9ab86d868 and actual scalar child
-connector9467424a4. GCC/Clang fixed replay each18Reference/40native calls on the
-same corpus. One child plus foreground, immediate await, pure scalar closures;
-launchErr0 is distinct from joined worker traps. D194/C205, reviewed Core16c/814.
+Onechild+foreground code9467424a4 and explicit authority9ab86d868 are delivered.
+Post-join scalar branches/loops/early returns46b1b55f7 qualify61a25ae6d:
+16Reference/36native; stable full2773/517.840s actualtest0+completionrecord0.
+Both earlier full2766 failures remain separate; procfs observerfixf8f7d9efb.
 
-Serial Source byte traversal2c32ee788 passes16Reference/32pointer/32value and
-three static refusals; separate admitted wrong-index control16Ref/16pointer.
-Generic Core traversal Plan binding and callback-event observations remain open.
+Scalar setup before terminalscope03111068c qualifiesf6775c9fb:
+12Reference/32native/48commands0,26Source normal/-O0. Native actor proves no launch
+for setup/raw-input traps, including armed-refusal precedence. Full2773 precedes
+this extension. Both task gates retired6ELF114688allocated each; no Rust outputs.
 
-Both latest full2766 runs FAILED separately: system Python missing tiktoken;
-virtualenv procfs observer ESRCH. Test-only fixf8f7d9efb passes12 targeted tests;
-fresh full pending. Preserve original logs and exact process exits.
+Next pure scalar-payload Result workers packet10679ebab is frozen/unimplemented.
+Review vacant multiword results, cleanup on all joined paths and applicationErr0
+versus launchErr0 before admission. Source/parser/effect runtime bounds persist;
+no owners/providers/views/host/general tasks granted. Generic traversal Plan open.
 
-Next: publish focused checkpoint; implement post-join scalar control flow from
-independent cases, then continue remaining S2/S5 features. No active runtime guard
-at this checkpoint. Do not repeat delivered owner/record slices. Shared Core
-cache retained for imminent checks; no Rust outputs. Native traversal ELF retired.
-Never publish .local/credentials. Retain raw evidence through verified private
-Release assets; do not turn finite gates into native proof or whole-agent gain.
+D196/C207; Core16c/814 reviewed, tools incrementalbuild0; active2GiBcache retained.
+Raw scalar-child/traversal releases verified with explicit provenance limits.
+Combined task-control retention pending. Atlas8791 stale;8787 another project.
+Never publish.local/credentials or silently turn finite tests into native proof,
+performance, token-gate or full-language completion claims.

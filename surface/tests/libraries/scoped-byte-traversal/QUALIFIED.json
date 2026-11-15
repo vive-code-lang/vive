@@ -429,7 +429,7 @@
     "owned_Rust_outputs": 0
   },
   "retention_summary": "docs/research/results/scoped-byte-traversal-linux.json",
-  "retention_status": "pending",
+  "retention_status": "verified-private-release-and-isolated-restore",
   "limits": [
     "Eight Source-owned serial traversal composition histories reuse existing mutable provider policy. Observed status/publication/bytes/native canaries only; callback counts/traces remain unobserved forecasts, Core generic visitor evidence separate. No new grammar, generic callback binding, parallel Plan, wider capabilities, native theorem or performance claim. Informed wrong-index fault uses a manual pre-execution table and unchanged normal oracle.",
     "No generic ScopedTraversal.Plan, callback-value binding, parallel traversal or wider capability admission is established.",

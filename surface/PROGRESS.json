@@ -91,7 +91,7 @@
   "research_map": "surface/RESEARCH.md",
   "reviewed_core_revision": "16c39a49def8fce1bc647b50ca520ad750fb9918",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Extend scalar control flow after a settled child, then continue S2/S5 resource and traversal integration.",
+  "next_milestone": "Closed scalar-payload Result workers with complete checked multiword join cleanup, then remaining S2/S5 integrations.",
   "milestones": [
     {
       "id": "S0",
@@ -632,10 +632,10 @@
       "core/spec/",
       "docs/spec/"
     ],
-    "status": "Joined scalar child implemented and fixed Linux replay passed; serial Source traversal composition passed; latest full discovery failed only in a test observer, focused fix passed.",
+    "status": "Joined scalar control fixed native and full2773 pass; scalar prelude fixed native and26focused checks pass; Result-worker packet frozen/unimplemented.",
     "published_checkpoint": "a711d22df",
     "next_design": "surface/PLAN.md",
-    "next": "Publish traversal/current checkpoint; extend post-join scalar control flow using independent cases; continue autonomously.",
+    "next": "Publish task-control checkpoint; implement scalar-payload Result workers with exact joined multiword cleanup, then continue remaining features.",
     "scoped_field_candidate": {
       "freeze": "709c74258",
       "contract": "surface/tests/records/field-scopes/CONTRACT.md",
@@ -886,6 +886,28 @@
       "detached_completion_record": 0,
       "scope": "Includes joined scalar control and procfs test fix, before scalar-prelude extension.",
       "raw": "/tmp/vive-joined-control-full-20261115"
+    },
+    "scalar_prelude": {
+      "feature": "03111068c",
+      "qualification_revision": "f6775c9fb",
+      "cases": "67682b9e7",
+      "Reference": 12,
+      "native": 32,
+      "Source_methods_per_mode": 26,
+      "qualification": "surface/tests/concurrency/scalar-prelude/QUALIFIED.json",
+      "limits": "Full2773 precedes this extension; only scalar setup and native launch-precedence cases qualified."
+    },
+    "joined_control": {
+      "feature": "46b1b55f7",
+      "qualification_revision": "61a25ae6d",
+      "Reference": 16,
+      "native": 36,
+      "qualification": "surface/tests/concurrency/joined-control/QUALIFIED.json"
+    },
+    "next_result_workers": {
+      "freeze": "10679ebab",
+      "status": "unimplemented",
+      "cases": "surface/tests/concurrency/result-workers/CASES.json"
     }
   },
   "history": {

@@ -27,11 +27,13 @@ literal histories exercise original logical indices, retained writes on refusal,
 parent access restoration and post-write traps. This advances S2 composition;
 the generic Core traversal Plan binding under #75 remains separate.
 
-Next extend useful scalar control flow after the child has been awaited. Reuse
-the ordinary checked branch/loop machinery while keeping observation settlement,
-pure worker closures and explicit launch refusal. Freeze independent behavior
-cases before changing admission. Continue the remaining S2/S5 work after this
-slice; a bounded connector is not full concurrency/resource coverage.
+Post-join scalar control flow now qualifies at61a25ae6d, and pure scalar setup
+before the terminal scope atf6775c9fb. Both reuse ordinary branch/loop machinery.
+The full2773 run covers the former;26focused checks and native launch-precedence
+cases cover the latter. Next admit closed scalar-payload Result workers from
+the independent10679ebab packet. Keep application errors, worker traps and
+launch refusal separate, with complete vacant multiword output cleanup. Continue
+remaining S2/S5 work; bounded connectors are not full resource coverage.
 
 ## Compiler scaling follow-ups
 
