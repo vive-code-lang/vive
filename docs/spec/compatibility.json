@@ -657,7 +657,7 @@
       },
       "owning_result_propagation": {
         "rule": "S-RECORD-022",
-        "status": "source-only-admission-emission; full-flow pending",
+        "status": "finite-fresh-owning-factory-propagation-qualified",
         "cases": "surface/tests/records/owned-wrappers/result-propagation/CASES.json"
       }
     },
@@ -6480,9 +6480,10 @@
     },
     "owning_result_propagation": {
       "rule": "S-RECORD-022",
-      "status": "source-only-admission-emission; full-flow pending",
+      "status": "finite-fresh-owning-factory-propagation-qualified",
       "cases": "surface/tests/records/owned-wrappers/result-propagation/CASES.json",
-      "implementation": "Complete fresh binding RHS, direct scalar-input private factory, exact scalar enclosing Result error; typed selection and early return."
+      "implementation": "Complete fresh binding RHS, direct scalar-input private factory, exact scalar enclosing Result error; typed selection and early return.",
+      "qualification": "surface/tests/records/owned-wrappers/result-propagation/QUALIFIED.json"
     }
   }
 }

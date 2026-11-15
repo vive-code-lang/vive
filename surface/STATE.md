@@ -8,6 +8,16 @@ Conventional Commits and independent full-flow checks. See
 
 ## Current checkpoint
 
+Fresh owning factory `?` propagation qualifies at `d5d0c0ba7` (code4b4ccc1fe,
+freezea7535657f):12Reference/24pointer/24value, six static actors and38expected
+statuses runner/supervisor0.98affected Source methods pass normal/-O; initial
+stored-carrier diagnostic mismatch and informed adoption are preserved separately.
+Six new early-exit/cleanup contexts reuse provider arithmetic; no admitted runtime
+fault cohort. Source-only additive earlyErr/unrelated-duty rejection remains
+separate.8ELF/151552allocatedbytes retired. D191/C202, Core code/ABI unchanged.
+Source terminal-error raw evidence is now verified; retain current propagation
+receipts and publish. Broader safe-program composition is next.
+
 Exact named private carrier returns qualify at `9026e600a` (code44c4c372b,
 frozendf0fa7696):12Reference/24pointer/24value, six static refusals and all38
 expected statuses, runner/supervisor0.94affected Source controls pass normal/-O;

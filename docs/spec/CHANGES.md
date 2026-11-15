@@ -3,8 +3,10 @@
 ## Draft191, contract202 — fresh owning-result propagation
 
 S-RECORD-022 selects a private scalar-input factory Result into a fresh product
-binding, or returns the exact scalar error immediately. Source admission/emission
-passes; fixed full-flow qualification pending. Early Err requires other duties
+binding, or returns the exact scalar error immediately. Fixed gated5d0c0ba7
+passes12Reference/24pointer/24value, six static actors and38expectedstatuses with
+runner/supervisor0;98affected Source normal/-O0. No admitted runtime-fault cohort
+is claimed for this packet. Early Err requires other duties
 settled. Ok installs cleanup before subsequent operations. Stored/nested/loop/
 assignment propagation and public owner ABI remain excluded. Both specs reviewed;
 Core operations/ABI/source lock unchanged. The first Source3-method run rejected

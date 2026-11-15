@@ -631,10 +631,10 @@
       "core/spec/",
       "docs/spec/"
     ],
-    "status": "Exact named private owning-Result return qualifies9026; Source terminal-error79db and consuming helpers3523 separately qualified.",
+    "status": "Private exact carrier return and fresh owning factory propagation qualify; Source terminal errors and consumer helpers separately retained.",
     "published_checkpoint": "187315932",
     "next_design": "surface/PLAN.md",
-    "next": "Qualify fresh owning-result propagation through checked Core/Reference/native; preserve Source first diagnostic mismatch and all frozen histories.",
+    "next": "Retain/publish current cohesive checkpoints, then extend useful safe-program composition without widening public owning ABI.",
     "scoped_field_candidate": {
       "freeze": "709c74258",
       "contract": "surface/tests/records/field-scopes/CONTRACT.md",
@@ -780,7 +780,7 @@
       "producing_revision": "79dbedc84",
       "status": "qualified12Reference/24pointer/24value;53expectedstatuses runner/supervisor0;no compiler change",
       "qualification": "surface/tests/records/owned-wrappers/source-terminal-errors/QUALIFIED.json",
-      "retention": "pending verified private release"
+      "retention": "verified private release with fresh download and isolated restore"
     },
     "owning_result_forwarders": {
       "rule": "S-RECORD-021",
@@ -795,7 +795,13 @@
       "rule": "S-RECORD-022",
       "freeze": "a7535657f",
       "diagnostic_adoption": "198baac43",
-      "status": "Source admission/emission implemented; fixed full-flow pending"
+      "status": "qualifiedd5d0c0ba7:12Reference/24pointer/24value;6static;38expectedstatuses runner/supervisor0",
+      "qualification": "surface/tests/records/owned-wrappers/result-propagation/QUALIFIED.json",
+      "affected_Source_methods_per_mode": 98,
+      "affected_Source_exits": [
+        0,
+        0
+      ]
     }
   },
   "history": {

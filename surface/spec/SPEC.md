@@ -2009,7 +2009,12 @@ Stored-carrier, nested-expression, assignment, loop and failure-scope propagatio
 carrier-input factories, owning enclosing results and public owner ABI remain
 excluded. Existing scalar propagation is unchanged. The [six frozen cases](../tests/records/owned-wrappers/result-propagation/README.md)
 reuse provider arithmetic and select new early-exit/cleanup boundaries. Source
-admission/emission passes; fixed Core/Reference/native qualification is pending.
+qualification at `d5d0c0ba7` passes12Reference/24pointer/24value observations,
+six static refusals and all38 expected statuses with runner/supervisor0.98affected
+Source methods pass normal/-O. The first three-method Source run preserves one
+forecast diagnostic mismatch; its informed adoption does not change original
+behavior expectations. A separate Source control rejects early Err with an
+unrelated taken duty. No admitted runtime-fault cohort is claimed for this packet.
 
 <a id="s-record-003"></a>
 **S-RECORD-003 - Irrefutable copyable record bindings.**

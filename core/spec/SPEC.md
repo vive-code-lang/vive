@@ -712,8 +712,9 @@ Surface S-RECORD-022 uses existing typed variant selection to propagate a fresh
 private factory result. Ok transfers the product into a vacant binding; Err
 checks and returns only its scalar error through the enclosing word Result.
 Factory failure stays the existing trap. Source must prove other duties settled
-on early error. Admission/emission is implemented; full-flow qualification is
-pending. No Core operation, public ABI, source-review or proof rule changes.
+on early error. The fixed Source gate atd5d0c0ba7 passes12Reference/24pointer/24value and six
+static actors through both CLI modes. No Core operation, public ABI, source-review
+or proof rule changes follow from these finite connector observations.
 
 A record or variant can declare `derive copy forget`, or either use separately. The checker derives the requested permission from its fields or all case payloads. A generic declaration inherits conditions only on the parameters its representation uses. `dup dest src` requires copying. If `dest:T` and `src:ref<T>`, it copies the referenced value. Dotted operands follow the same type and visibility rules. Overwriting an occupied place, `clear`, and leaving a local in scope on an ordinary exit require permission to forget its contents. Explicit disposal, mandatory settlement and permission to cross a worker boundary have their own rules. A nominal wrapper around a word can grant the same uses as a word. A resource with the same bits still requires settlement.
 
